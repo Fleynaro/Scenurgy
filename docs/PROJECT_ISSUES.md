@@ -870,6 +870,8 @@ The [second foundation CI run](https://github.com/Fleynaro/Scenurgy/actions/runs
 
 [Foundation CI run 13](https://github.com/Fleynaro/Scenurgy/actions/runs/48603007715) passed 16 Vitest and eight browser tests, including cold menu, keyboard focus, cosmetic preference persistence and standalone Studio on both delivery paths. Reviewed original captures found desktop density and contact-shadow issues; corrections await fresh review. Added opt-in official OTLP trace/log/metric export, local LGTM stack and exact dependency lock, plus HTTP receiver/failure tests and explicit fixture evidence replay. Relevant to P03/P05/P15/P17/P18; no complete release gate/status change claimed.
 
+[Verified candidate 9f2f583](https://github.com/Fleynaro/Scenurgy/actions/runs/48605503430) passed 26 Vitest, eight dev/production Playwright cases, both positive and deliberately failing replay controls, and actual local OTLP HTTP signal/failure tests. The browser evidence and reviewed screenshot hashes are in [implementation status](STAGE_1_IMPLEMENTATION_STATUS.md#verified-code-candidate-9f2f583--gui-otlp-and-deterministic-contracts). Software-rendered timing samples increased after shadows and require controlled GPU/mobile profiling (P03); collector deployment and browser opt-in transport remain unverified (P05). One-shot Studio preview and initial deterministic codec do not close P15/P17 or the semantic-generation issues. Preserve issue inventory and statuses until required gates pass.
+
 ## Related documents
 
 - [Physics foundation](PHYSICS_PLAN.md) — collider/body contracts, Physics V2/Havok adapter and PHY01–PHY05.
