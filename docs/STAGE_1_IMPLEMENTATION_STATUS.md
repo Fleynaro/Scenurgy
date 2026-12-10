@@ -185,3 +185,5 @@ The subsequent [propagation candidate](https://github.com/Fleynaro/Scenurgy/comm
 ## T04 branch-local propagation
 
 The previous propagation and documentation candidates passed CI. Added optional per-branch finite propagation, dynamic minimum-remaining-domain selection and a cumulative propagation visit budget. Branches rebuild from immutable roots with chosen singleton decisions; independent pinned assignments and sibling rollback tests exercise the integrated kernel. No rule/provider/physical proof is claimed. CI pending.
+
+Added bounded same-dimension numeric interval worklist for equality and addition/reverse subtraction, with conservative outward binary64 rounding and independent integer-witness tests. A stable interval does not establish a solution; division, continuous search and mixed-domain integration remain pending. CI pending.

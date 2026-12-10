@@ -6,3 +6,5 @@ export { ExpressionEvaluator, known, unknown, equality, conjunction, disjunction
 export type { Membership, SemanticValue, EvidenceValue, OperationEvaluator, EvaluationEnvironment } from "./evaluate";
 export { propagateFinite } from "./propagate";
 export type { DomainRelation, PropagationResult } from "./propagate";
+export { propagateNumeric } from "./interval";
+export type { NumericDomain,NumericEquation,NumericResult } from "./interval";
