@@ -32,7 +32,7 @@ for (const [path, content] of markdown) {
       const separator = target.indexOf("#");
       const filePart = separator < 0 ? target : target.slice(0, separator);
       const fragment = separator < 0 ? "" : decodeURIComponent(target.slice(separator + 1));
-      const destination = filePart === "" ? path : posix.normalize(posix.join(posix.dirname(path), decodeURIComponent(filePart)));
+      const destination = filePart === "" ? path : posix.normalize(posix.join(posix.dirname(path), decodeURIComponent(filePart))).replace(/\/$/, "");
       // A repository-relative link may target a maintained directory or a file.
       if (!tracked.has(destination) && !directories.has(destination)) {
         failures.push(path + ": missing target " + target);
