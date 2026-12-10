@@ -1,0 +1,318 @@
+import { canonicalHash, canonicalJson } from "./canonical";
+import type { Catalog, CatalogScope, DiscoveryPage, SymbolKind } from "./catalog";
+import { array, bool, choice, finite, record, reject, text } from "./decode";
+import type { JsonRecord } from "./decode";
+import { childPath, ContractFault } from "./fault";
+import { parseDurableId, parseLocalId } from "./identity";
+import type { DurableId, LocalId } from "./identity";
+import { parseWorldSeed } from "./seed";
+import type { WorldSeed } from "./seed";
+import { decodeShape, validateBox, vector3 } from "./shape";
+import type { RequestShape, Vec3 } from "./shape";
+import { sameDomain } from "./schema";
+import type { OperandDomain, OperandKind } from "./schema";
+import { normalizeQuantity } from "./units";
+import type { Dimension, Quantity } from "./units";
+import { decodeStrictJson } from "./wire";
+
+/** Trusted host admission envelope. No caller-supplied field broadens authority. */
+export interface GenerationAuthority {
+  /** Exact authorized world. */ readonly world: DurableId;
+  /** Exact authorized timeline. */ readonly timeline: DurableId;
+  /** Selected catalog handle, distinct from its actual digest. */ readonly catalogId: string;
+  /** Active setting and continuity. */ readonly context: { readonly setting: string; readonly continuity: DurableId };
+  /** Stored immutable World seed. */ readonly seed: WorldSeed;
+  /** Maximum permitted spatial region in the named frame. */
+  readonly scope: { readonly frame: DurableId; readonly min: Vec3; readonly max: Vec3 };
+  /** Whether independent partial commitment is authorized. */
+  readonly allowPartial: boolean;
+}
+
+/** Role declaration is a variable, never a materialized entity. */
+export interface Role {
+  readonly id: LocalId;
+  readonly type: string;
+  readonly reuse: "bind-compatible" | "existing-only" | "new";
+  readonly worldRef?: DurableId;
+  readonly design?: string;
+  readonly subject?: string;
+}
+
+/** Common expression IR; type metadata is explicit and solver-independent. */
+export type Term =
+  | { readonly kind: "literal"; readonly domain: OperandDomain; readonly value: string | number | boolean }
+  | { readonly kind: "quantity"; readonly domain: OperandDomain; readonly value: Quantity }
+  | { readonly kind: "role"; readonly domain: OperandDomain; readonly ref: LocalId; readonly path: readonly string[] }
+  | { readonly kind: "shape"; readonly domain: OperandDomain; readonly shape: LocalId }
+  | { readonly kind: "collection"; readonly domain: OperandDomain; readonly owner: LocalId; readonly via: string; readonly type: string }
+  | { readonly kind: "metric"; readonly domain: OperandDomain; readonly metric: string; readonly tolerance: Quantity }
+  | { readonly kind: "call"; readonly domain: OperandDomain; readonly op: string; readonly args: readonly Term[] };
+
+export interface Constraint {
+  readonly id: LocalId;
+  readonly strength: "hard" | "default" | "soft";
+  readonly tier?: number;
+  readonly weight?: number;
+  readonly expression: Term;
+}
+
+/** Normalized command admission, not a generation success or committed receipt. */
+export interface GenerationIR {
+  readonly schemaVersion: 1;
+  readonly op: "World.Generate";
+  readonly commandId: DurableId;
+  readonly world: DurableId;
+  readonly timeline: DurableId;
+  readonly expectedRevision: number;
+  readonly catalog: string;
+  readonly seed?: WorldSeed;
+  readonly effectiveSeed: WorldSeed;
+  readonly context: GenerationAuthority["context"];
+  readonly scope: GenerationAuthority["scope"];
+  readonly commit: { readonly extent: "declaredRoles"; readonly evidence: "staticGeometry"; readonly allowPartial: boolean };
+  readonly entities: readonly Role[];
+  readonly shapes: Readonly<Record<string, RequestShape>>;
+  readonly constraints: readonly Constraint[];
+}
+
+export type Admission =
+  | { readonly kind: "Admitted"; readonly ir: GenerationIR; readonly hash: string }
+  | { readonly kind: "Discovery"; readonly page: DiscoveryPage };
+
+/** @param kind - Operand category. @returns Dimensionless static domain. */
+function domain(kind: OperandKind): OperandDomain { return { kind }; }
+
+/** @param values - Records with stable keys. @param path - Source array pointer. @returns Stable ID-ordered set. */
+function uniqueById<T extends { readonly id: string }>(values: readonly T[], path: string): readonly T[] {
+  const seen = new Set<string>();
+  for (const [index, value] of values.entries()) {
+    if (seen.has(value.id)) reject("Duplicate ID", path + "/" + String(index) + "/id");
+    seen.add(value.id);
+  }
+  return [...values].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}
+
+/** Metadata-driven expression decoder for the first director fixture. */
+class ExpressionDecoder {
+  /** @param catalog - Pinned metadata. @param scope - Authorized setting. @param roles - Request-local role table. @param shapes - Request-local shapes. */
+  public constructor(private readonly catalog: Catalog, private readonly scope: CatalogScope,
+    private readonly roles: ReadonlyMap<string, Role>, private readonly shapes: Readonly<Record<string, RequestShape>>) {}
+
+  /** @param id - Unknown reference. @param path - Original pointer. @returns Declared role. */
+  private role(id: unknown, path: string): Role {
+    const name = parseLocalId(id, path);
+    const role = this.roles.get(name);
+    if (role === undefined) reject("Unknown request-local role", path);
+    return role;
+  }
+
+  /** @param value - Wire operand. @param path - Source pointer. @returns Typed expression. */
+  public term(value: unknown, path: string): Term {
+    if (typeof value === "number") return { kind: "literal", domain: domain("number"), value: finite(value, path) };
+    if (typeof value === "boolean") return { kind: "literal", domain: domain("boolean"), value };
+    if (typeof value === "string") return { kind: "literal", domain: domain("text"), value };
+    const raw = record(value, path, [], ["ref", "path", "shape", "membersOf", "via", "type", "op", "args", "profile", "symbol", "metric", "tolerance", "unit", "value"]);
+    if (Object.hasOwn(raw, "ref")) {
+      const entry = record(value, path, ["ref"], ["path"]);
+      const role = this.role(entry.ref, path + "/ref");
+      const keys = entry.path === undefined ? [] : array(entry.path, path + "/path");
+      let currentType = role.type;
+      let result = domain("entity");
+      const resolved: string[] = [];
+      for (const [index, key] of keys.entries()) {
+        const source = path + "/path/" + String(index);
+        const property = this.catalog.resolve(text(key, source), "property", this.scope, source);
+        const schema = property.property;
+        if (schema === undefined || !schema.appliesTo.some((type) => this.catalog.isSubtype(currentType, type))) reject("Property is not applicable", source);
+        result = schema.domain;
+        resolved.push(property.id);
+        if (index + 1 < keys.length) {
+          if (schema.targetType === undefined) reject("Non-reference property cannot be traversed", source);
+          currentType = schema.targetType;
+        }
+      }
+      return { kind: "role", domain: result, ref: role.id, path: resolved };
+    }
+    if (Object.hasOwn(raw, "shape")) {
+      const entry = record(value, path, ["shape"]);
+      const shape = parseLocalId(entry.shape, path + "/shape");
+      if (!Object.hasOwn(this.shapes, shape)) reject("Unknown request-local shape", path + "/shape");
+      return { kind: "shape", domain: domain("geometry"), shape };
+    }
+    if (Object.hasOwn(raw, "membersOf")) {
+      const entry = record(value, path, ["membersOf", "via", "type"]);
+      const owner = this.role(entry.membersOf, path + "/membersOf");
+      const via = this.catalog.resolve(text(entry.via, path + "/via"), "operation", this.scope, path + "/via");
+      const type = this.catalog.resolve(text(entry.type, path + "/type"), "type", this.scope, path + "/type");
+      if (via.signature?.result.kind !== "boolean" || via.signature.args.length !== 2 ||
+          via.signature.args.some((arg) => arg.kind !== "entity")) reject("Expected binary entity relation", path + "/via");
+      return { kind: "collection", domain: domain("collection"), owner: owner.id, via: via.id, type: type.id };
+    }
+    if (Object.hasOwn(raw, "op")) {
+      const entry = record(value, path, ["op", "args"]);
+      return this.call(entry, path);
+    }
+    for (const [field, kind, result] of [["profile", "profile", "profile"], ["symbol", "value", "symbol"]] as const) {
+      if (Object.hasOwn(raw, field)) {
+        const entry = record(value, path, [field]);
+        const symbol = this.catalog.resolve(text(entry[field], path + "/" + field), kind, this.scope, path + "/" + field);
+        return { kind: "literal", domain: domain(result), value: symbol.id };
+      }
+    }
+    if (Object.hasOwn(raw, "metric")) {
+      const entry = record(value, path, ["metric", "tolerance", "unit"]);
+      const metric = this.catalog.resolve(text(entry.metric, path + "/metric"), "metric", this.scope, path + "/metric");
+      const tolerance = normalizeQuantity(entry.tolerance, entry.unit, "length", path);
+      if (tolerance.value < 0) reject("Negative metric tolerance", path + "/tolerance");
+      return { kind: "metric", domain: domain("metric"), metric: metric.id, tolerance };
+    }
+    if (Object.hasOwn(raw, "value")) {
+      // Explicit quantities are interpreted against the operation's domain in call().
+      reject("Quantity requires a registered numeric argument domain", path);
+    }
+    return reject("Unknown operand form", path);
+  }
+
+  /** @param value - Call record. @param path - Source pointer. @returns Typed call. */
+  public call(value: JsonRecord, path: string): Term {
+    const operation = this.catalog.resolve(text(value.op, path + "/op"), "operation", this.scope, path + "/op");
+    const signature = operation.signature;
+    if (signature === undefined) throw new ContractFault("UnsupportedOperation", path + "/op", "Operation has no registered signature");
+    const args = array(value.args, path + "/args");
+    if (args.length !== signature.args.length) reject("Incorrect argument count", path + "/args");
+    const terms = args.map((arg, index) => {
+      const source = path + "/args/" + String(index);
+      const expected = signature.args[index];
+      if (expected === undefined) reject("Missing argument schema", source);
+      let term: Term;
+      const dimension: Dimension | undefined = expected.dimension;
+      if (dimension !== undefined && expected.kind === "number" && typeof arg === "object" && arg !== null && Object.hasOwn(arg, "value")) {
+        const quantity = record(arg, source, ["value", "unit"]);
+        term = { kind: "quantity", domain: expected, value: normalizeQuantity(quantity.value, quantity.unit, dimension, source) };
+      } else {
+        term = this.term(arg, source);
+      }
+      if (!sameDomain(term.domain, expected)) reject("Operand domain mismatch", source);
+      return term;
+    });
+    if (signature.equalOperands === true && terms.some((term) => !sameDomain(term.domain, terms[0]?.domain ?? domain("boolean")))) reject("Incompatible operand domains", path + "/args");
+    return { kind: "call", domain: signature.result, op: operation.id, args: terms };
+  }
+}
+
+/** Strict shared JSON/TypeScript admission boundary; it never invokes a builder or World writer. */
+export class GenerationGateway {
+  /** @param catalog - Pinned metadata. @param authority - Trusted host envelope. */
+  public constructor(private readonly catalog: Catalog, private readonly authority: GenerationAuthority) {}
+
+  /**
+   * Both form/TS objects and director JSON flow through identical schema admission.
+   * @param input - External JSON text or trusted authoring data.
+   * @returns Discovery page or admitted typed command with canonical hash.
+   */
+  public async admit(input: unknown): Promise<Admission> {
+    const raw = typeof input === "string" ? decodeStrictJson(input) : decodeStrictJson(canonicalJson(input));
+    if (typeof raw !== "object" || raw === null || !("op" in raw)) reject("Missing operation", "/op");
+    if (raw.op === "Catalog.Discover") return this.discover(raw);
+    if (raw.op !== "World.Generate") throw new ContractFault("UnsupportedOperation", "/op", "Operation not implemented by admission gateway");
+    const ir = this.normalize(raw);
+    return { kind: "Admitted", ir, hash: await canonicalHash(ir) };
+  }
+
+  /** @param input - Discovery wire request. @returns Scoped metadata page. */
+  private async discover(input: unknown): Promise<Admission> {
+    const value = record(input, "", ["schemaVersion", "op", "catalog", "setting", "limit"], ["kind", "search", "cursor"]);
+    if (value.schemaVersion !== 1) reject("Unsupported schema version", "/schemaVersion");
+    if (value.catalog !== this.authority.catalogId) reject("Catalog pin mismatch", "/catalog");
+    if (value.setting !== this.authority.context.setting) reject("Setting outside authority", "/setting");
+    const kinds: readonly SymbolKind[] = ["type", "property", "operation", "setting", "design", "subject", "profile", "rule", "provider", "value", "metric"];
+    const page = await this.catalog.discover(this.authority.context, {
+      limit: finite(value.limit, "/limit"),
+      ...(value.kind === undefined ? {} : { kind: choice(value.kind, kinds, "/kind") }),
+      ...(value.search === undefined ? {} : { search: text(value.search, "/search") }),
+      ...(value.cursor === undefined ? {} : { cursor: text(value.cursor, "/cursor") }),
+    });
+    return { kind: "Discovery", page };
+  }
+
+  /** @param input - Generation wire request. @returns Canonical typed IR. */
+  private normalize(input: unknown): GenerationIR {
+    const value = record(input, "", ["schemaVersion", "op", "commandId", "world", "timeline", "expectedRevision", "catalog", "context", "scope", "commit", "entities", "constraints"], ["seed", "shapes"]);
+    if (value.schemaVersion !== 1) reject("Unsupported schema version", "/schemaVersion");
+    const world = parseDurableId(value.world, "/world");
+    const timeline = parseDurableId(value.timeline, "/timeline");
+    if (world !== this.authority.world) reject("World outside authority", "/world");
+    if (timeline !== this.authority.timeline) reject("Timeline outside authority", "/timeline");
+    if (value.catalog !== this.authority.catalogId) reject("Catalog pin mismatch", "/catalog");
+    const revision = finite(value.expectedRevision, "/expectedRevision");
+    if (!Number.isSafeInteger(revision) || revision < 0) reject("Invalid revision", "/expectedRevision");
+    const context = record(value.context, "/context", ["setting", "continuity"]);
+    if (context.setting !== this.authority.context.setting) reject("Setting outside authority", "/context/setting");
+    if (context.continuity !== this.authority.context.continuity) reject("Continuity outside authority", "/context/continuity");
+    const scope = record(value.scope, "/scope", ["frame", "unit", "min", "max"]);
+    const frame = parseDurableId(scope.frame, "/scope/frame");
+    if (frame !== this.authority.scope.frame) reject("Frame outside authority", "/scope/frame");
+    const unit = text(scope.unit, "/scope/unit");
+    const min = vector3(scope.min, "/scope/min", unit);
+    const max = vector3(scope.max, "/scope/max", unit);
+    validateBox(min, max, "/scope");
+    const bounds = this.authority.scope;
+    if (min.some((n, i) => n < (bounds.min[i] ?? Infinity)) || max.some((n, i) => n > (bounds.max[i] ?? -Infinity))) reject("Scope exceeds authority", "/scope");
+    const seed = value.seed === undefined ? undefined : parseWorldSeed(value.seed);
+    if (seed !== undefined && seed !== this.authority.seed) reject("Seed does not match World", "/seed");
+    const commitment = record(value.commit, "/commit", ["extent", "evidence", "allowPartial"]);
+    const extent = choice(commitment.extent, ["declaredRoles"], "/commit/extent");
+    const evidence = choice(commitment.evidence, ["staticGeometry"], "/commit/evidence");
+    const allowPartial = bool(commitment.allowPartial, "/commit/allowPartial");
+    if (allowPartial && !this.authority.allowPartial) reject("Partial commitment outside authority", "/commit/allowPartial");
+    const entities = uniqueById(array(value.entities, "/entities").map((entry, index) => this.decodeRole(entry, "/entities/" + String(index))), "/entities");
+    const shapes: Record<string, RequestShape> = {};
+    if (value.shapes !== undefined) {
+      if (typeof value.shapes !== "object" || value.shapes === null || Array.isArray(value.shapes)) reject("Expected named shapes", "/shapes");
+      for (const [key, shape] of Object.entries(value.shapes as JsonRecord)) {
+        const path = childPath("/shapes", key);
+        const id = parseLocalId(key, path);
+        Object.defineProperty(shapes, id, { value: decodeShape(shape, path), enumerable: true });
+      }
+    }
+    const decoder = new ExpressionDecoder(this.catalog, this.authority.context, new Map(entities.map((role) => [role.id, role])), shapes);
+    const constraints = uniqueById(array(value.constraints, "/constraints").map((entry, index) => {
+      const path = "/constraints/" + String(index);
+      const item = record(entry, path, ["id", "op", "args"], ["strength", "tier", "weight"]);
+      const id = parseLocalId(item.id, path + "/id");
+      const strength = item.strength === undefined ? "hard" : choice(item.strength, ["hard", "default", "soft"], path + "/strength");
+      const expression = decoder.call(item, path);
+      if (expression.domain.kind !== "boolean") reject("Constraint must be a predicate", path + "/op");
+      if (strength === "soft") {
+        const tier = finite(item.tier, path + "/tier");
+        const weight = finite(item.weight, path + "/weight");
+        if (!Number.isSafeInteger(tier) || tier < 0 || weight <= 0) reject("Invalid preference priority", path);
+        return { id, strength, tier, weight, expression } satisfies Constraint;
+      }
+      if (item.tier !== undefined || item.weight !== undefined) reject("Only soft constraints have ranking weights", path);
+      return { id, strength, expression } satisfies Constraint;
+    }), "/constraints");
+    return {
+      schemaVersion: 1, op: "World.Generate", commandId: parseDurableId(value.commandId, "/commandId"),
+      world, timeline, expectedRevision: revision, catalog: this.catalog.lock,
+      ...(seed === undefined ? {} : { seed }), effectiveSeed: this.authority.seed,
+      context: { ...this.authority.context }, scope: { frame, min, max }, commit: { extent, evidence, allowPartial },
+      entities, shapes, constraints,
+    };
+  }
+
+  /** @param input - Role declaration. @param path - Source pointer. @returns Typed role. */
+  private decodeRole(input: unknown, path: string): Role {
+    const raw = record(input, path, ["id", "type"], ["reuse", "worldRef", "design", "subject"]);
+    const type = this.catalog.resolve(text(raw.type, path + "/type"), "type", this.authority.context, path + "/type").id;
+    const reuse = raw.reuse === undefined ? "bind-compatible" : choice(raw.reuse, ["bind-compatible", "existing-only", "new"], path + "/reuse");
+    const worldRef = raw.worldRef === undefined ? undefined : parseDurableId(raw.worldRef, path + "/worldRef");
+    if (reuse === "new" && worldRef !== undefined) reject("New role cannot pin an existing identity", path + "/worldRef");
+    return {
+      id: parseLocalId(raw.id, path + "/id"), type, reuse,
+      ...(worldRef === undefined ? {} : { worldRef }),
+      ...(raw.design === undefined ? {} : { design: this.catalog.resolve(text(raw.design, path + "/design"), "design", this.authority.context, path + "/design").id }),
+      ...(raw.subject === undefined ? {} : { subject: this.catalog.resolve(text(raw.subject, path + "/subject"), "subject", this.authority.context, path + "/subject").id }),
+    };
+  }
+}

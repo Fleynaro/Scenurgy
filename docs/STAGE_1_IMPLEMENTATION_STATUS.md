@@ -81,3 +81,7 @@ Added a bounded duplicate-aware JSON grammar pass, distinct branded request-loca
 Added immutable metadata catalog with exact version/digest pins, namespace ownership, type cycle checks, scoped aliases and bounded lock/query-bound discovery. The installed manifests are trusted metadata; actual artifact-byte verification, typed operand schemas, gateway and fixture registration still require implementation. CI pending.
 
 [Wire CI](https://github.com/Fleynaro/Scenurgy/actions/runs/48607960516) passed typecheck and stopped at five lint diagnostics (literal-control regex and unsafe Vitest asymmetric matcher typing). Follow-up explicitly checks raw control code points and uses typed catch/match assertions; no lint rule is suppressed.
+
+## T02 first typed director admission
+
+Registered operation signatures and property applicability/ownership; shared JSON/TS gateway admits the full documented c1–c12 river-town request into a typed role/term IR and computes a canonical command digest. Host authority fences World, timeline, scope, seed, catalog and setting. Discovery uses the same boundary. Tests use synthetic metadata, not content providers. Rule/override/field/graph, full schema generation, polymorphic operands, subject/design compatibility, durable query and commit are incomplete. No G01/G05/G14 gate is claimed; fresh CI pending.

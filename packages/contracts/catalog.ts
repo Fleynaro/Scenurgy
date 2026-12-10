@@ -1,9 +1,10 @@
 import { canonicalHash, canonicalJson } from "./canonical";
 import { ContractFault, childPath } from "./fault";
 import { parseSymbol } from "./identity";
+import type { OperationSignature, PropertySchema } from "./schema";
 
 /** Catalog vocabulary is open through independent pack registration, not a closed enum of objects. */
-export type SymbolKind = "type" | "property" | "operation" | "setting" | "design" | "subject" | "profile" | "rule" | "provider" | "value";
+export type SymbolKind = "type" | "property" | "operation" | "setting" | "design" | "subject" | "profile" | "rule" | "provider" | "value" | "metric";
 
 /** Metadata-only registration: resolving a symbol never loads executable provider code. */
 export interface SymbolDefinition {
@@ -21,6 +22,10 @@ export interface SymbolDefinition {
   readonly parents?: readonly string[];
   /** Provider output types; claims are metadata, not verified evidence. */
   readonly outputs?: readonly string[];
+  /** Typed operation metadata, with ordered arguments. */
+  readonly signature?: OperationSignature;
+  /** Property applicability, domain and owner. */
+  readonly property?: PropertySchema;
 }
 
 /** Trusted metadata manifest; resource digest pins the separately distributed pack. */
@@ -137,12 +142,26 @@ export class Catalog {
         if (definition.label.trim().length === 0) invalid("Missing discovery label", source + "/label");
         if (definition.parents !== undefined && definition.kind !== "type") invalid("Only types may have parents", source + "/parents");
         if (definition.outputs !== undefined && definition.kind !== "provider") invalid("Only providers declare outputs", source + "/outputs");
+        if (definition.signature !== undefined && definition.kind !== "operation") invalid("Signature requires an operation", source + "/signature");
+        if (definition.property !== undefined && definition.kind !== "property") invalid("Property schema requires a property", source + "/property");
+        const signature = definition.signature;
+        const property = definition.property;
         const frozen: SymbolDefinition = Object.freeze({
           id: definition.id, kind: definition.kind, label: definition.label,
           ...(definition.aliases === undefined ? {} : { aliases: sortedSet(definition.aliases, source + "/aliases") }),
           ...(definition.settings === undefined ? {} : { settings: sortedSet(definition.settings, source + "/settings") }),
           ...(definition.parents === undefined ? {} : { parents: sortedSet(definition.parents, source + "/parents") }),
           ...(definition.outputs === undefined ? {} : { outputs: sortedSet(definition.outputs, source + "/outputs") }),
+          ...(signature === undefined ? {} : { signature: Object.freeze({
+            args: Object.freeze(signature.args.map((domain) => Object.freeze({ ...domain }))),
+            result: Object.freeze({ ...signature.result }),
+            ...(signature.equalOperands === undefined ? {} : { equalOperands: signature.equalOperands }),
+          }) }),
+          ...(property === undefined ? {} : { property: Object.freeze({
+            appliesTo: sortedSet(property.appliesTo, source + "/property/appliesTo"),
+            domain: Object.freeze({ ...property.domain }), owner: property.owner,
+            ...(property.targetType === undefined ? {} : { targetType: property.targetType }),
+          }) }),
         });
         definitions.set(frozen.id, frozen);
       }
@@ -151,7 +170,7 @@ export class Catalog {
     // Check cross-pack references after all manifests are registered, independent
     // of installation order. Reject type cycles rather than recursing forever.
     for (const symbol of symbols) {
-      for (const [references, kind] of [[symbol.settings ?? [], "setting"], [symbol.parents ?? [], "type"], [symbol.outputs ?? [], "type"]] as const) {
+      for (const [references, kind] of [[symbol.settings ?? [], "setting"], [symbol.parents ?? [], "type"], [symbol.outputs ?? [], "type"], [symbol.property?.appliesTo ?? [], "type"], [symbol.property?.targetType === undefined ? [] : [symbol.property.targetType], "type"]] as const) {
         for (const id of references) {
           if (definitions.get(id)?.kind !== kind) invalid("Unknown or wrong-kind metadata reference", "/symbols/" + symbol.id);
         }

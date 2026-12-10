@@ -11,3 +11,5 @@
 [Wire tests](wire.test.ts) reject duplicate escaped JSON names, malformed syntax, excessive input, incompatible units and wrong identity forms before semantic processing.
 
 [Catalog tests](catalog.test.ts) use independent synthetic setting manifests to check exact pins, scoped aliases, type graph validation and cursor fencing. No provider execution occurs.
+
+[Normalize tests](normalize.test.ts) admit the full twelve-constraint river-town example through the shared JSON/TS boundary, compare canonical order/seed/units, and check malformed or unauthorized requests. The fixtures are metadata only; no generated geometry is claimed.
