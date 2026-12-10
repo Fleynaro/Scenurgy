@@ -635,6 +635,8 @@ Design testing infrastructure from phase zero. Prefer fast unit tests for pure c
 
 The [narrative stress suite](NARRATIVE_DIRECTOR_STRESS_TESTS.md) is mandatory for the corresponding N01–N08 contracts. Use deterministic scripted director, virtual clock and pinned finite providers first; test actual World commits, runtime barriers, action/authority interleavings, history/knowledge and crash recovery. Then run browser/visual and real device gates where relevant. No model answer or generated screenshot alone proves a scene executed correctly. Track gate evidence in PROJECT_ISSUES.md.
 
+**Cross-subsystem E2E thought experiments:** [docs/tests/](tests/) contains numbered, end-to-end architectural test specifications tracing director requests, semantic resolution, providers, spatial generation, authoritative commitment, runtime actions, feedback and recovery, including counterexamples and proposed repairs. Start with [E2E-001 — The sealed dispatch across the river city](tests/E2E_001_RIVER_CITY_COURIER.md). These are design-level experiments and future executable acceptance fixtures, not evidence of implemented or passing runtime tests. Preserve the focused semantic/narrative stress suites and record issue status in [PROJECT_ISSUES.md](PROJECT_ISSUES.md).
+
 ### 16.1 Builder visual harness
 
 Every provider should have deterministic fixtures, minimum/maximum parameter cases, representative styles, infeasible requirements and randomized samples. A preview harness generates models with fixed seed, camera, resolution, lighting and time; capture front/side/back/three-quarter views, optional wireframe/LOD/collider/part overlays and animation phase samples.

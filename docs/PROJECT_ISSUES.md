@@ -31,14 +31,14 @@
 
 | Status | Count |
 | --- | ---: |
-| OPEN | 14 |
+| OPEN | 15 |
 | DESIGN_ACCEPTED | 16 |
 | IN_PROGRESS / IMPLEMENTED | 0 |
 | VERIFIED | 1 |
 | DEFERRED / REOPENED / DUPLICATE | 0 |
-| **Total** | **31** |
+| **Total** | **32** |
 
-The current inventory additionally includes P07–P08, proposed entity/ECS risks, and P09–P10, adopted builder interoperability and cache-safety design repairs. The initial inventory includes all 13 semantic findings, all eight narrative findings present in the current repository, one confirmed documentation discrepancy and five additional architecture risks not already covered by a finding. It is not a claim that all possible implementation bugs have been found. No runtime fix or test execution is evidenced by this initial import.
+The current inventory additionally includes P07–P08, proposed entity/ECS risks, P09–P10, adopted builder interoperability and cache-safety design repairs, and P11, the proposed runtime obligation invalidation contract exposed by E2E-001. The initial inventory includes all 13 semantic findings, all eight narrative findings present in the current repository, one confirmed documentation discrepancy and five additional architecture risks not already covered by a finding. It is not a claim that all possible implementation bugs have been found. No runtime fix or test execution is evidenced by this initial import.
 
 | ID | Problem | Subsystems | Severity | Status |
 | --- | --- | --- | --- | --- |
@@ -73,6 +73,7 @@ The current inventory additionally includes P07–P08, proposed entity/ECS risks
 | [P08](#p08) | Dynamic composition invalidates running mechanics | Simulation / World / Asset SDK | High (proposed) | OPEN |
 | [P09](#p09) | Cross-pack spatial interface interoperability | Asset SDK / Spatial / Generation | High (proposed) | DESIGN_ACCEPTED |
 | [P10](#p10) | Stale generation cache and incomplete dependency fingerprints | Generation / Asset SDK / Streaming | High (proposed) | DESIGN_ACCEPTED |
+| [P11](#p11) | Runtime invalidation of deferred feasibility witnesses | World / Actions / Generation / Director / Persistence | High (proposed) | OPEN |
 
 ## Semantic-generation findings
 
@@ -671,6 +672,25 @@ The current inventory additionally includes P07–P08, proposed entity/ECS risks
 
 **History:** Added as DESIGN_ACCEPTED on 2026-12-10 following owner request to document and address builder risks. Implementation and verification pending.
 
+### P11
+
+**Runtime invalidation of deferred feasibility witnesses**
+
+- **Subsystems:** World / Actions / Generation / Director / Persistence
+- **Severity:** High (proposed); critical before live guarantees in mutable worlds.
+- **Status:** `OPEN`
+- **Implementation / verification evidence:** None; architectural thought experiment only.
+
+**Problem:** F06 records conditional witness assumptions and recognizes authorized invalidating actions, but the operational contract across an actual runtime effect, durable obligation state, dependent action readiness and director feedback is not specified sufficiently. Closing a bridge gate can invalidate a previously published route witness; if invalidation is separate from effect commit, a crash can leave an obsolete live guarantee. Blocking all legitimate effects that change conditional goals is also incorrect.
+
+**Proposed fix:** Refine F06 with explicit evidence lifetime/authority, dependency-based invalidation, atomic effect plus invalidation or durable dirty marker under F11, conservative unknown when impact cannot be determined, actual execution-time revalidation and correlated director feedback/reconciliation. Preserve historical facts and independent reservations; protect hard guarantees from unauthorized breach. No new semantic subsystem. Owner approval and detailed implementation contract pending.
+
+**Verification gate:** E2E-001-H/O — close a crossing before/during/after traversal, race generation, crash at durable boundaries, restore and query; no stale positive live witness, unsafe crossing, lost invalidation or silent release of independent obligations.
+
+**References:** [E2E-001 finding](tests/E2E_001_RIVER_CITY_COURIER.md#p11-runtime-invalidation-of-deferred-witnesses), [F06](#f06), [F10](#f10), [F11](#f11), [N02](#n02), [N05](#n05), [N06](#n06), [P08](#p08).
+
+**History:** Added as OPEN on 2026-12-10 after cross-subsystem thought experiment; no adopted repair or runtime verification claimed.
+
 ## Cross-cutting risk coverage
 
 The main plan's risk table is covered without duplicating issues: solver complexity → [F07](#f07), [F13](#f13); overrides → [F04](#f04); future feasibility → [F06](#f06); coupled builders → [F05](#f05); concurrency/continuity → [F11](#f11), [N02](#n02), [N06](#n06); save compatibility → [F12](#f12), [N05](#n05); bespoke actions → [P06](#p06); procedural humans → [P02](#p02); device budgets → [P03](#p03), [N07](#n07); remote code → [P04](#p04); telemetry → [P05](#p05); infeasible/duplicate LLM commands → [F13](#f13), [F11](#f11), [N08](#n08). Open library/API choices in the main plan are design tasks, not automatically defects; register a new issue if investigation exposes a concrete failure or risk.
@@ -693,6 +713,8 @@ The [builder architecture plan](BUILDER_ARCHITECTURE_PLAN.md#12-risk-resolution-
 
 | 2026-12-10 | Builder architecture integrated; P09–P10 added as DESIGN_ACCEPTED. OPEN 14, DESIGN_ACCEPTED 16, VERIFIED 1. No runtime implementation or tests. | [Builder architecture](BUILDER_ARCHITECTURE_PLAN.md), [P09](#p09), [P10](#p10) |
 
+| 2026-12-10 | E2E-001 cross-subsystem thought experiment added; P11 registered as OPEN. OPEN 15, DESIGN_ACCEPTED 16, VERIFIED 1. No other status transitions; no executable tests run. | [E2E-001](tests/E2E_001_RIVER_CITY_COURIER.md), [P11](#p11) |
+
 ## Related documents
 
 - [Engine implementation plan](IMPLEMENTATION_PLAN.md) — normative architecture, milestones and cross-system contracts.
@@ -702,4 +724,5 @@ The [builder architecture plan](BUILDER_ARCHITECTURE_PLAN.md#12-risk-resolution-
 - [Basic spatial layout plan](SPATIAL_LAYOUT_PLAN.md) — spatial requirements, planning, shared boundaries and chunk regression gates.
 - [Semantic stress tests](SEMANTIC_LAYER_STRESS_TESTS.md) — original F findings, counterexamples and regression specifications.
 - [Narrative director stress tests](NARRATIVE_DIRECTOR_STRESS_TESTS.md) — original N findings, narrative scenarios and adopted repair regression gates.
+- [Cross-subsystem E2E thought experiments](tests/) — numbered end-to-end specifications and integrated counterexamples.
 - [Repository engineering instructions](../AGENTS.md) — contributor requirements.
