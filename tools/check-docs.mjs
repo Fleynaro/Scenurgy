@@ -2,7 +2,7 @@ import { readdir, stat, readFile } from "node:fs/promises";
 import { dirname, resolve, relative } from "node:path";
 
 // Check maintained workspace directories, not generated dependency or evidence trees.
-const roots = ["apps", "packages", "tests", "tools"];
+const roots = ["apps", "packages", "tests", "tools", ".github"];
 const failures = [];
 async function inspect(directory) {
   const entries = await readdir(directory, { withFileTypes: true });

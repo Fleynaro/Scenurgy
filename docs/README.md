@@ -15,4 +15,6 @@ This directory owns the planned architecture, first implementation sequence, des
 | Risks and counterexamples | [Project issues](PROJECT_ISSUES.md), [semantic stress tests](SEMANTIC_LAYER_STRESS_TESTS.md), [narrative stress tests](NARRATIVE_DIRECTOR_STRESS_TESTS.md): status, proposed repairs and regression specifications. |
 | Supporting directories | [Architecture decisions](adr/README.md), [design E2E cases](tests/README.md), [visual references](images/README.md). |
 
+Implementation progress and actual test evidence: [Stage 1 implementation status](STAGE_1_IMPLEMENTATION_STATUS.md).
+
 Read the relevant contracts and issue register before changes. Update local references and related plans together. New implementation evidence must be recorded with exact fixture, seed, versions and test results; design-only documents do not prove runtime behavior.

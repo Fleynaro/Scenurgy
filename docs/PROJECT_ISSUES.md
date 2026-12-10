@@ -856,6 +856,10 @@ These refinements use existing F/N/P records where the failure already has an ow
 
 | 2026-12-10 | Clarified Stage 1 physics foundation and P13 preparation wording; registered P18 as OPEN. OPEN 21, DESIGN_ACCEPTED 17, VERIFIED 1. No runtime tests or other status changes. | [Physics plan](PHYSICS_PLAN.md) · [P18](#p18) · [Stage 1](STAGE_1_WORLD_GENERATOR_PLAN.md) |
 
+### Stage 1 implementation start (2026-12-10)
+
+The [T01 foundation commit](https://github.com/Fleynaro/Scenurgy/commit/ca017089a6be8a18e74dcc5ef5768c885f003f75) introduces workspace tooling, initial telemetry, independent fixture checks and a Babylon/Havok browser probe. The [first CI run](https://github.com/Fleynaro/Scenurgy/actions/runs/48597391586) installed dependencies and Chromium but stopped at TS2769 in the Playwright configuration; subsequent code corrects the option placement. This is preliminary implementation evidence relevant to P03, P05, P17 and P18, not a complete repair or verification of those issues. No inventory status changed. Track remaining T01 checks in [implementation status](STAGE_1_IMPLEMENTATION_STATUS.md).
+
 ## Related documents
 
 - [Physics foundation](PHYSICS_PLAN.md) — collider/body contracts, Physics V2/Havok adapter and PHY01–PHY05.

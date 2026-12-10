@@ -35,7 +35,9 @@ export async function createSceneProbe(canvas: HTMLCanvasElement, telemetry: Tel
     const key = new DirectionalLight("key", new Vector3(-1, -2, 1), scene);
     key.intensity = 3;
 
-    const ground = MeshBuilder.CreateGround("reference-ground", { width: 12, height: 12 }, scene);
+    // A finite-thickness floor avoids a degenerate zero-height box collider.
+    const ground = MeshBuilder.CreateBox("reference-ground", { width: 12, depth: 12, height: 0.2 }, scene);
+    ground.position.y = -0.1;
     const groundMaterial = new PBRMaterial("matte-ground", scene);
     groundMaterial.albedoColor = new Color3(0.22, 0.27, 0.32);
     groundMaterial.roughness = 0.85;
