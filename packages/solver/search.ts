@@ -91,20 +91,20 @@ export class FiniteSearch {
    * Evaluate a newly reached node. Each predicate runs when its last dependency
    * becomes bound; ancestors' satisfied checks need not be repeated. Unknown
    * checks carry forward but never prune an otherwise feasible branch.
-   * @param frame - Current DFS frame. @returns Whether the branch is refuted.
+   * @param frame - Current DFS frame. @returns Explicit node inspection result.
    */
-  private inspect(frame:Frame):boolean {
+  private inspect(frame:Frame):"refuted"|"checked"|"budget" {
     const newest=frame.depth===0?undefined:this.domains[frame.depth-1]?.id;
     for(const c of this.constraints) {
       if(!c.reads.every(id=>Object.hasOwn(frame.assignment,id)))continue;
       if(newest===undefined?c.reads.length!==0:!c.reads.includes(newest))continue;
-      if(this.checks>=this.limits.maxChecks){this.unresolved("CheckBudget");return false;}
+      if(this.checks>=this.limits.maxChecks)return "budget";
       this.checks++;
       const verdict=c.check(frame.assignment);
-      if(verdict.kind==="refuted"){this.proofs.add(c.id);return true;}
+      if(verdict.kind==="refuted"){this.proofs.add(c.id);return "refuted";}
       if(verdict.kind==="unknown"){frame.unknown=[...frame.unknown,c.id];}
     }
-    return false;
+    return "checked";
   }
 
   /**
@@ -127,8 +127,9 @@ export class FiniteSearch {
         if(this.nodes>=this.limits.maxNodes)return this.unresolved("NodeBudget");
         this.nodes++;
         frame.checked=true;
-        if(this.inspect(frame)){this.stack.pop();continue;}
-        if(this.terminal!==undefined)return this.terminal;
+        const inspected=this.inspect(frame);
+        if(inspected==="refuted"){this.stack.pop();continue;}
+        if(inspected==="budget")return this.unresolved("CheckBudget");
         if(frame.depth===this.domains.length){
           if(frame.unknown.length===0){
             this.terminal=Object.freeze({kind:"Witness",assignment:frame.assignment,stats:this.stats()});
