@@ -23,3 +23,5 @@ For a simple one-part mesh, prepare a part with an identity pose and assign its 
 ## Evidence and next dependencies
 
 Run `npm exec vitest run tests/unit/asset-validation.test.ts` for independent buffer counts, limits and negative controls, or `npm run test:coverage` for the whole SDK validation path. These tests use in-memory construction fixtures. Pack registration, provider parameter decoding, actual builder algorithms, visible/physical cross-object probes and provider LOD review belong to the connected Stage 1 vertical slice. Per-part transformed geometry association and artifact-byte comparisons will be checked independently when authored and procedural fixtures connect.
+
+Trusted pack exports use the [typed link helper](link.ts) to preserve their specialized decoders behind the common registry interface. [Recipe hashing](recipe.ts) includes provider-specific prepared fields, catalog and dependencies while leaving the job fence in the invocation envelope. The [runtime registry](../asset-runtime/README.md) verifies the exact result again before materializing it.

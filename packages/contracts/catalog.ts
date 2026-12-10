@@ -152,13 +152,18 @@ function freezeOperand(schema: OperandSchema, path: string): OperandSchema {
  */
 export class Catalog {
   private readonly symbols: ReadonlyMap<string, SymbolDefinition>;
+  private readonly pins: ReadonlyMap<string, PackPin>;
   /** Only registrations that can contribute an effect to an active solve. */
   private readonly rules: readonly SymbolDefinition[];
+  /** Provider declarations indexed separately from material and semantic symbols. */
+  private readonly providers:readonly SymbolDefinition[];
 
-  /** @param lock - Canonical metadata+pin digest. @param symbols - Fully validated frozen definitions. */
-  private constructor(public readonly lock: string, symbols: readonly SymbolDefinition[]) {
+  /** @param lock - Canonical metadata+pin digest. @param symbols - Fully validated frozen definitions. @param pins - Exact pack lock. */
+  private constructor(public readonly lock: string, symbols: readonly SymbolDefinition[],pins:readonly PackPin[]) {
     this.symbols = new Map(symbols.map((symbol) => [symbol.id, symbol]));
+    this.pins=new Map(pins.map(pin=>[pin.namespace,Object.freeze({...pin})]));
     this.rules = Object.freeze(symbols.filter(symbol => symbol.kind === "rule" && (symbol.effects?.length ?? 0) > 0));
+    this.providers=Object.freeze(symbols.filter(symbol=>symbol.kind==="provider"));
   }
 
   /**
@@ -280,8 +285,10 @@ export class Catalog {
       visited.add(id);
     };
     for (const symbol of symbols) if (symbol.kind === "type") visit(symbol.id, 0);
-    const orderedPins = [...pins].sort((a, b) => compare(a.namespace, b.namespace));
-    return new Catalog(await canonicalHash({ version: 1, pins: orderedPins, symbols }), symbols);
+    // Copy pin records before hashing can yield. An externally owned pin
+    // object must not be able to change the lock's later provider lookup.
+    const orderedPins = pins.map(pin=>({...pin})).sort((a, b) => compare(a.namespace, b.namespace));
+    return new Catalog(await canonicalHash({ version: 1, pins: orderedPins, symbols }), symbols,orderedPins);
   }
 
   /** @param scope - Host-selected setting. */
@@ -298,6 +305,23 @@ export class Catalog {
   public rulesForScope(scope: CatalogScope): readonly SymbolDefinition[] {
     this.validateScope(scope);
     return Object.freeze(this.rules.filter(symbol => this.eligible(symbol, scope)));
+  }
+
+  /** @param namespace - Package metadata owner. @returns Immutable exact manifest pin, if installed in this lock. */
+  public packPin(namespace:string):PackPin|undefined { return this.pins.get(namespace); }
+
+  /**
+   * @param type - Requested type or authorized alias.
+   * @param scope - Active setting.
+   * @returns Scoped discovery metadata. Loading and code availability are separate checks.
+   */
+  public providersForType(type:string,scope:CatalogScope):readonly SymbolDefinition[] {
+    const wanted=this.resolve(type,"type",scope,"/type").id;
+    return Object.freeze(this.providers.filter(provider=>this.eligible(provider,scope)&&
+      provider.outputs?.some(output=>{
+        const definition=this.symbols.get(output);
+        return definition!==undefined&&this.eligible(definition,scope)&&this.isSubtype(output,wanted);
+      })===true));
   }
 
   /**

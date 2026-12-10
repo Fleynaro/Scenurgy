@@ -23,6 +23,8 @@ export interface AssetValidationOptions {
 function prepared(recipe: PreparedAsset, records: number) {
   parseSymbol(recipe.provider, "/provider");
   checkDigest(recipe.packageDigest, "/packageDigest");
+  checkDigest(recipe.catalog, "/catalog");
+  checkDigest(recipe.dependencyFingerprint, "/dependencyFingerprint");
   checkDigest(recipe.digest, "/digest");
   integer(recipe.recipeVersion, "/recipeVersion", 1);
   return checkConstruction(recipe.construction, records);

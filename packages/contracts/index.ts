@@ -2,6 +2,7 @@
 export { ContractFault } from "./fault";
 export type { FaultCode } from "./fault";
 export { canonicalJson, canonicalHash, decodeBoundedJson, defaultInputLimits } from "./canonical";
+export { freezeData } from "./immutable";
 export { permitsPendingGroup } from "./commitment";
 export type { CommitmentGroup, CommitmentGroupDraft, CommitmentIntent, CommitmentPolicy, PartialGroupGrant } from "./commitment";
 export type { InputLimits } from "./canonical";

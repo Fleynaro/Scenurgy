@@ -322,4 +322,8 @@ The [Asset SDK](../packages/asset-sdk/README.md) defines optional plan plus prep
 
 The [base pack geometry helper](../asset-packs/base/geometry/README.md) constructs closed rounded stock in the shared SDK format, with a cheaper sharp representation using the same slot and rigid pose. Its [independent test](../tests/unit/beveled-box.test.ts) checks actual surface winding, welded seam incidence and analytic radius over 80 seeded cases, including degenerate core axes. The helper is ready for composition. It has no provider registration or visual acceptance claim.
 
+## T05 pinned provider registry
+
+The [asset registry](../packages/asset-runtime/README.md) discovers compatible catalog declarations without constructing providers, binds selected trusted factories to exact metadata pins, verifies the complete prepared recipe and validates materialized buffers. An [integration schedule](../tests/integration/asset-registry.test.ts) checks setting isolation, missing linked code, tampered provider-native recipe fields and cancellation after preparation suspends. This covers linked operations. Independently loaded executable bytes, authored assets and end-to-end World publication remain open.
+
 The Windows foundation command passed with 132 Vitest cases, eight Playwright cases and both oracle controls.

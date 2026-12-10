@@ -25,6 +25,8 @@ function fixture(): {
   const prepared: PreparedAsset = {
     provider: symbol("provider"),
     packageDigest: "a".repeat(64),
+    catalog: "d".repeat(64),
+    dependencyFingerprint: "e".repeat(64),
     recipeVersion: 1,
     digest: "b".repeat(64),
     construction: {

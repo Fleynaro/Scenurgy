@@ -65,6 +65,8 @@ export interface ProviderControl {
 export interface PreparedAsset {
   /** Versioned provider operation owning construction and materialization. */ readonly provider: QualifiedSymbol;
   /** Exact immutable provider artifact digest. */ readonly packageDigest: string;
+  /** Catalog owning the recipe's semantic and material bindings. */ readonly catalog: string;
+  /** Complete prepare-input dependency fingerprint. */ readonly dependencyFingerprint: string;
   /** Positive provider recipe version. */ readonly recipeVersion: number;
   /** Content-addressed digest of the prepared immutable recipe. */ readonly digest: string;
   /** Versioned semantic and construction capability payload shared with the engine. */ readonly construction: AssetConstruction;

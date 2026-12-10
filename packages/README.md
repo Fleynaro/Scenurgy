@@ -13,3 +13,5 @@ Packages expose explicit workspace exports. [Telemetry](telemetry/README.md) own
 [Generation coordination](generation/README.md) owns the attempt-local specialist dependency projection and deterministic component plan.
 
 [Asset SDK](asset-sdk/README.md) owns provider request and recipe contracts, construction references and validation of actual geometry buffers. Concrete providers are separate workspaces.
+
+[Asset runtime](asset-runtime/README.md) links exact catalog metadata to authorized provider operations and validates their prepared recipes and CPU outputs.

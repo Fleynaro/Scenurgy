@@ -68,6 +68,8 @@ it("emits a closed rounded solid with exact cost and contact extents", () => {
   const prepared: PreparedAsset = {
     provider: parseSymbol("fixture:stock", ""),
     packageDigest: digest,
+    catalog: digest,
+    dependencyFingerprint: digest,
     recipeVersion: 1,
     digest,
     construction: {

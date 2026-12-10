@@ -13,6 +13,7 @@ export default defineConfig({
         "packages/solver/*.ts",
         "packages/generation/*.ts",
         "packages/asset-sdk/*.ts",
+        "packages/asset-runtime/*.ts",
         "asset-packs/base/geometry/*.ts",
       ],
       reporter: ["text", "json-summary", "html"],
