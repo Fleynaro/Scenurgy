@@ -21,3 +21,5 @@
 [World view tests](world-view.test.ts) exercise persistent index rotations and range reads, old snapshot isolation, subject tombstones and duplicate genesis rejection.
 
 [Finite search tests](finite-search.test.ts) compare the initial solver with independent exhaustive enumeration and check proof/unknown/budget distinctions and slice parity.
+
+[T04 intervals](interval.test.ts), [objectives](objective.test.ts) and [local rule grounding](rules.test.ts) test conservative arithmetic and independent finite witnesses, weighted priority scoring and incomplete evidence, independent rule supports and branch rebuilding. The finite-search tests additionally cover dynamic narrowing and cumulative propagation limits.
