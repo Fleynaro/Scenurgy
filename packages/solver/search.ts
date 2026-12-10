@@ -7,7 +7,10 @@ import { compareObjectives,scorePreferences } from "./objective";
 import type { ObjectiveScore,PreferenceMeasurement } from "./objective";
 
 /** Only sound refutations exclude a branch. Unsupported or budgeted checks remain unresolved. */
-export type Check = {readonly kind:"satisfied"}|{readonly kind:"refuted";readonly reason:string}|{readonly kind:"unknown";readonly reason:string};
+export type Check =
+  | {readonly kind:"satisfied"}
+  | {readonly kind:"refuted";readonly reason:string;readonly source?:string}
+  | {readonly kind:"unknown";readonly reason:string};
 
 /** Trusted registered evaluator: dependencies declare the complete read set. */
 export interface FiniteConstraint {
@@ -52,7 +55,8 @@ interface Frame {
   readonly newest?:string;
   next:number;
   checked:boolean;
-  unknown:readonly string[];
+  /** Unknown checks inherited from ancestors; discarded if this branch is refuted. */
+  unknown:readonly {readonly id:string;readonly reason:string}[];
   choice?:FiniteDomain;
 }
 
@@ -72,6 +76,8 @@ export class FiniteSearch {
   private readonly limits:SearchLimits;
   private readonly stack:Frame[]=[];
   private readonly reasons=new Set<string>();
+  /** Bound the retained diagnostic causes even when trusted checks vary by branch. */
+  private readonly unknownCauses=new Set<string>();
   private readonly proofs=new Set<string>();
   private readonly propagation:SearchPropagation|undefined;
   private best:{readonly assignment:Assignment;readonly score:ObjectiveScore}|undefined;
@@ -88,7 +94,8 @@ export class FiniteSearch {
    * @param objective - Optional trusted complete-assignment preference measurement.
    */
   public constructor(domains:readonly FiniteDomain[],constraints:readonly FiniteConstraint[],
-    limits:SearchLimits={maxNodes:100000,maxChecks:500000,maxVariables:128,maxValues:100000,maxConstraints:1000},propagation?:SearchPropagation,private readonly objective?:SearchObjective) {
+    limits:SearchLimits={maxNodes:100000,maxChecks:500000,maxVariables:128,maxValues:100000,maxConstraints:1000},
+    propagation?:SearchPropagation,private readonly objective?:SearchObjective) {
     for(const value of Object.values(limits))if(!Number.isSafeInteger(value)||value<1)throw new RangeError("Invalid finite search budget");
     if(domains.length>limits.maxVariables||constraints.length>limits.maxConstraints||domains.reduce((n,d)=>n+d.values.length,0)>limits.maxValues)throw new RangeError("Finite search input budget exceeded");
     this.limits=Object.freeze({...limits});
@@ -129,7 +136,7 @@ export class FiniteSearch {
     const best=this.best;
     if(best===undefined)throw new Error("Missing ranked witness");
     const ranking:SearchRanking=Object.freeze({kind:this.reasons.size===0?"Exhaustive":"BestFound",
-      score:best.score,reasons:Object.freeze([...this.reasons].sort())});
+      score:best.score,reasons:this.diagnosticReasons()});
     this.terminal=Object.freeze({kind:"Witness",assignment:best.assignment,stats:this.stats(),ranking});
     return this.terminal;
   }
@@ -154,8 +161,13 @@ export class FiniteSearch {
   private unresolved(reason:string):SearchResult {
     this.reasons.add(reason);
     if(this.best!==undefined)return this.rankedWitness();
-    this.terminal=Object.freeze({kind:"Unresolved",reasons:Object.freeze([...this.reasons].sort()),stats:this.stats()});
+    this.terminal=Object.freeze({kind:"Unresolved",reasons:this.diagnosticReasons(),stats:this.stats()});
     return this.terminal;
+  }
+
+  /** @returns Stable public reasons with bounded details from surviving unknown branches. */
+  private diagnosticReasons():readonly string[] {
+    return Object.freeze([...this.reasons,...this.unknownCauses].sort());
   }
 
   /** @returns Terminal contradiction with the admitted support IDs collected during search. */
@@ -178,8 +190,8 @@ export class FiniteSearch {
       if(this.checks>=this.limits.maxChecks)return "budget";
       this.checks++;
       const verdict=c.check(frame.assignment);
-      if(verdict.kind==="refuted"){this.proofs.add(c.id);return "refuted";}
-      if(verdict.kind==="unknown"){frame.unknown=[...frame.unknown,c.id];}
+      if(verdict.kind==="refuted"){this.proofs.add(verdict.source??c.id);return "refuted";}
+      if(verdict.kind==="unknown"){frame.unknown=[...frame.unknown,{id:c.id,reason:verdict.reason}];}
     }
     return "checked";
   }
@@ -250,7 +262,12 @@ export class FiniteSearch {
             this.terminal=Object.freeze({kind:"Witness",assignment:frame.assignment,stats:this.stats()});
             return this.terminal;
           }
-          for(const id of frame.unknown)this.reasons.add("UnknownCheck:"+id);
+          for(const {id,reason} of frame.unknown){
+            this.reasons.add("UnknownCheck:"+id);
+            // Keep detailed causes for diagnosis without retaining one entry
+            // per attempted branch or copying arbitrarily large messages.
+            if(this.unknownCauses.size<32&&reason.length<=96)this.unknownCauses.add("CheckReason:"+reason);
+          }
           this.stack.pop();continue;
         }
         // Choose the smallest current domain, not its original cardinality.

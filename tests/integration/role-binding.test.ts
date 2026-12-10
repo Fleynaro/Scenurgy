@@ -146,9 +146,39 @@ it("evaluates grounded local hard rules over committed membership and keeps open
     ...port,environment:(roles,candidates)=>({...port.environment(roles,candidates),members:()=>({members:[b],complete:false})}),
   }).step(100);
   if(open.kind!=="Unresolved")throw new Error("An open membership cannot prove a hard rule closure");
+  expect(open.reasons).toContain("CheckReason:ConditionalRule");
   expect(new LogicalSession(ir,head,view,catalog,scopes,{...port,operations:new Map([["base:eq",()=>known(false)]])}).step(100))
-    .toMatchObject({kind:"Refuted",constraints:["internal.ruleLocal"]});
+    .toMatchObject({kind:"Refuted",constraints:["local:member/same"]});
 
+  // Two role alternatives query the same committed member. The first fails the
+  // derived equality and consumes one visit, match and effect. A one-unit cap
+  // in any of those dimensions must survive backtracking and scheduler yields.
+  const unpinned=await admit([entities[0],{id:"target",type:"base:House",reuse:"existing-only"}],[],rules);
+  const alternatives:RoleScope[]=scopes.map(scope=>scope.role==="target"?{...scope,existing:[a,b]}:scope);
+  for(const resource of ["maxRules","maxMatches","maxEffects"] as const){
+    const ruleLimits={maxRules:2,maxMatches:2,maxEffects:2,[resource]:1};
+    const session=new LogicalSession(unpinned,head,view,catalog,alternatives,port,undefined,undefined,{ruleLimits});
+    for(let slice=0;slice<30;slice++){
+      const result=session.step(1);
+      if(result.kind==="Running")continue;
+      if(result.kind!=="Unresolved")throw new Error("A budgeted rebuild cannot prove a complete result");
+      expect(result.reasons).toContain("CheckReason:RuleBudget");
+      // A resumed terminal read must not create another opportunity to ground.
+      expect(session.step(100)).toEqual(result);
+      break;
+    }
+    expect(session.step(1)).toMatchObject({kind:"Unresolved"});
+  }
+  const fresh=new LogicalSession(unpinned,head,view,catalog,alternatives,port,undefined,undefined,{
+    ruleLimits:{maxRules:2,maxMatches:2,maxEffects:2},
+    // The test adapter fails at both span start and closure. Neither failure
+    // may change the witness or swallow the adapter's solver work.
+    instrumentation:{start:phase=>{
+      if(phase==="solver.logical.prepare")throw new Error("diagnostic start");
+      return {finish:()=>{throw new Error("diagnostic finish");}};
+    }},
+  });
+  expect(fresh.step(100)).toMatchObject({kind:"Witness",assignment:{owner:a,target:b}});
   expect(journal.head()).toBe(head);
   expect(journal.batches(undefined,10)).toHaveLength(1);
 });

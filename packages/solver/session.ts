@@ -4,7 +4,8 @@ import { ExpressionEvaluator } from "./evaluate";
 import type { EvaluationEnvironment, OperationEvaluator, EvidenceValue } from "./evaluate";
 import { enumerateRoles } from "./roles";
 import type { RoleScope, RoleCandidates } from "./roles";
-import { expandLocalRules } from "./rules";
+import { LocalRuleGrounder } from "./rules";
+import type { RuleExpansionLimits } from "./rules";
 import { FiniteSearch } from "./search";
 import type { Check, FiniteConstraint, SearchLimits, SearchResult } from "./search";
 import type { Assignment } from "./domain";
@@ -27,6 +28,8 @@ export interface LogicalReadPort {
 export interface LogicalSessionOptions {
   /** Cumulative binary propagation visits across all branches and slices. */
   readonly maxPropagationVisits?: number;
+  /** Cumulative rule, match and support work across the effective rules of this attempt. */
+  readonly ruleLimits?: RuleExpansionLimits;
   /** Optional OpenTelemetry adapter, independent of the logical result. */
   readonly instrumentation?: LogicalInstrumentation;
 }
@@ -55,6 +58,8 @@ export class LogicalSession {
   private readonly sourceIds: ReadonlyMap<string, string>;
   /** Each invocation closes its own span before yielding the solver slot. */
   private readonly instrumentation: LogicalInstrumentation | undefined;
+  /** Bound rule work across fresh branch rebuilds. */
+  private readonly ruleGrounder: LocalRuleGrounder;
 
   /**
    * @param ir - Immutable admitted command. @param head - Captured exact head.
@@ -94,6 +99,7 @@ export class LogicalSession {
           return relation === undefined ? [] : [relation];
         });
         const evaluator = new ExpressionEvaluator(operations, maxExpressionWork);
+        const ruleGrounder = new LocalRuleGrounder(options.ruleLimits);
         const all = ir.entities.map((r) => r.id);
         const environment = (assignment: Assignment): EvaluationEnvironment => {
           const roles: Record<string, string> = Object.fromEntries(
@@ -151,7 +157,7 @@ export class LogicalSession {
             reads: all,
             check: (assignment) => {
               const env = environment(assignment);
-              const expansion = expandLocalRules(ir.rules, env, evaluator);
+              const expansion = ruleGrounder.expand(ir.rules, env, evaluator);
               if (expansion.kind !== "Expanded") return { kind: "unknown", reason: expansion.reason };
               let undecided = expansion.pending.length !== 0;
               for (const support of expansion.supports) {
@@ -163,7 +169,11 @@ export class LogicalSession {
                     new Map(Object.entries(support.bindings)),
                   ),
                 );
-                if (verdict.kind === "refuted") return verdict;
+                if (verdict.kind === "refuted") {
+                  // An effect ID is scoped to its rule. Preserve both so a
+                  // refutation can be traced to its authored source.
+                  return { ...verdict, source: support.rule + "/" + support.effect };
+                }
                 if (verdict.kind === "unknown") undecided = true;
               }
               return undecided
@@ -204,6 +214,7 @@ export class LogicalSession {
         return {
           search,
           sourceIds,
+          ruleGrounder,
           roleCount: candidates.domains.length,
           candidateCount: candidates.records.size,
           relationCount: relations.length,
@@ -220,6 +231,7 @@ export class LogicalSession {
     );
     this.search = prepared.search;
     this.sourceIds = prepared.sourceIds;
+    this.ruleGrounder = prepared.ruleGrounder;
   }
 
   /**
@@ -246,12 +258,16 @@ export class LogicalSession {
         return result;
       },
       (result) => {
+        const ruleWork = this.ruleGrounder.stats();
         return {
           reason: result.kind,
           attributes: {
             "scenurgy.solver.nodes": result.stats.nodes,
             "scenurgy.solver.checks": result.stats.checks,
             "scenurgy.solver.propagation_visits": result.stats.propagationVisits,
+            "scenurgy.solver.rule_visits": ruleWork.rules,
+            "scenurgy.solver.rule_matches": ruleWork.matches,
+            "scenurgy.solver.rule_effects": ruleWork.effects,
           },
         };
       },
