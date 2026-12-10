@@ -1,0 +1,107 @@
+import type { Catalog,GenerationIR } from "@scenurgy/contracts";
+import type { WorldHead,WorldView } from "@scenurgy/world";
+import { ExpressionEvaluator } from "./evaluate";
+import type { EvaluationEnvironment,OperationEvaluator,EvidenceValue } from "./evaluate";
+import { enumerateRoles } from "./roles";
+import type { RoleScope,RoleCandidates } from "./roles";
+import { expandLocalRules } from "./rules";
+import { FiniteSearch } from "./search";
+import type { Check,FiniteConstraint,SearchLimits,SearchResult } from "./search";
+import type { Assignment } from "./domain";
+
+/** Host-owned logical read adapter. It must honor the captured view and grant. */
+export interface LogicalReadPort {
+  /** @param roles - Bound role identities. @param candidates - Scoped candidate records. @returns Fixed branch read environment. */
+  environment(roles:Readonly<Record<string,string>>,candidates:RoleCandidates):EvaluationEnvironment;
+  readonly operations:ReadonlyMap<string,OperationEvaluator>;
+}
+
+/** @param value - Typed predicate result. @returns Sound finite check. */
+function check(value:EvidenceValue):Check {
+  if(value.kind!=="known"||typeof value.value!=="boolean")return {kind:"unknown",reason:"PredicateEvidenceMissing"};
+  return value.value?{kind:"satisfied"}:{kind:"refuted",reason:"PredicateFalse"};
+}
+
+/**
+ * A first end-to-end logical feasibility session consuming actual admitted IR.
+ * No World mutation, spatial evidence or provider realization occurs here.
+ * All evaluations share a cumulative expression budget across backtracking.
+ * The read port is trusted and must provide stable branch-local evidence;
+ * it must not read a live mutable renderer. Default/soft policy and catalog
+ * overrides are explicitly pending, not silently promoted to hard facts.
+ */
+export class LogicalSession {
+  private readonly search:FiniteSearch;
+  private readonly policyPending:boolean;
+
+  /**
+   * @param ir - Immutable admitted command. @param head - Captured exact head.
+   * @param view - Matching read view. @param catalog - Pinned catalog.
+   * @param scopes - Trusted candidate grants. @param port - Scoped read/evaluation port.
+   * @param limits - Cumulative finite search limits.
+   * @param maxExpressionWork - Cumulative AST work cap.
+   */
+  public constructor(ir:GenerationIR,head:WorldHead,view:WorldView,catalog:Catalog,scopes:readonly RoleScope[],
+    port:LogicalReadPort,limits?:SearchLimits,maxExpressionWork=100000){
+    const candidates=enumerateRoles(ir,head,view,catalog,scopes);
+    const evaluator=new ExpressionEvaluator(port.operations,maxExpressionWork);
+    this.policyPending=ir.overrides.length!==0||ir.constraints.some(c=>c.strength!=="hard")||
+      ir.rules.some(r=>r.derive.some(c=>c.strength!=="hard"));
+    const all=ir.entities.map(r=>r.id);
+    const environment=(assignment:Assignment):EvaluationEnvironment=>{
+      const roles:Record<string,string>=Object.fromEntries(Object.entries(assignment).map(([key,value])=>{
+        if(typeof value!=="string")throw new Error("Non-identity role choice");
+        return [key,value];
+      }));
+      return port.environment(Object.freeze(roles),candidates);
+    };
+    const constraints:FiniteConstraint[]=ir.constraints.filter(c=>c.strength==="hard").map((c,index)=>{
+      // A property/membership adapter may depend on other proposed entities.
+      // Until the adapter declares a verified full read set, conservatively
+      // defer every predicate to the complete role assignment.
+      return {id:"hard."+String(index),reads:all,check:assignment=>check(evaluator.evaluate(c.expression,environment(assignment)))};
+    });
+    // Named genesis cannot produce two different IDs for the same subject.
+    // Existing aliases may intentionally refer to the same durable identity.
+    constraints.push({id:"internal.roleIdentity",reads:all,check:assignment=>{
+      const subjects=new Map<string,string>();
+      for(const value of Object.values(assignment)){
+        if(typeof value!=="string")return {kind:"refuted",reason:"InvalidIdentity"};
+        const candidate=candidates.records.get(value);
+        if(candidate===undefined)return {kind:"refuted",reason:"MissingCandidate"};
+        if(candidate.subject===undefined)continue;
+        const key=candidate.subject.continuity+"\0"+candidate.subject.subject;
+        const previous=subjects.get(key);
+        if(previous!==undefined&&previous!==value)return {kind:"refuted",reason:"SubjectIdentityConflict"};
+        subjects.set(key,value);
+      }
+      return {kind:"satisfied"};
+    }});
+    if(ir.rules.length!==0)constraints.push({id:"internal.ruleLocal",reads:all,check:assignment=>{
+      const env=environment(assignment);
+      const expansion=expandLocalRules(ir.rules,env,evaluator);
+      if(expansion.kind!=="Expanded")return {kind:"unknown",reason:"RuleBudget"};
+      let undecided=expansion.pending.length!==0;
+      for(const support of expansion.supports){
+        if(support.constraint.strength!=="hard")continue;
+        const verdict=check(evaluator.evaluateBound(support.constraint.expression,env,new Map(Object.entries(support.bindings))));
+        if(verdict.kind==="refuted")return verdict;
+        if(verdict.kind==="unknown")undecided=true;
+      }
+      return undecided?{kind:"unknown",reason:"ConditionalRule"}:{kind:"satisfied"};
+    }});
+    this.search=new FiniteSearch(candidates.domains,constraints,limits);
+  }
+
+  /**
+   * Advance logical search. A hard refutation is still sound if a soft/default
+   * policy is unsupported, except catalog overrides can change mandatory
+   * effects; therefore never claim a complete result when policy is pending.
+   * @param transitions - Bounded DFS transitions. @returns Logical result only.
+   */
+  public step(transitions=128):SearchResult {
+    const result=this.search.step(transitions);
+    if(this.policyPending&&result.kind!=="Running")return {kind:"Unresolved",reasons:["PolicyIntegrationPending"],stats:result.stats};
+    return result;
+  }
+}

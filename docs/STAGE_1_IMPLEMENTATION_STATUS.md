@@ -201,3 +201,5 @@ Added bounded local-rule grounding against the common typed evaluator. Stable ru
 ## T04 World role enumeration
 
 Added real admitted-role enumeration over immutable World views and exact catalog/head, bounded explicit host candidate scopes, subtype/design/subject/reuse compatibility and fresh identity reservations. Unknown candidate state keeps the domain incomplete; no automatic provider/spatial discovery or commit permission is implied. CI pending.
+
+Connected normalized hard IR, World role domains, typed evaluator and local hard-rule grounding in a bounded logical feasibility session, with cross-role subject consistency and a shared AST budget. Read ports are host-owned; missing operation/conditional evidence stays unknown. Soft/default/override integration is explicitly unresolved, not ignored. No provider, spatial verifier or publication is invoked. CI pending.

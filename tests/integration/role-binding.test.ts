@@ -3,8 +3,8 @@ import { Catalog,GenerationGateway,parseDurableId,parseWorldSeed } from "@scenur
 import type { GenerationIR } from "@scenurgy/contracts";
 import { WorldView } from "@scenurgy/world";
 import type { WorldHead } from "@scenurgy/world";
-import { enumerateRoles,FiniteSearch } from "@scenurgy/solver";
-import type { RoleScope } from "@scenurgy/solver";
+import { enumerateRoles,FiniteSearch,LogicalSession,equality,known,unknown } from "@scenurgy/solver";
+import type { RoleScope,LogicalReadPort } from "@scenurgy/solver";
 
 const id=(s:string)=>parseDurableId(s,"");
 
@@ -17,6 +17,7 @@ async function fixture(){
     {id:"base:Villa",kind:"type",label:"Villa",parents:["base:House"]},
     {id:"base:design",kind:"design",label:"Design",design:{type:"base:Villa",edition:"v1"}},
     {id:"base:subject",kind:"subject",label:"Subject",subject:{design:"base:design"}},
+    {id:"base:eq",kind:"operation",label:"Equal",signature:{args:[{kind:"entity"},{kind:"entity"}],result:{kind:"boolean"}}},
   ]}]);
   const head:WorldHead={world:id("world:one"),timeline:id("timeline:one"),catalog:catalog.lock,seed:parseWorldSeed(1),revision:0,nextSequence:1,writerEpoch:1};
   const context={setting:"base:setting",continuity:id("story:one")};
@@ -24,8 +25,8 @@ async function fixture(){
   const gateway=new GenerationGateway(catalog,{world:head.world,timeline:head.timeline,catalogId:head.catalog,seed:head.seed,context,scope,allowPartial:false});
   const request={schemaVersion:1,op:"World.Generate",world:head.world,timeline:head.timeline,catalog:head.catalog,commandId:"cmd:one",expectedRevision:0,
     context,scope:{...scope,unit:"m"},commit:{extent:"declaredRoles",evidence:"staticGeometry",allowPartial:false},constraints:[]};
-  const admit=async (entities:readonly unknown[]):Promise<GenerationIR>=>{
-    const result=await gateway.admit({...request,entities});
+  const admit=async (entities:readonly unknown[],constraints:readonly unknown[]=[]):Promise<GenerationIR>=>{
+    const result=await gateway.admit({...request,entities,constraints});
     if(result.kind!=="Admitted")throw new Error("Expected admission");
     return result.ir;
   };
@@ -65,4 +66,29 @@ it("does not replace a named individual, invent a missing pinned identity or reu
   const freshOnly=await admit([{id:"ship",type:"base:House",reuse:"new"}]);
   expect(enumerateRoles(freshOnly,head,view,catalog,[scope]).domains[0]?.values).toEqual(["house:new"]);
   expect(()=>enumerateRoles(freshOnly,head,view,catalog,[{...scope,fresh:[{id:a,types:["base:Villa"]}]}])).toThrow("Fresh ID is already reserved");
+});
+
+
+it("solves actual admitted hard expressions across non-greedy World role bindings",async()=>{
+  const {catalog,head,view,admit,a,b}=await fixture();
+  const ir=await admit([
+    {id:"house",type:"base:House",reuse:"existing-only"},
+    {id:"target",type:"base:House",reuse:"existing-only",worldRef:b},
+  ],[{id:"same",op:"base:eq",args:[{ref:"house"},{ref:"target"}]}]);
+  const scopes:RoleScope[]=[
+    {role:"house",existing:[a,b],existingComplete:true,fresh:[],freshComplete:true},
+    {role:"target",existing:[b],existingComplete:true,fresh:[],freshComplete:true},
+  ];
+  const port:LogicalReadPort={operations:new Map([["base:eq",equality]]),environment:roles=>({
+    roles,shapes:ir.shapes,read:()=>unknown("UnimplementedProperty"),members:()=>({members:[],complete:false}),
+  })};
+  const session=new LogicalSession(ir,head,view,catalog,scopes,port);
+  expect(session.step(100)).toMatchObject({kind:"Witness",assignment:{house:b,target:b}});
+  expect(new LogicalSession(ir,head,view,catalog,[{role:"house",existing:[a],existingComplete:true,fresh:[],freshComplete:true},{role:"target",existing:[b],existingComplete:true,fresh:[],freshComplete:true}],port).step(100)).toMatchObject({kind:"Refuted"});
+  expect(new LogicalSession(ir,head,view,catalog,scopes,{...port,operations:new Map([["base:eq",()=>known(false)]])}).step(100)).toMatchObject({kind:"Refuted"});
+  expect(new LogicalSession(ir,head,view,catalog,scopes,{...port,operations:new Map()}).step(100)).toMatchObject({kind:"Unresolved"});
+  const soft=await admit([{id:"house",type:"base:House",reuse:"existing-only"},{id:"target",type:"base:House",reuse:"existing-only",worldRef:b}],
+    [{id:"same",op:"base:eq",args:[{ref:"house"},{ref:"target"}],strength:"soft",tier:0,weight:1}]);
+  expect(new LogicalSession(soft,head,view,catalog,scopes,port).step(100)).toMatchObject({kind:"Unresolved",reasons:["PolicyIntegrationPending"]});
+  expect(view.entity(a)?.status).toBe("live");
 });
