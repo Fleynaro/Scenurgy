@@ -1,3 +1,4 @@
+import type { GenerationDraft } from "./authoring";
 import { canonicalHash, canonicalJson } from "./canonical";
 import type { Catalog, CatalogScope, DiscoveryPage, SymbolKind } from "./catalog";
 import { array, bool, choice, finite, record, reject, text } from "./decode";
@@ -228,6 +229,13 @@ export class GenerationGateway {
     const ir = this.normalize(raw);
     return { kind: "Admitted", ir, hash: await canonicalHash(ir) };
   }
+
+  /**
+   * Trusted TypeScript entry uses the exact same admission path as JSON.
+   * @param draft - Typed authoring data; still subject to all runtime validation.
+   * @returns Normalized command admission or classified rejection.
+   */
+  public async admitDraft(draft: GenerationDraft): Promise<Admission> { return this.admit(draft); }
 
   /** @param input - Discovery wire request. @returns Scoped metadata page. */
   private async discover(input: unknown): Promise<Admission> {

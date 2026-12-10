@@ -16,3 +16,5 @@ export type { OperandKind, OperandDomain, OperandSchema, DomainVariable, Operati
 export { GenerationGateway } from "./gateway";
 export type { GenerationAuthority, GenerationIR, Admission, Role, Constraint, Term } from "./gateway";
 export type { RequestShape, Vec2, Vec3 } from "./shape";
+export { author } from "./authoring";
+export type { OperandDraft, RoleDraft, ConstraintDraft, GenerationDraft } from "./authoring";

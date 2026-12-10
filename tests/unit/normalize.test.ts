@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { Catalog, canonicalJson, GenerationGateway, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
-import type { CatalogPack, GenerationAuthority, OperandKind, SymbolDefinition } from "@scenurgy/contracts";
+import { author, Catalog, canonicalJson, GenerationGateway, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
+import type { CatalogPack, GenerationAuthority, GenerationDraft, OperandKind, SymbolDefinition } from "@scenurgy/contracts";
 
 const type = (id: string): SymbolDefinition => ({ id, kind: "type", label: id });
 const op = (id: string, args: readonly OperandKind[], result: OperandKind = "boolean"): SymbolDefinition => ({
@@ -37,9 +37,9 @@ const authority: GenerationAuthority = {
   seed: parseWorldSeed(41017), scope: { frame: id("fixture:surface"), min: [-128, -48, -96], max: [128, 80, 96] },
   allowPartial: false,
 };
-const role = (ref: string, path?: readonly string[]) => ({ ref, ...(path === undefined ? {} : { path }) });
-const shape = (name: string) => ({ shape: name });
-const constraint = (id: string, op: string, ...args: readonly unknown[]) => ({ id, op, args });
+const role = author.ref;
+const shape = author.shape;
+const constraint = author.require;
 
 /** The documented c1–c12 river-town request, not a provider-specific runtime shortcut. */
 const fixture = {
@@ -63,7 +63,7 @@ const fixture = {
     constraint("c3", "spatial:matches", role("river", ["land:centerline"]), shape("riverGuide"), { metric: "orderedPolyline", tolerance: 0, unit: "m" }),
     constraint("c4", "spatial:inside", role("town", ["urban:footprint"]), shape("townSite")),
     constraint("c5", "base:locatedIn", role("hall"), role("town")),
-    constraint("c6", "core:eq", { op: "core:count", args: [{ membersOf: "town", via: "base:contains", type: "urban:House" }] }, 12),
+    constraint("c6", "core:eq", author.call("core:count", { membersOf: "town", via: "base:contains", type: "urban:House" }), 12),
     constraint("c7", "core:eq", role("hall", ["urban:floorCount"]), 2),
     constraint("c8", "spatial:inside", role("lodge", ["urban:footprint"]), shape("lodgeSite")),
     constraint("c9", "core:distinct", role("hall"), role("lodge")),
@@ -71,7 +71,7 @@ const fixture = {
     constraint("c11", "spatial:crosses", role("bridge"), role("river")),
     constraint("c12", "spatial:connectedPathVia", role("hall", ["base:entrance"]), role("bridge"), role("lodge", ["base:entrance"]), { profile: "base:walker" }),
   ],
-};
+} satisfies GenerationDraft;
 
 /** @returns Gateway with independent fixture metadata, no provider code. */
 async function gateway(): Promise<GenerationGateway> {
@@ -82,7 +82,7 @@ async function gateway(): Promise<GenerationGateway> {
 it("admits all twelve fixture constraints via one JSON and TS boundary", async () => {
   const g = await gateway();
   const a = await g.admit(JSON.stringify(fixture));
-  const b = await g.admit({ ...fixture, seed: "41017", entities: [...fixture.entities].reverse(), constraints: [...fixture.constraints].reverse() });
+  const b = await g.admitDraft({ ...fixture, seed: "41017", entities: [...fixture.entities].reverse(), constraints: [...fixture.constraints].reverse() });
   expect(a).toEqual(b);
   expect(a.kind).toBe("Admitted");
   if (a.kind !== "Admitted") throw new Error("Expected admitted command");
@@ -133,7 +133,7 @@ it("uses the same gateway for discovery without exposing inactive scope", async 
 
 it("unifies polymorphic registered domains without hardcoding the equality operation", async () => {
   const g = await gateway();
-  const requirements = (value: unknown) => ({ ...fixture, constraints: [constraint("width", "core:eq", role("hall", ["urban:width"]), value)] });
+  const requirements = (value: number | { readonly value: number; readonly unit: string }) => ({ ...fixture, constraints: [constraint("width", "core:eq", role("hall", ["urban:width"]), value)] });
   expect(await g.admit(requirements({ value: 100, unit: "cm" }))).toEqual(await g.admit(requirements({ value: 1, unit: "m" })));
   await expect(g.admit(requirements({ value: 1, unit: "kg" }))).rejects.toMatchObject({ path: "/constraints/0/args/1" });
   await expect(g.admit(requirements(1))).rejects.toMatchObject({ path: "/constraints/0/args/1" });
