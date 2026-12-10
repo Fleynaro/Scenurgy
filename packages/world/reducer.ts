@@ -91,7 +91,9 @@ export class WorldView {
         if(entities.get(event.evidence.scope.owner)?.status!=="live")throw new WorldFault("InvalidProposal","Closure requires live scope owner");
         const evidence=Object.freeze({...event.evidence,scope:Object.freeze({...event.evidence.scope})});
         closed=closed.set(scopeKey(evidence.scope),evidence);
-      } else {
+      } else if(event.kind!=="Catalog.Update") {
+        // Catalog maintenance belongs to the journal head. This projection
+        // only derives entity, relationship and logical scope state.
         const edge=event.edge;
         const out=edge.from+"\0"+edge.relation+"\0"+edge.to;
         const inc=edge.to+"\0"+edge.relation+"\0"+edge.from;

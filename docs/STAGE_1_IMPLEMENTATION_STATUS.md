@@ -286,4 +286,8 @@ The Windows foundation command passed with 132 Vitest cases, eight Playwright ca
 
 Both safe-point snapshots at the same World revision now fork into distinct continuations with exact read-only parent prefixes and fresh writer fencing. The [transaction fixture](../tests/integration/transactions.test.ts) checks the inherited receipt at only the later cursor, rejects reuse of parent command IDs, rejects a late parent attempt and recovers a child tail against its matching parent. Substituting the other parent fails despite the matching domain revision. IndexedDB checkpoint durability and historical catalog changes remain open.
 
+## Pre-T05 lost reply across a catalog change
+
+The [public protocol and writer fixture](../tests/integration/query.test.ts) commits a command under a catalog that accepts an alias, records an authorized lock transition that removes the alias, and recovers the original result from an unchanged JSON redelivery using the retained catalog. It rejects a changed payload, a new old-lock command, an old prepared proposal and redelivery with missing metadata or revoked authority. Paired replay restores the new lock and both historical outcomes, including late cancellation under the admission lock. The [OTLP fixture](../tests/integration/otlp.test.ts) verifies the classified writer outcome without exporting digests. This verifies the in-memory regression. Browser persistence and automatic retention of historical pack artifacts remain open.
+
 The Windows foundation command passed with 132 Vitest cases, eight Playwright cases and both oracle controls.

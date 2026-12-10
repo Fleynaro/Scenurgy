@@ -9,7 +9,7 @@ async function fixture() {
   const pin={namespace:"base",version:"1.0.0",digest:"a".repeat(64)};
   const catalog=await Catalog.open([pin],[{...pin,symbols:[
     {id:"base:setting",kind:"setting",label:"Setting"},
-    {id:"base:House",kind:"type",label:"House"},
+    {id:"base:House",kind:"type",label:"House",aliases:["shelter"]},
     {id:"base:contains",kind:"operation",label:"Contains",aliases:["contains"],signature:{args:[{kind:"entity"},{kind:"entity"}],result:{kind:"boolean"},relation:{traversal:"direct"}}},
     {id:"base:design",kind:"design",label:"Design",design:{type:"base:House",edition:"v1"}},
     {id:"base:subject",kind:"subject",label:"Subject",subject:{design:"base:design"}},
@@ -27,6 +27,106 @@ async function fixture() {
   if(begin.kind!=="Attempt")throw new Error("Expected attempt");
   return {catalog,journal,grant,request,scope,owner,a,b,attempt:begin.attempt};
 }
+
+it("recovers a lost reply under the original catalog without admitting new work under that lock",async()=>{
+  const {catalog,journal,grant,a}=await fixture();
+  const genesis=journal.head();
+  const pin={namespace:"base",version:"2.0.0",digest:"b".repeat(64)};
+  const next=await Catalog.open([pin],[{...pin,symbols:[
+    {id:"base:setting",kind:"setting",label:"Setting"},
+    // Retire an alias while retaining the base type. Normalizing the old raw
+    // request with current metadata would invalidate an already saved reply.
+    {id:"base:House",kind:"type",label:"House"},
+  ]}]);
+  const authority:ProtocolAuthority={read:grant,canGenerate:true,generation:{
+    world:genesis.world,timeline:genesis.timeline,catalogId:catalog.lock,seed:genesis.seed,
+    context:{setting:grant.setting,continuity:grant.continuity},
+    scope:{frame:id("frame:one"),min:[-1,-1,-1],max:[1,1,1]},allowPartial:false,
+  }};
+  const oldProtocol=new WorldProtocol(journal,catalog,authority);
+  const draft:GenerationDraft={schemaVersion:1,op:"World.Generate",world:genesis.world,timeline:genesis.timeline,
+    catalog:catalog.lock,commandId:"cmd:lost",expectedRevision:0,context:authority.generation.context,
+    scope:{...authority.generation.scope,unit:"m"},commit:{extent:"declaredRoles",evidence:"staticGeometry",allowPartial:false},
+    entities:[{id:"house",type:"shelter",reuse:"new"}],constraints:[],
+  };
+  const writes:MutationGrant={world:genesis.world,timeline:genesis.timeline,continuity:grant.continuity,
+    genesisTypes:["base:House"],roles:["house"],subjectGenesis:[],destroyIds:[]};
+  const ticket=await oldProtocol.handle(JSON.stringify(draft));
+  if(ticket.kind!=="GenerationPending")throw new Error("Expected original generation ticket");
+  const first=journal.begin(ticket.intent,writes);
+  if(first.kind!=="Attempt")throw new Error("Expected original attempt");
+  journal.commit(await journal.prepare(first.attempt,{
+    events:[{kind:"Entity.Genesis",entity:{id:a,types:["base:House"]}}],bindings:{house:a},
+  },candidate=>candidate.before.entity(a)===undefined&&candidate.after.entity(a)?.status==="live"));
+  const receipt=journal.receipt(ticket.intent.commandId);
+  expect(receipt).toMatchObject({kind:"Committed",catalog:catalog.lock,outcome:{bindings:{house:a},revision:1}});
+
+  const inFlight=await oldProtocol.handle({...draft,commandId:"cmd:in-flight",expectedRevision:1});
+  if(inFlight.kind!=="GenerationPending")throw new Error("Expected old-catalog in-flight ticket");
+  const attempt=journal.begin(inFlight.intent,writes);
+  if(attempt.kind!=="Attempt")throw new Error("Expected old-catalog attempt");
+  const stale=await journal.prepare(attempt.attempt,{events:[],bindings:{house:a}},candidate=>candidate.before===candidate.after);
+
+  const transition={previous:catalog.lock,next:next.lock};
+  const maintenance={...ticket.intent,commandId:id("cmd:change-catalog"),hash:await canonicalHash(transition),expectedRevision:1};
+  const hostGrant={...writes,roles:[]};
+  const restricted=journal.begin({...maintenance,commandId:id("cmd:no-catalog-grant")},hostGrant);
+  if(restricted.kind!=="Attempt")throw new Error("Expected restricted attempt");
+  const change={events:[{kind:"Catalog.Update",transition}] as const,bindings:{}};
+  await expect(journal.prepare(restricted.attempt,change,()=>true)).rejects.toMatchObject({code:"Unauthorized"});
+
+  const changeAttempt=journal.begin(maintenance,{...hostGrant,catalogTransition:transition});
+  if(changeAttempt.kind!=="Attempt")throw new Error("Expected catalog maintenance attempt");
+  // Check the pure successor before publication. Mixing domains under a pin
+  // transition would make it ambiguous which catalog validates entity writes.
+  await expect(journal.prepare(changeAttempt.attempt,{...change,events:[...change.events,...change.events]},()=>true))
+    .rejects.toMatchObject({code:"InvalidProposal"});
+  const before=journal.read();
+  await expect(journal.prepare(changeAttempt.attempt,change,()=>false)).rejects.toMatchObject({code:"InvalidProposal"});
+  expect(journal.head().catalog).toBe(catalog.lock);
+  journal.commit(await journal.prepare(changeAttempt.attempt,change,candidate=>
+    candidate.resultingCatalog===next.lock&&candidate.before===candidate.after));
+  expect(journal.head()).toMatchObject({catalog:next.lock,revision:2});
+  expect(journal.read()).toBe(before);
+  expect(()=>journal.commit(stale)).toThrow("Exact revision changed");
+
+  const currentAuthority={...authority,generation:{...authority.generation,catalogId:next.lock}};
+  const historicalCatalogs=new Map([[catalog.lock,catalog]]);
+  const updated=new WorldProtocol(journal,next,currentAuthority,undefined,{historicalCatalogs});
+  expect(await updated.handle(JSON.stringify(draft))).toEqual({kind:"GenerationFinalized",receipt});
+  await expect(updated.handle({...draft,expectedRevision:1})).rejects.toMatchObject({code:"CommandConflict"});
+  await expect(updated.handle({...draft,catalog:next.lock,entities:[{id:"house",type:"base:House"}]}))
+    .rejects.toMatchObject({code:"CommandConflict"});
+  const fresh={...draft,commandId:"cmd:new-after-update",expectedRevision:2};
+  await expect(updated.handle(fresh)).rejects.toMatchObject({path:"/catalog"});
+  await expect(oldProtocol.handle(fresh)).rejects.toMatchObject({code:"Unauthorized"});
+  await expect(updated.handle({...fresh,catalog:next.lock,entities:[{id:"house",type:"base:House"}]}))
+    .resolves.toMatchObject({kind:"GenerationPending",head:{catalog:next.lock}});
+  expect(journal.begin(ticket.intent,writes)).toMatchObject({kind:"Duplicate",outcome:receipt?.outcome});
+  expect(()=>journal.begin({...ticket.intent,catalog:next.lock},writes)).toThrow("different catalog lock");
+  expect(()=>journal.begin(inFlight.intent,writes)).toThrow("Invalid command pin");
+  const unretained=new WorldProtocol(journal,next,currentAuthority);
+  await expect(unretained.handle(draft)).rejects.toMatchObject({code:"PackageUnavailable",path:"/catalog"});
+  const readOnly=new WorldProtocol(journal,next,{...currentAuthority,canGenerate:false},undefined,{historicalCatalogs});
+  await expect(readOnly.handle(draft)).rejects.toMatchObject({code:"Unauthorized"});
+
+  // Cancellation may settle a superseded claim. Its original pin survives
+  // alongside the new active pin, including when both histories are recovered.
+  const cancelled=updated.cancelGeneration(inFlight.intent,{...genesis,commandId:inFlight.intent.commandId});
+  expect(cancelled).toMatchObject({kind:"Cancelled",catalog:catalog.lock});
+  const batches=journal.batches(undefined,10);
+  const receipts=journal.commandReceipts(undefined,10);
+  const recovered=WorldJournal.recover(genesis,{head:journal.head(),batches,receipts});
+  const reopened=new WorldProtocol(recovered,next,currentAuthority,undefined,{historicalCatalogs});
+  expect(await reopened.handle(draft)).toEqual({kind:"GenerationFinalized",receipt});
+  expect(recovered.receipt(inFlight.intent.commandId)).toEqual(cancelled);
+  expect(recovered.head().catalog).toBe(next.lock);
+  // A legacy event-only import can expose its receipts to the trusted host,
+  // but without the admission pin the public route cannot rehash the request.
+  const imported=WorldJournal.replay(genesis,batches,genesis.writerEpoch);
+  const legacy=new WorldProtocol(imported,next,currentAuthority,undefined,{historicalCatalogs});
+  await expect(legacy.handle(draft)).rejects.toMatchObject({code:"PackageUnavailable",path:"/schemaVersion"});
+});
 
 it("queries unknown membership without mutation and pages exact committed facts at a pinned revision",async()=>{
   const {catalog,journal,grant,request,scope,owner,a,b,attempt}=await fixture();

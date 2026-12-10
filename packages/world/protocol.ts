@@ -1,4 +1,4 @@
-import { canonicalJson,decodeStrictJson,GenerationGateway } from "@scenurgy/contracts";
+import { canonicalJson,ContractFault,decodeStrictJson,GenerationGateway,parseDurableId } from "@scenurgy/contracts";
 import type { Admission,AdmissionInstrumentation,Catalog,GenerationAuthority,GenerationIR } from "@scenurgy/contracts";
 import type { CommandCancellation,CommandCancellationGrant,CommandIntent,WorldJournal } from "./journal";
 import { WorldFault } from "./model";
@@ -12,6 +12,12 @@ export interface ProtocolAuthority {
   readonly generation:GenerationAuthority;
   readonly read:ReadGrant;
   readonly canGenerate:boolean;
+}
+
+/** Dependencies for reconciling a completed delivery under its recorded metadata. */
+export interface WorldProtocolOptions {
+  /** Host-verified immutable metadata, keyed by exact historical lock. */
+  readonly historicalCatalogs?: ReadonlyMap<string,Catalog>;
 }
 
 /** Admission is not a generated-world receipt. T04/T05 will consume this immutable ticket. */
@@ -40,13 +46,49 @@ export class WorldProtocol {
   private readonly authority:ProtocolAuthority;
   private readonly gateway:GenerationGateway;
   private readonly queries:WorldQuery;
+  /** Detached index so an asynchronous admission sees a stable set of pins. */
+  private readonly historicalCatalogs:ReadonlyMap<string,Catalog>;
 
-  /** @param journal - Host-owned World. @param catalog - Pinned metadata. @param authority - Trusted read/generation envelope. @param instrumentation - Optional admission tracing. */
+  /**
+   * @param journal - Host-owned World.
+   * @param catalog - Pinned metadata for new work and current queries.
+   * @param authority - Trusted read/generation envelope, also checked on redelivery.
+   * @param instrumentation - Optional admission tracing for current and historical normalization.
+   * @param options - Exact historical dependency source supplied by the host.
+   */
   public constructor(private readonly journal:WorldJournal,private readonly catalog:Catalog,
-    authority:ProtocolAuthority,instrumentation?:AdmissionInstrumentation) {
+    authority:ProtocolAuthority,private readonly instrumentation?:AdmissionInstrumentation,options:WorldProtocolOptions={}) {
     this.authority=freezeWorldData(structuredClone(authority));
     this.gateway=new GenerationGateway(catalog,this.authority.generation,instrumentation);
     this.queries=new WorldQuery(journal,catalog,this.authority.read);
+    this.historicalCatalogs=new Map(options.historicalCatalogs);
+  }
+
+  /**
+   * A historical catalog is usable for canonicalization only after matching an
+   * authorized command's own envelope and retained pin. Ordinary requests use
+   * the active gateway and never gain permission from a retained artifact.
+   * @param raw - Decoded routing envelope; the gateway still validates the complete request.
+   * @returns The applicable current or historical admission gateway.
+   */
+  private generationGateway(raw:object):GenerationGateway {
+    const authority=this.authority.generation;
+    const head=this.journal.head();
+    if(!this.authority.canGenerate||!("world" in raw)||raw.world!==head.world||raw.world!==authority.world||
+      !("timeline" in raw)||raw.timeline!==head.timeline||raw.timeline!==authority.timeline)
+      throw new WorldFault("Unauthorized","Generation outside authority");
+    const id=parseDurableId("commandId" in raw?raw.commandId:undefined,"/commandId");
+    const receipt=this.journal.receipt(id);
+    if(receipt===undefined||!("catalog" in raw)||raw.catalog!==receipt.catalog)return this.gateway;
+    // Journal publication and recovery both validate the one supported
+    // version pair. Event-only legacy imports intentionally carry no pair.
+    if(receipt.admission===undefined)
+      throw new ContractFault("PackageUnavailable","/schemaVersion","Historical admission policy unavailable");
+    if(receipt.catalog===this.catalog.lock&&receipt.catalog===authority.catalogId)return this.gateway;
+    const pinned=this.historicalCatalogs.get(receipt.catalog);
+    if(pinned?.lock!==receipt.catalog)
+      throw new ContractFault("PackageUnavailable","/catalog",`Historical catalog unavailable: ${receipt.catalog}`);
+    return new GenerationGateway(pinned,{...authority,catalogId:receipt.catalog},this.instrumentation);
   }
 
   /**
@@ -60,23 +102,26 @@ export class WorldProtocol {
     const raw=typeof input==="string"?decodeStrictJson(input):decodeStrictJson(canonicalJson(input));
     if(typeof raw!=="object"||raw===null||!("op" in raw))throw new WorldFault("InvalidProposal","Missing public operation");
     if(raw.op==="World.Query")return this.queries.query(raw);
-    if(raw.op==="World.Generate"&&!this.authority.canGenerate)throw new WorldFault("Unauthorized","Generation outside authority");
+    const gateway=raw.op==="World.Generate"?this.generationGateway(raw):this.gateway;
     // Dispatch needs only the operation discriminator. For raw JSON the
     // gateway must still see the original numeric lexemes before comparing
     // hard bounds or hashing the canonical values.
-    const result=await this.gateway.admit(typeof input==="string"?input:raw);
+    const result=await gateway.admit(typeof input==="string"?input:raw);
     if(result.kind==="Discovery")return result;
     const ir=result.ir;
     const head=this.journal.head();
-    if(ir.world!==head.world||ir.timeline!==head.timeline||ir.catalog!==head.catalog||this.catalog.lock!==head.catalog||ir.effectiveSeed!==head.seed)
+    if(ir.world!==head.world||ir.timeline!==head.timeline||ir.effectiveSeed!==head.seed)
       throw new WorldFault("Unauthorized","Generation ticket does not match World head");
-    // Existing outcomes must be checked before an old explicit precondition.
-    // No new attempt or commit is made in this public admission-only slice.
+    // Read again after asynchronous hashing. A command may have finalized in
+    // the interim, even if another write has already changed the active pin.
     const previous=this.journal.receipt(ir.commandId);
     if(previous!==undefined){
-      if(previous.outcome.hash!==result.hash)throw new WorldFault("CommandConflict","Command ID reused with different hash");
+      if(previous.catalog!==ir.catalog||previous.outcome.hash!==result.hash)
+        throw new WorldFault("CommandConflict","Command ID reused with different catalog lock or hash");
       return Object.freeze({kind:"GenerationFinalized",receipt:previous});
     }
+    if(ir.catalog!==head.catalog||this.catalog.lock!==head.catalog)
+      throw new WorldFault("Unauthorized","Generation ticket does not match World head catalog");
     this.journal.requireFreshTimelineCommandId(ir.commandId);
     if(ir.expectedRevision!==undefined&&ir.expectedRevision!==head.revision)
       throw new WorldFault("StaleRevision","Explicit revision mismatch");

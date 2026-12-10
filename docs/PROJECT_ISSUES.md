@@ -287,7 +287,7 @@ The inventory covers 13 semantic findings, eight narrative findings and 20 proje
 - **Subsystems:** World / Streaming / Protocol / Persistence
 - **Severity:** Critical
 - **Status:** `DESIGN_ACCEPTED`
-- **Implementation / verification evidence:** [Failing module probes](#stage-1-contract-review) on the implementation branch. Full verification pending.
+- **Implementation / verification evidence:** [Failing module probes](#stage-1-contract-review) and the [in-memory lost-reply and catalog transition regression](STAGE_1_IMPLEMENTATION_STATUS.md#pre-t05-lost-reply-across-a-catalog-change). Real browser storage, durable artifact retention, tab takeover and crash recovery still require verification.
 
 **Problem:** Disjoint writes can conflict through predicate reads; stale workers, tabs or crash retries can duplicate facts.
 
@@ -960,6 +960,8 @@ The in-memory journal now stores successful receipt-only results independently o
 Both F11 cancellation race orders now serialize in the in-memory writer and reopen with one terminal receipt per command. A cancelled command fences a previously checked attempt and its suspended replacement. Public historical redelivery reports the recorded winner. Read-only fork prefixes, changed catalog policy and IndexedDB crash recovery remain open.
 
 The in-memory fork fixture now checks separate parent receipt prefixes at a shared revision. Child replay rejects the wrong saved cursor and the mutable child rejects inherited identities and parent attempts. Historical catalog eligibility and browser recovery remain open.
+
+The in-memory writer now fences earlier work at an authorized catalog change and preserves the admission lock in history. Redelivery after a lost reply reuses the prior metadata and canonical hash while new generation needs the active lock. Paired replay restores the new lock, the old outcome and the late cancellation under its original lock. Browser recovery and durable retention of historical catalog artifacts remain open.
 
 ## Related documents
 

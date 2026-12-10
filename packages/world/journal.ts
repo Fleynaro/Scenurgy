@@ -2,12 +2,12 @@ import { canonicalHash, canonicalJson, parseDurableId, parseWorldSeed } from "@s
 import type { DurableId } from "@scenurgy/contracts";
 import { PersistentIndex } from "./index-tree";
 import { WorldFault } from "./model";
-import type { CancelledReceipt, CommandOutcome, CommandReceipt, CommittedReceipt, EventBatch, WorldEvent, WorldGenesis, WorldHead, WorldReplayCheckpoint, RelationScope } from "./model";
+import type { CancelledReceipt, CatalogTransition, CommandOutcome, CommandReceipt, CommittedReceipt, EventBatch, WorldEvent, WorldGenesis, WorldHead, WorldReplayCheckpoint, RelationScope } from "./model";
 import type { WorldView } from "./reducer";
-import { decodeProposal, freezeWorldData } from "./proposal";
+import { decodeProposal, digest, freezeWorldData } from "./proposal";
 import { observeCommand } from "./command-observation";
 import type { CommandInstrumentation } from "./command-observation";
-import { appendHistory, digest, emptyHistory, nextHead, replayHistory, sequenceKey } from "./history";
+import { appendHistory, catalogAfter, emptyHistory, nextHead, replayHistory, sequenceKey } from "./history";
 import type { WorldHistory } from "./history";
 
 /** Trusted normalized command identity. Hash comes from the validated public gateway. */
@@ -39,10 +39,12 @@ export interface MutationGrant {
   /** Named genesis is explicitly granted; an unknown binding is not permission. */
   readonly subjectGenesis:readonly string[];
   readonly destroyIds:readonly DurableId[];
-  /** Explicit relation edge write permissions, independent of type genesis. */
   /** Explicit logical scope closure permissions; independent witness verification is still required. */
   readonly closeScopes?:readonly RelationScope[];
+  /** Explicit relation edge write permissions, independent of type genesis. */
   readonly relationWrites?:readonly {readonly from:DurableId;readonly relation:string;readonly to:DurableId}[];
+  /** Exact pin transition authorized by the host for an isolated maintenance command. */
+  readonly catalogTransition?: CatalogTransition;
   readonly roles:readonly string[];
 }
 
@@ -52,6 +54,8 @@ export interface Proposal { readonly events:readonly WorldEvent[]; readonly bind
 export interface CheckedProposal {
   readonly head:WorldHead; readonly hash:string; readonly proposal:Proposal;
   readonly before:WorldView; readonly after:WorldView;
+  /** Lock the independent verifier must confirm is available for the resulting head. */
+  readonly resultingCatalog:string;
 }
 export type ProposalVerifier = (candidate:CheckedProposal)=>boolean|Promise<boolean>;
 export interface Prepared { readonly fingerprint:string }
@@ -98,7 +102,7 @@ export class WorldJournal {
   private readonly instrumentation:CommandInstrumentation|undefined;
 
   /**
-   * @param genesis - Authorized revision-zero head; seed/catalog fixed for this slice.
+   * @param genesis - Authorized revision-zero head, including immutable seed and initial catalog.
    * @param options - Admission resources and telemetry selected by the World host.
    */
   public constructor(genesis:WorldGenesis,options:WorldJournalOptions={}) {
@@ -312,10 +316,13 @@ export class WorldJournal {
   private claim(intent:CommandIntent,grant:MutationGrant):BeginResult {
     const head=this.state.head;
     if(intent.world!==head.world||intent.timeline!==head.timeline||grant.world!==head.world||grant.timeline!==head.timeline)throw new WorldFault("Unauthorized","World or timeline mismatch");
-    if(intent.catalog!==head.catalog||!digest(intent.hash))throw new WorldFault("InvalidProposal","Invalid command pin");
+    if(!digest(intent.hash))throw new WorldFault("InvalidProposal","Invalid command hash");
     const previous=this.duplicate(intent);
+    if(previous!==undefined&&previous.catalog!==intent.catalog)
+      throw new WorldFault("CommandConflict","Command ID reused with different catalog lock");
     if(previous?.kind==="Committed")return {kind:"Duplicate",outcome:previous.outcome};
     if(previous?.kind==="Cancelled")return {kind:"Cancelled",receipt:previous};
+    if(intent.catalog!==head.catalog)throw new WorldFault("InvalidProposal","Invalid command pin");
     this.requireFreshTimelineCommandId(intent.commandId);
     const claimed=this.state.claims.get(intent.commandId);
     if(claimed!==undefined&&claimed.intent.hash!==intent.hash)
@@ -421,6 +428,9 @@ export class WorldJournal {
       } else if(event.kind==="Scope.Close") {
         const scope=event.evidence.scope;
         if(grant.closeScopes?.some(item=>item.owner===scope.owner&&item.relation===scope.relation&&item.direction===scope.direction)!==true)throw new WorldFault("Unauthorized","Scope closure outside grant");
+      } else if(event.kind==="Catalog.Update") {
+        if(grant.catalogTransition?.previous!==event.transition.previous||grant.catalogTransition.next!==event.transition.next)
+          throw new WorldFault("Unauthorized","Catalog transition outside grant");
       } else {
         if(grant.relationWrites?.some(edge=>edge.from===event.edge.from&&edge.to===event.edge.to&&edge.relation===event.edge.relation)!==true)throw new WorldFault("Unauthorized","Relation write outside grant");
       }
@@ -444,16 +454,17 @@ export class WorldJournal {
     const state=this.active(attempt);
     const snapshot=decodeProposal(proposal);
     const before=this.state.view;
-    // Receipt-only work reuses the exact projection and still runs the same
-    // role grants and independent verifier as a World-changing proposal.
-    const after=snapshot.events.length===0?before:before.reduce(snapshot.events);
+    const resultingCatalog=catalogAfter(attempt.head.catalog,snapshot);
+    // A receipt-only result and an isolated catalog update both preserve the
+    // projection. The latter still advances the exact revision at publication.
+    const after=snapshot.events.length===0||resultingCatalog!==attempt.head.catalog?before:before.reduce(snapshot.events);
     this.validate(snapshot,state.grant,after);
     // Separate receipt order is not a dependency of a domain certificate.
     const {world,timeline,seed,catalog,revision,nextSequence,writerEpoch}=attempt.head;
     const hash=await canonicalHash({head:{world,timeline,seed,catalog,revision,nextSequence,writerEpoch},
       intent:attempt.intent,observationEpoch:attempt.observationEpoch,proposal:snapshot});
     this.active(attempt);
-    const candidate=Object.freeze({head:attempt.head,hash,proposal:snapshot,before,after});
+    const candidate=Object.freeze({head:attempt.head,hash,proposal:snapshot,before,after,resultingCatalog});
     if(!await verify(candidate))throw new WorldFault("InvalidProposal","Independent verifier rejected candidate");
     this.active(attempt);
     const handle=Object.freeze({fingerprint:hash});
@@ -469,7 +480,9 @@ export class WorldJournal {
    * @returns Stored outcome, including idempotent retry.
    */
   public commit(handle:Prepared):CommandOutcome {
-    return observeCommand(this.instrumentation,"world.command.commit",()=>this.publish(handle),()=>"Committed",
+    const previousCatalog=this.state.head.catalog;
+    return observeCommand(this.instrumentation,"world.command.commit",()=>this.publish(handle),
+      ()=>previousCatalog===this.state.head.catalog?"Committed":"CatalogUpdated",
       ()=>({"scenurgy.world.command_cursor":this.state.head.commandCursor,"scenurgy.world.revision":this.state.head.revision}));
   }
 
@@ -485,14 +498,14 @@ export class WorldJournal {
     if(previous?.kind==="Committed")return previous.outcome;
     if(previous?.kind==="Cancelled")throw new WorldFault("Cancelled","Command cancelled");
     this.active(attempt);
-    const head=nextHead(this.state.head,candidate.proposal.events.length);
+    const head=nextHead(this.state.head,candidate.proposal.events.length,candidate.resultingCatalog);
     const outcome=Object.freeze({commandId:attempt.intent.commandId,hash:attempt.intent.hash,revision:head.revision,bindings:candidate.proposal.bindings});
-    const batch:EventBatch|undefined=candidate.proposal.events.length===0?undefined:Object.freeze({schemaVersion:1,world:head.world,timeline:head.timeline,catalog:head.catalog,
+    const batch:EventBatch|undefined=candidate.proposal.events.length===0?undefined:Object.freeze({schemaVersion:1,world:head.world,timeline:head.timeline,catalog:attempt.head.catalog,
       priorRevision:attempt.head.revision,revision:head.revision,writerEpoch:head.writerEpoch,
       firstSequence:attempt.head.nextSequence,nextSequence:head.nextSequence,events:candidate.proposal.events,outcome});
     const receipt:CommittedReceipt=freezeWorldData({
       schemaVersion:1,kind:"Committed",cursor:head.commandCursor,world:head.world,timeline:head.timeline,
-      writerEpoch:head.writerEpoch,catalog:head.catalog,admission:{schemaVersion:1,normalizerVersion:1},outcome,
+      writerEpoch:head.writerEpoch,catalog:attempt.head.catalog,admission:{schemaVersion:1,normalizerVersion:1},outcome,
       ...(batch===undefined?{}:{firstSequence:batch.firstSequence}),
     });
     this.finalize(head,candidate.after,receipt,batch);

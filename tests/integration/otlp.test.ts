@@ -212,15 +212,25 @@ it("reports World command claim and active redelivery under one trace", async ()
     expect(journal.cancelCommand(cancelled, { ...head, commandId: cancelled.commandId })).toMatchObject({
       kind: "Cancelled", cursor: 2,
     });
+    const transition = { previous: head.catalog, next: "b".repeat(64) };
+    const maintenance = journal.begin({ ...command, commandId: id("private:catalog-update") },
+      { ...grant, catalogTransition: transition });
+    if (maintenance.kind !== "Attempt") throw new Error("Expected catalog maintenance attempt");
+    // Preserve the common writer span and report this pin change with a
+    // bounded outcome. Raw command IDs and lock digests are not trace tags.
+    journal.commit(await journal.prepare(maintenance.attempt, {
+      events: [{ kind: "Catalog.Update", transition }], bindings: {},
+    }, candidate => candidate.resultingCatalog === transition.next));
     telemetry.finish(parent, "ok");
     expect(await telemetry.flush()).toBe(true);
     const traces = sink.records.filter(record => record.path === "/v1/traces").map(record => record.body).join("");
     expect(traces).toContain('"parentSpanId":"' + parent.spanContext().spanId + '"');
     for (const value of ["world.command.claim", "world.command.commit", "world.command.cancel", "Attempt", "Active", "CommandConflict",
-      "Committed", "Cancelled", "scenurgy.world.active_claims", "scenurgy.world.command_cursor"]) {
+      "Committed", "Cancelled", "CatalogUpdated", "scenurgy.world.active_claims", "scenurgy.world.command_cursor"]) {
       expect(traces).toContain(value);
     }
     expect(traces).not.toContain("private:");
+    expect(traces).not.toContain(transition.next);
   } finally {
     await telemetry.shutdown();
     await close(sink.server);

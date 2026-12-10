@@ -54,12 +54,21 @@ export interface ScopeEvidence {
 /** Empty and unknown are deliberately distinct; pagination is orthogonal to completeness. */
 export type ScopeCompleteness = {readonly kind:"unknown"} | {readonly kind:"closed";readonly witness:string};
 
+/** Exact, host-authorized transition between retained SHA-256 metadata locks. */
+export interface CatalogTransition {
+  /** Catalog that authorized the maintenance command. */
+  readonly previous: string;
+  /** Independently verified catalog pinned by the resulting World head. */
+  readonly next: string;
+}
+
 /** Versioned logical events. No Babylon objects or runtime effects enter the journal. */
 export type WorldEvent =
   | { readonly kind: "Entity.Genesis"; readonly entity: Omit<EntityRecord,"status"> }
   | { readonly kind: "Entity.Destroy"; readonly entity: DurableId }
   | { readonly kind: "Relation.Add" | "Relation.Remove"; readonly edge:RelationRecord }
-  | { readonly kind: "Scope.Close"; readonly evidence:ScopeEvidence };
+  | { readonly kind: "Scope.Close"; readonly evidence:ScopeEvidence }
+  | { readonly kind: "Catalog.Update"; readonly transition: CatalogTransition };
 
 /** Bound command result. Roles are local to this command and refer to stable IDs. */
 export interface CommandIdentityOutcome {

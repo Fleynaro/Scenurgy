@@ -2,7 +2,8 @@ import { canonicalJson, parseDurableId } from "@scenurgy/contracts";
 import { PersistentIndex } from "./index-tree";
 import { WorldFault } from "./model";
 import type { CommandReceipt, CommittedReceipt, EventBatch, WorldHead } from "./model";
-import { decodeProposal, freezeWorldData } from "./proposal";
+import type { Proposal } from "./journal";
+import { decodeProposal, digest, freezeWorldData } from "./proposal";
 import { WorldView } from "./reducer";
 
 /** Immutable history indexes paired with the authoritative event and receipt cursors. */
@@ -17,11 +18,8 @@ export interface WorldHistory {
   readonly batches: PersistentIndex<EventBatch>;
   /** All versioned terminal records by command cursor. */
   readonly receipts: PersistentIndex<CommandReceipt>;
-}
-
-/** @param value - Raw SHA-256 string. @returns Whether it is a canonical digest. */
-export function digest(value: string): boolean {
-  return value.length === 64 && /^[0-9a-f]{64}$/u.test(value);
+  /** Locks that were active in this prefix and may appear on late cancellations. */
+  readonly catalogHistory: PersistentIndex<true>;
 }
 
 /** @param value - Nonnegative safe cursor. @returns Lexically sortable index key. */
@@ -35,15 +33,32 @@ export function sequenceKey(value: number): string {
  *
  * @param head - Current writer head.
  * @param eventCount - Number of domain events in this atomic publication.
+ * @param catalog - Verified post-publication lock, defaulting to the current lock.
  * @returns Safe, immutable head after finalization.
  */
-export function nextHead(head: WorldHead, eventCount: number): WorldHead {
+export function nextHead(head: WorldHead, eventCount: number, catalog = head.catalog): WorldHead {
   const revision = head.revision + Number(eventCount > 0);
   const nextSequence = head.nextSequence + eventCount;
   const commandCursor = head.commandCursor + 1;
   if (![revision, nextSequence, commandCursor].every(Number.isSafeInteger))
     throw new WorldFault("BudgetExceeded", "World counter exhausted");
-  return Object.freeze({ ...head, revision, nextSequence, commandCursor });
+  return Object.freeze({ ...head, catalog, revision, nextSequence, commandCursor });
+}
+
+/**
+ * Interpret pin changes through the same pure rule for preparation and recovery.
+ * An isolated maintenance event cannot implicitly reinterpret entity writes or
+ * testify to new bindings under a different catalog than the command used.
+ * @param previous - Lock on the input World head.
+ * @param proposal - Strictly decoded candidate events and role bindings.
+ * @returns The previous lock or a validated successor lock.
+ */
+export function catalogAfter(previous: string, proposal: Proposal): string {
+  const update = proposal.events.find(event => event.kind === "Catalog.Update");
+  if (update === undefined) return previous;
+  if (proposal.events.length !== 1 || Object.keys(proposal.bindings).length !== 0 || update.transition.previous !== previous)
+    throw new WorldFault("InvalidProposal", "Catalog transition requires the exact current lock and an isolated maintenance batch");
+  return update.transition.next;
 }
 
 /** @param head - Validated revision-zero head. @returns Empty compatible indexes. */
@@ -54,6 +69,7 @@ export function emptyHistory(head: WorldHead): WorldHistory {
     byCommand: PersistentIndex.empty(),
     batches: PersistentIndex.empty(),
     receipts: PersistentIndex.empty(),
+    catalogHistory: PersistentIndex.empty<true>().set(head.catalog, true),
   };
 }
 
@@ -81,6 +97,9 @@ export function appendHistory(
         ? current.batches
         : current.batches.set(sequenceKey(batch.firstSequence), batch),
     receipts: current.receipts.set(sequenceKey(receipt.cursor), receipt),
+    catalogHistory: current.head.catalog === head.catalog
+      ? current.catalogHistory
+      : current.catalogHistory.set(head.catalog, true),
   };
 }
 
@@ -158,7 +177,8 @@ export function replayHistory(
       !["Committed", "Cancelled"].includes(receipt.kind) ||
       receipt.world !== head.world ||
       receipt.timeline !== head.timeline ||
-      receipt.catalog !== head.catalog ||
+      (receipt.catalog !== head.catalog &&
+        (receipt.kind !== "Cancelled" || current.catalogHistory.get(receipt.catalog) !== true)) ||
       receipt.cursor !== head.commandCursor + 1 ||
       !Number.isSafeInteger(receipt.writerEpoch) ||
       receipt.writerEpoch < head.writerEpoch ||
@@ -187,8 +207,11 @@ export function replayHistory(
     const proposal = decodeProposal({ events: batch?.events ?? [], bindings: receipt.outcome.bindings });
     if (batch !== undefined && canonicalJson(proposal.events) !== canonicalJson(batch.events))
       throw new WorldFault("InvalidProposal", "Noncanonical event batch");
-    const view = batch === undefined ? current.view : current.view.reduce(proposal.events);
-    const next = nextHead({ ...head, writerEpoch: receipt.writerEpoch }, proposal.events.length);
+    const catalog = catalogAfter(head.catalog, proposal);
+    // A verified lock update changes head authority and invalidates attempts
+    // without changing any already committed projection or logical identity.
+    const view = batch === undefined || catalog !== head.catalog ? current.view : current.view.reduce(proposal.events);
+    const next = nextHead({ ...head, writerEpoch: receipt.writerEpoch }, proposal.events.length, catalog);
     if (
       outcome.revision !== next.revision ||
       Object.values(proposal.bindings).some((id) => view.entity(id)?.status !== "live")

@@ -19,6 +19,11 @@ export function freezeWorldData<T>(value:T):T {
   return Object.freeze(value);
 }
 
+/** @param value - Untrusted digest data. @returns Whether it is canonical lowercase SHA-256. */
+export function digest(value: unknown): value is string {
+  return typeof value === "string" && value.length === 64 && /^[0-9a-f]{64}$/u.test(value);
+}
+
 /**
  * Worker/host proposal decoding is separate from director request decoding.
  * Never accept extra event payload fields as arbitrary authoritative state.
@@ -32,13 +37,20 @@ export function decodeProposal(input:unknown):Proposal {
   if(!Array.isArray(value.events))throw new WorldFault("InvalidProposal","Expected proposal event list");
   const events:WorldEvent[]=value.events.map((raw:unknown,index:number):WorldEvent=>{
     const path="/events/"+String(index);
-    const tag=record(raw,["kind"],["entity","edge","evidence"]);
+    const tag=record(raw,["kind"],["entity","edge","evidence","transition"]);
+    if(tag.kind==="Catalog.Update") {
+      const event=record(raw,["kind","transition"]);
+      const {previous,next}=record(event.transition,["previous","next"]);
+      if(!digest(previous)||!digest(next)||previous===next)
+        throw new WorldFault("InvalidProposal","Invalid catalog transition pins");
+      return {kind:tag.kind,transition:{previous,next}};
+    }
     if(tag.kind==="Scope.Close") {
       const event=record(raw,["kind","evidence"]);
       const evidence=record(event.evidence,["scope","witness"]);
       const scope=record(evidence.scope,["owner","relation","direction"]);
       if(scope.direction!=="out"&&scope.direction!=="in")throw new WorldFault("InvalidProposal","Unknown relation scope direction");
-      if(typeof evidence.witness!=="string"||evidence.witness.length!==64||!/^[0-9a-f]{64}$/u.test(evidence.witness))throw new WorldFault("InvalidProposal","Invalid scope witness digest");
+      if(!digest(evidence.witness))throw new WorldFault("InvalidProposal","Invalid scope witness digest");
       return {kind:tag.kind,evidence:{scope:{owner:parseDurableId(scope.owner,path+"/evidence/scope/owner"),relation:parseSymbol(scope.relation,path+"/evidence/scope/relation"),direction:scope.direction},witness:evidence.witness}};
     }
     if(tag.kind==="Relation.Add"||tag.kind==="Relation.Remove") {
