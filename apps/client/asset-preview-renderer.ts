@@ -200,7 +200,7 @@ export async function createAssetPreviewRenderer(
         // rather than by mesh creation order. Babylon accounts for DPI.
         const hit = scene.pick(x, y, (mesh) => bindings.has(mesh), false, camera);
         outcome = "ok";
-        if (hit?.pickedMesh == null || hit.pickedPoint === null) {
+        if (hit.pickedMesh === null || hit.pickedPoint === null) {
           picking.setAttribute("scenurgy.preview.pick.result", "background");
           return undefined;
         }

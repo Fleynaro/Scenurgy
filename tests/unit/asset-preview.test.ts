@@ -54,7 +54,7 @@ describe("asset preview reply", () => {
       {
         parts: parts.map((part) => ({
           ...part,
-          ports: Array.from({ length: 17 }, (_, i) => "port" + i),
+          ports: Array.from({ length: 17 }, (_, i) => "port" + String(i)),
         })),
         meshes,
       },
