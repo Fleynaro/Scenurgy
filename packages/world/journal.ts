@@ -112,6 +112,9 @@ export class WorldJournal {
     return journal;
   }
 
+  /** @returns One consistent head/view pair, captured without yielding. */
+  public snapshot(): { readonly head:WorldHead; readonly view:WorldView } { return Object.freeze({head:this.state.head,view:this.state.view}); }
+
   /** @returns Current immutable head. */
   public head():WorldHead { return this.state.head; }
   /** @returns Current immutable logical read view; old views stay valid. */
