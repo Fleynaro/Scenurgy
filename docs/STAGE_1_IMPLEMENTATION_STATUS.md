@@ -17,3 +17,5 @@ T01 remains open: dependency lock and CI results, actual capture and inspection,
 ## Extended T01 probe
 
 Implemented bounded frame timing, long-task availability and counts, live scene resource counts, a real 4 KiB round-trip transfer, abort fencing, an analytic sphere/floor contact check and versioned positive/negative fixture reports with an oracle replay CLI. The metrics are diagnostic and not a G24 pass. Full report environment pins, device run, telemetry export stack and provider fixtures remain pending. CI evidence will be recorded after execution.
+
+[Run 3](https://github.com/Fleynaro/Scenurgy/actions/runs/48598305591) reduced lint failures from 11 to 2, both caused by static narrowing across asynchronous lifecycle checks. The following change reads the live signal through a predicate instead of removing cancellation checks. A temporary branch-scoped bootstrap workflow is added to commit npm's generated lockfile; ordinary validation remains read-only.

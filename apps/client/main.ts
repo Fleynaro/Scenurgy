@@ -17,8 +17,11 @@ async function boot(): Promise<void> {
   let probe: SceneProbe | undefined;
   // AbortSignal models lifecycle changes from DOM callbacks across await boundaries.
   const lifecycle = new AbortController();
+  // Read the live signal through a function: asynchronous DOM callbacks can
+  // invalidate earlier checks, even though TS control-flow analysis cannot see them.
+  const isClosed = (): boolean => lifecycle.signal.aborted;
   const dispose = (): void => {
-    if (lifecycle.signal.aborted) return;
+    if (isClosed()) return;
     lifecycle.abort();
     probe?.dispose();
     button.disabled = true;
@@ -35,13 +38,13 @@ async function boot(): Promise<void> {
       throw new RangeError("Invalid fixture seed");
     }
     const echo = await runWorkerProbe(telemetry, seed, lifecycle.signal);
-    if (lifecycle.signal.aborted) return;
+    if (isClosed()) return;
     const created = await createSceneProbe(canvas, telemetry);
-    if (lifecycle.signal.aborted) { created.dispose(); return; }
+    if (isClosed()) { created.dispose(); return; }
     probe = created;
     // Wait for a paint opportunity after starting the actual render loop.
     await new Promise<void>((resolve) => { requestAnimationFrame(() => { requestAnimationFrame(() => { resolve(); }); }); });
-    if (lifecycle.signal.aborted) return;
+    if (isClosed()) return;
     status.dataset.traceId = echo.traceId;
     status.dataset.echoSeed = String(echo.seed);
     status.dataset.transferBytes = String(echo.transferBytes);
@@ -53,7 +56,7 @@ async function boot(): Promise<void> {
     status.textContent = "Foundation ready";
     button.disabled = false;
   } catch (error) {
-    if (lifecycle.signal.aborted) return;
+    if (isClosed()) return;
     probe?.dispose();
     status.textContent = "Foundation failed";
     console.error(error);
