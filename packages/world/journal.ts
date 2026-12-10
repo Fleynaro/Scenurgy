@@ -90,7 +90,7 @@ export class WorldJournal {
     for(const batch of batches) {
       const current=journal.state;
       const head=current.head;
-      if(batch.schemaVersion!==1||batch.world!==head.world||batch.timeline!==head.timeline||batch.catalog!==head.catalog||
+      if(![1].includes(batch.schemaVersion)||batch.world!==head.world||batch.timeline!==head.timeline||batch.catalog!==head.catalog||
         batch.priorRevision!==head.revision||batch.revision!==head.revision+1||batch.firstSequence!==head.nextSequence||
         !Number.isSafeInteger(batch.writerEpoch)||batch.writerEpoch<head.writerEpoch||batch.nextSequence!==head.nextSequence+batch.events.length||
         batch.outcome.revision!==batch.revision||!digest(batch.outcome.hash)||current.outcomes.get(batch.outcome.commandId)!==undefined)
