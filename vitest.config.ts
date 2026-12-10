@@ -13,6 +13,7 @@ export default defineConfig({
         "packages/solver/*.ts",
         "packages/generation/*.ts",
         "packages/asset-sdk/*.ts",
+        "asset-packs/base/geometry/*.ts",
       ],
       reporter: ["text", "json-summary", "html"],
       thresholds: { lines: 85, functions: 85, branches: 75, statements: 85 },

@@ -36,4 +36,6 @@ The [unit-policy regression](normalize.test.ts) compares complete admitted IR an
 
 [Asset SDK validation](asset-validation.test.ts) measures emitted triangle counts and buffer bytes directly. Negative controls exercise malformed part and support references, optical transmission, fracture mass and cap slots, missing material coverage, invalid winding and backing-store retention. These descriptor fixtures are independent of a renderer or provider class.
 
+[Beveled stock geometry](beveled-box.test.ts) welds actual vertex positions for independent closed-surface checks, measures the analytic bevel radius and checks cost and transformed extents. It covers collapsed core axes, a cheaper sharp level and preallocation failures. Provider visuals require their own fixture captures.
+
 [Commitment group cases](normalize.test.ts) verify JSON and typed canonical equality, hash changes under policy changes, rejection of repeated and unknown roots, preservation of unlisted requirements and exact host authorization. [Structural schema checks](wire-schema.test.ts) confirm the optional group shape and supported policies are visible to external consumers.

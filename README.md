@@ -17,6 +17,7 @@ The initial browser probe is intended to initialize real Babylon PBR materials, 
 
 - [Applications](apps/README.md)
 - [Engine packages](packages/README.md)
+- [First-party asset packs](asset-packs/README.md)
 - [Executable tests](tests/README.md)
 - [Engineering tools](tools/README.md)
 

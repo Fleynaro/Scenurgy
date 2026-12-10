@@ -318,4 +318,8 @@ The [shared compute worker](../apps/client/README.md) now runs a bounded `Logica
 
 The [Asset SDK](../packages/asset-sdk/README.md) defines optional plan plus prepare/build, immutable context reads, typed proposals, writer/job fences and versioned construction records. Prepared data declares parts, material slots, optical response, attachment and support, collision, fracture and provider-owned LOD. The [validation fixture](../tests/unit/asset-validation.test.ts) measures actual CPU buffers and rejects invalid transforms, shapes, winding, slot coverage and memory reservations. This is structural verification. Independent registered providers, composed placement evidence, actual Babylon realization and browser provider gates remain open.
 
+## T05 reusable bevel geometry
+
+The [base pack geometry helper](../asset-packs/base/geometry/README.md) constructs closed rounded stock in the shared SDK format, with a cheaper sharp representation using the same slot and rigid pose. Its [independent test](../tests/unit/beveled-box.test.ts) checks actual surface winding, welded seam incidence and analytic radius over 80 seeded cases, including degenerate core axes. The helper is ready for composition. It has no provider registration or visual acceptance claim.
+
 The Windows foundation command passed with 132 Vitest cases, eight Playwright cases and both oracle controls.
