@@ -326,4 +326,8 @@ The [base pack geometry helper](../asset-packs/base/geometry/README.md) construc
 
 The [asset registry](../packages/asset-runtime/README.md) discovers compatible catalog declarations without constructing providers, binds selected trusted factories to exact metadata pins, verifies the complete prepared recipe and validates materialized buffers. An [integration schedule](../tests/integration/asset-registry.test.ts) checks setting isolation, missing linked code, tampered provider-native recipe fields and cancellation after preparation suspends. This covers linked operations. Independently loaded executable bytes, authored assets and end-to-end World publication remain open.
 
+## T05 joinery chair construction
+
+The [first concrete interior provider](../asset-packs/interior/chair/README.md) builds rounded stock and separate ladder or upholstered back assemblies from bounded assigned dimensions. Digest-pinned recipes retain semantic parts, surface slots, optical declarations, contact and sitting ports, collision proxies, a fracture graph and two CPU geometry levels. The [independent stock fixture](../tests/integration/chair.test.ts) confirms actual ground contact, part placement, structural join overlap, deterministic recipe replay and lower triangle cost in the far level. The provider's visual, physics, optical and damage integration checks remain open.
+
 The Windows foundation command passed with 132 Vitest cases, eight Playwright cases and both oracle controls.

@@ -2,4 +2,4 @@
 
 [Engine root](../README.md) · [Asset SDK](../packages/asset-sdk/README.md) · [Stage 1 starter catalog](../docs/STAGE_1_WORLD_GENERATOR_PLAN.md#starter-builder-catalog-mandatory)
 
-These workspaces own reusable procedural content and authored resources. Engine code consumes the public SDK and registers only explicitly authorized pack exports. Packs do not depend on a live World, client view or renderer. The [base pack](base/README.md) supplies reusable geometry and will hold shared surface recipes. Further packs will expose focused object, layout and regional providers through the same contracts.
+These workspaces own reusable procedural content and authored resources. Engine code consumes the public SDK and registers only explicitly authorized pack exports. Packs do not depend on a live World, client view or renderer. The [base pack](base/README.md) supplies reusable geometry and will hold shared surface recipes. The [interior pack](interior/README.md) supplies local furniture construction. Further packs will expose focused layout and regional providers through the same contracts.

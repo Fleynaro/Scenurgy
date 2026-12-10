@@ -15,6 +15,7 @@ export default defineConfig({
         "packages/asset-sdk/*.ts",
         "packages/asset-runtime/*.ts",
         "asset-packs/base/geometry/*.ts",
+        "asset-packs/interior/chair/*.ts",
       ],
       reporter: ["text", "json-summary", "html"],
       thresholds: { lines: 85, functions: 85, branches: 75, statements: 85 },
