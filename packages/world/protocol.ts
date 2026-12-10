@@ -53,7 +53,10 @@ export class WorldProtocol {
     if(typeof raw!=="object"||raw===null||!("op" in raw))throw new WorldFault("InvalidProposal","Missing public operation");
     if(raw.op==="World.Query")return this.queries.query(raw);
     if(raw.op==="World.Generate"&&!this.authority.canGenerate)throw new WorldFault("Unauthorized","Generation outside authority");
-    const result=await this.gateway.admit(raw);
+    // Dispatch needs only the operation discriminator. For raw JSON the
+    // gateway must still see the original numeric lexemes before comparing
+    // hard bounds or hashing the canonical values.
+    const result=await this.gateway.admit(typeof input==="string"?input:raw);
     if(result.kind==="Discovery")return result;
     const ir=result.ir;
     const head=this.journal.head();

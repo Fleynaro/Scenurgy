@@ -86,6 +86,12 @@ it("routes discovery, query and generation through a shared admission-only proto
   const ticket=await protocol.handle(generate);
   expect(ticket).toMatchObject({kind:"GenerationPending",head,ir:{entities:[{id:"house",type:"base:House"}]}});
   expect(await protocol.handle(JSON.stringify(generate))).toEqual(ticket);
+  // The operation router receives already-rounded numbers from its first
+  // parse. It must pass the actual wire text onward for the authority check.
+  const roundedExcess=JSON.stringify(generate).replace('"max":[10,10,10]', '"max":[10.00000000000000001,10,10]');
+  await expect(protocol.handle(roundedExcess)).rejects.toMatchObject({
+    code:"InvalidRequirement",path:"/scope",message:"Scope exceeds authority",
+  });
   expect(journal.head()).toBe(head);
   expect(journal.batches(undefined,10)).toEqual([]);
   const readOnly=new WorldProtocol(journal,catalog,{...authority,canGenerate:false});
