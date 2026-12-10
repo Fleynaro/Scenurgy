@@ -487,6 +487,8 @@ Integrate Babylon-supported physics and collision rather than writing a new gene
 
 ### 10.3 Perception
 
+**Detailed companion:** [Semantic Vision and Character Perception](SEMANTIC_VISION_PLAN.md) proposes a shared sensor/gaze and optical ray-query pipeline using actual semantic surface bindings, bounded recognition and observer-specific disclosure, tick-coherent snapshots, streaming and worker scheduling. Physics collision alone is insufficient for optical visibility. V01–V13 cover the proposed verification gates; implement character vision in M4 and dialogue/director integration in M5. See [P14](PROJECT_ISSUES.md#p14).
+
 Implement observer-relative semantic perception: field of view, range, direction, line-of-sight occlusion, relevant lighting/visibility policy, visible parts and interaction candidates. Use spatial indexes and bounded ray tests rather than inspecting all triangles. Return stable IDs, descriptions and relevant properties in a token-efficient structured result for the director.
 
 Distinguish what the director knows from what a character can perceive. Do not report the hidden contents of a closed chest as visible. Screenshots can supplement text when necessary but should not be mandatory for every query.
@@ -744,7 +746,7 @@ The sequence is dependency-driven, not a calendar estimate. Each milestone must 
 - [ ] Implement semantic part queries, placement, door behavior, navigation and simple physics.
 - [ ] Add GLB-based rigged characters, locomotion, gaze, sitting, gripping and pickup/drop.
 - [ ] Implement inventory state and an extension-pack mechanic proving the public mechanics API.
-- [ ] Add director-authorized ambient NPC actions and structured perception queries.
+- [ ] Add director-authorized ambient NPC actions and structured perception queries. Implement the [semantic vision baseline](SEMANTIC_VISION_PLAN.md#10-implementation-order-and-regression-gates): actual eye pose, optical surface hits, partial occlusion, filtered recognition, tick/coverage validity and bounded scheduling; validate worker/reference parity if using a worker.
 
 **Exit:** a hero walks to a tavern, opens a door, sits and picks up an object through general mechanics; interruption and save barriers behave correctly.
 
@@ -755,6 +757,7 @@ The sequence is dependency-driven, not a calendar estimate. Each milestone must 
 - [ ] Establish bidirectional RPC, schema discovery, validation, idempotency, cancellation and reconnect.
 - [ ] Add scene requests with explicit commitment scope/evidence, structured feasibility feedback, director observation, action graphs and narrative checkpoints (F06/F10).
 - [ ] Add player choices and continuation with stale/duplicate validation.
+- [ ] Integrate filtered character perception and attributed knowledge into director/dialogue context; exercise the scripted gaze → observation → authorized reaction fixture (V11/V13) before live LLM.
 - [ ] Integrate a scripted director fixture before connecting an actual LLM; then test live director orchestration.
 
 **Exit:** complete the reference tavern scenario below through the same protocol, including a choice, a failed/adjusted request, event traces and safe save/reload. Stress cases 12–13 must distinguish static prerequisites from actual temporal outcomes.

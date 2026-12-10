@@ -31,14 +31,14 @@
 
 | Status | Count |
 | --- | ---: |
-| OPEN | 16 |
+| OPEN | 17 |
 | DESIGN_ACCEPTED | 17 |
 | IN_PROGRESS / IMPLEMENTED | 0 |
 | VERIFIED | 1 |
 | DEFERRED / REOPENED / DUPLICATE | 0 |
-| **Total** | **34** |
+| **Total** | **35** |
 
-The inventory covers 13 semantic findings, eight narrative findings and 13 project-wide issues. P11 tracks live obligation invalidation from E2E-001. P12 tracks setting-scoped authored designs and named subject identity. P13 tracks fracture-state and runtime consistency. P01 has documentation-only verification. Runtime gates still require executable evidence.
+The inventory covers 13 semantic findings, eight narrative findings and 14 project-wide issues. P11 tracks live obligation invalidation from E2E-001. P12 tracks setting-scoped authored designs and named subject identity. P13 tracks fracture-state and runtime consistency. P01 has documentation-only verification. Runtime gates still require executable evidence.
 
 | ID | Problem | Subsystems | Severity | Status |
 | --- | --- | --- | --- | --- |
@@ -76,6 +76,7 @@ The inventory covers 13 semantic findings, eight narrative findings and 13 proje
 | [P11](#p11) | Runtime invalidation of deferred feasibility witnesses | World / Actions / Generation / Director / Persistence | High (proposed) | OPEN |
 | [P12](#p12) | Wrong design, universe or individual can satisfy a named request | Semantic / Catalog / Asset SDK / World | High | DESIGN_ACCEPTED |
 | [P13](#p13) | Fractured geometry, structural support and durable state may diverge | Asset SDK / World / Physics / Navigation / Streaming / Persistence | High (proposed) | OPEN |
+| [P14](#p14) | Optical visibility, incomplete scene coverage and observer recognition | Perception / Asset SDK / Physics / Streaming / Director | High (proposed) | OPEN |
 
 ## Semantic-generation findings
 
@@ -731,6 +732,25 @@ The inventory covers 13 semantic findings, eight narrative findings and 13 proje
 
 **History:** Added OPEN on 2026-12-10 during the owner-requested destruction design. Exact implementation and support/fidelity limits require approval and executable evidence.
 
+### P14
+
+**Optical visibility, incomplete scene coverage and observer recognition**
+
+- **Subsystems:** Perception / Asset SDK / Physics / Streaming / Director
+- **Severity:** High (proposed), before character vision drives narrative
+- **Status:** `OPEN`
+- **Implementation / verification evidence:** None; design and thought experiments only.
+
+**Problem:** Coarse colliders can cover window openings, glass can transmit light while colliding, and missing intervening chunks can appear empty. A ray hit does not establish recognition or permit hidden semantic facts to leak. Dynamic occlusion may change without a durable World revision change.
+
+**Proposed fix:** Stable semantic surface attribution, validated optical geometry/proxies and coverage, bounded sample rays, coherent tick snapshots, explicit uncertainty and filtered observer-specific recognition. Reuse N03 knowledge, N07 residency, F11 authority, F12 part identity, P11 freshness and P13 fracture updates. Keep reference and worker query backends interchangeable.
+
+**Verification gate:** V01–V13: actual optical geometry, partial/self occlusion, unknown chunk coverage, knowledge filtering, stale moving blockers, worker parity and scripted director reaction.
+
+**References:** [Semantic vision plan](SEMANTIC_VISION_PLAN.md) · [N03](#n03) · [N07](#n07) · [F12](#f12) · [P07](#p07) · [P11](#p11) · [P13](#p13).
+
+**History:** Added OPEN on 2026-12-10; owner review, implementation and measured validation pending.
+
 ## Cross-cutting risk coverage
 
 The main plan's risk table is covered without duplicating issues: solver complexity → [F07](#f07), [F13](#f13); overrides → [F04](#f04); future feasibility → [F06](#f06); coupled builders → [F05](#f05); concurrency/continuity → [F11](#f11), [N02](#n02), [N06](#n06); save compatibility → [F12](#f12), [N05](#n05); bespoke actions → [P06](#p06); procedural humans → [P02](#p02); device budgets → [P03](#p03), [N07](#n07); remote code → [P04](#p04); telemetry → [P05](#p05); infeasible/duplicate LLM commands → [F13](#f13), [F11](#f11), [N08](#n08). Open library/API choices in the main plan are design tasks, not automatically defects; register a new issue if investigation exposes a concrete failure or risk.
@@ -770,10 +790,12 @@ These refinements use existing F/N/P records where the failure already has an ow
 | 2026-12-10 | E2E-001 cross-subsystem thought experiment added; P11 registered as OPEN. OPEN 15, DESIGN_ACCEPTED 16, VERIFIED 1. No other status transitions; no executable tests run. | [E2E-001](tests/E2E_001_RIVER_CITY_COURIER.md), [P11](#p11) |
 | 2026-12-10 | Reviewed the governing plan, subsystem plans, both stress suites, ADR 0001 and E2E-001. Added P12 as DESIGN_ACCEPTED. OPEN 15, DESIGN_ACCEPTED 17, VERIFIED 1. Existing issue statuses preserved. | [Review findings](#december-2026-plan-review) · [ADR 0002](adr/0002-setting-content-and-first-generator.md) · [Stage 1 handoff](STAGE_1_WORLD_GENERATOR_PLAN.md) |
 | 2026-12-10 | Added P13 as OPEN; proposed prepared fracture, local damage and support-aware rigid groups. OPEN 16, DESIGN_ACCEPTED 17, VERIFIED 1. No runtime tests or other status transitions. | [Destruction plan](DESTRUCTION_PLAN.md) · [P13](#p13) |
+| 2026-12-10 | Added P14 as OPEN; proposed semantic vision and V01–V13 gates. OPEN 17, total 35; previous statuses preserved. No runtime verification. | [Vision plan](SEMANTIC_VISION_PLAN.md) · [P14](#p14) |
 
 ## Related documents
 
 - [Engine implementation plan](IMPLEMENTATION_PLAN.md) — normative architecture, milestones and cross-system contracts.
+- [Semantic vision plan](SEMANTIC_VISION_PLAN.md) — optical perception, recognition, streaming, workers and director projection.
 - [Stage 1 world generator](STAGE_1_WORLD_GENERATOR_PLAN.md) — implementation tasks, provider algorithms, public director fixture and release gates.
 - [Semantic catalog](SEMANTIC_CATALOG_PLAN.md) — seed vocabulary, provider mappings, scoped exports and verification gates.
 - [Semantic layer plan](SEMANTIC_LAYER_PLAN.md) — detailed semantic and generation design.

@@ -12,6 +12,8 @@ These instructions apply to the entire repository, including maintained asset pa
 - [PROJECT_ISSUES.md](docs/PROJECT_ISSUES.md): central issue register, current statuses, fixes and verification evidence. Consult before changing an affected subsystem; update whenever discovering a problem or changing its resolution status.
 - [SEMANTIC_LAYER_STRESS_TESTS.md](docs/SEMANTIC_LAYER_STRESS_TESTS.md) and [NARRATIVE_DIRECTOR_STRESS_TESTS.md](docs/NARRATIVE_DIRECTOR_STRESS_TESTS.md): counterexamples and regression specifications. Proposed repairs that are not approved in the normative plans must not be treated as adopted decisions.
 
+- [SEMANTIC_VISION_PLAN.md](docs/SEMANTIC_VISION_PLAN.md): proposed observer-relative vision, optical surface queries, recognition, tick snapshots, bounded workers and V01–V13 gates; never equate collision or hidden truth with recognized visibility.
+
 ## Architecture
 
 - Scenurgy is a general-purpose high-level game and cinematic engine. Universality, flexibility and simplicity are governing requirements: prefer reusable composable primitives, algorithms and extension contracts over hardcoded story-, genre- or asset-specific behavior. Do not impose permanent architectural limits merely because initial implementation coverage is narrow. Identify missing capabilities explicitly; preserve physical feasibility, authority, committed facts and resource budgets.
