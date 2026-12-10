@@ -10,6 +10,8 @@
 
 **First implementation deliverable.** The [Stage 1 World Generator Plan](STAGE_1_WORLD_GENERATOR_PLAN.md) takes a scripted director request from schema discovery through semantic resolution, terrain, cities, authored objects, furnished interiors and underground levels to parallel chunk preparation, durable publication and a streamed Babylon view. Use its task order, fixtures and exit criteria when implementing M0–M3. [ADR 0002](adr/0002-setting-content-and-first-generator.md) records the content requirement and roadmap change.
 
+**Visual output reference gallery.** Review [docs/images](images/README.md) before implementing or accepting generated content. It collects annotated internet references for terrain, settlements, interiors, underground geometry, PBR materials, semantic parts, style variation and later-stage extensions. Use it to judge believable final 3D output, not debug geometry; Stage 1 executable and visual gates remain authoritative.
+
 ## 0. Fundamental architectural requirement — universality, flexibility and simplicity
 
 **Scenurgy MUST strive for the simplest sufficiently universal, flexible and extensible architecture capable of directing films of arbitrary narrative and cinematic complexity.** This is a governing design requirement for the entire engine, particularly the semantic layer, and must guide every subsequent architectural decision and implementation phase.

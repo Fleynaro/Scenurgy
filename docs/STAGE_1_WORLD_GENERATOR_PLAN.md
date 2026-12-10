@@ -4,6 +4,8 @@
 
 Start with the [public request](#3-director-contract) and [positive fixtures](#positive-release-fixtures). Implement the [tasks in dependency order](#9-implementation-order), using the [solver](#4-semantic-resolution-and-verification), [provider algorithms](#5-world-generation-algorithms), [chunk protocol](#6-parallel-chunks-streaming-and-rendering) and [transaction contract](#7-authoritative-commitment-save-and-recovery) as the reference for each task.
 
+**Visual direction.** Consult the [reference gallery](images/README.md) when designing providers and reviewing screenshots. Compare actual generated scenes against the described observable qualities at overview and human scale. External examples are illustrative, not Scenurgy-generated baselines, and do not expand Stage 1 scope. Debug boxes alone cannot satisfy release acceptance.
+
 ## 1. Release contract
 
 From an empty or saved World, a scripted director discovers the active catalog, sends declarative JSON, receives stable bindings and evidence, and can refine another area later. The browser displays the committed world and streams neighboring chunks. The same request works without a camera, an LLM, a network server or a pre-existing planet. A later LLM translates text into this public request and can ask about unsupported concepts or revise its intent.

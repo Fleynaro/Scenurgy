@@ -5,6 +5,7 @@ These instructions apply to the entire repository, including maintained asset pa
 ## Required project documents
 
 - [IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md): governing architecture, owner-approved invariants and milestones.
+- [Visual reference gallery](docs/images/README.md): expected visual qualities and inspection targets; review before implementing or accepting generation providers. External references are not runtime assets or test evidence.
 - [SEMANTIC_LAYER_PLAN.md](docs/SEMANTIC_LAYER_PLAN.md): normative semantic and generation contracts.
 - [WORLD_ENTITY_ECS_PLAN.md](docs/WORLD_ENTITY_ECS_PLAN.md): companion design for entity identity, semantic types, component composition, capability/mechanic contracts and ECS; validate proposed API and storage choices before freezing.
 - [BUILDER_ARCHITECTURE_PLAN.md](docs/BUILDER_ARCHITECTURE_PLAN.md): focused provider roles, composition, versioned interfaces, bounded context/dependencies, batching, caching, and B01–B14 verification gates.
