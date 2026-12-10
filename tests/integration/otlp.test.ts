@@ -207,12 +207,17 @@ it("reports World command claim and active redelivery under one trace", async ()
     expect(() => journal.begin({ ...command, hash: "b".repeat(64) }, grant)).toThrow();
     const checked = await journal.prepare(admitted.attempt, { events: [], bindings: {} }, candidate => candidate.before === candidate.after);
     journal.commit(checked);
+    const cancelled = { ...command, commandId: id("private:cancelled") };
+    expect(journal.begin(cancelled, grant)).toMatchObject({ kind: "Attempt" });
+    expect(journal.cancelCommand(cancelled, { ...head, commandId: cancelled.commandId })).toMatchObject({
+      kind: "Cancelled", cursor: 2,
+    });
     telemetry.finish(parent, "ok");
     expect(await telemetry.flush()).toBe(true);
     const traces = sink.records.filter(record => record.path === "/v1/traces").map(record => record.body).join("");
     expect(traces).toContain('"parentSpanId":"' + parent.spanContext().spanId + '"');
-    for (const value of ["world.command.claim", "world.command.commit", "Attempt", "Active", "CommandConflict",
-      "Committed", "scenurgy.world.active_claims", "scenurgy.world.command_cursor"]) {
+    for (const value of ["world.command.claim", "world.command.commit", "world.command.cancel", "Attempt", "Active", "CommandConflict",
+      "Committed", "Cancelled", "scenurgy.world.active_claims", "scenurgy.world.command_cursor"]) {
       expect(traces).toContain(value);
     }
     expect(traces).not.toContain("private:");

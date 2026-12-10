@@ -164,4 +164,18 @@ it("rebinds an omitted revision without changing command identity and fences bot
     candidate.before.entity(initial)?.status === "live" && candidate.before.entity(fallback) === undefined);
   const committed = journal.commit(reserved);
   expect(committed).toMatchObject({ revision: 2, bindings: { building: fallback }, hash: first.intent.hash });
+  expect(await protocol.handle(draft)).toMatchObject({ kind: "GenerationFinalized", receipt: { kind: "Committed", outcome: committed } });
+
+  // The public entry point must expose the original terminal result, even
+  // though it has no role to schedule once the writer acknowledges cancellation.
+  const laterDraft = { ...draft, commandId: "cmd:cancel-via-protocol" };
+  const later = await protocol.handle(laterDraft);
+  if (later.kind !== "GenerationPending") throw new Error("Expected later active generation");
+  expect(journal.begin(later.intent, writes)).toMatchObject({ kind: "Attempt" });
+  const authorization = { world: head.world, timeline: head.timeline, writerEpoch: head.writerEpoch, commandId: later.intent.commandId };
+  const denied = new WorldProtocol(journal, catalog, { read: grant, canGenerate: false, generation });
+  expect(() => denied.cancelGeneration(later.intent, authorization)).toThrow("outside authority");
+  const receipt = protocol.cancelGeneration(later.intent, authorization);
+  expect(receipt.kind).toBe("Cancelled");
+  expect(await protocol.handle(laterDraft)).toEqual({ kind: "GenerationFinalized", receipt });
 });

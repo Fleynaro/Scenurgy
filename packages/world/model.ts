@@ -48,17 +48,24 @@ export type WorldEvent =
   | { readonly kind: "Scope.Close"; readonly evidence:ScopeEvidence };
 
 /** Bound command result. Roles are local to this command and refer to stable IDs. */
-export interface CommandOutcome {
-  readonly commandId: DurableId; readonly hash: string; readonly revision: number;
+export interface CommandIdentityOutcome {
+  /** Stable command identity in the originating timeline. */
+  readonly commandId: DurableId;
+  /** Original canonical request hash. */
+  readonly hash: string;
+  /** World revision at the winning publication or cancellation. */
+  readonly revision: number;
+}
+
+/** Original binding of a successfully verified command. */
+export interface CommandOutcome extends CommandIdentityOutcome {
   readonly bindings: Readonly<Record<string,DurableId>>;
 }
 
 /** Versioned terminal record stored independently of the optional domain event batch. */
-export interface CommandReceipt {
+interface ReceiptMetadata {
   /** Receipt persistence schema, separate from the public request and event schemas. */
   readonly schemaVersion: 1;
-  /** Finalized successful result. Receipt-only success still has verified bindings. */
-  readonly kind: "Committed";
   /** One-based order among all finalized receipts for this timeline. */
   readonly cursor: number;
   /** Durable identity of the authoritative World. */
@@ -71,11 +78,28 @@ export interface CommandReceipt {
   readonly catalog: string;
   /** Request schema and normalizer pin. Legacy event-only history has no stored pin. */
   readonly admission?: { readonly schemaVersion: 1; readonly normalizerVersion: 1 };
+}
+
+/** Successful finalization, which may be receipt-only. */
+export interface CommittedReceipt extends ReceiptMetadata {
+  /** Finalized successful result. Receipt-only success still has verified bindings. */
+  readonly kind: "Committed";
   /** First event sequence when the result has a World delta. */
   readonly firstSequence?: number;
   /** Original published outcome, retained even when a bound identity later becomes a tombstone. */
   readonly outcome: CommandOutcome;
 }
+
+/** Terminal cancellation won the serialized command race. */
+export interface CancelledReceipt extends ReceiptMetadata {
+  /** The command can no longer authorize any new proposal. */
+  readonly kind: "Cancelled";
+  /** Immutable attempted command identity. Cancellation publishes no bindings. */
+  readonly outcome: CommandIdentityOutcome;
+}
+
+/** Exactly one terminal winner per command, persisted under the independent cursor. */
+export type CommandReceipt = CommittedReceipt | CancelledReceipt;
 
 /** Independently retrieved, integrity-verified prefixes paired by one frozen head. */
 export interface WorldReplayCheckpoint {

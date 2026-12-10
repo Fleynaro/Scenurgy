@@ -21,3 +21,5 @@ The [revision-policy fixture](query.test.ts) checks omitted and explicit-zero pr
 [Claim schedules](transactions.test.ts) redeliver while a verifier is suspended, test a conflicting active payload, replay the committed receipt, and verify attempt retirement and the bounded claim budget. The [OTLP fixture](otlp.test.ts) verifies the actual claim signal and outcome classifications.
 
 The paired-replay schedule in [transaction tests](transactions.test.ts) saves an existing-subject receipt at the same World revision, destroys the subject after saving and confirms that reopening returns the old receipt alongside the current tombstone. It rejects missing and reordered command prefixes.
+
+The command-cancellation schedule retires a checked result and a suspended retry for the same command, then exercises publication winning in the reverse order. It checks hash conflicts and both terminal outcomes after checkpoint recovery. The [protocol case](query.test.ts) verifies permission and public historical redelivery.

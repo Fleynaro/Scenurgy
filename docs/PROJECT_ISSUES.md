@@ -957,6 +957,8 @@ Added the F11 in-memory command claim barrier. Matching active redelivery now re
 
 The in-memory journal now stores successful receipt-only results independently of event batches. The paired checkpoint regression preserves receipt prefixes at the same World revision and returns historical bindings after destruction. Command-wide cancellation, read-only fork prefixes and IndexedDB recovery retain their existing status. [Receipt evidence](STAGE_1_IMPLEMENTATION_STATUS.md#pre-t05-receipt-only-success).
 
+Both F11 cancellation race orders now serialize in the in-memory writer and reopen with one terminal receipt per command. A cancelled command fences a previously checked attempt and its suspended replacement. Public historical redelivery reports the recorded winner. Read-only fork prefixes, changed catalog policy and IndexedDB crash recovery remain open.
+
 ## Related documents
 
 - [Physics foundation](PHYSICS_PLAN.md) — collider/body contracts, Physics V2/Havok adapter and PHY01–PHY05.

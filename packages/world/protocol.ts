@@ -1,8 +1,8 @@
 import { canonicalJson,decodeStrictJson,GenerationGateway } from "@scenurgy/contracts";
 import type { Admission,AdmissionInstrumentation,Catalog,GenerationAuthority,GenerationIR } from "@scenurgy/contracts";
-import type { CommandIntent,WorldJournal } from "./journal";
+import type { CommandCancellation,CommandCancellationGrant,CommandIntent,WorldJournal } from "./journal";
 import { WorldFault } from "./model";
-import type { WorldHead } from "./model";
+import type { CommandReceipt,WorldHead } from "./model";
 import { WorldQuery } from "./query";
 import type { QueryResult,ReadGrant } from "./query";
 import { freezeWorldData } from "./proposal";
@@ -22,7 +22,14 @@ export interface GenerationTicket {
   readonly intent:CommandIntent;
 }
 
-export type ProtocolResult = Extract<Admission,{kind:"Discovery"}> | QueryResult | GenerationTicket;
+/** Historical result returned for an unchanged, authorized terminal delivery. */
+export interface GenerationFinalized {
+  /** The command is already finalized under its original World cursor. */
+  readonly kind:"GenerationFinalized";
+  /** Success or cancellation retained by the authoritative writer. */
+  readonly receipt:CommandReceipt;
+}
+export type ProtocolResult = Extract<Admission,{kind:"Discovery"}> | QueryResult | GenerationTicket | GenerationFinalized;
 
 /**
  * Common director/GUI entry for metadata, read-only queries and generation
@@ -46,7 +53,8 @@ export class WorldProtocol {
    * Route a bounded plain-data request through the appropriate strict validator.
    * Generation tickets contain the normalized hash and a consistent current head;
    * a consumer must still call begin/prepare/commit with host-issued grants.
-   * @param input - JSON text or TS/form draft. @returns Discovery, read facts, or pending generation ticket.
+   * @param input - JSON text or TS/form draft.
+   * @returns Discovery, read facts, a new generation ticket or an authorized historical receipt.
    */
   public async handle(input:unknown):Promise<ProtocolResult> {
     const raw=typeof input==="string"?decodeStrictJson(input):decodeStrictJson(canonicalJson(input));
@@ -64,9 +72,12 @@ export class WorldProtocol {
       throw new WorldFault("Unauthorized","Generation ticket does not match World head");
     // Existing outcomes must be checked before an old explicit precondition.
     // No new attempt or commit is made in this public admission-only slice.
-    const previous=this.journal.outcome(ir.commandId);
-    if(previous!==undefined&&previous.hash!==result.hash)throw new WorldFault("CommandConflict","Command ID reused with different hash");
-    if(previous===undefined&&ir.expectedRevision!==undefined&&ir.expectedRevision!==head.revision)
+    const previous=this.journal.receipt(ir.commandId);
+    if(previous!==undefined){
+      if(previous.outcome.hash!==result.hash)throw new WorldFault("CommandConflict","Command ID reused with different hash");
+      return Object.freeze({kind:"GenerationFinalized",receipt:previous});
+    }
+    if(ir.expectedRevision!==undefined&&ir.expectedRevision!==head.revision)
       throw new WorldFault("StaleRevision","Explicit revision mismatch");
     // Keep the captured base on the ticket. Inserting it into the canonical
     // intent would change the identity of an otherwise unchanged retry.
@@ -74,5 +85,21 @@ export class WorldProtocol {
       world:ir.world,timeline:ir.timeline,catalog:ir.catalog,commandId:ir.commandId,hash:result.hash,
       ...(ir.expectedRevision===undefined?{}:{expectedRevision:ir.expectedRevision}),
     }});
+  }
+
+  /**
+   * Host entry point for terminal cancellation. Releasing a UI or worker
+   * lease continues to use attempt retirement. Only this authorized operation
+   * can declare that no new attempt may publish the same command.
+   *
+   * @param cancellation - Exact admitted command identity to cancel.
+   * @param grant - Trusted authorization under the current writer fence.
+   * @returns The winning terminal receipt from the writer.
+   */
+  public cancelGeneration(cancellation:CommandCancellation,grant:CommandCancellationGrant):CommandReceipt {
+    const authority=this.authority.generation;
+    if(!this.authority.canGenerate||cancellation.world!==authority.world||cancellation.timeline!==authority.timeline)
+      throw new WorldFault("Unauthorized","Generation cancellation outside authority");
+    return this.journal.cancelCommand(cancellation,grant);
   }
 }

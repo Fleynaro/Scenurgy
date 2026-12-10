@@ -275,3 +275,9 @@ The Windows foundation command passed with 130 Vitest cases, eight Playwright ca
 The [World journal](../packages/world/README.md) now finalizes a verified existing-only command without emitting an event. It advances the command cursor while preserving the World revision, event sequence and immutable view. The paired checkpoint tests restore both prefixes at one revision, reject missing or reversed receipts, and return the original binding after the subject becomes a tombstone. An earlier proposal based on the same facts still commits. The receipt schema records the current admission versions and catalog, and legacy event-only history remains readable without rehashing it. Fork prefixes, command-wide cancellation, historical normalizer selection and browser persistence remain open.
 
 The Windows foundation command passed with 131 Vitest cases, eight Playwright cases and both oracle controls.
+
+## Pre-T05 terminal cancellation races
+
+[Transaction schedules](../tests/integration/transactions.test.ts) exercise active cancellation against both a checked older attempt and its suspended replacement. The cancellation receipt advances only the command cursor. In the reverse order, cancellation returns the original committed receipt. Recovery replays both winners and rejects conflicting hashes. The [public protocol fixture](../tests/integration/query.test.ts) checks authorization and historical redelivery, and the loopback receiver verifies classified cancellation tracing. These results cover the in-memory writer. Browser-storage completion, interrupted-claim reconciliation and durable fork recovery remain open.
+
+The Windows foundation command passed with 132 Vitest cases, eight Playwright cases and both oracle controls.

@@ -1,7 +1,7 @@
 import { canonicalJson, parseDurableId } from "@scenurgy/contracts";
 import { PersistentIndex } from "./index-tree";
 import { WorldFault } from "./model";
-import type { CommandOutcome, CommandReceipt, EventBatch, WorldHead } from "./model";
+import type { CommandReceipt, CommittedReceipt, EventBatch, WorldHead } from "./model";
 import { decodeProposal, freezeWorldData } from "./proposal";
 import { WorldView } from "./reducer";
 
@@ -11,8 +11,8 @@ export interface WorldHistory {
   readonly head: WorldHead;
   /** Pure projection of the event prefix only. */
   readonly view: WorldView;
-  /** Historical outcome lookup by command identity. */
-  readonly outcomes: PersistentIndex<CommandOutcome>;
+  /** Terminal receipt lookup by command identity. */
+  readonly byCommand: PersistentIndex<CommandReceipt>;
   /** Nonempty domain batches by first event sequence. */
   readonly batches: PersistentIndex<EventBatch>;
   /** All versioned terminal records by command cursor. */
@@ -51,7 +51,7 @@ export function emptyHistory(head: WorldHead): WorldHistory {
   return {
     head,
     view: WorldView.empty(),
-    outcomes: PersistentIndex.empty(),
+    byCommand: PersistentIndex.empty(),
     batches: PersistentIndex.empty(),
     receipts: PersistentIndex.empty(),
   };
@@ -75,7 +75,7 @@ export function appendHistory(
   return {
     head,
     view,
-    outcomes: current.outcomes.set(receipt.outcome.commandId, receipt.outcome),
+    byCommand: current.byCommand.set(receipt.outcome.commandId, receipt),
     batches:
       batch === undefined
         ? current.batches
@@ -112,7 +112,7 @@ function* eventOnlyReceipts(batches: readonly EventBatch[]): Iterable<CommandRec
  * @param receipt - Expected terminal record at this command cursor.
  * @param head - Current event head before replay.
  */
-function validateBatch(batch: EventBatch, receipt: CommandReceipt, head: WorldHead): void {
+function validateBatch(batch: EventBatch, receipt: CommittedReceipt, head: WorldHead): void {
   if (
     ![1].includes(batch.schemaVersion) ||
     batch.world !== head.world ||
@@ -155,7 +155,7 @@ export function replayHistory(
     const outcome = receipt.outcome;
     if (
       ![1].includes(receipt.schemaVersion) ||
-      !["Committed"].includes(receipt.kind) ||
+      !["Committed", "Cancelled"].includes(receipt.kind) ||
       receipt.world !== head.world ||
       receipt.timeline !== head.timeline ||
       receipt.catalog !== head.catalog ||
@@ -163,7 +163,7 @@ export function replayHistory(
       !Number.isSafeInteger(receipt.writerEpoch) ||
       receipt.writerEpoch < head.writerEpoch ||
       !digest(outcome.hash) ||
-      current.outcomes.get(outcome.commandId) !== undefined ||
+      current.byCommand.get(outcome.commandId) !== undefined ||
       (receipt.admission !== undefined &&
         (![1].includes(receipt.admission.schemaVersion) ||
           ![1].includes(receipt.admission.normalizerVersion)))
@@ -171,11 +171,20 @@ export function replayHistory(
       throw new WorldFault("InvalidProposal", "Invalid replay command chain");
     }
     parseDurableId(outcome.commandId, "/outcome/commandId");
+    if (receipt.kind === "Cancelled") {
+      // Cancellation can consume a command cursor but never an event slot,
+      // and it cannot claim bindings or a different World revision.
+      if ("firstSequence" in receipt || "bindings" in outcome || outcome.revision !== head.revision)
+        throw new WorldFault("InvalidProposal", "Invalid cancelled receipt");
+      const next = nextHead({ ...head, writerEpoch: receipt.writerEpoch }, 0);
+      current = appendHistory(current, next, current.view, freezeWorldData(structuredClone(receipt)));
+      continue;
+    }
     const batch = receipt.firstSequence === undefined ? undefined : batches[batchIndex++];
     if (receipt.firstSequence !== undefined && batch === undefined)
       throw new WorldFault("InvalidProposal", "Missing replay event batch");
     if (batch !== undefined) validateBatch(batch, receipt, head);
-    const proposal = decodeProposal({ events: batch?.events ?? [], bindings: outcome.bindings });
+    const proposal = decodeProposal({ events: batch?.events ?? [], bindings: receipt.outcome.bindings });
     if (batch !== undefined && canonicalJson(proposal.events) !== canonicalJson(batch.events))
       throw new WorldFault("InvalidProposal", "Noncanonical event batch");
     const view = batch === undefined ? current.view : current.view.reduce(proposal.events);

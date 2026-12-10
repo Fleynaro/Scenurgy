@@ -2,7 +2,7 @@ import { canonicalHash, canonicalJson, parseDurableId, parseWorldSeed } from "@s
 import type { DurableId } from "@scenurgy/contracts";
 import { PersistentIndex } from "./index-tree";
 import { WorldFault } from "./model";
-import type { CommandOutcome, CommandReceipt, EventBatch, WorldEvent, WorldGenesis, WorldHead, WorldReplayCheckpoint, RelationScope } from "./model";
+import type { CancelledReceipt, CommandOutcome, CommandReceipt, CommittedReceipt, EventBatch, WorldEvent, WorldGenesis, WorldHead, WorldReplayCheckpoint, RelationScope } from "./model";
 import type { WorldView } from "./reducer";
 import { decodeProposal, freezeWorldData } from "./proposal";
 import { observeCommand } from "./command-observation";
@@ -14,6 +14,21 @@ import type { WorldHistory } from "./history";
 export interface CommandIntent {
   readonly world:DurableId; readonly timeline:DurableId; readonly catalog:string;
   readonly commandId:DurableId; readonly hash:string; readonly expectedRevision?:number;
+}
+
+/** Canonical command reference for the host's terminal cancellation action. */
+export type CommandCancellation = Pick<CommandIntent,"world"|"timeline"|"commandId"|"hash">;
+
+/** Authorization for cancelling one exact command under the current writer fence. */
+export interface CommandCancellationGrant {
+  /** Authoritative World. */
+  readonly world: DurableId;
+  /** Exact originating timeline. */
+  readonly timeline: DurableId;
+  /** Specific command authorized for terminal cancellation. */
+  readonly commandId: DurableId;
+  /** Writer epoch observed when the host authorized this action. */
+  readonly writerEpoch: number;
 }
 
 /** Host grant, not accepted from director JSON. This first slice authorizes specific types and IDs. */
@@ -43,6 +58,7 @@ export interface Prepared { readonly fingerprint:string }
 /** Admission distinguishes a claim owner's work from matching deliveries. */
 export type BeginResult =
   | {readonly kind:"Duplicate";readonly outcome:CommandOutcome}
+  | {readonly kind:"Cancelled";readonly receipt:CancelledReceipt}
   | {readonly kind:"Attempt";readonly attempt:Attempt}
   | {readonly kind:"Active";readonly revision:number;readonly writerEpoch:number};
 
@@ -149,8 +165,13 @@ export class WorldJournal {
   public head():WorldHead { return this.state.head; }
   /** @returns Current immutable logical read view; old views stay valid. */
   public read():WorldView { return this.state.view; }
-  /** @param commandId - Authorized command identity. @returns Durable completed result, or unknown. */
-  public outcome(commandId:DurableId):CommandOutcome|undefined { return this.state.outcomes.get(commandId); }
+  /** @param commandId - Authorized command identity. @returns Successful outcome when one exists. */
+  public outcome(commandId:DurableId):CommandOutcome|undefined {
+    const receipt=this.receipt(commandId);
+    return receipt?.kind==="Committed"?receipt.outcome:undefined;
+  }
+  /** @param commandId - Authorized command identity. @returns Terminal success or cancellation, if finalized. */
+  public receipt(commandId:DurableId):CommandReceipt|undefined { return this.state.byCommand.get(commandId); }
 
   /** @param after - Exclusive first-sequence cursor. @param limit - Bounded batch count. @returns Immutable batch page. */
   public batches(after:number|undefined,limit:number):readonly EventBatch[] {
@@ -174,10 +195,10 @@ export class WorldJournal {
   }
 
   /** @param intent - Authorized command identity. @returns Stored result or undefined; hash reuse fails. */
-  private duplicate(intent:CommandIntent):CommandOutcome|undefined {
-    const outcome=this.outcome(intent.commandId);
-    if(outcome!==undefined&&outcome.hash!==intent.hash)throw new WorldFault("CommandConflict","Command ID reused with different hash");
-    return outcome;
+  private duplicate(intent:Pick<CommandIntent,"commandId"|"hash">):CommandReceipt|undefined {
+    const receipt=this.receipt(intent.commandId);
+    if(receipt!==undefined&&receipt.outcome.hash!==intent.hash)throw new WorldFault("CommandConflict","Command ID reused with different hash");
+    return receipt;
   }
 
   /**
@@ -206,7 +227,8 @@ export class WorldJournal {
     if(intent.world!==head.world||intent.timeline!==head.timeline||grant.world!==head.world||grant.timeline!==head.timeline)throw new WorldFault("Unauthorized","World or timeline mismatch");
     if(intent.catalog!==head.catalog||!digest(intent.hash))throw new WorldFault("InvalidProposal","Invalid command pin");
     const previous=this.duplicate(intent);
-    if(previous!==undefined)return {kind:"Duplicate",outcome:previous};
+    if(previous?.kind==="Committed")return {kind:"Duplicate",outcome:previous.outcome};
+    if(previous?.kind==="Cancelled")return {kind:"Cancelled",receipt:previous};
     const claimed=this.state.claims.get(intent.commandId);
     if(claimed!==undefined&&claimed.intent.hash!==intent.hash)
       throw new WorldFault("CommandConflict","Command ID reused with different hash");
@@ -226,6 +248,8 @@ export class WorldJournal {
   private active(attempt:Attempt):AttemptState {
     const state=this.attempts.get(attempt);
     if(state===undefined)throw new WorldFault("Unauthorized","Unknown attempt");
+    if(this.receipt(attempt.intent.commandId)?.kind==="Cancelled")
+      throw new WorldFault("Cancelled","Command cancelled");
     if(state.cancelled)throw new WorldFault("Cancelled","Attempt cancelled");
     if(attempt.head.writerEpoch!==this.state.head.writerEpoch)throw new WorldFault("StaleWriter","Writer fence changed");
     if(attempt.head.revision!==this.state.head.revision)throw new WorldFault("StaleRevision","Exact revision changed");
@@ -245,6 +269,46 @@ export class WorldJournal {
     if(state===undefined||state.cancelled||this.state.claims.get(attempt.intent.commandId)!==attempt)return false;
     state.cancelled=true;
     return true;
+  }
+
+  /**
+   * Serialize terminal command cancellation against publication. The host
+   * authorizes this command rather than passing a worker cancellation flag.
+   *
+   * @param cancellation - World, timeline, command ID and original hash.
+   * @param grant - Trusted authorization under the current writer epoch.
+   * @returns The single persisted in-memory winner, including prior success.
+   */
+  public cancelCommand(cancellation:CommandCancellation,grant:CommandCancellationGrant):CommandReceipt {
+    return observeCommand(this.instrumentation,"world.command.cancel",()=>this.finalizeCancellation(cancellation,grant),
+      receipt=>receipt.kind,()=>({"scenurgy.world.command_cursor":this.state.head.commandCursor}));
+  }
+
+  /**
+   * @param cancellation - Canonical command reference.
+   * @param grant - Host authorization to cancel this command.
+   * @returns Terminal race winner without any domain writes.
+   */
+  private finalizeCancellation(cancellation:CommandCancellation,grant:CommandCancellationGrant):CommandReceipt {
+    const {head,view}=this.state;
+    if(cancellation.world!==head.world||cancellation.timeline!==head.timeline||grant.world!==head.world||
+      grant.timeline!==head.timeline||grant.commandId!==cancellation.commandId)
+      throw new WorldFault("Unauthorized","Command cancellation outside authority");
+    if(grant.writerEpoch!==head.writerEpoch)throw new WorldFault("StaleWriter","Writer fence changed");
+    if(!digest(cancellation.hash))throw new WorldFault("InvalidProposal","Invalid command hash");
+    const previous=this.duplicate(cancellation);
+    if(previous!==undefined)return previous;
+    const claimed=this.state.claims.get(cancellation.commandId);
+    if(claimed===undefined)throw new WorldFault("InvalidProposal","No active command to cancel");
+    if(claimed.intent.hash!==cancellation.hash)throw new WorldFault("CommandConflict","Command ID reused with different hash");
+    const next=nextHead(head,0);
+    const receipt:CancelledReceipt=freezeWorldData({
+      schemaVersion:1,kind:"Cancelled",cursor:next.commandCursor,world:head.world,timeline:head.timeline,
+      writerEpoch:head.writerEpoch,catalog:claimed.intent.catalog,admission:{schemaVersion:1,normalizerVersion:1},
+      outcome:{commandId:cancellation.commandId,hash:cancellation.hash,revision:head.revision},
+    });
+    this.finalize(next,view,receipt);
+    return receipt;
   }
 
   /**
@@ -330,21 +394,32 @@ export class WorldJournal {
     if(checked===undefined)throw new WorldFault("Unauthorized","Unknown prepared handle");
     const {attempt,candidate}=checked;
     const previous=this.duplicate(attempt.intent);
-    if(previous!==undefined)return previous;
+    if(previous?.kind==="Committed")return previous.outcome;
+    if(previous?.kind==="Cancelled")throw new WorldFault("Cancelled","Command cancelled");
     this.active(attempt);
     const head=nextHead(this.state.head,candidate.proposal.events.length);
     const outcome=Object.freeze({commandId:attempt.intent.commandId,hash:attempt.intent.hash,revision:head.revision,bindings:candidate.proposal.bindings});
     const batch:EventBatch|undefined=candidate.proposal.events.length===0?undefined:Object.freeze({schemaVersion:1,world:head.world,timeline:head.timeline,catalog:head.catalog,
       priorRevision:attempt.head.revision,revision:head.revision,writerEpoch:head.writerEpoch,
       firstSequence:attempt.head.nextSequence,nextSequence:head.nextSequence,events:candidate.proposal.events,outcome});
-    const receipt:CommandReceipt=freezeWorldData({
+    const receipt:CommittedReceipt=freezeWorldData({
       schemaVersion:1,kind:"Committed",cursor:head.commandCursor,world:head.world,timeline:head.timeline,
       writerEpoch:head.writerEpoch,catalog:head.catalog,admission:{schemaVersion:1,normalizerVersion:1},outcome,
       ...(batch===undefined?{}:{firstSequence:batch.firstSequence}),
     });
-    const next:State={...appendHistory(this.state,head,candidate.after,receipt,batch),
-      claims:this.state.claims.delete(outcome.commandId),claimCount:this.state.claimCount-1};
-    this.state=next; // Single synchronous publication point.
+    this.finalize(head,candidate.after,receipt,batch);
     return outcome;
+  }
+
+  /**
+   * @param head - Already validated post-finalization counters.
+   * @param view - Accepted logical projection.
+   * @param receipt - Winning terminal record.
+   * @param batch - Optional linked nonempty batch.
+   */
+  private finalize(head:WorldHead,view:WorldView,receipt:CommandReceipt,batch?:EventBatch):void {
+    const next:State={...appendHistory(this.state,head,view,receipt,batch),
+      claims:this.state.claims.delete(receipt.outcome.commandId),claimCount:this.state.claimCount-1};
+    this.state=next; // Single synchronous publication point for either race winner.
   }
 }

@@ -325,3 +325,62 @@ it("restores receipt-only success at its original cursor after the bound subject
   expect(() => WorldJournal.recover(head, { ...final, receipts: [...final.receipts].reverse() }))
     .toThrow("Invalid replay command chain");
 });
+
+it("finalizes one winner in both cancellation races and recovers terminal redelivery", async () => {
+  const journal = new WorldJournal(head);
+  const cancelled = await intent("cmd:cancel-first");
+  const original = begin(journal, cancelled);
+  const obsolete = await journal.prepare(original, proposal("ship:a"), () => true);
+  // Replace an attempt without changing durable revision. Terminal cancellation
+  // must retire both its previously checked result and its new suspended verifier.
+  journal.invalidateObservations();
+  const retried = begin(journal, cancelled);
+  let acknowledge: () => void = () => { throw new Error("Missing probe acknowledgment"); };
+  let resume: () => void = () => { throw new Error("Missing probe resume"); };
+  const started = new Promise<void>(resolve => { acknowledge = resolve; });
+  const barrier = new Promise<void>(resolve => { resume = resolve; });
+  const pending = journal.prepare(retried, proposal("ship:a"), async () => {
+    acknowledge();
+    await barrier;
+    return true;
+  });
+  const unexpectedSuccess = expect(pending).rejects.toMatchObject({ code: "Cancelled" });
+  const cancelGrant = { world: head.world, timeline: head.timeline, commandId: cancelled.commandId, writerEpoch: head.writerEpoch };
+  await started;
+  try {
+    expect(() => journal.cancelCommand(cancelled, { ...cancelGrant, commandId: id("cmd:wrong") })).toThrow("outside authority");
+    expect(() => journal.cancelCommand(cancelled, { ...cancelGrant, writerEpoch: 0 })).toThrow("Writer fence changed");
+    expect(() => journal.cancelCommand({ ...cancelled, hash: "b".repeat(64) }, cancelGrant)).toThrow("Command ID reused");
+    const terminal = journal.cancelCommand(cancelled, cancelGrant);
+    expect(terminal).toMatchObject({ kind: "Cancelled", cursor: 1, outcome: { revision: 0, commandId: cancelled.commandId } });
+    expect(terminal.outcome).not.toHaveProperty("bindings");
+    expect(journal.head()).toMatchObject({ revision: 0, nextSequence: 1, commandCursor: 1 });
+    expect(journal.batches(undefined, 10)).toEqual([]);
+    expect(journal.cancelCommand(cancelled, cancelGrant)).toBe(terminal);
+    expect(journal.begin(cancelled, grant)).toEqual({ kind: "Cancelled", receipt: terminal });
+    expect(() => journal.commit(obsolete)).toThrow("Command cancelled");
+  } finally {
+    resume();
+  }
+  await unexpectedSuccess;
+
+  const accepted = await intent("cmd:publish-first");
+  const checked = await journal.prepare(begin(journal, accepted), proposal("ship:b"), () => true);
+  const success = journal.commit(checked);
+  // Publication won the opposite ordering. A cancellation request observes
+  // those exact committed bindings and cannot append a compensating receipt.
+  const surviving = journal.cancelCommand(accepted, { ...cancelGrant, commandId: accepted.commandId });
+  expect(surviving).toMatchObject({ kind: "Committed", cursor: 2, outcome: success });
+  expect(journal.read().entity(id("ship:b"))?.status).toBe("live");
+  expect(journal.read().entity(id("ship:a"))).toBeUndefined();
+  expect(journal.commandReceipts(undefined, 10)).toHaveLength(2);
+  const reopened = WorldJournal.recover(head, {
+    head: journal.head(), batches: journal.batches(undefined, 10), receipts: journal.commandReceipts(undefined, 10),
+  });
+  expect(reopened.begin(cancelled, grant)).toEqual({ kind: "Cancelled", receipt: journal.receipt(cancelled.commandId) });
+  expect(reopened.begin(accepted, grant)).toEqual({ kind: "Duplicate", outcome: success });
+  expect(() => reopened.begin({ ...cancelled, hash: "b".repeat(64) }, grant)).toThrow("Command ID reused");
+  expect(() => reopened.cancelCommand({ ...accepted, hash: "b".repeat(64) }, { ...cancelGrant, commandId: accepted.commandId }))
+    .toThrow("Command ID reused");
+  expect(reopened.commandReceipts(undefined, 10)).toHaveLength(2);
+});
