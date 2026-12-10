@@ -8,3 +8,5 @@ export { propagateFinite } from "./propagate";
 export type { DomainRelation, PropagationResult } from "./propagate";
 export { propagateNumeric } from "./interval";
 export type { NumericDomain,NumericEquation,NumericResult } from "./interval";
+export { scorePreferences,compareObjectives } from "./objective";
+export type { PreferenceMeasurement,TierScore,ObjectiveScore } from "./objective";
