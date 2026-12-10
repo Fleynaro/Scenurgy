@@ -41,6 +41,15 @@ export interface LocalRuleDraft {
   readonly derive: readonly ConstraintDraft[];
 }
 
+/** A replacement targets one pinned, replaceable effect and one local role. */
+export interface RuleOverrideDraft {
+  readonly id: string;
+  readonly rule: string;
+  readonly effect: string;
+  readonly selector: { readonly ref: string };
+  readonly replacement: ConstraintDraft;
+}
+
 /** Graph draft names are validated and branded only at the shared boundary. */
 export type ShapeDraft = Exclude<RequestShape, { readonly kind: "graph" }> |
   { readonly kind: "graph"; readonly directed: boolean; readonly nodes: readonly string[];
@@ -63,6 +72,7 @@ export interface GenerationDraft {
   readonly shapes?: Readonly<Record<string, ShapeDraft>>;
   readonly constraints: readonly ConstraintDraft[];
   readonly rules?: readonly LocalRuleDraft[];
+  readonly overrides?: readonly RuleOverrideDraft[];
 }
 
 /**

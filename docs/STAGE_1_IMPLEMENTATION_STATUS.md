@@ -107,3 +107,5 @@ Added host-authorized request-local rules (including the documented roof prefere
 Added sparse field and bounded graph shapes with registered channel dimensions, sparse zero/unknown distinction, stable topology keys and schema-specific normalization. No physical realization or connectivity claim is made. CI pending.
 
 [Initial lexical rule CI](https://github.com/Fleynaro/Scenurgy/actions/runs/48613392916) passed typecheck and stopped at one lint diagnostic on redundant literal-union comparison. Replaced the runtime guard with a membership check, preserving defensive validation of trusted metadata without suppressing lint.
+
+Added scoped catalog-effect override admission: explicit host allowlist, immutable effect metadata, invariant protection, exact local role selectors and duplicate-target rejection. Replacement remains an independent symbolic record; T04 must perform authorized match/suppression and rollback with original supports. No global rule or committed fact is mutated. CI pending.

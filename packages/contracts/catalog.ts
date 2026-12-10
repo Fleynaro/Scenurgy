@@ -1,10 +1,17 @@
 import { canonicalHash, canonicalJson } from "./canonical";
 import { ContractFault, childPath } from "./fault";
-import { parseSymbol } from "./identity";
+import { parseLocalId, parseSymbol } from "./identity";
 import type { FieldChannelSchema, MetricSchema, OperandSchema, OperationSignature, PropertySchema } from "./schema";
 
 /** Catalog vocabulary is open through independent pack registration, not a closed enum of objects. */
 export type SymbolKind = "type" | "property" | "operation" | "setting" | "design" | "subject" | "profile" | "rule" | "provider" | "value" | "metric" | "fieldChannel";
+
+/** Effect metadata is immutable and explicitly states whether local replacement is allowed. */
+export interface RuleEffectSchema {
+  readonly id: string;
+  readonly replaceable: boolean;
+  readonly strength: "invariant" | "hard" | "default" | "soft";
+}
 
 /** Metadata-only registration: resolving a symbol never loads executable provider code. */
 export interface SymbolDefinition {
@@ -30,6 +37,8 @@ export interface SymbolDefinition {
   readonly metric?: MetricSchema;
   /** Sparse field channel definition. */
   readonly fieldChannel?: FieldChannelSchema;
+  /** Stable catalog rule effects; their solver expressions live in the pinned pack. */
+  readonly effects?: readonly RuleEffectSchema[];
 }
 
 /** Trusted metadata manifest; resource digest pins the separately distributed pack. */
@@ -165,6 +174,18 @@ export class Catalog {
           const { min, max } = definition.fieldChannel;
           if (min !== undefined && max !== undefined && min > max) invalid("Invalid field channel range", source + "/fieldChannel");
         }
+        const effects = definition.effects;
+        if (effects !== undefined) {
+          if (definition.kind !== "rule") invalid("Effect schema requires a rule", source + "/effects");
+          const ids = new Set<string>();
+          for (const [effectIndex, effect] of effects.entries()) {
+            const effectPath = source + "/effects/" + String(effectIndex);
+            parseLocalId(effect.id, effectPath + "/id");
+            if (ids.has(effect.id)) invalid("Duplicate rule effect", effectPath + "/id");
+            ids.add(effect.id);
+            if (effect.strength === "invariant" && effect.replaceable) invalid("Invariant cannot be replaceable", effectPath);
+          }
+        }
         const frozen: SymbolDefinition = Object.freeze({
           id: definition.id, kind: definition.kind, label: definition.label,
           ...(definition.aliases === undefined ? {} : { aliases: sortedSet(definition.aliases, source + "/aliases") }),
@@ -177,6 +198,7 @@ export class Catalog {
             ...(signature.relation === undefined ? {} : { relation: Object.freeze({ ...signature.relation }) }),
             ...(signature.binder === undefined ? {} : { binder: signature.binder }),
           }) }),
+          ...(effects === undefined ? {} : { effects: Object.freeze(effects.map((effect) => Object.freeze({ ...effect })).sort((a, b) => compare(a.id, b.id))) }),
           ...(definition.fieldChannel === undefined ? {} : { fieldChannel: Object.freeze({ ...definition.fieldChannel }) }),
           ...(definition.metric === undefined ? {} : { metric: Object.freeze({ ...definition.metric }) }),
           ...(property === undefined ? {} : { property: Object.freeze({

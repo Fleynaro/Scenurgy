@@ -29,6 +29,8 @@ export interface GenerationAuthority {
   readonly allowPartial: boolean;
   /** Host permits request-local declarative rules; never implies mutation authority. */
   readonly allowLocalRules?: boolean;
+  /** Explicit allowlist of catalog rule/effect pairs the host permits replacing. */
+  readonly replaceableEffects?: readonly { readonly rule: string; readonly effect: string }[];
 }
 
 /** Role declaration is a variable, never a materialized entity. */
@@ -72,6 +74,15 @@ export interface LocalRule {
   readonly derive: readonly Constraint[];
 }
 
+/** Scope-specific override references a pinned catalog effect, never mutates its registration. */
+export interface RuleOverride {
+  readonly id: LocalId;
+  readonly rule: string;
+  readonly effect: LocalId;
+  readonly selector: { readonly role: LocalId };
+  readonly replacement: Constraint;
+}
+
 export interface Constraint {
   readonly id: LocalId;
   readonly strength: "hard" | "default" | "soft";
@@ -98,6 +109,7 @@ export interface GenerationIR {
   readonly shapes: Readonly<Record<string, RequestShape>>;
   readonly constraints: readonly Constraint[];
   readonly rules: readonly LocalRule[];
+  readonly overrides: readonly RuleOverride[];
 }
 
 export type Admission =
@@ -364,7 +376,7 @@ export class GenerationGateway {
 
   /** @param input - Generation wire request. @returns Canonical typed IR. */
   private normalize(input: unknown): GenerationIR {
-    const value = record(input, "", ["schemaVersion", "op", "commandId", "world", "timeline", "expectedRevision", "catalog", "context", "scope", "commit", "entities", "constraints"], ["seed", "shapes", "rules"]);
+    const value = record(input, "", ["schemaVersion", "op", "commandId", "world", "timeline", "expectedRevision", "catalog", "context", "scope", "commit", "entities", "constraints"], ["seed", "shapes", "rules", "overrides"]);
     if (value.schemaVersion !== 1) reject("Unsupported schema version", "/schemaVersion");
     const world = parseDurableId(value.world, "/world");
     const timeline = parseDurableId(value.timeline, "/timeline");
@@ -425,12 +437,33 @@ export class GenerationGateway {
     }), "/constraints");
     if (value.rules !== undefined && this.authority.allowLocalRules !== true) reject("Local rules outside authority", "/rules");
     const rules = value.rules === undefined ? [] : uniqueById(array(value.rules, "/rules").map((rule, index) => decoder.rule(rule, "/rules/" + String(index))), "/rules");
+    const targets = new Set<string>();
+    const overrides = value.overrides === undefined ? [] : uniqueById(array(value.overrides, "/overrides").map((entry, index) => {
+      const path = "/overrides/" + String(index);
+      const raw = record(entry, path, ["id", "rule", "effect", "selector", "replacement"]);
+      const rule = this.catalog.resolve(text(raw.rule, path + "/rule"), "rule", this.authority.context, path + "/rule");
+      const effect = parseLocalId(raw.effect, path + "/effect");
+      const definition = rule.effects?.find((item) => item.id === effect);
+      if (definition === undefined || !definition.replaceable || definition.strength === "invariant") reject("Effect is not replaceable", path + "/effect");
+      if (this.authority.replaceableEffects?.some((item) => item.rule === rule.id && item.effect === effect) !== true) reject("Effect replacement outside authority", path + "/effect");
+      const selector = record(raw.selector, path + "/selector", ["ref"]);
+      const role = parseLocalId(selector.ref, path + "/selector/ref");
+      if (!entities.some((item) => item.id === role)) reject("Unknown override selector role", path + "/selector/ref");
+      const key = canonicalJson([rule.id, effect, role]);
+      if (targets.has(key)) reject("Duplicate scoped override target", path);
+      targets.add(key);
+      const replacement = decoder.constraint(raw.replacement, path + "/replacement");
+      // The replacement is a scoped symbolic predicate. It does not erase
+      // the original source or mutate the pinned catalog. T04 must join it
+      // against actual matches and preserve the original support for rollback.
+      return { id: parseLocalId(raw.id, path + "/id"), rule: rule.id, effect, selector: { role }, replacement };
+    }), "/overrides");
     return {
       schemaVersion: 1, op: "World.Generate", commandId: parseDurableId(value.commandId, "/commandId"),
       world, timeline, expectedRevision: revision, catalog: this.catalog.lock,
       ...(seed === undefined ? {} : { seed }), effectiveSeed: this.authority.seed,
       context: { ...this.authority.context }, scope: { frame, min, max }, commit: { extent, evidence, allowPartial },
-      entities, shapes, constraints, rules,
+      entities, shapes, constraints, rules, overrides,
     };
   }
 

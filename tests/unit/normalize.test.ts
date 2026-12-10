@@ -18,7 +18,8 @@ const packs = [
   pack("urban", [type("urban:Settlement"), type("urban:House"), type("urban:Bridge"), prop("urban:topology", ["urban:House"], "graph"),
     prop("urban:footprint", ["urban:Settlement", "urban:House"], "geometry"),
     prop("urban:floorCount", ["urban:House"], "number"),
-    prop("urban:roofFinish", ["urban:House"], "symbol"), { id: "urban:terracotta", kind: "value", label: "Terracotta" },
+    prop("urban:roofFinish", ["urban:House"], "symbol"),
+    { id: "urban:roofRule", kind: "rule", label: "Roof policy", effects: [{ id: "finish", replaceable: true, strength: "default" }, { id: "support", replaceable: false, strength: "invariant" }] }, { id: "urban:terracotta", kind: "value", label: "Terracotta" },
     { id: "urban:futureDoorState", kind: "property", label: "Future door state", property: { appliesTo: ["urban:House"], domain: { kind: "boolean" }, owner: "action" } },
     { id: "urban:width", kind: "property", label: "Width", property: { appliesTo: ["urban:House"], domain: { kind: "number", dimension: "length" }, owner: "generation" } }, prop("urban:deckMidpoint", ["urban:Bridge"], "geometry")]),
   pack("base", [
@@ -77,9 +78,9 @@ const fixture = {
 } satisfies GenerationDraft;
 
 /** @returns Gateway with independent fixture metadata, no provider code. */
-async function gateway(allowLocalRules = false): Promise<GenerationGateway> {
+async function gateway(allowLocalRules = false, allowOverride = false): Promise<GenerationGateway> {
   const catalog = await Catalog.open(packs.map(({ namespace, version, digest }) => ({ namespace, version, digest })), packs);
-  return new GenerationGateway(catalog, { ...authority, allowLocalRules });
+  return new GenerationGateway(catalog, { ...authority, allowLocalRules, replaceableEffects: allowOverride ? [{ rule: "urban:roofRule", effect: "finish" }] : [] });
 }
 
 it("admits all twelve fixture constraints via one JSON and TS boundary", async () => {
@@ -206,4 +207,21 @@ it("canonicalizes sparse field cells and graph topology without materializing om
   await expect(g.admit({ ...request, shapes: { ...request.shapes, density: { ...field, unit: "kg" } } })).rejects.toMatchObject({ path: "/shapes/density/unit" });
   await expect(g.admit({ ...request, shapes: { ...request.shapes, rooms: { ...graph, edges: [{ id: "ax", from: "a", to: "x" }] } } })).rejects.toMatchObject({ path: "/shapes/rooms/edges/0/to" });
   await expect(g.admit({ ...request, shapes: { ...request.shapes, rooms: { ...graph, nodes: ["a", "a"] } } })).rejects.toMatchObject({ path: "/shapes/rooms/nodes/1" });
+});
+
+
+it("admits a scoped catalog-effect replacement only when both the manifest and host permit it", async () => {
+  const g = await gateway(false, true);
+  const override = { id: "special-roof", rule: "urban:roofRule", effect: "finish", selector: { ref: "hall" },
+    replacement: constraint("finish", "core:eq", role("hall", ["urban:roofFinish"]), { symbol: "urban:terracotta" }) };
+  const draft = { ...fixture, overrides: [override] };
+  const admitted = await g.admitDraft(draft);
+  expect(await g.admit(JSON.stringify(draft))).toEqual(admitted);
+  if (admitted.kind !== "Admitted") throw new Error("Expected admission");
+  expect(admitted.ir.overrides[0]).toMatchObject({ rule: "urban:roofRule", effect: "finish", selector: { role: "hall" } });
+  await expect((await gateway()).admit(draft)).rejects.toMatchObject({ path: "/overrides/0/effect" });
+  await expect(g.admit({ ...draft, overrides: [{ ...override, effect: "support" }] })).rejects.toMatchObject({ path: "/overrides/0/effect" });
+  await expect(g.admit({ ...draft, overrides: [{ ...override, effect: "missing" }] })).rejects.toMatchObject({ path: "/overrides/0/effect" });
+  await expect(g.admit({ ...draft, overrides: [{ ...override, selector: { ref: "missing" } }] })).rejects.toMatchObject({ path: "/overrides/0/selector/ref" });
+  await expect(g.admit({ ...draft, overrides: [override, { ...override, id: "another" }] })).rejects.toMatchObject({ path: "/overrides/1" });
 });
