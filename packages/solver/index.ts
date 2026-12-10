@@ -4,3 +4,5 @@ export { FiniteSearch } from "./search";
 export type { Check,FiniteConstraint,SearchLimits,SearchStats,SearchResult } from "./search";
 export { ExpressionEvaluator, known, unknown, equality, conjunction, disjunction, negation, count } from "./evaluate";
 export type { Membership, SemanticValue, EvidenceValue, OperationEvaluator, EvaluationEnvironment } from "./evaluate";
+export { propagateFinite } from "./propagate";
+export type { DomainRelation, PropagationResult } from "./propagate";
