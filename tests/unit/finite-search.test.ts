@@ -101,3 +101,18 @@ it("ranks only hard-feasible candidates and distinguishes exhaustive from best-f
   expect(missing).toMatchObject({kind:"Witness",assignment:{a:2},ranking:{kind:"BestFound",reasons:["IncomparableObjective","UnmeasuredPreference"]}});
   expect(finish(new FiniteSearch(domains,[{...hard,check:()=>no}],undefined,undefined,score))).toMatchObject({kind:"Refuted"});
 });
+
+it("uses the optional tie key only among equal comparable scores",()=>{
+  const candidates=integerDomain("choice",1,3);
+  const ranked=(assignment:Readonly<Record<string,string|number|boolean>>)=>[
+    {id:"prefer",tier:0,weight:1,satisfaction:assignment.choice===1?0:1},
+  ];
+  // Candidate 1 would win by its key alone. Its weaker preference score
+  // must disqualify it before the key chooses candidate 3 among the leaders.
+  const key=(assignment:Readonly<Record<string,string|number|boolean>>):string=>{
+    if(assignment.choice===1)throw new Error("An inferior score reached the tie key");
+    return assignment.choice===3?"a":"b";
+  };
+  expect(finish(new FiniteSearch([candidates],[],undefined,undefined,ranked,key),1))
+    .toMatchObject({kind:"Witness",assignment:{choice:3},ranking:{kind:"Exhaustive"}});
+});

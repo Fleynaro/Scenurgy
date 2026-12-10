@@ -12,6 +12,7 @@ import type { Assignment } from "./domain";
 import { lowerRoleRelation } from "./role-relations";
 import { observeLogical } from "./instrumentation";
 import type { LogicalInstrumentation } from "./instrumentation";
+import { makeRoleTieKey } from "./ties";
 
 /** Host-owned logical read adapter. It must honor the captured view and grant. */
 export interface LogicalReadPort {
@@ -210,6 +211,7 @@ export class LogicalSession {
                   };
                 });
               },
+          soft.length === 0 ? undefined : makeRoleTieKey(ir),
         );
         return {
           search,

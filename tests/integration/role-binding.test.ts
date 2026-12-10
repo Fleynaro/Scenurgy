@@ -266,3 +266,33 @@ it("keeps property and extension predicates check-only and owns role bindings", 
     ...port, operations: new Map([["base:eq", args => equality(args)]]),
   }).step(100)).toMatchObject({ kind: "Refuted", constraints: ["same"] });
 });
+
+it("breaks equal soft scores by the World seed independently of request identity and slicing", async () => {
+  const winners = new Set<string>();
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    const { catalog, head, view, admit, a, b } = await fixture(seed);
+    const entities = [{ id: "house", type: "base:House", reuse: "existing-only" }];
+    // Both existing houses meet the declared preference. Only the tie key
+    // can select between them. The tested seeds should exercise both outcomes.
+    const soft = [{ id: "prefer-house", strength: "soft", tier: 0, weight: 1, op: "base:eq",
+      args: [{ ref: "house" }, { ref: "house" }] }];
+    const ir = await admit(entities, soft);
+    const retry = await admit(entities, soft, [], "cmd:retry");
+    const scope: RoleScope = { role: "house", existing: [a, b], existingComplete: true, fresh: [], freshComplete: true };
+    const port: LogicalReadPort = {
+      operations: new Map([["base:eq", equality]]),
+      environment: roles => ({ roles, shapes: {}, read: () => unknown("NoProperty"), members: () => ({ members: [], complete: false }) }),
+    };
+    const result = new LogicalSession(ir, head, view, catalog, [scope], port).step(100);
+    if (result.kind !== "Witness" || typeof result.assignment.house !== "string") throw new Error("Missing ranked witness");
+    expect(result.ranking).toMatchObject({ kind: "Exhaustive", score: { tiers: [{ score: 1 }] } });
+    winners.add(result.assignment.house);
+
+    const resumed = new LogicalSession(retry, head, view, catalog, [{ ...scope, existing: [b, a] }], port);
+    for (let step = 0; step < 30; step++) {
+      if (resumed.step(1).kind !== "Running") break;
+    }
+    expect(resumed.step(1)).toEqual(result);
+  }
+  expect([...winners].sort()).toEqual(["house:a", "house:b"]);
+});

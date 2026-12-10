@@ -35,6 +35,12 @@ export interface SearchPropagation {
 /** Trusted score adapter for a complete hard-feasible assignment. */
 export type SearchObjective=(assignment:Assignment)=>readonly PreferenceMeasurement[];
 
+/**
+ * @param assignment - Verified finite assignment with a complete comparable score.
+ * @returns Stable ascending rank key with a deterministic fallback on collisions.
+ */
+export type SearchTieKey=(assignment:Assignment)=>string;
+
 /** Exhaustive refers only to this bounded, complete logical model and score policy. */
 export interface SearchRanking {
   readonly kind:"Exhaustive"|"BestFound";
@@ -80,7 +86,8 @@ export class FiniteSearch {
   private readonly unknownCauses=new Set<string>();
   private readonly proofs=new Set<string>();
   private readonly propagation:SearchPropagation|undefined;
-  private best:{readonly assignment:Assignment;readonly score:ObjectiveScore}|undefined;
+  /** The best verified score; its tie key is computed lazily on the first equal score. */
+  private best:{readonly assignment:Assignment;readonly score:ObjectiveScore;tieKey?:string}|undefined;
   private propagationVisits=0;
   private nodes=0;
   private checks=0;
@@ -92,10 +99,11 @@ export class FiniteSearch {
    * @param limits - Shared cumulative work and input size budget.
    * @param propagation - Optional binary constraints and cumulative visit budget.
    * @param objective - Optional trusted complete-assignment preference measurement.
+   * @param tieKey - Optional deterministic ranking among equal comparable scores.
    */
   public constructor(domains:readonly FiniteDomain[],constraints:readonly FiniteConstraint[],
     limits:SearchLimits={maxNodes:100000,maxChecks:500000,maxVariables:128,maxValues:100000,maxConstraints:1000},
-    propagation?:SearchPropagation,private readonly objective?:SearchObjective) {
+    propagation?:SearchPropagation,private readonly objective?:SearchObjective,private readonly tieKey?:SearchTieKey) {
     for(const value of Object.values(limits))if(!Number.isSafeInteger(value)||value<1)throw new RangeError("Invalid finite search budget");
     if(domains.length>limits.maxVariables||constraints.length>limits.maxConstraints||domains.reduce((n,d)=>n+d.values.length,0)>limits.maxValues)throw new RangeError("Finite search input budget exceeded");
     this.limits=Object.freeze({...limits});
@@ -155,6 +163,13 @@ export class FiniteSearch {
       // infer that it is globally better. Stable traversal breaks ties.
       if(score.unmeasured.length===0&&best.score.unmeasured.length!==0)this.best={assignment,score};
     }else if(order>0)this.best={assignment,score};
+    else if(order===0&&this.tieKey!==undefined){
+      // A keyed draw breaks only true ties. It cannot displace a higher tier
+      // or promote a score whose policy or measurements are incomparable.
+      best.tieKey??=this.tieKey(best.assignment);
+      const tieKey=this.tieKey(assignment);
+      if(tieKey<best.tieKey)this.best={assignment,score,tieKey};
+    }
   }
 
   /** @param reason - Stable classification. @returns Terminal unresolved or a verified best-found witness. */
