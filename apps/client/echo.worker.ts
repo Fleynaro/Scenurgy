@@ -18,11 +18,11 @@ async function handle(input: unknown): Promise<void> {
   }
   const span = telemetry.start("worker.echo", {}, telemetry.extract(input.trace));
   const { traceId, spanId } = span.spanContext();
-  const reply: EchoReply = { kind: "echo-result", seed: input.seed, traceId, spanId };
+  const reply: EchoReply = { kind: "echo-result", seed: input.seed, traceId, spanId, payload: input.payload };
   telemetry.log("debug", "worker.echo.completed", span);
   telemetry.finish(span, "ok");
   await telemetry.shutdown();
-  self.postMessage(reply);
+  self.postMessage(reply, [reply.payload]);
 }
 
 self.addEventListener("message", (event: MessageEvent<unknown>) => {

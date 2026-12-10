@@ -3,3 +3,5 @@
 [Tests](../README.md) · [Harness](../../packages/test-harness/README.md)
 
 [Harness cases](harness.test.ts) check malformed input, boundary seeds, a deliberate oracle mismatch and clock monotonicity. Run npm run test:unit; no browser is required.
+
+[Performance cases](performance.test.ts) check ring wraparound, percentiles and monotonic timing without relying on wall-clock sleeps.

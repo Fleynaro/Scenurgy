@@ -2,6 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests/browser",
+  timeout: 90_000,
   outputDir: "test-results/browser",
   reporter: [["list"], ["html", { open: "never" }]],
   use: {

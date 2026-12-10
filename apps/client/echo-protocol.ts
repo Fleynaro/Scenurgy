@@ -8,6 +8,8 @@ export interface EchoRequest {
   readonly seed: number;
   /** Explicit distributed tracing parent. */
   readonly trace: TraceCarrier;
+  /** Transferred payload, owned by worker until returned. */
+  readonly payload: ArrayBuffer;
 }
 
 /** Successful worker reply with diagnostic correlation. */
@@ -20,6 +22,8 @@ export interface EchoReply {
   readonly traceId: string;
   /** Worker operation's own span ID. */
   readonly spanId: string;
+  /** Returned payload; client owns the buffer after reply. */
+  readonly payload: ArrayBuffer;
 }
 
 /**
@@ -28,7 +32,7 @@ export interface EchoReply {
  * @returns Whether the message matches the bounded smoke protocol.
  */
 export function isEchoRequest(value: unknown): value is EchoRequest {
-  if (typeof value !== "object" || value === null || !("kind" in value) || !("seed" in value) || !("trace" in value)) return false;
+  if (typeof value !== "object" || value === null || !("kind" in value) || !("seed" in value) || !("trace" in value) || !("payload" in value) || !(value.payload instanceof ArrayBuffer) || value.payload.byteLength !== 4096) return false;
   const { kind, seed, trace } = value;
   if (kind !== "echo" || typeof seed !== "number" || !Number.isInteger(seed) || seed < 0 || seed > 0xffffffff ||
       typeof trace !== "object" || trace === null) return false;
@@ -42,7 +46,7 @@ export function isEchoRequest(value: unknown): value is EchoRequest {
  * @returns Whether the expected fields are present and valid.
  */
 export function isEchoReply(value: unknown): value is EchoReply {
-  return typeof value === "object" && value !== null && "kind" in value && value.kind === "echo-result" &&
+  return typeof value === "object" && value !== null && "payload" in value && value.payload instanceof ArrayBuffer && value.payload.byteLength === 4096 && "kind" in value && value.kind === "echo-result" &&
     "seed" in value && typeof value.seed === "number" && Number.isInteger(value.seed) &&
     value.seed >= 0 && value.seed <= 0xffffffff &&
     "traceId" in value && typeof value.traceId === "string" && /^[a-f0-9]{32}$/.test(value.traceId) &&

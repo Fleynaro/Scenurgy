@@ -1,11 +1,29 @@
 import { ArcRotateCamera, Color3, Color4, DirectionalLight, Engine, HemisphericLight, HavokPlugin, MeshBuilder, PBRMaterial, PhysicsAggregate, PhysicsShapeType, Scene, Vector3 } from "@babylonjs/core";
 import HavokPhysics from "@babylonjs/havok";
 import type { Telemetry } from "@scenurgy/telemetry";
+import { FrameWindow, LongTaskCounter } from "./performance-probe";
+import type { FrameSnapshot, LongTaskSnapshot } from "./performance-probe";
+
+/** On-demand reference workload evidence, not a mobile performance certification. */
+export interface SceneSnapshot {
+  /** Recent frame interval distribution. */
+  readonly frames: FrameSnapshot;
+  /** Main-thread long tasks if available. */
+  readonly longTasks: LongTaskSnapshot;
+  /** Actual scene mesh count. */
+  readonly meshes: number;
+  /** Actual scene material count. */
+  readonly materials: number;
+  /** Dynamic sphere center in meters, measured from the simulated mesh. */
+  readonly sphereY: number;
+}
 
 /** A live renderer probe; owning client must dispose it exactly once. */
 export interface SceneProbe {
   /** Release render loop, observer and Babylon scene/engine resources. */
   readonly dispose: () => void;
+  /** Snapshot live resource and timing counters on demand. */
+  readonly snapshot: () => SceneSnapshot;
 }
 
 /**
@@ -20,6 +38,7 @@ export async function createSceneProbe(canvas: HTMLCanvasElement, telemetry: Tel
   let engine: Engine | undefined;
   let scene: Scene | undefined;
   let outcome: "ok" | "error" = "error";
+  let longTasks: LongTaskCounter | undefined;
   try {
     engine = new Engine(canvas, true, { preserveDrawingBuffer: true });
     scene = new Scene(engine);
@@ -57,17 +76,23 @@ export async function createSceneProbe(canvas: HTMLCanvasElement, telemetry: Tel
     const ownedEngine = engine;
     const ownedScene = scene;
     await ownedScene.whenReadyAsync();
-    ownedEngine.runRenderLoop(() => { ownedScene.render(); });
+    const frames = new FrameWindow();
+    const tasks = new LongTaskCounter();
+    longTasks = tasks;
+    ownedEngine.runRenderLoop(() => { frames.record(performance.now()); ownedScene.render(); });
     const observer = new ResizeObserver(() => { ownedEngine.resize(); });
     observer.observe(canvas);
     let disposed = false;
     outcome = "ok";
     telemetry.log("info", "renderer.physics-ready", span);
     return {
+      snapshot: () => ({ frames: frames.snapshot(), longTasks: tasks.snapshot(), meshes: ownedScene.meshes.length,
+        materials: ownedScene.materials.length, sphereY: sphere.position.y }),
       dispose: () => {
         if (disposed) return;
         disposed = true;
         observer.disconnect();
+        tasks.dispose();
         ownedEngine.stopRenderLoop();
         sphereBody.dispose();
         groundBody.dispose();
@@ -77,6 +102,7 @@ export async function createSceneProbe(canvas: HTMLCanvasElement, telemetry: Tel
     };
   } catch (error) {
     // Initialization can fail after allocating WebGL or a physics plugin.
+    longTasks?.dispose();
     scene?.dispose();
     engine?.dispose();
     throw error;
