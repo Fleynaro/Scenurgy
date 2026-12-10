@@ -981,6 +981,8 @@ The [pinned registry](STAGE_1_IMPLEMENTATION_STATUS.md#t05-pinned-provider-regis
 
 The [joinery chair fixture](STAGE_1_IMPLEMENTATION_STATUS.md#t05-joinery-chair-construction) measures actual stock joins, floor contacts and stable part mappings at its CPU boundary. This supports F12 and the G20/G23 construction prerequisites. Browser rendering, physical activation, optical queries and local damage still need their own evidence.
 
+The [Studio chair review](STAGE_1_IMPLEMENTATION_STATUS.md#t05-real-chair-preview-and-visual-review) adds real PBR output and isolated near/far evidence for the first interior builder. Both Chromium profiles retain the same recipe and part count between levels. Runtime World picking, physical activation, optical queries and fracture remain open.
+
 ## Related documents
 
 - [Physics foundation](PHYSICS_PLAN.md) — collider/body contracts, Physics V2/Havok adapter and PHY01–PHY05.

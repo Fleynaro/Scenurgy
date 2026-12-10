@@ -23,7 +23,21 @@ export default defineConfig({
   worker: { format: "es" },
   // Havok locates its adjacent WASM via import.meta.url. Vite dev prebundling
   // relocates its JS without that binary, so the package must stay in place.
-  optimizeDeps: { exclude: ["@babylonjs/havok"] },
+  optimizeDeps: {
+    exclude: ["@babylonjs/havok"],
+    // Studio's lazily opened preview must not discover a new deep Babylon
+    // entry after the click. Vite would otherwise re-optimize and reload
+    // the page while the preview owns its worker and canvas.
+    include: [
+      "@babylonjs/core/Cameras/camera",
+      "@babylonjs/core/Materials/material",
+      "@babylonjs/core/Materials/materialPluginBase",
+      "@babylonjs/core/Materials/Textures/renderTargetTexture",
+      "@babylonjs/core/Meshes/Builders/groundBuilder",
+      "@babylonjs/core/Meshes/mesh",
+      "@babylonjs/core/Meshes/mesh.vertexData",
+    ],
+  },
   server: { strictPort: true, port: 5173, proxy: otlpProxy },
   preview: { proxy: otlpProxy },
 });

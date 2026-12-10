@@ -330,4 +330,8 @@ The [asset registry](../packages/asset-runtime/README.md) discovers compatible c
 
 The [first concrete interior provider](../asset-packs/interior/chair/README.md) builds rounded stock and separate ladder or upholstered back assemblies from bounded assigned dimensions. Digest-pinned recipes retain semantic parts, surface slots, optical declarations, contact and sitting ports, collision proxies, a fracture graph and two CPU geometry levels. The [independent stock fixture](../tests/integration/chair.test.ts) confirms actual ground contact, part placement, structural join overlap, deterministic recipe replay and lower triangle cost in the far level. The provider's visual, physics, optical and damage integration checks remain open.
 
+## T05 real chair preview and visual review
+
+[Studio](../apps/studio/README.md) now constructs the pinned chair through the shared compute worker and renders the checked buffers with shared Babylon PBR finishes. The [browser fixture](../tests/browser/chair.spec.ts) records four canonical orthographic sides and the perspective for ladder and upholstered chairs in both Chromium profiles. The upholstered far level retains 14 parts and its prepared digest, with 168 triangles against 8,232 in the near view. Both contact sheets were inspected after correcting grain aliasing and floor framing. A dev-only reload caused by late Babylon dependency optimization was reproduced and fixed through explicit lazy-entry dependencies. The isolated preview has no authoritative World, physical simulation, optical recognition or mobile certification.
+
 The Windows foundation command passed with 132 Vitest cases, eight Playwright cases and both oracle controls.

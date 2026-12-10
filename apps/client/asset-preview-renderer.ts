@@ -1,0 +1,253 @@
+import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
+import { Camera } from "@babylonjs/core/Cameras/camera";
+import { Engine } from "@babylonjs/core/Engines/engine";
+import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
+import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
+import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
+import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { Material } from "@babylonjs/core/Materials/material";
+import { RenderTargetTexture } from "@babylonjs/core/Materials/Textures/renderTargetTexture";
+import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { CreateGround } from "@babylonjs/core/Meshes/Builders/groundBuilder";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
+import { Scene } from "@babylonjs/core/scene";
+import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
+import type { AssetPreviewReply } from "./asset-preview-protocol";
+import { makePreviewFinish } from "./preview-finishes";
+
+/** Reproducible preview viewpoints in the chair's local frame. */
+export const previewViews = ["Perspective", "Front", "Back", "Left", "Right"] as const;
+export type PreviewView = (typeof previewViews)[number];
+
+/** Owned renderer and actual geometrical part information for Studio. */
+export interface AssetPreviewRenderer {
+  /** @param view - Named canonical camera preset. @returns A paint barrier for the requested view. */
+  setView(view: PreviewView): Promise<void>;
+  /** @returns Actual scene resources, including shared finishes. */
+  report(): { readonly parts: number; readonly triangles: number; readonly finishes: number };
+  /** Dispose the renderer, scene, controls and backing GPU resources. */
+  dispose(): void;
+}
+
+/**
+ * Install one already checked CPU projection into an isolated Babylon scene.
+ * Own exactly one engine/camera. World simulation, collision adapter and
+ * provider execution stay outside the preview renderer.
+ * @param canvas - Studio-owned viewport.
+ * @param prepared - Bounded worker result, independently checked before upload.
+ * @param telemetry - Main diagnostics facade.
+ * @param signal - Preview lifecycle fence checked after shader preparation.
+ * @param parent - Propagated preview trace from the compute dispatch and UI.
+ * @returns Ready preview with reversible viewing and explicit disposal.
+ */
+export async function createAssetPreviewRenderer(
+  canvas: HTMLCanvasElement,
+  prepared: AssetPreviewReply,
+  telemetry: Telemetry,
+  signal: AbortSignal,
+  parent: TraceCarrier,
+): Promise<AssetPreviewRenderer> {
+  const span = telemetry.start("renderer.asset-preview.install", {}, telemetry.extract(parent));
+  let releasePartial = () => {
+    /* The engine may fail before allocating a scene. */
+  };
+  let status: "ok" | "error" = "error";
+  let resize: ResizeObserver | undefined;
+  let describeFailure: (reason: Error) => void = () => {};
+  const interrupted = new Promise<never>((_, reject) => {
+    describeFailure = reject;
+  });
+  const cancelSetup = () => {
+    describeFailure(new DOMException("Preview setup cancelled", "AbortError"));
+  };
+  try {
+    signal.throwIfAborted();
+    signal.addEventListener("abort", cancelSetup, { once: true });
+    const engine = new Engine(canvas, true, { preserveDrawingBuffer: true });
+    releasePartial = () => {
+      engine.dispose();
+    };
+    const scene = new Scene(engine);
+    releasePartial = () => {
+      scene.dispose();
+      engine.dispose();
+    };
+    scene.useRightHandedSystem = true;
+    scene.clearColor = new Color4(0.11, 0.13, 0.145, 1);
+    const center = new Vector3(0, (prepared.bounds.max[1] + prepared.bounds.min[1]) / 2, 0);
+    const scale = Math.max(
+      ...[0, 1, 2].map(
+        (axis) => (prepared.bounds.max[axis] ?? 0) - (prepared.bounds.min[axis] ?? 0),
+      ),
+    );
+    const reviewAngle = Math.PI / 2.7;
+    const camera = new ArcRotateCamera(
+      "asset-review",
+      Math.PI / 3,
+      reviewAngle,
+      scale * 2.55,
+      center,
+      scene,
+    );
+    camera.fov = 0.58;
+    camera.minZ = 0.02;
+    camera.maxZ = 20;
+    camera.inertia = 0;
+    camera.attachControl(canvas, true);
+    const key = new DirectionalLight("studio-key", new Vector3(-2, -4, -3), scene);
+    key.position = new Vector3(2, 4, 3);
+    key.intensity = 2.35;
+    key.shadowFrustumSize = 2.8;
+    key.shadowMinZ = 0.1;
+    key.shadowMaxZ = 12;
+    const fill = new HemisphericLight("studio-fill", new Vector3(0, 1, 0), scene);
+    fill.diffuse = new Color3(0.8, 0.85, 0.96);
+    fill.groundColor = new Color3(0.28, 0.24, 0.22);
+    fill.intensity = 0.76;
+    const ground = CreateGround("studio-ground", { width: 50, height: 50 }, scene);
+    ground.position.y = -0.001;
+    ground.receiveShadows = true;
+    const groundMaterial = new PBRMaterial("studio-floor", scene);
+    groundMaterial.albedoColor = new Color3(0.23, 0.235, 0.24);
+    groundMaterial.metallic = 0;
+    groundMaterial.roughness = 0.93;
+    groundMaterial.onError = (_effect, errors) => {
+      describeFailure(new Error(errors));
+    };
+    ground.material = groundMaterial;
+    const shadows = new ShadowGenerator(1024, key);
+    shadows.usePercentageCloserFiltering = true;
+    shadows.filteringQuality = ShadowGenerator.QUALITY_HIGH;
+    shadows.bias = 0.00014;
+    shadows.normalBias = 0.01;
+    shadows.setDarkness(0.18);
+    const shadowMap = shadows.getShadowMap();
+    if (shadowMap !== null) shadowMap.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
+    const finishes = new Map<string, PBRMaterial>();
+    for (const batch of prepared.meshes) {
+      const mesh = new Mesh(batch.id, scene);
+      const vertex = new VertexData();
+      vertex.positions = batch.positions;
+      vertex.normals = batch.normals;
+      vertex.indices = batch.indices;
+      vertex.applyToMesh(mesh, false);
+      mesh.sideOrientation = Material.CounterClockWiseSideOrientation;
+      let finish = finishes.get(batch.appearance);
+      if (finish === undefined) {
+        finish = makePreviewFinish(batch.appearance, scene);
+        finish.onError = (_effect, errors) => {
+          describeFailure(new Error(errors));
+        };
+        finishes.set(batch.appearance, finish);
+      }
+      mesh.material = finish;
+      mesh.metadata = { part: batch.part, slot: batch.slot };
+      mesh.receiveShadows = true;
+      shadows.addShadowCaster(mesh);
+    }
+    await Promise.race([scene.whenReadyAsync(), interrupted]);
+    signal.throwIfAborted();
+    let disposed = false;
+    let dirty = true;
+    const listeners = new AbortController();
+    const paints = new Set<{
+      readonly resolve: () => void;
+      readonly reject: (error: Error) => void;
+    }>();
+    const report = () => ({
+      parts: prepared.meshes.length,
+      triangles: prepared.triangles,
+      finishes: finishes.size,
+    });
+    let mode: PreviewView = "Perspective";
+    function resizeOrtho(): void {
+      if (mode === "Perspective") return;
+      const height = scale * 1.24;
+      const aspect = engine.getRenderWidth() / Math.max(engine.getRenderHeight(), 1);
+      camera.orthoTop = height / 2;
+      camera.orthoBottom = -height / 2;
+      camera.orthoLeft = (-height * aspect) / 2;
+      camera.orthoRight = (height * aspect) / 2;
+    }
+    resize = new ResizeObserver(() => {
+      engine.resize();
+      resizeOrtho();
+      dirty = true;
+    });
+    resize.observe(canvas);
+    for (const event of ["pointermove", "pointerdown", "pointerup", "wheel", "keydown"] as const) {
+      canvas.addEventListener(
+        event,
+        () => {
+          dirty = true;
+        },
+        { signal: listeners.signal, passive: true },
+      );
+    }
+    // The asset and its lights are static. A retained buffer makes camera,
+    // pointer and resize changes the only rendering demand in this view.
+    engine.runRenderLoop(() => {
+      if (!dirty) return;
+      dirty = false;
+      scene.render();
+      for (const paint of paints) paint.resolve();
+      paints.clear();
+    });
+    status = "ok";
+    span.setAttribute("scenurgy.asset.triangles", prepared.triangles);
+    return {
+      report,
+      setView: async (view) => {
+        if (disposed) throw new Error("Preview scene released");
+        mode = view;
+        const angle = {
+          Perspective: Math.PI / 3,
+          Front: Math.PI / 2,
+          Back: -Math.PI / 2,
+          Left: Math.PI,
+          Right: 0,
+        }[view];
+        camera.mode =
+          view === "Perspective" ? Camera.PERSPECTIVE_CAMERA : Camera.ORTHOGRAPHIC_CAMERA;
+        camera.setTarget(center);
+        camera.inertialAlphaOffset = 0;
+        camera.inertialBetaOffset = 0;
+        camera.inertialRadiusOffset = 0;
+        camera.alpha = angle;
+        camera.beta = view === "Perspective" ? reviewAngle : Math.PI / 2;
+        camera.radius = scale * 2.55;
+        resizeOrtho();
+        // Force a rendered frame before acknowledging a canonical camera.
+        // The Playwright capture never relies on a fixed wall-clock delay.
+        await new Promise<void>((resolve, reject) => {
+          paints.add({ resolve, reject });
+          dirty = true;
+        });
+      },
+      dispose: () => {
+        if (disposed) return;
+        disposed = true;
+        listeners.abort();
+        resize?.disconnect();
+        camera.detachControl();
+        engine.stopRenderLoop();
+        for (const paint of paints)
+          paint.reject(new DOMException("Preview released", "AbortError"));
+        paints.clear();
+        shadows.dispose();
+        scene.dispose();
+        engine.dispose();
+      },
+    };
+  } catch (error) {
+    resize?.disconnect();
+    releasePartial();
+    throw error;
+  } finally {
+    signal.removeEventListener("abort", cancelSetup);
+    telemetry.finish(span, signal.aborted ? "cancelled" : status);
+  }
+}

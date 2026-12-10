@@ -1,0 +1,144 @@
+import { Telemetry } from "@scenurgy/telemetry";
+import { createBrowserComputePool } from "../client/compute-browser";
+import { telemetryOptions } from "../client/telemetry-config";
+import { decodeAssetPreview, previewByteLimit } from "../client/asset-preview-protocol";
+import type { AssetPreviewWork, ChairPreviewChoice } from "../client/asset-preview-protocol";
+import type { AssetPreviewRenderer } from "../client/asset-preview-renderer";
+
+/** Required Studio controls scoped to this one preview lifetime. */
+interface ChairPreviewElements {
+  /** Loading, readiness and failure feedback. */ readonly status: HTMLElement;
+  /** Canvas owned by the current preview. */ readonly canvas: HTMLCanvasElement;
+  /** Stop worker and renderer and release resource ownership. */ readonly release: HTMLButtonElement;
+  /** One explicit measurement action. */ readonly measure: HTMLButtonElement;
+  /** Actual resources shown for diagnosis. */ readonly diagnosis: HTMLElement;
+  /** Canonical reproducible preview camera choices. */ readonly view: HTMLSelectElement;
+}
+
+/**
+ * Prepare the actual provider on the shared worker and open a local viewer.
+ * The caller owns the Setup controls. This function owns every listener,
+ * compute lease and Babylon resource created for one isolated chair view.
+ * @param elements - Verified Studio DOM elements.
+ * @param choice - Assigned style, finish and physical render level.
+ * @param onClose - Restores the caller's setup UI once the resources are released.
+ */
+export async function startChairPreview(
+  elements: ChairPreviewElements,
+  choice: ChairPreviewChoice,
+  onClose: () => void,
+): Promise<void> {
+  const { status, canvas, release, measure, diagnosis, view } = elements;
+  const telemetry = new Telemetry("scenurgy.studio", import.meta.env.DEV, telemetryOptions());
+  const lifecycle = new AbortController();
+  const { signal } = lifecycle;
+  const pool = createBrowserComputePool();
+  const span = telemetry.start("studio.chair.preview");
+  const trace = telemetry.inject(span);
+  let renderer: AssetPreviewRenderer | undefined;
+  let spanFinished = false;
+  status.textContent = "Building chair preview";
+  diagnosis.textContent = "";
+  delete status.dataset.view;
+  canvas.setAttribute("aria-label", "Generated chair preview");
+  release.disabled = false;
+  measure.disabled = true;
+  view.disabled = true;
+
+  /** @param outcome - Terminal preview initialization outcome. */
+  function finish(outcome: "ok" | "error" | "cancelled"): void {
+    if (spanFinished) return;
+    spanFinished = true;
+    telemetry.finish(span, outcome);
+  }
+
+  /** @param message - Current status after release. @param failed - Whether initialization failed. */
+  function close(message: string, failed = false): void {
+    if (signal.aborted) return;
+    lifecycle.abort();
+    pool.dispose();
+    renderer?.dispose();
+    status.textContent = message;
+    release.disabled = true;
+    measure.disabled = true;
+    view.disabled = true;
+    onClose();
+    finish(failed ? "error" : "cancelled");
+    void telemetry.shutdown();
+  }
+  release.addEventListener(
+    "click",
+    () => {
+      close("Resources released");
+    },
+    { signal },
+  );
+  window.addEventListener(
+    "pagehide",
+    () => {
+      close("Resources released");
+    },
+    { signal, once: true },
+  );
+  try {
+    const work: AssetPreviewWork = { kind: "preview.chair", schemaVersion: 1, ...choice, trace };
+    const asset = await pool.submit({
+      key: "preview.chair",
+      priority: 0,
+      input: work,
+      signal,
+      reserveBytes: previewByteLimit,
+      observe: () => telemetry.observe("compute.dispatch", telemetry.extract(trace)),
+      decode: (value) => decodeAssetPreview(value, span.spanContext().traceId),
+    });
+    signal.throwIfAborted();
+    const { createAssetPreviewRenderer, previewViews } = await import(
+      "../client/asset-preview-renderer"
+    );
+    signal.throwIfAborted();
+    renderer = await createAssetPreviewRenderer(canvas, asset, telemetry, signal, trace);
+    const active = renderer;
+    await active.setView("Perspective");
+    signal.throwIfAborted();
+    status.dataset.view = "Perspective";
+    status.dataset.recipe = asset.digest;
+    status.dataset.parts = String(asset.meshes.length);
+    status.dataset.triangles = String(asset.triangles);
+    view.value = "Perspective";
+    view.disabled = false;
+    view.addEventListener(
+      "change",
+      () => {
+        const selected = previewViews.find((candidate) => candidate === view.value);
+        if (selected === undefined) return;
+        void active
+          .setView(selected)
+          .then(() => {
+            if (!signal.aborted && view.value === selected) status.dataset.view = selected;
+          })
+          .catch((error: unknown) => {
+            if (!signal.aborted) {
+              console.error(error);
+              close("Chair preview failed", true);
+            }
+          });
+      },
+      { signal },
+    );
+    measure.addEventListener(
+      "click",
+      () => {
+        diagnosis.textContent = JSON.stringify(active.report());
+      },
+      { signal },
+    );
+    measure.disabled = false;
+    status.textContent = "Chair preview ready";
+    finish("ok");
+  } catch (error) {
+    if (!signal.aborted) {
+      console.error(error);
+      close("Chair preview failed", true);
+    }
+  }
+}

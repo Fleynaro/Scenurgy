@@ -5,6 +5,7 @@ import type { EchoReply } from "./echo-protocol";
 import { isComputeCommand } from "./compute-protocol";
 import type { ComputeReply } from "./compute-protocol";
 import { isLogicalWork } from "./logic-protocol";
+import { isAssetPreviewWork } from "./asset-preview-protocol";
 
 // This module runs in a separate realm; no DOM or Babylon handles cross the wire.
 declare const self: DedicatedWorkerGlobalScope;
@@ -57,6 +58,9 @@ async function handle(id: number, input: unknown, controller: AbortController): 
       // persistent compute realm receives a task that needs it.
       const { executeLogicalWork } = await import("./logic-worker");
       output = await executeLogicalWork(input, telemetry, controller.signal);
+    } else if (isAssetPreviewWork(input)) {
+      const { executeAssetPreview } = await import("./asset-preview-worker");
+      ({ output, transfer } = await executeAssetPreview(input, telemetry, controller.signal));
     } else {
       const echoed = await echo(input, controller.signal);
       output = echoed;

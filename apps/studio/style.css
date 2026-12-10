@@ -6,3 +6,6 @@
 .studio .controls { display: flex; gap: .7rem; margin-block: 1rem; flex-wrap: wrap; }
 .studio .controls button { width: auto; flex: 1 1 210px; }
 .studio output { overflow-wrap: anywhere; font-size: .85rem; color: var(--muted); }
+.studio label { display: inline-block; margin-inline-end: .35rem; }
+.studio select { margin: .25rem .75rem .65rem 0; padding: .4rem .55rem; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: .4rem; }
+.studio #chair-config, .studio #chair-camera { margin-block: .35rem; }
