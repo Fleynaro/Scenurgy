@@ -1,5 +1,6 @@
 import { observed, phase } from "./instrumentation";
 import type { AdmissionInstrumentation } from "./instrumentation";
+import { GeometryBudget } from "./polygon";
 import { freezeData } from "./immutable";
 import type { GenerationDraft } from "./authoring";
 import { canonicalHash, canonicalJson } from "./canonical";
@@ -33,6 +34,8 @@ export interface GenerationAuthority {
   readonly allowPartial: boolean;
   /** Host permits request-local declarative rules; never implies mutation authority. */
   readonly allowLocalRules?: boolean;
+  /** Maximum aggregate polygon edge-pair work during admission. */
+  readonly maxPolygonPairs?: number;
   /** Explicit allowlist of catalog rule/effect pairs the host permits replacing. */
   readonly replaceableEffects?: readonly { readonly rule: string; readonly effect: string }[];
 }
@@ -421,12 +424,13 @@ export class GenerationGateway {
     if (allowPartial && !this.authority.allowPartial) reject("Partial commitment outside authority", "/commit/allowPartial");
     const entities = uniqueById(array(value.entities, "/entities").map((entry, index) => this.decodeRole(entry, "/entities/" + String(index))), "/entities");
     const shapes: Record<string, RequestShape> = {};
+    const geometryBudget = new GeometryBudget(this.authority.maxPolygonPairs);
     if (value.shapes !== undefined) {
       if (typeof value.shapes !== "object" || value.shapes === null || Array.isArray(value.shapes)) reject("Expected named shapes", "/shapes");
       for (const [key, shape] of Object.entries(value.shapes as JsonRecord)) {
         const path = childPath("/shapes", key);
         const id = parseLocalId(key, path);
-        let decoded = decodeShape(shape, path);
+        let decoded = decodeShape(shape, path, geometryBudget);
         if (decoded.kind === "field") {
           const channel = this.catalog.resolve(decoded.channel, "fieldChannel", this.authority.context, path + "/channel");
           const schema = channel.fieldChannel;

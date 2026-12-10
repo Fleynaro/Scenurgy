@@ -1,4 +1,5 @@
 import { array, bool, choice, finite, record, reject, text } from "./decode";
+import { GeometryBudget, validatePolygon } from "./polygon";
 import { wireRecord } from "./wire-schema";
 import { childPath } from "./fault";
 import { parseLocalId } from "./identity";
@@ -132,9 +133,10 @@ function graph(input: unknown, path: string): BoundedGraph {
  * Full geometric and physical realization validity remains a specialist check.
  * @param input - Unknown shape.
  * @param path - Original shape pointer.
+ * @param budget - Shared pair-work budget.
  * @returns Ordered canonical geometry value.
  */
-export function decodeShape(input: unknown, path: string): RequestShape {
+export function decodeShape(input: unknown, path: string, budget = new GeometryBudget()): RequestShape {
   const raw = record(input, path, ["kind"], ["vertices", "position", "min", "max", "channel", "unit", "origin", "cellSize", "samples", "interpolation", "bounds", "directed", "nodes", "edges"]);
   const kind = choice(raw.kind, ["path", "region", "point", "volume", "field", "graph"], path + "/kind");
   if (kind === "field") return field(input, path);
@@ -160,15 +162,6 @@ export function decodeShape(input: unknown, path: string): RequestShape {
     const b = vertices[index];
     if (a !== undefined && b !== undefined && a[0] === b[0] && a[1] === b[1]) reject("Degenerate edge", path + "/vertices/" + String(index));
   }
-  if (kind === "region") {
-    let area = 0;
-    for (const [index, a] of vertices.entries()) {
-      const b = vertices[(index + 1) % vertices.length];
-      if (b === undefined) reject("Invalid region", path);
-      if (a[0] === b[0] && a[1] === b[1]) reject("Degenerate region edge", path);
-      area += a[0] * b[1] - a[1] * b[0];
-    }
-    if (!Number.isFinite(area) || area === 0) reject("Region has no finite signed area", path);
-  }
+  if (kind === "region") validatePolygon(vertices, path, budget);
   return { kind, vertices };
 }
