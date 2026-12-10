@@ -30,6 +30,7 @@ export default defineConfig({
     // the page while the preview owns its worker and canvas.
     include: [
       "@babylonjs/core/Cameras/camera",
+      "@babylonjs/core/Culling/ray",
       "@babylonjs/core/Materials/material",
       "@babylonjs/core/Materials/materialPluginBase",
       "@babylonjs/core/Materials/Textures/renderTargetTexture",

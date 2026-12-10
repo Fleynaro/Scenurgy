@@ -1,9 +1,42 @@
 import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 
 const views = ["Perspective", "Front", "Back", "Left", "Right"] as const;
+
+/**
+ * Probe the known front seat surface independently of the provider metadata.
+ * @param page - Studio at the front camera after its render acknowledgement.
+ * @param padded - Whether the sitting surface is the cushion.
+ * @returns Actual hit data for the fixture report.
+ */
+async function checkSeatPick(page: Page, padded: boolean): Promise<unknown> {
+  const bounds = await page.getByLabel("Generated chair preview").boundingBox();
+  if (bounds === null) throw new Error("Chair canvas is missing");
+  // The center line is clear of the side posts. The default seat occupies
+  // the central height of the front orthographic picture.
+  await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  const report = page.getByLabel("Probe diagnostics");
+  const part = padded ? "seatPad" : "seat";
+  await expect(report).toContainText(`"part":"${part}"`);
+  const data: unknown = JSON.parse((await report.textContent()) ?? "null");
+  expect(data).toMatchObject({
+    part,
+    slot: part + ".finish",
+    type: padded ? "interior:Cushion" : "interior:Seat",
+    appearance: padded ? "interior:saddleLeather" : "interior:oakOil",
+    ancestors: padded ? ["seat"] : [],
+    ports: ["sit"],
+    point: [expect.closeTo(0, 2), expect.closeTo(0.44, 1), expect.closeTo(0.24, 1)],
+  });
+  // An empty corner includes the artificial stage floor on some cameras.
+  // It can never yield a construction part, even if it is rendered.
+  await page.mouse.click(bounds.x + bounds.width * 0.04, bounds.y + bounds.height * 0.12);
+  await expect(report).toHaveText("No construction part here");
+  return data;
+}
 
 test("Studio reviews the actual chair families from canonical cameras and releases each preview", async ({
   page,
@@ -18,6 +51,7 @@ test("Studio reviews the actual chair families from canonical cameras and releas
     readonly recipe: string | null;
     readonly figures: readonly string[];
     readonly reportedGeometry: unknown;
+    readonly frontHit: unknown;
   }[] = [];
   for (const [style, wood] of [
     ["ladder", "oak"],
@@ -41,6 +75,7 @@ test("Studio reviews the actual chair families from canonical cameras and releas
     });
     const canvas = page.getByLabel("Generated chair preview");
     const figures: string[] = [];
+    let frontHit: unknown;
     for (const view of views) {
       // Acknowledgement comes from the actual Babylon render loop after it
       // observes the selected camera, rather than an arbitrary screenshot delay.
@@ -53,6 +88,7 @@ test("Studio reviews the actual chair families from canonical cameras and releas
         body: evidence,
         contentType: "image/png",
       });
+      if (view === "Front") frontHit = await checkSeatPick(page, style === "upholstered");
     }
     observations.push({
       style,
@@ -60,6 +96,7 @@ test("Studio reviews the actual chair families from canonical cameras and releas
       recipe: await status.getAttribute("data-recipe"),
       figures,
       reportedGeometry: data,
+      frontHit,
     });
     await page.getByRole("button", { name: "Release probe resources" }).click();
     await expect(status).toHaveText("Resources released");
@@ -82,6 +119,9 @@ test("Studio reviews the actual chair families from canonical cameras and releas
     .getByLabel("Generated chair preview")
     .screenshot({ path: testInfo.outputPath("upholstered-far.png") });
   await testInfo.attach("upholstered-far", { body: image, contentType: "image/png" });
+  await page.getByLabel("Camera view").selectOption("Front");
+  await expect(far).toHaveAttribute("data-view", "Front");
+  const farFrontHit = await checkSeatPick(page, true);
   await page.getByRole("button", { name: "Release probe resources" }).click();
   await expect.poll(() => page.workers().length).toBe(0);
   // Keep reproducibility pins beside the rendered pixels. Captures describe
@@ -108,6 +148,7 @@ test("Studio reviews the actual chair families from canonical cameras and releas
           recipe,
           triangles: 168,
           figure: "upholstered-far.png",
+          frontHit: farFrontHit,
         },
       },
       null,

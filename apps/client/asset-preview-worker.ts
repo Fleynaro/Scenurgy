@@ -105,6 +105,14 @@ export async function executeAssetPreview(
     );
     if (built.kind !== "Witness") throw new Error("Chair preview build returned " + built.kind);
     const slots = new Map(prepared.value.construction.slots.map((slot) => [slot.id, slot]));
+    const construction = prepared.value.construction;
+    const ports = [...construction.attachments, ...construction.supports];
+    const parts = construction.parts.map((part) => ({
+      id: part.id,
+      type: part.type,
+      ...(part.parent === undefined ? {} : { parent: part.parent }),
+      ports: ports.filter((port) => port.part === part.id).map((port) => port.id),
+    }));
     const transfer = new Set<ArrayBuffer>();
     let triangles = 0;
     const meshes = built.value.geometry.map((batch): PreviewMesh => {
@@ -140,6 +148,7 @@ export async function executeAssetPreview(
         traceId: span.spanContext().traceId,
         bounds: prepared.value.construction.bounds,
         meshes,
+        parts,
         triangles,
       },
       transfer: [...transfer],

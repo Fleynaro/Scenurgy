@@ -12,6 +12,8 @@ The opt-in logical probe performs a real finite solve against detached World fac
 
 [Chair review](chair.spec.ts) renders real worker-generated ladder/oak and upholstered/walnut assets from four orthographic sides and a perspective. It checks actual uploaded part, material and triangle counts, reopens the upholstered recipe at the far level, and verifies worker cleanup after each preview. `chair-report.json` records the version pins and capture filenames. Run `npm run test:browser -- --grep "Studio reviews the actual chair"` to regenerate the PNGs in both profiles. Inspect the contact and material appearance separately from pass/fail assertions.
 
+The front-view pick asserts the seat slot, finish, semantic type, parent chain, sitting port and an asset-local intersection. An empty corner must miss. Repeating the upholstered probe at the cheaper LOD checks identity against different triangle buffers.
+
 Both the dev server and built production preview are exercised with one Chromium worker at a time. `npm run test:browser` builds before launching both servers. This explicitly catches WASM delivery differences. The software WebGL profile is not a mobile GPU result.
 
 [Shell tests](shell.spec.ts) check keyboard focus, appearance persistence, responsive width, disabled unavailable actions, cold renderer isolation, and the standalone Studio preview. They save desktop/mobile-emulated/Studio screenshots, not physical-device evidence. Echo and performance reports now have explicit JSON filenames for the replay CLI.

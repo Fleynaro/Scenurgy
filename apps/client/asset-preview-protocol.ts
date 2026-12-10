@@ -29,6 +29,14 @@ export interface PreviewMesh {
   /** Checked unsigned indices. */ readonly indices: Uint16Array | Uint32Array;
 }
 
+/** Stable construction attribution independent of visible buffers. */
+export interface PreviewPart {
+  /** Owner-relative part identity. */ readonly id: LocalId;
+  /** Registered semantics of the part itself. */ readonly type: QualifiedSymbol;
+  /** Parent in the same recipe, omitted for a root. */ readonly parent?: LocalId;
+  /** Actual attachment and support interfaces exported by this part. */ readonly ports: readonly LocalId[];
+}
+
 /** Geometry kept separate from the provider recipe and authoring context. */
 export interface AssetPreviewReply {
   /** Reply discriminant. */ readonly kind: "preview.chair.result";
@@ -39,6 +47,7 @@ export interface AssetPreviewReply {
     readonly max: Vec3;
   };
   /** Actually emitted visible parts. */ readonly meshes: readonly PreviewMesh[];
+  /** Semantic construction metadata used to attribute actual rendered hits. */ readonly parts: readonly PreviewPart[];
   /** Count measured from the final index buffers. */ readonly triangles: number;
 }
 
@@ -87,7 +96,15 @@ function vector(raw: unknown): Vec3 {
  * @returns Valid preview buffers under the requested allocation budget.
  */
 export function decodeAssetPreview(raw: unknown, traceId: string): AssetPreviewReply {
-  const reply = logicalFields(raw, ["kind", "digest", "traceId", "bounds", "meshes", "triangles"]);
+  const reply = logicalFields(raw, [
+    "kind",
+    "digest",
+    "traceId",
+    "bounds",
+    "meshes",
+    "triangles",
+    "parts",
+  ]);
   if (
     reply.kind !== "preview.chair.result" ||
     reply.traceId !== traceId ||
@@ -143,6 +160,13 @@ export function decodeAssetPreview(raw: unknown, traceId: string): AssetPreviewR
       indices,
     };
   });
+  const parts = decodeParts(reply.parts);
+  const ids = new Set(parts.map((part) => part.id));
+  if (
+    new Set(meshes.map((mesh) => mesh.id)).size !== meshes.length ||
+    meshes.some((mesh) => !ids.has(mesh.part))
+  )
+    throw new RangeError("Preview draw has no unique construction attribution");
   if (triangles !== logicalCount(reply.triangles) || triangles > 12000)
     throw new RangeError("Preview triangle allowance mismatch");
   return {
@@ -151,6 +175,43 @@ export function decodeAssetPreview(raw: unknown, traceId: string): AssetPreviewR
     traceId,
     bounds,
     meshes,
+    parts,
     triangles,
   };
+}
+
+/**
+ * Bound the hierarchy before any picker follows its links. The worker has
+ * already verified its general SDK construction references.
+ * @param raw - Small metadata table from the matched preview job.
+ * @returns Typed validated construction records.
+ */
+function decodeParts(raw: unknown): readonly PreviewPart[] {
+  if (!Array.isArray(raw) || raw.length > 32)
+    throw new RangeError("Preview part table exceeds budget");
+  const parts = raw.map((entry: unknown): PreviewPart => {
+    const part = logicalFields(entry, ["id", "type", "ports"], ["parent"]);
+    if (!Array.isArray(part.ports) || part.ports.length > 16)
+      throw new RangeError("Preview port table exceeds budget");
+    return {
+      id: parseLocalId(part.id, "/part/id"),
+      type: parseSymbol(part.type, "/part/type"),
+      ...(part.parent === undefined ? {} : { parent: parseLocalId(part.parent, "/part/parent") }),
+      ports: part.ports.map((port: unknown) => parseLocalId(port, "/part/ports")),
+    };
+  });
+  const index = new Map(parts.map((part) => [part.id, part]));
+  if (index.size !== parts.length) throw new RangeError("Duplicate preview part ID");
+  for (const part of parts) {
+    const visited = new Set([part.id]);
+    let parent = part.parent;
+    while (parent !== undefined) {
+      const ancestor = index.get(parent);
+      if (ancestor === undefined || visited.has(parent))
+        throw new RangeError("Invalid preview part hierarchy");
+      visited.add(parent);
+      parent = ancestor.parent;
+    }
+  }
+  return parts;
 }

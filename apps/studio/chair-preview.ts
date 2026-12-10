@@ -125,6 +125,21 @@ export async function startChairPreview(
       },
       { signal },
     );
+    canvas.addEventListener(
+      "click",
+      (event) => {
+        // MouseEvent coordinates are relative to the viewport. Subtract the
+        // canvas origin and border before passing CSS pixels to Babylon.
+        const rect = canvas.getBoundingClientRect();
+        const hit = active.pick(
+          event.clientX - rect.left - canvas.clientLeft,
+          event.clientY - rect.top - canvas.clientTop,
+        );
+        diagnosis.textContent =
+          hit === undefined ? "No construction part here" : JSON.stringify(hit);
+      },
+      { signal },
+    );
     measure.addEventListener(
       "click",
       () => {

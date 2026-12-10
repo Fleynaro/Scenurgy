@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import { decodeAssetPreview } from "../../apps/client/asset-preview-protocol";
+
+const trace = "0123456789abcdef0123456789abcdef";
+
+/** @returns A small cloned job reply with one visible batch and a two-part hierarchy. */
+function reply() {
+  return {
+    kind: "preview.chair.result",
+    digest: "a".repeat(64),
+    traceId: trace,
+    bounds: { min: [0, 0, 0], max: [1, 1, 0] },
+    meshes: [
+      {
+        id: "pad.mesh",
+        part: "pad",
+        slot: "pad.finish",
+        appearance: "interior:saddleLeather",
+        positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+        normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
+        indices: new Uint16Array([0, 1, 2]),
+      },
+    ],
+    triangles: 1,
+    parts: [
+      { id: "frame", type: "interior:Seat", ports: [] },
+      { id: "pad", type: "interior:Cushion", parent: "frame", ports: ["sit"] },
+    ],
+  };
+}
+
+describe("asset preview reply", () => {
+  it("preserves a stable parent, type and port for the visible surface", () => {
+    // Parent identity remains usable even when a representation does not
+    // emit a separate batch for the ancestor.
+    const decoded = decodeAssetPreview(reply(), trace);
+    expect(decoded.meshes[0]?.part).toBe("pad");
+    expect(decoded.parts[1]).toMatchObject({ parent: "frame", ports: ["sit"] });
+  });
+
+  it("rejects inconsistent or oversized attribution before GPU installation", () => {
+    const { parts, meshes, ...stamp } = reply();
+    // Each bad projection would otherwise enter an ancestry walk or leave
+    // a displayed batch with no stable semantic identity.
+    const bad = [
+      { parts: [parts[1]], meshes },
+      {
+        parts: parts.map((part) => ({ ...part, parent: part.id === "pad" ? "frame" : "pad" })),
+        meshes,
+      },
+      { parts: [...parts, parts[0]], meshes },
+      { parts: [parts[0]], meshes },
+      { parts, meshes: [...meshes, ...meshes], triangles: 2 },
+      {
+        parts: parts.map((part) => ({
+          ...part,
+          ports: Array.from({ length: 17 }, (_, i) => "port" + i),
+        })),
+        meshes,
+      },
+    ];
+    for (const input of bad)
+      expect(() => decodeAssetPreview({ ...stamp, ...input }, trace)).toThrow();
+  });
+});

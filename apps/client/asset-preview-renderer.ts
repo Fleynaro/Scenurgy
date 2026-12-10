@@ -1,5 +1,6 @@
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Camera } from "@babylonjs/core/Cameras/camera";
+import "@babylonjs/core/Culling/ray";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
@@ -12,15 +13,28 @@ import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateGround } from "@babylonjs/core/Meshes/Builders/groundBuilder";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Scene } from "@babylonjs/core/scene";
+import type { LocalId, QualifiedSymbol, Vec3 } from "@scenurgy/contracts";
 import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
-import type { AssetPreviewReply } from "./asset-preview-protocol";
+import type { AssetPreviewReply, PreviewMesh } from "./asset-preview-protocol";
 import { makePreviewFinish } from "./preview-finishes";
 
 /** Reproducible preview viewpoints in the chair's local frame. */
 export const previewViews = ["Perspective", "Front", "Back", "Left", "Right"] as const;
 export type PreviewView = (typeof previewViews)[number];
+
+/** Attribution of a triangle hit in the isolated preview. */
+export interface PreviewHit {
+  /** Stable construction part under the pointer. */ readonly part: LocalId;
+  /** Registered type of the hit part. */ readonly type: QualifiedSymbol;
+  /** Exact surface slot used by the visible batch. */ readonly slot: LocalId;
+  /** Selected finish on that slot. */ readonly appearance: QualifiedSymbol;
+  /** Ancestors ordered from the immediate parent towards the root. */ readonly ancestors: readonly LocalId[];
+  /** Ports of the hit part, independent of geometry level. */ readonly ports: readonly LocalId[];
+  /** Actual triangle intersection in the asset frame, in metres. */ readonly point: Vec3;
+}
 
 /** Owned renderer and actual geometrical part information for Studio. */
 export interface AssetPreviewRenderer {
@@ -28,6 +42,12 @@ export interface AssetPreviewRenderer {
   setView(view: PreviewView): Promise<void>;
   /** @returns Actual scene resources, including shared finishes. */
   report(): { readonly parts: number; readonly triangles: number; readonly finishes: number };
+  /**
+   * @param x - Horizontal CSS pixels from the canvas content origin.
+   * @param y - Vertical CSS pixels from the canvas content origin.
+   * @returns Nearest attributed triangle, or undefined over the backdrop or after release.
+   */
+  pick(x: number, y: number): PreviewHit | undefined;
   /** Dispose the renderer, scene, controls and backing GPU resources. */
   dispose(): void;
 }
@@ -127,6 +147,8 @@ export async function createAssetPreviewRenderer(
     const shadowMap = shadows.getShadowMap();
     if (shadowMap !== null) shadowMap.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
     const finishes = new Map<string, PBRMaterial>();
+    const bindings = new Map<AbstractMesh, Pick<PreviewMesh, "part" | "slot" | "appearance">>();
+    const partIndex = new Map(prepared.parts.map((part) => [part.id, part]));
     for (const batch of prepared.meshes) {
       const mesh = new Mesh(batch.id, scene);
       const vertex = new VertexData();
@@ -144,7 +166,7 @@ export async function createAssetPreviewRenderer(
         finishes.set(batch.appearance, finish);
       }
       mesh.material = finish;
-      mesh.metadata = { part: batch.part, slot: batch.slot };
+      bindings.set(mesh, { part: batch.part, slot: batch.slot, appearance: batch.appearance });
       mesh.receiveShadows = true;
       shadows.addShadowCaster(mesh);
     }
@@ -162,6 +184,52 @@ export async function createAssetPreviewRenderer(
       triangles: prepared.triangles,
       finishes: finishes.size,
     });
+    /**
+     * Intersect visible geometry with the active camera. The scene predicate
+     * excludes the artificial floor and any future unbound preview helpers.
+     * @param x - Horizontal CSS pixels in the canvas content box.
+     * @param y - Vertical CSS pixels in the canvas content box.
+     * @returns The semantic surface at the nearest hit, if present.
+     */
+    function pick(x: number, y: number): PreviewHit | undefined {
+      if (disposed) return undefined;
+      const picking = telemetry.start("renderer.asset-preview.pick", {}, telemetry.extract(parent));
+      let outcome: "ok" | "error" = "error";
+      try {
+        // fastCheck=false orders coincident candidates by geometric distance
+        // rather than by mesh creation order. Babylon accounts for DPI.
+        const hit = scene.pick(x, y, (mesh) => bindings.has(mesh), false, camera);
+        outcome = "ok";
+        if (hit?.pickedMesh == null || hit.pickedPoint === null) {
+          picking.setAttribute("scenurgy.preview.pick.result", "background");
+          return undefined;
+        }
+        const binding = bindings.get(hit.pickedMesh);
+        const part = binding === undefined ? undefined : partIndex.get(binding.part);
+        if (binding === undefined || part === undefined) {
+          outcome = "error";
+          throw new Error("Preview triangle lacks validated construction attribution");
+        }
+        const ancestors: LocalId[] = [];
+        for (
+          let ancestor = part.parent;
+          ancestor !== undefined;
+          ancestor = partIndex.get(ancestor)?.parent
+        )
+          ancestors.push(ancestor);
+        picking.setAttribute("scenurgy.preview.pick.result", "hit");
+        picking.setAttribute("scenurgy.asset.part", part.id);
+        return {
+          ...binding,
+          type: part.type,
+          ancestors,
+          ports: part.ports,
+          point: [hit.pickedPoint.x, hit.pickedPoint.y, hit.pickedPoint.z],
+        };
+      } finally {
+        telemetry.finish(picking, outcome);
+      }
+    }
     let mode: PreviewView = "Perspective";
     function resizeOrtho(): void {
       if (mode === "Perspective") return;
@@ -200,6 +268,7 @@ export async function createAssetPreviewRenderer(
     span.setAttribute("scenurgy.asset.triangles", prepared.triangles);
     return {
       report,
+      pick,
       setView: async (view) => {
         if (disposed) throw new Error("Preview scene released");
         mode = view;
