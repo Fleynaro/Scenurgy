@@ -31,14 +31,14 @@
 
 | Status | Count |
 | --- | ---: |
-| OPEN | 18 |
+| OPEN | 19 |
 | DESIGN_ACCEPTED | 17 |
 | IN_PROGRESS / IMPLEMENTED | 0 |
 | VERIFIED | 1 |
 | DEFERRED / REOPENED / DUPLICATE | 0 |
-| **Total** | **36** |
+| **Total** | **37** |
 
-The inventory covers 13 semantic findings, eight narrative findings and 15 project-wide issues. P15 tracks presentation isolation, stale projections and preview authority. P11 tracks live obligation invalidation from E2E-001. P12 tracks setting-scoped authored designs and named subject identity. P13 tracks fracture-state and runtime consistency. P01 has documentation-only verification. Runtime gates still require executable evidence.
+The inventory covers 13 semantic findings, eight narrative findings and 16 project-wide issues. P16 tracks per-surface material truth, shared design choices and resource isolation. P15 tracks presentation isolation, stale projections and preview authority. P11 tracks live obligation invalidation from E2E-001. P12 tracks setting-scoped authored designs and named subject identity. P13 tracks fracture-state and runtime consistency. P01 has documentation-only verification. Runtime gates still require executable evidence.
 
 | ID | Problem | Subsystems | Severity | Status |
 | --- | --- | --- | --- | --- |
@@ -79,6 +79,8 @@ The inventory covers 13 semantic findings, eight narrative findings and 15 proje
 | [P14](#p14) | Optical visibility, incomplete scene coverage and observer recognition | Perception / Asset SDK / Physics / Streaming / Director | High (proposed) | OPEN |
 
 | [P15](#p15) | Presentation themes, stale projections and previews can bypass authority or leak state | GUI / World / Asset SDK / Renderer / Security | High (proposed) | OPEN |
+
+| [P16](#p16) | Surface material semantics, design cohesion and resource isolation | Semantic / Asset SDK / Rendering / World / Persistence | High (proposed) | OPEN |
 
 ## Semantic-generation findings
 
@@ -760,6 +762,17 @@ The inventory covers 13 semantic findings, eight narrative findings and 15 proje
 - **Proposed mitigation:** scoped immutable projections, allowlisted data-only themes, trusted widget actions through the existing validated command gateway, current revision/control epochs, neutral system recovery, isolated Babylon preview leases and actual permission boundaries for Studio. No World mutation from cosmetics/preview. See [GUI architecture](GUI_PLAN.md#5-architecture-state-and-director-integration), [preview](GUI_PLAN.md#72-preview-rendering-babylon-bridge) and [trust](GUI_PLAN.md#10-trust-community-customization-and-fault-isolation).
 - **Verification:** UI02/UI03/UI05/UI06/UI07 at M3, UI08/UI09 for real character and cinematic authority. Prove journal hash unchanged by preview/theme, reject stale/hostile actions, do not expose undisclosed data, dispose resources. No executable evidence yet; keep OPEN until verified at declared scope.
 
+<a id="p16"></a>
+### P16 — Surface material semantics, design cohesion and resource isolation
+
+**Severity:** High (proposed). **Status:** OPEN.
+
+**Failure mode:** A geometry builder can return an undifferentiated material or locally random palette, making a room inconsistent, an individual exception impossible, or a recolored shared material affect unrelated instances. A visual metal/paint shader can be mistaken for physical construction or optical truth. Unbounded shader variants and textures can break mobile streaming and stable reload.
+
+**Proposed fix:** [Materials Plan](MATERIALS_PLAN.md) defines stable per-part surface slots, separate construction and treatment, reusable material/texture providers, scoped shared design sets and typed exceptions, validated native Babylon graphs, event-backed updates and resource budgets. Reuses F01/F02/F04/F05/F11/F12, P03/P10/P13/P14 rather than duplicating their contracts.
+
+**Verification gate:** MAT01–MAT08 through Stage 1 G17/G18/G24, actual browser material binding, visual review, persistence, independent provider interoperability, negative and physical mobile tests. No implementation/evidence yet.
+
 ## Cross-cutting risk coverage
 
 The main plan's risk table is covered without duplicating issues: solver complexity → [F07](#f07), [F13](#f13); overrides → [F04](#f04); future feasibility → [F06](#f06); coupled builders → [F05](#f05); concurrency/continuity → [F11](#f11), [N02](#n02), [N06](#n06); save compatibility → [F12](#f12), [N05](#n05); bespoke actions → [P06](#p06); procedural humans → [P02](#p02); device budgets → [P03](#p03), [N07](#n07); remote code → [P04](#p04); telemetry → [P05](#p05); infeasible/duplicate LLM commands → [F13](#f13), [F11](#f11), [N08](#n08). Open library/API choices in the main plan are design tasks, not automatically defects; register a new issue if investigation exposes a concrete failure or risk.
@@ -805,8 +818,11 @@ These refinements use existing F/N/P records where the failure already has an ow
 
 | 2026-12-10 | Added procedural GUI/Studio plan and Stage 1 UI01–UI07. Registered P15 as OPEN; OPEN 18, total 36; other statuses unchanged. No runtime verification. | [GUI plan](GUI_PLAN.md) · [P15](#p15) · [Stage 1](STAGE_1_WORLD_GENERATOR_PLAN.md) |
 
+| 2026-12-10 | Material/appearance architecture added; P16 registered as OPEN, OPEN 19, total 37; prior statuses unchanged. Stage 1 MAT01–MAT08 extend existing gates; no runtime tests executed. | [Materials plan](MATERIALS_PLAN.md) · [P16](#p16) |
+
 ## Related documents
 
+- [Materials and surface appearance plan](MATERIALS_PLAN.md) — surface slots, material providers, palettes, overrides, Babylon graphs and MAT01–MAT08.
 - [Engine implementation plan](IMPLEMENTATION_PLAN.md) — normative architecture, milestones and cross-system contracts.
 - [Procedural GUI and Studio plan](GUI_PLAN.md) — presentation asset contracts, preview and authority isolation, player/Studio UX and UI01–UI10.
 - [Semantic vision plan](SEMANTIC_VISION_PLAN.md) — optical perception, recognition, streaming, workers and director projection.

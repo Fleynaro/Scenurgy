@@ -7,6 +7,7 @@ These instructions apply to the entire repository, including maintained asset pa
 - [IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md): governing architecture, owner-approved invariants and milestones.
 - [TESTING_PLAN.md](docs/TESTING_PLAN.md): executable testing, independent geometry/semantic probes, provider fixture matrices, agent visual review, baseline policy, coverage, reproducibility and Q01–Q05; mandatory from Stage 1.
 - [Visual reference gallery](docs/images/README.md): expected visual qualities and inspection targets; review before implementing or accepting generation providers. External references are not runtime assets or test evidence.
+- [MATERIALS_PLAN.md](docs/MATERIALS_PLAN.md): reusable PBR/material providers, stable part/slot bindings, substance versus appearance, design sets and exceptions, Babylon graph validation, resource budgets and MAT01–MAT08.
 - [SEMANTIC_LAYER_PLAN.md](docs/SEMANTIC_LAYER_PLAN.md): normative semantic and generation contracts.
 - [WORLD_ENTITY_ECS_PLAN.md](docs/WORLD_ENTITY_ECS_PLAN.md): companion design for entity identity, semantic types, component composition, capability/mechanic contracts and ECS; validate proposed API and storage choices before freezing.
 - [BUILDER_ARCHITECTURE_PLAN.md](docs/BUILDER_ARCHITECTURE_PLAN.md): focused provider roles, composition, versioned interfaces, bounded context/dependencies, batching, caching, and B01–B14 verification gates.

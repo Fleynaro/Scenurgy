@@ -172,6 +172,8 @@ G inputs are solver-controlled only before commitment (or explicitly authorized 
 | `emissiveColor` | linear RGB · G | Color of luminous surface | Needed for directed neon, screens and magical visual effects |
 | `emissiveIntensity` | nonnegative renderer-calibrated scalar · G | Visual emission strength | Glow is not an actual lighting capability without an emitter |
 
+**Material and appearance domain extension.** [Materials Plan §3](MATERIALS_PLAN.md#3-public-semantics-and-material-parameter-vocabulary) specifies the registered slot-scoped substance/construction, surface treatment, intrinsic baseColor/tint, pattern, finish, physical/optical and optional PBR inputs. Reuse existing material/colorPalette/roughness fields with explicit scopes and aliases; do not introduce duplicate authoritative values. Add shared design-set role bindings, match/copy-except predicates and typed exceptions using the existing semantic IR and context authority (see [§4](MATERIALS_PLAN.md#4-design-cohesion-inheritance-and-deliberate-contrast)).
+
 ### 3.4 Functionality, condition, parts and runtime
 
 These properties are reusable components or projections, only present when the entity supports the corresponding schema. A capability requirement is a typed contract and evidence level, not a scalar in a functionality vector.

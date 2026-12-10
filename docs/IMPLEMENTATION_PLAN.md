@@ -14,6 +14,8 @@
 
 **Automated testing and agent visual feedback.** The [Testing Plan](TESTING_PLAN.md) defines shared Vitest/Playwright infrastructure, independent geometry and semantic oracles, deterministic provider matrices, four-sided visual feedback, controlled baseline review, coverage and CI gates. Implement it from M0 and extend with each provider and subsystem; Stage 1 Q01–Q05 supplement G01–G24.
 
+**Materials and appearance.** The [Materials and Surface Appearance Plan](MATERIALS_PLAN.md) defines reusable material/texture providers, per-part surface slots, physical substance versus finish, coordinated design sets and director exceptions, native Babylon PBR/node graphs, durable appearance edits and mobile budgets. Stage 1 implements MAT01–MAT08 through the existing G18/G24 and provider gates.
+
 **Visual output reference gallery.** Review [docs/images](images/README.md) before implementing or accepting generated content. It collects annotated internet references for terrain, settlements, interiors, underground geometry, PBR materials, semantic parts, style variation and later-stage extensions. Use it to judge believable final 3D output, not debug geometry; Stage 1 executable and visual gates remain authoritative.
 
 ## 0. Fundamental architectural requirement — universality, flexibility and simplicity
@@ -366,6 +368,8 @@ interface GeneratedAsset {
 Descriptors include units, local transforms, stable semantic part keys, bounds, resource references and schema versions. Use typed arrays and transferable buffers for geometry and generated texture data. Support node-material graphs through validated, versioned descriptors or approved Babylon integrations; avoid inventing a second general-purpose renderer.
 
 Babylon Mesh/Material/Scene objects are runtime handles, not serialized builder output. The Babylon adapter owns GPU resources and disposal. A controlled render-thread extension may be necessary for advanced Babylon features; document it as an exception with lifecycle and security limits.
+
+Use the [material/appearance contract](MATERIALS_PLAN.md#2-assets-and-data-contract) for stable surface-slot bindings, shared material recipes, explicit construction versus treatment and declared node graph variants. Geometry builders consume resolved assignments; material providers do not own World mutation or renderer handles.
 
 ### 7.4 Extensible mechanics
 
