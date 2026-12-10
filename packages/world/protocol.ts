@@ -77,6 +77,7 @@ export class WorldProtocol {
       if(previous.outcome.hash!==result.hash)throw new WorldFault("CommandConflict","Command ID reused with different hash");
       return Object.freeze({kind:"GenerationFinalized",receipt:previous});
     }
+    this.journal.requireFreshTimelineCommandId(ir.commandId);
     if(ir.expectedRevision!==undefined&&ir.expectedRevision!==head.revision)
       throw new WorldFault("StaleRevision","Explicit revision mismatch");
     // Keep the captured base on the ticket. Inserting it into the canonical

@@ -959,6 +959,8 @@ The in-memory journal now stores successful receipt-only results independently o
 
 Both F11 cancellation race orders now serialize in the in-memory writer and reopen with one terminal receipt per command. A cancelled command fences a previously checked attempt and its suspended replacement. Public historical redelivery reports the recorded winner. Read-only fork prefixes, changed catalog policy and IndexedDB crash recovery remain open.
 
+The in-memory fork fixture now checks separate parent receipt prefixes at a shared revision. Child replay rejects the wrong saved cursor and the mutable child rejects inherited identities and parent attempts. Historical catalog eligibility and browser recovery remain open.
+
 ## Related documents
 
 - [Physics foundation](PHYSICS_PLAN.md) — collider/body contracts, Physics V2/Havok adapter and PHY01–PHY05.

@@ -317,13 +317,50 @@ it("restores receipt-only success at its original cursor after the bound subject
   expect(() => restored.begin({ ...revisit, hash: "0".repeat(64) }, grant)).toThrow("Command ID reused");
 
   const earlier = WorldJournal.recover(head, original);
-  expect(earlier.begin(revisit, grant)).toMatchObject({ kind: "Attempt" });
+  const parentAttempt=earlier.begin(revisit, grant);
+  if(parentAttempt.kind!=="Attempt")throw new Error("Earlier save must not have the revisit receipt");
   const later = WorldJournal.recover(head, revisited);
   expect(later.begin(revisit, grant)).toEqual({ kind: "Duplicate", outcome });
   expect(() => WorldJournal.recover(head, { ...revisited, receipts: original.receipts }))
     .toThrow("Checkpoint cursors or pins do not match replay");
   expect(() => WorldJournal.recover(head, { ...final, receipts: [...final.receipts].reverse() }))
     .toThrow("Invalid replay command chain");
+
+  const firstFork=earlier.fork(id("test:earlier-fork"));
+  const secondFork=later.fork(id("test:later-fork"));
+  // The revision and seed agree, yet the second save carries an extra
+  // receipt. Preserve both actual parent prefixes and their original IDs.
+  expect(firstFork.head()).toMatchObject({revision:1,seed:head.seed,writerEpoch:2,parent:{timeline:head.timeline,commandCursor:1}});
+  expect(secondFork.head()).toMatchObject({revision:1,seed:head.seed,writerEpoch:2,parent:{timeline:head.timeline,commandCursor:2}});
+  expect(firstFork.inheritedReceipt(head.timeline,revisit.commandId)).toBeUndefined();
+  expect(secondFork.inheritedReceipt(head.timeline,revisit.commandId)?.outcome).toEqual(outcome);
+  expect(secondFork.receipt(revisit.commandId)).toBeUndefined();
+  expect(firstFork.read()).toBe(earlier.read());
+  expect(secondFork.read()).toBe(later.read());
+  expect(()=>secondFork.begin(revisit,grant)).toThrow("World or timeline mismatch");
+  expect(()=>secondFork.begin({...revisit,timeline:secondFork.head().timeline},{...grant,timeline:secondFork.head().timeline}))
+    .toThrow("Command ID belongs to parent history");
+  await expect(firstFork.prepare(parentAttempt.attempt,{events:[],bindings:{ship:courier}},()=>true))
+    .rejects.toMatchObject({code:"Unauthorized"});
+  expect(()=>secondFork.fork(head.timeline)).toThrow("already in its lineage");
+
+  // Check the actual child tail using inherited cursors. Supplying the other
+  // save at the same revision must fail rather than quietly changing dedup.
+  const childIntent={...await intent("cmd:child",1),timeline:secondFork.head().timeline};
+  const childGrant={...grant,timeline:childIntent.timeline};
+  const child=begin(secondFork,childIntent,childGrant);
+  const childOutcome=secondFork.commit(await secondFork.prepare(child,{events:[],bindings:{ship:courier}},()=>true));
+  expect(()=>secondFork.fork(head.timeline)).toThrow("already in its lineage");
+  const childTail={
+    head:secondFork.head(),batches:secondFork.batches(revisited.head.nextSequence-1,10),
+    receipts:secondFork.commandReceipts(revisited.head.commandCursor,10),
+  };
+  expect(childTail.receipts.map(receipt=>receipt.outcome.commandId)).toEqual([childIntent.commandId]);
+  const childRecovered=WorldJournal.recoverFork(later,childTail);
+  expect(childRecovered.begin(childIntent,childGrant)).toEqual({kind:"Duplicate",outcome:childOutcome});
+  expect(childRecovered.inheritedReceipt(head.timeline,revisit.commandId)?.outcome).toEqual(outcome);
+  expect(later.head()).toEqual(revisited.head);
+  expect(()=>WorldJournal.recoverFork(earlier,childTail)).toThrow("Fork parent cursors do not match recovered parent");
 });
 
 it("finalizes one winner in both cancellation races and recovers terminal redelivery", async () => {

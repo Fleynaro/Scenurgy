@@ -281,3 +281,9 @@ The Windows foundation command passed with 131 Vitest cases, eight Playwright ca
 [Transaction schedules](../tests/integration/transactions.test.ts) exercise active cancellation against both a checked older attempt and its suspended replacement. The cancellation receipt advances only the command cursor. In the reverse order, cancellation returns the original committed receipt. Recovery replays both winners and rejects conflicting hashes. The [public protocol fixture](../tests/integration/query.test.ts) checks authorization and historical redelivery, and the loopback receiver verifies classified cancellation tracing. These results cover the in-memory writer. Browser-storage completion, interrupted-claim reconciliation and durable fork recovery remain open.
 
 The Windows foundation command passed with 132 Vitest cases, eight Playwright cases and both oracle controls.
+
+## Pre-T05 forked checkpoint prefixes
+
+Both safe-point snapshots at the same World revision now fork into distinct continuations with exact read-only parent prefixes and fresh writer fencing. The [transaction fixture](../tests/integration/transactions.test.ts) checks the inherited receipt at only the later cursor, rejects reuse of parent command IDs, rejects a late parent attempt and recovers a child tail against its matching parent. Substituting the other parent fails despite the matching domain revision. IndexedDB checkpoint durability and historical catalog changes remain open.
+
+The Windows foundation command passed with 132 Vitest cases, eight Playwright cases and both oracle controls.

@@ -77,6 +77,8 @@ interface State extends WorldHistory {
   readonly claims:PersistentIndex<Attempt>;
   /** Number of unresolved identity claims, excluding terminal receipts. */
   readonly claimCount:number;
+  /** Timeline IDs already represented on this immutable branch lineage. */
+  readonly lineage:PersistentIndex<true>;
 }
 
 /**
@@ -109,9 +111,10 @@ export class WorldJournal {
     this.claimLimit=options.maxActiveCommands??128;
     if(!Number.isSafeInteger(this.claimLimit)||this.claimLimit<1)throw new RangeError("Invalid command claim budget");
     this.instrumentation=options.instrumentation;
+    const {world,timeline,seed,catalog,revision,nextSequence,writerEpoch}=genesis;
     this.state={
-      ...emptyHistory(freezeWorldData(structuredClone({...genesis,commandCursor:0}))),
-      claims:PersistentIndex.empty(),claimCount:0,
+      ...emptyHistory(Object.freeze({world,timeline,seed,catalog,revision,nextSequence,writerEpoch,commandCursor:0})),
+      claims:PersistentIndex.empty(),claimCount:0,lineage:PersistentIndex.empty<true>().set(genesis.timeline,true),
     };
   }
 
@@ -146,6 +149,66 @@ export class WorldJournal {
     return journal;
   }
 
+  /**
+   * Restore a child tail against its exact recovered parent, including the
+   * parent command cursor even when two parent saves share one revision.
+   *
+   * @param parent - Already recovered journal at the checkpoint's parent prefix.
+   * @param tail - Child head and only the child-owned event and receipt suffixes.
+   * @param options - Child writer limits and instrumentation.
+   * @returns Continued in-memory journal with inherited immutable history.
+   */
+  public static recoverFork(parent:WorldJournal,tail:WorldReplayCheckpoint,options?:WorldJournalOptions):WorldJournal {
+    const journal=parent.fork(tail.head.timeline,options);
+    if(tail.head.parent===undefined||canonicalJson(tail.head.parent)!==canonicalJson(journal.state.head.parent))
+      throw new WorldFault("InvalidProposal","Fork parent cursors do not match recovered parent");
+    const history=replayHistory(journal.state,tail.batches,tail.head.writerEpoch,tail.receipts);
+    if(canonicalJson(history.head)!==canonicalJson(tail.head))
+      throw new WorldFault("InvalidProposal","Fork checkpoint cursors or pins do not match replay");
+    journal.state={...journal.state,...history};
+    return journal;
+  }
+
+  /**
+   * Open a continuation from this exact visible head. Persistent indexes are
+   * shared with the parent and gain separate write paths. Worker attempts and
+   * observation leases stay with the original journal.
+   *
+   * @param timeline - Fresh continuation timeline allocated by the trusted host.
+   * @param options - Child writer limits and instrumentation.
+   * @returns Independent writer with the same seed and inherited history.
+   */
+  public fork(timeline:DurableId,options?:WorldJournalOptions):WorldJournal {
+    return observeCommand(this.instrumentation,"world.timeline.fork",()=>this.createFork(timeline,options),()=>"Forked",
+      ()=>({"scenurgy.world.command_cursor":this.state.head.commandCursor,"scenurgy.world.revision":this.state.head.revision}));
+  }
+
+  /**
+   * @param timeline - Hosted continuation timeline unique within its lineage.
+   * @param options - Child writer configuration.
+   * @returns Child owning no active parent attempts.
+   */
+  private createFork(timeline:DurableId,options?:WorldJournalOptions):WorldJournal {
+    parseDurableId(timeline,"/fork/timeline");
+    const parent=this.state.head;
+    if(this.state.lineage.get(timeline)!==undefined)
+      throw new WorldFault("CommandConflict","Fork timeline is already in its lineage");
+    const writerEpoch=parent.writerEpoch+1;
+    if(!Number.isSafeInteger(writerEpoch))throw new WorldFault("BudgetExceeded","Writer epoch exhausted");
+    const journal=new WorldJournal({
+      world:parent.world,timeline,seed:parent.seed,catalog:parent.catalog,revision:0,nextSequence:1,writerEpoch,
+    },options);
+    const head=freezeWorldData({
+      ...parent,timeline,writerEpoch,parent:{
+        timeline:parent.timeline,revision:parent.revision,nextSequence:parent.nextSequence,commandCursor:parent.commandCursor,
+      },
+    });
+    journal.state={
+      ...this.state,head,claims:journal.state.claims,claimCount:0,lineage:this.state.lineage.set(timeline,true),
+    };
+    return journal;
+  }
+
   /** @returns One consistent head/view pair, captured without yielding. */
   public snapshot(): { readonly head:WorldHead; readonly view:WorldView } { return Object.freeze({head:this.state.head,view:this.state.view}); }
 
@@ -171,7 +234,31 @@ export class WorldJournal {
     return receipt?.kind==="Committed"?receipt.outcome:undefined;
   }
   /** @param commandId - Authorized command identity. @returns Terminal success or cancellation, if finalized. */
-  public receipt(commandId:DurableId):CommandReceipt|undefined { return this.state.byCommand.get(commandId); }
+  public receipt(commandId:DurableId):CommandReceipt|undefined {
+    const receipt=this.state.byCommand.get(commandId);
+    return receipt?.timeline===this.state.head.timeline?receipt:undefined;
+  }
+
+  /**
+   * @param timeline - Authorized ancestor timeline for checkpoint reconciliation.
+   * @param commandId - Historical command key in that timeline.
+   * @returns Receipt from the inherited prefix, after checking its original timeline.
+   */
+  public inheritedReceipt(timeline:DurableId,commandId:DurableId):CommandReceipt|undefined {
+    if(timeline===this.state.head.timeline)return undefined;
+    const receipt=this.state.byCommand.get(commandId);
+    return receipt?.timeline===timeline?receipt:undefined;
+  }
+
+  /**
+   * @param commandId - New command identity to validate against inherited history.
+   * @throws WorldFault when an immutable parent command already owns that ID.
+   */
+  public requireFreshTimelineCommandId(commandId:DurableId):void {
+    const previous=this.state.byCommand.get(commandId);
+    if(previous!==undefined&&previous.timeline!==this.state.head.timeline)
+      throw new WorldFault("CommandConflict","Command ID belongs to parent history");
+  }
 
   /** @param after - Exclusive first-sequence cursor. @param limit - Bounded batch count. @returns Immutable batch page. */
   public batches(after:number|undefined,limit:number):readonly EventBatch[] {
@@ -229,6 +316,7 @@ export class WorldJournal {
     const previous=this.duplicate(intent);
     if(previous?.kind==="Committed")return {kind:"Duplicate",outcome:previous.outcome};
     if(previous?.kind==="Cancelled")return {kind:"Cancelled",receipt:previous};
+    this.requireFreshTimelineCommandId(intent.commandId);
     const claimed=this.state.claims.get(intent.commandId);
     if(claimed!==undefined&&claimed.intent.hash!==intent.hash)
       throw new WorldFault("CommandConflict","Command ID reused with different hash");
@@ -418,7 +506,7 @@ export class WorldJournal {
    * @param batch - Optional linked nonempty batch.
    */
   private finalize(head:WorldHead,view:WorldView,receipt:CommandReceipt,batch?:EventBatch):void {
-    const next:State={...appendHistory(this.state,head,view,receipt,batch),
+    const next:State={...appendHistory(this.state,head,view,receipt,batch),lineage:this.state.lineage,
       claims:this.state.claims.delete(receipt.outcome.commandId),claimCount:this.state.claimCount-1};
     this.state=next; // Single synchronous publication point for either race winner.
   }

@@ -22,4 +22,6 @@ The [revision-policy fixture](query.test.ts) checks omitted and explicit-zero pr
 
 The paired-replay schedule in [transaction tests](transactions.test.ts) saves an existing-subject receipt at the same World revision, destroys the subject after saving and confirms that reopening returns the old receipt alongside the current tombstone. It rejects missing and reordered command prefixes.
 
+The same schedule forks both saved prefixes, rejects late parent attempts in the child, and recovers a child-only tail against its exact parent. Substituting the other parent is rejected even though both have the same domain revision.
+
 The command-cancellation schedule retires a checked result and a suspended retry for the same command, then exercises publication winning in the reverse order. It checks hash conflicts and both terminal outcomes after checkpoint recovery. The [protocol case](query.test.ts) verifies permission and public historical redelivery.

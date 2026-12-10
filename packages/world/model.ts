@@ -6,10 +6,24 @@ export interface WorldHead {
   readonly catalog: string; readonly revision: number; readonly nextSequence: number; readonly writerEpoch: number;
   /** Number of finalized command receipts, including those without domain events. */
   readonly commandCursor: number;
+  /** Exact read-only parent prefix for a continuation timeline. */
+  readonly parent?: TimelineForkPoint;
 }
 
 /** Revision-zero admission also accepts a legacy head without the empty receipt cursor. */
-export type WorldGenesis = Omit<WorldHead,"commandCursor"> & { readonly commandCursor?:number };
+export type WorldGenesis = Omit<WorldHead,"commandCursor"|"parent"> & { readonly commandCursor?:number };
+
+/** Parent head coordinates used to recover a fork without reinterpreting inherited receipts. */
+export interface TimelineForkPoint {
+  /** Parent timeline whose events and outcomes retain their original identity. */
+  readonly timeline: DurableId;
+  /** Parent logical revision at the split. */
+  readonly revision: number;
+  /** First event sequence outside the parent's inherited prefix. */
+  readonly nextSequence: number;
+  /** Last finalized command cursor inside the inherited prefix. */
+  readonly commandCursor: number;
+}
 
 /** A named individual is keyed by continuity and subject, not its mesh or design class. */
 export interface SubjectKey { readonly continuity: DurableId; readonly subject: string }
