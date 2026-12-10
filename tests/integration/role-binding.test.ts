@@ -1,6 +1,6 @@
 import { expect,it } from "vitest";
 import { Catalog,GenerationGateway,canonicalHash,parseDurableId,parseWorldSeed } from "@scenurgy/contracts";
-import type { GenerationIR } from "@scenurgy/contracts";
+import type { GenerationDraft,GenerationIR } from "@scenurgy/contracts";
 import { WorldJournal } from "@scenurgy/world";
 import type { WorldEvent,WorldHead } from "@scenurgy/world";
 import { distinct,enumerateRoles,FiniteSearch,LogicalSession,equality,known,unknown } from "@scenurgy/solver";
@@ -302,4 +302,101 @@ it("breaks equal soft scores by the World seed independently of request identity
     expect(resumed.step(1)).toEqual(result);
   }
   expect([...winners].sort()).toEqual(["house:a", "house:b"]);
+});
+
+it("unifies first reservations for one named subject and publishes one genesis for both roles", async () => {
+  const { catalog, head } = await fixture();
+  const journal = new WorldJournal({ ...head, revision: 0, nextSequence: 1 });
+  const empty = journal.snapshot();
+  const scope = { frame: id("frame:one"), min: [-3, -3, -3] as const, max: [3, 3, 3] as const };
+  const context = { setting: "base:setting", continuity: id("story:empty") };
+  const gateway = new GenerationGateway(catalog, {
+    ...empty.head, catalogId: empty.head.catalog, context, scope, allowPartial: false,
+  });
+  const namedRoles = ["arrival", "lead"].map(role => ({
+    id: role, type: "base:House", subject: "base:subject", reuse: "new" as const,
+  }));
+  const draft: GenerationDraft = {
+    schemaVersion: 1, op: "World.Generate", commandId: "cmd:first-genesis", world: empty.head.world, timeline: empty.head.timeline,
+    catalog: empty.head.catalog, expectedRevision: empty.head.revision, context, scope: { ...scope, unit: "m" },
+    commit: { extent: "declaredRoles", evidence: "staticGeometry", allowPartial: false },
+    entities: namedRoles, constraints: [],
+  };
+  const candidate = {
+    id: id("house:pending-a"), types: ["base:House", "base:Villa"], design: "base:design",
+    subject: { continuity: context.continuity, subject: "base:subject" },
+  };
+  const alias = { ...candidate, id: id("house:pending-z"), types: [...candidate.types].reverse() };
+  const scopes: RoleScope[] = [
+    { role: "arrival", existing: [], existingComplete: true, fresh: [alias], freshComplete: true },
+    { role: "lead", existing: [], existingComplete: true, fresh: [candidate], freshComplete: true },
+  ];
+  const adapter: LogicalReadPort = {
+    operations: new Map([["base:distinct", distinct]]),
+    environment: roles => ({
+      roles, shapes: {}, read: () => unknown("NoProperty"), members: () => ({ members: [], complete: false }),
+    }),
+  };
+  const admission = await gateway.admitDraft(draft);
+  if (admission.kind !== "Admitted") throw new Error("Expected authorized request");
+  const candidates = enumerateRoles(admission.ir, empty.head, empty.view, catalog, scopes);
+  expect(candidates.domains.map(domain => domain.values)).toEqual([[candidate.id], [candidate.id]]);
+  expect([...candidates.fresh]).toEqual([candidate.id]);
+  expect([...candidates.records.keys()]).toEqual([candidate.id]);
+  // Either grant order and either reservation spelling identify the same
+  // first entity without adding permission to other roles in the request.
+  const reversed = await gateway.admitDraft({ ...draft, entities: [...namedRoles].reverse() });
+  if (reversed.kind !== "Admitted") throw new Error("Expected reversed request");
+  expect(enumerateRoles(reversed.ir, empty.head, empty.view, catalog, [...scopes].reverse())).toEqual(candidates);
+  expect(enumerateRoles(admission.ir, empty.head, empty.view, catalog,
+    scopes.map(grant => ({ ...grant, fresh: [candidate] })))).toEqual(candidates);
+  const absentGrant = scopes.map(grant => grant.role === "lead" ? { ...grant, fresh: [] } : grant);
+  expect(new LogicalSession(admission.ir, empty.head, empty.view, catalog, absentGrant, adapter).step(100)).toMatchObject({ kind: "Refuted" });
+  expect(() => enumerateRoles(admission.ir, empty.head, empty.view, catalog,
+    scopes.map(grant => grant.role === "lead" ? { ...grant, fresh: [{ ...candidate, types: ["base:Villa"] }] } : grant)))
+    .toThrow("Conflicting fresh reservation definition");
+
+  const separate = [{ id: "separate", op: "base:distinct", args: [{ ref: "arrival" }, { ref: "lead" }] }];
+  const contradictory = await gateway.admitDraft({ ...draft, constraints: separate });
+  if (contradictory.kind !== "Admitted") throw new Error("Expected admitted logical contradiction");
+  expect(new LogicalSession(contradictory.ir, empty.head, empty.view, catalog, scopes, adapter).step(100))
+    .toMatchObject({ kind: "Refuted", constraints: ["separate"] });
+  // A refuted branch leaves no reservation or fact in the authoritative view.
+  expect(journal.snapshot()).toEqual(empty);
+
+  const anonymous = await gateway.admitDraft({
+    ...draft, constraints: separate, entities: namedRoles.map(role => ({
+      id: role.id, type: role.type, reuse: role.reuse, design: candidate.design,
+    })),
+  });
+  if (anonymous.kind !== "Admitted") throw new Error("Expected anonymous variant");
+  const unnamedScopes = scopes.map(grant => ({ ...grant, fresh: grant.fresh.map(offer => ({
+    id: offer.id, types: offer.types, design: candidate.design,
+  })) }));
+  expect(new LogicalSession(anonymous.ir, empty.head, empty.view, catalog, unnamedScopes, adapter).step(100))
+    .toMatchObject({ kind: "Witness", assignment: { arrival: alias.id, lead: candidate.id } });
+
+  const witness = new LogicalSession(admission.ir, empty.head, empty.view, catalog, scopes, adapter).step(100);
+  if (witness.kind !== "Witness") throw new Error("Expected shared named witness");
+  // The test contributes the smallest logical proposal through the real
+  // writer. A later coordinator still owns verified spatial/provider output.
+  const bindings = Object.fromEntries(Object.entries(witness.assignment).map(([role, identity]) => [
+    role, parseDurableId(identity, "/fixture/bindings/" + role),
+  ]));
+  const ids = new Set(Object.values(bindings));
+  expect(ids.size).toBe(1);
+  const attempt = journal.begin({
+    ...empty.head, commandId: admission.ir.commandId, hash: admission.hash, expectedRevision: empty.head.revision,
+  }, {
+    world: empty.head.world, timeline: empty.head.timeline, continuity: context.continuity,
+    genesisTypes: candidate.types, subjectGenesis: [candidate.subject.subject], destroyIds: [], roles: ["arrival", "lead"],
+  });
+  if (attempt.kind !== "Attempt") throw new Error("Expected first command attempt");
+  const outcome = journal.commit(await journal.prepare(attempt.attempt, {
+    events: [{ kind: "Entity.Genesis", entity: candidate }], bindings,
+  }, checked => checked.after.subject(candidate.subject) === bindings.arrival && bindings.arrival === bindings.lead));
+  expect(outcome.bindings).toEqual({ arrival: candidate.id, lead: candidate.id });
+  expect(journal.batches(undefined, 10)[0]?.events).toEqual([{ kind: "Entity.Genesis", entity: candidate }]);
+  expect(journal.snapshot().view.entity(alias.id)).toBeUndefined();
+  expect(empty.view.subject(candidate.subject)).toBeUndefined();
 });

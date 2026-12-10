@@ -131,7 +131,7 @@ The inventory covers 13 semantic findings, eight narrative findings and 20 proje
 - **Subsystems:** Semantic / World
 - **Severity:** Critical
 - **Status:** `DESIGN_ACCEPTED`
-- **Implementation / verification evidence:** The [local T04 checkpoint](STAGE_1_IMPLEMENTATION_STATUS.md#local-t04-identity-cuts-rule-budgets-and-seeded-ties) covers direct role identity propagation and committed-snapshot exhaustion against an independent oracle. [Failing module probes](#stage-1-contract-review) cover the separate first-creation gap. The capacity, late membership and shared-seat gate stays open.
+- **Implementation / verification evidence:** The [local T04 checkpoint](STAGE_1_IMPLEMENTATION_STATUS.md#local-t04-identity-cuts-rule-budgets-and-seeded-ties) covers direct role identity propagation and committed-snapshot exhaustion against an independent oracle. The [first-genesis fixture](STAGE_1_IMPLEMENTATION_STATUS.md#pre-t05-shared-first-genesis) verifies shared named reservations and one actual in-memory event. Capacity, late membership, shared-seat and provider-level verification remain open.
 
 **Problem:** Independent ensure calls can duplicate entities or alias incompatible roles; collection counts may be invalidated by later generation.
 
@@ -946,6 +946,8 @@ The browser foundation probe now uses one persistent compute worker with bounded
 Merged the updated main-branch register with the implementation evidence. Both original issue entries survive under P19 and P20. OPEN 23, DESIGN_ACCEPTED 17, VERIFIED 1, total 41. No resolution status changed during the merge.
 
 Moved [P19](#p19) to IN_PROGRESS after verifying exact decimal bounds on the public gateway. OPEN 22, DESIGN_ACCEPTED 17, IN_PROGRESS 1, VERIFIED 1, total 41. Form parity and historical normalization policies remain pending.
+
+Verified shared fresh reservations for F03 using the public gateway, logical solver and in-memory journal. The first-named-subject regression now publishes one genesis with two bindings. The broader capacity and integrated provider gates retain their existing status.
 
 ## Related documents
 

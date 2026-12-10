@@ -245,3 +245,9 @@ The browser reference task now runs through the [bounded compute pool](../apps/c
 The [public gateway](../packages/contracts/README.md#strict-wire-and-identity-boundary) retains lexical number evidence, applies decimal conversion before rounding and compares exact request and grant bounds. The JSON and typed fixtures return identical normalized IR and hash for ±0.35 m, ±35 cm and ±350 mm under tight and broad grants. Both signs of actual excess fail. Raw decimals rounded away by native JSON parsing still fail on boundary and field-index checks. The lattice fixture rejects a half millimetre while the same continuous point stays valid. The production form and historical retry portions of P19 remain open.
 
 The Windows foundation command passed strict typecheck, lint, documentation, 123 Vitest cases, eight Playwright cases and both positive and negative oracle replays.
+
+## Pre-T05 shared first genesis
+
+The [actual logical session fixture](../tests/integration/role-binding.test.ts) resolves two previously unbound named roles to one scope-authorized identity in an empty World, then verifies one event and two matching bindings through the in-memory journal. Reversed declarations and differently ordered type sets select the same reservation. A missing grant and mismatched reservation definitions block solving. Named distinctness refutes, while removing the subject pin permits two distinct instances of the same design. No provisional alias is written to World.
+
+The Windows foundation command passed with 124 Vitest cases, eight Playwright cases and both oracle controls. The fixture verifies logical first genesis. The provider-level G05 path and broader F03 capacity and late membership fixtures remain pending.

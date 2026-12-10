@@ -13,3 +13,5 @@
 Logical cancellation tests retire attempts before work, after a yield and during trusted callbacks. They check that pending policy and provisional objective scores cannot obscure cancellation. The loopback OTLP case also verifies that cancellation reaches the SDK as its own terminal outcome.
 
 The [specialist graph OTLP case](otlp.test.ts) covers a successful cyclic plan and a missing producer under the same parent trace. It verifies aggregate graph attributes and the absence of job keys from the wire payload.
+
+The [first-genesis role fixture](role-binding.test.ts) exercises the actual public lookup and admission against an empty World. Both authorized named reservations bind to one identity and publish one event through the in-memory journal. Distinctness over the named roles fails without a World mutation. Two anonymous roles requesting the same design can choose separate IDs.

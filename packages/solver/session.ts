@@ -219,6 +219,7 @@ export class LogicalSession {
           ruleGrounder,
           roleCount: candidates.domains.length,
           candidateCount: candidates.records.size,
+          freshCount: candidates.fresh.size,
           relationCount: relations.length,
         };
       },
@@ -227,6 +228,7 @@ export class LogicalSession {
         attributes: {
           "scenurgy.solver.roles": result.roleCount,
           "scenurgy.solver.candidates": result.candidateCount,
+          "scenurgy.solver.fresh_identities": result.freshCount,
           "scenurgy.solver.identity_relations": result.relationCount,
         },
       }),
