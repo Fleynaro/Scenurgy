@@ -4,7 +4,7 @@ import type { Catalog, CatalogScope, DiscoveryPage, SymbolKind } from "./catalog
 import { array, bool, choice, finite, record, reject, text } from "./decode";
 import type { JsonRecord } from "./decode";
 import { childPath, ContractFault } from "./fault";
-import { parseDurableId, parseLocalId } from "./identity";
+import { parseDurableId, parseLocalId, parseSymbol } from "./identity";
 import type { DurableId, LocalId } from "./identity";
 import { parseWorldSeed } from "./seed";
 import type { WorldSeed } from "./seed";
@@ -27,6 +27,8 @@ export interface GenerationAuthority {
   readonly scope: { readonly frame: DurableId; readonly min: Vec3; readonly max: Vec3 };
   /** Whether independent partial commitment is authorized. */
   readonly allowPartial: boolean;
+  /** Host permits request-local declarative rules; never implies mutation authority. */
+  readonly allowLocalRules?: boolean;
 }
 
 /** Role declaration is a variable, never a materialized entity. */
@@ -44,10 +46,31 @@ export type Term =
   | { readonly kind: "literal"; readonly domain: OperandDomain; readonly value: string | number | boolean }
   | { readonly kind: "quantity"; readonly domain: OperandDomain; readonly value: Quantity }
   | { readonly kind: "role"; readonly domain: OperandDomain; readonly ref: LocalId; readonly path: readonly string[]; readonly owners: readonly PropertyOwner[] }
+  | { readonly kind: "variable"; readonly domain: OperandDomain; readonly binding: LocalId; readonly path: readonly string[]; readonly owners: readonly PropertyOwner[] }
+  | { readonly kind: "quantifier"; readonly domain: OperandDomain; readonly op: string; readonly mode: "forall" | "exists"; readonly collection: CollectionTerm; readonly binding: LocalId; readonly predicate: Term }
   | { readonly kind: "shape"; readonly domain: OperandDomain; readonly shape: LocalId }
-  | { readonly kind: "collection"; readonly domain: OperandDomain; readonly owner: LocalId; readonly via: string; readonly type: string }
+  | CollectionTerm
   | { readonly kind: "metric"; readonly domain: OperandDomain; readonly metric: string; readonly tolerance: Quantity }
   | { readonly kind: "call"; readonly domain: OperandDomain; readonly op: string; readonly args: readonly Term[] };
+
+/** Membership is a symbolic, bounded relation query; never a resident mesh list. */
+export interface CollectionTerm {
+  readonly kind: "collection";
+  readonly domain: OperandDomain;
+  readonly owner: LocalId;
+  readonly ownerKind: "role" | "variable";
+  readonly via: string;
+  readonly type: string;
+}
+
+/** Request-local rule matches a bounded membership and derives constraints, not events. */
+export interface LocalRule {
+  readonly id: string;
+  readonly binding: LocalId;
+  readonly collection: CollectionTerm;
+  readonly guard?: Term;
+  readonly derive: readonly Constraint[];
+}
 
 export interface Constraint {
   readonly id: LocalId;
@@ -74,6 +97,7 @@ export interface GenerationIR {
   readonly entities: readonly Role[];
   readonly shapes: Readonly<Record<string, RequestShape>>;
   readonly constraints: readonly Constraint[];
+  readonly rules: readonly LocalRule[];
 }
 
 export type Admission =
@@ -97,7 +121,7 @@ function uniqueById<T extends { readonly id: string }>(values: readonly T[], pat
 class ExpressionDecoder {
   /** @param catalog - Pinned metadata. @param scope - Authorized setting. @param roles - Request-local role table. @param shapes - Request-local shapes. */
   public constructor(private readonly catalog: Catalog, private readonly scope: CatalogScope,
-    private readonly roles: ReadonlyMap<string, Role>, private readonly shapes: Readonly<Record<string, RequestShape>>) {}
+    private readonly roles: ReadonlyMap<string, Role>, private readonly shapes: Readonly<Record<string, RequestShape>>, private readonly bindings: ReadonlyMap<string, string> = new Map()) {}
 
   /** @param id - Unknown reference. @param path - Original pointer. @returns Declared role. */
   private role(id: unknown, path: string): Role {
@@ -107,36 +131,57 @@ class ExpressionDecoder {
     return role;
   }
 
+  /** @param initialType - Starting entity type. @param input - Ordered property keys. @param path - Source pointer. @returns Resolved property path and owner metadata. */
+  private path(initialType: string, input: unknown, path: string): { readonly domain: OperandDomain; readonly path: readonly string[]; readonly owners: readonly PropertyOwner[] } {
+    const keys = input === undefined ? [] : array(input, path + "/path");
+    let currentType = initialType;
+    let result = domain("entity");
+    const resolved: string[] = [];
+    const owners: PropertyOwner[] = [];
+    for (const [index, key] of keys.entries()) {
+      const source = path + "/path/" + String(index);
+      const property = this.catalog.resolve(text(key, source), "property", this.scope, source);
+      const schema = property.property;
+      if (schema === undefined || !schema.appliesTo.some((type) => this.catalog.isSubtype(currentType, type))) reject("Property is not applicable", source);
+      // Temporal action values are not legal static generation requirements.
+      if (schema.owner === "action") reject("Temporal property is outside static generation", source);
+      result = schema.domain;
+      resolved.push(property.id);
+      owners.push(schema.owner);
+      if (index + 1 < keys.length) {
+        if (schema.targetType === undefined) reject("Non-reference property cannot be traversed", source);
+        currentType = schema.targetType;
+      }
+    }
+    return { domain: result, path: resolved, owners };
+  }
+
+  /** Lexical bindings cannot escape their rule or quantifier, or shadow an active variable.
+   * @param binding - Local binder name. @param type - Registered member type. @param path - Source pointer.
+   * @returns A decoder scoped to this binder.
+   */
+  private bind(binding: LocalId, type: string, path: string): ExpressionDecoder {
+    if (this.bindings.has(binding) || this.roles.has(binding)) reject("Binder shadows an active name", path);
+    return new ExpressionDecoder(this.catalog, this.scope, this.roles, this.shapes, new Map([...this.bindings, [binding, type]]));
+  }
+
   /** @param value - Wire operand. @param path - Source pointer. @returns Typed expression. */
   public term(value: unknown, path: string): Term {
     if (typeof value === "number") return { kind: "literal", domain: domain("number"), value: finite(value, path) };
     if (typeof value === "boolean") return { kind: "literal", domain: domain("boolean"), value };
     if (typeof value === "string") return { kind: "literal", domain: domain("text"), value };
-    const raw = record(value, path, [], ["ref", "path", "shape", "membersOf", "via", "type", "op", "args", "profile", "symbol", "metric", "tolerance", "unit", "value"]);
+    const raw = record(value, path, [], ["ref", "var", "path", "shape", "membersOf", "via", "type", "op", "args", "profile", "symbol", "metric", "tolerance", "unit", "value"]);
     if (Object.hasOwn(raw, "ref")) {
       const entry = record(value, path, ["ref"], ["path"]);
       const role = this.role(entry.ref, path + "/ref");
-      const keys = entry.path === undefined ? [] : array(entry.path, path + "/path");
-      let currentType = role.type;
-      let result = domain("entity");
-      const resolved: string[] = [];
-      const owners: PropertyOwner[] = [];
-      for (const [index, key] of keys.entries()) {
-        const source = path + "/path/" + String(index);
-        const property = this.catalog.resolve(text(key, source), "property", this.scope, source);
-        const schema = property.property;
-        if (schema === undefined || !schema.appliesTo.some((type) => this.catalog.isSubtype(currentType, type))) reject("Property is not applicable", source);
-        // Temporal action values are not legal static generation requirements.
-        if (schema.owner === "action") reject("Temporal property is outside static generation", source);
-        result = schema.domain;
-        resolved.push(property.id);
-        owners.push(schema.owner);
-        if (index + 1 < keys.length) {
-          if (schema.targetType === undefined) reject("Non-reference property cannot be traversed", source);
-          currentType = schema.targetType;
-        }
-      }
-      return { kind: "role", domain: result, ref: role.id, path: resolved, owners };
+      return { kind: "role", ref: role.id, ...this.path(role.type, entry.path, path) };
+    }
+    if (Object.hasOwn(raw, "var")) {
+      const entry = record(value, path, ["var"], ["path"]);
+      const binding = parseLocalId(entry.var, path + "/var");
+      const type = this.bindings.get(binding);
+      if (type === undefined) reject("Unbound lexical variable", path + "/var");
+      return { kind: "variable", binding, ...this.path(type, entry.path, path) };
     }
     if (Object.hasOwn(raw, "shape")) {
       const entry = record(value, path, ["shape"]);
@@ -146,11 +191,13 @@ class ExpressionDecoder {
     }
     if (Object.hasOwn(raw, "membersOf")) {
       const entry = record(value, path, ["membersOf", "via", "type"]);
-      const owner = this.role(entry.membersOf, path + "/membersOf");
+      const owner = parseLocalId(entry.membersOf, path + "/membersOf");
+      const ownerKind = this.bindings.has(owner) ? "variable" : "role";
+      if (ownerKind === "role") this.role(owner, path + "/membersOf");
       const via = this.catalog.resolve(text(entry.via, path + "/via"), "operation", this.scope, path + "/via");
       const type = this.catalog.resolve(text(entry.type, path + "/type"), "type", this.scope, path + "/type");
       if (via.signature?.relation?.traversal !== "direct") reject("Expected binary entity relation", path + "/via");
-      return { kind: "collection", domain: domain("collection"), owner: owner.id, via: via.id, type: type.id };
+      return { kind: "collection", domain: domain("collection"), owner, ownerKind, via: via.id, type: type.id };
     }
     if (Object.hasOwn(raw, "op")) {
       const entry = record(value, path, ["op", "args"]);
@@ -186,6 +233,17 @@ class ExpressionDecoder {
     if (signature === undefined) throw new ContractFault("UnsupportedOperation", path + "/op", "Operation has no registered signature");
     const args = array(value.args, path + "/args");
     if (args.length !== signature.args.length) reject("Incorrect argument count", path + "/args");
+    if (signature.binder !== undefined) {
+      // The collection is decoded in the outer scope. Only the predicate sees
+      // the new binding, so a variable cannot select its own membership domain.
+      const collection = this.term(args[0], path + "/args/0");
+      if (collection.kind !== "collection") reject("Expected bounded membership", path + "/args/0");
+      const body = record(args[1], path + "/args/1", ["as", "where"]);
+      const binding = parseLocalId(body.as, path + "/args/1/as");
+      const predicate = this.bind(binding, collection.type, path + "/args/1/as").term(body.where, path + "/args/1/where");
+      if (predicate.domain.kind !== "boolean") reject("Quantifier body must be a predicate", path + "/args/1/where");
+      return { kind: "quantifier", domain: domain("boolean"), op: operation.id, mode: signature.binder, collection, binding, predicate };
+    }
     const variables = new Map<string, OperandDomain>();
     const terms = args.map((arg, index) => {
       const source = path + "/args/" + String(index);
@@ -208,6 +266,55 @@ class ExpressionDecoder {
     const result = signature.result.kind === "variable" ? variables.get(signature.result.name) : signature.result;
     if (result === undefined) reject("Unbound result domain", path + "/op");
     return { kind: "call", domain: result, op: operation.id, args: terms };
+  }
+
+  /** @param entry - Wire constraint. @param path - Source pointer. @returns Typed predicate and strength. */
+  public constraint(entry: unknown, path: string): Constraint {
+    const item = record(entry, path, ["id", "op", "args"], ["strength", "tier", "weight"]);
+    const id = parseLocalId(item.id, path + "/id");
+    const strength = item.strength === undefined ? "hard" : choice(item.strength, ["hard", "default", "soft"], path + "/strength");
+    const expression = this.call(item, path);
+    if (expression.domain.kind !== "boolean") reject("Constraint must be a predicate", path + "/op");
+    if (strength === "soft") {
+      const tier = finite(item.tier, path + "/tier");
+      const weight = finite(item.weight, path + "/weight");
+      if (!Number.isSafeInteger(tier) || tier < 0 || weight <= 0) reject("Invalid preference priority", path);
+      return { id, strength, tier, weight, expression } satisfies Constraint;
+    }
+    if (item.tier !== undefined || item.weight !== undefined) reject("Only soft constraints have ranking weights", path);
+    return { id, strength, expression } satisfies Constraint;
+  }
+
+  /**
+   * Match one typed member of a bounded collection. Derivations may constrain
+   * provisional choices, but cannot create committed events or write state.
+   * @param input - Declarative local rule. @param path - Source pointer.
+   * @returns Symbolic rule, retaining stable effect identifiers for T04.
+   */
+  public rule(input: unknown, path: string): LocalRule {
+    const raw = record(input, path, ["id", "match", "derive"], ["guard"]);
+    const id = parseSymbol(raw.id, path + "/id");
+    if (!id.startsWith("local:")) reject("Request rule must use local namespace", path + "/id");
+    const match = record(raw.match, path + "/match", ["type", "as", "within", "via"]);
+    const within = record(match.within, path + "/match/within", ["ref"]);
+    const binding = parseLocalId(match.as, path + "/match/as");
+    const owner = this.role(within.ref, path + "/match/within/ref");
+    const type = this.catalog.resolve(text(match.type, path + "/match/type"), "type", this.scope, path + "/match/type");
+    const via = this.catalog.resolve(text(match.via, path + "/match/via"), "operation", this.scope, path + "/match/via");
+    if (via.signature?.relation?.traversal !== "direct") reject("Expected direct membership relation", path + "/match/via");
+    const collection: CollectionTerm = { kind: "collection", domain: domain("collection"), owner: owner.id, ownerKind: "role", via: via.id, type: type.id };
+    const inner = this.bind(binding, collection.type, path + "/match/as");
+    const guard = raw.guard === undefined ? undefined : inner.term(raw.guard, path + "/guard");
+    if (guard !== undefined && guard.domain.kind !== "boolean") reject("Rule guard must be a predicate", path + "/guard");
+    const derive = uniqueById(array(raw.derive, path + "/derive").map((effect, index) => {
+      const source = path + "/derive/" + String(index);
+      const constraint = inner.constraint(effect, source);
+      // A local rule is a constraint source, not a runtime assignment. All
+      // paths retain ownership for the later solver and authority validation.
+      return constraint;
+    }), path + "/derive");
+    if (derive.length === 0) reject("Rule requires at least one effect", path + "/derive");
+    return { id, binding, collection, ...(guard === undefined ? {} : { guard }), derive };
   }
 }
 
@@ -255,7 +362,7 @@ export class GenerationGateway {
 
   /** @param input - Generation wire request. @returns Canonical typed IR. */
   private normalize(input: unknown): GenerationIR {
-    const value = record(input, "", ["schemaVersion", "op", "commandId", "world", "timeline", "expectedRevision", "catalog", "context", "scope", "commit", "entities", "constraints"], ["seed", "shapes"]);
+    const value = record(input, "", ["schemaVersion", "op", "commandId", "world", "timeline", "expectedRevision", "catalog", "context", "scope", "commit", "entities", "constraints"], ["seed", "shapes", "rules"]);
     if (value.schemaVersion !== 1) reject("Unsupported schema version", "/schemaVersion");
     const world = parseDurableId(value.world, "/world");
     const timeline = parseDurableId(value.timeline, "/timeline");
@@ -297,26 +404,16 @@ export class GenerationGateway {
     const decoder = new ExpressionDecoder(this.catalog, this.authority.context, new Map(entities.map((role) => [role.id, role])), shapes);
     const constraints = uniqueById(array(value.constraints, "/constraints").map((entry, index) => {
       const path = "/constraints/" + String(index);
-      const item = record(entry, path, ["id", "op", "args"], ["strength", "tier", "weight"]);
-      const id = parseLocalId(item.id, path + "/id");
-      const strength = item.strength === undefined ? "hard" : choice(item.strength, ["hard", "default", "soft"], path + "/strength");
-      const expression = decoder.call(item, path);
-      if (expression.domain.kind !== "boolean") reject("Constraint must be a predicate", path + "/op");
-      if (strength === "soft") {
-        const tier = finite(item.tier, path + "/tier");
-        const weight = finite(item.weight, path + "/weight");
-        if (!Number.isSafeInteger(tier) || tier < 0 || weight <= 0) reject("Invalid preference priority", path);
-        return { id, strength, tier, weight, expression } satisfies Constraint;
-      }
-      if (item.tier !== undefined || item.weight !== undefined) reject("Only soft constraints have ranking weights", path);
-      return { id, strength, expression } satisfies Constraint;
+      return decoder.constraint(entry, path);
     }), "/constraints");
+    if (value.rules !== undefined && this.authority.allowLocalRules !== true) reject("Local rules outside authority", "/rules");
+    const rules = value.rules === undefined ? [] : uniqueById(array(value.rules, "/rules").map((rule, index) => decoder.rule(rule, "/rules/" + String(index))), "/rules");
     return {
       schemaVersion: 1, op: "World.Generate", commandId: parseDurableId(value.commandId, "/commandId"),
       world, timeline, expectedRevision: revision, catalog: this.catalog.lock,
       ...(seed === undefined ? {} : { seed }), effectiveSeed: this.authority.seed,
       context: { ...this.authority.context }, scope: { frame, min, max }, commit: { extent, evidence, allowPartial },
-      entities, shapes, constraints,
+      entities, shapes, constraints, rules,
     };
   }
 

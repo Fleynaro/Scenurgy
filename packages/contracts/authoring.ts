@@ -2,6 +2,8 @@ import type { RequestShape, Vec3 } from "./shape";
 
 /** Wire-level authoring AST. The same fields are accepted from director JSON. */
 export type OperandDraft = number | boolean | string
+  | { readonly var: string; readonly path?: readonly string[] }
+  | { readonly as: string; readonly where: OperandDraft }
   | { readonly ref: string; readonly path?: readonly string[] }
   | { readonly shape: string }
   | { readonly membersOf: string; readonly via: string; readonly type: string }
@@ -31,6 +33,14 @@ export type ConstraintDraft = {
   | { readonly strength: "soft"; readonly tier: number; readonly weight: number }
 );
 
+/** Bounded rule, with an explicit lexical match variable and declarative effects. */
+export interface LocalRuleDraft {
+  readonly id: string;
+  readonly match: { readonly type: string; readonly as: string; readonly within: { readonly ref: string }; readonly via: string };
+  readonly guard?: OperandDraft;
+  readonly derive: readonly ConstraintDraft[];
+}
+
 /** First supported director-generation request subset; no authority or executable code fields. */
 export interface GenerationDraft {
   readonly schemaVersion: 1;
@@ -47,6 +57,7 @@ export interface GenerationDraft {
   readonly entities: readonly RoleDraft[];
   readonly shapes?: Readonly<Record<string, RequestShape>>;
   readonly constraints: readonly ConstraintDraft[];
+  readonly rules?: readonly LocalRuleDraft[];
 }
 
 /**
@@ -57,6 +68,10 @@ export const author = Object.freeze({
   /** @param ref - Local role. @param path - Ordered property path. @returns Wire reference. */
   ref(ref: string, path?: readonly string[]): OperandDraft {
     return { ref, ...(path === undefined ? {} : { path }) };
+  },
+  /** @param binding - Lexical binder. @param path - Ordered property path. @returns Wire variable. */
+  variable(binding: string, path?: readonly string[]): OperandDraft {
+    return { var: binding, ...(path === undefined ? {} : { path }) };
   },
   /** @param shape - Local shape name. @returns Wire shape reference. */
   shape(shape: string): OperandDraft { return { shape }; },

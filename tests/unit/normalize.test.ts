@@ -18,13 +18,16 @@ const packs = [
   pack("urban", [type("urban:Settlement"), type("urban:House"), type("urban:Bridge"),
     prop("urban:footprint", ["urban:Settlement", "urban:House"], "geometry"),
     prop("urban:floorCount", ["urban:House"], "number"),
+    prop("urban:roofFinish", ["urban:House"], "symbol"), { id: "urban:terracotta", kind: "value", label: "Terracotta" },
     { id: "urban:futureDoorState", kind: "property", label: "Future door state", property: { appliesTo: ["urban:House"], domain: { kind: "boolean" }, owner: "action" } },
     { id: "urban:width", kind: "property", label: "Width", property: { appliesTo: ["urban:House"], domain: { kind: "number", dimension: "length" }, owner: "generation" } }, prop("urban:deckMidpoint", ["urban:Bridge"], "geometry")]),
   pack("base", [
     { id: "base:locatedIn", kind: "operation", label: "Located in", signature: { args: [{ kind: "entity" }, { kind: "entity" }], result: { kind: "boolean" }, relation: { traversal: "direct", inverse: "base:contains" } } },
     { id: "base:contains", kind: "operation", label: "Contains", signature: { args: [{ kind: "entity" }, { kind: "entity" }], result: { kind: "boolean" }, relation: { traversal: "direct", inverse: "base:locatedIn" } } },
     prop("base:entrance", ["urban:House"], "geometry"), { id: "base:walker", kind: "profile", label: "Walker" }]),
-  pack("core", [op("core:count", ["collection"], "number"), { id: "core:eq", kind: "operation", label: "Typed equality", signature: { args: [{ kind: "variable", name: "T", allowed: ["number", "boolean", "text", "symbol"] }, { kind: "variable", name: "T", allowed: ["number", "boolean", "text", "symbol"] }], result: { kind: "boolean" } } }, op("core:distinct", ["entity", "entity"])]),
+  pack("core", [
+    ...(["forall", "exists"] as const).map((binder): SymbolDefinition => ({ id: "core:" + binder, kind: "operation", label: binder, signature: { args: [{ kind: "collection" }, { kind: "boolean" }], result: { kind: "boolean" }, binder } })),
+    op("core:count", ["collection"], "number"), { id: "core:eq", kind: "operation", label: "Typed equality", signature: { args: [{ kind: "variable", name: "T", allowed: ["number", "boolean", "text", "symbol"] }, { kind: "variable", name: "T", allowed: ["number", "boolean", "text", "symbol"] }], result: { kind: "boolean" } } }, op("core:distinct", ["entity", "entity"])]),
   pack("spatial", [op("spatial:matches", ["geometry", "geometry", "metric"]), op("spatial:inside", ["geometry", "geometry"]),
     op("spatial:at", ["geometry", "geometry"]), op("spatial:crosses", ["entity", "entity"]),
     op("spatial:connectedPathVia", ["geometry", "entity", "geometry", "profile"]),
@@ -74,9 +77,9 @@ const fixture = {
 } satisfies GenerationDraft;
 
 /** @returns Gateway with independent fixture metadata, no provider code. */
-async function gateway(): Promise<GenerationGateway> {
+async function gateway(allowLocalRules = false): Promise<GenerationGateway> {
   const catalog = await Catalog.open(packs.map(({ namespace, version, digest }) => ({ namespace, version, digest })), packs);
-  return new GenerationGateway(catalog, authority);
+  return new GenerationGateway(catalog, { ...authority, allowLocalRules });
 }
 
 it("admits all twelve fixture constraints via one JSON and TS boundary", async () => {
@@ -140,4 +143,43 @@ it("unifies polymorphic registered domains without hardcoding the equality opera
   const bool = await g.admit({ ...fixture, constraints: [constraint("flag", "core:eq", false, false)] });
   expect(bool.kind).toBe("Admitted");
   await expect(g.admit({ ...fixture, constraints: [constraint("flag", "core:eq", false, 0)] })).rejects.toMatchObject({ path: "/constraints/0/args/1" });
+});
+
+
+it("admits the documented local roof rule and keeps its variable lexically scoped", async () => {
+  const g = await gateway(true);
+  const localRule = {
+    id: "local:town-roofs", match: { type: "urban:House", as: "h", within: { ref: "town" }, via: "base:contains" },
+    derive: [{ id: "prefer-terracotta", strength: "soft", tier: 1, weight: 2, op: "core:eq",
+      args: [author.variable("h", ["urban:roofFinish"]), { symbol: "urban:terracotta" }] }],
+  } as const;
+  const draft = { ...fixture, rules: [localRule] };
+  const admitted = await g.admitDraft(draft);
+  expect(await g.admit(JSON.stringify(draft))).toEqual(admitted);
+  if (admitted.kind !== "Admitted") throw new Error("Expected admission");
+  expect(admitted.ir.rules[0]).toMatchObject({
+    id: "local:town-roofs", binding: "h", collection: { owner: "town", type: "urban:House" },
+    derive: [{ id: "prefer-terracotta", strength: "soft", expression: { args: [{ kind: "variable", binding: "h" }, { value: "urban:terracotta" }] } }],
+  });
+  await expect((await gateway()).admit(draft)).rejects.toMatchObject({ path: "/rules" });
+  await expect(g.admit({ ...draft, constraints: [constraint("outside", "core:eq", author.variable("h", ["urban:floorCount"]), 2)] })).rejects.toMatchObject({ path: "/constraints/0/args/0/var" });
+  await expect(g.admit({ ...draft, rules: [{ ...localRule, id: "urban:global" }] })).rejects.toMatchObject({ path: "/rules/0/id" });
+  await expect(g.admit({ ...draft, rules: [{ ...localRule, match: { ...localRule.match, as: "hall" } }] })).rejects.toMatchObject({ path: "/rules/0/match/as" });
+  await expect(g.admit({ ...draft, rules: [{ ...localRule, guard: 1 }] })).rejects.toMatchObject({ path: "/rules/0/guard" });
+  await expect(g.admit({ ...draft, rules: [{ ...localRule, derive: [] }] })).rejects.toMatchObject({ path: "/rules/0/derive" });
+  await expect(g.admit({ ...draft, rules: [localRule, localRule] })).rejects.toMatchObject({ path: "/rules/1/id" });
+});
+
+it("represents forall and exists as symbolic bounded collection predicates, not eager booleans", async () => {
+  const g = await gateway();
+  const members = { membersOf: "town", via: "base:contains", type: "urban:House" };
+  const predicate = author.call("core:eq", author.variable("house", ["urban:floorCount"]), 2);
+  const quantifier = constraint("all", "core:forall", members, { as: "house", where: predicate });
+  const result = await g.admitDraft({ ...fixture, constraints: [quantifier] });
+  if (result.kind !== "Admitted") throw new Error("Expected admission");
+  expect(result.ir.constraints[0]?.expression).toMatchObject({ kind: "quantifier", mode: "forall", binding: "house", collection: { owner: "town" }, predicate: { kind: "call" } });
+  expect(await g.admitDraft({ ...fixture, constraints: [constraint("some", "core:exists", members, { as: "house", where: predicate })] })).not.toEqual(result);
+  await expect(g.admit({ ...fixture, constraints: [constraint("bad", "core:forall", members, { as: "house", where: 1 })] })).rejects.toMatchObject({ path: "/constraints/0/args/1/where" });
+  await expect(g.admit({ ...fixture, constraints: [constraint("bad", "core:forall", members, { as: "hall", where: true })] })).rejects.toMatchObject({ path: "/constraints/0/args/1/as" });
+  await expect(g.admit({ ...fixture, constraints: [constraint("bad", "core:forall", { ...members, membersOf: "house" }, { as: "house", where: predicate })] })).rejects.toMatchObject({ path: "/constraints/0/args/0/membersOf" });
 });

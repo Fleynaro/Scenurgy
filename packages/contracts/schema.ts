@@ -46,6 +46,8 @@ export interface OperationSignature {
   readonly result: OperandSchema;
   /** Explicit direct membership metadata for relation operands. */
   readonly relation?: RelationSchema;
+  /** Binder semantics for quantification over a bounded collection. */
+  readonly binder?: "forall" | "exists";
 }
 
 /** Property owner/lifetime separates authorial input from observation and future action. */
