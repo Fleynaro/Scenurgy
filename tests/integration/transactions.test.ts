@@ -5,7 +5,7 @@ import type { Attempt,CommandIntent,MutationGrant,Proposal,WorldHead } from "@sc
 
 const id=(value:string)=>parseDurableId(value,"");
 const head:WorldHead={world:id("test:world"),timeline:id("test:timeline"),catalog:"a".repeat(64),seed:parseWorldSeed(41017),revision:0,nextSequence:1,writerEpoch:1};
-const grant:MutationGrant={world:head.world,timeline:head.timeline,continuity:id("test:story"),genesisTypes:["atlas:Courier"],destroyIds:[],roles:["ship"]};
+const grant:MutationGrant={world:head.world,timeline:head.timeline,continuity:id("test:story"),genesisTypes:["atlas:Courier"],subjectGenesis:["atlas:ship"],destroyIds:[],roles:["ship"]};
 const intent=async (key:string,revision=0):Promise<CommandIntent>=>({world:head.world,timeline:head.timeline,catalog:head.catalog,commandId:id(key),hash:await canonicalHash({key,revision}),expectedRevision:revision});
 const proposal=(key:string):Proposal=>({events:[{kind:"Entity.Genesis",entity:{id:id(key),types:["atlas:Courier"],subject:{continuity:grant.continuity,subject:"atlas:ship"}}}],bindings:{ship:id(key)}});
 
@@ -70,4 +70,49 @@ it("rejects unverified, unauthorized or forged work and keeps previous head inta
   expect(journal.head()).toEqual(head);
   expect(journal.batches(undefined,10)).toEqual([]);
   expect(journal.outcome(a.intent.commandId)).toBeUndefined();
+});
+
+
+it("rejects undeclared worker event fields and named genesis without explicit authority",async()=>{
+  const journal=new WorldJournal(head);
+  const a=begin(journal,await intent("cmd:a"),{...grant,subjectGenesis:[]});
+  await expect(journal.prepare(a,proposal("ship:a"),()=>true)).rejects.toMatchObject({code:"Unauthorized"});
+  const b=begin(journal,await intent("cmd:b"));
+  const extra={...proposal("ship:b"),events:[{kind:"Entity.Genesis",entity:{id:id("ship:b"),types:["atlas:Courier"],arbitraryState:{x:1}}}]} as const;
+  await expect(journal.prepare(b,extra,()=>true)).rejects.toMatchObject({code:"InvalidProposal"});
+  expect(journal.head().revision).toBe(0);
+});
+
+it("cancellation while the verifier is suspended prevents a checked candidate from escaping",async()=>{
+  const journal=new WorldJournal(head);
+  const attempt=begin(journal,await intent("cmd:a"));
+  let enter:()=>void=()=>{throw new Error("Missing entry resolver");};
+  let release:()=>void=()=>{throw new Error("Missing release resolver");};
+  const entered=new Promise<void>(resolve=>{enter=resolve;});
+  const barrier=new Promise<void>(resolve=>{release=resolve;});
+  const pending=journal.prepare(attempt,proposal("ship:a"),async()=>{enter();await barrier;return true;});
+  await entered;
+  journal.cancel(attempt);
+  release();
+  await expect(pending).rejects.toMatchObject({code:"Cancelled"});
+  expect(journal.head().revision).toBe(0);
+});
+
+it("purely replays event batches and historical outcomes including destroyed subject identities",async()=>{
+  const journal=new WorldJournal(head);
+  const a=await intent("cmd:a");
+  journal.commit(await journal.prepare(begin(journal,a),proposal("ship:a"),()=>true));
+  const b=await intent("cmd:b",1);
+  const destroy=begin(journal,b,{...grant,roles:[],destroyIds:[id("ship:a")]});
+  journal.commit(await journal.prepare(destroy,{events:[{kind:"Entity.Destroy",entity:id("ship:a")}],bindings:{}},()=>true));
+  const epoch=journal.acquireWriter();
+  const batches=journal.batches(undefined,100);
+  const restored=WorldJournal.replay(head,batches,epoch);
+  expect(restored.head()).toEqual(journal.head());
+  expect(restored.read().entity(id("ship:a"))).toEqual(journal.read().entity(id("ship:a")));
+  expect(restored.read().subject({continuity:grant.continuity,subject:"atlas:ship"})).toBe("ship:a");
+  expect(restored.begin(a,grant)).toEqual({kind:"Duplicate",outcome:journal.outcome(a.commandId)});
+  expect(restored.batches(1,100)).toEqual(batches.slice(1));
+  expect(()=>WorldJournal.replay(head,[...batches].reverse(),epoch)).toThrow("Invalid replay batch chain");
+  expect(()=>WorldJournal.replay(head,batches,0)).toThrow("Invalid restored writer fence");
 });

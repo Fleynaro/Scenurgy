@@ -1,9 +1,10 @@
-import { canonicalHash, canonicalJson, parseDurableId, parseLocalId, parseSymbol } from "@scenurgy/contracts";
+import { canonicalHash, canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import type { DurableId } from "@scenurgy/contracts";
 import { PersistentIndex } from "./index-tree";
 import { WorldFault } from "./model";
 import type { CommandOutcome, EventBatch, WorldEvent, WorldHead } from "./model";
 import { WorldView } from "./reducer";
+import { decodeProposal, freezeWorldData } from "./proposal";
 
 /** Trusted normalized command identity. Hash comes from the validated public gateway. */
 export interface CommandIntent {
@@ -16,6 +17,8 @@ export interface MutationGrant {
   readonly world:DurableId; readonly timeline:DurableId;
   readonly continuity:DurableId;
   readonly genesisTypes:readonly string[];
+  /** Named genesis is explicitly granted; an unknown binding is not permission. */
+  readonly subjectGenesis:readonly string[];
   readonly destroyIds:readonly DurableId[];
   readonly roles:readonly string[];
 }
@@ -36,13 +39,6 @@ interface PreparedState { readonly attempt:Attempt;readonly candidate:CheckedPro
 interface State {
   readonly head:WorldHead; readonly view:WorldView; readonly outcomes:PersistentIndex<CommandOutcome>;
   readonly batches:PersistentIndex<EventBatch>;
-}
-
-/** @param data - Owned acyclic plain-data snapshot. @returns Recursively frozen data. */
-function freeze<T>(data:T):T {
-  if(typeof data!=="object"||data===null||Object.isFrozen(data))return data;
-  for(const value of Object.values(data))freeze(value);
-  return Object.freeze(data);
 }
 
 /** @param value - Raw SHA-256 string. @returns Whether canonical digest. */
@@ -72,7 +68,44 @@ export class WorldJournal {
   /** @param genesis - Authorized revision-zero head; seed/catalog fixed for this slice. */
   public constructor(genesis:WorldHead) {
     if(genesis.revision!==0||genesis.nextSequence!==1||!Number.isSafeInteger(genesis.writerEpoch)||genesis.writerEpoch<1||!digest(genesis.catalog))throw new WorldFault("InvalidProposal","Invalid revision-zero head");
-    this.state={head:freeze(structuredClone(genesis)),view:WorldView.empty(),outcomes:PersistentIndex.empty(),batches:PersistentIndex.empty()};
+    parseDurableId(genesis.world,"/world");
+    parseDurableId(genesis.timeline,"/timeline");
+    if(parseWorldSeed(genesis.seed)!==genesis.seed)throw new WorldFault("InvalidProposal","Noncanonical World seed");
+    this.state={head:freezeWorldData(structuredClone(genesis)),view:WorldView.empty(),outcomes:PersistentIndex.empty(),batches:PersistentIndex.empty()};
+  }
+
+  /**
+   * Rebuild derived indexes and dedup outcomes from an already integrity-verified
+   * event stream. Structural/counter checks catch inconsistent records; this is
+   * not yet the checkpoint hash/resource verification or IndexedDB adapter.
+   * @param genesis - Revision-zero head.
+   * @param batches - Ordered committed event batches from storage.
+   * @param writerEpoch - Durable final writer fence, including acquisitions without a batch.
+   * @returns Restored in-memory journal; historical effects are not executed.
+   */
+  public static replay(genesis:WorldHead,batches:readonly EventBatch[],writerEpoch:number):WorldJournal {
+    const journal=new WorldJournal(genesis);
+    for(const batch of batches) {
+      const current=journal.state;
+      const head=current.head;
+      if(batch.schemaVersion!==1||batch.world!==head.world||batch.timeline!==head.timeline||batch.catalog!==head.catalog||
+        batch.priorRevision!==head.revision||batch.revision!==head.revision+1||batch.firstSequence!==head.nextSequence||
+        !Number.isSafeInteger(batch.writerEpoch)||batch.writerEpoch<head.writerEpoch||batch.nextSequence!==head.nextSequence+batch.events.length||
+        batch.outcome.revision!==batch.revision||!digest(batch.outcome.hash)||current.outcomes.get(batch.outcome.commandId)!==undefined)
+        throw new WorldFault("InvalidProposal","Invalid replay batch chain");
+      parseDurableId(batch.outcome.commandId,"/outcome/commandId");
+      const proposal=decodeProposal({events:batch.events,bindings:batch.outcome.bindings});
+      if(canonicalJson(proposal.events)!==canonicalJson(batch.events))throw new WorldFault("InvalidProposal","Noncanonical event batch");
+      const view=current.view.reduce(proposal.events);
+      for(const id of Object.values(proposal.bindings))if(view.entity(id)?.status!=="live")throw new WorldFault("InvalidProposal","Invalid replay binding");
+      const next=nextHead({...head,writerEpoch:batch.writerEpoch},proposal.events.length);
+      const outcome=Object.freeze({...batch.outcome,bindings:proposal.bindings});
+      const restored:EventBatch=Object.freeze({...batch,events:proposal.events,outcome});
+      journal.state={head:next,view,outcomes:current.outcomes.set(outcome.commandId,outcome),batches:current.batches.set(sequenceKey(restored.firstSequence),restored)};
+    }
+    if(!Number.isSafeInteger(writerEpoch)||writerEpoch<journal.state.head.writerEpoch)throw new WorldFault("InvalidProposal","Invalid restored writer fence");
+    journal.state={...journal.state,head:Object.freeze({...journal.state.head,writerEpoch})};
+    return journal;
   }
 
   /** @returns Current immutable head. */
@@ -116,8 +149,8 @@ export class WorldJournal {
     const previous=this.duplicate(intent);
     if(previous!==undefined)return {kind:"Duplicate",outcome:previous};
     if(intent.expectedRevision!==undefined&&intent.expectedRevision!==head.revision)throw new WorldFault("StaleRevision","Explicit revision mismatch");
-    const attempt=Object.freeze({intent:freeze(structuredClone(intent)),head});
-    this.attempts.set(attempt,{grant:freeze(structuredClone(grant)),cancelled:false});
+    const attempt=Object.freeze({intent:freezeWorldData(structuredClone(intent)),head});
+    this.attempts.set(attempt,{grant:freezeWorldData(structuredClone(grant)),cancelled:false});
     return {kind:"Attempt",attempt};
   }
 
@@ -146,19 +179,14 @@ export class WorldJournal {
    * @param after - Pure post-state. 
    */
   private validate(proposal:Proposal,grant:MutationGrant,after:WorldView):void {
-    if(proposal.events.length<1)throw new WorldFault("InvalidProposal","Empty mutation batch");
     for(const event of proposal.events) {
       if(event.kind==="Entity.Genesis") {
         const e=event.entity;
-        parseDurableId(e.id,"/entity/id");
-        if(e.types.length===0||new Set(e.types).size!==e.types.length)throw new WorldFault("InvalidProposal","Invalid type set");
         for(const type of e.types) {
-          parseSymbol(type,"/entity/types");
           if(!grant.genesisTypes.includes(type))throw new WorldFault("Unauthorized","Genesis type outside grant");
         }
-        if(e.design!==undefined)parseSymbol(e.design,"/entity/design");
         if(e.subject!==undefined) {
-          parseSymbol(e.subject.subject,"/entity/subject");
+          if(!grant.subjectGenesis.includes(e.subject.subject))throw new WorldFault("Unauthorized","Named genesis outside grant");
           if(e.subject.continuity!==grant.continuity)throw new WorldFault("Unauthorized","Subject continuity outside grant");
         }
       } else if(!grant.destroyIds.includes(event.entity))throw new WorldFault("Unauthorized","Destruction outside grant");
@@ -166,7 +194,6 @@ export class WorldJournal {
     const keys=Object.keys(proposal.bindings);
     if(keys.length!==grant.roles.length||new Set(grant.roles).size!==grant.roles.length)throw new WorldFault("InvalidProposal","Missing or additional role bindings");
     for(const [key,value] of Object.entries(proposal.bindings)) {
-      parseLocalId(key,"/bindings");
       if(!grant.roles.includes(key)||after.entity(value)?.status!=="live")throw new WorldFault("InvalidProposal","Invalid role binding");
     }
   }
@@ -181,8 +208,7 @@ export class WorldJournal {
    */
   public async prepare(attempt:Attempt,proposal:Proposal,verify:ProposalVerifier):Promise<Prepared> {
     const state=this.active(attempt);
-    canonicalJson(proposal); // Bound the raw data before cloning.
-    const snapshot=freeze(structuredClone(proposal));
+    const snapshot=decodeProposal(proposal);
     const before=this.state.view;
     const after=before.reduce(snapshot.events);
     this.validate(snapshot,state.grant,after);

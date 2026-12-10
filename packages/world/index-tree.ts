@@ -8,7 +8,7 @@ function height<T>(node: Node<T> | undefined): number { return node?.height ?? 0
 
 /** @param key - Ordered key. @param value - Immutable value. @param left - Left subtree. @param right - Right subtree. @returns New immutable node. */
 function node<T>(key: string, value: T, left: Node<T> | undefined, right: Node<T> | undefined): Node<T> {
-  return { key, value, left, right, height: 1 + Math.max(height(left), height(right)) };
+  return Object.freeze({ key, value, left, right, height: 1 + Math.max(height(left), height(right)) });
 }
 
 /** @param root - Left-heavy node. @returns Rotated immutable subtree. */
@@ -49,7 +49,7 @@ function insert<T>(root: Node<T> | undefined,key:string,value:T): Node<T> {
 /** Immutable ordered index with logarithmic updates; values must already be immutable. */
 export class PersistentIndex<T> {
   /** @param root - Internal root, empty for a fresh index. */
-  private constructor(private readonly root: Node<T> | undefined) {}
+  private constructor(private readonly root: Node<T> | undefined) { Object.freeze(this); }
   /** @returns Empty persistent index. */
   public static empty<T>(): PersistentIndex<T> { return new PersistentIndex<T>(undefined); }
   /** @param key - Exact key. @returns Stored value or undefined. */

@@ -11,7 +11,7 @@ export function subjectKey(key:SubjectKey):string { return canonicalJson([key.co
 export class WorldView {
   /** @param entities - Persistent entity index. @param subjects - Persistent subject binding index. @param types - Exact type membership index. */
   private constructor(private readonly entities:PersistentIndex<EntityRecord>,private readonly subjects:PersistentIndex<DurableId>,
-    private readonly types:PersistentIndex<DurableId>) {}
+    private readonly types:PersistentIndex<DurableId>) { Object.freeze(this); }
   /** @returns Empty logical projection. */
   public static empty():WorldView { return new WorldView(PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty()); }
   /** @param id - Stable entity ID. @returns Committed record, including tombstone, or unknown. */

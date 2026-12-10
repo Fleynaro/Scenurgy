@@ -1,0 +1,50 @@
+import { canonicalJson,decodeStrictJson,parseDurableId,parseLocalId,parseSymbol } from "@scenurgy/contracts";
+import type { DurableId } from "@scenurgy/contracts";
+import { WorldFault } from "./model";
+import type { WorldEvent } from "./model";
+import type { Proposal } from "./journal";
+
+/** @param value - Parsed JSON. @param required - Required keys. @param optional - Optional keys. @returns Exact data record. */
+function record(value:unknown,required:readonly string[],optional:readonly string[]=[]):Readonly<Record<string,unknown>> {
+  if(typeof value!=="object"||value===null||Array.isArray(value))throw new WorldFault("InvalidProposal","Expected proposal record");
+  const raw=value as Readonly<Record<string,unknown>>;
+  if(required.some(key=>!Object.hasOwn(raw,key))||Object.keys(raw).some(key=>!required.includes(key)&&!optional.includes(key)))throw new WorldFault("InvalidProposal","Unexpected proposal fields");
+  return raw;
+}
+
+/** @param value - Canonical plain-data graph. @returns Recursively frozen value. */
+export function freezeWorldData<T>(value:T):T {
+  if(typeof value!=="object"||value===null||Object.isFrozen(value))return value;
+  for(const child of Object.values(value))freezeWorldData(child);
+  return Object.freeze(value);
+}
+
+/**
+ * Worker/host proposal decoding is separate from director request decoding.
+ * Never accept extra event payload fields as arbitrary authoritative state.
+ * The exact supported event schema is normalized before pure reduction.
+ * @param input - Unknown proposal data. @returns Detached immutable typed proposal.
+ */
+export function decodeProposal(input:unknown):Proposal {
+  const value=record(decodeStrictJson(canonicalJson(input)),["events","bindings"]);
+  if(!Array.isArray(value.events)||value.events.length===0)throw new WorldFault("InvalidProposal","Expected nonempty event batch");
+  const events:WorldEvent[]=value.events.map((raw:unknown,index:number):WorldEvent=>{
+    const path="/events/"+String(index);
+    const event=record(raw,["kind","entity"]);
+    if(event.kind==="Entity.Destroy")return {kind:event.kind,entity:parseDurableId(event.entity,path+"/entity")};
+    if(event.kind!=="Entity.Genesis")throw new WorldFault("InvalidProposal","Unsupported event kind");
+    const entity=record(event.entity,["id","types"],["design","subject"]);
+    if(!Array.isArray(entity.types)||entity.types.length===0)throw new WorldFault("InvalidProposal","Expected nonempty entity type set");
+    const types=entity.types.map((type:unknown,i:number)=>parseSymbol(type,path+"/entity/types/"+String(i))).sort();
+    if(new Set(types).size!==types.length)throw new WorldFault("InvalidProposal","Duplicate entity type");
+    const subject=entity.subject===undefined?undefined:record(entity.subject,["continuity","subject"]);
+    return {kind:event.kind,entity:{
+      id:parseDurableId(entity.id,path+"/entity/id"),types,
+      ...(entity.design===undefined?{}:{design:parseSymbol(entity.design,path+"/entity/design")}),
+      ...(subject===undefined?{}:{subject:{continuity:parseDurableId(subject.continuity,path+"/entity/subject/continuity"),subject:parseSymbol(subject.subject,path+"/entity/subject/subject")}}),
+    }};
+  });
+  if(typeof value.bindings!=="object"||value.bindings===null||Array.isArray(value.bindings))throw new WorldFault("InvalidProposal","Expected role binding record");
+  const bindings:Record<string,DurableId>=Object.fromEntries(Object.entries(value.bindings as Readonly<Record<string,unknown>>).map(([key,id])=>[parseLocalId(key,"/bindings"),parseDurableId(id,"/bindings/"+key)]));
+  return freezeWorldData({events,bindings});
+}
