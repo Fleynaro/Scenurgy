@@ -27,3 +27,5 @@
 [Scalar defaults](defaults.test.ts) verify precedence, mandatory pins, equal-rank conflict and rebuilding from independent supports. Finite search tests also verify exhaustive versus best-found ranking and preservation of hard-feasible candidates on budget exhaustion.
 
 [Specialist graph tests](specialist-graph.test.ts) compare the coordinator's component plan with an independent transitive closure matrix. They check both edge directions, input permutations, read deduplication, invalid producer references and input caps. A long chain and feedback ring exercise the explicit traversal stacks.
+
+[Compute pool tests](compute-pool.test.ts) drive the bounded one-slot client transport, cancellation and failure recovery using a controlled endpoint and virtual watchdog clock. Structured clone detaches the reference transfer, stale transport replies are injected after replacement, and cancellation from the result decoder closes its own diagnostic outcome.

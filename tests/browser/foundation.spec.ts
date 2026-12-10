@@ -17,6 +17,9 @@ test("real browser initializes PBR, Havok and traced worker; captures and dispos
   await expect(status).toHaveText("Foundation ready");
   await expect(status).toHaveAttribute("data-trace-id", /^[0-9a-f]{32}$/);
   await expect(status).toHaveAttribute("data-transfer-bytes", "8192");
+  // The job completes before the renderer starts. A persistent compute realm
+  // must still be available at readiness and owned by the release action.
+  expect(page.workers()).toHaveLength(1);
   // Independent Node hash checks the actual browser and worker Web Crypto codec.
   const expectedDigest = createHash("sha256").update(JSON.stringify([
     "scenurgy.seed.v1", String(seed), "foundation/echo", "scenurgy:echo@1", "transport", "reference",
@@ -71,6 +74,7 @@ test("real browser initializes PBR, Havok and traced worker; captures and dispos
   await page.getByRole("button", { name: "Release probe resources" }).click();
   await expect(status).toHaveText("Resources released");
   await expect(measure).toBeDisabled();
+  await expect.poll(() => page.workers().length).toBe(0);
 });
 
 // Regression: a malformed request must fail explicitly, not silently choose a seed.

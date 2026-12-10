@@ -904,6 +904,8 @@ Logical attempt cancellation now discards provisional rankings and has a distinc
 
 Added the bounded dependency projection and strongly connected component plan under F05. Independent reachability and edge checks passed. Geometry feedback, execution and final verification remain open. [Specialist planning evidence](STAGE_1_IMPLEMENTATION_STATUS.md#local-specialist-dependency-planning).
 
+The browser foundation probe now uses one persistent compute worker with bounded reservations, cancellation and watchdog recovery. Both Chromium profiles verified actual worker lifetime. F11 still requires World-aware fencing, and P03 still requires the physical-device workload. [Compute transport evidence](STAGE_1_IMPLEMENTATION_STATUS.md#persistent-browser-compute-transport).
+
 ## Related documents
 
 - [Physics foundation](PHYSICS_PLAN.md) — collider/body contracts, Physics V2/Havok adapter and PHY01–PHY05.

@@ -2,6 +2,7 @@ import { Telemetry } from "@scenurgy/telemetry";
 import { telemetryOptions } from "./telemetry-config";
 import type { SceneProbe } from "./scene-probe";
 import { runWorkerProbe } from "./worker-probe";
+import { createBrowserComputePool } from "./compute-browser";
 
 /** Boot the actual browser smoke path; never advertise a generator as ready here. */
 async function boot(): Promise<void> {
@@ -14,6 +15,7 @@ async function boot(): Promise<void> {
     throw new Error("Missing foundation UI elements");
   }
   const telemetry = new Telemetry("scenurgy.client", import.meta.env.DEV, telemetryOptions());
+  const compute = createBrowserComputePool();
   let probe: SceneProbe | undefined;
   // AbortSignal models lifecycle changes from DOM callbacks across await boundaries.
   const lifecycle = new AbortController();
@@ -23,6 +25,7 @@ async function boot(): Promise<void> {
   const dispose = (): void => {
     if (isClosed()) return;
     lifecycle.abort();
+    compute.dispose();
     probe?.dispose();
     button.disabled = true;
     measure.disabled = true;
@@ -37,7 +40,7 @@ async function boot(): Promise<void> {
     if ((rawSeed !== null && !/^[0-9]+$/.test(rawSeed)) || !Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) {
       throw new RangeError("Invalid fixture seed");
     }
-    const echo = await runWorkerProbe(telemetry, seed, lifecycle.signal);
+    const echo = await runWorkerProbe(compute, telemetry, seed, lifecycle.signal);
     if (isClosed()) return;
     // Keep the shell and cancellation fence responsive before loading Babylon/WASM.
     const { createSceneProbe } = await import("./scene-probe");
@@ -61,6 +64,7 @@ async function boot(): Promise<void> {
     button.disabled = false;
   } catch (error) {
     if (isClosed()) return;
+    compute.dispose();
     probe?.dispose();
     status.textContent = "Foundation failed";
     console.error(error);
