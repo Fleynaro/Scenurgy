@@ -534,9 +534,9 @@ The inventory covers 13 semantic findings, eight narrative findings and 14 proje
 
 **Problem:** CPU/GPU memory, frame time and thermal constraints may make a requested scene impractical.
 
-**Proposed fix / existing mitigation:** Existing mitigation: bounded residency/workers, adaptive quality, LOD, resource disposal, device benchmarks; coordinate with N07. No verified fix.
+**Proposed fix / existing mitigation:** Mandatory Stage 1 G24 adds one shared bounded worker pool (including single-worker progress), worker-local semantic search/expensive verification and optical/fracture preparation, scoped transferable inputs, main-thread activation/upload/disposal budgets, fixed-step bounded simulation, shared compact assets and adaptive quality. CPU/GPU/GC, queue/transfer overhead and thermal limits must be measured; coordinate with N07, N02, F07, F11, P05, P13 and P14. No verified fix.
 
-**Verification gate:** Measure sustained frame time, memory, resource cleanup and thermal behavior on target devices.
+**Verification gate:** [Stage 1 G24 mobile performance contract](STAGE_1_WORLD_GENERATOR_PLAN.md#mobile-performance-contract-mandatory): named physical modest smartphone, sustained mixed streaming/generation/vision/damage route, frame/input tail latency, long tasks, measured resource caps and post-warm memory plateau, single-worker progress and fault/backpressure runs. Repeat later milestones with their runtime workloads. No runtime evidence yet.
 
 **References:** [IMPLEMENTATION_PLAN — 13 rendering concurrency and performance](IMPLEMENTATION_PLAN.md#13-rendering-concurrency-and-performance); [IMPLEMENTATION_PLAN — 20 risks open decisions and deferred work](IMPLEMENTATION_PLAN.md#20-risks-open-decisions-and-deferred-work).
 
@@ -572,7 +572,7 @@ The inventory covers 13 semantic findings, eight narrative findings and 14 proje
 
 **Problem:** Detailed traces/logs may affect performance or expose player data.
 
-**Proposed fix / existing mitigation:** Existing mitigation: bounded metric labels, filtering, sampling, batching, redaction and exporter failure isolation; measure impact. No verified fix.
+**Proposed fix / existing mitigation:** Bounded metric labels, early level/sampling checks before costly payload construction, hot-loop counter aggregation, bounded buffering/batching, redaction and exporter failure isolation; measure impact under G24. Detailed solver/geometry tracing is opt-in in diagnostic runs, not unrestricted production hot-loop logging. No verified fix.
 
 **Verification gate:** Benchmark telemetry enabled/disabled; inject exporter failure; inspect logs for sensitive data and unbounded labels.
 
@@ -792,6 +792,7 @@ These refinements use existing F/N/P records where the failure already has an ow
 | 2026-12-10 | Added P13 as OPEN; proposed prepared fracture, local damage and support-aware rigid groups. OPEN 16, DESIGN_ACCEPTED 17, VERIFIED 1. No runtime tests or other status transitions. | [Destruction plan](DESTRUCTION_PLAN.md) · [P13](#p13) |
 | 2026-12-10 | Added P14 as OPEN; proposed semantic vision and V01–V13 gates. OPEN 17, total 35; previous statuses preserved. No runtime verification. | [Vision plan](SEMANTIC_VISION_PLAN.md) · [P14](#p14) |
 | 2026-12-10 | Owner requires Stage 1 builder-owned optics, attachment/support, fracture preparation and LOD plus basic vision/damage execution. Added mandatory G20–G23 and aligned companion milestones. P13/P14 remain OPEN for full implementation/verification; no runtime evidence or count change. | [Stage 1](STAGE_1_WORLD_GENERATOR_PLAN.md#builder-owned-construction-optics-fracture-and-lod-mandatory) · [P13](#p13) · [P14](#p14) |
+| 2026-12-10 | Owner requires mobile responsiveness as a fundamental design/release requirement. Added Stage 1 G24, explicit worker/main-thread split, bounded activation/transfer work and physical-device gates; expanded P03/P05 mitigations. Statuses/counts unchanged; no runtime measurements yet. | [Performance requirement](IMPLEMENTATION_PLAN.md#fundamental-requirement--performance-and-responsiveness-on-weak-devices) · [G24](STAGE_1_WORLD_GENERATOR_PLAN.md#mobile-performance-contract-mandatory) · [P03](#p03) · [P05](#p05) |
 
 ## Related documents
 
