@@ -3,6 +3,7 @@ import type { DurableId, Vec2 } from "@scenurgy/contracts";
 import { WorldFault } from "./model";
 import type { WorldEvent } from "./model";
 import type { Proposal } from "./journal";
+import type { AssetBinding } from "./asset-binding";
 
 /** @param value - Parsed JSON. @param required - Required keys. @param optional - Optional keys. @returns Exact data record. */
 function record(value:unknown,required:readonly string[],optional:readonly string[]=[]):Readonly<Record<string,unknown>> {
@@ -22,6 +23,56 @@ export function freezeWorldData<T>(value:T):T {
 /** @param value - Untrusted digest data. @returns Whether it is canonical lowercase SHA-256. */
 export function digest(value: unknown): value is string {
   return typeof value === "string" && value.length === 64 && /^[0-9a-f]{64}$/u.test(value);
+}
+
+/**
+ * Decode the fields owned by the World. Preserve all canonical recipe
+ * fields because the pinned provider may need them to reproduce its geometry.
+ * @param input - Frozen-boundary input from the bounded JSON round trip.
+ * @param path - JSON pointer of this binding in the proposal.
+ * @returns Exact placement, common pins and untouched provider data.
+ */
+function assetBinding(input: unknown, path: string): AssetBinding {
+  const raw = record(input, ["schemaVersion", "owner", "frame", "pose", "recipe"]);
+  if (raw.schemaVersion !== 1) throw new WorldFault("InvalidProposal", "Unknown asset binding version");
+  const pose = record(raw.pose, ["position", "rotation"]);
+  const { position, rotation } = pose;
+  if (!Array.isArray(position) || position.length !== 3 || !Array.isArray(rotation) || rotation.length !== 4)
+    throw new WorldFault("InvalidProposal", "Expected an XYZ and XYZW asset pose");
+  const [x, y, z] = position as readonly unknown[];
+  const [qx, qy, qz, qw] = rotation as readonly unknown[];
+  if (!finiteNumber(x) || !finiteNumber(y) || !finiteNumber(z) ||
+    !finiteNumber(qx) || !finiteNumber(qy) || !finiteNumber(qz) || !finiteNumber(qw))
+    throw new WorldFault("InvalidProposal", "Nonfinite asset placement");
+  // Use the SDK's squared unit interval tolerance. Repairing orientation
+  // here would move the object after the specialist verified the placement.
+  if (Math.abs(qx*qx + qy*qy + qz*qz + qw*qw - 1) > 1e-6)
+    throw new WorldFault("InvalidProposal", "Asset rotation must have unit length");
+  const recipe = raw.recipe;
+  if (typeof recipe !== "object" || recipe === null || Array.isArray(recipe))
+    throw new WorldFault("InvalidProposal", "Expected durable recipe data");
+  const fields = recipe as Readonly<Record<string, unknown>>;
+  const { catalog, packageDigest, dependencyFingerprint, recipeVersion, construction, digest: recipeDigest } = fields;
+  if (!digest(catalog) || !digest(packageDigest) || !digest(dependencyFingerprint) || !digest(recipeDigest) ||
+    typeof recipeVersion !== "number" || !Number.isSafeInteger(recipeVersion) || recipeVersion < 1 ||
+    typeof construction !== "object" || construction === null || Array.isArray(construction))
+    throw new WorldFault("InvalidProposal", "Invalid asset recipe envelope");
+  return {
+    schemaVersion: raw.schemaVersion,
+    owner: parseDurableId(raw.owner, path + "/owner"),
+    frame: parseDurableId(raw.frame, path + "/frame"),
+    pose: { position: [x, y, z], rotation: [qx, qy, qz, qw] },
+    recipe: {
+      ...fields,
+      provider: parseSymbol(fields.provider, path + "/recipe/provider"),
+      catalog, packageDigest, dependencyFingerprint, recipeVersion, construction, digest: recipeDigest,
+    },
+  };
+}
+
+/** @param value - Untrusted coordinate. @returns Whether it is a finite scalar. */
+function finiteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
 }
 
 /** @param input - Canonical proposal coordinates. @returns Finite XZ tuple in metres. */
@@ -46,7 +97,11 @@ export function decodeProposal(input:unknown):Proposal {
   if(!Array.isArray(value.events))throw new WorldFault("InvalidProposal","Expected proposal event list");
   const events:WorldEvent[]=value.events.map((raw:unknown,index:number):WorldEvent=>{
     const path="/events/"+String(index);
-    const tag=record(raw,["kind"],["entity","edge","evidence","transition","reservation"]);
+    const tag=record(raw,["kind"],["entity","edge","evidence","transition","reservation","binding"]);
+    if(tag.kind==="Asset.Bind") {
+      const event=record(raw,["kind","binding"]);
+      return {kind:tag.kind,binding:assetBinding(event.binding,path+"/binding")};
+    }
     if(tag.kind==="Reservation.Claim") {
       const event=record(raw,["kind","reservation"]);
       const reservation=record(event.reservation,["id","owner","obligation","frame","bounds","verifiedRevision","catalog","witness"]);

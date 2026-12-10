@@ -20,6 +20,7 @@ import {
   invalid,
   positive,
   refs,
+  tuple,
   vector,
 } from "./check-values";
 
@@ -49,9 +50,15 @@ export function checkConstruction(
   maxRecords: number,
 ): ConstructionIndex {
   const { parts, slots, attachments, supports, colliders, lods, fracture } = construction;
+  // The saved representation is canonical plain data. Require JSON arrays
+  // explicitly so an iterable string cannot masquerade as an empty table.
+  if (![parts, slots, attachments, supports, colliders, lods].every(Array.isArray))
+    invalid("/construction", "Expected construction record arrays");
   choice(fracture.kind, ["none", "whole", "local"], "/construction/fracture/kind");
   choice(construction.accuracy, ["conservative", "exact"], "/construction/accuracy");
   const { pieces, bonds } = fracture.kind === "local" ? fracture : { pieces: [], bonds: [] };
+  if (!Array.isArray(pieces) || !Array.isArray(bonds))
+    invalid("/construction/fracture", "Expected fracture record arrays");
   if (
     parts.length +
       slots.length +
@@ -252,6 +259,9 @@ function checkFracture(
     invalid("/construction/fracture", "Piece masses do not conserve body mass");
   for (const link of policy.bonds) {
     const path = "/construction/fracture/bonds/" + link.id;
+    // Repeated piece keys are rejected by refs. A malformed edge with a third
+    // end would be interpreted differently by traversal and collision.
+    if (!tuple(link.pieces, 2)) invalid(path + "/pieces", "Expected two fracture bond endpoints");
     refs(link.pieces, pieces, path + "/pieces");
     if (!slots.has(link.cap)) invalid(path, "Missing fracture cap slot");
     positive(link.resistance, path + "/resistance");

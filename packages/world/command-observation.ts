@@ -1,7 +1,7 @@
 import { WorldFault } from "./model";
 
 /** Stable operation names for synchronous writer barriers. */
-export type CommandPhase = "world.command.claim" | "world.command.commit" | "world.command.cancel" | "world.timeline.fork" | "world.reservation.check";
+export type CommandPhase = "world.command.claim" | "world.command.commit" | "world.command.cancel" | "world.timeline.fork" | "world.reservation.check" | "world.asset.check";
 
 /** Host observation independent of the World reducer and OpenTelemetry SDK. */
 export interface CommandObservation {

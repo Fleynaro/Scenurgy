@@ -20,6 +20,8 @@ The [preparation check](check-construction.ts) validates part ancestry, transfor
 
 For a simple one-part mesh, prepare a part with an identity pose and assign its slot to the entire index range. Declare the collider, optical response, fracture policy and finest LOD explicitly. Call `validatePreparedAsset(prepared)` before solving dependencies and `validateBuiltAsset(prepared, built)` before using buffers. A fault reports the affected descriptor path. Neither call installs runtime resources or asserts support and clearance between separate objects.
 
+An [`AssetRecipeRecord`](provider.ts) is the common durable envelope. The World retains the full canonical payload so provider-native inputs survive replay. `validatePreparedAsset(record)` checks construction and returns the typed recipe for the registry's exact provider, dependency and digest checks. The owner and asset-to-frame placement are separate World facts. This allows identical construction to be rebuilt at different placements without changing its content address.
+
 ## Evidence and next dependencies
 
 Run `npm exec vitest run tests/unit/asset-validation.test.ts` for independent buffer counts, limits and negative controls, or `npm run test:coverage` for the whole SDK validation path. These tests use in-memory construction fixtures. Pack registration, provider parameter decoding, actual builder algorithms, visible/physical cross-object probes and provider LOD review belong to the connected Stage 1 vertical slice. Per-part transformed geometry association and artifact-byte comparisons will be checked independently when authored and procedural fixtures connect.

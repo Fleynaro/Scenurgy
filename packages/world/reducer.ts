@@ -5,6 +5,7 @@ import { WorldFault } from "./model";
 import type { EntityRecord, SubjectKey, WorldEvent, RelationRecord, RelationScope, ScopeCompleteness, ScopeEvidence } from "./model";
 import { ReservationIndex } from "./reservations";
 import type { PlanarReservation } from "./reservations";
+import type { AssetBinding } from "./asset-binding";
 
 /** @param key - Scoped identity. @returns Unambiguous composite key. */
 export function subjectKey(key:SubjectKey):string { return canonicalJson([key.continuity,key.subject]); }
@@ -19,16 +20,19 @@ export class WorldView {
    * @param types - Exact type membership index. @param outgoing - Forward relation edges.
    * @param incoming - Reverse relation edges. @param closed - Logical membership witnesses.
    * @param reservations - Immutable planar resources promised in this projection.
+   * @param assets - Exact original construction bound by logical owner.
    */
   private constructor(private readonly entities:PersistentIndex<EntityRecord>,private readonly subjects:PersistentIndex<DurableId>,
     private readonly types:PersistentIndex<DurableId>,private readonly outgoing:PersistentIndex<RelationRecord>,private readonly incoming:PersistentIndex<RelationRecord>,private readonly closed:PersistentIndex<ScopeEvidence>,
-    private readonly reservations:ReservationIndex) { Object.freeze(this); }
+    private readonly reservations:ReservationIndex,private readonly assets:PersistentIndex<AssetBinding>) { Object.freeze(this); }
   /** @returns Empty logical projection. */
-  public static empty():WorldView { return new WorldView(PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),ReservationIndex.empty()); }
+  public static empty():WorldView { return new WorldView(PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),ReservationIndex.empty(),PersistentIndex.empty()); }
   /** @param id - Stable entity ID. @returns Committed record, including tombstone, or unknown. */
   public entity(id:DurableId):EntityRecord|undefined { return this.entities.get(id); }
   /** @param id - Exact authorized claim identity. @returns Immutable historical witness and protected footprint, or undefined. */
   public reservation(id:DurableId):PlanarReservation|undefined { return this.reservations.get(id); }
+  /** @param owner - Logical entity identity. @returns Historical initial asset binding if assigned, including for tombstones. */
+  public asset(owner:DurableId):AssetBinding|undefined { return this.assets.get(owner); }
   /** @param key - Continuity/subject pair. @returns Persistent identity or unknown. */
   public subject(key:SubjectKey):DurableId|undefined { return this.subjects.get(subjectKey(key)); }
   /**
@@ -79,8 +83,9 @@ export class WorldView {
    * @param events - Validated immutable event data. @returns New logical view.
    */
   public reduce(events:readonly WorldEvent[]):WorldView {
-    let entities=this.entities,subjects=this.subjects,types=this.types,outgoing=this.outgoing,incoming=this.incoming,closed=this.closed;
+    let entities=this.entities,subjects=this.subjects,types=this.types,outgoing=this.outgoing,incoming=this.incoming,closed=this.closed,assets=this.assets;
     const claims:PlanarReservation[]=[];
+    const bindings:AssetBinding[]=[];
     for(const event of events) {
       if(event.kind==="Entity.Genesis") {
         const value=event.entity;
@@ -104,6 +109,8 @@ export class WorldView {
         closed=closed.set(scopeKey(evidence.scope),evidence);
       } else if(event.kind==="Reservation.Claim") {
         claims.push(event.reservation);
+      } else if(event.kind==="Asset.Bind") {
+        bindings.push(event.binding);
       } else if(event.kind!=="Catalog.Update") {
         // Catalog maintenance belongs to the journal head. This projection
         // only derives entity, relationship and logical scope state.
@@ -130,6 +137,13 @@ export class WorldView {
     for(const claim of claims) {
       if(entities.get(claim.owner)?.status!=="live")throw new WorldFault("InvalidProposal","Reservation requires live owner in accepted post-state");
     }
-    return new WorldView(entities,subjects,types,outgoing,incoming,closed,this.reservations.add(claims));
+    // Bind against the complete post-state so genesis and its construction
+    // publish together. A second initial binding would rewrite old facts.
+    for(const binding of bindings) {
+      if(entities.get(binding.owner)?.status!=="live"||assets.get(binding.owner)!==undefined)
+        throw new WorldFault("InvalidProposal","Initial asset binding requires an unbound live owner");
+      assets=assets.set(binding.owner,binding);
+    }
+    return new WorldView(entities,subjects,types,outgoing,incoming,closed,this.reservations.add(claims),assets);
   }
 }

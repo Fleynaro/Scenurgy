@@ -1,5 +1,6 @@
 import { canonicalHash, canonicalJson, parseDurableId, parseWorldSeed, planarContains, planarTicks } from "@scenurgy/contracts";
 import type { DurableId } from "@scenurgy/contracts";
+import { hashAssetRecipe } from "@scenurgy/asset-sdk";
 import { PersistentIndex } from "./index-tree";
 import { WorldFault } from "./model";
 import type { CancelledReceipt, CatalogTransition, CommandOutcome, CommandReceipt, CommittedReceipt, EventBatch, WorldEvent, WorldGenesis, WorldHead, WorldReplayCheckpoint, RelationScope } from "./model";
@@ -10,6 +11,7 @@ import type { CommandInstrumentation } from "./command-observation";
 import { appendHistory, catalogAfter, emptyHistory, nextHead, replayHistory, sequenceKey } from "./history";
 import type { WorldHistory } from "./history";
 import type { PlanarReservationGrant } from "./reservations";
+import type { AssetBindingGrant } from "./asset-binding";
 
 /** Trusted normalized command identity. Hash comes from the validated public gateway. */
 export interface CommandIntent {
@@ -48,6 +50,8 @@ export interface MutationGrant {
   readonly catalogTransition?: CatalogTransition;
   /** Scoped permission to create exclusive planar claims, separate from genesis. */
   readonly planarClaims?: readonly PlanarReservationGrant[];
+  /** Scoped permission to publish an initial asset, separate from genesis or type authority. */
+  readonly assetBindings?: readonly AssetBindingGrant[];
   readonly roles:readonly string[];
 }
 
@@ -439,6 +443,11 @@ export class WorldJournal {
         if(grant.planarClaims?.some(allowed=>allowed.owner===claim.owner&&allowed.obligation===claim.obligation&&allowed.frame===claim.frame&&
           planarContains(wanted,planarTicks(allowed.bounds,"/grant/planarClaims/bounds")))!==true)
           throw new WorldFault("Unauthorized","Planar reservation outside grant");
+      } else if(event.kind==="Asset.Bind") {
+        const {owner,frame,recipe}=event.binding;
+        if(grant.assetBindings?.some(allowed=>allowed.owner===owner&&allowed.frame===frame&&
+          allowed.provider===recipe.provider&&allowed.packageDigest===recipe.packageDigest)!==true)
+          throw new WorldFault("Unauthorized","Asset binding outside grant");
       } else {
         if(grant.relationWrites?.some(edge=>edge.from===event.edge.from&&edge.to===event.edge.to&&edge.relation===event.edge.relation)!==true)throw new WorldFault("Unauthorized","Relation write outside grant");
       }
@@ -471,10 +480,22 @@ export class WorldJournal {
     // A receipt-only result and an isolated catalog update both preserve the
     // projection. The latter still advances the exact revision at publication.
     const claims=snapshot.events.filter(event=>event.kind==="Reservation.Claim").length;
+    const assets=snapshot.events.filter(event=>event.kind==="Asset.Bind");
     const project=()=>snapshot.events.length===0||resultingCatalog!==attempt.head.catalog?before:before.reduce(snapshot.events);
-    const after=claims===0?project():observeCommand(this.instrumentation,"world.reservation.check",project,
+    const checkClaims=()=>claims===0?project():observeCommand(this.instrumentation,"world.reservation.check",project,
       ()=>"Checked",()=>({"scenurgy.world.reservation_claims":claims,"scenurgy.world.revision":attempt.head.revision}));
+    const after=assets.length===0?checkClaims():observeCommand(this.instrumentation,"world.asset.check",checkClaims,
+      ()=>"Checked",()=>({"scenurgy.world.asset_bindings":assets.length,"scenurgy.world.revision":attempt.head.revision}));
     this.validateBindings(snapshot,state.grant,after);
+    // The worker cannot publish unpinned edits to its native recipe data.
+    // Hash one detached recipe at a time outside commit to avoid an unbounded
+    // queue of Web Crypto work. Recheck the same attempt after every yield.
+    for (const event of assets) {
+      const {digest:expected,...data}=event.binding.recipe;
+      const actual=await hashAssetRecipe(data);
+      this.active(attempt);
+      if (actual!==expected) throw new WorldFault("InvalidProposal","Asset recipe digest mismatch");
+    }
     // Separate receipt order is not a dependency of a domain certificate.
     const {world,timeline,seed,catalog,revision,nextSequence,writerEpoch}=attempt.head;
     const hash=await canonicalHash({head:{world,timeline,seed,catalog,revision,nextSequence,writerEpoch},

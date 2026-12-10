@@ -1,5 +1,5 @@
 import { canonicalHash, canonicalJson } from "@scenurgy/contracts";
-import type { PreparedAsset } from "./provider";
+import type { AssetRecipeRecord, PreparedAsset } from "./provider";
 
 /**
  * Pin the complete deterministic provider preparation. Job, writer and
@@ -7,7 +7,7 @@ import type { PreparedAsset } from "./provider";
  * @param recipe - Plain prepared data with no self-referential digest field.
  * @returns Exact SHA-256 hash of the versioned canonical recipe.
  */
-export function hashAssetRecipe(recipe: Omit<PreparedAsset, "digest">): Promise<string> {
+export function hashAssetRecipe(recipe: Omit<AssetRecipeRecord, "digest">): Promise<string> {
   return canonicalHash(["scenurgy.recipe.v1", recipe]);
 }
 

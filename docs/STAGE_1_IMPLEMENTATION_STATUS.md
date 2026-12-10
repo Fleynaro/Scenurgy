@@ -336,4 +336,10 @@ The [first concrete interior provider](../asset-packs/interior/chair/README.md) 
 
 The same browser fixture now casts through the actual front-view triangles and checks the chair and cushion types, exact material slots, measured hit position and sitting port. Near and far upholstered triangles retain the same semantic identity. The main-side reply rejects cyclic or dangling ancestry and visible batches without an attributed part. This is G17/G23 preview evidence. World part queries and optical coverage remain open.
 
+## T05 authoritative initial asset bindings
+
+The [World journal](../packages/world/README.md) can bind a compact complete checked recipe and frame-local placement atomically with entity genesis. A scoped grant pins the owner, frame, provider and package, and the writer checks the recipe digest and active catalog before the joint verifier. [The chair transaction fixture](../tests/integration/chair.test.ts) rejects unauthorized and tampered payloads, observes the detached candidate, recovers paired prefixes, and rebuilds the same far geometry with a fresh provider. Durable storage, automatic pack retention, ordinary generator wiring and active simulation remain open.
+
+The Windows foundation verification on Node 22 passed 162 Vitest cases, 12 Playwright cases and both deliberate oracle controls.
+
 The Windows foundation command passed with 132 Vitest cases, eight Playwright cases and both oracle controls.

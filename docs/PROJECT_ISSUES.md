@@ -308,7 +308,7 @@ The inventory covers 13 semantic findings, eight narrative findings and 20 proje
 - **Subsystems:** Asset SDK / Persistence
 - **Severity:** High
 - **Status:** `OPEN`
-- **Implementation / verification evidence:** The [prepared recipe and Studio fixture](STAGE_1_IMPLEMENTATION_STATUS.md#t05-real-chair-preview-and-visual-review) preserve part, slot and sitting port attribution across near and far chair geometry. Durable recipe publication, historical dependencies, migration and the seated recovery gate remain open.
+- **Implementation / verification evidence:** The [prepared recipe and Studio fixture](STAGE_1_IMPLEMENTATION_STATUS.md#t05-real-chair-preview-and-visual-review) preserve part, slot and sitting port attribution across near and far chair geometry. The [in-memory World binding and replay](STAGE_1_IMPLEMENTATION_STATUS.md#t05-authoritative-initial-asset-bindings) preserve full preparation and its accepted placement. Durable browser storage, retention of historical dependencies, migration and the seated recovery gate remain open.
 
 **Problem:** Stable entity IDs and seeds alone cannot preserve geometry, attachment frames or semantic parts after provider changes.
 

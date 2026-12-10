@@ -13,7 +13,7 @@ export function budget(path: string, reason: string): never {
 
 /** @param value - Recipe/artifact address. @param path - Descriptor pointer. @throws On noncanonical SHA-256. */
 export function checkDigest(value: string, path: string): void {
-  if (value.length !== 64 || !/^[0-9a-f]{64}$/u.test(value))
+  if (typeof value !== "string" || value.length !== 64 || !/^[0-9a-f]{64}$/u.test(value))
     invalid(path, "Expected canonical SHA-256 digest");
 }
 
@@ -34,7 +34,7 @@ export function choice(value: unknown, values: readonly unknown[], path: string)
 
 /** @param values - XYZ components. @param path - Descriptor pointer. @throws On wrong cardinality or nonfinite data. */
 export function vector(values: readonly number[], path: string): void {
-  if (values.length !== 3 || !values.every(Number.isFinite))
+  if (!tuple(values, 3) || !values.every(Number.isFinite))
     invalid(path, "Expected finite XYZ vector");
 }
 
@@ -54,11 +54,16 @@ export function checkPose(pose: LocalPose, path: string): void {
   // in validation because another component may hold the original recipe.
   const rotation: readonly number[] = pose.rotation;
   if (
-    rotation.length !== 4 ||
+    !tuple(rotation, 4) ||
     !rotation.every(Number.isFinite) ||
     Math.abs(rotation.reduce((s, n) => s + n * n, 0) - 1) > 1e-6
   )
     invalid(path + "/rotation", "Expected normalized quaternion");
+}
+
+/** @param data - Value rehydrated from canonical JSON. @param size - Required cardinality. @returns Whether its runtime shape is a tuple of that size. */
+export function tuple(data: unknown, size: number): boolean {
+  return Array.isArray(data) && data.length === size;
 }
 
 /**
@@ -85,6 +90,10 @@ export function refs(
   index: ReadonlyMap<string, unknown>,
   path: string,
 ): void {
-  if (new Set(ids).size !== ids.length || ids.some((id) => !index.has(id)))
+  const declared = ids;
+  if (!Array.isArray(ids)) invalid(path, "Expected an array of local references");
+  // Canonical data excludes holes and keeps the typed iteration below. Keep
+  // the array check on the raw shape before relying on array methods.
+  if (new Set(declared).size !== declared.length || declared.some((id) => !index.has(id)))
     invalid(path, "Unknown or repeated reference");
 }

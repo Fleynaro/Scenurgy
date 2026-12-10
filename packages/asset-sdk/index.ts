@@ -18,6 +18,7 @@ export type {
 } from "./construction";
 export type { BuiltAsset, GeometryBatch, SurfaceMapping, SurfaceRange } from "./geometry";
 export type {
+  AssetRecipeRecord,
   BuildRequest,
   PreparedAsset,
   Provider,

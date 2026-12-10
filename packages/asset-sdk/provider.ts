@@ -61,14 +61,22 @@ export interface ProviderControl {
   readonly observe?: (phase: string) => OperationObservation;
 }
 
-/** Provider-owned prepared recipe joined to stable geometry and semantics. */
-export interface PreparedAsset {
+/**
+ * Durable common envelope. The World can identify and persist this record
+ * while leaving interpretation of the construction to the pinned operation.
+ */
+export interface AssetRecipeRecord {
   /** Versioned provider operation owning construction and materialization. */ readonly provider: QualifiedSymbol;
   /** Exact immutable provider artifact digest. */ readonly packageDigest: string;
   /** Catalog owning the recipe's semantic and material bindings. */ readonly catalog: string;
   /** Complete prepare-input dependency fingerprint. */ readonly dependencyFingerprint: string;
   /** Positive provider recipe version. */ readonly recipeVersion: number;
   /** Content-addressed digest of the prepared immutable recipe. */ readonly digest: string;
+  /** Canonical construction data, validated before use at the SDK boundary. */ readonly construction: object;
+}
+
+/** Provider-owned prepared recipe joined to stable geometry and semantics. */
+export interface PreparedAsset extends AssetRecipeRecord {
   /** Versioned semantic and construction capability payload shared with the engine. */ readonly construction: AssetConstruction;
 }
 

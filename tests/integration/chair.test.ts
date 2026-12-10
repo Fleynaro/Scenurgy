@@ -1,5 +1,6 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { AssetRegistry } from "@scenurgy/asset-runtime";
+import { validatePreparedAsset } from "@scenurgy/asset-sdk";
 import type {
   AssetBounds,
   BuiltAsset,
@@ -18,6 +19,8 @@ import {
 } from "@scenurgy/contracts";
 import type { Vec3 } from "@scenurgy/contracts";
 import { interiorManifest, linkInteriorChair } from "@scenurgy/interior-pack";
+import { WorldJournal } from "@scenurgy/world";
+import type { AssetBinding, CheckedProposal, MutationGrant, Proposal } from "@scenurgy/world";
 
 /** @param value - Fixture durable ID. @returns Exact branded identity. */
 const id = (value: string) => parseDurableId(value, "");
@@ -228,4 +231,159 @@ it("keys shape variation to the stable feature and preserves exact parameters an
       control,
     ),
   ).resolves.toEqual({ kind: "Unknown", reason: "BudgetExceeded" });
+});
+
+it("publishes and recovers an exact pinned chair recipe atomically with its owner", async () => {
+  const { input, prepare, build } = await fixture();
+  const prepared = await prepare({ ...input, params: { style: "upholstered", wood: "walnut" } });
+  const { world, timeline, writerEpoch } = input.token;
+  const owner = id("fixture:halls-chair");
+  const genesis = {
+    world,
+    timeline,
+    writerEpoch,
+    catalog: input.catalog,
+    seed: input.seed,
+    revision: 0,
+    nextSequence: 1,
+  };
+  const checked = vi.fn();
+  const journal = new WorldJournal(genesis, {
+    instrumentation: {
+      start: (phase) => ({
+        finish: (...result) => {
+          checked(phase, ...result);
+        },
+      }),
+    },
+  });
+  const grant: MutationGrant = {
+    world,
+    timeline,
+    continuity: id("fixture:story"),
+    genesisTypes: ["interior:Chair"],
+    subjectGenesis: [],
+    destroyIds: [],
+    roles: ["seat"],
+    assetBindings: [
+      {
+        owner,
+        frame: input.frame,
+        provider: prepared.provider,
+        packageDigest: prepared.packageDigest,
+      },
+    ],
+  };
+  const pose = { position: [1, 0, -2], rotation: [0, 1, 0, 0] } as const;
+  const binding = {
+    schemaVersion: 1,
+    owner,
+    frame: input.frame,
+    pose,
+    recipe: prepared,
+  } satisfies AssetBinding;
+  const proposal: Proposal = {
+    // A construction can reference genesis in the same batch regardless of
+    // event ordering. No subsystem may see the new entity before its asset.
+    events: [
+      { kind: "Asset.Bind", binding },
+      { kind: "Entity.Genesis", entity: { id: owner, types: ["interior:Chair"] } },
+    ],
+    bindings: { seat: owner },
+  };
+  const intent = {
+    world,
+    timeline,
+    catalog: genesis.catalog,
+    commandId: id("fixture:chair-command"),
+    hash: await canonicalHash({ owner, pose }),
+  };
+  const noGrant = journal.begin(
+    { ...intent, commandId: id("fixture:unauthorized-chair") },
+    { ...grant, assetBindings: [] },
+  );
+  if (noGrant.kind !== "Attempt") throw new Error("Expected scoped attempt");
+  await expect(journal.prepare(noGrant.attempt, proposal, () => true)).rejects.toMatchObject({
+    code: "Unauthorized",
+  });
+  const attempt = journal.begin(intent, grant);
+  if (attempt.kind !== "Attempt") throw new Error("Expected fresh chair work");
+  const snapshot = journal.read();
+
+  const verify = vi.fn(async ({ after }: CheckedProposal) => {
+    const accepted = after.asset(owner);
+    if (accepted === undefined || after.entity(owner)?.status !== "live") return false;
+    expect(accepted.pose).toEqual(pose);
+    const reconstructed = validatePreparedAsset(accepted.recipe);
+    const level = await build(reconstructed, 0);
+    const lowest = Math.min(...level.geometry.map((mesh) => measured(mesh).min[1]));
+    // Half-turn about up preserves heights. Check the actual emitted bottom
+    // meets the fixture floor after placement at the accepted height.
+    return Math.abs(lowest + accepted.pose.position[1]) <= 1e-7;
+  });
+  // Corrupted native fields preserve the common envelope and package pin but
+  // must fail before consulting the trusted joint verifier.
+  const badRecipe = { ...prepared, tamperedNativeField: true };
+  await expect(
+    journal.prepare(
+      attempt.attempt,
+      {
+        ...proposal,
+        events: [
+          { kind: "Asset.Bind", binding: { ...binding, recipe: badRecipe } },
+          ...proposal.events.slice(1),
+        ],
+      },
+      verify,
+    ),
+  ).rejects.toMatchObject({ code: "InvalidProposal", message: "Asset recipe digest mismatch" });
+  expect(verify).not.toHaveBeenCalled();
+  const handle = await journal.prepare(attempt.attempt, proposal, verify);
+  expect(journal.read()).toBe(snapshot);
+  expect(snapshot.entity(owner)).toBeUndefined();
+  expect(snapshot.asset(owner)).toBeUndefined();
+
+  journal.commit(handle);
+  const accepted = journal.read().asset(owner);
+  expect(journal.head()).toMatchObject({ revision: 1, nextSequence: 3, commandCursor: 1 });
+  expect(accepted).toEqual(binding);
+  expect(Object.isFrozen(accepted?.recipe.construction)).toBe(true);
+  expect(journal.begin(intent, grant)).toMatchObject({
+    kind: "Duplicate",
+    outcome: { bindings: { seat: owner } },
+  });
+  expect(verify).toHaveBeenCalledOnce();
+  expect(checked).toHaveBeenCalledWith("world.asset.check", "ok", "Checked", {
+    "scenurgy.world.asset_bindings": 1,
+    "scenurgy.world.revision": 0,
+  });
+  const restored = WorldJournal.recover(
+    genesis,
+    structuredClone({
+      head: journal.head(),
+      batches: journal.batches(undefined, 10),
+      receipts: journal.commandReceipts(undefined, 10),
+    }),
+  );
+  const restoredBinding = restored.read().asset(owner);
+  if (restoredBinding === undefined) throw new Error("Historical construction was lost");
+  const restoredRecipe = validatePreparedAsset(restoredBinding.recipe);
+  expect(restoredBinding).toEqual(accepted);
+  // A new registry/provider instance rebuilds from retained native data.
+  // Recovery itself never re-runs the command or effect.
+  const cold = await fixture();
+  expect(await cold.build(restoredRecipe, 1)).toEqual(await build(prepared, 1));
+  expect(verify).toHaveBeenCalledOnce();
+  const repeat = restored.begin({ ...intent, commandId: id("fixture:replace-chair") }, grant);
+  if (repeat.kind !== "Attempt") throw new Error("Expected a new command");
+  await expect(
+    restored.prepare(
+      repeat.attempt,
+      {
+        ...proposal,
+        events: [{ kind: "Asset.Bind", binding }],
+      },
+      () => true,
+    ),
+  ).rejects.toMatchObject({ code: "InvalidProposal", message: /unbound live owner/ });
 });

@@ -6,7 +6,7 @@ import type { GeometryReport } from "./check-geometry";
 import { checkDigest, integer, invalid } from "./check-values";
 import type { AssetBounds } from "./construction";
 import type { BuiltAsset } from "./geometry";
-import type { PreparedAsset } from "./provider";
+import type { AssetRecipeRecord, PreparedAsset } from "./provider";
 
 /** Coordinator-owned envelope for validating untrusted provider proposals. */
 export interface AssetValidationOptions {
@@ -34,21 +34,33 @@ function prepared(recipe: PreparedAsset, records: number) {
  * Check durable preparation and all of its static references before using it
  * as proposed evidence. The host still verifies resource bytes and physical
  * support and retains only the actual accepted recipe.
- * @param recipe - Candidate provider recipe.
+ * @param recipe - Candidate provider recipe or a common envelope from storage.
  * @param options - Host controls and observability hooks.
+ * @returns Original recipe with checked construction and native data preserved.
  * @throws ContractFault when the construction or bounded work are invalid.
  */
 export function validatePreparedAsset(
-  recipe: PreparedAsset,
+  recipe: AssetRecipeRecord,
   options: AssetValidationOptions = {},
-): void {
+): PreparedAsset {
+  // World retains a common envelope. The narrowed view is returned only
+  // after the same structural check as a newly prepared recipe.
+  const candidate = recipe as PreparedAsset;
   inspect(
     "asset.validate.prepared",
     options,
     () => {
       const records = options.maxRecords ?? 8192;
       integer(records, "/budget/records");
-      return prepared(recipe, records);
+      try {
+        return prepared(candidate, records);
+      } catch (error) {
+        // Malformed untyped saved tables may fail on a nested property read
+        // before a field-level invariant has enough information for a path.
+        if (error instanceof TypeError)
+          invalid("/construction", "Invalid construction record shape");
+        throw error;
+      }
     },
     (result) => ({
       "scenurgy.asset.parts": result.parts.size,
@@ -56,6 +68,7 @@ export function validatePreparedAsset(
       "scenurgy.asset.ports": result.ports.size,
     }),
   );
+  return candidate;
 }
 
 /**
