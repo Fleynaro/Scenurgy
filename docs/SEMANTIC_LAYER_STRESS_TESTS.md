@@ -7,6 +7,8 @@
 
 **Resolution status:** six critical gaps addressed in the design, zero demonstrated implementation fixes. The updated contracts are normative; each corresponding acceptance oracle below must still pass in a future implementation. Historical GAP verdicts describe the original baseline and must not be read as unresolved architecture decisions for the adopted six.
 
+**Central issue status:** [PROJECT_ISSUES.md](PROJECT_ISSUES.md#semantic-generation-findings). Findings and verdicts in this document record the original review and subsequent design adoption; the central register tracks current implementation and verification status.
+
 ## Contents
 
 - [Method and assumptions](#method-and-assumptions)

@@ -7,6 +7,8 @@
 
 **Design validation:** [Adversarial stress tests](SEMANTIC_LAYER_STRESS_TESTS.md) (F03, F04, F05, F06, F10 and F11 are adopted design requirements; executable acceptance gates remain pending).
 
+**Issue status and resolution history:** [PROJECT_ISSUES.md](PROJECT_ISSUES.md). The F identifiers used below are permanent references to that register.
+
 ## Contents
 
 1. [Purpose and decisions](#1-purpose-and-decisions)

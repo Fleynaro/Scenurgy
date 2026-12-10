@@ -6,6 +6,8 @@
 > Companion documents: [Engine Implementation Plan](IMPLEMENTATION_PLAN.md), [Semantic Layer Plan](SEMANTIC_LAYER_PLAN.md), [Semantic Layer Stress Tests](SEMANTIC_LAYER_STRESS_TESTS.md).
 > Findings N01–N08 are proposals for owner review, not adopted architectural decisions.
 
+**Central issue status:** [PROJECT_ISSUES.md](PROJECT_ISSUES.md#narrative-and-director-findings). The N identifiers in this review are preserved there; future status changes and accepted fixes are recorded in the project-wide register.
+
 ## 1. Purpose and baseline
 
 Test whether the same generic director protocol can begin a story anywhere, including an already moving vehicle, an isolated space habitat, an ordinary apartment, or several simultaneous locations, and continue after unexpected player decisions without regenerating history or prebuilding the universe.

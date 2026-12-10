@@ -1,0 +1,609 @@
+# Scenurgy — Project Issues and Resolution Log
+
+> **Purpose:** Central, living register of known problems, architectural gaps, risks and fixes across every Scenurgy subsystem.  
+> **Scope:** Project-wide; not restricted to semantic generation.  
+> **Initial inventory:** 2026-12-10, repository baseline [c0e680c](https://github.com/Fleynaro/Scenurgy/commit/c0e680c1695d98315abb2b5407ab9c3345d428a6).  
+> **Status authority:** This register is the single cross-subsystem index for issue status and resolution history. Detailed design contracts remain in their respective plans; stress-test documents retain the original counterexamples and executable-test specifications.
+
+## How to maintain this log
+
+- Register each newly discovered problem here, even if its detailed investigation lives elsewhere. Keep IDs permanent; never renumber or delete resolved issues. Use the next unused project-wide P-number for new entries unless an existing review already assigns a stable unique ID. Preserve F01–F13 and N01–N08 as historical IDs.
+- Include subsystem(s), severity, status, concrete failure mode, proposed or accepted fix, links to evidence/specification, and a verification gate. When available add owner, implementation commit/PR and actual test evidence. Do not invent these fields; unassigned and unverified are valid.
+- A proposal is not an accepted decision. An accepted design is not implemented code, and implemented code is not a verified fix. Change status only on evidence and record the transition in the entry history and dated change log.
+- Keep the detailed plans normative for behavior, and this file normative for tracked issue status. Link overlapping issues rather than duplicate them; mark duplicates with a canonical ID. A new problem found in another subsystem belongs here, not in a separate status register.
+- Update the index and counts when editing entries. Reopen regressions with evidence; preserve previous resolution history. Deferred work must state its reason and revisit condition. Do not mark an item verified merely because a plan describes a test.
+- Severity reflects impact on the relevant milestone, not implementation progress. Unrated risks from the architecture plan have not been assigned a severity by the owner.
+
+### Status definitions
+
+| Status | Meaning |
+| --- | --- |
+| OPEN | Problem identified; proposed mitigation may exist, but the complete repair is not approved. |
+| DESIGN_ACCEPTED | Repair approved and incorporated in the architecture; implementation and validation still pending. |
+| IN_PROGRESS | Implementation has started; link actual work. |
+| IMPLEMENTED | Code fix exists; required verification remains outstanding. |
+| VERIFIED | Required tests/evidence demonstrate the fix at its declared scope. |
+| DEFERRED | Explicit decision to postpone; record reason and revisit trigger. |
+| REOPENED | Previously resolved or deferred issue requires renewed work; preserve history. |
+| DUPLICATE | Tracked under another canonical issue ID. |
+
+## Current inventory
+
+| Status | Count |
+| --- | ---: |
+| OPEN | 21 |
+| DESIGN_ACCEPTED | 6 |
+| IN_PROGRESS / IMPLEMENTED / VERIFIED | 0 |
+| DEFERRED / REOPENED / DUPLICATE | 0 |
+| **Total** | **27** |
+
+The initial inventory includes all 13 semantic findings, all eight narrative findings present in the current repository, one confirmed documentation discrepancy and five additional architecture risks not already covered by a finding. It is not a claim that all possible implementation bugs have been found. No runtime fix or test execution is evidenced by this initial import.
+
+| ID | Problem | Subsystems | Severity | Status |
+| --- | --- | --- | --- | --- |
+| [F01](#f01) | Semantic realization and capability truth | Semantic / Asset SDK | High | OPEN |
+| [F02](#f02) | Context lifetime and moving entities | Semantic / World | High | OPEN |
+| [F03](#f03) | Existential binding, reuse and identity | Semantic / World | Critical | DESIGN_ACCEPTED |
+| [F04](#f04) | Reversible rule derivation and defaults | Semantic / Solver | Critical | DESIGN_ACCEPTED |
+| [F05](#f05) | Coupled specialist solving | Generation / Asset SDK / Spatial | Critical | DESIGN_ACCEPTED |
+| [F06](#f06) | Deferred commitments and future feasibility | World / Generation / Streaming / Persistence | Critical | DESIGN_ACCEPTED |
+| [F07](#f07) | Recursive expansion and constraint scalability | Semantic / Solver / Spatial | High | OPEN |
+| [F08](#f08) | Reverse discovery and historical creation authority | Semantic / World / Protocol | High | OPEN |
+| [F09](#f09) | Objective weights, variation and reproducibility | Semantic / Solver / Asset SDK | Medium | OPEN |
+| [F10](#f10) | Static versus temporal requirements | Semantic / Actions / Director | Critical | DESIGN_ACCEPTED |
+| [F11](#f11) | Concurrent commit, fencing and idempotency | World / Streaming / Protocol / Persistence | Critical | DESIGN_ACCEPTED |
+| [F12](#f12) | Versioned assets and semantic part persistence | Asset SDK / Persistence | High | OPEN |
+| [F13](#f13) | Expressibility, ambiguity and proof limits | Semantic IR / Protocol | High | OPEN |
+| [N01](#n01) | Scene bootstrap and runtime readiness | Director / Generation / Simulation / Rendering | Critical | OPEN |
+| [N02](#n02) | Generation liveness under active simulation | World / Streaming / Generation | Critical | OPEN |
+| [N03](#n03) | Causal history, authorial intent and actor knowledge | World / Semantic / Director / Perception | Critical | OPEN |
+| [N04](#n04) | Control ownership and temporal races | Simulation / Director / Protocol | Critical for direct control; High for choice-only V1 | OPEN |
+| [N05](#n05) | Durable director decisions and continuation | Director server / Protocol / Persistence | Critical | OPEN |
+| [N06](#n06) | Executable spatial transitions across frames | Spatial / Simulation / Streaming | High; Critical before seamless vehicle/portal traversal | OPEN |
+| [N07](#n07) | Multi-focus residency and offscreen simulation | Streaming / Simulation / Rendering | High | OPEN |
+| [N08](#n08) | Bounded narrative negotiation | Director / Protocol / Semantic | High | OPEN |
+| [P01](#p01) | Stale repository guidance | Engineering / Documentation | High | OPEN |
+| [P02](#p02) | Procedural humans and complex motion cost | Characters / Animation | Unrated risk | OPEN |
+| [P03](#p03) | Mobile resource and thermal limits | Rendering / Performance | Unrated risk | OPEN |
+| [P04](#p04) | Untrusted extension execution | Asset SDK / Security | Unrated risk | OPEN |
+| [P05](#p05) | Telemetry overhead and sensitive data | Observability / Security / Performance | Unrated risk | OPEN |
+| [P06](#p06) | Bespoke action and animation composition | Simulation / Animation / Asset SDK | Unrated risk | OPEN |
+
+## Semantic-generation findings
+
+### F01
+
+**Semantic realization and capability truth**
+
+- **Subsystems:** Semantic / Asset SDK
+- **Severity:** High
+- **Status:** `OPEN`
+- **Implementation / verification evidence:** None recorded.
+
+**Problem:** A provider may echo a requested style or capability without realizing it in geometry or mechanics. Subjective appearance has no universal verifier.
+
+**Proposed fix / existing mitigation:** Distinguish requested, supported and achieved properties; require declared provider mappings, observable realization checks and executable capability validation. Treat subjective aesthetics as preferences or explicitly defined proxies.
+
+**Verification gate:** Reject a provider that claims an unavailable mechanic or ignores a required mapped property; verify style mapping in actual descriptors and visual fixtures.
+
+**References:** [SEMANTIC_LAYER_PLAN — 8 builders and spatial solvers](SEMANTIC_LAYER_PLAN.md#8-builders-and-spatial-solvers); [SEMANTIC_LAYER_STRESS_TESTS — case 01  abstract tavern two styles and a wealthy owner](SEMANTIC_LAYER_STRESS_TESTS.md#case-01--abstract-tavern-two-styles-and-a-wealthy-owner); [SEMANTIC_LAYER_STRESS_TESTS — case 08  goal directed generation from a capability](SEMANTIC_LAYER_STRESS_TESTS.md#case-08--goal-directed-generation-from-a-capability); [SEMANTIC_LAYER_STRESS_TESTS — case 11  weighted style diversity and semantic truth](SEMANTIC_LAYER_STRESS_TESTS.md#case-11--weighted-style-diversity-and-semantic-truth).
+
+**History:** Imported as OPEN on 2026-12-10; no complete approved fix recorded.
+
+### F02
+
+**Context lifetime and moving entities**
+
+- **Subsystems:** Semantic / World
+- **Severity:** High
+- **Status:** `OPEN`
+- **Implementation / verification evidence:** None recorded.
+
+**Problem:** Current containment can accidentally change intrinsic appearance, origin or clothing when an entity moves.
+
+**Proposed fix / existing mitigation:** Define per-property context sources and lifetimes; distinguish design/manufacture, ownership, origin and live environmental context. Commit intrinsic properties; use events for legitimate changes.
+
+**Verification gate:** Move a committed chair between differently styled rooms without changing its design; independently update live environmental state.
+
+**References:** [SEMANTIC_LAYER_PLAN — 6 context inheritance and overrides](SEMANTIC_LAYER_PLAN.md#6-context-inheritance-and-overrides); [SEMANTIC_LAYER_STRESS_TESTS — case 01  abstract tavern two styles and a wealthy owner](SEMANTIC_LAYER_STRESS_TESTS.md#case-01--abstract-tavern-two-styles-and-a-wealthy-owner).
+
+**History:** Imported as OPEN on 2026-12-10; no complete approved fix recorded.
+
+### F03
+
+**Existential binding, reuse and identity**
+
+- **Subsystems:** Semantic / World
+- **Severity:** Critical
+- **Status:** `DESIGN_ACCEPTED`
+- **Implementation / verification evidence:** None recorded.
+
+**Problem:** Independent ensure calls can duplicate entities or alias incompatible roles; collection counts may be invalidated by later generation.
+
+**Accepted fix:** Adopted: typed reference variables with canonical owner/role/slot keys; explicit reuse/new and scope policies; joint search over witnesses, capacity, identity and cardinality. Rule/effect IDs identify supports, not entity identities. Deduplicate aggregates by physical ID and recheck late membership.
+
+**Verification gate:** Finite brute-force comparison for seat assignment, shared role, shared bench, subset selection and alias rollback; no duplicate objects or invalid occupancy.
+
+**References:** [SEMANTIC_LAYER_PLAN — 33 collections identity and existential bindings f03](SEMANTIC_LAYER_PLAN.md#33-collections-identity-and-existential-bindings-f03); [SEMANTIC_LAYER_STRESS_TESTS — case 02  existential bindings distinct visitors and shared seats](SEMANTIC_LAYER_STRESS_TESTS.md#case-02--existential-bindings-distinct-visitors-and-shared-seats); [SEMANTIC_LAYER_STRESS_TESTS — case 08  goal directed generation from a capability](SEMANTIC_LAYER_STRESS_TESTS.md#case-08--goal-directed-generation-from-a-capability).
+
+**History:** Owner-approved design incorporated in [942634c](https://github.com/Fleynaro/Scenurgy/commit/942634ca0fdab440670622d44daee24349ecdb2d); imported as DESIGN_ACCEPTED on 2026-12-10. No runtime verification recorded.
+
+### F04
+
+**Reversible rule derivation and defaults**
+
+- **Subsystems:** Semantic / Solver
+- **Severity:** Critical
+- **Status:** `DESIGN_ACCEPTED`
+- **Implementation / verification evidence:** None recorded.
+
+**Problem:** Failed family choices, changed guards and overridden defaults can leave derived facts or remove independently required objects.
+
+**Accepted fix:** Adopted: immutable roots/catalog/overlays, guarded branch-specific derivations, independent support provenance and deterministic rebuild of bounded provisional state on backtrack or invalidated assumption. Reject unsupported negative/default recursion; fence obsolete jobs.
+
+**Verification gate:** Compare rebuilt state to fresh solve; failed family leaves no facts, independent support survives, warm/cold and local override tests pass.
+
+**References:** [SEMANTIC_LAYER_PLAN — 511 active support and guarded derivation f04](SEMANTIC_LAYER_PLAN.md#511-active-support-and-guarded-derivation-f04); [SEMANTIC_LAYER_PLAN — 721 reversible evaluation algorithm f04](SEMANTIC_LAYER_PLAN.md#721-reversible-evaluation-algorithm-f04); [SEMANTIC_LAYER_STRESS_TESTS — case 03  coherent families and nonlocal backtracking](SEMANTIC_LAYER_STRESS_TESTS.md#case-03--coherent-families-and-nonlocal-backtracking); [SEMANTIC_LAYER_STRESS_TESTS — case 04  local rule overrides unknown guards and rollback](SEMANTIC_LAYER_STRESS_TESTS.md#case-04--local-rule-overrides-unknown-guards-and-rollback).
+
+**History:** Owner-approved design incorporated in [942634c](https://github.com/Fleynaro/Scenurgy/commit/942634ca0fdab440670622d44daee24349ecdb2d); imported as DESIGN_ACCEPTED on 2026-12-10. No runtime verification recorded.
+
+### F05
+
+**Coupled specialist solving**
+
+- **Subsystems:** Generation / Asset SDK / Spatial
+- **Severity:** Critical
+- **Status:** `DESIGN_ACCEPTED`
+- **Implementation / verification evidence:** None recorded.
+
+**Problem:** One-way child-first construction cannot resolve cyclic geometry dependencies; heuristic failure may falsely prune feasible plans.
+
+**Accepted fix:** Adopted: GenerationCoordinator owns shared typed variables, bounded iterative coupled solving, job dependencies and final joint verification. Specialists return witnesses, proven cuts under assumptions, exact rejected assignments or unknown; only sound evidence prunes.
+
+**Verification gate:** Interior/tunnel specialists agree on one portal; rejected branch jobs fenced; budget failure never becomes proof; final geometry verified.
+
+**References:** [SEMANTIC_LAYER_PLAN — 82 coordinator and bidirectional specialist protocol f05](SEMANTIC_LAYER_PLAN.md#82-coordinator-and-bidirectional-specialist-protocol-f05); [IMPLEMENTATION_PLAN — 6 generation orchestration and solvers](IMPLEMENTATION_PLAN.md#6-generation-orchestration-and-solvers); [SEMANTIC_LAYER_STRESS_TESTS — case 05  secret cellar room envelope and coupled geometry](SEMANTIC_LAYER_STRESS_TESTS.md#case-05--secret-cellar-room-envelope-and-coupled-geometry).
+
+**History:** Owner-approved design incorporated in [942634c](https://github.com/Fleynaro/Scenurgy/commit/942634ca0fdab440670622d44daee24349ecdb2d); imported as DESIGN_ACCEPTED on 2026-12-10. No runtime verification recorded.
+
+### F06
+
+**Deferred commitments and future feasibility**
+
+- **Subsystems:** World / Generation / Streaming / Persistence
+- **Severity:** Critical
+- **Status:** `DESIGN_ACCEPTED`
+- **Implementation / verification evidence:** None recorded.
+
+**Problem:** A committed facade or region can make a promised unseen room, path or building impossible later.
+
+**Accepted fix:** Adopted: separate committed facts, reversible decisions and durable deferred obligations/reservations. Declare commitment scope and evidence level; require a sufficient feasible witness or certified extension for a promised guarantee. Report pending goals explicitly; defer mesh materialization independently.
+
+**Verification gate:** Reject impossible facade before promising interior; preserve reserved parcels, witness and scope across later generation and reload; authorized partial never claims full success.
+
+**References:** [SEMANTIC_LAYER_PLAN — 111 commitment scope and deferred obligations f06](SEMANTIC_LAYER_PLAN.md#111-commitment-scope-and-deferred-obligations-f06); [IMPLEMENTATION_PLAN — 83 incremental generation and commitments](IMPLEMENTATION_PLAN.md#83-incremental-generation-and-commitments); [SEMANTIC_LAYER_STRESS_TESTS — case 06  city river and two plot critical buildings](SEMANTIC_LAYER_STRESS_TESTS.md#case-06--city-river-and-two-plot-critical-buildings); [SEMANTIC_LAYER_STRESS_TESTS — case 07  lazy generation and promises about unseen content](SEMANTIC_LAYER_STRESS_TESTS.md#case-07--lazy-generation-and-promises-about-unseen-content).
+
+**History:** Owner-approved design incorporated in [942634c](https://github.com/Fleynaro/Scenurgy/commit/942634ca0fdab440670622d44daee24349ecdb2d); imported as DESIGN_ACCEPTED on 2026-12-10. No runtime verification recorded.
+
+### F07
+
+**Recursive expansion and constraint scalability**
+
+- **Subsystems:** Semantic / Solver / Spatial
+- **Severity:** High
+- **Status:** `OPEN`
+- **Implementation / verification evidence:** None recorded.
+
+**Problem:** Recursive creation can diverge; quantifiers, aggregates and pairwise constraints can explode.
+
+**Proposed fix / existing mitigation:** Bound scopes and creation; reuse witnesses, enforce safe recursion and completeness, use indexed matching and specialist global constraints instead of eager pair enumeration. Specify deterministic budgets and tolerances. Partial safeguards are already required by F03/F04; full scalability remains unverified.
+
+**Verification gate:** Finite reusable cycle converges; unbounded creation stops with typed result; benchmark large indexed overlap/aggregate scopes without quadratic materialization.
+
+**References:** [SEMANTIC_LAYER_PLAN — 72 worklist propagation](SEMANTIC_LAYER_PLAN.md#72-worklist-propagation); [SEMANTIC_LAYER_PLAN — 122 performance policy](SEMANTIC_LAYER_PLAN.md#122-performance-policy); [SEMANTIC_LAYER_STRESS_TESTS — case 10  circular rules and world sized quantifiers](SEMANTIC_LAYER_STRESS_TESTS.md#case-10--circular-rules-and-world-sized-quantifiers); [SEMANTIC_LAYER_STRESS_TESTS — case 06  city river and two plot critical buildings](SEMANTIC_LAYER_STRESS_TESTS.md#case-06--city-river-and-two-plot-critical-buildings); [SEMANTIC_LAYER_STRESS_TESTS — case 08  goal directed generation from a capability](SEMANTIC_LAYER_STRESS_TESTS.md#case-08--goal-directed-generation-from-a-capability).
+
+**History:** Imported as OPEN on 2026-12-10; no complete approved fix recorded.
+
+### F08
+
+**Reverse discovery and historical creation authority**
+
+- **Subsystems:** Semantic / World / Protocol
+- **Severity:** High
+- **Status:** `OPEN`
+- **Implementation / verification evidence:** None recorded.
+
+**Problem:** A failed query or inverse rule search may invent an existing person or alter committed history.
+
+**Proposed fix / existing mitigation:** Separate read-only Query, authorized Ensure and Mutate; specify creation/reuse scope, completeness and historical authority; index goal-producing rules/providers rather than reverse implications blindly. Coordinate with N03.
+
+**Verification gate:** Preserve existing tavern owner; new shop only when authorized; no duplicate unloaded NPC or automatic mutation from query.
+
+**References:** [SEMANTIC_LAYER_PLAN — 54 composition inverse planning and local rules](SEMANTIC_LAYER_PLAN.md#54-composition-inverse-planning-and-local-rules); [SEMANTIC_LAYER_STRESS_TESTS — case 09  reverse discovery identity and causal history](SEMANTIC_LAYER_STRESS_TESTS.md#case-09--reverse-discovery-identity-and-causal-history); [NARRATIVE_DIRECTOR_STRESS_TESTS — n03  causal world authorial freedom and character knowledge](NARRATIVE_DIRECTOR_STRESS_TESTS.md#n03--causal-world-authorial-freedom-and-character-knowledge).
+
+**History:** Imported as OPEN on 2026-12-10; no complete approved fix recorded.
+
+### F09
+
+**Objective weights, variation and reproducibility**
+
+- **Subsystems:** Semantic / Solver / Asset SDK
+- **Severity:** Medium
+- **Status:** `OPEN`
+- **Implementation / verification evidence:** None recorded.
+
+**Problem:** Mixing styles and counting repeated preferences without an objective policy can distort results; different seeds do not guarantee distinct designs.
+
+**Proposed fix / existing mitigation:** Define priority tiers, objective/normalization and diversity metrics, design signatures and pinned per-role seed policy. Document nonuniform sampling and validate hard uniqueness.
+
+**Verification gate:** Numeric objective matches reference; hard constraints preserved; exact design copy except permitted fields; deterministic fixture across worker order.
+
+**References:** [SEMANTIC_LAYER_PLAN — 73 search and sampling](SEMANTIC_LAYER_PLAN.md#73-search-and-sampling); [SEMANTIC_LAYER_STRESS_TESTS — case 11  weighted style diversity and semantic truth](SEMANTIC_LAYER_STRESS_TESTS.md#case-11--weighted-style-diversity-and-semantic-truth).
+
+**History:** Imported as OPEN on 2026-12-10; no complete approved fix recorded.
+
+### F10
+
+**Static versus temporal requirements**
+
+- **Subsystems:** Semantic / Actions / Director
+- **Severity:** Critical
+- **Status:** `DESIGN_ACCEPTED`
+- **Implementation / verification evidence:** None recorded.
+
+**Problem:** Static solving cannot guarantee future actions and must not assign actual weather or rewrite existing state.
+
+**Accepted fix:** Adopted: variable ownership/lifetime and time scope; static generation chooses authorized initial state only. Director observes events and issues action graphs with running/start/success/condition barriers, resource reservations, cancellation and failure reporting. No autonomous generation-rule mutations.
+
+**Verification gate:** Unknown weather stays contingent; existing fire requires actual action; moving-car conversation starts after movement, exit after stop; replay does not rerun effects.
+
+**References:** [SEMANTIC_LAYER_PLAN — 311 variable ownership and lifetime f10](SEMANTIC_LAYER_PLAN.md#311-variable-ownership-and-lifetime-f10); [SEMANTIC_LAYER_PLAN — 112 static generation versus temporal execution f10](SEMANTIC_LAYER_PLAN.md#112-static-generation-versus-temporal-execution-f10); [IMPLEMENTATION_PLAN — 9 commands actions events and simulation](IMPLEMENTATION_PLAN.md#9-commands-actions-events-and-simulation); [SEMANTIC_LAYER_STRESS_TESTS — case 12  conditional weather and runtime state transitions](SEMANTIC_LAYER_STRESS_TESTS.md#case-12--conditional-weather-and-runtime-state-transitions); [SEMANTIC_LAYER_STRESS_TESTS — case 13  a moving car temporal choreography and camera](SEMANTIC_LAYER_STRESS_TESTS.md#case-13--a-moving-car-temporal-choreography-and-camera).
+
+**History:** Owner-approved design incorporated in [942634c](https://github.com/Fleynaro/Scenurgy/commit/942634ca0fdab440670622d44daee24349ecdb2d); imported as DESIGN_ACCEPTED on 2026-12-10. No runtime verification recorded.
+
+### F11
+
+**Concurrent commit, fencing and idempotency**
+
+- **Subsystems:** World / Streaming / Protocol / Persistence
+- **Severity:** Critical
+- **Status:** `DESIGN_ACCEPTED`
+- **Implementation / verification evidence:** None recorded.
+
+**Problem:** Disjoint writes can conflict through predicate reads; stale workers, tabs or crash retries can duplicate facts.
+
+**Accepted fix:** Adopted: V1 parallel preparation and serialized commit with exact whole-World revision, timeline/writer/job tokens and pinned dependencies. Persist command hash/outcome and facts/reservations atomically; retry stale sessions from fresh snapshot. Fine-grained merge deferred; N02 tracks progress separately.
+
+**Verification gate:** Concurrent count and parcel queries, stale worker/tab, crash after commit before reply, repeated command; no duplicates or unauthorized mutation.
+
+**References:** [SEMANTIC_LAYER_PLAN — 113 serial commit fencing and retry f11](SEMANTIC_LAYER_PLAN.md#113-serial-commit-fencing-and-retry-f11); [IMPLEMENTATION_PLAN — 12 persistence and save games](IMPLEMENTATION_PLAN.md#12-persistence-and-save-games); [SEMANTIC_LAYER_STRESS_TESTS — case 14  concurrent generation and stale predicate reads](SEMANTIC_LAYER_STRESS_TESTS.md#case-14--concurrent-generation-and-stale-predicate-reads).
+
+**History:** Owner-approved design incorporated in [942634c](https://github.com/Fleynaro/Scenurgy/commit/942634ca0fdab440670622d44daee24349ecdb2d); imported as DESIGN_ACCEPTED on 2026-12-10. No runtime verification recorded.
+
+### F12
+
+**Versioned assets and semantic part persistence**
+
+- **Subsystems:** Asset SDK / Persistence
+- **Severity:** High
+- **Status:** `OPEN`
+- **Implementation / verification evidence:** None recorded.
+
+**Problem:** Stable entity IDs and seeds alone cannot preserve geometry, attachment frames or semantic parts after provider changes.
+
+**Proposed fix / existing mitigation:** Persist actual bindings, part/contact contracts, recipe/version/hash and required artifacts; retain historical dependencies or validate explicit migrations; version deferred obligations. Existing plan includes pinning, but full migration/retention guarantees remain open.
+
+**Verification gate:** Restore seated character and supported cup across upgrade; missing old pack produces explicit error; validated migration preserves part/attachment semantics.
+
+**References:** [IMPLEMENTATION_PLAN — 12 persistence and save games](IMPLEMENTATION_PLAN.md#12-persistence-and-save-games); [IMPLEMENTATION_PLAN — 101 semantic parts are anchors](IMPLEMENTATION_PLAN.md#101-semantic-parts-are-anchors); [SEMANTIC_LAYER_STRESS_TESTS — case 15  persistence pack upgrades and stable semantic parts](SEMANTIC_LAYER_STRESS_TESTS.md#case-15--persistence-pack-upgrades-and-stable-semantic-parts).
+
+**History:** Imported as OPEN on 2026-12-10; no complete approved fix recorded.
+
+### F13
+
+**Expressibility, ambiguity and proof limits**
+
+- **Subsystems:** Semantic IR / Protocol
+- **Severity:** High
+- **Status:** `OPEN`
+- **Implementation / verification evidence:** None recorded.
+
+**Problem:** Arbitrary human requirements may be unsupported, ambiguous, unbounded or mathematically undecidable; random search failure is not a proof.
+
+**Proposed fix / existing mitigation:** Specify typed operation meanings, units, frames/time, ownership and supported propagation/validation. Discover vocabulary, diagnose ambiguity or unsupported inputs, bound search and distinguish proofs from unknown. Preserve extensibility without promising arbitrary program solving.
+
+**Verification gate:** Unknown hard operator rejected with path; finite contradiction proven only under assumptions; timeout distinct from impossibility; no vacuous future-universe guarantee.
+
+**References:** [SEMANTIC_LAYER_PLAN — 32 expressions and constraints](SEMANTIC_LAYER_PLAN.md#32-expressions-and-constraints); [SEMANTIC_LAYER_PLAN — 74 result semantics](SEMANTIC_LAYER_PLAN.md#74-result-semantics); [SEMANTIC_LAYER_STRESS_TESTS — case 16  unknown concepts ambiguity and mathematical limits](SEMANTIC_LAYER_STRESS_TESTS.md#case-16--unknown-concepts-ambiguity-and-mathematical-limits).
+
+**History:** Imported as OPEN on 2026-12-10; no complete approved fix recorded.
+
+
+## Narrative and director findings
+
+### N01
+
+**Scene bootstrap and runtime readiness**
+
+- **Subsystems:** Director / Generation / Simulation / Rendering
+- **Severity:** Critical
+- **Status:** `OPEN`
+- **Implementation / verification evidence:** None recorded.
+
+**Problem:** A static committed scene can be unplayable because assets, physics, setup actions or camera are not ready.
+
+**Proposed fix / existing mitigation:** Generic scene preparation/activation lifecycle with explicit readiness scope, preroll, actual entry barriers, stable retries and non-destructive post-commit failure handling; do not hold transactions during setup.
+
+**Verification gate:** NS02/NS03/NS04: inject failures at each phase; no visible unready opening or duplicate objects/actions.
+
+**References:** [NARRATIVE_DIRECTOR_STRESS_TESTS — n01  bootstrap is a runtime contract not merely a generation request](NARRATIVE_DIRECTOR_STRESS_TESTS.md#n01--bootstrap-is-a-runtime-contract-not-merely-a-generation-request); [IMPLEMENTATION_PLAN — 9 commands actions events and simulation](IMPLEMENTATION_PLAN.md#9-commands-actions-events-and-simulation).
+
+**History:** Imported as OPEN on 2026-12-10; no complete approved fix recorded.
+
+### N02
+
+**Generation liveness under active simulation**
+
+- **Subsystems:** World / Streaming / Generation
+- **Severity:** Critical
+- **Status:** `OPEN`
+- **Implementation / verification evidence:** None recorded.
+
+**Problem:** Exact global revision checking (F11) can reject every generation attempt when authoritative commits arrive faster than solving.
+
+**Proposed fix / existing mitigation:** Keep F11; validate bounded authorized planning windows, prioritize imminent route readiness, separate truly transient updates, reuse checked artifacts, enforce safe traversal frontier and bounded retries. Later investigate sound finer-grained validation.
+
+**Verification gate:** 300 ms solve vs 50 ms commit fixture either makes bounded progress or returns declared safe failure; no infinite retry or crossing unloaded frontier.
+
+**References:** [NARRATIVE_DIRECTOR_STRESS_TESTS — n02  safety does not imply liveness](NARRATIVE_DIRECTOR_STRESS_TESTS.md#n02--safety-does-not-imply-liveness); [SEMANTIC_LAYER_PLAN — 113 serial commit fencing and retry f11](SEMANTIC_LAYER_PLAN.md#113-serial-commit-fencing-and-retry-f11).
+
+**History:** Imported as OPEN on 2026-12-10; no complete approved fix recorded.
+
+### N03
+
+**Causal history, authorial intent and actor knowledge**
+
+- **Subsystems:** World / Semantic / Director / Perception
+- **Severity:** Critical
+- **Status:** `OPEN`
+- **Implementation / verification evidence:** None recorded.
+
+**Problem:** Unknown details do not justify contradicting prior evidence; director plans, actual facts and character beliefs can be conflated.
+
+**Proposed fix / existing mitigation:** Time-scoped facts/completeness and genesis provenance; distinguish plans, truth, attributed beliefs and disclosure. Authorized abstract offscreen actions with checked preconditions/effects, not invented simulated history. Reuse existing graph.
+
+**Verification gate:** NS01/NS07/NS08/NS09: identical geometry with different prior searches gives different allowed refinements/knowledge; planned death not actual death.
+
+**References:** [NARRATIVE_DIRECTOR_STRESS_TESTS — n03  causal world authorial freedom and character knowledge](NARRATIVE_DIRECTOR_STRESS_TESTS.md#n03--causal-world-authorial-freedom-and-character-knowledge); [IMPLEMENTATION_PLAN — 103 perception](IMPLEMENTATION_PLAN.md#103-perception).
+
+**History:** Imported as OPEN on 2026-12-10; no complete approved fix recorded.
+
+### N04
+
+**Control ownership and temporal races**
+
+- **Subsystems:** Simulation / Director / Protocol
+- **Severity:** Critical for direct control; High for choice-only V1
+- **Status:** `OPEN`
+- **Implementation / verification evidence:** None recorded.
+
+**Problem:** Action reservations do not fully specify control handoff, stale callbacks, ordering and disconnect behavior.
+
+**Proposed fix / existing mitigation:** Scoped control channels and lease epochs; safe handoff with cancellation/cleanup and effect-time authority checks; explicit World clock tie ordering and disconnect policy. V1 can begin with choice context epochs.
+
+**Verification gate:** NS08/NS09/NS15: exhaustive small race interleavings; no stale controller, duplicate choice or post-revocation effect.
+
+**References:** [NARRATIVE_DIRECTOR_STRESS_TESTS — n04  authority and time are explicit resources](NARRATIVE_DIRECTOR_STRESS_TESTS.md#n04--authority-and-time-are-explicit-resources); [IMPLEMENTATION_PLAN — 92 director controlled policy](IMPLEMENTATION_PLAN.md#92-director-controlled-policy).
+
+**History:** Imported as OPEN on 2026-12-10; no complete approved fix recorded.
+
+### N05
+
+**Durable director decisions and continuation**
+
+- **Subsystems:** Director server / Protocol / Persistence
+- **Severity:** Critical
+- **Status:** `OPEN`
+- **Implementation / verification evidence:** None recorded.
+
+**Problem:** Client command deduplication cannot prevent a crashed LLM director from deciding twice or skipping an input event.
+
+**Proposed fix / existing mitigation:** Persist director decision and outbox before sending; stable command IDs/hashes, input cursor and guards; reconcile outcomes on recovery. Match director and client checkpoints at safe save; fence old timeline outbox.
+
+**Verification gate:** NS12/NS13: fault injection at decision/send/commit/response/cursor boundaries; recover one intended effect and coherent checkpoint.
+
+**References:** [NARRATIVE_DIRECTOR_STRESS_TESTS — n05  durable director continuation](NARRATIVE_DIRECTOR_STRESS_TESTS.md#n05--durable-director-continuation); [IMPLEMENTATION_PLAN — 12 persistence and save games](IMPLEMENTATION_PLAN.md#12-persistence-and-save-games).
+
+**History:** Imported as OPEN on 2026-12-10; no complete approved fix recorded.
+
+### N06
+
+**Executable spatial transitions across frames**
+
+- **Subsystems:** Spatial / Simulation / Streaming
+- **Severity:** High; Critical before seamless vehicle/portal traversal
+- **Status:** `OPEN`
+- **Implementation / verification evidence:** None recorded.
+
+**Problem:** A connectedPath or frame hierarchy alone does not guarantee that a moving actor can traverse a transition.
+
+**Proposed fix / existing mitigation:** Typed route/transition contracts over existing graph edges and semantic parts: endpoint frames, traversal mode, readiness, time, motion, clearances, pose/velocity/contact and atomic crossing mechanic; revalidate dynamic state.
+
+**Verification gate:** NS03/NS04/NS05/NS06: moving/rotating frame oracle, unavailable endpoint and interruption, no lost/duplicated actor.
+
+**References:** [NARRATIVE_DIRECTOR_STRESS_TESTS — n06  spatial topology must support executable transitions](NARRATIVE_DIRECTOR_STRESS_TESTS.md#n06--spatial-topology-must-support-executable-transitions); [IMPLEMENTATION_PLAN — 4 world model and spatial identity](IMPLEMENTATION_PLAN.md#4-world-model-and-spatial-identity).
+
+**History:** Imported as OPEN on 2026-12-10; no complete approved fix recorded.
+
+### N07
+
+**Multi-focus residency and offscreen simulation**
+
+- **Subsystems:** Streaming / Simulation / Rendering
+- **Severity:** High
+- **Status:** `OPEN`
+- **Implementation / verification evidence:** None recorded.
+
+**Problem:** Multiple cameras, actors and active transitions may conflict with memory limits or lose causal events when unloaded.
+
+**Proposed fix / existing mitigation:** Multi-source residency demands, shared leases/reference counts, explicit offscreen activity/simulation policy, budgeted priority and authorized degradation/failure.
+
+**Verification gate:** NS10/NS11: camera cuts, separated actors, route frontier and cancellation without lost events or resource growth.
+
+**References:** [NARRATIVE_DIRECTOR_STRESS_TESTS — n07  multi focus residency and simulation policy](NARRATIVE_DIRECTOR_STRESS_TESTS.md#n07--multi-focus-residency-and-simulation-policy); [IMPLEMENTATION_PLAN — 13 rendering concurrency and performance](IMPLEMENTATION_PLAN.md#13-rendering-concurrency-and-performance).
+
+**History:** Imported as OPEN on 2026-12-10; no complete approved fix recorded.
+
+### N08
+
+**Bounded narrative negotiation**
+
+- **Subsystems:** Director / Protocol / Semantic
+- **Severity:** High
+- **Status:** `OPEN`
+- **Implementation / verification evidence:** None recorded.
+
+**Problem:** The director may repeatedly propose impossible scenes or confuse dramatic intent with hard implementation requirements.
+
+**Proposed fix / existing mitigation:** Discover supported vocabulary/actions and evidence; bounded propose/solve/classify/repair loop with repeated failure detection, authorized revised requests and explicit blocked beats.
+
+**Verification gate:** NS14: unknown operator, no provider, proof, timeout, stale revision and readiness failure classified separately; finite retries.
+
+**References:** [NARRATIVE_DIRECTOR_STRESS_TESTS — n08  bounded narrative negotiation](NARRATIVE_DIRECTOR_STRESS_TESTS.md#n08--bounded-narrative-negotiation); [IMPLEMENTATION_PLAN — 11 director protocol and player interaction](IMPLEMENTATION_PLAN.md#11-director-protocol-and-player-interaction).
+
+**History:** Imported as OPEN on 2026-12-10; no complete approved fix recorded.
+
+
+## Additional project-wide issues and risks
+
+### P01
+
+**Stale repository guidance**
+
+- **Subsystems:** Engineering / Documentation
+- **Severity:** High
+- **Status:** `OPEN`
+- **Implementation / verification evidence:** None recorded.
+
+**Problem:** AGENTS.md still instructs agents to keep semantic RDF facts, contrary to the native graph architecture. Identified in narrative review; confirmed at registry initialization.
+
+**Proposed fix / existing mitigation:** Proposed: update the obsolete instruction to native typed entity/relationship facts, retain JSON/TypeScript parity and constraint separation; link the current plans. No change to AGENTS.md in registry initialization.
+
+**Verification gate:** Review AGENTS.md against the approved architecture and verify no conflicting instruction remains.
+
+**References:** [AGENTS](../AGENTS.md); [NARRATIVE_DIRECTOR_STRESS_TESTS — 1 purpose and baseline](NARRATIVE_DIRECTOR_STRESS_TESTS.md#1-purpose-and-baseline); [IMPLEMENTATION_PLAN — 5 semantic layer rules and constraint resolution](IMPLEMENTATION_PLAN.md#5-semantic-layer-rules-and-constraint-resolution).
+
+**History:** Imported as OPEN on 2026-12-10; no complete approved fix recorded.
+
+### P02
+
+**Procedural humans and complex motion cost**
+
+- **Subsystems:** Characters / Animation
+- **Severity:** Unrated risk
+- **Status:** `OPEN`
+- **Implementation / verification evidence:** None recorded.
+
+**Problem:** Realistic procedural anatomy and complex motion may be too expensive or insufficiently convincing on target devices.
+
+**Proposed fix / existing mitigation:** Existing mitigation: standard rig and GLB assets first; isolate procedural character and motion research. No verified fix.
+
+**Verification gate:** Measure representative rigs/motions, visual quality and frame/memory budgets on named targets.
+
+**References:** [IMPLEMENTATION_PLAN — 104 characters animation and cameras](IMPLEMENTATION_PLAN.md#104-characters-animation-and-cameras); [IMPLEMENTATION_PLAN — 20 risks open decisions and deferred work](IMPLEMENTATION_PLAN.md#20-risks-open-decisions-and-deferred-work).
+
+**History:** Imported as OPEN on 2026-12-10; no complete approved fix recorded.
+
+### P03
+
+**Mobile resource and thermal limits**
+
+- **Subsystems:** Rendering / Performance
+- **Severity:** Unrated risk
+- **Status:** `OPEN`
+- **Implementation / verification evidence:** None recorded.
+
+**Problem:** CPU/GPU memory, frame time and thermal constraints may make a requested scene impractical.
+
+**Proposed fix / existing mitigation:** Existing mitigation: bounded residency/workers, adaptive quality, LOD, resource disposal, device benchmarks; coordinate with N07. No verified fix.
+
+**Verification gate:** Measure sustained frame time, memory, resource cleanup and thermal behavior on target devices.
+
+**References:** [IMPLEMENTATION_PLAN — 13 rendering concurrency and performance](IMPLEMENTATION_PLAN.md#13-rendering-concurrency-and-performance); [IMPLEMENTATION_PLAN — 20 risks open decisions and deferred work](IMPLEMENTATION_PLAN.md#20-risks-open-decisions-and-deferred-work).
+
+**History:** Imported as OPEN on 2026-12-10; no complete approved fix recorded.
+
+### P04
+
+**Untrusted extension execution**
+
+- **Subsystems:** Asset SDK / Security
+- **Severity:** Unrated risk
+- **Status:** `OPEN`
+- **Implementation / verification evidence:** None recorded.
+
+**Problem:** Remote executable asset/mechanic packs can compromise client state, credentials or availability; worker isolation is insufficient.
+
+**Proposed fix / existing mitigation:** Existing mitigation: trusted curated packs initially, validated contracts and resource limits; design separate-origin restricted execution, permissions and watchdogs before unrestricted community packs. No verified sandbox.
+
+**Verification gate:** Threat model and hostile-pack tests; no unauthorized network/storage/World access or unbounded resource consumption.
+
+**References:** [IMPLEMENTATION_PLAN — 75 trust boundary](IMPLEMENTATION_PLAN.md#75-trust-boundary); [IMPLEMENTATION_PLAN — 20 risks open decisions and deferred work](IMPLEMENTATION_PLAN.md#20-risks-open-decisions-and-deferred-work).
+
+**History:** Imported as OPEN on 2026-12-10; no complete approved fix recorded.
+
+### P05
+
+**Telemetry overhead and sensitive data**
+
+- **Subsystems:** Observability / Security / Performance
+- **Severity:** Unrated risk
+- **Status:** `OPEN`
+- **Implementation / verification evidence:** None recorded.
+
+**Problem:** Detailed traces/logs may affect performance or expose player data.
+
+**Proposed fix / existing mitigation:** Existing mitigation: bounded metric labels, filtering, sampling, batching, redaction and exporter failure isolation; measure impact. No verified fix.
+
+**Verification gate:** Benchmark telemetry enabled/disabled; inject exporter failure; inspect logs for sensitive data and unbounded labels.
+
+**References:** [IMPLEMENTATION_PLAN — 17 observability](IMPLEMENTATION_PLAN.md#17-observability); [IMPLEMENTATION_PLAN — 20 risks open decisions and deferred work](IMPLEMENTATION_PLAN.md#20-risks-open-decisions-and-deferred-work).
+
+**History:** Imported as OPEN on 2026-12-10; no complete approved fix recorded.
+
+### P06
+
+**Bespoke action and animation composition**
+
+- **Subsystems:** Simulation / Animation / Asset SDK
+- **Severity:** Unrated risk
+- **Status:** `OPEN`
+- **Implementation / verification evidence:** None recorded.
+
+**Problem:** Content may require scene-specific action code instead of composable reusable mechanics.
+
+**Proposed fix / existing mitigation:** Existing mitigation: general scheduler, semantic contact frames, shared mechanics, interrupted-action tests and extension SDK. Related F10, N04, N06.
+
+**Verification gate:** Demonstrate multiple unrelated scenes using the same action primitives and pack contracts without genre-specific core branches.
+
+**References:** [IMPLEMENTATION_PLAN — 9 commands actions events and simulation](IMPLEMENTATION_PLAN.md#9-commands-actions-events-and-simulation); [IMPLEMENTATION_PLAN — 10 interactions perception and cinematic presentation](IMPLEMENTATION_PLAN.md#10-interactions-perception-and-cinematic-presentation); [IMPLEMENTATION_PLAN — 20 risks open decisions and deferred work](IMPLEMENTATION_PLAN.md#20-risks-open-decisions-and-deferred-work).
+
+**History:** Imported as OPEN on 2026-12-10; no complete approved fix recorded.
+
+## Cross-cutting risk coverage
+
+The main plan's risk table is covered without duplicating issues: solver complexity → [F07](#f07), [F13](#f13); overrides → [F04](#f04); future feasibility → [F06](#f06); coupled builders → [F05](#f05); concurrency/continuity → [F11](#f11), [N02](#n02), [N06](#n06); save compatibility → [F12](#f12), [N05](#n05); bespoke actions → [P06](#p06); procedural humans → [P02](#p02); device budgets → [P03](#p03), [N07](#n07); remote code → [P04](#p04); telemetry → [P05](#p05); infeasible/duplicate LLM commands → [F13](#f13), [F11](#f11), [N08](#n08). Open library/API choices in the main plan are design tasks, not automatically defects; register a new issue if investigation exposes a concrete failure or risk.
+
+## Change log
+
+| Date | Change | Evidence |
+| --- | --- | --- |
+| 2026-12-10 | Initial centralized inventory; preserve 13 F findings and 8 N findings, import P01–P06. Six previously approved design repairs retained as DESIGN_ACCEPTED; remaining 21 items OPEN. | [Original semantic review](SEMANTIC_LAYER_STRESS_TESTS.md#findings-and-proposed-decisions), [narrative review](NARRATIVE_DIRECTOR_STRESS_TESTS.md#5-new-findings-and-recommended-repairs), [main plan risks](IMPLEMENTATION_PLAN.md#20-risks-open-decisions-and-deferred-work), [accepted repair commit](https://github.com/Fleynaro/Scenurgy/commit/942634ca0fdab440670622d44daee24349ecdb2d) |
+
+## Related documents
+
+- [Engine implementation plan](IMPLEMENTATION_PLAN.md) — normative architecture, milestones and cross-system contracts.
+- [Semantic layer plan](SEMANTIC_LAYER_PLAN.md) — detailed semantic and generation design.
+- [Semantic stress tests](SEMANTIC_LAYER_STRESS_TESTS.md) — original F findings, counterexamples and regression specifications.
+- [Narrative director stress tests](NARRATIVE_DIRECTOR_STRESS_TESTS.md) — original N findings, narrative scenarios and proposed repairs.
+- [Repository engineering instructions](../AGENTS.md) — contributor requirements.

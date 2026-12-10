@@ -5,6 +5,8 @@
 > **Technology:** TypeScript, Babylon.js, browser-first thick client  
 > **Scope:** Single-player, director-driven interactive cinematics first; general gameplay later.
 
+**Project-wide issue tracking:** [PROJECT_ISSUES.md](PROJECT_ISSUES.md) is the central register for all known problems, statuses, accepted/proposed fixes and verification evidence. Maintain it whenever a new problem is found or a resolution changes; detailed architecture and test specifications remain in their respective documents.
+
 ## 0. Fundamental architectural requirement — universality, flexibility and simplicity
 
 **Scenurgy MUST strive for the simplest sufficiently universal, flexible and extensible architecture capable of directing films of arbitrary narrative and cinematic complexity.** This is a governing design requirement for the entire engine, particularly the semantic layer, and must guide every subsequent architectural decision and implementation phase.
@@ -146,6 +148,8 @@ Scenurgy/
     IMPLEMENTATION_PLAN.md
     SEMANTIC_LAYER_PLAN.md
     SEMANTIC_LAYER_STRESS_TESTS.md
+    NARRATIVE_DIRECTOR_STRESS_TESTS.md
+    PROJECT_ISSUES.md
     adr/
   packages/
     contracts/           # IDs, schemas, wire and domain types
@@ -668,6 +672,8 @@ Acceptance evidence: scripted reproducible request sequence, unit/integration/br
 
 ## 20. Risks, open decisions and deferred work
 
+See the [central project issue register](PROJECT_ISSUES.md) for current status, resolutions, cross-subsystem references and verification gates. The following table summarizes architectural risks and does not maintain independent issue statuses.
+
 | Risk | Mitigation / required spike |
 | --- | --- |
 | Semantic model becomes a universal solver with uncontrolled complexity | Small typed AST; indexed rule worklist; bounded expansion and search; provenance; native graph and cooperating parameter/geometric solvers. |
@@ -695,7 +701,7 @@ Acceptance evidence: scripted reproducible request sequence, unit/integration/br
 - RPC wire schema, transport, authentication, resume strategy and director command/action DSL.
 - Trusted package distribution and eventual security model for untrusted extensions.
 
-The six critical decisions in section 2 are no longer open architectural choices. The other stress-test findings remain review items; consult [the findings register](SEMANTIC_LAYER_STRESS_TESTS.md#findings-and-proposed-decisions) before extending the relevant APIs. Implementation, benchmark and runtime validation remain outstanding.
+The six critical decisions in section 2 are no longer open architectural choices. The other stress-test findings remain review items; consult [the central issue register](PROJECT_ISSUES.md) before extending the relevant APIs. Implementation, benchmark and runtime validation remain outstanding.
 
 Use small ADRs to record alternatives, experiments, chosen policy and consequences. The owner-approved constraints in section 2 take precedence over a proposed implementation detail elsewhere. Keep this plan updated as decisions and vertical slices become real; it is not evidence that any implementation exists.
 
