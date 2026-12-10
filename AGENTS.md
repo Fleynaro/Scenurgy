@@ -6,6 +6,7 @@ These instructions apply to the entire repository, including maintained asset pa
 
 - [IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md): governing architecture, owner-approved invariants and milestones.
 - [SEMANTIC_LAYER_PLAN.md](docs/SEMANTIC_LAYER_PLAN.md): normative semantic and generation contracts.
+- [SPATIAL_LAYOUT_PLAN.md](docs/SPATIAL_LAYOUT_PLAN.md): basic declarative spatial requirements, frame-aware shape/field/graph contracts, chunk boundaries and spatial regression gates.
 - [PROJECT_ISSUES.md](docs/PROJECT_ISSUES.md): central issue register, current statuses, fixes and verification evidence. Consult before changing an affected subsystem; update whenever discovering a problem or changing its resolution status.
 - [SEMANTIC_LAYER_STRESS_TESTS.md](docs/SEMANTIC_LAYER_STRESS_TESTS.md) and [NARRATIVE_DIRECTOR_STRESS_TESTS.md](docs/NARRATIVE_DIRECTOR_STRESS_TESTS.md): counterexamples and regression specifications. Proposed repairs that are not approved in the normative plans must not be treated as adopted decisions.
 
@@ -22,6 +23,7 @@ These instructions apply to the entire repository, including maintained asset pa
 - Distinguish committed facts, provisional choices, durable deferred obligations/reservations and independent asset residency. Future promises need sufficient feasibility evidence at their declared scope; pending goals are not satisfied facts. Defer materialization independently of solving (F06).
 - Static generation may assign only authorized provisional decisions and initial state. Existing facts and runtime observations are read-only to generation; future state changes require director-authorized actions with actual lifecycle/condition barriers and events (F10).
 - Concrete builders and content belong to independently deliverable asset packs. Core may depend on SDK contracts, not concrete providers. Packs may extend semantics and mechanics only through public, versioned interfaces.
+- Use the shared spatial value types and semantic predicates for exterior and interior layouts; no separate sketch rule engine or fixed spatial hierarchy. Keep planning scopes independent of streaming chunks, assign canonical shared boundaries and stable feature owners, and validate SL01–SL10 as applicable. Use specialized providers and local grids/voxels where helpful.
 - Workers return proposals and evidence; they do not directly mutate World. Bound concurrency, preserve chunk continuity, reject stale results, and use deterministic seeds and stable IDs. Respect committed generation decisions and versioned asset dependencies.
 - V1 uses parallel preparation and serialized authoritative commitment with exact whole-World revision validation, timeline/writer/session/job fencing and atomic durable command identity/outcome records (F11). Reject stale or canceled proposals and retry from fresh inputs within budget. Do not implement fine-grained concurrent merges as a silent replacement for this contract.
 
