@@ -5,3 +5,5 @@ export { WorldJournal } from "./journal";
 export type { CommandIntent, MutationGrant, Attempt, Proposal, CheckedProposal, ProposalVerifier, Prepared, BeginResult } from "./journal";
 export { WorldQuery } from "./query";
 export type { ReadGrant, QueryDraft, QueryResult } from "./query";
+export { WorldProtocol } from "./protocol";
+export type { ProtocolAuthority, ProtocolResult, GenerationTicket } from "./protocol";

@@ -1,0 +1,69 @@
+import { canonicalJson,decodeStrictJson,GenerationGateway } from "@scenurgy/contracts";
+import type { Admission,AdmissionInstrumentation,Catalog,GenerationAuthority,GenerationIR } from "@scenurgy/contracts";
+import type { CommandIntent,WorldJournal } from "./journal";
+import { WorldFault } from "./model";
+import type { WorldHead } from "./model";
+import { WorldQuery } from "./query";
+import type { QueryResult,ReadGrant } from "./query";
+import { freezeWorldData } from "./proposal";
+
+/** Explicit host authority; a read-only caller cannot turn a query into genesis. */
+export interface ProtocolAuthority {
+  readonly generation:GenerationAuthority;
+  readonly read:ReadGrant;
+  readonly canGenerate:boolean;
+}
+
+/** Admission is not a generated-world receipt. T04/T05 will consume this immutable ticket. */
+export interface GenerationTicket {
+  readonly kind:"GenerationPending";
+  readonly head:WorldHead;
+  readonly ir:GenerationIR;
+  readonly intent:CommandIntent;
+}
+
+export type ProtocolResult = Extract<Admission,{kind:"Discovery"}> | QueryResult | GenerationTicket;
+
+/**
+ * Common director/GUI entry for metadata, read-only queries and generation
+ * admission. It deliberately does not execute an unimplemented solver or
+ * claim static geometry evidence. Publication remains in WorldJournal.
+ */
+export class WorldProtocol {
+  private readonly authority:ProtocolAuthority;
+  private readonly gateway:GenerationGateway;
+  private readonly queries:WorldQuery;
+
+  /** @param journal - Host-owned World. @param catalog - Pinned metadata. @param authority - Trusted read/generation envelope. @param instrumentation - Optional admission tracing. */
+  public constructor(private readonly journal:WorldJournal,private readonly catalog:Catalog,
+    authority:ProtocolAuthority,instrumentation?:AdmissionInstrumentation) {
+    this.authority=freezeWorldData(structuredClone(authority));
+    this.gateway=new GenerationGateway(catalog,this.authority.generation,instrumentation);
+    this.queries=new WorldQuery(journal,catalog,this.authority.read);
+  }
+
+  /**
+   * Route a bounded plain-data request through the appropriate strict validator.
+   * Generation tickets contain the normalized hash and a consistent current head;
+   * a consumer must still call begin/prepare/commit with host-issued grants.
+   * @param input - JSON text or TS/form draft. @returns Discovery, read facts, or pending generation ticket.
+   */
+  public async handle(input:unknown):Promise<ProtocolResult> {
+    const raw=typeof input==="string"?decodeStrictJson(input):decodeStrictJson(canonicalJson(input));
+    if(typeof raw!=="object"||raw===null||!("op" in raw))throw new WorldFault("InvalidProposal","Missing public operation");
+    if(raw.op==="World.Query")return this.queries.query(raw);
+    if(raw.op==="World.Generate"&&!this.authority.canGenerate)throw new WorldFault("Unauthorized","Generation outside authority");
+    const result=await this.gateway.admit(raw);
+    if(result.kind==="Discovery")return result;
+    const ir=result.ir;
+    const head=this.journal.head();
+    if(ir.world!==head.world||ir.timeline!==head.timeline||ir.catalog!==head.catalog||this.catalog.lock!==head.catalog||ir.effectiveSeed!==head.seed)
+      throw new WorldFault("Unauthorized","Generation ticket does not match World head");
+    // Existing outcomes must be checked before an old explicit precondition.
+    // No new attempt or commit is made in this public admission-only slice.
+    const previous=this.journal.outcome(ir.commandId);
+    if(previous!==undefined&&previous.hash!==result.hash)throw new WorldFault("CommandConflict","Command ID reused with different hash");
+    if(previous===undefined&&ir.expectedRevision!==head.revision)throw new WorldFault("StaleRevision","Explicit revision mismatch");
+    return freezeWorldData({kind:"GenerationPending",head,ir,intent:{world:ir.world,timeline:ir.timeline,catalog:ir.catalog,commandId:ir.commandId,hash:result.hash,expectedRevision:ir.expectedRevision}});
+  }
+}

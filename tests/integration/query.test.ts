@@ -1,7 +1,7 @@
 import { expect,it } from "vitest";
 import { Catalog,canonicalHash,parseDurableId,parseWorldSeed } from "@scenurgy/contracts";
-import { WorldJournal,WorldQuery } from "@scenurgy/world";
-import type { MutationGrant,QueryDraft,ReadGrant,WorldHead } from "@scenurgy/world";
+import { WorldJournal,WorldQuery,WorldProtocol } from "@scenurgy/world";
+import type { MutationGrant,ProtocolAuthority,QueryDraft,ReadGrant,WorldHead } from "@scenurgy/world";
 
 const id=(s:string)=>parseDurableId(s,"");
 async function fixture() {
@@ -66,4 +66,30 @@ it("does not allow query callers to expand host visibility or add mutation field
   await expect(api.query({...request,writerEpoch:1})).rejects.toMatchObject({code:"InvalidProposal"});
   await expect(api.query({...request,timeline:"other:timeline"})).rejects.toMatchObject({code:"Unauthorized"});
   expect(journal.head().revision).toBe(0);
+});
+
+
+it("routes discovery, query and generation through a shared admission-only protocol",async()=>{
+  const {catalog,journal,grant,request}=await fixture();
+  const head=journal.head();
+  const authority:ProtocolAuthority={read:grant,canGenerate:true,generation:{
+    world:head.world,timeline:head.timeline,catalogId:head.catalog,seed:head.seed,context:{setting:grant.setting,continuity:grant.continuity},
+    scope:{frame:id("frame:one"),min:[-10,-10,-10],max:[10,10,10]},allowPartial:false,
+  }};
+  const protocol=new WorldProtocol(journal,catalog,authority);
+  expect(await protocol.handle(request)).toMatchObject({kind:"Query",entities:[]});
+  expect(await protocol.handle({schemaVersion:1,op:"Catalog.Discover",catalog:head.catalog,setting:grant.setting,limit:10})).toMatchObject({kind:"Discovery"});
+  const generate={schemaVersion:1,op:"World.Generate",world:head.world,timeline:head.timeline,catalog:head.catalog,
+    commandId:"cmd:generate",expectedRevision:0,context:authority.generation.context,
+    scope:{...authority.generation.scope,unit:"m"},commit:{extent:"declaredRoles",evidence:"staticGeometry",allowPartial:false},
+    entities:[{id:"house",type:"base:House"}],constraints:[]};
+  const ticket=await protocol.handle(generate);
+  expect(ticket).toMatchObject({kind:"GenerationPending",head,ir:{entities:[{id:"house",type:"base:House"}]}});
+  expect(await protocol.handle(JSON.stringify(generate))).toEqual(ticket);
+  expect(journal.head()).toBe(head);
+  expect(journal.batches(undefined,10)).toEqual([]);
+  const readOnly=new WorldProtocol(journal,catalog,{...authority,canGenerate:false});
+  expect(await readOnly.handle(request)).toMatchObject({kind:"Query"});
+  await expect(readOnly.handle(generate)).rejects.toMatchObject({code:"Unauthorized"});
+  await expect(protocol.handle({...generate,expectedRevision:1})).rejects.toMatchObject({code:"StaleRevision"});
 });
