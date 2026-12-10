@@ -31,14 +31,14 @@
 
 | Status | Count |
 | --- | ---: |
-| OPEN | 19 |
+| OPEN | 20 |
 | DESIGN_ACCEPTED | 17 |
 | IN_PROGRESS / IMPLEMENTED | 0 |
 | VERIFIED | 1 |
 | DEFERRED / REOPENED / DUPLICATE | 0 |
-| **Total** | **37** |
+| **Total** | **38** |
 
-The inventory covers 13 semantic findings, eight narrative findings and 16 project-wide issues. P16 tracks per-surface material truth, shared design choices and resource isolation. P15 tracks presentation isolation, stale projections and preview authority. P11 tracks live obligation invalidation from E2E-001. P12 tracks setting-scoped authored designs and named subject identity. P13 tracks fracture-state and runtime consistency. P01 has documentation-only verification. Runtime gates still require executable evidence.
+The inventory covers 13 semantic findings, eight narrative findings and 17 project-wide issues. P17 tracks false release results from missing or mismatched test evidence. P16 tracks per-surface material truth and resource isolation. P15 tracks presentation isolation. P13/P14 track fracture and optical consistency. P11 tracks live obligation invalidation and P12 covers setting-scoped authored identity. P01 has documentation-only verification. Runtime gates still require executable evidence.
 
 | ID | Problem | Subsystems | Severity | Status |
 | --- | --- | --- | --- | --- |
@@ -77,10 +77,9 @@ The inventory covers 13 semantic findings, eight narrative findings and 16 proje
 | [P12](#p12) | Wrong design, universe or individual can satisfy a named request | Semantic / Catalog / Asset SDK / World | High | DESIGN_ACCEPTED |
 | [P13](#p13) | Fractured geometry, structural support and durable state may diverge | Asset SDK / World / Physics / Navigation / Streaming / Persistence | High (proposed) | OPEN |
 | [P14](#p14) | Optical visibility, incomplete scene coverage and observer recognition | Perception / Asset SDK / Physics / Streaming / Director | High (proposed) | OPEN |
-
 | [P15](#p15) | Presentation themes, stale projections and previews can bypass authority or leak state | GUI / World / Asset SDK / Renderer / Security | High (proposed) | OPEN |
-
 | [P16](#p16) | Surface material semantics, design cohesion and resource isolation | Semantic / Asset SDK / Rendering / World / Persistence | High (proposed) | OPEN |
+| [P17](#p17) | Release checks may accept missing evidence or rewrite visual references | Testing / CI / Stage 1 release | High (proposed) | OPEN |
 
 ## Semantic-generation findings
 
@@ -755,6 +754,8 @@ The inventory covers 13 semantic findings, eight narrative findings and 16 proje
 
 **History:** Added OPEN on 2026-12-10; owner review, implementation and measured validation pending.
 
+<a id="p15"></a>
+
 ### P15 — Presentation isolation, stale projections and preview authority
 
 - **Subsystems:** GUI, World, director protocol, renderer, Asset SDK, security. **Severity:** High (proposed). **Status:** OPEN.
@@ -765,13 +766,25 @@ The inventory covers 13 semantic findings, eight narrative findings and 16 proje
 <a id="p16"></a>
 ### P16 — Surface material semantics, design cohesion and resource isolation
 
-**Severity:** High (proposed). **Status:** OPEN.
+**Subsystems:** Semantic, Asset SDK, rendering, World and persistence. **Severity:** High (proposed). **Status:** OPEN.
 
 **Failure mode:** A geometry builder can return an undifferentiated material or locally random palette, making a room inconsistent, an individual exception impossible, or a recolored shared material affect unrelated instances. A visual metal/paint shader can be mistaken for physical construction or optical truth. Unbounded shader variants and textures can break mobile streaming and stable reload.
 
 **Proposed fix:** [Materials Plan](MATERIALS_PLAN.md) defines stable per-part surface slots, separate construction and treatment, reusable material/texture providers, scoped shared design sets and typed exceptions, validated native Babylon graphs, event-backed updates and resource budgets. Reuses F01/F02/F04/F05/F11/F12, P03/P10/P13/P14 rather than duplicating their contracts.
 
 **Verification gate:** MAT01–MAT08 through Stage 1 G17/G18/G24, actual browser material binding, visual review, persistence, independent provider interoperability, negative and physical mobile tests. No implementation/evidence yet.
+
+### P17
+
+**Release checks may accept missing evidence or rewrite visual references**
+
+- **Subsystems:** Testing / CI / Stage 1 release
+- **Severity:** High (proposed)
+- **Status:** `OPEN`
+- **Failure mode:** Catalog and vision both use V02. A runner keyed only by ID can mark an untested suite green. The earlier aggregate command also included a visual baseline update among its preceding scripts and omitted explicit material assertions. A new screenshot or an older phone profile can then appear to satisfy a test it never passed.
+- **Planned correction:** Use suite-qualified assertion keys, non-mutating aggregate verification and exact candidate/lock/fixture/profile evidence. Scope baseline approval to one explicitly reviewed case. [Testing manifest](TESTING_PLAN.md#9-subsystem-coverage-and-executable-scenarios) · [Stage 1 release command](STAGE_1_WORLD_GENERATOR_PLAN.md#9-implementation-order)
+- **Verification gate:** Run two distinct V02 cases, remove one required MAT assertion, substitute an older G24 report and enable visual-update mode in separate trials. Each defective aggregate must fail and leave baseline bytes unchanged. Verify a complete positive candidate separately. No runner or runtime evidence exists yet.
+- **History:** Registered during the 2026-12-10 Stage 1 review of `d12244e` through `f514214`.
 
 ## Cross-cutting risk coverage
 
@@ -799,6 +812,15 @@ These refinements use existing F/N/P records where the failure already has an ow
 
 **Documentation checks on 2026-12-10.** Parsed all Markdown link targets/anchors and fenced JSON in the 13 documents. Reconciled the index, entry statuses and inventory for all 33 issues. Checked the directed dependencies of T01–T11 and the G01–G16 test groups. Checked the director fixture's role/shape references, twelve distinct house footprints, bridge approach, stair rise range and dungeon cycle/cut-room arithmetic. Compared the three original stress specifications and the adopted F/N decision rows with the previous repository baseline. These checks validate the written fixtures. Engine tests, screenshots and device measurements await implementation.
 
+### Stage 1 integration review after f514214
+
+| Counterexample in the updated plans | Implementation decision and regression |
+| --- | --- |
+| Launcher randomizes a seed while the example command and checkpoint have no seed contract. A late translation can overwrite an edited scope. | Pin the seed at World creation, validate the optional assertion, preserve it in forks, fence translation by the current draft and lock. GP01/GP02 and G01/G11/G15. [Gateway](STAGE_1_WORLD_GENERATOR_PLAN.md#3-director-contract) · [F09](#f09) · [P15](#p15) |
+| A retired intact mesh or optical result arrives after fracture or repaint. The actor sees through unready space or the old collider returns. | Version derived resources, invalidate only affected coverage when publishing the new facts and require a coherent activation barrier. G17–G23/MAT04 use one cross-chunk fixture with delayed workers, a cold restart and independent probes. [Window fixture](STAGE_1_WORLD_GENERATOR_PLAN.md#cross-system-window-fixture) · [P13](#p13) · [P14](#p14) · [P16](#p16) |
+| The same bounds code can walk millions of absent cells, or a solver can occupy the last worker while waiting for a specialist. An installed pack can require a hand-edited form. | Pair the 1/100 km sparse fixtures, schedule a yielding one-worker solve, and install a new walkway pack composed with existing landings through public exports. G05/G13/G14/G16/G24, SL09 and GP02. [Chunk protocol](STAGE_1_WORLD_GENERATOR_PLAN.md#6-parallel-chunks-streaming-and-rendering) · [Extension test](STAGE_1_WORLD_GENERATOR_PLAN.md#independent-pack-installation-test) |
+| Two suites reuse an ID, or release verification approves its own new image. | Require independent suite/ID/assertion evidence and make aggregate comparison read-only. Record the selective negative controls under [P17](#p17). |
+
 ## Change log
 
 | Date | Change | Evidence |
@@ -815,10 +837,9 @@ These refinements use existing F/N/P records where the failure already has an ow
 | 2026-12-10 | Added P14 as OPEN; proposed semantic vision and V01–V13 gates. OPEN 17, total 35; previous statuses preserved. No runtime verification. | [Vision plan](SEMANTIC_VISION_PLAN.md) · [P14](#p14) |
 | 2026-12-10 | Owner requires Stage 1 builder-owned optics, attachment/support, fracture preparation and LOD plus basic vision/damage execution. Added mandatory G20–G23 and aligned companion milestones. P13/P14 remain OPEN for full implementation/verification; no runtime evidence or count change. | [Stage 1](STAGE_1_WORLD_GENERATOR_PLAN.md#builder-owned-construction-optics-fracture-and-lod-mandatory) · [P13](#p13) · [P14](#p14) |
 | 2026-12-10 | Owner requires mobile responsiveness as a fundamental design/release requirement. Added Stage 1 G24, explicit worker/main-thread split, bounded activation/transfer work and physical-device gates; expanded P03/P05 mitigations. Statuses/counts unchanged; no runtime measurements yet. | [Performance requirement](IMPLEMENTATION_PLAN.md#fundamental-requirement--performance-and-responsiveness-on-weak-devices) · [G24](STAGE_1_WORLD_GENERATOR_PLAN.md#mobile-performance-contract-mandatory) · [P03](#p03) · [P05](#p05) |
-
 | 2026-12-10 | Added procedural GUI/Studio plan and Stage 1 UI01–UI07. Registered P15 as OPEN; OPEN 18, total 36; other statuses unchanged. No runtime verification. | [GUI plan](GUI_PLAN.md) · [P15](#p15) · [Stage 1](STAGE_1_WORLD_GENERATOR_PLAN.md) |
-
 | 2026-12-10 | Material/appearance architecture added; P16 registered as OPEN, OPEN 19, total 37; prior statuses unchanged. Stage 1 MAT01–MAT08 extend existing gates; no runtime tests executed. | [Materials plan](MATERIALS_PLAN.md) · [P16](#p16) |
+| 2026-12-10 | Reviewed all twelve changes after `a26430e` through `f514214`. Refined the Stage 1 handoff and added P17 as OPEN. OPEN 20, DESIGN_ACCEPTED 17, VERIFIED 1. Runtime and device evidence remain pending. | [Integration review](#stage-1-integration-review-after-f514214) · [P17](#p17) |
 
 ## Related documents
 
