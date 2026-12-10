@@ -1,5 +1,7 @@
 # Scenurgy — visual reference gallery
 
+[Documentation index](../README.md) · [Repository root](../../README.md)
+
 This is the visual direction for the generator, not a collection of Scenurgy screenshots. Read this before implementing or reviewing a generation provider. The aim is believable, explorable, visually coherent 3D environments with actual semantic structure, not disconnected colored cuboids. Procedural output need not be a pixel-perfect copy of any scene. Some references are artist-authored, offline-rendered or AI-generated; they establish visual vocabulary only, not proof of real-time generation, physics, or achievable frame rate.
 
 The [Stage 1 plan](../STAGE_1_WORLD_GENERATOR_PLAN.md) defines the mandatory release fixtures, G01–G19 and browser gates. The [engine plan](../IMPLEMENTATION_PLAN.md) defines the wider roadmap. Reference pictures never supersede those contracts, and aspirational examples do not move later-stage content or mechanics into Stage 1.

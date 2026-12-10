@@ -27,7 +27,7 @@ A player should understand the next useful action without knowing what an ECS, s
 | --- | --- | --- |
 | Bootstrap / splash | Scenurgy wordmark, accessible status, first paint before engine/pack boot, recoverable startup error | Stage 1 |
 | Main menu | Continue (only if valid save exists), New world/story, Load, Settings, Credits; Studio entry only for permitted developer builds | Stage 1: New world / Continue / Load |
-| New world | Select setting/preset, original genre profile, optional seed (randomize/copy), difficulty only when mechanics exist; advanced controls collapsed; describe generation outcome without promising unsupported features | Stage 1: fixture/preset and seed; later story premise, director, difficulty |
+| New world | Ten ready-made presets, free-text intent with configured translation/review, or full schema-driven GUI; setting, original genre profile, optional seed (randomize/copy), advanced controls collapsed; describe actual generation outcome and availability | Stage 1: all three input modes; later story premise, live director and difficulty when mechanics exist |
 | Loading / transition | Show genuine progress stages, cancellation/retry, resume state, procedural scenery/ornament optional; allow neutral shell before theme resolves | Stage 1 |
 | World viewer / HUD | Minimal interaction/focus indicator, context help, readiness notification, pause/menu, touch camera movement; optional status only when capability and authority exist | Stage 1 viewer; gameplay M4–M7 |
 | Pause / session menu | Resume, Settings, Save/Load when safe, return to menu with unsaved-change warning; explicit live vs paused semantics | Stage 1 viewer; M4+ control/time rules |
