@@ -199,9 +199,9 @@ class ExpressionDecoder {
       const entry = record(value, path, ["shape"]);
       const shape = parseLocalId(entry.shape, path + "/shape");
       if (!Object.hasOwn(this.shapes, shape)) reject("Unknown request-local shape", path + "/shape");
-      const value = this.shapes[shape];
-      if (value === undefined) reject("Unknown request-local shape", path + "/shape");
-      return { kind: "shape", domain: domain(value.kind === "field" || value.kind === "graph" ? value.kind : "geometry"), shape };
+      const resolvedShape = this.shapes[shape];
+      if (resolvedShape === undefined) reject("Unknown request-local shape", path + "/shape");
+      return { kind: "shape", domain: domain(resolvedShape.kind === "field" || resolvedShape.kind === "graph" ? resolvedShape.kind : "geometry"), shape };
     }
     if (Object.hasOwn(raw, "membersOf")) {
       const entry = record(value, path, ["membersOf", "via", "type"]);

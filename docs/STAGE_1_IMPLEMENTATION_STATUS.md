@@ -109,3 +109,5 @@ Added sparse field and bounded graph shapes with registered channel dimensions, 
 [Initial lexical rule CI](https://github.com/Fleynaro/Scenurgy/actions/runs/48613392916) passed typecheck and stopped at one lint diagnostic on redundant literal-union comparison. Replaced the runtime guard with a membership check, preserving defensive validation of trusted metadata without suppressing lint.
 
 Added scoped catalog-effect override admission: explicit host allowlist, immutable effect metadata, invariant protection, exact local role selectors and duplicate-target rejection. Replacement remains an independent symbolic record; T04 must perform authorized match/suppression and rollback with original supports. No global rule or committed fact is mutated. CI pending.
+
+[Field/graph CI](https://github.com/Fleynaro/Scenurgy/actions/runs/48613751725) found TS2448 due to a shadowing variable in the shape operand decoder. Renamed it to resolvedShape; the next run exercises the full rule/shape/override slice.
