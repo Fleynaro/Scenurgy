@@ -42,7 +42,7 @@ function validateLimits(limits: InputLimits): void {
 /** Internal canonical writer with explicit resource accounting and cycle detection. */
 class CanonicalWriter {
   private readonly fragments: string[] = [];
-  private readonly ancestors = new WeakSet<object>();
+  private readonly ancestors = new WeakSet();
   private bytes = 0;
   private nodes = 0;
 
