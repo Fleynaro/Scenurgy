@@ -10,6 +10,8 @@
 
 **First implementation deliverable.** The [Stage 1 World Generator Plan](STAGE_1_WORLD_GENERATOR_PLAN.md) takes a scripted director request from schema discovery through semantic resolution, terrain, cities, authored objects, furnished interiors and underground levels to parallel chunk preparation, durable publication and a streamed Babylon view. Use its task order, fixtures and exit criteria when implementing M0–M3. [ADR 0002](adr/0002-setting-content-and-first-generator.md) records the content requirement and roadmap change.
 
+**Automated testing and agent visual feedback.** The [Testing Plan](TESTING_PLAN.md) defines shared Vitest/Playwright infrastructure, independent geometry and semantic oracles, deterministic provider matrices, four-sided visual feedback, controlled baseline review, coverage and CI gates. Implement it from M0 and extend with each provider and subsystem; Stage 1 Q01–Q05 supplement G01–G24.
+
 **Visual output reference gallery.** Review [docs/images](images/README.md) before implementing or accepting generated content. It collects annotated internet references for terrain, settlements, interiors, underground geometry, PBR materials, semantic parts, style variation and later-stage extensions. Use it to judge believable final 3D output, not debug geometry; Stage 1 executable and visual gates remain authoritative.
 
 ## 0. Fundamental architectural requirement — universality, flexibility and simplicity
@@ -662,7 +664,7 @@ Each change must include appropriate tests, strict type-checking, consistent doc
 
 ## 16. Testing and visual validation
 
-Use Vitest for unit and integration tests from M0. Keep the independent oracles usable by the Playwright browser and visual suites.
+Use Vitest for unit and integration tests from M0. Keep the independent oracles usable by the Playwright browser and visual suites. The [Testing Plan](TESTING_PLAN.md) is the governing executable testing specification: distinguish hard contractual correctness, controlled image regression and reviewed visual plausibility. Its fixture, reporting, coverage and baseline-review rules apply to all implemented subsystems and maintained asset packs.
 
 | Test layer | Examples |
 | --- | --- |
@@ -679,9 +681,9 @@ The [narrative stress suite](NARRATIVE_DIRECTOR_STRESS_TESTS.md) is mandatory fo
 
 ### 16.1 Builder visual harness
 
-Every provider should have deterministic fixtures, minimum/maximum parameter cases, representative styles, infeasible requirements and randomized samples. A preview harness generates models with fixed seed, camera, resolution, lighting and time; capture front/side/back/three-quarter views, optional wireframe/LOD/collider/part overlays and animation phase samples.
+Every provider should have deterministic fixtures, minimum/maximum parameter cases, representative styles, infeasible requirements and randomized samples. A preview harness generates models with fixed seed, camera, resolution, lighting and time; capture front/right/back/left orthographic views and a three-quarter perspective view, optional wireframe/LOD/collider/part overlays and animation phase samples.
 
-Use Playwright screenshot assertions for regression in a controlled browser/GPU environment. Pin rendering configuration and wait for an explicit scene-ready signal (assets, shaders, animations and frames settled). Use tolerances where justified; compare platform-specific baselines only when necessary. Headless software-rendered results may differ from real hardware; maintain separate hardware validation for performance and quality.
+Use Playwright screenshot assertions for regression in a controlled browser/GPU environment. Pin rendering configuration and wait for an explicit scene-ready signal (assets, shaders, animations and frames settled). Use calibrated per-view tolerances where justified; compare platform-specific baselines only when necessary. Unchanged-output changes must preserve the declared canonical result and reference images within measured noise. Intentional geometry/style changes require independent hard probes and explicit reviewed baseline candidates, not automatic snapshot replacement. Headless software-rendered results may differ from real hardware; maintain separate hardware validation for performance and quality.
 
 Publish screenshot contact sheets, configuration, geometry metrics and test reports as CI artifacts. Agents must inspect actual model screenshots, correct defects and rerun relevant tests. Visual snapshots alone do not prove beauty or semantic correctness: check geometry validity, normals, topology as appropriate, semantic parts, contact frames, colliders, bounds, intersections, budgets and actual interaction capabilities.
 
@@ -717,7 +719,7 @@ The sequence is dependency-driven, not a calendar estimate. Each milestone must 
 
 - [ ] Initialize TypeScript workspace, strict compiler configuration, lint, formatter, CI, unit/integration and Playwright scaffolding.
 - [ ] Establish AGENTS.md, architecture docs, ADR process and package boundary checks.
-- [ ] Create a minimal browser client and Babylon adapter; confirm basic PBR rendering and automated screenshot capture.
+- [ ] Create a minimal browser client and Babylon adapter; confirm basic PBR rendering and automated screenshot capture. Implement Testing Plan Q01: shared fixture/reproduction/report infrastructure, fast-check, coverage gates, pinned capture profile, explicit readiness and a negative-control failure artifact.
 - [ ] Establish OpenTelemetry facade, local Collector/Grafana stack, test traces and cross-worker propagation.
 - [ ] Define stable IDs, validation approach, deterministic seed utilities and common result/error types.
 - [ ] Establish frame/long-task, worker/transfer and resource counters, a reproducible physical mobile test profile, and the first responsive rendering/worker benchmark (G24).
@@ -741,7 +743,7 @@ The sequence is dependency-driven, not a calendar estimate. Each milestone must 
 - [ ] Define package manifest, public SDK, provider metadata, parameter schemas, asset descriptors and mechanic extension contracts. Populate the first exercised vocabulary, guarded rules and provider parameter mappings from the [Semantic Catalog Plan](SEMANTIC_CATALOG_PLAN.md#12-implementation-priorities-and-acceptance-gates); extend coverage with validated providers and mechanics across later milestones. Implement the focused provider roles, optional declarative planning and versioned interface fixtures from the [Builder Architecture Plan](BUILDER_ARCHITECTURE_PLAN.md#13-implementation-sequence-and-deferred-choices).
 - [ ] Build independent asset-pack template, local/remote trusted package loading, version pinning and registry.
 - [ ] Implement coherent family/provider disjunctions, domain propagation, bounded backtracking, seeded joint sampling, composition and validation. Implement GenerationCoordinator, shared typed variables, iterative prepare/layout/build, specialist feedback evidence and joint verification (F05; S3–S4 in the semantic layer plan).
-- [ ] Build standalone preview harness and simple chair/table/door/tool providers; include at least two different providers satisfying one capability.
+- [ ] Build standalone preview harness and simple chair/table/door/tool providers; include at least two different providers satisfying one capability. Complete Testing Plan Q02–Q03 with independent geometry/contact/clearance probes, style/seed matrices, four orthographic sides plus perspective, contact sheets, actual agent inspection and explicit baseline approval.
 - [ ] Implement worker-safe descriptor transport and Babylon materialization.
 
 **Exit:** adding a compatible provider changes the candidate catalog without core changes; coupled interior/tunnel resolves a shared portal; heuristic failure is not unsatisfiability; invalid assets cannot commit; previews and traces available. Stress case 5 is mandatory.
@@ -756,6 +758,7 @@ The sequence is dependency-driven, not a calendar estimate. Each milestone must 
 - [ ] Complete the Stage 1 release fixtures with composed terrain relief, an actual city street/parcel network, accessible multi-floor houses, cave and dungeon geometry, and scoped authored content. Drive them from director JSON through the same public gateway as the browser.
 - [ ] Implement mandatory builder construction/optics, attachment/support, fracture and provider LOD contracts plus working baseline synthetic-eye perception and transaction-backed damage/rigid-body fixtures (Stage 1 G20–G23). Start the SDK contract in M2; finish the runtime and verification in M3.
 - [ ] Implement IndexedDB journal/snapshots, package manifest retention, safe-point save slots and reload/export/import.
+- [ ] Complete Testing Plan Q04–Q05 for Stage 1: executable gate manifest, property/recovery and composition suites, inspected visual artifacts and coverage; preserve later-stage scope distinctions.
 - [ ] Pass Stage 1 G24 on the selected physical mobile tier, including concurrent generation, vision, fracture, LOD switching and repeated streaming/restore with bounded memory and responsive input; preserve G01–G23 correctness.
 
 **Exit:** neighboring chunk orders preserve boundaries; impossible future room guarantees are rejected before facade commitment; reserved parcels survive save/load; concurrent count queries, stale workers and crash/retry cannot duplicate facts. Stress cases 6, 7 and 14 and the applicable [SL01–SL10 regression gates](SPATIAL_LAYOUT_PLAN.md#7-implementation-scope-and-regression-gates) are mandatory; use a vertical/cross-frame fixture as well as an exterior layout.

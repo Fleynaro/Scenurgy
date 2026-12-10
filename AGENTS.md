@@ -5,6 +5,7 @@ These instructions apply to the entire repository, including maintained asset pa
 ## Required project documents
 
 - [IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md): governing architecture, owner-approved invariants and milestones.
+- [TESTING_PLAN.md](docs/TESTING_PLAN.md): executable testing, independent geometry/semantic probes, provider fixture matrices, agent visual review, baseline policy, coverage, reproducibility and Q01–Q05; mandatory from Stage 1.
 - [Visual reference gallery](docs/images/README.md): expected visual qualities and inspection targets; review before implementing or accepting generation providers. External references are not runtime assets or test evidence.
 - [SEMANTIC_LAYER_PLAN.md](docs/SEMANTIC_LAYER_PLAN.md): normative semantic and generation contracts.
 - [WORLD_ENTITY_ECS_PLAN.md](docs/WORLD_ENTITY_ECS_PLAN.md): companion design for entity identity, semantic types, component composition, capability/mechanic contracts and ECS; validate proposed API and storage choices before freezing.
@@ -60,6 +61,8 @@ These instructions apply to the entire repository, including maintained asset pa
 - Check semantic parts, geometry validity, colliders, interactions, resource budgets, determinism, disposal and LOD consistency where applicable. Screenshots do not replace these assertions.
 - Test event replay, save/load, rule conflicts and overrides, concurrent generation, stale revisions, cancellation and cross-chunk continuity when changing those systems.
 - Execute the narrative regression gates corresponding to N01–N08 before claiming the affected feature works; use scripted director, virtual-clock race/crash schedules and actual runtime readiness checks before LLM integration.
+- For every changed visual provider, run its targeted fixture matrix, render four canonical orthographic sides plus perspective (or appropriate location views), OPEN the actual PNG/contact sheets with an image-capable tool, inspect and fix defects, then rerun and inspect. Use independent hard probes for support, forbidden collisions, clearances, actual semantic bindings and applicable budgets. A path or passing pixel diff alone is not visual review. If images cannot be inspected, report review pending.
+- Use the shared fixture runner and report/repro protocol, preserve minimized failing inputs/seeds/schedules, enforce coverage and applicable gate mappings. Keep baseline comparisons strict for unchanged-output changes; intentional visual changes require scoped candidate review and documented acceptance with hard checks passing.
 - Do not blindly update snapshot baselines or weaken assertions to make tests pass. Report commands run, results and untested areas accurately.
 
 ## Observability — mandatory
