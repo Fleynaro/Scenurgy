@@ -135,3 +135,7 @@ Remaining T02 work: integrated package loader and exact dependency/edition/eligi
 Added actual pinned data-only manifest loading, nested wire decoding and exact dependency pin checks with aggregate budgets. The direct trusted catalog API remains for linked metadata. Executable pack loading, independent binary realization, and cross-setting edition policies are not implemented by this loader. CI pending.
 
 Added exact simple-polygon boundary validation with shared aggregate pair-work limit (initial host default 250000), preserving authorial coordinates and winding. This does not implement geometry containment, clipping, frames or physical witnesses. CI pending.
+
+## T03 logical projection prerequisite
+
+Introduced @scenurgy/world with immutable head/event/entity/outcome contracts, persistent AVL index and pure genesis/destruction reducer. Prior read views share unchanged subtrees; subject bindings remain after tombstones. Exact-type lookup is bounded and does not claim complete spatial coverage. This is not yet authoritative append, genesis authorization or a persistence adapter; T02 remains open. The lock only adds a workspace link and its existing contracts dependency. CI pending.

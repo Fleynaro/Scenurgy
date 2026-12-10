@@ -17,3 +17,5 @@
 [Preset manifest tests](presets.test.ts) preserve all ten IDs, canonical default seeds and nonempty required capability/evidence metadata. They are not visual or world-generation acceptance tests.
 
 [Schema tests](wire-schema.test.ts) exercise structural export and grammar isolation; [artifact tests](artifact.test.ts) use an independent Node hash to validate actual byte snapshots. The normalize cases additionally exercise lexical rule/quantifier scopes, effect authority, structured values, instrumented phases and immutable IR.
+
+[World view tests](world-view.test.ts) exercise persistent index rotations and range reads, old snapshot isolation, subject tombstones and duplicate genesis rejection.

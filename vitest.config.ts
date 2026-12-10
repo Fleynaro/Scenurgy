@@ -6,7 +6,7 @@ export default defineConfig({
     environment: "node",
     coverage: {
       provider: "v8",
-      include: ["packages/test-harness/*.ts", "packages/contracts/*.ts"],
+      include: ["packages/test-harness/*.ts", "packages/contracts/*.ts", "packages/world/*.ts"],
       reporter: ["text", "json-summary", "html"],
       thresholds: { lines: 85, functions: 85, branches: 75, statements: 85 },
     },
