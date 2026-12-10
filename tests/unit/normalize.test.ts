@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { author, Catalog, canonicalJson, GenerationGateway, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
-import type { AdmissionInstrumentation, AdmissionPhase, AdmissionSpan, CatalogPack, GenerationAuthority, GenerationDraft, OperandKind, SymbolDefinition } from "@scenurgy/contracts";
+import { author, Catalog, canonicalJson, GenerationGateway, parseDurableId, parseWorldSeed, permitsPendingGroup } from "@scenurgy/contracts";
+import type { AdmissionInstrumentation, AdmissionPhase, AdmissionSpan, CatalogPack, CommitmentGroupDraft, GenerationAuthority, GenerationDraft, OperandKind, SymbolDefinition } from "@scenurgy/contracts";
 
 const type = (id: string): SymbolDefinition => ({ id, kind: "type", label: id });
 const op = (id: string, args: readonly OperandKind[], result: OperandKind = "boolean"): SymbolDefinition => ({
@@ -89,12 +89,13 @@ const fixture = {
  * @param allowOverride - Enable the replaceable roof finish fixture.
  * @param instrumentation - Optional diagnostic observer.
  * @param scope - Host bounds expressed as canonical metres.
+ * @param partial - Trusted permissions for deferring specific optional groups.
  * @returns Gateway with independent fixture metadata and no provider code.
  */
 async function gateway(allowLocalRules = false, allowOverride = false, instrumentation?: AdmissionInstrumentation,
-  scope = authority.scope): Promise<GenerationGateway> {
+  scope = authority.scope, partial: Pick<GenerationAuthority,"allowPartial"|"partialGroups"> = {allowPartial:false}): Promise<GenerationGateway> {
   const catalog = await Catalog.open(packs.map(({ namespace, version, digest }) => ({ namespace, version, digest })), packs);
-  return new GenerationGateway(catalog, { ...authority, scope, allowLocalRules, replaceableEffects: allowOverride ? [{ rule: "urban:roofRule", effect: "finish" }] : [] }, instrumentation);
+  return new GenerationGateway(catalog, { ...authority, ...partial, scope, allowLocalRules, replaceableEffects: allowOverride ? [{ rule: "urban:roofRule", effect: "finish" }] : [] }, instrumentation);
 }
 
 it("admits all twelve fixture constraints via one JSON and TS boundary", async () => {
@@ -163,6 +164,70 @@ it("uses a quantity's original wire token before applying a decimal scale", asyn
   expect(await g.admit(wire)).toEqual(await g.admitDraft(make(oneRounding, "m")));
   await expect(g.admit(JSON.stringify(make(0, "m")).replace('"value":0', '"value":1e-400')))
     .rejects.toMatchObject({ code: "InvalidRequirement", path: "/constraints/0/args/1/value" });
+});
+
+it("canonicalizes commitment groups under explicit authority without removing unlisted roots", async () => {
+  const groups = [
+    { id: "route", policy: "requiredNow", roles: ["town", "bridge"], constraints: ["c12", "c11"] },
+    { id: "rooms", policy: "guaranteedLater", roles: ["hall"], constraints: ["c7"] },
+    { id: "lodge", policy: "optionalLater", roles: ["lodge"], constraints: ["c8"] },
+  ] satisfies readonly CommitmentGroupDraft[];
+  const permission = { allowPartial: true, partialGroups: [{ id: "lodge", roles: ["lodge"], constraints: ["c8"] }] };
+  const g = await gateway(false, false, undefined, authority.scope, permission);
+  const request: GenerationDraft = { ...fixture, commit: { ...fixture.commit, allowPartial: true, groups } };
+  const admitted = await g.admitDraft(request);
+  if (admitted.kind !== "Admitted") throw new Error("Expected named commitment policies");
+  const definitions = admitted.ir.commit.groups;
+  expect(definitions?.map(group => group.id)).toEqual(["lodge", "rooms", "route"]);
+  expect(definitions?.[2]?.roles).toEqual(["bridge", "town"]);
+  expect(definitions?.[2]?.constraints).toEqual(["c11", "c12"]);
+  expect(definitions?.map(group => permitsPendingGroup(group, permission))).toEqual([true, false, false]);
+  // Membership and group order are set semantics. All original hard roots
+  // remain in the common solve, including roots with no explicit group.
+  const reordered = [...groups].reverse().map(group => ({
+    ...group, roles: [...group.roles].reverse(), constraints: [...group.constraints].reverse(),
+  }));
+  expect(await g.admit(JSON.stringify({ ...request, commit: { ...request.commit, groups: reordered } }))).toEqual(admitted);
+  expect(admitted.ir.constraints.map(c => c.id)).toContain("c1");
+  const changedPolicy = await g.admitDraft({ ...request, commit: { ...request.commit, groups: groups.map(group =>
+    group.id === "rooms" ? { ...group, policy: "requiredNow" } : group,
+  ) } });
+  if (changedPolicy.kind !== "Admitted") throw new Error("Expected second policy admission");
+  expect(changedPolicy.hash).not.toBe(admitted.hash);
+  expect(await g.admitDraft({ ...fixture, commit: { ...fixture.commit, groups: [] } })).toEqual(await g.admitDraft(fixture));
+
+  // A broad flag or the same name attached to different roots must not
+  // authorize keeping work pending. Neither case changes the admitted intent.
+  const broad = await gateway(false, false, undefined, authority.scope, { allowPartial: true });
+  await expect(broad.admitDraft(request)).rejects.toMatchObject({ path: "/commit/allowPartial" });
+  await expect(g.admitDraft({ ...request, commit: { ...request.commit, groups: [] } })).rejects.toMatchObject({ path: "/commit/allowPartial" });
+  await expect(g.admitDraft({ ...request, commit: { ...request.commit, groups: groups.map(group =>
+    group.id === "lodge" ? { ...group, roles: ["lodge", "river"] } : group,
+  ) } })).rejects.toMatchObject({ path: "/commit/allowPartial" });
+});
+
+it("diagnoses unknown, duplicate and non-hard commitment roots at their source pointers", async () => {
+  const g = await gateway();
+  const first = { id: "first", policy: "requiredNow", roles: ["hall"], constraints: ["c7"] } as const;
+  const other = { id: "other", policy: "guaranteedLater", roles: ["lodge"], constraints: ["c8"] } as const;
+  // Each malformed variant changes one property. Preserve the original wire
+  // pointer even though valid groups and memberships are later sorted.
+  for (const [groups, path] of [
+    [[{ ...first, policy: "sometime" }], "/commit/groups/0/policy"],
+    [[{ ...first, roles: [], constraints: [] }], "/commit/groups/0"],
+    [[{ ...first, roles: ["unknown"] }], "/commit/groups/0/roles/0"],
+    [[{ ...first, constraints: ["unknown"] }], "/commit/groups/0/constraints/0"],
+    [[{ ...first, roles: ["hall", "hall"] }], "/commit/groups/0/roles/1"],
+    [[first, { ...other, id: "first" }], "/commit/groups/1/id"],
+    [[first, { ...other, roles: ["hall"] }], "/commit/groups/1/roles/0"],
+    [[first, { ...other, constraints: ["c7"] }], "/commit/groups/1/constraints/0"],
+  ] as const) {
+    await expect(g.admit({ ...fixture, commit: { ...fixture.commit, groups } })).rejects.toMatchObject({ path });
+  }
+  const soft = { ...fixture.constraints[6], strength: "soft", tier: 0, weight: 1 };
+  await expect(g.admit({
+    ...fixture, constraints: [soft], commit: { ...fixture.commit, groups: [first] },
+  })).rejects.toMatchObject({ path: "/commit/groups/0/constraints/0" });
 });
 
 it("rejects unauthorized and malformed data before any generation work", async () => {

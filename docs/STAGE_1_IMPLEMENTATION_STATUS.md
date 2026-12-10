@@ -257,3 +257,9 @@ The Windows foundation command passed with 124 Vitest cases, eight Playwright ca
 The [public protocol regression](../tests/integration/query.test.ts) prepares two proposals at R0 and advances the World through an independent command. Both proposals fail at publication. Explicit zero rejects redelivery of the still-uncompleted pinned request. An omitted-revision command rebinds at R1 and publishes a different checked binding under its original ID and hash. This is the in-memory module schedule. It does not verify automatic bounded retry in the future coordinator or historical catalog selection.
 
 The Windows foundation command passed with 125 Vitest cases, eight Playwright cases and both oracle controls.
+
+## Pre-T05 commitment group admission
+
+[Shared admission](../packages/contracts/commitment.ts) now normalizes group IDs, policies and root sets. The [Vitest cases](../tests/unit/normalize.test.ts) check canonical parity, semantic hash changes, original pointers for bad assignments, and explicit host approval of an optional group's exact roots. Empty declarations preserve the all-required request form. The structural schema includes the new fields. These are G12/G14 admission prerequisites. Required-route dependency promotion, feasible reservation construction and actual partial publication remain open.
+
+The Windows foundation command passed with 127 Vitest cases, eight Playwright cases and both oracle controls.

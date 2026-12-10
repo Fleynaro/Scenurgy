@@ -1,4 +1,5 @@
 import type { RequestShape, Vec3 } from "./shape";
+import type { CommitmentGroupDraft } from "./commitment";
 
 /** Wire-level authoring AST. The same fields are accepted from director JSON. */
 export type OperandDraft = number | boolean | string
@@ -68,7 +69,13 @@ export interface GenerationDraft {
   readonly seed?: number | string;
   readonly context: { readonly setting: string; readonly continuity: string };
   readonly scope: { readonly frame: string; readonly unit: string; readonly min: Vec3; readonly max: Vec3 };
-  readonly commit: { readonly extent: "declaredRoles"; readonly evidence: "staticGeometry"; readonly allowPartial: boolean };
+  /** Root-level evidence timing. Unlisted roots require verification now. */
+  readonly commit: {
+    readonly extent: "declaredRoles";
+    readonly evidence: "staticGeometry";
+    readonly allowPartial: boolean;
+    readonly groups?: readonly CommitmentGroupDraft[];
+  };
   readonly entities: readonly RoleDraft[];
   readonly shapes?: Readonly<Record<string, ShapeDraft>>;
   readonly constraints: readonly ConstraintDraft[];

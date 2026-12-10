@@ -8,6 +8,10 @@ it("exports a detached self-contained structural schema and shares record keys w
   expect(schema.$schema).toBe("https://json-schema.org/draft/2020-12/schema");
   expect(schema.$defs.generation?.properties).toHaveProperty("rules");
   expect(schema.$defs.generation?.properties).toHaveProperty("overrides");
+  expect(schema.$defs.commit?.properties?.groups?.items).toEqual({ $ref: "#/$defs/commitmentGroup" });
+  expect(schema.$defs.commitmentGroup?.properties?.roles?.uniqueItems).toBe(true);
+  expect(schema.$defs.commitmentGroup?.properties?.policy?.enum)
+    .toEqual(["requiredNow", "guaranteedLater", "optionalLater"]);
   expect(schema.$defs.generation?.additionalProperties).toBe(false);
   expect(schema.$defs.shape?.oneOf).toHaveLength(6);
   // Walk every structural reference independently; broken recursive references

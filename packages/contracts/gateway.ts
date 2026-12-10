@@ -5,7 +5,7 @@ import { freezeData } from "./immutable";
 import type { GenerationDraft } from "./authoring";
 import { canonicalHash, canonicalJson } from "./canonical";
 import type { Catalog, CatalogScope, DiscoveryPage, SymbolKind } from "./catalog";
-import { array, bool, choice, finite, record, reject, text } from "./decode";
+import { array, choice, finite, record, reject, text } from "./decode";
 import type { JsonRecord } from "./decode";
 import { childPath, ContractFault } from "./fault";
 import { decimalNumber, exactDecimal } from "./decimal";
@@ -22,6 +22,8 @@ import type { Quantity } from "./units";
 import { decodeStrictJson, decodeWithNumberSource } from "./wire";
 import type { WireNumberSource } from "./wire";
 import { authorizedScopeBounds } from "./length-scope";
+import { decodeCommitment } from "./commitment";
+import type { CommitmentIntent, PartialGroupGrant } from "./commitment";
 import { wireRecord } from "./wire-schema";
 
 /** Trusted host admission envelope. No caller-supplied field broadens authority. */
@@ -35,6 +37,8 @@ export interface GenerationAuthority {
   readonly scope: { readonly frame: DurableId; readonly min: Vec3; readonly max: Vec3 };
   /** Whether independent partial commitment is authorized. */
   readonly allowPartial: boolean;
+  /** Exact optional roots the host permits leaving pending for this request. */
+  readonly partialGroups?: readonly PartialGroupGrant[];
   /** Host permits request-local declarative rules; never implies mutation authority. */
   readonly allowLocalRules?: boolean;
   /** Maximum aggregate polygon edge-pair work during admission. */
@@ -115,7 +119,7 @@ export interface GenerationIR {
   readonly effectiveSeed: WorldSeed;
   readonly context: GenerationAuthority["context"];
   readonly scope: GenerationAuthority["scope"];
-  readonly commit: { readonly extent: "declaredRoles"; readonly evidence: "staticGeometry"; readonly allowPartial: boolean };
+  readonly commit: CommitmentIntent;
   readonly entities: readonly Role[];
   readonly shapes: Readonly<Record<string, RequestShape>>;
   readonly constraints: readonly Constraint[];
@@ -440,11 +444,6 @@ export class GenerationGateway {
     const { min, max } = authorizedScopeBounds(scope.min, scope.max, unit, this.authority.scope, numberSource);
     const seed = value.seed === undefined ? undefined : parseWorldSeed(value.seed);
     if (seed !== undefined && seed !== this.authority.seed) reject("Seed does not match World", "/seed");
-    const commitment = wireRecord(value.commit, "/commit", "commit");
-    const extent = choice(commitment.extent, ["declaredRoles"], "/commit/extent");
-    const evidence = choice(commitment.evidence, ["staticGeometry"], "/commit/evidence");
-    const allowPartial = bool(commitment.allowPartial, "/commit/allowPartial");
-    if (allowPartial && !this.authority.allowPartial) reject("Partial commitment outside authority", "/commit/allowPartial");
     const entities = uniqueById(array(value.entities, "/entities").map((entry, index) => this.decodeRole(entry, "/entities/" + String(index))), "/entities");
     const shapes: Record<string, RequestShape> = {};
     const geometryBudget = new GeometryBudget(this.authority.maxPolygonPairs);
@@ -500,12 +499,14 @@ export class GenerationGateway {
       // against actual matches and preserve the original support for rollback.
       return { id: parseLocalId(raw.id, path + "/id"), rule: rule.id, effect, selector: { role }, replacement };
     }), "/overrides");
+    const commit = decodeCommitment(value.commit, entities.map(role => role.id),
+      constraints.filter(constraint => constraint.strength === "hard").map(constraint => constraint.id), this.authority);
     return {
       schemaVersion: 1, op: "World.Generate", commandId: parseDurableId(value.commandId, "/commandId"),
       world, timeline, catalog: this.catalog.lock,
       ...(revision === undefined ? {} : { expectedRevision: revision }),
       ...(seed === undefined ? {} : { seed }), effectiveSeed: this.authority.seed,
-      context: { ...this.authority.context }, scope: { frame, min, max }, commit: { extent, evidence, allowPartial },
+      context: { ...this.authority.context }, scope: { frame, min, max }, commit,
       entities, shapes, constraints, rules, overrides,
     };
   }

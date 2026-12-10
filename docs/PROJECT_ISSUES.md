@@ -190,7 +190,7 @@ The inventory covers 13 semantic findings, eight narrative findings and 20 proje
 - **Subsystems:** World / Generation / Streaming / Persistence
 - **Severity:** Critical
 - **Status:** `DESIGN_ACCEPTED`
-- **Implementation / verification evidence:** None recorded.
+- **Implementation / verification evidence:** The [pre-T05 admission evidence](STAGE_1_IMPLEMENTATION_STATUS.md#pre-t05-commitment-group-admission) checks canonical groups, mandatory-root retention and scoped partial authorization. Dependency promotion, joint reservations and protected recovery remain open.
 
 **Problem:** A committed facade or region can make a promised unseen room, path or building impossible later.
 
@@ -950,6 +950,8 @@ Moved [P19](#p19) to IN_PROGRESS after verifying exact decimal bounds on the pub
 Verified shared fresh reservations for F03 using the public gateway, logical solver and in-memory journal. The first-named-subject regression now publishes one genesis with two bindings. The broader capacity and integrated provider gates retain their existing status.
 
 Verified the omitted-revision F11 regression through public admission and the in-memory writer. An unchanged omitted-revision command binds anew at R1 under the same hash after its R0 proposal is rejected. Explicit zero stays a precondition, and neither stale certificate can publish. Receipt-only writes, command-wide cancellation and historical lock matching remain open.
+
+Added F06 commitment-group admission. The shared JSON and TS path rejects bad root membership and only considers partial delivery with an exact optional group grant. Required-route closure and durable reservations retain their existing status.
 
 ## Related documents
 

@@ -13,6 +13,7 @@ export interface JsonSchema {
   readonly maximum?: number;
   readonly minItems?: number;
   readonly maxItems?: number;
+  readonly uniqueItems?: boolean;
   readonly items?: JsonSchema | false;
   readonly prefixItems?: readonly JsonSchema[];
   readonly properties?: Readonly<Record<string, JsonSchema>>;
@@ -85,7 +86,17 @@ const signedField = object({ kind: { const: "field" }, channel: str, unit: str, 
 const graph = object({ kind: { const: "graph" }, directed: bool, nodes: list(local), edges: list(object({ id: local, from: local, to: local })) });
 const context = object({ setting: str, continuity: durable });
 const scope = object({ frame: durable, unit: str, min: vec3, max: vec3 });
-const commit = object({ extent: { const: "declaredRoles" }, evidence: { const: "staticGeometry" }, allowPartial: bool });
+/** Evidence-delivery policies shared by the structural schema and normalized IR. */
+export const commitmentPolicies = Object.freeze(["requiredNow", "guaranteedLater", "optionalLater"] as const);
+const localSet = { ...list(local), uniqueItems: true } satisfies JsonSchema;
+const commitmentGroup = {
+  ...object({ id: local, policy: choices(...commitmentPolicies), roles: localSet, constraints: localSet }),
+  anyOf: [{ properties: { roles: { minItems: 1 } } }, { properties: { constraints: { minItems: 1 } } }],
+} satisfies RecordSchema;
+const commit = object({
+  extent: { const: "declaredRoles" }, evidence: { const: "staticGeometry" }, allowPartial: bool,
+  groups: list(ref("commitmentGroup")),
+}, ["groups"]);
 const generation = object({
   schemaVersion: { const: 1 }, op: { const: "World.Generate" }, commandId: durable, world: durable, timeline: durable,
   expectedRevision: uint, catalog: str, seed: { anyOf: [uint, { type: "string", pattern: "^(0|[1-9][0-9]*)$" }] },
@@ -100,7 +111,7 @@ const discovery = object({ schemaVersion: { const: 1 }, op: { const: "Catalog.Di
 const records = {
   generation, discovery, role, constraint, rule, ruleMatch, override, call, roleRef, variableRef, binder,
   shapeRef, collection, profile, symbol, metric, quantity, point, volume, path, region, field: signedField, graph,
-  context, scope, commit,
+  context, scope, commit, commitmentGroup,
 };
 
 /**
