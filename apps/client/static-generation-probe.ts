@@ -12,7 +12,7 @@ import type { FloorEvidence, GenerationExecution } from "@scenurgy/generation";
 import { interiorManifest } from "@scenurgy/interior-pack";
 import { captureRoleSnapshot } from "@scenurgy/solver";
 import type { RoleScope } from "@scenurgy/solver";
-import type { Telemetry } from "@scenurgy/telemetry";
+import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
 import { WorldJournal, WorldProtocol } from "@scenurgy/world";
 import type { AssetBinding, Attempt, QueryDraft } from "@scenurgy/world";
 import type { ComputePool } from "./compute-pool";
@@ -20,6 +20,8 @@ import { loadWorkerCatalog } from "./logic-input";
 import type { LogicalAuthority, LogicalManifest } from "./logic-input";
 import { runWorkerLogical } from "./logical-client";
 import { runStaticAsset } from "./static-asset-client";
+import { materializeWorldAssetView } from "./world-asset-view";
+import type { WorldAssetView } from "./world-asset-view";
 
 /** Evidence of a public generated fixture, independent of viewer readiness. */
 interface StaticGenerationReport {
@@ -27,6 +29,8 @@ interface StaticGenerationReport {
   /** Entity returned by the public query after publication. */ readonly owner: string;
   /** Accepted native recipe digest. */ readonly recipe: string;
   /** Required floor interfaces established on the actual reference triangles. */ readonly contacts: number;
+  /** GPU-independent view rebuilt from the recovered World binding. */ readonly view: WorldAssetView;
+  /** Parent linking installation to the generation and demand traces. */ readonly trace: TraceCarrier;
 }
 
 /** @param value - Fixture-owned stable identity. @returns Branded durable ID. */
@@ -93,18 +97,18 @@ export async function runStaticGenerationProbe(
     };
     const catalogPin = catalog.lock;
     const observation = telemetry.extract(parent);
-    const journal = new WorldJournal(
-      {
-        world,
-        timeline,
-        seed,
-        catalog: catalogPin,
-        revision: 0,
-        nextSequence: 1,
-        writerEpoch: 1,
-      },
-      { instrumentation: { start: (phase) => telemetry.observe(phase, observation) } },
-    );
+    const genesis = {
+      world,
+      timeline,
+      seed,
+      catalog: catalogPin,
+      revision: 0,
+      nextSequence: 1,
+      writerEpoch: 1,
+    };
+    const journal = new WorldJournal(genesis, {
+      instrumentation: { start: (phase) => telemetry.observe(phase, observation) },
+    });
     const protocol = new WorldProtocol(
       journal,
       catalog,
@@ -194,7 +198,7 @@ export async function runStaticGenerationProbe(
           solution.result.assignment[role] !== planned.owner
         )
           return { kind: "Unresolved", reason: "IncompleteContext" };
-        const pose = { position: [0, planned.height, 0], rotation: [0, 0, 0, 1] } as const;
+        const pose = { position: [0.28, planned.height, -0.32], rotation: [0, 0, 0, 1] } as const;
         const asset = await runStaticAsset(
           pool,
           {
@@ -309,12 +313,37 @@ export async function runStaticGenerationProbe(
     const binding = journal.read().asset(owner);
     if (observed.kind !== "Query" || observed.entities[0]?.id !== owner || binding === undefined)
       throw new Error("Committed static object is unavailable to the query");
+    // Re-open from authoritative prefixes. Any pre-commit mesh is already
+    // gone from the worker because the trial returned only bounded evidence.
+    const restored = WorldJournal.recover(
+      genesis,
+      structuredClone({
+        head: journal.head(),
+        batches: journal.batches(undefined, 10),
+        receipts: journal.commandReceipts(undefined, 10),
+      }),
+    );
+    const view = await materializeWorldAssetView(
+      restored,
+      { owner, type, setting, manifests, level: 0 },
+      pool,
+      telemetry,
+      signal,
+      parent,
+    );
+    if (
+      restored.head().revision !== observed.head.revision ||
+      view.geometry.digest !== binding.recipe.digest
+    )
+      throw new Error("A recovered visual demand changed the accepted World");
     outcome = "ok";
     return {
       revision: observed.head.revision,
       owner,
       recipe: binding.recipe.digest,
       contacts: acceptedContacts,
+      view,
+      trace: parent,
     };
   } finally {
     telemetry.finish(span, signal.aborted ? "cancelled" : outcome);

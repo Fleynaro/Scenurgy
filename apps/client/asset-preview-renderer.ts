@@ -10,13 +10,16 @@ import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Material } from "@babylonjs/core/Materials/material";
 import { RenderTargetTexture } from "@babylonjs/core/Materials/Textures/renderTargetTexture";
 import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateGround } from "@babylonjs/core/Meshes/Builders/groundBuilder";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Scene } from "@babylonjs/core/scene";
 import type { LocalId, QualifiedSymbol, Vec3 } from "@scenurgy/contracts";
+import { applyPose } from "@scenurgy/asset-sdk";
+import type { LocalPose } from "@scenurgy/asset-sdk";
 import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
 import type { AssetPreviewReply, PreviewMesh } from "./asset-preview-protocol";
 import { makePreviewFinish } from "./preview-finishes";
@@ -33,7 +36,7 @@ export interface PreviewHit {
   /** Selected finish on that slot. */ readonly appearance: QualifiedSymbol;
   /** Ancestors ordered from the immediate parent towards the root. */ readonly ancestors: readonly LocalId[];
   /** Ports of the hit part, independent of geometry level. */ readonly ports: readonly LocalId[];
-  /** Actual triangle intersection in the asset frame, in metres. */ readonly point: Vec3;
+  /** Actual triangle intersection in the viewport's parent frame, in metres. */ readonly point: Vec3;
 }
 
 /** Owned renderer and actual geometrical part information for Studio. */
@@ -41,7 +44,7 @@ export interface AssetPreviewRenderer {
   /** @param view - Named canonical camera preset. @returns A paint barrier for the requested view. */
   setView(view: PreviewView): Promise<void>;
   /** @returns Actual scene resources, including shared finishes. */
-  report(): { readonly parts: number; readonly triangles: number; readonly finishes: number };
+  readonly report: () => { readonly parts: number; readonly triangles: number; readonly finishes: number };
   /**
    * @param x - Horizontal CSS pixels from the canvas content origin.
    * @param y - Vertical CSS pixels from the canvas content origin.
@@ -49,7 +52,7 @@ export interface AssetPreviewRenderer {
    */
   pick(x: number, y: number): PreviewHit | undefined;
   /** Dispose the renderer, scene, controls and backing GPU resources. */
-  dispose(): void;
+  readonly dispose: () => void;
 }
 
 /**
@@ -61,6 +64,7 @@ export interface AssetPreviewRenderer {
  * @param telemetry - Main diagnostics facade.
  * @param signal - Preview lifecycle fence checked after shader preparation.
  * @param parent - Propagated preview trace from the compute dispatch and UI.
+ * @param placement - Accepted asset-to-frame pose for a World view, omitted for an isolated asset.
  * @returns Ready preview with reversible viewing and explicit disposal.
  */
 export async function createAssetPreviewRenderer(
@@ -69,6 +73,7 @@ export async function createAssetPreviewRenderer(
   telemetry: Telemetry,
   signal: AbortSignal,
   parent: TraceCarrier,
+  placement?: LocalPose,
 ): Promise<AssetPreviewRenderer> {
   const span = telemetry.start("renderer.asset-preview.install", {}, telemetry.extract(parent));
   let releasePartial = () => {
@@ -97,7 +102,17 @@ export async function createAssetPreviewRenderer(
     };
     scene.useRightHandedSystem = true;
     scene.clearColor = new Color4(0.11, 0.13, 0.145, 1);
-    const center = new Vector3(0, (prepared.bounds.max[1] + prepared.bounds.min[1]) / 2, 0);
+    // The isolated Studio camera retains its fixed reference framing.
+    // A committed object is installed under its original checked transform.
+    const localCenter: Vec3 = [0, (prepared.bounds.max[1] + prepared.bounds.min[1]) / 2, 0];
+    const center = new Vector3(
+      ...(placement === undefined ? localCenter : applyPose(localCenter, placement)),
+    );
+    const root = placement === undefined ? undefined : new TransformNode("asset-placement", scene);
+    if (placement !== undefined && root !== undefined) {
+      root.position.set(...placement.position);
+      root.rotationQuaternion = new Quaternion(...placement.rotation);
+    }
     const scale = Math.max(
       ...[0, 1, 2].map(
         (axis) => (prepared.bounds.max[axis] ?? 0) - (prepared.bounds.min[axis] ?? 0),
@@ -151,6 +166,7 @@ export async function createAssetPreviewRenderer(
     const partIndex = new Map(prepared.parts.map((part) => [part.id, part]));
     for (const batch of prepared.meshes) {
       const mesh = new Mesh(batch.id, scene);
+      if (root !== undefined) mesh.parent = root;
       const vertex = new VertexData();
       vertex.positions = batch.positions;
       vertex.normals = batch.normals;

@@ -37,6 +37,7 @@ export default defineConfig({
       "@babylonjs/core/Meshes/Builders/groundBuilder",
       "@babylonjs/core/Meshes/mesh",
       "@babylonjs/core/Meshes/mesh.vertexData",
+      "@babylonjs/core/Meshes/transformNode",
     ],
   },
   server: { strictPort: true, port: 5173, proxy: otlpProxy },

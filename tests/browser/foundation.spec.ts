@@ -97,7 +97,7 @@ test("one real compute worker solves a logical request and rejects a conflicting
   await page.getByRole("button",{name:"Release probe resources"}).click();
   await expect.poll(()=>page.workers().length).toBe(0);
 });
-test("one real compute worker publishes a supported asset through World.Generate", async ({ page }) => {
+test("one real compute worker publishes a supported asset through World.Generate", async ({ page }, testInfo) => {
   const errors: Error[] = [];
   page.on("pageerror", (error) => errors.push(error));
   await page.goto("/probe.html?static=1");
@@ -110,10 +110,44 @@ test("one real compute worker publishes a supported asset through World.Generate
   await expect(status).toHaveAttribute("data-static-revision", "1");
   await expect(status).toHaveAttribute("data-static-contacts", "4");
   await expect(status).toHaveAttribute("data-static-recipe", /^[a-f0-9]{64}$/u);
+  const viewport = page.getByLabel("Committed generated asset");
+  const camera = page.getByLabel("World camera");
+  const figures: string[] = [];
+  for (const view of ["Perspective", "Front", "Back", "Left", "Right"]) {
+    await camera.selectOption(view);
+    await expect(status).toHaveAttribute("data-static-view", view);
+    const name = "world-chair-" + view.toLowerCase();
+    const figure = name + ".png";
+    figures.push(figure);
+    const image = await viewport.screenshot({ path: testInfo.outputPath(figure) });
+    await testInfo.attach(name, { body: image, contentType: "image/png" });
+  }
+  // Inspect a real front triangle around the committed translated seat.
+  // A duplicate isolated preview at origin cannot produce the same point.
+  await camera.selectOption("Front");
+  await expect(status).toHaveAttribute("data-static-view", "Front");
+  await viewport.click();
+  const report = page.getByLabel("Probe diagnostics");
+  await expect(report).toContainText('"part":"seat"');
+  const hit: unknown = JSON.parse((await report.textContent()) ?? "null");
+  expect(hit).toMatchObject({ point: [expect.closeTo(0.28, 2), expect.closeTo(0.447, 2), expect.closeTo(-0.075, 2)] });
+  await page.getByRole("button", { name: "Measure probe" }).click();
+  const resources: unknown = JSON.parse((await report.textContent()) ?? "null");
+  expect(resources).toMatchObject({ parts: 14, triangles: 8232, finishes: 1 });
+  await testInfo.attach("world-chair-report", {
+    body: JSON.stringify({
+      schemaVersion: 1, seed: 1729, profile: testInfo.project.name,
+      owner: await status.getAttribute("data-static-owner"),
+      worldRevision: await status.getAttribute("data-static-revision"),
+      recipe: await status.getAttribute("data-static-recipe"),
+      resources, hit, figures,
+    }, null, 2),
+    contentType: "application/json",
+  });
   expect(page.workers()).toHaveLength(1);
   expect(errors).toEqual([]);
   // Solver and specialist must share one persistent slot. Release owns
-  // worker disposal and terminates the existing foundation renderer.
+  // worker disposal and terminates the renderer for the recovered asset.
   await page.getByRole("button", { name: "Release probe resources" }).click();
   await expect.poll(() => page.workers().length).toBe(0);
 });

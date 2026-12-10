@@ -1,9 +1,8 @@
-import { AssetRegistry, NoProvider } from "@scenurgy/asset-runtime";
+import { NoProvider } from "@scenurgy/asset-runtime";
 import { canonicalHash, canonicalJson, ContractFault } from "@scenurgy/contracts";
 import { measureStaticPlacement } from "@scenurgy/generation";
-import { interiorManifest, linkInteriorChair } from "@scenurgy/interior-pack";
 import type { Telemetry } from "@scenurgy/telemetry";
-import { loadWorkerCatalog } from "./logic-input";
+import { loadWorkerAssetRegistry } from "./worker-asset-registry";
 import { decodeStaticAssetInput } from "./static-asset-protocol";
 import type {
   StaticAssetInput,
@@ -66,23 +65,9 @@ async function materialize(
   signal: AbortSignal,
 ): Promise<StaticAssetResult> {
   const { operation: job, placement } = input;
-  const catalog = await loadWorkerCatalog(input.manifests, signal);
-  signal.throwIfAborted();
-  if (catalog.lock !== job.catalog)
-    throw new RangeError("Static asset task loaded a different catalog");
-  // Linked executable code owns its trusted manifest digest. Binding a
-  // factory to a digest merely supplied in the request would authorize a
-  // different package under the same namespace.
-  const { namespace, version } = interiorManifest;
-  const digest = await canonicalHash(interiorManifest);
-  const pinned = catalog.packPin(namespace);
-  const links =
-    pinned?.digest === digest && pinned.version === version
-      ? [linkInteriorChair({ namespace, version, digest })]
-      : [];
-  const registry = new AssetRegistry(catalog, links);
   const control = { signal, observe: (phase: string) => telemetry.observe(phase, parent) };
   try {
+    const registry = await loadWorkerAssetRegistry(input.manifests, job.catalog, signal);
     const operation = registry.open(input.type, input.provider, {
       setting: input.setting,
     });

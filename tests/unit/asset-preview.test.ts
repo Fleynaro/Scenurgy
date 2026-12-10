@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { decodeAssetPreview } from "../../apps/client/asset-preview-protocol";
+import { decodeAssetViewReply } from "../../apps/client/asset-view-protocol";
 
 const trace = "0123456789abcdef0123456789abcdef";
 
@@ -61,5 +62,21 @@ describe("asset preview reply", () => {
     ];
     for (const input of bad)
       expect(() => decodeAssetPreview({ ...stamp, ...input }, trace)).toThrow();
+  });
+
+  it("requires the requested view hash and the original committed recipe before using render buffers", () => {
+    const requestHash = "b".repeat(64);
+    const geometry = reply();
+    const output = { kind: "asset.view.result", version: 1, requestHash, geometry };
+    // Matching view replies can still be stale when the bytes represent
+    // another recipe. Neither a valid triangle array nor its trace alone
+    // permits CPU upload under the wrong durable binding.
+    expect(decodeAssetViewReply(output, requestHash, trace, geometry.digest).triangles).toBe(1);
+    expect(() => decodeAssetViewReply(output, "c".repeat(64), trace, geometry.digest)).toThrow(
+      /demand/,
+    );
+    expect(() => decodeAssetViewReply(output, requestHash, trace, "c".repeat(64))).toThrow(
+      /committed binding/,
+    );
   });
 });

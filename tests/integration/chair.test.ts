@@ -1,24 +1,9 @@
 import { expect, it, vi } from "vitest";
-import { AssetRegistry } from "@scenurgy/asset-runtime";
 import { sealAssetRecipe, validatePreparedAsset } from "@scenurgy/asset-sdk";
-import type {
-  AssetBounds,
-  BuiltAsset,
-  GeometryBatch,
-  PreparedAsset,
-  ProviderData,
-  ProviderInput,
-} from "@scenurgy/asset-sdk";
-import {
-  canonicalHash,
-  canonicalJson,
-  loadCatalog,
-  parseDurableId,
-  parseLocalId,
-  parseWorldSeed,
-} from "@scenurgy/contracts";
+import type { AssetBounds, GeometryBatch } from "@scenurgy/asset-sdk";
+import { canonicalHash, parseDurableId, parseLocalId, parseWorldSeed } from "@scenurgy/contracts";
 import type { Vec3 } from "@scenurgy/contracts";
-import { interiorManifest, linkInteriorChair } from "@scenurgy/interior-pack";
+import { chairFixture } from "./chair-fixture";
 import { measureStaticPlacement } from "@scenurgy/generation";
 import type { StaticPlacement } from "@scenurgy/generation";
 import { WorldJournal } from "@scenurgy/world";
@@ -26,79 +11,6 @@ import type { AssetBinding, CheckedProposal, MutationGrant, Proposal } from "@sc
 
 /** @param value - Fixture durable ID. @returns Exact branded identity. */
 const id = (value: string) => parseDurableId(value, "");
-
-/** @returns Exact registry operation and bounded worker input fixture. */
-async function fixture() {
-  const pin = {
-    namespace: interiorManifest.namespace,
-    version: interiorManifest.version,
-    digest: await canonicalHash(interiorManifest),
-  };
-  const setting = {
-    schemaVersion: 1,
-    namespace: "test",
-    version: "1.0.0",
-    dependencies: [pin],
-    symbols: [{ id: "test:home", kind: "setting", label: "Furniture fixture" }],
-  };
-  const settingPin = {
-    namespace: setting.namespace,
-    version: setting.version,
-    digest: await canonicalHash(setting),
-  };
-  const sources = new Map([
-    [pin.digest, canonicalJson(interiorManifest)],
-    [settingPin.digest, canonicalJson(setting)],
-  ]);
-  const catalog = await loadCatalog([pin, settingPin], {
-    read: (requested) => {
-      const manifest = sources.get(requested.digest);
-      return Promise.resolve(
-        manifest === undefined ? undefined : new TextEncoder().encode(manifest),
-      );
-    },
-  });
-  const scope = { setting: "test:home", continuity: id("fixture:story") };
-  const registry = new AssetRegistry(catalog, [linkInteriorChair(pin)]);
-  expect(registry.discover("chair", scope)).toMatchObject([{ availability: "Linked" }]);
-  const operation = registry.open("chair", "interior:joineryChair", scope);
-  const token = {
-    world: id("fixture:world"),
-    timeline: id("fixture:main"),
-    revision: 0,
-    writerEpoch: 1,
-    session: id("fixture:session"),
-    branch: parseLocalId("root", ""),
-    job: parseLocalId("chair", ""),
-  };
-  const budget = { bytes: 2 * 1024 * 1024, triangles: 10000, work: 128 };
-  const input: ProviderInput<ProviderData> = {
-    params: {},
-    scope: { min: [-2, 0, -2], max: [2, 2, 2] },
-    frame: id("fixture:room"),
-    reads: [],
-    dependencyFingerprint: await canonicalHash([]),
-    catalog: catalog.lock,
-    seed: parseWorldSeed(1729),
-    feature: "hall/furniture/chair4",
-    token,
-    budget,
-  };
-  const control = { signal: new AbortController().signal };
-  /** @param proposal - Assigned chair shape and scope. @returns Pinned stock recipe. */
-  async function prepare(proposal: ProviderInput<ProviderData>): Promise<PreparedAsset> {
-    const result = await operation.prepare(proposal, control);
-    if (result.kind !== "Witness") throw new Error("Expected prepared chair, got " + result.kind);
-    return result.value;
-  }
-  /** @param prepared - Previously checked recipe. @param level - Requested LOD. @returns Actual closed stock meshes. */
-  async function build(prepared: PreparedAsset, level: number): Promise<BuiltAsset> {
-    const result = await operation.build({ prepared, level, budget, token }, control);
-    if (result.kind !== "Witness") throw new Error("Expected built chair, got " + result.kind);
-    return result.value;
-  }
-  return { input, prepare, build, control, operation };
-}
 
 /** @param geometry - Packed emitted mesh. @returns AABB from actual vertex coordinates. */
 function measured(geometry: GeometryBatch): AssetBounds {
@@ -156,7 +68,7 @@ it.each([
 ])(
   "materializes $style/$wood stock, preserves its contacts and checks emitted construction joins",
   async (params) => {
-    const { input, prepare, build } = await fixture();
+    const { input, prepare, build } = await chairFixture();
     const recipe = await prepare({ ...input, params });
     const fine = await build(recipe, 0),
       far = await build(recipe, 1);
@@ -210,7 +122,7 @@ it.each([
 );
 
 it("keys shape variation to the stable feature and preserves exact parameters and work limits", async () => {
-  const { input, prepare, build, operation, control } = await fixture();
+  const { input, prepare, build, operation, control } = await chairFixture();
   const first = await prepare(input);
   const repeated = await prepare({
     ...input,
@@ -236,7 +148,7 @@ it("keys shape variation to the stable feature and preserves exact parameters an
 });
 
 it("rejects explicit null before preparing a default chair", async () => {
-  const { input, prepare, operation, control } = await fixture();
+  const { input, prepare, operation, control } = await chairFixture();
   // The omitted assignments still select the original coherent family.
   const defaults = await prepare(input);
   expect(defaults.construction.slots.some((slot) => slot.appearance === "interior:oakOil")).toBe(
@@ -250,7 +162,7 @@ it("rejects explicit null before preparing a default chair", async () => {
 });
 
 it("checks transformed floor support on the emitted triangles of the actual chair", async () => {
-  const { input, prepare, build } = await fixture();
+  const { input, prepare, build } = await chairFixture();
   const prepared = await prepare(input);
   const built = await build(prepared, 0);
   const { frame } = input;
@@ -332,7 +244,7 @@ it("checks transformed floor support on the emitted triangles of the actual chai
 });
 
 it("detects a solid crossing a small floor footprint even when all emitted vertices miss it", async () => {
-  const { input, prepare, build } = await fixture();
+  const { input, prepare, build } = await chairFixture();
   const prepared = await prepare(input);
   const { digest: originalDigest, ...recipe } = prepared;
   // The negative geometry fixture asks for containment and exclusion
@@ -380,7 +292,7 @@ it("detects a solid crossing a small floor footprint even when all emitted verti
 });
 
 it("publishes and recovers an exact pinned chair recipe atomically with its owner", async () => {
-  const { input, prepare, build } = await fixture();
+  const { input, prepare, build } = await chairFixture();
   const prepared = await prepare({ ...input, params: { style: "upholstered", wood: "walnut" } });
   const { world, timeline, writerEpoch } = input.token;
   const owner = id("fixture:halls-chair");
@@ -527,7 +439,7 @@ it("publishes and recovers an exact pinned chair recipe atomically with its owne
   expect(restoredBinding).toEqual(accepted);
   // A new registry/provider instance rebuilds from retained native data.
   // Recovery itself never re-runs the command or effect.
-  const cold = await fixture();
+  const cold = await chairFixture();
   expect(await cold.build(restoredRecipe, 1)).toEqual(await build(prepared, 1));
   expect(verify).toHaveBeenCalledOnce();
   const repeat = restored.begin({ ...intent, commandId: id("fixture:replace-chair") }, grant);

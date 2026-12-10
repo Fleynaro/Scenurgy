@@ -356,4 +356,14 @@ The [browser reference command](../apps/client/README.md) admits ordinary `World
 
 The Windows foundation verification on Node 22 passed 170 Vitest cases, 14 Playwright cases and both deliberate oracle controls.
 
+## T05 rendered World binding after replay
+
+The [static browser fixture](../apps/client/README.md) recovers the accepted event and receipt prefixes, then separately rematerializes the retained native recipe on the existing worker. Only the post-replay demand returns visual buffers. The [browser assertions](../tests/browser/foundation.spec.ts) exercise the actual Babylon viewport, triangle attribution at the translated World pose, declared camera paint barriers and cleanup. The viewport reports readiness after drawing, independently of the successful static commitment. This is a one-object in-memory vertical slice. General residency, live physics and persistent browser recovery remain open.
+
+Inspected the perspective and all four orthographic PNGs from both Chromium profiles. Both perspectives show the four grounded feet and a consistent contact shadow. The side views retain the back rake and the front/rear views retain the wide seat and narrow back slats. A browser pick measures world X near 0.28 m and front Z near −0.075 m.
+
+The [demand race fixture](../tests/integration/asset-view.test.ts) holds the actual worker-side output after it is built, then injects destruction, writer renewal or a receipt-only advance. Obsolete results fail their exact authority fence. The receipt-only case still returns the original pinned far mesh.
+
+The Windows foundation verification on Node 22 passed 174 Vitest cases, 14 Playwright cases and both deliberate oracle controls.
+
 The Windows foundation command passed with 132 Vitest cases, eight Playwright cases and both oracle controls.

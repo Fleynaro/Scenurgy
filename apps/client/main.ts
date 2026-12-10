@@ -1,6 +1,6 @@
 import { Telemetry } from "@scenurgy/telemetry";
 import { telemetryOptions } from "./telemetry-config";
-import type { SceneProbe } from "./scene-probe";
+import type { runStaticGenerationProbe } from "./static-generation-probe";
 import { runWorkerProbe } from "./worker-probe";
 import { createBrowserComputePool } from "./compute-browser";
 
@@ -16,7 +16,7 @@ async function boot(): Promise<void> {
   }
   const telemetry = new Telemetry("scenurgy.client", import.meta.env.DEV, telemetryOptions());
   const compute = createBrowserComputePool();
-  let probe: SceneProbe | undefined;
+  let probe: { readonly dispose: () => void; readonly snapshot: () => unknown } | undefined;
   // AbortSignal models lifecycle changes from DOM callbacks across await boundaries.
   const lifecycle = new AbortController();
   // Read the live signal through a function: asynchronous DOM callbacks can
@@ -51,9 +51,10 @@ async function boot(): Promise<void> {
       status.dataset.logicalSpan=logical.workerSpanId;
       status.dataset.logicalContradiction=logical.contradiction;
     }
+    let generated: Awaited<ReturnType<typeof runStaticGenerationProbe>> | undefined;
     if (params.get("static") === "1") {
-      const { runStaticGenerationProbe } = await import("./static-generation-probe");
-      const generated = await runStaticGenerationProbe(compute, telemetry, lifecycle.signal);
+      const run = (await import("./static-generation-probe")).runStaticGenerationProbe;
+      generated = await run(compute, telemetry, lifecycle.signal);
       if (isClosed()) return;
       status.dataset.staticRevision = String(generated.revision);
       status.dataset.staticOwner = generated.owner;
@@ -61,11 +62,18 @@ async function boot(): Promise<void> {
       status.dataset.staticContacts = String(generated.contacts);
     }
     // Keep the shell and cancellation fence responsive before loading Babylon/WASM.
-    const { createSceneProbe } = await import("./scene-probe");
     if (isClosed()) return;
-    const created = await createSceneProbe(canvas, telemetry);
-    if (isClosed()) { created.dispose(); return; }
-    probe = created;
+    if (generated === undefined) {
+      const { createSceneProbe } = await import("./scene-probe");
+      if (isClosed()) return;
+      probe = await createSceneProbe(canvas, telemetry);
+    } else {
+      const { openCommittedView } = await import("./committed-view");
+      if (isClosed()) return;
+      probe = await openCommittedView(canvas, status, generated.view, telemetry, lifecycle.signal, generated.trace, diagnostics);
+    }
+    const active = probe;
+    if (isClosed()) { active.dispose(); return; }
     // Wait for a paint opportunity after starting the actual render loop.
     await new Promise<void>((resolve) => { requestAnimationFrame(() => { requestAnimationFrame(() => { resolve(); }); }); });
     if (isClosed()) return;
@@ -75,7 +83,7 @@ async function boot(): Promise<void> {
     status.dataset.transferBytes = String(echo.transferBytes);
     status.dataset.workerMs = String(echo.elapsedMs);
     measure.addEventListener("click", () => {
-      diagnostics.textContent = JSON.stringify(created.snapshot());
+      diagnostics.textContent = JSON.stringify(active.snapshot());
     });
     measure.disabled = false;
     status.textContent = "Foundation ready";

@@ -11,7 +11,8 @@ import {
 import { interiorManifest, linkInteriorChair } from "@scenurgy/interior-pack";
 import type { Telemetry } from "@scenurgy/telemetry";
 import { previewByteLimit } from "./asset-preview-protocol";
-import type { AssetPreviewReply, AssetPreviewWork, PreviewMesh } from "./asset-preview-protocol";
+import type { AssetPreviewReply, AssetPreviewWork } from "./asset-preview-protocol";
+import { projectPreview } from "./preview-projection";
 
 /** @param value - Stable isolated-preview ID. @returns Branded frame or fence identity. */
 const id = (value: string) => parseDurableId(value, "");
@@ -104,55 +105,11 @@ export async function executeAssetPreview(
       control,
     );
     if (built.kind !== "Witness") throw new Error("Chair preview build returned " + built.kind);
-    const slots = new Map(prepared.value.construction.slots.map((slot) => [slot.id, slot]));
-    const construction = prepared.value.construction;
-    const ports = [...construction.attachments, ...construction.supports];
-    const parts = construction.parts.map((part) => ({
-      id: part.id,
-      type: part.type,
-      ...(part.parent === undefined ? {} : { parent: part.parent }),
-      ports: ports.filter((port) => port.part === part.id).map((port) => port.id),
-    }));
-    const transfer = new Set<ArrayBuffer>();
-    let triangles = 0;
-    const meshes = built.value.geometry.map((batch): PreviewMesh => {
-      // Each preview draw owns a single physical finish. The generic SDK
-      // permits multiple ranges, which require an adapter with submeshes.
-      const surface = batch.surfaces[0],
-        slot = surface === undefined ? undefined : slots.get(surface.slot);
-      if (batch.surfaces.length !== 1 || slot === undefined)
-        throw new Error("Single-slot preview cannot represent the emitted draw");
-      for (const array of [batch.positions, batch.normals, batch.indices]) {
-        if (!(array.buffer instanceof ArrayBuffer))
-          throw new Error("Expected owned geometry buffer");
-        transfer.add(array.buffer);
-      }
-      triangles += batch.indices.length / 3;
-      return {
-        id: batch.id,
-        part: slot.part,
-        slot: slot.id,
-        appearance: slot.appearance,
-        positions: batch.positions,
-        normals: batch.normals,
-        indices: batch.indices,
-      };
-    });
-    span.setAttribute("scenurgy.asset.triangles", triangles);
+    const projection = projectPreview(prepared.value, built.value, span.spanContext().traceId);
+    span.setAttribute("scenurgy.asset.triangles", projection.output.triangles);
     telemetry.log("debug", "worker.asset-preview.prepared", span);
     outcome = "ok";
-    return {
-      output: {
-        kind: "preview.chair.result",
-        digest: prepared.value.digest,
-        traceId: span.spanContext().traceId,
-        bounds: prepared.value.construction.bounds,
-        meshes,
-        parts,
-        triangles,
-      },
-      transfer: [...transfer],
-    };
+    return projection;
   } finally {
     telemetry.finish(span, signal.aborted ? "cancelled" : outcome);
   }

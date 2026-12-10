@@ -43,3 +43,5 @@ The [chair asset fixture](chair.test.ts) publishes a real provider recipe with i
 [Generation coordinator schedules](generation-coordinator.test.ts) run unchanged public requests through real writer attempts with explicit promise barriers. They exercise active redelivery, stale retries under implicit versus exact revisions, terminal receipts and the cancellation race.
 
 The [static chair placement cases](chair.test.ts) compare transformed emitted bounds to an independent axis permutation, and check required floor ports, a forged port, the full triangle crossing a tiny floor and the distant non-crossing control. The same probe also checks the recipe read from the journal's proposed post-state.
+
+The [view demand race fixture](asset-view.test.ts) uses the [shared real chair registry and manifests](chair-fixture.ts) with the production materialization codec and worker operation. A controlled transport holds an already generated representation until after an entity delta, writer change or receipt-only publication. Late stale geometry is discarded. Receipt-only order still permits the exact 168-triangle representation.

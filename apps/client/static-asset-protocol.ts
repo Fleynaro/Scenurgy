@@ -87,7 +87,7 @@ export function isStaticAssetWork(value: unknown): value is StaticAssetWork {
 }
 
 /** @param input - Raw job token fields. @returns The exact worker session and attempt fence. */
-function jobToken(input: unknown): ProviderJobToken {
+export function decodeProviderJobToken(input: unknown): ProviderJobToken {
   const row = logicalFields(input, [
     "world",
     "timeline",
@@ -197,7 +197,7 @@ export function decodeStaticAssetInput(packet: ArrayBuffer): StaticAssetInput {
       seed: parseWorldSeed(op.seed),
       feature: op.feature,
       reads,
-      token: jobToken(op.token),
+      token: decodeProviderJobToken(op.token),
       budget: { bytes, triangles: logicalCount(budget.triangles), work: logicalCount(budget.work) },
     },
     placement: {
