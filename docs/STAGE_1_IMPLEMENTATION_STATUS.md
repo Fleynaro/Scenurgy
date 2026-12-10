@@ -159,3 +159,5 @@ Remaining T02: broader vocabulary/units, explicit unknown/absence operand semant
 ## T03 authorized read API
 
 Added current-revision read-only entity/subject/direct membership query with a host visibility grant, exact catalog/timeline/revision, snapshot capture and bounded cursor-fenced pagination. Unknown remains distinct from verified closure. No query path starts genesis or calls a provider. [Closure CI](https://github.com/Fleynaro/Scenurgy/actions/runs/48620086176) previously passed 68 Vitest and eight browser cases. New query CI pending.
+
+Added a conservative transient observation epoch to the World journal. Current-observation invalidation fences checked and suspended attempts without changing durable revision; fresh retries bind the new epoch in their fingerprints. Tests inject invalidation before commit and during verification. Actual simulation barrier integration remains pending. CI pending.

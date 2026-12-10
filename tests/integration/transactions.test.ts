@@ -184,3 +184,33 @@ it("distinguishes an open empty collection from verified closed membership and i
   expect(closed.completeness(selector)).toEqual({kind:"closed",witness});
   expect(WorldJournal.replay(head,journal.batches(undefined,10),1).read().completeness(selector)).toEqual({kind:"unknown"});
 });
+
+
+it("fences checked proposals when transient observations change at the same durable revision",async()=>{
+  const journal=new WorldJournal(head);
+  const attempt=begin(journal,await intent("cmd:observation"));
+  const checked=await journal.prepare(attempt,proposal("ship:a"),()=>true);
+  expect(journal.invalidateObservations()).toBe(1);
+  expect(journal.head().revision).toBe(0);
+  expect(()=>journal.commit(checked)).toThrow("Current observation epoch changed");
+  expect(journal.batches(undefined,10)).toEqual([]);
+  const retry=begin(journal,attempt.intent);
+  const fresh=await journal.prepare(retry,proposal("ship:a"),()=>true);
+  expect(fresh.fingerprint).not.toBe(checked.fingerprint);
+  expect(journal.commit(fresh).revision).toBe(1);
+});
+
+it("invalidates a suspended verifier when current observations change",async()=>{
+  const journal=new WorldJournal(head);
+  const attempt=begin(journal,await intent("cmd:observation"));
+  let enter:()=>void=()=>{throw new Error("Missing entry");};
+  let release:()=>void=()=>{throw new Error("Missing release");};
+  const entered=new Promise<void>(resolve=>{enter=resolve;});
+  const barrier=new Promise<void>(resolve=>{release=resolve;});
+  const pending=journal.prepare(attempt,proposal("ship:a"),async()=>{enter();await barrier;return true;});
+  await entered;
+  journal.invalidateObservations();
+  release();
+  await expect(pending).rejects.toMatchObject({code:"StaleObservation"});
+  expect(journal.head().revision).toBe(0);
+});

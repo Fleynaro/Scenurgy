@@ -28,7 +28,7 @@ export interface MutationGrant {
 }
 
 /** Opaque attempt/prepared handles are checked by journal-local object identity. */
-export interface Attempt { readonly intent:CommandIntent; readonly head:WorldHead }
+export interface Attempt { readonly intent:CommandIntent; readonly head:WorldHead; readonly observationEpoch:number }
 export interface Proposal { readonly events:readonly WorldEvent[]; readonly bindings:Readonly<Record<string,DurableId>> }
 export interface CheckedProposal {
   readonly head:WorldHead; readonly hash:string; readonly proposal:Proposal;
@@ -66,6 +66,7 @@ function nextHead(head:WorldHead,events:number):WorldHead {
  */
 export class WorldJournal {
   private state:State;
+  private observationEpoch=0;
   private readonly attempts=new WeakMap<Attempt,AttemptState>();
   private readonly prepared=new WeakMap<Prepared,PreparedState>();
 
@@ -115,6 +116,18 @@ export class WorldJournal {
   /** @returns One consistent head/view pair, captured without yielding. */
   public snapshot(): { readonly head:WorldHead; readonly view:WorldView } { return Object.freeze({head:this.state.head,view:this.state.view}); }
 
+  /**
+   * Invalidate current-observation certificates without a durable event.
+   * The host must call this at the authoritative simulation barrier for
+   * relevant moving-obstruction or other transient precondition changes.
+   * Conservatively fences every outstanding attempt in this first slice.
+   * @returns New observation epoch.
+   */
+  public invalidateObservations():number {
+    if(!Number.isSafeInteger(this.observationEpoch+1))throw new WorldFault("BudgetExceeded","Observation epoch exhausted");
+    return ++this.observationEpoch;
+  }
+
   /** @returns Current immutable head. */
   public head():WorldHead { return this.state.head; }
   /** @returns Current immutable logical read view; old views stay valid. */
@@ -156,7 +169,7 @@ export class WorldJournal {
     const previous=this.duplicate(intent);
     if(previous!==undefined)return {kind:"Duplicate",outcome:previous};
     if(intent.expectedRevision!==undefined&&intent.expectedRevision!==head.revision)throw new WorldFault("StaleRevision","Explicit revision mismatch");
-    const attempt=Object.freeze({intent:freezeWorldData(structuredClone(intent)),head});
+    const attempt=Object.freeze({intent:freezeWorldData(structuredClone(intent)),head,observationEpoch:this.observationEpoch});
     this.attempts.set(attempt,{grant:freezeWorldData(structuredClone(grant)),cancelled:false});
     return {kind:"Attempt",attempt};
   }
@@ -168,6 +181,7 @@ export class WorldJournal {
     if(state.cancelled)throw new WorldFault("Cancelled","Attempt cancelled");
     if(attempt.head.writerEpoch!==this.state.head.writerEpoch)throw new WorldFault("StaleWriter","Writer fence changed");
     if(attempt.head.revision!==this.state.head.revision)throw new WorldFault("StaleRevision","Exact revision changed");
+    if(attempt.observationEpoch!==this.observationEpoch)throw new WorldFault("StaleObservation","Current observation epoch changed");
     return state;
   }
 
@@ -226,7 +240,7 @@ export class WorldJournal {
     const before=this.state.view;
     const after=before.reduce(snapshot.events);
     this.validate(snapshot,state.grant,after);
-    const hash=await canonicalHash({head:attempt.head,intent:attempt.intent,proposal:snapshot});
+    const hash=await canonicalHash({head:attempt.head,intent:attempt.intent,observationEpoch:attempt.observationEpoch,proposal:snapshot});
     this.active(attempt);
     const candidate=Object.freeze({head:attempt.head,hash,proposal:snapshot,before,after});
     if(!await verify(candidate))throw new WorldFault("InvalidProposal","Independent verifier rejected candidate");

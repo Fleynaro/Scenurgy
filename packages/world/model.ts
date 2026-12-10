@@ -57,7 +57,7 @@ export interface EventBatch {
 }
 
 /** Boundary classifications do not claim solver infeasibility. */
-export type WorldFaultCode = "InvalidProposal" | "StaleRevision" | "StaleWriter" | "Cancelled" | "CommandConflict" | "Unauthorized" | "SubjectBound" | "BudgetExceeded";
+export type WorldFaultCode = "InvalidProposal" | "StaleRevision" | "StaleObservation" | "StaleWriter" | "Cancelled" | "CommandConflict" | "Unauthorized" | "SubjectBound" | "BudgetExceeded";
 
 /** Transaction failure leaves the previous authoritative snapshot intact. */
 export class WorldFault extends Error {
