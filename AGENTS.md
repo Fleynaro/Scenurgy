@@ -2,15 +2,28 @@
 
 These instructions apply to the entire repository, including maintained asset packs. Read [the engine architecture and implementation plan](docs/IMPLEMENTATION_PLAN.md) before architectural changes. It is a draft roadmap, not a claim that its proposed interfaces already exist. Preserve owner-approved invariants; record significant deviations in an ADR and explain them to the owner.
 
+## Required project documents
+
+- [IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md): governing architecture, owner-approved invariants and milestones.
+- [SEMANTIC_LAYER_PLAN.md](docs/SEMANTIC_LAYER_PLAN.md): normative semantic and generation contracts.
+- [PROJECT_ISSUES.md](docs/PROJECT_ISSUES.md): central issue register, current statuses, fixes and verification evidence. Consult before changing an affected subsystem; update whenever discovering a problem or changing its resolution status.
+- [SEMANTIC_LAYER_STRESS_TESTS.md](docs/SEMANTIC_LAYER_STRESS_TESTS.md) and [NARRATIVE_DIRECTOR_STRESS_TESTS.md](docs/NARRATIVE_DIRECTOR_STRESS_TESTS.md): counterexamples and regression specifications. Proposed repairs that are not approved in the normative plans must not be treated as adopted decisions.
+
 ## Architecture
 
-- Scenurgy is a general-purpose high-level game and cinematic engine. Do not hardcode story-specific or asset-specific behavior into the engine.
+- Scenurgy is a general-purpose high-level game and cinematic engine. Universality, flexibility and simplicity are governing requirements: prefer reusable composable primitives, algorithms and extension contracts over hardcoded story-, genre- or asset-specific behavior. Do not impose permanent architectural limits merely because initial implementation coverage is narrow. Identify missing capabilities explicitly; preserve physical feasibility, authority, committed facts and resource budgets.
 - The single-player client owns World state and simulation. The director supplies intentions and controls narrative progression; it does not override physical constraints or committed facts.
 - Keep logical World separate from Babylon.js runtime objects. Reuse Babylon.js capabilities rather than reimplementing rendering, physics or animation unnecessarily.
 - Distinguish commands, running actions, immutable domain events and presentation. All durable state mutations go through the authoritative event/transaction pipeline. Restore must not replay historical side effects.
-- Keep semantic RDF facts, typed requirements, scoped rules, parameter solving and spatial solving distinct. The director uses declarative JSON; TypeScript rule authors use typed SDK wrappers over the same representation. Never silently weaken hard requirements.
+- Use a native typed TypeScript entity/relationship graph. Entity, Constraint and Rule are the three fundamental semantic concepts. Do not introduce an external semantic graph standard, a separate template engine or a fixed universal profile vector. Coherent families are ordinary guarded rule alternatives; context is extensible typed properties and relationships.
+- Director JSON and trusted TypeScript authoring combinators must normalize to one validated semantic IR. Rules derive obligations; the solver propagates domains and jointly searches compatible bindings, families and parameter assignments. Never execute arbitrary director-generated code, silently weaken hard constraints or confuse search exhaustion with proven infeasibility.
+- Resolve shared semantic roles as typed reference variables with explicit reuse/new, identity, capacity and scope constraints (F03). Rule supports do not define entity identity. Use immutable roots and scoped overlays, guarded derivations, provenance and reversible search; V1 rebuilds bounded provisional state when assumptions are invalidated (F04).
+- GenerationCoordinator owns bounded joint planning, shared variables and iterative specialist feedback (F05). Distinguish validated witnesses, proven cuts under assumptions, exact rejected assignments and unknown results. Validate the joint plan before commitment; heuristic failure is not proof.
+- Distinguish committed facts, provisional choices, durable deferred obligations/reservations and independent asset residency. Future promises need sufficient feasibility evidence at their declared scope; pending goals are not satisfied facts. Defer materialization independently of solving (F06).
+- Static generation may assign only authorized provisional decisions and initial state. Existing facts and runtime observations are read-only to generation; future state changes require director-authorized actions with actual lifecycle/condition barriers and events (F10).
 - Concrete builders and content belong to independently deliverable asset packs. Core may depend on SDK contracts, not concrete providers. Packs may extend semantics and mechanics only through public, versioned interfaces.
-- Workers return validated proposals; they do not directly mutate World. Bound concurrency, preserve chunk continuity, reject stale results, and use deterministic seeds and stable IDs. Respect committed generation decisions and versioned asset dependencies.
+- Workers return proposals and evidence; they do not directly mutate World. Bound concurrency, preserve chunk continuity, reject stale results, and use deterministic seeds and stable IDs. Respect committed generation decisions and versioned asset dependencies.
+- V1 uses parallel preparation and serialized authoritative commitment with exact whole-World revision validation, timeline/writer/session/job fencing and atomic durable command identity/outcome records (F11). Reject stale or canceled proposals and retry from fresh inputs within budget. Do not implement fine-grained concurrent merges as a silent replacement for this contract.
 
 ## TypeScript and code quality
 
@@ -48,6 +61,13 @@ These instructions apply to the entire repository, including maintained asset pa
 - Use stable LOD semantics, instancing, culling, appropriate colliders and explicit cleanup. Avoid blocking main-thread generation or unbounded GPU uploads.
 - Measure performance-sensitive changes; do not claim optimization without evidence.
 
+## Project issue tracking — mandatory
+
+- Maintain [PROJECT_ISSUES.md](docs/PROJECT_ISSUES.md) as the single project-wide status register. Register discovered bugs, architectural gaps and concrete risks with stable IDs, affected subsystems, severity, status, description, proposed/accepted fix, relevant references and verification gate. Use existing IDs for known problems; never renumber or delete historical entries.
+- Distinguish OPEN, DESIGN_ACCEPTED, IN_PROGRESS, IMPLEMENTED and VERIFIED; use DEFERRED, REOPENED and DUPLICATE according to the register. A documentation decision does not prove a runtime fix. Only mark VERIFIED when the relevant verification gate has actually been satisfied; documentation-only issues may be verified by inspecting the documents and checking their links/invariants.
+- Record status transitions, actual evidence and fix commits/PRs when available. Keep the summary counts, index and dated history consistent. Link overlapping issues rather than duplicate them; preserve resolved history.
+- Update affected normative plans when an architectural repair is approved. Preserve original stress-test counterexamples as regression specifications. Do not adopt pending design proposals or mark them solved without the owner's approval. Report unresolved issues and verification limitations.
+
 ## Definition of done
 
-A change is complete when its behavior, strict typing, meaningful documentation, diagnostic instrumentation, tests, visual evidence where applicable, resource cleanup and compatibility consequences are addressed. Run relevant checks available in the environment. Report failures, limitations, unverified assumptions and decisions that require owner review. Do not claim an implementation or test run that did not occur.
+A change is complete when its behavior, strict typing, meaningful documentation, diagnostic instrumentation, tests, visual evidence where applicable, resource cleanup and compatibility consequences are addressed. Update the central issue register and related documentation as applicable. Run relevant checks available in the environment. Report failures, limitations, unverified assumptions and decisions that require owner review. Do not claim an implementation or test run that did not occur.

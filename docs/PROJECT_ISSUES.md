@@ -31,9 +31,10 @@
 
 | Status | Count |
 | --- | ---: |
-| OPEN | 21 |
+| OPEN | 20 |
 | DESIGN_ACCEPTED | 6 |
-| IN_PROGRESS / IMPLEMENTED / VERIFIED | 0 |
+| IN_PROGRESS / IMPLEMENTED | 0 |
+| VERIFIED | 1 |
 | DEFERRED / REOPENED / DUPLICATE | 0 |
 | **Total** | **27** |
 
@@ -62,7 +63,7 @@ The initial inventory includes all 13 semantic findings, all eight narrative fin
 | [N06](#n06) | Executable spatial transitions across frames | Spatial / Simulation / Streaming | High; Critical before seamless vehicle/portal traversal | OPEN |
 | [N07](#n07) | Multi-focus residency and offscreen simulation | Streaming / Simulation / Rendering | High | OPEN |
 | [N08](#n08) | Bounded narrative negotiation | Director / Protocol / Semantic | High | OPEN |
-| [P01](#p01) | Stale repository guidance | Engineering / Documentation | High | OPEN |
+| [P01](#p01) | Stale repository guidance | Engineering / Documentation | High | VERIFIED |
 | [P02](#p02) | Procedural humans and complex motion cost | Characters / Animation | Unrated risk | OPEN |
 | [P03](#p03) | Mobile resource and thermal limits | Rendering / Performance | Unrated risk | OPEN |
 | [P04](#p04) | Untrusted extension execution | Asset SDK / Security | Unrated risk | OPEN |
@@ -482,18 +483,18 @@ The initial inventory includes all 13 semantic findings, all eight narrative fin
 
 - **Subsystems:** Engineering / Documentation
 - **Severity:** High
-- **Status:** `OPEN`
-- **Implementation / verification evidence:** None recorded.
+- **Status:** `VERIFIED`
+- **Implementation / verification evidence:** Documentation-only fix in the commit containing this entry; inspected the updated [AGENTS.md](../AGENTS.md) against the approved architecture and verified its document references and removal of the obsolete semantic instruction. No engine runtime test is required for this documentation discrepancy.
 
-**Problem:** AGENTS.md still instructs agents to keep semantic RDF facts, contrary to the native graph architecture. Identified in narrative review; confirmed at registry initialization.
+**Problem:** AGENTS.md previously instructed agents to keep semantic RDF facts, contrary to the native graph architecture. Identified in narrative review; confirmed at registry initialization.
 
-**Proposed fix / existing mitigation:** Proposed: update the obsolete instruction to native typed entity/relationship facts, retain JSON/TypeScript parity and constraint separation; link the current plans. No change to AGENTS.md in registry initialization.
+**Accepted and applied fix:** Updated AGENTS.md to require the native typed entity/relationship graph, Entity/Constraint/Rule core, common JSON/TypeScript semantic IR and the six approved critical repair contracts. Added mandatory references to the governing plans, stress-test specifications and central issue register, including evidence-based status transitions. Preserved existing engineering, testing, observability and performance requirements. Pending architectural proposals remain unapproved.
 
-**Verification gate:** Review AGENTS.md against the approved architecture and verify no conflicting instruction remains.
+**Verification gate:** Passed for documentation scope: the obsolete instruction is absent, the updated guidance matches the adopted architecture, and linked documents exist. Runtime implementation of F03–F06, F10 and F11 is not verified by this change.
 
-**References:** [AGENTS](../AGENTS.md); [NARRATIVE_DIRECTOR_STRESS_TESTS — 1 purpose and baseline](NARRATIVE_DIRECTOR_STRESS_TESTS.md#1-purpose-and-baseline); [IMPLEMENTATION_PLAN — 5 semantic layer rules and constraint resolution](IMPLEMENTATION_PLAN.md#5-semantic-layer-rules-and-constraint-resolution).
+**References:** [AGENTS](../AGENTS.md); [NARRATIVE_DIRECTOR_STRESS_TESTS — original finding](NARRATIVE_DIRECTOR_STRESS_TESTS.md#1-purpose-and-baseline); [IMPLEMENTATION_PLAN — semantic layer](IMPLEMENTATION_PLAN.md#5-semantic-layer-rules-and-constraint-resolution); [SEMANTIC_LAYER_PLAN](SEMANTIC_LAYER_PLAN.md).
 
-**History:** Imported as OPEN on 2026-12-10; no complete approved fix recorded.
+**History:** Imported as OPEN on 2026-12-10; owner requested correction and documentation fix verified on 2026-12-10. OPEN → VERIFIED (documentation only).
 
 ### P02
 
@@ -599,6 +600,8 @@ The main plan's risk table is covered without duplicating issues: solver complex
 | Date | Change | Evidence |
 | --- | --- | --- |
 | 2026-12-10 | Initial centralized inventory; preserve 13 F findings and 8 N findings, import P01–P06. Six previously approved design repairs retained as DESIGN_ACCEPTED; remaining 21 items OPEN. | [Original semantic review](SEMANTIC_LAYER_STRESS_TESTS.md#findings-and-proposed-decisions), [narrative review](NARRATIVE_DIRECTOR_STRESS_TESTS.md#5-new-findings-and-recommended-repairs), [main plan risks](IMPLEMENTATION_PLAN.md#20-risks-open-decisions-and-deferred-work), [accepted repair commit](https://github.com/Fleynaro/Scenurgy/commit/942634ca0fdab440670622d44daee24349ecdb2d) |
+
+| 2026-12-10 | P01 corrected and verified for documentation scope; AGENTS.md aligned with current architecture and mandatory issue tracking. OPEN 20, DESIGN_ACCEPTED 6, VERIFIED 1. | [Updated AGENTS.md](../AGENTS.md), [P01](#p01) |
 
 ## Related documents
 
