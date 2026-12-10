@@ -10,3 +10,5 @@ export { parseSymbol, parseLocalId, parseDurableId } from "./identity";
 export type { QualifiedSymbol, LocalId, DurableId } from "./identity";
 export { normalizeQuantity } from "./units";
 export type { Dimension, Quantity } from "./units";
+export { Catalog } from "./catalog";
+export type { SymbolKind, SymbolDefinition, CatalogPack, PackPin, CatalogScope, DiscoveryQuery, DiscoveryPage } from "./catalog";

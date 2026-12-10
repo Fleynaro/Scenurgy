@@ -13,3 +13,7 @@ The World seed is canonical nonnegative decimal text. Safe integer shorthand nor
 ## Strict wire and identity boundary
 
 [Wire decoder](wire.ts) scans the bounded grammar before native parsing, rejecting duplicate member names even when escaped differently. [Identity codecs](identity.ts) distinguish local, durable and qualified names using branded strings. [Units](units.ts) convert explicitly compatible initial SI families and reject unknown units; additional registered dimensions and schema-aware operand normalization belong to the catalog/gateway. [Boundary tests](../../tests/unit/wire.test.ts) exercise grammar, duplicate pointers, budgets, ID forms and unit conversion. No provider executes at this boundary.
+
+## Metadata-only catalog
+
+[Catalog](catalog.ts) resolves exact version/digest pins and rejects duplicate namespace/symbol ownership, wrong-kind cross-pack references and cyclic inheritance. It freezes copied metadata, resolves explicit aliases only within host-selected setting scope, and pages discovery with lock/query-bound cursors. No provider implementation is loaded; output metadata does not prove a capability. This slice is for trusted installed manifests, not a complete untrusted pack-manifest decoder or typed operation/property schema registry. Actual package byte verification, dependency compatibility, subject/design eligibility and generation evidence remain pending. [Catalog tests](../../tests/unit/catalog.test.ts) exercise scope isolation, alias ambiguity, missing pins, cycle rejection, deterministic locks and pagination.

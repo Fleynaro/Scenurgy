@@ -9,3 +9,5 @@
 [Contract tests](contracts.test.ts) exercise canonical ordering, UTF-8 SHA-256, malformed values, limits, decimal seeds and independent keyed digests.
 
 [Wire tests](wire.test.ts) reject duplicate escaped JSON names, malformed syntax, excessive input, incompatible units and wrong identity forms before semantic processing.
+
+[Catalog tests](catalog.test.ts) use independent synthetic setting manifests to check exact pins, scoped aliases, type graph validation and cursor fencing. No provider execution occurs.

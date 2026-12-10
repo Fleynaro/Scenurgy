@@ -1,0 +1,259 @@
+import { canonicalHash, canonicalJson } from "./canonical";
+import { ContractFault, childPath } from "./fault";
+import { parseSymbol } from "./identity";
+
+/** Catalog vocabulary is open through independent pack registration, not a closed enum of objects. */
+export type SymbolKind = "type" | "property" | "operation" | "setting" | "design" | "subject" | "profile" | "rule" | "provider" | "value";
+
+/** Metadata-only registration: resolving a symbol never loads executable provider code. */
+export interface SymbolDefinition {
+  /** Globally qualified, immutable at the pinned pack version. */
+  readonly id: string;
+  /** Semantic category used by the typed operand decoder. */
+  readonly kind: SymbolKind;
+  /** Human-readable discovery label. */
+  readonly label: string;
+  /** Explicit aliases, never automatically derived from the label. */
+  readonly aliases?: readonly string[];
+  /** Allowed settings; omitted means shared vocabulary. */
+  readonly settings?: readonly string[];
+  /** Parent type symbols; only type registrations may declare them. */
+  readonly parents?: readonly string[];
+  /** Provider output types; claims are metadata, not verified evidence. */
+  readonly outputs?: readonly string[];
+}
+
+/** Trusted metadata manifest; resource digest pins the separately distributed pack. */
+export interface CatalogPack {
+  /** Namespace owned exclusively by this pack in a resolved lock. */
+  readonly namespace: string;
+  /** Exact version, not a semver range. */
+  readonly version: string;
+  /** SHA-256 of the pinned pack artifact. */
+  readonly digest: string;
+  /** Data-only metadata registrations. */
+  readonly symbols: readonly SymbolDefinition[];
+}
+
+/** Exact pack entry in a lock; no fallback to current/latest. */
+export interface PackPin {
+  /** Namespace. */
+  readonly namespace: string;
+  /** Exact version. */
+  readonly version: string;
+  /** Artifact digest. */
+  readonly digest: string;
+}
+
+/** Authorized discovery input. Host chooses the setting; callers cannot broaden it. */
+export interface CatalogScope {
+  /** Exact active setting. */
+  readonly setting: string;
+}
+
+/** One bounded page from immutable registered metadata. */
+export interface DiscoveryPage {
+  /** Lock identity computed from pins and canonical metadata. */
+  readonly lock: string;
+  /** Active setting used for eligibility. */
+  readonly setting: string;
+  /** Matching registrations in stable ID order. */
+  readonly symbols: readonly SymbolDefinition[];
+  /** Next page cursor, if more entries exist. */
+  readonly next?: string;
+}
+
+/** Filter parameters; page size is bounded by the host. */
+export interface DiscoveryQuery {
+  /** Optional vocabulary category. */
+  readonly kind?: SymbolKind;
+  /** Case-insensitive label, ID and alias substring. */
+  readonly search?: string;
+  /** Page size, 1..100. */
+  readonly limit: number;
+  /** Continuation from exactly the same scope and query. */
+  readonly cursor?: string;
+}
+
+/** @param message - Diagnostic. @param path - Source pointer. @returns Never. */
+function invalid(message: string, path: string): never {
+  throw new ContractFault("InvalidRequirement", path, message);
+}
+
+/** @param a - Canonical key. @param b - Canonical key. @returns Locale-independent ordering. */
+function compare(a: string, b: string): number { return a < b ? -1 : a > b ? 1 : 0; }
+
+/** @param values - Set-valued metadata. @param path - Source pointer. @returns Sorted unique copy. */
+function sortedSet(values: readonly string[], path: string): readonly string[] {
+  const result = [...values].sort(compare);
+  if (new Set(result).size !== result.length) invalid("Duplicate metadata member", path);
+  return Object.freeze(result);
+}
+
+/** @param pin - Exact package pin. @param path - Source pointer. */
+function validatePin(pin: PackPin, path: string): void {
+  parseSymbol(pin.namespace + ":pack", childPath(path, "namespace"));
+  if (!/^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$/u.test(pin.version)) invalid("Expected exact pack version", childPath(path, "version"));
+  if (!/^[0-9a-f]{64}$/u.test(pin.digest)) invalid("Expected SHA-256 pack digest", childPath(path, "digest"));
+}
+
+/**
+ * Immutable, metadata-only view of exact pack pins. No mutation or provider loading
+ * is performed by discovery, alias resolution or subtype checks.
+ */
+export class Catalog {
+  private readonly symbols: ReadonlyMap<string, SymbolDefinition>;
+
+  /** @param lock - Canonical metadata+pin digest. @param symbols - Fully validated frozen definitions. */
+  private constructor(public readonly lock: string, symbols: readonly SymbolDefinition[]) {
+    this.symbols = new Map(symbols.map((symbol) => [symbol.id, symbol]));
+  }
+
+  /**
+   * Resolve a complete lock from installed trusted manifests. Unrelated installed
+   * versions are ignored; missing/mismatched pinned bytes cannot fall back.
+   * @param pins - Required pack identities.
+   * @param installed - Available metadata manifests.
+   * @returns Immutable catalog, or a classified registration failure.
+   */
+  public static async open(pins: readonly PackPin[], installed: readonly CatalogPack[]): Promise<Catalog> {
+    canonicalJson({ pins, installed }); // Bound and reject non-data metadata first.
+    const namespaces = new Set<string>();
+    const definitions = new Map<string, SymbolDefinition>();
+    for (const [index, pin] of pins.entries()) {
+      const path = "/pins/" + String(index);
+      validatePin(pin, path);
+      if (namespaces.has(pin.namespace)) invalid("Duplicate pack namespace in lock", path);
+      namespaces.add(pin.namespace);
+      const candidates = installed.filter((pack) => pack.namespace === pin.namespace && pack.version === pin.version && pack.digest === pin.digest);
+      const pack = candidates[0];
+      if (pack === undefined) throw new ContractFault("PackageUnavailable", path, "Pinned pack unavailable");
+      if (candidates.length !== 1) invalid("Duplicate installed manifest", path);
+      for (const [symbolIndex, definition] of pack.symbols.entries()) {
+        const source = path + "/symbols/" + String(symbolIndex);
+        parseSymbol(definition.id, source + "/id");
+        if (!definition.id.startsWith(pin.namespace + ":")) invalid("Symbol is outside pack namespace", source + "/id");
+        if (definitions.has(definition.id)) invalid("Duplicate qualified symbol", source + "/id");
+        if (definition.label.trim().length === 0) invalid("Missing discovery label", source + "/label");
+        if (definition.parents !== undefined && definition.kind !== "type") invalid("Only types may have parents", source + "/parents");
+        if (definition.outputs !== undefined && definition.kind !== "provider") invalid("Only providers declare outputs", source + "/outputs");
+        const frozen: SymbolDefinition = Object.freeze({
+          id: definition.id, kind: definition.kind, label: definition.label,
+          ...(definition.aliases === undefined ? {} : { aliases: sortedSet(definition.aliases, source + "/aliases") }),
+          ...(definition.settings === undefined ? {} : { settings: sortedSet(definition.settings, source + "/settings") }),
+          ...(definition.parents === undefined ? {} : { parents: sortedSet(definition.parents, source + "/parents") }),
+          ...(definition.outputs === undefined ? {} : { outputs: sortedSet(definition.outputs, source + "/outputs") }),
+        });
+        definitions.set(frozen.id, frozen);
+      }
+    }
+    const symbols = [...definitions.values()].sort((a, b) => compare(a.id, b.id));
+    // Check cross-pack references after all manifests are registered, independent
+    // of installation order. Reject type cycles rather than recursing forever.
+    for (const symbol of symbols) {
+      for (const [references, kind] of [[symbol.settings ?? [], "setting"], [symbol.parents ?? [], "type"], [symbol.outputs ?? [], "type"]] as const) {
+        for (const id of references) {
+          if (definitions.get(id)?.kind !== kind) invalid("Unknown or wrong-kind metadata reference", "/symbols/" + symbol.id);
+        }
+      }
+    }
+    const visiting = new Set<string>();
+    const visited = new Set<string>();
+    const visit = (id: string, depth: number): void => {
+      if (visiting.has(id)) invalid("Cyclic type inheritance", "/symbols/" + id + "/parents");
+      if (visited.has(id)) return;
+      if (depth > 128) invalid("Type inheritance depth exceeded", "/symbols/" + id + "/parents");
+      visiting.add(id);
+      for (const parent of definitions.get(id)?.parents ?? []) visit(parent, depth + 1);
+      visiting.delete(id);
+      visited.add(id);
+    };
+    for (const symbol of symbols) if (symbol.kind === "type") visit(symbol.id, 0);
+    const orderedPins = [...pins].sort((a, b) => compare(a.namespace, b.namespace));
+    return new Catalog(await canonicalHash({ version: 1, pins: orderedPins, symbols }), symbols);
+  }
+
+  /** @param scope - Host-selected setting. */
+  private validateScope(scope: CatalogScope): void {
+    if (this.symbols.get(scope.setting)?.kind !== "setting") invalid("Inactive or unknown setting", "/context/setting");
+  }
+
+  /** @param symbol - Registration. @param scope - Active setting. @returns Eligibility. */
+  private eligible(symbol: SymbolDefinition, scope: CatalogScope): boolean {
+    return symbol.settings === undefined || symbol.settings.includes(scope.setting);
+  }
+
+  /**
+   * Resolve exact qualified names or explicit aliases within one active setting.
+   * Never choose arbitrarily from multiple candidates, and never search inactive packs.
+   * @param name - Requested symbol or alias.
+   * @param kind - Expected category.
+   * @param scope - Authorized setting.
+   * @param path - Original source pointer.
+   * @returns Canonical frozen registration.
+   */
+  public resolve(name: string, kind: SymbolKind, scope: CatalogScope, path: string): SymbolDefinition {
+    this.validateScope(scope);
+    const exact = this.symbols.get(name);
+    if (exact !== undefined) {
+      if (exact.kind !== kind || !this.eligible(exact, scope)) invalid("Wrong-kind or inactive symbol", path);
+      return exact;
+    }
+    const candidates = name.includes(":") ? [] : [...this.symbols.values()].filter((symbol) =>
+      symbol.kind === kind && this.eligible(symbol, scope) && symbol.aliases?.includes(name));
+    const first = candidates[0];
+    if (first === undefined) throw new ContractFault("UnknownVocabulary", path, "Unknown catalog symbol");
+    if (candidates.length > 1) throw new ContractFault("InvalidRequirement", path, "Ambiguous alias", candidates.map((symbol) => symbol.id));
+    return first;
+  }
+
+  /**
+   * Check inheritance without implying construction feasibility.
+   * @param child - Canonical child type.
+   * @param parent - Canonical ancestor type.
+   * @returns Whether child is the same type or inherits from parent.
+   */
+  public isSubtype(child: string, parent: string): boolean {
+    if (this.symbols.get(child)?.kind !== "type" || this.symbols.get(parent)?.kind !== "type") return false;
+    const pending = [child];
+    const seen = new Set<string>();
+    while (pending.length > 0) {
+      const id = pending.pop();
+      if (id === undefined || seen.has(id)) continue;
+      if (id === parent) return true;
+      seen.add(id);
+      pending.push(...(this.symbols.get(id)?.parents ?? []));
+    }
+    return false;
+  }
+
+  /**
+   * Page the complete eligible metadata view. Cursor is bound to lock, scope,
+   * query and page size; it is not an authority token or a solver domain.
+   * @param scope - Authorized setting.
+   * @param query - Bounded filter and optional continuation.
+   * @returns Deterministically ordered page.
+   */
+  public async discover(scope: CatalogScope, query: DiscoveryQuery): Promise<DiscoveryPage> {
+    this.validateScope(scope);
+    if (!Number.isInteger(query.limit) || query.limit < 1 || query.limit > 100) invalid("Invalid page size", "/limit");
+    const search = (query.search ?? "").toLowerCase();
+    if (search.length > 256) invalid("Search text too long", "/search");
+    const key = await canonicalHash([this.lock, scope.setting, query.kind ?? null, search, query.limit]);
+    let offset = 0;
+    if (query.cursor !== undefined) {
+      const prefix = key + ":";
+      const suffix = query.cursor.slice(prefix.length);
+      if (!query.cursor.startsWith(prefix) || !/^[1-9][0-9]*$/u.test(suffix)) invalid("Cursor does not match discovery query", "/cursor");
+      offset = Number(suffix);
+      if (!Number.isSafeInteger(offset)) invalid("Invalid cursor offset", "/cursor");
+    }
+    const matches = [...this.symbols.values()].filter((symbol) =>
+      this.eligible(symbol, scope) && (query.kind === undefined || symbol.kind === query.kind) &&
+      [symbol.id, symbol.label, ...(symbol.aliases ?? [])].some((value) => value.toLowerCase().includes(search)));
+    if (offset > 0 && (offset >= matches.length || offset % query.limit !== 0)) invalid("Invalid cursor offset", "/cursor");
+    const symbols = matches.slice(offset, offset + query.limit);
+    const next = offset + symbols.length;
+    return { lock: this.lock, setting: scope.setting, symbols, ...(next < matches.length ? { next: key + ":" + String(next) } : {}) };
+  }
+}

@@ -75,3 +75,7 @@ Software-rendered short samples after shadow changes are slower: dev 32 interval
 ## T02 strict wire boundary
 
 Added a bounded duplicate-aware JSON grammar pass, distinct branded request-local/durable/catalog IDs and initial canonical SI quantity normalization with source pointers. No generation provider is invoked. This is a partial G01 prerequisite, not the director fixture or complete unit vocabulary. CI evidence pending.
+
+## T02 metadata registry
+
+Added immutable metadata catalog with exact version/digest pins, namespace ownership, type cycle checks, scoped aliases and bounded lock/query-bound discovery. The installed manifests are trusted metadata; actual artifact-byte verification, typed operand schemas, gateway and fixture registration still require implementation. CI pending.

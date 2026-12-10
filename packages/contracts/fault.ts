@@ -1,5 +1,5 @@
 /** Boundary failure classifications, before semantic solving or physical validation. */
-export type FaultCode = "InvalidRequirement" | "BudgetExceeded";
+export type FaultCode = "InvalidRequirement" | "BudgetExceeded" | "UnknownVocabulary" | "PackageUnavailable" | "UnsupportedOperation";
 
 /** Classified contract error with an RFC 6901 JSON Pointer to the failing input. */
 export class ContractFault extends Error {
@@ -12,6 +12,8 @@ export class ContractFault extends Error {
     public readonly code: FaultCode,
     public readonly path: string,
     message: string,
+    /** Qualified alternatives for an ambiguous symbol, when available. */
+    public readonly candidates: readonly string[] = [],
   ) {
     super(message);
     this.name = "ContractFault";
