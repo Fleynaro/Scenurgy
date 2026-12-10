@@ -486,14 +486,14 @@ All eight findings are DESIGN_ACCEPTED, not IMPLEMENTED or VERIFIED. The origina
 
 | ID | Normative contract | Required gate |
 | --- | --- | --- |
-| N01 | [Engine §11.2](IMPLEMENTATION_PLAN.md) — Static commitment is not runtime readiness. Bounded dependency closure, actual entry barriers and ordinary World-clock preroll; failure never rewrites committed facts. | NS02, NS03, NS04 |
-| N02 | [Engine §8.5](IMPLEMENTATION_PLAN.md) — Keep F11; prioritize reachable frontier, reuse only revalidated artifacts, bounded retries and authorized safe planning windows; safe traversal fallback. | NS03, NS11 |
-| N03 | [Engine §4.1 / 10.3 / 9.3](IMPLEMENTATION_PLAN.md) — Time-scoped genesis/refinement authority, completeness, separate truth/belief/disclosure and director-authorized offscreen effects. | NS01, NS07, NS08, NS09 |
-| N04 | [Engine §9.2](IMPLEMENTATION_PLAN.md) — Exclusive channel leases, effect-time fencing, safe handoff, deterministic World tick ordering and disconnect policy; choice epochs in V1. | NS08, NS09, NS15 |
-| N05 | [Engine §12.1](IMPLEMENTATION_PLAN.md) — Durable decision/outbox and input cursor; reconcile client outcomes and match save checkpoints; fence obsolete continuations. | NS12, NS13 |
-| N06 | [Engine §4.2](IMPLEMENTATION_PLAN.md) — Typed graph edges with frames, mechanics, evidence, readiness, motion and atomic crossing; no implicit Euclidean connectivity. | NS03, NS04, NS05, NS06 |
-| N07 | [Engine §13.4](IMPLEMENTATION_PLAN.md) — Multi-source bounded demand/lease arbitration; simulation activity independent of visual residency; explicit degradation or failure. | NS10, NS11 |
-| N08 | [Engine §11.3](IMPLEMENTATION_PLAN.md) — Bounded capability discovery and repair loop; separate dramatic goals and hard requests; explicit blocked outcome. | NS14 |
+| N01 | [Engine §11.2](IMPLEMENTATION_PLAN.md#112-scene-bootstrap-and-activation-n01) — Static commitment is not runtime readiness. Bounded dependency closure, actual entry barriers and ordinary World-clock preroll; failure never rewrites committed facts. | NS02, NS03, NS04 |
+| N02 | [Engine §8.5](IMPLEMENTATION_PLAN.md#85-bounded-forward-progress-and-traversal-safety-n02) — Keep F11; prioritize reachable frontier, reuse only revalidated artifacts, bounded retries and authorized safe planning windows; safe traversal fallback. | NS03, NS11 |
+| N03 | [Engine §4.1 / 10.3 / 9.3](IMPLEMENTATION_PLAN.md#41-time-scoped-facts-genesis-and-refinement-n03) — Time-scoped genesis/refinement authority, completeness, separate truth/belief/disclosure and director-authorized offscreen effects. | NS01, NS07, NS08, NS09 |
+| N04 | [Engine §9.2](IMPLEMENTATION_PLAN.md#92-director-controlled-policy) — Exclusive channel leases, effect-time fencing, safe handoff, deterministic World tick ordering and disconnect policy; choice epochs in V1. | NS08, NS09, NS15 |
+| N05 | [Engine §12.1](IMPLEMENTATION_PLAN.md#121-durable-director-decisions-and-matched-checkpoints-n05) — Durable decision/outbox and input cursor; reconcile client outcomes and match save checkpoints; fence obsolete continuations. | NS12, NS13 |
+| N06 | [Engine §4.2](IMPLEMENTATION_PLAN.md#42-executable-cross-frame-transitions-n06) — Typed graph edges with frames, mechanics, evidence, readiness, motion and atomic crossing; no implicit Euclidean connectivity. | NS03, NS04, NS05, NS06 |
+| N07 | [Engine §13.4](IMPLEMENTATION_PLAN.md#134-multi-focus-residency-and-simulation-activity-n07) — Multi-source bounded demand/lease arbitration; simulation activity independent of visual residency; explicit degradation or failure. | NS10, NS11 |
+| N08 | [Engine §11.3](IMPLEMENTATION_PLAN.md#113-bounded-adaptive-narrative-negotiation-n08) — Bounded capability discovery and repair loop; separate dramatic goals and hard requests; explicit blocked outcome. | NS14 |
 
 N02 retains exact global revision checks; a bounded authorized safe window is the V1 progress fallback, not permission to merge stale results. N01 uses ordinary World-clock preroll; N05 V1 saves quiesce dispatch/reconcile pending effects or defer save. N04 requires choice context epochs now and full control leases before direct gameplay. The complete offscreen/vehicle/portal/multi-focus content catalog is staged, not a first-release requirement. Related F findings remain independently tracked.
 

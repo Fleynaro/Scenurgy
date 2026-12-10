@@ -740,7 +740,15 @@ Validation and durable write must be indivisible with respect to other authorita
 
 Why whole revision first: two requests can both observe count(Tavern,district)=0 and create different IDs; disjoint entity write sets miss that predicate conflict. After A commits, B must re-read/rebind, including negative queries, count scopes and occupied parcels. Fine-grained concurrent commit is deferred until predicate/range reads, topology and reservation dependencies can be tracked and serializability tested. Parallel preparation remains supported; only publication is serialized. To avoid repeated stale retries during active simulation, schedule bounded retries or plan at a suitable World barrier; report StaleRevision if necessary rather than weaken validation.
 
-### 11.4 Causal refinement and scene prerequisites (N01/N03/N08)
+### 11.4 Streaming and replay
+
+Use stable seeds and canonical boundary/ownership keys independent of generation order. Scope a solver to the requested region and dependency closure, with committed border constraints and reservations. Plan coarse regions and long-range topology before fine detail; reserve river crossings, road continuations and plot-critical building sites before materializing chunks. The semantic layer need not instantiate every tree, chair or galaxy simultaneously.
+
+Commit concrete facts, reference bindings, chosen provider/version/parameters, rule/catalog version, spatial commitments, verified/deferred obligations and command outcome through the event pipeline. Rebuild derived semantic indexes from replay. Persist witness recipes and required artifacts; a seed alone is insufficient. Do not rerun newer rules to reinterpret committed history. Restore durable reservations, obligation state and dedup metadata before accepting new commands. Do not replay historical actions or triggers as live effects. Saving remains at safe points per the parent plan.
+
+**N02 integration:** exact revision validation in §11.3 is unchanged. Under continuous commits, the engine uses bounded retries and authorized safe planning windows with fresh snapshot, fencing, wall-clock expiry and traversal-safe fallback; see [engine §8.5](IMPLEMENTATION_PLAN.md#85-bounded-forward-progress-and-traversal-safety-n02). Reuse only validated immutable artifacts; no stale commit or unchecked dependency merge. N06 transition evidence is scoped to the registered graph edge/mechanic and assumptions; N07 residency is orthogonal to committed facts. The semantic solver does not own runtime activation, controller leases, simulation clocks or director checkpointing.
+
+### 11.5 Causal refinement and scene prerequisites (N01/N03/N08)
 
 The static solver receives an explicitly authorized bounded scope and a consistent World snapshot. Opening requests resolve the dependency closure of typed roles, provider contracts, frames, routes and prior commitments; there is no compulsory planet role or whole-universe expansion. Temporal setup and entry readiness belong to the action/scene runtime, not the static AST. A verified static result is not a promise that runtime actions will complete.
 
@@ -751,14 +759,6 @@ Director-private intentions, attributed beliefs, disclosure and actual World tru
 A blocked dramatic beat can be revised by the director through a new authorized request. Preserve the original hard requirements, classify solver failure, return provenance and distinguish verified/witnessed/pending and runtime readiness. N08 bounds negotiation; do not add LLM narrative objectives to the constraint solver or weaken hard constraints. F13 remains open for broader operation semantics.
 
 **Gate:** NS02 empty-space opening, NS07 identical current state with distinct closed history, NS08 offscreen effect, NS14 bounded negotiation. Validate no unauthorized mutation or historical rewrite, explicit result status and no false runtime readiness.
-
-### 11.5 Streaming and replay
-
-Use stable seeds and canonical boundary/ownership keys independent of generation order. Scope a solver to the requested region and dependency closure, with committed border constraints and reservations. Plan coarse regions and long-range topology before fine detail; reserve river crossings, road continuations and plot-critical building sites before materializing chunks. The semantic layer need not instantiate every tree, chair or galaxy simultaneously.
-
-Commit concrete facts, reference bindings, chosen provider/version/parameters, rule/catalog version, spatial commitments, verified/deferred obligations and command outcome through the event pipeline. Rebuild derived semantic indexes from replay. Persist witness recipes and required artifacts; a seed alone is insufficient. Do not rerun newer rules to reinterpret committed history. Restore durable reservations, obligation state and dedup metadata before accepting new commands. Do not replay historical actions or triggers as live effects. Saving remains at safe points per the parent plan.
-
-**N02 integration:** exact revision validation in §11.3 is unchanged. Under continuous commits, the engine uses bounded retries and authorized safe planning windows with fresh snapshot, fencing, wall-clock expiry and traversal-safe fallback; see [engine §8.5](IMPLEMENTATION_PLAN.md#85-bounded-forward-progress-and-traversal-safety-n02). Reuse only validated immutable artifacts; no stale commit or unchecked dependency merge. N06 transition evidence is scoped to the registered graph edge/mechanic and assumptions; N07 residency is orthogonal to committed facts. The semantic solver does not own runtime activation, controller leases, simulation clocks or director checkpointing.
 
 ## 12. Diagnostics, validation and performance
 

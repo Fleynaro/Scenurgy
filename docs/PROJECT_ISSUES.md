@@ -339,7 +339,7 @@ The initial inventory includes all 13 semantic findings, all eight narrative fin
 
 **References:** [NARRATIVE_DIRECTOR_STRESS_TESTS — n01  bootstrap is a runtime contract not merely a generation request](NARRATIVE_DIRECTOR_STRESS_TESTS.md#n01--bootstrap-is-a-runtime-contract-not-merely-a-generation-request); [IMPLEMENTATION_PLAN — 9 commands actions events and simulation](IMPLEMENTATION_PLAN.md#9-commands-actions-events-and-simulation).
 
-**History:** Imported as OPEN on 2026-12-10; owner approved the repair on 2026-12-10. OPEN → DESIGN_ACCEPTED in the commit containing this update. Normative contract: [engine plan §11.2](IMPLEMENTATION_PLAN.md), [adoption ADR](adr/0001-narrative-execution-and-continuity.md). No implementation or runtime verification recorded.
+**History:** Imported as OPEN on 2026-12-10; owner approved the repair on 2026-12-10. OPEN → DESIGN_ACCEPTED in the commit containing this update. Normative contract: [engine plan §11.2](IMPLEMENTATION_PLAN.md#112-scene-bootstrap-and-activation-n01), [adoption ADR](adr/0001-narrative-execution-and-continuity.md). No implementation or runtime verification recorded.
 
 ### N02
 
@@ -358,7 +358,7 @@ The initial inventory includes all 13 semantic findings, all eight narrative fin
 
 **References:** [NARRATIVE_DIRECTOR_STRESS_TESTS — n02  safety does not imply liveness](NARRATIVE_DIRECTOR_STRESS_TESTS.md#n02--safety-does-not-imply-liveness); [SEMANTIC_LAYER_PLAN — 113 serial commit fencing and retry f11](SEMANTIC_LAYER_PLAN.md#113-serial-commit-fencing-and-retry-f11).
 
-**History:** Imported as OPEN on 2026-12-10; owner approved the repair on 2026-12-10. OPEN → DESIGN_ACCEPTED in the commit containing this update. Normative contract: [engine plan §8.5](IMPLEMENTATION_PLAN.md), [adoption ADR](adr/0001-narrative-execution-and-continuity.md). No implementation or runtime verification recorded.
+**History:** Imported as OPEN on 2026-12-10; owner approved the repair on 2026-12-10. OPEN → DESIGN_ACCEPTED in the commit containing this update. Normative contract: [engine plan §8.5](IMPLEMENTATION_PLAN.md#85-bounded-forward-progress-and-traversal-safety-n02), [adoption ADR](adr/0001-narrative-execution-and-continuity.md). No implementation or runtime verification recorded.
 
 ### N03
 
@@ -377,7 +377,7 @@ The initial inventory includes all 13 semantic findings, all eight narrative fin
 
 **References:** [NARRATIVE_DIRECTOR_STRESS_TESTS — n03  causal world authorial freedom and character knowledge](NARRATIVE_DIRECTOR_STRESS_TESTS.md#n03--causal-world-authorial-freedom-and-character-knowledge); [IMPLEMENTATION_PLAN — 103 perception](IMPLEMENTATION_PLAN.md#103-perception).
 
-**History:** Imported as OPEN on 2026-12-10; owner approved the repair on 2026-12-10. OPEN → DESIGN_ACCEPTED in the commit containing this update. Normative contract: [engine plan §4.1 / 10.3 / 9.3](IMPLEMENTATION_PLAN.md), [adoption ADR](adr/0001-narrative-execution-and-continuity.md). No implementation or runtime verification recorded.
+**History:** Imported as OPEN on 2026-12-10; owner approved the repair on 2026-12-10. OPEN → DESIGN_ACCEPTED in the commit containing this update. Normative contract: [engine plan §4.1 / 10.3 / 9.3](IMPLEMENTATION_PLAN.md#41-time-scoped-facts-genesis-and-refinement-n03), [adoption ADR](adr/0001-narrative-execution-and-continuity.md). No implementation or runtime verification recorded.
 
 ### N04
 
@@ -396,7 +396,7 @@ The initial inventory includes all 13 semantic findings, all eight narrative fin
 
 **References:** [NARRATIVE_DIRECTOR_STRESS_TESTS — n04  authority and time are explicit resources](NARRATIVE_DIRECTOR_STRESS_TESTS.md#n04--authority-and-time-are-explicit-resources); [IMPLEMENTATION_PLAN — 92 director controlled policy](IMPLEMENTATION_PLAN.md#92-director-controlled-policy).
 
-**History:** Imported as OPEN on 2026-12-10; owner approved the repair on 2026-12-10. OPEN → DESIGN_ACCEPTED in the commit containing this update. Normative contract: [engine plan §9.2](IMPLEMENTATION_PLAN.md), [adoption ADR](adr/0001-narrative-execution-and-continuity.md). No implementation or runtime verification recorded.
+**History:** Imported as OPEN on 2026-12-10; owner approved the repair on 2026-12-10. OPEN → DESIGN_ACCEPTED in the commit containing this update. Normative contract: [engine plan §9.2](IMPLEMENTATION_PLAN.md#92-director-controlled-policy), [adoption ADR](adr/0001-narrative-execution-and-continuity.md). No implementation or runtime verification recorded.
 
 ### N05
 
@@ -415,7 +415,7 @@ The initial inventory includes all 13 semantic findings, all eight narrative fin
 
 **References:** [NARRATIVE_DIRECTOR_STRESS_TESTS — n05  durable director continuation](NARRATIVE_DIRECTOR_STRESS_TESTS.md#n05--durable-director-continuation); [IMPLEMENTATION_PLAN — 12 persistence and save games](IMPLEMENTATION_PLAN.md#12-persistence-and-save-games).
 
-**History:** Imported as OPEN on 2026-12-10; owner approved the repair on 2026-12-10. OPEN → DESIGN_ACCEPTED in the commit containing this update. Normative contract: [engine plan §12.1](IMPLEMENTATION_PLAN.md), [adoption ADR](adr/0001-narrative-execution-and-continuity.md). No implementation or runtime verification recorded.
+**History:** Imported as OPEN on 2026-12-10; owner approved the repair on 2026-12-10. OPEN → DESIGN_ACCEPTED in the commit containing this update. Normative contract: [engine plan §12.1](IMPLEMENTATION_PLAN.md#121-durable-director-decisions-and-matched-checkpoints-n05), [adoption ADR](adr/0001-narrative-execution-and-continuity.md). No implementation or runtime verification recorded.
 
 ### N06
 
@@ -434,7 +434,7 @@ The initial inventory includes all 13 semantic findings, all eight narrative fin
 
 **References:** [NARRATIVE_DIRECTOR_STRESS_TESTS — n06  spatial topology must support executable transitions](NARRATIVE_DIRECTOR_STRESS_TESTS.md#n06--spatial-topology-must-support-executable-transitions); [IMPLEMENTATION_PLAN — 4 world model and spatial identity](IMPLEMENTATION_PLAN.md#4-world-model-and-spatial-identity).
 
-**History:** Imported as OPEN on 2026-12-10; owner approved the repair on 2026-12-10. OPEN → DESIGN_ACCEPTED in the commit containing this update. Normative contract: [engine plan §4.2](IMPLEMENTATION_PLAN.md), [adoption ADR](adr/0001-narrative-execution-and-continuity.md). No implementation or runtime verification recorded.
+**History:** Imported as OPEN on 2026-12-10; owner approved the repair on 2026-12-10. OPEN → DESIGN_ACCEPTED in the commit containing this update. Normative contract: [engine plan §4.2](IMPLEMENTATION_PLAN.md#42-executable-cross-frame-transitions-n06), [adoption ADR](adr/0001-narrative-execution-and-continuity.md). No implementation or runtime verification recorded.
 
 ### N07
 
@@ -453,7 +453,7 @@ The initial inventory includes all 13 semantic findings, all eight narrative fin
 
 **References:** [NARRATIVE_DIRECTOR_STRESS_TESTS — n07  multi focus residency and simulation policy](NARRATIVE_DIRECTOR_STRESS_TESTS.md#n07--multi-focus-residency-and-simulation-policy); [IMPLEMENTATION_PLAN — 13 rendering concurrency and performance](IMPLEMENTATION_PLAN.md#13-rendering-concurrency-and-performance).
 
-**History:** Imported as OPEN on 2026-12-10; owner approved the repair on 2026-12-10. OPEN → DESIGN_ACCEPTED in the commit containing this update. Normative contract: [engine plan §13.4](IMPLEMENTATION_PLAN.md), [adoption ADR](adr/0001-narrative-execution-and-continuity.md). No implementation or runtime verification recorded.
+**History:** Imported as OPEN on 2026-12-10; owner approved the repair on 2026-12-10. OPEN → DESIGN_ACCEPTED in the commit containing this update. Normative contract: [engine plan §13.4](IMPLEMENTATION_PLAN.md#134-multi-focus-residency-and-simulation-activity-n07), [adoption ADR](adr/0001-narrative-execution-and-continuity.md). No implementation or runtime verification recorded.
 
 ### N08
 
@@ -472,7 +472,7 @@ The initial inventory includes all 13 semantic findings, all eight narrative fin
 
 **References:** [NARRATIVE_DIRECTOR_STRESS_TESTS — n08  bounded narrative negotiation](NARRATIVE_DIRECTOR_STRESS_TESTS.md#n08--bounded-narrative-negotiation); [IMPLEMENTATION_PLAN — 11 director protocol and player interaction](IMPLEMENTATION_PLAN.md#11-director-protocol-and-player-interaction).
 
-**History:** Imported as OPEN on 2026-12-10; owner approved the repair on 2026-12-10. OPEN → DESIGN_ACCEPTED in the commit containing this update. Normative contract: [engine plan §11.3](IMPLEMENTATION_PLAN.md), [adoption ADR](adr/0001-narrative-execution-and-continuity.md). No implementation or runtime verification recorded.
+**History:** Imported as OPEN on 2026-12-10; owner approved the repair on 2026-12-10. OPEN → DESIGN_ACCEPTED in the commit containing this update. Normative contract: [engine plan §11.3](IMPLEMENTATION_PLAN.md#113-bounded-adaptive-narrative-negotiation-n08), [adoption ADR](adr/0001-narrative-execution-and-continuity.md). No implementation or runtime verification recorded.
 
 
 ## Additional project-wide issues and risks
@@ -600,9 +600,7 @@ The main plan's risk table is covered without duplicating issues: solver complex
 | Date | Change | Evidence |
 | --- | --- | --- |
 | 2026-12-10 | Initial centralized inventory; preserve 13 F findings and 8 N findings, import P01–P06. Six previously approved design repairs retained as DESIGN_ACCEPTED; remaining 21 items OPEN. | [Original semantic review](SEMANTIC_LAYER_STRESS_TESTS.md#findings-and-proposed-decisions), [narrative review](NARRATIVE_DIRECTOR_STRESS_TESTS.md#5-new-findings-and-recommended-repairs), [main plan risks](IMPLEMENTATION_PLAN.md#20-risks-open-decisions-and-deferred-work), [accepted repair commit](https://github.com/Fleynaro/Scenurgy/commit/942634ca0fdab440670622d44daee24349ecdb2d) |
-
 | 2026-12-10 | P01 corrected and verified for documentation scope; AGENTS.md aligned with current architecture and mandatory issue tracking. OPEN 20, DESIGN_ACCEPTED 6, VERIFIED 1. | [Updated AGENTS.md](../AGENTS.md), [P01](#p01) |
-
 | 2026-12-10 | N01–N08 adopted as architectural contracts; OPEN → DESIGN_ACCEPTED. Existing F/P statuses unchanged. OPEN 12, DESIGN_ACCEPTED 14, VERIFIED 1. No runtime implementation or test evidence. | [Engine plan](IMPLEMENTATION_PLAN.md), [semantic plan](SEMANTIC_LAYER_PLAN.md), [adoption ADR](adr/0001-narrative-execution-and-continuity.md), [narrative regression gates](NARRATIVE_DIRECTOR_STRESS_TESTS.md) |
 
 ## Related documents

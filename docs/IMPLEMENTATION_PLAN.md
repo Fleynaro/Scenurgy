@@ -218,7 +218,7 @@ Keep recorded-at event sequence/time distinct from the valid time or interval of
 
 V1 supports a bounded historical refinement contract: validate typed role/fact identity, authorized valid-time interval, committed facts, causal dependencies, reservations and applicable completeness/absence evidence. Preserve earlier accepted facts and event ordering. A complete authoritative search of a drawer at tick 10 closes its recorded membership at tick 10; a later letter cannot be asserted present then. A subjective observation or false statement does not establish objective completeness. Where relevant history is incomplete, unsupported or cannot be validated within budget, return a structured conflict/unresolved result; never backdate an ordinary insertion or infer permission from unloading. Do not attempt unrestricted historical theorem proving. A new object's unspecified antecedents may remain unknown.
 
-Durable facts use existing World entities, typed relations, event records and provenance metadata. The director may hold alternative plans outside World, but cannot revise already committed facts retroactively. Historical facts are not mutable defaults. See [semantic companion](SEMANTIC_LAYER_PLAN.md#114-causal-refinement-and-scene-prerequisites-n01n03n08) and §10.3 for epistemic separation.
+Durable facts use existing World entities, typed relations, event records and provenance metadata. The director may hold alternative plans outside World, but cannot revise already committed facts retroactively. Historical facts are not mutable defaults. See [semantic companion](SEMANTIC_LAYER_PLAN.md#115-causal-refinement-and-scene-prerequisites-n01n03n08) and §10.3 for epistemic separation.
 
 ### 4.2 Executable cross-frame transitions (N06)
 
