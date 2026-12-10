@@ -5,8 +5,26 @@
 > **Technology:** TypeScript, Babylon.js, browser-first thick client  
 > **Scope:** Single-player, director-driven interactive cinematics first; general gameplay later.
 
+## 0. Fundamental architectural requirement — universality, flexibility and simplicity
+
+**Scenurgy MUST strive for the simplest sufficiently universal, flexible and extensible architecture capable of directing films of arbitrary narrative and cinematic complexity.** This is a governing design requirement for the entire engine, particularly the semantic layer, and must guide every subsequent architectural decision and implementation phase.
+
+- **Universality:** Prefer reusable algorithms, composable primitives and common contracts over hard-coded solutions for particular scenes, genres, entities or mechanics. The director must be able to combine existing building blocks in novel ways without requiring a dedicated engine feature for every scenario.
+- **Flexibility:** The semantic layer must support extensible concepts, relationships, capabilities, rules and constraints without imposing a closed vocabulary or rigid domain-specific hierarchies. Contextual defaults and generation policies should be overridable through explicit, well-defined mechanisms, while preserving world consistency.
+- **Simplicity:** Choose the least complicated mechanism that satisfies the required expressiveness. Avoid speculative abstractions, redundant subsystems, unnecessary layers and special-case logic. Introduce additional complexity only when a concrete requirement demonstrates that simpler mechanisms are insufficient.
+- **Extensible behavior:** New objects, builders, mechanics, actions, interactions, animations, semantic rules and presentation capabilities must be straightforward to implement, register, discover and compose through stable extension contracts. Adding a new capability should normally require only a new or updated extension, not modifications throughout the engine, the semantic resolver or the director protocol.
+- **Unlimited architectural ambition:** The engine must not impose an arbitrary ceiling on the complexity of stories it can represent and execute. A quiet conversation, a fight aboard a moving train, a space battle or a sequence spanning multiple worlds should use the same fundamental mechanisms wherever possible. Initial implementation coverage may be limited, but these limitations must not become permanent architectural restrictions.
+- **Missing functionality is an extension problem:** If a requested scene requires a capability that does not exist, the system should identify the missing capability explicitly and provide a clear path to implementing and integrating it. It must neither pretend unsupported behavior is executable nor require a redesign of unrelated subsystems.
+
+Scenurgy should behave like a highly flexible LEGO construction system: a small, coherent foundation supporting an open-ended collection of interoperable pieces. Complexity should emerge primarily from the composition of those pieces, not from an increasingly complicated core.
+
+Universality does not mean bypassing physical feasibility, committed world facts, execution validation, package trust boundaries or resource budgets. These are necessary correctness constraints, not arbitrary restrictions on creative expression. A missing implementation must be distinguished from an invalid request or a genuine architectural limitation.
+
+**Architecture review criterion:** For every proposed mechanism, ask whether it can be simplified, generalized or composed from existing mechanisms; whether it introduces an unnecessary restriction; and whether a future content or behavior extension can be integrated without changing the core. A design that unnecessarily prevents an otherwise valid cinematic scenario must be reconsidered rather than accepted as a permanent limitation.
+
 ## Table of contents
 
+0. [Fundamental architectural requirement — universality, flexibility and simplicity](#0-fundamental-architectural-requirement--universality-flexibility-and-simplicity)
 1. [Vision and scope](#1-vision-and-scope)
 2. [Architectural decisions and invariants](#2-architectural-decisions-and-invariants)
 3. [System architecture and repository layout](#3-system-architecture-and-repository-layout)
