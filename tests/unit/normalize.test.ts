@@ -17,14 +17,18 @@ const packs = [
   pack("land", [type("land:ForestedValley"), type("land:River"), prop("land:centerline", ["land:River"], "geometry")]),
   pack("urban", [type("urban:Settlement"), type("urban:House"), type("urban:Bridge"),
     prop("urban:footprint", ["urban:Settlement", "urban:House"], "geometry"),
-    prop("urban:floorCount", ["urban:House"], "number"), prop("urban:deckMidpoint", ["urban:Bridge"], "geometry")]),
-  pack("base", [op("base:locatedIn", ["entity", "entity"]), op("base:contains", ["entity", "entity"]),
+    prop("urban:floorCount", ["urban:House"], "number"),
+    { id: "urban:futureDoorState", kind: "property", label: "Future door state", property: { appliesTo: ["urban:House"], domain: { kind: "boolean" }, owner: "action" } },
+    { id: "urban:width", kind: "property", label: "Width", property: { appliesTo: ["urban:House"], domain: { kind: "number", dimension: "length" }, owner: "generation" } }, prop("urban:deckMidpoint", ["urban:Bridge"], "geometry")]),
+  pack("base", [
+    { id: "base:locatedIn", kind: "operation", label: "Located in", signature: { args: [{ kind: "entity" }, { kind: "entity" }], result: { kind: "boolean" }, relation: { traversal: "direct", inverse: "base:contains" } } },
+    { id: "base:contains", kind: "operation", label: "Contains", signature: { args: [{ kind: "entity" }, { kind: "entity" }], result: { kind: "boolean" }, relation: { traversal: "direct", inverse: "base:locatedIn" } } },
     prop("base:entrance", ["urban:House"], "geometry"), { id: "base:walker", kind: "profile", label: "Walker" }]),
-  pack("core", [op("core:count", ["collection"], "number"), op("core:eq", ["number", "number"]), op("core:distinct", ["entity", "entity"])]),
+  pack("core", [op("core:count", ["collection"], "number"), { id: "core:eq", kind: "operation", label: "Typed equality", signature: { args: [{ kind: "variable", name: "T", allowed: ["number", "boolean", "text", "symbol"] }, { kind: "variable", name: "T", allowed: ["number", "boolean", "text", "symbol"] }], result: { kind: "boolean" } } }, op("core:distinct", ["entity", "entity"])]),
   pack("spatial", [op("spatial:matches", ["geometry", "geometry", "metric"]), op("spatial:inside", ["geometry", "geometry"]),
     op("spatial:at", ["geometry", "geometry"]), op("spatial:crosses", ["entity", "entity"]),
     op("spatial:connectedPathVia", ["geometry", "entity", "geometry", "profile"]),
-    { id: "spatial:orderedPolyline", kind: "metric", aliases: ["orderedPolyline"], label: "Ordered polyline" }]),
+    { id: "spatial:orderedPolyline", kind: "metric", aliases: ["orderedPolyline"], label: "Ordered polyline", metric: { dimension: "length" } }]),
 ];
 const id = (value: string): ReturnType<typeof parseDurableId> => parseDurableId(value, "");
 const authority: GenerationAuthority = {
@@ -98,13 +102,15 @@ it("rejects unauthorized and malformed data before any generation work", async (
     [{ ...fixture, seed: 1 }, "/seed"],
     [{ ...fixture, writerEpoch: 5 }, "/writerEpoch"],
     [{ ...fixture, context: { ...fixture.context, setting: "unknown" } }, "/context/setting"],
-    [{ ...fixture, scope: { ...fixture.scope, unit: "kg" } }, "/scope/min/0/unit"],
+    [{ ...fixture, scope: { ...fixture.scope, unit: "kg" } }, "/scope/unit"],
     [{ ...fixture, scope: { ...fixture.scope, min: [-129, -48, -96] } }, "/scope"],
     [{ ...fixture, commit: { ...fixture.commit, allowPartial: true } }, "/commit/allowPartial"],
     [{ ...fixture, entities: [...fixture.entities, { id: "hall", type: "urban:House" }] }, "/entities/6/id"],
     [{ ...fixture, constraints: [constraint("x", "core:eq", role("hall", ["urban:floorCount"]), false)] }, "/constraints/0/args/1"],
     [{ ...fixture, constraints: [constraint("x", "base:locatedIn", role("missing"), role("valley"))] }, "/constraints/0/args/0/ref"],
     [{ ...fixture, constraints: [constraint("x", "core:eq", role("river", ["urban:floorCount"]), 2)] }, "/constraints/0/args/0/path/0"],
+    [{ ...fixture, constraints: [constraint("x", "core:eq", role("hall", ["urban:futureDoorState"]), true)] }, "/constraints/0/args/0/path/0"],
+    [{ ...fixture, constraints: [constraint("x", "core:eq", { op: "core:count", args: [{ membersOf: "town", via: "core:distinct", type: "urban:House" }] }, 12)] }, "/constraints/0/args/0/args/0/via"],
     [{ ...fixture, rules: [{ id: "invalid" }] }, "/rules"],
     [{ ...fixture, shapes: { bad: { kind: "region", vertices: [[0, 0], [1, 0], [2, 0]] } } }, "/shapes/bad"],
   ] as const) {
@@ -122,4 +128,16 @@ it("uses the same gateway for discovery without exposing inactive scope", async 
   expect(page.page.symbols.every((item) => item.signature !== undefined)).toBe(true);
   await expect(g.admit({ ...request, setting: "unknown" })).rejects.toMatchObject({ path: "/setting" });
   await expect(g.admit({ op: "World.Query" })).rejects.toMatchObject({ code: "UnsupportedOperation" });
+});
+
+
+it("unifies polymorphic registered domains without hardcoding the equality operation", async () => {
+  const g = await gateway();
+  const requirements = (value: unknown) => ({ ...fixture, constraints: [constraint("width", "core:eq", role("hall", ["urban:width"]), value)] });
+  expect(await g.admit(requirements({ value: 100, unit: "cm" }))).toEqual(await g.admit(requirements({ value: 1, unit: "m" })));
+  await expect(g.admit(requirements({ value: 1, unit: "kg" }))).rejects.toMatchObject({ path: "/constraints/0/args/1" });
+  await expect(g.admit(requirements(1))).rejects.toMatchObject({ path: "/constraints/0/args/1" });
+  const bool = await g.admit({ ...fixture, constraints: [constraint("flag", "core:eq", false, false)] });
+  expect(bool.kind).toBe("Admitted");
+  await expect(g.admit({ ...fixture, constraints: [constraint("flag", "core:eq", false, 0)] })).rejects.toMatchObject({ path: "/constraints/0/args/1" });
 });

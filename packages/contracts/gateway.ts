@@ -10,9 +10,9 @@ import type { WorldSeed } from "./seed";
 import { decodeShape, validateBox, vector3 } from "./shape";
 import type { RequestShape, Vec3 } from "./shape";
 import { sameDomain } from "./schema";
-import type { OperandDomain, OperandKind } from "./schema";
-import { normalizeQuantity } from "./units";
-import type { Dimension, Quantity } from "./units";
+import type { OperandDomain, OperandKind, PropertyOwner } from "./schema";
+import { canonicalUnit, normalizeQuantity, unitDimension } from "./units";
+import type { Quantity } from "./units";
 import { decodeStrictJson } from "./wire";
 
 /** Trusted host admission envelope. No caller-supplied field broadens authority. */
@@ -42,7 +42,7 @@ export interface Role {
 export type Term =
   | { readonly kind: "literal"; readonly domain: OperandDomain; readonly value: string | number | boolean }
   | { readonly kind: "quantity"; readonly domain: OperandDomain; readonly value: Quantity }
-  | { readonly kind: "role"; readonly domain: OperandDomain; readonly ref: LocalId; readonly path: readonly string[] }
+  | { readonly kind: "role"; readonly domain: OperandDomain; readonly ref: LocalId; readonly path: readonly string[]; readonly owners: readonly PropertyOwner[] }
   | { readonly kind: "shape"; readonly domain: OperandDomain; readonly shape: LocalId }
   | { readonly kind: "collection"; readonly domain: OperandDomain; readonly owner: LocalId; readonly via: string; readonly type: string }
   | { readonly kind: "metric"; readonly domain: OperandDomain; readonly metric: string; readonly tolerance: Quantity }
@@ -119,19 +119,23 @@ class ExpressionDecoder {
       let currentType = role.type;
       let result = domain("entity");
       const resolved: string[] = [];
+      const owners: PropertyOwner[] = [];
       for (const [index, key] of keys.entries()) {
         const source = path + "/path/" + String(index);
         const property = this.catalog.resolve(text(key, source), "property", this.scope, source);
         const schema = property.property;
         if (schema === undefined || !schema.appliesTo.some((type) => this.catalog.isSubtype(currentType, type))) reject("Property is not applicable", source);
+        // Temporal action values are not legal static generation requirements.
+        if (schema.owner === "action") reject("Temporal property is outside static generation", source);
         result = schema.domain;
         resolved.push(property.id);
+        owners.push(schema.owner);
         if (index + 1 < keys.length) {
           if (schema.targetType === undefined) reject("Non-reference property cannot be traversed", source);
           currentType = schema.targetType;
         }
       }
-      return { kind: "role", domain: result, ref: role.id, path: resolved };
+      return { kind: "role", domain: result, ref: role.id, path: resolved, owners };
     }
     if (Object.hasOwn(raw, "shape")) {
       const entry = record(value, path, ["shape"]);
@@ -144,8 +148,7 @@ class ExpressionDecoder {
       const owner = this.role(entry.membersOf, path + "/membersOf");
       const via = this.catalog.resolve(text(entry.via, path + "/via"), "operation", this.scope, path + "/via");
       const type = this.catalog.resolve(text(entry.type, path + "/type"), "type", this.scope, path + "/type");
-      if (via.signature?.result.kind !== "boolean" || via.signature.args.length !== 2 ||
-          via.signature.args.some((arg) => arg.kind !== "entity")) reject("Expected binary entity relation", path + "/via");
+      if (via.signature?.relation?.traversal !== "direct") reject("Expected binary entity relation", path + "/via");
       return { kind: "collection", domain: domain("collection"), owner: owner.id, via: via.id, type: type.id };
     }
     if (Object.hasOwn(raw, "op")) {
@@ -162,13 +165,15 @@ class ExpressionDecoder {
     if (Object.hasOwn(raw, "metric")) {
       const entry = record(value, path, ["metric", "tolerance", "unit"]);
       const metric = this.catalog.resolve(text(entry.metric, path + "/metric"), "metric", this.scope, path + "/metric");
-      const tolerance = normalizeQuantity(entry.tolerance, entry.unit, "length", path);
+      if (metric.metric === undefined) throw new ContractFault("UnsupportedOperation", path + "/metric", "Metric has no registered tolerance schema");
+      const tolerance = normalizeQuantity(entry.tolerance, entry.unit, metric.metric.dimension, path);
       if (tolerance.value < 0) reject("Negative metric tolerance", path + "/tolerance");
       return { kind: "metric", domain: domain("metric"), metric: metric.id, tolerance };
     }
     if (Object.hasOwn(raw, "value")) {
-      // Explicit quantities are interpreted against the operation's domain in call().
-      reject("Quantity requires a registered numeric argument domain", path);
+      const entry = record(value, path, ["value", "unit"]);
+      const dimension = unitDimension(entry.unit, path + "/unit");
+      return { kind: "quantity", domain: { kind: "number", ...(dimension === "dimensionless" ? {} : { dimension }) }, value: normalizeQuantity(entry.value, entry.unit, dimension, path) };
     }
     return reject("Unknown operand form", path);
   }
@@ -180,23 +185,28 @@ class ExpressionDecoder {
     if (signature === undefined) throw new ContractFault("UnsupportedOperation", path + "/op", "Operation has no registered signature");
     const args = array(value.args, path + "/args");
     if (args.length !== signature.args.length) reject("Incorrect argument count", path + "/args");
+    const variables = new Map<string, OperandDomain>();
     const terms = args.map((arg, index) => {
       const source = path + "/args/" + String(index);
       const expected = signature.args[index];
       if (expected === undefined) reject("Missing argument schema", source);
-      let term: Term;
-      const dimension: Dimension | undefined = expected.dimension;
-      if (dimension !== undefined && expected.kind === "number" && typeof arg === "object" && arg !== null && Object.hasOwn(arg, "value")) {
-        const quantity = record(arg, source, ["value", "unit"]);
-        term = { kind: "quantity", domain: expected, value: normalizeQuantity(quantity.value, quantity.unit, dimension, source) };
-      } else {
-        term = this.term(arg, source);
+      let term = this.term(arg, source);
+      // A concrete numeric schema supplies the canonical SI unit for its bare
+      // scalar shorthand. A domain variable never invents a physical dimension.
+      if (expected.kind === "number" && expected.dimension !== undefined && typeof arg === "number") {
+        term = { kind: "quantity", domain: expected, value: normalizeQuantity(arg, canonicalUnit(expected.dimension), expected.dimension, source) };
       }
-      if (!sameDomain(term.domain, expected)) reject("Operand domain mismatch", source);
+      if (expected.kind === "variable") {
+        if (!expected.allowed.includes(term.domain.kind)) reject("Operand domain not allowed", source);
+        const bound = variables.get(expected.name);
+        if (bound !== undefined && !sameDomain(bound, term.domain)) reject("Incompatible operand domains", source);
+        variables.set(expected.name, term.domain);
+      } else if (!sameDomain(term.domain, expected)) reject("Operand domain mismatch", source);
       return term;
     });
-    if (signature.equalOperands === true && terms.some((term) => !sameDomain(term.domain, terms[0]?.domain ?? domain("boolean")))) reject("Incompatible operand domains", path + "/args");
-    return { kind: "call", domain: signature.result, op: operation.id, args: terms };
+    const result = signature.result.kind === "variable" ? variables.get(signature.result.name) : signature.result;
+    if (result === undefined) reject("Unbound result domain", path + "/op");
+    return { kind: "call", domain: result, op: operation.id, args: terms };
   }
 }
 
@@ -253,6 +263,7 @@ export class GenerationGateway {
     const frame = parseDurableId(scope.frame, "/scope/frame");
     if (frame !== this.authority.scope.frame) reject("Frame outside authority", "/scope/frame");
     const unit = text(scope.unit, "/scope/unit");
+    if (unitDimension(unit, "/scope/unit") !== "length") reject("Scope requires a length unit", "/scope/unit");
     const min = vector3(scope.min, "/scope/min", unit);
     const max = vector3(scope.max, "/scope/max", unit);
     validateBox(min, max, "/scope");

@@ -1,7 +1,7 @@
 import { canonicalHash, canonicalJson } from "./canonical";
 import { ContractFault, childPath } from "./fault";
 import { parseSymbol } from "./identity";
-import type { OperationSignature, PropertySchema } from "./schema";
+import type { MetricSchema, OperandSchema, OperationSignature, PropertySchema } from "./schema";
 
 /** Catalog vocabulary is open through independent pack registration, not a closed enum of objects. */
 export type SymbolKind = "type" | "property" | "operation" | "setting" | "design" | "subject" | "profile" | "rule" | "provider" | "value" | "metric";
@@ -26,6 +26,8 @@ export interface SymbolDefinition {
   readonly signature?: OperationSignature;
   /** Property applicability, domain and owner. */
   readonly property?: PropertySchema;
+  /** Tolerance domain for a registered metric. */
+  readonly metric?: MetricSchema;
 }
 
 /** Trusted metadata manifest; resource digest pins the separately distributed pack. */
@@ -102,6 +104,15 @@ function validatePin(pin: PackPin, path: string): void {
   if (!/^[0-9a-f]{64}$/u.test(pin.digest)) invalid("Expected SHA-256 pack digest", childPath(path, "digest"));
 }
 
+/** @param schema - Trusted operand declaration. @param path - Source pointer. @returns Immutable normalized schema. */
+function freezeOperand(schema: OperandSchema, path: string): OperandSchema {
+  if (schema.kind !== "variable") return Object.freeze({ ...schema });
+  if (schema.name.length === 0 || schema.allowed.length === 0) invalid("Empty domain variable", path);
+  const allowed = [...schema.allowed].sort(compare);
+  if (new Set(allowed).size !== allowed.length) invalid("Duplicate allowed domain", path);
+  return Object.freeze({ ...schema, allowed: Object.freeze(allowed) });
+}
+
 /**
  * Immutable, metadata-only view of exact pack pins. No mutation or provider loading
  * is performed by discovery, alias resolution or subtype checks.
@@ -146,6 +157,7 @@ export class Catalog {
         if (definition.property !== undefined && definition.kind !== "property") invalid("Property schema requires a property", source + "/property");
         const signature = definition.signature;
         const property = definition.property;
+        if (definition.metric !== undefined && definition.kind !== "metric") invalid("Metric schema requires a metric", source + "/metric");
         const frozen: SymbolDefinition = Object.freeze({
           id: definition.id, kind: definition.kind, label: definition.label,
           ...(definition.aliases === undefined ? {} : { aliases: sortedSet(definition.aliases, source + "/aliases") }),
@@ -153,10 +165,11 @@ export class Catalog {
           ...(definition.parents === undefined ? {} : { parents: sortedSet(definition.parents, source + "/parents") }),
           ...(definition.outputs === undefined ? {} : { outputs: sortedSet(definition.outputs, source + "/outputs") }),
           ...(signature === undefined ? {} : { signature: Object.freeze({
-            args: Object.freeze(signature.args.map((domain) => Object.freeze({ ...domain }))),
-            result: Object.freeze({ ...signature.result }),
-            ...(signature.equalOperands === undefined ? {} : { equalOperands: signature.equalOperands }),
+            args: Object.freeze(signature.args.map((domain) => freezeOperand(domain, source + "/signature/args"))),
+            result: freezeOperand(signature.result, source + "/signature/result"),
+            ...(signature.relation === undefined ? {} : { relation: Object.freeze({ ...signature.relation }) }),
           }) }),
+          ...(definition.metric === undefined ? {} : { metric: Object.freeze({ ...definition.metric }) }),
           ...(property === undefined ? {} : { property: Object.freeze({
             appliesTo: sortedSet(property.appliesTo, source + "/property/appliesTo"),
             domain: Object.freeze({ ...property.domain }), owner: property.owner,
@@ -170,6 +183,16 @@ export class Catalog {
     // Check cross-pack references after all manifests are registered, independent
     // of installation order. Reject type cycles rather than recursing forever.
     for (const symbol of symbols) {
+      const signature = symbol.signature;
+      if (signature?.relation !== undefined) {
+        if (signature.args.length !== 2 || signature.args.some((arg) => arg.kind !== "entity") || signature.result.kind !== "boolean") invalid("Relation must be a binary entity predicate", "/symbols/" + symbol.id + "/signature");
+        const inverse = signature.relation.inverse;
+        if (inverse !== undefined && definitions.get(inverse)?.signature?.relation?.inverse !== symbol.id) invalid("Relation inverse must be reciprocal", "/symbols/" + symbol.id + "/signature/relation");
+      }
+      if (signature?.result.kind === "variable") {
+        const result = signature.result;
+        if (!signature.args.some((arg) => arg.kind === "variable" && arg.name === result.name)) invalid("Unbound result domain", "/symbols/" + symbol.id + "/signature/result");
+      }
       for (const [references, kind] of [[symbol.settings ?? [], "setting"], [symbol.parents ?? [], "type"], [symbol.outputs ?? [], "type"], [symbol.property?.appliesTo ?? [], "type"], [symbol.property?.targetType === undefined ? [] : [symbol.property.targetType], "type"]] as const) {
         for (const id of references) {
           if (definitions.get(id)?.kind !== kind) invalid("Unknown or wrong-kind metadata reference", "/symbols/" + symbol.id);

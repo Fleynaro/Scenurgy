@@ -12,7 +12,7 @@ export { normalizeQuantity } from "./units";
 export type { Dimension, Quantity } from "./units";
 export { Catalog } from "./catalog";
 export type { SymbolKind, SymbolDefinition, CatalogPack, PackPin, CatalogScope, DiscoveryQuery, DiscoveryPage } from "./catalog";
-export type { OperandKind, OperandDomain, OperationSignature, PropertySchema, PropertyOwner } from "./schema";
+export type { OperandKind, OperandDomain, OperandSchema, DomainVariable, OperationSignature, PropertySchema, PropertyOwner, RelationSchema, MetricSchema } from "./schema";
 export { GenerationGateway } from "./gateway";
 export type { GenerationAuthority, GenerationIR, Admission, Role, Constraint, Term } from "./gateway";
 export type { RequestShape, Vec2, Vec3 } from "./shape";

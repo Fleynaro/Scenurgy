@@ -11,14 +11,41 @@ export interface OperandDomain {
   readonly dimension?: Dimension;
 }
 
+/** A named domain variable unifies operands within a single call, not across unrelated expressions. */
+export interface DomainVariable {
+  /** Distinct discriminant from a concrete domain. */
+  readonly kind: "variable";
+  /** Signature-local variable name. */
+  readonly name: string;
+  /** Permitted concrete categories. Dimension must still unify exactly. */
+  readonly allowed: readonly OperandKind[];
+}
+
+/** One concrete or polymorphic operand schema. */
+export type OperandSchema = OperandDomain | DomainVariable;
+
+/** A registered collection traversal is not just any binary boolean predicate. */
+export interface RelationSchema {
+  /** Only direct membership traversal is implemented in this slice. */
+  readonly traversal: "direct";
+  /** Optional canonical inverse relation. */
+  readonly inverse?: string;
+}
+
+/** A metric declares its tolerance dimension rather than assuming every metric is a distance. */
+export interface MetricSchema {
+  /** Dimension of tolerance, even when dimensionless. */
+  readonly dimension: Dimension;
+}
+
 /** One operation's argument order and result type; evaluation lives in later solver adapters. */
 export interface OperationSignature {
   /** Ordered operand schemas; never normalize this list as a set. */
-  readonly args: readonly OperandDomain[];
+  readonly args: readonly OperandSchema[];
   /** Static result category. */
-  readonly result: OperandDomain;
-  /** For polymorphic equality, enforce identical actual operand domains. */
-  readonly equalOperands?: boolean;
+  readonly result: OperandSchema;
+  /** Explicit direct membership metadata for relation operands. */
+  readonly relation?: RelationSchema;
 }
 
 /** Property owner/lifetime separates authorial input from observation and future action. */

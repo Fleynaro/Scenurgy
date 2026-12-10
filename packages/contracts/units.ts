@@ -30,6 +30,19 @@ const units: ReadonlyMap<string, UnitDefinition> = new Map([
   ["1", { dimension: "dimensionless", factor: 1, canonical: "1" }],
 ]);
 
+/** @param unit - Explicit unit. @param path - Source pointer. @returns Registered dimension. */
+export function unitDimension(unit: unknown, path: string): Dimension {
+  const definition = typeof unit === "string" ? units.get(unit) : undefined;
+  if (definition === undefined) throw new ContractFault("InvalidRequirement", path, "Unknown unit");
+  return definition.dimension;
+}
+
+/** @param dimension - Registered dimension. @returns Canonical unit for a numeric shorthand. */
+export function canonicalUnit(dimension: Dimension): string {
+  for (const definition of units.values()) if (definition.dimension === dimension) return definition.canonical;
+  throw new RangeError("Unregistered dimension");
+}
+
 /** Canonical quantity; retains a unit tag so incompatible dimensions cannot be silently merged. */
 export interface Quantity {
   /** Finite value in the canonical unit. */
