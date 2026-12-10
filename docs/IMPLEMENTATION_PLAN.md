@@ -1,6 +1,6 @@
 # Scenurgy — Engine Architecture & Implementation Plan
 
-> **Version:** 0.4 — adopted semantic and narrative-director corrections  
+> **Version:** 0.5 — basic declarative spatial layout  
 > **Status:** Design with approved F03–F06, F10–F11 and N01–N08 corrections; not a specification of an existing implementation  
 > **Technology:** TypeScript, Babylon.js, browser-first thick client  
 > **Scope:** Single-player, director-driven interactive cinematics first; general gameplay later.
@@ -346,15 +346,18 @@ Before unrestricted community content, design a separate-origin restricted execu
 
 ### 8.1 Spatial representations
 
-Use **semantic field + spatial graph + spatial constraints** rather than a single universal grid.
+**Detailed V1 companion:** [Basic Declarative Spatial Layout](SPATIAL_LAYOUT_PLAN.md). It defines the shared spatial value types, sketch semantics, provider contract, incremental planning, canonical boundary/ownership contracts, parallel chunk jobs and regression gates SL01–SL10.
+
+Use **vector shapes + semantic fields + spatial graphs + spatial constraints** rather than a single universal grid. The director may submit purely semantic requirements, optional point/path/region/volume sketches, or both. Geometry is typed data in the existing semantic IR; rules determine its meaning, while registered providers solve the layout. Hard/soft predicates distinguish exact geometry, placement envelopes, approximate guides and exclusions. Do not require detailed placement of houses, rooms or furniture unless requested. The same representation works in exterior, interior, underground and moving local frames; specialized algorithms may rasterize or voxelize locally.
 
 | Representation | Purpose |
 | --- | --- |
+| Vector shapes | Points, polylines, planar regions and simple 3D volumes for sparse spatial requirements and envelopes. |
 | Semantic field | Continuous or categorical spatial intent: forest density, moisture, water coverage, temperature, elevation preference, civilization, danger. |
 | Spatial graph | Connected roads, rivers, tunnels, corridor networks, room adjacency, entrances and travel routes. |
 | Spatial constraints | Named objects, distances, direction, areas, containment, avoidance, accessibility and required connections. |
 
-A field is a sparse, tiled, multi-resolution grid with explicit coordinate frame, cell size, channels, units, interpolation and revision. It is not necessarily a render chunk. For categorical values, define valid blending/transition rules. An unspecified cell is not zero; preserve unknown versus explicit requirements. A director or Studio user can paint regions or submit sparse shapes/brush operations. Fields can be 2D for terrain, floor-local for interiors, or volumetric for special cases.
+A field is a sparse, bounded sampled grid or registered deterministic sampler with explicit coordinate frame, channels, units, interpolation and revision; grids declare cell size and may be tiled/multi-resolution. It is not necessarily a render chunk. For categorical values, define valid blending/transition rules. An unspecified cell is not zero; preserve unknown versus explicit requirements. A director or Studio user can paint regions or submit sparse shapes/brush operations. Fields can be 2D for terrain, floor-local for interiors, or volumetric for special cases.
 
 The director normally states high-level intentions (forest with a tavern, city to the west, road between them). A regional planner constructs the coarse field and connected graph. A detailed grid is optional for precise authorial control. Use graph topology for river flow, route continuity and dungeon accessibility; a wetness bitmap alone cannot define a plausible river. For a starship, prefer modular sections and connection constraints initially; field-based shape guidance is optional research.
 
@@ -376,7 +379,7 @@ Generate chunks as needed around cameras, active actors, route destinations and 
 
 ### 8.4 Seamless parallel generation
 
-Regional planning creates low-cost shared commitments for long-range features: river/road centerlines, boundary elevations and samples, tunnel portals, water levels, terrain seed functions, feature IDs and building footprints.
+Regional planning creates low-cost shared commitments for long-range features: river/road centerlines, boundary elevations and samples, tunnel portals, water levels, terrain seed functions, feature IDs and building footprints. Planning scopes are independent of streaming chunks. Chunk jobs query intersecting plan features plus finite provider-declared halos and explicit nonlocal dependencies. Canonical boundary keys distinguish multiple crossings and use shared feature identity, one owner and versioned provider-specific continuity data; open frontiers carry extension obligations while explicit endpoints remain closed. See [spatial layout §6](SPATIAL_LAYOUT_PLAN.md#6-seamless-parallel-chunk-generation).
 
 Use a canonical boundary key independent of which neighbor generates first. Jobs receive immutable plans, neighbor commitments, coordinate frames, explicit seeds and revision tokens. Use global-coordinate sampling or agreed border samples for terrain. Use overlap/halo data and deterministic ownership for border vegetation and features. Handle LOD seams independently with compatible edge geometry or stitching.
 
@@ -695,12 +698,12 @@ The sequence is dependency-driven, not a calendar estimate. Each milestone must 
 
 - [ ] Implement N02 bounded retry/window and traversal frontier, N06 typed transition edges/frame contracts, N07 multi-focus residency demands; empty-space scope and synthetic budget/motion tests (NS02/NS03/NS10/NS11).
 - [ ] Implement local reference frames, spatial indexes, chunk lifecycle, shared ownership and regional plan records.
-- [ ] Implement semantic field schema, sparse layers, spatial graph and constraints; initial region planner as a pack. Integrate scoped semantic solving, commitment/evidence levels and durable deferred witnesses/reservations (F06; S5 in the semantic layer plan).
+- [ ] Implement basic declarative spatial layout (point/path/region/simple volume, sparse fields, graph references and typed predicates), spatial queries and shared boundary contracts per [Spatial Layout Plan](SPATIAL_LAYOUT_PLAN.md). Implement initial exterior and interior layout providers as packs. Integrate scoped semantic solving, commitment/evidence levels and durable deferred witnesses/reservations (F06; S5 in the semantic layer plan).
 - [ ] Implement bounded worker scheduling, stale-branch cancellation, exact whole-revision validation, durable reservation/obligation commitment, writer fencing and atomic idempotency/recovery (F11).
 - [ ] Add a simple forest/clearing, terrain, road/river boundary continuity, building placement, cross-chunk entity and lazy interior generation.
 - [ ] Implement IndexedDB journal/snapshots, package manifest retention, safe-point save slots and reload/export/import.
 
-**Exit:** neighboring chunk orders preserve boundaries; impossible future room guarantees are rejected before facade commitment; reserved parcels survive save/load; concurrent count queries, stale workers and crash/retry cannot duplicate facts. Stress cases 6, 7 and 14 are mandatory.
+**Exit:** neighboring chunk orders preserve boundaries; impossible future room guarantees are rejected before facade commitment; reserved parcels survive save/load; concurrent count queries, stale workers and crash/retry cannot duplicate facts. Stress cases 6, 7 and 14 and the applicable [SL01–SL10 regression gates](SPATIAL_LAYOUT_PLAN.md#7-implementation-scope-and-regression-gates) are mandatory; use a vertical/cross-frame fixture as well as an exterior layout.
 
 ### M4 — Interactive simulation and semantic parts
 
