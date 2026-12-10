@@ -866,6 +866,8 @@ The [second foundation CI run](https://github.com/Fleynaro/Scenurgy/actions/runs
 
 [Foundation CI run 6](https://github.com/Fleynaro/Scenurgy/actions/runs/48599551469) confirmed locked installation, static and Vitest suites, build, and a 42.07 kB minified shell with a 1201.52 kB deferred renderer. Browser trace showed correct worker correlation followed by Havok WASM delivery failure in Vite dev. Preserve Physics V2; exclude only Havok prebundling and exercise both dev and built delivery paths. P03/P18 remain unverified.
 
+[Foundation CI run 7](https://github.com/Fleynaro/Scenurgy/actions/runs/48600166554) passed all then-current static, Vitest and dev/production browser checks. Actual capture inspection and physics contact heights are recorded in [implementation status](STAGE_1_IMPLEMENTATION_STATUS.md#first-passing-end-to-end-foundation-candidate). This is T01 evidence, not complete P03/P05/P17/P18 resolution. Run 8 exposed a directory-link false positive; corrected by normalizing trailing separators. Preserve issue inventory/statuses until full corresponding gates pass.
+
 ## Related documents
 
 - [Physics foundation](PHYSICS_PLAN.md) — collider/body contracts, Physics V2/Havok adapter and PHY01–PHY05.
