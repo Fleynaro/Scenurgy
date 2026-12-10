@@ -13,6 +13,9 @@ import { lowerRoleRelation } from "./role-relations";
 import { observeLogical } from "./instrumentation";
 import type { LogicalInstrumentation, LogicalPhase } from "./instrumentation";
 import { makeRoleTieKey } from "./ties";
+import { ScopedCatalogOverlay } from "./catalog-overlay";
+import type { CatalogRuleProjection } from "./catalog-overlay";
+import { evaluateRuleBranch } from "./effective-rules";
 
 /** Host-owned logical read adapter. It must honor the captured view and grant. */
 export interface LogicalReadPort {
@@ -23,6 +26,8 @@ export interface LogicalReadPort {
   ): EvaluationEnvironment;
   /** Trusted predicate implementations selected for the pinned catalog. */
   readonly operations: ReadonlyMap<string, OperationEvaluator>;
+  /** Effect programs prepared by the host for this setting and lock. */
+  readonly catalogRules?: CatalogRuleProjection;
 }
 
 /** Host controls for a single logical attempt. */
@@ -31,6 +36,8 @@ export interface LogicalSessionOptions {
   readonly maxPropagationVisits?: number;
   /** Cumulative rule, match and support work across the effective rules of this attempt. */
   readonly ruleLimits?: RuleExpansionLimits;
+  /** Cumulative grounded comparisons between matched effects and scoped overrides. */
+  readonly maxOverrideChecks?: number;
   /** Optional OpenTelemetry adapter, independent of the logical result. */
   readonly instrumentation?: LogicalInstrumentation;
 }
@@ -47,20 +54,25 @@ function check(value: EvidenceValue): Check {
  * No World mutation, spatial evidence or provider realization occurs here.
  * All evaluations share a cumulative expression budget across backtracking.
  * The read port is trusted and must provide stable branch-local evidence;
- * it must not read a live mutable renderer. Default policy, local soft rules and catalog
- * overrides are explicitly pending, not silently promoted to hard facts.
+ * it must not read a live mutable renderer. Scoped hard replacement is applied
+ * to actual grounded matches. Active default and local soft policy still require
+ * the assumption and preference integration.
  */
 export class LogicalSession {
   /** Session-owned continuation and cumulative work budgets. */
   private readonly search: FiniteSearch;
   /** Tracks semantics that still require catalog or default policy execution. */
-  private readonly policyPending: boolean;
+  private readonly policyBlockers: readonly string[];
   /** Maps internal predicate and propagation proof IDs to admitted constraints. */
   private readonly sourceIds: ReadonlyMap<string, string>;
   /** Each invocation closes its own span before yielding the solver slot. */
   private readonly instrumentation: LogicalInstrumentation | undefined;
   /** Bound rule work across fresh branch rebuilds. */
   private readonly ruleGrounder: LocalRuleGrounder;
+  /** Cumulative evaluated effects from failed branches as well as the selected branch. */
+  private readonly overlayWork: { replaced: number };
+  /** Session-local exception index and cumulative work accounting. */
+  private readonly overlay: ScopedCatalogOverlay;
 
   /**
    * @param ir - Immutable admitted command. @param head - Captured exact head.
@@ -82,10 +94,6 @@ export class LogicalSession {
     options: LogicalSessionOptions = {},
   ) {
     this.instrumentation = options.instrumentation;
-    this.policyPending =
-      ir.overrides.length !== 0 ||
-      ir.constraints.some((c) => c.strength === "default") ||
-      ir.rules.some((r) => r.derive.some((c) => c.strength !== "hard"));
     const prepared = observeLogical(
       this.instrumentation,
       "solver.logical.prepare",
@@ -101,6 +109,13 @@ export class LogicalSession {
         });
         const evaluator = new ExpressionEvaluator(operations, maxExpressionWork);
         const ruleGrounder = new LocalRuleGrounder(options.ruleLimits);
+        const overlay = new ScopedCatalogOverlay(
+          ir,
+          catalog,
+          port.catalogRules,
+          options.maxOverrideChecks ?? 20000,
+        );
+        const overlayWork = { replaced: 0 };
         const all = ir.entities.map((r) => r.id);
         const environment = (assignment: Assignment): EvaluationEnvironment => {
           const roles: Record<string, string> = Object.fromEntries(
@@ -152,34 +167,21 @@ export class LogicalSession {
             return { kind: "satisfied" };
           },
         });
-        if (ir.rules.length !== 0)
+        if (ir.rules.length !== 0 || overlay.rules.length !== 0)
           constraints.push({
             id: "internal.ruleLocal",
             reads: all,
             check: (assignment) => {
-              const env = environment(assignment);
-              const expansion = ruleGrounder.expand(ir.rules, env, evaluator);
-              if (expansion.kind !== "Expanded") return { kind: "unknown", reason: expansion.reason };
-              let undecided = expansion.pending.length !== 0;
-              for (const support of expansion.supports) {
-                if (support.constraint.strength !== "hard") continue;
-                const verdict = check(
-                  evaluator.evaluateBound(
-                    support.constraint.expression,
-                    env,
-                    new Map(Object.entries(support.bindings)),
-                  ),
-                );
-                if (verdict.kind === "refuted") {
-                  // An effect ID is scoped to its rule. Preserve both so a
-                  // refutation can be traced to its authored source.
-                  return { ...verdict, source: support.rule + "/" + support.effect };
-                }
-                if (verdict.kind === "unknown") undecided = true;
-              }
-              return undecided
-                ? { kind: "unknown", reason: "ConditionalRule" }
-                : { kind: "satisfied" };
+              const result = evaluateRuleBranch(
+                ir.rules,
+                overlay,
+                assignment,
+                environment(assignment),
+                evaluator,
+                ruleGrounder,
+              );
+              overlayWork.replaced += result.replaced;
+              return result.check;
             },
           });
         const soft = ir.constraints.filter((c) => c.strength === "soft");
@@ -217,6 +219,14 @@ export class LogicalSession {
           search,
           sourceIds,
           ruleGrounder,
+          overlayWork,
+          overlay,
+          policyBlockers: Object.freeze([
+            ...(overlay.complete ? [] : ["CatalogRuleProjectionIncomplete"]),
+            ...(ir.constraints.some((constraint) => constraint.strength === "default")
+              ? ["PolicyIntegrationPending"]
+              : []),
+          ]),
           roleCount: candidates.domains.length,
           candidateCount: candidates.records.size,
           freshCount: candidates.fresh.size,
@@ -236,6 +246,9 @@ export class LogicalSession {
     this.search = prepared.search;
     this.sourceIds = prepared.sourceIds;
     this.ruleGrounder = prepared.ruleGrounder;
+    this.overlayWork = prepared.overlayWork;
+    this.overlay = prepared.overlay;
+    this.policyBlockers = prepared.policyBlockers;
   }
 
   /**
@@ -271,8 +284,12 @@ export class LogicalSession {
       phase,
       (): SearchResult => {
         const result = action();
-        if (this.policyPending && result.kind !== "Running" && result.kind !== "Cancelled")
-          return { kind: "Unresolved", reasons: ["PolicyIntegrationPending"], stats: result.stats };
+        if (
+          this.policyBlockers.length !== 0 &&
+          result.kind !== "Running" &&
+          result.kind !== "Cancelled"
+        )
+          return { kind: "Unresolved", reasons: this.policyBlockers, stats: result.stats };
         if (result.kind === "Refuted")
           return {
             ...result,
@@ -293,6 +310,8 @@ export class LogicalSession {
             "scenurgy.solver.rule_visits": ruleWork.rules,
             "scenurgy.solver.rule_matches": ruleWork.matches,
             "scenurgy.solver.rule_effects": ruleWork.effects,
+            "scenurgy.solver.overridden_effects": this.overlayWork.replaced,
+            "scenurgy.solver.override_checks": this.overlay.work(),
           },
         };
       },

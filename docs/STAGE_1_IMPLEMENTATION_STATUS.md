@@ -302,4 +302,8 @@ The [exact capacity verifier](../packages/generation/exclusive-layout.ts) proves
 
 The [reservation schedule](../tests/integration/reservations.test.ts) independently verifies the 42 m² allocation read from the proposed post-state, commits the facade and claims atomically, and restores the same protected rectangles and original witness digest through paired replay. A conflicting later plan is rejected before publication both before and after recovery. The writer checks host authority and the original accepted catalog and revision. The [OTLP check](../tests/integration/otlp.test.ts) exports comparison outcomes and aggregate counts. This covers the in-memory planar fixture. General occupancy integration, multi-frame geometry, witness artifact retention, dynamic lifetime and browser recovery remain open.
 
+## T04 scoped catalog rule execution
+
+The [logical session](../packages/solver/README.md) validates the exact pinned rule effect program and applies a local replacement to the matched entity in each rebuilt branch. The [committed-membership fixture](../tests/integration/catalog-rules.test.ts) rejects the first seat, restores its original rule while retrying the second, and compares the sliced result with a cold solve. Separate controls retain the support invariant, intersect hard replacements on role aliases and leave missing program or budget evidence unresolved. Counters track examined exceptions and replacement sources. Recursive derivation, dynamic program loading and integrated default and soft effects remain open.
+
 The Windows foundation command passed with 132 Vitest cases, eight Playwright cases and both oracle controls.

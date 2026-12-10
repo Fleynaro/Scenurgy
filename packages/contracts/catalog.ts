@@ -152,10 +152,13 @@ function freezeOperand(schema: OperandSchema, path: string): OperandSchema {
  */
 export class Catalog {
   private readonly symbols: ReadonlyMap<string, SymbolDefinition>;
+  /** Only registrations that can contribute an effect to an active solve. */
+  private readonly rules: readonly SymbolDefinition[];
 
   /** @param lock - Canonical metadata+pin digest. @param symbols - Fully validated frozen definitions. */
   private constructor(public readonly lock: string, symbols: readonly SymbolDefinition[]) {
     this.symbols = new Map(symbols.map((symbol) => [symbol.id, symbol]));
+    this.rules = Object.freeze(symbols.filter(symbol => symbol.kind === "rule" && (symbol.effects?.length ?? 0) > 0));
   }
 
   /**
@@ -289,6 +292,12 @@ export class Catalog {
   /** @param symbol - Registration. @param scope - Active setting. @returns Eligibility. */
   private eligible(symbol: SymbolDefinition, scope: CatalogScope): boolean {
     return symbol.settings === undefined || symbol.settings.includes(scope.setting);
+  }
+
+  /** @param scope - Authorized setting. @returns Visible effect-bearing rule metadata in stable catalog order. */
+  public rulesForScope(scope: CatalogScope): readonly SymbolDefinition[] {
+    this.validateScope(scope);
+    return Object.freeze(this.rules.filter(symbol => this.eligible(symbol, scope)));
   }
 
   /**

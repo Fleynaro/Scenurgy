@@ -16,6 +16,7 @@ export { enumerateRoles } from "./roles";
 export type { RoleScope,RoleCandidates } from "./roles";
 export { LogicalSession } from "./session";
 export type { LogicalReadPort,LogicalSessionOptions } from "./session";
+export type { CatalogRuleProjection } from "./catalog-overlay";
 export type { LogicalInstrumentation,LogicalObservation,LogicalOutcome,LogicalPhase } from "./instrumentation";
 export { resolveDefaults } from "./defaults";
 export type { DefaultCandidate,MandatoryValue,DefaultSelection,SuppressedDefault,DefaultConflict,DefaultResolution } from "./defaults";

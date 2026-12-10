@@ -152,7 +152,7 @@ The inventory covers 13 semantic findings, eight narrative findings and 20 proje
 - **Subsystems:** Semantic / Solver
 - **Severity:** Critical
 - **Status:** `DESIGN_ACCEPTED`
-- **Implementation / verification evidence:** The [local T04 checkpoint](STAGE_1_IMPLEMENTATION_STATUS.md#local-t04-identity-cuts-rule-budgets-and-seeded-ties) demonstrates cumulative rule resources across rejected branches, scoped rule-effect refutations and classified unknown evidence. Recursive closure, catalog overrides and default defeat remain open.
+- **Implementation / verification evidence:** The [local T04 checkpoint](STAGE_1_IMPLEMENTATION_STATUS.md#local-t04-identity-cuts-rule-budgets-and-seeded-ties) demonstrates cumulative rule resources across rejected branches and classified unknown evidence. [Scoped catalog rule execution](STAGE_1_IMPLEMENTATION_STATUS.md#t04-scoped-catalog-rule-execution) checks binding-specific replacement, invariant retention and branch rollback. Recursive closure and integrated default defeat remain open.
 
 **Problem:** Failed family choices, changed guards and overridden defaults can leave derived facts or remove independently required objects.
 
@@ -968,6 +968,8 @@ The F06 coverage check now promotes required prerequisites in an admitted reques
 The [planar witness check](STAGE_1_IMPLEMENTATION_STATUS.md#pre-t05-exclusive-planar-witness) verifies a constructive 42 m² allocation and proves the 40 m² capacity contradiction. This covers the geometry of exclusive planar footprints. Durable protection and wider spatial and route evidence remain open.
 
 Exclusive planar claims now persist through the in-memory World writer and paired recovery. The feasible floor layout retains its original revision, catalog and witness address, and a conflicting claim cannot consume the reserved area. The general deferred-obligation lifetime and bridge-closure gates remain open.
+
+F04 now has an executable binding-scoped catalog effect replacement with immutable original rules. Hard aliases intersect, and a cold solve reproduces the result of rebuilding after a failed binding. Recursive closure and default defeat retain their open status.
 
 ## Related documents
 
