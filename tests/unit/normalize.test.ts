@@ -253,3 +253,21 @@ it("records nested diagnostic phases and closes every path without changing admi
   expect(await brokenFinish.admitDraft(fixture)).toEqual(result);
   await expect(brokenFinish.admit({ ...fixture, seed: 1 })).rejects.toMatchObject({ path: "/seed" });
 });
+
+
+it("freezes admitted IR and snapshots host authority without freezing caller objects", async () => {
+  const catalog = await Catalog.open(packs.map(({ namespace, version, digest }) => ({ namespace, version, digest })), packs);
+  const mutable = structuredClone(authority);
+  const g = new GenerationGateway(catalog, mutable);
+  Object.defineProperty(mutable, "seed", { value: parseWorldSeed(9), enumerable: true });
+  const result = await g.admitDraft(fixture);
+  if (result.kind !== "Admitted") throw new Error("Expected admission");
+  expect(result.ir.effectiveSeed).toBe("41017");
+  expect(Object.isFrozen(result.ir)).toBe(true);
+  expect(Object.isFrozen(result.ir.constraints)).toBe(true);
+  expect(Object.isFrozen(result.ir.constraints[0]?.expression)).toBe(true);
+  expect(Object.isFrozen(result.ir.shapes.riverGuide)).toBe(true);
+  expect(Object.isFrozen(result.ir.context)).toBe(true);
+  expect(Object.isFrozen(mutable)).toBe(false);
+  expect(Object.isFrozen(fixture)).toBe(false);
+});

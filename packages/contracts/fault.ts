@@ -1,5 +1,5 @@
 /** Boundary failure classifications, before semantic solving or physical validation. */
-export type FaultCode = "InvalidRequirement" | "BudgetExceeded" | "UnknownVocabulary" | "PackageUnavailable" | "UnsupportedOperation";
+export type FaultCode = "InvalidRequirement" | "BudgetExceeded" | "UnknownVocabulary" | "PackageUnavailable" | "UnsupportedOperation" | "InvalidAsset";
 
 /** Classified contract error with an RFC 6901 JSON Pointer to the failing input. */
 export class ContractFault extends Error {

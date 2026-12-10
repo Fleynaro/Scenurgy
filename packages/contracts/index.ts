@@ -21,3 +21,4 @@ export type { OperandDraft, RoleDraft, ConstraintDraft, GenerationDraft, LocalRu
 export { exportDirectorSchema, exportOperationSchema } from "./wire-schema";
 export type { JsonSchema, DirectorSchema } from "./wire-schema";
 export type { AdmissionInstrumentation, AdmissionSpan, AdmissionPhase } from "./instrumentation";
+export { verifyArtifactBytes } from "./artifact";

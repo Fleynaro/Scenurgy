@@ -1,5 +1,6 @@
 import { observed, phase } from "./instrumentation";
 import type { AdmissionInstrumentation } from "./instrumentation";
+import { freezeData } from "./immutable";
 import type { GenerationDraft } from "./authoring";
 import { canonicalHash, canonicalJson } from "./canonical";
 import type { Catalog, CatalogScope, DiscoveryPage, SymbolKind } from "./catalog";
@@ -337,9 +338,14 @@ class ExpressionDecoder {
 
 /** Strict shared JSON/TypeScript admission boundary; it never invokes a builder or World writer. */
 export class GenerationGateway {
+  private readonly authority: GenerationAuthority;
   /** @param catalog - Pinned metadata. @param authority - Trusted host envelope. @param instrumentation - Optional diagnostic adapter. */
-  public constructor(private readonly catalog: Catalog, private readonly authority: GenerationAuthority,
-    private readonly instrumentation?: AdmissionInstrumentation) {}
+  public constructor(private readonly catalog: Catalog, authority: GenerationAuthority,
+    private readonly instrumentation?: AdmissionInstrumentation) {
+    // Snapshot the trusted envelope at construction, not after an asynchronous
+    // hash or instrumentation phase has allowed other host work to run.
+    this.authority = freezeData(structuredClone(authority));
+  }
 
   /**
    * Both form/TS objects and director JSON flow through identical schema admission.
@@ -353,7 +359,7 @@ export class GenerationGateway {
       if (typeof raw !== "object" || raw === null || !("op" in raw)) reject("Missing operation", "/op");
       if (raw.op === "Catalog.Discover") return phase(span, "gateway.discover", () => this.discover(raw));
       if (raw.op !== "World.Generate") throw new ContractFault("UnsupportedOperation", "/op", "Operation not implemented by admission gateway");
-      const ir = await phase(span, "gateway.normalize", () => this.normalize(raw));
+      const ir = await phase(span, "gateway.normalize", () => freezeData(this.normalize(raw)));
       const hash = await phase(span, "gateway.hash", () => canonicalHash(ir));
       return { kind: "Admitted", ir, hash };
     });
