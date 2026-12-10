@@ -12,3 +12,5 @@ export { scorePreferences,compareObjectives } from "./objective";
 export type { PreferenceMeasurement,TierScore,ObjectiveScore } from "./objective";
 export { expandLocalRules } from "./rules";
 export type { RuleSupport,PendingRule,RuleExpansionLimits,RuleExpansion } from "./rules";
+export { enumerateRoles } from "./roles";
+export type { RoleScope,RoleCandidates } from "./roles";
