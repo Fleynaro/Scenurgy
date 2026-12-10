@@ -113,3 +113,5 @@ Added scoped catalog-effect override admission: explicit host allowlist, immutab
 [Field/graph CI](https://github.com/Fleynaro/Scenurgy/actions/runs/48613751725) found TS2448 due to a shadowing variable in the shape operand decoder. Renamed it to resolvedShape; the next run exercises the full rule/shape/override slice.
 
 Added shared wire record grammar and self-contained draft 2020-12 JSON Schema export, plus catalog operation-specific structural schemas from the registered signatures. The decoder shares exact field sets; dynamic lexical/authority/unit/geometry checks remain runtime validation. Independent external JSON Schema validator parity has not been run. CI pending.
+
+[Combined rule/field/override CI](https://github.com/Fleynaro/Scenurgy/actions/runs/48614068580) passed typecheck/lint/docs and 42 of 43 Vitest cases, including lexical rules, quantifiers and effect replacement. The field/graph test had asymmetric allowed kinds in the two operands of its synthetic equality registration (only the first had field/graph). Corrected both operands' metadata, without loosening the generic decoder. Recheck all cases.

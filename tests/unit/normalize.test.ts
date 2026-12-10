@@ -28,7 +28,7 @@ const packs = [
     prop("base:entrance", ["urban:House"], "geometry"), { id: "base:walker", kind: "profile", label: "Walker" }]),
   pack("core", [
     ...(["forall", "exists"] as const).map((binder): SymbolDefinition => ({ id: "core:" + binder, kind: "operation", label: binder, signature: { args: [{ kind: "collection" }, { kind: "boolean" }], result: { kind: "boolean" }, binder } })),
-    op("core:count", ["collection"], "number"), { id: "core:eq", kind: "operation", label: "Typed equality", signature: { args: [{ kind: "variable", name: "T", allowed: ["number", "boolean", "text", "symbol", "field", "graph"] }, { kind: "variable", name: "T", allowed: ["number", "boolean", "text", "symbol"] }], result: { kind: "boolean" } } }, op("core:distinct", ["entity", "entity"])]),
+    op("core:count", ["collection"], "number"), { id: "core:eq", kind: "operation", label: "Typed equality", signature: { args: [{ kind: "variable", name: "T", allowed: ["number", "boolean", "text", "symbol", "field", "graph"] }, { kind: "variable", name: "T", allowed: ["number", "boolean", "text", "symbol", "field", "graph"] }], result: { kind: "boolean" } } }, op("core:distinct", ["entity", "entity"])]),
   pack("spatial", [op("spatial:matches", ["geometry", "geometry", "metric"]), op("spatial:inside", ["geometry", "geometry"]),
     op("spatial:at", ["geometry", "geometry"]), op("spatial:crosses", ["entity", "entity"]),
     op("spatial:connectedPathVia", ["geometry", "entity", "geometry", "profile"]),
