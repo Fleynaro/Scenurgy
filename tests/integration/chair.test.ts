@@ -233,6 +233,20 @@ it("keys shape variation to the stable feature and preserves exact parameters an
   ).resolves.toEqual({ kind: "Unknown", reason: "BudgetExceeded" });
 });
 
+it("rejects explicit null before preparing a default chair", async () => {
+  const { input, prepare, operation, control } = await fixture();
+  // The omitted assignments still select the original coherent family.
+  const defaults = await prepare(input);
+  expect(defaults.construction.slots.some((slot) => slot.appearance === "interior:oakOil")).toBe(
+    true,
+  );
+  for (const parameter of ["width", "style", "wood"]) {
+    await expect(
+      operation.prepare({ ...input, params: { [parameter]: null } }, control),
+    ).rejects.toMatchObject({ code: "InvalidRequirement", path: "/chair/" + parameter });
+  }
+});
+
 it("publishes and recovers an exact pinned chair recipe atomically with its owner", async () => {
   const { input, prepare, build } = await fixture();
   const prepared = await prepare({ ...input, params: { style: "upholstered", wood: "walnut" } });

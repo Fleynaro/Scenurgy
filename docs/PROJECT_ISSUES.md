@@ -34,11 +34,11 @@
 | OPEN | 22 |
 | DESIGN_ACCEPTED | 17 |
 | IN_PROGRESS / IMPLEMENTED | 1 |
-| VERIFIED | 1 |
+| VERIFIED | 2 |
 | DEFERRED / REOPENED / DUPLICATE | 0 |
-| **Total** | **41** |
+| **Total** | **42** |
 
-The inventory covers 13 semantic findings, eight narrative findings and 20 project-wide issues. [P20](#p20) tracks dependency audit findings. [P19](#p19) tracks equivalent metric inputs that disagree on bounds or identity. P18 tracks the shared collision/physics foundation. P17 tracks false release results from missing or mismatched test evidence. P16 tracks per-surface material truth and resource isolation. P15 tracks presentation isolation. P13/P14 track fracture and optical consistency. P11 tracks live obligation invalidation and P12 covers setting-scoped authored identity. P01 has documentation-only verification. Runtime gates still require executable evidence.
+The inventory covers 13 semantic findings, eight narrative findings and 21 project-wide issues. [P21](#p21) covers explicit null at the first provider's assignment boundary. [P20](#p20) tracks dependency audit findings. [P19](#p19) tracks equivalent metric inputs that disagree on bounds or identity. P18 tracks the shared collision/physics foundation. P17 tracks false release results from missing or mismatched test evidence. P16 tracks per-surface material truth and resource isolation. P15 tracks presentation isolation. P13/P14 track fracture and optical consistency. P11 tracks live obligation invalidation and P12 covers setting-scoped authored identity. P01 has documentation-only verification. Runtime gates still require executable evidence.
 
 | ID | Problem | Subsystems | Severity | Status |
 | --- | --- | --- | --- | --- |
@@ -83,6 +83,7 @@ The inventory covers 13 semantic findings, eight narrative findings and 20 proje
 | [P18](#p18) | Missing or inconsistent collider/body recipes and physics readiness | Asset SDK / Physics / Streaming / Testing | High (proposed) | OPEN |
 | [P19](#p19) | Equivalent units change admission and command identity | Contracts / Spatial / GUI / Persistence | High (proposed) | IN_PROGRESS |
 | [P20](#p20) | Locked runtime and verification dependencies have reported advisories | Dependencies / Observability / Testing | High (proposed) | OPEN |
+| [P21](#p21) | Explicit null can silently select chair defaults | Interior pack / Provider input contracts | Medium | VERIFIED |
 
 ## Semantic-generation findings
 
@@ -835,6 +836,18 @@ The inventory covers 13 semantic findings, eight narrative findings and 20 proje
 - **Proposed fix:** Review direct dependency upgrades together with their compatible peer and transitive versions. Confirm applicability and preserve pinned browser, build and telemetry protocols during upgrades.
 - **Verification gate:** Record both audit results against the updated lock and execute `npm run verify:foundation` with the reviewed versions and browser.
 - **History:** First registered as P19 on the implementation branch. The merge preserves the canonical main-branch ID P19 for metric normalization and makes this entry P20.
+
+### P21
+
+**Explicit null can silently select chair defaults**
+
+- **Subsystems:** Interior pack / Provider input contracts
+- **Severity:** Medium
+- **Status:** `VERIFIED`
+- **Failure mode:** A malformed provider assignment could request a null width, structural family or finish and produce a default chair.
+- **Implemented fix:** Apply a default only when the corresponding property is absent. Validate every supplied assignment with the normal domain checker.
+- **Verification gate:** The [real registry integration test](../tests/integration/chair.test.ts) checks unchanged omitted defaults and an explicit null for a scalar, construction family and finish. Each explicit null fails at its original path. The focused chair suite passed all five cases.
+- **History:** Found and verified on 2026-12-11 during T05. Full public assignment and form parity remain under G01/GP02.
 
 ## Cross-cutting risk coverage
 

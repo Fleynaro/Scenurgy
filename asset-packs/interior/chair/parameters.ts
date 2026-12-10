@@ -30,7 +30,9 @@ function scalar(
   key: keyof typeof chairDimensions,
 ): number {
   const bounds = chairDimensions[key];
-  const value = fields[key] ?? bounds.default;
+  // Defaults apply only to omitted assignments. Explicit null has no
+  // dimensional meaning and must remain an input error.
+  const value = Object.hasOwn(fields, key) ? fields[key] : bounds.default;
   if (
     typeof value !== "number" ||
     !Number.isFinite(value) ||
@@ -53,8 +55,8 @@ export function decodeChairParameters(value: unknown): ChairParameters {
   const allowed = new Set([...Object.keys(chairDimensions), "style", "wood"]);
   if (Object.keys(fields).some((key) => !allowed.has(key)))
     throw new ContractFault("InvalidRequirement", "/chair", "Unexpected chair parameter");
-  const style = fields.style ?? "ladder",
-    wood = fields.wood ?? "oak";
+  const style = Object.hasOwn(fields, "style") ? fields.style : "ladder",
+    wood = Object.hasOwn(fields, "wood") ? fields.wood : "oak";
   if (style !== "ladder" && style !== "upholstered")
     throw new ContractFault(
       "InvalidRequirement",
