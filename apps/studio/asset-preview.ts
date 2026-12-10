@@ -2,11 +2,11 @@ import { Telemetry } from "@scenurgy/telemetry";
 import { createBrowserComputePool } from "../client/compute-browser";
 import { telemetryOptions } from "../client/telemetry-config";
 import { decodeAssetPreview, previewByteLimit } from "../client/asset-preview-protocol";
-import type { AssetPreviewWork, FurniturePreviewChoice } from "../client/asset-preview-protocol";
+import type { AssetPreviewWork, AssetPreviewChoice } from "../client/asset-preview-protocol";
 import type { AssetPreviewRenderer } from "../client/asset-preview-renderer";
 
 /** Required Studio controls scoped to this one preview lifetime. */
-interface FurniturePreviewElements {
+interface AssetPreviewElements {
   /** Loading, readiness and failure feedback. */ readonly status: HTMLElement;
   /** Canvas owned by the current preview. */ readonly canvas: HTMLCanvasElement;
   /** Stop worker and renderer and release resource ownership. */ readonly release: HTMLButtonElement;
@@ -18,14 +18,14 @@ interface FurniturePreviewElements {
 /**
  * Prepare the actual provider on the shared worker and open a local viewer.
  * The caller owns the Setup controls. This function owns every listener,
- * compute lease and Babylon resource created for one isolated furniture view.
+ * compute lease and Babylon resource created for one isolated asset view.
  * @param elements - Verified Studio DOM elements.
  * @param choice - Assigned style, finish and physical render level.
  * @param onClose - Restores the caller's setup UI once the resources are released.
  */
-export async function startFurniturePreview(
-  elements: FurniturePreviewElements,
-  choice: FurniturePreviewChoice,
+export async function startAssetPreview(
+  elements: AssetPreviewElements,
+  choice: AssetPreviewChoice,
   onClose: () => void,
 ): Promise<void> {
   const { status, canvas, release, measure, diagnosis, view } = elements;
@@ -33,13 +33,13 @@ export async function startFurniturePreview(
   const lifecycle = new AbortController();
   const { signal } = lifecycle;
   const pool = createBrowserComputePool();
-  const span = telemetry.start("studio.furniture.preview", {
+  const span = telemetry.start("studio.asset.preview", {
     "scenurgy.asset.preview.class": choice.object,
   });
   const trace = telemetry.inject(span);
   let renderer: AssetPreviewRenderer | undefined;
   let spanFinished = false;
-  const name = choice.object === "chair" ? "Chair" : "Table";
+  const name = { chair: "Chair", table: "Table", courier: "Courier" }[choice.object];
   status.textContent = `Building ${choice.object} preview`;
   diagnosis.textContent = "";
   delete status.dataset.view;
@@ -85,13 +85,13 @@ export async function startFurniturePreview(
   );
   try {
     const work: AssetPreviewWork = {
-      kind: "preview.furniture",
+      kind: "preview.asset",
       schemaVersion: 1,
       ...choice,
       trace,
     };
     const asset = await pool.submit({
-      key: "preview.furniture",
+      key: "preview.asset",
       priority: 0,
       input: work,
       signal,

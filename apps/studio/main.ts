@@ -1,4 +1,4 @@
-import type { FurniturePreviewChoice } from "../client/asset-preview-protocol";
+import type { AssetPreviewChoice } from "../client/asset-preview-protocol";
 
 /** Start the isolated reference renderer only from an explicit Studio action. */
 function initializeStudio(): void {
@@ -8,6 +8,9 @@ function initializeStudio(): void {
   const choice = document.querySelector("#preview-object");
   const configuration = document.querySelector("#chair-config");
   const style = document.querySelector("#chair-style");
+  const styleLabel = document.querySelector("#construction-label");
+  const woodLabel = document.querySelector("#wood-label");
+  const wood = document.querySelector("#chair-wood");
   const camera = document.querySelector("#chair-camera");
   if (
     !(opener instanceof HTMLButtonElement) ||
@@ -15,6 +18,9 @@ function initializeStudio(): void {
     !(status instanceof HTMLElement) ||
     !(choice instanceof HTMLSelectElement) ||
     !(style instanceof HTMLSelectElement) ||
+    !(wood instanceof HTMLSelectElement) ||
+    !(styleLabel instanceof HTMLLabelElement) ||
+    !(woodLabel instanceof HTMLLabelElement) ||
     !(configuration instanceof HTMLElement) ||
     !(camera instanceof HTMLElement)
   )
@@ -22,10 +28,15 @@ function initializeStudio(): void {
 
   choice.addEventListener("change", () => {
     configuration.hidden = choice.value === "reference";
+    const courier = choice.value === "courier";
+    styleLabel.textContent = courier ? "Livery" : "Construction";
+    wood.hidden = courier;
+    woodLabel.hidden = courier;
     // Only show schema choices for the selected operation. The worker
     // still validates the chosen family with its exact provider codec.
-    const families =
-      choice.value === "table"
+    const families = courier
+      ? [new Option("Survey", "survey"), new Option("Rescue", "rescue")]
+      : choice.value === "table"
         ? [new Option("Four-legged apron", "apron"), new Option("Trestle", "trestle")]
         : [new Option("Ladder back", "ladder"), new Option("Upholstered", "upholstered")];
     style.replaceChildren(...families);
@@ -37,18 +48,16 @@ function initializeStudio(): void {
     opener.disabled = true;
     choice.disabled = true;
     host.hidden = false;
-    if (choice.value === "chair" || choice.value === "table") {
+    if (choice.value === "chair" || choice.value === "table" || choice.value === "courier") {
       const object = choice.value;
-      const name = object === "chair" ? "Chair" : "Table";
-      const wood = document.querySelector("#chair-wood"),
-        level = document.querySelector("#chair-level");
+      const name = { chair: "Chair", table: "Table", courier: "Courier" }[object];
+      const level = document.querySelector("#chair-level");
       const canvas = document.querySelector("#viewport"),
         release = document.querySelector("#dispose"),
         measure = document.querySelector("#measure");
       const diagnosis = document.querySelector("#diagnostics"),
         view = document.querySelector("#preview-view");
       if (
-        !(wood instanceof HTMLSelectElement) ||
         !(level instanceof HTMLSelectElement) ||
         !(canvas instanceof HTMLCanvasElement) ||
         !(release instanceof HTMLButtonElement) ||
@@ -56,7 +65,7 @@ function initializeStudio(): void {
         !(diagnosis instanceof HTMLElement) ||
         !(view instanceof HTMLSelectElement)
       )
-        throw new Error("Missing furniture preview controls");
+        throw new Error("Missing asset preview controls");
       status.setAttribute("aria-label", `${name} preview status`);
       configuration.hidden = true;
       camera.hidden = false;
@@ -70,17 +79,23 @@ function initializeStudio(): void {
         wood: wood.value === "walnut" ? "walnut" : "oak",
         level: level.value === "1" ? 1 : 0,
       } as const;
-      const selected: FurniturePreviewChoice =
-        object === "chair"
+      const selected: AssetPreviewChoice =
+        object === "courier"
           ? {
-              ...treatment,
               object,
-              style: style.value === "upholstered" ? "upholstered" : "ladder",
+              livery: style.value === "rescue" ? "rescue" : "survey",
+              level: treatment.level,
             }
-          : { ...treatment, object, style: style.value === "trestle" ? "trestle" : "apron" };
-      void import("./furniture-preview")
+          : object === "chair"
+            ? {
+                ...treatment,
+                object,
+                style: style.value === "upholstered" ? "upholstered" : "ladder",
+              }
+            : { ...treatment, object, style: style.value === "trestle" ? "trestle" : "apron" };
+      void import("./asset-preview")
         .then((module) =>
-          module.startFurniturePreview(
+          module.startAssetPreview(
             { status, canvas, release, measure, diagnosis, view },
             selected,
             onClose,

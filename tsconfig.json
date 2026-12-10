@@ -28,6 +28,7 @@
     "apps/**/*.ts",
     "packages/**/*.ts",
     "tests/**/*.ts",
+    "tools/**/*.ts",
     "*.config.ts"
   ]
 }

@@ -6,8 +6,10 @@ import type { Scene } from "@babylonjs/core/scene";
 /** Resolved preview finish values; renderer owns the actual PBR material. */
 interface PreviewFinish {
   /** sRGB display color, converted once for the linear albedo input. */ readonly srgb: string;
-  /** Dielectric microfacet roughness. */ readonly roughness: number;
-  /** Small procedural modulation bound to the asset-space surface. */ readonly detail:
+  /** Microfacet roughness in the Babylon metallic workflow. */ readonly roughness: number;
+  /** Metalness of the exact preview treatment. */ readonly metallic?: number;
+  /** Optional authored sRGB emission, converted once for the shader. */ readonly emission?: string;
+  /** Small procedural modulation bound to the asset-space surface. */ readonly detail?:
     | "wood"
     | "leather";
 }
@@ -16,6 +18,13 @@ const finishes: Readonly<Record<string, PreviewFinish>> = Object.freeze({
   "interior:oakOil": { srgb: "#ac7344", roughness: 0.44, detail: "wood" },
   "interior:walnutOil": { srgb: "#70452e", roughness: 0.46, detail: "wood" },
   "interior:saddleLeather": { srgb: "#944426", roughness: 0.61, detail: "leather" },
+  "atlas:surveyEnamel": { srgb: "#9eafb6", roughness: 0.34, metallic: 0.27 },
+  "atlas:rescueEnamel": { srgb: "#a93e2b", roughness: 0.33, metallic: 0.22 },
+  "atlas:ochreCargo": { srgb: "#b8662e", roughness: 0.43, metallic: 0.15 },
+  "atlas:arcticCargo": { srgb: "#d1c6a5", roughness: 0.46, metallic: 0.16 },
+  "atlas:alloy": { srgb: "#5d6973", roughness: 0.38, metallic: 0.66 },
+  "atlas:glass": { srgb: "#34666c", roughness: 0.2, metallic: 0.38 },
+  "atlas:emitter": { srgb: "#409e9e", roughness: 0.32, metallic: 0.29, emission: "#39a4a2" },
 });
 
 /**
@@ -27,7 +36,7 @@ class PreviewFinishDetail extends MaterialPluginBase {
   /** @param material - Main renderer owns this material. @param detail - Fixed trusted shader variant. */
   public constructor(
     material: PBRMaterial,
-    private readonly detail: PreviewFinish["detail"],
+    private readonly detail: NonNullable<PreviewFinish["detail"]>,
   ) {
     super(material, "ScenurgyPreviewFinish", 100, {}, true, true, true);
   }
@@ -82,8 +91,10 @@ export function makePreviewFinish(appearance: string, scene: Scene): PBRMaterial
   if (finish === undefined) throw new RangeError("Preview appearance has no renderer binding");
   const material = new PBRMaterial(appearance, scene);
   material.albedoColor = Color3.FromHexString(finish.srgb).toLinearSpace();
-  material.metallic = 0;
+  material.metallic = finish.metallic ?? 0;
   material.roughness = finish.roughness;
-  new PreviewFinishDetail(material, finish.detail);
+  if (finish.emission !== undefined)
+    material.emissiveColor = Color3.FromHexString(finish.emission).toLinearSpace();
+  if (finish.detail !== undefined) new PreviewFinishDetail(material, finish.detail);
   return material;
 }

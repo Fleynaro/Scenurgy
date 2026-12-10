@@ -1,4 +1,5 @@
 import { AssetRegistry } from "@scenurgy/asset-runtime";
+import { atlasManifest, bundledKestrelSource, linkAtlasCourier } from "@scenurgy/atlas-pack";
 import { canonicalHash } from "@scenurgy/contracts";
 import type { Catalog } from "@scenurgy/contracts";
 import {
@@ -57,5 +58,12 @@ export async function linkWorkerAssetRegistry(
           ...(authored === interiorManifest ? [linkInteriorTable(pinned)] : []),
         ]
       : [];
+  const atlas = catalog.packPin(atlasManifest.namespace);
+  if (
+    atlas?.version === atlasManifest.version &&
+    atlas.digest === (await canonicalHash(atlasManifest))
+  )
+    links.push(linkAtlasCourier(atlas, bundledKestrelSource));
+  signal.throwIfAborted();
   return new AssetRegistry(catalog, links);
 }

@@ -49,3 +49,5 @@ The [view demand race fixture](asset-view.test.ts) uses the [shared real chair r
 [Joinery table checks](table.test.ts) independently measure actual top geometry, grounded stock and finite clear access for two recipes. They probe dimensional and budget boundaries and verify that an additive furniture catalog can still load the retained exact chair manifest.
 
 [Static GLB import](static-glb.test.ts) checks actual authored typed arrays against an independent axis mapping. It distinguishes missing byte identity, a validly re-pinned but misplaced part, malformed binary bounds, invalid triangle indices and budget exhaustion.
+
+[Kestrel verification](kestrel.test.ts) checks actual original Atlas bytes through the registry. It measures the hull envelope, all ground contacts, the docking port on its authored surface and the coarse shape across corresponding meshes. It rejects an unrelated setting, a different design and a substituted resource.

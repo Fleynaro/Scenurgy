@@ -44,7 +44,11 @@ export interface AssetPreviewRenderer {
   /** @param view - Named canonical camera preset. @returns A paint barrier for the requested view. */
   setView(view: PreviewView): Promise<void>;
   /** @returns Actual scene resources, including shared finishes. */
-  readonly report: () => { readonly parts: number; readonly triangles: number; readonly finishes: number };
+  readonly report: () => {
+    readonly parts: number;
+    readonly triangles: number;
+    readonly finishes: number;
+  };
   /**
    * @param x - Horizontal CSS pixels from the canvas content origin.
    * @param y - Vertical CSS pixels from the canvas content origin.
@@ -113,36 +117,48 @@ export async function createAssetPreviewRenderer(
       root.position.set(...placement.position);
       root.rotationQuaternion = new Quaternion(...placement.rotation);
     }
-    const scale = Math.max(
-      ...[0, 1, 2].map(
-        (axis) => (prepared.bounds.max[axis] ?? 0) - (prepared.bounds.min[axis] ?? 0),
-      ),
-    );
+    const { min, max } = prepared.bounds;
+    const width = max[0] - min[0],
+      height = max[1] - min[1],
+      length = max[2] - min[2];
+    const scale = Math.max(width, height, length);
+    const elongated = placement === undefined && length >= 2 * Math.max(width, height);
+    /** @returns Width divided by height in the current render buffer. */
+    const aspect = () => engine.getRenderWidth() / Math.max(engine.getRenderHeight(), 1);
+    /** @returns Canonical radius in metres, with room for the longest projected diagonal. */
+    const reviewRadius = () => scale * (elongated ? Math.max(1.82, 1.37 / aspect()) : 2.55);
     const reviewAngle = Math.PI / 2.7;
     const camera = new ArcRotateCamera(
       "asset-review",
       Math.PI / 3,
       reviewAngle,
-      scale * 2.55,
+      reviewRadius(),
       center,
       scene,
     );
     camera.fov = 0.58;
-    camera.minZ = 0.02;
-    camera.maxZ = 20;
+    // Keep the same furniture clipping budget while allowing authored
+    // assets whose camera distance already exceeds twenty metres.
+    camera.minZ = Math.max(0.02, scale * 0.002);
+    camera.maxZ = Math.max(20, scale * 8);
     camera.inertia = 0;
     camera.attachControl(canvas, true);
     const key = new DirectionalLight("studio-key", new Vector3(-2, -4, -3), scene);
-    key.position = new Vector3(2, 4, 3);
+    const stageScale = Math.max(1, scale / 2);
+    key.position = new Vector3(2 * stageScale, 4 * stageScale, 3 * stageScale);
     key.intensity = 2.35;
-    key.shadowFrustumSize = 2.8;
+    key.shadowFrustumSize = 2.8 * stageScale;
     key.shadowMinZ = 0.1;
-    key.shadowMaxZ = 12;
+    key.shadowMaxZ = 12 * stageScale;
     const fill = new HemisphericLight("studio-fill", new Vector3(0, 1, 0), scene);
     fill.diffuse = new Color3(0.8, 0.85, 0.96);
     fill.groundColor = new Color3(0.28, 0.24, 0.22);
     fill.intensity = 0.76;
-    const ground = CreateGround("studio-ground", { width: 50, height: 50 }, scene);
+    const ground = CreateGround(
+      "studio-ground",
+      { width: 50 * stageScale, height: 50 * stageScale },
+      scene,
+    );
     ground.position.y = -0.001;
     ground.receiveShadows = true;
     const groundMaterial = new PBRMaterial("studio-floor", scene);
@@ -249,12 +265,16 @@ export async function createAssetPreviewRenderer(
     let mode: PreviewView = "Perspective";
     function resizeOrtho(): void {
       if (mode === "Perspective") return;
-      const height = scale * 1.24;
-      const aspect = engine.getRenderWidth() / Math.max(engine.getRenderHeight(), 1);
-      camera.orthoTop = height / 2;
-      camera.orthoBottom = -height / 2;
-      camera.orthoLeft = (-height * aspect) / 2;
-      camera.orthoRight = (height * aspect) / 2;
+      const ratio = aspect();
+      const horizontal = mode === "Front" || mode === "Back" ? width : length;
+      // End-on views of long assets project their width, while side views
+      // project their length. Fit the projected extents with a margin so
+      // the canonical captures can show details at both orientations.
+      const frame = elongated ? Math.max(height, horizontal / ratio) * 1.38 : scale * 1.24;
+      camera.orthoTop = frame / 2;
+      camera.orthoBottom = -frame / 2;
+      camera.orthoLeft = (-frame * ratio) / 2;
+      camera.orthoRight = (frame * ratio) / 2;
     }
     resize = new ResizeObserver(() => {
       engine.resize();
@@ -303,7 +323,7 @@ export async function createAssetPreviewRenderer(
         camera.inertialRadiusOffset = 0;
         camera.alpha = angle;
         camera.beta = view === "Perspective" ? reviewAngle : Math.PI / 2;
-        camera.radius = scale * 2.55;
+        camera.radius = view === "Perspective" ? reviewRadius() : scale * 2.55;
         resizeOrtho();
         // Force a rendered frame before acknowledging a canonical camera.
         // The Playwright capture never relies on a fixed wall-clock delay.

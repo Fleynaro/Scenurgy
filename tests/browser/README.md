@@ -18,6 +18,8 @@ The front-view pick asserts the seat slot, finish, semantic type, parent chain, 
 
 [Table review](table.spec.ts) captures two actual joinery families at four canonical sides and a perspective. The front hit resolves the tabletop's material, placement and load ports. The far variant keeps those contracts with 96 emitted triangles.
 
+[Courier review](courier.spec.ts) captures both original Atlas liveries from four orthographic sides and a perspective. Both GPU and worker paths are exercised from the pinned GLB bytes. The coarse Rescue ship renders 540 triangles and retains the attributed hull slot. Run `npm run test:browser -- --grep "reviews the pinned original Atlas courier"`.
+
 Both the dev server and built production preview are exercised with one Chromium worker at a time. `npm run test:browser` builds before launching both servers. This explicitly catches WASM delivery differences. The software WebGL profile is not a mobile GPU result.
 
 [Shell tests](shell.spec.ts) check keyboard focus, appearance persistence, responsive width, disabled unavailable actions, cold renderer isolation, and the standalone Studio preview. They save desktop/mobile-emulated/Studio screenshots, not physical-device evidence. Echo and performance reports now have explicit JSON filenames for the replay CLI.

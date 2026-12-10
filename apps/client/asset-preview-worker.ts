@@ -1,4 +1,5 @@
 import type { ProviderInput, ProviderData } from "@scenurgy/asset-sdk";
+import { atlasManifest, atlasSetting, kestrelDesign } from "@scenurgy/atlas-pack";
 import {
   canonicalHash,
   canonicalJson,
@@ -18,7 +19,7 @@ import { projectPreview } from "./preview-projection";
 const id = (value: string) => parseDurableId(value, "");
 
 /**
- * Build real furniture through the selected pinned provider operation. The
+ * Build the selected pinned provider operation for an isolated preview. The
  * preview owns no World state and receives only construction-validated CPU
  * buffers, so switching viewpoints cannot mutate a live entity.
  * @param input - Validated Studio preview choice.
@@ -37,10 +38,11 @@ export async function executeAssetPreview(
   const span = telemetry.start("worker.asset.preview", {}, telemetry.extract(input.trace));
   let outcome: "ok" | "error" = "error";
   try {
+    const manifest = input.object === "courier" ? atlasManifest : interiorManifest;
     const pin = {
-      namespace: interiorManifest.namespace,
-      version: interiorManifest.version,
-      digest: await canonicalHash(interiorManifest),
+      namespace: manifest.namespace,
+      version: manifest.version,
+      digest: await canonicalHash(manifest),
     };
     const staging = {
       schemaVersion: 1,
@@ -55,10 +57,10 @@ export async function executeAssetPreview(
       digest: await canonicalHash(staging),
     };
     const manifestText = new Map([
-      [pin.digest, canonicalJson(interiorManifest)],
+      [pin.digest, canonicalJson(manifest)],
       [stagingPin.digest, canonicalJson(staging)],
     ]);
-    const catalog = await loadCatalog([pin, stagingPin], {
+    const catalog = await loadCatalog(input.object === "courier" ? [pin] : [pin, stagingPin], {
       read: (requested) => {
         signal.throwIfAborted();
         const text = manifestText.get(requested.digest);
@@ -69,9 +71,21 @@ export async function executeAssetPreview(
     const registry = await linkWorkerAssetRegistry(catalog, signal);
     // The preview chooser selects a registered operation. Each versioned
     // provider performs its actual recipe codec and independent geometry.
-    const type = input.object === "chair" ? "interior:Chair" : "interior:Table";
-    const provider = input.object === "chair" ? "interior:joineryChair" : "interior:joineryTable";
-    const operation = registry.open(type, provider, { setting: "studio:workshop" });
+    const selections = {
+      chair: {
+        type: "interior:Chair",
+        provider: "interior:joineryChair",
+        setting: "studio:workshop",
+      },
+      table: {
+        type: "interior:Table",
+        provider: "interior:joineryTable",
+        setting: "studio:workshop",
+      },
+      courier: { type: "atlas:Courier", provider: "atlas:courierModel", setting: atlasSetting },
+    } as const;
+    const selected = selections[input.object];
+    const operation = registry.open(selected.type, selected.provider, selected);
     const token = {
       world: id("studio:preview"),
       timeline: id("studio:pose"),
@@ -83,9 +97,15 @@ export async function executeAssetPreview(
     };
     const budget = { bytes: previewByteLimit, triangles: 12000, work: 128 };
     const proposal: ProviderInput<ProviderData> = {
-      params: { style: input.style, wood: input.wood },
+      params:
+        input.object === "courier"
+          ? { design: kestrelDesign, livery: input.livery }
+          : { style: input.style, wood: input.wood },
       frame: id("studio:origin"),
-      scope: { min: [-2, 0, -2], max: [2, 2, 2] },
+      scope:
+        input.object === "courier"
+          ? { min: [-6, 0, -6], max: [6, 6, 6] }
+          : { min: [-2, 0, -2], max: [2, 2, 2] },
       reads: [],
       dependencyFingerprint: await canonicalHash([]),
       catalog: catalog.lock,
@@ -101,12 +121,12 @@ export async function executeAssetPreview(
     };
     const prepared = await operation.prepare(proposal, control);
     if (prepared.kind !== "Witness")
-      throw new Error("Furniture preview preparation returned " + prepared.kind);
+      throw new Error("Asset preview preparation returned " + prepared.kind);
     const built = await operation.build(
       { prepared: prepared.value, level: input.level, token, budget },
       control,
     );
-    if (built.kind !== "Witness") throw new Error("Furniture preview build returned " + built.kind);
+    if (built.kind !== "Witness") throw new Error("Asset preview build returned " + built.kind);
     const projection = projectPreview(prepared.value, built.value, span.spanContext().traceId);
     span.setAttribute("scenurgy.asset.triangles", projection.output.triangles);
     telemetry.log("debug", "worker.asset-preview.prepared", span);

@@ -11,15 +11,24 @@ interface FurnitureFinish {
 }
 
 /** Construction family discriminates across provider codecs. */
-export type FurniturePreviewChoice = FurnitureFinish &
+type FurniturePreviewChoice = FurnitureFinish &
   (
     | { readonly object: "chair"; readonly style: "ladder" | "upholstered" }
     | { readonly object: "table"; readonly style: "apron" | "trestle" }
   );
 
+/** Isolated provider forms covering the currently materialized operation families. */
+export type AssetPreviewChoice =
+  | FurniturePreviewChoice
+  | {
+      readonly object: "courier";
+      readonly livery: "survey" | "rescue";
+      readonly level: 0 | 1;
+    };
+
 /** Bounded preview-only task. It has no World mutation authority. */
-export type AssetPreviewWork = FurniturePreviewChoice & {
-  /** Dispatch discriminator. */ readonly kind: "preview.furniture";
+export type AssetPreviewWork = AssetPreviewChoice & {
+  /** Dispatch discriminator. */ readonly kind: "preview.asset";
   /** Wire format version. */ readonly schemaVersion: 1;
   /** Main realm's explicit parent trace. */ readonly trace: TraceCarrier;
 };
@@ -66,15 +75,19 @@ export function isAssetPreviewWork(value: unknown): value is AssetPreviewWork {
     typeof value === "object" &&
     value !== null &&
     "kind" in value &&
-    value.kind === "preview.furniture" &&
+    value.kind === "preview.asset" &&
     "schemaVersion" in value &&
     value.schemaVersion === 1 &&
     "object" in value &&
-    "style" in value &&
-    ((value.object === "chair" && (value.style === "ladder" || value.style === "upholstered")) ||
-      (value.object === "table" && (value.style === "apron" || value.style === "trestle"))) &&
-    "wood" in value &&
-    (value.wood === "oak" || value.wood === "walnut") &&
+    ((value.object === "courier" &&
+      "livery" in value &&
+      (value.livery === "survey" || value.livery === "rescue")) ||
+      ("style" in value &&
+        "wood" in value &&
+        (value.wood === "oak" || value.wood === "walnut") &&
+        ((value.object === "chair" &&
+          (value.style === "ladder" || value.style === "upholstered")) ||
+          (value.object === "table" && (value.style === "apron" || value.style === "trestle"))))) &&
     "level" in value &&
     (value.level === 0 || value.level === 1) &&
     "trace" in value &&

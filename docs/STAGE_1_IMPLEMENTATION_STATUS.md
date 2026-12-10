@@ -376,4 +376,12 @@ The reference and production contact sheets were opened after adding the centere
 
 The [authoring import profile](../packages/asset-runtime/README.md) verifies the original embedded GLB bytes, bounds its packed accessors before allocation, checks the actual source part transforms against the approved hierarchy, and writes attributed SDK geometry in asset-frame metres. [The independent binary fixture](../tests/integration/static-glb.test.ts) verifies a rotated parent and displaced child, original pin mismatch, malformed chunks, invalid indices and budget exhaustion. The original Courier packs, runtime visual evidence and two-setting identity gates remain open.
 
+## T05 Atlas Kestrel courier
+
+The [Atlas pack](../asset-packs/atlas/courier/README.md) ships two fixed original GLB resources for its scoped Kestrel design and registers Kestrel One as a named subject. Survey and Rescue share the geometry, thirteen part identities, three landing ports and docking frame. The [integration fixture](../tests/integration/kestrel.test.ts) measures the 10 × 4 × 3 m envelope, actual ground contacts and collar face. It checks the coarse shape against the matching near parts and rejects wrong original model bytes. The [Studio fixture](../tests/browser/courier.spec.ts) loads the verified model and checks hull attribution and the reduction from 1,356 to 540 triangles across author-approved representations. The two-setting B15 matrix, named World commitment of the courier and physical mobile evidence remain open.
+
+Both Chromium contact sheets were opened in the initial review and again after tightening the camera framing for elongated models. The updated views distinguish the raised canopy, freight sponson, service pod and landing feet. The rendered coarse perspective retains the Kestrel silhouette and Rescue colors.
+
+The final Windows foundation verification on Node 22 passed 183 Vitest tests, 18 Playwright tests and both deliberate replay controls. Regenerating the original GLB resources in check mode reproduced both committed hashes.
+
 The Windows foundation command passed with 132 Vitest cases, eight Playwright cases and both oracle controls.
