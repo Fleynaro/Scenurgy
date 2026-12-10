@@ -488,11 +488,22 @@ export class GenerationGateway {
     const reuse = raw.reuse === undefined ? "bind-compatible" : choice(raw.reuse, ["bind-compatible", "existing-only", "new"], path + "/reuse");
     const worldRef = raw.worldRef === undefined ? undefined : parseDurableId(raw.worldRef, path + "/worldRef");
     if (reuse === "new" && worldRef !== undefined) reject("New role cannot pin an existing identity", path + "/worldRef");
+    const subject = raw.subject === undefined ? undefined : this.catalog.resolve(text(raw.subject, path + "/subject"), "subject", this.authority.context, path + "/subject");
+    const subjectDesign = subject?.subject?.design;
+    if (subject !== undefined && subjectDesign === undefined) throw new ContractFault("UnsupportedOperation", path + "/subject", "Subject has no registered design contract");
+    const designName = raw.design === undefined ? subjectDesign : text(raw.design, path + "/design");
+    const designPath = raw.design === undefined ? path + "/subject" : path + "/design";
+    const design = designName === undefined ? undefined : this.catalog.resolve(designName, "design", this.authority.context, designPath);
+    if (design !== undefined) {
+      if (design.design === undefined) throw new ContractFault("UnsupportedOperation", designPath, "Design has no registered type contract");
+      if (!this.catalog.isSubtype(design.design.type, type)) reject("Exact design incompatible with requested type", designPath);
+      if (subjectDesign !== undefined && subjectDesign !== design.id) reject("Subject requires a different exact design", designPath);
+    }
     return {
       id: parseLocalId(raw.id, path + "/id"), type, reuse,
       ...(worldRef === undefined ? {} : { worldRef }),
-      ...(raw.design === undefined ? {} : { design: this.catalog.resolve(text(raw.design, path + "/design"), "design", this.authority.context, path + "/design").id }),
-      ...(raw.subject === undefined ? {} : { subject: this.catalog.resolve(text(raw.subject, path + "/subject"), "subject", this.authority.context, path + "/subject").id }),
+      ...(design === undefined ? {} : { design: design.id }),
+      ...(subject === undefined ? {} : { subject: subject.id }),
     };
   }
 }

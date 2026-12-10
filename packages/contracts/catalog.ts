@@ -15,6 +15,22 @@ export interface RuleEffectSchema {
   readonly strength: "invariant" | "hard" | "default" | "soft";
 }
 
+/** Exact authored design metadata, separate from a repeatable entity class and a named individual. */
+export interface DesignSchema {
+  /** Type guaranteed by the exact authored design. */
+  readonly type: string;
+  /** Stable edition key owned by the pack. */
+  readonly edition: string;
+  /** Optional independently pinned immutable artifact. */
+  readonly artifactDigest?: string;
+}
+
+/** Named subject identifies one individual per authorized continuity, not a singleton class. */
+export interface SubjectSchema {
+  /** Exact registered design of this subject. */
+  readonly design: string;
+}
+
 /** Metadata-only registration: resolving a symbol never loads executable provider code. */
 export interface SymbolDefinition {
   /** Globally qualified, immutable at the pinned pack version. */
@@ -41,6 +57,10 @@ export interface SymbolDefinition {
   readonly fieldChannel?: FieldChannelSchema;
   /** Stable catalog rule effects; their solver expressions live in the pinned pack. */
   readonly effects?: readonly RuleEffectSchema[];
+  /** Authored design contract. */
+  readonly design?: DesignSchema;
+  /** Named individual contract. */
+  readonly subject?: SubjectSchema;
 }
 
 /** Trusted metadata manifest; resource digest pins the separately distributed pack. */
@@ -188,6 +208,13 @@ export class Catalog {
             if (effect.strength === "invariant" && effect.replaceable) invalid("Invariant cannot be replaceable", effectPath);
           }
         }
+        if (definition.design !== undefined) {
+          if (definition.kind !== "design") invalid("Design schema requires a design symbol", source + "/design");
+          parseLocalId(definition.design.edition, source + "/design/edition");
+          const digest = definition.design.artifactDigest;
+          if (digest !== undefined && (!/^[0-9a-f]{64}$/u.test(digest) || digest.length !== 64)) invalid("Invalid design artifact digest", source + "/design/artifactDigest");
+        }
+        if (definition.subject !== undefined && definition.kind !== "subject") invalid("Subject schema requires a subject symbol", source + "/subject");
         const frozen: SymbolDefinition = Object.freeze({
           id: definition.id, kind: definition.kind, label: definition.label,
           ...(definition.aliases === undefined ? {} : { aliases: sortedSet(definition.aliases, source + "/aliases") }),
@@ -200,6 +227,8 @@ export class Catalog {
             ...(signature.relation === undefined ? {} : { relation: Object.freeze({ ...signature.relation }) }),
             ...(signature.binder === undefined ? {} : { binder: signature.binder }),
           }) }),
+          ...(definition.design === undefined ? {} : { design: Object.freeze({ ...definition.design }) }),
+          ...(definition.subject === undefined ? {} : { subject: Object.freeze({ ...definition.subject }) }),
           ...(effects === undefined ? {} : { effects: Object.freeze(effects.map((effect) => Object.freeze({ ...effect })).sort((a, b) => compare(a.id, b.id))) }),
           ...(definition.fieldChannel === undefined ? {} : { fieldChannel: Object.freeze({ ...definition.fieldChannel }) }),
           ...(definition.metric === undefined ? {} : { metric: Object.freeze({ ...definition.metric }) }),
@@ -229,7 +258,8 @@ export class Catalog {
         const result = signature.result;
         if (!signature.args.some((arg) => arg.kind === "variable" && arg.name === result.name)) invalid("Unbound result domain", "/symbols/" + symbol.id + "/signature/result");
       }
-      for (const [references, kind] of [[symbol.settings ?? [], "setting"], [symbol.parents ?? [], "type"], [symbol.outputs ?? [], "type"], [symbol.property?.appliesTo ?? [], "type"], [symbol.property?.targetType === undefined ? [] : [symbol.property.targetType], "type"]] as const) {
+      if (symbol.subject !== undefined && definitions.get(symbol.subject.design)?.design === undefined) invalid("Subject requires a registered exact design", "/symbols/" + symbol.id + "/subject/design");
+      for (const [references, kind] of [[symbol.settings ?? [], "setting"], [symbol.parents ?? [], "type"], [symbol.outputs ?? [], "type"], [symbol.property?.appliesTo ?? [], "type"], [symbol.property?.targetType === undefined ? [] : [symbol.property.targetType], "type"], [symbol.design === undefined ? [] : [symbol.design.type], "type"]] as const) {
         for (const id of references) {
           if (definitions.get(id)?.kind !== kind) invalid("Unknown or wrong-kind metadata reference", "/symbols/" + symbol.id);
         }

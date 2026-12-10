@@ -95,3 +95,15 @@ it("rejects unavailable pins, namespace collisions, invalid references and type 
   await expect(Catalog.open([{ namespace: "base", version: "*", digest: base.digest }], packs)).rejects.toMatchObject({ path: "/pins/0/version" });
   await expect(Catalog.open([{ namespace: "base", version: base.version, digest: "bad" }], packs)).rejects.toMatchObject({ path: "/pins/0/digest" });
 });
+
+
+it("rejects malformed authored identity metadata before installing a catalog", async () => {
+  const bad: readonly SymbolDefinition[][] = [
+    [{ id: "orbit:bad", kind: "type", label: "Bad", design: { type: "base:Actor", edition: "v1" } }],
+    [{ id: "orbit:bad", kind: "design", label: "Bad", design: { type: "base:Actor", edition: "v1", artifactDigest: "not-a-digest" } }],
+    [{ id: "orbit:bad", kind: "design", label: "Bad", design: { type: "missing:Type", edition: "v1" } }],
+    [{ id: "orbit:bad", kind: "type", label: "Bad", subject: { design: "orbit:missing" } }],
+    [{ id: "orbit:bad", kind: "subject", label: "Bad", subject: { design: "orbit:missing" } }],
+  ];
+  for (const symbols of bad) await expect(Catalog.open(pins, [base, atlas, { ...orbit, symbols }])).rejects.toMatchObject({ code: "InvalidRequirement" });
+});

@@ -13,7 +13,14 @@ const pack = (namespace: string, symbols: readonly SymbolDefinition[]): CatalogP
   namespace, version: "1.0.0", digest: "a".repeat(64), symbols,
 });
 const packs = [
-  pack("atlas", [{ id: "atlas:frontier", kind: "setting", label: "Frontier" }]),
+  pack("atlas", [{ id: "atlas:frontier", kind: "setting", label: "Frontier" },
+    { id: "atlas:orbit", kind: "setting", label: "Orbit" },
+    type("atlas:Courier"),
+    { id: "atlas:kestrel-v1", kind: "design", label: "Kestrel", settings: ["atlas:frontier"], design: { type: "atlas:Courier", edition: "v1", artifactDigest: "b".repeat(64) } },
+    { id: "atlas:kestrel-v2", kind: "design", label: "Kestrel II", settings: ["atlas:frontier"], design: { type: "atlas:Courier", edition: "v2" } },
+    { id: "atlas:kestrel-one", kind: "subject", label: "Kestrel One", settings: ["atlas:frontier"], subject: { design: "atlas:kestrel-v1" } },
+    { id: "atlas:orbital", kind: "design", label: "Orbital", settings: ["atlas:orbit"], design: { type: "atlas:Courier", edition: "v1" } },
+  ]),
   pack("land", [type("land:ForestedValley"), type("land:River"), prop("land:centerline", ["land:River"], "geometry"), prop("land:density", ["land:ForestedValley"], "field"), { id: "land:treeDensity", kind: "fieldChannel", label: "Tree density", fieldChannel: { dimension: "density", min: 0 } }]),
   pack("urban", [type("urban:Settlement"), type("urban:House"), type("urban:Bridge"), prop("urban:topology", ["urban:House"], "graph"),
     prop("urban:footprint", ["urban:Settlement", "urban:House"], "geometry"),
@@ -270,4 +277,21 @@ it("freezes admitted IR and snapshots host authority without freezing caller obj
   expect(Object.isFrozen(result.ir.context)).toBe(true);
   expect(Object.isFrozen(mutable)).toBe(false);
   expect(Object.isFrozen(fixture)).toBe(false);
+});
+
+
+it("distinguishes repeatable exact designs from named subjects and rejects incompatible settings/types", async () => {
+  const g = await gateway();
+  const named = { id: "ship", type: "atlas:Courier", subject: "atlas:kestrel-one" };
+  const draft = { ...fixture, entities: [named, { id: "copy", type: "atlas:Courier", reuse: "new", design: "atlas:kestrel-v1" }], constraints: [] } satisfies GenerationDraft;
+  const result = await g.admitDraft(draft);
+  expect(await g.admitDraft({ ...draft, entities: [{ ...named, design: "atlas:kestrel-v1" }, { id: "copy", type: "atlas:Courier", reuse: "new", design: "atlas:kestrel-v1" }] })).toEqual(result);
+  if (result.kind !== "Admitted") throw new Error("Expected admission");
+  expect(result.ir.entities).toEqual([
+    { id: "copy", type: "atlas:Courier", reuse: "new", design: "atlas:kestrel-v1" },
+    { id: "ship", type: "atlas:Courier", reuse: "bind-compatible", design: "atlas:kestrel-v1", subject: "atlas:kestrel-one" },
+  ]);
+  await expect(g.admit({ ...draft, entities: [{ ...named, design: "atlas:kestrel-v2" }] })).rejects.toMatchObject({ path: "/entities/0/design" });
+  await expect(g.admit({ ...draft, entities: [{ ...named, type: "urban:House" }] })).rejects.toMatchObject({ path: "/entities/0/subject" });
+  await expect(g.admit({ ...draft, entities: [{ id: "ship", type: "atlas:Courier", design: "atlas:orbital" }] })).rejects.toMatchObject({ path: "/entities/0/design" });
 });
