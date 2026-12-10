@@ -139,3 +139,5 @@ Added exact simple-polygon boundary validation with shared aggregate pair-work l
 ## T03 logical projection prerequisite
 
 Introduced @scenurgy/world with immutable head/event/entity/outcome contracts, persistent AVL index and pure genesis/destruction reducer. Prior read views share unchanged subtrees; subject bindings remain after tombstones. Exact-type lookup is bounded and does not claim complete spatial coverage. This is not yet authoritative append, genesis authorization or a persistence adapter; T02 remains open. The lock only adds a workspace link and its existing contracts dependency. CI pending.
+
+Added the first T03 in-memory atomic journal: immutable attempt/host grant, captured candidate bytes and pure post-state, trusted external verifier, exact revision/writer/cancel fencing and atomic publication of batch/view/dedup outcome. Initial competing-command and lost-reply tests; no transient pose/geometry verifier, durable IndexedDB transaction or full replay yet. CI pending.
