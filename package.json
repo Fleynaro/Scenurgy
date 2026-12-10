@@ -23,10 +23,11 @@
     "test:property": "vitest run tests/property",
     "test:coverage": "vitest run --coverage",
     "test:browser": "npm run build && playwright test",
-    "verify:foundation": "npm run typecheck && npm run lint && npm run test:docs && npm run test:coverage && npm run test:browser",
+    "verify:foundation": "npm run typecheck && npm run lint && npm run test:docs && npm run test:coverage && npm run test:browser && npm run test:replay-evidence",
     "test:reproduce": "node tools/reproduce.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
-    "test:perf": "vitest run tests/unit/performance.test.ts && npm run test:browser -- --grep \"real browser\""
+    "test:perf": "vitest run tests/unit/performance.test.ts && npm run test:browser -- --grep \"real browser\"",
+    "test:replay-evidence": "node tools/check-replay-evidence.mjs"
   },
   "devDependencies": {
     "@eslint/js": "9.22.0",

@@ -1,9 +1,15 @@
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
 import { reportEcho } from "../../packages/test-harness/report";
 
-test("real browser initializes PBR, Havok and traced worker; captures and disposes", async ({ page }, testInfo) => {
-  const seed = 1729;
+test("real browser initializes PBR, Havok and traced worker; captures and disposes", async ({ page, browser }, testInfo) => {
+  const seed = Number(process.env.SCENURGY_FIXTURE_SEED ?? "1729");
+  if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw new RangeError("Invalid fixture seed");
+  if (process.env.SCENURGY_REPRO_BROWSER_VERSION !== undefined) {
+    expect(browser.version()).toBe(process.env.SCENURGY_REPRO_BROWSER_VERSION);
+  }
   await page.goto("/probe.html?seed=" + String(seed));
   const status = page.getByRole("status", { name: "Foundation status" });
   // Readiness is explicit; the deadline is only a failure bound.
@@ -39,6 +45,22 @@ test("real browser initializes PBR, Havok and traced worker; captures and dispos
 
   const canvas = page.getByLabel("Physics and PBR reference scene");
   await expect(canvas).toBeVisible();
+  const evidence = {
+    schemaVersion: 1,
+    assertion: "foundation/Q01/browser",
+    fixture: { id: "foundation-browser", seed },
+    profile: testInfo.project.name,
+    build: {
+      gitRevision: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
+      lockSha256: createHash("sha256").update(await readFile("package-lock.json")).digest("hex"),
+    },
+    environment: { platform: process.platform, arch: process.arch, node: process.version,
+      browser: browser.version(), viewport: page.viewportSize() },
+    observations: { echo: positive, injectedNegative: negative, performance: JSON.parse(await readFile(performancePath, "utf8")) as unknown },
+  };
+  const reportPath = testInfo.outputPath("browser-evidence.json");
+  await writeFile(reportPath, JSON.stringify(evidence, null, 2));
+  await testInfo.attach("browser-evidence", { path: reportPath, contentType: "application/json" });
   const image = await canvas.screenshot({ path: testInfo.outputPath("foundation.png") });
   await testInfo.attach("foundation", { body: image, contentType: "image/png" });
   await page.getByRole("button", { name: "Release probe resources" }).click();

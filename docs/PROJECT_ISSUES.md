@@ -868,6 +868,8 @@ The [second foundation CI run](https://github.com/Fleynaro/Scenurgy/actions/runs
 
 [Foundation CI run 7](https://github.com/Fleynaro/Scenurgy/actions/runs/48600166554) passed all then-current static, Vitest and dev/production browser checks. Actual capture inspection and physics contact heights are recorded in [implementation status](STAGE_1_IMPLEMENTATION_STATUS.md#first-passing-end-to-end-foundation-candidate). This is T01 evidence, not complete P03/P05/P17/P18 resolution. Run 8 exposed a directory-link false positive; corrected by normalizing trailing separators. Preserve issue inventory/statuses until full corresponding gates pass.
 
+[Foundation CI run 13](https://github.com/Fleynaro/Scenurgy/actions/runs/48603007715) passed 16 Vitest and eight browser tests, including cold menu, keyboard focus, cosmetic preference persistence and standalone Studio on both delivery paths. Reviewed original captures found desktop density and contact-shadow issues; corrections await fresh review. Added opt-in official OTLP trace/log/metric export, local LGTM stack and exact dependency lock, plus HTTP receiver/failure tests and explicit fixture evidence replay. Relevant to P03/P05/P15/P17/P18; no complete release gate/status change claimed.
+
 ## Related documents
 
 - [Physics foundation](PHYSICS_PLAN.md) — collider/body contracts, Physics V2/Havok adapter and PHY01–PHY05.

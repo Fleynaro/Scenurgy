@@ -9,3 +9,5 @@ The browser fixture additionally checks real round-trip transferable ownership, 
 Both the dev server and built production preview are exercised with one Chromium worker at a time. `npm run test:browser` builds before launching both servers. This explicitly catches WASM delivery differences. The software WebGL profile is not a mobile GPU result.
 
 [Shell tests](shell.spec.ts) check keyboard focus, appearance persistence, responsive width, disabled unavailable actions, cold renderer isolation, and the standalone Studio preview. They save desktop/mobile-emulated/Studio screenshots, not physical-device evidence. Echo and performance reports now have explicit JSON filenames for the replay CLI.
+
+The browser evidence JSON includes exact source revision, dependency-lock digest, fixture seed, profile, Node/browser versions and observed results. Reproduce in a matching clean checkout with npm run test:reproduce -- --report PATH. CI separately replays the independent positive and injected-negative oracle reports after both browser profiles.

@@ -6,4 +6,4 @@
 
 The one-time Stage 1 lock bootstrap has completed and was removed. Normal CI is read-only.
 
-Temporary [telemetry dependency lock refresh](telemetry-lock.yml) runs only on the Stage 1 branch and commits only package-lock.json after a script-disabled resolution. Remove it once the exact dependency tree is pinned; the ordinary foundation workflow remains read-only.
+The one-time telemetry dependency refresh completed; its write-enabled workflow has been removed. The committed lockfile is installed with npm ci.
