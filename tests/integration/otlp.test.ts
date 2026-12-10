@@ -212,6 +212,19 @@ it("reports World command claim and active redelivery under one trace", async ()
     expect(journal.cancelCommand(cancelled, { ...head, commandId: cancelled.commandId })).toMatchObject({
       kind: "Cancelled", cursor: 2,
     });
+    const owner = id("private:building"), frame = id("private:floor"), obligation = id("private:promise");
+    const bounds = { min: [0, 0], max: [1, 1] } as const;
+    const reserving = journal.begin({ ...command, commandId: id("private:reserve") }, {
+      ...grant, genesisTypes: ["fixture:Building"], planarClaims: [{ owner, frame, obligation, bounds }],
+    });
+    if (reserving.kind !== "Attempt") throw new Error("Expected reservation attempt");
+    // The writer's reservation span must export aggregate work in the same
+    // trace as command publication, without including protected footprints.
+    journal.commit(await journal.prepare(reserving.attempt, { bindings: {}, events: [
+      { kind: "Entity.Genesis", entity: { id: owner, types: ["fixture:Building"] } },
+      { kind: "Reservation.Claim", reservation: { owner, frame, obligation, bounds, id: id("private:area"),
+        verifiedRevision: 1, catalog: head.catalog, witness: "c".repeat(64) } },
+    ] }, candidate => candidate.after.reservation(id("private:area"))?.verifiedRevision === 1));
     const transition = { previous: head.catalog, next: "b".repeat(64) };
     const maintenance = journal.begin({ ...command, commandId: id("private:catalog-update") },
       { ...grant, catalogTransition: transition });
@@ -226,11 +239,13 @@ it("reports World command claim and active redelivery under one trace", async ()
     const traces = sink.records.filter(record => record.path === "/v1/traces").map(record => record.body).join("");
     expect(traces).toContain('"parentSpanId":"' + parent.spanContext().spanId + '"');
     for (const value of ["world.command.claim", "world.command.commit", "world.command.cancel", "Attempt", "Active", "CommandConflict",
-      "Committed", "Cancelled", "CatalogUpdated", "scenurgy.world.active_claims", "scenurgy.world.command_cursor"]) {
+      "Committed", "Cancelled", "CatalogUpdated", "scenurgy.world.active_claims", "scenurgy.world.command_cursor",
+      "world.reservation.check", "scenurgy.world.reservation_claims"]) {
       expect(traces).toContain(value);
     }
     expect(traces).not.toContain("private:");
     expect(traces).not.toContain(transition.next);
+    expect(traces).not.toContain("c".repeat(64));
   } finally {
     await telemetry.shutdown();
     await close(sink.server);

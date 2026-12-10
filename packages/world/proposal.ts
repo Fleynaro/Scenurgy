@@ -1,5 +1,5 @@
-import { canonicalJson,decodeStrictJson,parseDurableId,parseLocalId,parseSymbol } from "@scenurgy/contracts";
-import type { DurableId } from "@scenurgy/contracts";
+import { canonicalJson,decodeStrictJson,parseDurableId,parseLocalId,parseSymbol,planarTicks } from "@scenurgy/contracts";
+import type { DurableId, Vec2 } from "@scenurgy/contracts";
 import { WorldFault } from "./model";
 import type { WorldEvent } from "./model";
 import type { Proposal } from "./journal";
@@ -24,6 +24,15 @@ export function digest(value: unknown): value is string {
   return typeof value === "string" && value.length === 64 && /^[0-9a-f]{64}$/u.test(value);
 }
 
+/** @param input - Canonical proposal coordinates. @returns Finite XZ tuple in metres. */
+function xz(input: unknown): Vec2 {
+  if(!Array.isArray(input)||input.length!==2)throw new WorldFault("InvalidProposal","Expected XZ reservation bounds");
+  const [x,z]=input as readonly unknown[];
+  if(typeof x!=="number"||!Number.isFinite(x)||typeof z!=="number"||!Number.isFinite(z))
+    throw new WorldFault("InvalidProposal","Expected finite reservation coordinates");
+  return [x,z];
+}
+
 /**
  * Worker/host proposal decoding is separate from director request decoding.
  * Never accept extra event payload fields as arbitrary authoritative state.
@@ -37,7 +46,22 @@ export function decodeProposal(input:unknown):Proposal {
   if(!Array.isArray(value.events))throw new WorldFault("InvalidProposal","Expected proposal event list");
   const events:WorldEvent[]=value.events.map((raw:unknown,index:number):WorldEvent=>{
     const path="/events/"+String(index);
-    const tag=record(raw,["kind"],["entity","edge","evidence","transition"]);
+    const tag=record(raw,["kind"],["entity","edge","evidence","transition","reservation"]);
+    if(tag.kind==="Reservation.Claim") {
+      const event=record(raw,["kind","reservation"]);
+      const reservation=record(event.reservation,["id","owner","obligation","frame","bounds","verifiedRevision","catalog","witness"]);
+      const footprint=record(reservation.bounds,["min","max"]);
+      const bounds={min:xz(footprint.min),max:xz(footprint.max)};
+      planarTicks(bounds,path+"/reservation/bounds");
+      const {verifiedRevision,catalog,witness}=reservation;
+      if(typeof verifiedRevision!=="number"||!Number.isSafeInteger(verifiedRevision)||verifiedRevision<1||!digest(catalog)||!digest(witness))
+        throw new WorldFault("InvalidProposal","Invalid reservation evidence stamp");
+      return {kind:tag.kind,reservation:{
+        id:parseDurableId(reservation.id,path+"/reservation/id"),owner:parseDurableId(reservation.owner,path+"/reservation/owner"),
+        obligation:parseDurableId(reservation.obligation,path+"/reservation/obligation"),frame:parseDurableId(reservation.frame,path+"/reservation/frame"),
+        bounds,verifiedRevision,catalog,witness,
+      }};
+    }
     if(tag.kind==="Catalog.Update") {
       const event=record(raw,["kind","transition"]);
       const {previous,next}=record(event.transition,["previous","next"]);

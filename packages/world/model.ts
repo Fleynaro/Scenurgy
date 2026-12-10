@@ -1,4 +1,5 @@
 import type { DurableId, WorldSeed } from "@scenurgy/contracts";
+import type { PlanarReservation } from "./reservations";
 
 /** Durable authority head; a writer fence may advance without a semantic revision. */
 export interface WorldHead {
@@ -68,6 +69,7 @@ export type WorldEvent =
   | { readonly kind: "Entity.Destroy"; readonly entity: DurableId }
   | { readonly kind: "Relation.Add" | "Relation.Remove"; readonly edge:RelationRecord }
   | { readonly kind: "Scope.Close"; readonly evidence:ScopeEvidence }
+  | { readonly kind: "Reservation.Claim"; readonly reservation: PlanarReservation }
   | { readonly kind: "Catalog.Update"; readonly transition: CatalogTransition };
 
 /** Bound command result. Roles are local to this command and refer to stable IDs. */
@@ -142,7 +144,7 @@ export interface EventBatch {
 }
 
 /** Boundary classifications do not claim solver infeasibility. */
-export type WorldFaultCode = "InvalidProposal" | "StaleRevision" | "StaleObservation" | "StaleWriter" | "Cancelled" | "CommandConflict" | "Unauthorized" | "SubjectBound" | "BudgetExceeded";
+export type WorldFaultCode = "InvalidProposal" | "StaleRevision" | "StaleObservation" | "StaleWriter" | "Cancelled" | "CommandConflict" | "Unauthorized" | "SubjectBound" | "ReservationConflict" | "BudgetExceeded";
 
 /** Transaction failure leaves the previous authoritative snapshot intact. */
 export class WorldFault extends Error {

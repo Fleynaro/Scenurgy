@@ -298,4 +298,8 @@ The [commitment fixture](../tests/integration/commitment.test.ts) admits an opti
 
 The [exact capacity verifier](../packages/generation/exclusive-layout.ts) proves the 40 m² shell cannot jointly meet disjoint 20, 12 and 10 m² minima. It verifies the explicit 42 m² allocation geometrically and rejects a one-millimetre overlap. An [independent finite cell oracle](../tests/unit/exclusive-layout.test.ts) checks small layouts, and tests cover shared edges, detached evidence, off-grid values, exact large-area products and bounded pair work. The partial check covers exclusive planar footprints. Durable protection, room geometry, attachment ports and traversal are separate pending checks.
 
+## Pre-T05 protected planar reservations
+
+The [reservation schedule](../tests/integration/reservations.test.ts) independently verifies the 42 m² allocation read from the proposed post-state, commits the facade and claims atomically, and restores the same protected rectangles and original witness digest through paired replay. A conflicting later plan is rejected before publication both before and after recovery. The writer checks host authority and the original accepted catalog and revision. The [OTLP check](../tests/integration/otlp.test.ts) exports comparison outcomes and aggregate counts. This covers the in-memory planar fixture. General occupancy integration, multi-frame geometry, witness artifact retention, dynamic lifetime and browser recovery remain open.
+
 The Windows foundation command passed with 132 Vitest cases, eight Playwright cases and both oracle controls.

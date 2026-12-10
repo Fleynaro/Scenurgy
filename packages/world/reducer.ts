@@ -3,6 +3,8 @@ import type { DurableId } from "@scenurgy/contracts";
 import { PersistentIndex } from "./index-tree";
 import { WorldFault } from "./model";
 import type { EntityRecord, SubjectKey, WorldEvent, RelationRecord, RelationScope, ScopeCompleteness, ScopeEvidence } from "./model";
+import { ReservationIndex } from "./reservations";
+import type { PlanarReservation } from "./reservations";
 
 /** @param key - Scoped identity. @returns Unambiguous composite key. */
 export function subjectKey(key:SubjectKey):string { return canonicalJson([key.continuity,key.subject]); }
@@ -12,13 +14,21 @@ function scopeKey(scope:RelationScope):string { return canonicalJson([scope.owne
 
 /** Immutable logical projection. Internal indexes are not exposed to callers. */
 export class WorldView {
-  /** @param entities - Persistent entity index. @param subjects - Persistent subject binding index. @param types - Exact type membership index. */
+  /**
+   * @param entities - Persistent entity index. @param subjects - Persistent subject binding index.
+   * @param types - Exact type membership index. @param outgoing - Forward relation edges.
+   * @param incoming - Reverse relation edges. @param closed - Logical membership witnesses.
+   * @param reservations - Immutable planar resources promised in this projection.
+   */
   private constructor(private readonly entities:PersistentIndex<EntityRecord>,private readonly subjects:PersistentIndex<DurableId>,
-    private readonly types:PersistentIndex<DurableId>,private readonly outgoing:PersistentIndex<RelationRecord>,private readonly incoming:PersistentIndex<RelationRecord>,private readonly closed:PersistentIndex<ScopeEvidence>) { Object.freeze(this); }
+    private readonly types:PersistentIndex<DurableId>,private readonly outgoing:PersistentIndex<RelationRecord>,private readonly incoming:PersistentIndex<RelationRecord>,private readonly closed:PersistentIndex<ScopeEvidence>,
+    private readonly reservations:ReservationIndex) { Object.freeze(this); }
   /** @returns Empty logical projection. */
-  public static empty():WorldView { return new WorldView(PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty()); }
+  public static empty():WorldView { return new WorldView(PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),ReservationIndex.empty()); }
   /** @param id - Stable entity ID. @returns Committed record, including tombstone, or unknown. */
   public entity(id:DurableId):EntityRecord|undefined { return this.entities.get(id); }
+  /** @param id - Exact authorized claim identity. @returns Immutable historical witness and protected footprint, or undefined. */
+  public reservation(id:DurableId):PlanarReservation|undefined { return this.reservations.get(id); }
   /** @param key - Continuity/subject pair. @returns Persistent identity or unknown. */
   public subject(key:SubjectKey):DurableId|undefined { return this.subjects.get(subjectKey(key)); }
   /**
@@ -70,6 +80,7 @@ export class WorldView {
    */
   public reduce(events:readonly WorldEvent[]):WorldView {
     let entities=this.entities,subjects=this.subjects,types=this.types,outgoing=this.outgoing,incoming=this.incoming,closed=this.closed;
+    const claims:PlanarReservation[]=[];
     for(const event of events) {
       if(event.kind==="Entity.Genesis") {
         const value=event.entity;
@@ -91,6 +102,8 @@ export class WorldView {
         if(entities.get(event.evidence.scope.owner)?.status!=="live")throw new WorldFault("InvalidProposal","Closure requires live scope owner");
         const evidence=Object.freeze({...event.evidence,scope:Object.freeze({...event.evidence.scope})});
         closed=closed.set(scopeKey(evidence.scope),evidence);
+      } else if(event.kind==="Reservation.Claim") {
+        claims.push(event.reservation);
       } else if(event.kind!=="Catalog.Update") {
         // Catalog maintenance belongs to the journal head. This projection
         // only derives entity, relationship and logical scope state.
@@ -112,6 +125,11 @@ export class WorldView {
         }
       }
     }
-    return new WorldView(entities,subjects,types,outgoing,incoming,closed);
+    // Validate ownership against the entire post-state so a newly generated
+    // facade can own reservations in its own atomic creation batch.
+    for(const claim of claims) {
+      if(entities.get(claim.owner)?.status!=="live")throw new WorldFault("InvalidProposal","Reservation requires live owner in accepted post-state");
+    }
+    return new WorldView(entities,subjects,types,outgoing,incoming,closed,this.reservations.add(claims));
   }
 }

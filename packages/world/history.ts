@@ -49,14 +49,21 @@ export function nextHead(head: WorldHead, eventCount: number, catalog = head.cat
  * Interpret pin changes through the same pure rule for preparation and recovery.
  * An isolated maintenance event cannot implicitly reinterpret entity writes or
  * testify to new bindings under a different catalog than the command used.
- * @param previous - Lock on the input World head.
+ * @param head - Exact input head used to check proposal pins and historical stamps.
  * @param proposal - Strictly decoded candidate events and role bindings.
  * @returns The previous lock or a validated successor lock.
  */
-export function catalogAfter(previous: string, proposal: Proposal): string {
+export function catalogAfter(head: WorldHead, proposal: Proposal): string {
+  // Replay validates historical witness stamps against the same heads that
+  // preparation used. The saved witness retains that stamp after later writes.
+  for (const event of proposal.events) {
+    if (event.kind === "Reservation.Claim" &&
+      (event.reservation.catalog !== head.catalog || event.reservation.verifiedRevision !== head.revision + 1))
+      throw new WorldFault("InvalidProposal", "Reservation evidence does not match the accepted head");
+  }
   const update = proposal.events.find(event => event.kind === "Catalog.Update");
-  if (update === undefined) return previous;
-  if (proposal.events.length !== 1 || Object.keys(proposal.bindings).length !== 0 || update.transition.previous !== previous)
+  if (update === undefined) return head.catalog;
+  if (proposal.events.length !== 1 || Object.keys(proposal.bindings).length !== 0 || update.transition.previous !== head.catalog)
     throw new WorldFault("InvalidProposal", "Catalog transition requires the exact current lock and an isolated maintenance batch");
   return update.transition.next;
 }
@@ -207,7 +214,7 @@ export function replayHistory(
     const proposal = decodeProposal({ events: batch?.events ?? [], bindings: receipt.outcome.bindings });
     if (batch !== undefined && canonicalJson(proposal.events) !== canonicalJson(batch.events))
       throw new WorldFault("InvalidProposal", "Noncanonical event batch");
-    const catalog = catalogAfter(head.catalog, proposal);
+    const catalog = catalogAfter(head, proposal);
     // A verified lock update changes head authority and invalidates attempts
     // without changing any already committed projection or logical identity.
     const view = batch === undefined || catalog !== head.catalog ? current.view : current.view.reduce(proposal.events);

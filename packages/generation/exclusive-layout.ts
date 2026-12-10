@@ -1,14 +1,6 @@
-import { ContractFault, normalizeLengthTicks } from "@scenurgy/contracts";
-import type { DurableId, LocalId, Vec2 } from "@scenurgy/contracts";
+import { ContractFault, planarContains, planarOverlaps, planarTicks } from "@scenurgy/contracts";
+import type { DurableId, LocalId, PlanarBounds, PlanarTicks } from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
-
-/** An axis-aligned XZ rectangle in canonical metres within an enclosing frame. */
-export interface PlanarBounds {
-  /** Inclusive lower X and Z endpoints. */
-  readonly min: Vec2;
-  /** Upper X and Z endpoints. Boundaries may touch without consuming area twice. */
-  readonly max: Vec2;
-}
 
 /** An independent exclusive allocation needed inside the enclosing rectangle. */
 export interface AreaRequirement {
@@ -84,22 +76,10 @@ export type ExclusiveLayoutResult =
     }
   | { readonly kind: "BudgetExceeded"; readonly reason: "Allocations" | "PairVisits" };
 
-/** Coordinates of a validated rectangle in signed millimetres on the named frame. */
-interface Rectangle {
-  readonly x0: number;
-  readonly z0: number;
-  readonly x1: number;
-  readonly z1: number;
-}
-
 /** @param bounds - Authored metres. @returns Exact lattice endpoints, or undefined for an invalid rectangle. */
-function rectangle(bounds: PlanarBounds): Rectangle | undefined {
+function rectangle(bounds: PlanarBounds): PlanarTicks | undefined {
   try {
-    const x0 = normalizeLengthTicks(bounds.min[0], "m", "/min/0");
-    const z0 = normalizeLengthTicks(bounds.min[1], "m", "/min/1");
-    const x1 = normalizeLengthTicks(bounds.max[0], "m", "/max/0");
-    const z1 = normalizeLengthTicks(bounds.max[1], "m", "/max/1");
-    return x0 < x1 && z0 < z1 ? { x0, z0, x1, z1 } : undefined;
+    return planarTicks(bounds, "/bounds");
   } catch (error) {
     if (error instanceof ContractFault) return undefined;
     throw error;
@@ -112,15 +92,8 @@ function rectangle(bounds: PlanarBounds): Rectangle | undefined {
  * @param box - Validated positive rectangle in lattice coordinates.
  * @returns Exact square millimetres.
  */
-function area(box: Rectangle): bigint {
+function area(box: PlanarTicks): bigint {
   return (BigInt(box.x1) - BigInt(box.x0)) * (BigInt(box.z1) - BigInt(box.z0));
-}
-
-/** @param inner - Offered exclusive rectangle. @param outer - Usable resource. @returns Whether every bound fits. */
-function contains(inner: Rectangle, outer: Rectangle): boolean {
-  return (
-    inner.x0 >= outer.x0 && inner.z0 >= outer.z0 && inner.x1 <= outer.x1 && inner.z1 <= outer.z1
-  );
 }
 
 /**
@@ -213,7 +186,7 @@ function inspectLayout(
   if (candidate.frame !== scope.frame)
     return { kind: "RejectedCandidate", reason: "FrameMismatch" };
   const seen = new Set<LocalId>();
-  const boxes: { readonly placement: AreaPlacement; readonly box: Rectangle }[] = [];
+  const boxes: { readonly placement: AreaPlacement; readonly box: PlanarTicks }[] = [];
   for (const placement of candidate.placements) {
     const { id, bounds } = placement;
     const limit = minimum.get(id);
@@ -222,7 +195,7 @@ function inspectLayout(
     seen.add(id);
     const box = rectangle(bounds);
     if (box === undefined) return { kind: "RejectedCandidate", reason: "InvalidBounds", id };
-    if (!contains(box, usable)) return { kind: "RejectedCandidate", reason: "Outside", id };
+    if (!planarContains(box, usable)) return { kind: "RejectedCandidate", reason: "Outside", id };
     if (area(box) < limit) return { kind: "RejectedCandidate", reason: "InsufficientArea", id };
     boxes.push({ placement, box });
   }
@@ -236,7 +209,7 @@ function inspectLayout(
       // zero measure and is intentionally allowed by the capacity contract.
       if (right === undefined || left.box.x1 <= right.box.x0) break;
       if (visitPair() > maxPairVisits) return { kind: "BudgetExceeded", reason: "PairVisits" };
-      if (left.box.z0 < right.box.z1 && right.box.z0 < left.box.z1)
+      if (planarOverlaps(left.box, right.box))
         return {
           kind: "RejectedCandidate",
           reason: "Overlap",

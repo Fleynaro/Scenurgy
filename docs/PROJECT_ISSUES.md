@@ -190,7 +190,7 @@ The inventory covers 13 semantic findings, eight narrative findings and 20 proje
 - **Subsystems:** World / Generation / Streaming / Persistence
 - **Severity:** Critical
 - **Status:** `DESIGN_ACCEPTED`
-- **Implementation / verification evidence:** The [pre-T05 admission evidence](STAGE_1_IMPLEMENTATION_STATUS.md#pre-t05-commitment-group-admission) checks canonical groups and scoped authority. [Dependency coverage](STAGE_1_IMPLEMENTATION_STATUS.md#pre-t05-commitment-dependency-coverage) blocks a required route when its crossing lacks actual verification. Constructive witness generation, joint reservations and protected recovery remain open.
+- **Implementation / verification evidence:** The [pre-T05 admission evidence](STAGE_1_IMPLEMENTATION_STATUS.md#pre-t05-commitment-group-admission) checks canonical groups and scoped authority. [Dependency coverage](STAGE_1_IMPLEMENTATION_STATUS.md#pre-t05-commitment-dependency-coverage) blocks a required route when its crossing lacks actual verification. [Protected planar reservations](STAGE_1_IMPLEMENTATION_STATUS.md#pre-t05-protected-planar-reservations) recover a checked layout and reject overlap through the in-memory writer. General occupancy, retained witness bytes, physical evidence and browser persistence remain open.
 
 **Problem:** A committed facade or region can make a promised unseen room, path or building impossible later.
 
@@ -966,6 +966,8 @@ The in-memory writer now fences earlier work at an authorized catalog change and
 The F06 coverage check now promotes required prerequisites in an admitted request and distinguishes actual route evidence from a future witnessed crossing. The independent cave stays pending under the scoped grant. This validates timing policy over a checked projection. Constructive geometry and protected reservations retain their open status.
 
 The [planar witness check](STAGE_1_IMPLEMENTATION_STATUS.md#pre-t05-exclusive-planar-witness) verifies a constructive 42 m² allocation and proves the 40 m² capacity contradiction. This covers the geometry of exclusive planar footprints. Durable protection and wider spatial and route evidence remain open.
+
+Exclusive planar claims now persist through the in-memory World writer and paired recovery. The feasible floor layout retains its original revision, catalog and witness address, and a conflicting claim cannot consume the reserved area. The general deferred-obligation lifetime and bridge-closure gates remain open.
 
 ## Related documents
 

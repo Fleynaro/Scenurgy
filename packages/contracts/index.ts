@@ -18,6 +18,8 @@ export type { OperandKind, OperandDomain, OperandSchema, DomainVariable, Operati
 export { GenerationGateway } from "./gateway";
 export type { GenerationAuthority, GenerationIR, Admission, Role, Constraint, Term, CollectionTerm, LocalRule, RuleOverride } from "./gateway";
 export type { RequestShape, Vec2, Vec3, SparseField, BoundedGraph } from "./shape";
+export { planarContains, planarOverlaps, planarTicks } from "./planar";
+export type { PlanarBounds, PlanarTicks } from "./planar";
 export { author } from "./authoring";
 export type { OperandDraft, RoleDraft, ConstraintDraft, GenerationDraft, LocalRuleDraft, ShapeDraft, RuleOverrideDraft } from "./authoring";
 export { exportDirectorSchema, exportOperationSchema } from "./wire-schema";

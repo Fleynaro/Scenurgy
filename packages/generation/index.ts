@@ -8,8 +8,8 @@ export type {
   ExclusiveLayoutOptions,
   ExclusiveLayoutResult,
   ExclusiveLayoutScope,
-  PlanarBounds,
 } from "./exclusive-layout";
+export type { PlanarBounds } from "@scenurgy/contracts";
 export type {
   CommitmentClosure,
   CommitmentEvidence,

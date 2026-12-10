@@ -1,4 +1,4 @@
-import { canonicalHash, canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
+import { canonicalHash, canonicalJson, parseDurableId, parseWorldSeed, planarContains, planarTicks } from "@scenurgy/contracts";
 import type { DurableId } from "@scenurgy/contracts";
 import { PersistentIndex } from "./index-tree";
 import { WorldFault } from "./model";
@@ -9,6 +9,7 @@ import { observeCommand } from "./command-observation";
 import type { CommandInstrumentation } from "./command-observation";
 import { appendHistory, catalogAfter, emptyHistory, nextHead, replayHistory, sequenceKey } from "./history";
 import type { WorldHistory } from "./history";
+import type { PlanarReservationGrant } from "./reservations";
 
 /** Trusted normalized command identity. Hash comes from the validated public gateway. */
 export interface CommandIntent {
@@ -45,6 +46,8 @@ export interface MutationGrant {
   readonly relationWrites?:readonly {readonly from:DurableId;readonly relation:string;readonly to:DurableId}[];
   /** Exact pin transition authorized by the host for an isolated maintenance command. */
   readonly catalogTransition?: CatalogTransition;
+  /** Scoped permission to create exclusive planar claims, separate from genesis. */
+  readonly planarClaims?: readonly PlanarReservationGrant[];
   readonly roles:readonly string[];
 }
 
@@ -407,12 +410,11 @@ export class WorldJournal {
   }
 
   /**
-   * Validate the initial event vocabulary and explicit host grant. This is
-   * not a substitute for the later independent joint geometry/evidence verifier.
+   * Check host authority before the candidate can query protected occupancy.
+   * The independent verifier still checks the actual joint witness.
    * @param proposal - Captured proposal. @param grant - Captured host scope.
-   * @param after - Pure post-state. 
    */
-  private validate(proposal:Proposal,grant:MutationGrant,after:WorldView):void {
+  private validateWrites(proposal:Proposal,grant:MutationGrant):void {
     for(const event of proposal.events) {
       if(event.kind==="Entity.Genesis") {
         const e=event.entity;
@@ -431,10 +433,20 @@ export class WorldJournal {
       } else if(event.kind==="Catalog.Update") {
         if(grant.catalogTransition?.previous!==event.transition.previous||grant.catalogTransition.next!==event.transition.next)
           throw new WorldFault("Unauthorized","Catalog transition outside grant");
+      } else if(event.kind==="Reservation.Claim") {
+        const claim=event.reservation;
+        const wanted=planarTicks(claim.bounds,"/reservation/bounds");
+        if(grant.planarClaims?.some(allowed=>allowed.owner===claim.owner&&allowed.obligation===claim.obligation&&allowed.frame===claim.frame&&
+          planarContains(wanted,planarTicks(allowed.bounds,"/grant/planarClaims/bounds")))!==true)
+          throw new WorldFault("Unauthorized","Planar reservation outside grant");
       } else {
         if(grant.relationWrites?.some(edge=>edge.from===event.edge.from&&edge.to===event.edge.to&&edge.relation===event.edge.relation)!==true)throw new WorldFault("Unauthorized","Relation write outside grant");
       }
     }
+  }
+
+  /** @param proposal - Detached candidate. @param grant - Exact covered roles. @param after - Joined World view. */
+  private validateBindings(proposal:Proposal,grant:MutationGrant,after:WorldView):void {
     const keys=Object.keys(proposal.bindings);
     if(keys.length!==grant.roles.length||new Set(grant.roles).size!==grant.roles.length)throw new WorldFault("InvalidProposal","Missing or additional role bindings");
     for(const [key,value] of Object.entries(proposal.bindings)) {
@@ -454,11 +466,15 @@ export class WorldJournal {
     const state=this.active(attempt);
     const snapshot=decodeProposal(proposal);
     const before=this.state.view;
-    const resultingCatalog=catalogAfter(attempt.head.catalog,snapshot);
+    this.validateWrites(snapshot,state.grant);
+    const resultingCatalog=catalogAfter(attempt.head,snapshot);
     // A receipt-only result and an isolated catalog update both preserve the
     // projection. The latter still advances the exact revision at publication.
-    const after=snapshot.events.length===0||resultingCatalog!==attempt.head.catalog?before:before.reduce(snapshot.events);
-    this.validate(snapshot,state.grant,after);
+    const claims=snapshot.events.filter(event=>event.kind==="Reservation.Claim").length;
+    const project=()=>snapshot.events.length===0||resultingCatalog!==attempt.head.catalog?before:before.reduce(snapshot.events);
+    const after=claims===0?project():observeCommand(this.instrumentation,"world.reservation.check",project,
+      ()=>"Checked",()=>({"scenurgy.world.reservation_claims":claims,"scenurgy.world.revision":attempt.head.revision}));
+    this.validateBindings(snapshot,state.grant,after);
     // Separate receipt order is not a dependency of a domain certificate.
     const {world,timeline,seed,catalog,revision,nextSequence,writerEpoch}=attempt.head;
     const hash=await canonicalHash({head:{world,timeline,seed,catalog,revision,nextSequence,writerEpoch},
