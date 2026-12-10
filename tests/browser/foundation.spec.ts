@@ -48,6 +48,6 @@ test("real browser initializes PBR, Havok and traced worker; captures and dispos
 
 // Regression: a malformed request must fail explicitly, not silently choose a seed.
 test("rejects non-decimal fixture seed", async ({ page }) => {
-  await page.goto("/?seed=bad");
+  await page.goto("/probe.html?seed=bad");
   await expect(page.getByRole("status", { name: "Foundation status" })).toHaveText("Foundation failed");
 });
