@@ -29,3 +29,5 @@
 [Specialist graph tests](specialist-graph.test.ts) compare the coordinator's component plan with an independent transitive closure matrix. They check both edge directions, input permutations, read deduplication, invalid producer references and input caps. A long chain and feedback ring exercise the explicit traversal stacks.
 
 [Compute pool tests](compute-pool.test.ts) drive the bounded one-slot client transport, cancellation and failure recovery using a controlled endpoint and virtual watchdog clock. Structured clone detaches the reference transfer, stale transport replies are injected after replacement, and cancellation from the result decoder closes its own diagnostic outcome.
+
+The [unit-policy regression](normalize.test.ts) compares complete admitted IR and hash for the same sketch in metres, centimetres and millimetres. It covers tight and broad grants, raw decimals that alias a binary64 bound, and rejection of fractional field indices. The [wire cases](wire.test.ts) exercise exact lattice ticks separately from continuous coordinates.

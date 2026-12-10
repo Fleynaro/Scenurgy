@@ -12,8 +12,16 @@ class WireScanner {
   private nodes = 0;
   private readonly token = /"(?:[^"\\]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"|-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?|true|false|null/y;
 
-  /** @param text - Byte-admitted JSON text. @param limits - Validated input limits. */
-  public constructor(private readonly text: string, private readonly limits: InputLimits) {}
+  /**
+   * @param text - Byte-admitted JSON text.
+   * @param limits - Validated input limits.
+   * @param onNumber - Optional host capture of numeric tokens before native parsing.
+   */
+  public constructor(
+    private readonly text: string,
+    private readonly limits: InputLimits,
+    private readonly onNumber?: (path: string, token: string) => void,
+  ) {}
 
   /** Skip only the four JSON whitespace code points. */
   private space(): void {
@@ -51,7 +59,10 @@ class WireScanner {
     const start = this.text.charAt(this.cursor);
     if (start === "{") this.object(path, depth);
     else if (start === "[") this.array(path, depth);
-    else this.scalar(path);
+    else {
+      const scalar = this.scalar(path);
+      if (this.onNumber !== undefined && /^[-0-9]/u.test(scalar)) this.onNumber(path, scalar);
+    }
   }
 
   /** @param path - Object pointer. @param depth - Current nesting depth. */
@@ -110,16 +121,53 @@ class WireScanner {
  * rejects nonfinite numbers and enforces the normalized byte budget.
  * @param text - Raw external JSON.
  * @param limits - Trusted admission policy.
+ * @param onNumber - Optional capture of exact numeric spelling at a JSON Pointer.
  * @returns JSON-compatible data, still requiring registered semantic validation.
  */
-export function decodeStrictJson(text: string, limits: InputLimits = defaultInputLimits): unknown {
+export function decodeStrictJson(
+  text: string,
+  limits: InputLimits = defaultInputLimits,
+  onNumber?: (path: string, token: string) => void,
+): unknown {
   // Reuse the canonical codec's policy validation, including its stack bound.
   validateLimits(limits);
   if (text.length > limits.maxBytes || new TextEncoder().encode(text).byteLength > limits.maxBytes) {
     throw new ContractFault("BudgetExceeded", "", "Raw input byte budget exceeded");
   }
-  new WireScanner(text, limits).scan();
+  new WireScanner(text, limits, onNumber).scan();
   const result: unknown = JSON.parse(text);
   canonicalJson(result, limits);
   return result;
+}
+
+/**
+ * @param path - JSON Pointer of a schema-selected physical scalar.
+ * @returns Its original token when native parsing changed its spelling.
+ */
+export type WireNumberSource = (path: string) => string | undefined;
+
+/**
+ * Preserve lexical evidence only where the parsed number's shortest spelling
+ * would differ. Bound the aggregate pointer and token index independently
+ * from the admitted input bytes, including paths through large object keys.
+ *
+ * @param text - Raw director JSON.
+ * @param limits - Trusted whole-input limits.
+ * @returns Parsed data and a session-local number source.
+ */
+export function decodeWithNumberSource(text: string, limits: InputLimits = defaultInputLimits): {
+  readonly data: unknown;
+  readonly numberSource: WireNumberSource;
+} {
+  const tokens = new Map<string, string>();
+  const maxUnits = Math.min(Number.MAX_SAFE_INTEGER, limits.maxBytes * 16);
+  let capturedUnits = 0;
+  const data = decodeStrictJson(text, limits, (path, token) => {
+    if (token === String(Number(token))) return;
+    capturedUnits += path.length + token.length;
+    if (capturedUnits > maxUnits)
+      throw new ContractFault("BudgetExceeded", path, "Wire number source budget exceeded");
+    tokens.set(path, token);
+  });
+  return { data, numberSource: path => tokens.get(path) };
 }

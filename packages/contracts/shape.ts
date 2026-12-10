@@ -4,7 +4,9 @@ import { wireRecord } from "./wire-schema";
 import { childPath } from "./fault";
 import { parseLocalId } from "./identity";
 import type { LocalId } from "./identity";
-import { canonicalUnit, normalizeQuantity, unitDimension } from "./units";
+import { canonicalUnit, exactLength, normalizeQuantity, unitDimension } from "./units";
+import { decimalNumber, exactDecimal } from "./decimal";
+import type { WireNumberSource } from "./wire";
 
 /** Right-handed world coordinate tuples in canonical metres. */
 export type Vec2 = readonly [number, number];
@@ -32,22 +34,37 @@ export interface BoundedGraph {
   readonly edges: readonly { readonly id: LocalId; readonly from: LocalId; readonly to: LocalId }[];
 }
 
-/** @param input - Unknown coordinates. @param path - Source pointer. @param unit - Coordinate length unit. @returns XYZ metres. */
-export function vector3(input: unknown, path: string, unit = "m"): Vec3 {
+/**
+ * @param input - Unknown scalar length in canonical metres.
+ * @param path - Source pointer.
+ * @param source - Optional original wire number lookup.
+ * @param roundTrip - Whether the scalar denotes an exact hard bound.
+ * @returns Finite metres.
+ */
+function metres(input: unknown, path: string, source?: WireNumberSource, roundTrip = false): number {
+  return decimalNumber(exactLength(input, "m", path, source?.(path)), path, roundTrip);
+}
+
+/**
+ * @param input - Unknown coordinates. @param path - Source pointer.
+ * @param source - Optional wire number lookup. @param roundTrip - Whether each component is a hard bound.
+ * @returns XYZ metres.
+ */
+function vector3(input: unknown, path: string, source?: WireNumberSource, roundTrip = false): Vec3 {
   const values = array(input, path);
   if (values.length !== 3) reject("Expected XYZ tuple", path);
   return [
-    normalizeQuantity(finite(values[0], path + "/0"), unit, "length", path + "/0").value,
-    normalizeQuantity(finite(values[1], path + "/1"), unit, "length", path + "/1").value,
-    normalizeQuantity(finite(values[2], path + "/2"), unit, "length", path + "/2").value,
+    metres(values[0], path + "/0", source, roundTrip),
+    metres(values[1], path + "/1", source, roundTrip),
+    metres(values[2], path + "/2", source, roundTrip),
   ];
 }
 
-/** @param input - Unknown coordinates. @param path - Source pointer. @returns XZ metres. */
-function vector2(input: unknown, path: string): Vec2 {
+/** @param input - Unknown coordinates. @param path - Source pointer. @param source - Wire number lookup. @returns XZ metres. */
+function vector2(input: unknown, path: string, source?: WireNumberSource): Vec2 {
   const values = array(input, path);
   if (values.length !== 2) reject("Expected XZ tuple", path);
-  return [finite(values[0], path + "/0"), finite(values[1], path + "/1")];
+  return [metres(values[0], path + "/0", source), metres(values[1], path + "/1", source)];
 }
 
 /** @param min - Lower XYZ bound. @param max - Upper XYZ bound. @param path - Source pointer. */
@@ -55,42 +72,46 @@ export function validateBox(min: Vec3, max: Vec3, path: string): void {
   if (min[0] >= max[0] || min[1] >= max[1] || min[2] >= max[2]) reject("Bounds must have positive extent", path);
 }
 
-/** @param value - Untrusted grid index. @param path - Source pointer. @returns Safe integer. */
-function cellIndex(value: unknown, path: string): number {
+/** @param value - Untrusted grid index. @param path - Source pointer. @param source - Wire number lookup. @returns Safe integer. */
+function cellIndex(value: unknown, path: string, source?: WireNumberSource): number {
   const n = finite(value, path);
-  if (!Number.isSafeInteger(n)) reject("Expected safe integer cell index", path);
+  // Check integrality before accepting the platform's rounded numeric value.
+  if (!Number.isSafeInteger(n) || exactDecimal(source?.(path) ?? String(n), path).exponent < 0)
+    reject("Expected safe integer cell index", path);
   return n;
 }
 
 /**
  * Normalize sparse samples by cell identity, never filling missing cells or
  * allocating the full logical grid. The catalog validates the channel later.
- * @param input - Raw field record. @param path - Source pointer. @returns Sparse canonical field.
+ * @param input - Raw field record. @param path - Source pointer. @param numberSource - Wire number lookup.
+ * @returns Sparse canonical field.
  */
-function field(input: unknown, path: string): SparseField {
+function field(input: unknown, path: string, numberSource?: WireNumberSource): SparseField {
   const raw = wireRecord(input, path, "field");
   const dimension = unitDimension(raw.unit, path + "/unit");
   const unit = canonicalUnit(dimension);
-  const origin = vector2(raw.origin, path + "/origin");
-  const cellSize = finite(raw.cellSize, path + "/cellSize");
+  const origin = vector2(raw.origin, path + "/origin", numberSource);
+  const cellSize = metres(raw.cellSize, path + "/cellSize", numberSource);
   if (cellSize <= 0) reject("Cell size must be positive", path + "/cellSize");
   const b = array(raw.bounds, path + "/bounds");
   if (b.length !== 4) reject("Expected half-open XZ cell bounds", path + "/bounds");
-  const bounds = [cellIndex(b[0], path + "/bounds/0"), cellIndex(b[1], path + "/bounds/1"),
-    cellIndex(b[2], path + "/bounds/2"), cellIndex(b[3], path + "/bounds/3")] as const;
+  const bounds = [cellIndex(b[0], path + "/bounds/0", numberSource), cellIndex(b[1], path + "/bounds/1", numberSource),
+    cellIndex(b[2], path + "/bounds/2", numberSource), cellIndex(b[3], path + "/bounds/3", numberSource)] as const;
   if (bounds[0] >= bounds[2] || bounds[1] >= bounds[3]) reject("Field bounds must have positive extent", path + "/bounds");
   const seen = new Set<string>();
   const samples = array(raw.samples, path + "/samples").map((entry, index) => {
     const source = path + "/samples/" + String(index);
     const tuple = array(entry, source);
     if (tuple.length !== 3) reject("Expected cell XZ and value", source);
-    const x = cellIndex(tuple[0], source + "/0");
-    const z = cellIndex(tuple[1], source + "/1");
+    const x = cellIndex(tuple[0], source + "/0", numberSource);
+    const z = cellIndex(tuple[1], source + "/1", numberSource);
     if (x < bounds[0] || x >= bounds[2] || z < bounds[1] || z >= bounds[3]) reject("Cell outside field bounds", source);
     const key = String(x) + ":" + String(z);
     if (seen.has(key)) reject("Duplicate field cell", source);
     seen.add(key);
-    const value = normalizeQuantity(finite(tuple[2], source + "/2"), raw.unit, dimension, source).value;
+    const valuePath = source + "/2";
+    const value = normalizeQuantity(tuple[2], raw.unit, dimension, source, { valuePath, token: numberSource?.(valuePath) }).value;
     return [x, z, value] as const;
   }).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   return { kind: "field", channel: text(raw.channel, path + "/channel"), unit, origin, cellSize, samples,
@@ -134,26 +155,28 @@ function graph(input: unknown, path: string): BoundedGraph {
  * @param input - Unknown shape.
  * @param path - Original shape pointer.
  * @param budget - Shared pair-work budget.
+ * @param numberSource - Wire number lookup for geometry and field values.
  * @returns Ordered canonical geometry value.
  */
-export function decodeShape(input: unknown, path: string, budget = new GeometryBudget()): RequestShape {
+export function decodeShape(input: unknown, path: string, budget = new GeometryBudget(), numberSource?: WireNumberSource): RequestShape {
   const raw = record(input, path, ["kind"], ["vertices", "position", "min", "max", "channel", "unit", "origin", "cellSize", "samples", "interpolation", "bounds", "directed", "nodes", "edges"]);
   const kind = choice(raw.kind, ["path", "region", "point", "volume", "field", "graph"], path + "/kind");
-  if (kind === "field") return field(input, path);
+  if (kind === "field") return field(input, path, numberSource);
   if (kind === "graph") return graph(input, path);
   if (kind === "point") {
     const value = wireRecord(input, path, "point");
-    return { kind, position: vector3(value.position, path + "/position") };
+    return { kind, position: vector3(value.position, path + "/position", numberSource) };
   }
   if (kind === "volume") {
     const value = wireRecord(input, path, "volume");
-    const min = vector3(value.min, path + "/min");
-    const max = vector3(value.max, path + "/max");
+    const min = vector3(value.min, path + "/min", numberSource, true);
+    const max = vector3(value.max, path + "/max", numberSource, true);
     validateBox(min, max, path);
     return { kind, min, max };
   }
   const value = wireRecord(input, path, kind);
-  const vertices = array(value.vertices, path + "/vertices").map((vertex, index) => vector2(vertex, childPath(path + "/vertices", String(index))));
+  const vertices = array(value.vertices, path + "/vertices").map((vertex, index) =>
+    vector2(vertex, childPath(path + "/vertices", String(index)), numberSource));
   if (vertices.length < (kind === "path" ? 2 : 3)) reject("Insufficient vertices", path + "/vertices");
   // A repeated consecutive vertex creates a zero-length edge. For a polygon,
   // the closing edge is implicit; do not accept a duplicate closing vertex.

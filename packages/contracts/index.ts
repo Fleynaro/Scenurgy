@@ -8,7 +8,7 @@ export type { WorldSeed, SeedKey } from "./seed";
 export { decodeStrictJson } from "./wire";
 export { parseSymbol, parseLocalId, parseDurableId } from "./identity";
 export type { QualifiedSymbol, LocalId, DurableId } from "./identity";
-export { normalizeQuantity } from "./units";
+export { normalizeLengthTicks, normalizeQuantity } from "./units";
 export type { Dimension, Quantity } from "./units";
 export { Catalog } from "./catalog";
 export type { SymbolKind, SymbolDefinition, RuleEffectSchema, DesignSchema, SubjectSchema, CatalogPack, PackPin, CatalogScope, DiscoveryQuery, DiscoveryPage } from "./catalog";

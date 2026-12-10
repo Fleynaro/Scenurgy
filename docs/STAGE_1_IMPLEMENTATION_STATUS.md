@@ -10,6 +10,8 @@ T03 now adds immutable World snapshots, persistent entity/subject/relation index
 
 T04 is in progress. The [current local checkpoint](#local-t04-identity-cuts-rule-budgets-and-seeded-ties) connects admitted identity constraints to branch-local propagation, applies cumulative rule limits and resolves comparable objective ties from the World seed. T05 onward and the Stage 1 release gates remain open.
 
+The branch incorporates the 2026-12-11 main-branch plan revision. Continue from the [pre-T05 regressions](STAGE_1_WORLD_GENERATOR_PLAN.md#before-integrating-the-first-builders), including canonical units, commitment groups, command receipt and cancellation semantics, revision policy and shared first genesis.
+
 ## Original T01 bootstrap history
 
 T01 has started. The initial workspace pins direct dependencies and includes strict TypeScript, ESLint, Prettier, Vite, Vitest, fast-check and Playwright; a real Babylon/Havok smoke path, one worker echo with explicit W3C context, a test clock, an independent negative-control oracle and README presence/local link checks. These are code changes, not verified outcomes.
@@ -237,3 +239,9 @@ The [generation workspace](../packages/generation/README.md) now compiles bounde
 ## Persistent browser compute transport
 
 The browser reference task now runs through the [bounded compute pool](../apps/client/README.md) with one persistent worker. The regression suite covers dispatch priority, job and byte backpressure, structured-clone ownership, queued and running cancellation, late replies from retired realms, watchdog replacement, malformed output and disposal. Each dispatch carries an explicit trace parent and ends with a classified outcome. The Windows foundation command passed strict typecheck and lint, documentation, 120 Vitest cases, eight Playwright cases and both oracle controls. Dev and production both retained the worker after completion and released it with the probe. Both contact-scene captures were opened and reviewed. Specialist dispatch, worker-local logical continuations and World revision fences are separate remaining tasks. No Android device was available for the physical reference check.
+
+## Pre-T05 canonical input units
+
+The [public gateway](../packages/contracts/README.md#strict-wire-and-identity-boundary) retains lexical number evidence, applies decimal conversion before rounding and compares exact request and grant bounds. The JSON and typed fixtures return identical normalized IR and hash for ±0.35 m, ±35 cm and ±350 mm under tight and broad grants. Both signs of actual excess fail. Raw decimals rounded away by native JSON parsing still fail on boundary and field-index checks. The lattice fixture rejects a half millimetre while the same continuous point stays valid. The production form and historical retry portions of P19 remain open.
+
+The Windows foundation command passed strict typecheck, lint, documentation, 123 Vitest cases, eight Playwright cases and both positive and negative oracle replays.

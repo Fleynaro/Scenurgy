@@ -21,7 +21,7 @@ const packs = [
     { id: "atlas:kestrel-one", kind: "subject", label: "Kestrel One", settings: ["atlas:frontier"], subject: { design: "atlas:kestrel-v1" } },
     { id: "atlas:orbital", kind: "design", label: "Orbital", settings: ["atlas:orbit"], design: { type: "atlas:Courier", edition: "v1" } },
   ]),
-  pack("land", [type("land:ForestedValley"), type("land:River"), prop("land:centerline", ["land:River"], "geometry"), prop("land:density", ["land:ForestedValley"], "field"), { id: "land:treeDensity", kind: "fieldChannel", label: "Tree density", fieldChannel: { dimension: "density", min: 0 } }]),
+  pack("land", [type("land:ForestedValley"), type("land:River"), prop("land:centerline", ["land:River"], "geometry"), prop("land:density", ["land:ForestedValley"], "field"), { id: "land:treeDensity", kind: "fieldChannel", label: "Tree density", fieldChannel: { dimension: "density", min: 0, max: 1 } }]),
   pack("urban", [type("urban:Settlement"), type("urban:House"), type("urban:Bridge"), prop("urban:topology", ["urban:House"], "graph"),
     prop("urban:footprint", ["urban:Settlement", "urban:House"], "geometry"),
     prop("urban:floorCount", ["urban:House"], "number"),
@@ -84,10 +84,17 @@ const fixture = {
   ],
 } satisfies GenerationDraft;
 
-/** @returns Gateway with independent fixture metadata, no provider code. */
-async function gateway(allowLocalRules = false, allowOverride = false, instrumentation?: AdmissionInstrumentation): Promise<GenerationGateway> {
+/**
+ * @param allowLocalRules - Permit request-local declarative rules.
+ * @param allowOverride - Enable the replaceable roof finish fixture.
+ * @param instrumentation - Optional diagnostic observer.
+ * @param scope - Host bounds expressed as canonical metres.
+ * @returns Gateway with independent fixture metadata and no provider code.
+ */
+async function gateway(allowLocalRules = false, allowOverride = false, instrumentation?: AdmissionInstrumentation,
+  scope = authority.scope): Promise<GenerationGateway> {
   const catalog = await Catalog.open(packs.map(({ namespace, version, digest }) => ({ namespace, version, digest })), packs);
-  return new GenerationGateway(catalog, { ...authority, allowLocalRules, replaceableEffects: allowOverride ? [{ rule: "urban:roofRule", effect: "finish" }] : [] }, instrumentation);
+  return new GenerationGateway(catalog, { ...authority, scope, allowLocalRules, replaceableEffects: allowOverride ? [{ rule: "urban:roofRule", effect: "finish" }] : [] }, instrumentation);
 }
 
 it("admits all twelve fixture constraints via one JSON and TS boundary", async () => {
@@ -105,6 +112,57 @@ it("admits all twelve fixture constraints via one JSON and TS boundary", async (
   expect(canonicalJson(reversed)).not.toBe(canonicalJson(a));
   const cm = await g.admit({ ...fixture, scope: { ...fixture.scope, unit: "cm", min: fixture.scope.min.map((n) => n * 100), max: fixture.scope.max.map((n) => n * 100) } });
   expect(cm).toEqual(a);
+});
+
+it("admits the same continuous sketch and hash at the exact metric authority limit", async () => {
+  const bounds = { frame: authority.scope.frame, min: [-0.35, -0.35, -0.35] as const, max: [0.35, 0.35, 0.35] as const };
+  const restricted = await gateway(false, false, undefined, bounds);
+  const broad = await gateway();
+  const draft = {
+    ...fixture, scope: { ...bounds, unit: "m" }, entities: [], constraints: [],
+    // Half a millimetre is valid continuous geometry. Changing scope's unit
+    // must never rescale the inherited-frame position or snap it to a grid.
+    shapes: { marker: { kind: "point", position: [0.0005, 0, 0] } },
+  } satisfies GenerationDraft;
+  const baseline = await restricted.admitDraft(draft);
+  expect(baseline).toMatchObject({ kind: "Admitted", ir: { scope: bounds, shapes: draft.shapes } });
+  for (const [unit, edge] of [["m", 0.35], ["cm", 35], ["mm", 350]] as const) {
+    const converted: GenerationDraft = {
+      ...draft, scope: { frame: bounds.frame, unit, min: [-edge, -edge, -edge], max: [edge, edge, edge] },
+    };
+    expect(await restricted.admitDraft(converted)).toEqual(baseline);
+    expect(await restricted.admit(JSON.stringify(converted))).toEqual(baseline);
+    expect(await broad.admit(JSON.stringify(converted))).toEqual(baseline);
+  }
+  // A real millimetre of excess remains a violation in either direction.
+  for (const outside of [{ min: [-351, -350, -350], max: [350, 350, 350] }, { min: [-350, -350, -350], max: [350, 351, 350] }]) {
+    await expect(restricted.admit({
+      ...draft, scope: { frame: bounds.frame, unit: "mm", ...outside },
+    })).rejects.toMatchObject({ code: "InvalidRequirement", path: "/scope" });
+  }
+  const wire = JSON.stringify(draft);
+  // Both tokens collapse to 0.35 in ordinary JSON.parse. An exact source
+  // comparison must first reject the out-of-grant value, then reject an
+  // in-grant value whose canonical spelling would move the hard bound.
+  await expect(restricted.admit(wire.replace('"max":[0.35', '"max":[0.35000000000000001')))
+    .rejects.toMatchObject({ code: "InvalidRequirement", path: "/scope", message: "Scope exceeds authority" });
+  await expect(restricted.admit(wire.replace('"max":[0.35', '"max":[0.349999999999999999')))
+    .rejects.toMatchObject({ code: "InvalidRequirement", path: "/scope/max/0" });
+});
+
+it("uses a quantity's original wire token before applying a decimal scale", async () => {
+  const g = await gateway();
+  const make = (value: number, unit: string): GenerationDraft => ({
+    ...fixture, constraints: [constraint("width", "core:eq", role("hall", ["urban:width"]), { value, unit })],
+  });
+  const wire = JSON.stringify(make(0, "cm")).replace('"value":0', '"value":10000000000000001');
+  // The exact value in metres is 100000000000000.01. Its nearest binary64
+  // differs from the result of rounding the centimetres first.
+  const oneRounding = Number("100000000000000.01");
+  expect(oneRounding).not.toBe(Number("10000000000000001") * 0.01);
+  expect(await g.admit(wire)).toEqual(await g.admitDraft(make(oneRounding, "m")));
+  await expect(g.admit(JSON.stringify(make(0, "m")).replace('"value":0', '"value":1e-400')))
+    .rejects.toMatchObject({ code: "InvalidRequirement", path: "/constraints/0/args/1/value" });
 });
 
 it("rejects unauthorized and malformed data before any generation work", async () => {
@@ -211,6 +269,13 @@ it("canonicalizes sparse field cells and graph topology without materializing om
   await expect(g.admit({ ...request, shapes: { ...request.shapes, density: { ...field, samples: [[1, 0, 0], [1, 0, 1]] } } })).rejects.toMatchObject({ path: "/shapes/density/samples/1" });
   await expect(g.admit({ ...request, shapes: { ...request.shapes, density: { ...field, samples: [[4, 0, 1]] } } })).rejects.toMatchObject({ path: "/shapes/density/samples/0" });
   await expect(g.admit({ ...request, shapes: { ...request.shapes, density: { ...field, samples: [[1, 0, -1]] } } })).rejects.toMatchObject({ path: "/shapes/density/samples/0/2" });
+  const wire = JSON.stringify(request);
+  // These raw tokens round to closed bounds in binary64. A fractional cell
+  // index and a value outside the channel range must both fail on source data.
+  await expect(g.admit(wire.replace("[1,0,0.04]", "[0.99999999999999999,0,0.04]")))
+    .rejects.toMatchObject({ path: "/shapes/density/samples/1/0" });
+  await expect(g.admit(wire.replace("[1,0,0.04]", "[1,0,1.00000000000000001]")))
+    .rejects.toMatchObject({ path: "/shapes/density/samples/1/2" });
   await expect(g.admit({ ...request, shapes: { ...request.shapes, density: { ...field, unit: "kg" } } })).rejects.toMatchObject({ path: "/shapes/density/unit" });
   await expect(g.admit({ ...request, shapes: { ...request.shapes, rooms: { ...graph, edges: [{ id: "ax", from: "a", to: "x" }] } } })).rejects.toMatchObject({ path: "/shapes/rooms/edges/0/to" });
   await expect(g.admit({ ...request, shapes: { ...request.shapes, rooms: { ...graph, nodes: ["a", "a"] } } })).rejects.toMatchObject({ path: "/shapes/rooms/nodes/1" });

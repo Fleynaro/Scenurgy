@@ -31,9 +31,9 @@
 
 | Status | Count |
 | --- | ---: |
-| OPEN | 23 |
+| OPEN | 22 |
 | DESIGN_ACCEPTED | 17 |
-| IN_PROGRESS / IMPLEMENTED | 0 |
+| IN_PROGRESS / IMPLEMENTED | 1 |
 | VERIFIED | 1 |
 | DEFERRED / REOPENED / DUPLICATE | 0 |
 | **Total** | **41** |
@@ -81,7 +81,7 @@ The inventory covers 13 semantic findings, eight narrative findings and 20 proje
 | [P16](#p16) | Surface material semantics, design cohesion and resource isolation | Semantic / Asset SDK / Rendering / World / Persistence | High (proposed) | OPEN |
 | [P17](#p17) | Release checks may accept missing evidence or rewrite visual references | Testing / CI / Stage 1 release | High (proposed) | OPEN |
 | [P18](#p18) | Missing or inconsistent collider/body recipes and physics readiness | Asset SDK / Physics / Streaming / Testing | High (proposed) | OPEN |
-| [P19](#p19) | Equivalent units change admission and command identity | Contracts / Spatial / GUI / Persistence | High (proposed) | OPEN |
+| [P19](#p19) | Equivalent units change admission and command identity | Contracts / Spatial / GUI / Persistence | High (proposed) | IN_PROGRESS |
 | [P20](#p20) | Locked runtime and verification dependencies have reported advisories | Dependencies / Observability / Testing | High (proposed) | OPEN |
 
 ## Semantic-generation findings
@@ -817,11 +817,12 @@ The inventory covers 13 semantic findings, eight narrative findings and 20 proje
 
 - **Subsystems** — Contracts, spatial layout, GUI and persistence
 - **Severity** — High (proposed)
-- **Status** — `OPEN`
-- **Failure mode** — The same physical scope can cross an authority bound or produce conflicting command hashes after binary floating-point scale conversion. See the [module probes](#stage-1-contract-review).
+- **Status** — `IN_PROGRESS`
+- **Failure mode** — The same physical scope can cross an authority bound or produce conflicting command hashes after binary floating-point scale conversion. See the [original module probes](#stage-1-contract-review).
 - **Planned correction** — Use one [versioned unit policy](SPATIAL_LAYOUT_PLAN.md#canonical-input-units) for requests, grants and historical comparisons. Convert decimal SI scales before checking bounds, keep explicit grids separate from continuous fields and hash canonical values.
 - **Verification gate** — G01/G06, GP02 and SL01 require equivalent bounds and identical unchanged sketches through JSON, typed authoring and forms. Include the just-outside negative control, off-grid case and historical retry. Cross-check [F11](#f11).
-- **History** — Registered OPEN on 2026-12-11. The conversion and regression contract is documented. Runtime correction and verification remain pending.
+- **Evidence** — The [public gateway tests](../tests/unit/normalize.test.ts) verify equal IR and hashes for metres, centimetres and millimetres at the exact authority boundary. They also check true excess, raw rounded-away excess and fractional field indices. The production form round trip and historical policy selection remain open.
+- **History** — Registered OPEN on 2026-12-11. Transitioned to IN_PROGRESS after implementing and testing the exact decimal gateway policy.
 
 ### P20
 
@@ -943,6 +944,8 @@ Added the bounded dependency projection and strongly connected component plan un
 The browser foundation probe now uses one persistent compute worker with bounded reservations, cancellation and watchdog recovery. Both Chromium profiles verified actual worker lifetime. F11 still requires World-aware fencing, and P03 still requires the physical-device workload. [Compute transport evidence](STAGE_1_IMPLEMENTATION_STATUS.md#persistent-browser-compute-transport).
 
 Merged the updated main-branch register with the implementation evidence. Both original issue entries survive under P19 and P20. OPEN 23, DESIGN_ACCEPTED 17, VERIFIED 1, total 41. No resolution status changed during the merge.
+
+Moved [P19](#p19) to IN_PROGRESS after verifying exact decimal bounds on the public gateway. OPEN 22, DESIGN_ACCEPTED 17, IN_PROGRESS 1, VERIFIED 1, total 41. Form parity and historical normalization policies remain pending.
 
 ## Related documents
 

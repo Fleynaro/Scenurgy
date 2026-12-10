@@ -8,17 +8,20 @@ import type { Catalog, CatalogScope, DiscoveryPage, SymbolKind } from "./catalog
 import { array, bool, choice, finite, record, reject, text } from "./decode";
 import type { JsonRecord } from "./decode";
 import { childPath, ContractFault } from "./fault";
+import { decimalNumber, exactDecimal } from "./decimal";
 import { parseDurableId, parseLocalId, parseSymbol } from "./identity";
 import type { DurableId, LocalId } from "./identity";
 import { parseWorldSeed } from "./seed";
 import type { WorldSeed } from "./seed";
-import { decodeShape, validateBox, vector3 } from "./shape";
+import { decodeShape } from "./shape";
 import type { RequestShape, Vec3 } from "./shape";
 import { sameDomain } from "./schema";
 import type { OperandDomain, OperandKind, PropertyOwner } from "./schema";
 import { canonicalUnit, normalizeQuantity, unitDimension } from "./units";
 import type { Quantity } from "./units";
-import { decodeStrictJson } from "./wire";
+import { decodeStrictJson, decodeWithNumberSource } from "./wire";
+import type { WireNumberSource } from "./wire";
+import { authorizedScopeBounds } from "./length-scope";
 import { wireRecord } from "./wire-schema";
 
 /** Trusted host admission envelope. No caller-supplied field broadens authority. */
@@ -138,9 +141,15 @@ function uniqueById<T extends { readonly id: string }>(values: readonly T[], pat
 
 /** Metadata-driven expression decoder for the first director fixture. */
 class ExpressionDecoder {
-  /** @param catalog - Pinned metadata. @param scope - Authorized setting. @param roles - Request-local role table. @param shapes - Request-local shapes. */
+  /**
+   * @param catalog - Pinned metadata. @param scope - Authorized setting.
+   * @param roles - Request-local role table. @param shapes - Request-local shapes.
+   * @param numberSource - Lexical evidence for numeric wire operands.
+   * @param bindings - Active lexical variable names and their types.
+   */
   public constructor(private readonly catalog: Catalog, private readonly scope: CatalogScope,
-    private readonly roles: ReadonlyMap<string, Role>, private readonly shapes: Readonly<Record<string, RequestShape>>, private readonly bindings: ReadonlyMap<string, string> = new Map()) {}
+    private readonly roles: ReadonlyMap<string, Role>, private readonly shapes: Readonly<Record<string, RequestShape>>,
+    private readonly numberSource: WireNumberSource, private readonly bindings: ReadonlyMap<string, string> = new Map()) {}
 
   /** @param id - Unknown reference. @param path - Original pointer. @returns Declared role. */
   private role(id: unknown, path: string): Role {
@@ -181,12 +190,15 @@ class ExpressionDecoder {
    */
   private bind(binding: LocalId, type: string, path: string): ExpressionDecoder {
     if (this.bindings.has(binding) || this.roles.has(binding)) reject("Binder shadows an active name", path);
-    return new ExpressionDecoder(this.catalog, this.scope, this.roles, this.shapes, new Map([...this.bindings, [binding, type]]));
+    return new ExpressionDecoder(this.catalog, this.scope, this.roles, this.shapes, this.numberSource, new Map([...this.bindings, [binding, type]]));
   }
 
   /** @param value - Wire operand. @param path - Source pointer. @returns Typed expression. */
   public term(value: unknown, path: string): Term {
-    if (typeof value === "number") return { kind: "literal", domain: domain("number"), value: finite(value, path) };
+    if (typeof value === "number") {
+      const scalar = decimalNumber(exactDecimal(this.numberSource(path) ?? String(finite(value, path)), path), path);
+      return { kind: "literal", domain: domain("number"), value: scalar };
+    }
     if (typeof value === "boolean") return { kind: "literal", domain: domain("boolean"), value };
     if (typeof value === "string") return { kind: "literal", domain: domain("text"), value };
     const raw = record(value, path, [], ["ref", "var", "path", "shape", "membersOf", "via", "type", "op", "args", "profile", "symbol", "metric", "tolerance", "unit", "value"]);
@@ -235,14 +247,18 @@ class ExpressionDecoder {
       const entry = wireRecord(value, path, "metric");
       const metric = this.catalog.resolve(text(entry.metric, path + "/metric"), "metric", this.scope, path + "/metric");
       if (metric.metric === undefined) throw new ContractFault("UnsupportedOperation", path + "/metric", "Metric has no registered tolerance schema");
-      const tolerance = normalizeQuantity(entry.tolerance, entry.unit, metric.metric.dimension, path);
+      const valuePath = path + "/tolerance";
+      const tolerance = normalizeQuantity(entry.tolerance, entry.unit, metric.metric.dimension, path, {
+        valuePath, token: this.numberSource(valuePath),
+      });
       if (tolerance.value < 0) reject("Negative metric tolerance", path + "/tolerance");
       return { kind: "metric", domain: domain("metric"), metric: metric.id, tolerance };
     }
     if (Object.hasOwn(raw, "value")) {
       const entry = wireRecord(value, path, "quantity");
       const dimension = unitDimension(entry.unit, path + "/unit");
-      return { kind: "quantity", domain: { kind: "number", ...(dimension === "dimensionless" ? {} : { dimension }) }, value: normalizeQuantity(entry.value, entry.unit, dimension, path) };
+      return { kind: "quantity", domain: { kind: "number", ...(dimension === "dimensionless" ? {} : { dimension }) },
+        value: normalizeQuantity(entry.value, entry.unit, dimension, path, { token: this.numberSource(path + "/value") }) };
     }
     return reject("Unknown operand form", path);
   }
@@ -274,7 +290,9 @@ class ExpressionDecoder {
       // A concrete numeric schema supplies the canonical SI unit for its bare
       // scalar shorthand. A domain variable never invents a physical dimension.
       if (expected.kind === "number" && expected.dimension !== undefined && typeof arg === "number") {
-        term = { kind: "quantity", domain: expected, value: normalizeQuantity(arg, canonicalUnit(expected.dimension), expected.dimension, source) };
+        term = { kind: "quantity", domain: expected, value: normalizeQuantity(
+          arg, canonicalUnit(expected.dimension), expected.dimension, source, { valuePath: source, token: this.numberSource(source) },
+        ) };
       }
       if (expected.kind === "variable") {
         if (!expected.allowed.includes(term.domain.kind)) reject("Operand domain not allowed", source);
@@ -358,11 +376,14 @@ export class GenerationGateway {
   public async admit(input: unknown): Promise<Admission> {
     const instrumentation = this.instrumentation;
     return observed(instrumentation === undefined ? undefined : () => instrumentation.start("gateway.admit"), async (span) => {
-      const raw = await phase(span, "gateway.decode", () => typeof input === "string" ? decodeStrictJson(input) : decodeStrictJson(canonicalJson(input)));
+      const { data: raw, numberSource } = await phase(span, "gateway.decode", () =>
+        typeof input === "string"
+          ? decodeWithNumberSource(input)
+          : { data: decodeStrictJson(canonicalJson(input)), numberSource: () => undefined });
       if (typeof raw !== "object" || raw === null || !("op" in raw)) reject("Missing operation", "/op");
       if (raw.op === "Catalog.Discover") return phase(span, "gateway.discover", () => this.discover(raw));
       if (raw.op !== "World.Generate") throw new ContractFault("UnsupportedOperation", "/op", "Operation not implemented by admission gateway");
-      const ir = await phase(span, "gateway.normalize", () => freezeData(this.normalize(raw)));
+      const ir = await phase(span, "gateway.normalize", () => freezeData(this.normalize(raw, numberSource)));
       const hash = await phase(span, "gateway.hash", () => canonicalHash(ir));
       return { kind: "Admitted", ir, hash };
     });
@@ -391,8 +412,8 @@ export class GenerationGateway {
     return { kind: "Discovery", page };
   }
 
-  /** @param input - Generation wire request. @returns Canonical typed IR. */
-  private normalize(input: unknown): GenerationIR {
+  /** @param input - Generation wire request. @param numberSource - Preserved numeric tokens. @returns Canonical typed IR. */
+  private normalize(input: unknown, numberSource: WireNumberSource): GenerationIR {
     const value = wireRecord(input, "", "generation");
     if (value.schemaVersion !== 1) reject("Unsupported schema version", "/schemaVersion");
     const world = parseDurableId(value.world, "/world");
@@ -410,11 +431,7 @@ export class GenerationGateway {
     if (frame !== this.authority.scope.frame) reject("Frame outside authority", "/scope/frame");
     const unit = text(scope.unit, "/scope/unit");
     if (unitDimension(unit, "/scope/unit") !== "length") reject("Scope requires a length unit", "/scope/unit");
-    const min = vector3(scope.min, "/scope/min", unit);
-    const max = vector3(scope.max, "/scope/max", unit);
-    validateBox(min, max, "/scope");
-    const bounds = this.authority.scope;
-    if (min.some((n, i) => n < (bounds.min[i] ?? Infinity)) || max.some((n, i) => n > (bounds.max[i] ?? -Infinity))) reject("Scope exceeds authority", "/scope");
+    const { min, max } = authorizedScopeBounds(scope.min, scope.max, unit, this.authority.scope, numberSource);
     const seed = value.seed === undefined ? undefined : parseWorldSeed(value.seed);
     if (seed !== undefined && seed !== this.authority.seed) reject("Seed does not match World", "/seed");
     const commitment = wireRecord(value.commit, "/commit", "commit");
@@ -430,7 +447,7 @@ export class GenerationGateway {
       for (const [key, shape] of Object.entries(value.shapes as JsonRecord)) {
         const path = childPath("/shapes", key);
         const id = parseLocalId(key, path);
-        let decoded = decodeShape(shape, path, geometryBudget);
+        let decoded = decodeShape(shape, path, geometryBudget, numberSource);
         if (decoded.kind === "field") {
           const channel = this.catalog.resolve(decoded.channel, "fieldChannel", this.authority.context, path + "/channel");
           const schema = channel.fieldChannel;
@@ -440,15 +457,16 @@ export class GenerationGateway {
           const original = wireRecord(shape, path, "field");
           for (const [index, sample] of array(original.samples, path + "/samples").entries()) {
             const source = path + "/samples/" + String(index) + "/2";
-            const n = normalizeQuantity(array(sample, source)[2], original.unit, schema.dimension, source).value;
-            if ((schema.min !== undefined && n < schema.min) || (schema.max !== undefined && n > schema.max)) reject("Field sample outside registered domain", source);
+            normalizeQuantity(array(sample, source)[2], original.unit, schema.dimension, source, {
+              valuePath: source, token: numberSource(source), bounds: schema,
+            });
           }
           decoded = { ...decoded, channel: channel.id };
         }
         Object.defineProperty(shapes, id, { value: decoded, enumerable: true });
       }
     }
-    const decoder = new ExpressionDecoder(this.catalog, this.authority.context, new Map(entities.map((role) => [role.id, role])), shapes);
+    const decoder = new ExpressionDecoder(this.catalog, this.authority.context, new Map(entities.map((role) => [role.id, role])), shapes, numberSource);
     const constraints = uniqueById(array(value.constraints, "/constraints").map((entry, index) => {
       const path = "/constraints/" + String(index);
       return decoder.constraint(entry, path);

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { ContractFault, decodeStrictJson, defaultInputLimits, normalizeQuantity, parseDurableId, parseLocalId, parseSymbol } from "@scenurgy/contracts";
+import { ContractFault, decodeStrictJson, defaultInputLimits, normalizeLengthTicks, normalizeQuantity, parseDurableId, parseLocalId, parseSymbol } from "@scenurgy/contracts";
 
 /** @param action - Synchronous boundary call. @param expected - Classified fields to compare. */
 function expectFault(action: () => unknown, expected: object): void {
@@ -64,4 +64,18 @@ it("normalizes explicit compatible quantities without treating zero as missing",
   expect(() => normalizeQuantity(1, 3, "length", "/size")).toThrow(ContractFault);
   expect(() => normalizeQuantity(NaN, "m", "length", "/size")).toThrow(ContractFault);
   expect(() => normalizeQuantity(Number.MAX_VALUE, "km", "length", "/size")).toThrow(ContractFault);
+});
+
+it("keeps exact lattice ticks separate from continuous lengths", () => {
+  // Integer ticks preserve sign and equivalent input units without using the
+  // continuous path's quantum as implicit rounding for geometry coordinates.
+  expect(normalizeLengthTicks(-0.35, "m", "/grid")).toBe(-350);
+  expect(normalizeLengthTicks(35, "cm", "/grid")).toBe(350);
+  expect(normalizeLengthTicks(350, "mm", "/grid")).toBe(350);
+  expect(normalizeLengthTicks(-0, "m", "/grid")).toBe(0);
+  expect(normalizeQuantity(0.5, "mm", "length", "/continuous")).toEqual({ value: 0.0005, unit: "m" });
+  expectFault(() => normalizeLengthTicks(0.5, "mm", "/grid"), { code: "InvalidRequirement", path: "/grid" });
+  expectFault(() => normalizeLengthTicks(1e16, "mm", "/grid"), { code: "InvalidRequirement", path: "/grid" });
+  expectFault(() => normalizeQuantity(Number.MIN_VALUE, "mm", "length", "/size"), { path: "/size/value" });
+  expect(() => normalizeLengthTicks(1, "m", "/grid", 0.1)).toThrow(RangeError);
 });
