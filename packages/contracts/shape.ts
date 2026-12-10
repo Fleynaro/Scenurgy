@@ -1,4 +1,5 @@
 import { array, bool, choice, finite, record, reject, text } from "./decode";
+import { wireRecord } from "./wire-schema";
 import { childPath } from "./fault";
 import { parseLocalId } from "./identity";
 import type { LocalId } from "./identity";
@@ -66,7 +67,7 @@ function cellIndex(value: unknown, path: string): number {
  * @param input - Raw field record. @param path - Source pointer. @returns Sparse canonical field.
  */
 function field(input: unknown, path: string): SparseField {
-  const raw = record(input, path, ["kind", "channel", "unit", "origin", "cellSize", "samples", "interpolation", "bounds"]);
+  const raw = wireRecord(input, path, "field");
   const dimension = unitDimension(raw.unit, path + "/unit");
   const unit = canonicalUnit(dimension);
   const origin = vector2(raw.origin, path + "/origin");
@@ -101,7 +102,7 @@ function field(input: unknown, path: string): SparseField {
  * @param input - Raw graph. @param path - Source pointer. @returns Canonical topology.
  */
 function graph(input: unknown, path: string): BoundedGraph {
-  const raw = record(input, path, ["kind", "directed", "nodes", "edges"]);
+  const raw = wireRecord(input, path, "graph");
   const directed = bool(raw.directed, path + "/directed");
   const nodes = array(raw.nodes, path + "/nodes").map((value, index) => parseLocalId(value, path + "/nodes/" + String(index)));
   const nodeSet = new Set<string>();
@@ -139,17 +140,17 @@ export function decodeShape(input: unknown, path: string): RequestShape {
   if (kind === "field") return field(input, path);
   if (kind === "graph") return graph(input, path);
   if (kind === "point") {
-    const value = record(input, path, ["kind", "position"]);
+    const value = wireRecord(input, path, "point");
     return { kind, position: vector3(value.position, path + "/position") };
   }
   if (kind === "volume") {
-    const value = record(input, path, ["kind", "min", "max"]);
+    const value = wireRecord(input, path, "volume");
     const min = vector3(value.min, path + "/min");
     const max = vector3(value.max, path + "/max");
     validateBox(min, max, path);
     return { kind, min, max };
   }
-  const value = record(input, path, ["kind", "vertices"]);
+  const value = wireRecord(input, path, kind);
   const vertices = array(value.vertices, path + "/vertices").map((vertex, index) => vector2(vertex, childPath(path + "/vertices", String(index))));
   if (vertices.length < (kind === "path" ? 2 : 3)) reject("Insufficient vertices", path + "/vertices");
   // A repeated consecutive vertex creates a zero-length edge. For a polygon,

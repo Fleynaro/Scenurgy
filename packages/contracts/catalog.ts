@@ -1,5 +1,7 @@
 import { canonicalHash, canonicalJson } from "./canonical";
 import { ContractFault, childPath } from "./fault";
+import { exportOperationSchema } from "./wire-schema";
+import type { DirectorSchema } from "./wire-schema";
 import { parseLocalId, parseSymbol } from "./identity";
 import type { FieldChannelSchema, MetricSchema, OperandSchema, OperationSignature, PropertySchema } from "./schema";
 
@@ -281,6 +283,18 @@ export class Catalog {
     if (first === undefined) throw new ContractFault("UnknownVocabulary", path, "Unknown catalog symbol");
     if (candidates.length > 1) throw new ContractFault("InvalidRequirement", path, "Ambiguous alias", candidates.map((symbol) => symbol.id));
     return first;
+  }
+
+  /**
+   * Export the call grammar from the same eligible registered signature used
+   * by the decoder. A caller cannot inspect an inactive operation by ID.
+   * @param name - Canonical operation or scoped alias. @param scope - Active setting.
+   * @returns Self-contained structural JSON Schema.
+   */
+  public operationSchema(name: string, scope: CatalogScope): DirectorSchema {
+    const operation = this.resolve(name, "operation", scope, "/op");
+    if (operation.signature === undefined) throw new ContractFault("UnsupportedOperation", "/op", "Operation has no registered signature");
+    return exportOperationSchema(operation.id, operation.signature);
   }
 
   /**

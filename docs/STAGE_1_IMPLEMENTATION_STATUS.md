@@ -111,3 +111,5 @@ Added sparse field and bounded graph shapes with registered channel dimensions, 
 Added scoped catalog-effect override admission: explicit host allowlist, immutable effect metadata, invariant protection, exact local role selectors and duplicate-target rejection. Replacement remains an independent symbolic record; T04 must perform authorized match/suppression and rollback with original supports. No global rule or committed fact is mutated. CI pending.
 
 [Field/graph CI](https://github.com/Fleynaro/Scenurgy/actions/runs/48613751725) found TS2448 due to a shadowing variable in the shape operand decoder. Renamed it to resolvedShape; the next run exercises the full rule/shape/override slice.
+
+Added shared wire record grammar and self-contained draft 2020-12 JSON Schema export, plus catalog operation-specific structural schemas from the registered signatures. The decoder shares exact field sets; dynamic lexical/authority/unit/geometry checks remain runtime validation. Independent external JSON Schema validator parity has not been run. CI pending.

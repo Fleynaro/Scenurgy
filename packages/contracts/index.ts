@@ -18,3 +18,5 @@ export type { GenerationAuthority, GenerationIR, Admission, Role, Constraint, Te
 export type { RequestShape, Vec2, Vec3, SparseField, BoundedGraph } from "./shape";
 export { author } from "./authoring";
 export type { OperandDraft, RoleDraft, ConstraintDraft, GenerationDraft, LocalRuleDraft, ShapeDraft, RuleOverrideDraft } from "./authoring";
+export { exportDirectorSchema, exportOperationSchema } from "./wire-schema";
+export type { JsonSchema, DirectorSchema } from "./wire-schema";

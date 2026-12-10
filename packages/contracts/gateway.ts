@@ -15,6 +15,7 @@ import type { OperandDomain, OperandKind, PropertyOwner } from "./schema";
 import { canonicalUnit, normalizeQuantity, unitDimension } from "./units";
 import type { Quantity } from "./units";
 import { decodeStrictJson } from "./wire";
+import { wireRecord } from "./wire-schema";
 
 /** Trusted host admission envelope. No caller-supplied field broadens authority. */
 export interface GenerationAuthority {
@@ -184,19 +185,19 @@ class ExpressionDecoder {
     if (typeof value === "string") return { kind: "literal", domain: domain("text"), value };
     const raw = record(value, path, [], ["ref", "var", "path", "shape", "membersOf", "via", "type", "op", "args", "profile", "symbol", "metric", "tolerance", "unit", "value"]);
     if (Object.hasOwn(raw, "ref")) {
-      const entry = record(value, path, ["ref"], ["path"]);
+      const entry = wireRecord(value, path, "roleRef");
       const role = this.role(entry.ref, path + "/ref");
       return { kind: "role", ref: role.id, ...this.path(role.type, entry.path, path) };
     }
     if (Object.hasOwn(raw, "var")) {
-      const entry = record(value, path, ["var"], ["path"]);
+      const entry = wireRecord(value, path, "variableRef");
       const binding = parseLocalId(entry.var, path + "/var");
       const type = this.bindings.get(binding);
       if (type === undefined) reject("Unbound lexical variable", path + "/var");
       return { kind: "variable", binding, ...this.path(type, entry.path, path) };
     }
     if (Object.hasOwn(raw, "shape")) {
-      const entry = record(value, path, ["shape"]);
+      const entry = wireRecord(value, path, "shapeRef");
       const shape = parseLocalId(entry.shape, path + "/shape");
       if (!Object.hasOwn(this.shapes, shape)) reject("Unknown request-local shape", path + "/shape");
       const resolvedShape = this.shapes[shape];
@@ -204,7 +205,7 @@ class ExpressionDecoder {
       return { kind: "shape", domain: domain(resolvedShape.kind === "field" || resolvedShape.kind === "graph" ? resolvedShape.kind : "geometry"), shape };
     }
     if (Object.hasOwn(raw, "membersOf")) {
-      const entry = record(value, path, ["membersOf", "via", "type"]);
+      const entry = wireRecord(value, path, "collection");
       const owner = parseLocalId(entry.membersOf, path + "/membersOf");
       const ownerKind = this.bindings.has(owner) ? "variable" : "role";
       if (ownerKind === "role") this.role(owner, path + "/membersOf");
@@ -214,7 +215,7 @@ class ExpressionDecoder {
       return { kind: "collection", domain: domain("collection"), owner, ownerKind, via: via.id, type: type.id };
     }
     if (Object.hasOwn(raw, "op")) {
-      const entry = record(value, path, ["op", "args"]);
+      const entry = wireRecord(value, path, "call");
       return this.call(entry, path);
     }
     for (const [field, kind, result] of [["profile", "profile", "profile"], ["symbol", "value", "symbol"]] as const) {
@@ -225,7 +226,7 @@ class ExpressionDecoder {
       }
     }
     if (Object.hasOwn(raw, "metric")) {
-      const entry = record(value, path, ["metric", "tolerance", "unit"]);
+      const entry = wireRecord(value, path, "metric");
       const metric = this.catalog.resolve(text(entry.metric, path + "/metric"), "metric", this.scope, path + "/metric");
       if (metric.metric === undefined) throw new ContractFault("UnsupportedOperation", path + "/metric", "Metric has no registered tolerance schema");
       const tolerance = normalizeQuantity(entry.tolerance, entry.unit, metric.metric.dimension, path);
@@ -233,7 +234,7 @@ class ExpressionDecoder {
       return { kind: "metric", domain: domain("metric"), metric: metric.id, tolerance };
     }
     if (Object.hasOwn(raw, "value")) {
-      const entry = record(value, path, ["value", "unit"]);
+      const entry = wireRecord(value, path, "quantity");
       const dimension = unitDimension(entry.unit, path + "/unit");
       return { kind: "quantity", domain: { kind: "number", ...(dimension === "dimensionless" ? {} : { dimension }) }, value: normalizeQuantity(entry.value, entry.unit, dimension, path) };
     }
@@ -252,7 +253,7 @@ class ExpressionDecoder {
       // the new binding, so a variable cannot select its own membership domain.
       const collection = this.term(args[0], path + "/args/0");
       if (collection.kind !== "collection") reject("Expected bounded membership", path + "/args/0");
-      const body = record(args[1], path + "/args/1", ["as", "where"]);
+      const body = wireRecord(args[1], path + "/args/1", "binder");
       const binding = parseLocalId(body.as, path + "/args/1/as");
       const predicate = this.bind(binding, collection.type, path + "/args/1/as").term(body.where, path + "/args/1/where");
       if (predicate.domain.kind !== "boolean") reject("Quantifier body must be a predicate", path + "/args/1/where");
@@ -284,7 +285,7 @@ class ExpressionDecoder {
 
   /** @param entry - Wire constraint. @param path - Source pointer. @returns Typed predicate and strength. */
   public constraint(entry: unknown, path: string): Constraint {
-    const item = record(entry, path, ["id", "op", "args"], ["strength", "tier", "weight"]);
+    const item = wireRecord(entry, path, "constraint");
     const id = parseLocalId(item.id, path + "/id");
     const strength = item.strength === undefined ? "hard" : choice(item.strength, ["hard", "default", "soft"], path + "/strength");
     const expression = this.call(item, path);
@@ -306,10 +307,10 @@ class ExpressionDecoder {
    * @returns Symbolic rule, retaining stable effect identifiers for T04.
    */
   public rule(input: unknown, path: string): LocalRule {
-    const raw = record(input, path, ["id", "match", "derive"], ["guard"]);
+    const raw = wireRecord(input, path, "rule");
     const id = parseSymbol(raw.id, path + "/id");
     if (!id.startsWith("local:")) reject("Request rule must use local namespace", path + "/id");
-    const match = record(raw.match, path + "/match", ["type", "as", "within", "via"]);
+    const match = wireRecord(raw.match, path + "/match", "ruleMatch");
     const within = record(match.within, path + "/match/within", ["ref"]);
     const binding = parseLocalId(match.as, path + "/match/as");
     const owner = this.role(within.ref, path + "/match/within/ref");
@@ -360,7 +361,7 @@ export class GenerationGateway {
 
   /** @param input - Discovery wire request. @returns Scoped metadata page. */
   private async discover(input: unknown): Promise<Admission> {
-    const value = record(input, "", ["schemaVersion", "op", "catalog", "setting", "limit"], ["kind", "search", "cursor"]);
+    const value = wireRecord(input, "", "discovery");
     if (value.schemaVersion !== 1) reject("Unsupported schema version", "/schemaVersion");
     if (value.catalog !== this.authority.catalogId) reject("Catalog pin mismatch", "/catalog");
     if (value.setting !== this.authority.context.setting) reject("Setting outside authority", "/setting");
@@ -376,7 +377,7 @@ export class GenerationGateway {
 
   /** @param input - Generation wire request. @returns Canonical typed IR. */
   private normalize(input: unknown): GenerationIR {
-    const value = record(input, "", ["schemaVersion", "op", "commandId", "world", "timeline", "expectedRevision", "catalog", "context", "scope", "commit", "entities", "constraints"], ["seed", "shapes", "rules", "overrides"]);
+    const value = wireRecord(input, "", "generation");
     if (value.schemaVersion !== 1) reject("Unsupported schema version", "/schemaVersion");
     const world = parseDurableId(value.world, "/world");
     const timeline = parseDurableId(value.timeline, "/timeline");
@@ -385,10 +386,10 @@ export class GenerationGateway {
     if (value.catalog !== this.authority.catalogId) reject("Catalog pin mismatch", "/catalog");
     const revision = finite(value.expectedRevision, "/expectedRevision");
     if (!Number.isSafeInteger(revision) || revision < 0) reject("Invalid revision", "/expectedRevision");
-    const context = record(value.context, "/context", ["setting", "continuity"]);
+    const context = wireRecord(value.context, "/context", "context");
     if (context.setting !== this.authority.context.setting) reject("Setting outside authority", "/context/setting");
     if (context.continuity !== this.authority.context.continuity) reject("Continuity outside authority", "/context/continuity");
-    const scope = record(value.scope, "/scope", ["frame", "unit", "min", "max"]);
+    const scope = wireRecord(value.scope, "/scope", "scope");
     const frame = parseDurableId(scope.frame, "/scope/frame");
     if (frame !== this.authority.scope.frame) reject("Frame outside authority", "/scope/frame");
     const unit = text(scope.unit, "/scope/unit");
@@ -400,7 +401,7 @@ export class GenerationGateway {
     if (min.some((n, i) => n < (bounds.min[i] ?? Infinity)) || max.some((n, i) => n > (bounds.max[i] ?? -Infinity))) reject("Scope exceeds authority", "/scope");
     const seed = value.seed === undefined ? undefined : parseWorldSeed(value.seed);
     if (seed !== undefined && seed !== this.authority.seed) reject("Seed does not match World", "/seed");
-    const commitment = record(value.commit, "/commit", ["extent", "evidence", "allowPartial"]);
+    const commitment = wireRecord(value.commit, "/commit", "commit");
     const extent = choice(commitment.extent, ["declaredRoles"], "/commit/extent");
     const evidence = choice(commitment.evidence, ["staticGeometry"], "/commit/evidence");
     const allowPartial = bool(commitment.allowPartial, "/commit/allowPartial");
@@ -419,7 +420,7 @@ export class GenerationGateway {
           if (schema === undefined || unitDimension(decoded.unit, path + "/unit") !== schema.dimension) reject("Field channel dimension mismatch", path + "/unit");
           // Preserve source sample index for range errors even though the
           // canonical field samples have already been sorted by coordinate.
-          const original = record(shape, path, ["kind", "channel", "unit", "origin", "cellSize", "samples", "interpolation", "bounds"]);
+          const original = wireRecord(shape, path, "field");
           for (const [index, sample] of array(original.samples, path + "/samples").entries()) {
             const source = path + "/samples/" + String(index) + "/2";
             const n = normalizeQuantity(array(sample, source)[2], original.unit, schema.dimension, source).value;
@@ -440,7 +441,7 @@ export class GenerationGateway {
     const targets = new Set<string>();
     const overrides = value.overrides === undefined ? [] : uniqueById(array(value.overrides, "/overrides").map((entry, index) => {
       const path = "/overrides/" + String(index);
-      const raw = record(entry, path, ["id", "rule", "effect", "selector", "replacement"]);
+      const raw = wireRecord(entry, path, "override");
       const rule = this.catalog.resolve(text(raw.rule, path + "/rule"), "rule", this.authority.context, path + "/rule");
       const effect = parseLocalId(raw.effect, path + "/effect");
       const definition = rule.effects?.find((item) => item.id === effect);
@@ -469,7 +470,7 @@ export class GenerationGateway {
 
   /** @param input - Role declaration. @param path - Source pointer. @returns Typed role. */
   private decodeRole(input: unknown, path: string): Role {
-    const raw = record(input, path, ["id", "type"], ["reuse", "worldRef", "design", "subject"]);
+    const raw = wireRecord(input, path, "role");
     const type = this.catalog.resolve(text(raw.type, path + "/type"), "type", this.authority.context, path + "/type").id;
     const reuse = raw.reuse === undefined ? "bind-compatible" : choice(raw.reuse, ["bind-compatible", "existing-only", "new"], path + "/reuse");
     const worldRef = raw.worldRef === undefined ? undefined : parseDurableId(raw.worldRef, path + "/worldRef");
