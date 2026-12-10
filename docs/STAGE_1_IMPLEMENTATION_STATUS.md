@@ -314,4 +314,8 @@ The [role snapshot adapter](../packages/solver/role-snapshot.ts) captures only a
 
 The [shared compute worker](../apps/client/README.md) now runs a bounded `LogicalSession` over detached role facts. It verifies manifest bytes, re-admits original JSON, rechecks the canonical hash and returns a terminal result with the captured World stamp and propagated trace. Both Chromium profiles exercised selection, contradiction, tampered input rejection and worker disposal through the actual browser. This is finite logical execution with linked core predicates. Property and membership transport, per-slice job interleaving, physical planning, F11 coordinator publication and physical mobile evidence remain open.
 
+## T05 public construction and geometry boundary
+
+The [Asset SDK](../packages/asset-sdk/README.md) defines optional plan plus prepare/build, immutable context reads, typed proposals, writer/job fences and versioned construction records. Prepared data declares parts, material slots, optical response, attachment and support, collision, fracture and provider-owned LOD. The [validation fixture](../tests/unit/asset-validation.test.ts) measures actual CPU buffers and rejects invalid transforms, shapes, winding, slot coverage and memory reservations. This is structural verification. Independent registered providers, composed placement evidence, actual Babylon realization and browser provider gates remain open.
+
 The Windows foundation command passed with 132 Vitest cases, eight Playwright cases and both oracle controls.

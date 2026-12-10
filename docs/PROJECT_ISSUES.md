@@ -975,6 +975,8 @@ The [role snapshot evidence](STAGE_1_IMPLEMENTATION_STATUS.md#t04-detached-role-
 
 The [browser logical workload](STAGE_1_IMPLEMENTATION_STATUS.md#t04-real-browser-logical-worker) executes real finite search in the existing persistent worker. The same realm handles valid and contradictory requests and rejects a forged request hash. This supports F07 and G24 transport verification. Full worker coordination, real-device measurements and the provider workload remain open.
 
+The [public SDK contract](STAGE_1_IMPLEMENTATION_STATUS.md#t05-public-construction-and-geometry-boundary) now validates construction identities, material ranges, contact and fracture references, LOD declarations and measured CPU geometry. This supports F12, G20 and G23 structurally. Concrete pack behavior, optical and physical evidence and renderer obligations remain open.
+
 ## Related documents
 
 - [Physics foundation](PHYSICS_PLAN.md) — collider/body contracts, Physics V2/Havok adapter and PHY01–PHY05.

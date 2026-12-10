@@ -11,3 +11,5 @@ Packages expose explicit workspace exports. [Telemetry](telemetry/README.md) own
 [Solver](solver/README.md) starts the independent finite-domain and resumable feasibility kernel; it does not import concrete packs or mutate World.
 
 [Generation coordination](generation/README.md) owns the attempt-local specialist dependency projection and deterministic component plan.
+
+[Asset SDK](asset-sdk/README.md) owns provider request and recipe contracts, construction references and validation of actual geometry buffers. Concrete providers are separate workspaces.

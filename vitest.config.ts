@@ -12,6 +12,7 @@ export default defineConfig({
         "packages/world/*.ts",
         "packages/solver/*.ts",
         "packages/generation/*.ts",
+        "packages/asset-sdk/*.ts",
       ],
       reporter: ["text", "json-summary", "html"],
       thresholds: { lines: 85, functions: 85, branches: 75, statements: 85 },

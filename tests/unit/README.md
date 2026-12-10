@@ -34,4 +34,6 @@ The [unit-policy regression](normalize.test.ts) compares complete admitted IR an
 
 [Logical worker result tests](logic-result.test.ts) refuse mismatched request hashes, traces and World writer stamps, and check terminal status, binding values and finite ranking evidence. Actual structured-clone transfer and solver execution are covered in the browser suite.
 
+[Asset SDK validation](asset-validation.test.ts) measures emitted triangle counts and buffer bytes directly. Negative controls exercise malformed part and support references, optical transmission, fracture mass and cap slots, missing material coverage, invalid winding and backing-store retention. These descriptor fixtures are independent of a renderer or provider class.
+
 [Commitment group cases](normalize.test.ts) verify JSON and typed canonical equality, hash changes under policy changes, rejection of repeated and unknown roots, preservation of unlisted requirements and exact host authorization. [Structural schema checks](wire-schema.test.ts) confirm the optional group shape and supported policies are visible to external consumers.

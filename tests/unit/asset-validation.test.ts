@@ -1,0 +1,265 @@
+import { expect, it, vi } from "vitest";
+import { parseLocalId, parseSymbol } from "@scenurgy/contracts";
+import { validateBuiltAsset, validatePreparedAsset } from "@scenurgy/asset-sdk";
+import type { BuiltAsset, GeometryBatch, PreparedAsset } from "@scenurgy/asset-sdk";
+
+/** @param value - Fixture key. @returns Valid part, port, piece or slot ID. */
+const key = (value: string) => parseLocalId(value, "");
+/** @param name - Qualified fixture metadata. @returns Typed symbol. */
+const symbol = (name: string) => parseSymbol("fixture:" + name, "");
+
+/** @returns Detached prepared and emitted descriptors for each test. */
+function fixture(): {
+  readonly prepared: PreparedAsset;
+  readonly built: BuiltAsset;
+  readonly batch: GeometryBatch;
+} {
+  const root = key("root"),
+    foot = key("foot"),
+    floor = key("floor"),
+    finish = key("finish"),
+    cap = key("cap");
+  const a = key("bodyPiece"),
+    b = key("footPiece");
+  const pose = { position: [0, 0, 0], rotation: [0, 0, 0, 1] } as const;
+  const prepared: PreparedAsset = {
+    provider: symbol("provider"),
+    packageDigest: "a".repeat(64),
+    recipeVersion: 1,
+    digest: "b".repeat(64),
+    construction: {
+      schemaVersion: 1,
+      bounds: { min: [0, 0, 0], max: [1, 0, 1] },
+      accuracy: "exact",
+      parts: [
+        { id: foot, type: symbol("Foot"), parent: root, pose },
+        { id: root, type: symbol("Assembly"), pose },
+      ],
+      slots: [
+        {
+          id: finish,
+          part: foot,
+          substance: symbol("wood"),
+          appearance: symbol("coating"),
+          optical: { kind: "opaque" },
+        },
+        {
+          id: cap,
+          part: foot,
+          substance: symbol("wood"),
+          appearance: symbol("exposed"),
+          optical: { kind: "opaque" },
+        },
+      ],
+      attachments: [],
+      supports: [
+        {
+          id: floor,
+          part: foot,
+          contract: symbol("floorSupport"),
+          version: 1,
+          pose,
+          tolerance: 0.001,
+          required: true,
+          mode: "requiresSupport",
+          loadNewtons: 25,
+        },
+      ],
+      body: { kind: "dynamic", centre: [0, 0, 0], mass: 3 },
+      colliders: [
+        {
+          id: key("proxy"),
+          part: foot,
+          response: "solid",
+          pose,
+          shape: { kind: "box", size: [1, 0.1, 1] },
+        },
+      ],
+      fracture: {
+        kind: "local",
+        recipe: "c".repeat(64),
+        pieces: [
+          { id: a, parts: [root], mass: 2, supports: [] },
+          { id: b, parts: [foot], mass: 1, supports: [floor] },
+        ],
+        bonds: [{ id: key("bracket"), pieces: [a, b], resistance: 1, cap }],
+      },
+      lods: [
+        {
+          level: 0,
+          deviation: 0,
+          maxTriangles: 1,
+          maxBytes: 200,
+          exactParts: [foot],
+          ports: [floor],
+        },
+      ],
+    },
+  };
+  const batch: GeometryBatch = {
+    id: key("surface"),
+    positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 0, 1]),
+    normals: new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0]),
+    indices: new Uint16Array([0, 2, 1]),
+    mapping: { kind: "uv0", uv: new Float32Array([0, 0, 1, 0, 0, 1]) },
+    surfaces: [{ firstIndex: 0, indexCount: 3, slot: finish }],
+  };
+  return {
+    prepared,
+    built: { schemaVersion: 1, recipe: prepared.digest, level: 0, geometry: [batch] },
+    batch,
+  };
+}
+
+it("checks actual buffer counts, semantic coverage and the pinned prepared envelope", () => {
+  const { prepared, built, batch } = fixture();
+  const finish = vi.fn();
+  validatePreparedAsset(prepared, { observe: () => ({ finish }) });
+  expect(validateBuiltAsset(prepared, built, { observe: () => ({ finish }) })).toEqual({
+    vertices: 3,
+    triangles: 1,
+    bytes: 102,
+    bounds: { min: [0, 0, 0], max: [1, 0, 1] },
+  });
+  expect(finish).toHaveBeenCalledWith("ok", "Validated", {
+    "scenurgy.asset.triangles": 1,
+    "scenurgy.asset.bytes": 102,
+    "scenurgy.asset.vertices": 3,
+  });
+  expect(() => validateBuiltAsset(prepared, { ...built, recipe: "0".repeat(64) })).toThrow(
+    "does not match prepared recipe",
+  );
+  expect(() => validateBuiltAsset(prepared, { ...built, level: 1 })).toThrow(
+    "Unknown prepared level",
+  );
+  // Slot coverage is measured from actual index ranges. A valid material
+  // name in the manifest cannot cover a triangle whose range is absent.
+  expect(() =>
+    validateBuiltAsset(prepared, { ...built, geometry: [{ ...batch, surfaces: [] }] }),
+  ).toThrow("Unmapped geometry indices");
+  expect(() =>
+    validateBuiltAsset(prepared, {
+      ...built,
+      geometry: [{ ...batch, surfaces: [{ firstIndex: 0, indexCount: 3, slot: key("unknown") }] }],
+    }),
+  ).toThrow("Invalid surface slot");
+  const escaped = { ...batch, positions: new Float32Array([0, 0, 0, 1.01, 0, 0, 0, 0, 1]) };
+  expect(() => validateBuiltAsset(prepared, { ...built, geometry: [escaped] })).toThrow(
+    "does not match prepared bounds",
+  );
+  expect(() =>
+    validateBuiltAsset(prepared, {
+      ...built,
+      geometry: [{ ...batch, indices: new Uint16Array([0, 0, 1]) }],
+    }),
+  ).toThrow("Degenerate emitted triangle");
+  expect(() =>
+    validateBuiltAsset(prepared, {
+      ...built,
+      geometry: [{ ...batch, indices: new Uint16Array([0, 1, 2]) }],
+    }),
+  ).toThrow("winding disagrees");
+});
+
+it("rejects illegal preparation before accepting any render resources", () => {
+  const { prepared } = fixture();
+  const { construction } = prepared;
+  const first = construction.parts[0],
+    second = construction.parts[1];
+  if (first === undefined || second === undefined) throw new Error("Expected hierarchy fixture");
+  const check = (changes: Partial<PreparedAsset["construction"]>) => {
+    validatePreparedAsset({ ...prepared, construction: { ...construction, ...changes } });
+  };
+  // The child is deliberately stored before its parent in the valid fixture.
+  // A forward reference is valid, but changing the parent to a child is a cycle.
+  expect(() => {
+    check({ parts: [first, { ...second, parent: first.id }] });
+  }).toThrow("Cyclic part hierarchy");
+  expect(() => {
+    check({ parts: [{ ...first, parent: key("missing") }, second] });
+  }).toThrow("Unknown parent part");
+  expect(() => {
+    check({ parts: [{ ...first, pose: { ...first.pose, rotation: [0, 0, 0, 2] } }, second] });
+  }).toThrow("normalized quaternion");
+  expect(() => {
+    check({
+      lods: [{ level: 0, deviation: 0, maxTriangles: 1, maxBytes: 120, exactParts: [], ports: [] }],
+    });
+  }).toThrow("Required interface missing");
+  expect(() => {
+    check({ body: { kind: "dynamic", centre: [0, 0, 0], mass: 4 } });
+  }).toThrow("Piece masses do not conserve body mass");
+  expect(() => {
+    check({ colliders: [] });
+  }).toThrow("Dynamic bodies require an explicit solid shape");
+  const slot = construction.slots[0];
+  if (slot === undefined) throw new Error("Expected material fixture");
+  expect(() => {
+    check({ slots: [{ ...slot, optical: { kind: "transmissive", transmittance: 1.001 } }] });
+  }).toThrow("Optical transmission");
+  const fracture = construction.fracture;
+  if (fracture.kind !== "local") throw new Error("Expected local fracture fixture");
+  expect(() => {
+    check({
+      fracture: {
+        ...fracture,
+        bonds: fracture.bonds.map((bond) => ({ ...bond, cap: key("omitted") })),
+      },
+    });
+  }).toThrow("Missing fracture cap slot");
+  expect(() => {
+    validatePreparedAsset(prepared, { maxRecords: 1 });
+  }).toThrow("Construction records exceed budget");
+});
+
+it("does not use unreferenced vertices to satisfy an exact realized envelope", () => {
+  const { prepared, built, batch } = fixture();
+  const mesh = {
+    ...batch,
+    positions: new Float32Array([0, 0, 0, 0.5, 0, 0, 0, 0, 0.5, 1, 0, 1]),
+    normals: new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]),
+    mapping: { kind: "triplanar", metresPerUnit: 1 } as const,
+  };
+  // The final vertex reaches the claimed corner but no triangle contains
+  // it. The visible surface still misses both upper bounds by half a metre.
+  expect(() => validateBuiltAsset(prepared, { ...built, geometry: [mesh] })).toThrow(
+    "does not match prepared bounds",
+  );
+});
+
+it("charges backing-store bytes and enforces real vertex and triangle limits before sampling", () => {
+  const { prepared, built, batch } = fixture();
+  const backing = new ArrayBuffer(256);
+  const positions = new Float32Array(backing, 0, 9),
+    normals = new Float32Array(backing, 36, 9);
+  positions.set(batch.positions);
+  normals.set(batch.normals);
+  const views = { ...batch, positions, normals };
+  const base = built.geometry[0];
+  if (base === undefined) throw new Error("Expected one indexed batch");
+  const finish = vi.fn();
+  // Both views fit in 72 bytes, but together they keep 256 bytes alive. Count
+  // backing bytes once and reject the otherwise plausible construction.
+  expect(() =>
+    validateBuiltAsset(prepared, { ...built, geometry: [views] }, { observe: () => ({ finish }) }),
+  ).toThrow("byte budget");
+  expect(finish).toHaveBeenCalledWith("error", "BudgetExceeded");
+  expect(() => validateBuiltAsset(prepared, built, { maxTriangles: 0 })).toThrow(
+    "triangle or range budget",
+  );
+  expect(() =>
+    validateBuiltAsset(prepared, {
+      ...built,
+      geometry: [{ ...base, indices: new Uint16Array([0, 2, 3]) }],
+    }),
+  ).toThrow("missing vertex");
+  const nan = new Float32Array(batch.positions);
+  nan[0] = NaN;
+  expect(() =>
+    validateBuiltAsset(prepared, { ...built, geometry: [{ ...batch, positions: nan }] }),
+  ).toThrow("Nonfinite mesh vertex");
+  const lost = { ...batch, normals: new Float32Array(batch.normals.length) };
+  expect(() => validateBuiltAsset(prepared, { ...built, geometry: [lost] })).toThrow(
+    "Mesh normal must",
+  );
+});
