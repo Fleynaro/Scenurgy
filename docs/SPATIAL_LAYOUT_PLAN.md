@@ -56,6 +56,19 @@ Studio drawing is an optional authoring adapter: points, polylines, closed areas
 
 Store sparse shape records and bounded field data/sampler recipes; use an R-tree, BVH or equivalent for intersecting extents and a graph adjacency index for topology. Indexes are derived from World or a provisional session. No full-world grid, per-pixel entity, per-vertex event or mandatory uniform resolution.
 
+### 2.4 Evidence for hard spatial predicates
+
+Record the geometry target, frame, metric, units, inclusion/contact policy, tolerance, input versions and achieved value or sufficient construction in the witness. Choose the check according to what the request actually promises.
+
+| Predicate | Minimum check and counterexample |
+| --- | --- |
+| Footprint inside a simple, possibly concave region | Check the footprint boundary and interior under the declared contact policy. In a U-shaped lot, every corner of a house can lie inside while a wall crosses the notch. In a planar simple region without holes, split footprint edges at boundary intersections, test the open subsegments and classify touching/collinear intervals. Handle exclusions separately. |
+| A path follows a guide | Declare direction, endpoints, distance metric and permitted error. A bounded deviation towards the guide alone allows a tiny path to satisfy a long guide. If full ordered coverage is required, verify a monotone correspondence covering both paths and their endpoints, or return unsupported for that metric. |
+| Walkable connection | Return ordered traversable surfaces, compatible ports, support, slope, width, headroom and a swept clearance witness for a declared agent profile. A graph edge across two stacked floors, a wall or an unopened terrain cap fails the geometric check. Live movement also requires current readiness under N06. |
+| Raster or sampled field satisfies a hard bound | Use the registered interpolation rule and a conservative error bound or exact per-cell/segment check. Refine ambiguous cells within budget. A few sample points alone cannot certify continuous clearance. Missing coverage stays unknown. |
+
+Clipping, smoothing, triangulation, terrain grading and LOD transitions can change previously checked geometry. Verify after the last operation that affects the promised surface, collider or port. A shared quantized lattice can give exact seam samples within its declared domain. Quantizing a director's hard input requires a compatible declared precision. If error bounds cannot decide a predicate, refine or return unresolved. The [Stage 1 provider algorithms](STAGE_1_WORLD_GENERATOR_PLAN.md#5-world-generation-algorithms) give construction and verification procedures.
+
 ## 3. Example requests
 
 ### 3.1 Two cities of different eras separated by a river
@@ -198,7 +211,7 @@ An unloaded but committed chunk can rematerialize existing recipes without creat
 Implement initial helpers during M2/M3 and integrate with the existing milestones. Do not develop every provider before testing the contract.
 
 - V1 core: frame-aware Point, Path, Region, simple Volume; minimal typed field/graph references; canonical shape validation and core spatial predicates; derived index; bounded feature query and shared boundary/ownership records. Reuse existing semantic normalization, specialist feedback and transaction paths.
-- Two reference providers: exterior terrain/forest/river/settlement with coarse roads and parcels; interior envelope/rooms/corridors/doors with furniture placement. Include vertical or cross-frame portal fixture to avoid a terrain-only API. Use minimal deterministic algorithms, not production-grade city/hydrology/cave simulation.
+- Start with two reference compositions, exterior terrain/river/settlement and interior envelope/rooms/doors. Extend these through independent packs for the Stage 1 release with city streets and parcels, multi-floor houses, furnished rooms, graph-driven dungeons, volumetric caves and a shared terrain opening. Include a vertical or cross-frame portal fixture. The [implementation order](STAGE_1_WORLD_GENERATOR_PLAN.md#9-implementation-order) distinguishes the first vertical slice from release coverage.
 - Streaming: generate adjacent chunks, persist shared features and reserves, reload and extend. Reuse existing worker scheduling, readiness and save/restore gates. Add optional Studio editing after canonical data and tests; director JSON must work without a drawing UI.
 
 | Gate | Required oracle |

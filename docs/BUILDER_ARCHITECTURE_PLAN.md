@@ -121,6 +121,44 @@ Use small versioned typed contracts for each independently interoperable domain 
 
 Providers declare which contract versions they produce/consume; registry checks compatibility before expensive work. An explicit versioned adapter may bridge differing conventions only if it preserves semantics and its mapping is validated. Unknown versions, absent required fields, ambiguous unit conversion and unsupported required predicates fail explicitly; no blind fallback by matching type names. Use independently authored provider fixtures and actual geometry/collision/navigation checks to validate both sides. A matching schema is not proof of physical compatibility or executable traversal (N06). Keep F12 stable semantic part bindings and historical recipe versions. Do not let a visual LOD remove a committed gameplay anchor.
 
+### 4.3 Authored designs and permitted variation
+
+An object operation can resolve an immutable GLB, assemble authored modules, run a deterministic builder with locked structural parameters, or combine an authored shell with a generated interior. Its manifest advertises a namespaced design/edition, eligible setting contexts, allowed parameters and variants, versioned resource or recipe hashes, prepared bounds, semantic part mappings and verification evidence. Many designs can share one importer or assembly operation. Author a dedicated builder when the construction algorithm warrants it.
+
+| Stage | Responsibility for an exact design |
+| --- | --- |
+| Register | Validate symbol ownership, edition, dependencies, allowed overrides, stable parts, LOD bindings and approved representation hashes. Reject conflicting definitions of the same qualified design/edition. Publish metadata for discovery. |
+| Prepare | Read verified resource metadata or run the pinned recipe. Resolve units, pivot, full dimensions, sockets, clearance and colliders in the provider frame. Expose the degrees of freedom the author actually allows. |
+| Solve | Propagate locked dimensions into parcel, hangar or room layout. Seed only declared variation. Preserve authored silhouette, structure, markings or topology wherever the contract locks them. |
+| Build and verify | Check the actual resource digest or approved recipe and locked inputs. For a composite, check the required part graph and transforms. Measure the promised bounds/ports on the emitted output. Keep curated reference views for visual inspection across allowed variants and LODs. Exact appearance alone grants no executable mechanic. |
+| Restore | Load the committed design edition, variant, part bindings and pinned resources/recipes. Missing bytes or incompatible topology produces an explicit dependency or migration result. A new pack edition cannot silently reskin a saved object. |
+
+A Star Wars pack can choose a stormtrooper design for many distinct actors and a Venator design for multiple ships. The Falcon's persistent subject can bind once per continuity. The same pack can use a neutral terrain provider below an authored landing platform. A Harry Potter, Middle-earth, Marvel or real-world pack can register different authored designs through the same manifest. In CI, use independently authored small original assets with asymmetric silhouettes and known dimensions so identity and visual fidelity have independent oracles. See [semantic binding](SEMANTIC_LAYER_PLAN.md#521-resolving-a-setting-design-and-named-subject).
+
+For example, the following is the design-selection portion of a hypothetical Star Wars pack manifest. The ordinary manifest supplies the package/dependency lock, resource digests and versioned operation schemas. Each design names a reusable provider operation. The pack author defines which editions and markings satisfy their content.
+
+```json
+{
+  "setting": "sw:galaxy",
+  "imports": ["base:staticModel", "base:riggedModel", "land:terrainSurface"],
+  "types": [
+    {"id":"sw:Stormtrooper","extends":["base:Character"]},
+    {"id":"sw:Venator","extends":["base:Spaceship"]},
+    {"id":"sw:LightFreighter","extends":["base:Spaceship"]}
+  ],
+  "designs": [
+    {"id":"sw:trooper-standard","type":"sw:Stormtrooper","operation":"base:riggedModel","resource":"sw:armorRig","variants":["sw:approvedMarkings"]},
+    {"id":"sw:venator-hull","type":"sw:Venator","operation":"base:staticModel","resource":"sw:venatorHull","variants":["sw:approvedLivery"]},
+    {"id":"sw:falcon-edition-a","type":"sw:LightFreighter","operation":"base:staticModel","resource":"sw:falconA","variants":[]}
+  ],
+  "subjects": [
+    {"id":"sw:millennium-falcon","type":"sw:LightFreighter","design":"sw:falcon-edition-a","uniqueness":"perContinuityInstance"}
+  ]
+}
+```
+
+Package dependencies resolve schemas and resources. Eligibility applies to the qualified output or rule **and its bound design/resource**. Importing a generic model loader permits it to realize the selected design. It cannot make every model that the loader could open eligible. An era-restricted pack rule can derive a squad of `sw:Stormtrooper` roles when appropriate. The solver instantiates them through F03, then asks the selected rig operation for the declared design.
+
 ## 5. Coordinator: demand-driven dependency execution
 
 The coordinator builds a bounded graph of semantic role decisions, spatial assignments, prepared descriptors and jobs for the current request; it need not enumerate the universe. A node is a work item, not necessarily an entity or a worker. Data dependencies and shared variable ownership determine scheduling, not fixed provider classes.
@@ -139,7 +177,7 @@ flowchart TD
     H --> I
 ```
 
-1. Resolve against pinned catalog and authoritative snapshot. Bind existing roles first; allocate provisional IDs only where allowed. Determine required commitment/entry readiness and bounded dependency closure.
+1. Resolve against the pinned scoped catalog and authoritative snapshot. Enumerate eligible existing witnesses first, retain authorized fresh alternatives and search jointly under F03. Determine required commitment/entry readiness and bounded dependency closure.
 2. Establish coarse envelopes, topology, context and long-range obligations when necessary. Derive child requirements and candidate providers through ordinary semantic rules. Discover only needed dependencies.
 3. Prepare descriptors for the currently relevant children. Independent ready tasks may run concurrently; layout and feature providers receive shared immutable assignments and relevant constraints.
 4. Solve coupled groups through F05. A city parcel may change a building's allowed dimensions; a building entrance may constrain a road; a road may constrain terrain modification. For a strongly connected dependency component, iterate through shared variables, bounded backtracking and explicit evidence. Do not implement recursive synchronous worker waits. Cancel stale descendants and dispose abandoned artifacts.
@@ -282,6 +320,7 @@ Implement deterministic headless/provider fixtures first; add integration, Babyl
 | B12 — Deferred future and lifecycle | Future theater/exit witness survives extension and save/load; missing resources block activation without rewriting commitments; moving-frame interior and cross-chunk bridge retain identity/parts. |
 | B13 — Malformed providers | Invalid bounds, NaN, oversized output, fabricated capability, unexpected dependency and hung job; validation rejects, budget/fence prevents World corruption, resources reclaimed. |
 | B14 — Candidate lifecycle | Visual-only forest candidate cannot satisfy an entity query; authorized stable promotion, destruction and reload preserve identity/absence; no resurrection or implicit plot effects. |
+| B15 — Recognizable design | Two installed setting packs export similarly named ships. Generate two distinct class instances and revisit a named unique subject. Check exact scoped design/edition, authorized visual variant, actual bounds, part and LOD agreement, fixed reference views, missing pin, locked-size conflict and a deliberately authorized crossover. A new pack needs no change to core. |
 
 Use stable seeds, canonical state/evidence hashes at the appropriate abstraction, independent checks and actual screenshots/metrics. Exact GPU pixel equivalence across hardware is not required; geometric and semantic invariants are. Record proof limitations and measured budgets, not blanket promises.
 
@@ -292,7 +331,7 @@ Align with the [engine roadmap](IMPLEMENTATION_PLAN.md#18-implementation-roadmap
 | Milestone | Builder subsystem scope |
 | --- | --- |
 | M2 | Registry/manifest, focused object providers, style mappings, prepared descriptors, optional declarative planning requests, typed interface fixtures, shared-variable coordinator and small placement/compatibility tests (B01–B04). |
-| M3 | Exterior/interior layout reference providers, field/graph/portal contracts, terrain modification ownership, bounded dependency projections, chunk/halo ownership, batches/cache and persistence; B05/B06/B08–B12/B14 as applicable. Use a simple multilevel/underground fixture, not a production metropolis. |
+| M3 | Complete the [Stage 1 generator](STAGE_1_WORLD_GENERATOR_PLAN.md) with exterior, city, building, interior, dungeon and cave packs, authored designs, field/graph/portal contracts, terrain composition, bounded dependencies, chunk ownership and persistence. Exercise B05/B06/B08–B12/B14/B15 at the advertised generation level. |
 | M4 | Actual character/seat/door/transition mechanics, collision/navigation readiness, initial actor placement, stable parts and runtime resources; B07 and executable transition portions of B04–B06/B12. |
 | M5 | Scripted director vertical slice with scene entry, adaptive requests, lazy refinement, negotiation, recovery and integrated regression gates. |
 | M6–M7 | Studio authoring/preview, broader style/structure families, production cities/caves/vehicles/space, measured optimization and expanded independent packs. |

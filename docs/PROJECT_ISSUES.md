@@ -32,13 +32,13 @@
 | Status | Count |
 | --- | ---: |
 | OPEN | 15 |
-| DESIGN_ACCEPTED | 16 |
+| DESIGN_ACCEPTED | 17 |
 | IN_PROGRESS / IMPLEMENTED | 0 |
 | VERIFIED | 1 |
 | DEFERRED / REOPENED / DUPLICATE | 0 |
-| **Total** | **32** |
+| **Total** | **33** |
 
-The current inventory additionally includes P07–P08, proposed entity/ECS risks, P09–P10, adopted builder interoperability and cache-safety design repairs, and P11, the proposed runtime obligation invalidation contract exposed by E2E-001. The initial inventory includes all 13 semantic findings, all eight narrative findings present in the current repository, one confirmed documentation discrepancy and five additional architecture risks not already covered by a finding. It is not a claim that all possible implementation bugs have been found. No runtime fix or test execution is evidenced by this initial import.
+The inventory covers 13 semantic findings, eight narrative findings and 12 project-wide issues. P11 tracks live obligation invalidation from E2E-001. P12 tracks setting-scoped authored designs and named subject identity. P01 has documentation-only verification. Runtime gates still require executable evidence.
 
 | ID | Problem | Subsystems | Severity | Status |
 | --- | --- | --- | --- | --- |
@@ -74,6 +74,7 @@ The current inventory additionally includes P07–P08, proposed entity/ECS risks
 | [P09](#p09) | Cross-pack spatial interface interoperability | Asset SDK / Spatial / Generation | High (proposed) | DESIGN_ACCEPTED |
 | [P10](#p10) | Stale generation cache and incomplete dependency fingerprints | Generation / Asset SDK / Streaming | High (proposed) | DESIGN_ACCEPTED |
 | [P11](#p11) | Runtime invalidation of deferred feasibility witnesses | World / Actions / Generation / Director / Persistence | High (proposed) | OPEN |
+| [P12](#p12) | Wrong design, universe or individual can satisfy a named request | Semantic / Catalog / Asset SDK / World | High | DESIGN_ACCEPTED |
 
 ## Semantic-generation findings
 
@@ -685,11 +686,32 @@ The current inventory additionally includes P07–P08, proposed entity/ECS risks
 
 **Proposed fix:** Refine F06 with explicit evidence lifetime/authority, dependency-based invalidation, atomic effect plus invalidation or durable dirty marker under F11, conservative unknown when impact cannot be determined, actual execution-time revalidation and correlated director feedback/reconciliation. Preserve historical facts and independent reservations; protect hard guarantees from unauthorized breach. No new semantic subsystem. Owner approval and detailed implementation contract pending.
 
+**Stage 1 operating contract.** Serve static evidence at its verified revision and scope. On a current query, recheck changed assumptions or return unknown. Check transient inputs at use even if the World revision matches. Durable protected reservations are checked against the proposed joint post-state and survive restore. This gives the static generator a safe answer after the gate closes. The choice of a maintained live obligation protocol and correlated runtime notifications remains open. [Semantic evidence contract](SEMANTIC_LAYER_PLAN.md#111-commitment-scope-and-deferred-obligations-f06) · [Stage 1 G12](STAGE_1_WORLD_GENERATOR_PLAN.md#vitest-cases)
+
 **Verification gate:** E2E-001-H/O — close a crossing before/during/after traversal, race generation, crash at durable boundaries, restore and query; no stale positive live witness, unsafe crossing, lost invalidation or silent release of independent obligations.
 
 **References:** [E2E-001 finding](tests/E2E_001_RIVER_CITY_COURIER.md#p11-runtime-invalidation-of-deferred-witnesses), [F06](#f06), [F10](#f10), [F11](#f11), [N02](#n02), [N05](#n05), [N06](#n06), [P08](#p08).
 
 **History:** Added as OPEN on 2026-12-10 after cross-subsystem thought experiment; no adopted repair or runtime verification claimed.
+
+### P12
+
+**Wrong design, universe or individual can satisfy a named request**
+
+- **Subsystems:** Semantic selection, catalog, asset SDK, World identity and persistence
+- **Severity:** High
+- **Status:** `DESIGN_ACCEPTED`
+- **Implementation / verification evidence:** Design documented. B15 and the Stage 1 executable gates are pending.
+
+**Problem.** A generic freighter can score highly for “Millennium Falcon” despite using the wrong hull. Importing another setting can enable its rules in a Star Wars scene. Repeated requests in different chunks can create copies of the same named individual, while treating an entire Venator class as a singleton prevents a fleet.
+
+**Accepted direction.** Scope eligible rules and provider exports by selected setting/continuity and edition. Select exact authored designs through hard family/realization constraints. Validate the pinned model or constrained recipe and stable parts. Distinguish repeatable design from a persistent named subject. Resolve permitted neutral content and explicit crossovers through the same solver. Commit unique subject bindings, actual variants and pins via World. Manifest field spelling and storage layout remain subject to the first independent pack fixtures.
+
+**Verification gate.** B15 with two colliding setting packs, generic and named queries, repeated class instances, sole persistent subject, two competing genesis commands, locked geometry, missing resource, explicit crossover, LOD, cold revisit and pinned restore. Verify rule-derived background roles as well as explicitly named roles. The rendered silhouette, measured dimensions and stable port transforms must agree with the curated fixture.
+
+**References.** [ADR 0002](adr/0002-setting-content-and-first-generator.md) · [Semantic selection](SEMANTIC_LAYER_PLAN.md#521-resolving-a-setting-design-and-named-subject) · [Builder realization](BUILDER_ARCHITECTURE_PLAN.md#43-authored-designs-and-permitted-variation) · [Stage 1 G05/G11/G15](STAGE_1_WORLD_GENERATOR_PLAN.md#vitest-cases) · [F01](#f01) · [F03](#f03) · [F12](#f12) · [P10](#p10)
+
+**History.** Added on 2026-12-10 following the owner's requirement for recognizable authored objects and independent setting packs. Design acceptance records the product requirement and its integration with the approved architecture.
 
 ## Cross-cutting risk coverage
 
@@ -698,7 +720,24 @@ The main plan's risk table is covered without duplicating issues: solver complex
 The [basic spatial layout plan](SPATIAL_LAYOUT_PLAN.md#8-critical-issues-and-deliberately-deferred-complexity) refines existing F05/F06/F07/F11/F13 and N02/N06/N07 contracts with explicit shape semantics, bounded dependency scopes, shared boundary/ownership records, open/closed frontiers and schedule-independent chunk preparation. Its [SL01–SL10 gates](SPATIAL_LAYOUT_PLAN.md#7-implementation-scope-and-regression-gates) supplement the existing verification gates. No new independent issue or status transition is asserted: broader F07/F13 scalability/expressibility remain OPEN; accepted critical designs remain DESIGN_ACCEPTED until implementation and verification.
 
 
-The [builder architecture plan](BUILDER_ARCHITECTURE_PLAN.md#12-risk-resolution-and-verification) refines existing generation, semantic realization, context, resource and streaming mitigations and adds P09/P10 as distinct cross-pack interface and cache-safety risks. B01–B14 supplement existing gates. Broader open F/P issues retain their status; no runtime verification is claimed.
+The [builder architecture plan](BUILDER_ARCHITECTURE_PLAN.md#12-risk-resolution-and-verification) defines the P09/P10 interoperability and cache-safety gates. B15 extends B01–B14 with the P12 authored-content fixture.
+
+### December 2026 plan review
+
+| Counterexample or conflict | Correction in the governing plan | Executable gate |
+| --- | --- | --- |
+| The semantic companion calls the generation coordinator the only commit path. Runtime commands also mutate World. | GenerationCoordinator validates proposals. The single World writer serializes every authoritative command. A duplicate uses the canonical intent hash independently of its internal attempt revision. [F11 contract](SEMANTIC_LAYER_PLAN.md#113-serial-commit-fencing-and-retry-f11) | Semantic case 14, G11, two browser tabs and crash-after-commit |
+| A refuted branch and a timed-out sibling can be reduced to a false global proof. | Record uncovered domains and unknown branches through parent choices and independent checks. Refute only with an exhaustive proof or root contradiction. [F05/F13 result semantics](SEMANTIC_LAYER_PLAN.md#74-result-semantics) | Semantic cases 5/16, G04 |
+| The generic Tavern example hard-creates staff, conflicting with abandoned venues and the catalog's guarded staffing rule. | Scope structure to the selected service family and population to an eligible staffing policy or explicit role. [F03/F04 rule example](SEMANTIC_LAYER_PLAN.md#51-rule-semantics) | G02/G03, empty venue versus explicitly staffed venue |
+| Corners in a concave lot, three samples along a path, or graph adjacency through a sealed door can appear feasible. | Specify geometry target, coverage, contact and final swept profile. Check the changed artifact after smoothing, meshing and terrain composition. [Spatial evidence](SPATIAL_LAYOUT_PLAN.md#24-evidence-for-hard-spatial-predicates) | SL01/SL03/SL04, B03/B06, G06–G09 |
+| A cached route survives a gate closure or a restore. | Expose witnessed revision/tick assumptions, retain protected reservations, require fresh evidence for current use. [P11](#p11) | E2E-001-H/O, G12, N06 actual crossing later |
+| Two individually feasible promises can require the same exclusive parcel. A moving obstruction can also change between verification and commit at the same durable revision. | Jointly verify coexisting witnesses or certify their independence. Bind transient observations to their own time and authority at effect. [F06](SEMANTIC_LAYER_PLAN.md#111-commitment-scope-and-deferred-obligations-f06) · [F10/F11](SEMANTIC_LAYER_PLAN.md#311-variable-ownership-and-lifetime-f10) | G11/G12, closed parcel and moving-obstruction variants |
+| Names and style weights can choose another setting or spawn a second individual. | Add the scoped catalog/design/subject contract to the semantic, builder, catalog and ECS plans. [P12](#p12) | B15, G05/G11/G15 |
+| M3's small settlement and M5's first director gateway leave no deliverable milestone for a complete generator. | Establish a direct JSON entry point and dependency-ordered Stage 1 release spanning M0–M3. Preserve the accepted narrative ADR and distinguish static and action-level portions of its fixtures. [Roadmap](IMPLEMENTATION_PLAN.md#18-implementation-roadmap) · [Stage 1 release gate](STAGE_1_WORLD_GENERATOR_PLAN.md#9-implementation-order) | Five positive world fixtures, G01–G16 and browser acceptance |
+
+These refinements use existing F/N/P records where the failure already has an owner. The original semantic, narrative and river-city counterexamples remain regression specifications.
+
+**Documentation checks on 2026-12-10.** Parsed all Markdown link targets/anchors and fenced JSON in the 13 documents. Reconciled the index, entry statuses and inventory for all 33 issues. Checked the directed dependencies of T01–T11 and the G01–G16 test groups. Checked the director fixture's role/shape references, twelve distinct house footprints, bridge approach, stair rise range and dungeon cycle/cut-room arithmetic. Compared the three original stress specifications and the adopted F/N decision rows with the previous repository baseline. These checks validate the written fixtures. Engine tests, screenshots and device measurements await implementation.
 
 ## Change log
 
@@ -708,16 +747,16 @@ The [builder architecture plan](BUILDER_ARCHITECTURE_PLAN.md#12-risk-resolution-
 | 2026-12-10 | P01 corrected and verified for documentation scope; AGENTS.md aligned with current architecture and mandatory issue tracking. OPEN 20, DESIGN_ACCEPTED 6, VERIFIED 1. | [Updated AGENTS.md](../AGENTS.md), [P01](#p01) |
 | 2026-12-10 | N01–N08 adopted as architectural contracts; OPEN → DESIGN_ACCEPTED. Existing F/P statuses unchanged. OPEN 12, DESIGN_ACCEPTED 14, VERIFIED 1. No runtime implementation or test evidence. | [Engine plan](IMPLEMENTATION_PLAN.md), [semantic plan](SEMANTIC_LAYER_PLAN.md), [adoption ADR](adr/0001-narrative-execution-and-continuity.md), [narrative regression gates](NARRATIVE_DIRECTOR_STRESS_TESTS.md) |
 | 2026-12-10 | Basic declarative spatial layout and parallel-chunk contract documented; existing issue statuses/counts unchanged. No runtime verification. | [Spatial plan](SPATIAL_LAYOUT_PLAN.md), [engine §8](IMPLEMENTATION_PLAN.md#8-spatial-planning-semantic-fields-and-streaming) |
-
 | 2026-12-10 | Added entity/ECS risks P07–P08 as OPEN. OPEN 14, DESIGN_ACCEPTED 14, VERIFIED 1. No runtime implementation or executed tests. | [Entity/ECS plan](WORLD_ENTITY_ECS_PLAN.md), [P07](#p07), [P08](#p08) |
-
 | 2026-12-10 | Builder architecture integrated; P09–P10 added as DESIGN_ACCEPTED. OPEN 14, DESIGN_ACCEPTED 16, VERIFIED 1. No runtime implementation or tests. | [Builder architecture](BUILDER_ARCHITECTURE_PLAN.md), [P09](#p09), [P10](#p10) |
-
 | 2026-12-10 | E2E-001 cross-subsystem thought experiment added; P11 registered as OPEN. OPEN 15, DESIGN_ACCEPTED 16, VERIFIED 1. No other status transitions; no executable tests run. | [E2E-001](tests/E2E_001_RIVER_CITY_COURIER.md), [P11](#p11) |
+| 2026-12-10 | Reviewed the governing plan, subsystem plans, both stress suites, ADR 0001 and E2E-001. Added P12 as DESIGN_ACCEPTED. OPEN 15, DESIGN_ACCEPTED 17, VERIFIED 1. Existing issue statuses preserved. | [Review findings](#december-2026-plan-review) · [ADR 0002](adr/0002-setting-content-and-first-generator.md) · [Stage 1 handoff](STAGE_1_WORLD_GENERATOR_PLAN.md) |
 
 ## Related documents
 
 - [Engine implementation plan](IMPLEMENTATION_PLAN.md) — normative architecture, milestones and cross-system contracts.
+- [Stage 1 world generator](STAGE_1_WORLD_GENERATOR_PLAN.md) — implementation tasks, provider algorithms, public director fixture and release gates.
+- [Semantic catalog](SEMANTIC_CATALOG_PLAN.md) — seed vocabulary, provider mappings, scoped exports and verification gates.
 - [Semantic layer plan](SEMANTIC_LAYER_PLAN.md) — detailed semantic and generation design.
 - [Builder architecture plan](BUILDER_ARCHITECTURE_PLAN.md) — provider composition, cross-pack contracts, scheduling, context, batching and cache safety.
 - [World entity/ECS plan](WORLD_ENTITY_ECS_PLAN.md) — entity identity, component composition and mechanic architecture.

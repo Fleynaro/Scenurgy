@@ -1416,6 +1416,12 @@ Implement the smallest falsifiable vertical slice before scaling content. The si
 
 ### Test-harness shape
 
+**Additional Stage 1 variants of cases 03, 07, 11, 14 and 15.** Use the same finite fixtures with the following changes. The historical verdicts above describe their original baseline.
+
+- Refute provider A with a dimensional bound and exhaust provider B's search without proof. The parent reports unresolved. Supply a third eligible, checked design and require success. Exhaustively refute all alternatives in the genuinely finite variant and require a scoped proof.
+- Promise two distinct buildings in the only available exclusive parcel. Each has a feasible placement in isolation. The joint guarantee must fail or obtain a second permitted parcel before publication. After a restart the first reservation still protects its owner.
+- Install two setting packs exporting the same display label. Request two class instances and one persistent named subject in a strict setting. Start two same-revision requests for the subject from different chunks, reverse worker order, reload it cold and remove the original resource. Require distinct class IDs, at most one subject binding and explicit dependency failure. A subsequent demand for that subject at a contradictory committed pose cannot create a copy. A permitted crossover applies only to its declared scope. [B15](BUILDER_ARCHITECTURE_PLAN.md#121-builder-regression-gates) · [Stage 1 fixtures](STAGE_1_WORLD_GENERATOR_PLAN.md#positive-release-fixtures)
+
 Each future executable fixture should contain:
 
 ```text

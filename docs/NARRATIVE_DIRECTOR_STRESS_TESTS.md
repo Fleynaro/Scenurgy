@@ -557,6 +557,8 @@ Avoid building a separate subsystem for each scenario. Most of these decisions e
 
 ## 8. Conclusion
 
+Stage 1 exercises the generator-facing parts of these scenarios through the scripted JSON gateway. For NS11, drive the actual worker queue and collision-ready frontier with a virtual schedule. For NS02, start in a local frame with no planet dependency. For NS14, require distinct unsupported, incomplete-search and proved-conflict replies. Later activation tests must still observe actual setup/action barriers, control epochs and director recovery. A stored route witness carries a checked revision. A moving obstruction can also change current readiness without advancing the durable revision. Test both cases before admitting a crossing. [Stage 1 coverage](STAGE_1_WORLD_GENERATOR_PLAN.md#browser-and-performance-gates) · [P11](PROJECT_ISSUES.md#p11)
+
 The rule-and-constraint architecture survives the structural part of this review. All supported openings can use the same native typed role/constraint/rule machinery with a bounded dependency closure and cooperating providers. There is no demonstrated need for RDF, a new Template abstraction, universal parameter vectors, a pre-generated universe or hardcoded story generators.
 
 The most serious risks arise because an admissible static World is not yet a playable ongoing story. Scene activation, forward progress, causally valid history, action authority and crash-safe director continuity require explicit contracts. Preserve World as the source of actual truth and the director as the source of narrative intentions; never let generation masquerade as an action or authorial preference masquerade as a historical fact.

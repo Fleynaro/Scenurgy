@@ -62,6 +62,12 @@ A specialist may accept a wider compatible domain in a giant or miniature seat p
 
 Add a registered key only when a director, rule, solver, mechanic or test needs to distinguish independently variable semantics. Reuse existing properties with the same meaning/units/lifetime; don't create TavernChairHeight and CastleChairHeight. Use a relation for another identity, type for classification, capability for executable behavior, part for contact, derived metric for computable facts, and an action argument for a temporary intention. An independent useful control may be represented in a shared group rather than a new flat field on every object. Builder-private tuning (mesh segments, triangulation, UV packing, noise octaves, tessellation) remains private unless a stable artistic or performance contract requires exposure. No universal requirement to materialize every property.
 
+### 2.5 Discovering setting-specific vocabulary
+
+A setting pack exports namespaced types, guarded rules, design families, exact design editions, optional named subjects and eligible provider operations. Setting/continuity qualifies design context. A design key is a catalog reference, a subject binding is a World reference, and a label or localized alias is discovery text. These use the existing typed values, role bindings and versioned manifest. They add no mandatory fields to the 449-entry baseline.
+
+For example, discovery under a Star Wars pack can return a stormtrooper type with compatible armor designs, a Venator class with several allowed hull markings, and the Millennium Falcon subject with its exact design. A request for a generic patrol in that setting can derive stormtrooper roles through an eligible pack rule. A hard request for two Venators uses two distinct entity bindings. Another setting may export an identically labelled “guard” without entering this search. Discovery returns applicability, era/edition, permitted variability and evidence levels for each candidate. Ambiguous aliases return qualified alternatives. See [selection and subject identity](SEMANTIC_LAYER_PLAN.md#521-resolving-a-setting-design-and-named-subject) and [B15](BUILDER_ARCHITECTURE_PLAN.md#121-builder-regression-gates).
+
 ## 3. Cross-domain semantic properties
 
 ### 3.1 Identity, classification and authorial context
@@ -727,7 +733,7 @@ The names below are **proposed stable rule/effect IDs**, not a second rule langu
 
 | Rule / effect | Guard and derived requirement | Strength | Why / evidence |
 | --- | --- | --- | --- |
-| base:building.envelope | Building → foundation/support, shell, specified floors and valid openings | H | Family-specific shell provider; ruins/airborne families differ |
+| base:building.envelope | Selected grounded shell family → foundation/support, shell, specified floors and valid openings | H | Ruins and airborne structures use the support obligations of their selected family |
 | base:building.layout | Usable interior requested → jointly solve envelope, walls, rooms, access, structural clearances | H | Facade does not prove interior |
 | base:building.floorHeight | Floor count and floor-height profile → compatible total height including structure/roof | H | No simplistic equality across every family |
 | base:building.entrance | Accessible building → named entrance role(s), compatible transition and clear approach | H | Action-ready access |
@@ -917,7 +923,7 @@ Example future extension: a living house that walks. Register LivingHouse subtyp
 
 ## 12. Implementation priorities and acceptance gates
 
-M1: build property/relation/capability registration, typed validation/discovery, ownership and source provenance, immutable defaults/overlays, bounded rules, reference/role semantics. Register only exercised common keys at first. M2: first supported chair/table/counter, door/window, simple shell/interior, character fixture and material/style mappings; actual part evidence. M3: region/terrain/river/forest/trail/settlement plus shared boundaries, exterior/interior connectivity, terrain opening and vertical graph fixture. M4: action mechanics, actor contact, vehicle/cross-frame and runtime condition contracts. M5: scene/camera/knowledge/director negotiation. M6+: broaden validated provider families (space, complex characters/vehicles, machinery, advanced style), not an artificial prerequisite for first scene.
+M1 supplies typed registration/discovery, provenance, bounded rules and reference roles. M2 supplies the first object providers, setting-scoped design selection, material mappings and part evidence. M3 completes the [Stage 1 coverage and fixtures](STAGE_1_WORLD_GENERATOR_PLAN.md#2-components-and-dependencies), including relief, water, cities, buildings, interiors, dungeons, caves and streamed boundaries. Register the catalog entries exercised by each fixture. M4 adds executable actions and runtime conditions, M5 cinematic direction, and M6 onward expands validated content families.
 
 | Gate | Fixture / assertion |
 | --- | --- |
@@ -935,7 +941,7 @@ M1: build property/relation/capability registration, typed validation/discovery,
 | V12 action/activation | Moving train and rain-window sequence: only actual action events change state, entry barrier waits, cancellation does not leave stale support. |
 | V13 migration | Old part keys and pinned material/recipe schema survive unload and restore; incompatible pack upgrade requires verified migration or historical dependency. |
 | V14 failure | Unsupported operation, package missing, budget exceeded and proven contradiction have different diagnostics; no implicit relaxation. |
-| V15 coverage | Run all relevant semantic/narrative stress tests, B01–B14, spatial gates and E2E-001; trace every hard requirement to a validator or explicit unsupported status. |
+| V15 coverage | Run the relevant semantic/narrative stress cases, B01–B15, spatial gates and E2E-001. Trace each hard requirement to its validator or explicit unsupported status. |
 | V16 scalability | Catalog discovery is scoped; quantify bounded collections, deterministic sampling, dependency cache invalidation; measure time/memory, no whole-world enumeration. |
 | V17 visual | Fixed-seed screenshots, contact poses, silhouettes, materials, style features and actual physical checks; subjective style reviewed separately. |
 | V18 extensibility | Independently authored portal/vehicle or living-house pack registers a new type and mechanic, reuses existing contracts; no new genre-specific core switch. |

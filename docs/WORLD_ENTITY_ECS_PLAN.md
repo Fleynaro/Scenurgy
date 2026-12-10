@@ -92,6 +92,8 @@ interface PartRef {
 
 The World/timeline scope is explicit at API and persistence boundaries. Never silently bind a reference to a different timeline or reuse a durable ID for another object. Runtime slot IDs and generation counters may reject stale handles; they are not durable identity. Keep resolved committed membership separate from provisional type domains, role variables and branch-local identities. Preserve F03 existential binding and distinctness; rule firing does not itself allocate a committed entity.
 
+A catalog design can realize many entities. Where a pack declares a named individual, World also owns the unique binding of (continuity instance, qualified subject key) to a durable entity on that timeline. Commit this with genesis and keep a tombstone on destruction. Copy the binding as of the fork checkpoint on a new continuation and fence the parent timeline. A display name, chosen provider, asset hash, current frame or mesh count cannot establish uniqueness. Query and reuse across cold chunks through the same authoritative projection. See [setting and subject resolution](SEMANTIC_LAYER_PLAN.md#521-resolving-a-setting-design-and-named-subject).
+
 | Concept | Representation |
 | --- | --- |
 | Planet, building, tree, vehicle, character, item | Entity when independently meaningful |

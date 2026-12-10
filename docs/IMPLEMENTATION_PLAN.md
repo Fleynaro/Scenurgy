@@ -1,11 +1,14 @@
 # Scenurgy — Engine Architecture & Implementation Plan
 
-> **Version:** 0.5 — basic declarative spatial layout  
+> **Version:** 0.6 — Stage 1 world generation and setting-specific content
+>
 > **Status:** Design with approved F03–F06, F10–F11 and N01–N08 corrections; not a specification of an existing implementation  
 > **Technology:** TypeScript, Babylon.js, browser-first thick client  
 > **Scope:** Single-player, director-driven interactive cinematics first; general gameplay later.
 
 **Project-wide issue tracking:** [PROJECT_ISSUES.md](PROJECT_ISSUES.md) is the central register for all known problems, statuses, accepted/proposed fixes and verification evidence. Maintain it whenever a new problem is found or a resolution changes; detailed architecture and test specifications remain in their respective documents.
+
+**First implementation deliverable.** The [Stage 1 World Generator Plan](STAGE_1_WORLD_GENERATOR_PLAN.md) takes a scripted director request from schema discovery through semantic resolution, terrain, cities, authored objects, furnished interiors and underground levels to parallel chunk preparation, durable publication and a streamed Babylon view. Use its task order, fixtures and exit criteria when implementing M0–M3. [ADR 0002](adr/0002-setting-content-and-first-generator.md) records the content requirement and roadmap change.
 
 ## 0. Fundamental architectural requirement — universality, flexibility and simplicity
 
@@ -89,6 +92,7 @@ The following owner decisions are accepted as the initial baseline.
 | Extensive physical and semantic interactions | Do not artificially restrict the engine to dialogue or a small set of scripted cutscenes. Director control is a policy, not a limit on mechanics. |
 | Asset packs may add mechanics | Packages can register namespaced actions, components, event schemas and behavior implementations via controlled SDK contracts. |
 | Semantic vocabulary is extensible | Packs can contribute classes, relations, capabilities, property definitions and rules. |
+| A setting can require recognizable authored content | A pack can declare an exact design, allowed editions/variants and a named subject. Resolve these requirements and any authorized neutral content through the existing catalog and solver. Preserve committed identities across visits. |
 | Infeasible intentions receive structured feedback | Do not violate world constraints to please the director; report conflicts and possible alternatives. |
 | No fixed normalized profile vectors | Builder parameters have explicit names and types, including normalized floats, integers and enums. Spatial fields are a separate spatial representation. |
 
@@ -161,7 +165,11 @@ Scenurgy/
   AGENTS.md
   docs/
     IMPLEMENTATION_PLAN.md
+    STAGE_1_WORLD_GENERATOR_PLAN.md
     SEMANTIC_LAYER_PLAN.md
+    SEMANTIC_CATALOG_PLAN.md
+    BUILDER_ARCHITECTURE_PLAN.md
+    SPATIAL_LAYOUT_PLAN.md
     WORLD_ENTITY_ECS_PLAN.md
     SEMANTIC_LAYER_STRESS_TESTS.md
     NARRATIVE_DIRECTOR_STRESS_TESTS.md
@@ -249,7 +257,7 @@ Use a native typed entity/relationship graph and derived indexes over committed 
 | Constraint | A restriction on allowable assignments, including arithmetic, alternatives, references, cardinality, quantification and spatial relations. |
 | Rule | A scoped pattern that derives constraints and bounded existential obligations, including defaults and preferences. |
 
-A reusable abstract Tavern definition is a type-matched rule that ensures a hall, counter, bartender and seating. A concrete chair family is a selectable alternative whose rules constrain correlated properties. No independent template entity, template catalog or template resolver is introduced. A choice of coherent family narrows the joint parameter space while retaining freedom inside the family; the solver must not mix incompatible branches field by field.
+A functioning tavern family can require a hall and service area. A separate guarded population rule binds staff only when the selected operating policy and genesis authority permit it. A concrete chair family likewise activates constraints on correlated properties. Ordinary rules and family choices express both examples. Each choice narrows a joint domain while retaining the variation permitted within that family.
 
 A rule engine derives obligations; a constraint solver propagates domains, explores alternatives, backtracks and selects concrete compatible assignments. Use a native TypeScript implementation with cooperating geometry and numeric specialists rather than a universal world-wide solver.
 
@@ -276,12 +284,12 @@ Separate the semantic planner, parameter solver and spatial solver. A builder is
 1. Normalize requirements into the canonical semantic IR, validate vocabulary/units and bind the request to a World revision and pinned catalog.
 2. Query existing committed entities; create typed role variables with eligible existing/new candidates and explicit identity, capacity, scope and creation constraints. Search over reuse rather than committing greedy bindings.
 3. Expand guarded rules and scoped defaults from immutable inputs; record supports, derive typed constraints, coherent family/provider alternatives and inter-entity dependencies.
-4. Discover providers by output type, capabilities, parameter domains and pack availability. Propagate constraints and filter incompatible candidates.
+4. Discover providers by output type, scoped setting/edition eligibility, required design, capabilities, parameter domains and pack availability. Apply the same eligibility to rules deriving child roles. Propagate hard constraints before ranking compatible candidates.
 5. Search over unresolved entity, provider, family, count and parameter choices, repeating rule expansion and propagation as needed. Use soft scores and seeded diversity to order feasible choices, not as a replacement for compatibility.
 6. Produce concrete builder-owned parameter assignments and prepare child assets (bounds, footprints, parts, anchors, clearances). Preserve geometry-owned variables and delegated specialist constraints.
 7. Resolve layout and placement with regional commitments and prepared children. Iterate coupled specialists through shared variables; return witnesses, proven cuts with assumptions, exact rejected assignments, or unknown. A heuristic failure never excludes an entire family without proof.
 8. Materialize required plans in workers into serializable asset descriptors. Independently verify all joint constraints and promised capabilities for the commitment scope; retain evidence and reserve resources for any promised deferred detail.
-9. At the serialized World commit boundary, require exact base revision, writer/timeline and job tokens, and pinned dependencies; revalidate reservations, obligation guarantees and accepted plan. Atomically append facts, entity IDs, recipes, deferred obligations, reservations, events and command outcome; reject stale sessions and solve again.
+9. At the serialized World commit boundary, require exact base revision, writer/timeline and job tokens and pinned dependencies. Revalidate reservations, coexisting guarantees and the joint post-state. Atomically append facts, IDs, recipes, obligations, reservations, events and command outcome. Retry a stale attempt only within budget and while the original client preconditions permit a fresh snapshot.
 10. Stream presentation resources as needed; report actual results, unmet soft preferences and precise failures to the director.
 
 Planning is provisional until commitment. Meshes can be prepared before commit but must not become authoritative facts. A failed scene request must not leave half-committed dependent entities. A partial result is permitted only for an explicitly authorized, separately verified commitment scope with outstanding obligations and evidence statuses reported; never label that full request satisfied. Release reservations and temporary buffers on cancel/failure. A renderer failure after a successful commit is a materialization problem, not permission to delete history.
@@ -298,7 +306,7 @@ Result categories distinguish Satisfied for the declared scope and authorized Pa
 
 ## 7. Asset SDK, packages and delivery
 
-**Detailed companion:** [Composable Builder and Asset Architecture](BUILDER_ARCHITECTURE_PLAN.md) defines provider responsibilities (object, feature, layout and placement), granularity, style/context, optional declarative planning, cross-pack interface contracts, bounded joint scheduling, terrain/transport/interior composition, parallel chunk preparation, batch/cache safety and B01–B14 regression gates. These roles share the existing SDK and GenerationCoordinator; they are not mandatory classes or a fixed hierarchy. Concrete APIs and algorithms remain subject to implementation validation.
+The builder companion defines object, feature, layout and placement roles, typed interfaces, bounded scheduling, terrain and interior composition, authored designs, chunk preparation, batch/cache safety and gates B01–B15. These roles share the public SDK and GenerationCoordinator. Validate concrete signatures and algorithms with independently authored packs. [Composable Builder and Asset Architecture](BUILDER_ARCHITECTURE_PLAN.md)
 
 ### 7.1 Asset types
 
@@ -315,6 +323,12 @@ Each independently built package exposes a manifest containing package ID, versi
 Compile TypeScript to compact versioned JavaScript modules; use immutable, content-addressed delivery and HTTP compression. Deliver modules, GLB, textures and audio on demand. Support local developer packs and a curated remote catalog first. Later allow registered external repositories to publish validated packages rather than executing arbitrary Git checkout contents.
 
 Pin package and dependency versions in World/save manifests. Cache by content hash; verify integrity and compatibility. Missing historical versions must produce a recoverable load error or an explicit migration, not silent replacement. Track licenses, resources, and package attribution.
+
+#### Recognizable objects and fictional or real settings
+
+A director can request a generic freighter, a particular class of ship or the Millennium Falcon itself. A Star Wars pack can register stormtroopers, Venator-class ships and the Falcon with authored models or tightly constrained builders. The first two admit distinct instances. A request for the Falcon binds its persistent subject in the selected continuity. A similarly shaped ship cannot fulfill that requirement. A real vehicle model, the Eiffel Tower and content from Harry Potter, Middle-earth or Marvel use the same contracts. An original setting can consist entirely of procedural content.
+
+The author selects a setting and, where relevant, continuity, edition and era as scoped design context. Its pinned catalog declares eligible exports, ordinary rules and compatible neutral dependencies such as terrain. Only explicitly authorized mixing expands that scope. An artist can fix a silhouette, proportions, markings and ports while allowing placement, pose or specific liveries. Store the resolved subject, design and recipe with actual bindings. The [semantic selection contract](SEMANTIC_LAYER_PLAN.md#521-resolving-a-setting-design-and-named-subject) and [pack realization contract](BUILDER_ARCHITECTURE_PLAN.md#43-authored-designs-and-permitted-variation) specify how discovery, hard constraints and verification work.
 
 ### 7.3 Generated asset descriptor
 
@@ -386,13 +400,15 @@ Generate chunks as needed around cameras, active actors, route destinations and 
 
 **Evidence-backed deferred generation (F06).** Distinguish a verified fact, a reserved obligation with a feasible witness at a declared abstraction, and a pending/contingent goal. A deferred obligation stores stable bindings, canonical constraints/scope, evidence and assumptions, required guarantee level, pinned recipe/provider versions, reservation footprint, dependencies and lifecycle. It is committed with its reservations. Before promising three rooms behind a facade, verify their room envelopes, windows, area and connectivity sufficiently to guarantee the requested result; if detailed layout must be solved now, defer only mesh materialization. A coarse necessary bound alone is not proof of a future detailed layout. Preserve reservations on later generation and save/restore, or explicitly replan with authority and equivalent evidence. If feasibility is unknown, report a pending result only when authorized, or reject/exhaust the request. Do not silently make promises impossible by committing unrelated content. [Detailed commitment policy](SEMANTIC_LAYER_PLAN.md#111-commitment-scope-and-deferred-obligations-f06).
 
+Scope route and access evidence to its checked revision, assumptions and geometry. A query for current passage after a gate closes requires a fresh check and can return unknown. Movement also checks transient readiness at use. Independently protected parcels and exits remain obligations across that change. Stage 1 uses this conservative read policy. Continuous live guarantees and director notification have a separate decision and crash gate. [P11 and E2E-001-H/O](PROJECT_ISSUES.md#p11)
+
 ### 8.4 Seamless parallel generation
 
 Regional planning creates low-cost shared commitments for long-range features: river/road centerlines, boundary elevations and samples, tunnel portals, water levels, terrain seed functions, feature IDs and building footprints. Planning scopes are independent of streaming chunks. Chunk jobs query intersecting plan features plus finite provider-declared halos and explicit nonlocal dependencies. Canonical boundary keys distinguish multiple crossings and use shared feature identity, one owner and versioned provider-specific continuity data; open frontiers carry extension obligations while explicit endpoints remain closed. See [spatial layout §6](SPATIAL_LAYOUT_PLAN.md#6-seamless-parallel-chunk-generation).
 
 Use a canonical boundary key independent of which neighbor generates first. Jobs receive immutable plans, neighbor commitments, coordinate frames, explicit seeds and revision tokens. Use global-coordinate sampling or agreed border samples for terrain. Use overlap/halo data and deterministic ownership for border vegetation and features. Handle LOD seams independently with compatible edge geometry or stitching.
 
-Workers generate detail concurrently, not independent contradictory global plans. A central coordinator validates stale results, resolves conflicting reservations and commits changes serially. V1 requires exact whole-World base revision equality at commit even for apparently disjoint write sets; finer-grained concurrent commits are deferred until predicate/range and negative-read dependencies can be tracked soundly. Stale results must be discarded or recomputed on a fresh snapshot, never published as-is. A new request for an uncommitted neighbor may alter its plan but must satisfy the already committed border. If infeasible, return a constraint conflict or propose a transition region. Large structures spanning chunks have one owner and a stable identity.
+Workers prepare detail concurrently against a shared plan. GenerationCoordinator fences obsolete jobs, reconciles proposed reservations and submits the jointly verified proposal to World. The World writer alone publishes it. V1 requires exact whole-World base revision equality even for disjoint write sets. A stale proposal requires a fresh snapshot and solve. A new neighbor must satisfy the committed border. A proved incompatibility can return a conflict, an untried transition remains a proposal, and exhausted search reports its limit. Large structures spanning chunks have one owner and a stable identity.
 
 Tests must cover different generation orders, concurrent overlapping requests, context revision changes, canceled jobs, save/reload, unload/reload, cross-chunk buildings, road and river continuity, and lazy interiors.
 
@@ -496,6 +512,8 @@ Command idempotency is durable for mutating commands: key by timeline and comman
 Expose discovery endpoints for semantic vocabulary, supported query/command schemas, rules, affordances and loaded or persistent entities. Treat LLM output as untrusted data. Validate schema, references, scope, permissions and resource budgets before executing. Return concise structured errors and alternatives so the director can adjust the story.
 
 Illustrative operations (not finalized): World.Query, World.EnsureScene, World.Generate, World.GetEntity, World.GetPerception, Action.Start, Action.Cancel, Action.Wait, Camera.Execute, Player.OfferChoices, Save.Create, Save.Restore. A scene request references existing or desired entities and a narrative context, not a reset operation. Separate presentation commands from authoritative domain commands.
+
+Implement discovery, read-only query and static generation through a transport-independent JSON handler in Stage 1. The browser and scripted director call that handler. The later network and LLM adapters use the same schema, validation, authority and result semantics. The [Stage 1 request fixture](STAGE_1_WORLD_GENERATOR_PLAN.md#3-director-contract) is the first round-trip contract.
 
 Use declarative JSON for director semantic requests/rules and typed TypeScript helpers for authored asset rules. The final command DSL, action graph syntax and JSON Schema generation strategy are open; avoid an unnecessary custom text parser now.
 
@@ -624,7 +642,7 @@ Each change must include appropriate tests, strict type-checking, consistent doc
 
 ## 16. Testing and visual validation
 
-Design testing infrastructure from phase zero. Prefer fast unit tests for pure code, integration tests for real subsystem interactions and Playwright for browser end-to-end and visual regression. Select a TypeScript unit runner during setup; keep the public harness independent of specific runner details.
+Use Vitest for unit and integration tests from M0. Keep the independent oracles usable by the Playwright browser and visual suites.
 
 | Test layer | Examples |
 | --- | --- |
@@ -673,6 +691,8 @@ Keep diagnostic logs separate from durable domain events. Build dashboards for g
 
 The sequence is dependency-driven, not a calendar estimate. Each milestone must produce working behavior and tests, not only scaffolding. Build thin vertical slices early and refine interfaces with real consumers.
 
+**Stage 1 spans M0–M3.** Its release includes complex relief and water, settlement streets and plots, houses with usable rooms, furnished interiors, dungeons, natural caves, setting-bound authored assets and parallel streaming. M2's chair and M3's first pair of chunks are internal checkpoints. The generation gateway, static access checks and local browser viewer therefore arrive ahead of the cinematic director in M5. M4–M7 still own action execution, cinematic activation/recovery and further content and quality work. Follow the [Stage 1 work packages and release gate](STAGE_1_WORLD_GENERATOR_PLAN.md#9-implementation-order).
+
 ### M0 — Foundation and engineering infrastructure
 
 - [ ] Initialize TypeScript workspace, strict compiler configuration, lint, formatter, CI, unit/integration and Playwright scaffolding.
@@ -712,6 +732,7 @@ The sequence is dependency-driven, not a calendar estimate. Each milestone must 
 - [ ] Implement basic declarative spatial layout (point/path/region/simple volume, sparse fields, graph references and typed predicates), spatial queries and shared boundary contracts per [Spatial Layout Plan](SPATIAL_LAYOUT_PLAN.md). Implement scoped context/dependency projections, typed terrain modification ownership, batch equivalence and cache invalidation per [Builder Architecture Plan](BUILDER_ARCHITECTURE_PLAN.md). Implement initial exterior and interior layout providers as packs. Integrate scoped semantic solving, commitment/evidence levels and durable deferred witnesses/reservations (F06; S5 in the semantic layer plan).
 - [ ] Implement bounded worker scheduling, stale-branch cancellation, exact whole-revision validation, durable reservation/obligation commitment, writer fencing and atomic idempotency/recovery (F11).
 - [ ] Add a simple forest/clearing, terrain, road/river boundary continuity, building placement, cross-chunk entity and lazy interior generation.
+- [ ] Complete the Stage 1 release fixtures with composed terrain relief, an actual city street/parcel network, accessible multi-floor houses, cave and dungeon geometry, and scoped authored content. Drive them from director JSON through the same public gateway as the browser.
 - [ ] Implement IndexedDB journal/snapshots, package manifest retention, safe-point save slots and reload/export/import.
 
 **Exit:** neighboring chunk orders preserve boundaries; impossible future room guarantees are rejected before facade commitment; reserved parcels survive save/load; concurrent count queries, stale workers and crash/retry cannot duplicate facts. Stress cases 6, 7 and 14 and the applicable [SL01–SL10 regression gates](SPATIAL_LAYOUT_PLAN.md#7-implementation-scope-and-regression-gates) are mandatory; use a vertical/cross-frame fixture as well as an exterior layout.

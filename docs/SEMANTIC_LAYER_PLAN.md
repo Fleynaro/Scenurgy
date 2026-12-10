@@ -1,6 +1,7 @@
 # Scenurgy — Semantic Layer and Constraint Resolution Implementation Plan
 
-> **Version:** 0.3 — semantic repairs and narrative integration contracts  
+> **Version:** 0.4 — setting-scoped resolution and proof scope
+>
 > **Status:** Design with owner-approved critical corrections; not an implemented API  
 > **Parent plan:** [Engine Architecture & Implementation Plan](IMPLEMENTATION_PLAN.md)  
 > **Scope:** Director requirements, semantic knowledge, procedural generation, parameter resolution and spatial feasibility.
@@ -126,6 +127,8 @@ Each symbolic variable has a declared type/domain, owning subsystem, scope and l
 | Future state / action outcome | Not a static assignment; action graph or deferred conditional obligation | Window closed after rain, hero seated after Sit |
 
 An initial-state field of a newly generated entity can be a generation decision only if initialization is explicitly permitted by its schema and the request. An observation with unknown value must not be sampled merely to satisfy a goal. Conditional constraints over unknown external facts can remain contingent; a universally guaranteed condition must be validated over its declared alternatives, not by selecting a convenient value. Runtime changes require authorized commands/actions and events. Intrinsic committed properties are not re-inferred when context changes.
+
+A transient observation carries its source, sampling tick/epoch and lifetime. A static receipt can cite it as of that tick. If publication or an action requires the condition to hold at effect time, recheck it under the corresponding authority barrier or an authorized safe window. The whole-World revision can remain equal while a body moves. A mixed stale observation and current durable snapshot cannot certify a current precondition. Return unresolved or retry within budget when a current check cannot be made.
 
 ### 3.2 Expressions and constraints
 
@@ -266,21 +269,18 @@ Rules may:
 A reusable abstract definition is merely a type-matched rule. For example:
 
 ```ts
-rule("base:tavern.structure", Tavern, t => [
+rule("base:tavern.hall", FunctioningCounterServiceTavern, t => [
   isA(t, Building),
   ensure(t.hall, DiningRoom),
   ensure(t.counter, BarCounter),
-  ensure(t.bartender, Bartender),
-  ensureMany(t.tables, Table, range(2, 12)),
   inside(t.counter, t.hall),
-  inside(t.bartender, t.hall),
-  ...forAll(t.tables, table => inside(table, t.hall)),
-  defaultTo(behind(t.bartender, t.counter)),
-  defaultTo(near(t.bartender, t.counter)),
+]);
+rule("base:tavern.staff", staffedOperationInScope, t => [
+  defaultTo(ensure(t.bartender, Bartender)),
 ]);
 ```
 
-Here ensure introduces or binds a named entity, and the ellipsis expands a helper's generated expressions; the core does not inspect the name Tavern. The actual syntax may instead return one quantified AST node. Required functional structure and replaceable defaults are separate effects. A ruined or abandoned tavern should use explicit overrideable population rules or a more appropriate type, not break mandatory facts silently.
+The first guard selects a pack family with counter service. The second matches a functioning venue with an active staffing policy. A seating effect can similarly derive a bounded table collection under the selected service policy. Apply role-specific placement and capabilities only after the corresponding role has support. A director's explicit staff requirement stays hard. In an abandoned venue with unknown staffing and no authorized request for people, the structure rule cannot create a bartender. An existing character still has an identity there.
 
 ### 5.1.1 Active support and guarded derivation (F04)
 
@@ -325,6 +325,28 @@ Candidate selection is an explicit choice variable with guarded rule constraints
 Example: a fictional guard needs a Weapon with a particular game combat role. Candidate rules define coherent families, their game stats, visual parts and permitted modifications. A more specific requirement removes incompatible families. The remaining branch fixes correlated properties while leaving permitted variation. This is exactly the benefit of the previous final-template selection, without another semantic runtime type or resolver.
 
 Different families are not combined by independently unioning each parameter; doing that would permit incoherent hybrids. Where cross-family combinations are deliberately allowed, author an explicit compatible family or a compositional rule.
+
+### 5.2.1 Resolving a setting, design and named subject
+
+Use the ordinary typed design context, catalog symbols, F03 role bindings and F05 provider alternatives. Distinguish four inputs to resolution.
+
+| Input | Example | Constraint on the solve |
+| --- | --- | --- |
+| Setting, continuity and edition | A particular Star Wars continuity and era | Select eligible types, families, rules, operations and neutral exports for the bound scope |
+| Type or design family | Stormtrooper or Venator-class ship | Each role may bind a different entity sharing the design. Multiplicity and capacity come from the request |
+| Exact design and permitted variants | A specified authored hull edition | Intersect the allowed realizations and variant domains with hard requirements. A weighted resemblance score cannot satisfy design equality |
+| Named subject or existing World reference | The Millennium Falcon in that continuity | Bind the same individual across requests, including when unloaded. A display name carries no uniqueness guarantee |
+
+1. Resolve scoped metadata against the pinned catalog. A setting is ordinary registered data. Its dependency lock pins implementations, while its eligibility declarations select the exports allowed in this scope. A terrain utility imported by two packs does not activate either pack's characters or rules everywhere. Carry scope into rule matches, derived roles, provider discovery, dependency fingerprints and diagnostics. An authorized crossover explicitly composes scopes or admits a qualified role exception. A change of physical location does not re-author existing objects.
+2. Discovery may suggest names, aliases, editions or candidates. Normalize a unique qualified reference under the selected setting. Multiple valid interpretations require a director selection or an explicitly allowed set. An unknown symbol, known design with no eligible implementation and an unavailable pinned dependency have different outcomes. World queries still return authorized historical facts even when current generation policy excludes producing more of that design.
+3. For a pack-declared individual, look up the persistent binding by continuity instance and qualified subject key within the timeline, including cold records, tombstones and protected reservations. Resolve the continuity against World authority. Creating another continuity requires explicit authorization. Check actual identity, edition, location, history and role constraints. Only an authorized genesis in a sufficiently complete identity scope can create the first binding. Commit the binding and entity in the same F11 transaction. A fresh copy requires its own identity and an explicit replica role. A generic class carries no singleton rule. Two regions sharing a continuity share the subject. Two independent continuities can instantiate it separately.
+4. Intersect eligible types/designs, locked traits, explicit pins, parts/ports, capabilities and hard spatial constraints. Verify authored output against the pack contract before applying preferences among feasible alternatives. A fixed hull that cannot fit the committed hangar requires a different permitted placement, a diagnostic or a director revision. Record the realized design, edition, permitted settings, recipe and subject binding. Design equality can also be required for two distinct roles through a shared design value.
+
+See the [builder contract and fixtures](BUILDER_ARCHITECTURE_PLAN.md#43-authored-designs-and-permitted-variation) and [ADR 0002](adr/0002-setting-content-and-first-generator.md). The registry indexes these existing declarations. One solver handles exact, procedural and mixed requests.
+
+Installing a pack makes its metadata available for discovery. A new World selects a lock explicitly. To enable additional exports in an existing World, authorize a catalog/context change through the World transaction path. Pin the new lock for subsequent attempts, fence work based on the old head and retain historical locks/resources for committed recipes and obligations. Revalidate any affected protected guarantees before publication. Replaying an old save restores the lock at its checkpoint. A fresh neutral generation scope can omit setting restrictions where the author permits ordinary catalog selection.
+
+For an unnamed background role, the setting still controls authenticity. A pack rule can match an Imperial patrol, the applicable era and an infantry slot, then restrict that slot to the pack's approved trooper families. A director asking only for the patrol gets eligible recognizable uniforms without mentioning a builder. A civilian crowd in the same space triggers different guarded rules. An import scoped to neutral vegetation cannot supply generic humanoids. A deliberately mixed costume requires an authorized exception to the applicable rule or a compatible approved variant.
 
 ### 5.3 Reusable abstract rules
 
@@ -474,6 +496,8 @@ V1 can use a modest finite-domain/interval propagator and bounded backtracking i
 
 Return actual values, resolved IDs, unmet preferences, provenance and diagnostic evidence. Where possible propose changes, but never apply them without authorization. A timeout is not unsatisfiability. An incomplete diagnostic plan is not a commit. A partial result may commit a separately authorized, validated scope atomically, with explicit outstanding goals/reservations; it cannot masquerade as Satisfied for the full request. See section 11 for evidence levels.
 
+**Combining branch results.** A verified witness suffices for an existential choice. To refute the choice, prove every alternative impossible in the same complete domain under the surviving assumptions, or supply a sound root contradiction. Keep an unresolved flag and reason for every unsupported check, truncated candidate list, exhausted specialist and unsearched interval. If A is refuted and B times out, the parent is unresolved. A later verified C can still satisfy it. A failed sample on a numerical grid excludes only that sample unless the request itself defines that finite domain. Keep catalog coverage, resource limits and proof scope in the returned report. Apply the same rule when dropping defaults, trying another provider or simplifying a spatial constraint. See the [Stage 1 solver oracle](STAGE_1_WORLD_GENERATOR_PLAN.md#4-semantic-resolution-and-verification).
+
 ## 8. Builders and spatial solvers
 
 The semantic layer resolves **what** should be produced; geometry specialists determine **how** to produce it. An entity may have a selected provider, typed concrete parameter assignment and prepared asset descriptor before a parent layout solver places it. A city layout builder receives already resolved/prepared buildings, not an abstract request to invent unspecified houses itself.
@@ -586,7 +610,7 @@ The numeric style threshold and exact predicate defining the exception must be e
 
 ### 9.3 Rule expansion and dependency propagation
 
-The abstract Tavern rule creates/binds hall, counter, bartender and a bounded number of tables without knowing the epoch. Storage and cellar rules introduce entrances and required access. The dining rule activates for each assigned visitor and introduces seating capacity obligations. It can bind the special chair to one existing seat obligation instead of creating an unnecessary extra chair.
+The selected counter-service family binds the hall and counter. In this scenario the director requires the bartender, and the operating policy derives bounded table roles. Storage and cellar rules introduce entrances and required access. The dining rule activates for each assigned visitor and introduces seating capacity obligations. The special chair can satisfy an existing seat role.
 
 ```ts
 rule("base:sittingAt", match(Person, Table, sittingAt), (p, t) => [
@@ -714,6 +738,10 @@ Before committing a facade promised to contain three rooms and two distinct exte
 
 A snapshot cardinality (e.g. exactly seven current visitors) differs from a durable policy governing future additions. Keep complete scopes and deferred quantifiers explicit. A guarantee is conditional on its recorded assumptions; authorized future actions that invalidate a commitment must be handled according to its lifetime and authority, not hidden regeneration.
 
+For the static generator, label each positive witness with timeline, verified World revision, scope, assumption keys and evidence level. Verify the resulting batch including its own proposed writes. A live query at another revision must recheck the relevant predicates on a fresh snapshot or answer unknown at that revision. A reservation persists independently and later generation must protect it in the joint post-state. Runtime-only conditions such as an actively moving obstruction require a fresh tick/readiness check even at the same World revision. Restoring a route witness never grants traversal authority. The gate-closing counterexample and the decision about continuously maintained live obligations remain tracked in [P11](PROJECT_ISSUES.md#p11).
+
+Promises that can apply together need a **jointly feasible extension**. For example, two distinct future buildings can each fit the last parcel when checked alone. They cannot both reserve its exclusive footprint. Gather overlapping obligations by resource, spatial bounds, capacity and declared lifetime. Verify their witnesses together, or prove independence with disjoint dependency/resource footprints. If the closure exceeds budget, withhold the new guarantee. A new provisional choice cannot invalidate an older promised extension. Mutually exclusive director alternatives may share a resource only under explicit guards preserved in the obligation record.
+
 ### 11.2 Static generation versus temporal execution (F10)
 
 Generation solves static configuration and authorized initial state; runtime state transitions belong to World commands, actions, simulation and the director. An entity's current weather/occupancy/pose is a fixed observation at a revision, not a decision variable. Future constraints such as "after rain, close the window" become director-controlled action goals with time/condition scope. The initial plan may ensure a closable window, reachable handle and suitable actor, but does not certify the future action outcome.
@@ -722,7 +750,7 @@ V1: the director subscribes to World events and sends ordinary validated command
 
 ### 11.3 Serial commit, fencing and retry (F11)
 
-V1 uses conservative whole-World revision validation, not speculative fine-grained merge. Every generation session reads an immutable base revision, timeline ID, pinned catalog/rule hash and writer epoch; workers only compute provisional results. The coordinator is the only commit path. Revalidate at the serialized World transaction boundary: writer/timeline still current; base revision and dependency versions exactly match; reservations, active obligations, actual output and hard constraints valid. Any changed authoritative revision forces stale result discard and a fresh solve/rebind, even if write sets appear disjoint. Non-semantic presentation/worker progress need not advance the authoritative revision.
+V1 uses conservative whole-World revision validation. Every generation session reads an immutable base revision, timeline ID, pinned catalog/rule hash and writer epoch. Workers return provisional results. GenerationCoordinator submits a checked joint proposal to the single World writer used by all authoritative commands. Revalidate timeline, writer, exact revision, dependency pins, active tokens and the proposal's joint post-state at the serialized transaction boundary. A changed authoritative revision requires a fresh solve/rebind even for disjoint write sets. Presentation and worker progress can proceed independently.
 
 ```text
 under single writer / durable atomic transaction:
@@ -735,6 +763,8 @@ under single writer / durable atomic transaction:
     record command outcome and advance revision atomically
 publish committed result only after durable success
 ```
+
+Authenticate the caller and check its timeline/scope before serving even a recorded outcome. The request hash covers the normalized client intent, including an explicit expected revision if supplied. The writer epoch, internal attempt base revision, job token, trace ID and retry count belong to execution. An internal retry may acquire a fresh snapshot under the same command only while the original preconditions still hold. A client changing a precondition or the requested catalog uses a new command ID. A delivered duplicate of a completed command returns its recorded revision and bindings even if World has since advanced. Cancellation and publication have one serialized ordering. Cancellation that wins fences pending work, while publication that wins remains recoverable by command identity.
 
 Validation and durable write must be indivisible with respect to other authoritative writers. An in-flight duplicate shares the command session or receives in-progress state; no second mutation. Long-running actions use the same command key but atomically record action acceptance and its stable action ID with the scheduling event; subsequent lifecycle/effect transactions are independently atomic and update the durable outcome. Do not hold an open database transaction for an animation or treat an accepted action as completed. Failed retryable stale attempts do not become final successful dedup outcomes. If the process crashes after commit before the reply, replaying the same key returns the stored result. Fence stale tabs, old timeline continuations, canceled jobs and obsolete branch inputs; late output is disposed, never committed. Writer epoch is a durable authority token checked at commit, not merely a UI lock. External artifact writes follow the parent plan's blob-first/recovery protocol and do not publish references before atomic commit.
 
