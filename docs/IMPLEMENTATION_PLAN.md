@@ -10,6 +10,8 @@
 
 **First implementation deliverable.** The [Stage 1 World Generator Plan](STAGE_1_WORLD_GENERATOR_PLAN.md) takes a scripted director request from schema discovery through semantic resolution, terrain, cities, authored objects, furnished interiors and underground levels to parallel chunk preparation, durable publication and a streamed Babylon view. Use its task order, fixtures and exit criteria when implementing M0–M3. [ADR 0002](adr/0002-setting-content-and-first-generator.md) records the content requirement and roadmap change.
 
+**Player GUI and Scenurgy Studio.** The [Procedural GUI Plan](GUI_PLAN.md) defines the texture-free vector UI asset category, setting-aware player themes, separate neutral Studio, Babylon model/character previews, responsive UX and release gates UI01–UI10. Build the complete reusable GUI foundation and all real generator-facing screens in M0–M3 (UI01–UI07); integrate live character/inventory and cinematic/gameplay surfaces only when their domain mechanics exist.
+
 **Automated testing and agent visual feedback.** The [Testing Plan](TESTING_PLAN.md) defines shared Vitest/Playwright infrastructure, independent geometry and semantic oracles, deterministic provider matrices, four-sided visual feedback, controlled baseline review, coverage and CI gates. Implement it from M0 and extend with each provider and subsystem; Stage 1 Q01–Q05 supplement G01–G24.
 
 **Visual output reference gallery.** Review [docs/images](images/README.md) before implementing or accepting generated content. It collects annotated internet references for terrain, settlements, interiors, underground geometry, PBR materials, semantic parts, style variation and later-stage extensions. Use it to judge believable final 3D output, not debug geometry; Stage 1 executable and visual gates remain authoritative.
@@ -328,6 +330,8 @@ Core must not contain the concrete implementation of a chair, tavern, planet, ca
 
 Use multiple focused builders where fundamentally different structures are involved (e.g. four-legged chairs versus wheeled office chairs). A builder can span diverse styles, but must not become an unmaintainable universal mega-builder. The registry, not the core, handles diversity.
 
+Procedural presentation assets (theme providers, vector icon/ornament recipes and validated screen variants) use the same registry and package delivery model, with no authored raster UI textures or arbitrary community code. See the [GUI asset SDK contract](GUI_PLAN.md#4-procedural-gui-asset-sdk). Presentation descriptors do not become World entities or mutations.
+
 ### 7.2 Package format and discovery
 
 Each independently built package exposes a manifest containing package ID, version, content hash, SDK compatibility, dependencies, entry points, resource URLs/hashes, vocabulary and provider metadata, exported actions/components/events, and declared execution permissions. Metadata should be discoverable without executing every builder or downloading every geometry file.
@@ -533,9 +537,11 @@ Use declarative JSON for director semantic requests/rules and typed TypeScript h
 
 ### 11.1 Player-facing evolution
 
+The [GUI Plan](GUI_PLAN.md#2-ux-model-and-information-architecture) specifies the launch/menu/loading/save/settings/viewer shell already required in Stage 1; the cinematic product then adds real choices and action-integrated screens. Theme selection is cosmetic and independent of World truth.
+
 V1 supports director-authored choice sets with stable choice IDs, validation against current state, submission and narrative continuation. Reject stale/duplicate choices and present an explicit waiting state. The director decides how the story proceeds, with actual effects executed via World commands.
 
-Next add an inventory GUI using the same entity IDs and mechanics for pickup, use, transfer, equip and drop; a map and travel commands; then temporary player control in combat or exploration. Future keyboard/mouse/controller movement, attacks, evasions and vehicles use the local action/simulation interfaces, not ad hoc mutations. Director can grant and revoke control and receive the resulting events. Multiplayer later may relocate authority to a headless server using the same validated domain interfaces, but current clients are not trusted multiplayer authorities.
+Integrate the basic functional inventory GUI with M4 inventory/equipment mechanics using the same entity IDs and commands for pickup, use, transfer, equip and drop as supported; show the actual independently rendered character/equipment. Expand inventory, map/travel and temporary player control in combat or exploration in M7. Future keyboard/mouse/controller movement, attacks, evasions and vehicles use the local action/simulation interfaces, not ad hoc mutations. Director can grant and revoke control and receive the resulting events. Multiplayer later may relocate authority to a headless server using the same validated domain interfaces, but current clients are not trusted multiplayer authorities.
 
 ### 11.2 Scene bootstrap and activation (N01)
 
@@ -636,6 +642,8 @@ Gate NS10/NS11: two hard demands of 60 units each under cap 100 must fail or neg
 
 ## 14. Scenurgy Studio
 
+Follow the [Studio UX and workspaces](GUI_PLAN.md#8-scenurgy-studio--developercreator-interface) and [milestone scope](GUI_PLAN.md#12-implementation-sequence-and-stage-1-scope). Stage 1 delivers the actual generator-facing Studio, Builder Lab, Theme Lab, public JSON console, inspection and shared visual test workflow; M6 completes advanced authoring rather than starting Studio from scratch.
+
 Ship Studio as a separate entry point or dynamically loaded bundle. The normal player does not download its editor, inspectors or test UI. Studio must exercise the same runtime, SDK and protocol as the game, not implement a parallel world.
 
 Required tools: catalog browser with provider and package versions; schema-driven parameter and requirement forms; seeded preview of procedural/conventional assets; multi-angle capture; material/LOD/collider/semantic-part overlays; rule trace and candidate rejection inspector; free-flight world viewer; semantic field painting and graph visualization; chunk/worker/reservation visualization; manual JSON RPC console; action/camera/animation tests; entity and inventory inspectors; event timeline, save/load and replay inspection; telemetry links and resource statistics.
@@ -719,6 +727,7 @@ The sequence is dependency-driven, not a calendar estimate. Each milestone must 
 
 - [ ] Initialize TypeScript workspace, strict compiler configuration, lint, formatter, CI, unit/integration and Playwright scaffolding.
 - [ ] Establish AGENTS.md, architecture docs, ADR process and package boundary checks.
+- [ ] Implement GUI Plan U1/UI01: procedural neutral boot/menu shell, shared DOM/vector design primitives, focus/input/accessibility, separate Studio entry, mobile baseline and Babylon preview composition spike.
 - [ ] Create a minimal browser client and Babylon adapter; confirm basic PBR rendering and automated screenshot capture. Implement Testing Plan Q01: shared fixture/reproduction/report infrastructure, fast-check, coverage gates, pinned capture profile, explicit readiness and a negative-control failure artifact.
 - [ ] Establish OpenTelemetry facade, local Collector/Grafana stack, test traces and cross-worker propagation.
 - [ ] Define stable IDs, validation approach, deterministic seed utilities and common result/error types.
@@ -742,6 +751,7 @@ The sequence is dependency-driven, not a calendar estimate. Each milestone must 
 - [ ] Validate advertised executable mechanics and bounded unsupported capability handling for N08/NS14; retain F01 and F13 as separate open broader findings.
 - [ ] Define package manifest, public SDK, provider metadata, parameter schemas, asset descriptors and mechanic extension contracts. Populate the first exercised vocabulary, guarded rules and provider parameter mappings from the [Semantic Catalog Plan](SEMANTIC_CATALOG_PLAN.md#12-implementation-priorities-and-acceptance-gates); extend coverage with validated providers and mechanics across later milestones. Implement the focused provider roles, optional declarative planning and versioned interface fixtures from the [Builder Architecture Plan](BUILDER_ARCHITECTURE_PLAN.md#13-implementation-sequence-and-deferred-choices).
 - [ ] Build independent asset-pack template, local/remote trusted package loading, version pinning and registry.
+- [ ] Implement GUI Plan U2–U3/UI02–UI04 first slice: presentation asset schema, trusted neutral/medieval/sci-fi themes and safe fallback, schema-driven Builder/Theme Labs, actual isolated Babylon asset preview, shared capture and reproduction. Fixture-only inventory/character sample stays in Studio.
 - [ ] Implement coherent family/provider disjunctions, domain propagation, bounded backtracking, seeded joint sampling, composition and validation. Implement GenerationCoordinator, shared typed variables, iterative prepare/layout/build, specialist feedback evidence and joint verification (F05; S3–S4 in the semantic layer plan).
 - [ ] Build standalone preview harness and simple chair/table/door/tool providers; include at least two different providers satisfying one capability. Complete Testing Plan Q02–Q03 with independent geometry/contact/clearance probes, style/seed matrices, four orthographic sides plus perspective, contact sheets, actual agent inspection and explicit baseline approval.
 - [ ] Implement worker-safe descriptor transport and Babylon materialization.
@@ -758,6 +768,7 @@ The sequence is dependency-driven, not a calendar estimate. Each milestone must 
 - [ ] Complete the Stage 1 release fixtures with composed terrain relief, an actual city street/parcel network, accessible multi-floor houses, cave and dungeon geometry, and scoped authored content. Drive them from director JSON through the same public gateway as the browser.
 - [ ] Implement mandatory builder construction/optics, attachment/support, fracture and provider LOD contracts plus working baseline synthetic-eye perception and transaction-backed damage/rigid-body fixtures (Stage 1 G20–G23). Start the SDK contract in M2; finish the runtime and verification in M3.
 - [ ] Implement IndexedDB journal/snapshots, package manifest retention, safe-point save slots and reload/export/import.
+- [ ] Complete GUI Plan U4–U5/UI01–UI07: polished player generator shell, genuine readiness/loading, settings, save/restore, separate functional World/Builder/Theme Labs and real diagnostics, GUI-inclusive G24 and verify:stage1. No general gameplay or live player-character dependency.
 - [ ] Complete Testing Plan Q04–Q05 for Stage 1: executable gate manifest, property/recovery and composition suites, inspected visual artifacts and coverage; preserve later-stage scope distinctions.
 - [ ] Pass Stage 1 G24 on the selected physical mobile tier, including concurrent generation, vision, fracture, LOD switching and repeated streaming/restore with bounded memory and responsive input; preserve G01–G23 correctness.
 
@@ -769,7 +780,7 @@ The sequence is dependency-driven, not a calendar estimate. Each milestone must 
 - [ ] Implement action lifecycle, scheduler with start/running/success/condition barriers, reservations, cancellation, actor control and simulation clock (F10).
 - [ ] Implement semantic part queries, placement, door behavior, navigation and simple physics.
 - [ ] Add GLB-based rigged characters, locomotion, gaze, sitting, gripping and pickup/drop.
-- [ ] Implement inventory state and an extension-pack mechanic proving the public mechanics API.
+- [ ] Implement inventory state and an extension-pack mechanic proving the public mechanics API. Integrate basic functional inventory/equipment GUI, actual animated avatar and authorized commands per GUI Plan UI08; no preview mutation of World.
 - [ ] Add director-authorized ambient NPC actions and structured perception queries. Extend the Stage 1 baseline to animated character perception using the [semantic vision plan](SEMANTIC_VISION_PLAN.md#10-implementation-order-and-regression-gates): actual eye pose, optical surface hits, partial occlusion, filtered recognition, tick/coverage validity and bounded scheduling; validate worker/reference parity if using a worker.
 
 **Exit:** a hero walks to a tavern, opens a door, sits and picks up an object through general mechanics; interruption and save barriers behave correctly.
@@ -780,7 +791,7 @@ The sequence is dependency-driven, not a calendar estimate. Each milestone must 
 - [ ] Implement action groups, synchronized gestures, dialogue presentation, cameras and shot transitions.
 - [ ] Establish bidirectional RPC, schema discovery, validation, idempotency, cancellation and reconnect.
 - [ ] Add scene requests with explicit commitment scope/evidence, structured feasibility feedback, director observation, action graphs and narrative checkpoints (F06/F10).
-- [ ] Add player choices and continuation with stale/duplicate validation.
+- [ ] Add player choices and continuation with stale/duplicate validation; integrate subtitle/dialogue, choice, waiting/recovery and input lease UX per GUI Plan UI09.
 - [ ] Integrate filtered character perception and attributed knowledge into director/dialogue context; exercise the scripted gaze → observation → authorized reaction fixture (V11/V13) before live LLM.
 - [ ] Integrate a scripted director fixture before connecting an actual LLM; then test live director orchestration.
 
@@ -802,7 +813,7 @@ Studio starts as a small harness in M0/M2 and grows continuously; this milestone
 ### M7 — Future gameplay and platform evolution
 
 - [ ] Full direct-control lease handoff, free exploration, vehicle/portal traversal and offscreen abstraction gates before exposing those features (NS03–NS06/NS08/NS11/NS15).
-- [ ] Inventory GUI, map, travel, bounded direct player control, combat, vehicles and broader interactions.
+- [ ] Expand the M4 basic inventory GUI into full inventory/character/journal/map, travel, bounded direct player control, combat, vehicles and broader interactions; GUI Plan UI10 and community customization trust gates.
 - [ ] Richer procedural characters, clothing, faces, retargeting and motion generation.
 - [ ] Optional autonomous NPC policy, simulation LOD and offscreen progression.
 - [ ] Destruction, damage and fracture providers: extend the Stage 1 prepared-fracture graph and validate full action-integrated behavior, local damage, partial/complete structural failure, rigid-body adapter, persistence and cross-chunk gates in the [Destruction Plan](DESTRUCTION_PLAN.md#10-implementation-sequence-and-verification-gates). Reuse the verified Stage 1 glass, furniture and wall fixtures; expand only after the shared mechanic is proven.

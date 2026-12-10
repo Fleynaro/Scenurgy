@@ -31,14 +31,14 @@
 
 | Status | Count |
 | --- | ---: |
-| OPEN | 17 |
+| OPEN | 18 |
 | DESIGN_ACCEPTED | 17 |
 | IN_PROGRESS / IMPLEMENTED | 0 |
 | VERIFIED | 1 |
 | DEFERRED / REOPENED / DUPLICATE | 0 |
-| **Total** | **35** |
+| **Total** | **36** |
 
-The inventory covers 13 semantic findings, eight narrative findings and 14 project-wide issues. P11 tracks live obligation invalidation from E2E-001. P12 tracks setting-scoped authored designs and named subject identity. P13 tracks fracture-state and runtime consistency. P01 has documentation-only verification. Runtime gates still require executable evidence.
+The inventory covers 13 semantic findings, eight narrative findings and 15 project-wide issues. P15 tracks presentation isolation, stale projections and preview authority. P11 tracks live obligation invalidation from E2E-001. P12 tracks setting-scoped authored designs and named subject identity. P13 tracks fracture-state and runtime consistency. P01 has documentation-only verification. Runtime gates still require executable evidence.
 
 | ID | Problem | Subsystems | Severity | Status |
 | --- | --- | --- | --- | --- |
@@ -77,6 +77,8 @@ The inventory covers 13 semantic findings, eight narrative findings and 14 proje
 | [P12](#p12) | Wrong design, universe or individual can satisfy a named request | Semantic / Catalog / Asset SDK / World | High | DESIGN_ACCEPTED |
 | [P13](#p13) | Fractured geometry, structural support and durable state may diverge | Asset SDK / World / Physics / Navigation / Streaming / Persistence | High (proposed) | OPEN |
 | [P14](#p14) | Optical visibility, incomplete scene coverage and observer recognition | Perception / Asset SDK / Physics / Streaming / Director | High (proposed) | OPEN |
+
+| [P15](#p15) | Presentation themes, stale projections and previews can bypass authority or leak state | GUI / World / Asset SDK / Renderer / Security | High (proposed) | OPEN |
 
 ## Semantic-generation findings
 
@@ -751,6 +753,13 @@ The inventory covers 13 semantic findings, eight narrative findings and 14 proje
 
 **History:** Added OPEN on 2026-12-10; owner review, implementation and measured validation pending.
 
+### P15 — Presentation isolation, stale projections and preview authority
+
+- **Subsystems:** GUI, World, director protocol, renderer, Asset SDK, security. **Severity:** High (proposed). **Status:** OPEN.
+- **Failure:** a cosmetic package hides required controls, binds arbitrary commands or sees private actor facts; preview reparents a live actor or changes equipment/animation; a stale view submits an action after ownership/control changed. A visually correct menu can corrupt World or disclose unrevealed narrative state. Related P03/P04/P05, F11, N03/N04 remain independently applicable.
+- **Proposed mitigation:** scoped immutable projections, allowlisted data-only themes, trusted widget actions through the existing validated command gateway, current revision/control epochs, neutral system recovery, isolated Babylon preview leases and actual permission boundaries for Studio. No World mutation from cosmetics/preview. See [GUI architecture](GUI_PLAN.md#5-architecture-state-and-director-integration), [preview](GUI_PLAN.md#72-preview-rendering-babylon-bridge) and [trust](GUI_PLAN.md#10-trust-community-customization-and-fault-isolation).
+- **Verification:** UI02/UI03/UI05/UI06/UI07 at M3, UI08/UI09 for real character and cinematic authority. Prove journal hash unchanged by preview/theme, reject stale/hostile actions, do not expose undisclosed data, dispose resources. No executable evidence yet; keep OPEN until verified at declared scope.
+
 ## Cross-cutting risk coverage
 
 The main plan's risk table is covered without duplicating issues: solver complexity → [F07](#f07), [F13](#f13); overrides → [F04](#f04); future feasibility → [F06](#f06); coupled builders → [F05](#f05); concurrency/continuity → [F11](#f11), [N02](#n02), [N06](#n06); save compatibility → [F12](#f12), [N05](#n05); bespoke actions → [P06](#p06); procedural humans → [P02](#p02); device budgets → [P03](#p03), [N07](#n07); remote code → [P04](#p04); telemetry → [P05](#p05); infeasible/duplicate LLM commands → [F13](#f13), [F11](#f11), [N08](#n08). Open library/API choices in the main plan are design tasks, not automatically defects; register a new issue if investigation exposes a concrete failure or risk.
@@ -794,9 +803,12 @@ These refinements use existing F/N/P records where the failure already has an ow
 | 2026-12-10 | Owner requires Stage 1 builder-owned optics, attachment/support, fracture preparation and LOD plus basic vision/damage execution. Added mandatory G20–G23 and aligned companion milestones. P13/P14 remain OPEN for full implementation/verification; no runtime evidence or count change. | [Stage 1](STAGE_1_WORLD_GENERATOR_PLAN.md#builder-owned-construction-optics-fracture-and-lod-mandatory) · [P13](#p13) · [P14](#p14) |
 | 2026-12-10 | Owner requires mobile responsiveness as a fundamental design/release requirement. Added Stage 1 G24, explicit worker/main-thread split, bounded activation/transfer work and physical-device gates; expanded P03/P05 mitigations. Statuses/counts unchanged; no runtime measurements yet. | [Performance requirement](IMPLEMENTATION_PLAN.md#fundamental-requirement--performance-and-responsiveness-on-weak-devices) · [G24](STAGE_1_WORLD_GENERATOR_PLAN.md#mobile-performance-contract-mandatory) · [P03](#p03) · [P05](#p05) |
 
+| 2026-12-10 | Added procedural GUI/Studio plan and Stage 1 UI01–UI07. Registered P15 as OPEN; OPEN 18, total 36; other statuses unchanged. No runtime verification. | [GUI plan](GUI_PLAN.md) · [P15](#p15) · [Stage 1](STAGE_1_WORLD_GENERATOR_PLAN.md) |
+
 ## Related documents
 
 - [Engine implementation plan](IMPLEMENTATION_PLAN.md) — normative architecture, milestones and cross-system contracts.
+- [Procedural GUI and Studio plan](GUI_PLAN.md) — presentation asset contracts, preview and authority isolation, player/Studio UX and UI01–UI10.
 - [Semantic vision plan](SEMANTIC_VISION_PLAN.md) — optical perception, recognition, streaming, workers and director projection.
 - [Stage 1 world generator](STAGE_1_WORLD_GENERATOR_PLAN.md) — implementation tasks, provider algorithms, public director fixture and release gates.
 - [Semantic catalog](SEMANTIC_CATALOG_PLAN.md) — seed vocabulary, provider mappings, scoped exports and verification gates.
