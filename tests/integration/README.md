@@ -47,3 +47,5 @@ The [static chair placement cases](chair.test.ts) compare transformed emitted bo
 The [view demand race fixture](asset-view.test.ts) uses the [shared real chair registry and manifests](chair-fixture.ts) with the production materialization codec and worker operation. A controlled transport holds an already generated representation until after an entity delta, writer change or receipt-only publication. Late stale geometry is discarded. Receipt-only order still permits the exact 168-triangle representation.
 
 [Joinery table checks](table.test.ts) independently measure actual top geometry, grounded stock and finite clear access for two recipes. They probe dimensional and budget boundaries and verify that an additive furniture catalog can still load the retained exact chair manifest.
+
+[Static GLB import](static-glb.test.ts) checks actual authored typed arrays against an independent axis mapping. It distinguishes missing byte identity, a validly re-pinned but misplaced part, malformed binary bounds, invalid triangle indices and budget exhaustion.

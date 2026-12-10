@@ -718,7 +718,7 @@ The inventory covers 13 semantic findings, eight narrative findings and 21 proje
 - **Subsystems:** Semantic selection, catalog, asset SDK, World identity and persistence
 - **Severity:** High
 - **Status:** `DESIGN_ACCEPTED`
-- **Implementation / verification evidence:** Design documented. B15 and the Stage 1 executable gates are pending.
+- **Implementation / verification evidence:** The [static GLB import probe](STAGE_1_IMPLEMENTATION_STATUS.md#t05-pinned-static-authored-import) checks exact model bytes and independently approved node transforms, including a re-pinned artifact with a shifted part. The registered two-setting B15 fixture and loaded authored packs remain pending.
 
 **Problem.** A generic freighter can score highly for “Millennium Falcon” despite using the wrong hull. Importing another setting can enable its rules in a Star Wars scene. Repeated requests in different chunks can create copies of the same named individual, while treating an entire Venator class as a singleton prevents a fleet.
 

@@ -22,7 +22,7 @@ For a simple one-part mesh, prepare a part with an identity pose and assign its 
 
 An [`AssetRecipeRecord`](provider.ts) is the common durable envelope. The World retains the full canonical payload so provider-native inputs survive replay. `validatePreparedAsset(record)` checks construction and returns the typed recipe for the registry's exact provider, dependency and digest checks. The owner and asset-to-frame placement are separate World facts. This allows identical construction to be rebuilt at different placements without changing its content address.
 
-[Pose helpers](pose.ts) apply the shared right-handed XYZW convention to points and directions. Validate a placement pose at its boundary. Direction rotation preserves its units, while point placement adds the parent-frame translation in metres. The generation placement verifier uses these helpers in the exact authority frame.
+[Pose helpers](pose.ts) apply the shared right-handed XYZW convention to points and directions. Validate a placement pose at its boundary. Direction rotation preserves its units, while point placement adds the parent-frame translation in metres. The generation placement verifier uses these helpers in the exact authority frame. Authored import composes the parent and child transforms before assigning each mesh to the asset frame.
 
 ## Evidence and next dependencies
 

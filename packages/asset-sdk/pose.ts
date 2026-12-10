@@ -30,3 +30,25 @@ export function applyPose(point: Vec3, pose: LocalPose): Vec3 {
   const [x, y, z] = rotateVector(point, pose.rotation);
   return [x + pose.position[0], y + pose.position[1], z + pose.position[2]];
 }
+
+/**
+ * Join two rigid transforms in parent-to-child hierarchy order. Applying
+ * the child translation in the parent's basis correctly places off-axis
+ * attachments. Hamilton multiplication applies the child orientation first.
+ * @param parent - Transform from the parent frame to the reference frame.
+ * @param child - Transform from the child frame to its parent.
+ * @returns Child pose expressed directly in the reference frame.
+ */
+export function composePoses(parent: LocalPose, child: LocalPose): LocalPose {
+  const [ax, ay, az, aw] = parent.rotation;
+  const [bx, by, bz, bw] = child.rotation;
+  return {
+    position: applyPose(child.position, parent),
+    rotation: [
+      aw * bx + ax * bw + ay * bz - az * by,
+      aw * by - ax * bz + ay * bw + az * bx,
+      aw * bz + ax * by - ay * bx + az * bw,
+      aw * bw - ax * bx - ay * by - az * bz,
+    ],
+  };
+}

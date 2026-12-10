@@ -372,4 +372,8 @@ The Windows foundation verification on Node 22 passed 174 Vitest cases, 14 Playw
 
 The reference and production contact sheets were opened after adding the centered load port. The apron rails, four feet, trestle cross-feet and lower stretcher remained distinct without frame gaps in the five canonical views. The far trestle preserved its tabletop silhouette and recognizable joinery. The Windows foundation verification on Node 22 passed 179 Vitest cases, 16 Playwright cases and both deliberate oracle controls.
 
+## T05 pinned static authored import
+
+The [authoring import profile](../packages/asset-runtime/README.md) verifies the original embedded GLB bytes, bounds its packed accessors before allocation, checks the actual source part transforms against the approved hierarchy, and writes attributed SDK geometry in asset-frame metres. [The independent binary fixture](../tests/integration/static-glb.test.ts) verifies a rotated parent and displaced child, original pin mismatch, malformed chunks, invalid indices and budget exhaustion. The original Courier packs, runtime visual evidence and two-setting identity gates remain open.
+
 The Windows foundation command passed with 132 Vitest cases, eight Playwright cases and both oracle controls.
