@@ -190,7 +190,7 @@ The inventory covers 13 semantic findings, eight narrative findings and 20 proje
 - **Subsystems:** World / Generation / Streaming / Persistence
 - **Severity:** Critical
 - **Status:** `DESIGN_ACCEPTED`
-- **Implementation / verification evidence:** The [pre-T05 admission evidence](STAGE_1_IMPLEMENTATION_STATUS.md#pre-t05-commitment-group-admission) checks canonical groups, mandatory-root retention and scoped partial authorization. Dependency promotion, joint reservations and protected recovery remain open.
+- **Implementation / verification evidence:** The [pre-T05 admission evidence](STAGE_1_IMPLEMENTATION_STATUS.md#pre-t05-commitment-group-admission) checks canonical groups and scoped authority. [Dependency coverage](STAGE_1_IMPLEMENTATION_STATUS.md#pre-t05-commitment-dependency-coverage) blocks a required route when its crossing lacks actual verification. Constructive witness generation, joint reservations and protected recovery remain open.
 
 **Problem:** A committed facade or region can make a promised unseen room, path or building impossible later.
 
@@ -962,6 +962,8 @@ Both F11 cancellation race orders now serialize in the in-memory writer and reop
 The in-memory fork fixture now checks separate parent receipt prefixes at a shared revision. Child replay rejects the wrong saved cursor and the mutable child rejects inherited identities and parent attempts. Historical catalog eligibility and browser recovery remain open.
 
 The in-memory writer now fences earlier work at an authorized catalog change and preserves the admission lock in history. Redelivery after a lost reply reuses the prior metadata and canonical hash while new generation needs the active lock. Paired replay restores the new lock, the old outcome and the late cancellation under its original lock. Browser recovery and durable retention of historical catalog artifacts remain open.
+
+The F06 coverage check now promotes required prerequisites in an admitted request and distinguishes actual route evidence from a future witnessed crossing. The independent cave stays pending under the scoped grant. This validates timing policy over a checked projection. Constructive geometry and protected reservations retain their open status.
 
 ## Related documents
 

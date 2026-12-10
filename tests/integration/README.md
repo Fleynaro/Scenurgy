@@ -25,3 +25,5 @@ The paired-replay schedule in [transaction tests](transactions.test.ts) saves an
 The same schedule forks both saved prefixes, rejects late parent attempts in the child, and recovers a child-only tail against its exact parent. Substituting the other parent is rejected even though both have the same domain revision.
 
 The command-cancellation schedule retires a checked result and a suspended retry for the same command, then exercises publication winning in the reverse order. It checks hash conflicts and both terminal outcomes after checkpoint recovery. The [protocol case](query.test.ts) verifies permission and public historical redelivery.
+
+[Commitment coverage](commitment.test.ts) admits a JSON request through the catalog gateway. It checks that a required route promotes its crossing, an independent cave may remain pending with permission, and a promised room needs a constructive envelope witness. Cyclic reads, incomplete specialist evidence, revoked authorization and work caps have separate controls. The fixture supplies checked-candidate evidence for policy testing. The regional providers and physical witness generation will have their own fixtures.

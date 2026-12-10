@@ -290,4 +290,8 @@ Both safe-point snapshots at the same World revision now fork into distinct cont
 
 The [public protocol and writer fixture](../tests/integration/query.test.ts) commits a command under a catalog that accepts an alias, records an authorized lock transition that removes the alias, and recovers the original result from an unchanged JSON redelivery using the retained catalog. It rejects a changed payload, a new old-lock command, an old prepared proposal and redelivery with missing metadata or revoked authority. Paired replay restores the new lock and both historical outcomes, including late cancellation under the admission lock. The [OTLP fixture](../tests/integration/otlp.test.ts) verifies the classified writer outcome without exporting digests. This verifies the in-memory regression. Browser persistence and automatic retention of historical pack artifacts remain open.
 
+## Pre-T05 commitment dependency coverage
+
+The [commitment fixture](../tests/integration/commitment.test.ts) admits an optional crossing, optional cave, promised room and required route through the JSON gateway. The [coordinator policy check](../packages/generation/commitment.ts) promotes direct IR role reads and complete joined-verifier dependencies to their strongest retained demand. It blocks a route with only a future witness for its crossing and keeps an independent cave pending only under a current exact grant. Unknown dependencies and work caps remain classified. This verifies evidence coverage using a fixture projection. Producing, protecting and recovering actual geometric witnesses remains open.
+
 The Windows foundation command passed with 132 Vitest cases, eight Playwright cases and both oracle controls.
