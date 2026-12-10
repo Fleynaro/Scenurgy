@@ -187,7 +187,9 @@ class ExpressionDecoder {
       const entry = record(value, path, ["shape"]);
       const shape = parseLocalId(entry.shape, path + "/shape");
       if (!Object.hasOwn(this.shapes, shape)) reject("Unknown request-local shape", path + "/shape");
-      return { kind: "shape", domain: domain("geometry"), shape };
+      const value = this.shapes[shape];
+      if (value === undefined) reject("Unknown request-local shape", path + "/shape");
+      return { kind: "shape", domain: domain(value.kind === "field" || value.kind === "graph" ? value.kind : "geometry"), shape };
     }
     if (Object.hasOwn(raw, "membersOf")) {
       const entry = record(value, path, ["membersOf", "via", "type"]);
@@ -350,7 +352,7 @@ export class GenerationGateway {
     if (value.schemaVersion !== 1) reject("Unsupported schema version", "/schemaVersion");
     if (value.catalog !== this.authority.catalogId) reject("Catalog pin mismatch", "/catalog");
     if (value.setting !== this.authority.context.setting) reject("Setting outside authority", "/setting");
-    const kinds: readonly SymbolKind[] = ["type", "property", "operation", "setting", "design", "subject", "profile", "rule", "provider", "value", "metric"];
+    const kinds: readonly SymbolKind[] = ["type", "property", "operation", "setting", "design", "subject", "profile", "rule", "provider", "value", "metric", "fieldChannel"];
     const page = await this.catalog.discover(this.authority.context, {
       limit: finite(value.limit, "/limit"),
       ...(value.kind === undefined ? {} : { kind: choice(value.kind, kinds, "/kind") }),
@@ -398,7 +400,22 @@ export class GenerationGateway {
       for (const [key, shape] of Object.entries(value.shapes as JsonRecord)) {
         const path = childPath("/shapes", key);
         const id = parseLocalId(key, path);
-        Object.defineProperty(shapes, id, { value: decodeShape(shape, path), enumerable: true });
+        let decoded = decodeShape(shape, path);
+        if (decoded.kind === "field") {
+          const channel = this.catalog.resolve(decoded.channel, "fieldChannel", this.authority.context, path + "/channel");
+          const schema = channel.fieldChannel;
+          if (schema === undefined || unitDimension(decoded.unit, path + "/unit") !== schema.dimension) reject("Field channel dimension mismatch", path + "/unit");
+          // Preserve source sample index for range errors even though the
+          // canonical field samples have already been sorted by coordinate.
+          const original = record(shape, path, ["kind", "channel", "unit", "origin", "cellSize", "samples", "interpolation", "bounds"]);
+          for (const [index, sample] of array(original.samples, path + "/samples").entries()) {
+            const source = path + "/samples/" + String(index) + "/2";
+            const n = normalizeQuantity(array(sample, source)[2], original.unit, schema.dimension, source).value;
+            if ((schema.min !== undefined && n < schema.min) || (schema.max !== undefined && n > schema.max)) reject("Field sample outside registered domain", source);
+          }
+          decoded = { ...decoded, channel: channel.id };
+        }
+        Object.defineProperty(shapes, id, { value: decoded, enumerable: true });
       }
     }
     const decoder = new ExpressionDecoder(this.catalog, this.authority.context, new Map(entities.map((role) => [role.id, role])), shapes);

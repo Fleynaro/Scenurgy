@@ -1,10 +1,10 @@
 import { canonicalHash, canonicalJson } from "./canonical";
 import { ContractFault, childPath } from "./fault";
 import { parseSymbol } from "./identity";
-import type { MetricSchema, OperandSchema, OperationSignature, PropertySchema } from "./schema";
+import type { FieldChannelSchema, MetricSchema, OperandSchema, OperationSignature, PropertySchema } from "./schema";
 
 /** Catalog vocabulary is open through independent pack registration, not a closed enum of objects. */
-export type SymbolKind = "type" | "property" | "operation" | "setting" | "design" | "subject" | "profile" | "rule" | "provider" | "value" | "metric";
+export type SymbolKind = "type" | "property" | "operation" | "setting" | "design" | "subject" | "profile" | "rule" | "provider" | "value" | "metric" | "fieldChannel";
 
 /** Metadata-only registration: resolving a symbol never loads executable provider code. */
 export interface SymbolDefinition {
@@ -28,6 +28,8 @@ export interface SymbolDefinition {
   readonly property?: PropertySchema;
   /** Tolerance domain for a registered metric. */
   readonly metric?: MetricSchema;
+  /** Sparse field channel definition. */
+  readonly fieldChannel?: FieldChannelSchema;
 }
 
 /** Trusted metadata manifest; resource digest pins the separately distributed pack. */
@@ -158,6 +160,11 @@ export class Catalog {
         const signature = definition.signature;
         const property = definition.property;
         if (definition.metric !== undefined && definition.kind !== "metric") invalid("Metric schema requires a metric", source + "/metric");
+        if (definition.fieldChannel !== undefined) {
+          if (definition.kind !== "fieldChannel") invalid("Channel schema requires a field channel", source + "/fieldChannel");
+          const { min, max } = definition.fieldChannel;
+          if (min !== undefined && max !== undefined && min > max) invalid("Invalid field channel range", source + "/fieldChannel");
+        }
         const frozen: SymbolDefinition = Object.freeze({
           id: definition.id, kind: definition.kind, label: definition.label,
           ...(definition.aliases === undefined ? {} : { aliases: sortedSet(definition.aliases, source + "/aliases") }),
@@ -170,6 +177,7 @@ export class Catalog {
             ...(signature.relation === undefined ? {} : { relation: Object.freeze({ ...signature.relation }) }),
             ...(signature.binder === undefined ? {} : { binder: signature.binder }),
           }) }),
+          ...(definition.fieldChannel === undefined ? {} : { fieldChannel: Object.freeze({ ...definition.fieldChannel }) }),
           ...(definition.metric === undefined ? {} : { metric: Object.freeze({ ...definition.metric }) }),
           ...(property === undefined ? {} : { property: Object.freeze({
             appliesTo: sortedSet(property.appliesTo, source + "/property/appliesTo"),

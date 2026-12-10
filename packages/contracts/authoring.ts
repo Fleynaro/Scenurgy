@@ -41,6 +41,11 @@ export interface LocalRuleDraft {
   readonly derive: readonly ConstraintDraft[];
 }
 
+/** Graph draft names are validated and branded only at the shared boundary. */
+export type ShapeDraft = Exclude<RequestShape, { readonly kind: "graph" }> |
+  { readonly kind: "graph"; readonly directed: boolean; readonly nodes: readonly string[];
+    readonly edges: readonly { readonly id: string; readonly from: string; readonly to: string }[] };
+
 /** First supported director-generation request subset; no authority or executable code fields. */
 export interface GenerationDraft {
   readonly schemaVersion: 1;
@@ -55,7 +60,7 @@ export interface GenerationDraft {
   readonly scope: { readonly frame: string; readonly unit: string; readonly min: Vec3; readonly max: Vec3 };
   readonly commit: { readonly extent: "declaredRoles"; readonly evidence: "staticGeometry"; readonly allowPartial: boolean };
   readonly entities: readonly RoleDraft[];
-  readonly shapes?: Readonly<Record<string, RequestShape>>;
+  readonly shapes?: Readonly<Record<string, ShapeDraft>>;
   readonly constraints: readonly ConstraintDraft[];
   readonly rules?: readonly LocalRuleDraft[];
 }

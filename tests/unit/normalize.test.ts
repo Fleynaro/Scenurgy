@@ -14,8 +14,8 @@ const pack = (namespace: string, symbols: readonly SymbolDefinition[]): CatalogP
 });
 const packs = [
   pack("atlas", [{ id: "atlas:frontier", kind: "setting", label: "Frontier" }]),
-  pack("land", [type("land:ForestedValley"), type("land:River"), prop("land:centerline", ["land:River"], "geometry")]),
-  pack("urban", [type("urban:Settlement"), type("urban:House"), type("urban:Bridge"),
+  pack("land", [type("land:ForestedValley"), type("land:River"), prop("land:centerline", ["land:River"], "geometry"), prop("land:density", ["land:ForestedValley"], "field"), { id: "land:treeDensity", kind: "fieldChannel", label: "Tree density", fieldChannel: { dimension: "density", min: 0 } }]),
+  pack("urban", [type("urban:Settlement"), type("urban:House"), type("urban:Bridge"), prop("urban:topology", ["urban:House"], "graph"),
     prop("urban:footprint", ["urban:Settlement", "urban:House"], "geometry"),
     prop("urban:floorCount", ["urban:House"], "number"),
     prop("urban:roofFinish", ["urban:House"], "symbol"), { id: "urban:terracotta", kind: "value", label: "Terracotta" },
@@ -27,7 +27,7 @@ const packs = [
     prop("base:entrance", ["urban:House"], "geometry"), { id: "base:walker", kind: "profile", label: "Walker" }]),
   pack("core", [
     ...(["forall", "exists"] as const).map((binder): SymbolDefinition => ({ id: "core:" + binder, kind: "operation", label: binder, signature: { args: [{ kind: "collection" }, { kind: "boolean" }], result: { kind: "boolean" }, binder } })),
-    op("core:count", ["collection"], "number"), { id: "core:eq", kind: "operation", label: "Typed equality", signature: { args: [{ kind: "variable", name: "T", allowed: ["number", "boolean", "text", "symbol"] }, { kind: "variable", name: "T", allowed: ["number", "boolean", "text", "symbol"] }], result: { kind: "boolean" } } }, op("core:distinct", ["entity", "entity"])]),
+    op("core:count", ["collection"], "number"), { id: "core:eq", kind: "operation", label: "Typed equality", signature: { args: [{ kind: "variable", name: "T", allowed: ["number", "boolean", "text", "symbol", "field", "graph"] }, { kind: "variable", name: "T", allowed: ["number", "boolean", "text", "symbol"] }], result: { kind: "boolean" } } }, op("core:distinct", ["entity", "entity"])]),
   pack("spatial", [op("spatial:matches", ["geometry", "geometry", "metric"]), op("spatial:inside", ["geometry", "geometry"]),
     op("spatial:at", ["geometry", "geometry"]), op("spatial:crosses", ["entity", "entity"]),
     op("spatial:connectedPathVia", ["geometry", "entity", "geometry", "profile"]),
@@ -182,4 +182,28 @@ it("represents forall and exists as symbolic bounded collection predicates, not 
   await expect(g.admit({ ...fixture, constraints: [constraint("bad", "core:forall", members, { as: "house", where: 1 })] })).rejects.toMatchObject({ path: "/constraints/0/args/1/where" });
   await expect(g.admit({ ...fixture, constraints: [constraint("bad", "core:forall", members, { as: "hall", where: true })] })).rejects.toMatchObject({ path: "/constraints/0/args/1/as" });
   await expect(g.admit({ ...fixture, constraints: [constraint("bad", "core:forall", { ...members, membersOf: "house" }, { as: "house", where: predicate })] })).rejects.toMatchObject({ path: "/constraints/0/args/0/membersOf" });
+});
+
+
+it("canonicalizes sparse field cells and graph topology without materializing omitted cells", async () => {
+  const g = await gateway();
+  const field = { kind: "field", channel: "land:treeDensity", unit: "1/m2", origin: [0, 0], cellSize: 8,
+    samples: [[0, 0, 0], [1, 0, 0.04]], interpolation: "cellConstant", bounds: [0, 0, 4, 4] } as const;
+  const graph = { kind: "graph", directed: false, nodes: ["a", "b", "c"], edges: [{ id: "ab", from: "a", to: "b" }, { id: "bc", from: "b", to: "c" }] } as const;
+  const request = { ...fixture, shapes: { density: field, rooms: graph },
+    constraints: [constraint("density", "core:eq", role("valley", ["land:density"]), shape("density")),
+      constraint("rooms", "core:eq", role("hall", ["urban:topology"]), shape("rooms"))] };
+  const admitted = await g.admitDraft(request);
+  if (admitted.kind !== "Admitted") throw new Error("Expected admission");
+  expect(admitted.ir.shapes.density).toMatchObject({ samples: [[0, 0, 0], [1, 0, 0.04]] });
+  const reordered = { ...request, shapes: { density: { ...field, samples: [...field.samples].reverse() },
+    rooms: { ...graph, nodes: [...graph.nodes].reverse(), edges: [...graph.edges].reverse().map((edge) => ({ ...edge, from: edge.to, to: edge.from })) } } };
+  expect(await g.admitDraft(reordered)).toEqual(admitted);
+  expect(await g.admit({ ...request, shapes: { ...request.shapes, density: { ...field, samples: [[1, 0, 0.04]] } } })).not.toEqual(admitted);
+  await expect(g.admit({ ...request, shapes: { ...request.shapes, density: { ...field, samples: [[1, 0, 0], [1, 0, 1]] } } })).rejects.toMatchObject({ path: "/shapes/density/samples/1" });
+  await expect(g.admit({ ...request, shapes: { ...request.shapes, density: { ...field, samples: [[4, 0, 1]] } } })).rejects.toMatchObject({ path: "/shapes/density/samples/0" });
+  await expect(g.admit({ ...request, shapes: { ...request.shapes, density: { ...field, samples: [[1, 0, -1]] } } })).rejects.toMatchObject({ path: "/shapes/density/samples/0/2" });
+  await expect(g.admit({ ...request, shapes: { ...request.shapes, density: { ...field, unit: "kg" } } })).rejects.toMatchObject({ path: "/shapes/density/unit" });
+  await expect(g.admit({ ...request, shapes: { ...request.shapes, rooms: { ...graph, edges: [{ id: "ax", from: "a", to: "x" }] } } })).rejects.toMatchObject({ path: "/shapes/rooms/edges/0/to" });
+  await expect(g.admit({ ...request, shapes: { ...request.shapes, rooms: { ...graph, nodes: ["a", "a"] } } })).rejects.toMatchObject({ path: "/shapes/rooms/nodes/1" });
 });

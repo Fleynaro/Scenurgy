@@ -1,7 +1,7 @@
 import type { Dimension } from "./units";
 
 /** Typed operand domains; arbitrary object payloads are not semantic values. */
-export type OperandKind = "entity" | "number" | "boolean" | "text" | "symbol" | "geometry" | "collection" | "profile" | "metric";
+export type OperandKind = "entity" | "number" | "boolean" | "text" | "symbol" | "geometry" | "collection" | "profile" | "metric" | "field" | "graph";
 
 /** Static metadata for an operation argument or result. */
 export interface OperandDomain {
@@ -30,6 +30,13 @@ export interface RelationSchema {
   readonly traversal: "direct";
   /** Optional canonical inverse relation. */
   readonly inverse?: string;
+}
+
+/** Registered numeric field channel; the sample value domain is not a geometry unit. */
+export interface FieldChannelSchema {
+  readonly dimension: Dimension;
+  readonly min?: number;
+  readonly max?: number;
 }
 
 /** A metric declares its tolerance dimension rather than assuming every metric is a distance. */
