@@ -33,7 +33,7 @@ Universality does not mean bypassing physical feasibility, committed world facts
 4. [World model and spatial identity](#4-world-model-and-spatial-identity) — [detailed entity/ECS plan](WORLD_ENTITY_ECS_PLAN.md)
 5. [Semantic layer: rules and constraint resolution](#5-semantic-layer-rules-and-constraint-resolution)
 6. [Generation orchestration and solvers](#6-generation-orchestration-and-solvers)
-7. [Asset SDK, packages and delivery](#7-asset-sdk-packages-and-delivery)
+7. [Asset SDK, packages and delivery](#7-asset-sdk-packages-and-delivery) — [detailed builder architecture](BUILDER_ARCHITECTURE_PLAN.md)
 8. [Spatial planning, semantic fields and streaming](#8-spatial-planning-semantic-fields-and-streaming)
 9. [Commands, actions, events and simulation](#9-commands-actions-events-and-simulation)
 10. [Interactions, perception and cinematic presentation](#10-interactions-perception-and-cinematic-presentation)
@@ -295,6 +295,8 @@ Geometry specialists may use arbitrary appropriate algorithms behind this contra
 Result categories distinguish Satisfied for the declared scope and authorized Partial/Deferred with pending obligations. Failure categories include InvalidRequirement, UnknownVocabulary, UnsupportedOperation, NoProvider, Unsatisfiable, BudgetExceeded, StaleRevision, Cancelled, InvalidAsset and PackageUnavailable. Include conflicting constraint IDs, rejected providers and feasible alternatives when known; distinguish exhausted search budgets from proven unsatisfiability. See [the semantic layer plan](SEMANTIC_LAYER_PLAN.md#8-builders-and-spatial-solvers) for the detailed interfaces and feedback semantics.
 
 ## 7. Asset SDK, packages and delivery
+
+**Detailed companion:** [Composable Builder and Asset Architecture](BUILDER_ARCHITECTURE_PLAN.md) defines provider responsibilities (object, feature, layout and placement), granularity, style/context, optional declarative planning, cross-pack interface contracts, bounded joint scheduling, terrain/transport/interior composition, parallel chunk preparation, batch/cache safety and B01–B14 regression gates. These roles share the existing SDK and GenerationCoordinator; they are not mandatory classes or a fixed hierarchy. Concrete APIs and algorithms remain subject to implementation validation.
 
 ### 7.1 Asset types
 
@@ -691,7 +693,7 @@ The sequence is dependency-driven, not a calendar estimate. Each milestone must 
 ### M2 — Asset SDK and semantic generation
 
 - [ ] Validate advertised executable mechanics and bounded unsupported capability handling for N08/NS14; retain F01 and F13 as separate open broader findings.
-- [ ] Define package manifest, public SDK, provider metadata, parameter schemas, asset descriptors and mechanic extension contracts.
+- [ ] Define package manifest, public SDK, provider metadata, parameter schemas, asset descriptors and mechanic extension contracts. Implement the focused provider roles, optional declarative planning and versioned interface fixtures from the [Builder Architecture Plan](BUILDER_ARCHITECTURE_PLAN.md#13-implementation-sequence-and-deferred-choices).
 - [ ] Build independent asset-pack template, local/remote trusted package loading, version pinning and registry.
 - [ ] Implement coherent family/provider disjunctions, domain propagation, bounded backtracking, seeded joint sampling, composition and validation. Implement GenerationCoordinator, shared typed variables, iterative prepare/layout/build, specialist feedback evidence and joint verification (F05; S3–S4 in the semantic layer plan).
 - [ ] Build standalone preview harness and simple chair/table/door/tool providers; include at least two different providers satisfying one capability.
@@ -703,7 +705,7 @@ The sequence is dependency-driven, not a calendar estimate. Each milestone must 
 
 - [ ] Implement N02 bounded retry/window and traversal frontier, N06 typed transition edges/frame contracts, N07 multi-focus residency demands; empty-space scope and synthetic budget/motion tests (NS02/NS03/NS10/NS11).
 - [ ] Implement local reference frames, spatial indexes, chunk lifecycle, shared ownership and regional plan records.
-- [ ] Implement basic declarative spatial layout (point/path/region/simple volume, sparse fields, graph references and typed predicates), spatial queries and shared boundary contracts per [Spatial Layout Plan](SPATIAL_LAYOUT_PLAN.md). Implement initial exterior and interior layout providers as packs. Integrate scoped semantic solving, commitment/evidence levels and durable deferred witnesses/reservations (F06; S5 in the semantic layer plan).
+- [ ] Implement basic declarative spatial layout (point/path/region/simple volume, sparse fields, graph references and typed predicates), spatial queries and shared boundary contracts per [Spatial Layout Plan](SPATIAL_LAYOUT_PLAN.md). Implement scoped context/dependency projections, typed terrain modification ownership, batch equivalence and cache invalidation per [Builder Architecture Plan](BUILDER_ARCHITECTURE_PLAN.md). Implement initial exterior and interior layout providers as packs. Integrate scoped semantic solving, commitment/evidence levels and durable deferred witnesses/reservations (F06; S5 in the semantic layer plan).
 - [ ] Implement bounded worker scheduling, stale-branch cancellation, exact whole-revision validation, durable reservation/obligation commitment, writer fencing and atomic idempotency/recovery (F11).
 - [ ] Add a simple forest/clearing, terrain, road/river boundary continuity, building placement, cross-chunk entity and lazy interior generation.
 - [ ] Implement IndexedDB journal/snapshots, package manifest retention, safe-point save slots and reload/export/import.

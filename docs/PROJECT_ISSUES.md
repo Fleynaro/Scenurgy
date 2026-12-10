@@ -32,13 +32,13 @@
 | Status | Count |
 | --- | ---: |
 | OPEN | 14 |
-| DESIGN_ACCEPTED | 14 |
+| DESIGN_ACCEPTED | 16 |
 | IN_PROGRESS / IMPLEMENTED | 0 |
 | VERIFIED | 1 |
 | DEFERRED / REOPENED / DUPLICATE | 0 |
-| **Total** | **29** |
+| **Total** | **31** |
 
-The current inventory additionally includes P07–P08, proposed entity/ECS risks. The initial inventory includes all 13 semantic findings, all eight narrative findings present in the current repository, one confirmed documentation discrepancy and five additional architecture risks not already covered by a finding. It is not a claim that all possible implementation bugs have been found. No runtime fix or test execution is evidenced by this initial import.
+The current inventory additionally includes P07–P08, proposed entity/ECS risks, and P09–P10, adopted builder interoperability and cache-safety design repairs. The initial inventory includes all 13 semantic findings, all eight narrative findings present in the current repository, one confirmed documentation discrepancy and five additional architecture risks not already covered by a finding. It is not a claim that all possible implementation bugs have been found. No runtime fix or test execution is evidenced by this initial import.
 
 | ID | Problem | Subsystems | Severity | Status |
 | --- | --- | --- | --- | --- |
@@ -71,6 +71,8 @@ The current inventory additionally includes P07–P08, proposed entity/ECS risks
 | [P06](#p06) | Bespoke action and animation composition | Simulation / Animation / Asset SDK | Unrated risk | OPEN |
 | [P07](#p07) | Authoritative entity facts and ECS projection consistency | World / Semantic / Simulation / Persistence | High (proposed) | OPEN |
 | [P08](#p08) | Dynamic composition invalidates running mechanics | Simulation / World / Asset SDK | High (proposed) | OPEN |
+| [P09](#p09) | Cross-pack spatial interface interoperability | Asset SDK / Spatial / Generation | High (proposed) | DESIGN_ACCEPTED |
+| [P10](#p10) | Stale generation cache and incomplete dependency fingerprints | Generation / Asset SDK / Streaming | High (proposed) | DESIGN_ACCEPTED |
 
 ## Semantic-generation findings
 
@@ -631,11 +633,52 @@ The current inventory additionally includes P07–P08, proposed entity/ECS risks
 
 **History:** Added as OPEN on 2026-12-10; proposed contract, implementation and verification pending.
 
+### P09
+
+**Cross-pack spatial interface interoperability**
+
+- **Subsystems:** Asset SDK / Spatial / Generation
+- **Severity:** High (proposed)
+- **Status:** `DESIGN_ACCEPTED`
+- **Implementation / verification evidence:** None recorded.
+
+**Problem:** Two independently authored providers may advertise compatible semantic types yet produce incompatible geometry, port orientation, profiles, clearance, units or contract versions. A road/bridge or door/wall may appear connected while failing physical access. F05 handles joint solving and F12 persistence but neither alone establishes interoperability between independently authored operations.
+
+**Accepted fix:** Shared namespaced versioned typed interface contracts, canonical port/variable ownership, declared compatibility and explicit validated adapters. Reject unsupported bindings, verify actual joint geometry, clearance and executable traversal before the promised readiness level. See B04/B05/B12; preserve F05/F12/N06.
+
+**Verification gate:** Independently authored road/bridge and wall/door fixtures; reject mismatches and invalid adapters, prove valid actual connections, exercise version pins and runtime transitions.
+
+**References:** [Builder architecture §4.2](BUILDER_ARCHITECTURE_PLAN.md#42-prepared-descriptors-and-cross-pack-interoperability), [§12.1](BUILDER_ARCHITECTURE_PLAN.md#121-builder-regression-gates); [F05](#f05), [F12](#f12), [N06](#n06).
+
+**History:** Added as DESIGN_ACCEPTED on 2026-12-10 following owner request to document and address builder risks. Implementation and verification pending.
+
+### P10
+
+**Stale generation cache and incomplete dependency fingerprints**
+
+- **Subsystems:** Generation / Asset SDK / Streaming
+- **Severity:** High (proposed)
+- **Status:** `DESIGN_ACCEPTED`
+- **Implementation / verification evidence:** None recorded.
+
+**Problem:** A cache keyed only by parameters/seed or positive query results can reuse prepared layouts, feasibility evidence or identity-bound parts after a new neighboring object occupies formerly empty space, a context/boundary changes or a pack version changes. Correct F11 commit fencing alone does not make an internally stale artifact correct on a fresh snapshot.
+
+**Accepted fix:** Immutable bounded context/dependency projections, canonical cache keys including all output-affecting inputs and query scope/completeness/negative results, versioned recipes, scoped evidence assumptions and explicit invalidation or no cross-session cache if dependencies cannot be represented. Revalidate cached artifacts with fresh accepted inputs and F11; never cache authority, entity identity or heuristic failure as universal proof. Batch/scalar equivalence and resource disposal required.
+
+**Verification gate:** B09/B10/B11: cache-on/off and cold/warm equivalence, inject newly occupied space and changed context/versions/boundaries, test stale publication, cancellation, batch identity and bounded resources.
+
+**References:** [Builder architecture §3.2](BUILDER_ARCHITECTURE_PLAN.md#32-context-without-global-mutable-access), [§10.2](BUILDER_ARCHITECTURE_PLAN.md#102-correct-cache-keys-and-invalidation); [F07](#f07), [F11](#f11), [F12](#f12).
+
+**History:** Added as DESIGN_ACCEPTED on 2026-12-10 following owner request to document and address builder risks. Implementation and verification pending.
+
 ## Cross-cutting risk coverage
 
 The main plan's risk table is covered without duplicating issues: solver complexity → [F07](#f07), [F13](#f13); overrides → [F04](#f04); future feasibility → [F06](#f06); coupled builders → [F05](#f05); concurrency/continuity → [F11](#f11), [N02](#n02), [N06](#n06); save compatibility → [F12](#f12), [N05](#n05); bespoke actions → [P06](#p06); procedural humans → [P02](#p02); device budgets → [P03](#p03), [N07](#n07); remote code → [P04](#p04); telemetry → [P05](#p05); infeasible/duplicate LLM commands → [F13](#f13), [F11](#f11), [N08](#n08). Open library/API choices in the main plan are design tasks, not automatically defects; register a new issue if investigation exposes a concrete failure or risk.
 
 The [basic spatial layout plan](SPATIAL_LAYOUT_PLAN.md#8-critical-issues-and-deliberately-deferred-complexity) refines existing F05/F06/F07/F11/F13 and N02/N06/N07 contracts with explicit shape semantics, bounded dependency scopes, shared boundary/ownership records, open/closed frontiers and schedule-independent chunk preparation. Its [SL01–SL10 gates](SPATIAL_LAYOUT_PLAN.md#7-implementation-scope-and-regression-gates) supplement the existing verification gates. No new independent issue or status transition is asserted: broader F07/F13 scalability/expressibility remain OPEN; accepted critical designs remain DESIGN_ACCEPTED until implementation and verification.
+
+
+The [builder architecture plan](BUILDER_ARCHITECTURE_PLAN.md#12-risk-resolution-and-verification) refines existing generation, semantic realization, context, resource and streaming mitigations and adds P09/P10 as distinct cross-pack interface and cache-safety risks. B01–B14 supplement existing gates. Broader open F/P issues retain their status; no runtime verification is claimed.
 
 ## Change log
 
@@ -648,10 +691,13 @@ The [basic spatial layout plan](SPATIAL_LAYOUT_PLAN.md#8-critical-issues-and-del
 
 | 2026-12-10 | Added entity/ECS risks P07–P08 as OPEN. OPEN 14, DESIGN_ACCEPTED 14, VERIFIED 1. No runtime implementation or executed tests. | [Entity/ECS plan](WORLD_ENTITY_ECS_PLAN.md), [P07](#p07), [P08](#p08) |
 
+| 2026-12-10 | Builder architecture integrated; P09–P10 added as DESIGN_ACCEPTED. OPEN 14, DESIGN_ACCEPTED 16, VERIFIED 1. No runtime implementation or tests. | [Builder architecture](BUILDER_ARCHITECTURE_PLAN.md), [P09](#p09), [P10](#p10) |
+
 ## Related documents
 
 - [Engine implementation plan](IMPLEMENTATION_PLAN.md) — normative architecture, milestones and cross-system contracts.
 - [Semantic layer plan](SEMANTIC_LAYER_PLAN.md) — detailed semantic and generation design.
+- [Builder architecture plan](BUILDER_ARCHITECTURE_PLAN.md) — provider composition, cross-pack contracts, scheduling, context, batching and cache safety.
 - [World entity/ECS plan](WORLD_ENTITY_ECS_PLAN.md) — entity identity, component composition and mechanic architecture.
 - [Basic spatial layout plan](SPATIAL_LAYOUT_PLAN.md) — spatial requirements, planning, shared boundaries and chunk regression gates.
 - [Semantic stress tests](SEMANTIC_LAYER_STRESS_TESTS.md) — original F findings, counterexamples and regression specifications.
