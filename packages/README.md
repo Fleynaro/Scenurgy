@@ -7,3 +7,5 @@ Packages expose explicit workspace exports. [Telemetry](telemetry/README.md) own
 [Contracts](contracts/README.md) begins the shared deterministic codec and seed utilities without importing renderer or World state. Registration, semantic IR, gateway and persistence are later tasks.
 
 [World](world/README.md) owns the renderer-independent immutable logical projection and upcoming event transaction boundary.
+
+[Solver](solver/README.md) starts the independent finite-domain and resumable feasibility kernel; it does not import concrete packs or mutate World.

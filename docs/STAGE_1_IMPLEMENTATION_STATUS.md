@@ -163,3 +163,7 @@ Added current-revision read-only entity/subject/direct membership query with a h
 Added a conservative transient observation epoch to the World journal. Current-observation invalidation fences checked and suspended attempts without changing durable revision; fresh retries bind the new epoch in their fingerprints. Tests inject invalidation before commit and during verification. Actual simulation barrier integration remains pending. CI pending.
 
 Added common World protocol dispatch for discovery/query/generation admission, with explicit query-only generation denial and pending tickets bound to the head and canonical command identity. No generation success is returned; coordinator/solver and checked proposal integration remain pending. CI pending.
+
+## T04 finite feasibility kernel prerequisite
+
+Introduced dependency-light @scenurgy/solver with canonical finite scalar domains, boolean and bounded integer constructors, trusted dependency-declared predicates, deterministic smallest-initial-domain-first bounded DFS and resumable slices sharing cumulative work budgets. Finite complete refutations, logical witnesses and unresolved branches are separate results; unknown checks do not prune and truncated domains do not prove absence. Tests compare small assignments with independent enumeration. This is a first kernel, not a connected IR solver, role/provider enumeration, propagation/rules/intervals/objectives or worker session. No G02–G04 gate is closed. CI pending.

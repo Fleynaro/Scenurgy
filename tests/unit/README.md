@@ -19,3 +19,5 @@
 [Schema tests](wire-schema.test.ts) exercise structural export and grammar isolation; [artifact tests](artifact.test.ts) use an independent Node hash to validate actual byte snapshots. The normalize cases additionally exercise lexical rule/quantifier scopes, effect authority, structured values, instrumented phases and immutable IR.
 
 [World view tests](world-view.test.ts) exercise persistent index rotations and range reads, old snapshot isolation, subject tombstones and duplicate genesis rejection.
+
+[Finite search tests](finite-search.test.ts) compare the initial solver with independent exhaustive enumeration and check proof/unknown/budget distinctions and slice parity.
