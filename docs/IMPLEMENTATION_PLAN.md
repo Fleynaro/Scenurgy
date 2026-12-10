@@ -30,7 +30,7 @@ Universality does not mean bypassing physical feasibility, committed world facts
 1. [Vision and scope](#1-vision-and-scope)
 2. [Architectural decisions and invariants](#2-architectural-decisions-and-invariants)
 3. [System architecture and repository layout](#3-system-architecture-and-repository-layout)
-4. [World model and spatial identity](#4-world-model-and-spatial-identity)
+4. [World model and spatial identity](#4-world-model-and-spatial-identity) — [detailed entity/ECS plan](WORLD_ENTITY_ECS_PLAN.md)
 5. [Semantic layer: rules and constraint resolution](#5-semantic-layer-rules-and-constraint-resolution)
 6. [Generation orchestration and solvers](#6-generation-orchestration-and-solvers)
 7. [Asset SDK, packages and delivery](#7-asset-sdk-packages-and-delivery)
@@ -162,6 +162,7 @@ Scenurgy/
   docs/
     IMPLEMENTATION_PLAN.md
     SEMANTIC_LAYER_PLAN.md
+    WORLD_ENTITY_ECS_PLAN.md
     SEMANTIC_LAYER_STRESS_TESTS.md
     NARRATIVE_DIRECTOR_STRESS_TESTS.md
     PROJECT_ISSUES.md
@@ -197,6 +198,8 @@ Scenurgy/
 Start with a small number of meaningful packages, then split as boundaries become real. Do not create dozens of empty packages merely to match this diagram. Enforce dependency direction through workspace exports and CI. Asset packs depend on public contracts, SDK and explicitly permitted utilities, never private runtime modules. Engine startup loads a selected catalog; even baseline furniture, terrain and character generation live outside core. Asset packs can move into separate repositories without changing their public contract.
 
 ## 4. World model and spatial identity
+
+**Detailed companion:** [World Entity, ECS and Mechanics Plan](WORLD_ENTITY_ECS_PLAN.md) describes the open semantic type hierarchy, identity, component composition, capabilities, relations, frames, semantic parts, simulation, persistence and pack extension. Its concrete API and storage choices remain proposals to validate; the existing semantic, event and narrative invariants remain binding.
 
 Use stable identifiers for universes, spaces, entities, semantic parts, actions, events and generation requests. A record may exist without an active mesh. An entity has typed component/state data and semantic facts; use data-oriented storage or ECS where hot simulation paths justify it, not an inheritance hierarchy for every possible object.
 
@@ -331,6 +334,8 @@ Descriptors include units, local transforms, stable semantic part keys, bounds, 
 Babylon Mesh/Material/Scene objects are runtime handles, not serialized builder output. The Babylon adapter owns GPU resources and disposal. A controlled render-thread extension may be necessary for advanced Babylon features; document it as an exception with lifecycle and security limits.
 
 ### 7.4 Extensible mechanics
+
+See [the entity/ECS companion plan](WORLD_ENTITY_ECS_PLAN.md#6-capabilities-and-mechanics) for capability contracts, mechanic selection and [dynamic composition](WORLD_ENTITY_ECS_PLAN.md#7-dynamic-composition).
 
 A package may register namespaced actions, capability implementations, components, validators, pure event reducers, behavior providers and presentation bindings. The SDK must expose read-only queries and a checked transaction/effect interface. Example: a teleportation asset registers an action with a validated destination, costs, effects and event schemas without gaining arbitrary access to mutate World.
 

@@ -6,6 +6,7 @@ These instructions apply to the entire repository, including maintained asset pa
 
 - [IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md): governing architecture, owner-approved invariants and milestones.
 - [SEMANTIC_LAYER_PLAN.md](docs/SEMANTIC_LAYER_PLAN.md): normative semantic and generation contracts.
+- [WORLD_ENTITY_ECS_PLAN.md](docs/WORLD_ENTITY_ECS_PLAN.md): companion design for entity identity, semantic types, component composition, capability/mechanic contracts and ECS; validate proposed API and storage choices before freezing.
 - [SPATIAL_LAYOUT_PLAN.md](docs/SPATIAL_LAYOUT_PLAN.md): basic declarative spatial requirements, frame-aware shape/field/graph contracts, chunk boundaries and spatial regression gates.
 - [PROJECT_ISSUES.md](docs/PROJECT_ISSUES.md): central issue register, current statuses, fixes and verification evidence. Consult before changing an affected subsystem; update whenever discovering a problem or changing its resolution status.
 - [SEMANTIC_LAYER_STRESS_TESTS.md](docs/SEMANTIC_LAYER_STRESS_TESTS.md) and [NARRATIVE_DIRECTOR_STRESS_TESTS.md](docs/NARRATIVE_DIRECTOR_STRESS_TESTS.md): counterexamples and regression specifications. Proposed repairs that are not approved in the normative plans must not be treated as adopted decisions.

@@ -31,14 +31,14 @@
 
 | Status | Count |
 | --- | ---: |
-| OPEN | 12 |
+| OPEN | 14 |
 | DESIGN_ACCEPTED | 14 |
 | IN_PROGRESS / IMPLEMENTED | 0 |
 | VERIFIED | 1 |
 | DEFERRED / REOPENED / DUPLICATE | 0 |
-| **Total** | **27** |
+| **Total** | **29** |
 
-The initial inventory includes all 13 semantic findings, all eight narrative findings present in the current repository, one confirmed documentation discrepancy and five additional architecture risks not already covered by a finding. It is not a claim that all possible implementation bugs have been found. No runtime fix or test execution is evidenced by this initial import.
+The current inventory additionally includes P07–P08, proposed entity/ECS risks. The initial inventory includes all 13 semantic findings, all eight narrative findings present in the current repository, one confirmed documentation discrepancy and five additional architecture risks not already covered by a finding. It is not a claim that all possible implementation bugs have been found. No runtime fix or test execution is evidenced by this initial import.
 
 | ID | Problem | Subsystems | Severity | Status |
 | --- | --- | --- | --- | --- |
@@ -69,6 +69,8 @@ The initial inventory includes all 13 semantic findings, all eight narrative fin
 | [P04](#p04) | Untrusted extension execution | Asset SDK / Security | Unrated risk | OPEN |
 | [P05](#p05) | Telemetry overhead and sensitive data | Observability / Security / Performance | Unrated risk | OPEN |
 | [P06](#p06) | Bespoke action and animation composition | Simulation / Animation / Asset SDK | Unrated risk | OPEN |
+| [P07](#p07) | Authoritative entity facts and ECS projection consistency | World / Semantic / Simulation / Persistence | High (proposed) | OPEN |
+| [P08](#p08) | Dynamic composition invalidates running mechanics | Simulation / World / Asset SDK | High (proposed) | OPEN |
 
 ## Semantic-generation findings
 
@@ -591,6 +593,44 @@ The initial inventory includes all 13 semantic findings, all eight narrative fin
 
 **History:** Imported as OPEN on 2026-12-10; no complete approved fix recorded.
 
+### P07
+
+**Authoritative entity facts and ECS projection consistency**
+
+- **Subsystems:** World / Semantic / Simulation / Persistence
+- **Severity:** High (proposed)
+- **Status:** `OPEN`
+- **Implementation / verification evidence:** None recorded.
+
+**Problem:** Independently mutable ECS components, relationship edges and semantic properties can disagree about ownership, occupancy, equipment, transforms or other facts. Stale indexes can incorrectly satisfy generation requirements or overwrite newer committed state.
+
+**Proposed fix:** One canonical representation and mutation owner per logical fact; derive revision-consistent indexes and runtime views from authoritative World transactions/events. Separate transient observations, provisional planning and persistent facts; rebuild and validate projections after restore. Preserve F10/F11; no second authoritative store.
+
+**Verification gate:** Compare semantic, ECS and relationship queries against authoritative event replay after create/equip/transfer/destroy, crash/retry and restore; inject stale projections and assert rejection or refresh. E04/E13 in the companion plan.
+
+**References:** [World entity/ECS plan §9](WORLD_ENTITY_ECS_PLAN.md#9-relations-and-context), [§13](WORLD_ENTITY_ECS_PLAN.md#13-authoritative-state-and-persistence); [F11](#f11).
+
+**History:** Added as OPEN on 2026-12-10; proposed contract, implementation and verification pending.
+
+### P08
+
+**Dynamic composition invalidates running mechanics**
+
+- **Subsystems:** Simulation / World / Asset SDK
+- **Severity:** High (proposed)
+- **Status:** `OPEN`
+- **Implementation / verification evidence:** None recorded.
+
+**Problem:** Equipment, components, anatomical parts and type membership can change while actions depend on them. Removing a capability source can leave stale callbacks, contacts and reservations; removing one source may incorrectly remove another valid source.
+
+**Proposed fix:** Track actual source/dependency bindings; validate coupled composition changes atomically, fence invalid effects, apply declared interruption, handoff, replan and cleanup policies. Preserve committed effects. Integrate F01/F12/N04 rather than introducing another action lifecycle.
+
+**Verification gate:** Equip two compatible flight sources; remove each during flight, inject stale callbacks and save/reload. Verify remaining support, actual interruption and cleanup. Also test part replacement and incompatible component dependencies. E03/E09 in the companion plan.
+
+**References:** [World entity/ECS plan §7](WORLD_ENTITY_ECS_PLAN.md#7-dynamic-composition), [§12](WORLD_ENTITY_ECS_PLAN.md#12-systems-and-action-scheduling); [F01](#f01), [F12](#f12), [N04](#n04).
+
+**History:** Added as OPEN on 2026-12-10; proposed contract, implementation and verification pending.
+
 ## Cross-cutting risk coverage
 
 The main plan's risk table is covered without duplicating issues: solver complexity → [F07](#f07), [F13](#f13); overrides → [F04](#f04); future feasibility → [F06](#f06); coupled builders → [F05](#f05); concurrency/continuity → [F11](#f11), [N02](#n02), [N06](#n06); save compatibility → [F12](#f12), [N05](#n05); bespoke actions → [P06](#p06); procedural humans → [P02](#p02); device budgets → [P03](#p03), [N07](#n07); remote code → [P04](#p04); telemetry → [P05](#p05); infeasible/duplicate LLM commands → [F13](#f13), [F11](#f11), [N08](#n08). Open library/API choices in the main plan are design tasks, not automatically defects; register a new issue if investigation exposes a concrete failure or risk.
@@ -606,10 +646,13 @@ The [basic spatial layout plan](SPATIAL_LAYOUT_PLAN.md#8-critical-issues-and-del
 | 2026-12-10 | N01–N08 adopted as architectural contracts; OPEN → DESIGN_ACCEPTED. Existing F/P statuses unchanged. OPEN 12, DESIGN_ACCEPTED 14, VERIFIED 1. No runtime implementation or test evidence. | [Engine plan](IMPLEMENTATION_PLAN.md), [semantic plan](SEMANTIC_LAYER_PLAN.md), [adoption ADR](adr/0001-narrative-execution-and-continuity.md), [narrative regression gates](NARRATIVE_DIRECTOR_STRESS_TESTS.md) |
 | 2026-12-10 | Basic declarative spatial layout and parallel-chunk contract documented; existing issue statuses/counts unchanged. No runtime verification. | [Spatial plan](SPATIAL_LAYOUT_PLAN.md), [engine §8](IMPLEMENTATION_PLAN.md#8-spatial-planning-semantic-fields-and-streaming) |
 
+| 2026-12-10 | Added entity/ECS risks P07–P08 as OPEN. OPEN 14, DESIGN_ACCEPTED 14, VERIFIED 1. No runtime implementation or executed tests. | [Entity/ECS plan](WORLD_ENTITY_ECS_PLAN.md), [P07](#p07), [P08](#p08) |
+
 ## Related documents
 
 - [Engine implementation plan](IMPLEMENTATION_PLAN.md) — normative architecture, milestones and cross-system contracts.
 - [Semantic layer plan](SEMANTIC_LAYER_PLAN.md) — detailed semantic and generation design.
+- [World entity/ECS plan](WORLD_ENTITY_ECS_PLAN.md) — entity identity, component composition and mechanic architecture.
 - [Basic spatial layout plan](SPATIAL_LAYOUT_PLAN.md) — spatial requirements, planning, shared boundaries and chunk regression gates.
 - [Semantic stress tests](SEMANTIC_LAYER_STRESS_TESTS.md) — original F findings, counterexamples and regression specifications.
 - [Narrative director stress tests](NARRATIVE_DIRECTOR_STRESS_TESTS.md) — original N findings, narrative scenarios and adopted repair regression gates.
