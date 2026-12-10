@@ -1,0 +1,12 @@
+{
+  "name": "@scenurgy/generation",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "dependencies": {
+    "@scenurgy/telemetry": "0.1.0"
+  }
+}

@@ -229,3 +229,7 @@ Remaining T04 work includes positive recursive rule closure, actual catalog over
 ## Local T04 cooperative cancellation
 
 The logical solver can retire a yielded attempt or observe a supplied abort signal. Tests cover cancellation before evaluation, after scoring a provisional witness, and during trusted checks and measurement callbacks. Cancellation discards the continuation and reports `Cancelled` with its cumulative counters. The OTLP receiver verifies the distinct cancellation outcome. The Windows foundation command passed again with 108 Vitest cases, eight Playwright cases and both oracle controls. Cancellation is currently local to the solver. Worker message cancellation and stale-response rejection at the coordinator remain open.
+
+## Local specialist dependency planning
+
+The [generation workspace](../packages/generation/README.md) now compiles bounded job projections into stable strongly connected groups with prerequisite and dependent indexes. An independent transitive closure oracle checks 160 graphs and their input permutations. A 12,000-job chain and feedback ring exercise explicit traversal stacks. The OTLP loopback receiver checks classified structural rejection and aggregate graph counters under a shared attempt trace. The Windows foundation command passed with 114 Vitest cases, eight Playwright cases and both oracle controls. The component plan has no specialist execution, coupled evidence loop or publication authority. F05 and B03 remain open.

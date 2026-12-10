@@ -25,3 +25,5 @@
 [T04 intervals](interval.test.ts), [objectives](objective.test.ts) and [local rule grounding](rules.test.ts) test conservative arithmetic and independent finite witnesses, weighted priority scoring and incomplete evidence, independent rule supports and branch rebuilding. The finite-search tests additionally cover dynamic narrowing and cumulative propagation limits.
 
 [Scalar defaults](defaults.test.ts) verify precedence, mandatory pins, equal-rank conflict and rebuilding from independent supports. Finite search tests also verify exhaustive versus best-found ranking and preservation of hard-feasible candidates on budget exhaustion.
+
+[Specialist graph tests](specialist-graph.test.ts) compare the coordinator's component plan with an independent transitive closure matrix. They check both edge directions, input permutations, read deduplication, invalid producer references and input caps. A long chain and feedback ring exercise the explicit traversal stacks.

@@ -9,3 +9,5 @@ Packages expose explicit workspace exports. [Telemetry](telemetry/README.md) own
 [World](world/README.md) owns the renderer-independent immutable logical projection and in-memory event transaction boundary.
 
 [Solver](solver/README.md) starts the independent finite-domain and resumable feasibility kernel; it does not import concrete packs or mutate World.
+
+[Generation coordination](generation/README.md) owns the attempt-local specialist dependency projection and deterministic component plan.

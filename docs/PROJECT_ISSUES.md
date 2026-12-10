@@ -168,7 +168,7 @@ The inventory covers 13 semantic findings, eight narrative findings and 19 proje
 - **Subsystems:** Generation / Asset SDK / Spatial
 - **Severity:** Critical
 - **Status:** `DESIGN_ACCEPTED`
-- **Implementation / verification evidence:** None recorded.
+- **Implementation / verification evidence:** [Local specialist dependency planning](STAGE_1_IMPLEMENTATION_STATUS.md#local-specialist-dependency-planning) verifies bounded component construction and initial dependency readiness against an independent graph oracle. Coupled portal selection, worker fencing and final geometry verification remain open.
 
 **Problem:** One-way child-first construction cannot resolve cyclic geometry dependencies; heuristic failure may falsely prune feasible plans.
 
@@ -901,6 +901,8 @@ The [second foundation CI run](https://github.com/Fleynaro/Scenurgy/actions/runs
 Identity narrowing, cumulative rule work and keyed soft ties strengthen F03, F04, F07 and F09. The Windows foundation run passed 106 Vitest cases and eight Playwright cases. Loopback OTLP evidence supports P05 and the replay controls support P17. Release gates and physical-device evidence remain open. Recorded P19 from separate full and production-only npm audit results. [Implementation evidence](STAGE_1_IMPLEMENTATION_STATUS.md#local-t04-identity-cuts-rule-budgets-and-seeded-ties).
 
 Logical attempt cancellation now discards provisional rankings and has a distinct trace outcome. The regression suite checks cancellation before work, across yields and during trusted callbacks. This covers the solver's contribution to cancellation under F11. The coordinator and World gates remain open. [Cancellation evidence](STAGE_1_IMPLEMENTATION_STATUS.md#local-t04-cooperative-cancellation).
+
+Added the bounded dependency projection and strongly connected component plan under F05. Independent reachability and edge checks passed. Geometry feedback, execution and final verification remain open. [Specialist planning evidence](STAGE_1_IMPLEMENTATION_STATUS.md#local-specialist-dependency-planning).
 
 ## Related documents
 

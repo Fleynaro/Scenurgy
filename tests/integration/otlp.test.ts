@@ -3,6 +3,7 @@ import type { Server } from "node:http";
 import { once } from "node:events";
 import { expect, it } from "vitest";
 import { Catalog, GenerationGateway, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
+import { planSpecialists } from "@scenurgy/generation";
 import { LogicalSession } from "@scenurgy/solver";
 import { Telemetry } from "@scenurgy/telemetry";
 import { WorldJournal } from "@scenurgy/world";
@@ -147,6 +148,36 @@ it("does not propagate an HTTP collector failure into engine operations", async 
     telemetry.finish(next, "ok");
     await expect(telemetry.shutdown()).resolves.toBeUndefined();
     await expect(telemetry.shutdown()).resolves.toBeUndefined();
+  } finally {
+    await telemetry.shutdown();
+    await close(sink.server);
+  }
+}, 15_000);
+
+it("exports bounded specialist planning summaries without job keys", async () => {
+  const sink = await receiver(200);
+  const telemetry = new Telemetry("test.specialists", false, { otlpBaseUrl: sink.base });
+  try {
+    // Both operations belong to the same attempt trace. The rejected
+    // projection must close and report its own classification.
+    const parent = telemetry.start("fixture.attempt");
+    const context = telemetry.extract(telemetry.inject(parent));
+    const observe = (name: "generation.specialists.plan") => telemetry.observe(name, context);
+    expect(planSpecialists([
+      { key: "private:wall", reads: ["private:window"] },
+      { key: "private:window", reads: ["private:wall"] },
+    ], { observe })).toMatchObject({ kind: "Planned" });
+    expect(planSpecialists([{ key: "private:wall", reads: ["private:window"] }], { observe })).toMatchObject({
+      kind: "InvalidGraph", reason: "MissingProducer",
+    });
+    telemetry.finish(parent, "ok");
+    expect(await telemetry.flush()).toBe(true);
+    const traces = sink.records.filter(record => record.path === "/v1/traces").map(record => record.body).join("");
+    expect(traces).toContain('"parentSpanId":"' + parent.spanContext().spanId + '"');
+    expect(traces).toContain("generation.specialists.plan");
+    expect(traces).toContain("scenurgy.specialists.groups");
+    expect(traces).toContain("MissingProducer");
+    expect(traces).not.toContain("private:");
   } finally {
     await telemetry.shutdown();
     await close(sink.server);
