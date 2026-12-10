@@ -89,6 +89,9 @@ it("solves actual admitted hard expressions across non-greedy World role binding
   expect(new LogicalSession(ir,head,view,catalog,scopes,{...port,operations:new Map()}).step(100)).toMatchObject({kind:"Unresolved"});
   const soft=await admit([{id:"house",type:"base:House",reuse:"existing-only"},{id:"target",type:"base:House",reuse:"existing-only",worldRef:b}],
     [{id:"same",op:"base:eq",args:[{ref:"house"},{ref:"target"}],strength:"soft",tier:0,weight:1}]);
-  expect(new LogicalSession(soft,head,view,catalog,scopes,port).step(100)).toMatchObject({kind:"Unresolved",reasons:["PolicyIntegrationPending"]});
+  expect(new LogicalSession(soft,head,view,catalog,scopes,port).step(100)).toMatchObject({kind:"Witness",assignment:{house:b,target:b},ranking:{kind:"Exhaustive"}});
+  const defaulted=await admit([{id:"house",type:"base:House",reuse:"existing-only"},{id:"target",type:"base:House",reuse:"existing-only",worldRef:b}],
+    [{id:"same",op:"base:eq",args:[{ref:"house"},{ref:"target"}],strength:"default"}]);
+  expect(new LogicalSession(defaulted,head,view,catalog,scopes,port).step(100)).toMatchObject({kind:"Unresolved",reasons:["PolicyIntegrationPending"]});
   expect(view.entity(a)?.status).toBe("live");
 });

@@ -79,3 +79,20 @@ it("checks every small pinned assignment against an independent binary relation 
   const incomplete=[{id:"a",values:[1],complete:true},{id:"b",values:[2],complete:false}];
   expect(finish(new FiniteSearch(incomplete,[],undefined,{maxVisits:100,relations:[{id:"ab",kind:"equal",left:"a",right:"b"}]})).kind).toBe("Unresolved");
 });
+
+
+it("ranks only hard-feasible candidates and distinguishes exhaustive from best-found evidence",()=>{
+  const domains=[integerDomain("a",1,3)];
+  const hard:FiniteConstraint={id:"hard",reads:["a"],check:a=>a.a===3?no:yes};
+  const score=(a:Readonly<Record<string,string|number|boolean>>)=>[{id:"prefer",tier:0,weight:1,satisfaction:a.a===1?0:1}];
+  const result=finish(new FiniteSearch(domains,[hard],undefined,undefined,score),1);
+  expect(result).toMatchObject({kind:"Witness",assignment:{a:2},ranking:{kind:"Exhaustive",reasons:[],score:{tiers:[{score:1}]}}});
+  expect(finish(new FiniteSearch(domains,[hard],undefined,undefined,score),23)).toEqual(result);
+  const limited=finish(new FiniteSearch(domains,[hard],{maxNodes:2,maxChecks:10,maxVariables:2,maxValues:10,maxConstraints:2},undefined,score));
+  expect(limited).toMatchObject({kind:"Witness",assignment:{a:1},ranking:{kind:"BestFound",reasons:["NodeBudget"]}});
+  const truncated=finish(new FiniteSearch([{id:"a",values:[1,2],complete:false}],[hard],undefined,undefined,score));
+  expect(truncated).toMatchObject({kind:"Witness",assignment:{a:2},ranking:{kind:"BestFound",reasons:["IncompleteDomain:a"]}});
+  const missing=finish(new FiniteSearch(domains,[hard],undefined,undefined,a=>[{id:"prefer",tier:0,weight:1,...(a.a===2?{satisfaction:1}:{})}]));
+  expect(missing).toMatchObject({kind:"Witness",assignment:{a:2},ranking:{kind:"BestFound",reasons:["IncomparableObjective","UnmeasuredPreference"]}});
+  expect(finish(new FiniteSearch(domains,[{...hard,check:()=>no}],undefined,undefined,score))).toMatchObject({kind:"Refuted"});
+});

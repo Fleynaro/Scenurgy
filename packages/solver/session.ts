@@ -27,7 +27,7 @@ function check(value:EvidenceValue):Check {
  * No World mutation, spatial evidence or provider realization occurs here.
  * All evaluations share a cumulative expression budget across backtracking.
  * The read port is trusted and must provide stable branch-local evidence;
- * it must not read a live mutable renderer. Default/soft policy and catalog
+ * it must not read a live mutable renderer. Default policy, local soft rules and catalog
  * overrides are explicitly pending, not silently promoted to hard facts.
  */
 export class LogicalSession {
@@ -45,7 +45,7 @@ export class LogicalSession {
     port:LogicalReadPort,limits?:SearchLimits,maxExpressionWork=100000){
     const candidates=enumerateRoles(ir,head,view,catalog,scopes);
     const evaluator=new ExpressionEvaluator(port.operations,maxExpressionWork);
-    this.policyPending=ir.overrides.length!==0||ir.constraints.some(c=>c.strength!=="hard")||
+    this.policyPending=ir.overrides.length!==0||ir.constraints.some(c=>c.strength==="default")||
       ir.rules.some(r=>r.derive.some(c=>c.strength!=="hard"));
     const all=ir.entities.map(r=>r.id);
     const environment=(assignment:Assignment):EvaluationEnvironment=>{
@@ -90,7 +90,16 @@ export class LogicalSession {
       }
       return undecided?{kind:"unknown",reason:"ConditionalRule"}:{kind:"satisfied"};
     }});
-    this.search=new FiniteSearch(candidates.domains,constraints,limits);
+    const soft=ir.constraints.filter(c=>c.strength==="soft");
+    this.search=new FiniteSearch(candidates.domains,constraints,limits,undefined,soft.length===0?undefined:assignment=>{
+      const env=environment(assignment);
+      return soft.map(c=>{
+        const value=evaluator.evaluate(c.expression,env);
+        // Admission requires these fields for soft constraints.
+        if(c.tier===undefined||c.weight===undefined)throw new Error("Missing admitted preference metadata");
+        return {id:c.id,tier:c.tier,weight:c.weight,...(value.kind==="known"&&typeof value.value==="boolean"?{satisfaction:value.value?1:0}:{})};
+      });
+    });
   }
 
   /**

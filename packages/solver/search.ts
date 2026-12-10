@@ -3,6 +3,8 @@ import { propagateFinite } from "./propagate";
 import type { DomainRelation } from "./propagate";
 import { finiteDomain } from "./domain";
 import type { Assignment,FiniteDomain,Scalar } from "./domain";
+import { compareObjectives,scorePreferences } from "./objective";
+import type { ObjectiveScore,PreferenceMeasurement } from "./objective";
 
 /** Only sound refutations exclude a branch. Unsupported or budgeted checks remain unresolved. */
 export type Check = {readonly kind:"satisfied"}|{readonly kind:"refuted";readonly reason:string}|{readonly kind:"unknown";readonly reason:string};
@@ -27,10 +29,20 @@ export interface SearchPropagation {
   readonly maxVisits:number;
 }
 
+/** Trusted score adapter for a complete hard-feasible assignment. */
+export type SearchObjective=(assignment:Assignment)=>readonly PreferenceMeasurement[];
+
+/** Exhaustive refers only to this bounded, complete logical model and score policy. */
+export interface SearchRanking {
+  readonly kind:"Exhaustive"|"BestFound";
+  readonly score:ObjectiveScore;
+  readonly reasons:readonly string[];
+}
+
 export interface SearchStats {readonly nodes:number;readonly checks:number;readonly propagationVisits:number}
 export type SearchResult =
   | {readonly kind:"Running";readonly stats:SearchStats}
-  | {readonly kind:"Witness";readonly assignment:Assignment;readonly stats:SearchStats}
+  | {readonly kind:"Witness";readonly assignment:Assignment;readonly stats:SearchStats;readonly ranking?:SearchRanking}
   | {readonly kind:"Refuted";readonly constraints:readonly string[];readonly stats:SearchStats}
   | {readonly kind:"Unresolved";readonly reasons:readonly string[];readonly stats:SearchStats};
 
@@ -62,6 +74,7 @@ export class FiniteSearch {
   private readonly reasons=new Set<string>();
   private readonly proofs=new Set<string>();
   private readonly propagation:SearchPropagation|undefined;
+  private best:{readonly assignment:Assignment;readonly score:ObjectiveScore}|undefined;
   private propagationVisits=0;
   private nodes=0;
   private checks=0;
@@ -72,9 +85,10 @@ export class FiniteSearch {
    * @param constraints - Trusted evaluators, never arbitrary director code.
    * @param limits - Shared cumulative work and input size budget.
    * @param propagation - Optional binary constraints and cumulative visit budget.
+   * @param objective - Optional trusted complete-assignment preference measurement.
    */
   public constructor(domains:readonly FiniteDomain[],constraints:readonly FiniteConstraint[],
-    limits:SearchLimits={maxNodes:100000,maxChecks:500000,maxVariables:128,maxValues:100000,maxConstraints:1000},propagation?:SearchPropagation) {
+    limits:SearchLimits={maxNodes:100000,maxChecks:500000,maxVariables:128,maxValues:100000,maxConstraints:1000},propagation?:SearchPropagation,private readonly objective?:SearchObjective) {
     for(const value of Object.values(limits))if(!Number.isSafeInteger(value)||value<1)throw new RangeError("Invalid finite search budget");
     if(domains.length>limits.maxVariables||constraints.length>limits.maxConstraints||domains.reduce((n,d)=>n+d.values.length,0)>limits.maxValues)throw new RangeError("Finite search input budget exceeded");
     this.limits=Object.freeze({...limits});
@@ -110,9 +124,36 @@ export class FiniteSearch {
   /** @returns Snapshot of cumulative work counters. */
   private stats():SearchStats {return Object.freeze({nodes:this.nodes,checks:this.checks,propagationVisits:this.propagationVisits});}
 
-  /** @param reason - Stable classification. @returns Terminal unresolved result. */
+  /** @returns Best verified hard-feasible witness, with explicitly limited ranking evidence. */
+  private rankedWitness():SearchResult {
+    const best=this.best;
+    if(best===undefined)throw new Error("Missing ranked witness");
+    const ranking:SearchRanking=Object.freeze({kind:this.reasons.size===0?"Exhaustive":"BestFound",
+      score:best.score,reasons:Object.freeze([...this.reasons].sort())});
+    this.terminal=Object.freeze({kind:"Witness",assignment:best.assignment,stats:this.stats(),ranking});
+    return this.terminal;
+  }
+
+  /** @param assignment - Complete hard-feasible binding. Records a candidate without claiming global optimality. */
+  private measure(assignment:Assignment):void {
+    if(this.objective===undefined)throw new Error("Missing objective adapter");
+    const score=scorePreferences(this.objective(assignment));
+    if(score.unmeasured.length!==0)this.reasons.add("UnmeasuredPreference");
+    const best=this.best;
+    if(best===undefined){this.best={assignment,score};return;}
+    const order=compareObjectives(score,best.score);
+    if(order===undefined){
+      this.reasons.add("IncomparableObjective");
+      // Prefer a fully measured report over an unmeasured one, but do not
+      // infer that it is globally better. Stable traversal breaks ties.
+      if(score.unmeasured.length===0&&best.score.unmeasured.length!==0)this.best={assignment,score};
+    }else if(order>0)this.best={assignment,score};
+  }
+
+  /** @param reason - Stable classification. @returns Terminal unresolved or a verified best-found witness. */
   private unresolved(reason:string):SearchResult {
     this.reasons.add(reason);
+    if(this.best!==undefined)return this.rankedWitness();
     this.terminal=Object.freeze({kind:"Unresolved",reasons:Object.freeze([...this.reasons].sort()),stats:this.stats()});
     return this.terminal;
   }
@@ -174,6 +215,7 @@ export class FiniteSearch {
     for(let work=0;work<transitions;work++) {
       const frame=this.stack.at(-1);
       if(frame===undefined){
+        if(this.best!==undefined)return this.rankedWitness();
         if(this.reasons.size!==0)return this.unresolved("SearchIncomplete");
         this.terminal=Object.freeze({kind:"Refuted",constraints:Object.freeze([...this.proofs].sort()),stats:this.stats()});
         return this.terminal;
@@ -190,6 +232,7 @@ export class FiniteSearch {
         if(inspected==="budget")return this.unresolved("CheckBudget");
         if(frame.depth===this.domains.length){
           if(frame.unknown.length===0){
+            if(this.objective!==undefined){this.measure(frame.assignment);this.stack.pop();continue;}
             this.terminal=Object.freeze({kind:"Witness",assignment:frame.assignment,stats:this.stats()});
             return this.terminal;
           }
