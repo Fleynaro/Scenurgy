@@ -73,6 +73,7 @@ These instructions apply to the entire repository, including maintained asset pa
 ## Performance and resource ownership
 
 - Design for mobile devices from the outset. Bound workers, jobs, caches and resource residency; transfer large buffers where appropriate.
+- From the first Stage 1 builder, require construction-derived semantic/optical surface bindings, typed attachment/support ports, explicit fracture policy and pinned recipes for applicable breakable objects, and provider-owned LOD recipes. Validate G20–G23 including working baseline optical queries and damage; use shared helpers, preserve identities and avoid eager fine fracture geometry. See [Stage 1](docs/STAGE_1_WORLD_GENERATOR_PLAN.md#builder-owned-construction-optics-fracture-and-lod-mandatory), [Destruction](docs/DESTRUCTION_PLAN.md) and [Vision](docs/SEMANTIC_VISION_PLAN.md).
 - Use stable LOD semantics, instancing, culling, appropriate colliders and explicit cleanup. Avoid blocking main-thread generation or unbounded GPU uploads.
 - Measure performance-sensitive changes; do not claim optimization without evidence.
 

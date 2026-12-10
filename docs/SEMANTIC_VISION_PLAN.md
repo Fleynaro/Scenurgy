@@ -33,7 +33,7 @@ LookAt is an ordinary mechanic using the existing scheduler. It accepts target/d
 
 Reuse Stage 1's mandatory part mapping, not a duplicate part registry. The canonical key is owner entity ID + stable part key, or the existing entity-backed binding for independently meaningful parts. Procedural builders label surfaces during construction; authored assets provide validated node/primitive/face mappings. Mesh merges, batching, instance IDs, clipping and LOD must retain attribution. No separate mesh or entity per polygon. A ship can expose hull, engine.left, engine.right, engine.left.nozzle, cockpit.glazing and hatch; a building exposes walls, individual windows, frames, glazing, door leaves and handles. Return the most specific actual hit and ancestry. Decorative faces may map to parent/coarse background. Unlabeled geometry may still occlude. An opening is an aperture, not a solid bounding box.
 
-Add a small optional extension to the existing descriptor, derived from its actual surface/material data:
+Add a small versioned extension to the existing descriptor, derived from its actual surface/material data. Stage 1 renderable providers must supply relevant optical bindings (or explicit unsupported coverage); optional samples may be derived from verified surfaces:
 
 ~~~ts
 interface VisualSurfaceBinding {
@@ -230,7 +230,7 @@ Fence result by timeline/session, request/cancel ID, observer/sensor generation,
 
 ## 10. Implementation order and regression gates
 
-Stage 1 (M0–M3) already requires actual part attribution and viewer picking. Reuse it and validate optical mappings on static fixtures; no character system or live LLM as Stage 1 release blocker. M4: sensor/gaze, reference queries, dynamic/partial optical occlusion, approximate light/fog, recognition filtering and bounded results; worker after profiling. M5: protocol, meaningful knowledge, scripted reaction before live LLM. M6: real-device optimization and richer profiles. Reflections, spectral paths, exact deforming meshes and GPU depth/ID refinement remain optional later backends.
+Stage 1 (M0–M3) requires working baseline semantic vision in addition to actual part attribution and viewer picking: [G20–G23 and builder construction contract](STAGE_1_WORLD_GENERATOR_PLAN.md#builder-owned-construction-optics-fracture-and-lod-mandatory). Use a synthetic eye, FOV/range, spatial broad phase, bounded multi-sample optical rays, opaque/transmissive/aperture and partial/self-occlusion tests, filtered structured observations, tick/coverage validity and basic fracture/LOD updates. Exercise scoped V01–V04/V07–V08/V10/V13 assertions; use worker-safe snapshots and a reference implementation, moving execution to a worker when measured budgets warrant it. No rigged character, live LLM or dialogue is required. M4 extends this baseline with actual animated eyes/gaze, dynamic scenes, lighting/fog, richer recognition and scheduling; M5: protocol, meaningful knowledge, scripted reaction before live LLM. M6: real-device optimization and richer profiles. Reflections, spectral paths, exact deforming meshes and GPU depth/ID refinement remain optional later backends.
 
 | Gate | Required result |
 | --- | --- |

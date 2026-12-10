@@ -49,7 +49,7 @@ For large structures, compose coarse construction sections from existing buildin
 
 ## 3. Minimal SDK and state contracts
 
-Extend the existing generated descriptor with an optional versioned fracture reference/descriptor. Reuse existing coordinate, material, collider, semantic part, property, capability and asset-resource types. The following pseudocode illustrates the minimum information, not frozen field names.
+Extend the existing generated descriptor with a mandatory explicit fracture policy for Stage 1 providers and a versioned fracture reference/descriptor for applicable destructible assets. Reuse existing coordinate, material, collider, semantic part, property, capability and asset-resource types. The following pseudocode illustrates the minimum information, not frozen field names.
 
 ```ts
 interface FractureDescriptor {
@@ -289,9 +289,9 @@ Distinguish accepted request, prepared effect, committed fracture, runtime-ready
 
 ## 10. Implementation sequence and verification gates
 
-**Stage 1 (M0–M3):** keep the existing semantic geometry, stable keys, local transforms, separable colliders, pinned recipes, PBR and independent streaming requirements. Do not add full destruction or mandatory pre-fracturing to the Stage 1 exit criteria. Reserve optional versioned descriptor extension space and avoid baking assumptions that each entity is permanently one mesh/body. A later pack can adopt fracture through a compatible extension or explicit version migration; do not falsely advertise the capability now.
+**Stage 1 (M0–M3), mandatory:** implement the [builder construction contract and G20–G23](STAGE_1_WORLD_GENERATOR_PLAN.md#builder-owned-construction-optics-fracture-and-lod-mandatory). Providers describe applicable seams, pieces, bonds, support/attachment and semantic coverage at construction time, with explicit policy for unsupported cases. Pinned lazy fine-fracture recipes are sufficient; eager fragmentation of every instance is not required. Deliver a shared flat-graph mechanic on pane, chair and small wall: local/repeated/whole damage, partial and complete failure, actual collision/rigid groups, optical and support updates, minimal authorized event-backed commit and safe restore. Validate scoped D01–D05, D07, D09–D10 assertions; advanced runtime and cross-chunk cases remain later gates. Do not advertise unsupported capabilities.
 
-**After M4 action/physics foundations, at the existing M7 destruction milestone (or earlier if explicitly reprioritized):**
+**After M4 action/physics foundations, at M7, extend the Stage 1 baseline:**
 
 1. Implement flat fracture descriptors, validation, sparse state and pure deterministic graph tests, including local selection and repeated wear.
 2. Prove the shared mechanic and Babylon adapter on a prepared glass pane, chair and small wall. One dynamic group per island, correct geometry swap, material caps and actual collision.

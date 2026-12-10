@@ -489,7 +489,7 @@ Integrate Babylon-supported physics and collision rather than writing a new gene
 
 ### 10.3 Perception
 
-**Detailed companion:** [Semantic Vision and Character Perception](SEMANTIC_VISION_PLAN.md) proposes a shared sensor/gaze and optical ray-query pipeline using actual semantic surface bindings, bounded recognition and observer-specific disclosure, tick-coherent snapshots, streaming and worker scheduling. Physics collision alone is insufficient for optical visibility. V01–V13 cover the proposed verification gates; implement character vision in M4 and dialogue/director integration in M5. See [P14](PROJECT_ISSUES.md#p14).
+**Detailed companion:** [Semantic Vision and Character Perception](SEMANTIC_VISION_PLAN.md) proposes a shared sensor/gaze and optical ray-query pipeline using actual semantic surface bindings, bounded recognition and observer-specific disclosure, tick-coherent snapshots, streaming and worker scheduling. Physics collision alone is insufficient for optical visibility. V01–V13 cover the proposed verification gates; deliver builder optical metadata and working synthetic-observer baseline in Stage 1, extend to actual character vision in M4 and dialogue/director integration in M5. See [P14](PROJECT_ISSUES.md#p14).
 
 Implement observer-relative semantic perception: field of view, range, direction, line-of-sight occlusion, relevant lighting/visibility policy, visible parts and interaction candidates. Use spatial indexes and bounded ray tests rather than inspecting all triangles. Return stable IDs, descriptions and relevant properties in a token-efficient structured result for the director.
 
@@ -503,7 +503,7 @@ Define a common skeleton/rig and retargeting contract, character body proportion
 
 Use Babylon animation groups, skinning, morph targets and supported animation features as appropriate. Define clip/procedural motion providers, blend layers, masks, transition rules and semantic contact targets. Support dialogue gestures, facial expressions, two actors conversing in a moving car, and camera shots synchronized with actions. Camera orchestration should support cuts, tracking, framing, targets, transitions, occlusion avoidance and director-specified cinematic intent.
 
-Destruction execution remains deferred to M7 (unless explicitly reprioritized). The [Damage, Fracture and Structural Destruction Plan](DESTRUCTION_PLAN.md) proposes prepared seams/pieces, a breakable connection graph, local or whole-object normalized damage, support-aware rigid islands and durable outcomes through the existing action/event pipeline. Preserve stable semantic parts, pinned recipes, separable colliders and optional fracture metadata now; do not require Stage 1 builders to pre-fracture every asset or claim unsupported mechanics. Actual holes, support, navigation, capabilities and cold restoration must agree with committed fracture state. See [P13](PROJECT_ISSUES.md#p13).
+Basic destruction execution is mandatory in Stage 1; full action-integrated structural destruction remains at M7. The [Damage, Fracture and Structural Destruction Plan](DESTRUCTION_PLAN.md) proposes prepared seams/pieces, a breakable connection graph, local or whole-object normalized damage, support-aware rigid islands and durable outcomes through the existing action/event pipeline. Require stable semantic parts, attachment/support ports, pinned fracture policies/recipes and separable colliders now. Fine pieces can be lazy; do not eagerly pre-fracture every instance or claim unsupported mechanics. Implement a basic transaction-backed local/whole damage mechanic and actual rigid-body fragments on representative assets in Stage 1. Actual holes, support, navigation, capabilities and cold restoration must agree with committed fracture state. See [P13](PROJECT_ISSUES.md#p13).
 
 ## 11. Director protocol and player interaction
 
@@ -695,7 +695,7 @@ Keep diagnostic logs separate from durable domain events. Build dashboards for g
 
 The sequence is dependency-driven, not a calendar estimate. Each milestone must produce working behavior and tests, not only scaffolding. Build thin vertical slices early and refine interfaces with real consumers.
 
-**Stage 1 spans M0–M3.** Its release includes complex relief and water, settlement streets and plots, houses with usable rooms, furnished interiors, dungeons, natural caves, setting-bound authored assets and parallel streaming. M2's chair and M3's first pair of chunks are internal checkpoints. The generation gateway, static access checks and local browser viewer therefore arrive ahead of the cinematic director in M5. M4–M7 still own action execution, cinematic activation/recovery and further content and quality work. Follow the [Stage 1 work packages and release gate](STAGE_1_WORLD_GENERATOR_PLAN.md#9-implementation-order).
+**Stage 1 spans M0–M3.** Its release includes complex relief and water, settlement streets and plots, houses with usable rooms, furnished interiors, dungeons, natural caves, setting-bound authored assets and parallel streaming. M2's chair and M3's first pair of chunks are internal checkpoints. The generation gateway, static access checks and local browser viewer therefore arrive ahead of the cinematic director in M5. Stage 1 also delivers mandatory builder-owned semantic/optical mapping, attachment/support ports, fracture policy/recipes, LOD and working baseline vision and destruction (G20–G23). M4–M7 still own full action execution, cinematic activation/recovery and further content and quality work. Follow the [Stage 1 work packages and release gate](STAGE_1_WORLD_GENERATOR_PLAN.md#9-implementation-order).
 
 ### M0 — Foundation and engineering infrastructure
 
@@ -737,6 +737,7 @@ The sequence is dependency-driven, not a calendar estimate. Each milestone must 
 - [ ] Implement bounded worker scheduling, stale-branch cancellation, exact whole-revision validation, durable reservation/obligation commitment, writer fencing and atomic idempotency/recovery (F11).
 - [ ] Add a simple forest/clearing, terrain, road/river boundary continuity, building placement, cross-chunk entity and lazy interior generation.
 - [ ] Complete the Stage 1 release fixtures with composed terrain relief, an actual city street/parcel network, accessible multi-floor houses, cave and dungeon geometry, and scoped authored content. Drive them from director JSON through the same public gateway as the browser.
+- [ ] Implement mandatory builder construction/optics, attachment/support, fracture and provider LOD contracts plus working baseline synthetic-eye perception and transaction-backed damage/rigid-body fixtures (Stage 1 G20–G23). Start the SDK contract in M2; finish the runtime and verification in M3.
 - [ ] Implement IndexedDB journal/snapshots, package manifest retention, safe-point save slots and reload/export/import.
 
 **Exit:** neighboring chunk orders preserve boundaries; impossible future room guarantees are rejected before facade commitment; reserved parcels survive save/load; concurrent count queries, stale workers and crash/retry cannot duplicate facts. Stress cases 6, 7 and 14 and the applicable [SL01–SL10 regression gates](SPATIAL_LAYOUT_PLAN.md#7-implementation-scope-and-regression-gates) are mandatory; use a vertical/cross-frame fixture as well as an exterior layout.
@@ -748,7 +749,7 @@ The sequence is dependency-driven, not a calendar estimate. Each milestone must 
 - [ ] Implement semantic part queries, placement, door behavior, navigation and simple physics.
 - [ ] Add GLB-based rigged characters, locomotion, gaze, sitting, gripping and pickup/drop.
 - [ ] Implement inventory state and an extension-pack mechanic proving the public mechanics API.
-- [ ] Add director-authorized ambient NPC actions and structured perception queries. Implement the [semantic vision baseline](SEMANTIC_VISION_PLAN.md#10-implementation-order-and-regression-gates): actual eye pose, optical surface hits, partial occlusion, filtered recognition, tick/coverage validity and bounded scheduling; validate worker/reference parity if using a worker.
+- [ ] Add director-authorized ambient NPC actions and structured perception queries. Extend the Stage 1 baseline to animated character perception using the [semantic vision plan](SEMANTIC_VISION_PLAN.md#10-implementation-order-and-regression-gates): actual eye pose, optical surface hits, partial occlusion, filtered recognition, tick/coverage validity and bounded scheduling; validate worker/reference parity if using a worker.
 
 **Exit:** a hero walks to a tavern, opens a door, sits and picks up an object through general mechanics; interruption and save barriers behave correctly.
 
@@ -770,7 +771,7 @@ The sequence is dependency-driven, not a calendar estimate. Each milestone must 
 Studio starts as a small harness in M0/M2 and grows continuously; this milestone completes the integrated editor/diagnostic workflows.
 
 - [ ] Add full Studio inspectors, requirement/rule editor, semantic field tools, free-flight, command console and exportable fixtures.
-- [ ] Implement LOD/HLOD, resource budgets, instancing, adaptive quality and real-device benchmarks.
+- [ ] Extend Stage 1 provider-owned LOD with HLOD, adaptive thresholds, resource budgets, instancing, adaptive quality and real-device benchmarks.
 - [ ] Expand asset packs with varied biomes, caves/dungeons, towns/cities, fantasy and science-fiction content.
 - [ ] Add modular ships, moving interior reference-frame tests, richer animation and procedural character experiments.
 - [ ] Establish visual quality and performance gates for published packs.
@@ -783,7 +784,7 @@ Studio starts as a small harness in M0/M2 and grows continuously; this milestone
 - [ ] Inventory GUI, map, travel, bounded direct player control, combat, vehicles and broader interactions.
 - [ ] Richer procedural characters, clothing, faces, retargeting and motion generation.
 - [ ] Optional autonomous NPC policy, simulation LOD and offscreen progression.
-- [ ] Destruction, damage and fracture providers: implement and validate the prepared-fracture graph, local damage, partial/complete structural failure, rigid-body adapter, persistence and cross-chunk gates in the [Destruction Plan](DESTRUCTION_PLAN.md#10-implementation-sequence-and-verification-gates). Start with glass, furniture and a wall; expand only after the shared mechanic is proven.
+- [ ] Destruction, damage and fracture providers: extend the Stage 1 prepared-fracture graph and validate full action-integrated behavior, local damage, partial/complete structural failure, rigid-body adapter, persistence and cross-chunk gates in the [Destruction Plan](DESTRUCTION_PLAN.md#10-implementation-sequence-and-verification-gates). Reuse the verified Stage 1 glass, furniture and wall fixtures; expand only after the shared mechanic is proven.
 - [ ] Hardened community code sandbox and package ecosystem.
 - [ ] Headless server simulation, authority migration, replicated event/state protocols and multiplayer.
 

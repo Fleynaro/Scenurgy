@@ -791,6 +791,7 @@ These refinements use existing F/N/P records where the failure already has an ow
 | 2026-12-10 | Reviewed the governing plan, subsystem plans, both stress suites, ADR 0001 and E2E-001. Added P12 as DESIGN_ACCEPTED. OPEN 15, DESIGN_ACCEPTED 17, VERIFIED 1. Existing issue statuses preserved. | [Review findings](#december-2026-plan-review) · [ADR 0002](adr/0002-setting-content-and-first-generator.md) · [Stage 1 handoff](STAGE_1_WORLD_GENERATOR_PLAN.md) |
 | 2026-12-10 | Added P13 as OPEN; proposed prepared fracture, local damage and support-aware rigid groups. OPEN 16, DESIGN_ACCEPTED 17, VERIFIED 1. No runtime tests or other status transitions. | [Destruction plan](DESTRUCTION_PLAN.md) · [P13](#p13) |
 | 2026-12-10 | Added P14 as OPEN; proposed semantic vision and V01–V13 gates. OPEN 17, total 35; previous statuses preserved. No runtime verification. | [Vision plan](SEMANTIC_VISION_PLAN.md) · [P14](#p14) |
+| 2026-12-10 | Owner requires Stage 1 builder-owned optics, attachment/support, fracture preparation and LOD plus basic vision/damage execution. Added mandatory G20–G23 and aligned companion milestones. P13/P14 remain OPEN for full implementation/verification; no runtime evidence or count change. | [Stage 1](STAGE_1_WORLD_GENERATOR_PLAN.md#builder-owned-construction-optics-fracture-and-lod-mandatory) · [P13](#p13) · [P14](#p14) |
 
 ## Related documents
 
