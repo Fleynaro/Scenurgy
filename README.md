@@ -6,9 +6,9 @@ Start with [the governing plan](docs/IMPLEMENTATION_PLAN.md), [Stage 1 implement
 
 ## Development
 
-Use Node 22.16.0 and npm. Direct dependencies are pinned; a resolved lockfile and successful installation are still required.
+Use Node 22.16.0 and npm. Direct and transitive dependencies are pinned in the committed package-lock.json.
 
-    npm install
+    npm ci
     npx playwright install chromium
     npm run dev
     npm run verify:foundation

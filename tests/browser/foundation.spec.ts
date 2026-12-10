@@ -4,9 +4,10 @@ import { reportEcho } from "../../packages/test-harness/report";
 test("real browser initializes PBR, Havok and traced worker; captures and disposes", async ({ page }, testInfo) => {
   const seed = 1729;
   await page.goto("/?seed=" + String(seed));
-  const status = page.getByRole("status");
+  const status = page.getByRole("status", { name: "Foundation status" });
   // Readiness is explicit; the deadline is only a failure bound.
-  await expect(status).toHaveText("Foundation ready", { timeout: 45_000 });
+  await expect(status).toHaveText(/Foundation ready|Foundation failed/, { timeout: 45_000 });
+  await expect(status).toHaveText("Foundation ready");
   await expect(status).toHaveAttribute("data-trace-id", /^[0-9a-f]{32}$/);
   await expect(status).toHaveAttribute("data-transfer-bytes", "8192");
   const actual = Number(await status.getAttribute("data-echo-seed"));
@@ -36,4 +37,10 @@ test("real browser initializes PBR, Havok and traced worker; captures and dispos
   await page.getByRole("button", { name: "Release probe resources" }).click();
   await expect(status).toHaveText("Resources released");
   await expect(measure).toBeDisabled();
+});
+
+// Regression: a malformed request must fail explicitly, not silently choose a seed.
+test("rejects non-decimal fixture seed", async ({ page }) => {
+  await page.goto("/?seed=bad");
+  await expect(page.getByRole("status", { name: "Foundation status" })).toHaveText("Foundation failed");
 });

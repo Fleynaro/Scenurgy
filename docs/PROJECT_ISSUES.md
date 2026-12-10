@@ -862,6 +862,8 @@ The [T01 foundation commit](https://github.com/Fleynaro/Scenurgy/commit/ca017089
 
 The [second foundation CI run](https://github.com/Fleynaro/Scenurgy/actions/runs/48597757415) passed strict TypeScript and exposed 11 lint errors. The follow-up fixes them without changing the strict lint policy. No gate is verified yet.
 
+[Foundation CI run 5](https://github.com/Fleynaro/Scenurgy/actions/runs/48598920114) passed typecheck, lint, documentation checks, 15 Vitest cases and production build. Browser trace identified invalid seed parsing and ambiguous status selection; corrected in the follow-up. The 5.19 MB minified initial bundle is evidence relevant to P03; switch to granular Babylon imports and lazy renderer loading and remeasure rather than suppressing the size warning. Dependency lock committed; no release gate is marked verified.
+
 ## Related documents
 
 - [Physics foundation](PHYSICS_PLAN.md) — collider/body contracts, Physics V2/Havok adapter and PHY01–PHY05.

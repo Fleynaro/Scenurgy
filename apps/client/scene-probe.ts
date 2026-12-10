@@ -1,4 +1,19 @@
-import { ArcRotateCamera, Color3, Color4, DirectionalLight, Engine, HemisphericLight, HavokPlugin, MeshBuilder, PBRMaterial, PhysicsAggregate, PhysicsShapeType, Scene, Vector3 } from "@babylonjs/core";
+// Import concrete Babylon modules rather than its all-feature barrel: the first
+// probe must not pull unrelated renderers and builders into the startup bundle.
+import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
+import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Engine } from "@babylonjs/core/Engines/engine";
+import { Scene } from "@babylonjs/core/scene";
+import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
+import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
+import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
+import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { PhysicsAggregate } from "@babylonjs/core/Physics/v2/physicsAggregate";
+import { PhysicsShapeType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
+import { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin";
+import "@babylonjs/core/Physics/v2/physicsEngineComponent";
 import HavokPhysics from "@babylonjs/havok";
 import type { Telemetry } from "@scenurgy/telemetry";
 import { FrameWindow, LongTaskCounter } from "./performance-probe";
@@ -55,7 +70,7 @@ export async function createSceneProbe(canvas: HTMLCanvasElement, telemetry: Tel
     key.intensity = 3;
 
     // A finite-thickness floor avoids a degenerate zero-height box collider.
-    const ground = MeshBuilder.CreateBox("reference-ground", { width: 12, depth: 12, height: 0.2 }, scene);
+    const ground = CreateBox("reference-ground", { width: 12, depth: 12, height: 0.2 }, scene);
     ground.position.y = -0.1;
     const groundMaterial = new PBRMaterial("matte-ground", scene);
     groundMaterial.albedoColor = new Color3(0.22, 0.27, 0.32);
@@ -64,7 +79,7 @@ export async function createSceneProbe(canvas: HTMLCanvasElement, telemetry: Tel
     ground.material = groundMaterial;
     // Explicit shapes prove the rendering mesh is not implicitly a collider.
     const groundBody = new PhysicsAggregate(ground, PhysicsShapeType.BOX, { mass: 0 }, scene);
-    const sphere = MeshBuilder.CreateSphere("reference-sphere", { diameter: 1.4, segments: 32 }, scene);
+    const sphere = CreateSphere("reference-sphere", { diameter: 1.4, segments: 32 }, scene);
     sphere.position.y = 2;
     const material = new PBRMaterial("reference-copper", scene);
     material.albedoColor = new Color3(0.78, 0.32, 0.16);

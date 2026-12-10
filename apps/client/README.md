@@ -7,3 +7,5 @@ The [entry](main.ts) boots a reference scene and a single-flight [worker probe](
 Run npm run dev from root. The browser fixture in [tests](../../tests/browser/foundation.spec.ts) checks readiness, trace correlation and explicit cleanup, and captures an image. The image requires human/agent review. The smoke uses a finite timeout and intentionally fails instead of silently falling back if Havok cannot start. Mobile profiling, a persistent pool, optical queries, real geometry and the player menu remain pending.
 
 [Performance probe](performance-probe.ts) stores a fixed ring of recent frame intervals and aggregates browser long tasks; diagnostics are sampled on demand, not on every frame. Worker cancellation uses the client AbortSignal, and a 4 KiB buffer is transferred both ways to check actual structured-clone ownership. The physical contact oracle is exercised in the browser fixture.
+
+The shell imports the renderer dynamically after validation and the traced worker. The reference renderer uses specific Babylon module imports to reduce startup cost; the actual bundle and runtime must be measured rather than inferred from the import graph.

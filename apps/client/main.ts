@@ -1,5 +1,4 @@
 import { Telemetry } from "@scenurgy/telemetry";
-import { createSceneProbe } from "./scene-probe";
 import type { SceneProbe } from "./scene-probe";
 import { runWorkerProbe } from "./worker-probe";
 
@@ -34,10 +33,13 @@ async function boot(): Promise<void> {
   try {
     const rawSeed = new URLSearchParams(location.search).get("seed");
     const seed = rawSeed === null ? 1729 : Number(rawSeed);
-    if ((rawSeed !== null && !/^\\d+$/.test(rawSeed)) || !Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) {
+    if ((rawSeed !== null && !/^[0-9]+$/.test(rawSeed)) || !Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) {
       throw new RangeError("Invalid fixture seed");
     }
     const echo = await runWorkerProbe(telemetry, seed, lifecycle.signal);
+    if (isClosed()) return;
+    // Keep the shell and cancellation fence responsive before loading Babylon/WASM.
+    const { createSceneProbe } = await import("./scene-probe");
     if (isClosed()) return;
     const created = await createSceneProbe(canvas, telemetry);
     if (isClosed()) { created.dispose(); return; }
