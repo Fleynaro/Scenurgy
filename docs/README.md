@@ -1,0 +1,18 @@
+# Scenurgy design documentation
+
+[Repository root](../README.md) · [Contributor requirements](../AGENTS.md)
+
+This directory owns the planned architecture, first implementation sequence, design decisions and verification specifications. It is not an API reference for implemented code. The engine plan governs cross-cutting invariants; the Stage 1 plan defines the first release's dependency order and acceptance, and subsystem documents refine contracts without silently overriding governing decisions.
+
+| Area | Document and responsibility |
+| --- | --- |
+| Architecture | [Engine plan](IMPLEMENTATION_PLAN.md): goals, world authority, runtime, persistence, milestones and engineering standards. |
+| First release | [Stage 1](STAGE_1_WORLD_GENERATOR_PLAN.md): gateway, generation, ten presets, starter providers, streaming, task order and acceptance. |
+| Semantics | [Semantic layer](SEMANTIC_LAYER_PLAN.md), [catalog](SEMANTIC_CATALOG_PLAN.md): typed requirements, rules, evidence and discoverable vocabulary. |
+| Assets and geometry | [Builder architecture](BUILDER_ARCHITECTURE_PLAN.md), [spatial layout](SPATIAL_LAYOUT_PLAN.md), [materials](MATERIALS_PLAN.md): provider contracts, spatial witnesses, part-specific PBR and design cohesion. |
+| World and behavior | [World/ECS](WORLD_ENTITY_ECS_PLAN.md), [destruction](DESTRUCTION_PLAN.md), [semantic vision](SEMANTIC_VISION_PLAN.md): identity, capabilities and runtime boundaries. |
+| Presentation and quality | [GUI](GUI_PLAN.md), [testing](TESTING_PLAN.md): player/Studio UX, fixture harness, independent oracles, visual review and resource budgets. |
+| Risks and counterexamples | [Project issues](PROJECT_ISSUES.md), [semantic stress tests](SEMANTIC_LAYER_STRESS_TESTS.md), [narrative stress tests](NARRATIVE_DIRECTOR_STRESS_TESTS.md): status, proposed repairs and regression specifications. |
+| Supporting directories | [Architecture decisions](adr/README.md), [design E2E cases](tests/README.md), [visual references](images/README.md). |
+
+Read the relevant contracts and issue register before changes. Update local references and related plans together. New implementation evidence must be recorded with exact fixture, seed, versions and test results; design-only documents do not prove runtime behavior.

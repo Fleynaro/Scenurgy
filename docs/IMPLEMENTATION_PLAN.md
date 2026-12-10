@@ -43,6 +43,19 @@ Protect input, camera, simulation and presentation deadlines. Keep work proporti
 
 Quality may adapt within explicitly allowed visual/fidelity limits. Never improve FPS by violating physical support, optical coverage, committed facts, required behavior or a director's hard constraints. If a requested scope cannot fit the actual device budget, provide a bounded, responsive readiness/failure path rather than freezing or inventing success. No absolute FPS guarantee for arbitrary scenes/devices is possible; define and publish supported device tiers, workload and measured acceptance thresholds (§13).
 
+### Fundamental requirement — comprehensive English documentation and explainable code
+
+**Documentation is a fundamental engineering requirement and a release gate, equal to correctness, extensibility and performance.** The project must remain understandable to a new human or coding agent without reverse-engineering its own implementation.
+
+- Every maintained repository directory and subdirectory, including workspace roots, modules, asset packs, individual builder folders, shared helpers, tests, tools and documentation folders, must contain a substantive English `README.md`. Create it with the directory, not in a later cleanup. Generated output, dependency/vendor caches, VCS internals and other non-maintained directories are excluded; document their purpose and regeneration in the owning README. The repository root README is the entry point; each parent README links to its relevant child READMEs, and each child links back to its parent and governing contracts.
+- A module README explains purpose and non-goals, responsibility/ownership, entry points and public contracts, dependencies and callers, data/control flow, algorithms and rationale, invariants and assumptions, inputs/outputs and failure cases, resource/thread/worker lifecycle where applicable, examples, tests/reproduction and known limitations. Use relative links to source, schemas, tests, neighboring modules, relevant plans and ADRs. Mark planned versus implemented behavior honestly. Avoid duplicated stale specifications; link to authoritative contracts.
+- Every concrete builder implementation is a focused, named TypeScript class in its own documented folder, implementing the applicable SDK interface(s), exposed by the existing registry/manifest. A provider may expose several cohesive operations; alternative algorithms may have different classes, not one class per style or tiny helper. Prefer composition and pure math helpers; do not invent a mandatory base-class hierarchy or store mutable World/job state in singleton instances. Instantiate through trusted pack exports on the appropriate side of the worker boundary; wire descriptors are data, not serialized class instances. Document constructor dependencies and lifecycle.
+- Each builder README additionally describes supported semantic types/capabilities and parameter schema (meaning, units, ranges, defaults, combinations and constraints), styles and variation/seed policy, mathematical construction and coordinate frames, stages and pseudocode/diagrams where useful, solver/placement constraints, numerical tolerances and degeneracies, complexity and budgets, composition/dependency ports, actual geometry/semantic parts, material slots, collision/optical/support/fracture/LOD contracts where applicable, failure behavior, fixtures/canonical views, visual evidence links and exact commands to reproduce. Describe unsupported features explicitly.
+- Write abundant, meaningful English TSDoc and inline comments throughout the codebase, particularly geometric and mathematical solvers. Document every parameter, return contract, class, field and method; explain why each non-obvious computation, branch, tolerance, equation, coordinate conversion, workaround, fallback or ordering constraint exists, what invariant it protects, and why alternatives are unsuitable when relevant. Use derivations or references for complex math. Comment density follows algorithm complexity, not a numeric quota: never pad with syntax restatements or misleading boilerplate. Keep explanations next to the code and update them with behavior.
+- In every change, review affected README files, cross-links, comments and examples. CI must check maintained-directory README presence and local documentation links (including code/README references where statically resolvable), and review must assess actual substance and accuracy; a blank/template README or comment count is not compliance. Missing or misleading documentation blocks completion. Document exceptions narrowly in the owning README and require review.
+
+See [§15.2](#152-meaningful-documentation--critical), [AGENTS.md](../AGENTS.md) and [Stage 1 documentation gate](STAGE_1_WORLD_GENERATOR_PLAN.md#mandatory-builder-classes-and-documentation).
+
 ## Table of contents
 
 0. [Fundamental architectural requirement — universality, flexibility and simplicity](#0-fundamental-architectural-requirement--universality-flexibility-and-simplicity)
@@ -670,6 +683,8 @@ Write English TSDoc for classes, interfaces, fields, methods and functions (incl
 
 For complex algorithms, document the rationale, mathematics, coordinate conventions, edge cases and non-obvious branches. Explain the purpose of each meaningful if/else branch, particularly fallback, rejection, boundary, concurrency and recovery paths. Comments must answer WHY this is here, not merely restate WHAT the code says. Keep comments synchronized with behavior; avoid noise on self-evident syntax. Record consequential architectural choices in ADRs.
 
+The project-wide directory README, class-based builder and documentation CI requirements in [§0](#fundamental-requirement--comprehensive-english-documentation-and-explainable-code) are normative. Review meaningful documentation alongside code and tests; a generated skeleton or comment count is not sufficient.
+
 ### 15.3 Definition of done
 
 Each change must include appropriate tests, strict type-checking, consistent docs/comments, structured diagnostic instrumentation, input/error handling and resource cleanup. Changes to generation or rendering include reproducible visual evidence where applicable. Changes to schemas include compatibility/migration tests. Performance-sensitive changes include measurement. Do not claim tests were run when they were not. Document known limitations and failures. CI enforces type-check, lint, unit/integration and applicable browser tests; no permanent regressions hidden by updating baselines blindly.
@@ -739,6 +754,8 @@ The sequence is dependency-driven, not a calendar estimate. Each milestone must 
 
 **Exit:** CI passes; a minimal scene renders and is captured reproducibly; one request can be traced into a worker and back.
 
+M0 additionally establishes the README/link check, the module and builder README templates, and English documentation review policy in §0; include them in CI from the first source directory.
+
 ### M1 — World core, semantics and event pipeline
 
 - [ ] Add N03 time-scoped fact/provenance/completeness and authorized genesis/refinement validation; finite history oracle (NS07).
@@ -762,6 +779,8 @@ The sequence is dependency-driven, not a calendar estimate. Each milestone must 
 
 **Exit:** adding a compatible provider changes the candidate catalog without core changes; coupled interior/tunnel resolves a shared portal; heuristic failure is not unsatisfiability; invalid assets cannot commit; previews and traces available. Stress case 5 is mandatory.
 
+M2 implements the first documented class-based providers and registry-driven parameter forms, and begins the [Stage 1 starter catalog](STAGE_1_WORLD_GENERATOR_PLAN.md#starter-builder-catalog-mandatory).
+
 ### M3 — Persistent spatial world and streaming
 
 - [ ] Implement N02 bounded retry/window and traversal frontier, N06 typed transition edges/frame contracts, N07 multi-focus residency demands; empty-space scope and synthetic budget/motion tests (NS02/NS03/NS10/NS11).
@@ -777,6 +796,8 @@ The sequence is dependency-driven, not a calendar estimate. Each milestone must 
 - [ ] Pass Stage 1 G24 on the selected physical mobile tier, including concurrent generation, vision, fracture, LOD switching and repeated streaming/restore with bounded memory and responsive input; preserve G01–G23 correctness.
 
 **Exit:** neighboring chunk orders preserve boundaries; impossible future room guarantees are rejected before facade commitment; reserved parcels survive save/load; concurrent count queries, stale workers and crash/retry cannot duplicate facts. Stress cases 6, 7 and 14 and the applicable [SL01–SL10 regression gates](SPATIAL_LAYOUT_PLAN.md#7-implementation-scope-and-regression-gates) are mandatory; use a vertical/cross-frame fixture as well as an exterior layout.
+
+M3 additionally ships all ten [generation presets and three input modes](STAGE_1_WORLD_GENERATOR_PLAN.md#generation-entry-and-ten-release-presets), including a bounded natural-language-to-semantic adapter (not a live narrative director), full schema-driven GUI, offline preset/form paths, and the mandatory starter builder catalog. Verify GP01–GP05 and the documentation gate in the same release suite.
 
 ### M4 — Interactive simulation and semantic parts
 
