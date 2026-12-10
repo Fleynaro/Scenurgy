@@ -1,0 +1,39 @@
+import { createHash } from "node:crypto";
+import { expect, it } from "vitest";
+import { loadCatalog } from "@scenurgy/contracts";
+
+const encoded = (namespace: string, symbols: readonly unknown[], dependencies: readonly unknown[] = []) => {
+  const bytes = new TextEncoder().encode(JSON.stringify({ schemaVersion: 1, namespace, version: "1.0.0", dependencies, symbols }));
+  return { bytes, pin: { namespace, version: "1.0.0", digest: createHash("sha256").update(bytes).digest("hex") } };
+};
+const base = encoded("base", [{ id: "base:setting", kind: "setting", label: "Setting" }, { id: "base:Actor", kind: "type", label: "Actor" }]);
+const extension = encoded("ext", [
+  { id: "ext:Courier", kind: "type", label: "Courier", parents: ["base:Actor"] },
+  { id: "ext:width", kind: "property", label: "Width", property: { appliesTo: ["ext:Courier"], domain: { kind: "number", dimension: "length" }, owner: "generation" } },
+  { id: "ext:eq", kind: "operation", label: "Equal", signature: { args: [{ kind: "variable", name: "T", allowed: ["number"] }, { kind: "variable", name: "T", allowed: ["number"] }], result: { kind: "boolean" } } },
+], [base.pin]);
+
+it("loads verified data-only manifests with exact dependencies independent of lock order", async () => {
+  const source = { read: (pin: { namespace: string }) => Promise.resolve(pin.namespace === "base" ? base.bytes : extension.bytes) };
+  const catalog = await loadCatalog([base.pin, extension.pin], source);
+  expect(catalog.isSubtype("ext:Courier", "base:Actor")).toBe(true);
+  expect((await loadCatalog([extension.pin, base.pin], source)).lock).toBe(catalog.lock);
+  await expect(loadCatalog([extension.pin], source)).rejects.toMatchObject({ code: "PackageUnavailable", path: "/pins/0/dependencies/0" });
+  await expect(loadCatalog([base.pin], { read: () => Promise.resolve(extension.bytes) })).rejects.toMatchObject({ code: "InvalidAsset" });
+  await expect(loadCatalog([base.pin], source, { maxPacks: 1, maxManifestBytes: 1, maxTotalBytes: 1 })).rejects.toMatchObject({ code: "BudgetExceeded" });
+  await expect(loadCatalog([base.pin, extension.pin], source, { maxPacks: 2, maxManifestBytes: 100000, maxTotalBytes: base.bytes.length })).rejects.toMatchObject({ code: "BudgetExceeded" });
+});
+
+it("rejects ill-typed nested manifest metadata without executing code or returning a partial catalog", async () => {
+  const cases = [
+    [{ id: "bad:x", kind: "unknown", label: "X" }, "/pins/0/symbols/0/kind"],
+    [{ id: "bad:x", kind: "type", label: "X", code: "execute()" }, "/pins/0/symbols/0/code"],
+    [{ id: "bad:x", kind: "property", label: "X", property: { appliesTo: [], domain: { kind: "boolean", dimension: "mass" }, owner: "generation" } }, "/pins/0/symbols/0/property/domain/dimension"],
+    [{ id: "bad:x", kind: "rule", label: "X", effects: [{ id: "e", replaceable: "yes", strength: "soft" }] }, "/pins/0/symbols/0/effects/0/replaceable"],
+    [{ id: "bad:x", kind: "operation", label: "X", signature: { args: [], result: { kind: "variable", name: "T", allowed: ["entity"] } } }, "/symbols/bad:x/signature/result"],
+  ] as const;
+  for (const [symbol, path] of cases) {
+    const bad = encoded("bad", [symbol]);
+    await expect(loadCatalog([bad.pin], { read: () => Promise.resolve(bad.bytes) })).rejects.toMatchObject({ code: "InvalidRequirement", path });
+  }
+});
