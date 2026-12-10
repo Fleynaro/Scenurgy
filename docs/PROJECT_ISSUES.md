@@ -31,14 +31,14 @@
 
 | Status | Count |
 | --- | ---: |
-| OPEN | 21 |
+| OPEN | 22 |
 | DESIGN_ACCEPTED | 17 |
 | IN_PROGRESS / IMPLEMENTED | 0 |
 | VERIFIED | 1 |
 | DEFERRED / REOPENED / DUPLICATE | 0 |
-| **Total** | **39** |
+| **Total** | **40** |
 
-The inventory covers 13 semantic findings, eight narrative findings and 18 project-wide issues. P18 tracks the shared collision/physics foundation. P17 tracks false release results from missing or mismatched test evidence. P16 tracks per-surface material truth and resource isolation. P15 tracks presentation isolation. P13/P14 track fracture and optical consistency. P11 tracks live obligation invalidation and P12 covers setting-scoped authored identity. P01 has documentation-only verification. Runtime gates still require executable evidence.
+The inventory covers 13 semantic findings, eight narrative findings and 19 project-wide issues. P19 tracks dependency audit findings. P18 tracks the shared collision/physics foundation. P17 tracks false release results from missing or mismatched test evidence. P16 tracks per-surface material truth and resource isolation. P15 tracks presentation isolation. P13/P14 track fracture and optical consistency. P11 tracks live obligation invalidation and P12 covers setting-scoped authored identity. P01 has documentation-only verification. Runtime gates still require executable evidence.
 
 | ID | Problem | Subsystems | Severity | Status |
 | --- | --- | --- | --- | --- |
@@ -81,6 +81,7 @@ The inventory covers 13 semantic findings, eight narrative findings and 18 proje
 | [P16](#p16) | Surface material semantics, design cohesion and resource isolation | Semantic / Asset SDK / Rendering / World / Persistence | High (proposed) | OPEN |
 | [P17](#p17) | Release checks may accept missing evidence or rewrite visual references | Testing / CI / Stage 1 release | High (proposed) | OPEN |
 | [P18](#p18) | Missing or inconsistent collider/body recipes and physics readiness | Asset SDK / Physics / Streaming / Testing | High (proposed) | OPEN |
+| [P19](#p19) | Locked runtime and verification dependencies have reported advisories | Dependencies / Observability / Testing | High (proposed) | OPEN |
 
 ## Semantic-generation findings
 
@@ -129,7 +130,7 @@ The inventory covers 13 semantic findings, eight narrative findings and 18 proje
 - **Subsystems:** Semantic / World
 - **Severity:** Critical
 - **Status:** `DESIGN_ACCEPTED`
-- **Implementation / verification evidence:** None recorded.
+- **Implementation / verification evidence:** The [local T04 checkpoint](STAGE_1_IMPLEMENTATION_STATUS.md#local-t04-identity-cuts-rule-budgets-and-seeded-ties) covers direct role identity propagation and committed-snapshot exhaustion against an independent oracle. The capacity, late membership and shared-seat gate stays open.
 
 **Problem:** Independent ensure calls can duplicate entities or alias incompatible roles; collection counts may be invalidated by later generation.
 
@@ -148,7 +149,7 @@ The inventory covers 13 semantic findings, eight narrative findings and 18 proje
 - **Subsystems:** Semantic / Solver
 - **Severity:** Critical
 - **Status:** `DESIGN_ACCEPTED`
-- **Implementation / verification evidence:** None recorded.
+- **Implementation / verification evidence:** The [local T04 checkpoint](STAGE_1_IMPLEMENTATION_STATUS.md#local-t04-identity-cuts-rule-budgets-and-seeded-ties) demonstrates cumulative rule resources across rejected branches, scoped rule-effect refutations and classified unknown evidence. Recursive closure, catalog overrides and default defeat remain open.
 
 **Problem:** Failed family choices, changed guards and overridden defaults can leave derived facts or remove independently required objects.
 
@@ -799,6 +800,17 @@ The inventory covers 13 semantic findings, eight narrative findings and 18 proje
 - **Verification gate:** PHY01–PHY05, including actual body/sweep/filter probes, sealed-aperture negative control, missing coverage, cross-chunk and damage replacement, restore and physical-device timing. No runtime evidence yet.
 - **History:** Registered in the 2026-12-10 physics foundation review; related risks P03/P05/P13/P14 remain open or retain their existing status.
 
+### P19
+
+**Locked dependency audit findings**
+
+- **Subsystems:** Dependencies / Observability / Testing
+- **Severity:** High (proposed), with runtime applicability still to be assessed
+- **Status:** `OPEN`
+- **Evidence:** On 2026-12-11, `npm audit --json` reported 28 affected package entries for the current lock, including three high and three critical entries in development dependencies. `npm audit --omit=dev --json` reported ten moderate entries in the OpenTelemetry dependency chain. Counts include upstream dependencies affected by the same advisory.
+- **Proposed fix:** Review direct dependency upgrades together with their compatible peer and transitive versions. Confirm applicability and preserve pinned browser, build and telemetry protocols during upgrades.
+- **Verification gate:** Record both audit results against the updated lock and execute `npm run verify:foundation` with the reviewed versions and browser.
+
 ## Cross-cutting risk coverage
 
 The main plan's risk table is covered without duplicating issues: solver complexity → [F07](#f07), [F13](#f13); overrides → [F04](#f04); future feasibility → [F06](#f06); coupled builders → [F05](#f05); concurrency/continuity → [F11](#f11), [N02](#n02), [N06](#n06); save compatibility → [F12](#f12), [N05](#n05); bespoke actions → [P06](#p06); procedural humans → [P02](#p02); device budgets → [P03](#p03), [N07](#n07); remote code → [P04](#p04); telemetry → [P05](#p05); infeasible/duplicate LLM commands → [F13](#f13), [F11](#f11), [N08](#n08). Open library/API choices in the main plan are design tasks, not automatically defects; register a new issue if investigation exposes a concrete failure or risk.
@@ -883,6 +895,10 @@ The [second foundation CI run](https://github.com/Fleynaro/Scenurgy/actions/runs
 [T04 candidate 90198ce](https://github.com/Fleynaro/Scenurgy/actions/runs/48624083939) passed 90 Vitest and eight browser cases with full foundation verification. Branch-local rebuild, dynamic MRV, finite narrowing and conservative unit-aware interval propagation strengthen F03/F04/F10. Tier scoring counts logical preference IDs once and preserves unmeasured evidence. Subsequent local-rule grounding and policy comparison fencing await verification. This is partial evidence only: actual World role bindings, recursive rule closure, default defeat, unified objective search, worker/specialist integration and joint physical witnesses remain open. Interval branch coverage is 87.67%; the final critical kernel floor is not met throughout. [Evidence](STAGE_1_IMPLEMENTATION_STATUS.md#verified-t04-branch-propagation-and-numeric-candidate-90198ce). No issue status transition is asserted.
 
 [T04 candidate 538c03f](https://github.com/Fleynaro/Scenurgy/actions/runs/48626492450) passed 100 Vitest and eight browser cases. Scoped role enumeration and admitted hard-expression evaluation over finite candidate bindings strengthen F03/F04; scalar defaults retain precedence and support provenance, and objective search distinguishes complete ranking from best-found evidence (F04/F10). Automatic provider/spatial discovery, recursive closure/default defeat, catalog overrides, actual physical verification and worker integration remain open. Session coverage is 83.09% lines/80% branches, below final critical-kernel targets. The subsequent committed-World rule fixture awaits verification. [Evidence](STAGE_1_IMPLEMENTATION_STATUS.md#verified-t04-role-and-objective-search-candidate-538c03f). No issue status transition is asserted.
+
+### Local verification on 2026-12-11
+
+Identity narrowing, cumulative rule work and keyed soft ties strengthen F03, F04, F07 and F09. The Windows foundation run passed 106 Vitest cases and eight Playwright cases. Loopback OTLP evidence supports P05 and the replay controls support P17. Release gates and physical-device evidence remain open. Recorded P19 from separate full and production-only npm audit results. [Implementation evidence](STAGE_1_IMPLEMENTATION_STATUS.md#local-t04-identity-cuts-rule-budgets-and-seeded-ties).
 
 ## Related documents
 
