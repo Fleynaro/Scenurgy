@@ -1,0 +1,11 @@
+{
+  "name": "@scenurgy/client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@babylonjs/core": "8.0.0",
+    "@babylonjs/havok": "1.3.10",
+    "@scenurgy/telemetry": "0.1.0"
+  }
+}

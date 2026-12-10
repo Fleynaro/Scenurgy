@@ -1,0 +1,41 @@
+{
+  "name": "scenurgy",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.16.0 <23"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check package.json tsconfig.json eslint.config.mjs vite.config.ts playwright.config.ts vitest.config.ts apps packages tests tools",
+    "test:docs": "node tools/check-docs.mjs",
+    "test:unit": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "test:property": "vitest run tests/property",
+    "test:coverage": "vitest run --coverage",
+    "test:browser": "playwright test",
+    "verify:foundation": "npm run typecheck && npm run lint && npm run test:docs && npm run test:coverage && npm run build && npm run test:browser"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.22.0",
+    "@playwright/test": "1.51.1",
+    "@types/node": "22.13.10",
+    "@vitest/coverage-v8": "3.0.8",
+    "eslint": "9.22.0",
+    "fast-check": "4.0.0",
+    "prettier": "3.5.3",
+    "typescript": "5.8.2",
+    "typescript-eslint": "8.26.0",
+    "vite": "6.2.2",
+    "vitest": "3.0.8"
+  }
+}

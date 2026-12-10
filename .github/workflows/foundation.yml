@@ -1,0 +1,27 @@
+name: Foundation
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Install dependencies (bootstrap until lockfile is committed)
+        run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run verify:foundation
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: foundation-evidence
+          path: |
+            coverage
+            test-results
+            playwright-report
+            package-lock.json
+          if-no-files-found: warn

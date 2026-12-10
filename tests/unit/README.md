@@ -1,0 +1,5 @@
+# Unit tests
+
+[Tests](../README.md) · [Harness](../../packages/test-harness/README.md)
+
+[Harness cases](harness.test.ts) check malformed input, boundary seeds, a deliberate oracle mismatch and clock monotonicity. Run npm run test:unit; no browser is required.

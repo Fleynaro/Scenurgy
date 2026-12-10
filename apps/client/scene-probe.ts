@@ -1,0 +1,84 @@
+import { ArcRotateCamera, Color3, Color4, DirectionalLight, Engine, HemisphericLight, HavokPlugin, MeshBuilder, PBRMaterial, PhysicsAggregate, PhysicsShapeType, Scene, Vector3 } from "@babylonjs/core";
+import HavokPhysics from "@babylonjs/havok";
+import type { Telemetry } from "@scenurgy/telemetry";
+
+/** A live renderer probe; owning client must dispose it exactly once. */
+export interface SceneProbe {
+  /** Release render loop, observer and Babylon scene/engine resources. */
+  readonly dispose: () => void;
+}
+
+/**
+ * Initialize actual WebGL and Physics V2, rather than substituting NullEngine.
+ * This is a reference swatch, not a world builder or release-quality content.
+ * @param canvas - Client-owned canvas.
+ * @param telemetry - Diagnostic facade.
+ * @returns A ready, rendered probe with an explicit cleanup handle.
+ */
+export async function createSceneProbe(canvas: HTMLCanvasElement, telemetry: Telemetry): Promise<SceneProbe> {
+  const span = telemetry.start("renderer.initialize");
+  let engine: Engine | undefined;
+  let scene: Scene | undefined;
+  let outcome: "ok" | "error" = "error";
+  try {
+    engine = new Engine(canvas, true, { preserveDrawingBuffer: true });
+    scene = new Scene(engine);
+    scene.clearColor = new Color4(0.065, 0.085, 0.12, 1);
+    const havok = await HavokPhysics();
+    if (!scene.enablePhysics(new Vector3(0, -9.81, 0), new HavokPlugin(true, havok))) {
+      throw new Error("Physics V2 initialization rejected");
+    }
+    const camera = new ArcRotateCamera("reference-camera", -Math.PI / 2.5, Math.PI / 3, 8, new Vector3(0, 0.7, 0), scene);
+    camera.attachControl(canvas, true);
+    const fill = new HemisphericLight("fill", new Vector3(0, 1, 0), scene);
+    fill.intensity = 0.9;
+    const key = new DirectionalLight("key", new Vector3(-1, -2, 1), scene);
+    key.intensity = 3;
+
+    const ground = MeshBuilder.CreateGround("reference-ground", { width: 12, height: 12 }, scene);
+    const groundMaterial = new PBRMaterial("matte-ground", scene);
+    groundMaterial.albedoColor = new Color3(0.22, 0.27, 0.32);
+    groundMaterial.roughness = 0.85;
+    groundMaterial.metallic = 0;
+    ground.material = groundMaterial;
+    // Explicit shapes prove the rendering mesh is not implicitly a collider.
+    const groundBody = new PhysicsAggregate(ground, PhysicsShapeType.BOX, { mass: 0 }, scene);
+    const sphere = MeshBuilder.CreateSphere("reference-sphere", { diameter: 1.4, segments: 32 }, scene);
+    sphere.position.y = 2;
+    const material = new PBRMaterial("reference-copper", scene);
+    material.albedoColor = new Color3(0.78, 0.32, 0.16);
+    material.roughness = 0.32;
+    material.metallic = 0.65;
+    sphere.material = material;
+    const sphereBody = new PhysicsAggregate(sphere, PhysicsShapeType.SPHERE, { mass: 1, restitution: 0 }, scene);
+
+    const ownedEngine = engine;
+    const ownedScene = scene;
+    await ownedScene.whenReadyAsync();
+    ownedEngine.runRenderLoop(() => { ownedScene.render(); });
+    const observer = new ResizeObserver(() => { ownedEngine.resize(); });
+    observer.observe(canvas);
+    let disposed = false;
+    outcome = "ok";
+    telemetry.log("info", "renderer.physics-ready", span);
+    return {
+      dispose: () => {
+        if (disposed) return;
+        disposed = true;
+        observer.disconnect();
+        ownedEngine.stopRenderLoop();
+        sphereBody.dispose();
+        groundBody.dispose();
+        ownedScene.dispose();
+        ownedEngine.dispose();
+      },
+    };
+  } catch (error) {
+    // Initialization can fail after allocating WebGL or a physics plugin.
+    scene?.dispose();
+    engine?.dispose();
+    throw error;
+  } finally {
+    telemetry.finish(span, outcome);
+  }
+}

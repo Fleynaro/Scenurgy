@@ -1,0 +1,17 @@
+import js from "@eslint/js";
+import tseslint from "typescript-eslint";
+
+// Type-aware linting catches unsafe promises and accidental any at the boundary.
+export default tseslint.config(
+  { ignores: ["**/dist/**", "**/coverage/**", "**/test-results/**", "**/playwright-report/**"] },
+  {
+    files: ["**/*.ts"],
+    extends: [js.configs.recommended, ...tseslint.configs.strictTypeChecked],
+    languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
+    rules: {
+      "@typescript-eslint/consistent-type-imports": "error",
+      "@typescript-eslint/no-non-null-assertion": "error",
+      "no-restricted-imports": ["error", { patterns: ["**/asset-packs/**", "**/packages/*/internal/**"] }],
+    },
+  },
+);

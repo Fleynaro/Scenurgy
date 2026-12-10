@@ -1,0 +1,50 @@
+import type { TraceCarrier } from "@scenurgy/telemetry";
+
+/** Single-flight smoke request; not the future generation job schema. */
+export interface EchoRequest {
+  /** Stable discriminant. */
+  readonly kind: "echo";
+  /** Unsigned 32-bit value. */
+  readonly seed: number;
+  /** Explicit distributed tracing parent. */
+  readonly trace: TraceCarrier;
+}
+
+/** Successful worker reply with diagnostic correlation. */
+export interface EchoReply {
+  /** Stable discriminant. */
+  readonly kind: "echo-result";
+  /** Exact value echoed without interpretation. */
+  readonly seed: number;
+  /** Trace ID of the worker operation. */
+  readonly traceId: string;
+  /** Worker operation's own span ID. */
+  readonly spanId: string;
+}
+
+/**
+ * Validate a worker message without casting untrusted payloads.
+ * @param value - Structured-cloned input.
+ * @returns Whether the message matches the bounded smoke protocol.
+ */
+export function isEchoRequest(value: unknown): value is EchoRequest {
+  if (typeof value !== "object" || value === null || !("kind" in value) || !("seed" in value) || !("trace" in value)) return false;
+  const { kind, seed, trace } = value;
+  if (kind !== "echo" || typeof seed !== "number" || !Number.isInteger(seed) || seed < 0 || seed > 0xffffffff ||
+      typeof trace !== "object" || trace === null) return false;
+  return "traceparent" in trace && typeof trace.traceparent === "string" && /^00-[a-f0-9]{32}-[a-f0-9]{16}-[a-f0-9]{2}$/.test(trace.traceparent) &&
+    (!("tracestate" in trace) || typeof trace.tracestate === "string");
+}
+
+/**
+ * Validate the reply before allowing it to establish readiness.
+ * @param value - Untrusted worker response.
+ * @returns Whether the expected fields are present and valid.
+ */
+export function isEchoReply(value: unknown): value is EchoReply {
+  return typeof value === "object" && value !== null && "kind" in value && value.kind === "echo-result" &&
+    "seed" in value && typeof value.seed === "number" && Number.isInteger(value.seed) &&
+    value.seed >= 0 && value.seed <= 0xffffffff &&
+    "traceId" in value && typeof value.traceId === "string" && /^[a-f0-9]{32}$/.test(value.traceId) &&
+    "spanId" in value && typeof value.spanId === "string" && /^[a-f0-9]{16}$/.test(value.spanId);
+}
