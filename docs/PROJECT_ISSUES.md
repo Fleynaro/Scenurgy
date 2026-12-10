@@ -595,6 +595,8 @@ The initial inventory includes all 13 semantic findings, all eight narrative fin
 
 The main plan's risk table is covered without duplicating issues: solver complexity → [F07](#f07), [F13](#f13); overrides → [F04](#f04); future feasibility → [F06](#f06); coupled builders → [F05](#f05); concurrency/continuity → [F11](#f11), [N02](#n02), [N06](#n06); save compatibility → [F12](#f12), [N05](#n05); bespoke actions → [P06](#p06); procedural humans → [P02](#p02); device budgets → [P03](#p03), [N07](#n07); remote code → [P04](#p04); telemetry → [P05](#p05); infeasible/duplicate LLM commands → [F13](#f13), [F11](#f11), [N08](#n08). Open library/API choices in the main plan are design tasks, not automatically defects; register a new issue if investigation exposes a concrete failure or risk.
 
+The [basic spatial layout plan](SPATIAL_LAYOUT_PLAN.md#8-critical-issues-and-deliberately-deferred-complexity) refines existing F05/F06/F07/F11/F13 and N02/N06/N07 contracts with explicit shape semantics, bounded dependency scopes, shared boundary/ownership records, open/closed frontiers and schedule-independent chunk preparation. Its [SL01–SL10 gates](SPATIAL_LAYOUT_PLAN.md#7-implementation-scope-and-regression-gates) supplement the existing verification gates. No new independent issue or status transition is asserted: broader F07/F13 scalability/expressibility remain OPEN; accepted critical designs remain DESIGN_ACCEPTED until implementation and verification.
+
 ## Change log
 
 | Date | Change | Evidence |
@@ -602,11 +604,13 @@ The main plan's risk table is covered without duplicating issues: solver complex
 | 2026-12-10 | Initial centralized inventory; preserve 13 F findings and 8 N findings, import P01–P06. Six previously approved design repairs retained as DESIGN_ACCEPTED; remaining 21 items OPEN. | [Original semantic review](SEMANTIC_LAYER_STRESS_TESTS.md#findings-and-proposed-decisions), [narrative review](NARRATIVE_DIRECTOR_STRESS_TESTS.md#5-new-findings-and-recommended-repairs), [main plan risks](IMPLEMENTATION_PLAN.md#20-risks-open-decisions-and-deferred-work), [accepted repair commit](https://github.com/Fleynaro/Scenurgy/commit/942634ca0fdab440670622d44daee24349ecdb2d) |
 | 2026-12-10 | P01 corrected and verified for documentation scope; AGENTS.md aligned with current architecture and mandatory issue tracking. OPEN 20, DESIGN_ACCEPTED 6, VERIFIED 1. | [Updated AGENTS.md](../AGENTS.md), [P01](#p01) |
 | 2026-12-10 | N01–N08 adopted as architectural contracts; OPEN → DESIGN_ACCEPTED. Existing F/P statuses unchanged. OPEN 12, DESIGN_ACCEPTED 14, VERIFIED 1. No runtime implementation or test evidence. | [Engine plan](IMPLEMENTATION_PLAN.md), [semantic plan](SEMANTIC_LAYER_PLAN.md), [adoption ADR](adr/0001-narrative-execution-and-continuity.md), [narrative regression gates](NARRATIVE_DIRECTOR_STRESS_TESTS.md) |
+| 2026-12-10 | Basic declarative spatial layout and parallel-chunk contract documented; existing issue statuses/counts unchanged. No runtime verification. | [Spatial plan](SPATIAL_LAYOUT_PLAN.md), [engine §8](IMPLEMENTATION_PLAN.md#8-spatial-planning-semantic-fields-and-streaming) |
 
 ## Related documents
 
 - [Engine implementation plan](IMPLEMENTATION_PLAN.md) — normative architecture, milestones and cross-system contracts.
 - [Semantic layer plan](SEMANTIC_LAYER_PLAN.md) — detailed semantic and generation design.
+- [Basic spatial layout plan](SPATIAL_LAYOUT_PLAN.md) — spatial requirements, planning, shared boundaries and chunk regression gates.
 - [Semantic stress tests](SEMANTIC_LAYER_STRESS_TESTS.md) — original F findings, counterexamples and regression specifications.
 - [Narrative director stress tests](NARRATIVE_DIRECTOR_STRESS_TESTS.md) — original N findings, narrative scenarios and adopted repair regression gates.
 - [Repository engineering instructions](../AGENTS.md) — contributor requirements.
