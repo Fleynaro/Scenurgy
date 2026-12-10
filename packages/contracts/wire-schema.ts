@@ -92,7 +92,7 @@ const generation = object({
   context, scope, commit,
   entities: list(ref("role")), shapes: { type: "object", propertyNames: local, additionalProperties: ref("shape") },
   constraints: list(ref("constraint")), rules: list(ref("rule")), overrides: list(ref("override")),
-}, ["seed", "shapes", "rules", "overrides"]);
+}, ["expectedRevision", "seed", "shapes", "rules", "overrides"]);
 const discovery = object({ schemaVersion: { const: 1 }, op: { const: "Catalog.Discover" }, catalog: str, setting: str,
   limit: { type: "integer", minimum: 1, maximum: 100 }, kind: choices("type", "property", "operation", "setting", "design", "subject", "profile", "rule", "provider", "value", "metric", "fieldChannel"), search: str, cursor: str }, ["kind", "search", "cursor"]);
 

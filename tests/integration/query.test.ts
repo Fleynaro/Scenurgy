@@ -1,5 +1,6 @@
 import { expect,it } from "vitest";
 import { Catalog,canonicalHash,parseDurableId,parseWorldSeed } from "@scenurgy/contracts";
+import type { GenerationDraft } from "@scenurgy/contracts";
 import { WorldJournal,WorldQuery,WorldProtocol } from "@scenurgy/world";
 import type { MutationGrant,ProtocolAuthority,QueryDraft,ReadGrant,WorldHead } from "@scenurgy/world";
 
@@ -98,4 +99,69 @@ it("routes discovery, query and generation through a shared admission-only proto
   expect(await readOnly.handle(request)).toMatchObject({kind:"Query"});
   await expect(readOnly.handle(generate)).rejects.toMatchObject({code:"Unauthorized"});
   await expect(protocol.handle({...generate,expectedRevision:1})).rejects.toMatchObject({code:"StaleRevision"});
+});
+
+it("rebinds an omitted revision without changing command identity and fences both old proposals", async () => {
+  const { catalog, journal, grant, attempt: competing } = await fixture();
+  const head = journal.head();
+  const generation: ProtocolAuthority["generation"] = {
+    world: head.world, timeline: head.timeline, catalogId: head.catalog, seed: head.seed,
+    context: { setting: grant.setting, continuity: grant.continuity },
+    scope: { frame: id("frame:one"), min: [-1, -1, -1], max: [1, 1, 1] }, allowPartial: false,
+  };
+  const protocol = new WorldProtocol(journal, catalog, { read: grant, canGenerate: true, generation });
+  const draft: GenerationDraft = {
+    schemaVersion: 1, op: "World.Generate", commandId: "cmd:rebind", world: head.world, timeline: head.timeline, catalog: head.catalog,
+    context: generation.context, scope: { ...generation.scope, unit: "m" },
+    commit: { extent: "declaredRoles", evidence: "staticGeometry", allowPartial: false },
+    entities: [{ id: "building", type: "base:House", reuse: "new" }], constraints: [],
+  };
+  const first = await protocol.handle(draft);
+  const explicitZero = await protocol.handle({ ...draft, expectedRevision: 0 });
+  if (first.kind !== "GenerationPending" || explicitZero.kind !== "GenerationPending")
+    throw new Error("Expected two admitted variants at revision zero");
+  expect(first).toEqual(await protocol.handle(JSON.stringify(draft)));
+  expect(first.intent.hash).not.toBe(explicitZero.intent.hash);
+  expect(Object.hasOwn(first.ir, "expectedRevision")).toBe(false);
+  expect(Object.hasOwn(first.intent, "expectedRevision")).toBe(false);
+  expect(explicitZero.intent.expectedRevision).toBe(0);
+  // A sub-binary64 explicit fraction must not turn into revision zero.
+  const badRevision = JSON.stringify({ ...draft, expectedRevision: 0 }).replace('"expectedRevision":0', '"expectedRevision":1e-400');
+  await expect(protocol.handle(badRevision)).rejects.toMatchObject({ path: "/expectedRevision" });
+
+  const pinned = { ...draft, commandId: "cmd:pinned", expectedRevision: 0 };
+  const pinnedTicket = await protocol.handle(pinned);
+  if (pinnedTicket.kind !== "GenerationPending") throw new Error("Expected pinned ticket");
+  const writes: MutationGrant = {
+    world: head.world, timeline: head.timeline, continuity: generation.context.continuity,
+    genesisTypes: ["base:House"], subjectGenesis: [], destroyIds: [], roles: ["building"],
+  };
+  const oldAttempt = journal.begin(first.intent, writes);
+  const pinnedAttempt = journal.begin(pinnedTicket.intent, writes);
+  if (oldAttempt.kind !== "Attempt" || pinnedAttempt.kind !== "Attempt") throw new Error("Expected two attempts");
+  const initial = id("house:available-at-zero");
+  const fallback = id("house:available-at-one");
+  /** @param entity - Reservation visible in the captured attempt. @returns One typed genesis proposal. */
+  const proposal = (entity: typeof initial) => ({
+    events: [{ kind: "Entity.Genesis", entity: { id: entity, types: ["base:House"] } }] as const,
+    bindings: { building: entity },
+  });
+  const old = await journal.prepare(oldAttempt.attempt, proposal(initial), candidate => candidate.before.entity(initial) === undefined);
+  const strict = await journal.prepare(pinnedAttempt.attempt, proposal(initial), candidate => candidate.before.entity(initial) === undefined);
+  // Another authorized command claims the original ID between preparation
+  // and publication. Both old exact-revision certificates must be discarded.
+  journal.commit(await journal.prepare(competing, { ...proposal(initial), bindings: {} }, () => true));
+  for (const stale of [old, strict]) expect(() => journal.commit(stale)).toThrow("Exact revision changed");
+  await expect(protocol.handle(pinned)).rejects.toMatchObject({ code: "StaleRevision" });
+
+  const rebound = await protocol.handle(draft);
+  if (rebound.kind !== "GenerationPending") throw new Error("Expected freshly bound ticket");
+  expect(rebound.head.revision).toBe(1);
+  expect(rebound.intent).toEqual(first.intent);
+  const retry = journal.begin(rebound.intent, writes);
+  if (retry.kind !== "Attempt") throw new Error("Expected fresh attempt for unchanged identity");
+  const reserved = await journal.prepare(retry.attempt, proposal(fallback), candidate =>
+    candidate.before.entity(initial)?.status === "live" && candidate.before.entity(fallback) === undefined);
+  const committed = journal.commit(reserved);
+  expect(committed).toMatchObject({ revision: 2, bindings: { building: fallback }, hash: first.intent.hash });
 });

@@ -18,6 +18,8 @@ The initial Stage 1 unit policy uses the original JSON token for measures and th
 
 The decimal policy belongs to provisional schema V1. The pinned degrees factor uses binary64 π/180. Canonical output may differ from development builds that multiplied by an approximate decimal factor. Prior receipt hashes must stay as stored. Historical normalization selection across a policy change remains part of the durable receipt work. See the [normative unit policy](../../docs/SPATIAL_LAYOUT_PLAN.md#canonical-input-units).
 
+An omitted `expectedRevision` stays absent from the canonical intent. Explicit zero is a different intent and a strict precondition. The dispatcher records the current attempt base on its ticket without changing the canonical hash. Fractional wire revisions cannot acquire an integer precondition by binary64 rounding.
+
 ## Metadata-only catalog
 
 [Catalog](catalog.ts) resolves exact version/digest pins and rejects duplicate namespace/symbol ownership, wrong-kind cross-pack references and cyclic inheritance. It freezes copied metadata, resolves explicit aliases only within host-selected setting scope, and pages discovery with lock/query-bound cursors. No provider implementation is loaded; output metadata does not prove a capability. This slice is for trusted installed manifests, not a complete untrusted pack-manifest decoder or typed operation/property schema registry. Actual package byte verification, dependency compatibility, subject/design eligibility and generation evidence remain pending. [Catalog tests](../../tests/unit/catalog.test.ts) exercise scope isolation, alias ambiguity, missing pins, cycle rejection, deterministic locks and pagination.

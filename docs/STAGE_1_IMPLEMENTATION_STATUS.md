@@ -251,3 +251,9 @@ The Windows foundation command passed strict typecheck, lint, documentation, 123
 The [actual logical session fixture](../tests/integration/role-binding.test.ts) resolves two previously unbound named roles to one scope-authorized identity in an empty World, then verifies one event and two matching bindings through the in-memory journal. Reversed declarations and differently ordered type sets select the same reservation. A missing grant and mismatched reservation definitions block solving. Named distinctness refutes, while removing the subject pin permits two distinct instances of the same design. No provisional alias is written to World.
 
 The Windows foundation command passed with 124 Vitest cases, eight Playwright cases and both oracle controls. The fixture verifies logical first genesis. The provider-level G05 path and broader F03 capacity and late membership fixtures remain pending.
+
+## Pre-T05 revision preconditions
+
+The [public protocol regression](../tests/integration/query.test.ts) prepares two proposals at R0 and advances the World through an independent command. Both proposals fail at publication. Explicit zero rejects redelivery of the still-uncompleted pinned request. An omitted-revision command rebinds at R1 and publishes a different checked binding under its original ID and hash. This is the in-memory module schedule. It does not verify automatic bounded retry in the future coordinator or historical catalog selection.
+
+The Windows foundation command passed with 125 Vitest cases, eight Playwright cases and both oracle controls.

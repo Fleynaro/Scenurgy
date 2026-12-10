@@ -15,3 +15,5 @@ Logical cancellation tests retire attempts before work, after a yield and during
 The [specialist graph OTLP case](otlp.test.ts) covers a successful cyclic plan and a missing producer under the same parent trace. It verifies aggregate graph attributes and the absence of job keys from the wire payload.
 
 The [first-genesis role fixture](role-binding.test.ts) exercises the actual public lookup and admission against an empty World. Both authorized named reservations bind to one identity and publish one event through the in-memory journal. Distinctness over the named roles fails without a World mutation. Two anonymous roles requesting the same design can choose separate IDs.
+
+The [revision-policy fixture](query.test.ts) checks omitted and explicit-zero preconditions on real generation tickets. It prepares two proposals at R0, advances to R1 with a third command, rejects both stale certificates and publishes a fresh binding only for the unchanged omitted-revision command.

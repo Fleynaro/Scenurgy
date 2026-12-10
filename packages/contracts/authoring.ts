@@ -62,7 +62,8 @@ export interface GenerationDraft {
   readonly commandId: string;
   readonly world: string;
   readonly timeline: string;
-  readonly expectedRevision: number;
+  /** An explicit exact revision precondition. Omission permits an authorized rebind. */
+  readonly expectedRevision?: number;
   readonly catalog: string;
   readonly seed?: number | string;
   readonly context: { readonly setting: string; readonly continuity: string };

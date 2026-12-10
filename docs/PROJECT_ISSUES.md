@@ -949,6 +949,8 @@ Moved [P19](#p19) to IN_PROGRESS after verifying exact decimal bounds on the pub
 
 Verified shared fresh reservations for F03 using the public gateway, logical solver and in-memory journal. The first-named-subject regression now publishes one genesis with two bindings. The broader capacity and integrated provider gates retain their existing status.
 
+Verified the omitted-revision F11 regression through public admission and the in-memory writer. An unchanged omitted-revision command binds anew at R1 under the same hash after its R0 proposal is rejected. Explicit zero stays a precondition, and neither stale certificate can publish. Receipt-only writes, command-wide cancellation and historical lock matching remain open.
+
 ## Related documents
 
 - [Physics foundation](PHYSICS_PLAN.md) — collider/body contracts, Physics V2/Havok adapter and PHY01–PHY05.

@@ -66,7 +66,13 @@ export class WorldProtocol {
     // No new attempt or commit is made in this public admission-only slice.
     const previous=this.journal.outcome(ir.commandId);
     if(previous!==undefined&&previous.hash!==result.hash)throw new WorldFault("CommandConflict","Command ID reused with different hash");
-    if(previous===undefined&&ir.expectedRevision!==head.revision)throw new WorldFault("StaleRevision","Explicit revision mismatch");
-    return freezeWorldData({kind:"GenerationPending",head,ir,intent:{world:ir.world,timeline:ir.timeline,catalog:ir.catalog,commandId:ir.commandId,hash:result.hash,expectedRevision:ir.expectedRevision}});
+    if(previous===undefined&&ir.expectedRevision!==undefined&&ir.expectedRevision!==head.revision)
+      throw new WorldFault("StaleRevision","Explicit revision mismatch");
+    // Keep the captured base on the ticket. Inserting it into the canonical
+    // intent would change the identity of an otherwise unchanged retry.
+    return freezeWorldData({kind:"GenerationPending",head,ir,intent:{
+      world:ir.world,timeline:ir.timeline,catalog:ir.catalog,commandId:ir.commandId,hash:result.hash,
+      ...(ir.expectedRevision===undefined?{}:{expectedRevision:ir.expectedRevision}),
+    }});
   }
 }

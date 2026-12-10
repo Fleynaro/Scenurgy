@@ -60,7 +60,7 @@ export function enumerateRoles(
   if (
     ir.world !== head.world ||
     ir.timeline !== head.timeline ||
-    ir.expectedRevision !== head.revision ||
+    (ir.expectedRevision !== undefined && ir.expectedRevision !== head.revision) ||
     ir.catalog !== head.catalog ||
     catalog.lock !== head.catalog ||
     ir.effectiveSeed !== head.seed

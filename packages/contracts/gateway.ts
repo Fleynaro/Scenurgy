@@ -108,7 +108,8 @@ export interface GenerationIR {
   readonly commandId: DurableId;
   readonly world: DurableId;
   readonly timeline: DurableId;
-  readonly expectedRevision: number;
+  /** Client precondition kept distinct from a server-owned attempt base revision. */
+  readonly expectedRevision?: number;
   readonly catalog: string;
   readonly seed?: WorldSeed;
   readonly effectiveSeed: WorldSeed;
@@ -421,8 +422,13 @@ export class GenerationGateway {
     if (world !== this.authority.world) reject("World outside authority", "/world");
     if (timeline !== this.authority.timeline) reject("Timeline outside authority", "/timeline");
     if (value.catalog !== this.authority.catalogId) reject("Catalog pin mismatch", "/catalog");
-    const revision = finite(value.expectedRevision, "/expectedRevision");
-    if (!Number.isSafeInteger(revision) || revision < 0) reject("Invalid revision", "/expectedRevision");
+    const revisionPath = "/expectedRevision";
+    const revision = value.expectedRevision === undefined ? undefined : finite(value.expectedRevision, revisionPath);
+    // Distinguish an omitted precondition from explicit zero. Fractional wire
+    // values cannot acquire authority by rounding onto a safe integer.
+    if (revision !== undefined && (!Number.isSafeInteger(revision) || revision < 0 ||
+        exactDecimal(numberSource(revisionPath) ?? String(revision), revisionPath).exponent < 0))
+      reject("Invalid revision", revisionPath);
     const context = wireRecord(value.context, "/context", "context");
     if (context.setting !== this.authority.context.setting) reject("Setting outside authority", "/context/setting");
     if (context.continuity !== this.authority.context.continuity) reject("Continuity outside authority", "/context/continuity");
@@ -496,7 +502,8 @@ export class GenerationGateway {
     }), "/overrides");
     return {
       schemaVersion: 1, op: "World.Generate", commandId: parseDurableId(value.commandId, "/commandId"),
-      world, timeline, expectedRevision: revision, catalog: this.catalog.lock,
+      world, timeline, catalog: this.catalog.lock,
+      ...(revision === undefined ? {} : { expectedRevision: revision }),
       ...(seed === undefined ? {} : { seed }), effectiveSeed: this.authority.seed,
       context: { ...this.authority.context }, scope: { frame, min, max }, commit: { extent, evidence, allowPartial },
       entities, shapes, constraints, rules, overrides,
