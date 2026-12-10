@@ -965,6 +965,8 @@ The in-memory writer now fences earlier work at an authorized catalog change and
 
 The F06 coverage check now promotes required prerequisites in an admitted request and distinguishes actual route evidence from a future witnessed crossing. The independent cave stays pending under the scoped grant. This validates timing policy over a checked projection. Constructive geometry and protected reservations retain their open status.
 
+The [planar witness check](STAGE_1_IMPLEMENTATION_STATUS.md#pre-t05-exclusive-planar-witness) verifies a constructive 42 m² allocation and proves the 40 m² capacity contradiction. This covers the geometry of exclusive planar footprints. Durable protection and wider spatial and route evidence remain open.
+
 ## Related documents
 
 - [Physics foundation](PHYSICS_PLAN.md) — collider/body contracts, Physics V2/Havok adapter and PHY01–PHY05.

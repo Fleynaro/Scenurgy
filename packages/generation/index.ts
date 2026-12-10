@@ -1,5 +1,15 @@
 export { planSpecialists } from "./specialist-graph";
 export { closeCommitment } from "./commitment";
+export { verifyExclusiveLayout } from "./exclusive-layout";
+export type {
+  AreaPlacement,
+  AreaRequirement,
+  ExclusiveLayoutCandidate,
+  ExclusiveLayoutOptions,
+  ExclusiveLayoutResult,
+  ExclusiveLayoutScope,
+  PlanarBounds,
+} from "./exclusive-layout";
 export type {
   CommitmentClosure,
   CommitmentEvidence,

@@ -294,4 +294,8 @@ The [public protocol and writer fixture](../tests/integration/query.test.ts) com
 
 The [commitment fixture](../tests/integration/commitment.test.ts) admits an optional crossing, optional cave, promised room and required route through the JSON gateway. The [coordinator policy check](../packages/generation/commitment.ts) promotes direct IR role reads and complete joined-verifier dependencies to their strongest retained demand. It blocks a route with only a future witness for its crossing and keeps an independent cave pending only under a current exact grant. Unknown dependencies and work caps remain classified. This verifies evidence coverage using a fixture projection. Producing, protecting and recovering actual geometric witnesses remains open.
 
+## Pre-T05 exclusive planar witness
+
+The [exact capacity verifier](../packages/generation/exclusive-layout.ts) proves the 40 m² shell cannot jointly meet disjoint 20, 12 and 10 m² minima. It verifies the explicit 42 m² allocation geometrically and rejects a one-millimetre overlap. An [independent finite cell oracle](../tests/unit/exclusive-layout.test.ts) checks small layouts, and tests cover shared edges, detached evidence, off-grid values, exact large-area products and bounded pair work. The partial check covers exclusive planar footprints. Durable protection, room geometry, attachment ports and traversal are separate pending checks.
+
 The Windows foundation command passed with 132 Vitest cases, eight Playwright cases and both oracle controls.
