@@ -22,7 +22,7 @@ Use versioned references from the existing package/catalog lock. A material prov
 
 | Contract | Responsibility |
 | --- | --- |
-| SubstanceDefinition | Namespaced ID, family/tags, applicable domains and units, optional density, contact, structural/thermal/optical response model refs and evidence. Unknown physical properties stay unknown. Fictional substances register their actual supported models. |
+| SubstanceDefinition | Namespaced ID, family/tags, applicable domains and units, optional density, contact, structural/thermal/optical response model refs and evidence. Unknown physical properties stay unknown. See the [Physics Plan](PHYSICS_PLAN.md) for contact profiles (friction/restitution), mass from physical construction volume and density, and authorized override provenance; PBR roughness is not friction. Fictional substances register their actual supported models. |
 | MaterialProvider | Namespaced ID/version, applicable substance/surface families, typed public inputs, compatible geometry/mapping requirements, feature/cost estimates, output descriptor and declared fallback variants. |
 | TextureProvider/resource | Pinned content or deterministic recipe, color space, channels, dimensions, mip/compression policy, mapping requirements, resource size, license. |
 | SurfaceSlot | Stable semantic part key + stable local slot key/role, coverage, allowed construction and surface inputs, mapping frame, accepted binding and optional named regions/mask. |

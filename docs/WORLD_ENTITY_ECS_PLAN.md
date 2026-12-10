@@ -209,7 +209,7 @@ Exact units and bounds belong to registered schemas. Not every semantic property
 | Family | Candidate components or data contracts |
 | --- | --- |
 | Spatial | Transform, Bounds, ReferenceFrame, SpatialRegion |
-| Physics | PhysicalBody, Collider, Mass, Joint, Velocity |
+| Physics | PhysicalBody, Collider, Mass, Joint, Velocity; shared [physics descriptor and adapter](PHYSICS_PLAN.md), native handles owned by runtime |
 | Appearance | Appearance, AssetBinding, MaterialProperties |
 | Anatomy | Skeleton, Anatomy, BodyParts, FacialRig |
 | Movement | Locomotion, Flight, Swimming, Navigation |

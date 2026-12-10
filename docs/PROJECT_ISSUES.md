@@ -31,14 +31,14 @@
 
 | Status | Count |
 | --- | ---: |
-| OPEN | 20 |
+| OPEN | 21 |
 | DESIGN_ACCEPTED | 17 |
 | IN_PROGRESS / IMPLEMENTED | 0 |
 | VERIFIED | 1 |
 | DEFERRED / REOPENED / DUPLICATE | 0 |
-| **Total** | **38** |
+| **Total** | **39** |
 
-The inventory covers 13 semantic findings, eight narrative findings and 17 project-wide issues. P17 tracks false release results from missing or mismatched test evidence. P16 tracks per-surface material truth and resource isolation. P15 tracks presentation isolation. P13/P14 track fracture and optical consistency. P11 tracks live obligation invalidation and P12 covers setting-scoped authored identity. P01 has documentation-only verification. Runtime gates still require executable evidence.
+The inventory covers 13 semantic findings, eight narrative findings and 18 project-wide issues. P18 tracks the shared collision/physics foundation. P17 tracks false release results from missing or mismatched test evidence. P16 tracks per-surface material truth and resource isolation. P15 tracks presentation isolation. P13/P14 track fracture and optical consistency. P11 tracks live obligation invalidation and P12 covers setting-scoped authored identity. P01 has documentation-only verification. Runtime gates still require executable evidence.
 
 | ID | Problem | Subsystems | Severity | Status |
 | --- | --- | --- | --- | --- |
@@ -80,6 +80,7 @@ The inventory covers 13 semantic findings, eight narrative findings and 17 proje
 | [P15](#p15) | Presentation themes, stale projections and previews can bypass authority or leak state | GUI / World / Asset SDK / Renderer / Security | High (proposed) | OPEN |
 | [P16](#p16) | Surface material semantics, design cohesion and resource isolation | Semantic / Asset SDK / Rendering / World / Persistence | High (proposed) | OPEN |
 | [P17](#p17) | Release checks may accept missing evidence or rewrite visual references | Testing / CI / Stage 1 release | High (proposed) | OPEN |
+| [P18](#p18) | Missing or inconsistent collider/body recipes and physics readiness | Asset SDK / Physics / Streaming / Testing | High (proposed) | OPEN |
 
 ## Semantic-generation findings
 
@@ -729,7 +730,7 @@ The inventory covers 13 semantic findings, eight narrative findings and 17 proje
 
 **Problem:** A global damage scalar or visual-only mesh swap can lose locality, leave old colliders and invalid capabilities, duplicate fragment ownership across chunks, or resurrect intact geometry on restore. A supported roof can be mistaken for detached or vice versa; lazy interior generation may ignore a committed collapse.
 
-**Proposed fix:** Optional pinned builder fracture recipes, local bond wear and canonical graph connectivity/support; bounded detached groups realized by the existing physics adapter; atomic durable fracture results and fenced runtime readiness; actual semantic, navigation and deferred-witness invalidation; stable identity, lazy detail, explicit offscreen fidelity and safe-point restore. No compulsory fracture preparation in Stage 1. See the [Destruction Plan](DESTRUCTION_PLAN.md).
+**Proposed fix:** Explicit fracture policy and pinned recipes for applicable breakable builders, local bond wear and canonical graph connectivity/support; bounded detached groups realized by the existing physics adapter; atomic durable fracture results and fenced runtime readiness; actual semantic, navigation and deferred-witness invalidation; stable identity, lazy detail, explicit offscreen fidelity and safe-point restore. Stage 1 requires preparation for applicable breakable builders and representative execution; advanced runtime behavior remains later. See the [Destruction Plan](DESTRUCTION_PLAN.md).
 
 **Verification gate:** D01–D10, particularly cross-chunk collapse with cold interiors, moving-frame detachment, actual clearance, idempotent effect and restore without resurrection. Cross-check existing [F12](#f12), [P07](#p07), [P08](#p08), [P11](#p11), [N06](#n06) and [N07](#n07); do not treat this proposal as resolution of those issues.
 
@@ -786,6 +787,18 @@ The inventory covers 13 semantic findings, eight narrative findings and 17 proje
 - **Verification gate:** Run two distinct V02 cases, remove one required MAT assertion, substitute an older G24 report and enable visual-update mode in separate trials. Each defective aggregate must fail and leave baseline bytes unchanged. Verify a complete positive candidate separately. No runner or runtime evidence exists yet.
 - **History:** Registered during the 2026-12-10 Stage 1 review of `d12244e` through `f514214`.
 
+### P18
+
+**Missing or inconsistent collider/body recipes and physics readiness**
+
+- **Subsystems:** Asset SDK / Physics / Streaming / Testing
+- **Severity:** High (proposed)
+- **Status:** `OPEN`
+- **Failure mode:** A render mesh may have no physical body; automatic bounding proxies can seal doors, fill caves or incorrectly block optical rays. Missing or duplicated bodies across chunks or fracture can invalidate a supported route, while unbounded activation can stall mobile frames.
+- **Planned correction:** Builder-owned explicit collision/body policy and versioned descriptors, shared Physics V2/Havok adapter, T05p before dependent work, filtered physical queries, independent optical/physical coverage and bounded leases. [Physics plan](PHYSICS_PLAN.md).
+- **Verification gate:** PHY01–PHY05, including actual body/sweep/filter probes, sealed-aperture negative control, missing coverage, cross-chunk and damage replacement, restore and physical-device timing. No runtime evidence yet.
+- **History:** Registered in the 2026-12-10 physics foundation review; related risks P03/P05/P13/P14 remain open or retain their existing status.
+
 ## Cross-cutting risk coverage
 
 The main plan's risk table is covered without duplicating issues: solver complexity → [F07](#f07), [F13](#f13); overrides → [F04](#f04); future feasibility → [F06](#f06); coupled builders → [F05](#f05); concurrency/continuity → [F11](#f11), [N02](#n02), [N06](#n06); save compatibility → [F12](#f12), [N05](#n05); bespoke actions → [P06](#p06); procedural humans → [P02](#p02); device budgets → [P03](#p03), [N07](#n07); remote code → [P04](#p04); telemetry → [P05](#p05); infeasible/duplicate LLM commands → [F13](#f13), [F11](#f11), [N08](#n08). Open library/API choices in the main plan are design tasks, not automatically defects; register a new issue if investigation exposes a concrete failure or risk.
@@ -841,7 +854,11 @@ These refinements use existing F/N/P records where the failure already has an ow
 | 2026-12-10 | Material/appearance architecture added; P16 registered as OPEN, OPEN 19, total 37; prior statuses unchanged. Stage 1 MAT01–MAT08 extend existing gates; no runtime tests executed. | [Materials plan](MATERIALS_PLAN.md) · [P16](#p16) |
 | 2026-12-10 | Reviewed all twelve changes after `a26430e` through `f514214`. Refined the Stage 1 handoff and added P17 as OPEN. OPEN 20, DESIGN_ACCEPTED 17, VERIFIED 1. Runtime and device evidence remain pending. | [Integration review](#stage-1-integration-review-after-f514214) · [P17](#p17) |
 
+| 2026-12-10 | Clarified Stage 1 physics foundation and P13 preparation wording; registered P18 as OPEN. OPEN 21, DESIGN_ACCEPTED 17, VERIFIED 1. No runtime tests or other status changes. | [Physics plan](PHYSICS_PLAN.md) · [P18](#p18) · [Stage 1](STAGE_1_WORLD_GENERATOR_PLAN.md) |
+
 ## Related documents
+
+- [Physics foundation](PHYSICS_PLAN.md) — collider/body contracts, Physics V2/Havok adapter and PHY01–PHY05.
 
 - [Materials and surface appearance plan](MATERIALS_PLAN.md) — surface slots, material providers, palettes, overrides, Babylon graphs and MAT01–MAT08.
 - [Engine implementation plan](IMPLEMENTATION_PLAN.md) — normative architecture, milestones and cross-system contracts.

@@ -516,7 +516,7 @@ Provide placement/contact queries, occupancy, reachability, collision and compat
 
 A door is not just a method on a mesh. It has durable open fraction, lock state and semantic parts; opening is an action subject to collision, permissions and interruption. A vehicle has moving components and local frames; a weapon action can invoke animation, particles and audio, with actual effects represented by mechanics and events. Asset-specific behaviors attach through the SDK.
 
-Integrate Babylon-supported physics and collision rather than writing a new general physics engine. Provide navigation, path planning across portals, dynamic obstacle handling, IK/contact alignment and interaction transitions. Test a baseline navigation solution against chunk streaming and moving frames. Favor simple colliders and navigation representations over full render meshes.
+Integrate Babylon-supported physics and collision rather than writing a new general physics engine. The [Physics Plan](PHYSICS_PLAN.md) defines mandatory Stage 1 builder-owned collider/body recipes, shared Physics V2/Havok adapter, collision filtering, physical ray/sweep queries, independent readiness, material contact properties, resource budgets and PHY01–PHY05. Implement its foundation at T05p; advanced actor/vehicle physics remains later. Validate the pinned backend and physical mobile profile; no native handles in World or builders. Provide navigation, path planning across portals, dynamic obstacle handling, IK/contact alignment and interaction transitions. Test a baseline navigation solution against chunk streaming and moving frames. Favor simple colliders and navigation representations over full render meshes.
 
 ### 10.3 Perception
 
