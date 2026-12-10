@@ -955,6 +955,8 @@ Added F06 commitment-group admission. The shared JSON and TS path rejects bad ro
 
 Added the F11 in-memory command claim barrier. Matching active redelivery now reports progress without receiving another dispatch handle. The suspended-verifier test checks active and completed conflicts and reopened terminal deduplication. Attempt retirement retains the hash for retry. Command-wide terminal cancellation and the independent command cursor remain pending.
 
+The in-memory journal now stores successful receipt-only results independently of event batches. The paired checkpoint regression preserves receipt prefixes at the same World revision and returns historical bindings after destruction. Command-wide cancellation, read-only fork prefixes and IndexedDB recovery retain their existing status. [Receipt evidence](STAGE_1_IMPLEMENTATION_STATUS.md#pre-t05-receipt-only-success).
+
 ## Related documents
 
 - [Physics foundation](PHYSICS_PLAN.md) — collider/body contracts, Physics V2/Havok adapter and PHY01–PHY05.

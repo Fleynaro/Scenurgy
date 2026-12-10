@@ -14,7 +14,7 @@ async function fixture() {
     {id:"base:design",kind:"design",label:"Design",design:{type:"base:House",edition:"v1"}},
     {id:"base:subject",kind:"subject",label:"Subject",subject:{design:"base:design"}},
   ]}]);
-  const head:WorldHead={world:id("world:one"),timeline:id("timeline:one"),catalog:catalog.lock,seed:parseWorldSeed(1),revision:0,nextSequence:1,writerEpoch:1};
+  const head:WorldHead={world:id("world:one"),timeline:id("timeline:one"),catalog:catalog.lock,seed:parseWorldSeed(1),revision:0,nextSequence:1,writerEpoch:1,commandCursor:0};
   const journal=new WorldJournal(head);
   const owner=id("city:one"),a=id("house:a"),b=id("house:b");
   const scope={owner,relation:"base:contains",direction:"out"} as const;

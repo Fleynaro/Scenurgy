@@ -269,3 +269,9 @@ The Windows foundation command passed with 127 Vitest cases, eight Playwright ca
 The [in-memory writer](../packages/world/README.md) grants one dispatch handle for each command identity and canonical hash. Redelivery during a suspended verifier returns active progress. Active, completed and reopened conflicting hashes fail. Attempt retirement keeps the command identity and supports a revalidated retry. A configurable cap bounds unresolved claims, and the OTLP receiver verifies structural claim outcomes and counters. These are F11 admission results. Command-wide cancellation, separate receipt cursors and interrupted-claim recovery remain open.
 
 The Windows foundation command passed with 130 Vitest cases, eight Playwright cases and both oracle controls.
+
+## Pre-T05 receipt-only success
+
+The [World journal](../packages/world/README.md) now finalizes a verified existing-only command without emitting an event. It advances the command cursor while preserving the World revision, event sequence and immutable view. The paired checkpoint tests restore both prefixes at one revision, reject missing or reversed receipts, and return the original binding after the subject becomes a tombstone. An earlier proposal based on the same facts still commits. The receipt schema records the current admission versions and catalog, and legacy event-only history remains readable without rehashing it. Fork prefixes, command-wide cancellation, historical normalizer selection and browser persistence remain open.
+
+The Windows foundation command passed with 131 Vitest cases, eight Playwright cases and both oracle controls.

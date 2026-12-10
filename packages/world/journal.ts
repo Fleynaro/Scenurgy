@@ -2,11 +2,13 @@ import { canonicalHash, canonicalJson, parseDurableId, parseWorldSeed } from "@s
 import type { DurableId } from "@scenurgy/contracts";
 import { PersistentIndex } from "./index-tree";
 import { WorldFault } from "./model";
-import type { CommandOutcome, EventBatch, WorldEvent, WorldHead, RelationScope } from "./model";
-import { WorldView } from "./reducer";
+import type { CommandOutcome, CommandReceipt, EventBatch, WorldEvent, WorldGenesis, WorldHead, WorldReplayCheckpoint, RelationScope } from "./model";
+import type { WorldView } from "./reducer";
 import { decodeProposal, freezeWorldData } from "./proposal";
-import { observeClaim } from "./command-observation";
+import { observeCommand } from "./command-observation";
 import type { CommandInstrumentation } from "./command-observation";
+import { appendHistory, digest, emptyHistory, nextHead, replayHistory, sequenceKey } from "./history";
+import type { WorldHistory } from "./history";
 
 /** Trusted normalized command identity. Hash comes from the validated public gateway. */
 export interface CommandIntent {
@@ -54,26 +56,11 @@ export interface WorldJournalOptions {
 
 interface AttemptState { readonly grant:MutationGrant; cancelled:boolean }
 interface PreparedState { readonly attempt:Attempt;readonly candidate:CheckedProposal }
-interface State {
-  readonly head:WorldHead; readonly view:WorldView; readonly outcomes:PersistentIndex<CommandOutcome>;
-  readonly batches:PersistentIndex<EventBatch>;
+interface State extends WorldHistory {
   /** Active canonical command identity and the only attempt that can produce evidence for it. */
   readonly claims:PersistentIndex<Attempt>;
   /** Number of unresolved identity claims, excluding terminal receipts. */
   readonly claimCount:number;
-}
-
-/** @param value - Raw SHA-256 string. @returns Whether canonical digest. */
-function digest(value:string):boolean { return value.length===64&&/^[0-9a-f]{64}$/u.test(value); }
-
-/** @param value - Sequence start. @returns Lexically sortable key for safe integers. */
-function sequenceKey(value:number):string { return String(value).padStart(16,"0"); }
-
-/** @param head - Current head. @param events - Batch size. @returns Next safe counters. */
-function nextHead(head:WorldHead,events:number):WorldHead {
-  const revision=head.revision+1,nextSequence=head.nextSequence+events;
-  if(!Number.isSafeInteger(revision)||!Number.isSafeInteger(nextSequence))throw new WorldFault("BudgetExceeded","World counter exhausted");
-  return Object.freeze({...head,revision,nextSequence});
 }
 
 /**
@@ -96,8 +83,10 @@ export class WorldJournal {
    * @param genesis - Authorized revision-zero head; seed/catalog fixed for this slice.
    * @param options - Admission resources and telemetry selected by the World host.
    */
-  public constructor(genesis:WorldHead,options:WorldJournalOptions={}) {
-    if(genesis.revision!==0||genesis.nextSequence!==1||!Number.isSafeInteger(genesis.writerEpoch)||genesis.writerEpoch<1||!digest(genesis.catalog))throw new WorldFault("InvalidProposal","Invalid revision-zero head");
+  public constructor(genesis:WorldGenesis,options:WorldJournalOptions={}) {
+    if(genesis.revision!==0||genesis.nextSequence!==1||(genesis.commandCursor??0)!==0||
+      !Number.isSafeInteger(genesis.writerEpoch)||genesis.writerEpoch<1||!digest(genesis.catalog))
+      throw new WorldFault("InvalidProposal","Invalid revision-zero head");
     parseDurableId(genesis.world,"/world");
     parseDurableId(genesis.timeline,"/timeline");
     if(parseWorldSeed(genesis.seed)!==genesis.seed)throw new WorldFault("InvalidProposal","Noncanonical World seed");
@@ -105,42 +94,39 @@ export class WorldJournal {
     if(!Number.isSafeInteger(this.claimLimit)||this.claimLimit<1)throw new RangeError("Invalid command claim budget");
     this.instrumentation=options.instrumentation;
     this.state={
-      head:freezeWorldData(structuredClone(genesis)),view:WorldView.empty(),outcomes:PersistentIndex.empty(),
-      batches:PersistentIndex.empty(),claims:PersistentIndex.empty(),claimCount:0,
+      ...emptyHistory(freezeWorldData(structuredClone({...genesis,commandCursor:0}))),
+      claims:PersistentIndex.empty(),claimCount:0,
     };
   }
 
   /**
-   * Rebuild derived indexes and dedup outcomes from an already integrity-verified
-   * event stream. Structural/counter checks catch inconsistent records; this is
-   * not yet the checkpoint hash/resource verification or IndexedDB adapter.
+   * Import the earlier event-only stream with one successful command per
+   * nonempty batch. Use recover for explicit paired event and receipt prefixes.
    * @param genesis - Revision-zero head.
    * @param batches - Ordered committed event batches from storage.
    * @param writerEpoch - Durable final writer fence, including acquisitions without a batch.
    * @returns Restored in-memory journal; historical effects are not executed.
    */
-  public static replay(genesis:WorldHead,batches:readonly EventBatch[],writerEpoch:number):WorldJournal {
+  public static replay(genesis:WorldGenesis,batches:readonly EventBatch[],writerEpoch:number):WorldJournal {
     const journal=new WorldJournal(genesis);
-    for(const batch of batches) {
-      const current=journal.state;
-      const head=current.head;
-      if(![1].includes(batch.schemaVersion)||batch.world!==head.world||batch.timeline!==head.timeline||batch.catalog!==head.catalog||
-        batch.priorRevision!==head.revision||batch.revision!==head.revision+1||batch.firstSequence!==head.nextSequence||
-        !Number.isSafeInteger(batch.writerEpoch)||batch.writerEpoch<head.writerEpoch||batch.nextSequence!==head.nextSequence+batch.events.length||
-        batch.outcome.revision!==batch.revision||!digest(batch.outcome.hash)||current.outcomes.get(batch.outcome.commandId)!==undefined)
-        throw new WorldFault("InvalidProposal","Invalid replay batch chain");
-      parseDurableId(batch.outcome.commandId,"/outcome/commandId");
-      const proposal=decodeProposal({events:batch.events,bindings:batch.outcome.bindings});
-      if(canonicalJson(proposal.events)!==canonicalJson(batch.events))throw new WorldFault("InvalidProposal","Noncanonical event batch");
-      const view=current.view.reduce(proposal.events);
-      for(const id of Object.values(proposal.bindings))if(view.entity(id)?.status!=="live")throw new WorldFault("InvalidProposal","Invalid replay binding");
-      const next=nextHead({...head,writerEpoch:batch.writerEpoch},proposal.events.length);
-      const outcome=Object.freeze({...batch.outcome,bindings:proposal.bindings});
-      const restored:EventBatch=Object.freeze({...batch,events:proposal.events,outcome});
-      journal.state={...current,head:next,view,outcomes:current.outcomes.set(outcome.commandId,outcome),batches:current.batches.set(sequenceKey(restored.firstSequence),restored)};
-    }
-    if(!Number.isSafeInteger(writerEpoch)||writerEpoch<journal.state.head.writerEpoch)throw new WorldFault("InvalidProposal","Invalid restored writer fence");
-    journal.state={...journal.state,head:Object.freeze({...journal.state.head,writerEpoch})};
+    journal.state={...journal.state,...replayHistory(journal.state,batches,writerEpoch)};
+    return journal;
+  }
+
+  /**
+   * Restore an integrity-verified checkpoint using both saved prefixes. A
+   * truncated receipt tail is detectable even when its World revision is right.
+   *
+   * @param genesis - Original revision-zero head.
+   * @param checkpoint - Captured head and event/receipt prefixes through it.
+   * @returns Restored in-memory World. No historical effects are invoked.
+   */
+  public static recover(genesis:WorldGenesis,checkpoint:WorldReplayCheckpoint):WorldJournal {
+    const journal=new WorldJournal(genesis);
+    const history=replayHistory(journal.state,checkpoint.batches,checkpoint.head.writerEpoch,checkpoint.receipts);
+    if(canonicalJson(history.head)!==canonicalJson(checkpoint.head))
+      throw new WorldFault("InvalidProposal","Checkpoint cursors or pins do not match replay");
+    journal.state={...journal.state,...history};
     return journal;
   }
 
@@ -172,6 +158,13 @@ export class WorldJournal {
     return Object.freeze(this.state.batches.page("",after===undefined?undefined:sequenceKey(after),limit).map(([,batch])=>batch));
   }
 
+  /** @param after - Exclusive command cursor. @param limit - Bounded page size. @returns Ordered terminal receipt page. */
+  public commandReceipts(after:number|undefined,limit:number):readonly CommandReceipt[] {
+    if(!Number.isSafeInteger(limit)||limit<1||limit>100)throw new WorldFault("BudgetExceeded","Invalid receipt page size");
+    if(after!==undefined&&(!Number.isSafeInteger(after)||after<0))throw new WorldFault("InvalidProposal","Invalid receipt cursor");
+    return Object.freeze(this.state.receipts.page("",after===undefined?undefined:sequenceKey(after),limit).map(([,receipt])=>receipt));
+  }
+
   /** Advance writer fence; old attempts fail even at the same semantic revision. @returns New epoch. */
   public acquireWriter():number {
     const writerEpoch=this.state.head.writerEpoch+1;
@@ -194,7 +187,8 @@ export class WorldJournal {
    * @returns Historical outcome, active progress or a new fenced owner.
    */
   public begin(intent:CommandIntent,grant:MutationGrant):BeginResult {
-    return observeClaim(this.instrumentation,()=>this.claim(intent,grant),()=>this.state.claimCount);
+    return observeCommand(this.instrumentation,"world.command.claim",()=>this.claim(intent,grant),result=>result.kind,
+      ()=>({"scenurgy.world.active_claims":this.state.claimCount}));
   }
 
   /**
@@ -298,9 +292,14 @@ export class WorldJournal {
     const state=this.active(attempt);
     const snapshot=decodeProposal(proposal);
     const before=this.state.view;
-    const after=before.reduce(snapshot.events);
+    // Receipt-only work reuses the exact projection and still runs the same
+    // role grants and independent verifier as a World-changing proposal.
+    const after=snapshot.events.length===0?before:before.reduce(snapshot.events);
     this.validate(snapshot,state.grant,after);
-    const hash=await canonicalHash({head:attempt.head,intent:attempt.intent,observationEpoch:attempt.observationEpoch,proposal:snapshot});
+    // Separate receipt order is not a dependency of a domain certificate.
+    const {world,timeline,seed,catalog,revision,nextSequence,writerEpoch}=attempt.head;
+    const hash=await canonicalHash({head:{world,timeline,seed,catalog,revision,nextSequence,writerEpoch},
+      intent:attempt.intent,observationEpoch:attempt.observationEpoch,proposal:snapshot});
     this.active(attempt);
     const candidate=Object.freeze({head:attempt.head,hash,proposal:snapshot,before,after});
     if(!await verify(candidate))throw new WorldFault("InvalidProposal","Independent verifier rejected candidate");
@@ -318,6 +317,15 @@ export class WorldJournal {
    * @returns Stored outcome, including idempotent retry.
    */
   public commit(handle:Prepared):CommandOutcome {
+    return observeCommand(this.instrumentation,"world.command.commit",()=>this.publish(handle),()=>"Committed",
+      ()=>({"scenurgy.world.command_cursor":this.state.head.commandCursor,"scenurgy.world.revision":this.state.head.revision}));
+  }
+
+  /**
+   * @param handle - Journal-issued checked proposal.
+   * @returns Original command outcome or newly published terminal result.
+   */
+  private publish(handle:Prepared):CommandOutcome {
     const checked=this.prepared.get(handle);
     if(checked===undefined)throw new WorldFault("Unauthorized","Unknown prepared handle");
     const {attempt,candidate}=checked;
@@ -326,11 +334,15 @@ export class WorldJournal {
     this.active(attempt);
     const head=nextHead(this.state.head,candidate.proposal.events.length);
     const outcome=Object.freeze({commandId:attempt.intent.commandId,hash:attempt.intent.hash,revision:head.revision,bindings:candidate.proposal.bindings});
-    const batch:EventBatch=Object.freeze({schemaVersion:1,world:head.world,timeline:head.timeline,catalog:head.catalog,
+    const batch:EventBatch|undefined=candidate.proposal.events.length===0?undefined:Object.freeze({schemaVersion:1,world:head.world,timeline:head.timeline,catalog:head.catalog,
       priorRevision:attempt.head.revision,revision:head.revision,writerEpoch:head.writerEpoch,
       firstSequence:attempt.head.nextSequence,nextSequence:head.nextSequence,events:candidate.proposal.events,outcome});
-    const next:State={head,view:candidate.after,outcomes:this.state.outcomes.set(outcome.commandId,outcome),
-      batches:this.state.batches.set(sequenceKey(batch.firstSequence),batch),
+    const receipt:CommandReceipt=freezeWorldData({
+      schemaVersion:1,kind:"Committed",cursor:head.commandCursor,world:head.world,timeline:head.timeline,
+      writerEpoch:head.writerEpoch,catalog:head.catalog,admission:{schemaVersion:1,normalizerVersion:1},outcome,
+      ...(batch===undefined?{}:{firstSequence:batch.firstSequence}),
+    });
+    const next:State={...appendHistory(this.state,head,candidate.after,receipt,batch),
       claims:this.state.claims.delete(outcome.commandId),claimCount:this.state.claimCount-1};
     this.state=next; // Single synchronous publication point.
     return outcome;

@@ -19,3 +19,5 @@ The [first-genesis role fixture](role-binding.test.ts) exercises the actual publ
 The [revision-policy fixture](query.test.ts) checks omitted and explicit-zero preconditions on real generation tickets. It prepares two proposals at R0, advances to R1 with a third command, rejects both stale certificates and publishes a fresh binding only for the unchanged omitted-revision command.
 
 [Claim schedules](transactions.test.ts) redeliver while a verifier is suspended, test a conflicting active payload, replay the committed receipt, and verify attempt retirement and the bounded claim budget. The [OTLP fixture](otlp.test.ts) verifies the actual claim signal and outcome classifications.
+
+The paired-replay schedule in [transaction tests](transactions.test.ts) saves an existing-subject receipt at the same World revision, destroys the subject after saving and confirms that reopening returns the old receipt alongside the current tombstone. It rejects missing and reordered command prefixes.

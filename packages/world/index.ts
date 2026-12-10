@@ -1,5 +1,5 @@
 export { WorldFault } from "./model";
-export type { WorldHead, EntityRecord, SubjectKey, RelationRecord, RelationScope, ScopeEvidence, ScopeCompleteness, WorldEvent, CommandOutcome, EventBatch, WorldFaultCode } from "./model";
+export type { WorldHead, WorldGenesis, WorldReplayCheckpoint, EntityRecord, SubjectKey, RelationRecord, RelationScope, ScopeEvidence, ScopeCompleteness, WorldEvent, CommandOutcome, CommandReceipt, EventBatch, WorldFaultCode } from "./model";
 export { WorldView } from "./reducer";
 export { WorldJournal } from "./journal";
 export type { CommandIntent, MutationGrant, Attempt, Proposal, CheckedProposal, ProposalVerifier, Prepared, BeginResult, WorldJournalOptions } from "./journal";

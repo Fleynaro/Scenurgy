@@ -4,7 +4,12 @@ import type { DurableId, WorldSeed } from "@scenurgy/contracts";
 export interface WorldHead {
   readonly world: DurableId; readonly timeline: DurableId; readonly seed: WorldSeed;
   readonly catalog: string; readonly revision: number; readonly nextSequence: number; readonly writerEpoch: number;
+  /** Number of finalized command receipts, including those without domain events. */
+  readonly commandCursor: number;
 }
+
+/** Revision-zero admission also accepts a legacy head without the empty receipt cursor. */
+export type WorldGenesis = Omit<WorldHead,"commandCursor"> & { readonly commandCursor?:number };
 
 /** A named individual is keyed by continuity and subject, not its mesh or design class. */
 export interface SubjectKey { readonly continuity: DurableId; readonly subject: string }
@@ -48,6 +53,39 @@ export interface CommandOutcome {
   readonly bindings: Readonly<Record<string,DurableId>>;
 }
 
+/** Versioned terminal record stored independently of the optional domain event batch. */
+export interface CommandReceipt {
+  /** Receipt persistence schema, separate from the public request and event schemas. */
+  readonly schemaVersion: 1;
+  /** Finalized successful result. Receipt-only success still has verified bindings. */
+  readonly kind: "Committed";
+  /** One-based order among all finalized receipts for this timeline. */
+  readonly cursor: number;
+  /** Durable identity of the authoritative World. */
+  readonly world: DurableId;
+  /** Timeline whose mutable history accepted the command. */
+  readonly timeline: DurableId;
+  /** Writer fence that finalized the receipt. */
+  readonly writerEpoch: number;
+  /** Exact catalog lock used for admission and publication. */
+  readonly catalog: string;
+  /** Request schema and normalizer pin. Legacy event-only history has no stored pin. */
+  readonly admission?: { readonly schemaVersion: 1; readonly normalizerVersion: 1 };
+  /** First event sequence when the result has a World delta. */
+  readonly firstSequence?: number;
+  /** Original published outcome, retained even when a bound identity later becomes a tombstone. */
+  readonly outcome: CommandOutcome;
+}
+
+/** Independently retrieved, integrity-verified prefixes paired by one frozen head. */
+export interface WorldReplayCheckpoint {
+  /** Authoritative checkpoint with both cursors and pins. */
+  readonly head: WorldHead;
+  /** Ordered event prefix through the head's next sequence. */
+  readonly batches: readonly EventBatch[];
+  /** Ordered terminal receipt prefix through the head's command cursor. */
+  readonly receipts: readonly CommandReceipt[];
+}
 /** One atomic immutable event batch; sequence bounds are half-open. */
 export interface EventBatch {
   readonly schemaVersion: 1; readonly world: DurableId; readonly timeline: DurableId; readonly catalog: string;

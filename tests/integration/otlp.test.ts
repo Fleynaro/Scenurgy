@@ -201,14 +201,18 @@ it("reports World command claim and active redelivery under one trace", async ()
       genesisTypes: [], subjectGenesis: [], destroyIds: [], roles: [] };
     // The SDK must export one completion for each operation, including a
     // matching active delivery and an immediate conflicting-payload error.
-    expect(journal.begin(command, grant)).toMatchObject({ kind: "Attempt" });
+    const admitted = journal.begin(command, grant);
+    if (admitted.kind !== "Attempt") throw new Error("Expected fresh command");
     expect(journal.begin(command, grant)).toMatchObject({ kind: "Active" });
     expect(() => journal.begin({ ...command, hash: "b".repeat(64) }, grant)).toThrow();
+    const checked = await journal.prepare(admitted.attempt, { events: [], bindings: {} }, candidate => candidate.before === candidate.after);
+    journal.commit(checked);
     telemetry.finish(parent, "ok");
     expect(await telemetry.flush()).toBe(true);
     const traces = sink.records.filter(record => record.path === "/v1/traces").map(record => record.body).join("");
     expect(traces).toContain('"parentSpanId":"' + parent.spanContext().spanId + '"');
-    for (const value of ["world.command.claim", "Attempt", "Active", "CommandConflict", "scenurgy.world.active_claims"]) {
+    for (const value of ["world.command.claim", "world.command.commit", "Attempt", "Active", "CommandConflict",
+      "Committed", "scenurgy.world.active_claims", "scenurgy.world.command_cursor"]) {
       expect(traces).toContain(value);
     }
     expect(traces).not.toContain("private:");

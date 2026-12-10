@@ -1,0 +1,205 @@
+import { canonicalJson, parseDurableId } from "@scenurgy/contracts";
+import { PersistentIndex } from "./index-tree";
+import { WorldFault } from "./model";
+import type { CommandOutcome, CommandReceipt, EventBatch, WorldHead } from "./model";
+import { decodeProposal, freezeWorldData } from "./proposal";
+import { WorldView } from "./reducer";
+
+/** Immutable history indexes paired with the authoritative event and receipt cursors. */
+export interface WorldHistory {
+  /** Single head for logical facts, receipts and writer fence. */
+  readonly head: WorldHead;
+  /** Pure projection of the event prefix only. */
+  readonly view: WorldView;
+  /** Historical outcome lookup by command identity. */
+  readonly outcomes: PersistentIndex<CommandOutcome>;
+  /** Nonempty domain batches by first event sequence. */
+  readonly batches: PersistentIndex<EventBatch>;
+  /** All versioned terminal records by command cursor. */
+  readonly receipts: PersistentIndex<CommandReceipt>;
+}
+
+/** @param value - Raw SHA-256 string. @returns Whether it is a canonical digest. */
+export function digest(value: string): boolean {
+  return value.length === 64 && /^[0-9a-f]{64}$/u.test(value);
+}
+
+/** @param value - Nonnegative safe cursor. @returns Lexically sortable index key. */
+export function sequenceKey(value: number): string {
+  return String(value).padStart(16, "0");
+}
+
+/**
+ * Advance receipt order once per finalization. Only a nonempty event delta
+ * changes the logical World revision and event sequence.
+ *
+ * @param head - Current writer head.
+ * @param eventCount - Number of domain events in this atomic publication.
+ * @returns Safe, immutable head after finalization.
+ */
+export function nextHead(head: WorldHead, eventCount: number): WorldHead {
+  const revision = head.revision + Number(eventCount > 0);
+  const nextSequence = head.nextSequence + eventCount;
+  const commandCursor = head.commandCursor + 1;
+  if (![revision, nextSequence, commandCursor].every(Number.isSafeInteger))
+    throw new WorldFault("BudgetExceeded", "World counter exhausted");
+  return Object.freeze({ ...head, revision, nextSequence, commandCursor });
+}
+
+/** @param head - Validated revision-zero head. @returns Empty compatible indexes. */
+export function emptyHistory(head: WorldHead): WorldHistory {
+  return {
+    head,
+    view: WorldView.empty(),
+    outcomes: PersistentIndex.empty(),
+    batches: PersistentIndex.empty(),
+    receipts: PersistentIndex.empty(),
+  };
+}
+
+/**
+ * @param current - Previously visible history.
+ * @param head - Validated post-publication counters.
+ * @param view - Accepted projection, identical to the old view when the command wrote only a receipt.
+ * @param receipt - Terminal receipt for the command.
+ * @param batch - Optional nonempty event batch referenced by the receipt.
+ * @returns Atomic logical history state.
+ */
+export function appendHistory(
+  current: WorldHistory,
+  head: WorldHead,
+  view: WorldView,
+  receipt: CommandReceipt,
+  batch?: EventBatch,
+): WorldHistory {
+  return {
+    head,
+    view,
+    outcomes: current.outcomes.set(receipt.outcome.commandId, receipt.outcome),
+    batches:
+      batch === undefined
+        ? current.batches
+        : current.batches.set(sequenceKey(batch.firstSequence), batch),
+    receipts: current.receipts.set(sequenceKey(receipt.cursor), receipt),
+  };
+}
+
+/**
+ * Import the earlier explicit event-only format without rehashing its commands.
+ * That format had one outcome per event batch and carried no normalizer pin.
+ *
+ * @param batches - Ordered legacy event-only journal.
+ * @yields Terminal records with the provable event cursor mapping.
+ */
+function* eventOnlyReceipts(batches: readonly EventBatch[]): Iterable<CommandReceipt> {
+  for (const [index, batch] of batches.entries()) {
+    yield {
+      schemaVersion: 1,
+      kind: "Committed",
+      cursor: index + 1,
+      world: batch.world,
+      timeline: batch.timeline,
+      writerEpoch: batch.writerEpoch,
+      catalog: batch.catalog,
+      firstSequence: batch.firstSequence,
+      outcome: batch.outcome,
+    };
+  }
+}
+
+/**
+ * @param batch - Storage-verified batch linked by the receipt.
+ * @param receipt - Expected terminal record at this command cursor.
+ * @param head - Current event head before replay.
+ */
+function validateBatch(batch: EventBatch, receipt: CommandReceipt, head: WorldHead): void {
+  if (
+    ![1].includes(batch.schemaVersion) ||
+    batch.world !== head.world ||
+    batch.timeline !== head.timeline ||
+    batch.catalog !== receipt.catalog ||
+    batch.writerEpoch !== receipt.writerEpoch ||
+    batch.firstSequence !== receipt.firstSequence ||
+    batch.firstSequence !== head.nextSequence ||
+    batch.priorRevision !== head.revision ||
+    batch.revision !== head.revision + 1 ||
+    batch.events.length === 0 ||
+    batch.nextSequence !== head.nextSequence + batch.events.length ||
+    canonicalJson(batch.outcome) !== canonicalJson(receipt.outcome)
+  ) {
+    throw new WorldFault("InvalidProposal", "Invalid replay batch chain");
+  }
+}
+
+/**
+ * Replay command and event order together. A receipt-only binding is checked
+ * at its original cursor, so a later tombstone never invalidates the older
+ * receipt or revives its entity on redelivery.
+ *
+ * @param initial - Empty timeline history.
+ * @param batches - Ordered, integrity-verified event prefix.
+ * @param writerEpoch - Last persisted epoch, including acquisitions without writes.
+ * @param receipts - Explicit terminal prefix. Omit only to read the earlier event-only format.
+ * @returns Rebuilt immutable history without invoking effects or live verifiers.
+ */
+export function replayHistory(
+  initial: WorldHistory,
+  batches: readonly EventBatch[],
+  writerEpoch: number,
+  receipts?: readonly CommandReceipt[],
+): WorldHistory {
+  let current = initial;
+  let batchIndex = 0;
+  for (const receipt of receipts ?? eventOnlyReceipts(batches)) {
+    const head = current.head;
+    const outcome = receipt.outcome;
+    if (
+      ![1].includes(receipt.schemaVersion) ||
+      !["Committed"].includes(receipt.kind) ||
+      receipt.world !== head.world ||
+      receipt.timeline !== head.timeline ||
+      receipt.catalog !== head.catalog ||
+      receipt.cursor !== head.commandCursor + 1 ||
+      !Number.isSafeInteger(receipt.writerEpoch) ||
+      receipt.writerEpoch < head.writerEpoch ||
+      !digest(outcome.hash) ||
+      current.outcomes.get(outcome.commandId) !== undefined ||
+      (receipt.admission !== undefined &&
+        (![1].includes(receipt.admission.schemaVersion) ||
+          ![1].includes(receipt.admission.normalizerVersion)))
+    ) {
+      throw new WorldFault("InvalidProposal", "Invalid replay command chain");
+    }
+    parseDurableId(outcome.commandId, "/outcome/commandId");
+    const batch = receipt.firstSequence === undefined ? undefined : batches[batchIndex++];
+    if (receipt.firstSequence !== undefined && batch === undefined)
+      throw new WorldFault("InvalidProposal", "Missing replay event batch");
+    if (batch !== undefined) validateBatch(batch, receipt, head);
+    const proposal = decodeProposal({ events: batch?.events ?? [], bindings: outcome.bindings });
+    if (batch !== undefined && canonicalJson(proposal.events) !== canonicalJson(batch.events))
+      throw new WorldFault("InvalidProposal", "Noncanonical event batch");
+    const view = batch === undefined ? current.view : current.view.reduce(proposal.events);
+    const next = nextHead({ ...head, writerEpoch: receipt.writerEpoch }, proposal.events.length);
+    if (
+      outcome.revision !== next.revision ||
+      Object.values(proposal.bindings).some((id) => view.entity(id)?.status !== "live")
+    )
+      throw new WorldFault("InvalidProposal", "Invalid replay binding or outcome revision");
+    const result = Object.freeze({ ...outcome, bindings: proposal.bindings });
+    const restored = freezeWorldData({
+      ...receipt,
+      outcome: result,
+      ...(receipt.admission === undefined ? {} : { admission: { ...receipt.admission } }),
+    });
+    const storedBatch =
+      batch === undefined
+        ? undefined
+        : Object.freeze({ ...batch, events: proposal.events, outcome: result });
+    current = appendHistory(current, next, view, restored, storedBatch);
+  }
+  if (batchIndex !== batches.length)
+    throw new WorldFault("InvalidProposal", "Unmatched replay event batch");
+  if (!Number.isSafeInteger(writerEpoch) || writerEpoch < current.head.writerEpoch)
+    throw new WorldFault("InvalidProposal", "Invalid restored writer fence");
+  return { ...current, head: Object.freeze({ ...current.head, writerEpoch }) };
+}

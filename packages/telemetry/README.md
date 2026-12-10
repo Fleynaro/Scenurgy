@@ -12,4 +12,4 @@ The official Node OTLP HTTP traces/logs/metrics tests and injected receiver fail
 
 The [logical solver](../solver/README.md) supplies bounded role, candidate and work counters when finishing preparation, slice and cancellation observations. These counters are span attributes. Operation counts and durations retain the facade's stable operation and outcome dimensions. A failed diagnostic call still reaches span closure. The loopback OTLP fixture checks explicit dispatch parentage, normal, cancelled and failed outcomes, and the absence of private request IDs.
 
-[World command claim spans](../world/command-observation.ts) record the number of outstanding keys and outcomes for new work, active redelivery and conflicts under the explicit delivery trace. The loopback test covers actual export.
+[World command spans](../world/command-observation.ts) record claim outcomes and outstanding keys under the explicit delivery trace. Finalization records the receipt cursor and World revision as separate span attributes. The loopback test covers actual export of claim and receipt-only publication outcomes.

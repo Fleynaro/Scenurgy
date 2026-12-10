@@ -1,7 +1,7 @@
 import { WorldFault } from "./model";
 
-/** Stable operation name for the synchronous command-claim barrier. */
-export type CommandPhase = "world.command.claim";
+/** Stable operation names for synchronous writer barriers. */
+export type CommandPhase = "world.command.claim" | "world.command.commit";
 
 /** Host observation independent of the World reducer and OpenTelemetry SDK. */
 export interface CommandObservation {
@@ -20,22 +20,26 @@ export interface CommandInstrumentation {
 }
 
 /**
- * Observe one synchronous command-claim operation. Diagnostics must not yield
- * the writer, expose request IDs, or change an accepted or rejected claim.
+ * Observe one synchronous writer operation. Diagnostics must not yield the
+ * writer, expose request IDs, or change an accepted or rejected outcome.
  *
  * @param instrumentation - Optional host adapter.
- * @param run - Command admission that executes exactly once.
- * @param activeClaims - Number of outstanding command keys after the operation.
+ * @param phase - Operation whose writer time is measured.
+ * @param run - Writer operation that executes exactly once.
+ * @param describe - Terminal classification computed from its actual result.
+ * @param counters - Bounded aggregate attributes after the operation.
  * @returns The original result or rethrows the original domain failure.
  */
-export function observeClaim<T extends { readonly kind: string }>(
+export function observeCommand<T>(
   instrumentation: CommandInstrumentation | undefined,
+  phase: CommandPhase,
   run: () => T,
-  activeClaims: () => number,
+  describe: (result: T) => string,
+  counters: () => Readonly<Record<string, number>>,
 ): T {
   let observation: CommandObservation | undefined;
   try {
-    observation = instrumentation?.start("world.command.claim");
+    observation = instrumentation?.start(phase);
   } catch {
     // Tracing is never an admission dependency.
   }
@@ -43,15 +47,21 @@ export function observeClaim<T extends { readonly kind: string }>(
   let reason = "InternalError";
   try {
     const result = run();
-    reason = result.kind;
     status = "ok";
+    // Diagnostics must never cause the caller to see a failure after a
+    // successful command committed.
+    try {
+      if (observation !== undefined) reason = describe(result);
+    } catch {
+      /* Keep the actual writer result. */
+    }
     return result;
   } catch (error) {
     if (error instanceof WorldFault) reason = error.code;
     throw error;
   } finally {
     try {
-      observation?.finish(status, reason, { "scenurgy.world.active_claims": activeClaims() });
+      observation?.finish(status, reason, counters());
     } catch {
       // The admission outcome is authoritative even if export fails.
     }

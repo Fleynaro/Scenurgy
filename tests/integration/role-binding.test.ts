@@ -23,7 +23,7 @@ async function fixture(seed=1){
     {id:"base:floorCount",kind:"property",label:"Floor count",property:{appliesTo:["base:House"],domain:{kind:"number"},owner:"generation"}},
     {id:"base:contains",kind:"operation",label:"Contains",signature:{args:[{kind:"entity"},{kind:"entity"}],result:{kind:"boolean"},relation:{traversal:"direct"}}},
   ]}]);
-  const genesis:WorldHead={world:id("world:one"),timeline:id("timeline:one"),catalog:catalog.lock,seed:parseWorldSeed(seed),revision:0,nextSequence:1,writerEpoch:1};
+  const genesis:WorldHead={world:id("world:one"),timeline:id("timeline:one"),catalog:catalog.lock,seed:parseWorldSeed(seed),revision:0,nextSequence:1,writerEpoch:1,commandCursor:0};
   const context={setting:"base:setting",continuity:id("story:one")};
   const a=id("house:a"),b=id("house:b"),c=id("house:c");
   const journal=new WorldJournal(genesis);
@@ -306,7 +306,7 @@ it("breaks equal soft scores by the World seed independently of request identity
 
 it("unifies first reservations for one named subject and publishes one genesis for both roles", async () => {
   const { catalog, head } = await fixture();
-  const journal = new WorldJournal({ ...head, revision: 0, nextSequence: 1 });
+  const journal = new WorldJournal({ ...head, revision: 0, nextSequence: 1, commandCursor: 0 });
   const empty = journal.snapshot();
   const scope = { frame: id("frame:one"), min: [-3, -3, -3] as const, max: [3, 3, 3] as const };
   const context = { setting: "base:setting", continuity: id("story:empty") };

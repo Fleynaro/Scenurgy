@@ -27,7 +27,9 @@ export function freezeWorldData<T>(value:T):T {
  */
 export function decodeProposal(input:unknown):Proposal {
   const value=record(decodeStrictJson(canonicalJson(input)),["events","bindings"]);
-  if(!Array.isArray(value.events)||value.events.length===0)throw new WorldFault("InvalidProposal","Expected nonempty event batch");
+  // A verified existing-only success can change the command log without
+  // emitting a domain event. The writer decides whether to append a batch.
+  if(!Array.isArray(value.events))throw new WorldFault("InvalidProposal","Expected proposal event list");
   const events:WorldEvent[]=value.events.map((raw:unknown,index:number):WorldEvent=>{
     const path="/events/"+String(index);
     const tag=record(raw,["kind"],["entity","edge","evidence"]);

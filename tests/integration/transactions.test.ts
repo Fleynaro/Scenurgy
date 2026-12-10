@@ -4,7 +4,7 @@ import { WorldJournal } from "@scenurgy/world";
 import type { Attempt,CommandIntent,MutationGrant,Proposal,WorldHead } from "@scenurgy/world";
 
 const id=(value:string)=>parseDurableId(value,"");
-const head:WorldHead={world:id("test:world"),timeline:id("test:timeline"),catalog:"a".repeat(64),seed:parseWorldSeed(41017),revision:0,nextSequence:1,writerEpoch:1};
+const head:WorldHead={world:id("test:world"),timeline:id("test:timeline"),catalog:"a".repeat(64),seed:parseWorldSeed(41017),revision:0,nextSequence:1,writerEpoch:1,commandCursor:0};
 const grant:MutationGrant={world:head.world,timeline:head.timeline,continuity:id("test:story"),genesisTypes:["atlas:Courier"],subjectGenesis:["atlas:ship"],destroyIds:[],roles:["ship"]};
 const intent=async (key:string,revision=0):Promise<CommandIntent>=>({world:head.world,timeline:head.timeline,catalog:head.catalog,commandId:id(key),hash:await canonicalHash({key,revision}),expectedRevision:revision});
 const proposal=(key:string):Proposal=>({events:[{kind:"Entity.Genesis",entity:{id:id(key),types:["atlas:Courier"],subject:{continuity:grant.continuity,subject:"atlas:ship"}}}],bindings:{ship:id(key)}});
@@ -267,4 +267,61 @@ it("bounds active command claims and reissues a retired attempt without releasin
   const next = await intent("cmd:next", 1);
   expect(journal.begin(next, grant)).toMatchObject({ kind: "Attempt" });
   expect(journal.read().entity(id("ship:a"))).toBeUndefined();
+});
+
+it("restores receipt-only success at its original cursor after the bound subject is destroyed", async () => {
+  const journal = new WorldJournal(head);
+  const arrival = await intent("cmd:arrive");
+  const courier = id("ship:a");
+  journal.commit(await journal.prepare(begin(journal, arrival), proposal(courier), () => true));
+  /** @returns A fixture capture pairing both prefixes while the writer is quiescent. */
+  const checkpoint = () => ({
+    head: journal.head(), batches: journal.batches(undefined, 10), receipts: journal.commandReceipts(undefined, 10),
+  });
+  const original = checkpoint();
+  const originalView = journal.read();
+  const revisit = await intent("cmd:revisit", 1);
+  const destruction = await intent("cmd:destroy", 1);
+  const removal = await journal.prepare(begin(journal, destruction, { ...grant, destroyIds: [courier], roles: [] }), {
+    events: [{ kind: "Entity.Destroy", entity: courier }], bindings: {},
+  }, checked => checked.before.entity(courier)?.status === "live");
+
+  // Reusing a live courier produces a new command outcome without domain
+  // events. The independent verifier still checks the actual existing role.
+  const visit = await journal.prepare(begin(journal, revisit), { events: [], bindings: { ship: courier } },
+    checked => checked.before === checked.after && checked.before.entity(courier)?.status === "live");
+  const outcome = journal.commit(visit);
+  const revisited = checkpoint();
+  expect(revisited.head.revision).toBe(original.head.revision);
+  expect(revisited.head.nextSequence).toBe(original.head.nextSequence);
+  expect(revisited.head.commandCursor).toBe(original.head.commandCursor + 1);
+  expect(journal.read()).toBe(originalView);
+  expect(revisited.batches).toEqual(original.batches);
+  expect(revisited.receipts[1]).toMatchObject({
+    cursor: 2, kind: "Committed", outcome: { revision: 1, bindings: { ship: courier } },
+    admission: { schemaVersion: 1, normalizerVersion: 1 },
+  });
+  expect(revisited.receipts[1]).not.toHaveProperty("firstSequence");
+  expect(journal.commandReceipts(1, 1)).toEqual(revisited.receipts.slice(1));
+
+  // A valid certificate prepared at the same domain revision survives a
+  // different command's receipt. Its original courier is now a tombstone.
+  expect(journal.commit(removal).revision).toBe(2);
+  const final = checkpoint();
+  expect(final.head.commandCursor).toBe(3);
+  const restored = WorldJournal.recover(head, final);
+  expect(restored.begin(revisit, grant)).toEqual({ kind: "Duplicate", outcome });
+  expect(restored.read().entity(courier)?.status).toBe("destroyed");
+  expect(restored.batches(undefined, 10)).toHaveLength(2);
+  expect(restored.commandReceipts(undefined, 10)).toEqual(final.receipts);
+  expect(() => restored.begin({ ...revisit, hash: "0".repeat(64) }, grant)).toThrow("Command ID reused");
+
+  const earlier = WorldJournal.recover(head, original);
+  expect(earlier.begin(revisit, grant)).toMatchObject({ kind: "Attempt" });
+  const later = WorldJournal.recover(head, revisited);
+  expect(later.begin(revisit, grant)).toEqual({ kind: "Duplicate", outcome });
+  expect(() => WorldJournal.recover(head, { ...revisited, receipts: original.receipts }))
+    .toThrow("Checkpoint cursors or pins do not match replay");
+  expect(() => WorldJournal.recover(head, { ...final, receipts: [...final.receipts].reverse() }))
+    .toThrow("Invalid replay command chain");
 });
