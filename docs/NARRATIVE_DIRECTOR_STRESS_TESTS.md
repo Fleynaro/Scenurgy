@@ -1,10 +1,10 @@
 # Scenurgy — Narrative Bootstrap, Director Control & Adaptive World Stress Tests
 
-> Status: design review / executable test specification draft, not implemented behavior.
+> Status: adopted design repairs / executable test specifications, not implemented behavior.
 >
 > Reviewed baseline: repository tree at main revision `942634ca0fdab440670622d44daee24349ecdb2d`.
 > Companion documents: [Engine Implementation Plan](IMPLEMENTATION_PLAN.md), [Semantic Layer Plan](SEMANTIC_LAYER_PLAN.md), [Semantic Layer Stress Tests](SEMANTIC_LAYER_STRESS_TESTS.md).
-> Findings N01–N08 are proposals for owner review, not adopted architectural decisions.
+> Findings N01–N08 were adopted by the owner on 2026-12-10. The [engine plan](IMPLEMENTATION_PLAN.md) and [ADR](adr/0001-narrative-execution-and-continuity.md) are normative; [PROJECT_ISSUES.md](PROJECT_ISSUES.md) is authoritative for status. Original counterexamples and verdicts below are retained; none is an executed test.
 
 **Central issue status:** [PROJECT_ISSUES.md](PROJECT_ISSUES.md#narrative-and-director-findings). The N identifiers in this review are preserved there; future status changes and accepted fixes are recorded in the project-wide register.
 
@@ -26,7 +26,7 @@ Preserve the following baseline:
 - Asset packs provide concrete vocabulary, builders, specialists, capabilities and mechanics. Core must not know story genres, train models, tavern logic or portal rules.
 - Safe-point saves, pinned versions and reducer-only restoration remain the baseline.
 
-Documentation discrepancy: AGENTS.md still refers to “semantic RDF facts”; the two current architecture plans explicitly replace that representation with a native typed graph. This review uses the latter, and recommends correcting the stale instruction separately. It does not change any existing plan or AGENTS.md.
+Historical documentation discrepancy (P01): AGENTS.md formerly referred to “semantic RDF facts”. It was corrected before this adoption pass and is VERIFIED for documentation scope in the central issue register.
 
 ## 2. Proposed execution model and test notation
 
@@ -376,7 +376,7 @@ F11 makes retries of the same command ID safe. It does not make a regenerated LL
 
 ## 5. New findings and recommended repairs
 
-Priorities are proposed. Critical means an architectural contract must be selected before implementing the affected vertical slice, not that an already implemented engine is broken.
+The original review priorities below identify the scope of the defect; the repairs are now adopted at design level. Critical means the corresponding contract and executable gate are mandatory before the affected feature ships, not that an already implemented engine is broken.
 
 | Finding | Severity | Missing guarantee | Proposed repair |
 | --- | --- | --- | --- |
@@ -480,6 +480,23 @@ Use a bounded repair loop: discover, query, propose, solve/prepare, classify fai
 
 **Gate:** NS14; inject unknown operator, no provider, finite unsatisfiability, timeout, stale revision and readiness failure, and assert distinct result categories, correct cleanup and a bounded number of repair attempts.
 
+### Adoption register
+
+All eight findings are DESIGN_ACCEPTED, not IMPLEMENTED or VERIFIED. The original proposals above are retained as rationale; the adopted engine contracts and ADR supersede any alternative left open in those sketches.
+
+| ID | Normative contract | Required gate |
+| --- | --- | --- |
+| N01 | [Engine §11.2](IMPLEMENTATION_PLAN.md) — Static commitment is not runtime readiness. Bounded dependency closure, actual entry barriers and ordinary World-clock preroll; failure never rewrites committed facts. | NS02, NS03, NS04 |
+| N02 | [Engine §8.5](IMPLEMENTATION_PLAN.md) — Keep F11; prioritize reachable frontier, reuse only revalidated artifacts, bounded retries and authorized safe planning windows; safe traversal fallback. | NS03, NS11 |
+| N03 | [Engine §4.1 / 10.3 / 9.3](IMPLEMENTATION_PLAN.md) — Time-scoped genesis/refinement authority, completeness, separate truth/belief/disclosure and director-authorized offscreen effects. | NS01, NS07, NS08, NS09 |
+| N04 | [Engine §9.2](IMPLEMENTATION_PLAN.md) — Exclusive channel leases, effect-time fencing, safe handoff, deterministic World tick ordering and disconnect policy; choice epochs in V1. | NS08, NS09, NS15 |
+| N05 | [Engine §12.1](IMPLEMENTATION_PLAN.md) — Durable decision/outbox and input cursor; reconcile client outcomes and match save checkpoints; fence obsolete continuations. | NS12, NS13 |
+| N06 | [Engine §4.2](IMPLEMENTATION_PLAN.md) — Typed graph edges with frames, mechanics, evidence, readiness, motion and atomic crossing; no implicit Euclidean connectivity. | NS03, NS04, NS05, NS06 |
+| N07 | [Engine §13.4](IMPLEMENTATION_PLAN.md) — Multi-source bounded demand/lease arbitration; simulation activity independent of visual residency; explicit degradation or failure. | NS10, NS11 |
+| N08 | [Engine §11.3](IMPLEMENTATION_PLAN.md) — Bounded capability discovery and repair loop; separate dramatic goals and hard requests; explicit blocked outcome. | NS14 |
+
+N02 retains exact global revision checks; a bounded authorized safe window is the V1 progress fallback, not permission to merge stale results. N01 uses ordinary World-clock preroll; N05 V1 saves quiesce dispatch/reconcile pending effects or defer save. N04 requires choice context epochs now and full control leases before direct gameplay. The complete offscreen/vehicle/portal/multi-focus content catalog is staged, not a first-release requirement. Related F findings remain independently tracked.
+
 ## 6. Minimum integration harness and failure matrix
 
 Suggested fixture layout (no new implementation is claimed):
@@ -516,7 +533,7 @@ A scripted director drives the same protocol intended for the LLM. Test harness 
 
 Cross-cutting metamorphic tests: permute worker completion/rule order; move a camera without moving the player; unload/reload an entity without changing identity; add an irrelevant committed fact (F11 still rejects stale preparation); compare two histories with the same current geometry; vary player choice while preserving already committed facts; repeat command delivery and crash at each persisted boundary. Verify both event ordering and actual action outcomes, not just golden JSON.
 
-## 7. Proposed sequencing and owner decisions
+## 7. Sequencing and implementation decisions
 
 | Existing milestone | Additional recommended gate |
 | --- | --- |
@@ -527,10 +544,10 @@ Cross-cutting metamorphic tests: permute worker completion/rule order; move a ca
 | M5 — Director/cinematics | NS01 + NS09 + NS13 scripted full vertical slice; N01 readiness and N05 recovery; LLM exploratory run after deterministic gates |
 | M6/M7 — Expanded packs/gameplay | Full train/starship/docking/underwater/multi-focus scenes and direct player control as mechanics become available |
 
-Before freezing the affected APIs, decide:
-- whether entry setup uses ordinary preroll under the World clock and how hidden preroll is exposed/recorded;
+The adopted plans settle the required behavior. Before freezing APIs, validate implementation details for:
+- ordinary World-clock preroll, initial state permissions and how hidden setup is exposed/recorded;
 - how V1 bounds a safe planning window without undermining exact-revision checks or freezing interactive play indefinitely;
-- which genesis/historical refinement and knowledge/disclosure operations are supported, and the minimum authorized offscreen effect contract (or explicit deferral);
+- the bounded genesis/refinement and knowledge/disclosure operator subset and initial authorized offscreen mechanic fixtures;
 - actor/control lease policy and tie ordering for later direct gameplay;
 - director durable decision storage and checkpoint/outbox reconciliation protocol;
 - cross-frame transition evidence and acceptable failure/loading behavior;
@@ -544,4 +561,4 @@ The rule-and-constraint architecture survives the structural part of this review
 
 The most serious risks arise because an admissible static World is not yet a playable ongoing story. Scene activation, forward progress, causally valid history, action authority and crash-safe director continuity require explicit contracts. Preserve World as the source of actual truth and the director as the source of narrative intentions; never let generation masquerade as an action or authorial preference masquerade as a historical fact.
 
-These are design thought experiments. No runtime tests, performance measurements, visual checks or implementation changes were performed. Proposed APIs, priorities and fixture names are not frozen. Owner approval is required before promoting N01–N08 into the normative architecture plans.
+These are design thought experiments. No runtime tests, performance measurements, visual checks or implementation changes were performed. N01–N08 have been promoted into the normative architecture plans by owner instruction; exact APIs, measured budgets and fixture implementation remain to be validated. See PROJECT_ISSUES.md for current status.

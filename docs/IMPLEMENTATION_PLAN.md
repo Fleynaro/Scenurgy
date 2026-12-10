@@ -1,7 +1,7 @@
 # Scenurgy — Engine Architecture & Implementation Plan
 
-> **Version:** 0.3 — critical semantic-generation stress-test corrections  
-> **Status:** Design with approved critical corrections; not a specification of an existing implementation  
+> **Version:** 0.4 — adopted semantic and narrative-director corrections  
+> **Status:** Design with approved F03–F06, F10–F11 and N01–N08 corrections; not a specification of an existing implementation  
 > **Technology:** TypeScript, Babylon.js, browser-first thick client  
 > **Scope:** Single-player, director-driven interactive cinematics first; general gameplay later.
 
@@ -107,6 +107,21 @@ The [adversarial stress-test review](SEMANTIC_LAYER_STRESS_TESTS.md) identified 
 
 The detailed semantics are specified in [Semantic Layer Plan](SEMANTIC_LAYER_PLAN.md); the stress-test fixtures remain required regression tests. The six gaps are addressed at the design level only until their acceptance gates are executed.
 
+The owner also adopts all eight findings from [Narrative Director Stress Tests](NARRATIVE_DIRECTOR_STRESS_TESTS.md). These are normative contracts; their scenario gates must pass before the corresponding feature is considered complete. [ADR — narrative execution and continuity](adr/0001-narrative-execution-and-continuity.md) records the alternatives and scope.
+
+| Finding | Adopted contract | Detailed section |
+| --- | --- | --- |
+| N01 — Scene activation | Static commitment is not runtime readiness. Bounded dependency closure, actual entry barriers and ordinary World-clock preroll; failure never rewrites committed facts. | §11.2 |
+| N02 — Generation progress | Keep F11; prioritize reachable frontier, reuse only revalidated artifacts, bounded retries and authorized safe planning windows; safe traversal fallback. | §8.5 |
+| N03 — Causal history and knowledge | Time-scoped genesis/refinement authority, completeness, separate truth/belief/disclosure and director-authorized offscreen effects. | §4.1 / 10.3 / 9.3 |
+| N04 — Control and ordering | Exclusive channel leases, effect-time fencing, safe handoff, deterministic World tick ordering and disconnect policy; choice epochs in V1. | §9.2 |
+| N05 — Director recovery | Durable decision/outbox and input cursor; reconcile client outcomes and match save checkpoints; fence obsolete continuations. | §12.1 |
+| N06 — Spatial transitions | Typed graph edges with frames, mechanics, evidence, readiness, motion and atomic crossing; no implicit Euclidean connectivity. | §4.2 |
+| N07 — Residency and activity | Multi-source bounded demand/lease arbitration; simulation activity independent of visual residency; explicit degradation or failure. | §13.4 |
+| N08 — Narrative negotiation | Bounded capability discovery and repair loop; separate dramatic goals and hard requests; explicit blocked outcome. | §11.3 |
+
+The director owns plans, not authoritative reality. Scene, control lease, residency demand, decision record and temporal provenance are runtime/protocol records or existing entity/constraint metadata, not new fundamental semantic entities. No mandatory planet, fixed scene hierarchy, autonomous plot engine, universal temporal solver or hardcoded story generator is introduced.
+
 The choices below regarding exact libraries, package names, rule evaluation strategies, schemas and performance targets are proposals for validation rather than frozen APIs.
 
 ## 3. System architecture and repository layout
@@ -196,6 +211,22 @@ Use hierarchical reference frames with explicit units and transform conventions.
 A large entity crossing several chunks is created once with one durable ID and one owner record. Maintain overlapping spatial references and shared residency; unload only when no loaded partition or active action requires it. A region, building or container may contain undefined child content. Distinguish unknown, explicitly absent, planned, committed, loaded and unloaded.
 
 Authoritative state includes meaningful entity/component values, relationships and committed generation recipes. Spatial and semantic indexes are derived projections. Large geometry buffers are derived artifacts or versioned binary resources, not semantic facts or domain events.
+
+### 4.1 Time-scoped facts, genesis and refinement (N03)
+
+Keep recorded-at event sequence/time distinct from the valid time or interval of the fact. A genesis or refinement event may establish a previously undefined fact with explicit provenance and authorized scope; it does not fabricate a historical occurrence. Initial state for new objects requires schema permission and an authorized initialization request. Existing state changes require actual World commands/events. Read-only Query never creates content; Ensure may create or refine only within explicit authority and must distinguish current facts, historical facts and future goals.
+
+V1 supports a bounded historical refinement contract: validate typed role/fact identity, authorized valid-time interval, committed facts, causal dependencies, reservations and applicable completeness/absence evidence. Preserve earlier accepted facts and event ordering. A complete authoritative search of a drawer at tick 10 closes its recorded membership at tick 10; a later letter cannot be asserted present then. A subjective observation or false statement does not establish objective completeness. Where relevant history is incomplete, unsupported or cannot be validated within budget, return a structured conflict/unresolved result; never backdate an ordinary insertion or infer permission from unloading. Do not attempt unrestricted historical theorem proving. A new object's unspecified antecedents may remain unknown.
+
+Durable facts use existing World entities, typed relations, event records and provenance metadata. The director may hold alternative plans outside World, but cannot revise already committed facts retroactively. Historical facts are not mutable defaults. See [semantic companion](SEMANTIC_LAYER_PLAN.md#114-causal-refinement-and-scene-prerequisites-n01n03n08) and §10.3 for epistemic separation.
+
+### 4.2 Executable cross-frame transitions (N06)
+
+Extend registered spatial graph edges and semantic parts with typed transition descriptors: origin and destination frames/parts, traversal mode, executable mechanic/version, agent capabilities, clearance and occupancy, time/motion assumptions, entry/exit transform, required residency and evidence. The graph can compose walk, door, boarding, vehicle, docking, portal and landing edges. Nonmetric portal edges must not be pruned by an invalid Euclidean heuristic. A coarse connectedPath witness is not proof of executable traversal; distinguish spatial topology, bounded route preflight and actual action success.
+
+At action time, acquire endpoint/route readiness and reservations, validate actual state and authority again, then commit the crossing atomically via World. Retain source support/residency until transfer outcome is known and required destination resources are pinned. Failure before transfer leaves source authoritative; after commit, renderer failure is repaired from committed destination, never by undoing history. Release reservations and contacts appropriately on cancellation.
+
+For physical frame changes, transform world pose, velocity and angular motion consistently (including parent translation and rotation, with the angular cross-position term); update support/contact and physics ownership without duplicate bodies. Teleportation mechanics may explicitly declare different velocity/pose semantics; no universal physical continuity assumption for nonphysical transitions. Test nonrotating and rotating nested frame oracles, interrupted boarding, missing endpoint, and retry/restore. No new transport subsystem per genre.
 
 ## 5. Semantic layer: rules and constraint resolution
 
@@ -353,6 +384,16 @@ Workers generate detail concurrently, not independent contradictory global plans
 
 Tests must cover different generation orders, concurrent overlapping requests, context revision changes, canceled jobs, save/reload, unload/reload, cross-chunk buildings, road and river continuity, and lazy interiors.
 
+### 8.5 Bounded forward progress and traversal safety (N02)
+
+F11 exact revision validation remains mandatory. Continuous authoritative commits can starve generation even when every attempt is individually safe. Keep only genuinely transient presentation/interpolation samples outside durable revision; meaningful changes and physical preconditions remain authoritative or validated at execution. Prioritize imminent required generation over speculative work; prepare reusable immutable resources outside the commit window, and reuse them only after validating their dependencies and final joint plan at the current revision.
+
+V1 uses a bounded retry budget and an explicitly authorized safe planning window at a simulation/action barrier when retry starvation threatens required readiness. The coordinator stops advancing the relevant World clock and admits no other authoritative mutation for the bounded solve/commit window (whole-World revision in V1), after finishing or safely suspending incompatible in-flight work. Incoming mutations wait in a bounded queue or return busy; urgent cancellation, revocation or safety work aborts the window, fences the job and proceeds. Acquire a fresh snapshot after the barrier. No database transaction or writer lock is held across worker computation; commit still uses the ordinary F11 exact revision check, token checks and atomic transaction. A window expires by monotonic wall time; discard stale output, resume clock and queued work, report StaleRevision/BudgetExceeded as appropriate. Bound cumulative pause, retry count and queue size; do not chain windows indefinitely. Use a fair priority queue with explicit starvation limits for admitted work.
+
+Prefetch required coverage based on reachable travel alternatives, speed, stopping distance, end-to-end preparation/activation latency and safety margin. At constant speed v and latency bound T, v*T alone is a lower bound before braking/margins. If the engine cannot establish required collision/navigation readiness before entry, do not cross the frontier. V1 uses a declared safe pause/transition or bounded movement at the last ready support, with user-visible loading/failure status; do not silently teleport, fabricate a wall or drop actors into missing terrain. Unbounded latency cannot guarantee seamless travel. A director may request an alternate scene but does not manage worker scheduling.
+
+Gate: virtual schedule with 300 ms preparation and authoritative commits every 50 ms; either finish in an authorized bounded window or return a finite safe outcome. Test cancellation, urgent commands, fairness, repeated retries, clock pause/resume and frontier integrity. Record time-to-ready, retry count, pause duration, backlog and coverage distance. Fine-grained predicate/range/topology validation is deferred until serializability is proved; never weaken F11 to solve liveness.
+
 ## 9. Commands, actions, events and simulation
 
 Do not conflate requests, processes, facts and animation.
@@ -392,6 +433,14 @@ Initially the director authorizes all narrative activity. Ambient NPC behaviors 
 
 Use an extensible command-source and actor-control policy: director, player, Studio and future autonomous AI. Director retains control by default. Player input in later gameplay can be delegated for a bounded actor/region/time; high-frequency input stays local and shares mechanics with cinematic actions. Remote commands do not bypass physical or permission checks.
 
+**Control channels, handoff and temporal ordering (N04).** Each exclusive control channel (e.g. locomotion, vehicle control, interaction, camera) has one scoped owner and epoch; compatible channels can run concurrently. V1 choice sets have stable context IDs/epochs and guards. Later direct input leases declare actor, channel, scope, allowed operations, lifetime and revocation policy. Validate source/epoch at acceptance and again before an authoritative effect commits. Handoff at a safe tick barrier cancels or suspends incompatible actions, performs resource/contact cleanup, preserves actual physical state, and atomically fences the old lease and grants the new one. Old callbacks cannot publish effects. Authority changes and accepted choices are durable where they affect World. Physical constraints and emergency stop logic remain local, not autonomous storytelling.
+
+Use an ordered World clock boundary: actions/commands admitted for a tick are ordered by explicit priority and a stable admission sequence; revocation/cancellation at that boundary precedes not-yet-committed effects from the revoked epoch. Already committed effects remain facts. Due conditions are checked against actual state in this order, not remote timestamps or response arrival. Record relevant ordering and causation; reject stale/duplicate choices. At director disconnect finish or safely stop already authorized actions under their declared policy, accept no new director plot decisions, and pause narrative progression/clock at a defined safe barrier when continuation needs the director. No elapsed wall time silently advances story on reconnect. Later gameplay may have an explicitly different authorized policy. Test all small interleavings of stop, handoff, choice and late callbacks.
+
+### 9.3 Director-authorized offscreen outcomes (N03, N04, N07)
+
+The director may request a registered bounded abstract mechanic for a distant inactive scope if its provider declares authority, participants, preconditions, effect schema, time, resources and evidence granularity. Evaluate against the actual World at the due tick; commit actual abstract effects through the ordinary event pipeline, not through static generation. Abstract resolution need not create meshes, but cannot claim that detailed combat, animation or dialogue was simulated or perceived. Preserve recorded facts and compatibility with later materialization. Revalidate if the player enters the scope or changes assumptions; do not concurrently run incompatible abstract and detailed mechanics. If no compatible abstraction exists, defer or use ordinary authorized actions. V1 may supply only minimal fixture mechanics; no autonomous background narrative agents or automatic rule effects.
+
 ## 10. Interactions, perception and cinematic presentation
 
 ### 10.1 Semantic parts are anchors
@@ -413,6 +462,8 @@ Integrate Babylon-supported physics and collision rather than writing a new gene
 Implement observer-relative semantic perception: field of view, range, direction, line-of-sight occlusion, relevant lighting/visibility policy, visible parts and interaction candidates. Use spatial indexes and bounded ray tests rather than inspecting all triangles. Return stable IDs, descriptions and relevant properties in a token-efficient structured result for the director.
 
 Distinguish what the director knows from what a character can perceive. Do not report the hidden contents of a closed chest as visible. Screenshots can supplement text when necessary but should not be mandatory for every query.
+
+**Knowledge and disclosure (N03).** Separate authoritative World truth, mutable director intention, attributed character belief/knowledge (possibly false), and information disclosed to the player (including cutaways). Store meaningful knowledge/disclosure transitions with observer/recipient identity, proposition or fact reference, provenance and valid/recorded time. A dialogue statement is not automatically a true World fact; seeing an event does not imply every character knows it. Query context for character dialogue is filtered to that character's authorized information; director-private plans and hidden truth are not injected into character-facing context by default. Use existing typed facts/components/events and derived projections; no second general semantic graph or pixel-level memory. Preserve disclosure/knowledge across saves and separate continuations; read-only flashbacks cannot change current World or leak future-branch knowledge.
 
 ### 10.4 Characters, animation and cameras
 
@@ -442,6 +493,28 @@ V1 supports director-authored choice sets with stable choice IDs, validation aga
 
 Next add an inventory GUI using the same entity IDs and mechanics for pickup, use, transfer, equip and drop; a map and travel commands; then temporary player control in combat or exploration. Future keyboard/mouse/controller movement, attacks, evasions and vehicles use the local action/simulation interfaces, not ad hoc mutations. Director can grant and revoke control and receive the resulting events. Multiplayer later may relocate authority to a headless server using the same validated domain interfaces, but current clients are not trusted multiplayer authorities.
 
+### 11.2 Scene bootstrap and activation (N01)
+
+A scene is a generic execution context in an existing or newly initialized World. Begin from director Opening Intent and a bounded dependency closure over requested roles, registered rules/providers, frames, routes, semantic commitments and activation needs. Resolve only necessary ancestors and connected regions. Ground openings may need a coarse planet/region; a deep-space capsule does not need any planet. No mandatory root-to-leaf geometry generation order. Query existing World first, authorize new roles/initial state explicitly and preserve F06 witnesses for promised deferred detail. Player exploration may request ordinary bounded content under an authorized generation policy; it does not advance plot independently.
+
+Each request carries scene/attempt identity, timeline/authority, entry focus, static requirements and commitment extent, activation scope, runtime dependencies and quality, setup action graph, actual entry barriers, timeout/failure/cancellation policy and budgets. Example lifecycle:
+
+```text
+Requested -> Resolving -> StaticCommitted -> PreparingRuntime
+          -> SetupRunning -> ReadyToEnter -> Active -> Ending -> Ended
+          (any applicable phase can fail, cancel or be interrupted)
+```
+
+Logical commitment, CPU preparation, GPU upload, navigation/collision, physics activation, available mechanics, actor control and camera readiness are separate. Static Satisfied is never SceneReady. The runtime pins required resources, runs ordinary authorized setup actions in preroll under the World clock (hidden presentation does not hide durable effects), and checks actual entry conditions again at activation against current scene/authority token. Setup may be unnecessary for a valid stationary opening. In-medias-res openings require real running action/controller/physical state (e.g. train moving, actors supported, fight running, camera and forward corridor ready). No synthesized action success. Expose scene/choice/control only after the declared barrier; transition from old scene only when safe.
+
+Before commitment, failed or canceled work releases provisional resources. After commitment, failure leaves committed facts intact; return exact failed phase, reuse stable committed IDs and retry runtime preparation or negotiate a different beat. Existing scene may continue where valid; otherwise present a controlled loading/blocked state. Persist durable scene intent/action identities/outcomes as needed, but reconstruct transient readiness on restore. Retry setup via existing command IDs/outcomes; recheck conditions instead of duplicating actions. Do not hold open database transactions while waiting on generation, preroll, rendering or director responses. Gate NS02/NS03/NS04: inject failure/cancel at each phase; no false readiness or duplicate entities/actions.
+
+### 11.3 Bounded adaptive narrative negotiation (N08)
+
+Director state distinguishes dramatic goals, candidate beats, approved static requirements, planned actions, actual outcomes and unresolved obligations. It queries a bounded relevant projection of World and discovers supported vocabulary, providers, capabilities, mechanic signatures and evidence/operation semantics. A dramatic goal (reveal the past) can have several director-selected realizations (recording, witness, memory, time travel if implemented). The semantic solver must not silently substitute one for another or relax hard constraints.
+
+For each beat use a finite policy: discover/query -> propose -> resolve/prepare -> classify outcome -> revise with explicit director authorization or stop. Budgets cover requests, solver attempts, time and resources. Fingerprint normalized failed intent together with relevant revision/catalog/assumptions and failure type; repeated identical failures consume the budget and must not trigger endless re-prompts. Return structured role/constraint paths, evidence/proof scope, actual committed IDs/scope, pending obligations and runtime readiness separately. Unknown vocabulary, NoProvider, Unsatisfiable, BudgetExceeded, StaleRevision and runtime failure are distinct. Alternatives are proposals only. If attempts expire, emit a blocked beat, preserve current valid World/scene and present retry/alternative choices; never claim success or force a player decision. No guarantee of universal narrative quality or arbitrary unsupported mechanics. Gate NS14 includes distinct errors, bounded repair and cleanup.
+
 ## 12. Persistence and save games
 
 The Event Store is the durable source of truth for each timeline. Use append-only, versioned event batches with monotonic sequence numbers and atomic snapshot/checkpoint metadata. Store meaningful generation facts, entity creation, relationships, inventory transfers, action outcomes and physical state changes. Do not use diagnostic logs as events.
@@ -470,6 +543,12 @@ V1 saves at safe barriers: no unresolved domain transaction, in-flight non-resto
 
 Loading an older slot creates a separate continuation rather than destroying the original history. Branch lineage can be stored as parent snapshot/event cursor; no general-purpose merge system required initially. Test browser restart and actual load, not just an in-memory round trip.
 
+### 12.1 Durable director decisions and matched checkpoints (N05)
+
+F11 deduplicates a client command, not a new LLM decision after a server crash. Director storage must persist a timeline-scoped decision record and outbox **before** command dispatch. Record consumed input event cursor/range, decision identity, plan version, relevant revision/guards, outgoing stable command IDs and canonical payload hashes, dispatch/outcome state. Advance the processed cursor atomically with a decision/inbox record that accounts for the processed events (including an explicit no-command decision); do not skip unprocessed events. Persist pending decisions/commands and reconcile actual World results on reconnect. Retry the same command identity/payload, querying the client's durable outcome/action state if needed; do not regenerate a nondeterministic LLM plan as a retry. New intentional decisions receive new IDs; stale pending intents are explicitly abandoned/replanned with fresh guards. This guarantees idempotent authoritative effects per persisted decision, not exactly-once model calls or a distributed transaction.
+
+Safe save V1 uses a matched checkpoint handshake: establish client timeline/revision/event cursor at a safe barrier, quiesce director dispatch and reconcile outstanding effects (or defer save), persist director narrative state and processed cursor with decision/outbox records, validate the matching checkpoint ID/hash before publishing the save. Keep prior valid slot on interruption. Restore a separate continuation with new timeline authority; clone only the saved narrative state and valid resolved history, fence old outbox/command delivery, issue future commands under the new timeline. Do not replay abandoned future decisions. No replay of live side effects. Test crash before decision persistence, after outbox persistence, after dispatch, after client commit, after response and before cursor/checkpoint update, as well as old-save restore and wrong-timeline reconnect.
+
 ## 13. Rendering, concurrency and performance
 
 ### 13.1 Babylon.js and realistic presentation
@@ -494,6 +573,14 @@ Use seeded random streams derived from stable world/feature/builder identities, 
 - Separate visibility, generation, residency and simulation distances; hysteresis and prefetch to reduce thrashing.
 
 Benchmark real mobile devices early. Proposed initial acceptance target for a reference low-tier device is sustained 30 FPS in the tavern vertical slice at a documented quality/resolution, with no unbounded memory growth during repeated chunk streaming. Device selection, frame-time, memory, draw-call, polygon, texture and generation latency budgets must be measured and approved rather than guessed. Report median and tail latency, frame stalls and thermal degradation. Asset authors receive explicit quality budgets and a way to profile their providers.
+
+### 13.4 Multi-focus residency and simulation activity (N07)
+
+Use bounded demand/lease records from each camera, controlled actor, running action, transition, required upcoming scene and optional prefetch; declare scope/frame, dependency closure, required resource classes, priority, quality, lifetime, budget and owner token. Deduplicate overlapping demands by stable entity/resource identity, retain shared references until all required leases release, and cancel obsolete jobs with fencing. Visibility, physics/navigation readiness, interaction readiness, active simulation and speculative CPU/GPU residency are distinct; camera movement alone does not move an actor or suspend its actions.
+
+Arbitrate hard current interaction and safe traversal first, then required opening/transition readiness, then optional shot quality/prefetch within measured device budgets. Do not evict a required action dependency; choose explicitly permitted quality degradation or suspension/abstract execution with validated semantics, otherwise report resource failure and negotiate. Offscreen action policy is explicit per authorized action: remain active, safely suspend with clock semantics, use a compatible abstract mechanic, or reject unsupported execution. Unloading meshes cannot implicitly advance, stop or complete a plot action. Do not simulate the entire universe.
+
+Gate NS10/NS11: two hard demands of 60 units each under cap 100 must fail or negotiate permitted reduction; a 40-unit alternative may fit. Test camera cutaways, simultaneous separated actors, independent camera motion, canceled prefetch, repeated unload/reload, no lost events and bounded resource growth. Measure resident memory, upload work, queue delay and active simulation cost.
 
 ## 14. Scenurgy Studio
 
@@ -535,6 +622,8 @@ Design testing infrastructure from phase zero. Prefer fast unit tests for pure c
 | Browser E2E | Generate a scene, navigate, interact, choose dialogue, save/reload, stream and inspect. |
 | Visual | Seeded asset/model views, terrain seams, interiors, poses, animation keyframes, material and lighting regressions. |
 | Performance / resilience | Worker cancellation/hangs, stale results, repeated unload/reload, resource leaks, quota failure, mobile frame-time and memory. |
+
+The [narrative stress suite](NARRATIVE_DIRECTOR_STRESS_TESTS.md) is mandatory for the corresponding N01–N08 contracts. Use deterministic scripted director, virtual clock and pinned finite providers first; test actual World commits, runtime barriers, action/authority interleavings, history/knowledge and crash recovery. Then run browser/visual and real device gates where relevant. No model answer or generated screenshot alone proves a scene executed correctly. Track gate evidence in PROJECT_ISSUES.md.
 
 ### 16.1 Builder visual harness
 
@@ -582,6 +671,7 @@ The sequence is dependency-driven, not a calendar estimate. Each milestone must 
 
 ### M1 — World core, semantics and event pipeline
 
+- [ ] Add N03 time-scoped fact/provenance/completeness and authorized genesis/refinement validation; finite history oracle (NS07).
 - [ ] Implement typed World state, entity IDs, component/relation store, single serialized commit path, whole-revision validation, writer fencing, atomic event/outcome append and pure reducers (F11; durable storage integrated in M3).
 - [ ] Implement native typed entity/relation graph, namespaced vocabulary, type inheritance, property schemas, indexes and revision-consistent projection.
 - [ ] Implement typed requirement AST, ranges/enums/capabilities, hard/soft policy, variable ownership/time scope and canonical JSON serialization (F10).
@@ -592,6 +682,7 @@ The sequence is dependency-driven, not a calendar estimate. Each milestone must 
 
 ### M2 — Asset SDK and semantic generation
 
+- [ ] Validate advertised executable mechanics and bounded unsupported capability handling for N08/NS14; retain F01 and F13 as separate open broader findings.
 - [ ] Define package manifest, public SDK, provider metadata, parameter schemas, asset descriptors and mechanic extension contracts.
 - [ ] Build independent asset-pack template, local/remote trusted package loading, version pinning and registry.
 - [ ] Implement coherent family/provider disjunctions, domain propagation, bounded backtracking, seeded joint sampling, composition and validation. Implement GenerationCoordinator, shared typed variables, iterative prepare/layout/build, specialist feedback evidence and joint verification (F05; S3–S4 in the semantic layer plan).
@@ -602,6 +693,7 @@ The sequence is dependency-driven, not a calendar estimate. Each milestone must 
 
 ### M3 — Persistent spatial world and streaming
 
+- [ ] Implement N02 bounded retry/window and traversal frontier, N06 typed transition edges/frame contracts, N07 multi-focus residency demands; empty-space scope and synthetic budget/motion tests (NS02/NS03/NS10/NS11).
 - [ ] Implement local reference frames, spatial indexes, chunk lifecycle, shared ownership and regional plan records.
 - [ ] Implement semantic field schema, sparse layers, spatial graph and constraints; initial region planner as a pack. Integrate scoped semantic solving, commitment/evidence levels and durable deferred witnesses/reservations (F06; S5 in the semantic layer plan).
 - [ ] Implement bounded worker scheduling, stale-branch cancellation, exact whole-revision validation, durable reservation/obligation commitment, writer fencing and atomic idempotency/recovery (F11).
@@ -612,6 +704,7 @@ The sequence is dependency-driven, not a calendar estimate. Each milestone must 
 
 ### M4 — Interactive simulation and semantic parts
 
+- [ ] Implement N04 choice/control epochs and deterministic effect ordering, N06 physical transition mechanics and N03 minimal knowledge/disclosure and authorized abstract-effect fixture; interruption tests (NS03/NS04/NS07/NS08/NS15).
 - [ ] Implement action lifecycle, scheduler with start/running/success/condition barriers, reservations, cancellation, actor control and simulation clock (F10).
 - [ ] Implement semantic part queries, placement, door behavior, navigation and simple physics.
 - [ ] Add GLB-based rigged characters, locomotion, gaze, sitting, gripping and pickup/drop.
@@ -622,6 +715,7 @@ The sequence is dependency-driven, not a calendar estimate. Each milestone must 
 
 ### M5 — Cinematic runtime, protocol and player choices
 
+- [ ] Implement N01 bootstrap/activation/preroll barriers, N05 durable director decisions/outbox and matching save checkpoint, N08 bounded negotiation; scripted NS01/NS09/NS13/NS14 before actual LLM.
 - [ ] Implement action groups, synchronized gestures, dialogue presentation, cameras and shot transitions.
 - [ ] Establish bidirectional RPC, schema discovery, validation, idempotency, cancellation and reconnect.
 - [ ] Add scene requests with explicit commitment scope/evidence, structured feasibility feedback, director observation, action graphs and narrative checkpoints (F06/F10).
@@ -632,6 +726,7 @@ The sequence is dependency-driven, not a calendar estimate. Each milestone must 
 
 ### M6 — Studio, quality and content expansion
 
+- [ ] Exercise expanded narrative cases with real packs and measured multi-focus/readiness budgets as supported (NS02–NS06/NS10).
 Studio starts as a small harness in M0/M2 and grows continuously; this milestone completes the integrated editor/diagnostic workflows.
 
 - [ ] Add full Studio inspectors, requirement/rule editor, semantic field tools, free-flight, command console and exportable fixtures.
@@ -644,6 +739,7 @@ Studio starts as a small harness in M0/M2 and grows continuously; this milestone
 
 ### M7 — Future gameplay and platform evolution
 
+- [ ] Full direct-control lease handoff, free exploration, vehicle/portal traversal and offscreen abstraction gates before exposing those features (NS03–NS06/NS08/NS11/NS15).
 - [ ] Inventory GUI, map, travel, bounded direct player control, combat, vehicles and broader interactions.
 - [ ] Richer procedural characters, clothing, faces, retargeting and motion generation.
 - [ ] Optional autonomous NPC policy, simulation LOD and offscreen progression.
@@ -695,13 +791,13 @@ See the [central project issue register](PROJECT_ISSUES.md) for current status, 
 - Canonical rule AST and concrete representations for the adopted reference binding, cardinality and guarded-rebuild semantics, override precedence tables, constraint expressions and director-facing JSON Schema; use ordinary rules and selectable type alternatives for coherent families, as specified in the semantic layer plan.
 - Asset SDK descriptors for geometry, advanced Babylon materials, animations, custom mechanic registration and compatibility; avoid freezing without multiple providers.
 - Spatial field resolution/units, regional planning algorithm, terrain/cave representation, cross-frame navigation and boundary commitment protocol.
-- Action scheduling time model, precise lifecycle/condition barriers, animation synchronization, physical state checkpoint policy and exact safe-save barriers within the adopted static/temporal separation.
-- Persistence journal/snapshot storage, atomic recovery, historical package retention and director checkpoint protocol.
+- Concrete action tick rates, scheduling/schema details, animation synchronization and physical checkpoint implementation within the adopted F10/N01/N04 lifecycle and ordering contracts.
+- Persistence journal/snapshot storage, atomic recovery, historical package retention and implementation of the adopted N05 director outbox/checkpoint handshake.
 - Concrete browser/device support matrix, graphics fallbacks, resource/performance budgets and CI visual environment.
 - RPC wire schema, transport, authentication, resume strategy and director command/action DSL.
 - Trusted package distribution and eventual security model for untrusted extensions.
 
-The six critical decisions in section 2 are no longer open architectural choices. The other stress-test findings remain review items; consult [the central issue register](PROJECT_ISSUES.md) before extending the relevant APIs. Implementation, benchmark and runtime validation remain outstanding.
+The six semantic repairs and all eight narrative repairs in section 2 are no longer open architectural choices. The seven remaining F findings and unrelated project risks retain their own statuses; consult [the central issue register](PROJECT_ISSUES.md) before extending the relevant APIs. Implementation, benchmark and runtime validation remain outstanding.
 
 Use small ADRs to record alternatives, experiments, chosen policy and consequences. The owner-approved constraints in section 2 take precedence over a proposed implementation detail elsewhere. Keep this plan updated as decisions and vertical slices become real; it is not evidence that any implementation exists.
 

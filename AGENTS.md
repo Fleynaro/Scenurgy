@@ -25,6 +25,12 @@ These instructions apply to the entire repository, including maintained asset pa
 - Workers return proposals and evidence; they do not directly mutate World. Bound concurrency, preserve chunk continuity, reject stale results, and use deterministic seeds and stable IDs. Respect committed generation decisions and versioned asset dependencies.
 - V1 uses parallel preparation and serialized authoritative commitment with exact whole-World revision validation, timeline/writer/session/job fencing and atomic durable command identity/outcome records (F11). Reject stale or canceled proposals and retry from fresh inputs within budget. Do not implement fine-grained concurrent merges as a silent replacement for this contract.
 
+- N01–N08 are adopted architecture requirements; see [engine plan](docs/IMPLEMENTATION_PLAN.md), [ADR](docs/adr/0001-narrative-execution-and-continuity.md) and [narrative gates](docs/NARRATIVE_DIRECTOR_STRESS_TESTS.md). Do not require a planet or generate an entire universe for scene entry. Separate static commitment, runtime readiness and actual setup/action barriers; preserve committed facts on activation failure (N01).
+- Keep exact-revision F11; bound retry and authorized safe planning windows, prioritize reachable frontier, enforce traversal readiness and resume/fail safely on expiry (N02). Use typed transition mechanics across frames with pose/velocity/contact semantics and actual crossing events (N06). Combine residency demands from actors, cameras, actions and destinations within budgets; unloading is not an implicit simulation policy (N07).
+- Separate truth, director intentions, attributed knowledge/belief and player disclosure. Time-scoped genesis/refinement must respect complete history and causal provenance. Offscreen outcomes require authorized checked mechanics, never automatic generation rule effects (N03).
+- Fence exclusive control-channel handoffs and choice contexts by epoch, check authority at effect time and use deterministic tick ordering and explicit disconnect policy (N04). Persist director decisions/outbox before dispatch, reconcile command outcomes and match checkpoints with client timeline/cursor; never regenerate a committed decision as a retry (N05).
+- Bound narrative repair and distinguish capability gaps, contradictions, exhaustion, stale results and runtime failure. Only the director may authorize revised hard requirements; no infinite re-prompt loop or fake readiness (N08).
+
 ## TypeScript and code quality
 
 - Use strict TypeScript. Prefer precise domain types, discriminated unions, readonly boundaries, exhaustive handling and runtime validation for external data. Avoid unjustified any, casts, non-null assertions and compiler suppressions.
@@ -45,6 +51,7 @@ These instructions apply to the entire repository, including maintained asset pa
 - Use Playwright for browser end-to-end and visual regression tests. For builders and rendering changes, capture reproducible screenshots with fixed seeds, cameras, lighting and readiness conditions; inspect the actual visual output and correct defects. Preserve useful visual evidence.
 - Check semantic parts, geometry validity, colliders, interactions, resource budgets, determinism, disposal and LOD consistency where applicable. Screenshots do not replace these assertions.
 - Test event replay, save/load, rule conflicts and overrides, concurrent generation, stale revisions, cancellation and cross-chunk continuity when changing those systems.
+- Execute the narrative regression gates corresponding to N01–N08 before claiming the affected feature works; use scripted director, virtual-clock race/crash schedules and actual runtime readiness checks before LLM integration.
 - Do not blindly update snapshot baselines or weaken assertions to make tests pass. Report commands run, results and untested areas accurately.
 
 ## Observability — mandatory

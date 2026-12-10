@@ -31,8 +31,8 @@
 
 | Status | Count |
 | --- | ---: |
-| OPEN | 20 |
-| DESIGN_ACCEPTED | 6 |
+| OPEN | 12 |
+| DESIGN_ACCEPTED | 14 |
 | IN_PROGRESS / IMPLEMENTED | 0 |
 | VERIFIED | 1 |
 | DEFERRED / REOPENED / DUPLICATE | 0 |
@@ -55,14 +55,14 @@ The initial inventory includes all 13 semantic findings, all eight narrative fin
 | [F11](#f11) | Concurrent commit, fencing and idempotency | World / Streaming / Protocol / Persistence | Critical | DESIGN_ACCEPTED |
 | [F12](#f12) | Versioned assets and semantic part persistence | Asset SDK / Persistence | High | OPEN |
 | [F13](#f13) | Expressibility, ambiguity and proof limits | Semantic IR / Protocol | High | OPEN |
-| [N01](#n01) | Scene bootstrap and runtime readiness | Director / Generation / Simulation / Rendering | Critical | OPEN |
-| [N02](#n02) | Generation liveness under active simulation | World / Streaming / Generation | Critical | OPEN |
-| [N03](#n03) | Causal history, authorial intent and actor knowledge | World / Semantic / Director / Perception | Critical | OPEN |
-| [N04](#n04) | Control ownership and temporal races | Simulation / Director / Protocol | Critical for direct control; High for choice-only V1 | OPEN |
-| [N05](#n05) | Durable director decisions and continuation | Director server / Protocol / Persistence | Critical | OPEN |
-| [N06](#n06) | Executable spatial transitions across frames | Spatial / Simulation / Streaming | High; Critical before seamless vehicle/portal traversal | OPEN |
-| [N07](#n07) | Multi-focus residency and offscreen simulation | Streaming / Simulation / Rendering | High | OPEN |
-| [N08](#n08) | Bounded narrative negotiation | Director / Protocol / Semantic | High | OPEN |
+| [N01](#n01) | Scene bootstrap and runtime readiness | Director / Generation / Simulation / Rendering | Critical | DESIGN_ACCEPTED |
+| [N02](#n02) | Generation liveness under active simulation | World / Streaming / Generation | Critical | DESIGN_ACCEPTED |
+| [N03](#n03) | Causal history, authorial intent and actor knowledge | World / Semantic / Director / Perception | Critical | DESIGN_ACCEPTED |
+| [N04](#n04) | Control ownership and temporal races | Simulation / Director / Protocol | Critical for direct control; High for choice-only V1 | DESIGN_ACCEPTED |
+| [N05](#n05) | Durable director decisions and continuation | Director server / Protocol / Persistence | Critical | DESIGN_ACCEPTED |
+| [N06](#n06) | Executable spatial transitions across frames | Spatial / Simulation / Streaming | High; Critical before seamless vehicle/portal traversal | DESIGN_ACCEPTED |
+| [N07](#n07) | Multi-focus residency and offscreen simulation | Streaming / Simulation / Rendering | High | DESIGN_ACCEPTED |
+| [N08](#n08) | Bounded narrative negotiation | Director / Protocol / Semantic | High | DESIGN_ACCEPTED |
 | [P01](#p01) | Stale repository guidance | Engineering / Documentation | High | VERIFIED |
 | [P02](#p02) | Procedural humans and complex motion cost | Characters / Animation | Unrated risk | OPEN |
 | [P03](#p03) | Mobile resource and thermal limits | Rendering / Performance | Unrated risk | OPEN |
@@ -328,18 +328,18 @@ The initial inventory includes all 13 semantic findings, all eight narrative fin
 
 - **Subsystems:** Director / Generation / Simulation / Rendering
 - **Severity:** Critical
-- **Status:** `OPEN`
+- **Status:** `DESIGN_ACCEPTED`
 - **Implementation / verification evidence:** None recorded.
 
 **Problem:** A static committed scene can be unplayable because assets, physics, setup actions or camera are not ready.
 
-**Proposed fix / existing mitigation:** Generic scene preparation/activation lifecycle with explicit readiness scope, preroll, actual entry barriers, stable retries and non-destructive post-commit failure handling; do not hold transactions during setup.
+**Accepted fix:** Adopted: bounded scene dependency closure with no mandatory planet, explicit commitment scope, runtime/asset/physics/navigation readiness, real World-clock preroll and actual entry barriers. Stable IDs and non-destructive post-commit recovery; no long transaction.
 
 **Verification gate:** NS02/NS03/NS04: inject failures at each phase; no visible unready opening or duplicate objects/actions.
 
 **References:** [NARRATIVE_DIRECTOR_STRESS_TESTS — n01  bootstrap is a runtime contract not merely a generation request](NARRATIVE_DIRECTOR_STRESS_TESTS.md#n01--bootstrap-is-a-runtime-contract-not-merely-a-generation-request); [IMPLEMENTATION_PLAN — 9 commands actions events and simulation](IMPLEMENTATION_PLAN.md#9-commands-actions-events-and-simulation).
 
-**History:** Imported as OPEN on 2026-12-10; no complete approved fix recorded.
+**History:** Imported as OPEN on 2026-12-10; owner approved the repair on 2026-12-10. OPEN → DESIGN_ACCEPTED in the commit containing this update. Normative contract: [engine plan §11.2](IMPLEMENTATION_PLAN.md), [adoption ADR](adr/0001-narrative-execution-and-continuity.md). No implementation or runtime verification recorded.
 
 ### N02
 
@@ -347,18 +347,18 @@ The initial inventory includes all 13 semantic findings, all eight narrative fin
 
 - **Subsystems:** World / Streaming / Generation
 - **Severity:** Critical
-- **Status:** `OPEN`
+- **Status:** `DESIGN_ACCEPTED`
 - **Implementation / verification evidence:** None recorded.
 
 **Problem:** Exact global revision checking (F11) can reject every generation attempt when authoritative commits arrive faster than solving.
 
-**Proposed fix / existing mitigation:** Keep F11; validate bounded authorized planning windows, prioritize imminent route readiness, separate truly transient updates, reuse checked artifacts, enforce safe traversal frontier and bounded retries. Later investigate sound finer-grained validation.
+**Accepted fix:** Adopted: retain F11; prioritize reachable frontier and revalidate reusable artifacts; bounded retries and authorized safe planning windows with fresh snapshot, wall-clock expiry, urgent-command abort and bounded queue. Safe traversal fallback and measured latency/margin; no stale merges.
 
 **Verification gate:** 300 ms solve vs 50 ms commit fixture either makes bounded progress or returns declared safe failure; no infinite retry or crossing unloaded frontier.
 
 **References:** [NARRATIVE_DIRECTOR_STRESS_TESTS — n02  safety does not imply liveness](NARRATIVE_DIRECTOR_STRESS_TESTS.md#n02--safety-does-not-imply-liveness); [SEMANTIC_LAYER_PLAN — 113 serial commit fencing and retry f11](SEMANTIC_LAYER_PLAN.md#113-serial-commit-fencing-and-retry-f11).
 
-**History:** Imported as OPEN on 2026-12-10; no complete approved fix recorded.
+**History:** Imported as OPEN on 2026-12-10; owner approved the repair on 2026-12-10. OPEN → DESIGN_ACCEPTED in the commit containing this update. Normative contract: [engine plan §8.5](IMPLEMENTATION_PLAN.md), [adoption ADR](adr/0001-narrative-execution-and-continuity.md). No implementation or runtime verification recorded.
 
 ### N03
 
@@ -366,18 +366,18 @@ The initial inventory includes all 13 semantic findings, all eight narrative fin
 
 - **Subsystems:** World / Semantic / Director / Perception
 - **Severity:** Critical
-- **Status:** `OPEN`
+- **Status:** `DESIGN_ACCEPTED`
 - **Implementation / verification evidence:** None recorded.
 
 **Problem:** Unknown details do not justify contradicting prior evidence; director plans, actual facts and character beliefs can be conflated.
 
-**Proposed fix / existing mitigation:** Time-scoped facts/completeness and genesis provenance; distinguish plans, truth, attributed beliefs and disclosure. Authorized abstract offscreen actions with checked preconditions/effects, not invented simulated history. Reuse existing graph.
+**Accepted fix:** Adopted: authorized time-scoped genesis/refinement with valid/recorded time, completeness and causal provenance; distinguish truth, intentions, beliefs and disclosure. Registered director-authorized offscreen mechanics with checked outcomes; no historical event fabrication.
 
 **Verification gate:** NS01/NS07/NS08/NS09: identical geometry with different prior searches gives different allowed refinements/knowledge; planned death not actual death.
 
 **References:** [NARRATIVE_DIRECTOR_STRESS_TESTS — n03  causal world authorial freedom and character knowledge](NARRATIVE_DIRECTOR_STRESS_TESTS.md#n03--causal-world-authorial-freedom-and-character-knowledge); [IMPLEMENTATION_PLAN — 103 perception](IMPLEMENTATION_PLAN.md#103-perception).
 
-**History:** Imported as OPEN on 2026-12-10; no complete approved fix recorded.
+**History:** Imported as OPEN on 2026-12-10; owner approved the repair on 2026-12-10. OPEN → DESIGN_ACCEPTED in the commit containing this update. Normative contract: [engine plan §4.1 / 10.3 / 9.3](IMPLEMENTATION_PLAN.md), [adoption ADR](adr/0001-narrative-execution-and-continuity.md). No implementation or runtime verification recorded.
 
 ### N04
 
@@ -385,18 +385,18 @@ The initial inventory includes all 13 semantic findings, all eight narrative fin
 
 - **Subsystems:** Simulation / Director / Protocol
 - **Severity:** Critical for direct control; High for choice-only V1
-- **Status:** `OPEN`
+- **Status:** `DESIGN_ACCEPTED`
 - **Implementation / verification evidence:** None recorded.
 
 **Problem:** Action reservations do not fully specify control handoff, stale callbacks, ordering and disconnect behavior.
 
-**Proposed fix / existing mitigation:** Scoped control channels and lease epochs; safe handoff with cancellation/cleanup and effect-time authority checks; explicit World clock tie ordering and disconnect policy. V1 can begin with choice context epochs.
+**Accepted fix:** Adopted: V1 choice context epochs; exclusive scoped control-channel leases before direct gameplay, effect-time fencing and safe handoff. Ordered World tick boundary, cancellation/revocation precedence for uncommitted effects, explicit disconnect/clock policy.
 
 **Verification gate:** NS08/NS09/NS15: exhaustive small race interleavings; no stale controller, duplicate choice or post-revocation effect.
 
 **References:** [NARRATIVE_DIRECTOR_STRESS_TESTS — n04  authority and time are explicit resources](NARRATIVE_DIRECTOR_STRESS_TESTS.md#n04--authority-and-time-are-explicit-resources); [IMPLEMENTATION_PLAN — 92 director controlled policy](IMPLEMENTATION_PLAN.md#92-director-controlled-policy).
 
-**History:** Imported as OPEN on 2026-12-10; no complete approved fix recorded.
+**History:** Imported as OPEN on 2026-12-10; owner approved the repair on 2026-12-10. OPEN → DESIGN_ACCEPTED in the commit containing this update. Normative contract: [engine plan §9.2](IMPLEMENTATION_PLAN.md), [adoption ADR](adr/0001-narrative-execution-and-continuity.md). No implementation or runtime verification recorded.
 
 ### N05
 
@@ -404,18 +404,18 @@ The initial inventory includes all 13 semantic findings, all eight narrative fin
 
 - **Subsystems:** Director server / Protocol / Persistence
 - **Severity:** Critical
-- **Status:** `OPEN`
+- **Status:** `DESIGN_ACCEPTED`
 - **Implementation / verification evidence:** None recorded.
 
 **Problem:** Client command deduplication cannot prevent a crashed LLM director from deciding twice or skipping an input event.
 
-**Proposed fix / existing mitigation:** Persist director decision and outbox before sending; stable command IDs/hashes, input cursor and guards; reconcile outcomes on recovery. Match director and client checkpoints at safe save; fence old timeline outbox.
+**Accepted fix:** Adopted: durable decision/outbox before dispatch, atomic processed-event cursor accounting, stable command IDs/hashes and outcome reconciliation. Matching save checkpoint with quiesced dispatch or deferred save; fence old continuation.
 
 **Verification gate:** NS12/NS13: fault injection at decision/send/commit/response/cursor boundaries; recover one intended effect and coherent checkpoint.
 
 **References:** [NARRATIVE_DIRECTOR_STRESS_TESTS — n05  durable director continuation](NARRATIVE_DIRECTOR_STRESS_TESTS.md#n05--durable-director-continuation); [IMPLEMENTATION_PLAN — 12 persistence and save games](IMPLEMENTATION_PLAN.md#12-persistence-and-save-games).
 
-**History:** Imported as OPEN on 2026-12-10; no complete approved fix recorded.
+**History:** Imported as OPEN on 2026-12-10; owner approved the repair on 2026-12-10. OPEN → DESIGN_ACCEPTED in the commit containing this update. Normative contract: [engine plan §12.1](IMPLEMENTATION_PLAN.md), [adoption ADR](adr/0001-narrative-execution-and-continuity.md). No implementation or runtime verification recorded.
 
 ### N06
 
@@ -423,18 +423,18 @@ The initial inventory includes all 13 semantic findings, all eight narrative fin
 
 - **Subsystems:** Spatial / Simulation / Streaming
 - **Severity:** High; Critical before seamless vehicle/portal traversal
-- **Status:** `OPEN`
+- **Status:** `DESIGN_ACCEPTED`
 - **Implementation / verification evidence:** None recorded.
 
 **Problem:** A connectedPath or frame hierarchy alone does not guarantee that a moving actor can traverse a transition.
 
-**Proposed fix / existing mitigation:** Typed route/transition contracts over existing graph edges and semantic parts: endpoint frames, traversal mode, readiness, time, motion, clearances, pose/velocity/contact and atomic crossing mechanic; revalidate dynamic state.
+**Accepted fix:** Adopted: typed graph transition descriptors with endpoint frames, capability/mechanic, evidence/time, readiness, pose/velocity/contact and atomic crossing; recheck dynamic state and retain source until transfer. No implicit metric assumptions for portals.
 
 **Verification gate:** NS03/NS04/NS05/NS06: moving/rotating frame oracle, unavailable endpoint and interruption, no lost/duplicated actor.
 
 **References:** [NARRATIVE_DIRECTOR_STRESS_TESTS — n06  spatial topology must support executable transitions](NARRATIVE_DIRECTOR_STRESS_TESTS.md#n06--spatial-topology-must-support-executable-transitions); [IMPLEMENTATION_PLAN — 4 world model and spatial identity](IMPLEMENTATION_PLAN.md#4-world-model-and-spatial-identity).
 
-**History:** Imported as OPEN on 2026-12-10; no complete approved fix recorded.
+**History:** Imported as OPEN on 2026-12-10; owner approved the repair on 2026-12-10. OPEN → DESIGN_ACCEPTED in the commit containing this update. Normative contract: [engine plan §4.2](IMPLEMENTATION_PLAN.md), [adoption ADR](adr/0001-narrative-execution-and-continuity.md). No implementation or runtime verification recorded.
 
 ### N07
 
@@ -442,18 +442,18 @@ The initial inventory includes all 13 semantic findings, all eight narrative fin
 
 - **Subsystems:** Streaming / Simulation / Rendering
 - **Severity:** High
-- **Status:** `OPEN`
+- **Status:** `DESIGN_ACCEPTED`
 - **Implementation / verification evidence:** None recorded.
 
 **Problem:** Multiple cameras, actors and active transitions may conflict with memory limits or lose causal events when unloaded.
 
-**Proposed fix / existing mitigation:** Multi-source residency demands, shared leases/reference counts, explicit offscreen activity/simulation policy, budgeted priority and authorized degradation/failure.
+**Accepted fix:** Adopted: multi-source demand/lease records, deduplicated resources and bounded priority arbitration. Explicit activity policy independent of mesh residency; permitted degradation/suspension or structured resource failure.
 
 **Verification gate:** NS10/NS11: camera cuts, separated actors, route frontier and cancellation without lost events or resource growth.
 
 **References:** [NARRATIVE_DIRECTOR_STRESS_TESTS — n07  multi focus residency and simulation policy](NARRATIVE_DIRECTOR_STRESS_TESTS.md#n07--multi-focus-residency-and-simulation-policy); [IMPLEMENTATION_PLAN — 13 rendering concurrency and performance](IMPLEMENTATION_PLAN.md#13-rendering-concurrency-and-performance).
 
-**History:** Imported as OPEN on 2026-12-10; no complete approved fix recorded.
+**History:** Imported as OPEN on 2026-12-10; owner approved the repair on 2026-12-10. OPEN → DESIGN_ACCEPTED in the commit containing this update. Normative contract: [engine plan §13.4](IMPLEMENTATION_PLAN.md), [adoption ADR](adr/0001-narrative-execution-and-continuity.md). No implementation or runtime verification recorded.
 
 ### N08
 
@@ -461,18 +461,18 @@ The initial inventory includes all 13 semantic findings, all eight narrative fin
 
 - **Subsystems:** Director / Protocol / Semantic
 - **Severity:** High
-- **Status:** `OPEN`
+- **Status:** `DESIGN_ACCEPTED`
 - **Implementation / verification evidence:** None recorded.
 
 **Problem:** The director may repeatedly propose impossible scenes or confuse dramatic intent with hard implementation requirements.
 
-**Proposed fix / existing mitigation:** Discover supported vocabulary/actions and evidence; bounded propose/solve/classify/repair loop with repeated failure detection, authorized revised requests and explicit blocked beats.
+**Accepted fix:** Adopted: distinguish dramatic goals from hard static/action requests; discover catalog and bounded repair using normalized failure fingerprints, typed result classes, explicit authorization and terminal blocked beat.
 
 **Verification gate:** NS14: unknown operator, no provider, proof, timeout, stale revision and readiness failure classified separately; finite retries.
 
 **References:** [NARRATIVE_DIRECTOR_STRESS_TESTS — n08  bounded narrative negotiation](NARRATIVE_DIRECTOR_STRESS_TESTS.md#n08--bounded-narrative-negotiation); [IMPLEMENTATION_PLAN — 11 director protocol and player interaction](IMPLEMENTATION_PLAN.md#11-director-protocol-and-player-interaction).
 
-**History:** Imported as OPEN on 2026-12-10; no complete approved fix recorded.
+**History:** Imported as OPEN on 2026-12-10; owner approved the repair on 2026-12-10. OPEN → DESIGN_ACCEPTED in the commit containing this update. Normative contract: [engine plan §11.3](IMPLEMENTATION_PLAN.md), [adoption ADR](adr/0001-narrative-execution-and-continuity.md). No implementation or runtime verification recorded.
 
 
 ## Additional project-wide issues and risks
@@ -603,10 +603,12 @@ The main plan's risk table is covered without duplicating issues: solver complex
 
 | 2026-12-10 | P01 corrected and verified for documentation scope; AGENTS.md aligned with current architecture and mandatory issue tracking. OPEN 20, DESIGN_ACCEPTED 6, VERIFIED 1. | [Updated AGENTS.md](../AGENTS.md), [P01](#p01) |
 
+| 2026-12-10 | N01–N08 adopted as architectural contracts; OPEN → DESIGN_ACCEPTED. Existing F/P statuses unchanged. OPEN 12, DESIGN_ACCEPTED 14, VERIFIED 1. No runtime implementation or test evidence. | [Engine plan](IMPLEMENTATION_PLAN.md), [semantic plan](SEMANTIC_LAYER_PLAN.md), [adoption ADR](adr/0001-narrative-execution-and-continuity.md), [narrative regression gates](NARRATIVE_DIRECTOR_STRESS_TESTS.md) |
+
 ## Related documents
 
 - [Engine implementation plan](IMPLEMENTATION_PLAN.md) — normative architecture, milestones and cross-system contracts.
 - [Semantic layer plan](SEMANTIC_LAYER_PLAN.md) — detailed semantic and generation design.
 - [Semantic stress tests](SEMANTIC_LAYER_STRESS_TESTS.md) — original F findings, counterexamples and regression specifications.
-- [Narrative director stress tests](NARRATIVE_DIRECTOR_STRESS_TESTS.md) — original N findings, narrative scenarios and proposed repairs.
+- [Narrative director stress tests](NARRATIVE_DIRECTOR_STRESS_TESTS.md) — original N findings, narrative scenarios and adopted repair regression gates.
 - [Repository engineering instructions](../AGENTS.md) — contributor requirements.

@@ -1,13 +1,13 @@
 # Scenurgy — Semantic Layer and Constraint Resolution Implementation Plan
 
-> **Version:** 0.2 — critical stress-test findings incorporated  
+> **Version:** 0.3 — semantic repairs and narrative integration contracts  
 > **Status:** Design with owner-approved critical corrections; not an implemented API  
 > **Parent plan:** [Engine Architecture & Implementation Plan](IMPLEMENTATION_PLAN.md)  
 > **Scope:** Director requirements, semantic knowledge, procedural generation, parameter resolution and spatial feasibility.
 
 **Design validation:** [Adversarial stress tests](SEMANTIC_LAYER_STRESS_TESTS.md) (F03, F04, F05, F06, F10 and F11 are adopted design requirements; executable acceptance gates remain pending).
 
-**Issue status and resolution history:** [PROJECT_ISSUES.md](PROJECT_ISSUES.md). The F identifiers used below are permanent references to that register.
+**Issue status and resolution history:** [PROJECT_ISSUES.md](PROJECT_ISSUES.md). The F and N identifiers used below are permanent references to that register. N01–N08 are adopted in the [engine plan](IMPLEMENTATION_PLAN.md); relevant semantic boundaries are specified below.
 
 ## Contents
 
@@ -740,11 +740,25 @@ Validation and durable write must be indivisible with respect to other authorita
 
 Why whole revision first: two requests can both observe count(Tavern,district)=0 and create different IDs; disjoint entity write sets miss that predicate conflict. After A commits, B must re-read/rebind, including negative queries, count scopes and occupied parcels. Fine-grained concurrent commit is deferred until predicate/range reads, topology and reservation dependencies can be tracked and serializability tested. Parallel preparation remains supported; only publication is serialized. To avoid repeated stale retries during active simulation, schedule bounded retries or plan at a suitable World barrier; report StaleRevision if necessary rather than weaken validation.
 
-### 11.4 Streaming and replay
+### 11.4 Causal refinement and scene prerequisites (N01/N03/N08)
+
+The static solver receives an explicitly authorized bounded scope and a consistent World snapshot. Opening requests resolve the dependency closure of typed roles, provider contracts, frames, routes and prior commitments; there is no compulsory planet role or whole-universe expansion. Temporal setup and entry readiness belong to the action/scene runtime, not the static AST. A verified static result is not a promise that runtime actions will complete.
+
+Query is read-only. Ensure can bind compatible existing roles or introduce authorized fresh entities/refinements, but it cannot turn missing historical information into an arbitrary past occurrence. For time-sensitive facts and complete scopes, use valid-time interval plus recorded-at sequence, explicit genesis/refinement permission and provenance. Treat committed facts, objective complete-scope evidence and relevant causal dependencies as immutable roots for the requested historical interval. Distinguish subjective statements/beliefs from objective closure; absence of an observation is not proof of absence. A complete recorded drawer search at t=10 prevents adding a letter to its membership at t=10; insertion at t=30 requires a real action. A previously undefined origin may remain unknown. Reject or return Unresolved for unsupported historical refinements; no arbitrary historical event synthesis or global temporal inference. Existing F08 reverse-search indexing remains a separate open issue.
+
+Director-private intentions, attributed beliefs, disclosure and actual World truth are distinct inputs/projections. Generation cannot choose a future outcome, sample character knowledge as objective truth, or overwrite committed values. Offscreen actions are checked World mechanics, not rule effects. World owns the resulting events. See engine §§4.1, 9.3 and 10.3.
+
+A blocked dramatic beat can be revised by the director through a new authorized request. Preserve the original hard requirements, classify solver failure, return provenance and distinguish verified/witnessed/pending and runtime readiness. N08 bounds negotiation; do not add LLM narrative objectives to the constraint solver or weaken hard constraints. F13 remains open for broader operation semantics.
+
+**Gate:** NS02 empty-space opening, NS07 identical current state with distinct closed history, NS08 offscreen effect, NS14 bounded negotiation. Validate no unauthorized mutation or historical rewrite, explicit result status and no false runtime readiness.
+
+### 11.5 Streaming and replay
 
 Use stable seeds and canonical boundary/ownership keys independent of generation order. Scope a solver to the requested region and dependency closure, with committed border constraints and reservations. Plan coarse regions and long-range topology before fine detail; reserve river crossings, road continuations and plot-critical building sites before materializing chunks. The semantic layer need not instantiate every tree, chair or galaxy simultaneously.
 
 Commit concrete facts, reference bindings, chosen provider/version/parameters, rule/catalog version, spatial commitments, verified/deferred obligations and command outcome through the event pipeline. Rebuild derived semantic indexes from replay. Persist witness recipes and required artifacts; a seed alone is insufficient. Do not rerun newer rules to reinterpret committed history. Restore durable reservations, obligation state and dedup metadata before accepting new commands. Do not replay historical actions or triggers as live effects. Saving remains at safe points per the parent plan.
+
+**N02 integration:** exact revision validation in §11.3 is unchanged. Under continuous commits, the engine uses bounded retries and authorized safe planning windows with fresh snapshot, fencing, wall-clock expiry and traversal-safe fallback; see [engine §8.5](IMPLEMENTATION_PLAN.md#85-bounded-forward-progress-and-traversal-safety-n02). Reuse only validated immutable artifacts; no stale commit or unchecked dependency merge. N06 transition evidence is scoped to the registered graph edge/mechanic and assumptions; N07 residency is orthogonal to committed facts. The semantic solver does not own runtime activation, controller leases, simulation clocks or director checkpointing.
 
 ## 12. Diagnostics, validation and performance
 
@@ -821,6 +835,8 @@ Additional critical acceptance gates (F03–F06, F10, F11):
 - Reject impossible deferred promises before commitment; distinguish verified, witnessed and pending results; test reservation theft, partial-scope authorization and replay.
 - Never sample external weather or rewrite committed state to satisfy a future condition; exercise actual action start/running/success barriers, interrupted boarding, camera contingencies and replay without historical effects.
 - Simulate concurrent negative/count queries, stale/cancelled workers, two writer epochs and crash-after-commit retry; assert at most one mutation and identical dedup result.
+
+Additional mandatory narrative gates (see [narrative stress tests](NARRATIVE_DIRECTOR_STRESS_TESTS.md)): time-scoped genesis/refinement and complete-history distinction (N03); empty-space dependency closure and static/ready separation (N01); bounded stale-retry and safe window behavior (N02); capability/requirement failures with no silent relaxation (N08). Preserve all previous semantic gates. Implementation and verification remain pending.
 
 ## 14. Open implementation decisions
 
