@@ -33,6 +33,7 @@ function check(value:EvidenceValue):Check {
 export class LogicalSession {
   private readonly search:FiniteSearch;
   private readonly policyPending:boolean;
+  private readonly sourceIds:ReadonlyMap<string,string>;
 
   /**
    * @param ir - Immutable admitted command. @param head - Captured exact head.
@@ -55,7 +56,9 @@ export class LogicalSession {
       }));
       return port.environment(Object.freeze(roles),candidates);
     };
-    const constraints:FiniteConstraint[]=ir.constraints.filter(c=>c.strength==="hard").map((c,index)=>{
+    const hard=ir.constraints.filter(c=>c.strength==="hard");
+    this.sourceIds=new Map(hard.map((c,index)=>["hard."+String(index),c.id]));
+    const constraints:FiniteConstraint[]=hard.map((c,index)=>{
       // A property/membership adapter may depend on other proposed entities.
       // Until the adapter declares a verified full read set, conservatively
       // defer every predicate to the complete role assignment.
@@ -111,6 +114,7 @@ export class LogicalSession {
   public step(transitions=128):SearchResult {
     const result=this.search.step(transitions);
     if(this.policyPending&&result.kind!=="Running")return {kind:"Unresolved",reasons:["PolicyIntegrationPending"],stats:result.stats};
+    if(result.kind==="Refuted")return {...result,constraints:Object.freeze(result.constraints.map(id=>this.sourceIds.get(id)??id))};
     return result;
   }
 }
