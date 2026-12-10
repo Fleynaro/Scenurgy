@@ -23,3 +23,5 @@
 [Finite search tests](finite-search.test.ts) compare the initial solver with independent exhaustive enumeration and check proof/unknown/budget distinctions and slice parity.
 
 [T04 intervals](interval.test.ts), [objectives](objective.test.ts) and [local rule grounding](rules.test.ts) test conservative arithmetic and independent finite witnesses, weighted priority scoring and incomplete evidence, independent rule supports and branch rebuilding. The finite-search tests additionally cover dynamic narrowing and cumulative propagation limits.
+
+[Scalar defaults](defaults.test.ts) verify precedence, mandatory pins, equal-rank conflict and rebuilding from independent supports. Finite search tests also verify exhaustive versus best-found ranking and preservation of hard-feasible candidates on budget exhaustion.
