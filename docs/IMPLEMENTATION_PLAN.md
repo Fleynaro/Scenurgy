@@ -31,7 +31,7 @@ Universality does not mean bypassing physical feasibility, committed world facts
 2. [Architectural decisions and invariants](#2-architectural-decisions-and-invariants)
 3. [System architecture and repository layout](#3-system-architecture-and-repository-layout)
 4. [World model and spatial identity](#4-world-model-and-spatial-identity) — [detailed entity/ECS plan](WORLD_ENTITY_ECS_PLAN.md)
-5. [Semantic layer: rules and constraint resolution](#5-semantic-layer-rules-and-constraint-resolution)
+5. [Semantic layer: rules and constraint resolution](#5-semantic-layer-rules-and-constraint-resolution) — [baseline semantic vocabulary, rules and builder parameters](SEMANTIC_CATALOG_PLAN.md)
 6. [Generation orchestration and solvers](#6-generation-orchestration-and-solvers)
 7. [Asset SDK, packages and delivery](#7-asset-sdk-packages-and-delivery) — [detailed builder architecture](BUILDER_ARCHITECTURE_PLAN.md)
 8. [Spatial planning, semantic fields and streaming](#8-spatial-planning-semantic-fields-and-streaming)
@@ -236,6 +236,8 @@ For physical frame changes, transform world pose, velocity and angular motion co
 The semantic layer is the foundation of director-driven generation. The director describes **what must be true**, and the engine narrows the space of possible world configurations until it can select a coherent, feasible assignment for the builders.
 
 **Detailed design and implementation plan:** [Semantic Layer and Constraint Resolution](SEMANTIC_LAYER_PLAN.md). That document defines the canonical representation, rule semantics, solver algorithm, authoring APIs, context propagation, builder integration, demanding generation scenarios, and phased acceptance tests. It is the normative companion for this subsystem.
+
+**Baseline content catalog:** [Semantic Vocabulary, Rules and Builder Parameters](SEMANTIC_CATALOG_PLAN.md) enumerates 449 initial typed property/parameter entries with their domains, ownership, meanings and rationale; reusable predicates, 102 rule/invariant entries, provider input/output contracts, style blending, scoped defaults, director examples and V01–V18 acceptance gates. Use it to populate the existing semantic registry and asset packs incrementally, without introducing a closed ontology, fixed vector, duplicate runtime state or another rule engine. Proposed names and ranges are subject to implementation/fixture validation; catalog entries are not claims of implemented capabilities.
 
 ### 5.1 Core model
 
@@ -695,7 +697,7 @@ The sequence is dependency-driven, not a calendar estimate. Each milestone must 
 ### M2 — Asset SDK and semantic generation
 
 - [ ] Validate advertised executable mechanics and bounded unsupported capability handling for N08/NS14; retain F01 and F13 as separate open broader findings.
-- [ ] Define package manifest, public SDK, provider metadata, parameter schemas, asset descriptors and mechanic extension contracts. Implement the focused provider roles, optional declarative planning and versioned interface fixtures from the [Builder Architecture Plan](BUILDER_ARCHITECTURE_PLAN.md#13-implementation-sequence-and-deferred-choices).
+- [ ] Define package manifest, public SDK, provider metadata, parameter schemas, asset descriptors and mechanic extension contracts. Populate the first exercised vocabulary, guarded rules and provider parameter mappings from the [Semantic Catalog Plan](SEMANTIC_CATALOG_PLAN.md#12-implementation-priorities-and-acceptance-gates); extend coverage with validated providers and mechanics across later milestones. Implement the focused provider roles, optional declarative planning and versioned interface fixtures from the [Builder Architecture Plan](BUILDER_ARCHITECTURE_PLAN.md#13-implementation-sequence-and-deferred-choices).
 - [ ] Build independent asset-pack template, local/remote trusted package loading, version pinning and registry.
 - [ ] Implement coherent family/provider disjunctions, domain propagation, bounded backtracking, seeded joint sampling, composition and validation. Implement GenerationCoordinator, shared typed variables, iterative prepare/layout/build, specialist feedback evidence and joint verification (F05; S3–S4 in the semantic layer plan).
 - [ ] Build standalone preview harness and simple chair/table/door/tool providers; include at least two different providers satisfying one capability.
