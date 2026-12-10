@@ -51,3 +51,5 @@ Added the official opt-in OTLP/HTTP trace, log and metric exporters and a pinned
 ## First shared deterministic contract primitives
 
 Added the dependency-free @scenurgy/contracts workspace as an M0/T02 prerequisite: bounded canonical JSON encoding and SHA-256, JSON Pointer errors, canonical decimal World seed (safe integer shorthand and lossless 128-bit entropy), versioned logical seed digest independent of scheduling, and unit/property vectors against Node's independent hash implementation. The lock adds only a dependency-free workspace/link entry. This is not a full T02 gateway/catalog/units implementation or a G01 pass; full strict wire decoding and schema-aware normalization remain pending. Initial coverage includes these new pure modules; tests and browser-worker parity must be verified before closing the corresponding task.
+
+The real browser transport now also computes the same logical seed digest in the worker and main realm and compares against an independent Node SHA-256 reference vector. This is cross-runtime contract evidence when both browser profiles pass, not a complete generation solver or dense sampler.

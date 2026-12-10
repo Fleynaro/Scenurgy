@@ -17,6 +17,11 @@ test("real browser initializes PBR, Havok and traced worker; captures and dispos
   await expect(status).toHaveText("Foundation ready");
   await expect(status).toHaveAttribute("data-trace-id", /^[0-9a-f]{32}$/);
   await expect(status).toHaveAttribute("data-transfer-bytes", "8192");
+  // Independent Node hash checks the actual browser and worker Web Crypto codec.
+  const expectedDigest = createHash("sha256").update(JSON.stringify([
+    "scenurgy.seed.v1", String(seed), "foundation/echo", "scenurgy:echo@1", "transport", "reference",
+  ])).digest("hex");
+  await expect(status).toHaveAttribute("data-seed-digest", expectedDigest);
   const actual = Number(await status.getAttribute("data-echo-seed"));
   const positive = reportEcho({ id: "foundation-browser", seed }, actual);
   const negative = reportEcho({ id: "foundation-negative-control", seed }, seed ^ 1);
@@ -56,7 +61,7 @@ test("real browser initializes PBR, Havok and traced worker; captures and dispos
     },
     environment: { platform: process.platform, arch: process.arch, node: process.version,
       browser: browser.version(), viewport: page.viewportSize() },
-    observations: { echo: positive, injectedNegative: negative, performance: JSON.parse(await readFile(performancePath, "utf8")) as unknown },
+    observations: { echo: positive, seedDigest: expectedDigest, injectedNegative: negative, performance: JSON.parse(await readFile(performancePath, "utf8")) as unknown },
   };
   const reportPath = testInfo.outputPath("browser-evidence.json");
   await writeFile(reportPath, JSON.stringify(evidence, null, 2));

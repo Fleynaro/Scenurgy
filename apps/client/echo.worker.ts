@@ -1,6 +1,6 @@
 import { Telemetry } from "@scenurgy/telemetry";
 import { telemetryOptions } from "./telemetry-config";
-import { isEchoRequest } from "./echo-protocol";
+import { isEchoRequest, probeSeedDigest } from "./echo-protocol";
 import type { EchoReply } from "./echo-protocol";
 
 // This module runs in a separate realm; no DOM or Babylon handles cross the wire.
@@ -18,11 +18,19 @@ async function handle(input: unknown): Promise<void> {
     return;
   }
   const span = telemetry.start("worker.echo", {}, telemetry.extract(input.trace));
-  const { traceId, spanId } = span.spanContext();
-  const reply: EchoReply = { kind: "echo-result", seed: input.seed, traceId, spanId, payload: input.payload };
-  telemetry.log("debug", "worker.echo.completed", span);
-  telemetry.finish(span, "ok");
-  await telemetry.shutdown();
+  let outcome: "ok" | "error" = "error";
+  let reply: EchoReply;
+  try {
+    const { traceId, spanId } = span.spanContext();
+    const seedDigest = await probeSeedDigest(input.seed);
+    reply = { kind: "echo-result", seed: input.seed, traceId, spanId, seedDigest, payload: input.payload };
+    telemetry.log("debug", "worker.echo.completed", span);
+    outcome = "ok";
+  } finally {
+    // Web Crypto rejection must still close the span and release the one-shot realm.
+    telemetry.finish(span, outcome);
+    await telemetry.shutdown();
+  }
   self.postMessage(reply, [reply.payload]);
 }
 

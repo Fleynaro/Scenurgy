@@ -50,6 +50,7 @@ async function boot(): Promise<void> {
     if (isClosed()) return;
     status.dataset.traceId = echo.traceId;
     status.dataset.echoSeed = String(echo.seed);
+    status.dataset.seedDigest = echo.seedDigest;
     status.dataset.transferBytes = String(echo.transferBytes);
     status.dataset.workerMs = String(echo.elapsedMs);
     measure.addEventListener("click", () => {

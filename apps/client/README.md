@@ -13,3 +13,5 @@ The shell imports the renderer dynamically after validation and the traced worke
 The renderer selects a right-handed frame before scene creation. The frame report now includes estimated FPS and P99 alongside P95. `npm run test:perf` exercises deterministic ring tests and the reference browser workload; it cannot certify G24 without the full physical route.
 
 The cold [player menu](index.html) uses native DOM [controls](shell.ts) and shared neutral [vector tokens](shell.css), with no Babylon dependency until navigation to [the probe](probe.html). The settings dialog preserves keyboard focus and stores only validated cosmetic preferences. World features are explicitly unavailable. [Studio](../studio/README.md) is a separate build entry and not imported by the player. The fixture uses actual shadow mapping for contact readability; new captures require inspection.
+
+The traced worker now computes the canonical seed digest through the public contracts package; the main realm compares it and Playwright independently checks the exact SHA-256 using Node. The 32-bit transport fixture is not the World seed format.

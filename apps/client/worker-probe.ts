@@ -1,5 +1,5 @@
 import type { Telemetry } from "@scenurgy/telemetry";
-import { isEchoReply } from "./echo-protocol";
+import { isEchoReply, probeSeedDigest } from "./echo-protocol";
 import type { EchoReply, EchoRequest } from "./echo-protocol";
 
 /** Observations after worker termination; durations are diagnostic, not deterministic. */
@@ -8,6 +8,8 @@ export interface WorkerObservation {
   readonly seed: number;
   /** Distributed trace identity. */
   readonly traceId: string;
+  /** Shared logical digest verified in both main and worker realms. */
+  readonly seedDigest: string;
   /** Actual round-trip transfer bytes (both directions). */
   readonly transferBytes: number;
   /** Round-trip elapsed milliseconds including startup. */
@@ -52,9 +54,12 @@ export async function runWorkerProbe(telemetry: Telemetry, seed: number, signal:
     if (reply.seed !== seed || reply.traceId !== expected.traceId || reply.spanId === expected.spanId || new DataView(reply.payload).getUint32(0) !== seed) {
       throw new Error("Worker seed or trace correlation mismatch");
     }
+    const expectedDigest = await probeSeedDigest(seed);
+    signal.throwIfAborted();
+    if (reply.seedDigest !== expectedDigest) throw new Error("Worker canonical digest mismatch");
     outcome = "ok";
     telemetry.log("debug", "worker.probe.correlated", span);
-    return { seed: reply.seed, traceId: reply.traceId, transferBytes: 2 * reply.payload.byteLength, elapsedMs: performance.now() - started };
+    return { seed: reply.seed, traceId: reply.traceId, seedDigest: reply.seedDigest, transferBytes: 2 * reply.payload.byteLength, elapsedMs: performance.now() - started };
   } catch (error) {
     if (signal.aborted) outcome = "cancelled";
     throw error;

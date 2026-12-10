@@ -1,3 +1,4 @@
+import { deriveSeedDigest, parseWorldSeed } from "@scenurgy/contracts";
 import type { TraceCarrier } from "@scenurgy/telemetry";
 
 /** Single-flight smoke request; not the future generation job schema. */
@@ -22,6 +23,8 @@ export interface EchoReply {
   readonly traceId: string;
   /** Worker operation's own span ID. */
   readonly spanId: string;
+  /** Full canonical digest calculated in the worker from the same logical fixture key. */
+  readonly seedDigest: string;
   /** Returned payload; client owns the buffer after reply. */
   readonly payload: ArrayBuffer;
 }
@@ -50,5 +53,18 @@ export function isEchoReply(value: unknown): value is EchoReply {
     "seed" in value && typeof value.seed === "number" && Number.isInteger(value.seed) &&
     value.seed >= 0 && value.seed <= 0xffffffff &&
     "traceId" in value && typeof value.traceId === "string" && /^[a-f0-9]{32}$/.test(value.traceId) &&
-    "spanId" in value && typeof value.spanId === "string" && /^[a-f0-9]{16}$/.test(value.spanId);
+    "spanId" in value && typeof value.spanId === "string" && /^[a-f0-9]{16}$/.test(value.spanId) &&
+    "seedDigest" in value && typeof value.seedDigest === "string" && /^[a-f0-9]{64}$/.test(value.seedDigest);
+}
+
+/**
+ * Exercise the production contract with a versioned fixture key in both realms.
+ * @param seed - Unsigned smoke-fixture seed (not the World seed representation).
+ * @returns Canonical logical seed digest computed through the shared package.
+ */
+export function probeSeedDigest(seed: number): Promise<string> {
+  return deriveSeedDigest(parseWorldSeed(seed), {
+    feature: "foundation/echo", providerVersion: "scenurgy:echo@1",
+    purpose: "transport", candidate: "reference",
+  });
 }
