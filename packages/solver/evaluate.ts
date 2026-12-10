@@ -94,6 +94,16 @@ export class ExpressionEvaluator {
   /** @param term - Normalized IR. @param env - Scoped read adapter. @returns Evidence, not a committed event. */
   public evaluate(term:Term,env:EvaluationEnvironment):EvidenceValue {return this.visit(term,env,new Map());}
 
+  /**
+   * Evaluate a grounded rule guard/effect in its existing lexical scope.
+   * Nested quantifiers extend that scope without mutating the caller's map.
+   * @param term - Normalized expression. @param env - Scoped read adapter.
+   * @param bindings - Rule match bindings. @returns Explicit evidence.
+   */
+  public evaluateBound(term:Term,env:EvaluationEnvironment,bindings:ReadonlyMap<string,string>):EvidenceValue {
+    return this.visit(term,env,new Map(bindings));
+  }
+
   /** @param id - Local role or binder. @param kind - Reference kind. @param env - Read adapter. @param bindings - Lexical scope. @returns Bound entity or undefined. */
   private reference(id:LocalId,kind:"role"|"variable",env:EvaluationEnvironment,bindings:ReadonlyMap<string,string>):string|undefined {
     return kind==="variable"?bindings.get(id):Object.hasOwn(env.roles,id)?env.roles[id]:undefined;
