@@ -30,6 +30,12 @@ export function decodeProposal(input:unknown):Proposal {
   if(!Array.isArray(value.events)||value.events.length===0)throw new WorldFault("InvalidProposal","Expected nonempty event batch");
   const events:WorldEvent[]=value.events.map((raw:unknown,index:number):WorldEvent=>{
     const path="/events/"+String(index);
+    const tag=record(raw,["kind"],["entity","edge"]);
+    if(tag.kind==="Relation.Add"||tag.kind==="Relation.Remove") {
+      const event=record(raw,["kind","edge"]);
+      const edge=record(event.edge,["from","relation","to"]);
+      return {kind:tag.kind,edge:{from:parseDurableId(edge.from,path+"/edge/from"),relation:parseSymbol(edge.relation,path+"/edge/relation"),to:parseDurableId(edge.to,path+"/edge/to")}};
+    }
     const event=record(raw,["kind","entity"]);
     if(event.kind==="Entity.Destroy")return {kind:event.kind,entity:parseDurableId(event.entity,path+"/entity")};
     if(event.kind!=="Entity.Genesis")throw new WorldFault("InvalidProposal","Unsupported event kind");

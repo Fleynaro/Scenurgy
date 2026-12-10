@@ -116,3 +116,34 @@ it("purely replays event batches and historical outcomes including destroyed sub
   expect(()=>WorldJournal.replay(head,[...batches].reverse(),epoch)).toThrow("Invalid replay batch chain");
   expect(()=>WorldJournal.replay(head,batches,0)).toThrow("Invalid restored writer fence");
 });
+
+
+it("atomically indexes typed edges in both directions and preserves earlier relation snapshots",async()=>{
+  const journal=new WorldJournal(head);
+  const city=id("city:1"),house=id("house:1");
+  const edge={from:city,relation:"base:contains",to:house};
+  const scope={...grant,genesisTypes:["urban:City","urban:House"],roles:["city","house"],relationWrites:[edge]};
+  const request:Proposal={events:[
+    {kind:"Entity.Genesis",entity:{id:city,types:["urban:City"]}},
+    {kind:"Entity.Genesis",entity:{id:house,types:["urban:House"]}},
+    {kind:"Relation.Add",edge},
+  ],bindings:{city,house}};
+  const a=begin(journal,await intent("cmd:a"),scope);
+  const checked=await journal.prepare(a,request,candidate=>candidate.after.relations(city,"base:contains","out",undefined,10).length===1);
+  journal.commit(checked);
+  const old=journal.read();
+  expect(old.relations(city,"base:contains","out",undefined,10)).toEqual([edge]);
+  expect(old.relations(house,"base:contains","in",undefined,10)).toEqual([edge]);
+  expect(old.relations(city,"base:contains","out",house,10)).toEqual([]);
+  expect(old.relations(city,"base:unknown","out",undefined,10)).toEqual([]);
+  expect(()=>old.relations(city,"base:contains","out",undefined,101)).toThrow();
+  const b=begin(journal,await intent("cmd:b",1),{...scope,roles:[]});
+  await expect(journal.prepare(b,{events:[{kind:"Relation.Add",edge}],bindings:{}},()=>true)).rejects.toMatchObject({code:"InvalidProposal"});
+  const c=begin(journal,await intent("cmd:c",1),{...scope,roles:[],relationWrites:[]});
+  const removal:Proposal={events:[{kind:"Relation.Remove",edge}],bindings:{}};
+  await expect(journal.prepare(c,removal,()=>true)).rejects.toMatchObject({code:"Unauthorized"});
+  journal.commit(await journal.prepare(b,removal,()=>true));
+  expect(journal.read().relations(city,"base:contains","out",undefined,10)).toEqual([]);
+  expect(old.relations(city,"base:contains","out",undefined,10)).toEqual([edge]);
+  expect(WorldJournal.replay(head,journal.batches(undefined,10),1).read().relations(house,"base:contains","in",undefined,10)).toEqual([]);
+});

@@ -2,7 +2,7 @@ import { canonicalJson } from "@scenurgy/contracts";
 import type { DurableId } from "@scenurgy/contracts";
 import { PersistentIndex } from "./index-tree";
 import { WorldFault } from "./model";
-import type { EntityRecord, SubjectKey, WorldEvent } from "./model";
+import type { EntityRecord, SubjectKey, WorldEvent, RelationRecord } from "./model";
 
 /** @param key - Scoped identity. @returns Unambiguous composite key. */
 export function subjectKey(key:SubjectKey):string { return canonicalJson([key.continuity,key.subject]); }
@@ -11,9 +11,9 @@ export function subjectKey(key:SubjectKey):string { return canonicalJson([key.co
 export class WorldView {
   /** @param entities - Persistent entity index. @param subjects - Persistent subject binding index. @param types - Exact type membership index. */
   private constructor(private readonly entities:PersistentIndex<EntityRecord>,private readonly subjects:PersistentIndex<DurableId>,
-    private readonly types:PersistentIndex<DurableId>) { Object.freeze(this); }
+    private readonly types:PersistentIndex<DurableId>,private readonly outgoing:PersistentIndex<RelationRecord>,private readonly incoming:PersistentIndex<RelationRecord>) { Object.freeze(this); }
   /** @returns Empty logical projection. */
-  public static empty():WorldView { return new WorldView(PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty()); }
+  public static empty():WorldView { return new WorldView(PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty()); }
   /** @param id - Stable entity ID. @returns Committed record, including tombstone, or unknown. */
   public entity(id:DurableId):EntityRecord|undefined { return this.entities.get(id); }
   /** @param key - Continuity/subject pair. @returns Persistent identity or unknown. */
@@ -34,13 +34,27 @@ export class WorldView {
     }));
   }
   /**
+   * Bounded direct relation lookup in either direction. Historical entity
+   * tombstones remain addressable; caller can inspect the endpoint lifecycle.
+   * @param owner - Exact owner endpoint. @param relation - Registered relation ID.
+   * @param direction - Outgoing or incoming edge index. @param after - Exclusive other-endpoint cursor.
+   * @param limit - Page size. @returns Existing logical edges, not a completeness assertion.
+   */
+  public relations(owner:DurableId,relation:string,direction:"out"|"in",after:DurableId|undefined,limit:number):readonly RelationRecord[] {
+    if(!Number.isSafeInteger(limit)||limit<1||limit>100)throw new WorldFault("BudgetExceeded","Invalid query page size");
+    const prefix=owner+"\0"+relation+"\0";
+    const index=direction==="out"?this.outgoing:this.incoming;
+    return Object.freeze(index.page(prefix,after===undefined?undefined:prefix+after,limit).map(([,edge])=>edge));
+  }
+
+  /**
    * Pure event reducer; creates only the touched paths in immutable indexes.
    * Unknown is never treated as absence permission. Genesis permission is
    * enforced by the transaction boundary, not inferred from a failed lookup.
    * @param events - Validated immutable event data. @returns New logical view.
    */
   public reduce(events:readonly WorldEvent[]):WorldView {
-    let entities=this.entities,subjects=this.subjects,types=this.types;
+    let entities=this.entities,subjects=this.subjects,types=this.types,outgoing=this.outgoing,incoming=this.incoming;
     for(const event of events) {
       if(event.kind==="Entity.Genesis") {
         const value=event.entity;
@@ -53,13 +67,26 @@ export class WorldView {
         const entity:EntityRecord=Object.freeze({...value,types:Object.freeze([...value.types]),...(value.subject===undefined?{}:{subject:Object.freeze({...value.subject})}),status:"live"});
         entities=entities.set(value.id,entity);
         for(const type of entity.types) types=types.set(type+"\0"+entity.id,entity.id);
-      } else {
+      } else if(event.kind==="Entity.Destroy") {
         const previous=entities.get(event.entity);
         if(previous===undefined||previous.status==="destroyed") throw new WorldFault("InvalidProposal","Destroy requires a live entity");
         // Subject and type bindings remain, preserving historical identity.
         entities=entities.set(event.entity,Object.freeze({...previous,status:"destroyed"}));
+      } else {
+        const edge=event.edge;
+        const out=edge.from+"\0"+edge.relation+"\0"+edge.to;
+        const inc=edge.to+"\0"+edge.relation+"\0"+edge.from;
+        if(event.kind==="Relation.Add") {
+          if(entities.get(edge.from)?.status!=="live"||entities.get(edge.to)?.status!=="live")throw new WorldFault("InvalidProposal","Relation requires live endpoints");
+          if(outgoing.get(out)!==undefined)throw new WorldFault("InvalidProposal","Relation already exists");
+          const value=Object.freeze({...edge});
+          outgoing=outgoing.set(out,value);incoming=incoming.set(inc,value);
+        } else {
+          if(outgoing.get(out)===undefined)throw new WorldFault("InvalidProposal","Relation does not exist");
+          outgoing=outgoing.delete(out);incoming=incoming.delete(inc);
+        }
       }
     }
-    return new WorldView(entities,subjects,types);
+    return new WorldView(entities,subjects,types,outgoing,incoming);
   }
 }

@@ -46,6 +46,18 @@ function insert<T>(root: Node<T> | undefined,key:string,value:T): Node<T> {
   return balance(key<root.key ? node(root.key,root.value,insert(root.left,key,value),root.right) : node(root.key,root.value,root.left,insert(root.right,key,value)));
 }
 
+/** @param root - Existing subtree. @param key - Key to remove. @returns New balanced subtree. */
+function remove<T>(root:Node<T>|undefined,key:string):Node<T>|undefined {
+  if(root===undefined)return undefined;
+  if(key<root.key)return balance(node(root.key,root.value,remove(root.left,key),root.right));
+  if(key>root.key)return balance(node(root.key,root.value,root.left,remove(root.right,key)));
+  if(root.left===undefined)return root.right;
+  if(root.right===undefined)return root.left;
+  let successor=root.right;
+  while(successor.left!==undefined)successor=successor.left;
+  return balance(node(successor.key,successor.value,root.left,remove(root.right,successor.key)));
+}
+
 /** Immutable ordered index with logarithmic updates; values must already be immutable. */
 export class PersistentIndex<T> {
   /** @param root - Internal root, empty for a fresh index. */
@@ -63,6 +75,8 @@ export class PersistentIndex<T> {
   }
   /** @param key - Exact key. @param value - Immutable value. @returns New index, previous version unchanged. */
   public set(key:string,value:T): PersistentIndex<T> { return new PersistentIndex(insert(this.root,key,value)); }
+  /** @param key - Exact key. @returns New index without key; old snapshots retain it. */
+  public delete(key:string):PersistentIndex<T> { return new PersistentIndex(remove(this.root,key)); }
   /**
    * Bounded sorted prefix read with optional exclusive cursor. Skips unrelated
    * branches instead of enumerating the whole index; collects at most limit rows.

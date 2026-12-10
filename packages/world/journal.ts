@@ -20,6 +20,8 @@ export interface MutationGrant {
   /** Named genesis is explicitly granted; an unknown binding is not permission. */
   readonly subjectGenesis:readonly string[];
   readonly destroyIds:readonly DurableId[];
+  /** Explicit relation edge write permissions, independent of type genesis. */
+  readonly relationWrites?:readonly {readonly from:DurableId;readonly relation:string;readonly to:DurableId}[];
   readonly roles:readonly string[];
 }
 
@@ -189,7 +191,11 @@ export class WorldJournal {
           if(!grant.subjectGenesis.includes(e.subject.subject))throw new WorldFault("Unauthorized","Named genesis outside grant");
           if(e.subject.continuity!==grant.continuity)throw new WorldFault("Unauthorized","Subject continuity outside grant");
         }
-      } else if(!grant.destroyIds.includes(event.entity))throw new WorldFault("Unauthorized","Destruction outside grant");
+      } else if(event.kind==="Entity.Destroy") {
+        if(!grant.destroyIds.includes(event.entity))throw new WorldFault("Unauthorized","Destruction outside grant");
+      } else {
+        if(grant.relationWrites?.some(edge=>edge.from===event.edge.from&&edge.to===event.edge.to&&edge.relation===event.edge.relation)!==true)throw new WorldFault("Unauthorized","Relation write outside grant");
+      }
     }
     const keys=Object.keys(proposal.bindings);
     if(keys.length!==grant.roles.length||new Set(grant.roles).size!==grant.roles.length)throw new WorldFault("InvalidProposal","Missing or additional role bindings");

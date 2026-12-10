@@ -15,10 +15,16 @@ export interface EntityRecord {
   readonly subject?: SubjectKey; readonly status: "live" | "destroyed";
 }
 
+/** A typed logical edge between stable identities; neither endpoint needs a resident mesh. */
+export interface RelationRecord {
+  readonly from:DurableId; readonly relation:string; readonly to:DurableId;
+}
+
 /** Versioned logical events. No Babylon objects or runtime effects enter the journal. */
 export type WorldEvent =
   | { readonly kind: "Entity.Genesis"; readonly entity: Omit<EntityRecord,"status"> }
-  | { readonly kind: "Entity.Destroy"; readonly entity: DurableId };
+  | { readonly kind: "Entity.Destroy"; readonly entity: DurableId }
+  | { readonly kind: "Relation.Add" | "Relation.Remove"; readonly edge:RelationRecord };
 
 /** Bound command result. Roles are local to this command and refer to stable IDs. */
 export interface CommandOutcome {

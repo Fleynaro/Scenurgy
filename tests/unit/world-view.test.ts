@@ -42,3 +42,17 @@ it("keeps named subject and type identity after destruction without creating fac
   expect(()=>destroyed.byType("atlas:Courier",undefined,101)).toThrow();
   expect(destroyed.byType("atlas:Courier",id("ship:1"),10)).toEqual([]);
 });
+
+
+it("deletes persistent index entries without damaging earlier trees or sorted queries",()=>{
+  let tree=PersistentIndex.empty<number>();
+  const keys=Array.from({length:150},(_,i)=>"n"+String(i).padStart(3,"0"));
+  for(const [i,key] of keys.entries())tree=tree.set(key,i);
+  const old=tree;
+  for(const key of keys.filter((_,i)=>i%2===0))tree=tree.delete(key);
+  expect(tree.page("n",undefined,200).map(([key])=>key)).toEqual(keys.filter((_,i)=>i%2===1));
+  expect(old.page("n",undefined,200).map(([key])=>key)).toEqual(keys);
+  for(const key of keys)tree=tree.delete(key);
+  expect(tree.page("",undefined,200)).toEqual([]);
+  expect(old.get("n010")).toBe(10);
+});
