@@ -467,9 +467,9 @@ Semantic graph and ECS views may use different physical indexes but must not be 
 
 Example: one authoritative seat-occupancy record drives actor and seat queries. Runtime physics pose samples may be transient, but meaningful movement outcomes and safe-point checkpoint state must be captured under explicit effect contracts. Do not log every animation bone sample; do not discard required causal state.
 
-All durable changes (including add/remove component, type transition, relation, part binding and actual effects) use versioned events and deterministic reducers. Generic schema-aware structural events may be useful; domain events preserve meaning and provenance. Preserve exact-revision F11, writer/job fencing and durable command deduplication.
+All durable domain changes (including add/remove component, type transition, relation, part binding and actual effects) use versioned events and deterministic reducers. Generic schema-aware structural events may be useful; domain events preserve meaning and provenance. Preserve exact-revision F11, writer/job fencing and durable command deduplication. [Receipt-only writes](STAGE_1_WORLD_GENERATOR_PLAN.md#7-authoritative-commitment-save-and-recovery) advance the command cursor without touching entity state, World revision or ECS projections.
 
-At safe-point save, reconcile relevant runtime state, persist matching director checkpoint/cursor, pinned pack/schema versions, committed recipes and necessary evidence. Restore reducers reconstruct facts without replaying physics, network calls, actions or historical presentation effects. Rebuild runtime resources from restored state. Missing historical versions require explicit recoverable error or validated migration. Evicting runtime rows or meshes is not entity deletion.
+At safe-point save, reconcile relevant runtime state, persist paired event and command cursors, matching director checkpoint when applicable, pinned pack/schema versions, committed recipes and necessary evidence. Restore reducers reconstruct facts without replaying physics, network calls, actions or historical presentation effects. Rebuild runtime resources from restored state. Missing historical versions require explicit recoverable error or validated migration. Evicting runtime rows or meshes is not entity deletion.
 
 ## 14. Streaming and activity
 
