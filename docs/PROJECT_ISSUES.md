@@ -953,6 +953,8 @@ Verified the omitted-revision F11 regression through public admission and the in
 
 Added F06 commitment-group admission. The shared JSON and TS path rejects bad root membership and only considers partial delivery with an exact optional group grant. Required-route closure and durable reservations retain their existing status.
 
+Added the F11 in-memory command claim barrier. Matching active redelivery now reports progress without receiving another dispatch handle. The suspended-verifier test checks active and completed conflicts and reopened terminal deduplication. Attempt retirement retains the hash for retry. Command-wide terminal cancellation and the independent command cursor remain pending.
+
 ## Related documents
 
 - [Physics foundation](PHYSICS_PLAN.md) — collider/body contracts, Physics V2/Havok adapter and PHY01–PHY05.

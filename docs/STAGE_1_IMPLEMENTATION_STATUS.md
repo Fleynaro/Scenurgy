@@ -263,3 +263,9 @@ The Windows foundation command passed with 125 Vitest cases, eight Playwright ca
 [Shared admission](../packages/contracts/commitment.ts) now normalizes group IDs, policies and root sets. The [Vitest cases](../tests/unit/normalize.test.ts) check canonical parity, semantic hash changes, original pointers for bad assignments, and explicit host approval of an optional group's exact roots. Empty declarations preserve the all-required request form. The structural schema includes the new fields. These are G12/G14 admission prerequisites. Required-route dependency promotion, feasible reservation construction and actual partial publication remain open.
 
 The Windows foundation command passed with 127 Vitest cases, eight Playwright cases and both oracle controls.
+
+## Pre-T05 active command claims
+
+The [in-memory writer](../packages/world/README.md) grants one dispatch handle for each command identity and canonical hash. Redelivery during a suspended verifier returns active progress. Active, completed and reopened conflicting hashes fail. Attempt retirement keeps the command identity and supports a revalidated retry. A configurable cap bounds unresolved claims, and the OTLP receiver verifies structural claim outcomes and counters. These are F11 admission results. Command-wide cancellation, separate receipt cursors and interrupted-claim recovery remain open.
+
+The Windows foundation command passed with 130 Vitest cases, eight Playwright cases and both oracle controls.

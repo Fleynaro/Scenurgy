@@ -214,3 +214,57 @@ it("invalidates a suspended verifier when current observations change",async()=>
   await expect(pending).rejects.toMatchObject({code:"StaleObservation"});
   expect(journal.head().revision).toBe(0);
 });
+
+it("joins matching active delivery without returning a second dispatch handle", async () => {
+  const journal = new WorldJournal(head);
+  const command = await intent("cmd:single-owner");
+  const owner = begin(journal, command);
+  let entered: () => void = () => { throw new Error("Missing verifier entry"); };
+  let release: () => void = () => { throw new Error("Missing verifier release"); };
+  const checking = new Promise<void>(resolve => { entered = resolve; });
+  const barrier = new Promise<void>(resolve => { release = resolve; });
+  const pending = journal.prepare(owner, proposal("ship:a"), async () => {
+    entered();
+    await barrier;
+    return true;
+  });
+  await checking;
+  try {
+    // Suspend before publication so success deduplication cannot mask a
+    // second active admission. The redelivery may observe progress only.
+    expect(journal.begin(command, grant)).toEqual({ kind: "Active", revision: 0, writerEpoch: 1 });
+    expect(() => journal.begin({ ...command, hash: "b".repeat(64) }, grant))
+      .toThrow("Command ID reused with different hash");
+    expect(journal.batches(undefined, 10)).toEqual([]);
+  } finally {
+    release();
+  }
+  const accepted = journal.commit(await pending);
+  expect(journal.begin(command, grant)).toEqual({ kind: "Duplicate", outcome: accepted });
+  expect(journal.batches(undefined, 10)).toHaveLength(1);
+  const reopened = WorldJournal.replay(head, journal.batches(undefined, 10), 1);
+  expect(reopened.begin(command, grant)).toEqual({ kind: "Duplicate", outcome: accepted });
+  expect(() => reopened.begin({ ...command, hash: "b".repeat(64) }, grant)).toThrow("Command ID reused");
+});
+
+it("bounds active command claims and reissues a retired attempt without releasing its identity", async () => {
+  const journal = new WorldJournal(head, { maxActiveCommands: 1 });
+  const identity = await intent("cmd:one");
+  const other = await intent("cmd:other");
+  const first = begin(journal, identity);
+  const old = await journal.prepare(first, proposal("ship:a"), () => true);
+  expect(() => journal.begin(other, grant)).toThrow("Active command claim limit exceeded");
+  expect(journal.cancel(first)).toBe(true);
+  expect(journal.cancel(first)).toBe(false);
+  // Retirement frees an attempt but does not let another payload or a new
+  // command take its unresolved slot. The owner may retry the original hash.
+  expect(() => journal.begin({ ...identity, hash: "b".repeat(64) }, grant)).toThrow("Command ID reused");
+  const retry = begin(journal, identity);
+  expect(retry).not.toBe(first);
+  expect(() => journal.commit(old)).toThrow("Attempt cancelled");
+  expect(journal.begin(identity, grant)).toEqual({ kind: "Active", revision: 0, writerEpoch: 1 });
+  journal.commit(await journal.prepare(retry, proposal("ship:b"), () => true));
+  const next = await intent("cmd:next", 1);
+  expect(journal.begin(next, grant)).toMatchObject({ kind: "Attempt" });
+  expect(journal.read().entity(id("ship:a"))).toBeUndefined();
+});

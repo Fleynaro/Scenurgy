@@ -11,3 +11,5 @@ The official Node OTLP HTTP traces/logs/metrics tests and injected receiver fail
 `Telemetry.observe` adapts dependency-free domain instrumentation ports to explicitly parented SDK spans. The [gateway integration test](../../tests/integration/otlp.test.ts) checks real HTTP trace/log export and absence of private request fields. Stable operation names and failure classifications only; no request payloads or high-cardinality metric labels.
 
 The [logical solver](../solver/README.md) supplies bounded role, candidate and work counters when finishing preparation, slice and cancellation observations. These counters are span attributes. Operation counts and durations retain the facade's stable operation and outcome dimensions. A failed diagnostic call still reaches span closure. The loopback OTLP fixture checks explicit dispatch parentage, normal, cancelled and failed outcomes, and the absence of private request IDs.
+
+[World command claim spans](../world/command-observation.ts) record the number of outstanding keys and outcomes for new work, active redelivery and conflicts under the explicit delivery trace. The loopback test covers actual export.

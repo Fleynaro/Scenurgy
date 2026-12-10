@@ -5,6 +5,8 @@ import { WorldFault } from "./model";
 import type { CommandOutcome, EventBatch, WorldEvent, WorldHead, RelationScope } from "./model";
 import { WorldView } from "./reducer";
 import { decodeProposal, freezeWorldData } from "./proposal";
+import { observeClaim } from "./command-observation";
+import type { CommandInstrumentation } from "./command-observation";
 
 /** Trusted normalized command identity. Hash comes from the validated public gateway. */
 export interface CommandIntent {
@@ -36,13 +38,29 @@ export interface CheckedProposal {
 }
 export type ProposalVerifier = (candidate:CheckedProposal)=>boolean|Promise<boolean>;
 export interface Prepared { readonly fingerprint:string }
-export type BeginResult = {readonly kind:"Duplicate";readonly outcome:CommandOutcome}|{readonly kind:"Attempt";readonly attempt:Attempt};
+/** Admission distinguishes a claim owner's work from matching deliveries. */
+export type BeginResult =
+  | {readonly kind:"Duplicate";readonly outcome:CommandOutcome}
+  | {readonly kind:"Attempt";readonly attempt:Attempt}
+  | {readonly kind:"Active";readonly revision:number;readonly writerEpoch:number};
+
+/** Trusted resources and telemetry for one in-memory writer. */
+export interface WorldJournalOptions {
+  /** Maximum unresolved command identities retained at once. */
+  readonly maxActiveCommands?: number;
+  /** Optional World command observability adapter. */
+  readonly instrumentation?: CommandInstrumentation;
+}
 
 interface AttemptState { readonly grant:MutationGrant; cancelled:boolean }
 interface PreparedState { readonly attempt:Attempt;readonly candidate:CheckedProposal }
 interface State {
   readonly head:WorldHead; readonly view:WorldView; readonly outcomes:PersistentIndex<CommandOutcome>;
   readonly batches:PersistentIndex<EventBatch>;
+  /** Active canonical command identity and the only attempt that can produce evidence for it. */
+  readonly claims:PersistentIndex<Attempt>;
+  /** Number of unresolved identity claims, excluding terminal receipts. */
+  readonly claimCount:number;
 }
 
 /** @param value - Raw SHA-256 string. @returns Whether canonical digest. */
@@ -69,14 +87,27 @@ export class WorldJournal {
   private observationEpoch=0;
   private readonly attempts=new WeakMap<Attempt,AttemptState>();
   private readonly prepared=new WeakMap<Prepared,PreparedState>();
+  /** Host admission cap applied before retaining another command identity. */
+  private readonly claimLimit:number;
+  /** Bounded synchronous diagnostics under the caller's trace. */
+  private readonly instrumentation:CommandInstrumentation|undefined;
 
-  /** @param genesis - Authorized revision-zero head; seed/catalog fixed for this slice. */
-  public constructor(genesis:WorldHead) {
+  /**
+   * @param genesis - Authorized revision-zero head; seed/catalog fixed for this slice.
+   * @param options - Admission resources and telemetry selected by the World host.
+   */
+  public constructor(genesis:WorldHead,options:WorldJournalOptions={}) {
     if(genesis.revision!==0||genesis.nextSequence!==1||!Number.isSafeInteger(genesis.writerEpoch)||genesis.writerEpoch<1||!digest(genesis.catalog))throw new WorldFault("InvalidProposal","Invalid revision-zero head");
     parseDurableId(genesis.world,"/world");
     parseDurableId(genesis.timeline,"/timeline");
     if(parseWorldSeed(genesis.seed)!==genesis.seed)throw new WorldFault("InvalidProposal","Noncanonical World seed");
-    this.state={head:freezeWorldData(structuredClone(genesis)),view:WorldView.empty(),outcomes:PersistentIndex.empty(),batches:PersistentIndex.empty()};
+    this.claimLimit=options.maxActiveCommands??128;
+    if(!Number.isSafeInteger(this.claimLimit)||this.claimLimit<1)throw new RangeError("Invalid command claim budget");
+    this.instrumentation=options.instrumentation;
+    this.state={
+      head:freezeWorldData(structuredClone(genesis)),view:WorldView.empty(),outcomes:PersistentIndex.empty(),
+      batches:PersistentIndex.empty(),claims:PersistentIndex.empty(),claimCount:0,
+    };
   }
 
   /**
@@ -106,7 +137,7 @@ export class WorldJournal {
       const next=nextHead({...head,writerEpoch:batch.writerEpoch},proposal.events.length);
       const outcome=Object.freeze({...batch.outcome,bindings:proposal.bindings});
       const restored:EventBatch=Object.freeze({...batch,events:proposal.events,outcome});
-      journal.state={head:next,view,outcomes:current.outcomes.set(outcome.commandId,outcome),batches:current.batches.set(sequenceKey(restored.firstSequence),restored)};
+      journal.state={...current,head:next,view,outcomes:current.outcomes.set(outcome.commandId,outcome),batches:current.batches.set(sequenceKey(restored.firstSequence),restored)};
     }
     if(!Number.isSafeInteger(writerEpoch)||writerEpoch<journal.state.head.writerEpoch)throw new WorldFault("InvalidProposal","Invalid restored writer fence");
     journal.state={...journal.state,head:Object.freeze({...journal.state.head,writerEpoch})};
@@ -160,17 +191,40 @@ export class WorldJournal {
    * Check identity and authorization before dedup, then check dedup before stale
    * revision. This lets a retry after lost reply return its original outcome.
    * @param intent - Gateway-derived command identity. @param grant - Host-issued scope.
-   * @returns Existing outcome or newly fenced attempt.
+   * @returns Historical outcome, active progress or a new fenced owner.
    */
   public begin(intent:CommandIntent,grant:MutationGrant):BeginResult {
+    return observeClaim(this.instrumentation,()=>this.claim(intent,grant),()=>this.state.claimCount);
+  }
+
+  /**
+   * Atomically claim an unchanged command without yielding. Matching active
+   * deliveries receive progress without a second dispatch handle. When a
+   * transient, revision or writer fence retires work, one authorized retry
+   * can replace its attempt under the original identity and hash.
+   *
+   * @param intent - Canonical command identity authenticated by the host.
+   * @param grant - Revalidated authority for this delivery.
+   * @returns Historical receipt, existing progress or the new owned attempt.
+   */
+  private claim(intent:CommandIntent,grant:MutationGrant):BeginResult {
     const head=this.state.head;
     if(intent.world!==head.world||intent.timeline!==head.timeline||grant.world!==head.world||grant.timeline!==head.timeline)throw new WorldFault("Unauthorized","World or timeline mismatch");
     if(intent.catalog!==head.catalog||!digest(intent.hash))throw new WorldFault("InvalidProposal","Invalid command pin");
     const previous=this.duplicate(intent);
     if(previous!==undefined)return {kind:"Duplicate",outcome:previous};
+    const claimed=this.state.claims.get(intent.commandId);
+    if(claimed!==undefined&&claimed.intent.hash!==intent.hash)
+      throw new WorldFault("CommandConflict","Command ID reused with different hash");
     if(intent.expectedRevision!==undefined&&intent.expectedRevision!==head.revision)throw new WorldFault("StaleRevision","Explicit revision mismatch");
+    if(claimed!==undefined&&claimed.head.revision===head.revision&&claimed.head.writerEpoch===head.writerEpoch&&
+      claimed.observationEpoch===this.observationEpoch&&this.attempts.get(claimed)?.cancelled===false)
+      return {kind:"Active",revision:head.revision,writerEpoch:head.writerEpoch};
+    if(claimed===undefined&&this.state.claimCount>=this.claimLimit)
+      throw new WorldFault("BudgetExceeded","Active command claim limit exceeded");
     const attempt=Object.freeze({intent:freezeWorldData(structuredClone(intent)),head,observationEpoch:this.observationEpoch});
     this.attempts.set(attempt,{grant:freezeWorldData(structuredClone(grant)),cancelled:false});
+    this.state={...this.state,claims:this.state.claims.set(intent.commandId,attempt),claimCount:this.state.claimCount+Number(claimed===undefined)};
     return {kind:"Attempt",attempt};
   }
 
@@ -182,13 +236,19 @@ export class WorldJournal {
     if(attempt.head.writerEpoch!==this.state.head.writerEpoch)throw new WorldFault("StaleWriter","Writer fence changed");
     if(attempt.head.revision!==this.state.head.revision)throw new WorldFault("StaleRevision","Exact revision changed");
     if(attempt.observationEpoch!==this.observationEpoch)throw new WorldFault("StaleObservation","Current observation epoch changed");
+    if(this.state.claims.get(attempt.intent.commandId)!==attempt)throw new WorldFault("Unauthorized","Attempt no longer owns command claim");
     return state;
   }
 
-  /** @param attempt - Owned attempt handle. @returns Whether cancellation was recorded before publication. */
+  /**
+   * Retire one owned attempt. The immutable command identity remains claimed,
+   * so a later authorized retry can begin with the same hash.
+   * @param attempt - Owned attempt handle.
+   * @returns Whether this attempt was retired before publication.
+   */
   public cancel(attempt:Attempt):boolean {
     const state=this.attempts.get(attempt);
-    if(state===undefined||state.cancelled||this.outcome(attempt.intent.commandId)!==undefined)return false;
+    if(state===undefined||state.cancelled||this.state.claims.get(attempt.intent.commandId)!==attempt)return false;
     state.cancelled=true;
     return true;
   }
@@ -270,7 +330,8 @@ export class WorldJournal {
       priorRevision:attempt.head.revision,revision:head.revision,writerEpoch:head.writerEpoch,
       firstSequence:attempt.head.nextSequence,nextSequence:head.nextSequence,events:candidate.proposal.events,outcome});
     const next:State={head,view:candidate.after,outcomes:this.state.outcomes.set(outcome.commandId,outcome),
-      batches:this.state.batches.set(sequenceKey(batch.firstSequence),batch)};
+      batches:this.state.batches.set(sequenceKey(batch.firstSequence),batch),
+      claims:this.state.claims.delete(outcome.commandId),claimCount:this.state.claimCount-1};
     this.state=next; // Single synchronous publication point.
     return outcome;
   }

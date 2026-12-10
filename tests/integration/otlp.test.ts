@@ -184,6 +184,40 @@ it("exports bounded specialist planning summaries without job keys", async () =>
   }
 }, 15_000);
 
+it("reports World command claim and active redelivery under one trace", async () => {
+  const sink = await receiver(200);
+  const telemetry = new Telemetry("test.claims", false, { otlpBaseUrl: sink.base });
+  try {
+    const parent = telemetry.start("fixture.delivery");
+    const context = telemetry.extract(telemetry.inject(parent));
+    const id = (value: string) => parseDurableId(value, "");
+    const head = {
+      world: id("private:world"), timeline: id("private:timeline"), seed: parseWorldSeed(1),
+      catalog: "a".repeat(64), revision: 0, nextSequence: 1, writerEpoch: 1,
+    };
+    const journal = new WorldJournal(head, { instrumentation: { start: name => telemetry.observe(name, context) } });
+    const command = { ...head, commandId: id("private:command"), hash: "a".repeat(64) };
+    const grant = { world: head.world, timeline: head.timeline, continuity: id("private:story"),
+      genesisTypes: [], subjectGenesis: [], destroyIds: [], roles: [] };
+    // The SDK must export one completion for each operation, including a
+    // matching active delivery and an immediate conflicting-payload error.
+    expect(journal.begin(command, grant)).toMatchObject({ kind: "Attempt" });
+    expect(journal.begin(command, grant)).toMatchObject({ kind: "Active" });
+    expect(() => journal.begin({ ...command, hash: "b".repeat(64) }, grant)).toThrow();
+    telemetry.finish(parent, "ok");
+    expect(await telemetry.flush()).toBe(true);
+    const traces = sink.records.filter(record => record.path === "/v1/traces").map(record => record.body).join("");
+    expect(traces).toContain('"parentSpanId":"' + parent.spanContext().spanId + '"');
+    for (const value of ["world.command.claim", "Attempt", "Active", "CommandConflict", "scenurgy.world.active_claims"]) {
+      expect(traces).toContain(value);
+    }
+    expect(traces).not.toContain("private:");
+  } finally {
+    await telemetry.shutdown();
+    await close(sink.server);
+  }
+}, 15_000);
+
 it("validates trusted receiver URLs and trace sampling configuration", () => {
   expect(signalUrl("http://127.0.0.1:4318/otel/", "logs")).toBe("http://127.0.0.1:4318/otel/v1/logs");
   expect(() => signalUrl("https://user:secret@example.com", "metrics")).toThrow(TypeError);
