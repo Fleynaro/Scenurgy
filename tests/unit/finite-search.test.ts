@@ -48,3 +48,34 @@ it("does not turn an unknown check on a later refuted branch into a false unknow
   expect(()=>finiteDomain({id:"a",values:[0,-0],complete:true})).toThrow(RangeError);
   expect(()=>new FiniteSearch(domains,[{id:"bad",reads:["missing"],check:()=>yes}])).toThrow(RangeError);
 });
+
+
+it("rebuilds propagation from immutable roots on each branch and shares its cumulative budget",()=>{
+  const domains=["a","b","c"].map(id=>integerDomain(id,1,3));
+  const relations=[
+    {id:"ab",kind:"equal",left:"a",right:"b"},
+    {id:"bc",kind:"distinct",left:"b",right:"c"},
+  ] as const;
+  // Reject the first otherwise feasible branch. The sibling must not retain
+  // singleton restrictions or exclusions caused by the rejected decision.
+  const hard:FiniteConstraint={id:"later",reads:["a","c"],check:a=>a.a===2&&a.c===1?yes:no};
+  const options={relations,maxVisits:1000};
+  const result=finish(new FiniteSearch(domains,[hard],undefined,options),1);
+  expect(result).toMatchObject({kind:"Witness",assignment:{a:2,b:2,c:1}});
+  expect(result.stats.propagationVisits).toBeGreaterThan(0);
+  expect(finish(new FiniteSearch([...domains].reverse(),[hard],undefined,{...options,relations:[...relations].reverse()}),19)).toEqual(result);
+  expect(finish(new FiniteSearch(domains,[hard],undefined,{relations,maxVisits:1}))).toMatchObject({kind:"Unresolved",reasons:["PropagationBudget"]});
+  expect(domains[0]?.values).toEqual([1,2,3]);
+});
+
+it("checks every small pinned assignment against an independent binary relation oracle",()=>{
+  for(let a=0;a<3;a++)for(let b=0;b<3;b++)for(let c=0;c<3;c++){
+    const domains=[{id:"a",values:[a],complete:true},{id:"b",values:[b],complete:true},{id:"c",values:[c],complete:true}];
+    const result=finish(new FiniteSearch(domains,[],undefined,{maxVisits:100,relations:[
+      {id:"ab",kind:"equal",left:"a",right:"b"},{id:"bc",kind:"distinct",left:"b",right:"c"},
+    ]}));
+    expect(result.kind).toBe(a===b&&b!==c?"Witness":"Refuted");
+  }
+  const incomplete=[{id:"a",values:[1],complete:true},{id:"b",values:[2],complete:false}];
+  expect(finish(new FiniteSearch(incomplete,[],undefined,{maxVisits:100,relations:[{id:"ab",kind:"equal",left:"a",right:"b"}]})).kind).toBe("Unresolved");
+});

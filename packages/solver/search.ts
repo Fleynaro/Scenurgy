@@ -1,4 +1,6 @@
 import { parseLocalId } from "@scenurgy/contracts";
+import { propagateFinite } from "./propagate";
+import type { DomainRelation } from "./propagate";
 import { finiteDomain } from "./domain";
 import type { Assignment,FiniteDomain,Scalar } from "./domain";
 
@@ -19,19 +21,33 @@ export interface SearchLimits {
   readonly maxValues:number;
   readonly maxConstraints:number;
 }
-export interface SearchStats {readonly nodes:number;readonly checks:number}
+/** Optional sound binary propagation shared by every branch of one search. */
+export interface SearchPropagation {
+  readonly relations:readonly DomainRelation[];
+  readonly maxVisits:number;
+}
+
+export interface SearchStats {readonly nodes:number;readonly checks:number;readonly propagationVisits:number}
 export type SearchResult =
   | {readonly kind:"Running";readonly stats:SearchStats}
   | {readonly kind:"Witness";readonly assignment:Assignment;readonly stats:SearchStats}
   | {readonly kind:"Refuted";readonly constraints:readonly string[];readonly stats:SearchStats}
   | {readonly kind:"Unresolved";readonly reasons:readonly string[];readonly stats:SearchStats};
 
-interface Frame {readonly assignment:Assignment;readonly depth:number;next:number;checked:boolean;unknown:readonly string[]}
+interface Frame {
+  readonly assignment:Assignment;
+  readonly depth:number;
+  readonly newest?:string;
+  next:number;
+  checked:boolean;
+  unknown:readonly string[];
+  choice?:FiniteDomain;
+}
 
 /**
  * Resumable deterministic finite feasibility search. Uses a bounded explicit
- * DFS stack (no recursion and no Cartesian-product allocation), static
- * smallest-domain-first ordering, and checks only predicates whose complete
+ * DFS stack (no recursion and no Cartesian-product allocation), dynamic
+ * smallest-remaining-domain ordering, and checks only predicates whose complete
  * declared dependencies are bound. No asynchronous evaluator runs inside
  * a slice: future specialist scheduling must suspend/resume outside it.
  *
@@ -45,6 +61,8 @@ export class FiniteSearch {
   private readonly stack:Frame[]=[];
   private readonly reasons=new Set<string>();
   private readonly proofs=new Set<string>();
+  private readonly propagation:SearchPropagation|undefined;
+  private propagationVisits=0;
   private nodes=0;
   private checks=0;
   private terminal:Exclude<SearchResult,{kind:"Running"}>|undefined;
@@ -53,15 +71,27 @@ export class FiniteSearch {
    * @param domains - Immutable finite candidate domains from trusted solver adapters.
    * @param constraints - Trusted evaluators, never arbitrary director code.
    * @param limits - Shared cumulative work and input size budget.
+   * @param propagation - Optional binary constraints and cumulative visit budget.
    */
   public constructor(domains:readonly FiniteDomain[],constraints:readonly FiniteConstraint[],
-    limits:SearchLimits={maxNodes:100000,maxChecks:500000,maxVariables:128,maxValues:100000,maxConstraints:1000}) {
+    limits:SearchLimits={maxNodes:100000,maxChecks:500000,maxVariables:128,maxValues:100000,maxConstraints:1000},propagation?:SearchPropagation) {
     for(const value of Object.values(limits))if(!Number.isSafeInteger(value)||value<1)throw new RangeError("Invalid finite search budget");
     if(domains.length>limits.maxVariables||constraints.length>limits.maxConstraints||domains.reduce((n,d)=>n+d.values.length,0)>limits.maxValues)throw new RangeError("Finite search input budget exceeded");
     this.limits=Object.freeze({...limits});
     this.domains=domains.map(finiteDomain).sort((a,b)=>a.values.length-b.values.length||(a.id<b.id?-1:a.id>b.id?1:0));
     const ids=new Set(this.domains.map(d=>d.id));
     if(ids.size!==domains.length)throw new RangeError("Duplicate variable");
+    if(propagation!==undefined){
+      if(!Number.isSafeInteger(propagation.maxVisits)||propagation.maxVisits<1||propagation.relations.length>limits.maxConstraints)throw new RangeError("Invalid search propagation budget");
+      const relations=propagation.relations.map(relation=>Object.freeze({...relation}));
+      const relationIds=new Set<string>();
+      for(const relation of relations){
+        parseLocalId(relation.id,"/propagator/id");
+        if(relationIds.has(relation.id)||!ids.has(relation.left)||!ids.has(relation.right))throw new RangeError("Invalid search propagation dependency");
+        relationIds.add(relation.id);
+      }
+      this.propagation=Object.freeze({relations:Object.freeze(relations),maxVisits:propagation.maxVisits});
+    }
     const constraintIds=new Set<string>();
     this.constraints=constraints.map(c=>{
       parseLocalId(c.id,"/constraint/id");
@@ -78,7 +108,7 @@ export class FiniteSearch {
   }
 
   /** @returns Snapshot of cumulative work counters. */
-  private stats():SearchStats {return Object.freeze({nodes:this.nodes,checks:this.checks});}
+  private stats():SearchStats {return Object.freeze({nodes:this.nodes,checks:this.checks,propagationVisits:this.propagationVisits});}
 
   /** @param reason - Stable classification. @returns Terminal unresolved result. */
   private unresolved(reason:string):SearchResult {
@@ -94,7 +124,7 @@ export class FiniteSearch {
    * @param frame - Current DFS frame. @returns Explicit node inspection result.
    */
   private inspect(frame:Frame):"refuted"|"checked"|"budget" {
-    const newest=frame.depth===0?undefined:this.domains[frame.depth-1]?.id;
+    const newest=frame.newest;
     for(const c of this.constraints) {
       if(!c.reads.every(id=>Object.hasOwn(frame.assignment,id)))continue;
       if(newest===undefined?c.reads.length!==0:!c.reads.includes(newest))continue;
@@ -105,6 +135,31 @@ export class FiniteSearch {
       if(verdict.kind==="unknown"){frame.unknown=[...frame.unknown,c.id];}
     }
     return "checked";
+  }
+
+  /**
+   * Rebuild from the immutable roots and this branch's decisions. Restrict
+   * chosen values to complete singletons; do not make unchosen sampled
+   * domains complete. All siblings therefore start without abandoned cuts.
+   * @param frame - Current branch. @returns Narrowed domains or classified stop.
+   */
+  private narrow(frame:Frame):readonly FiniteDomain[]|"refuted"|"budget" {
+    const propagation=this.propagation;
+    if(propagation===undefined||propagation.relations.length===0)return this.domains;
+    const remaining=propagation.maxVisits-this.propagationVisits;
+    if(remaining<=0)return "budget";
+    const roots=this.domains.map(d=>{
+      const value=Object.hasOwn(frame.assignment,d.id)?frame.assignment[d.id]:undefined;
+      return value===undefined?d:{id:d.id,values:[value],complete:true};
+    });
+    const result=propagateFinite(roots,propagation.relations,remaining);
+    this.propagationVisits+=result.visits;
+    if(result.kind==="Unresolved")return "budget";
+    if(result.kind==="Refuted"){
+      for(const id of result.constraints)this.proofs.add(id);
+      return "refuted";
+    }
+    return result.domains;
   }
 
   /**
@@ -127,6 +182,9 @@ export class FiniteSearch {
         if(this.nodes>=this.limits.maxNodes)return this.unresolved("NodeBudget");
         this.nodes++;
         frame.checked=true;
+        const narrowed=this.narrow(frame);
+        if(narrowed==="budget")return this.unresolved("PropagationBudget");
+        if(narrowed==="refuted"){this.stack.pop();continue;}
         const inspected=this.inspect(frame);
         if(inspected==="refuted"){this.stack.pop();continue;}
         if(inspected==="budget")return this.unresolved("CheckBudget");
@@ -138,13 +196,20 @@ export class FiniteSearch {
           for(const id of frame.unknown)this.reasons.add("UnknownCheck:"+id);
           this.stack.pop();continue;
         }
+        // Choose the smallest current domain, not its original cardinality.
+        // Canonical ID breaks ties independently of registration order.
+        const candidates=narrowed.filter(d=>!Object.hasOwn(frame.assignment,d.id));
+        candidates.sort((a,b)=>a.values.length-b.values.length||(a.id<b.id?-1:a.id>b.id?1:0));
+        const choice=candidates[0];
+        if(choice===undefined)throw new Error("Missing unbound variable");
+        frame.choice=choice;
       }
-      const domain=this.domains[frame.depth];
+      const domain=frame.choice;
       if(domain===undefined)throw new Error("Invalid search frame");
       const value:Scalar|undefined=domain.values[frame.next++];
       if(value===undefined){this.stack.pop();continue;}
       const assignment=Object.freeze({...frame.assignment,[domain.id]:value});
-      this.stack.push({assignment,depth:frame.depth+1,next:0,checked:false,unknown:frame.unknown});
+      this.stack.push({assignment,depth:frame.depth+1,newest:domain.id,next:0,checked:false,unknown:frame.unknown});
     }
     return {kind:"Running",stats:this.stats()};
   }
