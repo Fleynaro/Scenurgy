@@ -116,3 +116,49 @@ it("uses the optional tie key only among equal comparable scores",()=>{
   expect(finish(new FiniteSearch([candidates],[],undefined,undefined,ranked,key),1))
     .toMatchObject({kind:"Witness",assignment:{choice:3},ranking:{kind:"Exhaustive"}});
 });
+
+it("retires a yielded search and discards a provisionally scored witness on cancellation",()=>{
+  const abort=new AbortController();
+  const measured:string[]=[];
+  const search=new FiniteSearch([booleanDomain("choice")],[],undefined,undefined,assignment=>{
+    measured.push(String(assignment.choice));
+    return [{id:"same",tier:0,weight:1,satisfaction:1}];
+  });
+  // Two transitions reach the first feasible leaf. The objective has seen
+  // one witness, but the scheduler has received only a live continuation.
+  const yielded=search.step(2,abort.signal);
+  expect(yielded.kind).toBe("Running");
+  expect(measured).toEqual(["false"]);
+  abort.abort("retired generation attempt");
+  const cancelled=search.step(1,abort.signal);
+  expect(cancelled).toEqual({kind:"Cancelled",stats:yielded.stats});
+  expect(search.step(128)).toBe(cancelled);
+  expect(search.cancel()).toBe(cancelled);
+  expect(measured).toEqual(["false"]);
+});
+
+it("observes cancellation inside trusted callbacks before accepting or scoring their evidence",()=>{
+  const controller=new AbortController();
+  const constraint:FiniteConstraint={id:"cancel",reads:[],check:()=>{
+    controller.abort();
+    return yes;
+  }};
+  // A root check can otherwise return a zero-variable witness in this exact
+  // transition. The callback's abort must take precedence over that witness.
+  expect(new FiniteSearch([], [constraint]).step(1,controller.signal))
+    .toMatchObject({kind:"Cancelled",stats:{nodes:1,checks:1}});
+
+  const search:FiniteSearch=new FiniteSearch([],[],undefined,undefined,()=>{
+    search.cancel();
+    return [{id:"same",tier:0,weight:1,satisfaction:1}];
+  });
+  expect(search.step(1)).toMatchObject({kind:"Cancelled"});
+  expect(search.step(1)).toMatchObject({kind:"Cancelled"});
+
+  // Once a result was emitted, cancellation of the scheduler handle is separate
+  // from the checks that govern its later use at the World boundary.
+  const complete=new FiniteSearch([],[]);
+  const witness=complete.step(1);
+  expect(witness.kind).toBe("Witness");
+  expect(complete.cancel()).toBe(witness);
+});

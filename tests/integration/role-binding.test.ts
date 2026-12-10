@@ -116,6 +116,13 @@ it("solves actual admitted hard expressions across non-greedy World role binding
   const defaulted=await admit([{id:"house",type:"base:House",reuse:"existing-only"},{id:"target",type:"base:House",reuse:"existing-only",worldRef:b}],
     [{id:"same",op:"base:eq",args:[{ref:"house"},{ref:"target"}],strength:"default"}]);
   expect(new LogicalSession(defaulted,head,view,catalog,scopes,port).step(100)).toMatchObject({kind:"Unresolved",reasons:["PolicyIntegrationPending"]});
+  // Cancellation is a scheduling result and must survive the logical policy
+  // fence even for a request whose defaults cannot yet be executed.
+  const retiring=new LogicalSession(defaulted,head,view,catalog,scopes,port);
+  const abort=new AbortController();
+  abort.abort();
+  expect(retiring.step(100,abort.signal)).toEqual({kind:"Cancelled",stats:{nodes:0,checks:0,propagationVisits:0}});
+  expect(retiring.step(100)).toMatchObject({kind:"Cancelled"});
   expect(view.entity(a)?.status).toBe("live");
 });
 

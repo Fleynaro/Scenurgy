@@ -225,3 +225,7 @@ The committed World fixture compares all eight pinned two-house assignments for 
 Opened the production captures of the desktop and mobile-emulated menus, Studio and the Babylon/Havok contact fixture. The primary preview action is visible in both viewports and the rendered sphere has a visible contact shadow. These are foundation captures from a local working tree, with no change to visual providers or acceptance baselines. Physical-device G24 and the deployed collector remain pending.
 
 Remaining T04 work includes positive recursive rule closure, actual catalog override execution, integrated default defeat and local soft rules, mixed numeric and finite solving, automatic provider discovery, worker sessions and joint specialist evidence. The logical solver results cover the declared finite model. They carry no World publication authority.
+
+## Local T04 cooperative cancellation
+
+The logical solver can retire a yielded attempt or observe a supplied abort signal. Tests cover cancellation before evaluation, after scoring a provisional witness, and during trusted checks and measurement callbacks. Cancellation discards the continuation and reports `Cancelled` with its cumulative counters. The OTLP receiver verifies the distinct cancellation outcome. The Windows foundation command passed again with 108 Vitest cases, eight Playwright cases and both oracle controls. Cancellation is currently local to the solver. Worker message cancellation and stale-response rejection at the coordinator remain open.

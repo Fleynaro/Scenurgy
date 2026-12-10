@@ -105,18 +105,23 @@ it("exports solver preparation and slice outcomes under the dispatch trace", asy
     const parent = telemetry.start("fixture.dispatch");
     const carrier = telemetry.inject(parent);
     const options = { instrumentation: { start: (name: string) => telemetry.observe(name, telemetry.extract(carrier)) } };
-    const session = new LogicalSession(admission.ir, head, view, catalog, [], {
+    const makeSession = () => new LogicalSession(admission.ir, head, view, catalog, [], {
       operations: new Map(),
       environment: () => { throw new Error("Empty request has no adapter reads"); },
     }, undefined, undefined, options);
+    const session = makeSession();
     expect(session.step(1)).toMatchObject({ kind: "Witness", stats: { nodes: 1 } });
     // A malformed host slice request closes its span and retains the original error.
     expect(() => session.step(0)).toThrow("Invalid slice size");
+    const retired = makeSession();
+    expect(retired.cancel()).toMatchObject({ kind: "Cancelled", stats: { nodes: 0 } });
+    expect(retired.step(1)).toMatchObject({ kind: "Cancelled", stats: { nodes: 0 } });
     telemetry.finish(parent, "ok");
     expect(await telemetry.flush()).toBe(true);
     const traces = sink.records.filter(record => record.path === "/v1/traces").map(record => record.body).join("");
     const logs = sink.records.filter(record => record.path === "/v1/logs").map(record => record.body).join("");
-    for (const value of ["solver.logical.prepare", "solver.logical.slice", "Prepared", "Witness", "InternalError",
+    for (const value of ["solver.logical.prepare", "solver.logical.slice", "solver.logical.cancel",
+      "Prepared", "Witness", "InternalError", '"stringValue":"cancelled"',
       "scenurgy.solver.nodes", "scenurgy.solver.propagation_visits", parent.spanContext().spanId]) {
       expect(traces).toContain(value);
     }

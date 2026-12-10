@@ -53,7 +53,8 @@ export type SearchResult =
   | {readonly kind:"Running";readonly stats:SearchStats}
   | {readonly kind:"Witness";readonly assignment:Assignment;readonly stats:SearchStats;readonly ranking?:SearchRanking}
   | {readonly kind:"Refuted";readonly constraints:readonly string[];readonly stats:SearchStats}
-  | {readonly kind:"Unresolved";readonly reasons:readonly string[];readonly stats:SearchStats};
+  | {readonly kind:"Unresolved";readonly reasons:readonly string[];readonly stats:SearchStats}
+  | {readonly kind:"Cancelled";readonly stats:SearchStats};
 
 interface Frame {
   readonly assignment:Assignment;
@@ -195,9 +196,11 @@ export class FiniteSearch {
    * Evaluate a newly reached node. Each predicate runs when its last dependency
    * becomes bound; ancestors' satisfied checks need not be repeated. Unknown
    * checks carry forward but never prune an otherwise feasible branch.
-   * @param frame - Current DFS frame. @returns Explicit node inspection result.
+   * @param frame - Current DFS frame.
+   * @param signal - Live attempt signal, if enabled.
+   * @returns Explicit node inspection result.
    */
-  private inspect(frame:Frame):"refuted"|"checked"|"budget" {
+  private inspect(frame:Frame,signal:AbortSignal|undefined):"refuted"|"checked"|"budget"|"cancelled" {
     const newest=frame.newest;
     for(const c of this.constraints) {
       if(!c.reads.every(id=>Object.hasOwn(frame.assignment,id)))continue;
@@ -205,10 +208,39 @@ export class FiniteSearch {
       if(this.checks>=this.limits.maxChecks)return "budget";
       this.checks++;
       const verdict=c.check(frame.assignment);
+      // A trusted check can cancel synchronously. Do not consume more checks
+      // or turn the returned evidence into a terminal result after that point.
+      if(this.isCancelled(signal))return "cancelled";
       if(verdict.kind==="refuted"){this.proofs.add(verdict.source??c.id);return "refuted";}
       if(verdict.kind==="unknown"){frame.unknown=[...frame.unknown,{id:c.id,reason:verdict.reason}];}
     }
     return "checked";
+  }
+
+  /**
+   * Discard an active continuation and its provisional candidates. Previously
+   * completed results stay stable for callers that have already read them.
+   * @returns Cancelled, or the terminal result if the attempt already ended.
+   */
+  public cancel():Exclude<SearchResult,{kind:"Running"}> {
+    if(this.terminal!==undefined&&this.terminal.kind!=="Cancelled")return this.terminal;
+    this.stack.length=0;
+    this.best=undefined;
+    this.reasons.clear();
+    this.unknownCauses.clear();
+    this.proofs.clear();
+    this.terminal??=Object.freeze({kind:"Cancelled",stats:this.stats()});
+    return this.terminal;
+  }
+
+  /**
+   * A trusted callback can abort the signal or directly cancel this search.
+   * Read both after returning from the callback before publishing its result.
+   * @param signal - Attempt signal shared with trusted callbacks, if enabled.
+   * @returns Whether cancellation was requested.
+   */
+  private isCancelled(signal:AbortSignal|undefined):boolean {
+    return this.terminal?.kind==="Cancelled"||signal?.aborted===true;
   }
 
   /**
@@ -240,12 +272,14 @@ export class FiniteSearch {
    * Run at most the specified stack transitions, retaining continuation.
    * Total node/check budgets are shared across every branch and every slice.
    * @param transitions - Trusted positive per-slice transition budget.
-   * @returns Running, verified finite witness, complete refutation or unresolved.
+   * @param signal - Optional attempt signal observed at transition and trusted callback boundaries.
+   * @returns Running, verified finite witness, complete refutation, unresolved or cancelled.
    */
-  public step(transitions=128):SearchResult {
+  public step(transitions=128,signal?:AbortSignal):SearchResult {
     if(!Number.isSafeInteger(transitions)||transitions<1)throw new RangeError("Invalid slice size");
     if(this.terminal!==undefined)return this.terminal;
     for(let work=0;work<transitions;work++) {
+      if(this.isCancelled(signal))return this.cancel();
       const frame=this.stack.at(-1);
       if(frame===undefined){
         if(this.best!==undefined)return this.rankedWitness();
@@ -264,7 +298,8 @@ export class FiniteSearch {
           if(frame.depth===0)return this.refuted();
           this.stack.pop();continue;
         }
-        const inspected=this.inspect(frame);
+        const inspected=this.inspect(frame,signal);
+        if(inspected==="cancelled")return this.cancel();
         if(inspected==="refuted"){
           // At the root only predicates with no variable dependencies run.
           if(frame.depth===0)return this.refuted();
@@ -273,7 +308,13 @@ export class FiniteSearch {
         if(inspected==="budget")return this.unresolved("CheckBudget");
         if(frame.depth===this.domains.length){
           if(frame.unknown.length===0){
-            if(this.objective!==undefined){this.measure(frame.assignment);this.stack.pop();continue;}
+            if(this.objective!==undefined){
+              this.measure(frame.assignment);
+              // A callback may have cancelled during scoring. Terminate even
+              // if this measurement used the final transition of the slice.
+              if(this.isCancelled(signal))return this.cancel();
+              this.stack.pop();continue;
+            }
             this.terminal=Object.freeze({kind:"Witness",assignment:frame.assignment,stats:this.stats()});
             return this.terminal;
           }

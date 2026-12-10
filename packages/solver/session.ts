@@ -11,7 +11,7 @@ import type { Check, FiniteConstraint, SearchLimits, SearchResult } from "./sear
 import type { Assignment } from "./domain";
 import { lowerRoleRelation } from "./role-relations";
 import { observeLogical } from "./instrumentation";
-import type { LogicalInstrumentation } from "./instrumentation";
+import type { LogicalInstrumentation, LogicalPhase } from "./instrumentation";
 import { makeRoleTieKey } from "./ties";
 
 /** Host-owned logical read adapter. It must honor the captured view and grant. */
@@ -237,18 +237,39 @@ export class LogicalSession {
   }
 
   /**
-   * Advance logical search. A hard refutation is still sound if a soft/default
-   * policy is unsupported, except catalog overrides can change mandatory
-   * effects; therefore never claim a complete result when policy is pending.
-   * @param transitions - Bounded DFS transitions. @returns Logical result only.
+   * Advance logical search without releasing an unmeasured or provisional witness.
+   * @param transitions - Bounded DFS transitions for this invocation.
+   * @param signal - Optional live attempt signal supplied by the scheduler.
+   * @returns Logical outcome or a continuation status.
    */
-  public step(transitions = 128): SearchResult {
+  public step(transitions = 128, signal?: AbortSignal): SearchResult {
+    return this.observeSearch("solver.logical.slice", () => this.search.step(transitions, signal));
+  }
+
+  /**
+   * Drop an active attempt when the scheduler retires it between slices.
+   * @returns Cancellation or the already completed logical outcome.
+   */
+  public cancel(): SearchResult {
+    return this.observeSearch("solver.logical.cancel", () => this.search.cancel());
+  }
+
+  /**
+   * Apply the same evidence and provenance policy to every search exit.
+   * A catalog override may change mandatory effects, so a candidate or proof
+   * from an attempt with unresolved policy must remain unresolved.
+   *
+   * @param phase - Stable telemetry operation for the scheduler action.
+   * @param action - Search action, invoked once with the retained continuation.
+   * @returns Classified logical outcome with source IDs restored.
+   */
+  private observeSearch(phase: LogicalPhase, action: () => SearchResult): SearchResult {
     return observeLogical(
       this.instrumentation,
-      "solver.logical.slice",
+      phase,
       (): SearchResult => {
-        const result = this.search.step(transitions);
-        if (this.policyPending && result.kind !== "Running")
+        const result = action();
+        if (this.policyPending && result.kind !== "Running" && result.kind !== "Cancelled")
           return { kind: "Unresolved", reasons: ["PolicyIntegrationPending"], stats: result.stats };
         if (result.kind === "Refuted")
           return {

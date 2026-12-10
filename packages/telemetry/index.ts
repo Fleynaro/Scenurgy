@@ -28,7 +28,7 @@ export interface OperationObservation {
    * @param reason - Bounded host-owned classification.
    * @param attributes - Bounded summary data for the span; never metric dimensions.
    */
-  finish(outcome: "ok" | "error", reason?: string, attributes?: Attributes): void;
+  finish(outcome: "ok" | "error" | "cancelled", reason?: string, attributes?: Attributes): void;
 }
 
 /** Correlates bounded operation logs with explicitly passed span contexts. */
@@ -153,12 +153,16 @@ export class Telemetry {
     if (operation === undefined) return; // Finish is idempotent and realm-owned.
     this.active.delete(span);
     const labels = { operation: operation.name, outcome };
-    // Never use trace IDs, world IDs, seeds or user input as metric labels.
-    this.signals?.completed.add(1, labels);
-    this.signals?.duration.record(performance.now() - operation.started, labels);
-    span.setAttribute("scenurgy.outcome", outcome);
-    span.setStatus({ code: outcome === "error" ? SpanStatusCode.ERROR : SpanStatusCode.OK });
-    span.end();
+    try {
+      span.setAttribute("scenurgy.outcome", outcome);
+      span.setStatus({ code: outcome === "error" ? SpanStatusCode.ERROR : SpanStatusCode.OK });
+      // Never use trace IDs, world IDs, seeds or user input as metric labels.
+      this.signals?.completed.add(1, labels);
+      this.signals?.duration.record(performance.now() - operation.started, labels);
+    } finally {
+      // Optional metric recorders do not own the lifetime of a trace span.
+      span.end();
+    }
   }
 
   /**

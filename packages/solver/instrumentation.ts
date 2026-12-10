@@ -1,5 +1,5 @@
 /** Stable span names shared with the host telemetry facade. */
-export type LogicalPhase = "solver.logical.prepare" | "solver.logical.slice";
+export type LogicalPhase = "solver.logical.prepare" | "solver.logical.slice" | "solver.logical.cancel";
 
 /** Classifies completion of a bounded solver operation without exporting its inputs. */
 export type LogicalOutcome =
@@ -8,6 +8,7 @@ export type LogicalOutcome =
   | "Witness"
   | "Refuted"
   | "Unresolved"
+  | "Cancelled"
   | "InternalError";
 
 /** A host-owned observation uses explicit trace context supplied when the host opens it. */
@@ -18,7 +19,7 @@ export interface LogicalObservation {
    * @param attributes - Bounded numeric counters for the span.
    */
   finish(
-    outcome: "ok" | "error",
+    outcome: "ok" | "error" | "cancelled",
     reason: LogicalOutcome,
     attributes?: Readonly<Record<string, number>>,
   ): void;
@@ -70,7 +71,11 @@ export function observeLogical<T>(
     return result;
   } finally {
     try {
-      observation?.finish(status, description?.reason ?? "InternalError", description?.attributes);
+      observation?.finish(
+        description?.reason === "Cancelled" ? "cancelled" : status,
+        description?.reason ?? "InternalError",
+        description?.attributes,
+      );
     } catch {
       // Preserve the original return value or exception even if finishing fails.
     }
