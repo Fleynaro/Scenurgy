@@ -3,7 +3,9 @@ import type { Server } from "node:http";
 import { once } from "node:events";
 import { expect, it } from "vitest";
 import { Catalog, GenerationGateway, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
+import { LogicalSession } from "@scenurgy/solver";
 import { Telemetry } from "@scenurgy/telemetry";
+import { WorldJournal } from "@scenurgy/world";
 import { signalUrl } from "../../packages/telemetry/otlp";
 
 /** A small independent HTTP receiver records actual SDK wire bodies. */
@@ -71,6 +73,56 @@ it("exports real OTLP traces, correlated logs and low-cardinality metrics", asyn
     expect(metrics).toContain("scenurgy.operation.duration");
     expect(metrics).not.toContain(traceId);
     expect(sink.records.every((record) => record.contentType?.includes("application/json") === true)).toBe(true);
+  } finally {
+    await telemetry.shutdown();
+    await close(sink.server);
+  }
+}, 15_000);
+
+it("exports solver preparation and slice outcomes under the dispatch trace", async () => {
+  const sink = await receiver(200);
+  const telemetry = new Telemetry("test.logical", false, { otlpBaseUrl: sink.base });
+  try {
+    const pin = { namespace: "core", version: "1.0.0", digest: "a".repeat(64) };
+    const catalog = await Catalog.open([pin], [{ ...pin, symbols: [{ id: "core:setting", kind: "setting", label: "Setting" }] }]);
+    const id = (value: string) => parseDurableId(value, "");
+    const journal = new WorldJournal({
+      world: id("private:world"), timeline: id("private:timeline"), revision: 0,
+      catalog: catalog.lock, seed: parseWorldSeed(71), nextSequence: 1, writerEpoch: 1,
+    });
+    const { head, view } = journal.snapshot();
+    const context = { setting: "core:setting", continuity: id("private:story") };
+    const scope = { frame: id("private:frame"), min: [-1, -1, -1] as const, max: [1, 1, 1] as const };
+    const gateway = new GenerationGateway(catalog, { ...head, catalogId: head.catalog, context, scope, allowPartial: false });
+    const admission = await gateway.admit({
+      schemaVersion: 1, op: "World.Generate", commandId: "private:command", world: head.world, timeline: head.timeline,
+      catalog: head.catalog, expectedRevision: head.revision, context, scope: { ...scope, unit: "m" },
+      commit: { extent: "declaredRoles", evidence: "staticGeometry", allowPartial: false }, entities: [], constraints: [],
+    });
+    if (admission.kind !== "Admitted") throw new Error("Expected normalized request");
+    // Extract the same explicit parent context a future worker receives.
+    // The no-role fixture has one complete empty assignment and no provider dependency.
+    const parent = telemetry.start("fixture.dispatch");
+    const carrier = telemetry.inject(parent);
+    const options = { instrumentation: { start: (name: string) => telemetry.observe(name, telemetry.extract(carrier)) } };
+    const session = new LogicalSession(admission.ir, head, view, catalog, [], {
+      operations: new Map(),
+      environment: () => { throw new Error("Empty request has no adapter reads"); },
+    }, undefined, undefined, options);
+    expect(session.step(1)).toMatchObject({ kind: "Witness", stats: { nodes: 1 } });
+    // A malformed host slice request closes its span and retains the original error.
+    expect(() => session.step(0)).toThrow("Invalid slice size");
+    telemetry.finish(parent, "ok");
+    expect(await telemetry.flush()).toBe(true);
+    const traces = sink.records.filter(record => record.path === "/v1/traces").map(record => record.body).join("");
+    const logs = sink.records.filter(record => record.path === "/v1/logs").map(record => record.body).join("");
+    for (const value of ["solver.logical.prepare", "solver.logical.slice", "Prepared", "Witness", "InternalError",
+      "scenurgy.solver.nodes", "scenurgy.solver.propagation_visits", parent.spanContext().spanId]) {
+      expect(traces).toContain(value);
+    }
+    expect(traces).toContain('"parentSpanId":"' + parent.spanContext().spanId + '"');
+    expect(logs).toContain("operation.error");
+    expect(traces + logs).not.toContain("private:");
   } finally {
     await telemetry.shutdown();
     await close(sink.server);

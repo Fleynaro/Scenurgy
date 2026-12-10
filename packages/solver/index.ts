@@ -2,7 +2,7 @@ export { booleanDomain,integerDomain,finiteDomain } from "./domain";
 export type { Scalar,Assignment,FiniteDomain } from "./domain";
 export { FiniteSearch } from "./search";
 export type { Check,FiniteConstraint,SearchLimits,SearchPropagation,SearchObjective,SearchRanking,SearchStats,SearchResult } from "./search";
-export { ExpressionEvaluator, known, unknown, equality, conjunction, disjunction, negation, count } from "./evaluate";
+export { ExpressionEvaluator, known, unknown, equality, distinct, conjunction, disjunction, negation, count } from "./evaluate";
 export type { Membership, SemanticValue, EvidenceValue, OperationEvaluator, EvaluationEnvironment } from "./evaluate";
 export { propagateFinite } from "./propagate";
 export type { DomainRelation, PropagationResult } from "./propagate";
@@ -15,6 +15,7 @@ export type { RuleSupport,PendingRule,RuleExpansionLimits,RuleExpansion } from "
 export { enumerateRoles } from "./roles";
 export type { RoleScope,RoleCandidates } from "./roles";
 export { LogicalSession } from "./session";
-export type { LogicalReadPort } from "./session";
+export type { LogicalReadPort,LogicalSessionOptions } from "./session";
+export type { LogicalInstrumentation,LogicalObservation,LogicalOutcome,LogicalPhase } from "./instrumentation";
 export { resolveDefaults } from "./defaults";
 export type { DefaultCandidate,MandatoryValue,DefaultSelection,SuppressedDefault,DefaultConflict,DefaultResolution } from "./defaults";

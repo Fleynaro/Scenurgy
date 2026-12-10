@@ -23,8 +23,12 @@ export type LogLevel = "trace" | "debug" | "info" | "warn" | "error";
 export interface OperationObservation {
   /** @param name - Stable child operation name. @returns Explicitly parented observation. */
   child(name: string): OperationObservation;
-  /** @param outcome - Terminal outcome. @param reason - Bounded host-owned classification. */
-  finish(outcome: "ok" | "error", reason?: string): void;
+  /**
+   * @param outcome - Terminal outcome.
+   * @param reason - Bounded host-owned classification.
+   * @param attributes - Bounded summary data for the span; never metric dimensions.
+   */
+  finish(outcome: "ok" | "error", reason?: string, attributes?: Attributes): void;
 }
 
 /** Correlates bounded operation logs with explicitly passed span contexts. */
@@ -85,10 +89,15 @@ export class Telemetry {
     const span = this.start(name, {}, parent);
     return {
       child: (childName) => this.observe(childName, trace.setSpan(ROOT_CONTEXT, span)),
-      finish: (outcome, reason) => {
-        if (reason !== undefined) span.setAttribute("scenurgy.reason", reason);
-        this.log(outcome === "error" ? "warn" : "debug", "operation." + outcome, span);
-        this.finish(span, outcome);
+      finish: (outcome, reason, attributes) => {
+        try {
+          if (attributes !== undefined) span.setAttributes(attributes);
+          if (reason !== undefined) span.setAttribute("scenurgy.reason", reason);
+          this.log(outcome === "error" ? "warn" : "debug", "operation." + outcome, span);
+        } finally {
+          // Close the span even if a console or log exporter throws.
+          this.finish(span, outcome);
+        }
       },
     };
   }

@@ -67,6 +67,14 @@ export function negation(args:readonly EvidenceValue[]):EvidenceValue {
   return v===undefined?unknown("PredicateUnknown"):known(!v);
 }
 
+/** @param args - Two typed operands. @returns Logical complement of equality, preserving unknown evidence. */
+export function distinct(args: readonly EvidenceValue[]): EvidenceValue {
+  const comparison = equality(args);
+  return comparison.kind === "known" && typeof comparison.value === "boolean"
+    ? known(!comparison.value)
+    : comparison;
+}
+
 /** @param args - One collection operand. @returns Exact count only when membership is closed. */
 export function count(args:readonly EvidenceValue[]):EvidenceValue {
   const arg=args[0];

@@ -1,25 +1,41 @@
-import type { Catalog,GenerationIR } from "@scenurgy/contracts";
-import type { WorldHead,WorldView } from "@scenurgy/world";
+import type { Catalog, GenerationIR } from "@scenurgy/contracts";
+import type { WorldHead, WorldView } from "@scenurgy/world";
 import { ExpressionEvaluator } from "./evaluate";
-import type { EvaluationEnvironment,OperationEvaluator,EvidenceValue } from "./evaluate";
+import type { EvaluationEnvironment, OperationEvaluator, EvidenceValue } from "./evaluate";
 import { enumerateRoles } from "./roles";
-import type { RoleScope,RoleCandidates } from "./roles";
+import type { RoleScope, RoleCandidates } from "./roles";
 import { expandLocalRules } from "./rules";
 import { FiniteSearch } from "./search";
-import type { Check,FiniteConstraint,SearchLimits,SearchResult } from "./search";
+import type { Check, FiniteConstraint, SearchLimits, SearchResult } from "./search";
 import type { Assignment } from "./domain";
+import { lowerRoleRelation } from "./role-relations";
+import { observeLogical } from "./instrumentation";
+import type { LogicalInstrumentation } from "./instrumentation";
 
 /** Host-owned logical read adapter. It must honor the captured view and grant. */
 export interface LogicalReadPort {
   /** @param roles - Bound role identities. @param candidates - Scoped candidate records. @returns Fixed branch read environment. */
-  environment(roles:Readonly<Record<string,string>>,candidates:RoleCandidates):EvaluationEnvironment;
-  readonly operations:ReadonlyMap<string,OperationEvaluator>;
+  environment(
+    roles: Readonly<Record<string, string>>,
+    candidates: RoleCandidates,
+  ): EvaluationEnvironment;
+  /** Trusted predicate implementations selected for the pinned catalog. */
+  readonly operations: ReadonlyMap<string, OperationEvaluator>;
+}
+
+/** Host controls for a single logical attempt. */
+export interface LogicalSessionOptions {
+  /** Cumulative binary propagation visits across all branches and slices. */
+  readonly maxPropagationVisits?: number;
+  /** Optional OpenTelemetry adapter, independent of the logical result. */
+  readonly instrumentation?: LogicalInstrumentation;
 }
 
 /** @param value - Typed predicate result. @returns Sound finite check. */
-function check(value:EvidenceValue):Check {
-  if(value.kind!=="known"||typeof value.value!=="boolean")return {kind:"unknown",reason:"PredicateEvidenceMissing"};
-  return value.value?{kind:"satisfied"}:{kind:"refuted",reason:"PredicateFalse"};
+function check(value: EvidenceValue): Check {
+  if (value.kind !== "known" || typeof value.value !== "boolean")
+    return { kind: "unknown", reason: "PredicateEvidenceMissing" };
+  return value.value ? { kind: "satisfied" } : { kind: "refuted", reason: "PredicateFalse" };
 }
 
 /**
@@ -31,9 +47,14 @@ function check(value:EvidenceValue):Check {
  * overrides are explicitly pending, not silently promoted to hard facts.
  */
 export class LogicalSession {
-  private readonly search:FiniteSearch;
-  private readonly policyPending:boolean;
-  private readonly sourceIds:ReadonlyMap<string,string>;
+  /** Session-owned continuation and cumulative work budgets. */
+  private readonly search: FiniteSearch;
+  /** Tracks semantics that still require catalog or default policy execution. */
+  private readonly policyPending: boolean;
+  /** Maps internal predicate and propagation proof IDs to admitted constraints. */
+  private readonly sourceIds: ReadonlyMap<string, string>;
+  /** Each invocation closes its own span before yielding the solver slot. */
+  private readonly instrumentation: LogicalInstrumentation | undefined;
 
   /**
    * @param ir - Immutable admitted command. @param head - Captured exact head.
@@ -41,68 +62,164 @@ export class LogicalSession {
    * @param scopes - Trusted candidate grants. @param port - Scoped read/evaluation port.
    * @param limits - Cumulative finite search limits.
    * @param maxExpressionWork - Cumulative AST work cap.
+   * @param options - Host instrumentation and cumulative propagation limits.
    */
-  public constructor(ir:GenerationIR,head:WorldHead,view:WorldView,catalog:Catalog,scopes:readonly RoleScope[],
-    port:LogicalReadPort,limits?:SearchLimits,maxExpressionWork=100000){
-    const candidates=enumerateRoles(ir,head,view,catalog,scopes);
-    const evaluator=new ExpressionEvaluator(port.operations,maxExpressionWork);
-    this.policyPending=ir.overrides.length!==0||ir.constraints.some(c=>c.strength==="default")||
-      ir.rules.some(r=>r.derive.some(c=>c.strength!=="hard"));
-    const all=ir.entities.map(r=>r.id);
-    const environment=(assignment:Assignment):EvaluationEnvironment=>{
-      const roles:Record<string,string>=Object.fromEntries(Object.entries(assignment).map(([key,value])=>{
-        if(typeof value!=="string")throw new Error("Non-identity role choice");
-        return [key,value];
-      }));
-      return port.environment(Object.freeze(roles),candidates);
-    };
-    const hard=ir.constraints.filter(c=>c.strength==="hard");
-    this.sourceIds=new Map(hard.map((c,index)=>["hard."+String(index),c.id]));
-    const constraints:FiniteConstraint[]=hard.map((c,index)=>{
-      // A property/membership adapter may depend on other proposed entities.
-      // Until the adapter declares a verified full read set, conservatively
-      // defer every predicate to the complete role assignment.
-      return {id:"hard."+String(index),reads:all,check:assignment=>check(evaluator.evaluate(c.expression,environment(assignment)))};
-    });
-    // Named genesis cannot produce two different IDs for the same subject.
-    // Existing aliases may intentionally refer to the same durable identity.
-    constraints.push({id:"internal.roleIdentity",reads:all,check:assignment=>{
-      const subjects=new Map<string,string>();
-      for(const value of Object.values(assignment)){
-        if(typeof value!=="string")return {kind:"refuted",reason:"InvalidIdentity"};
-        const candidate=candidates.records.get(value);
-        if(candidate===undefined)return {kind:"refuted",reason:"MissingCandidate"};
-        if(candidate.subject===undefined)continue;
-        const key=candidate.subject.continuity+"\0"+candidate.subject.subject;
-        const previous=subjects.get(key);
-        if(previous!==undefined&&previous!==value)return {kind:"refuted",reason:"SubjectIdentityConflict"};
-        subjects.set(key,value);
-      }
-      return {kind:"satisfied"};
-    }});
-    if(ir.rules.length!==0)constraints.push({id:"internal.ruleLocal",reads:all,check:assignment=>{
-      const env=environment(assignment);
-      const expansion=expandLocalRules(ir.rules,env,evaluator);
-      if(expansion.kind!=="Expanded")return {kind:"unknown",reason:"RuleBudget"};
-      let undecided=expansion.pending.length!==0;
-      for(const support of expansion.supports){
-        if(support.constraint.strength!=="hard")continue;
-        const verdict=check(evaluator.evaluateBound(support.constraint.expression,env,new Map(Object.entries(support.bindings))));
-        if(verdict.kind==="refuted")return verdict;
-        if(verdict.kind==="unknown")undecided=true;
-      }
-      return undecided?{kind:"unknown",reason:"ConditionalRule"}:{kind:"satisfied"};
-    }});
-    const soft=ir.constraints.filter(c=>c.strength==="soft");
-    this.search=new FiniteSearch(candidates.domains,constraints,limits,undefined,soft.length===0?undefined:assignment=>{
-      const env=environment(assignment);
-      return soft.map(c=>{
-        const value=evaluator.evaluate(c.expression,env);
-        // Admission requires these fields for soft constraints.
-        if(c.tier===undefined||c.weight===undefined)throw new Error("Missing admitted preference metadata");
-        return {id:c.id,tier:c.tier,weight:c.weight,...(value.kind==="known"&&typeof value.value==="boolean"?{satisfaction:value.value?1:0}:{})};
-      });
-    });
+  public constructor(
+    ir: GenerationIR,
+    head: WorldHead,
+    view: WorldView,
+    catalog: Catalog,
+    scopes: readonly RoleScope[],
+    port: LogicalReadPort,
+    limits?: SearchLimits,
+    maxExpressionWork = 100000,
+    options: LogicalSessionOptions = {},
+  ) {
+    this.instrumentation = options.instrumentation;
+    this.policyPending =
+      ir.overrides.length !== 0 ||
+      ir.constraints.some((c) => c.strength === "default") ||
+      ir.rules.some((r) => r.derive.some((c) => c.strength !== "hard"));
+    const prepared = observeLogical(
+      this.instrumentation,
+      "solver.logical.prepare",
+      () => {
+        const candidates = enumerateRoles(ir, head, view, catalog, scopes);
+        // The proof compiler and the expression evaluator must see the same
+        // operation implementations for the entire resumable attempt.
+        const operations = new Map(port.operations);
+        const hard = ir.constraints.filter((c) => c.strength === "hard");
+        const relations = hard.flatMap((constraint, index) => {
+          const relation = lowerRoleRelation(constraint, "hard." + String(index), operations);
+          return relation === undefined ? [] : [relation];
+        });
+        const evaluator = new ExpressionEvaluator(operations, maxExpressionWork);
+        const all = ir.entities.map((r) => r.id);
+        const environment = (assignment: Assignment): EvaluationEnvironment => {
+          const roles: Record<string, string> = Object.fromEntries(
+            Object.entries(assignment).map(([key, value]) => {
+              if (typeof value !== "string") throw new Error("Non-identity role choice");
+              return [key, value];
+            }),
+          );
+          const bound = Object.freeze(roles);
+          const reads = port.environment(bound, candidates);
+          // The read adapter can supply evidence about a bound entity. The
+          // assignment and admitted shapes remain authoritative solver inputs.
+          return {
+            roles: bound,
+            shapes: ir.shapes,
+            read: (entity, path) => reads.read(entity, path),
+            members: (owner, via, type) => reads.members(owner, via, type),
+          };
+        };
+        const sourceIds = new Map(hard.map((c, index) => ["hard." + String(index), c.id]));
+        const constraints: FiniteConstraint[] = hard.map((c, index) => {
+          // A property/membership adapter may depend on other proposed entities.
+          // Until the adapter declares a verified full read set, conservatively
+          // defer every predicate to the complete role assignment.
+          return {
+            id: "hard." + String(index),
+            reads: all,
+            check: (assignment) => check(evaluator.evaluate(c.expression, environment(assignment))),
+          };
+        });
+        // Named genesis cannot produce two different IDs for the same subject.
+        // Existing aliases may intentionally refer to the same durable identity.
+        constraints.push({
+          id: "internal.roleIdentity",
+          reads: all,
+          check: (assignment) => {
+            const subjects = new Map<string, string>();
+            for (const value of Object.values(assignment)) {
+              if (typeof value !== "string") return { kind: "refuted", reason: "InvalidIdentity" };
+              const candidate = candidates.records.get(value);
+              if (candidate === undefined) return { kind: "refuted", reason: "MissingCandidate" };
+              if (candidate.subject === undefined) continue;
+              const key = candidate.subject.continuity + "\0" + candidate.subject.subject;
+              const previous = subjects.get(key);
+              if (previous !== undefined && previous !== value)
+                return { kind: "refuted", reason: "SubjectIdentityConflict" };
+              subjects.set(key, value);
+            }
+            return { kind: "satisfied" };
+          },
+        });
+        if (ir.rules.length !== 0)
+          constraints.push({
+            id: "internal.ruleLocal",
+            reads: all,
+            check: (assignment) => {
+              const env = environment(assignment);
+              const expansion = expandLocalRules(ir.rules, env, evaluator);
+              if (expansion.kind !== "Expanded") return { kind: "unknown", reason: expansion.reason };
+              let undecided = expansion.pending.length !== 0;
+              for (const support of expansion.supports) {
+                if (support.constraint.strength !== "hard") continue;
+                const verdict = check(
+                  evaluator.evaluateBound(
+                    support.constraint.expression,
+                    env,
+                    new Map(Object.entries(support.bindings)),
+                  ),
+                );
+                if (verdict.kind === "refuted") return verdict;
+                if (verdict.kind === "unknown") undecided = true;
+              }
+              return undecided
+                ? { kind: "unknown", reason: "ConditionalRule" }
+                : { kind: "satisfied" };
+            },
+          });
+        const soft = ir.constraints.filter((c) => c.strength === "soft");
+        const propagation =
+          relations.length === 0
+            ? undefined
+            : { relations, maxVisits: options.maxPropagationVisits ?? 100000 };
+        const search = new FiniteSearch(
+          candidates.domains,
+          constraints,
+          limits,
+          propagation,
+          soft.length === 0
+            ? undefined
+            : (assignment) => {
+                const env = environment(assignment);
+                return soft.map((c) => {
+                  const value = evaluator.evaluate(c.expression, env);
+                  // Admission requires these fields for soft constraints.
+                  if (c.tier === undefined || c.weight === undefined)
+                    throw new Error("Missing admitted preference metadata");
+                  return {
+                    id: c.id,
+                    tier: c.tier,
+                    weight: c.weight,
+                    ...(value.kind === "known" && typeof value.value === "boolean"
+                      ? { satisfaction: value.value ? 1 : 0 }
+                      : {}),
+                  };
+                });
+              },
+        );
+        return {
+          search,
+          sourceIds,
+          roleCount: candidates.domains.length,
+          candidateCount: candidates.records.size,
+          relationCount: relations.length,
+        };
+      },
+      (result) => ({
+        reason: "Prepared",
+        attributes: {
+          "scenurgy.solver.roles": result.roleCount,
+          "scenurgy.solver.candidates": result.candidateCount,
+          "scenurgy.solver.identity_relations": result.relationCount,
+        },
+      }),
+    );
+    this.search = prepared.search;
+    this.sourceIds = prepared.sourceIds;
   }
 
   /**
@@ -111,10 +228,33 @@ export class LogicalSession {
    * effects; therefore never claim a complete result when policy is pending.
    * @param transitions - Bounded DFS transitions. @returns Logical result only.
    */
-  public step(transitions=128):SearchResult {
-    const result=this.search.step(transitions);
-    if(this.policyPending&&result.kind!=="Running")return {kind:"Unresolved",reasons:["PolicyIntegrationPending"],stats:result.stats};
-    if(result.kind==="Refuted")return {...result,constraints:Object.freeze(result.constraints.map(id=>this.sourceIds.get(id)??id))};
-    return result;
+  public step(transitions = 128): SearchResult {
+    return observeLogical(
+      this.instrumentation,
+      "solver.logical.slice",
+      (): SearchResult => {
+        const result = this.search.step(transitions);
+        if (this.policyPending && result.kind !== "Running")
+          return { kind: "Unresolved", reasons: ["PolicyIntegrationPending"], stats: result.stats };
+        if (result.kind === "Refuted")
+          return {
+            ...result,
+            constraints: Object.freeze(
+              result.constraints.map((id) => this.sourceIds.get(id) ?? id),
+            ),
+          };
+        return result;
+      },
+      (result) => {
+        return {
+          reason: result.kind,
+          attributes: {
+            "scenurgy.solver.nodes": result.stats.nodes,
+            "scenurgy.solver.checks": result.stats.checks,
+            "scenurgy.solver.propagation_visits": result.stats.propagationVisits,
+          },
+        };
+      },
+    );
   }
 }

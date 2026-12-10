@@ -43,6 +43,11 @@ it("does not turn an unknown check on a later refuted branch into a false unknow
   ]));
   expect(result.kind).toBe("Refuted");
   expect(finish(new FiniteSearch([integerDomain("empty",2,1),{id:"a",values:[1],complete:false}],[])).kind).toBe("Refuted");
+  // A predicate with no assignment dependencies refutes the root even if
+  // enumeration of an unrelated variable is incomplete.
+  expect(finish(new FiniteSearch([{id:"a",values:[1],complete:false}],[
+    {id:"root",reads:[],check:()=>no},
+  ]))).toMatchObject({kind:"Refuted",constraints:["root"],stats:{nodes:1}});
   expect(finish(new FiniteSearch([],[]))).toMatchObject({kind:"Witness",assignment:{}});
   expect(()=>integerDomain("wide",0,10000,10)).toThrow(RangeError);
   expect(()=>finiteDomain({id:"a",values:[0,-0],complete:true})).toThrow(RangeError);

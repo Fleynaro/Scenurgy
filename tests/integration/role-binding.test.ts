@@ -3,13 +3,13 @@ import { Catalog,GenerationGateway,canonicalHash,parseDurableId,parseWorldSeed }
 import type { GenerationIR } from "@scenurgy/contracts";
 import { WorldJournal } from "@scenurgy/world";
 import type { WorldEvent,WorldHead } from "@scenurgy/world";
-import { enumerateRoles,FiniteSearch,LogicalSession,equality,known,unknown } from "@scenurgy/solver";
+import { distinct,enumerateRoles,FiniteSearch,LogicalSession,equality,known,unknown } from "@scenurgy/solver";
 import type { RoleScope,LogicalReadPort } from "@scenurgy/solver";
 
 const id=(s:string)=>parseDurableId(s,"");
 
-/** @returns Real admitted role fixture and immutable World view. */
-async function fixture(){
+/** @param seed - Numeric World seed for this fixture. @returns Admitted role fixture and immutable World view. */
+async function fixture(seed=1){
   const pin={namespace:"base",version:"1.0.0",digest:"a".repeat(64)};
   const catalog=await Catalog.open([pin],[{...pin,symbols:[
     {id:"base:setting",kind:"setting",label:"Setting"},
@@ -18,9 +18,12 @@ async function fixture(){
     {id:"base:design",kind:"design",label:"Design",design:{type:"base:Villa",edition:"v1"}},
     {id:"base:subject",kind:"subject",label:"Subject",subject:{design:"base:design"}},
     {id:"base:eq",kind:"operation",label:"Equal",signature:{args:[{kind:"entity"},{kind:"entity"}],result:{kind:"boolean"}}},
+    {id:"base:distinct",kind:"operation",label:"Distinct",signature:{args:[{kind:"entity"},{kind:"entity"}],result:{kind:"boolean"}}},
+    {id:"base:equalNumber",kind:"operation",label:"Equal number",signature:{args:[{kind:"number"},{kind:"number"}],result:{kind:"boolean"}}},
+    {id:"base:floorCount",kind:"property",label:"Floor count",property:{appliesTo:["base:House"],domain:{kind:"number"},owner:"generation"}},
     {id:"base:contains",kind:"operation",label:"Contains",signature:{args:[{kind:"entity"},{kind:"entity"}],result:{kind:"boolean"},relation:{traversal:"direct"}}},
   ]}]);
-  const genesis:WorldHead={world:id("world:one"),timeline:id("timeline:one"),catalog:catalog.lock,seed:parseWorldSeed(1),revision:0,nextSequence:1,writerEpoch:1};
+  const genesis:WorldHead={world:id("world:one"),timeline:id("timeline:one"),catalog:catalog.lock,seed:parseWorldSeed(seed),revision:0,nextSequence:1,writerEpoch:1};
   const context={setting:"base:setting",continuity:id("story:one")};
   const a=id("house:a"),b=id("house:b"),c=id("house:c");
   const journal=new WorldJournal(genesis);
@@ -45,8 +48,13 @@ async function fixture(){
   const gateway=new GenerationGateway(catalog,{world:head.world,timeline:head.timeline,catalogId:head.catalog,seed:head.seed,context,scope,allowPartial:false,allowLocalRules:true});
   const request={schemaVersion:1,op:"World.Generate",world:head.world,timeline:head.timeline,catalog:head.catalog,commandId:"cmd:one",expectedRevision:head.revision,
     context,scope:{...scope,unit:"m"},commit:{extent:"declaredRoles",evidence:"staticGeometry",allowPartial:false}};
-  const admit=async (entities:readonly unknown[],constraints:readonly unknown[]=[],rules:readonly unknown[]=[]):Promise<GenerationIR>=>{
-    const result=await gateway.admit({...request,entities,constraints,rules});
+  /**
+   * @param entities - Wire role declarations. @param constraints - Wire constraints.
+   * @param rules - Wire local rules. @param commandId - Durable command identity.
+   * @returns Admitted IR or throws if the fixture fails normalization.
+   */
+  const admit=async (entities:readonly unknown[],constraints:readonly unknown[]=[],rules:readonly unknown[]=[],commandId=request.commandId):Promise<GenerationIR>=>{
+    const result=await gateway.admit({...request,entities,constraints,rules,commandId});
     if(result.kind!=="Admitted")throw new Error("Expected admission");
     return result.ir;
   };
@@ -99,7 +107,8 @@ it("solves actual admitted hard expressions across non-greedy World role binding
   const session=new LogicalSession(ir,head,view,catalog,scopes,port);
   expect(session.step(100)).toMatchObject({kind:"Witness",assignment:{house:b,target:b}});
   expect(new LogicalSession(ir,head,view,catalog,[{role:"house",existing:[a],existingComplete:true,fresh:[],freshComplete:true},{role:"target",existing:[b],existingComplete:true,fresh:[],freshComplete:true}],port).step(100)).toMatchObject({kind:"Refuted"});
-  expect(new LogicalSession(ir,head,view,catalog,scopes,{...port,operations:new Map([["base:eq",()=>known(false)]])}).step(100)).toMatchObject({kind:"Refuted"});
+  expect(new LogicalSession(ir,head,view,catalog,scopes,{...port,operations:new Map([["base:eq",()=>known(false)]])}).step(100))
+    .toMatchObject({kind:"Refuted",constraints:["same"]});
   expect(new LogicalSession(ir,head,view,catalog,scopes,{...port,operations:new Map()}).step(100)).toMatchObject({kind:"Unresolved"});
   const soft=await admit([{id:"house",type:"base:House",reuse:"existing-only"},{id:"target",type:"base:House",reuse:"existing-only",worldRef:b}],
     [{id:"same",op:"base:eq",args:[{ref:"house"},{ref:"target"}],strength:"soft",tier:0,weight:1}]);
@@ -133,8 +142,97 @@ it("evaluates grounded local hard rules over committed membership and keeps open
     },
   })};
   expect(new LogicalSession(ir,head,view,catalog,scopes,port).step(100)).toMatchObject({kind:"Witness"});
-  expect(new LogicalSession(ir,head,view,catalog,scopes,{...port,environment:roles=>({...port.environment(roles,enumerateRoles(ir,head,view,catalog,scopes)),members:()=>({members:[b],complete:false})})}).step(100)).toMatchObject({kind:"Unresolved"});
-  expect(new LogicalSession(ir,head,view,catalog,scopes,{...port,operations:new Map([["base:eq",()=>known(false)]])}).step(100)).toMatchObject({kind:"Refuted"});
+  const open=new LogicalSession(ir,head,view,catalog,scopes,{
+    ...port,environment:(roles,candidates)=>({...port.environment(roles,candidates),members:()=>({members:[b],complete:false})}),
+  }).step(100);
+  if(open.kind!=="Unresolved")throw new Error("An open membership cannot prove a hard rule closure");
+  expect(new LogicalSession(ir,head,view,catalog,scopes,{...port,operations:new Map([["base:eq",()=>known(false)]])}).step(100))
+    .toMatchObject({kind:"Refuted",constraints:["internal.ruleLocal"]});
+
   expect(journal.head()).toBe(head);
   expect(journal.batches(undefined,10)).toHaveLength(1);
+});
+
+it("lowers admitted mandatory identity relations and matches an independent oracle for each binding", async () => {
+  const { catalog, head, view, admit, a, b } = await fixture();
+  const roles = ["left", "right", "other"];
+  const ir = await admit(roles.map(role => ({ id: role, type: "base:House", reuse: "existing-only" })), [
+    { id: "same-house", op: "base:eq", args: [{ ref: "left" }, { ref: "right" }] },
+    { id: "separate-house", op: "base:distinct", args: [{ ref: "right" }, { ref: "other" }] },
+  ]);
+  const port: LogicalReadPort = {
+    operations: new Map([["base:eq", equality], ["base:distinct", distinct]]),
+    environment: roles => ({ roles, shapes: {}, read: () => unknown("MissingProperty"), members: () => ({ members: [], complete: false }) }),
+  };
+  /** @param role - Admitted fixture role. @param existing - Eligible durable candidates. @returns Closed candidate grant. */
+  const scope = (role: string, existing: readonly typeof a[]): RoleScope => ({
+    role, existing, existingComplete: true, fresh: [], freshComplete: true,
+  });
+
+  // Preserve the evaluator as a separate oracle path. Wrapping these functions
+  // maintains their values while disabling compilation based on implementation identity.
+  const checkOnly: LogicalReadPort = {
+    ...port, operations: new Map([["base:eq", args => equality(args)], ["base:distinct", args => distinct(args)]]),
+  };
+  const both = [a, b];
+  for (const left of both) for (const right of both) for (const other of both) {
+    const scopes = [scope("left", [left]), scope("right", [right]), scope("other", [other])];
+    const expected = left === right && right !== other ? "Witness" : "Refuted";
+    const optimized = new LogicalSession(ir, head, view, catalog, scopes, port).step(100);
+    expect(optimized.kind).toBe(expected);
+    expect(optimized.stats.propagationVisits).toBeGreaterThan(0);
+    expect(new LogicalSession(ir, head, view, catalog, scopes, checkOnly).step(100).kind).toBe(expected);
+  }
+
+  const broad = roles.map(role => scope(role, both));
+  // A budget of four nodes admits the three-role witness only if the first
+  // decision narrows both other domains before visiting their alternatives.
+  const limits = { maxNodes: 4, maxChecks: 20, maxVariables: 3, maxValues: 6, maxConstraints: 4 };
+  expect(new LogicalSession(ir, head, view, catalog, broad, port, limits).step(100)).toMatchObject({ kind: "Witness" });
+  expect(new LogicalSession(ir, head, view, catalog, broad, checkOnly, limits).step(100)).toMatchObject({
+    kind: "Unresolved", reasons: ["NodeBudget"],
+  });
+  expect(new LogicalSession(ir, head, view, catalog, broad, port, undefined, undefined, { maxPropagationVisits: 1 }).step(100))
+    .toMatchObject({ kind: "Unresolved", reasons: ["PropagationBudget"] });
+
+  // The unrelated open role cannot undo a root proof from two closed roles.
+  // Moving incompleteness to the conflicting role does remove that proof.
+  const contradiction = [scope("left", [a]), scope("right", [b]), { ...scope("other", [a]), existingComplete: false }];
+  expect(new LogicalSession(ir, head, view, catalog, contradiction, port).step(100))
+    .toMatchObject({ kind: "Refuted", constraints: ["same-house"], stats: { nodes: 1 } });
+  const partial = [{ ...scope("left", [a]), existingComplete: false }, ...contradiction.slice(1)];
+  expect(new LogicalSession(ir, head, view, catalog, partial, port).step(100)).toMatchObject({ kind: "Unresolved" });
+});
+
+it("keeps property and extension predicates check-only and owns role bindings", async () => {
+  const { catalog, head, view, admit, a, b } = await fixture();
+  const entities = ["left", "right"].map(role => ({ id: role, type: "base:House", reuse: "existing-only" }));
+  const identity = [{ id: "same", op: "base:eq", args: [{ ref: "left" }, { ref: "right" }] }];
+  const identities = await admit(entities, identity);
+  const properties = await admit(entities, [{
+    id: "same-floors", op: "base:equalNumber",
+    args: [{ ref: "left", path: ["base:floorCount"] }, { ref: "right", path: ["base:floorCount"] }],
+  }]);
+  const scopes: RoleScope[] = [
+    { role: "left", existing: [a], existingComplete: true, fresh: [], freshComplete: true },
+    { role: "right", existing: [b], existingComplete: true, fresh: [], freshComplete: true },
+  ];
+  const port: LogicalReadPort = {
+    operations: new Map([["base:eq", () => known(true)], ["base:equalNumber", equality]]),
+    environment: () => ({
+      // A hostile or buggy adapter must not substitute other identity bindings.
+      roles: { left: a, right: a }, shapes: {},
+      read: () => known(2), members: () => ({ members: [], complete: false }),
+    }),
+  };
+  for (const ir of [identities, properties]) {
+    // An alias or property comparison can accept the distinct pair. A compiler
+    // using the operation name or discarding a property path would wrongly prune it.
+    expect(new LogicalSession(ir, head, view, catalog, scopes, port).step(100))
+      .toMatchObject({ kind: "Witness", assignment: { left: a, right: b }, stats: { propagationVisits: 0 } });
+  }
+  // Force check-only evaluation to exercise the adapter boundary independently of narrowing.
+  expect(new LogicalSession(identities, head, view, catalog, scopes, {
+    ...port, operations: new Map([["base:eq", args => equality(args)]]),
+  }).step(100)).toMatchObject({ kind: "Refuted", constraints: ["same"] });
 });

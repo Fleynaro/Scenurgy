@@ -8,4 +8,4 @@
 
 [Transaction tests](transactions.test.ts) cover in-memory same-revision named-subject races, duplicate replies, hash conflicts, writer fencing, cancellation and independent verifier refusal. They are initial G11 prerequisites, not full physical/IndexedDB acceptance.
 
-[Role binding and logical sessions](role-binding.test.ts) exercise actual admitted IR, scoped subtype/design/subject candidates, fresh-only versus reuse policies, non-greedy hard selection and top-level soft preference search. The committed-World fixture additionally exercises local hard rules and open versus closed membership. These are logical feasibility tests, not geometry generation or durable storage acceptance.
+[Role binding and logical sessions](role-binding.test.ts) exercise admitted role identity relations against a committed World and compare every small pinned assignment with a direct equality and inequality oracle. Negative controls cover an extension evaluator, property operands, an incomplete candidate scope. The same fixture checks open versus closed membership. The [OTLP fixture](otlp.test.ts) checks solver attributes and explicit dispatch parentage on real SDK wire bodies.

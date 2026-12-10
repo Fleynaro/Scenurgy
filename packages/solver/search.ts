@@ -158,6 +158,12 @@ export class FiniteSearch {
     return this.terminal;
   }
 
+  /** @returns Terminal contradiction with the admitted support IDs collected during search. */
+  private refuted():SearchResult {
+    this.terminal=Object.freeze({kind:"Refuted",constraints:Object.freeze([...this.proofs].sort()),stats:this.stats()});
+    return this.terminal;
+  }
+
   /**
    * Evaluate a newly reached node. Each predicate runs when its last dependency
    * becomes bound; ancestors' satisfied checks need not be repeated. Unknown
@@ -217,8 +223,7 @@ export class FiniteSearch {
       if(frame===undefined){
         if(this.best!==undefined)return this.rankedWitness();
         if(this.reasons.size!==0)return this.unresolved("SearchIncomplete");
-        this.terminal=Object.freeze({kind:"Refuted",constraints:Object.freeze([...this.proofs].sort()),stats:this.stats()});
-        return this.terminal;
+        return this.refuted();
       }
       if(!frame.checked){
         if(this.nodes>=this.limits.maxNodes)return this.unresolved("NodeBudget");
@@ -226,9 +231,18 @@ export class FiniteSearch {
         frame.checked=true;
         const narrowed=this.narrow(frame);
         if(narrowed==="budget")return this.unresolved("PropagationBudget");
-        if(narrowed==="refuted"){this.stack.pop();continue;}
+        if(narrowed==="refuted"){
+          // A proof from the original domains covers every root choice. An
+          // incomplete unrelated enumeration cannot reopen that contradiction.
+          if(frame.depth===0)return this.refuted();
+          this.stack.pop();continue;
+        }
         const inspected=this.inspect(frame);
-        if(inspected==="refuted"){this.stack.pop();continue;}
+        if(inspected==="refuted"){
+          // At the root only predicates with no variable dependencies run.
+          if(frame.depth===0)return this.refuted();
+          this.stack.pop();continue;
+        }
         if(inspected==="budget")return this.unresolved("CheckBudget");
         if(frame.depth===this.domains.length){
           if(frame.unknown.length===0){
