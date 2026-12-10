@@ -31,14 +31,14 @@
 
 | Status | Count |
 | --- | ---: |
-| OPEN | 22 |
+| OPEN | 23 |
 | DESIGN_ACCEPTED | 17 |
 | IN_PROGRESS / IMPLEMENTED | 0 |
 | VERIFIED | 1 |
 | DEFERRED / REOPENED / DUPLICATE | 0 |
-| **Total** | **40** |
+| **Total** | **41** |
 
-The inventory covers 13 semantic findings, eight narrative findings and 19 project-wide issues. P19 tracks dependency audit findings. P18 tracks the shared collision/physics foundation. P17 tracks false release results from missing or mismatched test evidence. P16 tracks per-surface material truth and resource isolation. P15 tracks presentation isolation. P13/P14 track fracture and optical consistency. P11 tracks live obligation invalidation and P12 covers setting-scoped authored identity. P01 has documentation-only verification. Runtime gates still require executable evidence.
+The inventory covers 13 semantic findings, eight narrative findings and 20 project-wide issues. [P20](#p20) tracks dependency audit findings. [P19](#p19) tracks equivalent metric inputs that disagree on bounds or identity. P18 tracks the shared collision/physics foundation. P17 tracks false release results from missing or mismatched test evidence. P16 tracks per-surface material truth and resource isolation. P15 tracks presentation isolation. P13/P14 track fracture and optical consistency. P11 tracks live obligation invalidation and P12 covers setting-scoped authored identity. P01 has documentation-only verification. Runtime gates still require executable evidence.
 
 | ID | Problem | Subsystems | Severity | Status |
 | --- | --- | --- | --- | --- |
@@ -81,7 +81,8 @@ The inventory covers 13 semantic findings, eight narrative findings and 19 proje
 | [P16](#p16) | Surface material semantics, design cohesion and resource isolation | Semantic / Asset SDK / Rendering / World / Persistence | High (proposed) | OPEN |
 | [P17](#p17) | Release checks may accept missing evidence or rewrite visual references | Testing / CI / Stage 1 release | High (proposed) | OPEN |
 | [P18](#p18) | Missing or inconsistent collider/body recipes and physics readiness | Asset SDK / Physics / Streaming / Testing | High (proposed) | OPEN |
-| [P19](#p19) | Locked runtime and verification dependencies have reported advisories | Dependencies / Observability / Testing | High (proposed) | OPEN |
+| [P19](#p19) | Equivalent units change admission and command identity | Contracts / Spatial / GUI / Persistence | High (proposed) | OPEN |
+| [P20](#p20) | Locked runtime and verification dependencies have reported advisories | Dependencies / Observability / Testing | High (proposed) | OPEN |
 
 ## Semantic-generation findings
 
@@ -130,11 +131,13 @@ The inventory covers 13 semantic findings, eight narrative findings and 19 proje
 - **Subsystems:** Semantic / World
 - **Severity:** Critical
 - **Status:** `DESIGN_ACCEPTED`
-- **Implementation / verification evidence:** The [local T04 checkpoint](STAGE_1_IMPLEMENTATION_STATUS.md#local-t04-identity-cuts-rule-budgets-and-seeded-ties) covers direct role identity propagation and committed-snapshot exhaustion against an independent oracle. The capacity, late membership and shared-seat gate stays open.
+- **Implementation / verification evidence:** The [local T04 checkpoint](STAGE_1_IMPLEMENTATION_STATUS.md#local-t04-identity-cuts-rule-budgets-and-seeded-ties) covers direct role identity propagation and committed-snapshot exhaustion against an independent oracle. [Failing module probes](#stage-1-contract-review) cover the separate first-creation gap. The capacity, late membership and shared-seat gate stays open.
 
 **Problem:** Independent ensure calls can duplicate entities or alias incompatible roles; collection counts may be invalidated by later generation.
 
 **Accepted fix:** Adopted: typed reference variables with canonical owner/role/slot keys; explicit reuse/new and scope policies; joint search over witnesses, capacity, identity and cardinality. Rule/effect IDs identify supports, not entity identities. Deduplicate aggregates by physical ID and recheck late membership.
+
+**First creation.** The [shared candidate contract](SEMANTIC_LAYER_PLAN.md#33-collections-identity-and-existential-bindings-f03) covers new and existing identities. G02/G05 must exercise a previously unbound subject with two roles, rollback, a conflicting distinctness request and two distinct instances of the same design.
 
 **Verification gate:** Finite brute-force comparison for seat assignment, shared role, shared bench, subset selection and alias rollback; no duplicate objects or invalid occupancy.
 
@@ -192,6 +195,8 @@ The inventory covers 13 semantic findings, eight narrative findings and 19 proje
 **Problem:** A committed facade or region can make a promised unseen room, path or building impossible later.
 
 **Accepted fix:** Adopted: separate committed facts, reversible decisions and durable deferred obligations/reservations. Declare commitment scope and evidence level; require a sufficient feasible witness or certified extension for a promised guarantee. Report pending goals explicitly; defer mesh materialization independently.
+
+**Partial scope.** [Commitment groups](STAGE_1_WORLD_GENERATOR_PLAN.md#commitment-groups) encode delivery and evidence per group. G12/G14 must reject a pending prerequisite of a mandatory route and preserve an authorized independent pending goal through restore.
 
 **Verification gate:** Reject impossible facade before promising interior; preserve reserved parcels, witness and scope across later generation and reload; authorized partial never claims full success.
 
@@ -282,11 +287,13 @@ The inventory covers 13 semantic findings, eight narrative findings and 19 proje
 - **Subsystems:** World / Streaming / Protocol / Persistence
 - **Severity:** Critical
 - **Status:** `DESIGN_ACCEPTED`
-- **Implementation / verification evidence:** None recorded.
+- **Implementation / verification evidence:** [Failing module probes](#stage-1-contract-review) on the implementation branch. Full verification pending.
 
 **Problem:** Disjoint writes can conflict through predicate reads; stale workers, tabs or crash retries can duplicate facts.
 
 **Accepted fix:** Adopted: V1 parallel preparation and serialized commit with exact whole-World revision, timeline/writer/job tokens and pinned dependencies. Persist command hash/outcome and facts/reservations atomically; retry stale sessions from fresh snapshot. Fine-grained merge deferred; N02 tracks progress separately.
+
+**Command lifecycle.** Use the [Stage 1 writer](STAGE_1_WORLD_GENERATOR_PLAN.md#7-authoritative-commitment-save-and-recovery) for shared admission, bounded retries with optional client revision, terminal cancellation and verified unchanged success. G11/G13/G15 check both cancellation orders, hash conflicts during preparation, old-lock redelivery and paired command/event prefixes at equal World revision.
 
 **Verification gate:** Concurrent count and parcel queries, stale worker/tab, crash after commit before reply, repeated command; no duplicates or unauthorized mutation.
 
@@ -541,6 +548,8 @@ The inventory covers 13 semantic findings, eight narrative findings and 19 proje
 
 **Proposed fix / existing mitigation:** Mandatory Stage 1 G24 adds one shared bounded worker pool (including single-worker progress), worker-local semantic search/expensive verification and optical/fracture preparation, scoped transferable inputs, main-thread activation/upload/disposal budgets, fixed-step bounded simulation, shared compact assets and adaptive quality. CPU/GPU/GC, queue/transfer overhead and thermal limits must be measured; coordinate with N07, N02, F07, F11, P05, P13 and P14. No verified fix.
 
+**Progress.** [G24/GP04](STAGE_1_WORLD_GENERATOR_PLAN.md#entry-and-traversal-timing) also require usable entry time, longest and cumulative blocked time, effective travel speed and route completion. Smooth rendering during a prolonged readiness hold cannot establish success.
+
 **Verification gate:** [Stage 1 G24 mobile performance contract](STAGE_1_WORLD_GENERATOR_PLAN.md#mobile-performance-contract-mandatory): named physical modest smartphone, sustained mixed streaming/generation/vision/damage route, frame/input tail latency, long tasks, measured resource caps and post-warm memory plateau, single-worker progress and fault/backpressure runs. Repeat later milestones with their runtime workloads. No runtime evidence yet.
 
 **References:** [IMPLEMENTATION_PLAN — 13 rendering concurrency and performance](IMPLEMENTATION_PLAN.md#13-rendering-concurrency-and-performance); [IMPLEMENTATION_PLAN — 20 risks open decisions and deferred work](IMPLEMENTATION_PLAN.md#20-risks-open-decisions-and-deferred-work).
@@ -733,6 +742,8 @@ The inventory covers 13 semantic findings, eight narrative findings and 19 proje
 
 **Proposed fix:** Explicit fracture policy and pinned recipes for applicable breakable builders, local bond wear and canonical graph connectivity/support; bounded detached groups realized by the existing physics adapter; atomic durable fracture results and fenced runtime readiness; actual semantic, navigation and deferred-witness invalidation; stable identity, lazy detail, explicit offscreen fidelity and safe-point restore. Stage 1 requires preparation for applicable breakable builders and representative execution; advanced runtime behavior remains later. See the [Destruction Plan](DESTRUCTION_PLAN.md).
 
+**Crash recovery.** [D07](DESTRUCTION_PLAN.md#71-recovery-between-split-and-settlement) and PHY04 cover a committed split before any safe save. Persist pending groups with post-impulse motion, then settle once. G22 tests failed activation, interrupted flight and settlement writes.
+
 **Verification gate:** D01–D10, particularly cross-chunk collapse with cold interiors, moving-frame detachment, actual clearance, idempotent effect and restore without resurrection. Cross-check existing [F12](#f12), [P07](#p07), [P08](#p08), [P11](#p11), [N06](#n06) and [N07](#n07); do not treat this proposal as resolution of those issues.
 
 **History:** Added OPEN on 2026-12-10 during the owner-requested destruction design. Exact implementation and support/fidelity limits require approval and executable evidence.
@@ -802,6 +813,18 @@ The inventory covers 13 semantic findings, eight narrative findings and 19 proje
 
 ### P19
 
+**Equivalent units change admission and command identity**
+
+- **Subsystems** — Contracts, spatial layout, GUI and persistence
+- **Severity** — High (proposed)
+- **Status** — `OPEN`
+- **Failure mode** — The same physical scope can cross an authority bound or produce conflicting command hashes after binary floating-point scale conversion. See the [module probes](#stage-1-contract-review).
+- **Planned correction** — Use one [versioned unit policy](SPATIAL_LAYOUT_PLAN.md#canonical-input-units) for requests, grants and historical comparisons. Convert decimal SI scales before checking bounds, keep explicit grids separate from continuous fields and hash canonical values.
+- **Verification gate** — G01/G06, GP02 and SL01 require equivalent bounds and identical unchanged sketches through JSON, typed authoring and forms. Include the just-outside negative control, off-grid case and historical retry. Cross-check [F11](#f11).
+- **History** — Registered OPEN on 2026-12-11. The conversion and regression contract is documented. Runtime correction and verification remain pending.
+
+### P20
+
 **Locked dependency audit findings**
 
 - **Subsystems:** Dependencies / Observability / Testing
@@ -810,6 +833,7 @@ The inventory covers 13 semantic findings, eight narrative findings and 19 proje
 - **Evidence:** On 2026-12-11, `npm audit --json` reported 28 affected package entries for the current lock, including three high and three critical entries in development dependencies. `npm audit --omit=dev --json` reported ten moderate entries in the OpenTelemetry dependency chain. Counts include upstream dependencies affected by the same advisory.
 - **Proposed fix:** Review direct dependency upgrades together with their compatible peer and transitive versions. Confirm applicability and preserve pinned browser, build and telemetry protocols during upgrades.
 - **Verification gate:** Record both audit results against the updated lock and execute `npm run verify:foundation` with the reviewed versions and browser.
+- **History:** First registered as P19 on the implementation branch. The merge preserves the canonical main-branch ID P19 for metric normalization and makes this entry P20.
 
 ## Cross-cutting risk coverage
 
@@ -846,6 +870,18 @@ These refinements use existing F/N/P records where the failure already has an ow
 | The same bounds code can walk millions of absent cells, or a solver can occupy the last worker while waiting for a specialist. An installed pack can require a hand-edited form. | Pair the 1/100 km sparse fixtures, schedule a yielding one-worker solve, and install a new walkway pack composed with existing landings through public exports. G05/G13/G14/G16/G24, SL09 and GP02. [Chunk protocol](STAGE_1_WORLD_GENERATOR_PLAN.md#6-parallel-chunks-streaming-and-rendering) · [Extension test](STAGE_1_WORLD_GENERATOR_PLAN.md#independent-pack-installation-test) |
 | Two suites reuse an ID, or release verification approves its own new image. | Require independent suite/ID/assertion evidence and make aggregate comparison read-only. Record the selective negative controls under [P17](#p17). |
 
+### Stage 1 contract review
+
+On 2026-12-11, targeted Node 24.22.3 probes against [0b40706](https://github.com/Fleynaro/Scenurgy/commit/0b4070679680c9fb253edf58a1ad199fe46305aa) and [ecf788b](https://github.com/Fleynaro/Scenurgy/commit/ecf788b8e5249eb6af19f45accae69aac164ff5a) reproduced the following gaps. These checks used the actual admission, logical solver and in-memory writer modules. They do not establish behavior of the future integrated coordinator, browser storage or mobile runtime. Port the [reproduction cases](STAGE_1_WORLD_GENERATOR_PLAN.md#before-integrating-the-first-builders) to pinned CI.
+
+| Finding | Observation |
+| --- | --- |
+| [F03](#f03) | A shared fresh ID for two roles naming one subject raised a duplicate-ID error. Separate IDs produced `Refuted`. |
+| [F11](#f11) | Two attempts for one command were admitted. Cancelling one returned true, yet the other could publish. Omitting `expectedRevision` failed admission. An existing-only logical witness with no events failed the writer's nonempty-batch check. |
+| [P19](#p19) | At a ±0.35 m limit, ±35 cm and ±350 mm failed. With a wider grant both normalized to 0.35000000000000003 m and hashed differently from 0.35 m. |
+
+Controls passed for completed-command redelivery, explicit stale revision and a genuinely excessive 351 mm bound. The remaining F06, P13 and P03 changes define required evidence for later tests.
+
 ## Change log
 
 | Date | Change | Evidence |
@@ -865,8 +901,8 @@ These refinements use existing F/N/P records where the failure already has an ow
 | 2026-12-10 | Added procedural GUI/Studio plan and Stage 1 UI01–UI07. Registered P15 as OPEN; OPEN 18, total 36; other statuses unchanged. No runtime verification. | [GUI plan](GUI_PLAN.md) · [P15](#p15) · [Stage 1](STAGE_1_WORLD_GENERATOR_PLAN.md) |
 | 2026-12-10 | Material/appearance architecture added; P16 registered as OPEN, OPEN 19, total 37; prior statuses unchanged. Stage 1 MAT01–MAT08 extend existing gates; no runtime tests executed. | [Materials plan](MATERIALS_PLAN.md) · [P16](#p16) |
 | 2026-12-10 | Reviewed all twelve changes after `a26430e` through `f514214`. Refined the Stage 1 handoff and added P17 as OPEN. OPEN 20, DESIGN_ACCEPTED 17, VERIFIED 1. Runtime and device evidence remain pending. | [Integration review](#stage-1-integration-review-after-f514214) · [P17](#p17) |
-
 | 2026-12-10 | Clarified Stage 1 physics foundation and P13 preparation wording; registered P18 as OPEN. OPEN 21, DESIGN_ACCEPTED 17, VERIFIED 1. No runtime tests or other status changes. | [Physics plan](PHYSICS_PLAN.md) · [P18](#p18) · [Stage 1](STAGE_1_WORLD_GENERATOR_PLAN.md) |
+| 2026-12-11 | Clarified F03, F06, F11, P03 and P13. Registered P19 as OPEN. OPEN 22, DESIGN_ACCEPTED 17, VERIFIED 1, total 40. No existing issue changed status. | [Contract review](#stage-1-contract-review) · [P19](#p19) |
 
 ### Stage 1 implementation start (2026-12-10)
 
@@ -898,13 +934,15 @@ The [second foundation CI run](https://github.com/Fleynaro/Scenurgy/actions/runs
 
 ### Local verification on 2026-12-11
 
-Identity narrowing, cumulative rule work and keyed soft ties strengthen F03, F04, F07 and F09. The Windows foundation run passed 106 Vitest cases and eight Playwright cases. Loopback OTLP evidence supports P05 and the replay controls support P17. Release gates and physical-device evidence remain open. Recorded P19 from separate full and production-only npm audit results. [Implementation evidence](STAGE_1_IMPLEMENTATION_STATUS.md#local-t04-identity-cuts-rule-budgets-and-seeded-ties).
+Identity narrowing, cumulative rule work and keyed soft ties strengthen F03, F04, F07 and F09. The Windows foundation run passed 106 Vitest cases and eight Playwright cases. Loopback OTLP evidence supports P05 and the replay controls support P17. Release gates and physical-device evidence remain open. Recorded [P20](#p20) from separate full and production-only npm audit results. [Implementation evidence](STAGE_1_IMPLEMENTATION_STATUS.md#local-t04-identity-cuts-rule-budgets-and-seeded-ties).
 
 Logical attempt cancellation now discards provisional rankings and has a distinct trace outcome. The regression suite checks cancellation before work, across yields and during trusted callbacks. This covers the solver's contribution to cancellation under F11. The coordinator and World gates remain open. [Cancellation evidence](STAGE_1_IMPLEMENTATION_STATUS.md#local-t04-cooperative-cancellation).
 
 Added the bounded dependency projection and strongly connected component plan under F05. Independent reachability and edge checks passed. Geometry feedback, execution and final verification remain open. [Specialist planning evidence](STAGE_1_IMPLEMENTATION_STATUS.md#local-specialist-dependency-planning).
 
 The browser foundation probe now uses one persistent compute worker with bounded reservations, cancellation and watchdog recovery. Both Chromium profiles verified actual worker lifetime. F11 still requires World-aware fencing, and P03 still requires the physical-device workload. [Compute transport evidence](STAGE_1_IMPLEMENTATION_STATUS.md#persistent-browser-compute-transport).
+
+Merged the updated main-branch register with the implementation evidence. Both original issue entries survive under P19 and P20. OPEN 23, DESIGN_ACCEPTED 17, VERIFIED 1, total 41. No resolution status changed during the merge.
 
 ## Related documents
 

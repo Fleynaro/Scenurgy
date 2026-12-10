@@ -33,6 +33,16 @@ All values carry or inherit a declared frame and dimension. Use meters, right-ha
 
 V1 supports rigid frame transforms and explicit planar/extruded bounds; unsupported transforms or ambiguous projections are rejected. Coordinate ranges, finite numbers, non-degenerate paths/polygons, consistent winding, no self-intersections, positive widths and valid height intervals are validated. Define one documented world-space tolerance policy (separate geometric precision from authorial tolerance), canonical rounding/serialization and boundary inclusion. No silent repair of invalid hard geometry. Use global/local-frame precision as required by the parent plan; do not rasterize enormous coordinates at fine resolution.
 
+### Canonical input units
+
+All entry points use the same versioned conversion before range checks, hashing, cache lookup and spatial indexing. In Stage 1, `scope.unit` scales only `scope.min` and `scope.max`. Shapes inherit the frame. Bare point, path, region and volume coordinates, field origins and cell sizes are in metres. Field indices stay integers and a field's `unit` applies to sample values. Typed measures and tolerances use their own units. Changing the display unit in a form must preserve the physical sketch.
+
+1. Check the dimension against the schema. For decimal SI scales, shift the exponent of a bounded decimal coefficient exactly. Use the JSON number token or the shortest round-trip decimal for a TypeScript number. Bound digit counts and exponent range before expanding numbers. Convert host limits through the same path. Compare exact scaled bounds without adding an epsilon. Multiplying by a binary approximation of `0.01` can put 35 cm outside a 0.35 m limit.
+2. Where a contract specifies a lattice, use checked signed integer ticks (millimetres in the reference fixture). Reject off-grid inputs to that contract at their source paths. Keep continuous geometry and solver intervals independent of this grid. For a binary64 field, round the scaled value once to nearest, ties to even, and normalize negative zero. Reject overflow, nonzero underflow to zero and hard bounds that change on canonical decimal round trip. Pin conversion and precision separately for non-decimal factors such as degrees to radians.
+3. Hash the canonical IR. Pin the conversion policy with its schema and retain the original policy for historical command comparisons and restores. Never reinterpret a stored hash after an upgrade.
+
+**SL01 regression.** In [G01 and G06](STAGE_1_WORLD_GENERATOR_PLAN.md#vitest-cases) and [GP02](STAGE_1_WORLD_GENERATOR_PLAN.md#preset-input-and-documentation-verification-gp01gp05), express the same symmetric scope as ±0.35 m, ±35 cm and ±350 mm with identical sketch and command identity. Require equal IR bytes and hashes at the host limit and under a wider grant. Reject 351 mm on either side of the original limit. Check a fractional millimetre under both lattice and continuous schemas.
+
 ### 2.2 Shape constraints, not a new rule engine
 
 Use a few composable operations. Examples below are illustrative trusted TypeScript combinators that normalize to the existing validated expression AST, not executable director-supplied code.

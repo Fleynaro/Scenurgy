@@ -167,7 +167,11 @@ allDifferent([a.seat, b.seat]);       // if seats are single-person
 lte(count(occupants(seat)), seat.capacity); // permits a shared bench
 ```
 
-A fresh candidate receives a branch-local provisional identity from a deterministic request/role/slot key; only surviving entities obtain published IDs at commit. Do not allow branch-local IDs to escape to the director, persisted World or another session. Repeated rule evaluation of the same role adds support idempotently rather than appending objects. When a role loses its final active support, remove it unless it is independently required, committed, or explicitly retained by another active binding. Rollback restores reference unions, candidate domains and slot allocations.
+**Shared fresh candidates.** Keep one branch-local table of provisional entities. Role domains reference its entries. Unify mandatory reference equalities and identical (continuity, qualified subject) bindings before allocating fresh identities. Intersect the linked roles' permissions, types, designs and pins. Consult existing bindings, tombstones and reservations first (§5.2.1). Use the continuity and qualified subject as the shared identity for named candidates. For anonymous candidates derive stable keys from the canonical owner, role, slot and alternative. Compatible independent roles may also choose the same fresh candidate. Preserve separate alternatives where permitted. Reject inconsistent definitions of a candidate and enforce distinctness, capacity and ownership across all uses.
+
+For example, two roles requesting the same previously unbound courier in one continuity get one genesis event and two bindings to its published ID. Requiring those roles to be distinct contradicts that identity. Two roles requesting only the same *design* can still bind different couriers.
+
+Repeated rule matches add support idempotently. Remove an unsupported role without discarding candidates still needed elsewhere. Rollback restores unions, domains, supports and allocations. Only surviving entities receive durable IDs at commitment. Provisional IDs never escape to a caller, save or another session.
 
 **Collection operations.** Ensure/ensureMany are existential/cardinality constraints; refine intersects an identified member's requirements; append/new requires another distinct member; select binds a subset; exclude prohibits a candidate or relation; replace applies only to provisional bindings or authorized overridable effects. These are facade operations over one solver, not new semantic systems.
 
@@ -412,7 +416,7 @@ If medieval is a contextual default, a locally requested futuristic chair can ov
 
 ### 7.1 Bounded transaction and state
 
-A generation session reads an immutable World revision plus a pinned catalog and rule set. It owns a provisional graph, constraint store, variable domains, candidate alternatives, dependency indexes, pending worklist, rollback trail and budget. These are implementation structures, not more semantic abstractions.
+Each attempt reads an immutable World revision plus a pinned catalog and rule set. Its provisional graph, constraint store, variable domains, candidate alternatives, dependency indexes, worklist and rollback trail belong to that attempt. The command session shares one cumulative budget across all attempts (§11.3).
 
 ```mermaid
 flowchart TD
@@ -491,7 +495,8 @@ V1 can use a modest finite-domain/interval propagator and bounded backtracking i
 | NoProvider | No available registered provider supports the requested output/capability |
 | Unsatisfiable | Contradiction proven within the declared model and bounds |
 | BudgetExceeded / Unresolved | Search ended without a verified solution or proof |
-| StaleRevision / Cancelled | Session must be revalidated, retried or abandoned |
+| StaleRevision | The attempt lost its base revision or the client's explicit precondition failed. Apply §11.3. |
+| Cancelled | An authorized command cancellation won before publication. Redelivery returns the same terminal outcome. |
 | InvalidAsset / PackageUnavailable | Provider output or dependency failed validation |
 
 Return actual values, resolved IDs, unmet preferences, provenance and diagnostic evidence. Where possible propose changes, but never apply them without authorization. A timeout is not unsatisfiability. An incomplete diagnostic plan is not a commit. A partial result may commit a separately authorized, validated scope atomically, with explicit outstanding goals/reservations; it cannot masquerade as Satisfied for the full request. See section 11 for evidence levels.
@@ -722,7 +727,15 @@ World is the authoritative owner of committed facts. The semantic graph over com
 
 Track three kinds of logical state separately: committed World facts, reversible provisional search state, and durable deferred obligations/reservations. Materialization/residency is an independent resource state. A coarse plan may commit stable identities and envelopes before meshes exist; a provisional witness is not automatically a committed fact. World owns durable reservations after commit; abandoned session-local reservations are released.
 
-Every generation request declares its bounded scope, commitment extent, required guarantees and whether partial/deferred results are acceptable. Distinguish:
+Every generation request declares its bounded scope, commitment extent and guarantees. Normalize [Stage 1 commitment groups](STAGE_1_WORLD_GENERATOR_PLAN.md#commitment-groups) into the same IR for all input modes. Unlisted mandatory roots retain `requiredNow`. A group's **policy** specifies what the director requires. Its **evidence** records what the solver established.
+
+| Policy | Minimum evidence for publication |
+| --- | --- |
+| `requiredNow` (default) | Verify the actual accepted assignment at the requested scope and level now. |
+| `guaranteedLater` | Verify now or retain a sufficient joint witness and protect the resources for later realization. Failure to prove the guarantee blocks publication. |
+| `optionalLater` | Verify now or retain this group's goals as pending only with explicit partial permission from the request and host authorization for that group. Preserve its outstanding requirements and diagnostic. |
+
+`allowPartial` alone names no deferrable work. Include every prerequisite of a retained obligation, including derived rules, shared identities, counts and spatial interfaces. If a required route crosses an optional bridge, the route still needs a verified crossing. A pending bridge cannot support it. Check the retained scope together with existing commitments. Where separation cannot be proved, solve the coupled requirements together or withhold publication. A timing policy never changes constraint strength or authorizes a violation.
 
 | Evidence status | Meaning |
 | --- | --- |
@@ -730,7 +743,7 @@ Every generation request declares its bounded scope, commitment extent, required
 | Reserved / witnessed | A specified, reproducible feasible extension exists under declared assumptions at the stated abstraction; durable reservations protect the relevant resources. |
 | Pending / contingent | A durable goal is recorded, but a feasible extension or future input is not yet established. Not a guarantee. |
 
-These statuses are metadata on obligations, not new fundamental entities. For an explicit guarantee of a future detailed outcome, a coarse necessary condition or plausible sketch is not sufficient. Retain a complete feasible witness at the required level (or a certified sufficient abstraction/constructive extension contract). Detail can be materialized lazily from that witness. If only coarse feasibility was checked, report that exact level. If no sufficient evidence can be obtained within budget, return Unresolved/BudgetExceeded or an explicitly authorized partial result; do not promise the future outcome.
+Report the evidence for each group with its source IDs and scope. Any pending group makes the result partial. A sufficient witness can establish a guarantee while the future room remains unbuilt. A coarse necessary condition or plausible sketch cannot. Exhausting the budget for a mandatory guarantee returns `Unresolved` or `BudgetExceeded` without committing a weaker result.
 
 A durable obligation record contains stable ID and bound roles; canonical constraint and completeness scope; priority/authority; required evidence level, status and checked assumptions; witness/recipe or sufficient extension contract and pinned provider/rule versions; reservation footprint (envelopes, portals, parcels, capacity, boundary facts, dependencies); invalidation/revalidation policy and lifecycle. All are serializable and versioned. Commit these with facts and reservation ownership atomically.
 
@@ -750,25 +763,17 @@ V1: the director subscribes to World events and sends ordinary validated command
 
 ### 11.3 Serial commit, fencing and retry (F11)
 
-V1 uses conservative whole-World revision validation. Every generation session reads an immutable base revision, timeline ID, pinned catalog/rule hash and writer epoch. Workers return provisional results. GenerationCoordinator submits a checked joint proposal to the single World writer used by all authoritative commands. Revalidate timeline, writer, exact revision, dependency pins, active tokens and the proposal's joint post-state at the serialized transaction boundary. A changed authoritative revision requires a fresh solve/rebind even for disjoint write sets. Presentation and worker progress can proceed independently.
+V1 prepares proposals in parallel and publishes them through one serialized World writer. The [Stage 1 transaction](STAGE_1_WORLD_GENERATOR_PLAN.md#7-authoritative-commitment-save-and-recovery) applies to every generation command.
 
-```text
-under single writer / durable atomic transaction:
-    look up (timeline, commandId) and canonical request hash
-    if same completed request: return recorded outcome
-    if same key with different hash: reject
-    if writer epoch, base revision, pinned dependencies or job token stale: reject/retry
-    verify current reservations, obligations and final checked plan
-    append event batch + generation records + durable reservations
-    record command outcome and advance revision atomically
-publish committed result only after durable success
-```
+1. **Admit one command.** Authenticate the caller and check current permission for the requested scope or historical receipt. Key the command by (World, timeline, commandId) and bind a canonical hash of the normalized intent. For a known key use its original schema and catalog lock to compare the submitted intent, even after a catalog change. Reject a different hash, join a matching active session or report its progress, and return a matching completed receipt with its original revision and bindings. Reading a receipt never invokes a provider. New work requires the active lock.
+2. **Fence each attempt.** Hash the optional client precondition `expectedRevision` when present, including zero. Leave it absent when omitted. Every attempt captures an exact base revision, pins, writer epoch and session/branch/job tokens. Keep execution metadata outside the intent hash. On a stale base, discard the proposal. With no client revision, re-read, rebind and verify from a fresh snapshot under the same command and remaining budget if authority, pins and other preconditions still hold. An explicit revision mismatch returns `StaleRevision`. Changing intent, including preconditions or requested lock, requires a fresh command ID.
+3. **Order cancellation against publication.** Releasing one consumer or stopping a stale attempt does not cancel the command. An authorized command cancellation competes with publication under the same writer. If cancellation wins, persist a terminal `Cancelled` receipt before acknowledging it and fence every attempt and late worker result. If publication wins, return the recorded outcome. A retryable attempt failure leaves no terminal receipt.
+4. **Publish atomically.** Recheck command identity, outcome, authority, timeline, durable writer epoch and cancellation inside the transaction. For success, require the exact current base revision, live tokens, dependency pins and verified joint post-state including reservations and obligations. Write domain changes, events, revision and receipt together. When all requirements already hold with no domain changes, record only the verified receipt. This path still requires full validation. A new obligation, reservation or durable binding is a domain change.
+5. **Recover receipts independently of event count.** Each new terminal receipt advances the command cursor once. Recording a receipt alone, including cancellation, leaves World revision, event sequence and unrelated attempts unchanged. Save both event and command cursors and their consistent prefixes. Restore deduplication before admission. An older save forks a new timeline with read-only parent history through those cursors. Fence late parent work. Return results only after durable completion. An abort leaves the previous state intact.
 
-Authenticate the caller and check its timeline/scope before serving even a recorded outcome. The request hash covers the normalized client intent, including an explicit expected revision if supplied. The writer epoch, internal attempt base revision, job token, trace ID and retry count belong to execution. An internal retry may acquire a fresh snapshot under the same command only while the original preconditions still hold. A client changing a precondition or the requested catalog uses a new command ID. A delivered duplicate of a completed command returns its recorded revision and bindings even if World has since advanced. Cancellation and publication have one serialized ordering. Cancellation that wins fences pending work, while publication that wins remains recoverable by command identity.
+Long-running actions atomically record acceptance and the stable action ID with the scheduling event. Subsequent lifecycle transactions update the outcome independently. Never hold a transaction open during animation. Dispose late output and follow the parent plan's blob-first recovery protocol for external artifacts.
 
-Validation and durable write must be indivisible with respect to other authoritative writers. An in-flight duplicate shares the command session or receives in-progress state; no second mutation. Long-running actions use the same command key but atomically record action acceptance and its stable action ID with the scheduling event; subsequent lifecycle/effect transactions are independently atomic and update the durable outcome. Do not hold an open database transaction for an animation or treat an accepted action as completed. Failed retryable stale attempts do not become final successful dedup outcomes. If the process crashes after commit before the reply, replaying the same key returns the stored result. Fence stale tabs, old timeline continuations, canceled jobs and obsolete branch inputs; late output is disposed, never committed. Writer epoch is a durable authority token checked at commit, not merely a UI lock. External artifact writes follow the parent plan's blob-first/recovery protocol and do not publish references before atomic commit.
-
-Why whole revision first: two requests can both observe count(Tavern,district)=0 and create different IDs; disjoint entity write sets miss that predicate conflict. After A commits, B must re-read/rebind, including negative queries, count scopes and occupied parcels. Fine-grained concurrent commit is deferred until predicate/range reads, topology and reservation dependencies can be tracked and serializability tested. Parallel preparation remains supported; only publication is serialized. To avoid repeated stale retries during active simulation, schedule bounded retries or plan at a suitable World barrier; report StaleRevision if necessary rather than weaken validation.
+Two requests can both observe `count(Tavern,district)=0` and create different IDs. Disjoint write sets miss that predicate conflict. After A commits, a permitted retry of B must recheck negative queries, counts and occupied parcels. Defer fine-grained merges until predicate, topology and reservation dependencies can be tracked and serializability tested. Use the bounded retry and safe window policy in §11.4.
 
 ### 11.4 Streaming and replay
 
@@ -859,12 +864,15 @@ Required acceptance tests:
 - Complex tavern, city, equipment, mixed castle, reverse query, vehicle and conflict fixtures in sections 9–10; visual screenshots and layout overlays when relevant; benchmark and trace reports.
 
 Additional critical acceptance gates (F03–F06, F10, F11):
+
 - Compare bounded role binding and reuse/new search with brute force, including a shared role from independent rules, a shared bench, late collection membership and role-owner unification/rollback.
+- Bind two roles to one new named subject in either order. Require one published ID on both roles after rollback and reload. Reject a distinctness conflict. Retain a positive control with two fresh instances of the same design.
 - Compare rebuilt provisional state against a fresh solve under identical surviving assumptions; test independent supports, rejected defaults, guarded subtype obligations and override exceptions. Reject nonconverging rules within budget.
 - Couple two specialist jobs via one portal transform; verify cut assumptions, exact rejection and unknown handling; fence obsolete branch outputs and validate the final joint geometry.
-- Reject impossible deferred promises before commitment; distinguish verified, witnessed and pending results; test reservation theft, partial-scope authorization and replay.
+- Reject impossible deferred promises and reservation theft. Replay an authorized pending group alongside verified and guaranteed groups. Repeat with a required dependency on the pending group and reject a partial answer lacking that evidence.
 - Never sample external weather or rewrite committed state to satisfy a future condition; exercise actual action start/running/success barriers, interrupted boarding, camera contingencies and replay without historical effects.
-- Simulate concurrent negative/count queries, stale/cancelled workers, two writer epochs and crash-after-commit retry; assert at most one mutation and identical dedup result.
+- Simulate concurrent negative/count queries and writer changes with both omitted and pinned client revisions. Race duplicate delivery against cancellation in both orders, including a conflicting hash during preparation. Restart after publication but before reply.
+- Revisit an existing subject with a new command, save before and after its receipt at the same World revision, then destroy the subject and change the catalog lock. An authorized duplicate still returns the original binding. Verify both checkpoint prefixes, including terminal cancellation, and deny access after revocation.
 
 Additional mandatory narrative gates (see [narrative stress tests](NARRATIVE_DIRECTOR_STRESS_TESTS.md)): time-scoped genesis/refinement and complete-history distinction (N03); empty-space dependency closure and static/ready separation (N01); bounded stale-retry and safe window behavior (N02); capability/requirement failures with no silent relaxation (N08). Preserve all previous semantic gates. Implementation and verification remain pending.
 
