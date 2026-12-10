@@ -2,6 +2,12 @@ import { expect, it } from "vitest";
 import { Catalog } from "@scenurgy/contracts";
 import type { CatalogPack, SymbolDefinition } from "@scenurgy/contracts";
 
+/** @param action - Synchronous boundary call. @param expected - Classified fields to compare. */
+function expectFault(action: () => unknown, expected: object): void {
+  try { action(); } catch (error) { expect(error).toMatchObject(expected); return; }
+  throw new Error("Expected a classified boundary failure");
+}
+
 const base: CatalogPack = {
   namespace: "base", version: "1.0.0", digest: "a".repeat(64),
   symbols: [
@@ -45,14 +51,14 @@ it("resolves aliases only in the authorized setting and retains ambiguity altern
   expect(catalog.resolve("guard", "type", orbital, "/type").id).toBe("orbit:Guard");
   expect(catalog.resolve("patrol", "type", frontier, "/type").id).toBe("atlas:Scout");
   expect(catalog.resolve("base:chair", "type", frontier, "/type").id).toBe("base:chair");
-  expect(() => catalog.resolve("guard", "type", frontier, "/type")).toThrow(expect.objectContaining({
+  expectFault(() => catalog.resolve("guard", "type", frontier, "/type"), {
     code: "InvalidRequirement", path: "/type", candidates: ["atlas:Guard", "atlas:Scout"],
-  }));
-  expect(() => catalog.resolve("orbit:Guard", "type", frontier, "/type")).toThrow(expect.objectContaining({ code: "InvalidRequirement" }));
+  });
+  expectFault(() => catalog.resolve("orbit:Guard", "type", frontier, "/type"), { code: "InvalidRequirement" });
   expect(() => catalog.resolve("base:chair", "provider", frontier, "/type")).toThrow();
-  expect(() => catalog.resolve("unknown", "type", frontier, "/type")).toThrow(expect.objectContaining({ code: "UnknownVocabulary" }));
-  expect(() => catalog.resolve("fake:Guard", "type", frontier, "/type")).toThrow(expect.objectContaining({ code: "UnknownVocabulary" }));
-  expect(() => catalog.resolve("seat", "type", { setting: "missing" }, "/type")).toThrow(expect.objectContaining({ path: "/context/setting" }));
+  expectFault(() => catalog.resolve("unknown", "type", frontier, "/type"), { code: "UnknownVocabulary" });
+  expectFault(() => catalog.resolve("fake:Guard", "type", frontier, "/type"), { code: "UnknownVocabulary" });
+  expectFault(() => catalog.resolve("seat", "type", { setting: "missing" }, "/type"), { path: "/context/setting" });
 });
 
 it("pages complete scoped metadata and fences continuation to query and lock", async () => {

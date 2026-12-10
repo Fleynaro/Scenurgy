@@ -10,7 +10,7 @@ import { childPath, ContractFault } from "./fault";
 class WireScanner {
   private cursor = 0;
   private nodes = 0;
-  private readonly token = /"(?:[^"\\\u0000-\u001f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"|-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?|true|false|null/y;
+  private readonly token = /"(?:[^"\\]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"|-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?|true|false|null/y;
 
   /** @param text - Byte-admitted JSON text. @param limits - Validated input limits. */
   public constructor(private readonly text: string, private readonly limits: InputLimits) {}
@@ -30,8 +30,16 @@ class WireScanner {
     this.token.lastIndex = this.cursor;
     const match = this.token.exec(this.text);
     if (match === null) return this.invalid(path);
+    // JSON forbids literal C0 controls even inside a quoted string. Check the
+    // raw token before handing it to JSON.parse; escaped controls remain legal.
+    const token = match[0];
+    if (token.charAt(0) === '"') {
+      for (let index = 1; index < token.length - 1; index++) {
+        if (token.charCodeAt(index) < 32) this.invalid(path);
+      }
+    }
     this.cursor = this.token.lastIndex;
-    return match[0];
+    return token;
   }
 
   /** @param path - Input location. @param depth - Current nesting depth. */

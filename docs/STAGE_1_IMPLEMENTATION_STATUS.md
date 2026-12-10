@@ -79,3 +79,5 @@ Added a bounded duplicate-aware JSON grammar pass, distinct branded request-loca
 ## T02 metadata registry
 
 Added immutable metadata catalog with exact version/digest pins, namespace ownership, type cycle checks, scoped aliases and bounded lock/query-bound discovery. The installed manifests are trusted metadata; actual artifact-byte verification, typed operand schemas, gateway and fixture registration still require implementation. CI pending.
+
+[Wire CI](https://github.com/Fleynaro/Scenurgy/actions/runs/48607960516) passed typecheck and stopped at five lint diagnostics (literal-control regex and unsafe Vitest asymmetric matcher typing). Follow-up explicitly checks raw control code points and uses typed catch/match assertions; no lint rule is suppressed.
