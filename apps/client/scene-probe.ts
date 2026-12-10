@@ -74,6 +74,10 @@ export async function createSceneProbe(canvas: HTMLCanvasElement, telemetry: Tel
     const key = new DirectionalLight("key", new Vector3(-1, -2, 1), scene);
     key.intensity = 3;
     key.position = new Vector3(3, 6, -3);
+    // Fixed finite projection includes both the falling caster and receiving floor.
+    key.shadowFrustumSize = 12;
+    key.shadowMinZ = 0.1;
+    key.shadowMaxZ = 30;
 
     // A finite-thickness floor avoids a degenerate zero-height box collider.
     const ground = CreateBox("reference-ground", { width: 12, depth: 12, height: 0.2 }, scene);
@@ -97,9 +101,10 @@ export async function createSceneProbe(canvas: HTMLCanvasElement, telemetry: Tel
     const shadow = new ShadowGenerator(1024, key);
     shadows = shadow;
     shadow.addShadowCaster(sphere);
-    shadow.usePercentageCloserFiltering = true;
+    shadow.usePoissonSampling = true;
     shadow.bias = 0.0005;
     shadow.normalBias = 0.02;
+    shadow.setDarkness(0.1);
     const sphereBody = new PhysicsAggregate(sphere, PhysicsShapeType.SPHERE, { mass: 1, restitution: 0 }, scene);
 
     const ownedEngine = engine;

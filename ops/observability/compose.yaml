@@ -1,0 +1,9 @@
+# Development only: the upstream LGTM image contains Collector, Tempo, Loki,
+# Prometheus/Mimir and Grafana with provisioned data sources.
+services:
+  lgtm:
+    image: grafana/otel-lgtm:0.38.1@sha256:0df9bc14142000b161344bd24caf6ddd319b7319055aedaf9b0692b125730af7
+    ports:
+      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:4318:4318"
+    restart: "no"

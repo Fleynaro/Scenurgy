@@ -1,4 +1,5 @@
 import { Telemetry } from "@scenurgy/telemetry";
+import { telemetryOptions } from "./telemetry-config";
 import type { SceneProbe } from "./scene-probe";
 import { runWorkerProbe } from "./worker-probe";
 
@@ -12,7 +13,7 @@ async function boot(): Promise<void> {
   if (!(canvas instanceof HTMLCanvasElement) || !(status instanceof HTMLElement) || !(button instanceof HTMLButtonElement) || !(measure instanceof HTMLButtonElement) || !(diagnostics instanceof HTMLElement)) {
     throw new Error("Missing foundation UI elements");
   }
-  const telemetry = new Telemetry("scenurgy.client", import.meta.env.DEV);
+  const telemetry = new Telemetry("scenurgy.client", import.meta.env.DEV, telemetryOptions());
   let probe: SceneProbe | undefined;
   // AbortSignal models lifecycle changes from DOM callbacks across await boundaries.
   const lifecycle = new AbortController();

@@ -32,6 +32,10 @@ test("cold menu stays renderer-free and restores keyboard focus after settings",
   await page.getByLabel("High contrast").uncheck();
   await page.getByLabel("Reduce motion").uncheck();
   await page.getByRole("button", { name: "Done" }).click();
+  const preview = await page.getByRole("link", { name: /Run engine preview/ }).boundingBox();
+  expect(preview).not.toBeNull();
+  if (preview === null) throw new Error("Missing preview action");
+  expect(preview.y + preview.height).toBeLessThanOrEqual(800);
   await page.screenshot({ path: testInfo.outputPath("shell-desktop.png"), fullPage: true });
 });
 

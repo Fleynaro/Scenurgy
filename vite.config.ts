@@ -1,6 +1,15 @@
 import { defineConfig } from "vite";
 import { fileURLToPath } from "node:url";
 
+// Local diagnostics only: route exactly the three OTLP signal endpoints.
+// A deployed host must provide its own authenticated, rate-limited collector proxy.
+const otlpProxy = {
+  "^/otel/v1/(traces|logs|metrics)$": {
+    target: "http://127.0.0.1:4318",
+    rewrite: (path: string): string => path.slice("/otel".length),
+  },
+};
+
 export default defineConfig({
   root: fileURLToPath(new URL("./apps/client", import.meta.url)),
   build: {
@@ -15,5 +24,6 @@ export default defineConfig({
   // Havok locates its adjacent WASM via import.meta.url. Vite dev prebundling
   // relocates its JS without that binary, so the package must stay in place.
   optimizeDeps: { exclude: ["@babylonjs/havok"] },
-  server: { strictPort: true, port: 5173 },
+  server: { strictPort: true, port: 5173, proxy: otlpProxy },
+  preview: { proxy: otlpProxy },
 });

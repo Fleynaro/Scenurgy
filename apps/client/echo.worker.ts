@@ -1,10 +1,11 @@
 import { Telemetry } from "@scenurgy/telemetry";
+import { telemetryOptions } from "./telemetry-config";
 import { isEchoRequest } from "./echo-protocol";
 import type { EchoReply } from "./echo-protocol";
 
 // This module runs in a separate realm; no DOM or Babylon handles cross the wire.
 declare const self: DedicatedWorkerGlobalScope;
-const telemetry = new Telemetry("scenurgy.worker", import.meta.env.DEV);
+const telemetry = new Telemetry("scenurgy.worker", import.meta.env.DEV, telemetryOptions());
 
 /**
  * Process one probe and flush diagnostics before returning, so termination

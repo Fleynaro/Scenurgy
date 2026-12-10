@@ -1,7 +1,12 @@
 import { ROOT_CONTEXT, SpanStatusCode, trace } from "@opentelemetry/api";
 import type { Attributes, Context, Span } from "@opentelemetry/api";
 import { W3CTraceContextPropagator } from "@opentelemetry/core";
-import { BasicTracerProvider, BatchSpanProcessor, ConsoleSpanExporter } from "@opentelemetry/sdk-trace-base";
+import { BasicTracerProvider, BatchSpanProcessor, ConsoleSpanExporter, ParentBasedSampler, TraceIdRatioBasedSampler } from "@opentelemetry/sdk-trace-base";
+import type { SpanProcessor } from "@opentelemetry/sdk-trace-base";
+import { resourceFromAttributes } from "@opentelemetry/resources";
+import { createOtlpSignals, severity } from "./otlp";
+import type { OtlpSignals, TelemetryOptions } from "./otlp";
+export type { TelemetryOptions } from "./otlp";
 
 /** Serializable W3C carrier; deliberately excludes request data and arbitrary baggage. */
 export interface TraceCarrier {
@@ -12,7 +17,7 @@ export interface TraceCarrier {
 }
 
 /** Diagnostic verbosity; logs are not authoritative domain events. */
-export type LogLevel = "debug" | "info" | "warn" | "error";
+export type LogLevel = "trace" | "debug" | "info" | "warn" | "error";
 
 /** Correlates bounded operation logs with explicitly passed span contexts. */
 export class Telemetry {
@@ -20,19 +25,30 @@ export class Telemetry {
   private readonly propagator = new W3CTraceContextPropagator();
   private readonly tracer;
   private readonly debug: boolean;
+  private readonly signals: OtlpSignals | undefined;
+  // Weak ownership prevents abandoned spans from accumulating diagnostic state.
+  private readonly active = new WeakMap<Span, { readonly name: string; readonly started: number }>();
+  private shutdownPromise: Promise<void> | undefined;
 
   /**
    * Create an isolated provider per execution realm. Explicit context avoids relying
    * on an implicit browser context manager across asynchronous worker boundaries.
    * @param service - Low-cardinality instrumentation scope.
    * @param debug - Enables bounded console span export and detailed diagnostic logs.
+   * @param options - Opt-in trusted collector endpoint and trace sampling.
    */
-  public constructor(service: string, debug: boolean) {
+  public constructor(service: string, debug: boolean, options: TelemetryOptions = {}) {
     this.debug = debug;
+    const rate = options.sampleRate ?? 1;
+    if (!Number.isFinite(rate) || rate < 0 || rate > 1) throw new RangeError("Invalid trace sample rate");
+    this.signals = options.otlpBaseUrl === undefined ? undefined : createOtlpSignals(service, options.otlpBaseUrl);
+    const processors: SpanProcessor[] = [];
+    if (debug) processors.push(new BatchSpanProcessor(new ConsoleSpanExporter(), { maxQueueSize: 256, maxExportBatchSize: 32 }));
+    if (this.signals !== undefined) processors.push(this.signals.traces);
     this.provider = new BasicTracerProvider({
-      spanProcessors: debug
-        ? [new BatchSpanProcessor(new ConsoleSpanExporter(), { maxQueueSize: 256, maxExportBatchSize: 32 })]
-        : [],
+      resource: resourceFromAttributes({ "service.name": service, "service.version": "0.1.0" }),
+      sampler: new ParentBasedSampler({ root: new TraceIdRatioBasedSampler(rate) }),
+      spanProcessors: processors,
     });
     this.tracer = this.provider.getTracer(service);
   }
@@ -45,7 +61,9 @@ export class Telemetry {
    * @returns A live span owned by the caller.
    */
   public start(name: string, attributes: Attributes = {}, parent: Context = ROOT_CONTEXT): Span {
-    return this.tracer.startSpan(name, { attributes }, parent);
+    const span = this.tracer.startSpan(name, { attributes }, parent);
+    this.active.set(span, { name, started: performance.now() });
+    return span;
   }
 
   /**
@@ -80,9 +98,13 @@ export class Telemetry {
    * @param span - Associated operation.
    */
   public log(level: LogLevel, event: string, span: Span): void {
-    if (level === "debug" && !this.debug) return;
+    if ((level === "debug" || level === "trace") && !this.debug) return;
     const { traceId, spanId } = span.spanContext();
-    console[level]({ event, traceId, spanId });
+    console[level === "trace" ? "debug" : level]({ event, traceId, spanId });
+    this.signals?.logger.emit({
+      context: trace.setSpan(ROOT_CONTEXT, span),
+      severityNumber: severity[level], severityText: level.toUpperCase(), body: event,
+    });
   }
 
   /**
@@ -91,13 +113,38 @@ export class Telemetry {
    * @param outcome - Stable outcome classification.
    */
   public finish(span: Span, outcome: "ok" | "error" | "cancelled"): void {
+    const operation = this.active.get(span);
+    if (operation === undefined) return; // Finish is idempotent and realm-owned.
+    this.active.delete(span);
+    const labels = { operation: operation.name, outcome };
+    // Never use trace IDs, world IDs, seeds or user input as metric labels.
+    this.signals?.completed.add(1, labels);
+    this.signals?.duration.record(performance.now() - operation.started, labels);
     span.setAttribute("scenurgy.outcome", outcome);
     span.setStatus({ code: outcome === "error" ? SpanStatusCode.ERROR : SpanStatusCode.OK });
     span.end();
   }
 
-  /** Flush buffered diagnostics and release the provider; export failure is non-fatal. */
-  public async shutdown(): Promise<void> {
-    try { await this.provider.shutdown(); } catch { console.warn("Telemetry shutdown failed"); }
+  /**
+   * Flush buffered diagnostics for explicit test/diagnostic barriers only.
+   * @returns Whether every SDK provider resolved its flush without rejection.
+   */
+  public async flush(): Promise<boolean> {
+    const tasks = [this.provider.forceFlush()];
+    if (this.signals !== undefined) tasks.push(this.signals.logs.forceFlush(), this.signals.metrics.forceFlush());
+    const results = await Promise.allSettled(tasks);
+    return results.every((result) => result.status === "fulfilled");
+  }
+
+  /** Release every provider exactly once; receiver failure must not throw into gameplay. */
+  public shutdown(): Promise<void> {
+    if (this.shutdownPromise === undefined) {
+      const tasks = [this.provider.shutdown()];
+      if (this.signals !== undefined) tasks.push(this.signals.logs.shutdown(), this.signals.metrics.shutdown());
+      this.shutdownPromise = Promise.allSettled(tasks).then((results) => {
+        if (results.some((result) => result.status === "rejected")) console.warn("Telemetry shutdown failed");
+      });
+    }
+    return this.shutdownPromise;
   }
 }
