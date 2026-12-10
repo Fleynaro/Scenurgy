@@ -20,11 +20,27 @@ export interface RelationRecord {
   readonly from:DurableId; readonly relation:string; readonly to:DurableId;
 }
 
+/** Exact direct-membership selector. Closure does not imply spatial or physical completeness. */
+export interface RelationScope {
+  readonly owner:DurableId; readonly relation:string; readonly direction:"out"|"in";
+}
+
+/** A trusted witness covers one exact logical membership selector. */
+export interface ScopeEvidence {
+  readonly scope:RelationScope;
+  /** Immutable proof digest checked by the host-owned proposal verifier. */
+  readonly witness:string;
+}
+
+/** Empty and unknown are deliberately distinct; pagination is orthogonal to completeness. */
+export type ScopeCompleteness = {readonly kind:"unknown"} | {readonly kind:"closed";readonly witness:string};
+
 /** Versioned logical events. No Babylon objects or runtime effects enter the journal. */
 export type WorldEvent =
   | { readonly kind: "Entity.Genesis"; readonly entity: Omit<EntityRecord,"status"> }
   | { readonly kind: "Entity.Destroy"; readonly entity: DurableId }
-  | { readonly kind: "Relation.Add" | "Relation.Remove"; readonly edge:RelationRecord };
+  | { readonly kind: "Relation.Add" | "Relation.Remove"; readonly edge:RelationRecord }
+  | { readonly kind: "Scope.Close"; readonly evidence:ScopeEvidence };
 
 /** Bound command result. Roles are local to this command and refer to stable IDs. */
 export interface CommandOutcome {

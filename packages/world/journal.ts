@@ -2,7 +2,7 @@ import { canonicalHash, canonicalJson, parseDurableId, parseWorldSeed } from "@s
 import type { DurableId } from "@scenurgy/contracts";
 import { PersistentIndex } from "./index-tree";
 import { WorldFault } from "./model";
-import type { CommandOutcome, EventBatch, WorldEvent, WorldHead } from "./model";
+import type { CommandOutcome, EventBatch, WorldEvent, WorldHead, RelationScope } from "./model";
 import { WorldView } from "./reducer";
 import { decodeProposal, freezeWorldData } from "./proposal";
 
@@ -21,6 +21,8 @@ export interface MutationGrant {
   readonly subjectGenesis:readonly string[];
   readonly destroyIds:readonly DurableId[];
   /** Explicit relation edge write permissions, independent of type genesis. */
+  /** Explicit logical scope closure permissions; independent witness verification is still required. */
+  readonly closeScopes?:readonly RelationScope[];
   readonly relationWrites?:readonly {readonly from:DurableId;readonly relation:string;readonly to:DurableId}[];
   readonly roles:readonly string[];
 }
@@ -193,6 +195,9 @@ export class WorldJournal {
         }
       } else if(event.kind==="Entity.Destroy") {
         if(!grant.destroyIds.includes(event.entity))throw new WorldFault("Unauthorized","Destruction outside grant");
+      } else if(event.kind==="Scope.Close") {
+        const scope=event.evidence.scope;
+        if(grant.closeScopes?.some(item=>item.owner===scope.owner&&item.relation===scope.relation&&item.direction===scope.direction)!==true)throw new WorldFault("Unauthorized","Scope closure outside grant");
       } else {
         if(grant.relationWrites?.some(edge=>edge.from===event.edge.from&&edge.to===event.edge.to&&edge.relation===event.edge.relation)!==true)throw new WorldFault("Unauthorized","Relation write outside grant");
       }

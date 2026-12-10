@@ -30,7 +30,15 @@ export function decodeProposal(input:unknown):Proposal {
   if(!Array.isArray(value.events)||value.events.length===0)throw new WorldFault("InvalidProposal","Expected nonempty event batch");
   const events:WorldEvent[]=value.events.map((raw:unknown,index:number):WorldEvent=>{
     const path="/events/"+String(index);
-    const tag=record(raw,["kind"],["entity","edge"]);
+    const tag=record(raw,["kind"],["entity","edge","evidence"]);
+    if(tag.kind==="Scope.Close") {
+      const event=record(raw,["kind","evidence"]);
+      const evidence=record(event.evidence,["scope","witness"]);
+      const scope=record(evidence.scope,["owner","relation","direction"]);
+      if(scope.direction!=="out"&&scope.direction!=="in")throw new WorldFault("InvalidProposal","Unknown relation scope direction");
+      if(typeof evidence.witness!=="string"||evidence.witness.length!==64||!/^[0-9a-f]{64}$/u.test(evidence.witness))throw new WorldFault("InvalidProposal","Invalid scope witness digest");
+      return {kind:tag.kind,evidence:{scope:{owner:parseDurableId(scope.owner,path+"/evidence/scope/owner"),relation:parseSymbol(scope.relation,path+"/evidence/scope/relation"),direction:scope.direction},witness:evidence.witness}};
+    }
     if(tag.kind==="Relation.Add"||tag.kind==="Relation.Remove") {
       const event=record(raw,["kind","edge"]);
       const edge=record(event.edge,["from","relation","to"]);

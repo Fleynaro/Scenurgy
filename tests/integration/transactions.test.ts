@@ -147,3 +147,40 @@ it("atomically indexes typed edges in both directions and preserves earlier rela
   expect(old.relations(city,"base:contains","out",undefined,10)).toEqual([edge]);
   expect(WorldJournal.replay(head,journal.batches(undefined,10),1).read().relations(house,"base:contains","in",undefined,10)).toEqual([]);
 });
+
+
+it("distinguishes an open empty collection from verified closed membership and invalidates only affected witnesses",async()=>{
+  const journal=new WorldJournal(head);
+  const city=id("city:1"),house=id("house:1");
+  const edge={from:city,relation:"base:contains",to:house};
+  const selector={owner:city,relation:edge.relation,direction:"out"} as const;
+  const other={owner:house,relation:"base:inside",direction:"out"} as const;
+  const scope={...grant,genesisTypes:["urban:City","urban:House"],roles:[],relationWrites:[edge],closeScopes:[selector,other]};
+  const a=begin(journal,await intent("cmd:a"),scope);
+  journal.commit(await journal.prepare(a,{events:[
+    {kind:"Entity.Genesis",entity:{id:city,types:["urban:City"]}},
+    {kind:"Entity.Genesis",entity:{id:house,types:["urban:House"]}},
+  ],bindings:{}},()=>true));
+  const open=journal.read();
+  expect(open.relations(city,edge.relation,"out",undefined,10)).toEqual([]);
+  expect(open.completeness(selector)).toEqual({kind:"unknown"});
+  const witness=await canonicalHash({selector,members:[]});
+  const otherWitness=await canonicalHash({selector:other,members:[]});
+  const b=begin(journal,await intent("cmd:b",1),scope);
+  const close:Proposal={events:[{kind:"Scope.Close",evidence:{scope:selector,witness}},{kind:"Scope.Close",evidence:{scope:other,witness:otherWitness}}],bindings:{}};
+  // Independent fixture verifier checks the exact intended member set and witness.
+  journal.commit(await journal.prepare(b,close,async candidate=>
+    candidate.after.relations(city,edge.relation,"out",undefined,10).length===0 &&
+    witness===await canonicalHash({selector,members:[]}) &&
+    candidate.after.completeness(selector).kind==="closed"));
+  const closed=journal.read();
+  expect(closed.completeness(selector)).toEqual({kind:"closed",witness});
+  expect(closed.relations(city,edge.relation,"out",undefined,10)).toEqual([]);
+  const c=begin(journal,await intent("cmd:c",2),{...scope,closeScopes:[]});
+  await expect(journal.prepare(c,close,()=>true)).rejects.toMatchObject({code:"Unauthorized"});
+  journal.commit(await journal.prepare(c,{events:[{kind:"Relation.Add",edge}],bindings:{}},()=>true));
+  expect(journal.read().completeness(selector)).toEqual({kind:"unknown"});
+  expect(journal.read().completeness(other)).toEqual({kind:"closed",witness:otherWitness});
+  expect(closed.completeness(selector)).toEqual({kind:"closed",witness});
+  expect(WorldJournal.replay(head,journal.batches(undefined,10),1).read().completeness(selector)).toEqual({kind:"unknown"});
+});
