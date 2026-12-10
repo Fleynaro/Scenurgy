@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { author, Catalog, canonicalJson, GenerationGateway, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
-import type { CatalogPack, GenerationAuthority, GenerationDraft, OperandKind, SymbolDefinition } from "@scenurgy/contracts";
+import type { AdmissionInstrumentation, AdmissionPhase, AdmissionSpan, CatalogPack, GenerationAuthority, GenerationDraft, OperandKind, SymbolDefinition } from "@scenurgy/contracts";
 
 const type = (id: string): SymbolDefinition => ({ id, kind: "type", label: id });
 const op = (id: string, args: readonly OperandKind[], result: OperandKind = "boolean"): SymbolDefinition => ({
@@ -78,9 +78,9 @@ const fixture = {
 } satisfies GenerationDraft;
 
 /** @returns Gateway with independent fixture metadata, no provider code. */
-async function gateway(allowLocalRules = false, allowOverride = false): Promise<GenerationGateway> {
+async function gateway(allowLocalRules = false, allowOverride = false, instrumentation?: AdmissionInstrumentation): Promise<GenerationGateway> {
   const catalog = await Catalog.open(packs.map(({ namespace, version, digest }) => ({ namespace, version, digest })), packs);
-  return new GenerationGateway(catalog, { ...authority, allowLocalRules, replaceableEffects: allowOverride ? [{ rule: "urban:roofRule", effect: "finish" }] : [] });
+  return new GenerationGateway(catalog, { ...authority, allowLocalRules, replaceableEffects: allowOverride ? [{ rule: "urban:roofRule", effect: "finish" }] : [] }, instrumentation);
 }
 
 it("admits all twelve fixture constraints via one JSON and TS boundary", async () => {
@@ -224,4 +224,32 @@ it("admits a scoped catalog-effect replacement only when both the manifest and h
   await expect(g.admit({ ...draft, overrides: [{ ...override, effect: "missing" }] })).rejects.toMatchObject({ path: "/overrides/0/effect" });
   await expect(g.admit({ ...draft, overrides: [{ ...override, selector: { ref: "missing" } }] })).rejects.toMatchObject({ path: "/overrides/0/selector/ref" });
   await expect(g.admit({ ...draft, overrides: [override, { ...override, id: "another" }] })).rejects.toMatchObject({ path: "/overrides/1" });
+});
+
+
+it("records nested diagnostic phases and closes every path without changing admission", async () => {
+  const events: string[] = [];
+  const make = (name: AdmissionPhase): AdmissionSpan => {
+    events.push("start:" + name);
+    return { child: make, finish: (outcome, reason) => { events.push("end:" + name + ":" + outcome + ":" + (reason ?? "")); } };
+  };
+  const g = await gateway(false, false, { start: make });
+  const result = await g.admitDraft(fixture);
+  expect(result).toEqual(await (await gateway()).admitDraft(fixture));
+  expect(events).toEqual([
+    "start:gateway.admit", "start:gateway.decode", "end:gateway.decode:ok:",
+    "start:gateway.normalize", "end:gateway.normalize:ok:",
+    "start:gateway.hash", "end:gateway.hash:ok:", "end:gateway.admit:ok:",
+  ]);
+  events.length = 0;
+  await expect(g.admit({ ...fixture, seed: 1 })).rejects.toMatchObject({ path: "/seed" });
+  expect(events).toEqual(["start:gateway.admit", "start:gateway.decode", "end:gateway.decode:ok:",
+    "start:gateway.normalize", "end:gateway.normalize:error:InvalidRequirement", "end:gateway.admit:error:InvalidRequirement"]);
+  const broken = await gateway(false, false, { start: () => { throw new Error("Export failed"); } });
+  expect(await broken.admitDraft(fixture)).toEqual(result);
+  const brokenFinish = await gateway(false, false, { start: () => ({
+    child: () => { throw new Error("Child failed"); }, finish: () => { throw new Error("Finish failed"); },
+  }) });
+  expect(await brokenFinish.admitDraft(fixture)).toEqual(result);
+  await expect(brokenFinish.admit({ ...fixture, seed: 1 })).rejects.toMatchObject({ path: "/seed" });
 });

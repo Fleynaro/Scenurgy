@@ -1,3 +1,5 @@
+import { observed, phase } from "./instrumentation";
+import type { AdmissionInstrumentation } from "./instrumentation";
 import type { GenerationDraft } from "./authoring";
 import { canonicalHash, canonicalJson } from "./canonical";
 import type { Catalog, CatalogScope, DiscoveryPage, SymbolKind } from "./catalog";
@@ -335,8 +337,9 @@ class ExpressionDecoder {
 
 /** Strict shared JSON/TypeScript admission boundary; it never invokes a builder or World writer. */
 export class GenerationGateway {
-  /** @param catalog - Pinned metadata. @param authority - Trusted host envelope. */
-  public constructor(private readonly catalog: Catalog, private readonly authority: GenerationAuthority) {}
+  /** @param catalog - Pinned metadata. @param authority - Trusted host envelope. @param instrumentation - Optional diagnostic adapter. */
+  public constructor(private readonly catalog: Catalog, private readonly authority: GenerationAuthority,
+    private readonly instrumentation?: AdmissionInstrumentation) {}
 
   /**
    * Both form/TS objects and director JSON flow through identical schema admission.
@@ -344,12 +347,16 @@ export class GenerationGateway {
    * @returns Discovery page or admitted typed command with canonical hash.
    */
   public async admit(input: unknown): Promise<Admission> {
-    const raw = typeof input === "string" ? decodeStrictJson(input) : decodeStrictJson(canonicalJson(input));
-    if (typeof raw !== "object" || raw === null || !("op" in raw)) reject("Missing operation", "/op");
-    if (raw.op === "Catalog.Discover") return this.discover(raw);
-    if (raw.op !== "World.Generate") throw new ContractFault("UnsupportedOperation", "/op", "Operation not implemented by admission gateway");
-    const ir = this.normalize(raw);
-    return { kind: "Admitted", ir, hash: await canonicalHash(ir) };
+    const instrumentation = this.instrumentation;
+    return observed(instrumentation === undefined ? undefined : () => instrumentation.start("gateway.admit"), async (span) => {
+      const raw = await phase(span, "gateway.decode", () => typeof input === "string" ? decodeStrictJson(input) : decodeStrictJson(canonicalJson(input)));
+      if (typeof raw !== "object" || raw === null || !("op" in raw)) reject("Missing operation", "/op");
+      if (raw.op === "Catalog.Discover") return phase(span, "gateway.discover", () => this.discover(raw));
+      if (raw.op !== "World.Generate") throw new ContractFault("UnsupportedOperation", "/op", "Operation not implemented by admission gateway");
+      const ir = await phase(span, "gateway.normalize", () => this.normalize(raw));
+      const hash = await phase(span, "gateway.hash", () => canonicalHash(ir));
+      return { kind: "Admitted", ir, hash };
+    });
   }
 
   /**

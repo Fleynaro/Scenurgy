@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import type { Server } from "node:http";
 import { once } from "node:events";
 import { expect, it } from "vitest";
+import { Catalog, GenerationGateway, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import { Telemetry } from "@scenurgy/telemetry";
 import { signalUrl } from "../../packages/telemetry/otlp";
 
@@ -102,3 +103,34 @@ it("validates trusted receiver URLs and trace sampling configuration", () => {
   expect(() => signalUrl("https://example.com?token=secret", "logs")).toThrow(TypeError);
   expect(() => new Telemetry("test.invalid", false, { sampleRate: -1 })).toThrow(RangeError);
 });
+
+
+it("exports actual gateway spans with explicit parentage and no request payload", async () => {
+  const sink = await receiver(200);
+  const telemetry = new Telemetry("test.gateway", false, { otlpBaseUrl: sink.base });
+  try {
+    const pin = { namespace: "core", version: "1.0.0", digest: "a".repeat(64) };
+    const catalog = await Catalog.open([pin], [{ ...pin, symbols: [{ id: "core:setting", kind: "setting", label: "Setting" }] }]);
+    const id = (value: string) => parseDurableId(value, "");
+    const gateway = new GenerationGateway(catalog, {
+      world: id("private:world"), timeline: id("private:timeline"), catalogId: "private:lock",
+      context: { setting: "core:setting", continuity: id("private:story") }, seed: parseWorldSeed(1),
+      scope: { frame: id("private:frame"), min: [-1, -1, -1], max: [1, 1, 1] }, allowPartial: false,
+    }, { start: (name) => telemetry.observe(name) });
+    await gateway.admit({ schemaVersion: 1, op: "Catalog.Discover", catalog: "private:lock", setting: "core:setting", limit: 1 });
+    await expect(gateway.admit('{"private:payload":1,"private:payload":2}')).rejects.toMatchObject({ code: "InvalidRequirement" });
+    expect(await telemetry.flush()).toBe(true);
+    const traces = sink.records.filter((record) => record.path === "/v1/traces").map((record) => record.body).join("");
+    const logs = sink.records.filter((record) => record.path === "/v1/logs").map((record) => record.body).join("");
+    expect(traces).toContain("gateway.admit");
+    expect(traces).toContain("gateway.decode");
+    expect(traces).toContain("gateway.discover");
+    expect(traces).toContain("InvalidRequirement");
+    expect(traces).toContain("parentSpanId");
+    expect(logs).toContain("operation.error");
+    expect(traces + logs).not.toContain("private:");
+  } finally {
+    await telemetry.shutdown();
+    await close(sink.server);
+  }
+}, 15_000);

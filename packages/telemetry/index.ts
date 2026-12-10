@@ -19,6 +19,14 @@ export interface TraceCarrier {
 /** Diagnostic verbosity; logs are not authoritative domain events. */
 export type LogLevel = "trace" | "debug" | "info" | "warn" | "error";
 
+/** Minimal structural diagnostic span for dependency-free callers. */
+export interface OperationObservation {
+  /** @param name - Stable child operation name. @returns Explicitly parented observation. */
+  child(name: string): OperationObservation;
+  /** @param outcome - Terminal outcome. @param reason - Bounded host-owned classification. */
+  finish(outcome: "ok" | "error", reason?: string): void;
+}
+
 /** Correlates bounded operation logs with explicitly passed span contexts. */
 export class Telemetry {
   private readonly provider: BasicTracerProvider;
@@ -64,6 +72,25 @@ export class Telemetry {
     const span = this.tracer.startSpan(name, { attributes }, parent);
     this.active.set(span, { name, started: performance.now() });
     return span;
+  }
+
+  /**
+   * Bridge pure domain instrumentation ports to the actual SDK. Callers must
+   * provide stable phase names and low-cardinality reason classifications.
+   * @param name - Root operation name.
+   * @param parent - Explicit parent context.
+   * @returns Diagnostic observation; no raw request is accepted here.
+   */
+  public observe(name: string, parent: Context = ROOT_CONTEXT): OperationObservation {
+    const span = this.start(name, {}, parent);
+    return {
+      child: (childName) => this.observe(childName, trace.setSpan(ROOT_CONTEXT, span)),
+      finish: (outcome, reason) => {
+        if (reason !== undefined) span.setAttribute("scenurgy.reason", reason);
+        this.log(outcome === "error" ? "warn" : "debug", "operation." + outcome, span);
+        this.finish(span, outcome);
+      },
+    };
   }
 
   /**

@@ -20,3 +20,4 @@ export { author } from "./authoring";
 export type { OperandDraft, RoleDraft, ConstraintDraft, GenerationDraft, LocalRuleDraft, ShapeDraft, RuleOverrideDraft } from "./authoring";
 export { exportDirectorSchema, exportOperationSchema } from "./wire-schema";
 export type { JsonSchema, DirectorSchema } from "./wire-schema";
+export type { AdmissionInstrumentation, AdmissionSpan, AdmissionPhase } from "./instrumentation";
