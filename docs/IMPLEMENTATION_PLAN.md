@@ -1,6 +1,6 @@
 # Scenurgy — Engine Architecture & Implementation Plan
 
-> **Version:** 0.1 — initial architecture baseline  
+> **Version:** 0.2 — native semantic constraint architecture  
 > **Status:** Draft for review; not a specification of an existing implementation  
 > **Technology:** TypeScript, Babylon.js, browser-first thick client  
 > **Scope:** Single-player, director-driven interactive cinematics first; general gameplay later.
@@ -11,7 +11,7 @@
 2. [Architectural decisions and invariants](#2-architectural-decisions-and-invariants)
 3. [System architecture and repository layout](#3-system-architecture-and-repository-layout)
 4. [World model and spatial identity](#4-world-model-and-spatial-identity)
-5. [Semantic layer: RDF, requirements and rules](#5-semantic-layer-rdf-requirements-and-rules)
+5. [Semantic layer: rules and constraint resolution](#5-semantic-layer-rules-and-constraint-resolution)
 6. [Generation orchestration and solvers](#6-generation-orchestration-and-solvers)
 7. [Asset SDK, packages and delivery](#7-asset-sdk-packages-and-delivery)
 8. [Spatial planning, semantic fields and streaming](#8-spatial-planning-semantic-fields-and-streaming)
@@ -87,12 +87,12 @@ flowchart TD
     W --> A[Action and simulation runtime]
     W --> GEN[Generation orchestrator]
     GEN --> SEM[Semantic planner / rule resolver]
-    SEM <--> RDF[Semantic graph and indexes]
+    SEM <--> SG[Native semantic graph and indexes]
     GEN --> R[Asset registry and resolver]
     R --> WP[Bounded worker pool]
     WP --> GEN
     W --> ES[Event store and snapshots]
-    ES --> RDF
+    ES --> SG
     W --> STR[Spatial streaming]
     A --> PRES[Presentation]
     STR --> PRES
@@ -110,11 +110,12 @@ Scenurgy/
   AGENTS.md
   docs/
     IMPLEMENTATION_PLAN.md
+    SEMANTIC_LAYER_PLAN.md
     adr/
   packages/
     contracts/           # IDs, schemas, wire and domain types
     core/                # World, transactions, entity state
-    semantic/            # RDF adapter, vocabulary, rules, queries
+    semantic/            # Native graph, vocabulary, rules, constraint solver
     generation/          # planning, requirements, candidate resolution
     asset-sdk/           # stable public extension contracts and helpers
     asset-runtime/       # manifests, loading, registry, validation
@@ -149,224 +150,47 @@ Separate three kinds of structure:
 
 - **Containment / local coordinate frames:** Universe → star system → planet → region → building → room, or Universe → space region → moving starship → deck → compartment. A cave or dungeon can be nested in a terrain region.
 - **Semantic relations:** ownership, membership, part-of, located-in, attached-to, connected-to, facing, near, inside, supports, occupied-by. Relations need not form a tree.
-- **Streaming partitions:** spatial chunks/cells are resource management units, not entity ownership or the ontology hierarchy.
+- **Streaming partitions:** spatial chunks/cells are resource management units, not entity ownership or the semantic type hierarchy.
 
 Use hierarchical reference frames with explicit units and transform conventions. Keep global coordinates at suitable precision and convert to local render/physics coordinates near the active origin. Reparenting a character entering a moving vehicle must preserve the correct world pose and then follow the vehicle's frame. Support interiors of moving ships, not only static terrain.
 
 A large entity crossing several chunks is created once with one durable ID and one owner record. Maintain overlapping spatial references and shared residency; unload only when no loaded partition or active action requires it. A region, building or container may contain undefined child content. Distinguish unknown, explicitly absent, planned, committed, loaded and unloaded.
 
-Authoritative state includes meaningful entity/component values, relationships and committed generation recipes. Spatial and RDF indexes are derived projections. Large geometry buffers are derived artifacts or versioned binary resources, not triples or domain events.
+Authoritative state includes meaningful entity/component values, relationships and committed generation recipes. Spatial and semantic indexes are derived projections. Large geometry buffers are derived artifacts or versioned binary resources, not semantic facts or domain events.
 
-## 5. Semantic layer: RDF, requirements and rules
+## 5. Semantic layer: rules and constraint resolution
 
-This is a foundational subsystem, not just a search feature. Its purpose is to let a director or a builder state **what must exist and how it relates to the world**, without naming a concrete asset implementation.
+The semantic layer is the foundation of director-driven generation. The director describes **what must be true**, and the engine narrows the space of possible world configurations until it can select a coherent, feasible assignment for the builders.
 
-### 5.1 RDF knowledge model
+**Detailed design and implementation plan:** [Semantic Layer and Constraint Resolution](SEMANTIC_LAYER_PLAN.md). That document defines the canonical representation, rule semantics, solver algorithm, authoring APIs, context propagation, builder integration, demanding generation scenarios, and phased acceptance tests. It is the normative companion for this subsystem.
 
-Adopt RDF as the logical semantic graph model. Use a bounded subset of RDFS/OWL-style type inheritance and inference where useful. Evaluate an in-process RDF implementation, SPARQL queries, and SHACL or equivalent shape validation during the foundation spike. Do not commit to a heavyweight general-purpose reasoner before measuring browser cost.
+### 5.1 Core model
 
-| Layer | Responsibility |
+Use a native typed entity/relationship graph and derived indexes over committed World facts, with a separate provisional generation overlay. The logical core has three concepts:
+
+| Concept | Responsibility |
 | --- | --- |
-| Vocabulary / ontology (TBox) | Classes, subclass relations, properties, domains, ranges, capability definitions, semantic relation meanings. |
-| World facts (ABox) | Actual generated objects, characters, parts, locations, capabilities and committed relationships. |
-| Asset catalog | Declared output types, supported capabilities, parameter domains, specialization rules, versioned provider metadata. |
-| Rule definitions | Contextual defaults, requirements, composition, parameter restrictions and spatial relations. |
-| Request overlay | Director or parent-builder requirements and scoped rule overrides for a specific generation request. |
+| Entity | A typed node with stable identity, properties, reference relationships and unresolved value domains. |
+| Constraint | A restriction on allowable assignments, including arithmetic, alternatives, references, cardinality, quantification and spatial relations. |
+| Rule | A scoped pattern that derives constraints and bounded existential obligations, including defaults and preferences. |
 
-Use stable namespaced IRIs or equivalent stable identifiers (examples: `core:Tavern`, `core:extractResource`, `pack.medieval:OakChair`). Pack vocabularies may extend the common ontology without redefining reserved core meanings. Validate namespaces, property types, units, schema versions and dependencies when registering packs.
+A reusable abstract Tavern definition is a type-matched rule that ensures a hall, counter, bartender and seating. A concrete chair family is a selectable alternative whose rules constrain correlated properties. No independent template entity, template catalog or template resolver is introduced. A choice of coherent family narrows the joint parameter space while retaining freedom inside the family; the solver must not mix incompatible branches field by field.
 
-An example graph in illustrative Turtle:
+A rule engine derives obligations; a constraint solver propagates domains, explores alternatives, backtracks and selects concrete compatible assignments. Use a native TypeScript implementation with cooperating geometry and numeric specialists rather than a universal world-wide solver.
 
-```turtle
-@prefix core: <https://scenurgy.example/core/> .
-@prefix w: <urn:scenurgy:world:> .
-@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+### 5.2 Authoring, context and precedence
 
-core:Tavern rdfs:subClassOf core:Building .
-core:Pickaxe rdfs:subClassOf core:MiningTool .
-core:MiningTool rdfs:subClassOf core:Item .
+The director submits versioned, validated JSON requirements and scoped declarative rule overrides. Trusted developers use concise TypeScript combinators and pure hooks that construct the same canonical typed expression AST. No custom textual language parser or execution of arbitrary director code is required. Supported vocabulary, operations, rule/effect IDs and capabilities are discoverable. Packs may register types, properties, inheritance policies, rules and provider bindings.
 
-w:tavern17 a core:Tavern ;
-    core:locatedIn w:forest1 ;
-    core:era core:Medieval .
+Context is arbitrary typed semantic information, not just a vector: era, style intensities, wealth, climate, civilization references, ownership and other relations. Property-specific policies propagate context through declared relationships. Continuous styles such as gothic 0.8 and futuristic 0.6 may coexist; reusable capability-based rules map them to named low-level controls. Explicit local defaults and scoped effect overrides allow an anomalous high-tech chair in a medieval tavern. Hard requirements and committed facts remain mandatory; incompatible hard constraints produce a conflict. Soft preferences rank feasible alternatives. Distinguish unknown, absent and complete collections.
 
-w:chair42 a core:Chair ;
-    core:locatedIn w:tavern17 ;
-    core:near w:table8 ;
-    core:facing w:table8 .
-```
+### 5.3 Resolution and generation
 
-These identifiers and serialization details are illustrative, not registered namespaces. RDF stores semantic relationships, not triangle meshes or all physical transforms. Runtime state remains event-sourced; a semantic projection can be rebuilt from its snapshot plus committed events and pinned vocabulary versions. Query results must identify the World revision they describe.
+Read a revision-consistent World snapshot and pinned catalog. Bind existing or provisional entities, expand applicable rules, propagate typed domains, select coherent alternatives and search jointly with deterministic seeded variation. Re-run propagation after branch decisions; backtrack when necessary. Bound all creation, quantification and search. Report unsupported vocabulary, unavailable providers, proven contradictions and exhausted budgets separately.
 
-RDF is open-world by default: lack of a fact is not proof that it is false. Explicitly represent generation status and known absences; use bounded closed-world checks only over declared complete scopes (for example, the known inventory of a committed container). Validation is not the same thing as inference, and neither is the same as generation. RDF alone cannot invent a valid floor plan or allocate coordinates.
+The result is a generation plan with concrete builder-owned parameters, stable bindings and specialist-owned spatial obligations. Prepare child objects with dimensions, footprints and anchors before parent layout; the city layout provider receives resolved/prepared buildings. Spatial feedback can narrow remaining choices or reject an assignment. Only a validated result may commit through World.
 
-### 5.2 Typed requirements versus concrete parameters
-
-| Concept | Example |
-| --- | --- |
-| Semantic type | Chair, Weapon, Tavern, MiningTool |
-| Property | Luxury, cost, era, condition, portability |
-| Capability | Sit, open, carry, extractResource(coal) |
-| Requirement | A portable tool that can extract coal |
-| Builder parameter | Leg count, seat height, material finish |
-| Constraint | No intersecting colliders; legs must support a seated character |
-
-Parameters are named typed values: normalized floats where meaningful, bounded integers, enums, booleans, and dimensional quantities with explicit units where needed. Prefer schema-declared domains, defaults, descriptions and UI metadata. Do not use an anonymous all-purpose vector of 0–1 features. A specific builder can expose its native controls; common semantic properties need not map one-to-one onto those controls.
-
-Requirements specify acceptable sets or ranges, not just target scalars. Supported operators should include equality, numeric ranges, enum membership, existence, type/subtype, relation predicates, cardinality, and capability matching with arguments. Introduce richer logical composition only as needed.
-
-- **Hard:** must hold; intersection of mandatory domains must be satisfiable.
-- **Soft:** preferences ranked by a declared weight or priority; deviations are reported.
-- **Inherited context:** scoped defaults or constraints with explicit hardness and provenance. Inherit property by property, not by replacing an entire profile.
-- **Invariant:** world, asset or safety constraint that cannot be disabled by a director's ordinary override.
-
-A chair request with luxury in [0.7, 1.0] and cost in [0.1, 0.4] should produce any feasible combination. Do not average incompatible hard ranges. If cheapness is a soft preference, a more expensive chair can be returned with a deviation report; if both ranges are hard and no candidate satisfies them, return a typed unsatisfiable result. An unsuccessful search or timeout is not proof of mathematical infeasibility.
-
-### 5.3 One rule representation, two authoring interfaces
-
-Use a declarative, serializable rule model over RDF facts and typed requirement expressions. The director emits JSON; TypeScript authors use strongly typed wrappers/combinators that compile to the same canonical representation. There must not be two independent semantics or an arbitrary JavaScript interpreter exposed to the director. Exact public DSL syntax remains open; the examples establish intended semantics only.
-
-A rule consists of a stable ID, scope, selector, optional condition, effects, priority, and override policy. Scope may cover the entire universe, a region, a class, a particular entity or a generation request. Effects may introduce required entities, restrict parameter/property domains, require relations, forbid candidates, and inherit context.
-
-| Effect | Meaning |
-| --- | --- |
-| ensureExists | Introduce a typed requirement for an entity or collection, with stable binding and cardinality. Reuse compatible existing facts when permitted. |
-| constrainParameter / constrainProperty | Narrow a candidate's allowed domain. |
-| setDefault | Supply a replaceable default when no stronger applicable value exists. |
-| ensureRelation | Require a semantic or spatial relationship between bound entities. |
-| forbid | Exclude a type, capability, property combination or relation. |
-| inheritContext | Explicitly propagate selected contextual properties to another requirement. |
-
-The system must support forward and goal-directed generation. A Tavern may imply a bartender and seating. Conversely, a request for a bartender can make a Tavern a suitable host candidate. The latter is an explicit planning search over rules and provider capabilities, not an automatic reversal of every implication.
-
-### 5.4 Specializations without unnecessary abstractions
-
-Previous template discussions identify a useful concept: a named specialization is a **subspace of the parameter domain**, possibly with composition and relation requirements. For example, a particular weapon family constrains mechanism, appearance and compatible parts while leaving other properties variable.
-
-Do not introduce a second template resolver merely to represent this. Prefer ordinary semantic types plus reusable named rules and constraints that narrow the domain. A named specialization can have its own asset provider if its geometry differs fundamentally. A general weapon builder and a specialized energy-blade builder can coexist; selection is by output contract, not hardcoded switch statements. Keep a distinct template abstraction only if future use cases demonstrate that the rule model cannot express reusable parameter subspaces or composition adequately.
-
-### 5.5 Rule precedence and local overrides
-
-RDF inference is generally additive; it does not automatically replace conflicting defaults. Implement an explicit rule-resolution policy:
-
-1. Collect applicable rules from pinned pack catalogs, ontology, inherited context, existing facts and request scope.
-2. Resolve explicit overrides by target rule ID and scope. Validate that the target is overridable and that its scope permits the change.
-3. Combine invariant and hard constraints by intersection; reject conflicts rather than picking an arbitrary winner.
-4. For replaceable defaults, prefer explicit overrides, more-specific scope and declared priority. Use stable ordering for reproducibility; incompatible equally ranked defaults should be diagnosed, not silently chosen when meaningful.
-5. Evaluate remaining soft preferences when ranking feasible assignments.
-6. Record the applied/suppressed rules, bindings, provenance and resulting constraints in a resolution report.
-
-A scoped override may disable a default rule, replace selected effects or conditions, or add a rule. Preserve unspecified effects (e.g. a chair remains near a table even when its orientation changes). Local overrides cannot rewrite already committed facts or bypass non-overridable physical invariants.
-
-Implement bounded evaluation, explicit rule phases, stable generated requirement IDs, duplicate suppression, cycle detection, maximum expansion depth, candidate/search budgets and cancellation. Validate rule references and reject unsupported or ambiguous recursion. If monotonic inference is used, isolate it from non-monotonic override resolution. Never execute unconstrained SPARQL updates or arbitrary director-supplied code.
-
-### 5.6 Tavern composition and local rule example
-
-Consider a default rule that seats chairs around tables in any tavern. The rule creates semantic obligations and does not place meshes.
-
-```json
-{
-  "id": "core:tavern.seating",
-  "scope": { "type": "core:Tavern" },
-  "select": { "bind": "table", "type": "core:Table", "within": "scope" },
-  "effects": [
-    {
-      "op": "ensureExists",
-      "bind": "chair",
-      "type": "core:Chair",
-      "count": { "min": 2, "max": 6 },
-      "within": "scope"
-    },
-    {
-      "id": "distance",
-      "op": "ensureRelation",
-      "subject": "chair",
-      "predicate": "core:near",
-      "object": "table"
-    },
-    {
-      "id": "orientation",
-      "op": "ensureRelation",
-      "subject": "chair",
-      "predicate": "core:facing",
-      "object": "table"
-    }
-  ],
-  "priority": 10,
-  "overridePolicy": "local"
-}
-```
-
-A separate furniture composition rule ensures tables exist; the seating rule is evaluated for each table binding. Repeated evaluation must not create duplicate chairs. Each required chair is independently resolved, with stable bindings and a shared spatial layout plan.
-
-Illustrative director overlay for a particular tavern being generated:
-
-```json
-{
-  "scope": { "entity": "tavern-request-1" },
-  "overrides": [
-    {
-      "rule": "core:tavern.seating",
-      "replaceEffect": "orientation",
-      "with": {
-        "op": "ensureRelation",
-        "subject": "chair",
-        "predicate": "core:facingAwayFrom",
-        "object": "table"
-      }
-    }
-  ],
-  "requirements": [
-    {
-      "select": { "type": "core:Chair", "within": "scope" },
-      "property": "core:style",
-      "equals": "core:HighTech",
-      "strength": "hard"
-    }
-  ]
-}
-```
-
-The tavern remains medieval while its chairs are deliberately high-tech, because the overridable style default is locally replaced. The chairs still have to fit, remain near tables and be physically usable. Other taverns are unaffected. If the setting has a hard technological restriction, the override fails with an explanation rather than silently breaking the world.
-
-TypeScript asset authors should express the same default with typed builders, not handcrafted JSON:
-
-```ts
-// Illustrative SDK syntax; names and generics are not finalized.
-defineRule("core:tavern.seating")
-  .scope(types.Tavern)
-  .forEach("table", select(types.Table).withinScope())
-  .ensure("chair", types.Chair, count(2, 6))
-  .relate("chair", relations.near, "table", { id: "distance" })
-  .relate("chair", relations.facing, "table", { id: "orientation" })
-  .priority(10)
-  .allowLocalOverride()
-  .build();
-```
-
-The wrapper returns the canonical AST. Include round-trip serialization, validation and parity tests between JSON and TypeScript authoring. A director must be able to inspect rule IDs and valid vocabulary rather than guessing them.
-
-### 5.7 Capability-based asset resolution example
-
-A cave requests an item capable of extracting coal, not a Pickaxe by name.
-
-```json
-{
-  "type": "core:Item",
-  "requires": [
-    {
-      "capability": "core:extractResource",
-      "arguments": { "resource": "core:Coal" }
-    },
-    { "property": "core:portable", "equals": true }
-  ],
-  "prefers": [
-    { "property": "core:cost", "range": [0.1, 0.4], "weight": 1 }
-  ]
-}
-```
-
-The catalog may offer a medieval pickaxe, contemporary drill or futuristic laser cutter. Inherited epoch and technology rules eliminate or rank candidates, and their own solvers check feasibility. A newly installed compatible pack becomes a candidate automatically. Core cave generation never imports concrete tools. Semantic capabilities are tied to actual registered mechanics, not merely descriptive labels.
+The detailed companion includes a complex tavern with shared seating, mixed styles, hidden cellar and conditional fireplace; a city and forest with two plot-critical buildings, road and river continuity; equipment chosen by capability; scoped orientation overrides; reverse host discovery; moving-vehicle scenes; and contradictory or post-commit requests. These scenarios drive the implementation rather than special-case code in core.
 
 ## 6. Generation orchestration and solvers
 
@@ -374,26 +198,26 @@ Separate the semantic planner, parameter solver and spatial solver. A builder is
 
 ### 6.1 Pipeline
 
-1. Normalize the request, assign stable bindings and resolve scope/context at a known World revision.
-2. Query existing committed entities and reuse those satisfying the requested constraints, unless the request explicitly requires a new entity.
-3. Resolve applicable rules and derive a bounded dependency graph of semantic obligations.
-4. Discover providers by output type, capabilities, property declarations and pack availability.
-5. Filter and rank candidates; prefer feasible constraints, then soft score, context fit and seeded diversity. Do not use popularity or nearest-vector distance as a substitute for compatibility.
-6. Run the candidate's parameter solver; select a feasible typed assignment, including specialization constraints.
-7. Resolve layout/placement requirements using geometry bounds, parts, paths, collision checks and regional commitments. Backtrack to another candidate or assignment when necessary.
-8. Materialize the plan in workers into validated serializable asset descriptors. Validate output semantics, geometry, resources and physical/spatial constraints.
-9. Recheck the relevant World revision, dependencies and reservations. Atomically commit accepted facts, entity IDs, relations, chosen recipes and generation events.
-10. Stream/materialize presentation resources as needed; report actual results, unmet soft preferences and any failures to the director.
+1. Normalize requirements into the canonical semantic IR, validate vocabulary/units and bind the request to a World revision and pinned catalog.
+2. Query existing committed entities and bind compatible ones where reuse is allowed; otherwise introduce bounded provisional entity obligations.
+3. Expand rules and scoped defaults; derive typed constraints, coherent family/provider alternatives and inter-entity dependencies.
+4. Discover providers by output type, capabilities, parameter domains and pack availability. Propagate constraints and filter incompatible candidates.
+5. Search over unresolved entity, provider, family, count and parameter choices, repeating rule expansion and propagation as needed. Use soft scores and seeded diversity to order feasible choices, not as a replacement for compatibility.
+6. Produce concrete builder-owned parameter assignments and prepare child assets (bounds, footprints, parts, anchors, clearances). Preserve geometry-owned variables and delegated specialist constraints.
+7. Resolve layout and placement with regional commitments and prepared children; return sound constraints or rejected assignments to the search when necessary. A heuristic layout failure is not a proof of infeasibility.
+8. Materialize validated plans in workers into serializable asset descriptors. Verify geometry, promised capabilities and spatial constraints.
+9. Recheck relevant World revision, dependencies and reservations. Atomically commit accepted facts, entity IDs, relations, chosen recipes, deferred obligations and generation events.
+10. Stream presentation resources as needed; report actual results, unmet soft preferences and precise failures to the director.
 
 Planning is provisional until commitment. Meshes can be prepared before commit but must not become authoritative facts. A failed scene request must not leave half-committed dependent entities unless explicitly split into documented independent transactions. Release reservations and temporary buffers on cancel/failure. A renderer failure after a successful commit is a materialization problem, not permission to delete history.
 
 ### 6.2 Builder and resolver contracts
 
-A provider advertises output classes, capability signatures, property domains, parameter schema, feasibility/estimation hooks, resource costs and supported quality levels. Its solver receives a normalized constraint set, context and deterministic random source. It returns success with chosen parameters and achieved properties, or a typed failure with reasons. A builder then produces a descriptor from the chosen assignment; it must not silently change hard constraints.
+A provider advertises output types, capability signatures, property domains, typed parameter schemas, semantic bindings, feasibility/estimation hooks, resource costs and supported quality levels. It may contribute ordinary rules and specialized constraint handlers. The generation orchestrator supplies a jointly resolved concrete assignment for provider-owned parameters; a prepare phase exposes bounds, footprints and semantic parts for parent layout; a build phase materializes the validated plan. A layout provider receives prepared children and registered specialist constraints (ordinary GenerationProps data), not an unresolved high-level semantic request. Providers must not silently alter hard requirements.
 
 Geometry specialists may use arbitrary appropriate algorithms behind this contract. Do not require every provider to use the same solver algorithm. Composition is orchestrated through SDK interfaces, not unrestricted mutual imports. Avoid worker deadlocks caused by a worker blocking while recursively waiting on its own saturated pool: schedule dependency graphs centrally or use non-blocking child jobs.
 
-Suggested failure categories: InvalidRequirement, UnknownVocabulary, NoProvider, Unsatisfiable, BudgetExceeded, StaleRevision, Cancelled, InvalidAsset, PackageUnavailable. Include conflicting constraint IDs, rejected providers and feasible alternatives when known; distinguish exhausted search budgets from proven unsatisfiability.
+Failure categories include InvalidRequirement, UnknownVocabulary, UnsupportedOperation, NoProvider, Unsatisfiable, BudgetExceeded, StaleRevision, Cancelled, InvalidAsset and PackageUnavailable. Include conflicting constraint IDs, rejected providers and feasible alternatives when known; distinguish exhausted search budgets from proven unsatisfiability. See [the semantic layer plan](SEMANTIC_LAYER_PLAN.md#8-builders-and-spatial-solvers) for the detailed interfaces and feedback semantics.
 
 ## 7. Asset SDK, packages and delivery
 
@@ -699,9 +523,9 @@ The sequence is dependency-driven, not a calendar estimate. Each milestone must 
 ### M1 — World core, semantics and event pipeline
 
 - [ ] Implement typed World state, entity IDs, component/relation store, revisions, atomic event append and pure reducers.
-- [ ] Prototype RDF store, namespaced vocabulary, inheritance, shape validation and revision-consistent projection.
+- [ ] Implement native typed entity/relation graph, namespaced vocabulary, type inheritance, property schemas, indexes and revision-consistent projection.
 - [ ] Implement typed requirement AST, ranges/enums/capabilities, hard/soft policy and canonical JSON serialization.
-- [ ] Implement TypeScript rule wrappers, scoped rule resolution, overrides, bounded expansion and provenance.
+- [ ] Implement TypeScript rule wrappers, JSON parity, scoped rule resolution, existential bindings, cardinality, overrides, bounded expansion and provenance. Follow S0–S2 in the [semantic layer plan](SEMANTIC_LAYER_PLAN.md#13-implementation-sequence-and-acceptance-tests).
 - [ ] Add queries for existing instances, relations and capabilities; tests for unknown versus absent.
 
 **Exit:** a tavern rule derives seating obligations, a local orientation override changes only its scoped rule, conflicts return diagnostics, and event replay rebuilds the same semantic facts.
@@ -710,7 +534,7 @@ The sequence is dependency-driven, not a calendar estimate. Each milestone must 
 
 - [ ] Define package manifest, public SDK, provider metadata, parameter schemas, asset descriptors and mechanic extension contracts.
 - [ ] Build independent asset-pack template, local/remote trusted package loading, version pinning and registry.
-- [ ] Implement candidate resolution, parameter solving, seeded ranking, composition and validation.
+- [ ] Implement coherent family/provider disjunctions, domain propagation, bounded backtracking, seeded joint sampling, composition and validation. Implement prepare/layout/build contracts and spatial feedback (S3–S4 in the semantic layer plan).
 - [ ] Build standalone preview harness and simple chair/table/door/tool providers; include at least two different providers satisfying one capability.
 - [ ] Implement worker-safe descriptor transport and Babylon materialization.
 
@@ -719,7 +543,7 @@ The sequence is dependency-driven, not a calendar estimate. Each milestone must 
 ### M3 — Persistent spatial world and streaming
 
 - [ ] Implement local reference frames, spatial indexes, chunk lifecycle, shared ownership and regional plan records.
-- [ ] Implement semantic field schema, sparse layers, spatial graph and constraints; initial region planner as a pack.
+- [ ] Implement semantic field schema, sparse layers, spatial graph and constraints; initial region planner as a pack. Integrate scoped semantic solving and deferred obligations (S5 in the semantic layer plan).
 - [ ] Implement bounded worker scheduling, revision validation, reservations and atomic generation commitment.
 - [ ] Add a simple forest/clearing, terrain, road/river boundary continuity, building placement, cross-chunk entity and lazy interior generation.
 - [ ] Implement IndexedDB journal/snapshots, package manifest retention, safe-point save slots and reload/export/import.
@@ -790,7 +614,7 @@ Acceptance evidence: scripted reproducible request sequence, unit/integration/br
 
 | Risk | Mitigation / required spike |
 | --- | --- |
-| Semantic model becomes a universal solver with uncontrolled complexity | Small typed AST; bounded rule phases; provenance; compare RDF libraries and inference subsets; separate parameter and geometric solvers. |
+| Semantic model becomes a universal solver with uncontrolled complexity | Small typed AST; indexed rule worklist; bounded expansion and search; provenance; native graph and cooperating parameter/geometric solvers. |
 | Rule overrides and unknown facts become ambiguous | Explicit scope/precedence, completeness markers and conflict tests; no implicit hard-constraint relaxation. |
 | Parallel generation breaks continuity or duplicates entities | Canonical boundary records, reservations, revision tokens, one commit coordinator, deterministic identities. |
 | Save compatibility breaks when packs evolve | Version/hash pinning, historical availability, migrations and deterministic recipes or stored artifacts. |
@@ -803,8 +627,8 @@ Acceptance evidence: scripted reproducible request sequence, unit/integration/br
 
 ### 20.1 Decisions to make before freezing the corresponding APIs
 
-- Exact RDF storage/query implementation, supported entailment subset and SHACL strategy; measure against representative graph sizes.
-- Canonical rule AST, variable binding and cardinality semantics, override precedence edge cases, constraint expressions and director-facing JSON Schema; determine whether a separate named template type ever becomes necessary.
+- Native graph/index representation, supported constraint operators and solver backends; measure against representative graph sizes and bounded fixtures.
+- Canonical rule AST, variable binding and cardinality semantics, override precedence edge cases, constraint expressions and director-facing JSON Schema; use ordinary rules and selectable type alternatives for coherent families, as specified in the semantic layer plan.
 - Asset SDK descriptors for geometry, advanced Babylon materials, animations, custom mechanic registration and compatibility; avoid freezing without multiple providers.
 - Spatial field resolution/units, regional planning algorithm, terrain/cave representation, cross-frame navigation and boundary commitment protocol.
 - Action scheduling time model, animation synchronization, physical state checkpoint policy and exact safe-save barriers.
