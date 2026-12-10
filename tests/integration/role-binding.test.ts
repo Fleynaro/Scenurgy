@@ -1,9 +1,9 @@
 import { expect,it } from "vitest";
-import { Catalog,GenerationGateway,canonicalHash,parseDurableId,parseWorldSeed } from "@scenurgy/contracts";
+import { Catalog,GenerationGateway,canonicalHash,canonicalJson,parseDurableId,parseWorldSeed } from "@scenurgy/contracts";
 import type { GenerationDraft,GenerationIR } from "@scenurgy/contracts";
 import { WorldJournal } from "@scenurgy/world";
 import type { WorldEvent,WorldHead } from "@scenurgy/world";
-import { distinct,enumerateRoles,FiniteSearch,LogicalSession,equality,known,unknown } from "@scenurgy/solver";
+import { captureRoleSnapshot,decodeRoleSnapshot,distinct,enumerateRoles,FiniteSearch,LogicalSession,equality,known,readRoleSnapshot,unknown } from "@scenurgy/solver";
 import type { RoleScope,LogicalReadPort } from "@scenurgy/solver";
 
 const id=(s:string)=>parseDurableId(s,"");
@@ -88,6 +88,49 @@ it("does not replace a named individual, invent a missing pinned identity or reu
   const freshOnly=await admit([{id:"ship",type:"base:House",reuse:"new"}]);
   expect(enumerateRoles(freshOnly,head,view,catalog,[scope]).domains[0]?.values).toEqual(["house:new"]);
   expect(()=>enumerateRoles(freshOnly,head,view,catalog,[{...scope,fresh:[{id:a,types:["base:Villa"]}]}])).toThrow("Fresh ID is already reserved");
+});
+
+it("matches the live solver using a bounded serialized role snapshot with explicit misses",async()=>{
+  const {catalog,head,view,admit,a,b,c}=await fixture();
+  const ir=await admit([{id:"named",type:"base:House",subject:"base:subject",reuse:"existing-only"},
+    {id:"other",type:"base:House"}],[{id:"different",op:"base:distinct",args:[{ref:"named"},{ref:"other"}]}]);
+  const fresh=id("house:fresh");
+  const missing=id("house:missing");
+  const scopes:readonly RoleScope[]=[
+    {role:"named",existing:[a],existingComplete:true,fresh:[],freshComplete:true},
+    {role:"other",existing:[c,missing,a],existingComplete:true,fresh:[{id:fresh,types:["base:House"]}],freshComplete:true},
+  ];
+  const captured=captureRoleSnapshot(ir,head,view,scopes);
+  // The other live entity was never in an authorized candidate list. It
+  // must not appear in the worker input or become an inferred fresh absence.
+  expect(captured.entities.map(row=>row.id)).toEqual([a,c,fresh,missing]);
+  expect(captured.entities).toContainEqual({id:fresh,record:null});
+  expect(captured.entities.find(row=>row.id===c)?.record?.status).toBe("destroyed");
+  expect(captured.subjects).toEqual([{key:{continuity:ir.context.continuity,subject:"base:subject"},binding:a}]);
+  expect(captureRoleSnapshot(ir,head,view,[...scopes].reverse())).toEqual(captured);
+  const text=canonicalJson(captured);
+  const wire=decodeRoleSnapshot(text);
+  const restored=readRoleSnapshot(wire,ir,head,scopes);
+  expect(()=>restored.entity(b)).toThrow("outside the captured role snapshot");
+  expect(restored.entity(missing)).toBeUndefined();
+  expect(Object.isFrozen(restored.entity(a)?.types)).toBe(true);
+  expect(enumerateRoles(ir,head,restored,catalog,scopes)).toEqual(enumerateRoles(ir,head,view,catalog,scopes));
+  const port:LogicalReadPort={operations:new Map([["base:distinct",distinct]]),environment:roles=>({
+    roles,shapes:{},members:()=>({members:[],complete:false}),read:()=>unknown("NoPropertyEvidence"),
+  })};
+  expect(new LogicalSession(ir,head,restored,catalog,scopes,port).step(100)).toEqual(
+    new LogicalSession(ir,head,view,catalog,scopes,port).step(100),
+  );
+
+  // A receipt-only advance preserves these logical reads. A writer handoff
+  // or missing row invalidates the projection rather than guessing absence.
+  const receiptAdvanced={...head,commandCursor:head.commandCursor+1};
+  expect(readRoleSnapshot(wire,ir,receiptAdvanced,scopes).entity(a)).toEqual(view.entity(a));
+  expect(()=>readRoleSnapshot(wire,ir,{...head,writerEpoch:head.writerEpoch+1},scopes)).toThrow("stamp mismatch");
+  expect(()=>readRoleSnapshot({...wire,entities:wire.entities.filter(row=>row.id!==fresh)},ir,head,scopes)).toThrow("read set mismatch");
+  expect(()=>decodeRoleSnapshot(text.replace('"version":1','"version":1,"view":{}'))).toThrow("Unexpected role snapshot fields");
+  expect(()=>decodeRoleSnapshot(text.replace('"status":"destroyed"','"status":"unknown"'))).toThrow("Invalid captured entity");
+  expect(()=>captureRoleSnapshot(ir,head,view,scopes,{maxCandidates:1})).toThrow("candidate budget exceeded");
 });
 
 

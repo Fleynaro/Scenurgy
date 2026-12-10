@@ -16,6 +16,8 @@ The [specialist graph OTLP case](otlp.test.ts) covers a successful cyclic plan a
 
 The [first-genesis role fixture](role-binding.test.ts) exercises the actual public lookup and admission against an empty World. Both authorized named reservations bind to one identity and publish one event through the in-memory journal. Distinctness over the named roles fails without a World mutation. Two anonymous roles requesting the same design can choose separate IDs.
 
+The same suite serializes bounded role reads and runs the real logical session against the detached copy. It checks tombstones, explicitly missing keys, unrelated World records, a writer fence change and a compatible receipt-only advance. The browser transport is a separate integration.
+
 The [revision-policy fixture](query.test.ts) checks omitted and explicit-zero preconditions on real generation tickets. It prepares two proposals at R0, advances to R1 with a third command, rejects both stale certificates and publishes a fresh binding only for the unchanged omitted-revision command.
 
 [Claim schedules](transactions.test.ts) redeliver while a verifier is suspended, test a conflicting active payload, replay the committed receipt, and verify attempt retirement and the bounded claim budget. The [OTLP fixture](otlp.test.ts) verifies the actual claim signal and outcome classifications.

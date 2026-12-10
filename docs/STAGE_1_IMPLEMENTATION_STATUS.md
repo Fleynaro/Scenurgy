@@ -306,4 +306,8 @@ The [reservation schedule](../tests/integration/reservations.test.ts) independen
 
 The [logical session](../packages/solver/README.md) validates the exact pinned rule effect program and applies a local replacement to the matched entity in each rebuilt branch. The [committed-membership fixture](../tests/integration/catalog-rules.test.ts) rejects the first seat, restores its original rule while retrying the second, and compares the sliced result with a cold solve. Separate controls retain the support invariant, intersect hard replacements on role aliases and leave missing program or budget evidence unresolved. Counters track examined exceptions and replacement sources. Recursive derivation, dynamic program loading and integrated default and soft effects remain open.
 
+## T04 detached role facts
+
+The [role snapshot adapter](../packages/solver/role-snapshot.ts) captures only authorized candidate identities and subject lookups, including explicit absence. The strict decoder and reader check the exact key set and captured head. The [integration test](../tests/integration/role-binding.test.ts) solves the same admitted roles with the live view and serialized projection. It rejects missing rows and a changed writer while allowing a receipt-only advance. Capture and indexing report aggregate counts. Browser dispatch and scoped property and membership transport remain open.
+
 The Windows foundation command passed with 132 Vitest cases, eight Playwright cases and both oracle controls.

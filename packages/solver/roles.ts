@@ -1,6 +1,6 @@
 import { parseDurableId, parseSymbol } from "@scenurgy/contracts";
 import type { Catalog, DurableId, GenerationIR, Role } from "@scenurgy/contracts";
-import type { EntityRecord, WorldHead, WorldView } from "@scenurgy/world";
+import type { EntityRecord, SubjectKey, WorldHead } from "@scenurgy/world";
 import { finiteDomain } from "./domain";
 import type { FiniteDomain } from "./domain";
 import { FreshReservations } from "./fresh-reservations";
@@ -22,6 +22,32 @@ export interface RoleCandidates {
   /** Candidate records are lookup-only; no proposed record is installed in World. */
   readonly records: ReadonlyMap<string, EntityRecord>;
   readonly fresh: ReadonlySet<string>;
+}
+
+/** Scoped logical identity reads shared by the journal view and detached worker input. */
+export interface RoleReadView {
+  /** @param id - Candidate identity. @returns Live or destroyed record, or checked absence. */
+  entity(id: DurableId): EntityRecord | undefined;
+  /** @param key - Authorized subject in continuity. @returns Stable binding including tombstones, or checked absence. */
+  subject(key: SubjectKey): DurableId | undefined;
+}
+
+/** Exact semantic facts and writer authority needed to bind roles. */
+export type RoleEvaluationHead = Pick<
+  WorldHead,
+  "world" | "timeline" | "catalog" | "seed" | "revision" | "writerEpoch"
+>;
+
+/** @param ir - Admitted generation request. @param head - Attempt fence. @throws RangeError on incompatible input. */
+export function requireRoleHead(ir: GenerationIR, head: RoleEvaluationHead): void {
+  if (
+    ir.world !== head.world ||
+    ir.timeline !== head.timeline ||
+    ir.catalog !== head.catalog ||
+    ir.effectiveSeed !== head.seed ||
+    (ir.expectedRevision !== undefined && ir.expectedRevision !== head.revision)
+  )
+    throw new RangeError("Role snapshot mismatch");
 }
 
 /** @param role - Admitted role. @param record - Candidate entity. @param catalog - Exact type vocabulary. @param ir - Context. @returns Compatibility. */
@@ -51,21 +77,14 @@ function compatible(role: Role, record: EntityRecord, catalog: Catalog, ir: Gene
  */
 export function enumerateRoles(
   ir: GenerationIR,
-  head: WorldHead,
-  view: WorldView,
+  head: RoleEvaluationHead,
+  view: RoleReadView,
   catalog: Catalog,
   scopes: readonly RoleScope[],
   maxCandidates = 10000,
 ): RoleCandidates {
-  if (
-    ir.world !== head.world ||
-    ir.timeline !== head.timeline ||
-    (ir.expectedRevision !== undefined && ir.expectedRevision !== head.revision) ||
-    ir.catalog !== head.catalog ||
-    catalog.lock !== head.catalog ||
-    ir.effectiveSeed !== head.seed
-  )
-    throw new RangeError("Role snapshot mismatch");
+  requireRoleHead(ir, head);
+  if (catalog.lock !== head.catalog) throw new RangeError("Role snapshot mismatch");
   if (
     !Number.isSafeInteger(maxCandidates) ||
     maxCandidates < 1 ||

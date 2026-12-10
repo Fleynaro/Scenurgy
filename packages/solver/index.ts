@@ -13,7 +13,10 @@ export type { PreferenceMeasurement,TierScore,ObjectiveScore } from "./objective
 export { expandLocalRules } from "./rules";
 export type { RuleSupport,PendingRule,RuleExpansionLimits,RuleExpansion } from "./rules";
 export { enumerateRoles } from "./roles";
-export type { RoleScope,RoleCandidates } from "./roles";
+export type { RoleScope,RoleCandidates,RoleEvaluationHead,RoleReadView } from "./roles";
+export { captureRoleSnapshot,readRoleSnapshot } from "./role-snapshot";
+export { decodeRoleSnapshot } from "./role-snapshot-decoder";
+export type { CapturedRoleEntity,CapturedRoleSubject,RoleSnapshot,RoleSnapshotOptions,RoleSnapshotStamp } from "./role-snapshot";
 export { LogicalSession } from "./session";
 export type { LogicalReadPort,LogicalSessionOptions } from "./session";
 export type { CatalogRuleProjection } from "./catalog-overlay";

@@ -1,9 +1,8 @@
 import type { Catalog, GenerationIR } from "@scenurgy/contracts";
-import type { WorldHead, WorldView } from "@scenurgy/world";
 import { ExpressionEvaluator } from "./evaluate";
 import type { EvaluationEnvironment, OperationEvaluator, EvidenceValue } from "./evaluate";
 import { enumerateRoles } from "./roles";
-import type { RoleScope, RoleCandidates } from "./roles";
+import type { RoleEvaluationHead, RoleReadView, RoleScope, RoleCandidates } from "./roles";
 import { LocalRuleGrounder } from "./rules";
 import type { RuleExpansionLimits } from "./rules";
 import { FiniteSearch } from "./search";
@@ -84,8 +83,8 @@ export class LogicalSession {
    */
   public constructor(
     ir: GenerationIR,
-    head: WorldHead,
-    view: WorldView,
+    head: RoleEvaluationHead,
+    view: RoleReadView,
     catalog: Catalog,
     scopes: readonly RoleScope[],
     port: LogicalReadPort,

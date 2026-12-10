@@ -971,6 +971,8 @@ Exclusive planar claims now persist through the in-memory World writer and paire
 
 F04 now has an executable binding-scoped catalog effect replacement with immutable original rules. Hard aliases intersect, and a cold solve reproduces the result of rebuilding after a failed binding. Recursive closure and default defeat retain their open status.
 
+The [role snapshot evidence](STAGE_1_IMPLEMENTATION_STATUS.md#t04-detached-role-facts) demonstrates exact scoped identity reads across serialization, including fresh-ID misses, tombstones and writer fencing. This is an input dependency for F03, F07 and G24. Worker-side semantic execution and measured mobile limits remain open.
+
 ## Related documents
 
 - [Physics foundation](PHYSICS_PLAN.md) — collider/body contracts, Physics V2/Havok adapter and PHY01–PHY05.
