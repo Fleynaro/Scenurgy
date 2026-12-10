@@ -6,6 +6,7 @@ import { isComputeCommand } from "./compute-protocol";
 import type { ComputeReply } from "./compute-protocol";
 import { isLogicalWork } from "./logic-protocol";
 import { isAssetPreviewWork } from "./asset-preview-protocol";
+import { isStaticAssetWork } from "./static-asset-protocol";
 
 // This module runs in a separate realm; no DOM or Babylon handles cross the wire.
 declare const self: DedicatedWorkerGlobalScope;
@@ -61,6 +62,9 @@ async function handle(id: number, input: unknown, controller: AbortController): 
     } else if (isAssetPreviewWork(input)) {
       const { executeAssetPreview } = await import("./asset-preview-worker");
       ({ output, transfer } = await executeAssetPreview(input, telemetry, controller.signal));
+    } else if (isStaticAssetWork(input)) {
+      const { executeStaticAsset } = await import("./static-asset-worker");
+      output = await executeStaticAsset(input, telemetry, controller.signal);
     } else {
       const echoed = await echo(input, controller.signal);
       output = echoed;

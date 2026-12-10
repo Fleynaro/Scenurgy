@@ -1,5 +1,6 @@
 import { canonicalJson,decodeStrictJson,parseDurableId,parseLocalId,parseSymbol,planarTicks } from "@scenurgy/contracts";
 import type { DurableId, Vec2 } from "@scenurgy/contracts";
+import { decodeAssetRecipeRecord } from "@scenurgy/asset-sdk";
 import { WorldFault } from "./model";
 import type { WorldEvent } from "./model";
 import type { Proposal } from "./journal";
@@ -48,25 +49,12 @@ function assetBinding(input: unknown, path: string): AssetBinding {
   // here would move the object after the specialist verified the placement.
   if (Math.abs(qx*qx + qy*qy + qz*qz + qw*qw - 1) > 1e-6)
     throw new WorldFault("InvalidProposal", "Asset rotation must have unit length");
-  const recipe = raw.recipe;
-  if (typeof recipe !== "object" || recipe === null || Array.isArray(recipe))
-    throw new WorldFault("InvalidProposal", "Expected durable recipe data");
-  const fields = recipe as Readonly<Record<string, unknown>>;
-  const { catalog, packageDigest, dependencyFingerprint, recipeVersion, construction, digest: recipeDigest } = fields;
-  if (!digest(catalog) || !digest(packageDigest) || !digest(dependencyFingerprint) || !digest(recipeDigest) ||
-    typeof recipeVersion !== "number" || !Number.isSafeInteger(recipeVersion) || recipeVersion < 1 ||
-    typeof construction !== "object" || construction === null || Array.isArray(construction))
-    throw new WorldFault("InvalidProposal", "Invalid asset recipe envelope");
   return {
     schemaVersion: raw.schemaVersion,
     owner: parseDurableId(raw.owner, path + "/owner"),
     frame: parseDurableId(raw.frame, path + "/frame"),
     pose: { position: [x, y, z], rotation: [qx, qy, qz, qw] },
-    recipe: {
-      ...fields,
-      provider: parseSymbol(fields.provider, path + "/recipe/provider"),
-      catalog, packageDigest, dependencyFingerprint, recipeVersion, construction, digest: recipeDigest,
-    },
+    recipe: decodeAssetRecipeRecord(raw.recipe, path + "/recipe"),
   };
 }
 

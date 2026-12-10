@@ -1,4 +1,10 @@
-import { decodeStrictJson, parseDurableId, parseLocalId, parseSymbol } from "@scenurgy/contracts";
+import {
+  decodeStrictJson,
+  loadCatalog,
+  parseDurableId,
+  parseLocalId,
+  parseSymbol,
+} from "@scenurgy/contracts";
 import type { GenerationAuthority, PackPin, PartialGroupGrant, Vec3 } from "@scenurgy/contracts";
 
 /** Generation permissions transported separately from the untrusted public request. */
@@ -67,7 +73,7 @@ function flag(value: unknown): boolean {
 }
 
 /** @param value - Host's reference coordinates in metres. @returns Finite XYZ tuple. */
-function xyz(value: unknown): Vec3 {
+export function workerVec3(value: unknown): Vec3 {
   if (!Array.isArray(value) || value.length !== 3)
     throw new RangeError("Invalid logical worker vector");
   const [x, y, z] = value as readonly unknown[];
@@ -126,8 +132,8 @@ function authority(value: unknown): LogicalAuthority {
     },
     scope: {
       frame: parseDurableId(scope.frame, "/authority/frame"),
-      min: xyz(scope.min),
-      max: xyz(scope.max),
+      min: workerVec3(scope.min),
+      max: workerVec3(scope.max),
     },
     allowPartial: flag(row.allowPartial),
     ...(row.allowLocalRules === undefined ? {} : { allowLocalRules: flag(row.allowLocalRules) }),
@@ -152,25 +158,48 @@ export function decodeLogicalInput(bytes: ArrayBuffer): LogicalInput {
     decodeStrictJson(new TextDecoder("utf-8", { fatal: true }).decode(bytes)),
     ["request", "hash", "snapshot", "scopes", "authority", "manifests"],
   );
-  if (!Array.isArray(row.manifests) || row.manifests.length > 64)
-    throw new RangeError("Invalid logical worker manifests");
   return {
     request: text(row.request),
     hash: logicalDigest(row.hash),
     snapshot: text(row.snapshot),
     scopes: text(row.scopes),
     authority: authority(row.authority),
-    manifests: row.manifests.map((item: unknown) => {
-      const { pin, text: contents } = logicalFields(item, ["pin", "text"]);
-      const raw = logicalFields(pin, ["namespace", "version", "digest"]);
-      return {
-        pin: {
-          namespace: text(raw.namespace),
-          version: text(raw.version),
-          digest: logicalDigest(raw.digest),
-        },
-        text: text(contents),
-      };
-    }),
+    manifests: decodeWorkerManifests(row.manifests),
   };
+}
+
+/** @param value - Manifest byte contents and exact trusted pins. @returns Bounded entries for a worker-local catalog. */
+export function decodeWorkerManifests(value: unknown): readonly LogicalManifest[] {
+  if (!Array.isArray(value) || value.length > 64) throw new RangeError("Invalid worker manifests");
+  return value.map((item: unknown) => {
+    const { pin, text: contents } = logicalFields(item, ["pin", "text"]);
+    const raw = logicalFields(pin, ["namespace", "version", "digest"]);
+    return {
+      pin: {
+        namespace: text(raw.namespace),
+        version: text(raw.version),
+        digest: logicalDigest(raw.digest),
+      },
+      text: text(contents),
+    };
+  });
+}
+
+/**
+ * @param manifests - Detached authoritative manifest bytes.
+ * @param signal - Worker cancellation checked at every artifact lookup.
+ * @returns Verified catalog which the consumer must compare with its captured lock.
+ */
+export function loadWorkerCatalog(manifests: readonly LogicalManifest[], signal: AbortSignal) {
+  const textByPin = new Map(manifests.map((item) => [item.pin.digest, item.text]));
+  return loadCatalog(
+    manifests.map((item) => item.pin),
+    {
+      read: (pin) => {
+        signal.throwIfAborted();
+        const cached = textByPin.get(pin.digest);
+        return Promise.resolve(cached === undefined ? undefined : new TextEncoder().encode(cached));
+      },
+    },
+  );
 }

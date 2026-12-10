@@ -172,7 +172,7 @@ The inventory covers 13 semantic findings, eight narrative findings and 21 proje
 - **Subsystems:** Generation / Asset SDK / Spatial
 - **Severity:** Critical
 - **Status:** `DESIGN_ACCEPTED`
-- **Implementation / verification evidence:** [Local specialist dependency planning](STAGE_1_IMPLEMENTATION_STATUS.md#local-specialist-dependency-planning) verifies bounded component construction and initial dependency readiness against an independent graph oracle. Coupled portal selection, worker fencing and final geometry verification remain open.
+- **Implementation / verification evidence:** [Local specialist dependency planning](STAGE_1_IMPLEMENTATION_STATUS.md#local-specialist-dependency-planning) verifies bounded component construction and initial dependency readiness against an independent graph oracle. The [static browser path](STAGE_1_IMPLEMENTATION_STATUS.md#t05-public-static-asset-worker-path) binds one reference mesh trial to its request, dependency pins and joined post-state. Coupled portal selection and multiple specialist continuation and geometry gates remain open.
 
 **Problem:** One-way child-first construction cannot resolve cyclic geometry dependencies; heuristic failure may falsely prune feasible plans.
 

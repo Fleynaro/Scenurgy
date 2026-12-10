@@ -97,3 +97,23 @@ test("one real compute worker solves a logical request and rejects a conflicting
   await page.getByRole("button",{name:"Release probe resources"}).click();
   await expect.poll(()=>page.workers().length).toBe(0);
 });
+test("one real compute worker publishes a supported asset through World.Generate", async ({ page }) => {
+  const errors: Error[] = [];
+  page.on("pageerror", (error) => errors.push(error));
+  await page.goto("/probe.html?static=1");
+  const status = page.getByRole("status", { name: "Foundation status" });
+  await expect(status).toHaveText(/Foundation (ready|failed)/, { timeout: 45_000 });
+  await expect(status).toHaveText("Foundation ready");
+  // The status is reported only after the ordinary query finds the committed
+  // entity and the separate raised asset leaves the World revision intact.
+  await expect(status).toHaveAttribute("data-static-owner", "fixture:chair");
+  await expect(status).toHaveAttribute("data-static-revision", "1");
+  await expect(status).toHaveAttribute("data-static-contacts", "4");
+  await expect(status).toHaveAttribute("data-static-recipe", /^[a-f0-9]{64}$/u);
+  expect(page.workers()).toHaveLength(1);
+  expect(errors).toEqual([]);
+  // Solver and specialist must share one persistent slot. Release owns
+  // worker disposal and terminates the existing foundation renderer.
+  await page.getByRole("button", { name: "Release probe resources" }).click();
+  await expect.poll(() => page.workers().length).toBe(0);
+});

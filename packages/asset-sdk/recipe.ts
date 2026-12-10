@@ -1,5 +1,47 @@
-import { canonicalHash, canonicalJson } from "@scenurgy/contracts";
+import { canonicalHash, canonicalJson, ContractFault, parseSymbol } from "@scenurgy/contracts";
 import type { AssetRecipeRecord, PreparedAsset } from "./provider";
+
+/**
+ * Read common pins from detached canonical data while preserving every
+ * provider-owned field. This checks the durable envelope. Interpret and
+ * validate construction before materializing the record.
+ * @param raw - Plain recipe data that already passed a bounded JSON or clone boundary.
+ * @param path - JSON pointer for envelope diagnostics.
+ * @returns Complete canonical record with its typed common metadata.
+ */
+export function decodeAssetRecipeRecord(raw: unknown, path = "/recipe"): AssetRecipeRecord {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw))
+    throw new ContractFault("InvalidAsset", path, "Expected durable recipe data");
+  const fields = raw as Readonly<Record<string, unknown>>;
+  const { catalog, packageDigest, dependencyFingerprint, recipeVersion, construction, digest } =
+    fields;
+  if (
+    typeof recipeVersion !== "number" ||
+    !Number.isSafeInteger(recipeVersion) ||
+    recipeVersion < 1 ||
+    typeof construction !== "object" ||
+    construction === null ||
+    Array.isArray(construction)
+  )
+    throw new ContractFault("InvalidAsset", path, "Invalid durable recipe envelope");
+  return {
+    ...fields,
+    provider: parseSymbol(fields.provider, path + "/provider"),
+    catalog: recipeDigest(catalog, path + "/catalog"),
+    packageDigest: recipeDigest(packageDigest, path + "/packageDigest"),
+    dependencyFingerprint: recipeDigest(dependencyFingerprint, path + "/dependencyFingerprint"),
+    digest: recipeDigest(digest, path + "/digest"),
+    recipeVersion,
+    construction,
+  };
+}
+
+/** @param input - Exact pin from stored recipe data. @param path - Field pointer. @returns Canonical SHA-256 digest. */
+function recipeDigest(input: unknown, path: string): string {
+  if (typeof input !== "string" || input.length !== 64 || !/^[a-f0-9]{64}$/u.test(input))
+    throw new ContractFault("InvalidAsset", path, "Invalid durable recipe digest");
+  return input;
+}
 
 /**
  * Pin the complete deterministic provider preparation. Job, writer and

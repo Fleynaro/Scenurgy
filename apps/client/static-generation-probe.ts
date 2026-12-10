@@ -1,0 +1,322 @@
+import {
+  canonicalHash,
+  canonicalJson,
+  parseDurableId,
+  parseLocalId,
+  parseSymbol,
+  parseWorldSeed,
+} from "@scenurgy/contracts";
+import type { GenerationDraft } from "@scenurgy/contracts";
+import { GenerationCoordinator } from "@scenurgy/generation";
+import type { FloorEvidence, GenerationExecution } from "@scenurgy/generation";
+import { interiorManifest } from "@scenurgy/interior-pack";
+import { captureRoleSnapshot } from "@scenurgy/solver";
+import type { RoleScope } from "@scenurgy/solver";
+import type { Telemetry } from "@scenurgy/telemetry";
+import { WorldJournal, WorldProtocol } from "@scenurgy/world";
+import type { AssetBinding, Attempt, QueryDraft } from "@scenurgy/world";
+import type { ComputePool } from "./compute-pool";
+import { loadWorkerCatalog } from "./logic-input";
+import type { LogicalAuthority, LogicalManifest } from "./logic-input";
+import { runWorkerLogical } from "./logical-client";
+import { runStaticAsset } from "./static-asset-client";
+
+/** Evidence of a public generated fixture, independent of viewer readiness. */
+interface StaticGenerationReport {
+  /** Exactly one published World revision. */ readonly revision: number;
+  /** Entity returned by the public query after publication. */ readonly owner: string;
+  /** Accepted native recipe digest. */ readonly recipe: string;
+  /** Required floor interfaces established on the actual reference triangles. */ readonly contacts: number;
+}
+
+/** @param value - Fixture-owned stable identity. @returns Branded durable ID. */
+const id = (value: string) => parseDurableId(value, "");
+
+/** @param manifest - Linked or authored plain catalog manifest. @returns Exact canonical manifest pin and byte text. */
+async function manifestEntry(manifest: {
+  readonly namespace: string;
+  readonly version: string;
+}): Promise<LogicalManifest> {
+  const { namespace, version } = manifest;
+  return {
+    pin: { namespace, version, digest: await canonicalHash(manifest) },
+    text: canonicalJson(manifest),
+  };
+}
+
+/**
+ * Run one offline World.Generate through the real browser logical and asset
+ * workers, then query the committed entity. The synthetic scene grants a
+ * finite known floor and one scoped new asset. It carries no terrain or
+ * resident simulation and is used by the explicit foundation fixture only.
+ * @param pool - Existing pool shared with all other reference operations.
+ * @param telemetry - Diagnostics and W3C cross-worker context.
+ * @param signal - Reference page lifetime.
+ * @returns Observed published ID, contacts and durable pin.
+ */
+export async function runStaticGenerationProbe(
+  pool: ComputePool,
+  telemetry: Telemetry,
+  signal: AbortSignal,
+): Promise<StaticGenerationReport> {
+  const span = telemetry.start("probe.world.static");
+  const parent = telemetry.inject(span);
+  let outcome: "ok" | "error" = "error";
+  try {
+    const interior = await manifestEntry(interiorManifest);
+    const setting = parseSymbol("fixture:workshop", "");
+    const testSetting = {
+      schemaVersion: 1,
+      namespace: "fixture",
+      version: "1.0.0",
+      dependencies: [interior.pin],
+      symbols: [{ id: setting, kind: "setting", label: "Reference workshop" }],
+    };
+    const manifests = [interior, await manifestEntry(testSetting)];
+    const catalog = await loadWorkerCatalog(manifests, signal);
+    const world = id("fixture:world"),
+      timeline = id("fixture:main"),
+      frame = id("fixture:surface");
+    const owner = id("fixture:chair"),
+      raised = id("fixture:raised");
+    const seed = parseWorldSeed(1729);
+    const type = parseSymbol("interior:Chair", "");
+    const provider = parseSymbol("interior:joineryChair", "");
+    const role = parseLocalId("seat", "");
+    const context = { setting, continuity: id("fixture:story") };
+    const bounds = { min: [-2, 0, -2], max: [2, 2, 2] } as const;
+    const floor: FloorEvidence = { frame, height: 0, min: [-2, -2], max: [2, 2] };
+    const authority: LogicalAuthority = {
+      context,
+      scope: { frame, ...bounds },
+      allowPartial: false,
+    };
+    const catalogPin = catalog.lock;
+    const observation = telemetry.extract(parent);
+    const journal = new WorldJournal(
+      {
+        world,
+        timeline,
+        seed,
+        catalog: catalogPin,
+        revision: 0,
+        nextSequence: 1,
+        writerEpoch: 1,
+      },
+      { instrumentation: { start: (phase) => telemetry.observe(phase, observation) } },
+    );
+    const protocol = new WorldProtocol(
+      journal,
+      catalog,
+      {
+        generation: { ...authority, world, timeline, seed, catalogId: catalogPin },
+        read: {
+          world,
+          timeline,
+          ...context,
+          entities: [owner, raised],
+          subjects: [],
+          relations: [],
+        },
+        canGenerate: true,
+      },
+      { start: (phase) => telemetry.observe(phase, observation) },
+    );
+    const draft: GenerationDraft = {
+      schemaVersion: 1,
+      op: "World.Generate",
+      world,
+      timeline,
+      catalog: catalogPin,
+      commandId: "fixture:chair-command",
+      context,
+      scope: { ...authority.scope, unit: "m" },
+      entities: [{ id: role, type, reuse: "new" }],
+      commit: { extent: "declaredRoles", evidence: "staticGeometry", allowPartial: false },
+      constraints: [],
+    };
+    const shifted: GenerationDraft = { ...draft, commandId: "fixture:raised-command" };
+    const cases = new Map([
+      [draft.commandId, { owner, request: canonicalJson(draft), height: 0 }],
+      [shifted.commandId, { owner: raised, request: canonicalJson(shifted), height: 0.1 }],
+    ]);
+    const checked = new WeakMap<
+      Attempt,
+      { readonly binding: AssetBinding; readonly contacts: number }
+    >();
+    let acceptedContacts = 0;
+    const execution: GenerationExecution = {
+      authorize: (ticket) => {
+        const planned = cases.get(ticket.intent.commandId);
+        return planned === undefined
+          ? undefined
+          : {
+              world,
+              timeline,
+              continuity: context.continuity,
+              genesisTypes: [type],
+              roles: [role],
+              subjectGenesis: [],
+              destroyIds: [],
+              assetBindings: [
+                { owner: planned.owner, frame, provider, packageDigest: interior.pin.digest },
+              ],
+            };
+      },
+      solve: async ({ ticket, snapshot, attempt, signal: stop }) => {
+        const planned = cases.get(ticket.intent.commandId);
+        if (planned === undefined) return { kind: "Unresolved", reason: "Unsupported" };
+        const scopes: readonly RoleScope[] = [
+          {
+            role,
+            existing: [],
+            existingComplete: true,
+            fresh: [{ id: planned.owner, types: [type] }],
+            freshComplete: true,
+          },
+        ];
+        const solution = await runWorkerLogical(
+          pool,
+          telemetry,
+          {
+            request: planned.request,
+            hash: ticket.intent.hash,
+            authority,
+            manifests,
+            scopes,
+            snapshot: captureRoleSnapshot(ticket.ir, snapshot.head, snapshot.view, scopes),
+          },
+          stop,
+          parent,
+        );
+        if (
+          solution.result.kind !== "Witness" ||
+          solution.result.assignment[role] !== planned.owner
+        )
+          return { kind: "Unresolved", reason: "IncompleteContext" };
+        const pose = { position: [0, planned.height, 0], rotation: [0, 0, 0, 1] } as const;
+        const asset = await runStaticAsset(
+          pool,
+          {
+            type,
+            provider,
+            setting,
+            manifests,
+            operation: {
+              params: {},
+              frame,
+              scope: bounds,
+              reads: [
+                {
+                  key: "floor",
+                  contract: parseSymbol("interior:groundContact", ""),
+                  coverage: "complete",
+                  value: { height: floor.height, min: floor.min, max: floor.max },
+                },
+              ],
+              dependencyFingerprint: await canonicalHash(floor),
+              catalog: catalogPin,
+              seed,
+              feature: planned.owner,
+              token: {
+                world,
+                timeline,
+                writerEpoch: attempt.head.writerEpoch,
+                revision: attempt.head.revision,
+                session: ticket.intent.commandId,
+                branch: role,
+                job: parseLocalId("chair", ""),
+              },
+              budget: { bytes: 1024 * 1024, triangles: 12000, work: 128 },
+            },
+            placement: { pose, floor },
+          },
+          telemetry,
+          stop,
+          parent,
+        );
+        if (asset.kind !== "Witness")
+          return {
+            kind: "Unresolved",
+            reason: asset.kind === "Unknown" ? asset.reason : "SearchExhausted",
+          };
+        const binding = {
+          schemaVersion: 1,
+          owner: planned.owner,
+          frame,
+          pose,
+          recipe: asset.recipe,
+        } as const;
+        checked.set(attempt, { binding, contacts: asset.placement.contacts.length });
+        return {
+          kind: "Candidate",
+          proposal: {
+            events: [
+              { kind: "Entity.Genesis", entity: { id: planned.owner, types: [type] } },
+              { kind: "Asset.Bind", binding },
+            ],
+            bindings: { [role]: planned.owner },
+          },
+        };
+      },
+      verify: ({ before, after, proposal }, { attempt }) => {
+        const expected = checked.get(attempt);
+        if (expected === undefined) return false;
+        const { binding, contacts } = expected;
+        const joined = after.asset(binding.owner);
+        if (
+          joined === undefined ||
+          before.entity(binding.owner) !== undefined ||
+          after.entity(binding.owner)?.types[0] !== type ||
+          proposal.bindings[role] !== binding.owner ||
+          canonicalJson(joined) !== canonicalJson(binding) ||
+          contacts !== 4
+        )
+          return false;
+        acceptedContacts = contacts;
+        return true;
+      },
+    };
+    const coordinator = new GenerationCoordinator(protocol, journal, execution, {
+      observe: (phase) => telemetry.observe(phase, observation),
+    });
+    const committed = await coordinator.handle(canonicalJson(draft), signal);
+    if (committed.kind !== "Committed")
+      throw new Error("Static fixture did not commit: " + committed.kind);
+    const duplicate = await coordinator.handle(draft, signal);
+    if (duplicate.kind !== "GenerationFinalized")
+      throw new Error("Static fixture lost its original receipt");
+    // A separate legal command supplies an explicit raised pose that fails
+    // its support probe. That attempt must not publish a second entity.
+    const unsupported = await coordinator.handle(shifted, signal);
+    if (
+      unsupported.kind !== "Unresolved" ||
+      unsupported.reason !== "SearchExhausted" ||
+      journal.read().entity(raised) !== undefined ||
+      journal.head().revision !== committed.outcome.revision
+    )
+      throw new Error("Raised asset escaped its support check");
+    const query: QueryDraft = {
+      schemaVersion: 1,
+      op: "World.Query",
+      world,
+      timeline,
+      catalog: catalogPin,
+      revision: committed.outcome.revision,
+      selector: { kind: "entity", id: owner },
+    };
+    const observed = await coordinator.handle(query, signal);
+    const binding = journal.read().asset(owner);
+    if (observed.kind !== "Query" || observed.entities[0]?.id !== owner || binding === undefined)
+      throw new Error("Committed static object is unavailable to the query");
+    outcome = "ok";
+    return {
+      revision: observed.head.revision,
+      owner,
+      recipe: binding.recipe.digest,
+      contacts: acceptedContacts,
+    };
+  } finally {
+    telemetry.finish(span, signal.aborted ? "cancelled" : outcome);
+  }
+}

@@ -1,4 +1,4 @@
-import { canonicalJson, GenerationGateway, loadCatalog } from "@scenurgy/contracts";
+import { canonicalJson, GenerationGateway } from "@scenurgy/contracts";
 import {
   conjunction,
   count,
@@ -19,7 +19,7 @@ import type {
   RoleSnapshotStamp,
 } from "@scenurgy/solver";
 import type { Telemetry } from "@scenurgy/telemetry";
-import { decodeLogicalInput } from "./logic-input";
+import { decodeLogicalInput, loadWorkerCatalog } from "./logic-input";
 import type { LogicalWork } from "./logic-protocol";
 import type { TerminalLogicalResult } from "./logic-result";
 
@@ -67,17 +67,7 @@ export async function executeLogicalWork(
     const snapshot = decodeRoleSnapshot(packet.snapshot);
     const scopes = decodeRoleScopes(packet.scopes);
     const head = snapshot.stamp;
-    const textByPin = new Map(packet.manifests.map((item) => [item.pin.digest, item.text]));
-    const catalog = await loadCatalog(
-      packet.manifests.map((item) => item.pin),
-      {
-        read: (pin) => {
-          signal.throwIfAborted();
-          const text = textByPin.get(pin.digest);
-          return Promise.resolve(text === undefined ? undefined : new TextEncoder().encode(text));
-        },
-      },
-    );
+    const catalog = await loadWorkerCatalog(packet.manifests, signal);
     signal.throwIfAborted();
     if (catalog.lock !== head.catalog)
       throw new RangeError("Logical worker loaded a different catalog lock");

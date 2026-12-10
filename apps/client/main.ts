@@ -51,6 +51,15 @@ async function boot(): Promise<void> {
       status.dataset.logicalSpan=logical.workerSpanId;
       status.dataset.logicalContradiction=logical.contradiction;
     }
+    if (params.get("static") === "1") {
+      const { runStaticGenerationProbe } = await import("./static-generation-probe");
+      const generated = await runStaticGenerationProbe(compute, telemetry, lifecycle.signal);
+      if (isClosed()) return;
+      status.dataset.staticRevision = String(generated.revision);
+      status.dataset.staticOwner = generated.owner;
+      status.dataset.staticRecipe = generated.recipe;
+      status.dataset.staticContacts = String(generated.contacts);
+    }
     // Keep the shell and cancellation fence responsive before loading Babylon/WASM.
     const { createSceneProbe } = await import("./scene-probe");
     if (isClosed()) return;

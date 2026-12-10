@@ -350,4 +350,10 @@ The Windows foundation verification on Node 22 passed 162 Vitest cases, 12 Playw
 
 [Static placement](../packages/generation/README.md) checks an actual reference mesh in the declared frame against the authorized envelope and independently supplied floor footprint. It resolves the required port through the part hierarchy and requires an emitted bottom triangle in that part. It also detects negative-height overlap where every mesh vertex misses the floor footprint. The [chair cases](../tests/integration/chair.test.ts) exercise translated rotated stock, a forged support, incomplete coverage, work limits and the independent verifier on a proposed journal state. This is a finite horizontal floor probe. General collision, load support and runtime physics remain open.
 
+## T05 public static asset worker path
+
+The [browser reference command](../apps/client/README.md) admits ordinary `World.Generate` JSON, solves its role on the persistent worker and runs a pinned specialist trial. The worker measures the real reference geometry before the host can propose a binding, then sends the exact recipe and bounded support evidence. The joined verifier checks the accepted owner and recipe before publication. Both Chromium profiles observe a public query for the same published entity, four certified floor contacts, one committed revision and one worker. The raised negative case remains uncommitted. Coupled specialist iteration, World-rendered residency, IndexedDB, authored courier and broader provider coverage remain open.
+
+The Windows foundation verification on Node 22 passed 170 Vitest cases, 14 Playwright cases and both deliberate oracle controls.
+
 The Windows foundation command passed with 132 Vitest cases, eight Playwright cases and both oracle controls.

@@ -22,6 +22,8 @@
 
 [Preview reply tests](asset-preview.test.ts) exercise the transferred construction table, including parent cycles, missing bindings, duplicate identities and port limits before Babylon installation.
 
+[Static worker protocol cases](static-asset-protocol.test.ts) check the exact job fence, allocation cap and request-hash/trace correlation while preserving provider-native inputs and classified non-witnesses.
+
 [Finite search tests](finite-search.test.ts) compare the initial solver with independent exhaustive enumeration and check proof/unknown/budget distinctions and slice parity.
 
 [T04 intervals](interval.test.ts), [objectives](objective.test.ts) and [local rule grounding](rules.test.ts) test conservative arithmetic and independent finite witnesses, weighted priority scoring and incomplete evidence, independent rule supports and branch rebuilding. The finite-search tests additionally cover dynamic narrowing and cumulative propagation limits.

@@ -1,6 +1,6 @@
 import { canonicalJson, defaultInputLimits } from "@scenurgy/contracts";
 import type { RoleScope, RoleSnapshot } from "@scenurgy/solver";
-import type { Telemetry } from "@scenurgy/telemetry";
+import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
 import type { ComputePool } from "./compute-pool";
 import type { LogicalInput } from "./logic-input";
 import type { LogicalWork } from "./logic-protocol";
@@ -21,6 +21,7 @@ export interface LogicalDispatch extends Omit<LogicalInput, "snapshot" | "scopes
  * @param telemetry - Explicit main realm diagnostics and parent propagation.
  * @param dispatch - Previously captured immutable admission and identity data.
  * @param signal - Owning caller's lifecycle and World attempt cancellation.
+ * @param parent - Explicit generation trace propagated into the solver worker.
  * @returns Validated terminal worker response or a classified transport rejection.
  */
 export async function runWorkerLogical(
@@ -28,8 +29,13 @@ export async function runWorkerLogical(
   telemetry: Telemetry,
   dispatch: LogicalDispatch,
   signal: AbortSignal,
+  parent?: TraceCarrier,
 ): Promise<LogicalReply> {
-  const span = telemetry.start("solver.logical.dispatch");
+  const span = telemetry.start(
+    "solver.logical.dispatch",
+    {},
+    parent === undefined ? undefined : telemetry.extract(parent),
+  );
   let status: "ok" | "error" = "error";
   try {
     signal.throwIfAborted();
