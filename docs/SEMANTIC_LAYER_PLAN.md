@@ -1,9 +1,11 @@
 # Scenurgy — Semantic Layer and Constraint Resolution Implementation Plan
 
-> **Version:** 0.1 — proposed implementation baseline  
-> **Status:** Design, not an implemented API  
+> **Version:** 0.2 — critical stress-test findings incorporated  
+> **Status:** Design with owner-approved critical corrections; not an implemented API  
 > **Parent plan:** [Engine Architecture & Implementation Plan](IMPLEMENTATION_PLAN.md)  
 > **Scope:** Director requirements, semantic knowledge, procedural generation, parameter resolution and spatial feasibility.
+
+**Design validation:** [Adversarial stress tests](SEMANTIC_LAYER_STRESS_TESTS.md) (F03, F04, F05, F06, F10 and F11 are adopted design requirements; executable acceptance gates remain pending).
 
 ## Contents
 
@@ -17,7 +19,7 @@
 8. [Builders and spatial solvers](#8-builders-and-spatial-solvers)
 9. [Worked scenario: a complex tavern](#9-worked-scenario-a-complex-tavern)
 10. [Additional demanding scenarios](#10-additional-demanding-scenarios)
-11. [Incremental world generation and persistence](#11-incremental-world-generation-and-persistence)
+11. [Incremental world generation, commitments and persistence](#11-incremental-world-generation-commitments-and-persistence)
 12. [Diagnostics, validation and performance](#12-diagnostics-validation-and-performance)
 13. [Implementation sequence and acceptance tests](#13-implementation-sequence-and-acceptance-tests)
 14. [Open implementation decisions](#14-open-implementation-decisions)
@@ -40,6 +42,8 @@ Accepted design direction:
 - Explicitly distinguish commitments, hard obligations, replaceable defaults and soft preferences. Never silently relax a hard constraint or change a committed fact.
 - Extensibility comes from composable vocabulary, rules, providers and registered operations, not special cases in the core for each genre or object.
 - The goal is to support arbitrary **expressible** requirements, including director-defined combinations and scoped rules. Unknown concepts, unavailable capabilities, contradictions, unbounded requests and exhausted search budgets must be reported, not pretended away.
+
+The six critical repairs are normative: explicit reference-variable binding; reversible rule evaluation; a coordinator for coupled specialists; evidence-backed scoped commitments; static/temporal separation; and serial, revision-checked World commitment. These are implementation contracts, not additional fundamental semantic entities. Where examples use shorter syntax, the contracts in sections 3, 5, 7, 8 and 11 take precedence.
 
 The old Fantasy GPT implementation demonstrated useful ideas: weighted alternatives, reusable compositions, final-family selection, local references, context matching and delayed randomization. Preserve their intent while fixing limitations such as independent property choices, order dependence, shallow context propagation, incomplete backtracking and silent omission of required array elements. Do not port its special-purpose operations wholesale.
 
@@ -107,6 +111,20 @@ Native vocabulary registration supplies type/subtype edges, applicability, prope
 
 Unknown is not false, zero, null or absent. A collection with a known complete membership may be closed for quantification; an ungenerated city or unloaded region is not an empty collection. Store absence and completeness explicitly. Committed but unloaded entities remain queryable.
 
+### 3.1.1 Variable ownership and lifetime (F10)
+
+Each symbolic variable has a declared type/domain, owning subsystem, scope and lifetime. Ownership is independent of whether a value happens to be known. Classify variable access before solving:
+
+| Kind | Solver access | Examples |
+| --- | --- | --- |
+| Provisional generation decision | May assign within its domain; retract on backtrack | New chair family, room dimensions, new initial pose |
+| Specialist-owned decision | Shared symbolic variable; assigned by the declared specialist and checked by coordinator | Portal transform, road crossing position, clearance |
+| Committed fact at a revision | Read-only in generation | Existing chair shape, current occupancy, established owner |
+| External observation / runtime state | Read-only snapshot or explicit unresolved input; not a search choice | Actual weather, vehicle motion, player position |
+| Future state / action outcome | Not a static assignment; action graph or deferred conditional obligation | Window closed after rain, hero seated after Sit |
+
+An initial-state field of a newly generated entity can be a generation decision only if initialization is explicitly permitted by its schema and the request. An observation with unknown value must not be sampled merely to satisfy a goal. Conditional constraints over unknown external facts can remain contingent; a universally guaranteed condition must be validated over its declared alternatives, not by selecting a convenient value. Runtime changes require authorized commands/actions and events. Intrinsic committed properties are not re-inferred when context changes.
+
 ### 3.2 Expressions and constraints
 
 Use a small composable core, adding operations only when justified by consumers:
@@ -126,18 +144,33 @@ Each operation has a signature, validation, evaluation and, where supported, a p
 
 Quantifiers are scoped. For every chair in a hall includes chairs subsequently introduced by rules within that generation scope. Universal constraints must be checked after expansion and before commit. Existential obligations have stable bindings and bounded multiplicity. Negative existence requires a complete scope or an explicit prohibition on future generation. An absence of evidence cannot activate a negated predicate accidentally.
 
-### 3.3 Collections and references
+### 3.3 Collections, identity and existential bindings (F03)
 
-Collections are not append-only lists of unrelated generated objects. Support these composable operations in the request/authoring facade:
+A role is a typed reference variable with a candidate domain of compatible entity identities and, where permitted, a bounded fresh-entity alternative. It is not an entity, and a rule firing is not an entity factory. Logical reference equality unifies variables; equality of ordinary properties never merges identities. The solver chooses bindings jointly with family, count, spatial and parameter decisions.
 
-- ensure: bind a compatible existing or provisional entity, or create one if policy allows.
-- ensureMany: enforce count bounds and distinct identities within a declared scope.
-- refine: intersect constraints on a named entity or selected member; preserve its identity.
-- append/new: explicitly require another distinct member.
-- exclude: forbid a class, entity or combination in the specified scope.
-- replace: rewrite a provisional binding or a replaceable rule obligation, never mutate committed facts silently.
+**Stable keys.** A semantic role key is the canonical owner binding/entity ID + namespaced role declaration + stable slot key (where the role is repeated). For example, `person-17/base:seat` means the same role to every rule, regardless of the rule ID. Rule ID + match bindings + effect ID identify a *support* for a role or constraint, not the identity of the role. Request-local names are scoped to a request; use an explicit link to a shared semantic role or equality constraint to unify them. If owner references are still symbolic, canonicalize aliases when their bindings unify; roll that unification back on branch change. A role shared by two rules intersects their type and eligibility requirements. Independent roles may share a witness only if their identity, capacity, ownership and relation constraints permit it.
 
-Implement the operations as existential/cardinality/reference constraints and binding policy, not separate resolvers. A role such as tavern.counter is a stable named binding, not an array position. Repeated roles have deterministic slot keys; alternative search branches must not leak IDs or objects. Explicitly state when different role bindings may share an entity and when allDifferent is required.
+**Binding policy.** Each role declares its eligible scope, type, candidate/reuse policy, cardinality, ownership/creation permissions, and identity restrictions. The default for ensure is bind-compatible within the authorized scope, with fresh creation only if allowed. Existing-only has no fresh alternative; new requires a fresh identity distinct from existing objects and other explicitly distinct roles. Prefer reuse when appropriate, but it is a choice, not a greedy commitment. A selected existing entity contributes its fixed facts; attaching it to a new relation is allowed only when this is a legitimate uncommitted fact or an explicitly authorized World action, never a silent rewrite.
+
+```ts
+// Conceptual authoring API; emits role constraints into the common IR.
+ensure(p.seat, Seat, { reuse: "bind-compatible", within: hall });
+ensure(p.seat, Chair);                // same role, narrower type
+ensureMany(t.visitors, Visitor, exactCount(7), { distinct: true });
+select(t.group, t.visitors, exactCount(3)); // subset; no new visitors
+allDifferent([a.seat, b.seat]);       // if seats are single-person
+lte(count(occupants(seat)), seat.capacity); // permits a shared bench
+```
+
+A fresh candidate receives a branch-local provisional identity from a deterministic request/role/slot key; only surviving entities obtain published IDs at commit. Do not allow branch-local IDs to escape to the director, persisted World or another session. Repeated rule evaluation of the same role adds support idempotently rather than appending objects. When a role loses its final active support, remove it unless it is independently required, committed, or explicitly retained by another active binding. Rollback restores reference unions, candidate domains and slot allocations.
+
+**Collection operations.** Ensure/ensureMany are existential/cardinality constraints; refine intersects an identified member's requirements; append/new requires another distinct member; select binds a subset; exclude prohibits a candidate or relation; replace applies only to provisional bindings or authorized overridable effects. These are facade operations over one solver, not new semantic systems.
+
+Define a collection by its owner/scope, traversal relation, element type and completeness. Distinguish closed committed membership, a bounded provisional membership whose final count is still being solved, and open/deferred membership. ExactCount and forall over a bounded generation scope include later members introduced by active rules; they cannot be finalized until the scope is closed for the current commitment or explicitly recorded as deferred. Never infer absence from unloaded meshes. Aggregate mass/count operations specify traversal depth and count each distinct physical entity ID once, not each reference path. Membership changes invalidate dependent aggregates and quantifiers. A durable policy for future additions is not a closed snapshot count.
+
+**Required algorithm:** maintain a role table and equality/identity constraints in the session; intersect eligible candidate domains, propagate allDifferent/capacity/cardinality and membership; branch over existing and fresh witnesses when needed; expand rules for chosen witnesses; validate scope membership and occupancy after stabilization. Do not resolve an existential binding irreversibly before its constraints have been checked. A small finite fixture with three persons and three seats must agree with exhaustive enumeration; a two-seat variant is infeasible if simultaneous seating and single-person capacity are hard and no other seats are allowed.
+
+These are solver data structures, not a separate Template or role-entity subsystem.
 
 ## 4. One representation, two authoring interfaces
 
@@ -246,6 +279,14 @@ rule("base:tavern.structure", Tavern, t => [
 ```
 
 Here ensure introduces or binds a named entity, and the ellipsis expands a helper's generated expressions; the core does not inspect the name Tavern. The actual syntax may instead return one quantified AST node. Required functional structure and replaceable defaults are separate effects. A ruined or abandoned tavern should use explicit overrideable population rules or a more appropriate type, not break mandatory facts silently.
+
+### 5.1.1 Active support and guarded derivation (F04)
+
+A rule match contributes immutable, uniquely keyed derivations with an activation condition. A support records rule/effect/version, canonical bound roles, scope, source facts/constraints, and the assumptions/choice literals under which it holds. A constraint or existential obligation may have multiple supports. It is active when at least one valid support remains; mandatory input constraints and committed facts are roots and cannot be retracted by a rule.
+
+A family choice is an explicit decision variable; family-specific rules are guarded by that choice. Do not fire all rules for possible types or permanently assert facts when a guard is unknown. An unknown guard may be represented by implication, with branch-specific effects materialized only when the guard is established or assumed in the branch. Negated matches are allowed only over a declared complete scope and a lower, stabilized stratum, or as explicitly supported symbolic negation. Reject recursion through negation/default dependencies in V1; bound existential cycles and numeric iteration.
+
+Defaults are not permanent hard facts. Build a session-local effective rule overlay without mutating registered rules. Authorized effect replacement preserves nonreplaced effects and may have a binding-level exception selector. Resolve scope/priority/specificity and report incompatible equal-ranked defaults. A default becomes a retractable assumption; if a mandatory constraint defeats it, withdraw it under the declared policy rather than reporting a hard contradiction solely because the default was selected. If the default's value is mandatory after an explicit authorized promotion, treat it as hard. Recompute dependent rules when active assumptions change.
 
 ### 5.2 Coherent object families without a Template entity
 
@@ -372,7 +413,7 @@ Start with user obligations, committed facts and schema domains. Query indexes f
 
 - Equality intersects domains or binds references; intervals and finite sets can narrow bidirectionally.
 - For height = floors * floorHeight, use supported interval/finite-domain propagation and additional search where necessary.
-- Cardinality constrains how many entities may be created or reused; each existential key (rule ID, scope ID, role, bound IDs, index) has stable identity and duplicate suppression.
+- Cardinality constrains how many entities may be created or reused; each semantic role key has a stable reference variable (section 3.3); rule/effect/match keys deduplicate supports, not entity identities.
 - Conditional constraints become active only for proven guards or explicit choice assumptions.
 - Quantifiers register dependencies on collection membership and are rechecked for newly created members.
 - Providers contribute required fields, capabilities, parameter domains and structural constraints.
@@ -381,11 +422,35 @@ Iterate until no domain or relevant obligation changes. Empty domain, violated h
 
 Reject unsupported recursive creation, cap depth/cardinality/number of firings and detect cycles. Finite monotone propagation terminates under finite domains; interval narrowing and non-monotonic assumptions need explicit tolerances, iteration limits and rollback. Use stratified or explicitly guarded negation initially. Avoid recursively generating an unbounded world.
 
+### 7.2.1 Reversible evaluation algorithm (F04)
+
+V1 deliberately chooses correctness and simplicity over a fully incremental truth-maintenance system. Use immutable roots (snapshot, request, pinned catalog, effective override overlay), an explicit decision trail, and rebuild the provisional state on backtrack or assumption invalidation. Initially rebuild the entire bounded session; component-local rebuilding is permitted only when dependency closure is proved. Within a fixed set of assumptions use indexed worklist propagation.
+
+```text
+solve(roots, decisions, budget):
+    rebuild provisional graph from roots and active decisions
+    expand positive hard rules and propagate until stable or conflict
+    resolve eligible defaults in deterministic strata
+    apply them as separately tracked assumptions
+    expand guarded consequences and propagate
+    if a default is defeated: withdraw/replace it by policy and rebuild
+    if hard conflict: backtrack a decision, or report proven contradiction
+    if unresolved decision: branch and repeat
+    dispatch specialist jobs for ready inputs
+    validate and integrate evidence, then propagate or backtrack
+    independently verify every active hard constraint in commitment scope
+    return a scoped plan or an explicit non-success result
+```
+
+When defaults jointly conflict, use the declared precedence to withdraw a conflicting lower-ranked eligible assumption; diagnose equal-ranked incompatible defaults rather than choosing by incidental order. If the proof is only a budget exhaustion, do not classify the default as logically defeated. Hard infeasibility may be reported only after excluding the effect of retractable defaults and exhausting or proving the relevant mandatory alternatives. When a default is tried and defeated, retain its rejection under the relevant active assumptions for that solve branch, so rebuilding does not endlessly reselect it. A changed upstream choice invalidates branch-local rejection evidence. Rebuild must preserve independent active supports, release rejected branch reservations and invalidate prepared assets/jobs derived from obsolete inputs. Use deterministic stable ordering and explicit step/expansion budgets. A worklist fixpoint alone never proves feasibility. If unsupported nonmonotonic recursion or a nonconverging default policy is detected, stop with a diagnostic, not a partially committed graph.
+
+The initial implementation may optimize forward propagation within a branch using a trail. Any future incremental retraction implementation must produce equivalent results to a fresh solve from the same roots and surviving decisions. Test cold-to-warm conditional removal, a child with two independent supports, failed subtype selection, and a local override that leaves other taverns unchanged.
+
 ### 7.3 Search and sampling
 
 Choose a variable or unresolved branch (entity identity, family/provider, count, topology, numeric parameter). Prefer constrained choices first, e.g. minimum remaining values with stable tie-breaking. Order choices using hard feasibility, declared priority, contextual soft score and deterministic randomization. For discrete choices, use finite candidate sets; for continuous ones use supported propagators, derived values, bounded numeric solving or explicit discretization with unit-aware precision.
 
-After each assignment, rerun affected propagation and rule expansion. Backtrack over choice points, restoring provisional facts, constraints, defaults, bindings, reservations and derived state. Prefer a trail or persistent snapshots over copying the entire world per candidate. Constraint provenance can help identify conflict variables and learn sound exclusions later. Only use sound exclusions; a single failed heuristic layout is not proof that the entire family is impossible.
+After each assignment, rerun affected propagation and rule expansion. Backtrack over choice points according to the rebuild contract in section 7.2.1. Rebuild only bounded provisional state, never copy or mutate the entire committed World; a trail or persistent snapshots may optimize this after equivalence tests. Constraint provenance can help identify conflict variables and learn sound exclusions later. Only use sound exclusions; a single failed heuristic layout is not proof that the entire family is impossible.
 
 Do not independently sample each field after propagation if cross-variable constraints remain. The sampler is part of search: construct a joint satisfying assignment. It may use deterministic weighted random choices or choose among a bounded pool of feasible solutions. A seed derives from world seed, stable scope/entity/role, purpose and pinned algorithm version; never depend on worker completion order or global RNG call order. A seed alone is not a stable save format across changed catalogs or algorithms.
 
@@ -395,7 +460,8 @@ V1 can use a modest finite-domain/interval propagator and bounded backtracking i
 
 | Result | Meaning |
 | --- | --- |
-| Satisfied | Complete checked assignment for the requested commitment scope |
+| Satisfied | Complete checked assignment for the requested commitment scope; all promised guarantees at their declared evidence level verified |
+| Partial / Deferred | Explicitly authorized partial result; identifies verified scope and outstanding goals, never claims those goals are satisfied |
 | InvalidRequirement | Schema, type, unit, reference or scope error |
 | UnknownVocabulary / UnsupportedOperation | Engine does not implement a requested semantic primitive |
 | NoProvider | No available registered provider supports the requested output/capability |
@@ -404,7 +470,7 @@ V1 can use a modest finite-domain/interval propagator and bounded backtracking i
 | StaleRevision / Cancelled | Session must be revalidated, retried or abandoned |
 | InvalidAsset / PackageUnavailable | Provider output or dependency failed validation |
 
-Return actual values, resolved IDs, unmet preferences, provenance and diagnostic evidence. Where possible propose changes, but never apply them without authorization. A timeout is not unsatisfiability. A partial plan may be reported for diagnosis but cannot masquerade as a successful atomic generation.
+Return actual values, resolved IDs, unmet preferences, provenance and diagnostic evidence. Where possible propose changes, but never apply them without authorization. A timeout is not unsatisfiability. An incomplete diagnostic plan is not a commit. A partial result may commit a separately authorized, validated scope atomically, with explicit outstanding goals/reservations; it cannot masquerade as Satisfied for the full request. See section 11 for evidence levels.
 
 ## 8. Builders and spatial solvers
 
@@ -443,11 +509,35 @@ const generationProps = {
 
 Prepared child assets expose footprints, local bounds, contact frames, anchor/part references, collision envelopes, clearance and access requirements. Layout solves transforms and verifies spatial predicates; near uses declared distance semantics, behind uses a defined local frame, onSurface uses a support anchor. Accessibility uses appropriate navigation/clearance tests, not just center distance. Geometry-owned variables may remain symbolic until the specialist is invoked.
 
-### 8.2 Feedback and bidirectional coordination
+### 8.2 Coordinator and bidirectional specialist protocol (F05)
 
-A naive one-pass leaf-first build fails when a room envelope restricts furniture or a parcel restricts a house. Use prepare -> layout -> build, with feedback. Coarse parent constraints can narrow child sizes before expensive preparation. If a prepared child does not fit, return a proven bound, an exact rejected assignment, or an unresolved layout outcome. Only the first two can safely exclude corresponding choices. Search may revise provisional dimensions, family, count or provider while preserving hard requirements.
+A naive one-pass leaf-first build fails when a room envelope restricts furniture or a parcel restricts a house. GenerationCoordinator is the existing generation orchestrator made responsible for one bounded, joint plan. It owns the session's dependency graph, shared variable registry, search decisions, specialist job scheduler and final verification. It is not another semantic entity or another source of World truth.
 
-Spatial feasibility can be checked at multiple resolutions: cheap bounds/footprints first, then detailed collision, navigation, visibility and attachment checks. Validate final output against its promised parts/capabilities, units, transforms and constraints. Do not commit invalid geometry. Workers receive immutable jobs; scheduling and dependency ordering belong to the generation orchestrator. Dispose rejected geometry and reservations.
+Use prepare -> layout -> build as the normal local lifecycle, not an irreversible global ordering. Preparation exposes geometry-independent estimates and exact prepared bounds/parts where available. Layout may constrain a parent envelope, child parameters, portals and terrain simultaneously. A city layout receives prepared buildings for the relevant bounded sub-layout; it must not require all meshes in the whole city. Coarse envelopes and constraints may be solved before preparing expensive child geometry.
+
+**Shared variables.** Every inter-specialist variable has a stable key (entity/part + property or pose), declared domain, units, coordinate frame, owner, revision and dependencies. A portal between an interior and a tunnel has one canonical transform, not two unrelated coordinates. Exactly one declared owner proposes its value; other specialists constrain or consume it. A specialist receives immutable assigned inputs, the bounded domains it is allowed to solve, relevant constraints, dependency fingerprint and session/branch token. It cannot mutate unrelated parameters, World or another job.
+
+```ts
+// Proposed logical contract; transport and schemas are validated.
+type SpecialistResult =
+  | { kind: "witness"; assignments: Assignment[]; verified: ConstraintId[];
+      evidence: Evidence }
+  | { kind: "provenCut"; restriction: Expr; assumptions: Assumption[];
+      evidence: Evidence }
+  | { kind: "rejectedAssignment"; assignment: Assignment[]; violated: ConstraintId[];
+      evidence: Evidence }
+  | { kind: "unknown"; reason: "budget" | "heuristic" | "unsupported" };
+```
+
+All results are bound to the job's input revision, catalog hash and branch/dependency fingerprint. A witness is evidence for the stated constraints and scope, not necessarily a full solution. A proven cut is logically necessary under its listed assumptions and can narrow those domains only while the assumptions hold. A rejected assignment excludes only the exact joint configuration proven invalid (including placement variables when relevant). If no feasible placement was found by a heuristic, return unknown; do not label a family, room size or provider impossible. Unsupported delegated constraints cannot be ignored. Validate specialist results and require independent checks appropriate to the constraint's contract; a provider's self-reported success alone is insufficient.
+
+**Coordination loop.** The coordinator builds a dependency graph of semantic choices, prepared descriptors and specialist jobs. Schedule ready independent jobs in bounded workers; coupled strongly connected components are solved iteratively as a bounded joint subproblem, with feedback propagated to shared variables. Do not block a worker waiting for another child in the same saturated pool. When input domains or chosen values change, invalidate affected outputs, cancel/fence stale jobs and re-prepare only what changed. An accepted cut or exact rejection can cause backtracking; an unknown result may trigger a different search strategy or a budget result, not a proof. Limit iterations, memory and temporary assets.
+
+Example: interior selects portal P1, tunnel routing proves P1 disconnected from the forest within the declared route graph, coordinator excludes P1 under the current assumptions, interior selects P2 and moves the bookshelf/door, both specialists verify the same P2 transform. This does not require generating the entire city or rerunning unrelated rooms.
+
+Before commit, run a plan-level verifier over the surviving joint assignment, actual output descriptors and authoritative snapshot: all active semantic constraints, bounds/units/frames, cross-provider part bindings, collision, access/navigation, required topology, capabilities and durable reservations for the declared scope. Verify again at the commit boundary against the exact accepted revision. Dispose rejected geometry, stale buffers and temporary reservations. The final verifier must distinguish unsupported validation and budget exhaustion from a demonstrated violation.
+
+Reference: [stress-test Case 05](SEMANTIC_LAYER_STRESS_TESTS.md#case-05--secret-cellar-room-envelope-and-coupled-geometry).
 
 ## 9. Worked scenario: a complex tavern
 
@@ -455,7 +545,7 @@ Spatial feasibility can be checked at multiple resolutions: cheap bounds/footpri
 
 A poor medieval gothic tavern in a forest, maximum one-floor gross area 150 m². Seven visitors; three sit at one table near a window. Exactly one chair should be expensive and futuristic; other furniture should match the local style. The bartender stands behind the counter. A storage room is accessed through a door behind the counter. A hidden cellar passage leads out into the forest. If the exterior temperature is below 5 °C, a fireplace must be burning. The tavern owner is wealthy, independent of the tavern's appearance.
 
-For this example assume the gross-area limit applies to the above-ground floor, not the cellar or tunnel; the director may specify a different scope. Also require six additional distinct seats if all seven visitors are seated, but do not assume unrequested visitor grouping. Temperature is a World fact or unresolved variable, not invented by the rule.
+For this example assume the gross-area limit applies to the above-ground floor, not the cellar or tunnel; the director may specify a different scope. If all seven visitors are explicitly required to sit in single-person seats and the special chair is one of them, require seven distinct seat bindings in total; otherwise do not assume unrequested seating or visitor grouping. Temperature is a World fact or unresolved variable, not invented by the rule.
 
 ### 9.2 Request bindings
 
@@ -477,16 +567,18 @@ A compact equivalent TypeScript expression set is:
   ...takeDistinct(t.visitors, 3).map(p => sittingAt(p, t.sharedTable)),
   ensure(t.specialChair, Chair), inside(t.specialChair, t.hall),
   eq(t.specialChair.futuristic, 0.9), eq(t.specialChair.luxury, 0.95),
-  countWhere(t.hall, Chair, c => eq(c.futuristic, 0.9), 1),
+  countWhere(t.hall, Chair, c => gte(c.futuristic, 0.8), 1),
   ensure(t.storageRoom, StorageRoom),
   ensure(t.storageRoom.entrance, Door),
   behind(t.storageRoom.entrance, t.counter),
   ensure(t.cellar, SecretBasement),
   connects(t.cellar.exit, forest),
-  implies(lt(t.outsideTemperature, celsius(5)),
-          and(exists(t.fireplace, Fireplace), eq(t.fireplace.burning, true)))
+  implies(lt(arrival.temperature, celsius(5)),
+          and(exists(t.fireplace, Fireplace), eq(t.fireplace.initialBurning, true)))
 ]
 ```
+
+The symbolic arrival.temperature is supplied by an explicitly declared external snapshot input (not a newly generated entity); the arrival temperature is never a value the solver may choose to avoid the fireplace. The initialBurning predicate applies only to newly initialized state; an existing unlit fireplace requires an authorized Ignite action before arrival. If arrival weather is unknown, report a contingent goal or validate a sufficient conditional plan without claiming the future state already holds.
 
 The numeric style threshold and exact predicate defining the exception must be explicit (e.g. future intensity >= 0.8 if that is what the director means). Real request schemas must bind all referenced roles, validate units and distinguish select versus create. All helper names in this document are proposed examples.
 
@@ -596,15 +688,61 @@ Intent: after a hero has entered the tavern, demand that its committed front doo
 
 The first change conflicts with committed geometry unless an authorized in-world construction/mutation action is explicitly requested. The second may be feasible within the existing envelope and commitments. Resolve only uncommitted variables, retain already promised access paths and IDs. If impossible, offer alternative locations or legitimate world-change actions. Loading/unloading meshes is irrelevant to whether a fact is mutable.
 
-## 11. Incremental world generation and persistence
+## 11. Incremental world generation, commitments and persistence
 
 World is the authoritative owner of committed facts. The semantic graph over committed entities is a revision-consistent projection of World, and the provisional graph belongs to a generation session. Query existing records even if presentation is unloaded. Separate containment, semantic relations, context propagation and spatial chunk ownership.
 
-Generation requests must declare extent, depth, expected commitment granularity, scope and budget. Plan coarse regions and long-range topology before fine detail; reserve river crossings, road continuations and plot-critical building sites before chunk materialization. The semantic layer need not instantiate every tree, chair or galaxy simultaneously. Deferred obligations are explicit durable records with stable IDs and bounds, not silently dropped requirements.
+### 11.1 Commitment scope and deferred obligations (F06)
 
-Use stable seeds and canonical boundary/ownership keys independent of generation order. Scope a solver to the requested region and dependency closure, with committed border constraints and reservations. Merge only validated nonconflicting changes at the World transaction boundary. If a dependency revision changes while a worker solves, reject stale results or revalidate against the current snapshot; never overwrite blindly.
+Track three kinds of logical state separately: committed World facts, reversible provisional search state, and durable deferred obligations/reservations. Materialization/residency is an independent resource state. A coarse plan may commit stable identities and envelopes before meshes exist; a provisional witness is not automatically a committed fact. World owns durable reservations after commit; abandoned session-local reservations are released.
 
-Commit concrete facts, bindings, chosen provider/version/parameters, rule/catalog version, relevant spatial commitments and deferred obligations through events. Rebuild derived semantic indexes from replay. Existing recipes and results must remain reproducible or be stored explicitly where deterministic regeneration is not guaranteed. Do not rerun newer rules to reinterpret committed history on load. Saving remains at safe points per the parent plan.
+Every generation request declares its bounded scope, commitment extent, required guarantees and whether partial/deferred results are acceptable. Distinguish:
+
+| Evidence status | Meaning |
+| --- | --- |
+| Verified | The constraint holds in the actual accepted assignment for its scope. |
+| Reserved / witnessed | A specified, reproducible feasible extension exists under declared assumptions at the stated abstraction; durable reservations protect the relevant resources. |
+| Pending / contingent | A durable goal is recorded, but a feasible extension or future input is not yet established. Not a guarantee. |
+
+These statuses are metadata on obligations, not new fundamental entities. For an explicit guarantee of a future detailed outcome, a coarse necessary condition or plausible sketch is not sufficient. Retain a complete feasible witness at the required level (or a certified sufficient abstraction/constructive extension contract). Detail can be materialized lazily from that witness. If only coarse feasibility was checked, report that exact level. If no sufficient evidence can be obtained within budget, return Unresolved/BudgetExceeded or an explicitly authorized partial result; do not promise the future outcome.
+
+A durable obligation record contains stable ID and bound roles; canonical constraint and completeness scope; priority/authority; required evidence level, status and checked assumptions; witness/recipe or sufficient extension contract and pinned provider/rule versions; reservation footprint (envelopes, portals, parcels, capacity, boundary facts, dependencies); invalidation/revalidation policy and lifecycle. All are serializable and versioned. Commit these with facts and reservation ownership atomically.
+
+Before committing a facade promised to contain three rooms and two distinct exterior windows, solve room envelopes, window allocations, connectivity and area at a sufficient level. A 40 m² envelope cannot contain minimum areas 20+12+10 m²; reject before facade commitment. If detailed geometry is needed to establish feasibility, compute it now but postpone rendering. Reserve the feasible window/portal slots and room volumes. Later generation may choose another extension only after proving it preserves the earlier guarantees. A new request conflicting with a reservation must fail, or explicitly authorize a revised plan before releasing it. It must never silently consume the last feasible site for a promised theater.
+
+A snapshot cardinality (e.g. exactly seven current visitors) differs from a durable policy governing future additions. Keep complete scopes and deferred quantifiers explicit. A guarantee is conditional on its recorded assumptions; authorized future actions that invalidate a commitment must be handled according to its lifetime and authority, not hidden regeneration.
+
+### 11.2 Static generation versus temporal execution (F10)
+
+Generation solves static configuration and authorized initial state; runtime state transitions belong to World commands, actions, simulation and the director. An entity's current weather/occupancy/pose is a fixed observation at a revision, not a decision variable. Future constraints such as "after rain, close the window" become director-controlled action goals with time/condition scope. The initial plan may ensure a closable window, reachable handle and suitable actor, but does not certify the future action outcome.
+
+V1: the director subscribes to World events and sends ordinary validated commands/action graphs. The action scheduler supports after-start, after-success/completion, running-state/condition and synchronization barriers, explicit duration when meaningful, resource reservations and cancellation/failure policies. For example board -> actual VehicleMoving -> conversation for ten seconds -> stop -> exit. Do not wait for the entire DriveRoute to complete before a concurrent conversation, or assert both inside and outside as simultaneous static facts. Camera feasibility preflight is an estimate under stated motion assumptions. Later optional bounded triggers must be explicitly director-authorized, persisted with lifecycle/once semantics, and replay-safe; no autonomous rule-driven plot effects.
+
+### 11.3 Serial commit, fencing and retry (F11)
+
+V1 uses conservative whole-World revision validation, not speculative fine-grained merge. Every generation session reads an immutable base revision, timeline ID, pinned catalog/rule hash and writer epoch; workers only compute provisional results. The coordinator is the only commit path. Revalidate at the serialized World transaction boundary: writer/timeline still current; base revision and dependency versions exactly match; reservations, active obligations, actual output and hard constraints valid. Any changed authoritative revision forces stale result discard and a fresh solve/rebind, even if write sets appear disjoint. Non-semantic presentation/worker progress need not advance the authoritative revision.
+
+```text
+under single writer / durable atomic transaction:
+    look up (timeline, commandId) and canonical request hash
+    if same completed request: return recorded outcome
+    if same key with different hash: reject
+    if writer epoch, base revision, pinned dependencies or job token stale: reject/retry
+    verify current reservations, obligations and final checked plan
+    append event batch + generation records + durable reservations
+    record command outcome and advance revision atomically
+publish committed result only after durable success
+```
+
+Validation and durable write must be indivisible with respect to other authoritative writers. An in-flight duplicate shares the command session or receives in-progress state; no second mutation. Long-running actions use the same command key but atomically record action acceptance and its stable action ID with the scheduling event; subsequent lifecycle/effect transactions are independently atomic and update the durable outcome. Do not hold an open database transaction for an animation or treat an accepted action as completed. Failed retryable stale attempts do not become final successful dedup outcomes. If the process crashes after commit before the reply, replaying the same key returns the stored result. Fence stale tabs, old timeline continuations, canceled jobs and obsolete branch inputs; late output is disposed, never committed. Writer epoch is a durable authority token checked at commit, not merely a UI lock. External artifact writes follow the parent plan's blob-first/recovery protocol and do not publish references before atomic commit.
+
+Why whole revision first: two requests can both observe count(Tavern,district)=0 and create different IDs; disjoint entity write sets miss that predicate conflict. After A commits, B must re-read/rebind, including negative queries, count scopes and occupied parcels. Fine-grained concurrent commit is deferred until predicate/range reads, topology and reservation dependencies can be tracked and serializability tested. Parallel preparation remains supported; only publication is serialized. To avoid repeated stale retries during active simulation, schedule bounded retries or plan at a suitable World barrier; report StaleRevision if necessary rather than weaken validation.
+
+### 11.4 Streaming and replay
+
+Use stable seeds and canonical boundary/ownership keys independent of generation order. Scope a solver to the requested region and dependency closure, with committed border constraints and reservations. Plan coarse regions and long-range topology before fine detail; reserve river crossings, road continuations and plot-critical building sites before materializing chunks. The semantic layer need not instantiate every tree, chair or galaxy simultaneously.
+
+Commit concrete facts, reference bindings, chosen provider/version/parameters, rule/catalog version, spatial commitments, verified/deferred obligations and command outcome through the event pipeline. Rebuild derived semantic indexes from replay. Persist witness recipes and required artifacts; a seed alone is insufficient. Do not rerun newer rules to reinterpret committed history. Restore durable reservations, obligation state and dedup metadata before accepting new commands. Do not replay historical actions or triggers as live effects. Saving remains at safe points per the parent plan.
 
 ## 12. Diagnostics, validation and performance
 
@@ -651,11 +789,13 @@ asset-packs/
 | --- | --- | --- |
 | S0 / M0 | Vocabulary, versioned IR, typed combinators, validation, seeded utilities, trace contracts | JSON/TS parity; malformed references, units and expressions rejected |
 | S1 / M1 | Entity graph, committed projection, finite domains, constraints, scoped queries | Equality/ranges, reference identity, unknown vs absent, stable replay |
-| S2 / M1 | Bounded rule matching, existential bindings, cardinality, defaults/overrides | Abstract tavern expansion is idempotent; no duplicate chairs; local override remains local |
+| S2 / M1 | Bounded rule matching, reference-variable binding, cardinality, immutable overlays, support tracking and provisional rebuild | Shared seat role resolves once; distinct matching agrees with brute force; local override and retraction agree with fresh solve |
 | S3 / M2 | Candidate disjunctions, propagation, backtracking and seeded sampling | Chair-family coherence; incompatible alternatives eliminated; joint table/seat example solves in both directions |
-| S4 / M2 | Provider selection, semantic mappings, prepare/layout/build contracts | Two different providers fulfill the same type/capability; invalid asset or layout rejected with feedback |
-| S5 / M3 | Incremental scopes, spatial commitments, deferred obligations, transaction/replay integration | City/forest/river fixture succeeds in different chunk orders and preserves committed facts |
+| S4 / M2 | Provider selection, shared specialist variables, coordinator, typed feedback and final verifier | Coupled interior/tunnel fixture backtracks to common portal; heuristic failure never becomes a proven cut |
+| S5 / M3 | Scoped evidence, deferred witnesses/reservations, whole-revision commit, fencing and durable idempotency | Impossible facade rejected before commit; reserved sites survive reload; stale predicate/crash-retry tests pass; chunk continuity preserved |
 | S6 / M4–M6 | Advanced quantifiers, goal-directed host selection, runtime capabilities, Studio, performance | All supported complex fixtures exercise reusable rule paths; unsupported operations explicitly diagnosed |
+
+Critical design repairs are mandatory gates, not optional future improvements. Static/temporal ownership is part of IR validation from S0, and action barriers are exercised in S6/M4–M5. Use [stress-test cases 2–7 and 12–14](SEMANTIC_LAYER_STRESS_TESTS.md) as executable regression specifications. No phase is complete simply because this document specifies its contract.
 
 Each phase includes strict type checks, unit/property-based tests, documented invariants, structured traces and integration tests. Advanced operators should be staged, not advertised before implementation. The initial end-to-end vertical slice should be chair/table/tavern with at least two coherent chair families and one local style/orientation override.
 
@@ -672,15 +812,23 @@ Required acceptance tests:
 - Deterministic replay and seed behavior, stale snapshot/cancellation, atomic failure with no partial committed state, chunk boundary/order tests and save/reload with pinned versions.
 - Complex tavern, city, equipment, mixed castle, reverse query, vehicle and conflict fixtures in sections 9–10; visual screenshots and layout overlays when relevant; benchmark and trace reports.
 
+Additional critical acceptance gates (F03–F06, F10, F11):
+- Compare bounded role binding and reuse/new search with brute force, including a shared role from independent rules, a shared bench, late collection membership and role-owner unification/rollback.
+- Compare rebuilt provisional state against a fresh solve under identical surviving assumptions; test independent supports, rejected defaults, guarded subtype obligations and override exceptions. Reject nonconverging rules within budget.
+- Couple two specialist jobs via one portal transform; verify cut assumptions, exact rejection and unknown handling; fence obsolete branch outputs and validate the final joint geometry.
+- Reject impossible deferred promises before commitment; distinguish verified, witnessed and pending results; test reservation theft, partial-scope authorization and replay.
+- Never sample external weather or rewrite committed state to satisfy a future condition; exercise actual action start/running/success barriers, interrupted boarding, camera contingencies and replay without historical effects.
+- Simulate concurrent negative/count queries, stale/cancelled workers, two writer epochs and crash-after-commit retry; assert at most one mutation and identical dedup result.
+
 ## 14. Open implementation decisions
 
 The following are engineering spikes, not unresolved product direction:
 
 - Final JSON Schema, combinator syntax, namespace conventions, internal graph/index representation and precise unit model.
 - Supported V1 expression subset, arithmetic precision, numeric propagators and specialist backend selection. Consider existing solver libraries only after measuring browser/WASM compatibility, licenses, incremental solving and cancellation.
-- Default conflict precedence across multiple context sources, soft scoring and seeded diversity policy; define fixture-based acceptance criteria before freezing.
+- Exact source priority tables and soft scoring/seeded diversity policy within the adopted default/rebuild semantics; define fixture-based acceptance criteria before freezing.
 - Goal-directed planning index, choice heuristics and whether conflict learning is worth the cost.
-- Geometric feedback vocabulary and staged layout algorithms per provider; identify what is provable versus heuristic.
+- Concrete specialist evidence schemas and staged layout algorithms per provider, within the adopted witness/cut/rejected-assignment/unknown contract.
 - Concrete performance budgets and package layout after vertical slices, not before.
 
 Do not add a separate general template engine merely for convenient syntax. Do not attempt a complete universal theorem prover or world-wide optimizer in V1. Implement the small common model, test each feature through a real scenario, and expand only when a missing primitive cannot be expressed compositionally.

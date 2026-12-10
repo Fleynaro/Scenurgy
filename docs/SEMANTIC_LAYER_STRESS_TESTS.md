@@ -1,9 +1,11 @@
 # Scenurgy — Semantic Layer & Generation: Adversarial Thought Experiments
 
-> **Status:** Architecture review and executable-test design; no runtime tests have been executed.  
-> **Baseline:** [Engine Implementation Plan](IMPLEMENTATION_PLAN.md), [Semantic Layer Plan](SEMANTIC_LAYER_PLAN.md), commit [faa3314](https://github.com/Fleynaro/Scenurgy/commit/faa3314a2a889aab60a158f814e16c752f860378).  
+> **Status:** Architecture review updated after owner approval of the six critical repairs; no runtime tests have been executed.  
+> **Original reviewed baseline:** commit [faa3314](https://github.com/Fleynaro/Scenurgy/commit/faa3314a2a889aab60a158f814e16c752f860378). **Corrected design:** [Engine Implementation Plan v0.3](IMPLEMENTATION_PLAN.md), [Semantic Layer Plan v0.2](SEMANTIC_LAYER_PLAN.md).  
 > **Purpose:** Try to break the proposed architecture before implementing it.  
-> **Decision policy:** Proposed repairs in this document are recommendations for owner review, not changes to the two baseline plans.
+> **Decision policy:** F03, F04, F05, F06, F10 and F11 are owner-approved and incorporated in the corrected plans. All other findings remain recommendations for review. Original counterexamples are retained as regression fixtures.
+
+**Resolution status:** six critical gaps addressed in the design, zero demonstrated implementation fixes. The updated contracts are normative; each corresponding acceptance oracle below must still pass in a future implementation. Historical GAP verdicts describe the original baseline and must not be read as unresolved architecture decisions for the adopted six.
 
 ## Contents
 
@@ -49,6 +51,8 @@ The plans intentionally have not frozen a JSON Schema or TypeScript API. Example
 **PASS (model):** the baseline can express and resolve the finite case assuming its promised components are correctly implemented.  
 **GAP:** a necessary operational guarantee or policy is not sufficiently specified.  
 **LIMIT:** the case cannot generally be guaranteed; the engine must bound, reject or negotiate the request.
+
+**ADOPTED (design):** an owner-approved repair is now specified in the corrected plans. This does not mean that the case has been executed or that the implementation will satisfy it. Noncritical findings remain open.
 
 A case may pass the logical model and still expose a serious implementation gap. None of these verdicts is a passing automated test. The findings register at the end identifies decisions that require owner approval.
 
@@ -251,6 +255,8 @@ A useful implementation distinction is a role variable (which may be bound to ex
 
 **Acceptance oracle:** enumerate possible assignments for a tiny three-person/three-seat fixture and compare against brute force. With two single-person seats and three simultaneous occupants, prove unsatisfiability if no other seats are allowed. With three seats, find a distinct matching independent of rule registration order. Repeat rule matching and ensure entity count remains constant.
 
+**Adopted F03 contract:** [Semantic §3.3](SEMANTIC_LAYER_PLAN.md#33-collections-identity-and-existential-bindings-f03). In this fixture, each person's canonical seat role is shared across both rules; group is a subset of the existing visitor collection; separate roles branch over eligible existing/new witnesses subject to capacity and distinctness. Repeated rule supports do not allocate new seat IDs. Recheck late membership before closing the current scope. Add a branch in which two symbolic owners unify, then backtrack and verify the role table separates again. The original counterexamples are mandatory negative tests.
+
 ---
 
 ## Case 03 — Coherent families and nonlocal backtracking
@@ -333,6 +339,8 @@ A field-wise union would allow the low pedestal height 0.46 and the high pedesta
 
 **Acceptance oracle:** compare complete finite solutions against enumeration; permute family registration order; force the initially selected branch to fail; ensure the returned model validates every active constraint and no constraint from an abandoned branch remains. Weighted randomization may change the selected feasible model, never the feasible set.
 
+**Adopted F04 contract:** [Semantic §§5.1.1 and 7.2.1](SEMANTIC_LAYER_PLAN.md#721-reversible-evaluation-algorithm-f04). Candidate family facts are guarded by the branch selection. On rejection, V1 rebuilds the bounded provisional graph from immutable roots and surviving decisions, then re-expands only active rules. Compare to a fresh solve with the rejected family absent. No provisional fact or prepared artifact from the failed branch may escape.
+
 ---
 
 ## Case 04 — Local rule overrides, unknown guards and rollback
@@ -384,7 +392,7 @@ The heater rule is a local declarative conditional. An unknown temperature is no
 1. Compile the scoped effect replacement and validate permission. Build the effective rule set for tavern A; B continues to use the original rule.
 2. Keep distance and accessibility constraints untouched. Bind the exception chairs explicitly.
 3. If temperature has domain [-10, 20], the guard is undecided. Maintain a conditional obligation; do not create a committed heater simply because cold is possible.
-4. Suppose search selects temperature -2 provisionally and the heater branch creates a SeatHeater. Later a required committed climate fact or another branch forces +10. The cold branch must retract its heater obligation, associated roles and constraints, unless another rule independently requires the same heater.
+4. In a separate fixture where design temperature is explicitly a provisional owned decision, suppose search selects -2 and the heater branch creates a SeatHeater. A later branch forces +10. For actual external temperature, use distinct input snapshots; it is never a solver choice. The cold branch must retract its heater obligation, associated roles and constraints, unless another rule independently requires the same heater.
 5. If temperature is a committed runtime fact, generation may read it but may not choose a convenient weather value to avoid heating.
 
 ### Failure experiments
@@ -399,6 +407,8 @@ The heater rule is a local declarative conditional. An unknown temperature is no
 **GAP F04 (critical):** monotonic forward inference and retractable defaults/conditional branches cannot share a naive append-only worklist. Introduce explicit support/provenance for derived obligations, guarded constraints and a documented recomputation or truth-maintenance policy. V1 can avoid full incremental truth maintenance by rebuilding the affected provisional component from immutable inputs after a default/branch change. Define strata or reject unsupported recursion through negation/defaults.
 
 **Acceptance oracle:** switch a provisional condition from cold to warm and compare the resulting graph to a fresh warm solve; change local override order; confirm unrelated taverns unchanged; test independently supported child survives retraction of one support. Equal-priority conflicts must be deterministic diagnostics, not accidental last-write-wins.
+
+**Adopted F04 contract:** the rule catalog is immutable; local override effects use a session overlay and explicit binding exceptions. Defaults are tracked assumptions, not permanent hard facts. Rebuild the bounded provisional state after withdrawal; preserve a child supported by another rule. A defeated default is not repeatedly reselected under the same assumptions. Unknown external temperature is never a generation decision. Test warm/cold input snapshots as separate sessions, and use a separate provisional design-temperature fixture for rollback.
 
 ---
 
@@ -501,6 +511,8 @@ The architectural implication is a generation coordinator that owns a dependency
 
 **Acceptance oracle:** final route connects both semantic portal anchors; protected volume untouched; hero can traverse the route in the tested locomotion model; storage remains reachable; area <=150 m². Test both a proven blocked route and an artificially tiny search budget. Only the former can justify a sound exclusion.
 
+**Adopted F05 contract:** [Semantic §8.2](SEMANTIC_LAYER_PLAN.md#82-coordinator-and-bidirectional-specialist-protocol-f05). The coordinator owns the shared portal variable, schedules the coupled specialist subproblem, and checks typed evidence. A proven cut excluding P1 is scoped to the stated graph/assumptions; unknown after 50 attempts cannot exclude P1. Verify both outputs use the same P2 transform; invalidate old branch jobs and validate all hard constraints on the final plan. A test stub that returns two incompatible portal witnesses must be rejected.
+
 ---
 
 ## Case 06 — City, river and two plot-critical buildings
@@ -585,6 +597,8 @@ Use east-positive x in a local kilometre frame. Forest occupies x=[0,2], city oc
 
 **Acceptance oracle:** generate east then west chunks and reverse the order with the same pinned coarse plan; compare stable boundary/route facts, not necessarily unrelated visual details; no duplicate crossing or target. Attempt to consume a reserved parcel, and require a conflict or authorized replanning before commit.
 
+**Adopted F06 contract:** [Semantic §11.1](SEMANTIC_LAYER_PLAN.md#111-commitment-scope-and-deferred-obligations-f06). Commit the declared coarse facts, plus durable reservations/witnesses only at their validated abstraction; use an explicit pending status for unproved detail. If the director asks for a guaranteed future theater, a sufficient feasible extension or certified extension contract must exist before success. An unrelated later job cannot consume the reserved parcel. F07 scalability work remains open.
+
 ---
 
 ## Case 07 — Lazy generation and promises about unseen content
@@ -659,6 +673,8 @@ A second numerical fixture: usable interior area 40 m², room minimums hall 20 +
 A request may return success for the committed coarse scope while explicitly reporting unresolved future obligations. If the director demands a guaranteed later outcome, require a sufficient coarse witness before success or reject the guarantee. A coarse witness is only as strong as its abstraction; do not claim proof of detailed feasibility unless the specialist supplies it.
 
 **Acceptance oracle:** reject the 40 m² and one-window impossible fixtures before facade commitment; preserve the exact-room and window constraints across save/load; verify a feasible variant can be detailed without retroactive changes.
+
+**Adopted F06 contract:** reject both the one-window and 40 m² fixtures before promising the full future interior. Persist the verified/witnessed/pending status, scope, pinned recipe/evidence, assumptions and reservation footprint in the World event transaction. Test authorized partial scope separately: the facade may be committed with an explicitly pending interior only if the director allowed it; it must not be reported as a fulfilled three-room guarantee. Reload must restore reservations and evidence before accepting later generation.
 
 ---
 
@@ -736,6 +752,8 @@ The engine discovers candidates through provider capability metadata, then check
 **PASS (model)** for joint finite selection. **GAP F03/F07** for quantified collection semantics and aggregates over dynamic nested graph scopes. Specify whether an aggregate follows containment recursively, how aliases are deduplicated, when the scope is complete, and how a derived fuel item invalidates the aggregate. **GAP F01** for executable capability verification.
 
 **Acceptance oracle:** return tool B and 7 kg under the fixture; reject all candidates if the limit is below 7 kg; add a compatible new provider and find it without changing the miner or cave rule. Verify actual registered extraction/light mechanics in an integration test.
+
+**Adopted F03 contract:** aggregate membership uses the declared containment traversal and counts each physical identity once. The added fuel obligation invalidates the aggregate; backtrack from tool A to tool B. F01 capability verification and F07 scale remain open.
 
 ---
 
@@ -1021,6 +1039,8 @@ Actions Close/Extinguish check actor availability, path, target part, lock and p
 
 **Acceptance oracle:** cold initial fixture works; unknown future weather remains conditional; existing unlit fireplace requires an action; runtime rain never changes durable state without a corresponding authorized event; replay does not re-execute actions.
 
+**Adopted F10 contract:** [Semantic §§3.1.1 and 11.2](SEMANTIC_LAYER_PLAN.md#112-static-generation-versus-temporal-execution-f10), [Engine §9](IMPLEMENTATION_PLAN.md#9-commands-actions-events-and-simulation). V1 chooses the server/director-driven event-to-command alternative, not automatic client triggers. Runtime weather is a read-only input. For a new fireplace initial state may be authorized; for an existing unlit fireplace schedule Ignite and wait for success. Keep any client trigger example above as a later extension, not a V1 requirement. Test that no generator assignment mutates committed weather/window/fire state.
+
 ---
 
 ## Case 13 — A moving car, temporal choreography and camera
@@ -1117,6 +1137,8 @@ rule("vehicle:exit", match(Person, Door, assignedExit), (p,d) => [
 
 **Acceptance oracle:** tall passenger fits the chosen cabin; no duplicate occupancy; conversation begins after actual moving event; exit begins after actual stop; runtime transforms preserve local attachment; camera validation reports occlusion or a fallback only if authorized. Test interrupting the drive and failing one boarding action.
 
+**Adopted F10 contract:** the scheduler supports actual running-state/condition and success barriers, not only action-completion dependencies. Board success -> VehicleMoving -> talk -> stop -> exit; reserve relevant resources and define interruption/failure policies. Static fit and framing preflight do not guarantee dynamic execution. The action graph sketch above is illustrative; its semantics are adopted, not its exact JSON schema.
+
 ---
 
 ## Case 14 — Concurrent generation and stale predicate reads
@@ -1193,6 +1215,8 @@ Assume both counts are durable district/parcel policies and their relevant scope
 **GAP F11 (critical):** the baseline already requires revision checking and one writer, but fine-grained "nonconflicting" commits need predicate/read-set tracking, including negative lookups, range queries, topology boundaries and catalog revisions. Begin with conservative whole-World revision compare-and-swap and serial commit validation; introduce finer-grained isolation only after proving it sound. Reserve exclusive resources, atomically persist idempotency outcome with mutations, and fence stale workers/tabs.
 
 **Acceptance oracle:** simulate both orderings and the crash/retry schedule; at most one tavern and one parcel occupant; shared private room identity preserved; no stale/cancelled result commits. A and B may have different winner ordering, but invariants must hold under every permitted ordering.
+
+**Adopted F11 contract:** [Semantic §11.3](SEMANTIC_LAYER_PLAN.md#113-serial-commit-fencing-and-retry-f11), [Engine §12](IMPLEMENTATION_PLAN.md#12-persistence-and-save-games). V1 rejects every stale authoritative base revision under the serialized commit path. A commits; B re-reads, rebinds the shared tavern and discovers the parcel conflict. Atomic durable command hash/outcome, writer epoch and branch/job tokens fence duplicate, crash and late output cases. Test two tabs and a crash immediately after durable commit before response; replay must return the original result. Fine-grained predicate-read validation is deferred, not optional in a future fine-grained merge implementation.
 
 ---
 
@@ -1325,7 +1349,7 @@ A provider cannot claim UnderstandDreams solely because the request includes tha
 
 The logical foundation survives the review: a typed graph, composable rules and a solver over coherent alternatives can represent all the finite structural examples. **No case demonstrates a need for a separate Template entity or a different graph representation.** However, the architecture is not yet a complete executable specification. Several failure modes are serious enough to block implementation of the affected subsystem until their semantics are fixed.
 
-Priorities below are recommendations, not owner-approved changes.
+The priorities below are the original review classification. The six Critical repairs are now adopted design requirements; the remaining seven findings stay open. The table's Proposed repair column preserves the original rationale; see the adoption register below for the current normative contracts.
 
 | ID | Priority | Weak point | Proposed repair | Affected plans / cases |
 | --- | --- | --- | --- | --- |
@@ -1343,7 +1367,22 @@ Priorities below are recommendations, not owner-approved changes.
 | F12 | High | Stable entity IDs/seed are insufficient for part references and reproducible restore across pack upgrades. | Persist actual bindings, part/attachment contracts and recipe hashes; retain required artifacts/dependencies; versioned obligation state and verified migration. | Asset SDK, saves, semantic §11; case 15 |
 | F13 | High | Arbitrary director language does not imply supported, decidable constraints; ambiguous spatial/temporal predicates can mislead. | Typed operation contracts, discovery, explicit interpretation and authority, unsupported result, bounded solving and proof-status distinction. | Semantic IR, director protocol; cases 5,12,16 |
 
-### Recommended changes to consider before freezing APIs
+### Critical repair adoption register
+
+| Finding | Status | Normative contract | Required executable regression gate |
+| --- | --- | --- | --- |
+| F03 | ADOPTED (design); unverified | [Semantic §3.3](SEMANTIC_LAYER_PLAN.md#33-collections-identity-and-existential-bindings-f03) | Cases 2, 8: role unification, reuse/new search, capacity, complete scopes and aggregate identity; finite oracle |
+| F04 | ADOPTED (design); unverified | [Semantic §5.1.1](SEMANTIC_LAYER_PLAN.md#511-active-support-and-guarded-derivation-f04), [§7.2.1](SEMANTIC_LAYER_PLAN.md#721-reversible-evaluation-algorithm-f04) | Cases 3, 4: branch/default rollback equals fresh solve, independent support survives, immutable overlays |
+| F05 | ADOPTED (design); unverified | [Semantic §8.2](SEMANTIC_LAYER_PLAN.md#82-coordinator-and-bidirectional-specialist-protocol-f05) | Case 5: shared portal, scoped proven cut, exact rejection vs unknown, joint verifier |
+| F06 | ADOPTED (design); unverified | [Semantic §11.1](SEMANTIC_LAYER_PLAN.md#111-commitment-scope-and-deferred-obligations-f06) | Cases 6, 7: impossible promise rejected; sufficient witness/reservation, authorized partial, reload |
+| F10 | ADOPTED (design); unverified | [Semantic §11.2](SEMANTIC_LAYER_PLAN.md#112-static-generation-versus-temporal-execution-f10), [Engine §9](IMPLEMENTATION_PLAN.md#9-commands-actions-events-and-simulation) | Cases 12, 13: external read-only inputs, actual action barriers, failure and replay |
+| F11 | ADOPTED (design); unverified | [Semantic §11.3](SEMANTIC_LAYER_PLAN.md#113-serial-commit-fencing-and-retry-f11), [Engine §12](IMPLEMENTATION_PLAN.md#12-persistence-and-save-games) | Case 14: exact revision rejection, writer/worker fencing, atomic dedup and crash/retry |
+
+F01, F02, F07, F08, F09, F12 and F13 remain open for separate review; incidental safeguards required by the adopted six do not close those broader findings.
+
+
+
+### Adopted design direction and implementation priorities
 
 1. **Keep the three semantic concepts. Strengthen their execution model, not the entity taxonomy.** The missing pieces are variable/binding semantics, support/retraction, scope and specialist contracts. These can be implemented as solver state and metadata rather than new independent semantic systems.
 2. **Define three kinds of state clearly:** immutable committed World facts, reversible provisional search state, and durable deferred obligations/reservations. Add explicit ownership and time scope to properties and variables; static generation cannot choose runtime observations or rewrite history.
@@ -1362,7 +1401,7 @@ Priorities below are recommendations, not owner-approved changes.
 
 ## Suggested implementation gate
 
-Implement the smallest falsifiable vertical slice before scaling content. The gate is proposed, not a replacement roadmap.
+Implement the smallest falsifiable vertical slice before scaling content. The six adopted critical repairs are required gates in the corrected implementation roadmap. Other proposed experiments remain review items; these gates do not replace the roadmap.
 
 | Gate | Required experiments | Evidence |
 | --- | --- | --- |
@@ -1392,4 +1431,4 @@ Do not use a golden serialized plan as the only oracle: several different plans 
 
 Track all negative outcomes separately. A request intentionally designed to be impossible passes the test when the engine returns a justified rejection without side effects. A request intentionally exhausting a budget passes when it returns BudgetExceeded rather than Unsatisfiable. A request containing an unsupported operator passes when validation identifies that exact input path. Any returned successful plan must be independently checked before it can enter World.
 
-**Final assessment:** the proposed architecture is a plausible and expressive foundation, not a proof of universal generation. The stress cases expose gaps at the boundaries between logical constraints, entity identity, geometric feasibility, partial world commitments and temporal execution. Resolve F03–F06 and the relevant transaction/action semantics before building a large content catalog. The owner should review the proposed decisions before modifying the baseline plans.
+**Final assessment:** the proposed architecture is a plausible and expressive foundation, not a proof of universal generation. The stress cases expose gaps at the boundaries between logical constraints, entity identity, geometric feasibility, partial world commitments and temporal execution. F03–F06, F10 and F11 have now been incorporated into the corrected plans at the design level. Implement and execute their acceptance gates before building a large content catalog. The remaining seven findings still require separate review; no automated runtime test has been executed.

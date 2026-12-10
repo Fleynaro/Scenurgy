@@ -1,7 +1,7 @@
 # Scenurgy — Engine Architecture & Implementation Plan
 
-> **Version:** 0.2 — native semantic constraint architecture  
-> **Status:** Draft for review; not a specification of an existing implementation  
+> **Version:** 0.3 — critical semantic-generation stress-test corrections  
+> **Status:** Design with approved critical corrections; not a specification of an existing implementation  
 > **Technology:** TypeScript, Babylon.js, browser-first thick client  
 > **Scope:** Single-player, director-driven interactive cinematics first; general gameplay later.
 
@@ -74,6 +74,19 @@ The following owner decisions are accepted as the initial baseline.
 
 **Invariants:** one authoritative writer for each World timeline; all durable mutations are committed through the event pipeline; no builder directly mutates World; no core dependency on a concrete asset pack; no renderer handle in durable domain state; no silent relaxation of hard requirements; no retroactive rewrite of committed facts. Derived indexes, cached meshes, diagnostic logs and transient per-frame state are not separate sources of truth.
 
+The [adversarial stress-test review](SEMANTIC_LAYER_STRESS_TESTS.md) identified six critical gaps. The owner approved the following design corrections; they are mandatory implementation gates, not additional speculative subsystems.
+
+| Finding | Adopted architectural decision |
+| --- | --- |
+| F03 — Entity binding | Resolve typed reference variables jointly with parameters; shared semantic roles unify, independent roles obey identity/capacity constraints. Ensure is existential, not an unconditional creation command. |
+| F04 — Rule retraction | Use immutable request/catalog roots, guarded derivations, support provenance and reversible decisions. V1 rebuilds bounded provisional state on backtrack or invalidated defaults. |
+| F05 — Coupled specialists | GenerationCoordinator manages shared variables and iterative dependencies between builders/layout solvers, distinguishes proven cuts from heuristic failure and verifies the joint output. |
+| F06 — Deferred guarantees | Separate committed facts, provisional choices and durable obligations/reservations. Only promise future detail when evidence is sufficient at the declared guarantee level; render lazily independently of solving. |
+| F10 — Temporal behavior | Static generation may choose only owned provisional variables and authorized initial state. Runtime observations are read-only; future outcomes are director-controlled actions with barriers, not static assignments. |
+| F11 — Transaction safety | Parallel preparation, serialized authoritative commit, exact whole-World revision check, writer/job fencing and durable atomic command deduplication in V1. Fine-grained concurrent commits are deferred. |
+
+The detailed semantics are specified in [Semantic Layer Plan](SEMANTIC_LAYER_PLAN.md); the stress-test fixtures remain required regression tests. The six gaps are addressed at the design level only until their acceptance gates are executed.
+
 The choices below regarding exact libraries, package names, rule evaluation strategies, schemas and performance targets are proposals for validation rather than frozen APIs.
 
 ## 3. System architecture and repository layout
@@ -85,10 +98,13 @@ flowchart TD
     S[Studio] --> G
     G --> W[World runtime / transaction coordinator]
     W --> A[Action and simulation runtime]
-    W --> GEN[Generation orchestrator]
+    W --> GEN[GenerationCoordinator / joint planning]
     GEN --> SEM[Semantic planner / rule resolver]
     SEM <--> SG[Native semantic graph and indexes]
     GEN --> R[Asset registry and resolver]
+    GEN <-->|Shared variables, witnesses, cuts| SP[Spatial and numeric specialists]
+    GEN --> VERIFY[Joint plan verification]
+    VERIFY --> W
     R --> WP[Bounded worker pool]
     WP --> GEN
     W --> ES[Event store and snapshots]
@@ -111,6 +127,7 @@ Scenurgy/
   docs/
     IMPLEMENTATION_PLAN.md
     SEMANTIC_LAYER_PLAN.md
+    SEMANTIC_LAYER_STRESS_TESTS.md
     adr/
   packages/
     contracts/           # IDs, schemas, wire and domain types
@@ -186,38 +203,40 @@ Context is arbitrary typed semantic information, not just a vector: era, style i
 
 ### 5.3 Resolution and generation
 
-Read a revision-consistent World snapshot and pinned catalog. Bind existing or provisional entities, expand applicable rules, propagate typed domains, select coherent alternatives and search jointly with deterministic seeded variation. Re-run propagation after branch decisions; backtrack when necessary. Bound all creation, quantification and search. Report unsupported vocabulary, unavailable providers, proven contradictions and exhausted budgets separately.
+Read a revision-consistent World snapshot and pinned catalog. Bind existing or provisional entities, expand applicable rules, propagate typed domains, select coherent alternatives and search jointly with deterministic seeded variation. Treat named entity roles as reference variables with stable shared binding keys, explicit reuse/new policies and capacity/distinctness constraints. Re-run propagation after branch decisions; rebuild the bounded provisional graph from immutable roots and surviving decisions on backtrack or default invalidation. Track independent supports and do not mutate the catalog. Bound all creation, quantification and search. Report unsupported vocabulary, unavailable providers, proven contradictions and exhausted budgets separately.
 
-The result is a generation plan with concrete builder-owned parameters, stable bindings and specialist-owned spatial obligations. Prepare child objects with dimensions, footprints and anchors before parent layout; the city layout provider receives resolved/prepared buildings. Spatial feedback can narrow remaining choices or reject an assignment. Only a validated result may commit through World.
+The result is a generation plan with concrete builder-owned parameters, stable bindings and specialist-owned spatial obligations. Prepare child objects with dimensions, footprints and anchors for parent layout; the city layout provider receives resolved/prepared buildings for its bounded sub-layout, not every mesh in the city. Parent/child choices can be coupled and may require iterative resolution. Spatial feedback can narrow remaining choices or reject an assignment. Only a validated result may commit through World.
 
 The detailed companion includes a complex tavern with shared seating, mixed styles, hidden cellar and conditional fireplace; a city and forest with two plot-critical buildings, road and river continuity; equipment chosen by capability; scoped orientation overrides; reverse host discovery; moving-vehicle scenes; and contradictory or post-commit requests. These scenarios drive the implementation rather than special-case code in core.
 
 ## 6. Generation orchestration and solvers
 
-Separate the semantic planner, parameter solver and spatial solver. A builder is a specialist black box for producing geometry, materials and semantic parts from a typed domain, not a global rule engine. A layout builder or regional planner may compose other providers through declarative child requests.
+Separate the semantic planner, parameter solver and spatial solver. A builder is a specialist black box for producing geometry, materials and semantic parts from a typed domain, not a global rule engine. A layout builder or regional planner may compose other providers through declarative child requests. GenerationCoordinator owns the bounded joint solve; it schedules independent jobs and iterates coupled components using shared typed variable IDs, units, reference frames and declared owners. It does not make builders depend directly on one another or become a second World writer.
 
 ### 6.1 Pipeline
 
 1. Normalize requirements into the canonical semantic IR, validate vocabulary/units and bind the request to a World revision and pinned catalog.
-2. Query existing committed entities and bind compatible ones where reuse is allowed; otherwise introduce bounded provisional entity obligations.
-3. Expand rules and scoped defaults; derive typed constraints, coherent family/provider alternatives and inter-entity dependencies.
+2. Query existing committed entities; create typed role variables with eligible existing/new candidates and explicit identity, capacity, scope and creation constraints. Search over reuse rather than committing greedy bindings.
+3. Expand guarded rules and scoped defaults from immutable inputs; record supports, derive typed constraints, coherent family/provider alternatives and inter-entity dependencies.
 4. Discover providers by output type, capabilities, parameter domains and pack availability. Propagate constraints and filter incompatible candidates.
 5. Search over unresolved entity, provider, family, count and parameter choices, repeating rule expansion and propagation as needed. Use soft scores and seeded diversity to order feasible choices, not as a replacement for compatibility.
 6. Produce concrete builder-owned parameter assignments and prepare child assets (bounds, footprints, parts, anchors, clearances). Preserve geometry-owned variables and delegated specialist constraints.
-7. Resolve layout and placement with regional commitments and prepared children; return sound constraints or rejected assignments to the search when necessary. A heuristic layout failure is not a proof of infeasibility.
-8. Materialize validated plans in workers into serializable asset descriptors. Verify geometry, promised capabilities and spatial constraints.
-9. Recheck relevant World revision, dependencies and reservations. Atomically commit accepted facts, entity IDs, relations, chosen recipes, deferred obligations and generation events.
+7. Resolve layout and placement with regional commitments and prepared children. Iterate coupled specialists through shared variables; return witnesses, proven cuts with assumptions, exact rejected assignments, or unknown. A heuristic failure never excludes an entire family without proof.
+8. Materialize required plans in workers into serializable asset descriptors. Independently verify all joint constraints and promised capabilities for the commitment scope; retain evidence and reserve resources for any promised deferred detail.
+9. At the serialized World commit boundary, require exact base revision, writer/timeline and job tokens, and pinned dependencies; revalidate reservations, obligation guarantees and accepted plan. Atomically append facts, entity IDs, recipes, deferred obligations, reservations, events and command outcome; reject stale sessions and solve again.
 10. Stream presentation resources as needed; report actual results, unmet soft preferences and precise failures to the director.
 
-Planning is provisional until commitment. Meshes can be prepared before commit but must not become authoritative facts. A failed scene request must not leave half-committed dependent entities unless explicitly split into documented independent transactions. Release reservations and temporary buffers on cancel/failure. A renderer failure after a successful commit is a materialization problem, not permission to delete history.
+Planning is provisional until commitment. Meshes can be prepared before commit but must not become authoritative facts. A failed scene request must not leave half-committed dependent entities. A partial result is permitted only for an explicitly authorized, separately verified commitment scope with outstanding obligations and evidence statuses reported; never label that full request satisfied. Release reservations and temporary buffers on cancel/failure. A renderer failure after a successful commit is a materialization problem, not permission to delete history.
 
 ### 6.2 Builder and resolver contracts
 
 A provider advertises output types, capability signatures, property domains, typed parameter schemas, semantic bindings, feasibility/estimation hooks, resource costs and supported quality levels. It may contribute ordinary rules and specialized constraint handlers. The generation orchestrator supplies a jointly resolved concrete assignment for provider-owned parameters; a prepare phase exposes bounds, footprints and semantic parts for parent layout; a build phase materializes the validated plan. A layout provider receives prepared children and registered specialist constraints (ordinary GenerationProps data), not an unresolved high-level semantic request. Providers must not silently alter hard requirements.
 
+A specialist receives immutable inputs and declared shared variable domains, branch/session tokens, revision and dependencies. It returns either a validated witness, a proven necessary cut under named assumptions, an exact invalid joint assignment, or unknown (heuristic/budget/unsupported). Only sound evidence can prune choices; a timeout cannot prove impossibility. GenerationCoordinator owns scheduling, rollback, invalidation and final cross-provider verification. Prepared outputs expose canonical semantic part IDs, transforms, footprints and clearance contracts. Cycles (interior portal ↔ tunnel routing ↔ envelope) are solved as bounded coupled subproblems, not recursive worker waits. See [the specialist contract](SEMANTIC_LAYER_PLAN.md#82-coordinator-and-bidirectional-specialist-protocol-f05).
+
 Geometry specialists may use arbitrary appropriate algorithms behind this contract. Do not require every provider to use the same solver algorithm. Composition is orchestrated through SDK interfaces, not unrestricted mutual imports. Avoid worker deadlocks caused by a worker blocking while recursively waiting on its own saturated pool: schedule dependency graphs centrally or use non-blocking child jobs.
 
-Failure categories include InvalidRequirement, UnknownVocabulary, UnsupportedOperation, NoProvider, Unsatisfiable, BudgetExceeded, StaleRevision, Cancelled, InvalidAsset and PackageUnavailable. Include conflicting constraint IDs, rejected providers and feasible alternatives when known; distinguish exhausted search budgets from proven unsatisfiability. See [the semantic layer plan](SEMANTIC_LAYER_PLAN.md#8-builders-and-spatial-solvers) for the detailed interfaces and feedback semantics.
+Result categories distinguish Satisfied for the declared scope and authorized Partial/Deferred with pending obligations. Failure categories include InvalidRequirement, UnknownVocabulary, UnsupportedOperation, NoProvider, Unsatisfiable, BudgetExceeded, StaleRevision, Cancelled, InvalidAsset and PackageUnavailable. Include conflicting constraint IDs, rejected providers and feasible alternatives when known; distinguish exhausted search budgets from proven unsatisfiability. See [the semantic layer plan](SEMANTIC_LAYER_PLAN.md#8-builders-and-spatial-solvers) for the detailed interfaces and feedback semantics.
 
 ## 7. Asset SDK, packages and delivery
 
@@ -300,13 +319,15 @@ Maintain spatial planning reservations separately from committed facts and loade
 
 Generate chunks as needed around cameras, active actors, route destinations and director requests; prefetch along anticipated motion. Unload distant geometry, physics and animation instances using hysteresis and reference counts. Retain durable world state and IDs. A house facade may be committed while its unseen interior remains undefined. Later requests can fill rooms or unopened containers while respecting their envelope, entrances, existing facts and previously established obligations. Never use lack of observation as permission to overwrite committed facts.
 
+**Evidence-backed deferred generation (F06).** Distinguish a verified fact, a reserved obligation with a feasible witness at a declared abstraction, and a pending/contingent goal. A deferred obligation stores stable bindings, canonical constraints/scope, evidence and assumptions, required guarantee level, pinned recipe/provider versions, reservation footprint, dependencies and lifecycle. It is committed with its reservations. Before promising three rooms behind a facade, verify their room envelopes, windows, area and connectivity sufficiently to guarantee the requested result; if detailed layout must be solved now, defer only mesh materialization. A coarse necessary bound alone is not proof of a future detailed layout. Preserve reservations on later generation and save/restore, or explicitly replan with authority and equivalent evidence. If feasibility is unknown, report a pending result only when authorized, or reject/exhaust the request. Do not silently make promises impossible by committing unrelated content. [Detailed commitment policy](SEMANTIC_LAYER_PLAN.md#111-commitment-scope-and-deferred-obligations-f06).
+
 ### 8.4 Seamless parallel generation
 
 Regional planning creates low-cost shared commitments for long-range features: river/road centerlines, boundary elevations and samples, tunnel portals, water levels, terrain seed functions, feature IDs and building footprints.
 
 Use a canonical boundary key independent of which neighbor generates first. Jobs receive immutable plans, neighbor commitments, coordinate frames, explicit seeds and revision tokens. Use global-coordinate sampling or agreed border samples for terrain. Use overlap/halo data and deterministic ownership for border vegetation and features. Handle LOD seams independently with compatible edge geometry or stitching.
 
-Workers generate detail concurrently, not independent contradictory global plans. A central coordinator validates stale results, resolves conflicting reservations, and commits changes serially or in verified non-conflicting transactions. A new request for an uncommitted neighbor may alter its plan but must satisfy the already committed border. If infeasible, return a constraint conflict or propose a transition region. Large structures spanning chunks have one owner and a stable identity.
+Workers generate detail concurrently, not independent contradictory global plans. A central coordinator validates stale results, resolves conflicting reservations and commits changes serially. V1 requires exact whole-World base revision equality at commit even for apparently disjoint write sets; finer-grained concurrent commits are deferred until predicate/range and negative-read dependencies can be tracked soundly. Stale results must be discarded or recomputed on a fresh snapshot, never published as-is. A new request for an uncommitted neighbor may alter its plan but must satisfy the already committed border. If infeasible, return a constraint conflict or propose a transition region. Large structures spanning chunks have one owner and a stable identity.
 
 Tests must cover different generation orders, concurrent overlapping requests, context revision changes, canceled jobs, save/reload, unload/reload, cross-chunk buildings, road and river continuity, and lazy interiors.
 
@@ -328,6 +349,14 @@ A command acceptance is not completion. Implement action states such as queued, 
 Example: SitOnChair validates actor and target seat, reserves it, obtains a path, emits ActionStarted, approaches and aligns the actor, runs the sit transition, then commits CharacterSeated and ActionCompleted. A chair removed during the action causes a legitimate failure or replanning, not an impossible animation. Persistent state updates occur through events; transient physics and pose samples need not flood the journal. Commit meaningful physical outcomes and required transforms.
 
 A camera pan may be presentation-only; if a shot or cue must survive narrative replay, give it an explicit recorded timeline representation. Do not invent domain mutations for every cosmetic frame.
+
+### Static generation versus temporal goals (F10)
+
+Generation may solve new structure and explicitly authorized initial state. Existing World facts, observed weather, current occupancy, runtime transforms and player state are read-only at the snapshot revision, even when their values are unknown. Do not let the generator select a convenient observation or assert future action outcomes as current facts.
+
+The director owns future scene intentions. V1 expresses them as validated commands and action graphs with after-start, after-success/completion, running-state/condition and synchronization barriers, resource reservations, cancellation, failure/timeout and cleanup policies. Example: board the vehicle successfully -> actual VehicleMoving event -> begin conversation while driving -> conversation completes -> stop -> exit after actual stop. Stop must coordinate with the running drive action. A camera preflight establishes feasibility only under stated motion assumptions; interruptions/occlusion are reported, not concealed.
+
+When rain begins, the director observes the event and commands the bartender to close the window. Generation only ensures operable window, accessible handle and suitable initial prerequisites. The action commits WindowClosed when it actually succeeds. A future conditional goal remains contingent if its external input is unknown. Optional later client triggers must be explicitly authorized, scoped, persisted and replay-safe; do not embed automatic runtime mutation in generation rules. See [semantic ownership and temporal execution](SEMANTIC_LAYER_PLAN.md#112-static-generation-versus-temporal-execution-f10).
 
 ### 9.1 Live versus restore
 
@@ -377,6 +406,8 @@ Use a versioned bidirectional RPC protocol over WebSocket initially (or an equiv
 
 Specify command IDs, correlation/causation IDs, world/timeline identity, expected revision where needed, schema versions, idempotency keys, cancellation, progress and structured failures. Handle disconnect, reconnect, duplicate delivery, stale commands, ordering and bounded queues. Do not assume exactly-once delivery: deduplicate mutations by command identity and resume event subscriptions by sequence. Use authentication and per-command authority checks. Keep LLM API secrets on the server.
 
+Command idempotency is durable for mutating commands: key by timeline and command ID, bind to canonical request hash, coalesce in-flight duplicates, reject different payload under the same key and atomically persist the completed outcome with the mutation. A lost response after commit must return the recorded outcome on retry, not create another object. Long-running actions atomically record acceptance and action ID, then persist lifecycle/effects in separate transactions; retry returns the same action identity and its recorded status, never starts another action. Writer epochs fence old tabs/timelines and stale workers. Before reporting success, return actual committed scope/revision/IDs and separate verified, witnessed and pending obligations. A future action or a deferred goal is not a fulfilled fact.
+
 Expose discovery endpoints for semantic vocabulary, supported query/command schemas, rules, affordances and loaded or persistent entities. Treat LLM output as untrusted data. Validate schema, references, scope, permissions and resource budgets before executing. Return concise structured errors and alternatives so the director can adjust the story.
 
 Illustrative operations (not finalized): World.Query, World.EnsureScene, World.Generate, World.GetEntity, World.GetPerception, Action.Start, Action.Cancel, Action.Wait, Camera.Execute, Player.OfferChoices, Save.Create, Save.Restore. A scene request references existing or desired entities and a narrative context, not a reset operation. Separate presentation commands from authoritative domain commands.
@@ -395,18 +426,25 @@ The Event Store is the durable source of truth for each timeline. Use append-onl
 
 Use local browser storage initially: evaluate IndexedDB for transactional metadata/events and OPFS for larger immutable binary resources. Cross-store commits need an explicit recovery protocol (for example, write immutable blobs first, then atomically publish references in IndexedDB; garbage-collect unreferenced blobs). Handle quota errors, interrupted writes, unavailable historical packs, version migrations and corrupt saves. Provide export/import and request persistent storage where available; browser storage is not a guaranteed backup.
 
+### Authoritative commit and recovery (F11)
+
+V1 uses one serialized commit path and conservative exact revision comparison. A generation session captures timeline, authoritative revision, writer epoch and pinned catalog/dependency versions; every worker output also carries its session/branch token. At the commit boundary, validate all tokens, reservations, obligations and the final joint plan against the current state, then atomically publish the event batch, new revision, durable reservation/obligation records and command hash/outcome. Check and write must be indivisible relative to other authoritative writers. A stale result retries from a fresh snapshot (bounded retries/barriers during simulation) or returns StaleRevision. Presentation-only updates need not change the authoritative revision. Canceled jobs and old writer epochs cannot publish; enforce writer fencing durably, including across tabs. Fine-grained merge is deferred: two requests can both read zero taverns and create different IDs, so write-set disjointness alone misses predicate conflicts.
+
+For blob-backed assets, write immutable verified blobs before the atomic metadata/event transaction; do not expose dangling references. Recover unreferenced blobs and incomplete attempts safely. A crash after commit but before response is resolved by the durable command outcome. Loading an older save creates a new continuation and cannot revive a stale writer token. [Detailed transaction contract](SEMANTIC_LAYER_PLAN.md#113-serial-commit-fencing-and-retry-f11).
+
 Each save slot contains or references:
 
 - World/timeline ID, schema version, committed revision and event sequence.
 - A consistent domain snapshot plus required event tail.
-- Committed generation records: seed, resolved parameters, selected provider/version/hash, relevant plan/boundaries, generated semantic facts and stable IDs.
+- Committed generation records: seed, resolved parameters and role bindings, selected provider/version/hash, relevant plan/boundaries, generated semantic facts and stable IDs.
+- Durable deferred obligation constraints, evidence levels, witness/recipe, assumptions and reservation footprints, pinned dependencies and lifecycle; command idempotency records/outcomes required for safe retries.
 - Asset/vocabulary/rule/mechanic dependency manifest and any non-reproducible artifacts required for restoration.
 - World clock, actor state, director narrative checkpoint and active scene/choice context.
 - Integrity metadata and recovery information.
 
 Never depend on the latest builder regenerating old geometry identically. Use pinned versions, deterministic generation contracts and stored artifacts when exact regeneration cannot be guaranteed. Record significant layout/physics results instead of relying on physics replay.
 
-V1 saves at safe barriers: no unresolved domain transaction, in-flight non-restorable action or outstanding required physical transition. Coordinate director checkpoint with the committed client revision; reject or defer saves that cannot obtain a consistent checkpoint. Loading restores snapshot, replays reducers without live effects, rebuilds indexes, reloads compatible assets, reconstructs presentation and resumes the director from the matching checkpoint. Reconnect must not replay stale commands against the wrong timeline.
+V1 saves at safe barriers: no unresolved domain transaction, in-flight non-restorable action or outstanding required physical transition. Coordinate director checkpoint with the committed client revision; reject or defer saves that cannot obtain a consistent checkpoint. Loading restores snapshot, replays reducers without live effects, rebuilds indexes and durable obligations/reservations/dedup state, reloads compatible assets, reconstructs presentation and resumes the director from the matching checkpoint. Reconnect must not replay stale commands against the wrong timeline.
 
 Loading an older slot creates a separate continuation rather than destroying the original history. Branch lineage can be stored as parent snapshot/event cursor; no general-purpose merge system required initially. Test browser restart and actual load, not just an in-memory round trip.
 
@@ -418,9 +456,9 @@ Use Babylon.js as the rendering and animation foundation, including PBR and Node
 
 ### 13.2 Worker pool and scheduling
 
-Use a bounded adaptive worker pool; each chunk is an independent job, not a permanently dedicated thread. A priority queue favors visible/nearby chunks, required scene assets and active interactions, then prefetch and distant LOD. Support cancellation, deadlines, backpressure, memory limits, stale revision rejection and worker restart.
+Use a bounded adaptive worker pool; each chunk or specialist task is a scheduled job, not a permanently dedicated thread. Jobs can depend on shared plans and other jobs; they are independent only when their dependency inputs permit it. A priority queue favors visible/nearby chunks, required scene assets and active interactions, then prefetch and distant LOD. Support cancellation, deadlines, backpressure, memory limits, stale revision rejection and worker restart.
 
-Move CPU-intensive geometry, textures, terrain, rule/plan evaluation where beneficial, and navigation preprocessing to workers. Workers consume immutable input and return serializable proposals. They never directly commit World or share unsynchronized mutable state. Transfer ownership of large ArrayBuffers rather than copying; use SharedArrayBuffer only if deployment and isolation requirements are justified. Keep GPU materialization and input/render work on the appropriate owning thread; budget main-thread uploads per frame. Do not rely on OffscreenCanvas or a specific thread count being available on every target.
+Move CPU-intensive geometry, textures, terrain, rule/plan evaluation where beneficial, and navigation preprocessing to workers. Workers consume immutable input with revision, session/branch and authority tokens and return serializable proposals/evidence. The coordinator discards late or invalidated outputs and releases their temporary resources. They never directly commit World or share unsynchronized mutable state. Transfer ownership of large ArrayBuffers rather than copying; use SharedArrayBuffer only if deployment and isolation requirements are justified. Keep GPU materialization and input/render work on the appropriate owning thread; budget main-thread uploads per frame. Do not rely on OffscreenCanvas or a specific thread count being available on every target.
 
 Use seeded random streams derived from stable world/feature/builder identities, not global Math.random or job execution order. Ensure results do not change merely because worker scheduling changes. Test numeric reproducibility and persist any authoritative output that cannot be reproduced reliably.
 
@@ -522,37 +560,37 @@ The sequence is dependency-driven, not a calendar estimate. Each milestone must 
 
 ### M1 — World core, semantics and event pipeline
 
-- [ ] Implement typed World state, entity IDs, component/relation store, revisions, atomic event append and pure reducers.
+- [ ] Implement typed World state, entity IDs, component/relation store, single serialized commit path, whole-revision validation, writer fencing, atomic event/outcome append and pure reducers (F11; durable storage integrated in M3).
 - [ ] Implement native typed entity/relation graph, namespaced vocabulary, type inheritance, property schemas, indexes and revision-consistent projection.
-- [ ] Implement typed requirement AST, ranges/enums/capabilities, hard/soft policy and canonical JSON serialization.
-- [ ] Implement TypeScript rule wrappers, JSON parity, scoped rule resolution, existential bindings, cardinality, overrides, bounded expansion and provenance. Follow S0–S2 in the [semantic layer plan](SEMANTIC_LAYER_PLAN.md#13-implementation-sequence-and-acceptance-tests).
+- [ ] Implement typed requirement AST, ranges/enums/capabilities, hard/soft policy, variable ownership/time scope and canonical JSON serialization (F10).
+- [ ] Implement TypeScript rule wrappers, JSON parity, scoped rule resolution, existential reference-variable bindings, identity/capacity/cardinality, immutable scoped overlays, guarded supports, bounded expansion and provisional rebuild on retraction/backtrack (F03/F04). Follow S0–S2 in the [semantic layer plan](SEMANTIC_LAYER_PLAN.md#13-implementation-sequence-and-acceptance-tests).
 - [ ] Add queries for existing instances, relations and capabilities; tests for unknown versus absent.
 
-**Exit:** a tavern rule derives seating obligations, a local orientation override changes only its scoped rule, conflicts return diagnostics, and event replay rebuilds the same semantic facts.
+**Exit:** shared seat-role and distinctness fixtures match a finite reference enumerator; branch/default rollback matches a fresh solve; local override remains local; event replay rebuilds the same facts; stale snapshot rejected. Stress cases 2–4 are mandatory gates.
 
 ### M2 — Asset SDK and semantic generation
 
 - [ ] Define package manifest, public SDK, provider metadata, parameter schemas, asset descriptors and mechanic extension contracts.
 - [ ] Build independent asset-pack template, local/remote trusted package loading, version pinning and registry.
-- [ ] Implement coherent family/provider disjunctions, domain propagation, bounded backtracking, seeded joint sampling, composition and validation. Implement prepare/layout/build contracts and spatial feedback (S3–S4 in the semantic layer plan).
+- [ ] Implement coherent family/provider disjunctions, domain propagation, bounded backtracking, seeded joint sampling, composition and validation. Implement GenerationCoordinator, shared typed variables, iterative prepare/layout/build, specialist feedback evidence and joint verification (F05; S3–S4 in the semantic layer plan).
 - [ ] Build standalone preview harness and simple chair/table/door/tool providers; include at least two different providers satisfying one capability.
 - [ ] Implement worker-safe descriptor transport and Babylon materialization.
 
-**Exit:** adding a new compatible provider changes the candidate catalog without changing core or cave/layout code; hard constraint violations never become committed assets; previews and trace reports are available.
+**Exit:** adding a compatible provider changes the candidate catalog without core changes; coupled interior/tunnel resolves a shared portal; heuristic failure is not unsatisfiability; invalid assets cannot commit; previews and traces available. Stress case 5 is mandatory.
 
 ### M3 — Persistent spatial world and streaming
 
 - [ ] Implement local reference frames, spatial indexes, chunk lifecycle, shared ownership and regional plan records.
-- [ ] Implement semantic field schema, sparse layers, spatial graph and constraints; initial region planner as a pack. Integrate scoped semantic solving and deferred obligations (S5 in the semantic layer plan).
-- [ ] Implement bounded worker scheduling, revision validation, reservations and atomic generation commitment.
+- [ ] Implement semantic field schema, sparse layers, spatial graph and constraints; initial region planner as a pack. Integrate scoped semantic solving, commitment/evidence levels and durable deferred witnesses/reservations (F06; S5 in the semantic layer plan).
+- [ ] Implement bounded worker scheduling, stale-branch cancellation, exact whole-revision validation, durable reservation/obligation commitment, writer fencing and atomic idempotency/recovery (F11).
 - [ ] Add a simple forest/clearing, terrain, road/river boundary continuity, building placement, cross-chunk entity and lazy interior generation.
 - [ ] Implement IndexedDB journal/snapshots, package manifest retention, safe-point save slots and reload/export/import.
 
-**Exit:** neighboring chunks generated in different orders preserve borders; new requirements can extend uncommitted regions; saved and reloaded worlds retain committed structures and IDs.
+**Exit:** neighboring chunk orders preserve boundaries; impossible future room guarantees are rejected before facade commitment; reserved parcels survive save/load; concurrent count queries, stale workers and crash/retry cannot duplicate facts. Stress cases 6, 7 and 14 are mandatory.
 
 ### M4 — Interactive simulation and semantic parts
 
-- [ ] Implement action lifecycle, scheduler, reservations, cancellation, actor control and simulation clock.
+- [ ] Implement action lifecycle, scheduler with start/running/success/condition barriers, reservations, cancellation, actor control and simulation clock (F10).
 - [ ] Implement semantic part queries, placement, door behavior, navigation and simple physics.
 - [ ] Add GLB-based rigged characters, locomotion, gaze, sitting, gripping and pickup/drop.
 - [ ] Implement inventory state and an extension-pack mechanic proving the public mechanics API.
@@ -564,11 +602,11 @@ The sequence is dependency-driven, not a calendar estimate. Each milestone must 
 
 - [ ] Implement action groups, synchronized gestures, dialogue presentation, cameras and shot transitions.
 - [ ] Establish bidirectional RPC, schema discovery, validation, idempotency, cancellation and reconnect.
-- [ ] Add scene requests, structured feasibility feedback, director observation and narrative checkpoints.
+- [ ] Add scene requests with explicit commitment scope/evidence, structured feasibility feedback, director observation, action graphs and narrative checkpoints (F06/F10).
 - [ ] Add player choices and continuation with stale/duplicate validation.
 - [ ] Integrate a scripted director fixture before connecting an actual LLM; then test live director orchestration.
 
-**Exit:** complete the reference tavern scenario below through the same protocol, including a choice, a failed/adjusted request, event traces and safe save/reload.
+**Exit:** complete the reference tavern scenario below through the same protocol, including a choice, a failed/adjusted request, event traces and safe save/reload. Stress cases 12–13 must distinguish static prerequisites from actual temporal outcomes.
 
 ### M6 — Studio, quality and content expansion
 
@@ -615,8 +653,10 @@ Acceptance evidence: scripted reproducible request sequence, unit/integration/br
 | Risk | Mitigation / required spike |
 | --- | --- |
 | Semantic model becomes a universal solver with uncontrolled complexity | Small typed AST; indexed rule worklist; bounded expansion and search; provenance; native graph and cooperating parameter/geometric solvers. |
-| Rule overrides and unknown facts become ambiguous | Explicit scope/precedence, completeness markers and conflict tests; no implicit hard-constraint relaxation. |
-| Parallel generation breaks continuity or duplicates entities | Canonical boundary records, reservations, revision tokens, one commit coordinator, deterministic identities. |
+| Rule overrides and unknown facts become ambiguous | Explicit scope/precedence, completeness markers, guarded supports, deterministic rebuild and conflict tests; no implicit hard-constraint relaxation. |
+| Deferred generation makes a promised scene impossible | Sufficient feasibility evidence at declared commitment scope; durable reservations and explicit pending statuses. |
+| Coupled builders disagree or deadlock | Coordinator-owned shared variables, bounded iterations, typed evidence and joint verification. |
+| Parallel generation breaks continuity or duplicates entities | Canonical boundary records, durable reservations, whole-World revision CAS, writer/job fencing and atomic command outcomes. |
 | Save compatibility breaks when packs evolve | Version/hash pinning, historical availability, migrations and deterministic recipes or stored artifacts. |
 | Action/animation composition becomes bespoke | General action scheduler, semantic contact frames, shared mechanics, interrupted-action tests. |
 | Realistic procedural humans and complex motions are too costly | Standard rig and GLB first; isolated procedural character/motion research. |
@@ -628,14 +668,16 @@ Acceptance evidence: scripted reproducible request sequence, unit/integration/br
 ### 20.1 Decisions to make before freezing the corresponding APIs
 
 - Native graph/index representation, supported constraint operators and solver backends; measure against representative graph sizes and bounded fixtures.
-- Canonical rule AST, variable binding and cardinality semantics, override precedence edge cases, constraint expressions and director-facing JSON Schema; use ordinary rules and selectable type alternatives for coherent families, as specified in the semantic layer plan.
+- Canonical rule AST and concrete representations for the adopted reference binding, cardinality and guarded-rebuild semantics, override precedence tables, constraint expressions and director-facing JSON Schema; use ordinary rules and selectable type alternatives for coherent families, as specified in the semantic layer plan.
 - Asset SDK descriptors for geometry, advanced Babylon materials, animations, custom mechanic registration and compatibility; avoid freezing without multiple providers.
 - Spatial field resolution/units, regional planning algorithm, terrain/cave representation, cross-frame navigation and boundary commitment protocol.
-- Action scheduling time model, animation synchronization, physical state checkpoint policy and exact safe-save barriers.
+- Action scheduling time model, precise lifecycle/condition barriers, animation synchronization, physical state checkpoint policy and exact safe-save barriers within the adopted static/temporal separation.
 - Persistence journal/snapshot storage, atomic recovery, historical package retention and director checkpoint protocol.
 - Concrete browser/device support matrix, graphics fallbacks, resource/performance budgets and CI visual environment.
 - RPC wire schema, transport, authentication, resume strategy and director command/action DSL.
 - Trusted package distribution and eventual security model for untrusted extensions.
+
+The six critical decisions in section 2 are no longer open architectural choices. The other stress-test findings remain review items; consult [the findings register](SEMANTIC_LAYER_STRESS_TESTS.md#findings-and-proposed-decisions) before extending the relevant APIs. Implementation, benchmark and runtime validation remain outstanding.
 
 Use small ADRs to record alternatives, experiments, chosen policy and consequences. The owner-approved constraints in section 2 take precedence over a proposed implementation detail elsewhere. Keep this plan updated as decisions and vertical slices become real; it is not evidence that any implementation exists.
 
