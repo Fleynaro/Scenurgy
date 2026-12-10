@@ -16,3 +16,5 @@ export { enumerateRoles } from "./roles";
 export type { RoleScope,RoleCandidates } from "./roles";
 export { LogicalSession } from "./session";
 export type { LogicalReadPort } from "./session";
+export { resolveDefaults } from "./defaults";
+export type { DefaultCandidate,MandatoryValue,DefaultSelection,SuppressedDefault,DefaultConflict,DefaultResolution } from "./defaults";
