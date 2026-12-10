@@ -346,4 +346,8 @@ The Windows foundation verification on Node 22 passed 162 Vitest cases, 12 Playw
 
 [GenerationCoordinator](../packages/generation/README.md) consumes ordinary admitted requests and owns bounded refresh, active/terminal delivery handling, attempt retirement and submission through the existing World writer. Separate host ports supply a grant, joint plan and independent checks against the protected post-state. The [race fixture](../tests/integration/generation-coordinator.test.ts) publishes a concurrent write during verification and compares implicit retry to explicit-revision failure. A cancelled, suspended verifier cannot publish after an unchanged redelivery. End-to-end provider scheduling, render activation and integrated storage remain open.
 
+## T05 measured static placement and support
+
+[Static placement](../packages/generation/README.md) checks an actual reference mesh in the declared frame against the authorized envelope and independently supplied floor footprint. It resolves the required port through the part hierarchy and requires an emitted bottom triangle in that part. It also detects negative-height overlap where every mesh vertex misses the floor footprint. The [chair cases](../tests/integration/chair.test.ts) exercise translated rotated stock, a forged support, incomplete coverage, work limits and the independent verifier on a proposed journal state. This is a finite horizontal floor probe. General collision, load support and runtime physics remain open.
+
 The Windows foundation command passed with 132 Vitest cases, eight Playwright cases and both oracle controls.

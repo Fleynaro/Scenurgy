@@ -1,6 +1,13 @@
 export { planSpecialists } from "./specialist-graph";
 export { closeCommitment } from "./commitment";
 export { verifyExclusiveLayout } from "./exclusive-layout";
+export { measureStaticPlacement } from "./static-placement";
+export type {
+  FloorEvidence,
+  PlacementEvidence,
+  StaticPlacement,
+  StaticPlacementOptions,
+} from "./static-placement";
 export { GenerationCoordinator } from "./coordinator";
 export type {
   GenerationAttemptContext,

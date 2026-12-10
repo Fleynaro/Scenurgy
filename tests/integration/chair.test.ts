@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { AssetRegistry } from "@scenurgy/asset-runtime";
-import { validatePreparedAsset } from "@scenurgy/asset-sdk";
+import { sealAssetRecipe, validatePreparedAsset } from "@scenurgy/asset-sdk";
 import type {
   AssetBounds,
   BuiltAsset,
@@ -19,6 +19,8 @@ import {
 } from "@scenurgy/contracts";
 import type { Vec3 } from "@scenurgy/contracts";
 import { interiorManifest, linkInteriorChair } from "@scenurgy/interior-pack";
+import { measureStaticPlacement } from "@scenurgy/generation";
+import type { StaticPlacement } from "@scenurgy/generation";
 import { WorldJournal } from "@scenurgy/world";
 import type { AssetBinding, CheckedProposal, MutationGrant, Proposal } from "@scenurgy/world";
 
@@ -247,6 +249,136 @@ it("rejects explicit null before preparing a default chair", async () => {
   }
 });
 
+it("checks transformed floor support on the emitted triangles of the actual chair", async () => {
+  const { input, prepare, build } = await fixture();
+  const prepared = await prepare(input);
+  const built = await build(prepared, 0);
+  const { frame } = input;
+  const pose = { position: [1, 0, -1], rotation: [0, Math.SQRT1_2, 0, Math.SQRT1_2] } as const;
+  const placement: StaticPlacement = {
+    frame,
+    pose,
+    scope: input.scope,
+    floor: { frame, height: 0, min: [-2, -2], max: [2, 2] },
+  };
+  const finish = vi.fn();
+  const checked = measureStaticPlacement(prepared, built, placement, {
+    observe: () => ({
+      child: () => {
+        throw new Error("No nested observation expected");
+      },
+      finish,
+    }),
+  });
+  if (checked.kind !== "Witness") throw new Error("Actual four-foot support was not certified");
+  expect(checked.contacts).toHaveLength(4);
+  expect(checked.bounds.min[1]).toBeCloseTo(0, 7);
+  // A quarter-turn around Y maps asset-local Z to X and +X to -Z.
+  // Independently compute extrema via these axis permutations.
+  const boxes = built.geometry.map(measured);
+  expect(checked.bounds.min[0]).toBeCloseTo(1 + Math.min(...boxes.map((box) => box.min[2])), 7);
+  expect(checked.bounds.max[2]).toBeCloseTo(-1 - Math.min(...boxes.map((box) => box.min[0])), 7);
+  expect(finish.mock.calls[0]).toMatchObject([
+    "ok",
+    "Witness",
+    { "scenurgy.placement.contacts": 4 },
+  ]);
+  expect(measureStaticPlacement(prepared, built, { frame, pose, scope: input.scope })).toEqual({
+    kind: "Unknown",
+    reason: "IncompleteContext",
+  });
+  expect(measureStaticPlacement(prepared, built, placement, { maxWork: 1 })).toEqual({
+    kind: "Unknown",
+    reason: "BudgetExceeded",
+  });
+  const cancelled = new AbortController();
+  cancelled.abort();
+  expect(() =>
+    measureStaticPlacement(prepared, built, placement, { signal: cancelled.signal }),
+  ).toThrow(DOMException);
+  expect(
+    measureStaticPlacement(prepared, built, {
+      ...placement,
+      scope: { min: [0, 0, -2], max: [1, 2, 0] },
+    }),
+  ).toEqual({ kind: "RejectedAssignment", reason: "OutsideScope" });
+  const { digest: originalDigest, ...recipe } = prepared;
+  // A forged contact lies on the floor plane but away from the triangles
+  // of its own leg. Keep the altered recipe self-consistent so descriptor
+  // validation cannot satisfy the independent measurement by itself.
+  const shiftedContact = await sealAssetRecipe({
+    ...recipe,
+    construction: {
+      ...recipe.construction,
+      supports: recipe.construction.supports.map((port, index) =>
+        index === 0
+          ? { ...port, pose: { ...port.pose, position: [0.18, port.pose.position[1], 0] as const } }
+          : port,
+      ),
+    },
+  });
+  expect(shiftedContact.digest).not.toBe(originalDigest);
+  expect(
+    measureStaticPlacement(shiftedContact, { ...built, recipe: shiftedContact.digest }, placement),
+  ).toEqual({
+    kind: "RejectedAssignment",
+    reason: "MissingContact",
+  });
+  const far = await build(prepared, 1);
+  expect(measureStaticPlacement(prepared, far, placement)).toEqual({
+    kind: "Unknown",
+    reason: "IncompleteContext",
+  });
+});
+
+it("detects a solid crossing a small floor footprint even when all emitted vertices miss it", async () => {
+  const { input, prepare, build } = await fixture();
+  const prepared = await prepare(input);
+  const { digest: originalDigest, ...recipe } = prepared;
+  // The negative geometry fixture asks for containment and exclusion
+  // without independently required support. The seat projects across
+  // a small square at its center while the legs miss the square.
+  const uncheckedPorts = await sealAssetRecipe({
+    ...recipe,
+    construction: {
+      ...recipe.construction,
+      supports: recipe.construction.supports.map((port) => ({ ...port, required: false })),
+    },
+  });
+  expect(uncheckedPorts.digest).not.toBe(originalDigest);
+  const built = { ...(await build(prepared, 0)), recipe: uncheckedPorts.digest };
+  const floor = {
+    frame: input.frame,
+    height: 0,
+    min: [-0.015, -0.015],
+    max: [0.015, 0.015],
+  } as const;
+  for (const batch of built.geometry) {
+    for (let i = 0; i < batch.positions.length; i += 3) {
+      expect(
+        Math.abs(batch.positions[i] ?? NaN) > 0.015 ||
+          Math.abs(batch.positions[i + 2] ?? NaN) > 0.015,
+      ).toBe(true);
+    }
+  }
+  const placement = {
+    frame: input.frame,
+    pose: { position: [0, -0.425, 0], rotation: [0, 0, 0, 1] },
+    scope: { min: [-1, -1, -1], max: [1, 2, 1] },
+    floor,
+  } as const;
+  expect(measureStaticPlacement(uncheckedPorts, built, placement)).toEqual({
+    kind: "RejectedAssignment",
+    reason: "FloorPenetration",
+  });
+  expect(
+    measureStaticPlacement(uncheckedPorts, built, {
+      ...placement,
+      floor: { ...floor, min: [0.6, 0.6], max: [0.7, 0.7] },
+    }),
+  ).toMatchObject({ kind: "Witness", contacts: [] });
+});
+
 it("publishes and recovers an exact pinned chair recipe atomically with its owner", async () => {
   const { input, prepare, build } = await fixture();
   const prepared = await prepare({ ...input, params: { style: "upholstered", wood: "walnut" } });
@@ -331,9 +463,19 @@ it("publishes and recovers an exact pinned chair recipe atomically with its owne
     const reconstructed = validatePreparedAsset(accepted.recipe);
     const level = await build(reconstructed, 0);
     const lowest = Math.min(...level.geometry.map((mesh) => measured(mesh).min[1]));
+    const evidence = measureStaticPlacement(reconstructed, level, {
+      frame: accepted.frame,
+      pose: accepted.pose,
+      scope: { min: [-3, 0, -3], max: [3, 2, 3] },
+      floor: { frame: accepted.frame, height: 0, min: [-3, -3], max: [3, 3] },
+    });
     // Half-turn about up preserves heights. Check the actual emitted bottom
     // meets the fixture floor after placement at the accepted height.
-    return Math.abs(lowest + accepted.pose.position[1]) <= 1e-7;
+    return (
+      evidence.kind === "Witness" &&
+      evidence.contacts.length === 4 &&
+      Math.abs(lowest + accepted.pose.position[1]) <= 1e-7
+    );
   });
   // Corrupted native fields preserve the common envelope and package pin but
   // must fail before consulting the trusted joint verifier.

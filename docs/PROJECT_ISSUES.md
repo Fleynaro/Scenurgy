@@ -812,6 +812,8 @@ The inventory covers 13 semantic findings, eight narrative findings and 21 proje
 - **Verification gate:** PHY01–PHY05, including actual body/sweep/filter probes, sealed-aperture negative control, missing coverage, cross-chunk and damage replacement, restore and physical-device timing. No runtime evidence yet.
 - **History:** Registered in the 2026-12-10 physics foundation review; related risks P03/P05/P13/P14 remain open or retain their existing status.
 
+The [finite floor fixture](STAGE_1_IMPLEMENTATION_STATUS.md#t05-measured-static-placement-and-support) checks actual reference triangles for placement contact and penetration. Havok collision readiness, load and filtered runtime probes remain open.
+
 ### P19
 
 **Equivalent units change admission and command identity**

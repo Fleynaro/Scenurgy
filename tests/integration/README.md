@@ -41,3 +41,5 @@ The command-cancellation schedule retires a checked result and a suspended retry
 The [chair asset fixture](chair.test.ts) publishes a real provider recipe with its owner and checks an independently measured floor contact in the proposed post-state. It verifies out-of-scope, tampered and repeated writes, then reconstructs the same far geometry from paired World history and a fresh registry. Run `npm exec vitest run tests/integration/chair.test.ts`. This uses the in-memory writer and CPU buffers.
 
 [Generation coordinator schedules](generation-coordinator.test.ts) run unchanged public requests through real writer attempts with explicit promise barriers. They exercise active redelivery, stale retries under implicit versus exact revisions, terminal receipts and the cancellation race.
+
+The [static chair placement cases](chair.test.ts) compare transformed emitted bounds to an independent axis permutation, and check required floor ports, a forged port, the full triangle crossing a tiny floor and the distant non-crossing control. The same probe also checks the recipe read from the journal's proposed post-state.
