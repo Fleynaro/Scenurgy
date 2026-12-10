@@ -1,0 +1,70 @@
+/* Semantic neutral tokens; widget behavior never depends on a decorative style. */
+:root {
+  color-scheme: dark;
+  --surface: #111922;
+  --panel: #1b2832;
+  --line: #405462;
+  --ink: #e8eff0;
+  --muted: #aabec3;
+  --accent: #c6e7c2;
+  --accent-ink: #14251b;
+  --focus: #f0c77b;
+  --radius: 12px;
+  --control: 48px;
+  font: 16px/1.5 system-ui, sans-serif;
+  background: var(--surface);
+  color: var(--ink);
+}
+:root[data-contrast="high"] {
+  --surface: #05080b;
+  --panel: #10191e;
+  --line: #b6d2d7;
+  --ink: #fff;
+  --muted: #e0edf1;
+  --accent: #e3ffdc;
+  --focus: #ffdd76;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 0; }
+a { color: inherit; }
+button, .action {
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+  width: 100%; min-height: var(--control); padding: .8rem 1rem;
+  font: inherit; text-decoration: none; text-align: left;
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--panel); color: var(--ink); cursor: pointer;
+}
+button:disabled { opacity: .58; cursor: not-allowed; }
+button span, .action span { color: var(--muted); font-size: .75rem; }
+button.primary, .action.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 650; }
+.action.primary span { color: var(--accent-ink); font-size: 1.15rem; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+.shell { width: min(1120px, 100%); min-height: 100svh; margin: auto; padding: clamp(20px, 5vw, 64px); display: flex; flex-direction: column; }
+.masthead, .footer { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.wordmark { display: flex; align-items: center; gap: .7rem; font-size: .95rem; font-weight: 750; letter-spacing: .16em; text-decoration: none; }
+.mark { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--accent); border-radius: 50%; color: var(--accent); font-size: 1.25rem; }
+.edition, .eyebrow { color: var(--accent); letter-spacing: .16em; font-weight: 600; font-size: .72rem; }
+.hero { position: relative; flex: 1; display: flex; align-items: center; padding: clamp(28px, 6vw, 80px) 0; isolation: isolate; overflow: hidden; }
+.hero-copy { position: relative; max-width: 560px; z-index: 1; }
+.hero h1 { margin: .7rem 0 1rem; font-size: clamp(2.4rem, 6vw, 4.7rem); line-height: 1.02; letter-spacing: -.045em; font-weight: 670; }
+.description { max-width: 43ch; color: var(--muted); font-size: 1.05rem; }
+.menu { display: grid; gap: .6rem; width: min(100%, 400px); margin: 2rem 0 1rem; }
+.hint { color: var(--muted); font-size: .85rem; max-width: 52ch; }
+.world-lines { position: absolute; width: min(70%, 680px); right: -5%; top: 50%; transform: translateY(-50%); color: var(--accent); opacity: .19; z-index: -1; pointer-events: none; }
+.footer { padding-top: 1.25rem; border-top: 1px solid var(--line); font-size: .75rem; color: var(--muted); }
+dialog { width: min(420px, calc(100% - 32px)); border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); padding: 0; }
+dialog::backdrop { background: rgb(5 10 14 / 82%); }
+.dialog-body { padding: 1.25rem; }
+.dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.dialog-header h2 { margin: 0; }
+.compact { width: 48px; justify-content: center; font-size: 1.3rem; padding: .25rem; }
+.setting { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: var(--control); border-bottom: 1px solid var(--line); }
+.setting input { width: 24px; height: 24px; accent-color: var(--accent); }
+@media (max-width: 600px) {
+  .world-lines { width: 95%; top: 23%; opacity: .09; right: -30%; }
+  .hero { align-items: flex-start; }
+  .masthead { align-items: flex-start; flex-direction: column; gap: .6rem; }
+  .footer { flex-direction: column; align-items: flex-start; gap: .25rem; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; } }
+:root[data-motion="reduced"] *, :root[data-motion="reduced"] *::before, :root[data-motion="reduced"] *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; }

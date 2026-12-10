@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Scenurgy Studio</title>
+    <link rel="stylesheet" href="./shell.css" />
+    <link rel="stylesheet" href="../studio/style.css" />
+  </head>
+  <body>
+    <main class="studio">
+      <header class="masthead"><div class="wordmark"><span class="mark" aria-hidden="true">S</span> SCENURGY / STUDIO</div><span class="edition">DEVELOPER ENTRY · T01u</span></header>
+      <section aria-labelledby="studio-heading">
+        <h1 id="studio-heading">Foundation lab</h1>
+        <p class="hint">Isolated rendering and physics fixture. No World state, asset catalog or generation controls exist yet.</p>
+        <button id="open-preview" class="primary" type="button">Open isolated preview</button>
+        <div id="preview-host" hidden>
+          <p id="status" role="status" aria-label="Foundation status" aria-live="polite">Initializing WebGL, Havok and worker…</p>
+          <canvas id="viewport" aria-label="Physics and PBR reference scene"></canvas>
+          <div class="controls"><button id="measure" type="button" disabled>Measure probe</button><button id="dispose" type="button" disabled>Release probe resources</button></div>
+          <output id="diagnostics" aria-label="Probe diagnostics"></output>
+        </div>
+      </section>
+      <footer class="footer"><span>Standalone developer interface</span><span>Preview does not commit World facts</span></footer>
+    </main>
+    <script type="module" src="../studio/main.ts"></script>
+  </body>
+</html>

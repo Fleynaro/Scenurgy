@@ -1,9 +1,10 @@
+import { writeFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { reportEcho } from "../../packages/test-harness/report";
 
 test("real browser initializes PBR, Havok and traced worker; captures and disposes", async ({ page }, testInfo) => {
   const seed = 1729;
-  await page.goto("/?seed=" + String(seed));
+  await page.goto("/probe.html?seed=" + String(seed));
   const status = page.getByRole("status", { name: "Foundation status" });
   // Readiness is explicit; the deadline is only a failure bound.
   await expect(status).toHaveText(/Foundation ready|Foundation failed/, { timeout: 45_000 });
@@ -13,8 +14,12 @@ test("real browser initializes PBR, Havok and traced worker; captures and dispos
   const actual = Number(await status.getAttribute("data-echo-seed"));
   const positive = reportEcho({ id: "foundation-browser", seed }, actual);
   const negative = reportEcho({ id: "foundation-negative-control", seed }, seed ^ 1);
-  await testInfo.attach("echo-report", { body: JSON.stringify(positive, null, 2), contentType: "application/json" });
-  await testInfo.attach("negative-control-report", { body: JSON.stringify(negative, null, 2), contentType: "application/json" });
+  const positivePath = testInfo.outputPath("echo-report.json");
+  const negativePath = testInfo.outputPath("negative-control-report.json");
+  await writeFile(positivePath, JSON.stringify(positive, null, 2));
+  await writeFile(negativePath, JSON.stringify(negative, null, 2));
+  await testInfo.attach("echo-report", { path: positivePath, contentType: "application/json" });
+  await testInfo.attach("negative-control-report", { path: negativePath, contentType: "application/json" });
   expect(positive.oracle.passed).toBe(true);
   expect(negative.oracle.passed).toBe(false);
 
@@ -28,7 +33,9 @@ test("real browser initializes PBR, Havok and traced worker; captures and dispos
     return typeof raw === "object" && raw !== null && "sphereY" in raw &&
       typeof raw.sphereY === "number" && Math.abs(raw.sphereY - 0.7) < 0.08;
   }, { timeout: 20_000 }).toBe(true);
-  await testInfo.attach("performance", { body: (await diagnostics.textContent()) ?? "", contentType: "application/json" });
+  const performancePath = testInfo.outputPath("performance.json");
+  await writeFile(performancePath, (await diagnostics.textContent()) ?? "");
+  await testInfo.attach("performance", { path: performancePath, contentType: "application/json" });
 
   const canvas = page.getByLabel("Physics and PBR reference scene");
   await expect(canvas).toBeVisible();

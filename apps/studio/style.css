@@ -1,0 +1,8 @@
+.studio { width: min(1100px, 100%); min-height: 100svh; padding: clamp(20px, 4vw, 48px); margin: auto; display: flex; flex-direction: column; gap: 2rem; }
+.studio section { flex: 1; }
+.studio h1 { font-size: clamp(1.7rem, 4vw, 2.8rem); margin: 0; }
+.studio #open-preview { width: min(100%, 340px); }
+.studio canvas { display: block; width: 100%; height: min(55vh, 500px); border: 1px solid var(--line); border-radius: var(--radius); touch-action: none; }
+.studio .controls { display: flex; gap: .7rem; margin-block: 1rem; flex-wrap: wrap; }
+.studio .controls button { width: auto; flex: 1 1 210px; }
+.studio output { overflow-wrap: anywhere; font-size: .85rem; color: var(--muted); }

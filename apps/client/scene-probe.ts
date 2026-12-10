@@ -7,6 +7,8 @@ import { Engine } from "@babylonjs/core/Engines/engine";
 import { Scene } from "@babylonjs/core/scene";
 import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
+import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
+import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
@@ -54,6 +56,7 @@ export async function createSceneProbe(canvas: HTMLCanvasElement, telemetry: Tel
   let scene: Scene | undefined;
   let outcome: "ok" | "error" = "error";
   let longTasks: LongTaskCounter | undefined;
+  let shadows: ShadowGenerator | undefined;
   try {
     engine = new Engine(canvas, true, { preserveDrawingBuffer: true });
     scene = new Scene(engine);
@@ -70,6 +73,7 @@ export async function createSceneProbe(canvas: HTMLCanvasElement, telemetry: Tel
     fill.intensity = 0.9;
     const key = new DirectionalLight("key", new Vector3(-1, -2, 1), scene);
     key.intensity = 3;
+    key.position = new Vector3(3, 6, -3);
 
     // A finite-thickness floor avoids a degenerate zero-height box collider.
     const ground = CreateBox("reference-ground", { width: 12, depth: 12, height: 0.2 }, scene);
@@ -79,6 +83,7 @@ export async function createSceneProbe(canvas: HTMLCanvasElement, telemetry: Tel
     groundMaterial.roughness = 0.85;
     groundMaterial.metallic = 0;
     ground.material = groundMaterial;
+    ground.receiveShadows = true;
     // Explicit shapes prove the rendering mesh is not implicitly a collider.
     const groundBody = new PhysicsAggregate(ground, PhysicsShapeType.BOX, { mass: 0 }, scene);
     const sphere = CreateSphere("reference-sphere", { diameter: 1.4, segments: 32 }, scene);
@@ -88,6 +93,13 @@ export async function createSceneProbe(canvas: HTMLCanvasElement, telemetry: Tel
     material.roughness = 0.32;
     material.metallic = 0.65;
     sphere.material = material;
+    // Use real light-driven contact shading rather than a painted floor decal.
+    const shadow = new ShadowGenerator(1024, key);
+    shadows = shadow;
+    shadow.addShadowCaster(sphere);
+    shadow.usePercentageCloserFiltering = true;
+    shadow.bias = 0.0005;
+    shadow.normalBias = 0.02;
     const sphereBody = new PhysicsAggregate(sphere, PhysicsShapeType.SPHERE, { mass: 1, restitution: 0 }, scene);
 
     const ownedEngine = engine;
@@ -111,6 +123,7 @@ export async function createSceneProbe(canvas: HTMLCanvasElement, telemetry: Tel
         observer.disconnect();
         tasks.dispose();
         ownedEngine.stopRenderLoop();
+        shadow.dispose();
         sphereBody.dispose();
         groundBody.dispose();
         ownedScene.dispose();
@@ -120,6 +133,7 @@ export async function createSceneProbe(canvas: HTMLCanvasElement, telemetry: Tel
   } catch (error) {
     // Initialization can fail after allocating WebGL or a physics plugin.
     longTasks?.dispose();
+    shadows?.dispose();
     scene?.dispose();
     engine?.dispose();
     throw error;

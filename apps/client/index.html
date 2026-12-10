@@ -3,18 +3,54 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Scenurgy | Foundation probe</title>
-    <link rel="stylesheet" href="./style.css" />
+    <meta name="color-scheme" content="dark" />
+    <title>Scenurgy</title>
+    <link rel="stylesheet" href="./shell.css" />
   </head>
   <body>
-    <main>
-      <header><h1>Scenurgy</h1><p>Stage 1 · rendering and worker foundation probe</p></header>
-      <p id="status" role="status" aria-label="Foundation status" aria-live="polite">Initializing WebGL, Havok and worker…</p>
-      <canvas id="viewport" aria-label="Physics and PBR reference scene"></canvas>
-      <button id="measure" type="button" disabled>Measure probe</button>
-      <output id="diagnostics" aria-label="Probe diagnostics"></output>
-      <button id="dispose" type="button" disabled>Release probe resources</button>
+    <main class="shell">
+      <header class="masthead">
+        <a class="wordmark" href="/" aria-label="Scenurgy home"><span class="mark" aria-hidden="true">S</span> SCENURGY</a>
+        <span class="edition">DEVELOPMENT BUILD · STAGE 1</span>
+      </header>
+      <section class="hero" aria-labelledby="heading">
+        <svg class="world-lines" viewBox="0 0 640 520" aria-hidden="true" focusable="false">
+          <g fill="none" stroke="currentColor">
+            <ellipse cx="388" cy="250" rx="211" ry="211" />
+            <ellipse cx="388" cy="250" rx="160" ry="211" />
+            <ellipse cx="388" cy="250" rx="80" ry="211" />
+            <ellipse cx="388" cy="250" rx="211" ry="80" />
+            <ellipse cx="388" cy="250" rx="211" ry="160" />
+            <path d="M177 250h422M388 39v422M230 102l316 296M230 398l316-296" />
+            <path d="M25 450l130-125 91 56 93-151 112 83 92-134 97 76" stroke-dasharray="4 8" />
+          </g>
+          <g fill="currentColor"><circle cx="339" cy="230" r="4"/><circle cx="451" cy="313" r="4"/><circle cx="543" cy="179" r="4"/></g>
+        </svg>
+        <div class="hero-copy">
+          <p class="eyebrow">THE WORLD IS YOUR STAGE</p>
+          <h1 id="heading">Imagine a world.<br />Shape its story.</h1>
+          <p class="description">Scenurgy is a procedural world and cinematic engine. The first release is under construction.</p>
+          <nav class="menu" aria-label="Main menu">
+            <button type="button" disabled aria-describedby="pending">New world <span>Not available</span></button>
+            <button type="button" disabled aria-describedby="pending">Continue <span>Not available</span></button>
+            <button id="settings-open" type="button">Settings <span aria-hidden="true">↗</span></button>
+            <a class="action primary" href="/probe.html">Run engine preview <span aria-hidden="true">→</span></a>
+          </nav>
+          <p id="pending" class="hint">World generation and save restoration will appear when their real engine contracts are implemented.</p>
+        </div>
+      </section>
+      <footer class="footer"><span>Foundation preview available</span><span>Procedural vector interface · No runtime image assets</span></footer>
     </main>
-    <script type="module" src="./main.ts"></script>
+    <dialog id="settings" aria-labelledby="settings-heading">
+      <form method="dialog" class="dialog-body">
+        <div class="dialog-header"><h2 id="settings-heading">Settings</h2><button class="compact" value="close" aria-label="Close settings">×</button></div>
+        <p class="hint">Appearance preferences affect this interface only.</p>
+        <label class="setting"><span>High contrast</span><input id="contrast" type="checkbox" /></label>
+        <label class="setting"><span>Reduce motion</span><input id="motion" type="checkbox" /></label>
+        <p id="settings-status" role="status" class="hint" aria-live="polite"></p>
+        <button class="primary" value="close">Done</button>
+      </form>
+    </dialog>
+    <script type="module" src="./shell.ts"></script>
   </body>
 </html>

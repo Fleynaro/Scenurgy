@@ -11,3 +11,5 @@ Run npm run dev from root. The browser fixture in [tests](../../tests/browser/fo
 The shell imports the renderer dynamically after validation and the traced worker. The reference renderer uses specific Babylon module imports to reduce startup cost; the actual bundle and runtime must be measured rather than inferred from the import graph.
 
 The renderer selects a right-handed frame before scene creation. The frame report now includes estimated FPS and P99 alongside P95. `npm run test:perf` exercises deterministic ring tests and the reference browser workload; it cannot certify G24 without the full physical route.
+
+The cold [player menu](index.html) uses native DOM [controls](shell.ts) and shared neutral [vector tokens](shell.css), with no Babylon dependency until navigation to [the probe](probe.html). The settings dialog preserves keyboard focus and stores only validated cosmetic preferences. World features are explicitly unavailable. [Studio](../studio/README.md) is a separate build entry and not imported by the player. The fixture uses actual shadow mapping for contact readability; new captures require inspection.
