@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { parseLocalId, parseSymbol } from "@scenurgy/contracts";
 import { validateBuiltAsset } from "@scenurgy/asset-sdk";
 import type { GeometryBatch, PreparedAsset } from "@scenurgy/asset-sdk";
-import { makeBeveledBox, measureBeveledBoxCost } from "@scenurgy/base-pack";
+import { beveledBoxVolume, makeBeveledBox, measureBeveledBoxCost } from "@scenurgy/base-pack";
 import type { BeveledBoxInput } from "@scenurgy/base-pack";
 
 const input: BeveledBoxInput = {
@@ -14,6 +14,14 @@ const input: BeveledBoxInput = {
   steps: 3,
   materialScale: 0.5,
 };
+
+it("recovers the cuboid and sphere volume limits without reference tessellation", () => {
+  // At radius zero the volume is purely rectangular. At half the side
+  // of a cube its core degenerates to a point and all mass is spherical.
+  expect(beveledBoxVolume([2, 3, 4], 0)).toBe(24);
+  expect(beveledBoxVolume([2, 2, 2], 1)).toBeCloseTo((4 * Math.PI) / 3, 12);
+  expect(beveledBoxVolume([2, 2, 2], 0.5)).toBeLessThan(8);
+});
 
 /** @param geometry - Actual typed output. @param vertex - Referenced vertex ordinal. @returns Physical seam identity in packed coordinates. */
 function vertexKey(geometry: GeometryBatch, vertex: number | undefined): string {

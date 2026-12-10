@@ -45,3 +45,5 @@ The [chair asset fixture](chair.test.ts) publishes a real provider recipe with i
 The [static chair placement cases](chair.test.ts) compare transformed emitted bounds to an independent axis permutation, and check required floor ports, a forged port, the full triangle crossing a tiny floor and the distant non-crossing control. The same probe also checks the recipe read from the journal's proposed post-state.
 
 The [view demand race fixture](asset-view.test.ts) uses the [shared real chair registry and manifests](chair-fixture.ts) with the production materialization codec and worker operation. A controlled transport holds an already generated representation until after an entity delta, writer change or receipt-only publication. Late stale geometry is discarded. Receipt-only order still permits the exact 168-triangle representation.
+
+[Joinery table checks](table.test.ts) independently measure actual top geometry, grounded stock and finite clear access for two recipes. They probe dimensional and budget boundaries and verify that an additive furniture catalog can still load the retained exact chair manifest.

@@ -2,11 +2,11 @@ import { Telemetry } from "@scenurgy/telemetry";
 import { createBrowserComputePool } from "../client/compute-browser";
 import { telemetryOptions } from "../client/telemetry-config";
 import { decodeAssetPreview, previewByteLimit } from "../client/asset-preview-protocol";
-import type { AssetPreviewWork, ChairPreviewChoice } from "../client/asset-preview-protocol";
+import type { AssetPreviewWork, FurniturePreviewChoice } from "../client/asset-preview-protocol";
 import type { AssetPreviewRenderer } from "../client/asset-preview-renderer";
 
 /** Required Studio controls scoped to this one preview lifetime. */
-interface ChairPreviewElements {
+interface FurniturePreviewElements {
   /** Loading, readiness and failure feedback. */ readonly status: HTMLElement;
   /** Canvas owned by the current preview. */ readonly canvas: HTMLCanvasElement;
   /** Stop worker and renderer and release resource ownership. */ readonly release: HTMLButtonElement;
@@ -18,14 +18,14 @@ interface ChairPreviewElements {
 /**
  * Prepare the actual provider on the shared worker and open a local viewer.
  * The caller owns the Setup controls. This function owns every listener,
- * compute lease and Babylon resource created for one isolated chair view.
+ * compute lease and Babylon resource created for one isolated furniture view.
  * @param elements - Verified Studio DOM elements.
  * @param choice - Assigned style, finish and physical render level.
  * @param onClose - Restores the caller's setup UI once the resources are released.
  */
-export async function startChairPreview(
-  elements: ChairPreviewElements,
-  choice: ChairPreviewChoice,
+export async function startFurniturePreview(
+  elements: FurniturePreviewElements,
+  choice: FurniturePreviewChoice,
   onClose: () => void,
 ): Promise<void> {
   const { status, canvas, release, measure, diagnosis, view } = elements;
@@ -33,14 +33,17 @@ export async function startChairPreview(
   const lifecycle = new AbortController();
   const { signal } = lifecycle;
   const pool = createBrowserComputePool();
-  const span = telemetry.start("studio.chair.preview");
+  const span = telemetry.start("studio.furniture.preview", {
+    "scenurgy.asset.preview.class": choice.object,
+  });
   const trace = telemetry.inject(span);
   let renderer: AssetPreviewRenderer | undefined;
   let spanFinished = false;
-  status.textContent = "Building chair preview";
+  const name = choice.object === "chair" ? "Chair" : "Table";
+  status.textContent = `Building ${choice.object} preview`;
   diagnosis.textContent = "";
   delete status.dataset.view;
-  canvas.setAttribute("aria-label", "Generated chair preview");
+  canvas.setAttribute("aria-label", `Generated ${choice.object} preview`);
   release.disabled = false;
   measure.disabled = true;
   view.disabled = true;
@@ -81,9 +84,14 @@ export async function startChairPreview(
     { signal, once: true },
   );
   try {
-    const work: AssetPreviewWork = { kind: "preview.chair", schemaVersion: 1, ...choice, trace };
+    const work: AssetPreviewWork = {
+      kind: "preview.furniture",
+      schemaVersion: 1,
+      ...choice,
+      trace,
+    };
     const asset = await pool.submit({
-      key: "preview.chair",
+      key: "preview.furniture",
       priority: 0,
       input: work,
       signal,
@@ -119,7 +127,7 @@ export async function startChairPreview(
           .catch((error: unknown) => {
             if (!signal.aborted) {
               console.error(error);
-              close("Chair preview failed", true);
+              close(`${name} preview failed`, true);
             }
           });
       },
@@ -148,12 +156,12 @@ export async function startChairPreview(
       { signal },
     );
     measure.disabled = false;
-    status.textContent = "Chair preview ready";
+    status.textContent = `${name} preview ready`;
     finish("ok");
   } catch (error) {
     if (!signal.aborted) {
       console.error(error);
-      close("Chair preview failed", true);
+      close(`${name} preview failed`, true);
     }
   }
 }

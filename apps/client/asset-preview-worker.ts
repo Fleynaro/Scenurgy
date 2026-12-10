@@ -1,4 +1,3 @@
-import { AssetRegistry } from "@scenurgy/asset-runtime";
 import type { ProviderInput, ProviderData } from "@scenurgy/asset-sdk";
 import {
   canonicalHash,
@@ -8,8 +7,9 @@ import {
   parseLocalId,
   parseWorldSeed,
 } from "@scenurgy/contracts";
-import { interiorManifest, linkInteriorChair } from "@scenurgy/interior-pack";
+import { interiorManifest } from "@scenurgy/interior-pack";
 import type { Telemetry } from "@scenurgy/telemetry";
+import { linkWorkerAssetRegistry } from "./worker-asset-registry";
 import { previewByteLimit } from "./asset-preview-protocol";
 import type { AssetPreviewReply, AssetPreviewWork } from "./asset-preview-protocol";
 import { projectPreview } from "./preview-projection";
@@ -18,7 +18,7 @@ import { projectPreview } from "./preview-projection";
 const id = (value: string) => parseDurableId(value, "");
 
 /**
- * Build a real chair through the selected pinned provider operation. The
+ * Build real furniture through the selected pinned provider operation. The
  * preview owns no World state and receives only construction-validated CPU
  * buffers, so switching viewpoints cannot mutate a live entity.
  * @param input - Validated Studio preview choice.
@@ -66,10 +66,12 @@ export async function executeAssetPreview(
       },
     });
     signal.throwIfAborted();
-    const registry = new AssetRegistry(catalog, [linkInteriorChair(pin)]);
-    const operation = registry.open("interior:Chair", "interior:joineryChair", {
-      setting: "studio:workshop",
-    });
+    const registry = await linkWorkerAssetRegistry(catalog, signal);
+    // The preview chooser selects a registered operation. Each versioned
+    // provider performs its actual recipe codec and independent geometry.
+    const type = input.object === "chair" ? "interior:Chair" : "interior:Table";
+    const provider = input.object === "chair" ? "interior:joineryChair" : "interior:joineryTable";
+    const operation = registry.open(type, provider, { setting: "studio:workshop" });
     const token = {
       world: id("studio:preview"),
       timeline: id("studio:pose"),
@@ -88,7 +90,7 @@ export async function executeAssetPreview(
       dependencyFingerprint: await canonicalHash([]),
       catalog: catalog.lock,
       seed: parseWorldSeed(1729),
-      feature: "preview/chair",
+      feature: "preview/" + input.object,
       token,
       budget,
     };
@@ -99,12 +101,12 @@ export async function executeAssetPreview(
     };
     const prepared = await operation.prepare(proposal, control);
     if (prepared.kind !== "Witness")
-      throw new Error("Chair preview preparation returned " + prepared.kind);
+      throw new Error("Furniture preview preparation returned " + prepared.kind);
     const built = await operation.build(
       { prepared: prepared.value, level: input.level, token, budget },
       control,
     );
-    if (built.kind !== "Witness") throw new Error("Chair preview build returned " + built.kind);
+    if (built.kind !== "Witness") throw new Error("Furniture preview build returned " + built.kind);
     const projection = projectPreview(prepared.value, built.value, span.spanContext().traceId);
     span.setAttribute("scenurgy.asset.triangles", projection.output.triangles);
     telemetry.log("debug", "worker.asset-preview.prepared", span);

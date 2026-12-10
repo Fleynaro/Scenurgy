@@ -366,4 +366,10 @@ The [demand race fixture](../tests/integration/asset-view.test.ts) holds the act
 
 The Windows foundation verification on Node 22 passed 174 Vitest cases, 14 Playwright cases and both deliberate oracle controls.
 
+## T05 joinery table
+
+[JoineryTableProvider](../asset-packs/interior/table/README.md) builds two woodworking families from independent stock placement algorithms under one versioned operation. The [integration cases](../tests/integration/table.test.ts) measure the top face from emitted triangles, check the actual grounded pieces and the useful knee approach against individual colliders, compare seeds and limits, and rematerialize the historical 1.0 chair across the additive manifest transition. The [Studio fixture](../tests/browser/table.spec.ts) captures the apron and trestle placements, measures the actual semantic top, and checks the trestle reduces from 4,704 to 96 triangles with the same accepted ports and material attribution. Load, optics and damage execution remain runtime gates.
+
+The reference and production contact sheets were opened after adding the centered load port. The apron rails, four feet, trestle cross-feet and lower stretcher remained distinct without frame gaps in the five canonical views. The far trestle preserved its tabletop silhouette and recognizable joinery. The Windows foundation verification on Node 22 passed 179 Vitest cases, 16 Playwright cases and both deliberate oracle controls.
+
 The Windows foundation command passed with 132 Vitest cases, eight Playwright cases and both oracle controls.

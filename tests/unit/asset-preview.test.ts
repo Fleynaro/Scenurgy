@@ -7,7 +7,7 @@ const trace = "0123456789abcdef0123456789abcdef";
 /** @returns A small cloned job reply with one visible batch and a two-part hierarchy. */
 function reply() {
   return {
-    kind: "preview.chair.result",
+    kind: "asset.preview.result",
     digest: "a".repeat(64),
     traceId: trace,
     bounds: { min: [0, 0, 0], max: [1, 1, 0] },

@@ -7,7 +7,7 @@ import type {
   LocalPose,
   SurfaceSlot,
 } from "@scenurgy/asset-sdk";
-import { measureBeveledBoxCost } from "@scenurgy/base-pack";
+import { beveledBoxVolume, measureBeveledBoxCost } from "@scenurgy/base-pack";
 import type { BeveledBoxInput } from "@scenurgy/base-pack";
 import { chairId, interior } from "./stock";
 import type { ChairMember } from "./stock";
@@ -76,17 +76,7 @@ function bounds(stock: readonly ChairMember[], lean: number): AssetConstruction[
  * @returns Positive mass in kilograms.
  */
 function pieceMass(member: ChairMember, woodDensity: number): number {
-  const r = member.bevel;
-  const [width, height, depth] = member.size;
-  const a = width - 2 * r,
-    b = height - 2 * r,
-    c = depth - 2 * r;
-  const volume =
-    a * b * c +
-    2 * r * (a * b + b * c + c * a) +
-    Math.PI * r * r * (a + b + c) +
-    (4 * Math.PI * r ** 3) / 3;
-  return volume * (member.padded ? 210 : woodDensity);
+  return beveledBoxVolume(member.size, member.bevel) * (member.padded ? 210 : woodDensity);
 }
 
 /**

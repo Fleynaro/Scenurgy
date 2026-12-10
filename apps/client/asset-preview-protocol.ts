@@ -4,19 +4,25 @@ import type { TraceCarrier } from "@scenurgy/telemetry";
 import { isWorkerTrace } from "./compute-protocol";
 import { logicalCount, logicalDigest, logicalFields } from "./logic-input";
 
-/** Parameters available in the isolated chair preview. */
-export interface ChairPreviewChoice {
-  /** Coherent back/seat construction family. */ readonly style: "ladder" | "upholstered";
+/** Controls common to the furniture operation previews. */
+interface FurnitureFinish {
   /** Resolved frame treatment. */ readonly wood: "oak" | "walnut";
   /** Selected provider-owned level. */ readonly level: 0 | 1;
 }
 
+/** Construction family discriminates across provider codecs. */
+export type FurniturePreviewChoice = FurnitureFinish &
+  (
+    | { readonly object: "chair"; readonly style: "ladder" | "upholstered" }
+    | { readonly object: "table"; readonly style: "apron" | "trestle" }
+  );
+
 /** Bounded preview-only task. It has no World mutation authority. */
-export interface AssetPreviewWork extends ChairPreviewChoice {
-  /** Dispatch discriminator. */ readonly kind: "preview.chair";
+export type AssetPreviewWork = FurniturePreviewChoice & {
+  /** Dispatch discriminator. */ readonly kind: "preview.furniture";
   /** Wire format version. */ readonly schemaVersion: 1;
   /** Main realm's explicit parent trace. */ readonly trace: TraceCarrier;
-}
+};
 
 /** One validated visible part and its appearance binding. */
 export interface PreviewMesh {
@@ -39,7 +45,7 @@ export interface PreviewPart {
 
 /** Geometry kept separate from the provider recipe and authoring context. */
 export interface AssetPreviewReply {
-  /** Reply discriminant. */ readonly kind: "preview.chair.result";
+  /** Reply discriminant. */ readonly kind: "asset.preview.result";
   /** Worker recomputed immutable recipe pin. */ readonly digest: string;
   /** Original solve trace across browser realms. */ readonly traceId: string;
   /** Asset frame limits used to position the preview camera. */ readonly bounds: {
@@ -60,11 +66,13 @@ export function isAssetPreviewWork(value: unknown): value is AssetPreviewWork {
     typeof value === "object" &&
     value !== null &&
     "kind" in value &&
-    value.kind === "preview.chair" &&
+    value.kind === "preview.furniture" &&
     "schemaVersion" in value &&
     value.schemaVersion === 1 &&
+    "object" in value &&
     "style" in value &&
-    (value.style === "ladder" || value.style === "upholstered") &&
+    ((value.object === "chair" && (value.style === "ladder" || value.style === "upholstered")) ||
+      (value.object === "table" && (value.style === "apron" || value.style === "trestle"))) &&
     "wood" in value &&
     (value.wood === "oak" || value.wood === "walnut") &&
     "level" in value &&
@@ -106,7 +114,7 @@ export function decodeAssetPreview(raw: unknown, traceId: string): AssetPreviewR
     "parts",
   ]);
   if (
-    reply.kind !== "preview.chair.result" ||
+    reply.kind !== "asset.preview.result" ||
     reply.traceId !== traceId ||
     !Array.isArray(reply.meshes) ||
     reply.meshes.length > 32
@@ -170,7 +178,7 @@ export function decodeAssetPreview(raw: unknown, traceId: string): AssetPreviewR
   if (triangles !== logicalCount(reply.triangles) || triangles > 12000)
     throw new RangeError("Preview triangle allowance mismatch");
   return {
-    kind: "preview.chair.result",
+    kind: "asset.preview.result",
     digest: logicalDigest(reply.digest),
     traceId,
     bounds,

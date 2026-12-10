@@ -1,3 +1,5 @@
+import type { FurniturePreviewChoice } from "../client/asset-preview-protocol";
+
 /** Start the isolated reference renderer only from an explicit Studio action. */
 function initializeStudio(): void {
   const opener = document.querySelector("#open-preview");
@@ -5,19 +7,28 @@ function initializeStudio(): void {
   const status = document.querySelector("#status");
   const choice = document.querySelector("#preview-object");
   const configuration = document.querySelector("#chair-config");
+  const style = document.querySelector("#chair-style");
   const camera = document.querySelector("#chair-camera");
   if (
     !(opener instanceof HTMLButtonElement) ||
     !(host instanceof HTMLElement) ||
     !(status instanceof HTMLElement) ||
     !(choice instanceof HTMLSelectElement) ||
+    !(style instanceof HTMLSelectElement) ||
     !(configuration instanceof HTMLElement) ||
     !(camera instanceof HTMLElement)
   )
     throw new Error("Missing Studio preview controls");
 
   choice.addEventListener("change", () => {
-    configuration.hidden = choice.value !== "chair";
+    configuration.hidden = choice.value === "reference";
+    // Only show schema choices for the selected operation. The worker
+    // still validates the chosen family with its exact provider codec.
+    const families =
+      choice.value === "table"
+        ? [new Option("Four-legged apron", "apron"), new Option("Trestle", "trestle")]
+        : [new Option("Ladder back", "ladder"), new Option("Upholstered", "upholstered")];
+    style.replaceChildren(...families);
   });
 
   opener.addEventListener("click", () => {
@@ -26,9 +37,10 @@ function initializeStudio(): void {
     opener.disabled = true;
     choice.disabled = true;
     host.hidden = false;
-    if (choice.value === "chair") {
-      const style = document.querySelector("#chair-style"),
-        wood = document.querySelector("#chair-wood"),
+    if (choice.value === "chair" || choice.value === "table") {
+      const object = choice.value;
+      const name = object === "chair" ? "Chair" : "Table";
+      const wood = document.querySelector("#chair-wood"),
         level = document.querySelector("#chair-level");
       const canvas = document.querySelector("#viewport"),
         release = document.querySelector("#dispose"),
@@ -36,7 +48,6 @@ function initializeStudio(): void {
       const diagnosis = document.querySelector("#diagnostics"),
         view = document.querySelector("#preview-view");
       if (
-        !(style instanceof HTMLSelectElement) ||
         !(wood instanceof HTMLSelectElement) ||
         !(level instanceof HTMLSelectElement) ||
         !(canvas instanceof HTMLCanvasElement) ||
@@ -45,8 +56,8 @@ function initializeStudio(): void {
         !(diagnosis instanceof HTMLElement) ||
         !(view instanceof HTMLSelectElement)
       )
-        throw new Error("Missing chair preview controls");
-      status.setAttribute("aria-label", "Chair preview status");
+        throw new Error("Missing furniture preview controls");
+      status.setAttribute("aria-label", `${name} preview status`);
       configuration.hidden = true;
       camera.hidden = false;
       const onClose = () => {
@@ -55,14 +66,21 @@ function initializeStudio(): void {
         configuration.hidden = false;
         camera.hidden = true;
       };
-      const selected = {
-        style: style.value === "upholstered" ? "upholstered" : "ladder",
+      const treatment = {
         wood: wood.value === "walnut" ? "walnut" : "oak",
         level: level.value === "1" ? 1 : 0,
       } as const;
-      void import("./chair-preview")
+      const selected: FurniturePreviewChoice =
+        object === "chair"
+          ? {
+              ...treatment,
+              object,
+              style: style.value === "upholstered" ? "upholstered" : "ladder",
+            }
+          : { ...treatment, object, style: style.value === "trestle" ? "trestle" : "apron" };
+      void import("./furniture-preview")
         .then((module) =>
-          module.startChairPreview(
+          module.startFurniturePreview(
             { status, canvas, release, measure, diagnosis, view },
             selected,
             onClose,
@@ -70,7 +88,7 @@ function initializeStudio(): void {
         )
         .catch((error: unknown) => {
           onClose();
-          status.textContent = "Chair preview failed";
+          status.textContent = `${name} preview failed`;
           console.error(error);
         });
       return;

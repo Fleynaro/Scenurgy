@@ -122,6 +122,27 @@ export function measureBeveledBoxCost(input: BeveledBoxInput): BeveledBoxCost {
   return plan(input).cost;
 }
 
+/**
+ * Exact volume of the rounded solid used by the geometry routine. The
+ * rectangular core contributes a box, its six faces contribute slabs,
+ * its edges form three cylinders and its eight corners form one sphere.
+ * @param size - Full positive XYZ dimension, in metres.
+ * @param radius - Validated bevel radius in metres, at most half the thinnest extent.
+ * @returns Volume in cubic metres, independent of tessellation level.
+ */
+export function beveledBoxVolume(size: Vec3, radius: number): number {
+  const [width, height, depth] = size;
+  const a = width - 2 * radius,
+    b = height - 2 * radius,
+    c = depth - 2 * radius;
+  return (
+    a * b * c +
+    2 * radius * (a * b + b * c + c * a) +
+    Math.PI * radius * radius * (a + b + c) +
+    (4 * Math.PI * radius ** 3) / 3
+  );
+}
+
 /** @param value - Point coordinate. @param half - Core extent on its axis. @returns Closest core coordinate. */
 function clamp(value: number, half: number): number {
   return Math.min(half, Math.max(-half, value));

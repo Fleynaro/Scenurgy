@@ -56,7 +56,7 @@ export function projectPreview(
   });
   return {
     output: {
-      kind: "preview.chair.result",
+      kind: "asset.preview.result",
       digest: prepared.digest,
       traceId,
       bounds: construction.bounds,

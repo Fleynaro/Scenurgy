@@ -6,7 +6,7 @@ The independent HTML entry [studio.html](../client/studio.html) and [bootstrap](
 
 The [entry bridge](../client/studio-entry.ts) resolves Studio modules through Vite's workspace module resolver rather than a browser-relative URL outside the client root.
 
-Open `/studio.html`, select **Joinery chair**, choose the construction, wood and geometry level, then open the isolated preview. [The chair controller](chair-preview.ts) owns one worker lease and one renderer at a time. It releases both before the controls reopen. **Camera view** selects a canonical orthographic side or perspective. **Measure probe** reports the active resource counts. The preview has its own pinned workshop context and does not commit World facts. Provider-generated forms and other objects remain pending.
+Open `/studio.html`, choose **Joinery chair** or **Joinery table**, select the construction, wood and geometry level, then open the isolated preview. [The furniture controller](furniture-preview.ts) owns one worker lease and one renderer at a time. It releases both before the controls reopen. **Camera view** selects a canonical orthographic side or perspective. **Measure probe** reports the active resource counts. The preview has its own pinned workshop context and does not commit World facts. General provider-generated forms and further objects remain pending.
 
 The [chair browser fixture](../../tests/browser/chair.spec.ts) measures the emitted output, captures each canonical view, checks the far level against its original recipe and opens/releases successive scenes through the real Studio controls. See the [visual review](../../docs/STAGE_1_IMPLEMENTATION_STATUS.md#t05-real-chair-preview-and-visual-review) for seeded capture evidence and current limitations.
 

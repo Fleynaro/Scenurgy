@@ -1,6 +1,12 @@
 import { AssetRegistry } from "@scenurgy/asset-runtime";
 import { canonicalHash } from "@scenurgy/contracts";
-import { interiorManifest, linkInteriorChair } from "@scenurgy/interior-pack";
+import type { Catalog } from "@scenurgy/contracts";
+import {
+  interiorManifest,
+  interiorManifest1_0,
+  linkInteriorChair,
+  linkInteriorTable,
+} from "@scenurgy/interior-pack";
 import { loadWorkerCatalog } from "./logic-input";
 import type { LogicalManifest } from "./logic-input";
 
@@ -21,15 +27,35 @@ export async function loadWorkerAssetRegistry(
   const catalog = await loadWorkerCatalog(manifests, signal);
   signal.throwIfAborted();
   if (catalog.lock !== expected) throw new RangeError("Asset task loaded a different catalog");
+  return linkWorkerAssetRegistry(catalog, signal);
+}
+
+/**
+ * @param catalog - Already artifact-verified metadata in this worker realm.
+ * @param signal - Worker lease lifetime.
+ * @returns Registry containing only factories for the exact installed pins.
+ */
+export async function linkWorkerAssetRegistry(
+  catalog: Catalog,
+  signal: AbortSignal,
+): Promise<AssetRegistry> {
   // Binding built-in executable code to a supplied mutable manifest would
   // incorrectly authorize a different package with the same namespace.
-  const { namespace, version } = interiorManifest;
-  const digest = await canonicalHash(interiorManifest);
-  signal.throwIfAborted();
+  const { namespace } = interiorManifest;
   const pinned = catalog.packPin(namespace);
+  // A retained chair may use the original chair-only manifest. Link only
+  // its original operation, while the reviewed additive version admits both.
+  const authored = [interiorManifest1_0, interiorManifest].find(
+    (entry) => entry.version === pinned?.version,
+  );
+  const digest = authored === undefined ? undefined : await canonicalHash(authored);
+  signal.throwIfAborted();
   const links =
-    pinned?.digest === digest && pinned.version === version
-      ? [linkInteriorChair({ namespace, version, digest })]
+    pinned !== undefined && pinned.digest === digest
+      ? [
+          linkInteriorChair(pinned),
+          ...(authored === interiorManifest ? [linkInteriorTable(pinned)] : []),
+        ]
       : [];
   return new AssetRegistry(catalog, links);
 }
