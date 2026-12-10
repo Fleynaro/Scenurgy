@@ -1,0 +1,310 @@
+import { canonicalJson } from "@scenurgy/contracts";
+import type { OperationObservation } from "@scenurgy/telemetry";
+import { WorldFault } from "@scenurgy/world";
+import type {
+  Attempt,
+  CheckedProposal,
+  CommandOutcome,
+  GenerationTicket,
+  MutationGrant,
+  Proposal,
+  ProtocolResult,
+  WorldHead,
+  WorldJournal,
+  WorldProtocol,
+  WorldView,
+} from "@scenurgy/world";
+
+/** Authoritative read slice used by one fenced planning attempt. */
+export interface GenerationSnapshot {
+  /** Exact facts and metadata version addressed by this attempt. */
+  readonly head: WorldHead;
+  /** Immutable World root. Compute adapters project only granted facts from it. */
+  readonly view: WorldView;
+}
+
+/** Host-local execution context. The view and attempt handle never cross RPC. */
+export interface GenerationAttemptContext {
+  /** Strict public IR plus canonical identity and the current admission head. */
+  readonly ticket: GenerationTicket;
+  /** Journal-local fenced handle. Needed to stamp jobs, never serialized. */
+  readonly attempt: Attempt;
+  /** Exact read view from which any scoped worker input is extracted. */
+  readonly snapshot: GenerationSnapshot;
+  /** Cancelled when the consumer releases this execution. */
+  readonly signal: AbortSignal;
+  /**
+   * @param phase - Bounded planning or verification phase.
+   * @returns An observation under the current generation trace, when enabled.
+   */
+  readonly observe?: (phase: string) => OperationObservation | undefined;
+}
+
+/** Classifications that leave the command eligible for later authorized work. */
+export type GenerationUnresolved = {
+  /** A known lack of complete accepted evidence. */
+  readonly kind: "Unresolved";
+  /** Unsupported capability, uncertified search, or an exhausted bounded retry. */
+  readonly reason:
+    | "Unsupported"
+    | "IncompleteContext"
+    | "BudgetExceeded"
+    | "SearchExhausted"
+    | "Stale";
+};
+
+/** Planning produces a delta for verification or reports an unresolved outcome. */
+export type GenerationPlan =
+  | { readonly kind: "Candidate"; readonly proposal: Proposal }
+  | GenerationUnresolved;
+
+/** Trusted composition of the solver and specialists, independent of the writer. */
+export interface GenerationExecution {
+  /**
+   * @param ticket - Admitted command whose authority still needs to be checked.
+   * @param snapshot - Current read view, captured without yielding for admission.
+   * @returns Exact World mutation grant, or undefined when no execution is authorized.
+   */
+  authorize(ticket: GenerationTicket, snapshot: GenerationSnapshot): MutationGrant | undefined;
+  /** @param context - Fenced execution with the current immutable read root. @returns Candidate writes or a classified lack of evidence. */
+  solve(context: GenerationAttemptContext): Promise<GenerationPlan>;
+  /**
+   * @param candidate - Joined before/after projection created by the writer from detached event data.
+   * @param context - Exact assumptions, signal and diagnostics of the still-current attempt.
+   * @returns Whether independent checks establish the promised result on this candidate.
+   */
+  verify(candidate: CheckedProposal, context: GenerationAttemptContext): boolean | Promise<boolean>;
+}
+
+/** Public command outcomes. An accepted command can still await runtime activation. */
+export type GenerationResult =
+  | Exclude<ProtocolResult, GenerationTicket>
+  | GenerationUnresolved
+  | { readonly kind: "Active"; readonly revision: number; readonly writerEpoch: number }
+  | { readonly kind: "Committed"; readonly outcome: CommandOutcome };
+
+/** Host-owned per-delivery policy. */
+export interface GenerationCoordinatorOptions {
+  /** Total admitted attempts including refresh after a stale base. */
+  readonly maxAttempts?: number;
+  /** @param phase - Stable operation name. @returns Optional explicitly parented observation. */
+  readonly observe?: (phase: "generation.execute") => OperationObservation;
+}
+
+/**
+ * Connect admitted public commands to bounded joint planning and the F11
+ * publication barrier. Workers produce data only. Retrying a stale attempt
+ * renews all reads and authority under the unchanged canonical command.
+ */
+export class GenerationCoordinator {
+  /** Host cap on attempt renewal for one delivery. */
+  private readonly maxAttempts: number;
+
+  /**
+   * @param protocol - Public admission, discovery and query boundary for this World.
+   * @param journal - Authoritative writer used by the protocol.
+   * @param execution - Trusted solver, provider and independent verification ports.
+   * @param options - Host retry allowance and diagnostic context.
+   */
+  public constructor(
+    private readonly protocol: WorldProtocol,
+    private readonly journal: WorldJournal,
+    private readonly execution: GenerationExecution,
+    private readonly options: GenerationCoordinatorOptions = {},
+  ) {
+    this.maxAttempts = options.maxAttempts ?? 3;
+    if (!Number.isSafeInteger(this.maxAttempts) || this.maxAttempts < 1)
+      throw new RangeError("Expected positive generation attempt limit");
+  }
+
+  /**
+   * Dispatch through the same entry for JSON and authored forms. Keep exact
+   * JSON number lexemes across every retry, and capture a typed draft once
+   * so its caller cannot change the intent while asynchronous work runs.
+   * @param input - Draft or original wire JSON.
+   * @param signal - Delivery lifetime. Aborting retires work; only host-authorized terminal cancellation writes a receipt.
+   * @returns Public facts, command progress, final committed outcome or classified unresolved evidence.
+   */
+  public async handle(input: unknown, signal: AbortSignal): Promise<GenerationResult> {
+    let span: OperationObservation | undefined;
+    try {
+      span = this.options.observe?.("generation.execute");
+    } catch {
+      /* Diagnostics must not become an execution dependency. */
+    }
+    let count = 0;
+    let outcome: "ok" | "error" = "error";
+    let reason = "InternalError";
+    try {
+      signal.throwIfAborted();
+      const source = typeof input === "string" ? input : canonicalJson(input);
+      while (count < this.maxAttempts) {
+        signal.throwIfAborted();
+        // The protocol rechecks authority and looks up any terminal receipt
+        // before stale preconditions. Lost replies never repeat generation.
+        const ticket = await this.protocol.handle(source);
+        signal.throwIfAborted();
+        if (ticket.kind !== "GenerationPending") {
+          outcome = "ok";
+          reason = ticket.kind;
+          return ticket;
+        }
+        count++;
+        const round = childObservation(span, "generation.attempt");
+        let roundOutcome: "ok" | "error" = "error";
+        let roundReason = "InternalError";
+        try {
+          const result = await this.execute(ticket, signal, round);
+          outcome = "ok";
+          reason = result.kind === "Unresolved" ? result.reason : result.kind;
+          roundReason = reason;
+          roundOutcome = "ok";
+          return result;
+        } catch (error) {
+          if (error instanceof WorldFault) roundReason = error.code;
+          // An exact client revision cannot be silently replaced. A writer
+          // or observation refresh at the same revision remains eligible.
+          if (!canRefresh(error, ticket)) throw error;
+        } finally {
+          try {
+            round?.finish(
+              signal.aborted ? "cancelled" : roundOutcome,
+              signal.aborted ? "Cancelled" : roundReason,
+              {
+                "scenurgy.world.revision": ticket.head.revision,
+                "scenurgy.world.writer_epoch": ticket.head.writerEpoch,
+              },
+            );
+          } catch {
+            /* Trace processing cannot change the retry or publication decision. */
+          }
+        }
+      }
+      outcome = "ok";
+      reason = "Stale";
+      return { kind: "Unresolved", reason: "Stale" };
+    } catch (error) {
+      if (error instanceof WorldFault) reason = error.code;
+      throw error;
+    } finally {
+      try {
+        span?.finish(
+          signal.aborted ? "cancelled" : outcome,
+          signal.aborted ? "Cancelled" : reason,
+          {
+            "scenurgy.generation.attempts": count,
+          },
+        );
+      } catch {
+        /* Preserve the command result if trace processing fails. */
+      }
+    }
+  }
+
+  /**
+   * Execute one attempt without retaining any resident geometry on success or failure.
+   * @param ticket - Current public command and stable identity.
+   * @param signal - Delivery cancellation.
+   * @param span - Parent generation observation.
+   * @returns Receipt, active duplicate or result of planning and checked publication.
+   */
+  private async execute(
+    ticket: GenerationTicket,
+    signal: AbortSignal,
+    span: OperationObservation | undefined,
+  ): Promise<GenerationResult> {
+    const snapshot = this.journal.snapshot();
+    requireSameBase(ticket.head, snapshot.head);
+    const grant = this.execution.authorize(ticket, snapshot);
+    if (grant === undefined)
+      throw new WorldFault("Unauthorized", "No grant for generation execution");
+    signal.throwIfAborted();
+    const begun = this.journal.begin(ticket.intent, grant);
+    if (begun.kind === "Active") return begun;
+    if (begun.kind !== "Attempt") {
+      const receipt = this.journal.receipt(ticket.intent.commandId);
+      if (receipt === undefined) throw new Error("Finalized generation receipt is missing");
+      return { kind: "GenerationFinalized", receipt };
+    }
+    const { attempt } = begun;
+    const retire = () => {
+      this.journal.cancel(attempt);
+    };
+    signal.addEventListener("abort", retire, { once: true });
+    try {
+      requireSameBase(snapshot.head, attempt.head);
+      signal.throwIfAborted();
+      const context: GenerationAttemptContext = {
+        ticket,
+        attempt,
+        snapshot,
+        signal,
+        ...(span === undefined
+          ? {}
+          : { observe: (phase: string) => childObservation(span, phase) }),
+      };
+      const plan = await this.execution.solve(context);
+      signal.throwIfAborted();
+      if (plan.kind === "Unresolved") {
+        requireSameBase(attempt.head, this.journal.head());
+        return plan;
+      }
+      const checked = await this.journal.prepare(attempt, plan.proposal, (candidate) =>
+        this.execution.verify(candidate, context),
+      );
+      signal.throwIfAborted();
+      return { kind: "Committed", outcome: this.journal.commit(checked) };
+    } finally {
+      signal.removeEventListener("abort", retire);
+      // Publication removes the claim first. On an error or unresolved
+      // outcome this releases the handle while retaining the original hash.
+      retire();
+    }
+  }
+}
+
+/**
+ * @param parent - Optional parent observation supplied by the composition root.
+ * @param phase - Stable operation name.
+ * @returns Child observation when diagnostics are available.
+ */
+function childObservation(
+  parent: OperationObservation | undefined,
+  phase: string,
+): OperationObservation | undefined {
+  try {
+    return parent?.child(phase);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * @param expected - Head used for reading and authorizing work.
+ * @param current - Current journal head.
+ * @throws A classified fence fault. Pure receipt order does not change read facts.
+ */
+function requireSameBase(expected: WorldHead, current: WorldHead): void {
+  if (
+    current.world !== expected.world ||
+    current.timeline !== expected.timeline ||
+    current.writerEpoch !== expected.writerEpoch
+  )
+    throw new WorldFault("StaleWriter", "Generation writer identity changed");
+  if (current.revision !== expected.revision || current.catalog !== expected.catalog)
+    throw new WorldFault("StaleRevision", "Generation read base changed");
+}
+
+/**
+ * @param error - Original planning or writer failure.
+ * @param ticket - Admitted request including any exact client precondition.
+ * @returns Whether an unchanged delivery can safely start fresh work.
+ */
+function canRefresh(error: unknown, ticket: GenerationTicket): boolean {
+  if (!(error instanceof WorldFault)) return false;
+  return (
+    error.code === "StaleWriter" ||
+    error.code === "StaleObservation" ||
+    (error.code === "StaleRevision" && ticket.intent.expectedRevision === undefined)
+  );
+}

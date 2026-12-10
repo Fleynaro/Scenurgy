@@ -342,4 +342,8 @@ The [World journal](../packages/world/README.md) can bind a compact complete che
 
 The Windows foundation verification on Node 22 passed 162 Vitest cases, 12 Playwright cases and both deliberate oracle controls.
 
+## T05 public generation coordinator
+
+[GenerationCoordinator](../packages/generation/README.md) consumes ordinary admitted requests and owns bounded refresh, active/terminal delivery handling, attempt retirement and submission through the existing World writer. Separate host ports supply a grant, joint plan and independent checks against the protected post-state. The [race fixture](../tests/integration/generation-coordinator.test.ts) publishes a concurrent write during verification and compares implicit retry to explicit-revision failure. A cancelled, suspended verifier cannot publish after an unchanged redelivery. End-to-end provider scheduling, render activation and integrated storage remain open.
+
 The Windows foundation command passed with 132 Vitest cases, eight Playwright cases and both oracle controls.

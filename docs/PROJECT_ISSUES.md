@@ -287,7 +287,7 @@ The inventory covers 13 semantic findings, eight narrative findings and 20 proje
 - **Subsystems:** World / Streaming / Protocol / Persistence
 - **Severity:** Critical
 - **Status:** `DESIGN_ACCEPTED`
-- **Implementation / verification evidence:** [Failing module probes](#stage-1-contract-review) and the [in-memory lost-reply and catalog transition regression](STAGE_1_IMPLEMENTATION_STATUS.md#pre-t05-lost-reply-across-a-catalog-change). Real browser storage, durable artifact retention, tab takeover and crash recovery still require verification.
+- **Implementation / verification evidence:** [Failing module probes](#stage-1-contract-review), the [in-memory lost-reply and catalog transition regression](STAGE_1_IMPLEMENTATION_STATUS.md#pre-t05-lost-reply-across-a-catalog-change), and [public coordinator scheduling](STAGE_1_IMPLEMENTATION_STATUS.md#t05-public-generation-coordinator) exercise in-memory fencing and receipt identity. Real browser storage, durable artifact retention, tab takeover and crash recovery still require verification.
 
 **Problem:** Disjoint writes can conflict through predicate reads; stale workers, tabs or crash retries can duplicate facts.
 
