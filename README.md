@@ -13,7 +13,7 @@ Use Node 22.16.0 and npm. Direct and transitive dependencies are pinned in the c
     npm run dev
     npm run verify:foundation
 
-The initial browser probe initializes real Babylon PBR materials, Physics V2/Havok and one traced worker. It is not a preset or content provider. Test evidence, limitations and the selected mobile profile are in [implementation status](docs/STAGE_1_IMPLEMENTATION_STATUS.md).
+The initial browser probe is intended to initialize real Babylon PBR materials, Physics V2/Havok and one traced worker; consult CI evidence for actual readiness. It is not a preset or content provider. Test evidence, limitations and the selected mobile profile are in [implementation status](docs/STAGE_1_IMPLEMENTATION_STATUS.md).
 
 - [Applications](apps/README.md)
 - [Engine packages](packages/README.md)

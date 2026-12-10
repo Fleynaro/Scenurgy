@@ -864,6 +864,8 @@ The [second foundation CI run](https://github.com/Fleynaro/Scenurgy/actions/runs
 
 [Foundation CI run 5](https://github.com/Fleynaro/Scenurgy/actions/runs/48598920114) passed typecheck, lint, documentation checks, 15 Vitest cases and production build. Browser trace identified invalid seed parsing and ambiguous status selection; corrected in the follow-up. The 5.19 MB minified initial bundle is evidence relevant to P03; switch to granular Babylon imports and lazy renderer loading and remeasure rather than suppressing the size warning. Dependency lock committed; no release gate is marked verified.
 
+[Foundation CI run 6](https://github.com/Fleynaro/Scenurgy/actions/runs/48599551469) confirmed locked installation, static and Vitest suites, build, and a 42.07 kB minified shell with a 1201.52 kB deferred renderer. Browser trace showed correct worker correlation followed by Havok WASM delivery failure in Vite dev. Preserve Physics V2; exclude only Havok prebundling and exercise both dev and built delivery paths. P03/P18 remain unverified.
+
 ## Related documents
 
 - [Physics foundation](PHYSICS_PLAN.md) — collider/body contracts, Physics V2/Havok adapter and PHY01–PHY05.

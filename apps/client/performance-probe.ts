@@ -6,8 +6,12 @@ export interface FrameSnapshot {
   readonly windowSize: number;
   /** Mean recent interval, or zero before the first measurement. */
   readonly meanMs: number;
+  /** Presented-frame rate estimate from recent frame intervals; zero if unavailable. */
+  readonly meanFps: number;
   /** Recent nearest-rank 95th percentile, or zero before the first measurement. */
   readonly p95Ms: number;
+  /** Recent nearest-rank 99th percentile, or zero before measurement. */
+  readonly p99Ms: number;
   /** Maximum recent interval. */
   readonly maxMs: number;
 }
@@ -51,14 +55,16 @@ export class FrameWindow {
    */
   public snapshot(): FrameSnapshot {
     const windowSize = Math.min(this.count, this.samples.length);
-    if (windowSize === 0) return { count: 0, windowSize: 0, meanMs: 0, p95Ms: 0, maxMs: 0 };
+    if (windowSize === 0) return { count: 0, windowSize: 0, meanMs: 0, meanFps: 0, p95Ms: 0, p99Ms: 0, maxMs: 0 };
     const sorted = this.samples.slice(0, windowSize).sort();
     const sum = sorted.reduce((total, value) => total + value, 0);
     return {
       count: this.count,
       windowSize,
       meanMs: sum / windowSize,
+      meanFps: sum > 0 ? 1000 * windowSize / sum : 0,
       p95Ms: sorted[Math.ceil(windowSize * 0.95) - 1] ?? 0,
+      p99Ms: sorted[Math.ceil(windowSize * 0.99) - 1] ?? 0,
       maxMs: sorted[windowSize - 1] ?? 0,
     };
   }

@@ -57,6 +57,8 @@ export async function createSceneProbe(canvas: HTMLCanvasElement, telemetry: Tel
   try {
     engine = new Engine(canvas, true, { preserveDrawingBuffer: true });
     scene = new Scene(engine);
+    // Authoring and spatial kernels use a right-handed coordinate system in meters.
+    scene.useRightHandedSystem = true;
     scene.clearColor = new Color4(0.065, 0.085, 0.12, 1);
     const havok = await HavokPhysics();
     if (!scene.enablePhysics(new Vector3(0, -9.81, 0), new HavokPlugin(true, havok))) {
