@@ -26,8 +26,8 @@ describe("manual clock", () => {
     clock.advance(12.5);
     clock.advance(0);
     expect(clock.now()).toBe(12.5);
-    expect(() => clock.advance(-1)).toThrow(RangeError);
-    expect(() => clock.advance(Infinity)).toThrow(RangeError);
+    expect(() => { clock.advance(-1); }).toThrow(RangeError);
+    expect(() => { clock.advance(Infinity); }).toThrow(RangeError);
     expect(clock.now()).toBe(12.5);
   });
 });

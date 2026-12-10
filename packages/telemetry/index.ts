@@ -56,7 +56,7 @@ export class Telemetry {
   public inject(span: Span): TraceCarrier {
     const carrier: Record<string, string> = {};
     this.propagator.inject(trace.setSpan(ROOT_CONTEXT, span), carrier, {
-      set: (target, key, value) => { target[key] = value; },
+      set: (target: Record<string, string>, key: string, value: string) => { target[key] = value; },
     });
     return carrier;
   }
@@ -68,8 +68,8 @@ export class Telemetry {
    */
   public extract(carrier: TraceCarrier): Context {
     return this.propagator.extract(ROOT_CONTEXT, carrier, {
-      keys: (source) => Object.keys(source),
-      get: (source, key) => key === "traceparent" ? source.traceparent : key === "tracestate" ? source.tracestate : undefined,
+      keys: (source: TraceCarrier) => Object.keys(source),
+      get: (source: TraceCarrier, key: string) => key === "traceparent" ? source.traceparent : key === "tracestate" ? source.tracestate : undefined,
     });
   }
 

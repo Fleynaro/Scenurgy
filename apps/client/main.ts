@@ -13,10 +13,11 @@ async function boot(): Promise<void> {
   }
   const telemetry = new Telemetry("scenurgy.client", import.meta.env.DEV);
   let probe: SceneProbe | undefined;
-  let closed = false;
+  // AbortSignal models lifecycle changes from DOM callbacks across await boundaries.
+  const lifecycle = new AbortController();
   const dispose = (): void => {
-    if (closed) return;
-    closed = true;
+    if (lifecycle.signal.aborted) return;
+    lifecycle.abort();
     probe?.dispose();
     button.disabled = true;
     status.textContent = "Resources released";
@@ -26,18 +27,18 @@ async function boot(): Promise<void> {
   window.addEventListener("pagehide", dispose, { once: true });
   try {
     const echo = await runWorkerProbe(telemetry, 1729);
-    if (closed) return;
+    if (lifecycle.signal.aborted) return;
     const created = await createSceneProbe(canvas, telemetry);
-    if (closed) { created.dispose(); return; }
+    if (lifecycle.signal.aborted) { created.dispose(); return; }
     probe = created;
     // Wait for a paint opportunity after starting the actual render loop.
     await new Promise<void>((resolve) => { requestAnimationFrame(() => { requestAnimationFrame(() => { resolve(); }); }); });
-    if (closed) return;
+    if (lifecycle.signal.aborted) return;
     status.dataset.traceId = echo.traceId;
     status.textContent = "Foundation ready";
     button.disabled = false;
   } catch (error) {
-    if (closed) return;
+    if (lifecycle.signal.aborted) return;
     probe?.dispose();
     status.textContent = "Foundation failed";
     console.error(error);
