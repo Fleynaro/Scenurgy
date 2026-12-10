@@ -20,12 +20,13 @@ it("compares tiers lexicographically, not by a global sum",()=>{
   expect(compareObjectives(a,b)).toBe(1);
   expect(compareObjectives(b,a)).toBe(-1);
   expect(compareObjectives(a,a)).toBe(0);
+  expect(compareObjectives(a,scorePreferences(entries.map(e=>({...e,weight:e.weight*2})) ))).toBeUndefined();
   expect(compareObjectives(a,scorePreferences([]))).toBeUndefined();
   expect(compareObjectives(a,scorePreferences([{id:"c",tier:0,weight:1,satisfaction:1},entries[1]??{id:"b",tier:1,weight:1000,satisfaction:0}]))).toBeUndefined();
 });
 
 it("lists unevaluated preferences rather than assigning them zero or claiming optimality",()=>{
   const score=scorePreferences([{id:"a",tier:0,weight:1,satisfaction:0.5},{id:"b",tier:0,weight:2},{id:"c",tier:1,weight:1}]);
-  expect(score).toEqual({tiers:[{tier:0,score:0.5,measured:["a"],unmeasured:["b"]}],unmeasured:["b","c"]});
+  expect(score).toMatchObject({tiers:[{tier:0,score:0.5,measured:["a"],unmeasured:["b"]}],unmeasured:["b","c"]});
   expect(compareObjectives(score,score)).toBeUndefined();
 });

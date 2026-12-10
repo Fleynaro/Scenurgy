@@ -18,6 +18,8 @@ export interface TierScore {
 }
 
 export interface ObjectiveScore {
+  /** Canonical active preference definitions, excluding measured satisfaction. */
+  readonly policy:string;
   readonly tiers:readonly TierScore[];
   readonly unmeasured:readonly string[];
 }
@@ -60,7 +62,8 @@ export function scorePreferences(entries:readonly PreferenceMeasurement[]):Objec
     }
     tiers.push(Object.freeze({tier,score:Math.min(1,Math.max(0,numerator/denominator)),measured:Object.freeze(measured.map(e=>e.id)),unmeasured:Object.freeze(missing)}));
   }
-  return Object.freeze({tiers:Object.freeze(tiers),unmeasured:Object.freeze(unmeasured.sort())});
+  const policy=canonicalJson(ordered.map(e=>[e.id,e.tier,e.weight]));
+  return Object.freeze({policy,tiers:Object.freeze(tiers),unmeasured:Object.freeze(unmeasured.sort())});
 }
 
 /**
@@ -71,7 +74,7 @@ export function scorePreferences(entries:readonly PreferenceMeasurement[]):Objec
  * or undefined if the reports are not comparable.
  */
 export function compareObjectives(a:ObjectiveScore,b:ObjectiveScore):number|undefined {
-  if(a.unmeasured.length!==0||b.unmeasured.length!==0||a.tiers.length!==b.tiers.length)return undefined;
+  if(a.policy!==b.policy||a.unmeasured.length!==0||b.unmeasured.length!==0||a.tiers.length!==b.tiers.length)return undefined;
   for(const [i,tier] of a.tiers.entries()){
     const other=b.tiers[i];
     if(other===undefined||tier.tier!==other.tier||canonicalJson(tier.measured)!==canonicalJson(other.measured))return undefined;
