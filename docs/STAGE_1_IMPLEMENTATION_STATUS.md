@@ -310,4 +310,8 @@ The [logical session](../packages/solver/README.md) validates the exact pinned r
 
 The [role snapshot adapter](../packages/solver/role-snapshot.ts) captures only authorized candidate identities and subject lookups, including explicit absence. The strict decoder and reader check the exact key set and captured head. The [integration test](../tests/integration/role-binding.test.ts) solves the same admitted roles with the live view and serialized projection. It rejects missing rows and a changed writer while allowing a receipt-only advance. Capture and indexing report aggregate counts. Browser dispatch and scoped property and membership transport remain open.
 
+## T04 real browser logical worker
+
+The [shared compute worker](../apps/client/README.md) now runs a bounded `LogicalSession` over detached role facts. It verifies manifest bytes, re-admits original JSON, rechecks the canonical hash and returns a terminal result with the captured World stamp and propagated trace. Both Chromium profiles exercised selection, contradiction, tampered input rejection and worker disposal through the actual browser. This is finite logical execution with linked core predicates. Property and membership transport, per-slice job interleaving, physical planning, F11 coordinator publication and physical mobile evidence remain open.
+
 The Windows foundation command passed with 132 Vitest cases, eight Playwright cases and both oracle controls.

@@ -4,6 +4,7 @@ import { isEchoRequest, probeSeedDigest } from "./echo-protocol";
 import type { EchoReply } from "./echo-protocol";
 import { isComputeCommand } from "./compute-protocol";
 import type { ComputeReply } from "./compute-protocol";
+import { isLogicalWork } from "./logic-protocol";
 
 // This module runs in a separate realm; no DOM or Babylon handles cross the wire.
 declare const self: DedicatedWorkerGlobalScope;
@@ -50,12 +51,24 @@ async function handle(id: number, input: unknown, controller: AbortController): 
   let reply: ComputeReply;
   let transfer: ArrayBuffer[] = [];
   try {
-    const output = await echo(input, controller.signal);
-    // Cancellation may arrive while digest calculation is suspended.
+    let output: unknown;
+    if (isLogicalWork(input)) {
+      // Keep the probe path lightweight. The solver loads only when the
+      // persistent compute realm receives a task that needs it.
+      const { executeLogicalWork } = await import("./logic-worker");
+      output = await executeLogicalWork(input, telemetry, controller.signal);
+    } else {
+      const echoed = await echo(input, controller.signal);
+      output = echoed;
+      transfer = [echoed.payload];
+    }
+    // Tasks may await initialization, hashing or cooperative budget slices.
     controller.signal.throwIfAborted();
-    transfer = [output.payload];
     reply = { kind: "compute.completed", version: 1, id, output };
   } catch {
+    // A cancelled echo may still own its buffer; drop it here when no
+    // output is authorized to transfer it to the caller.
+    transfer = [];
     reply = {
       kind: controller.signal.aborted ? "compute.cancelled" : "compute.failed",
       version: 1,

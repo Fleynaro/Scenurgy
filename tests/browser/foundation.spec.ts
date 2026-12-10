@@ -82,3 +82,18 @@ test("rejects non-decimal fixture seed", async ({ page }) => {
   await page.goto("/probe.html?seed=bad");
   await expect(page.getByRole("status", { name: "Foundation status" })).toHaveText("Foundation failed");
 });
+
+test("one real compute worker solves a logical request and rejects a conflicting request",async({page})=>{
+  await page.goto("/probe.html?logical=1");
+  const status=page.getByRole("status",{name:"Foundation status"});
+  await expect(status).toHaveText(/Foundation ready|Foundation failed/,{timeout:45_000});
+  await expect(status).toHaveText("Foundation ready");
+  // The built-in equality binds the second site. A second command carries
+  // equality and distinctness together, so it cannot reuse that witness.
+  await expect(status).toHaveAttribute("data-logical-binding","site:beta");
+  await expect(status).toHaveAttribute("data-logical-span",/^[a-f0-9]{16}$/u);
+  await expect(status).toHaveAttribute("data-logical-contradiction","Refuted");
+  expect(page.workers()).toHaveLength(1);
+  await page.getByRole("button",{name:"Release probe resources"}).click();
+  await expect.poll(()=>page.workers().length).toBe(0);
+});

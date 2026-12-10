@@ -973,6 +973,8 @@ F04 now has an executable binding-scoped catalog effect replacement with immutab
 
 The [role snapshot evidence](STAGE_1_IMPLEMENTATION_STATUS.md#t04-detached-role-facts) demonstrates exact scoped identity reads across serialization, including fresh-ID misses, tombstones and writer fencing. This is an input dependency for F03, F07 and G24. Worker-side semantic execution and measured mobile limits remain open.
 
+The [browser logical workload](STAGE_1_IMPLEMENTATION_STATUS.md#t04-real-browser-logical-worker) executes real finite search in the existing persistent worker. The same realm handles valid and contradictory requests and rejects a forged request hash. This supports F07 and G24 transport verification. Full worker coordination, real-device measurements and the provider workload remain open.
+
 ## Related documents
 
 - [Physics foundation](PHYSICS_PLAN.md) — collider/body contracts, Physics V2/Havok adapter and PHY01–PHY05.

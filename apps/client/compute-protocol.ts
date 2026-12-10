@@ -1,3 +1,12 @@
+import type { TraceCarrier } from "@scenurgy/telemetry";
+
+/** @param trace - Structured input. @returns Whether this is a bounded explicit worker trace carrier. */
+export function isWorkerTrace(trace:unknown):trace is TraceCarrier {
+  return typeof trace==="object"&&trace!==null&&"traceparent" in trace&&typeof trace.traceparent==="string"&&
+    /^00-[a-f0-9]{32}-[a-f0-9]{16}-[a-f0-9]{2}$/.test(trace.traceparent)&&
+    (!("tracestate" in trace)||(typeof trace.tracestate==="string"&&trace.tracestate.length<=512));
+}
+
 /** Host-to-worker envelope for one bounded execution slice. */
 export type ComputeCommand =
   | {

@@ -1,5 +1,6 @@
 import { deriveSeedDigest, parseWorldSeed } from "@scenurgy/contracts";
 import type { TraceCarrier } from "@scenurgy/telemetry";
+import { isWorkerTrace } from "./compute-protocol";
 
 /** Single-flight smoke request; not the future generation job schema. */
 export interface EchoRequest {
@@ -37,10 +38,8 @@ export interface EchoReply {
 export function isEchoRequest(value: unknown): value is EchoRequest {
   if (typeof value !== "object" || value === null || !("kind" in value) || !("seed" in value) || !("trace" in value) || !("payload" in value) || !(value.payload instanceof ArrayBuffer) || value.payload.byteLength !== 4096) return false;
   const { kind, seed, trace } = value;
-  if (kind !== "echo" || typeof seed !== "number" || !Number.isInteger(seed) || seed < 0 || seed > 0xffffffff ||
-      typeof trace !== "object" || trace === null) return false;
-  return "traceparent" in trace && typeof trace.traceparent === "string" && /^00-[a-f0-9]{32}-[a-f0-9]{16}-[a-f0-9]{2}$/.test(trace.traceparent) &&
-    (!("tracestate" in trace) || typeof trace.tracestate === "string");
+  return kind === "echo" && typeof seed === "number" && Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff &&
+    isWorkerTrace(trace);
 }
 
 /**

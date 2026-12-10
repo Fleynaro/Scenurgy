@@ -8,7 +8,7 @@ import { ComputePool } from "./compute-pool";
  */
 export function createBrowserComputePool(): ComputePool {
   return new ComputePool(() => {
-    const worker = new Worker(new URL("./echo.worker.ts", import.meta.url), { type: "module" });
+    const worker = new Worker(new URL("./compute.worker.ts", import.meta.url), { type: "module" });
     return {
       listen: (receive, fail) => {
         // Browser Worker replies are asynchronous tasks, never callbacks

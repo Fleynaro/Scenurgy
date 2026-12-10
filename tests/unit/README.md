@@ -32,4 +32,6 @@
 
 The [unit-policy regression](normalize.test.ts) compares complete admitted IR and hash for the same sketch in metres, centimetres and millimetres. It covers tight and broad grants, raw decimals that alias a binary64 bound, and rejection of fractional field indices. The [wire cases](wire.test.ts) exercise exact lattice ticks separately from continuous coordinates.
 
+[Logical worker result tests](logic-result.test.ts) refuse mismatched request hashes, traces and World writer stamps, and check terminal status, binding values and finite ranking evidence. Actual structured-clone transfer and solver execution are covered in the browser suite.
+
 [Commitment group cases](normalize.test.ts) verify JSON and typed canonical equality, hash changes under policy changes, rejection of repeated and unknown roots, preservation of unlisted requirements and exact host authorization. [Structural schema checks](wire-schema.test.ts) confirm the optional group shape and supported policies are visible to external consumers.

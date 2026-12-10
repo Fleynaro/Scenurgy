@@ -8,6 +8,8 @@ The browser fixture additionally checks real round-trip transferable ownership, 
 
 The foundation fixture checks that the actual Chromium worker survives completion of the startup job and exits when the client releases its resources.
 
+The opt-in logical probe performs a real finite solve against detached World facts in both Chromium profiles. Equality selects the second eligible site. A conflicting equality and distinctness request refutes, and a tampered canonical hash fails without replacing the worker. The probe checks the returned worker span, one-worker ownership and explicit cleanup. Run `npm run test:browser -- --grep "one real compute worker"`.
+
 Both the dev server and built production preview are exercised with one Chromium worker at a time. `npm run test:browser` builds before launching both servers. This explicitly catches WASM delivery differences. The software WebGL profile is not a mobile GPU result.
 
 [Shell tests](shell.spec.ts) check keyboard focus, appearance persistence, responsive width, disabled unavailable actions, cold renderer isolation, and the standalone Studio preview. They save desktop/mobile-emulated/Studio screenshots, not physical-device evidence. Echo and performance reports now have explicit JSON filenames for the replay CLI.

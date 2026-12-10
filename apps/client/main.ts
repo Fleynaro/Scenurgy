@@ -35,13 +35,22 @@ async function boot(): Promise<void> {
   button.addEventListener("click", dispose, { once: true });
   window.addEventListener("pagehide", dispose, { once: true });
   try {
-    const rawSeed = new URLSearchParams(location.search).get("seed");
+    const params = new URLSearchParams(location.search);
+    const rawSeed = params.get("seed");
     const seed = rawSeed === null ? 1729 : Number(rawSeed);
     if ((rawSeed !== null && !/^[0-9]+$/.test(rawSeed)) || !Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) {
       throw new RangeError("Invalid fixture seed");
     }
     const echo = await runWorkerProbe(compute, telemetry, seed, lifecycle.signal);
     if (isClosed()) return;
+    if(params.get("logical")==="1") {
+      const {runLogicalProbe}=await import("./logical-probe");
+      const logical=await runLogicalProbe(compute,telemetry,lifecycle.signal);
+      if(isClosed())return;
+      status.dataset.logicalBinding=logical.binding;
+      status.dataset.logicalSpan=logical.workerSpanId;
+      status.dataset.logicalContradiction=logical.contradiction;
+    }
     // Keep the shell and cancellation fence responsive before loading Babylon/WASM.
     const { createSceneProbe } = await import("./scene-probe");
     if (isClosed()) return;
