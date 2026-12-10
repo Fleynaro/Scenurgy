@@ -5,3 +5,8 @@ export { canonicalJson, canonicalHash, decodeBoundedJson, defaultInputLimits } f
 export type { InputLimits } from "./canonical";
 export { parseWorldSeed, seedFromBytes, randomWorldSeed, deriveSeedDigest } from "./seed";
 export type { WorldSeed, SeedKey } from "./seed";
+export { decodeStrictJson } from "./wire";
+export { parseSymbol, parseLocalId, parseDurableId } from "./identity";
+export type { QualifiedSymbol, LocalId, DurableId } from "./identity";
+export { normalizeQuantity } from "./units";
+export type { Dimension, Quantity } from "./units";

@@ -7,3 +7,5 @@
 [Performance cases](performance.test.ts) check ring wraparound, percentiles and monotonic timing without relying on wall-clock sleeps.
 
 [Contract tests](contracts.test.ts) exercise canonical ordering, UTF-8 SHA-256, malformed values, limits, decimal seeds and independent keyed digests.
+
+[Wire tests](wire.test.ts) reject duplicate escaped JSON names, malformed syntax, excessive input, incompatible units and wrong identity forms before semantic processing.

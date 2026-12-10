@@ -30,7 +30,7 @@ const encoder = new TextEncoder();
  * recursion bound avoids a JS stack failure even under an incorrect host policy.
  * @param limits - Trusted admission policy.
  */
-function validateLimits(limits: InputLimits): void {
+export function validateLimits(limits: InputLimits): void {
   for (const value of Object.values(limits)) {
     if (!Number.isSafeInteger(value) || value < 0) throw new RangeError("Invalid input budget");
   }

@@ -1,0 +1,61 @@
+import { expect, it } from "vitest";
+import { ContractFault, decodeStrictJson, defaultInputLimits, normalizeQuantity, parseDurableId, parseLocalId, parseSymbol } from "@scenurgy/contracts";
+
+it("preserves JSON grammar and rejects duplicate escaped names at the actual pointer", () => {
+  const valid = '{"a":[true,false,null,-0,1.25e+2,{"x":[]}],"b":{},"__proto__":7}';
+  expect(decodeStrictJson(valid)).toEqual(JSON.parse(valid) as unknown);
+  expect(decodeStrictJson(' {"a":"a\\n\\u0042","b":-2E-3} \r\n')).toEqual({ a: "a\nB", b: -0.002 });
+  for (const [source, path] of [
+    ['{"a":1,"\\u0061":2}', "/a"],
+    ['{"x":[{"a/b~":1,"a/b~":2}]}', "/x/0/a~1b~0"],
+    ['{"x":1,}', ""],
+    ['{"x" 1}', "/x"],
+    ['{"x":1 "y":2}', ""],
+    ['[1 2]', ""],
+    ['[1,]', "/1"],
+    ['{"x":"\\q"}', "/x"],
+    ['true false', ""],
+    ['{"x":01}', ""],
+  ] as const) {
+    expect(() => decodeStrictJson(source)).toThrow(expect.objectContaining({ code: "InvalidRequirement", path }));
+  }
+  expect(() => decodeStrictJson("1e400")).toThrow(ContractFault);
+});
+
+it("checks budgets before materializing a wire object graph", () => {
+  for (const [text, limits, path] of [
+    ['{"x":1}', { maxBytes: 4 }, ""],
+    ['{"é":1}', { maxBytes: 7 }, ""],
+    ['{"x":[1]}', { maxDepth: 1 }, "/x/0"],
+    ['[1,2]', { maxNodes: 2 }, "/1"],
+    ['[1,2]', { maxArrayItems: 1 }, "/1"],
+    ['{"a":1,"b":2}', { maxObjectFields: 1 }, "/b"],
+  ] as const) {
+    expect(() => decodeStrictJson(text, { ...defaultInputLimits, ...limits }))
+      .toThrow(expect.objectContaining({ code: "BudgetExceeded", path }));
+  }
+  expect(() => decodeStrictJson("null", { ...defaultInputLimits, maxDepth: 129 })).toThrow(RangeError);
+});
+
+it("keeps local, durable and qualified identities distinct at their boundaries", () => {
+  expect(parseSymbol("atlas:Courier", "/type")).toBe("atlas:Courier");
+  expect(parseLocalId("hall", "/id")).toBe("hall");
+  expect(parseDurableId("fixture:world-1", "/world")).toBe("fixture:world-1");
+  for (const [parser, invalid] of [
+    [parseSymbol, "Courier"], [parseLocalId, "atlas:Courier"], [parseDurableId, "a b"],
+    [parseSymbol, "atlas:Courier\n"], [parseLocalId, "a\n"], [parseDurableId, "a\n"],
+  ] as const) {
+    expect(() => parser(invalid, "/id")).toThrow(expect.objectContaining({ path: "/id" }));
+    expect(() => parser(1, "/id")).toThrow(ContractFault);
+  }
+});
+
+it("normalizes explicit compatible quantities without treating zero as missing", () => {
+  expect(normalizeQuantity(100, "cm", "length", "/size")).toEqual({ value: 1, unit: "m" });
+  expect(normalizeQuantity(-0, "m", "length", "/size")).toEqual({ value: 0, unit: "m" });
+  expect(normalizeQuantity(180, "deg", "angle", "/angle")).toEqual({ value: Math.PI, unit: "rad" });
+  expect(() => normalizeQuantity(1, "kg", "length", "/size")).toThrow(expect.objectContaining({ path: "/size/unit" }));
+  expect(() => normalizeQuantity(1, 3, "length", "/size")).toThrow(ContractFault);
+  expect(() => normalizeQuantity(NaN, "m", "length", "/size")).toThrow(ContractFault);
+  expect(() => normalizeQuantity(Number.MAX_VALUE, "km", "length", "/size")).toThrow(ContractFault);
+});
