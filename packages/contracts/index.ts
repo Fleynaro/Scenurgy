@@ -1,0 +1,7 @@
+// Public entry point: implementation details remain within this workspace.
+export { ContractFault } from "./fault";
+export type { FaultCode } from "./fault";
+export { canonicalJson, canonicalHash, decodeBoundedJson, defaultInputLimits } from "./canonical";
+export type { InputLimits } from "./canonical";
+export { parseWorldSeed, seedFromBytes, randomWorldSeed, deriveSeedDigest } from "./seed";
+export type { WorldSeed, SeedKey } from "./seed";
