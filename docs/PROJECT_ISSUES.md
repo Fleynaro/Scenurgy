@@ -31,14 +31,14 @@
 
 | Status | Count |
 | --- | ---: |
-| OPEN | 15 |
+| OPEN | 16 |
 | DESIGN_ACCEPTED | 17 |
 | IN_PROGRESS / IMPLEMENTED | 0 |
 | VERIFIED | 1 |
 | DEFERRED / REOPENED / DUPLICATE | 0 |
-| **Total** | **33** |
+| **Total** | **34** |
 
-The inventory covers 13 semantic findings, eight narrative findings and 12 project-wide issues. P11 tracks live obligation invalidation from E2E-001. P12 tracks setting-scoped authored designs and named subject identity. P01 has documentation-only verification. Runtime gates still require executable evidence.
+The inventory covers 13 semantic findings, eight narrative findings and 13 project-wide issues. P11 tracks live obligation invalidation from E2E-001. P12 tracks setting-scoped authored designs and named subject identity. P13 tracks fracture-state and runtime consistency. P01 has documentation-only verification. Runtime gates still require executable evidence.
 
 | ID | Problem | Subsystems | Severity | Status |
 | --- | --- | --- | --- | --- |
@@ -75,6 +75,7 @@ The inventory covers 13 semantic findings, eight narrative findings and 12 proje
 | [P10](#p10) | Stale generation cache and incomplete dependency fingerprints | Generation / Asset SDK / Streaming | High (proposed) | DESIGN_ACCEPTED |
 | [P11](#p11) | Runtime invalidation of deferred feasibility witnesses | World / Actions / Generation / Director / Persistence | High (proposed) | OPEN |
 | [P12](#p12) | Wrong design, universe or individual can satisfy a named request | Semantic / Catalog / Asset SDK / World | High | DESIGN_ACCEPTED |
+| [P13](#p13) | Fractured geometry, structural support and durable state may diverge | Asset SDK / World / Physics / Navigation / Streaming / Persistence | High (proposed) | OPEN |
 
 ## Semantic-generation findings
 
@@ -713,6 +714,23 @@ The inventory covers 13 semantic findings, eight narrative findings and 12 proje
 
 **History.** Added on 2026-12-10 following the owner's requirement for recognizable authored objects and independent setting packs. Design acceptance records the product requirement and its integration with the approved architecture.
 
+### P13
+
+**Fractured geometry, structural support and durable state may diverge**
+
+- **Subsystems:** Asset SDK / World / Physics / Navigation / Streaming / Persistence
+- **Severity:** High (proposed; before structural destruction is exposed)
+- **Status:** `OPEN`
+- **Implementation / verification evidence:** Companion proposal and thought experiments only; no implementation or executed fracture tests.
+
+**Problem:** A global damage scalar or visual-only mesh swap can lose locality, leave old colliders and invalid capabilities, duplicate fragment ownership across chunks, or resurrect intact geometry on restore. A supported roof can be mistaken for detached or vice versa; lazy interior generation may ignore a committed collapse.
+
+**Proposed fix:** Optional pinned builder fracture recipes, local bond wear and canonical graph connectivity/support; bounded detached groups realized by the existing physics adapter; atomic durable fracture results and fenced runtime readiness; actual semantic, navigation and deferred-witness invalidation; stable identity, lazy detail, explicit offscreen fidelity and safe-point restore. No compulsory fracture preparation in Stage 1. See the [Destruction Plan](DESTRUCTION_PLAN.md).
+
+**Verification gate:** D01–D10, particularly cross-chunk collapse with cold interiors, moving-frame detachment, actual clearance, idempotent effect and restore without resurrection. Cross-check existing [F12](#f12), [P07](#p07), [P08](#p08), [P11](#p11), [N06](#n06) and [N07](#n07); do not treat this proposal as resolution of those issues.
+
+**History:** Added OPEN on 2026-12-10 during the owner-requested destruction design. Exact implementation and support/fidelity limits require approval and executable evidence.
+
 ## Cross-cutting risk coverage
 
 The main plan's risk table is covered without duplicating issues: solver complexity → [F07](#f07), [F13](#f13); overrides → [F04](#f04); future feasibility → [F06](#f06); coupled builders → [F05](#f05); concurrency/continuity → [F11](#f11), [N02](#n02), [N06](#n06); save compatibility → [F12](#f12), [N05](#n05); bespoke actions → [P06](#p06); procedural humans → [P02](#p02); device budgets → [P03](#p03), [N07](#n07); remote code → [P04](#p04); telemetry → [P05](#p05); infeasible/duplicate LLM commands → [F13](#f13), [F11](#f11), [N08](#n08). Open library/API choices in the main plan are design tasks, not automatically defects; register a new issue if investigation exposes a concrete failure or risk.
@@ -751,6 +769,7 @@ These refinements use existing F/N/P records where the failure already has an ow
 | 2026-12-10 | Builder architecture integrated; P09–P10 added as DESIGN_ACCEPTED. OPEN 14, DESIGN_ACCEPTED 16, VERIFIED 1. No runtime implementation or tests. | [Builder architecture](BUILDER_ARCHITECTURE_PLAN.md), [P09](#p09), [P10](#p10) |
 | 2026-12-10 | E2E-001 cross-subsystem thought experiment added; P11 registered as OPEN. OPEN 15, DESIGN_ACCEPTED 16, VERIFIED 1. No other status transitions; no executable tests run. | [E2E-001](tests/E2E_001_RIVER_CITY_COURIER.md), [P11](#p11) |
 | 2026-12-10 | Reviewed the governing plan, subsystem plans, both stress suites, ADR 0001 and E2E-001. Added P12 as DESIGN_ACCEPTED. OPEN 15, DESIGN_ACCEPTED 17, VERIFIED 1. Existing issue statuses preserved. | [Review findings](#december-2026-plan-review) · [ADR 0002](adr/0002-setting-content-and-first-generator.md) · [Stage 1 handoff](STAGE_1_WORLD_GENERATOR_PLAN.md) |
+| 2026-12-10 | Added P13 as OPEN; proposed prepared fracture, local damage and support-aware rigid groups. OPEN 16, DESIGN_ACCEPTED 17, VERIFIED 1. No runtime tests or other status transitions. | [Destruction plan](DESTRUCTION_PLAN.md) · [P13](#p13) |
 
 ## Related documents
 
@@ -758,6 +777,7 @@ These refinements use existing F/N/P records where the failure already has an ow
 - [Stage 1 world generator](STAGE_1_WORLD_GENERATOR_PLAN.md) — implementation tasks, provider algorithms, public director fixture and release gates.
 - [Semantic catalog](SEMANTIC_CATALOG_PLAN.md) — seed vocabulary, provider mappings, scoped exports and verification gates.
 - [Semantic layer plan](SEMANTIC_LAYER_PLAN.md) — detailed semantic and generation design.
+- [Damage, fracture and structural destruction](DESTRUCTION_PLAN.md) — proposed local damage, connection graph, physics and persistence gates.
 - [Builder architecture plan](BUILDER_ARCHITECTURE_PLAN.md) — provider composition, cross-pack contracts, scheduling, context, batching and cache safety.
 - [World entity/ECS plan](WORLD_ENTITY_ECS_PLAN.md) — entity identity, component composition and mechanic architecture.
 - [Basic spatial layout plan](SPATIAL_LAYOUT_PLAN.md) — spatial requirements, planning, shared boundaries and chunk regression gates.

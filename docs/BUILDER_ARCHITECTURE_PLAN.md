@@ -17,6 +17,8 @@ Generate arbitrary expressible locations and objects from independent, reusable 
 - Prefer top-down coarse decisions with bottom-up feasibility feedback. No irreversible global generation order. Only dependency-ready work runs in parallel; coupled problems are solved jointly.
 - Preserve F03–F06, F10–F11 and N01–N08. No guarantee of unlimited seamless generation, universal aesthetic quality, or feasible completion of contradictory requests.
 
+**Optional destruction extension.** The [Destruction Plan](DESTRUCTION_PLAN.md) proposes versioned construction-local fracture recipes, stable piece/connection keys, semantic part coverage and support ports supplied by object/feature providers. The common runtime mechanic, not the builder, owns damage execution. Prepare fine fracture geometry lazily when useful; preserve existing descriptor/streaming boundaries and do not advertise unsupported destruction. No mandatory pre-fracturing in Stage 1.
+
 ## 2. Provider responsibilities and granularity
 
 The following are **roles**, not a required class hierarchy or four incompatible SDK interfaces. A provider can expose more than one cohesive operation; the registry advertises each operation, its contract and its supported domain. A package may contain several providers. A single entity can be realized by multiple cooperating providers without acquiring multiple identities.

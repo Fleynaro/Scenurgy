@@ -36,7 +36,7 @@ Universality does not mean bypassing physical feasibility, committed world facts
 4. [World model and spatial identity](#4-world-model-and-spatial-identity) — [detailed entity/ECS plan](WORLD_ENTITY_ECS_PLAN.md)
 5. [Semantic layer: rules and constraint resolution](#5-semantic-layer-rules-and-constraint-resolution) — [baseline semantic vocabulary, rules and builder parameters](SEMANTIC_CATALOG_PLAN.md)
 6. [Generation orchestration and solvers](#6-generation-orchestration-and-solvers)
-7. [Asset SDK, packages and delivery](#7-asset-sdk-packages-and-delivery) — [detailed builder architecture](BUILDER_ARCHITECTURE_PLAN.md)
+7. [Asset SDK, packages and delivery](#7-asset-sdk-packages-and-delivery) — [detailed builder architecture](BUILDER_ARCHITECTURE_PLAN.md), [damage and destruction design](DESTRUCTION_PLAN.md)
 8. [Spatial planning, semantic fields and streaming](#8-spatial-planning-semantic-fields-and-streaming)
 9. [Commands, actions, events and simulation](#9-commands-actions-events-and-simulation)
 10. [Interactions, perception and cinematic presentation](#10-interactions-perception-and-cinematic-presentation)
@@ -499,7 +499,7 @@ Define a common skeleton/rig and retargeting contract, character body proportion
 
 Use Babylon animation groups, skinning, morph targets and supported animation features as appropriate. Define clip/procedural motion providers, blend layers, masks, transition rules and semantic contact targets. Support dialogue gestures, facial expressions, two actors conversing in a moving car, and camera shots synchronized with actions. Camera orchestration should support cuts, tracking, framing, targets, transitions, occlusion avoidance and director-specified cinematic intent.
 
-Destruction is deferred, but preserve stable part hierarchy, collider separation, durable damage state and optional fracture metadata. Later builders may supply pre-fractured pieces, break joints and appropriate debris effects.
+Destruction execution remains deferred to M7 (unless explicitly reprioritized). The [Damage, Fracture and Structural Destruction Plan](DESTRUCTION_PLAN.md) proposes prepared seams/pieces, a breakable connection graph, local or whole-object normalized damage, support-aware rigid islands and durable outcomes through the existing action/event pipeline. Preserve stable semantic parts, pinned recipes, separable colliders and optional fracture metadata now; do not require Stage 1 builders to pre-fracture every asset or claim unsupported mechanics. Actual holes, support, navigation, capabilities and cold restoration must agree with committed fracture state. See [P13](PROJECT_ISSUES.md#p13).
 
 ## 11. Director protocol and player interaction
 
@@ -778,7 +778,7 @@ Studio starts as a small harness in M0/M2 and grows continuously; this milestone
 - [ ] Inventory GUI, map, travel, bounded direct player control, combat, vehicles and broader interactions.
 - [ ] Richer procedural characters, clothing, faces, retargeting and motion generation.
 - [ ] Optional autonomous NPC policy, simulation LOD and offscreen progression.
-- [ ] Destruction, damage and fracture providers.
+- [ ] Destruction, damage and fracture providers: implement and validate the prepared-fracture graph, local damage, partial/complete structural failure, rigid-body adapter, persistence and cross-chunk gates in the [Destruction Plan](DESTRUCTION_PLAN.md#10-implementation-sequence-and-verification-gates). Start with glass, furniture and a wall; expand only after the shared mechanic is proven.
 - [ ] Hardened community code sandbox and package ecosystem.
 - [ ] Headless server simulation, authority migration, replicated event/state protocols and multiplayer.
 
