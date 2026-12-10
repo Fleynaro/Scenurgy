@@ -194,7 +194,7 @@ export class Catalog {
     for (const symbol of symbols) {
       const signature = symbol.signature;
       if (signature?.binder !== undefined) {
-        if ((signature.binder !== "forall" && signature.binder !== "exists") || signature.args.length !== 2 || signature.args[0]?.kind !== "collection" || signature.args[1]?.kind !== "boolean" || signature.result.kind !== "boolean" || signature.relation !== undefined) invalid("Invalid quantifier signature", "/symbols/" + symbol.id + "/signature");
+        if (!["forall", "exists"].includes(signature.binder) || signature.args.length !== 2 || signature.args[0]?.kind !== "collection" || signature.args[1]?.kind !== "boolean" || signature.result.kind !== "boolean" || signature.relation !== undefined) invalid("Invalid quantifier signature", "/symbols/" + symbol.id + "/signature");
       }
       if (signature?.relation !== undefined) {
         if (signature.args.length !== 2 || signature.args.some((arg) => arg.kind !== "entity") || signature.result.kind !== "boolean") invalid("Relation must be a binary entity predicate", "/symbols/" + symbol.id + "/signature");

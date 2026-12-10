@@ -105,3 +105,5 @@ Remaining T02 work: complete schema-derived JSON Schema export, scoped rules/ove
 Added host-authorized request-local rules (including the documented roof preference), lexical binders, guard/predicate validation and metadata-registered forall/exists over bounded memberships. The IR retains symbolic collection and stable effect identities; no evaluation or expansion is claimed. JSON and typed authoring share the same decoder. CI pending; catalog overrides and solver closure remain pending.
 
 Added sparse field and bounded graph shapes with registered channel dimensions, sparse zero/unknown distinction, stable topology keys and schema-specific normalization. No physical realization or connectivity claim is made. CI pending.
+
+[Initial lexical rule CI](https://github.com/Fleynaro/Scenurgy/actions/runs/48613392916) passed typecheck and stopped at one lint diagnostic on redundant literal-union comparison. Replaced the runtime guard with a membership check, preserving defensive validation of trusted metadata without suppressing lint.
