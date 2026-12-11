@@ -77,6 +77,20 @@ test("qualified case IDs and provider-local names select exactly the same existi
     "laat/controls",
     "laat/admission",
   ]);
+  const frigate = selectBuilderCases(["--list", "--provider", "munificent"]);
+  assert.equal(frigate.kind, "list");
+  assert.deepEqual(frigate.cases.map(caseId), [
+    "munificent/silhouette",
+    "munificent/machinery",
+    "munificent/construction",
+    "munificent/variations",
+  ]);
+  // Two designs share the machinery case name. Never run the first one by accident.
+  assert.equal(selectBuilderCases(["--case", "machinery"]).kind, "invalid");
+  assert.deepEqual(selectBuilderCases(["--case", "munificent/machinery"]), {
+    kind: "run",
+    cases: [frigate.cases[1]],
+  });
   assert.equal(new Set(builderCases.map(caseId)).size, builderCases.length);
 });
 

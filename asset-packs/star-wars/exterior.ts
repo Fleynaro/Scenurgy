@@ -20,6 +20,9 @@ interface Edition<P extends object> {
   readonly provider: QualifiedSymbol;
   readonly design: QualifiedSymbol;
   readonly path: string;
+  /** Number of independently cancellable jobs when semantic children share
+   * their parent's two-pass writer. Older editions have one writer per part. */
+  readonly assemblyCount?: number;
   readonly decode: (source: unknown) => P;
   readonly construction: (parameters: P) => AssetConstruction;
   readonly limits: readonly { readonly maxTriangles: number; readonly maxBytes: number }[];
@@ -70,7 +73,7 @@ export function decodeExterior<P extends object>(
 }
 
 /** @param limits - The pinned geometry ceilings. @param budget - Current independent host lease. @param level - Requested representation.
- * @param assemblies - Number of semantic owners across the fabrication jobs.
+ * @param assemblies - Number of two-pass work units in this edition, before charging the two passes.
  * @returns True when both passes and the entire output fit.
  */
 function fits(
@@ -100,7 +103,7 @@ export async function prepareExterior<P extends object>(
   control.signal.throwIfAborted();
   const parameters = edition.decode(input.params);
   const construction = edition.construction(parameters);
-  if (!fits(edition.limits, input.budget, 0, construction.parts.length))
+  if (!fits(edition.limits, input.budget, 0, edition.assemblyCount ?? construction.parts.length))
     return { kind: "Unknown", reason: "BudgetExceeded" };
   const digest = await deriveSeedDigest(input.seed, {
     feature: input.feature,
@@ -189,8 +192,12 @@ export function buildAssemblies<P extends object, M extends Writer<M>, K extends
   const { prepared, level, budget } = input;
   const { limits } = edition;
   if (!Number.isInteger(level) || !limits[level]) return { kind: "Unknown", reason: "Unsupported" };
-  if (!fits(limits, budget, level, Math.max(jobs.length, prepared.construction.parts.length)))
-    return { kind: "Unknown", reason: "BudgetExceeded" };
+  // The number of addressable slots can exceed the number of work units.
+  // An edition that declares bounded jobs pays for both passes of each job.
+  // Historical editions keep their per-part charge. Always cover the number
+  // of writers actually scheduled, even if the edition understated its count.
+  const units = Math.max(jobs.length, edition.assemblyCount ?? prepared.construction.parts.length);
+  if (!fits(limits, budget, level, units)) return { kind: "Unknown", reason: "BudgetExceeded" };
   const geometry: GeometryBatch[] = [];
   for (const [part, draw, side = 1] of jobs) {
     control.signal.throwIfAborted();

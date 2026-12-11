@@ -10,6 +10,8 @@ import { extraSymbols as laatSymbols } from "./laat/materials";
 import { laatDesign, laatProvider } from "./laat/parameters";
 import { extraSymbols as falconSymbols } from "./millennium-falcon/materials";
 import { falconDesign } from "./millennium-falcon/parameters";
+import { extraSymbols as munificentSymbols } from "./munificent/materials";
+import { munificentDesign, munificentProvider } from "./munificent/parameters";
 import { venatorDesign } from "./venator/parameters";
 import { extraSymbols as venatorSymbols } from "./venator/materials";
 
@@ -18,6 +20,7 @@ export const starWarsSetting = starKey("galaxy");
 const settings = [starWarsSetting] as const;
 const cruiser = starKey("Cruiser");
 const gunship = starKey("Gunship");
+const frigate = starKey("Frigate");
 const freighter = starKey("Freighter");
 const battleStation = starKey("BattleStation");
 export const provider = starKey("arclightCruiser");
@@ -176,7 +179,7 @@ export const starWarsManifest1_4 = {
 } as const;
 
 /** This edition adds the independently discoverable gunship type and the repeatable LAAT/i design. */
-export const starWarsManifest = {
+export const starWarsManifest1_5 = {
   ...starWarsManifest1_4,
   version: "1.5.0",
   symbols: [
@@ -201,14 +204,51 @@ export const starWarsManifest = {
   ] satisfies readonly SymbolDefinition[],
 } as const;
 
+/**
+ * Extend the catalog without changing the digest of an earlier installation.
+ * A Munificent identifies a repeatable design, so this edition introduces no
+ * named subject. The host can bind independent instances of the same class.
+ */
+export const starWarsManifest = {
+  ...starWarsManifest1_5,
+  version: "1.6.0",
+  symbols: [
+    ...starWarsManifest1_5.symbols,
+    { id: frigate, kind: "type", label: "Frigate", aliases: ["frigate"], settings },
+    {
+      id: munificentDesign,
+      kind: "design",
+      label: "Munificent-class star frigate",
+      aliases: ["munificent", "Munificent", "Munificent-class star frigate"],
+      design: { type: frigate, edition: "v1" },
+      settings,
+    },
+    {
+      id: munificentProvider,
+      kind: "provider",
+      label: "Munificent frigate",
+      outputs: [frigate],
+      settings,
+    },
+    ...munificentSymbols.map((symbol) => ({ ...symbol, settings })),
+  ] satisfies readonly SymbolDefinition[],
+} as const;
+
 /** The player can read the manifest alongside unrelated settings. Load the
  * mesh code only when a worker actually links this exact artifact. */
 export default {
   current: {
     manifest: starWarsManifest,
     link: async (pin) => {
-      const { linkArclight, linkVenator, linkProvidence, linkFalcon, linkDeathStar, linkLaat } =
-        await import("./index");
+      const {
+        linkArclight,
+        linkVenator,
+        linkProvidence,
+        linkFalcon,
+        linkDeathStar,
+        linkLaat,
+        linkMunificent,
+      } = await import("./index");
       return [
         linkArclight(pin),
         linkVenator(pin),
@@ -216,10 +256,26 @@ export default {
         linkFalcon(pin),
         linkDeathStar(pin),
         linkLaat(pin),
+        linkMunificent(pin),
       ];
     },
   },
   retained: [
+    {
+      manifest: starWarsManifest1_5,
+      link: async (pin) => {
+        const { linkArclight, linkVenator, linkProvidence, linkFalcon, linkDeathStar, linkLaat } =
+          await import("./index");
+        return [
+          linkArclight(pin),
+          linkVenator(pin),
+          linkProvidence(pin),
+          linkFalcon(pin),
+          linkDeathStar(pin),
+          linkLaat(pin),
+        ];
+      },
+    },
     {
       manifest: starWarsManifest1_4,
       link: async (pin) => {

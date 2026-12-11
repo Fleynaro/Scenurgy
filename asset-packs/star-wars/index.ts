@@ -13,6 +13,12 @@ import { LaatBuilder, decodeLaatRecipe } from "./laat/builder";
 import { decodeLaatParameters, laatDesign, laatProvider } from "./laat/parameters";
 import { FalconBuilder, decodeFalconRecipe } from "./millennium-falcon/builder";
 import { decodeFalconParameters, falconDesign } from "./millennium-falcon/parameters";
+import { MunificentBuilder, decodeMunificentRecipe } from "./munificent/builder";
+import {
+  decodeMunificentParameters,
+  munificentDesign,
+  munificentProvider,
+} from "./munificent/parameters";
 import { VenatorBuilder, decodeVenatorRecipe } from "./venator/builder";
 import { decodeVenatorParameters, venatorDesign } from "./venator/parameters";
 export {
@@ -26,6 +32,7 @@ export {
   starWarsManifest1_2,
   starWarsManifest1_3,
   starWarsManifest1_4,
+  starWarsManifest1_5,
 } from "./worker-assets";
 
 /** @param pin - Host-verified edition of this pack. @returns Its worker-local, codec-checked cruiser operation. */
@@ -94,6 +101,21 @@ export function linkLaat(pin: PackPin): InstalledProvider {
   });
 }
 
+/**
+ * @param pin - Exact manifest verified by the worker or isolated gallery.
+ * @returns The frigate operation with separate codecs for new requests and sealed recipes.
+ * Opening the link creates a stateless provider local to the calling worker.
+ */
+export function linkMunificent(pin: PackPin): InstalledProvider {
+  return linkAssetProvider({
+    pin,
+    id: munificentProvider,
+    params: decodeMunificentParameters,
+    prepared: decodeMunificentRecipe,
+    create: () => new MunificentBuilder(pin.digest),
+  });
+}
+
 export { ArclightBuilder, arclightDesign, decodeArclightParameters, decodeArclightRecipe, starKey };
 export type { ArclightRecipe } from "./cruiser/builder";
 export type { ArclightParameters } from "./cruiser/parameters";
@@ -117,3 +139,13 @@ export { LaatBuilder, laatDesign, laatProvider, decodeLaatParameters, decodeLaat
 export { defaults as laatDefaults } from "./laat/parameters";
 export type { LaatRecipe } from "./laat/builder";
 export type { LaatParameters } from "./laat/parameters";
+export {
+  MunificentBuilder,
+  munificentDesign,
+  munificentProvider,
+  decodeMunificentParameters,
+  decodeMunificentRecipe,
+};
+export { defaults as munificentDefaults } from "./munificent/parameters";
+export type { MunificentRecipe } from "./munificent/builder";
+export type { MunificentParameters } from "./munificent/parameters";

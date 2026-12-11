@@ -55,6 +55,12 @@ const laat = {
   seeds: [1729],
 } as const;
 
+const munificent = {
+  provider: "munificent",
+  file: "tests/integration/assets/munificent.test.ts",
+  seeds: [1729],
+} as const;
+
 /** Test-side selection metadata. The production application never imports this list or branches on its IDs. */
 export const builderCases: readonly BuilderCase[] = [
   ...(
@@ -290,6 +296,35 @@ export const builderCases: readonly BuilderCase[] = [
       "bounds all LAAT/i LODs and rejects invalid assignments, forged recipes and canceled work",
     probes:
       "Check geometry costs at all three LODs, input and recipe rejection, unsupported levels, independent budgets and cancellation.",
+  },
+  {
+    ...munificent,
+    name: "silhouette",
+    title: "Munificent silhouette",
+    probes:
+      "Measure the bow and stern openings, wing span and fin crowns at all three LODs. Check that the solid proxies clear the bow gap.",
+  },
+  {
+    ...munificent,
+    name: "machinery",
+    title: "Munificent machinery",
+    probes:
+      "Trace hits against five recessed emitters and their rims, the ten waist links, the gaps between them and the bridge visor.",
+  },
+  {
+    ...munificent,
+    name: "construction",
+    title: "Munificent construction",
+    probes:
+      "Compose the ventral port through its parents. Check contact, replay, geometry costs, cancellation and independent resource limits.",
+  },
+  {
+    ...munificent,
+    name: "variations",
+    title: "Munificent variations",
+    seeds: [1729, 911, 2603],
+    probes:
+      "Vary dimensions, markings, lights and seeded panelling. Measure the resulting silhouette and check invalid assignments.",
   },
 ];
 
