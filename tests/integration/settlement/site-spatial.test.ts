@@ -595,3 +595,29 @@ it("rejects disconnected parcels before building geometry and preserves a one-ce
   const separated = witness({ ...input, links: [] });
   expect(separated.placed).toHaveLength(2);
 });
+
+it("traces the dependency on survey variants and revisits hydrology after downstream refusal", () => {
+  const request = barrier();
+  const events: { job: string; branch: number; reason?: string }[] = [];
+  // An unbridgeable wall preserves the wet field but denies every approach to the opposite bank.
+  // Terrain alternatives must be tried without borrowing another trial's reservations.
+  const input = {
+    ...request,
+    samples: [
+      ...request.samples,
+      ...Array.from({ length: request.size }, (_, z) => sample("road", 7, z, 0)),
+    ],
+  };
+  const result = solveSite(input, { trace: (e) => events.push(e) });
+  expect(result.kind).toBe("Unresolved");
+  expect(events.filter((e) => e.job === "site:hydrology" && !e.reason).length).toBeGreaterThan(1);
+  expect(events.some((e) => e.job === "site:placement" && e.reason === "SearchExhausted")).toBe(
+    true,
+  );
+  const successful = solveSite(request, {
+    trace: () => {
+      throw Error("diagnostic sink");
+    },
+  });
+  expect(successful.kind === "Witness" && successful.plan).toEqual(witness(request));
+});

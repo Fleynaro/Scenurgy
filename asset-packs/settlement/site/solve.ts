@@ -6,6 +6,7 @@ import {
   near,
   searchPlacements,
 } from "@scenurgy/spatial-solver";
+import { negotiateSite } from "./negotiation";
 import { prepareFeatures } from "./features";
 import { centreRoundoff, siteCentre } from "./contact";
 import { stockSpill } from "./footprint";
@@ -463,7 +464,12 @@ function assign(
  * sampling failure never proves a contradiction over all possible world layouts. */
 export function solveSite(
   request: SiteRequest,
-  options: { signal?: AbortSignal; maxWork?: number; stock?: SiteStockRegistry } = {},
+  options: {
+    signal?: AbortSignal;
+    maxWork?: number;
+    stock?: SiteStockRegistry;
+    trace?: Parameters<typeof negotiateSite>[7];
+  } = {},
 ): SiteResult {
   const registry = options.stock ?? defaultSiteStock;
   const issue = siteIssue(request);
@@ -499,28 +505,19 @@ export function solveSite(
         return { kind: "Unresolved", reason: "Unsupported", detail: "Missing stock geometry" };
       extents.set(item.id, bounds);
     }
-    const trials = 6;
-    for (let trial = 0; trial < trials; trial++) {
-      const terrain = makeTerrain(request, paint, trial, budget, extents);
-      if (!terrain) continue;
-      const plan = assign(
-        request,
-        terrain,
-        paint,
-        trial,
-        budget,
-        domains,
-        Math.ceil((max * (trial + 1)) / trials),
-        extents,
-        registry,
-      );
-      if (plan) return { kind: "Witness", plan: structuredClone(plan), work: budget.used };
-    }
-    return {
-      kind: "Unresolved",
-      reason: budget.used >= max ? "BudgetExceeded" : "SearchExhausted",
-      detail: "No jointly measured terrain, footprint and route in the searched alternatives",
-    };
+    // Each sample is a candidate for one bounded surface operation. A rejected
+    // downstream placement revisits the producer without changing any hard input.
+    return negotiateSite(
+      request,
+      budget,
+      max,
+      (trial) => makeTerrain(request, paint, trial, budget, extents),
+      (field, trial, until) =>
+        assign(request, field, paint, trial, budget, domains, until, extents, registry),
+      (plan) => verifySite(request, plan, registry),
+      6,
+      options.trace,
+    );
   } catch (error) {
     if (error !== budget.exhausted && !(options.signal?.aborted && error === options.signal.reason))
       throw error;

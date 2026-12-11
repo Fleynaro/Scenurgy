@@ -8,6 +8,8 @@
 
 [Generation pack dependencies](GOAL_DRIVEN_MIGRATION.md#recovery-from-ec971b2--2026-12-12) passed 15 local tests in `pack-composition` and `furnishing-semantics` on Node 22.16.0. The checks cover module order, refusal before loading, type hierarchy, measured rejection, effective rules and cold reconstruction. This is incremental P20 evidence.
 
+[Physical feedback](GOAL_DRIVEN_MIGRATION.md#physical-feedback-and-installed-stock) passed 19 graph, scheduler and negotiation tests, with 160 exhaustive comparisons. A further 30 tests covered survey planning, independent custom stock and worker transport. An early negative fixture marked a mandatory road over water and correctly produced a crossing. The corrected input explicitly forbids road coverage on the cut. The geometric oracle checks 120 survey variants.
+
 ## Playable checkpoint · 2026-12-12
 
 **Release status is pending.** Choose **World composer** on the main menu, or **New world → Ready-made examples** for the [twenty-five portable inputs](../apps/client/player/examples/README.md). The four installed player capabilities cover streaming terrain, a measured passage, furniture layouts and site generation. A retained furniture edition can still read the old inputs. The full P01–P10 release compositions remain open.

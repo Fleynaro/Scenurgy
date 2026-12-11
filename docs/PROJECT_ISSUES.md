@@ -857,6 +857,8 @@ The [finite floor fixture](STAGE_1_IMPLEMENTATION_STATUS.md#t05-measured-static-
 
 ### P20
 
+**2026-12-12 · Joint search.** [The recovery inventory](GOAL_DRIVEN_MIGRATION.md#physical-feedback-and-installed-stock) covers the shared search, production terrain coupling, third-party site recipes and occupied portal handling. Remaining gates include independent operation feedback, mixed additions and production circulation. No status transition.
+
 **2026-12-12 · Pack dependency checkpoint.** [Module linking and type declarations](GOAL_DRIVEN_MIGRATION.md#recovery-from-ec971b2--2026-12-12) now precede policy evaluation. Cross-domain physical feedback and occupied generation still require production evidence. P20 stays IN_PROGRESS.
 
 **2026-12-12 implementation checkpoint.** [Rule and specialist refactor](GOAL_DRIVEN_MIGRATION.md#rule-and-specialist-refactor--2026-12-12) records the shared rule compiler, package boundaries, joint search, dependency scheduler, physical verification and nested context tests. The installation still needs explicit domain evidence and authority, and occupied-world support remains bounded. The broader Stage 1 gate stays open.

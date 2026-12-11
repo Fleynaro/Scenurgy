@@ -59,3 +59,5 @@ near its limit can stop earlier. No published placement is resampled during reco
 proximity and clearance comparisons for fractional centres and discrete projected cells.
 The independent [feature checker](features.ts) still compares cell pairs directly and the
 [site checker](verify.ts) reconstructs final occupancy, relation direction and route evidence.
+
+The worker now [negotiates](negotiation.ts) provisional hydrology and graded placement through the shared [specialist search](../../../packages/generation/specialists/README.md#backtracking-across-operations). A placed footprint can change terrain height locally. The same named river and lake paths survive the join. A downstream route rejection reopens placement, then watercourse selection. Each candidate retains its fair share of the original survey budget. A hard no-road strip across a wet barrier exercises the rejection path in the [spatial tests](../../../tests/integration/settlement/site-spatial.test.ts). A sampled failure supplies no proof about unsampled terrain.

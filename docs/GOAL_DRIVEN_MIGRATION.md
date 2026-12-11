@@ -10,6 +10,12 @@
 
 Audited the restored branch through `73f3751`. The [pack registry](../packages/generation/planning/installation.ts) linked lazy handles but did not resolve module prerequisites. It now checks the graph before callbacks, exposes predecessor pins per setting and accepts abstract type declarations. [Integration](../tests/integration/generation/furnishing-semantics.test.ts) combines an annotation policy with the installed service and seat rules, varies discovery order and refuses invalid dependencies. A missing provider remains a separate capability gap. This change alone does not couple spatial searches, lift occupied-world restrictions or retire the compatibility readers.
 
+### Physical feedback and installed stock
+
+[Worker negotiation](../packages/generation/specialists/negotiation.ts) in `72096e6` takes independent keyed producers, dynamic reads, alternative costs, remaining resource units and a joint checker. The [site worker](../asset-packs/settlement/site/negotiation.ts) couples terrain, water, frontage and stock placement to actual route acceptance. Earlier choices can change on downstream failure. [Spatial probes](../tests/integration/settlement/site-spatial.test.ts) include a positive bridge and an independently blocked road. No catalog name enters the common search. This still requires a compatible projection and independent verifier for each additional domain.
+
+[Cumulative delivery](../packages/generation/planning/resolution.ts) selects semantic branches outside the worker. `cabf0e8` and `0492384` add independently registered site stock, rejection and recovery. `d6b41a8` records the occupied frame index. `d1f26ae` handles later revision portal placement and readback, and `c31ee6a` adds immutable floor anchors. Historical circulation geometry now has [composable providers](../asset-packs/settlement/specialists/circulation/stock.ts) in `f0bca4a` and `b9aed38`. Check the actual production entry before counting these as migration evidence.
+
 ## Rule and specialist refactor · 2026-12-12
 
 A goal is an outstanding requirement in the current proposal. The same authoring API can demand a new role, restrict an existing one and define a preference. Expansion works from positive typed requirements. Measured predicates are checked against an actual candidate. A successful match alone gives no authority to create an entity.
