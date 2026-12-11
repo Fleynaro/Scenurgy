@@ -235,6 +235,30 @@ export class WorldJournal {
     return ++this.observationEpoch;
   }
 
+  /**
+   * Capture a bounded root-timeline save at a single synchronous writer barrier.
+   * An active or retired-but-retryable command cannot be represented by a
+   * terminal receipt: silently dropping it would change redelivery semantics.
+   * The host must additionally quiesce any non-journal simulation effects.
+   * @returns Frozen head and both complete prefixes; never just the first page.
+   */
+  public captureRootCheckpoint(): WorldReplayCheckpoint {
+    const { head, claimCount } = this.state;
+    if (head.parent !== undefined)
+      throw new WorldFault("InvalidProposal", "Root checkpoint cannot discard fork ancestry");
+    if (claimCount !== 0)
+      throw new WorldFault("CommandConflict", "Cannot checkpoint unresolved command claims");
+    // Each batch has exactly one committed receipt. Bounding both by receipt
+    // count therefore makes a single read of each index sufficient.
+    if (head.commandCursor > 100)
+      throw new WorldFault("BudgetExceeded", "Small root checkpoint receipt limit exceeded");
+    return Object.freeze({
+      head,
+      batches: this.batches(undefined, 100),
+      receipts: this.commandReceipts(undefined, 100),
+    });
+  }
+
   /** @returns Current immutable head. */
   public head():WorldHead { return this.state.head; }
   /** @returns Current immutable logical read view; old views stay valid. */

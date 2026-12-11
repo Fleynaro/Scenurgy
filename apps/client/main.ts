@@ -54,12 +54,25 @@ async function boot(): Promise<void> {
     let generated: Awaited<ReturnType<typeof runStaticGenerationProbe>> | undefined;
     if (params.get("static") === "1") {
       const run = (await import("./static-generation-probe")).runStaticGenerationProbe;
-      generated = await run(compute, telemetry, lifecycle.signal);
+      generated = await run(compute, telemetry, lifecycle.signal, params.get("checkpoint") ?? undefined);
       if (isClosed()) return;
       status.dataset.staticRevision = String(generated.revision);
       status.dataset.staticOwner = generated.owner;
       status.dataset.staticRecipe = generated.recipe;
-      status.dataset.staticContacts = String(generated.contacts);
+      if (generated.contacts !== undefined) status.dataset.staticContacts = String(generated.contacts);
+      if (generated.checkpoint !== undefined) status.dataset.staticCheckpoint = generated.checkpoint;
+      if (generated.continuation !== undefined) status.dataset.staticContinuation = generated.continuation;
+      // A storage-only oracle must work without a GPU. This mode still runs
+      // the real solver/worker and rematerializes the accepted geometry; it
+      // reports storage readiness explicitly, never visual/physics readiness.
+      if (generated.checkpoint !== undefined && params.get("inspect") === "checkpoint") {
+        status.dataset.checkpointTriangles = String(generated.view.geometry.triangles);
+        status.textContent = "Checkpoint ready";
+        button.disabled = false;
+        compute.dispose();
+        return;
+      }
+
     }
     // Keep the shell and cancellation fence responsive before loading Babylon/WASM.
     if (isClosed()) return;

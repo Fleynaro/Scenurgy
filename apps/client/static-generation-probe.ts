@@ -20,6 +20,7 @@ import { loadWorkerCatalog } from "./logic-input";
 import type { LogicalAuthority, LogicalManifest } from "./logic-input";
 import { runWorkerLogical } from "./logical-client";
 import { runStaticAsset } from "./static-asset-client";
+import { RootCheckpointStore } from "./root-checkpoint-store";
 import { materializeWorldAssetView } from "./world-asset-view";
 import type { WorldAssetView } from "./world-asset-view";
 
@@ -28,7 +29,9 @@ interface StaticGenerationReport {
   /** Exactly one published World revision. */ readonly revision: number;
   /** Entity returned by the public query after publication. */ readonly owner: string;
   /** Accepted native recipe digest. */ readonly recipe: string;
-  /** Required floor interfaces established on the actual reference triangles. */ readonly contacts: number;
+  /** Required floor interfaces established on the actual reference triangles. */ readonly contacts?: number;
+  /** Present only on an explicit IndexedDB save or load. */ readonly checkpoint?: string;
+  /** The fresh continuation timeline, never the saved writer. */ readonly continuation?: string;
   /** GPU-independent view rebuilt from the recovered World binding. */ readonly view: WorldAssetView;
   /** Parent linking installation to the generation and demand traces. */ readonly trace: TraceCarrier;
 }
@@ -56,12 +59,14 @@ async function manifestEntry(manifest: {
  * @param pool - Existing pool shared with all other reference operations.
  * @param telemetry - Diagnostics and W3C cross-worker context.
  * @param signal - Reference page lifetime.
- * @returns Observed published ID, contacts and durable pin.
+ * @param checkpoint - Explicit safe save or a trusted fixture digest to reopen.
+ * @returns Observed published ID, contacts (new proofs only) and durable pin.
  */
 export async function runStaticGenerationProbe(
   pool: ComputePool,
   telemetry: Telemetry,
   signal: AbortSignal,
+  checkpoint?: string,
 ): Promise<StaticGenerationReport> {
   const span = telemetry.start("probe.world.static");
   const parent = telemetry.inject(span);
@@ -106,6 +111,38 @@ export async function runStaticGenerationProbe(
       nextSequence: 1,
       writerEpoch: 1,
     };
+    const archive =
+      checkpoint === undefined
+        ? undefined
+        : new RootCheckpointStore(indexedDB, (phase) => telemetry.observe(phase, observation));
+    if (archive !== undefined && checkpoint !== undefined && checkpoint !== "save") {
+      // Cold restore uses trusted fixture pins and the original receipt. No
+      // solve, generation, mutation or rehearsal of historical effects occurs.
+      const continuation = id("fixture:fork-" + crypto.randomUUID());
+      const restored = await archive.restore(checkpoint, genesis, continuation);
+      const receipt = restored.inheritedReceipt(timeline, id("fixture:chair-command"));
+      const binding = restored.read().asset(owner);
+      if (receipt?.kind !== "Committed" || receipt.outcome.bindings[role] !== owner || !binding)
+        throw new Error("Saved fixture has no matching asset and command receipt");
+      const view = await materializeWorldAssetView(
+        restored,
+        { owner, type, setting, manifests, level: 0 },
+        pool,
+        telemetry,
+        signal,
+        parent,
+      );
+      outcome = "ok";
+      return {
+        revision: restored.head().revision,
+        owner,
+        recipe: binding.recipe.digest,
+        checkpoint,
+        continuation,
+        view,
+        trace: parent,
+      };
+    }
     const journal = new WorldJournal(genesis, {
       instrumentation: { start: (phase) => telemetry.observe(phase, observation) },
     });
@@ -290,6 +327,9 @@ export async function runStaticGenerationProbe(
     const duplicate = await coordinator.handle(draft, signal);
     if (duplicate.kind !== "GenerationFinalized")
       throw new Error("Static fixture lost its original receipt");
+    // The unsuccessful negative control below can retain a retryable claim.
+    // Archive only this quiescent prefix, not an active command with no receipt.
+    const saved = await archive?.save(journal);
     // A separate legal command supplies an explicit raised pose that fails
     // its support probe. That attempt must not publish a second entity.
     const unsupported = await coordinator.handle(shifted, signal);
@@ -342,6 +382,7 @@ export async function runStaticGenerationProbe(
       owner,
       recipe: binding.recipe.digest,
       contacts: acceptedContacts,
+      ...(saved === undefined ? {} : { checkpoint: saved }),
       view,
       trace: parent,
     };
