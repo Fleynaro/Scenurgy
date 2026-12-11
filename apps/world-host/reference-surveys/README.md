@@ -11,3 +11,5 @@ fixed for existing receipts. It is not a claim to cover arbitrary rivers or surr
 The [native-grid tests](../../../tests/unit/river-site-ground.test.ts) check complete geometry
 readback and malformed evidence; [access integration](../../../tests/integration/generation/access-policy.test.ts)
 uses the same terrain in a separate installed context.
+
+[Stepped ground](stepped-ground.ts) supplies a 3-D substrate datum, complete finite columns and an already protected rock pillar for different cardinal excavation requests. The input never moves to fit the requested passage; the host must plan within it, and the nature pack must still prove the final physical opening.

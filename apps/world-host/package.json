@@ -5,9 +5,11 @@
   "type": "module",
   "exports": {
     "./legacy-river-site": "./compatibility/river-site/river-site-generation.ts",
-    "./reference-terrace": "./reference-surveys/terraced-reach.ts"
+    "./reference-terrace": "./reference-surveys/terraced-reach.ts",
+    "./terrain-portals": "./terrain-portals/generation.ts"
   },
   "dependencies": {
+    "@scenurgy/asset-sdk": "0.1.0",
     "@scenurgy/contracts": "0.1.0",
     "@scenurgy/generation": "0.1.0",
     "@scenurgy/nature-pack": "0.1.0",

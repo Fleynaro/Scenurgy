@@ -16,3 +16,5 @@ writer. Each saved World continues to use its recorded catalog and evidence.
 
 The TypeScript package ships explicit subpath entries. Import only the relevant installed
 entry; no host work starts solely because a consumer imports a module.
+
+[Terrain portal composition](terrain-portals/README.md) publishes a typed directed exterior-to-underground passage under one catalog using the actual protected substrate, independent material/contact verification and an exact retained asset binding. It does not need a browser, scenario adapter or preset ID.

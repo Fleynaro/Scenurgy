@@ -11,3 +11,5 @@ Cross-package catalog/rule, role binding, coordinator, capability dispatch, cano
 [Spatial field constraints](spatial-field.test.ts) apply one typed field predicate as a hard
 requirement and a soft preference to actual candidate footprint projections. Read the
 [evaluation contract](../../../packages/solver/evaluation/README.md) for supported shapes.
+
+[Headless terrain portal publication](terrain-portals.test.ts) sends directed paths with different dimensions through one catalog, traverses both cold reconstructed apertures with native physics, and stresses stale, forged and physically sealed proposals without admitting a second World write.
