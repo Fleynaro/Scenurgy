@@ -52,11 +52,13 @@ function explanation(result: Exclude<TranslationResult, IntentReview>, prompt: s
 }
 
 /** @param readDraft - Freeze the active form or validate the exact Director editor bytes.
+ * @param setPending - Protect form submission until visible free text is reviewed or closed.
  * @param generate - Explicit user launch, through the same re-admitting player entry as edited JSON.
  * @param edit - Transfer reviewed bytes into the ordinary editable Director draft.
  * @returns Synchronous invalidation for form edits, source changes, navigation and teardown. */
 export function bindTextReview(
   readDraft: () => Promise<EditablePlayerRequest>,
+  setPending: (pending: boolean) => void,
   generate: (draft: EditablePlayerRequest, command: string) => void,
   edit: (draft: EditablePlayerRequest, command: string) => void,
 ): () => void {
@@ -69,11 +71,9 @@ export function bindTextReview(
     assumptions = document.querySelector("#intent-assumptions"),
     accept = document.querySelector("#intent-generate"),
     change = document.querySelector("#intent-edit"),
-    formGenerate = document.querySelector("#world-create"),
     section = document.querySelector("#text-tools");
   if (
     !(section instanceof HTMLDetailsElement) ||
-    !(formGenerate instanceof HTMLButtonElement) ||
     !(prompt instanceof HTMLTextAreaElement) ||
     !(start instanceof HTMLButtonElement) ||
     !(cancel instanceof HTMLButtonElement) ||
@@ -221,7 +221,7 @@ export function bindTextReview(
   // While text is part of the visible draft, a default form submit could silently drop
   // a hard clause. Closing this mode explicitly returns to form-only generation.
   const syncFormAction = (): void => {
-    formGenerate.disabled = section.open && prompt.value.trim().length > 0;
+    setPending(section.open && prompt.value.trim().length > 0);
   };
   section.addEventListener("toggle", () => {
     if (!section.open) invalidate();

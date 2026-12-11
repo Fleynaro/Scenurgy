@@ -92,7 +92,9 @@ test("a custom preset travels between player documents with a fresh root and exa
   await expect(ready).toHaveAttribute("data-world-id", /"world":"([^"]+)"/u.exec(again)?.[1] ?? "");
 });
 
-test("a delayed preset read cannot replace a newer edit", async ({ page }) => {
+test("a delayed preset read blocks generation until a newer edit supersedes it", async ({
+  page,
+}) => {
   await page.goto("/world.html");
   await page.getByText("Custom presets", { exact: true }).click();
   const download = page.waitForEvent("download");
@@ -119,8 +121,18 @@ test("a delayed preset read cannot replace a newer edit", async ({ page }) => {
     .getByLabel("Open preset file")
     .setInputFiles({ name: "held.json", mimeType: "application/json", buffer: bytes });
   await expect(page.locator("body")).toHaveAttribute("data-preset-reading", "true");
+  const generate = page.getByRole("button", { name: "Generate world", exact: true });
+  await expect(generate).toBeDisabled();
+  // Exercise the form submission handler even if the Generate button is disabled.
+  const form = page.locator("#world-form");
+  await form.evaluate((element: HTMLFormElement) => {
+    element.requestSubmit();
+  });
+  await expect(form).toBeVisible();
+  expect(page.workers()).toHaveLength(0);
   const seed = page.getByLabel("World seed");
   await seed.fill("2002");
+  await expect(generate).toBeEnabled();
   await page.evaluate(() => {
     window.dispatchEvent(new Event("release-preset-read"));
   });

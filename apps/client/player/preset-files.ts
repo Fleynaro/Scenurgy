@@ -9,12 +9,14 @@ import { resolvePlayerCatalog } from "./capabilities/registry";
 /** @param readDraft - Validate current editable bytes, including any advanced Director fields.
  * @param install - Replace the visible editor only after successful readmission to a fresh root.
  * @param begin - Acquire a ticket fenced by all edits, competing file actions and generation.
+ * @param finish - Release a still-current read, including failed admission.
  * @param current - True only for the latest ticket while the form remains active.
  * @param canSave - False while a visible text clause still requires explicit review/transfer. */
 export function bindPresetFiles(
   readDraft: () => Promise<EditablePlayerRequest>,
   install: (draft: EditablePlayerRequest, example?: PlayerExample) => void,
-  begin: () => number,
+  begin: (replacing: boolean) => number,
+  finish: (ticket: number) => void,
   current: (ticket: number) => boolean,
   canSave: () => boolean,
 ): void {
@@ -36,7 +38,7 @@ export function bindPresetFiles(
     prepare: () => Promise<() => void>,
     output: HTMLElement = status,
   ): Promise<void> => {
-    const ticket = begin();
+    const ticket = begin(name !== "player.preset.export");
     output.textContent = "";
     let telemetry: Telemetry | undefined, span: OperationObservation | undefined;
     let outcome: "ok" | "cancelled" | "error" = "error";
@@ -74,6 +76,7 @@ export function bindPresetFiles(
               error.message
             : "Could not use this preset. Check its JSON, installed catalog and current requirements.";
     } finally {
+      finish(ticket);
       span?.finish(outcome);
       if (telemetry) void telemetry.shutdown();
     }
@@ -81,7 +84,7 @@ export function bindPresetFiles(
   save.addEventListener("click", () => {
     if (!canSave()) {
       status.textContent =
-        "Choose Edit interpreted JSON to save a translation, or close text input to save the current draft.";
+        "Wait for preset loading to finish. For text, choose Edit interpreted JSON or close text input to save the current draft.";
       return;
     }
     void run("player.preset.export", async () => {

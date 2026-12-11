@@ -93,6 +93,22 @@ function wirePlayer(): void {
   let editEpoch = 0;
   let editorContext: { capability: PlayerCapability; context: PlayerDraftContext } | undefined;
   const authors = bindCapabilityForm(selector, group);
+  let loadingPreset = false;
+  let pendingText = false;
+
+  // A matching seed says nothing about which draft is active. Both launch paths
+  // must wait for admission, even when lazy catalog loading takes several frames.
+  const syncLaunch = (): void => {
+    formGenerate.disabled = loadingPreset || pendingText;
+    generateJson.disabled = loadingPreset || !editorContext;
+  };
+  /** @param replacing - A file or example will replace the active draft if still current.
+   * @returns Only this ticket can release the launch controls after an asynchronous read. */
+  const nextEdit = (replacing = false): number => {
+    loadingPreset = replacing;
+    syncLaunch();
+    return ++editEpoch;
+  };
 
   /** @param advanced - A live edited draft can express obligations absent from the basic fields.
    * Show its authoritative source, rather than displaying stale defaults as current requirements. */
@@ -107,13 +123,13 @@ function wirePlayer(): void {
 
   /** A stale asynchronous review must not overwrite edits or reauthorize another root. */
   const retireEditor = (): void => {
-    editEpoch++;
+    nextEdit();
     invalidateText();
     invalidateRequirements();
     editorContext = undefined;
     showEditedSource(false);
     jsonField.disabled = true;
-    generateJson.disabled = true;
+    syncLaunch();
     jsonField.value = "";
   };
 
@@ -144,10 +160,10 @@ function wirePlayer(): void {
 
   /** @param intent - Explicit create/continue choice. No background terrain startup occurs. */
   const open = async (intent: Intent): Promise<void> => {
-    if (active) return;
+    if (active || loadingPreset) return;
     invalidateRequirements();
     invalidateText();
-    editEpoch++;
+    nextEdit();
     const state: Attempt = { signal: new AbortController(), saving: false };
     active = state;
     const { signal } = state.signal;
@@ -278,7 +294,8 @@ function wirePlayer(): void {
     editorContext = { capability, context };
     showEditedSource(true);
     jsonField.value = command;
-    jsonField.disabled = generateJson.disabled = false;
+    jsonField.disabled = false;
+    syncLaunch();
     const details = jsonField.closest("details");
     if (details && showJson) details.open = true;
     const text = document.querySelector("#text-tools");
@@ -288,6 +305,10 @@ function wirePlayer(): void {
   };
   const invalidateText = bindTextReview(
     readDraft,
+    (pending) => {
+      pendingText = pending;
+      syncLaunch();
+    },
     ({ capability, request }, command) => {
       void open({
         kind: "new",
@@ -324,13 +345,18 @@ function wirePlayer(): void {
         ? example.title + " ready. Generate the world or edit its requirements."
         : "Review the imported JSON before generating. Changing a form requirement starts a new draft.";
     },
-    () => ++editEpoch,
+    nextEdit,
+    (ticket) => {
+      if (ticket !== editEpoch) return;
+      loadingPreset = false;
+      syncLaunch();
+    },
     (ticket) => !active && ticket === editEpoch,
     () => !formGenerate.disabled,
   );
   form.addEventListener("input", () => {
     invalidateRequirements();
-    editEpoch++;
+    nextEdit();
   });
   jsonField.addEventListener("input", () => {
     invalidateText();
@@ -340,7 +366,7 @@ function wirePlayer(): void {
     const editor = editorContext,
       adapter = editor?.capability.editFields;
     if (active || !editor || !adapter) return;
-    const ticket = ++editEpoch;
+    const ticket = nextEdit();
     void editor.capability
       .review(editor.context, jsonField.value)
       .then((request) => adapter.recover(request))
@@ -416,7 +442,7 @@ function wirePlayer(): void {
         };
         jsonField.value = reviewed.command;
         jsonField.disabled = false;
-        generateJson.disabled = false;
+        syncLaunch();
         status.textContent = "Draft ready to review. No World has been generated.";
         jsonField.focus();
       })
@@ -488,7 +514,7 @@ function wirePlayer(): void {
   window.addEventListener("pagehide", () => {
     invalidateRequirements();
     invalidateText();
-    editEpoch++;
+    nextEdit();
     if (active) close(active);
   });
   window.addEventListener("pageshow", (event) => {

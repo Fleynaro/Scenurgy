@@ -1056,6 +1056,8 @@ The [Studio chair review](STAGE_1_IMPLEMENTATION_STATUS.md#t05-real-chair-previe
 
 ### Integrated player and scoped assignments (2026-12-11)
 
+**Resolved · launch during preset admission.** Opening a file with the current seed and immediately submitting could create the previous world while its replacement was loading. The [player](../apps/client/player/entry.ts) now fences launches for the active file or example read. Later edits supersede that read, and an older completion cannot enable a newer draft. The [browser regression](../tests/browser/player-presets.spec.ts) holds the file read across a submit and a subsequent edit.
+
 The [current evidence](STAGE_1_IMPLEMENTATION_STATUS.md#playable-checkpoint--2026-12-11) extends F03, F04, F05 and F11. A registered program can bind by type to roles named differently in each request and chain direct obligations. The construction projection uses the same local rule grounder for known assigned members. Independent reference checks still control publication. Existing-only requests remeasure stock with no placement, mutation or new revision. Competing or incompletely searched default losses stay unresolved. Wider creation, mixed reuse and occupied edits remain open.
 
 For P16, one scoped hard construction rule now covers all assigned members of one station. The two-station fixture changes the selected group without moving the obligation to the spare. The renderer groups native geometry by finish and resolves picks by retained triangle identity. Slot-specific repaint, deliberate leg-level contrast and independent visual approval remain open.
