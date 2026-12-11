@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "aba229019d0b07cb14045cf54dcac168069420abdba4a935e3352c878e63563c",
+  "setting": "site:setting",
+  "defaultSeed": "50101",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [],
+        "id": "ground",
+        "op": "site:provide.surface"
+      },
+      {
+        "args": [1.5],
+        "id": "spacing",
+        "op": "site:resolution"
+      },
+      {
+        "args": [0, 0, 0, 0],
+        "id": "land",
+        "op": "site:land"
+      },
+      {
+        "args": [0.75, 0.56, 50],
+        "id": "style",
+        "op": "site:palette"
+      },
+      {
+        "args": [],
+        "id": "goal.work",
+        "op": "site:provide.work"
+      },
+      {
+        "args": [],
+        "id": "goal.light",
+        "op": "site:provide.light"
+      },
+      {
+        "args": [],
+        "id": "goal.storage",
+        "op": "site:provide.storage"
+      }
+    ],
+    "entities": [],
+    "shapes": {},
+    "extent": {
+      "min": [0, -64, 0],
+      "max": [12, 256, 12],
+      "unit": "m"
+    },
+    "seed": "50101"
+  }
+}

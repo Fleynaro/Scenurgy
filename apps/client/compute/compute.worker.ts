@@ -6,6 +6,7 @@ import type { EchoReply } from "./echo-protocol";
 import { isTerrainWork } from "../terrain/generation/terrain-work";
 import { isComputeCommand } from "./compute-protocol";
 import type { ComputeReply } from "./compute-protocol";
+import { isSiteJob } from "./site/packet";
 import { isOpticalWork } from "../perception/worker/wire";
 import { isLogicalWork } from "./logic/logic-protocol";
 import { isAssetPreviewWork } from "../assets/preview/asset-preview-protocol";
@@ -63,6 +64,9 @@ async function handle(id: number, input: unknown, controller: AbortController): 
       // persistent compute realm receives a task that needs it.
       const { executeLogicalWork } = await import("./logic/logic-worker");
       output = await executeLogicalWork(input, telemetry, controller.signal);
+    } else if (isSiteJob(input)) {
+      const { executeSiteWork } = await import("./site/worker");
+      ({ output, transfer } = await executeSiteWork(input, telemetry, controller.signal));
     } else if (isOpticalWork(input)) {
       const { executeOpticalWork } = await import("../perception/worker/kernel");
       output = await executeOpticalWork(input, telemetry, controller.signal);

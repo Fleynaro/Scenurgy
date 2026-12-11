@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "aba229019d0b07cb14045cf54dcac168069420abdba4a935e3352c878e63563c",
+  "setting": "site:setting",
+  "defaultSeed": "50103",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [],
+        "id": "ground",
+        "op": "site:provide.surface"
+      },
+      {
+        "args": [4],
+        "id": "spacing",
+        "op": "site:resolution"
+      },
+      {
+        "args": [32, 0.27, 1, 1],
+        "id": "land",
+        "op": "site:land"
+      },
+      {
+        "args": [0.12, 0.56, 18],
+        "id": "style",
+        "op": "site:palette"
+      },
+      {
+        "args": [
+          {
+            "shape": "rock"
+          }
+        ],
+        "id": "field.rock",
+        "op": "site:paint"
+      },
+      {
+        "args": [
+          {
+            "ref": "camp"
+          },
+          {
+            "ref": "entrance"
+          },
+          7
+        ],
+        "id": "link0",
+        "op": "site:near"
+      },
+      {
+        "args": [
+          {
+            "ref": "entrance"
+          },
+          {
+            "ref": "rock"
+          },
+          4
+        ],
+        "id": "link1",
+        "op": "site:near"
+      }
+    ],
+    "entities": [
+      {
+        "id": "camp",
+        "reuse": "new",
+        "type": "site:Tent"
+      },
+      {
+        "id": "entrance",
+        "reuse": "new",
+        "type": "site:Explore"
+      },
+      {
+        "id": "rock",
+        "reuse": "new",
+        "type": "site:Rock"
+      }
+    ],
+    "shapes": {
+      "rock": {
+        "bounds": [0, 0, 31, 31],
+        "cellSize": 4,
+        "channel": "site:paint.rock",
+        "interpolation": "cellConstant",
+        "kind": "field",
+        "origin": [0, 0],
+        "samples": [
+          [5, 5, 0.9],
+          [6, 5, 0.9],
+          [7, 5, 0.9],
+          [8, 5, 0.9],
+          [9, 5, 0.9],
+          [10, 5, 0.9],
+          [11, 5, 0.9],
+          [12, 5, 0.9]
+        ],
+        "unit": "1"
+      }
+    },
+    "extent": {
+      "min": [0, -64, 0],
+      "max": [124, 256, 124],
+      "unit": "m"
+    },
+    "seed": "50103"
+  }
+}

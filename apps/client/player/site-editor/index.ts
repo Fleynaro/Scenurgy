@@ -1,0 +1,244 @@
+import type { Cell, SiteSketch } from "@scenurgy/settlement-pack";
+import type { PlayerParameter } from "../capabilities/contract";
+import { button, element, labeled, numberInput } from "./controls";
+import { createSiteGrid } from "./grid";
+import { createObjects } from "./objects";
+import type { EditPorts } from "./objects";
+import { readSiteSketch } from "./read";
+import { cellBounds, initialSketch, layers, paintSketch, resizeSketch } from "./sketch";
+import type { Brush } from "./sketch";
+
+/** @param ports - Current authoring model. Global fields set only parameters stated by the user.
+ * @returns Native landscape controls and their refresh operation for undo / resize. */
+function createLandscape(ports: EditPorts) {
+  const panel = element("details", undefined, "site-landscape");
+  const fields = element("div", undefined, "site-landscape-fields");
+  panel.append(element("summary", "Landscape & appearance"), fields);
+  const controls = [
+    ["size", "Grid width (cells)", 5, 48, 1],
+    ["cellSize", "Cell size (m)", 1, 10, 1],
+    ["relief", "Relief (m)", 0, 40, 0.1],
+    ["vegetation", "Vegetation density (0–1)", 0, 1, 0.01],
+    ["rivers", "Generated rivers", 0, 3, 1],
+    ["lakes", "Generated lakes", 0, 3, 1],
+    ["hue", "Palette hue (°)", 0, 360, 1],
+    ["period", "Era · traditional to advanced (0–1)", 0, 1, 0.01],
+    ["richness", "Finish · plain to ornate (0–1)", 0, 1, 0.01],
+  ] as const;
+  const inputs = controls.map(([key, label, min, max, step]) => {
+    const input = numberInput(min, max, step, min);
+    fields.append(labeled(label, input));
+    input.addEventListener("change", () => {
+      ports.edit((sketch) => {
+        if (!input.value || !input.checkValidity())
+          throw Error("Enter " + label + " between " + String(min) + " and " + String(max) + ".");
+        const value = input.valueAsNumber;
+        if (key === "size") return resizeSketch(sketch, value);
+        if (key === "hue" || key === "period" || key === "richness")
+          return { ...sketch, style: { ...sketch.style, [key]: value } };
+        return { ...sketch, [key]: value };
+      });
+    });
+    return () => {
+      const s = ports.read();
+      input.value = String(
+        key === "hue" || key === "period" || key === "richness" ? s.style[key] : s[key],
+      );
+    };
+  });
+  return {
+    panel,
+    refresh: () => {
+      inputs.forEach((update) => {
+        update();
+      });
+    },
+  };
+}
+
+/** @param root - The currently mounted trusted compound field. This control emits only immutable
+ * ordinary data. Unmounting the form releases its locally owned history, DOM and pointer target. */
+function mount(root: HTMLElement, initial: string): () => string {
+  let state = readSiteSketch(initial),
+    brush: Brush = "water";
+  const history: SiteSketch[] = [];
+  root.classList.add("site-editor");
+  const heading = element("header", undefined, "site-heading");
+  const meta = element("span", undefined, "site-meta");
+  const undo = button("Undo edit", () => {
+    const old = history.pop();
+    if (!old) return;
+    state = old;
+    changed("Edit undone.");
+  });
+  const clear = button("Start empty", () => {
+    edit((s) => ({ ...s, samples: [], items: [], links: [] }));
+  });
+  const tools = element("div", undefined, "site-actions");
+  tools.append(undo, clear);
+  heading.append(element("h2", "Site plan"), meta, tools);
+  const hint = element(
+    "p",
+    "Paint terrain and pin the objects whose positions matter. The generator places the rest.",
+    "site-intro",
+  );
+  const status = element("p", undefined, "site-feedback");
+  status.setAttribute("role", "status");
+  status.setAttribute("aria-label", "Sketch status");
+  const left = element("div", undefined, "site-drawing");
+  const columns = element("div", undefined, "site-columns");
+  const palette = element("div", undefined, "site-palette");
+  palette.setAttribute("role", "group");
+  palette.setAttribute("aria-label", "Paint tools");
+  const weight = numberInput(0, 1, 0.05, 1);
+  const binary = new Set<Brush>(["water", "road", "exclude", "clear"]);
+  const weightField = labeled("Brush value", weight);
+  const brushLabel = element("div", undefined, "site-tool-title");
+  brushLabel.append(element("h3", "Paint layers"), weightField);
+  const buttons = new Map<Brush, HTMLButtonElement>();
+  for (const [key, title] of Object.entries({
+    ...layers,
+    erase: "Eraser",
+    pin: "Pin",
+    region: "Footprint area",
+  }) as [Brush, string][]) {
+    const control = button(title, () => {
+      setBrush(key);
+    });
+    control.dataset.brush = key;
+    palette.append(control);
+    buttons.set(key, control);
+  }
+  const setBrush = (value: Brush) => {
+    grid.cancel();
+    brush = value;
+    for (const [key, control] of buttons)
+      control.setAttribute("aria-pressed", String(brush === key));
+    weightField.hidden = value === "pin" || value === "erase" || value === "region";
+    weight.step = binary.has(value) ? "1" : "0.05";
+    if (binary.has(value)) weight.value = String(Math.round(weight.valueAsNumber || 0));
+    if (value === "region") {
+      status.textContent =
+        "Drag a rectangle for the selected object, or use Space at two opposite corners.";
+      grid.grid.focus({ preventScroll: true });
+    } else if (value === "pin") {
+      status.textContent = objects.selected()
+        ? "Choose a cell for " + objects.selected() + "."
+        : "Add an object before placing a pin.";
+      grid.grid.focus({ preventScroll: true });
+    }
+  };
+  const read = () => state;
+  const edit = (operation: (sketch: SiteSketch) => SiteSketch): void => {
+    try {
+      const next = operation(state);
+      if (next === state) return;
+      history.push(state);
+      if (history.length > 32) history.shift();
+      state = next;
+      changed("");
+    } catch (error) {
+      status.textContent =
+        error instanceof Error ? error.message : "This edit could not be applied.";
+      landscape.refresh();
+    }
+  };
+  const objects = createObjects(
+    { read, edit },
+    () => {
+      setBrush("pin");
+    },
+    () => {
+      grid.cancel();
+    },
+  );
+  const landscape = createLandscape({ read, edit });
+  const grid = createSiteGrid({
+    read,
+    brush: () => brush,
+    value: () => weight.valueAsNumber,
+    pin: objects.selected,
+    apply: (cells, tool, strength) => {
+      edit((sketch) => {
+        if (tool === "region") {
+          const corners = [...cells.values()],
+            first = corners[0],
+            last = corners.at(-1),
+            owner = objects.selected();
+          if (!first || !last || !owner) throw Error("Select an object for this footprint area.");
+          const region = cellBounds(first, last);
+          return {
+            ...sketch,
+            items: sketch.items.map((item) => (item.id === owner ? { ...item, region } : item)),
+          };
+        }
+        if (tool === "pin") {
+          const at: Cell | undefined = [...cells.values()].at(-1);
+          if (!at || !objects.selected()) throw Error("Add or select an object first.");
+          return {
+            ...sketch,
+            items: sketch.items.map((item) =>
+              item.id === objects.selected() ? { ...item, pin: at } : item,
+            ),
+          };
+        }
+        if (
+          tool !== "erase" &&
+          (!Number.isFinite(strength) ||
+            strength < 0 ||
+            strength > 1 ||
+            (binary.has(tool) && !Number.isInteger(strength)))
+        )
+          throw Error(
+            binary.has(tool)
+              ? "Use 1 for present or 0 for absent on this layer."
+              : "Choose a brush value between 0 and 1.",
+          );
+        return paintSketch(sketch, cells, tool, strength);
+      });
+    },
+  });
+  left.append(brushLabel, palette, grid.panel);
+  columns.append(left, objects.panel);
+  root.append(heading, hint, columns, landscape.panel, status);
+
+  const refresh = (): void => {
+    undo.disabled = !history.length;
+    clear.disabled = !state.items.length && !state.samples.length && !state.links.length;
+    meta.textContent =
+      String(state.size) +
+      " × " +
+      String(state.size) +
+      " cells · " +
+      String(state.size * state.cellSize) +
+      " m square";
+    objects.refresh();
+    landscape.refresh();
+    grid.refresh();
+  };
+  function changed(message: string): void {
+    grid.cancel();
+    status.textContent = message;
+    refresh();
+    root.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  // Brush selection and staged object names never invalidate reviewed JSON. Only a changed
+  // authored snapshot bubbles to the enclosing form. The outer seed keeps native validation.
+  for (const type of ["input", "change"])
+    root.addEventListener(type, (event) => {
+      if (event.target !== root) event.stopPropagation();
+    });
+  for (const control of root.querySelectorAll("input,select"))
+    control.setAttribute("form", "site-local-controls");
+  refresh();
+  setBrush("water");
+  return () => JSON.stringify(state);
+}
+
+/** Installed input declaration. Headless callers start from exactly the same data as the form. */
+export const siteSketchParameter: PlayerParameter = {
+  id: "sketch",
+  label: "World sketch",
+  initial: JSON.stringify(initialSketch()),
+  control: mount,
+};

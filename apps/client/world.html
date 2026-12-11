@@ -7,11 +7,12 @@
     <title>Scenurgy | Explore a world</title>
     <link rel="stylesheet" href="./ui/style.css" />
     <link rel="stylesheet" href="./player/play.css" />
+    <link rel="stylesheet" href="./player/site-editor/editor.css" />
   </head>
   <body>
     <main>
       <header><a href="/">← Main menu</a><h1>Explore a world</h1>
-        <p>Explore streaming terrain, walk through rock or arrange furniture by its use.</p>
+        <p>Sketch a world, describe what it needs and explore the result.</p>
       </header>
       <form id="world-form">
         <details id="ready-examples">
@@ -26,6 +27,7 @@
         <fieldset id="basic-requirements"><legend>Requirements</legend><div id="world-parameters"></div></fieldset>
         <div id="edited-source" hidden>
           <p>Edited requirements are active. Changing the seed or world type starts a new draft.</p>
+          <button id="edit-as-fields" type="button" hidden>Edit form fields</button>
           <button id="use-basic" type="button">Use basic form values</button>
         </div>
         <button id="requirements-open" type="button">Edit structured requirements</button>

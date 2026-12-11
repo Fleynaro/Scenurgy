@@ -1,0 +1,348 @@
+import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
+import { Camera } from "@babylonjs/core/Cameras/camera";
+import "@babylonjs/core/Culling/ray";
+import { Engine } from "@babylonjs/core/Engines/engine";
+import { PointerEventTypes } from "@babylonjs/core/Events/pointerEvents";
+import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
+import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
+import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
+import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
+import { Material } from "@babylonjs/core/Materials/material";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { RenderTargetTexture } from "@babylonjs/core/Materials/Textures/renderTargetTexture";
+import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { CreateGround } from "@babylonjs/core/Meshes/Builders/groundBuilder";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
+import { Scene } from "@babylonjs/core/scene";
+import { sitePartAtFace } from "@scenurgy/settlement-pack";
+import type {
+  SiteBatch,
+  SiteBounds,
+  SiteGeometry,
+  SitePlan,
+  SiteMaterial,
+  SitePartRange,
+  SitePoint,
+} from "@scenurgy/settlement-pack";
+import { framingRadius } from "../../assets/preview/framing";
+import { StoneDetail } from "../stone-detail";
+import { mountSiteTraversal } from "./traversal";
+import { SiteSurfaceDetail } from "./surface-detail";
+
+export type SiteViewAngle = "perspective" | "front" | "right" | "back" | "left" | "top";
+export interface SiteView {
+  readonly stats: { readonly draws: number; readonly triangles: number };
+  /** Activate independent native ground and camera contacts. */ enterWalk(): Promise<boolean>;
+  /** Exit physical inspection and return the orbit camera lease. */ exitWalk(): void;
+  /** @returns Current opaque optical surface in the walking camera ray. */ inspectWalk(): SitePartRange | null;
+  /** Reset framing to the complete measured survey. */ reset(): void;
+  /** @param owner - Exact committed role ID. @returns Whether its stock is present. */ frame(
+    owner: string,
+  ): boolean;
+  /** @param angle - Canonical registered inspection angle, preserved on resize. */ setView(
+    angle: SiteViewAngle,
+  ): void;
+  /** @param clientX - Viewport CSS x. @param clientY - Viewport CSS y. @returns Actual rendered construction surface. */
+  pick(clientX: number, clientY: number): SitePartRange | null;
+  /** Release native resources, handlers and frame loop. Safe to repeat. */ dispose(): void;
+}
+const angles: Record<SiteViewAngle, readonly [number, number]> = {
+  perspective: [Math.PI * 0.325, 0.99],
+  front: [Math.PI / 2, Math.PI / 2],
+  right: [0, Math.PI / 2],
+  back: [-Math.PI / 2, Math.PI / 2],
+  left: [Math.PI, Math.PI / 2],
+  top: [Math.PI / 2, 0.006],
+};
+/** @param slot - Pack material contract. @param scene - Native owner. @returns Shared PBR finish. */
+function finish(slot: SiteMaterial, scene: Scene): PBRMaterial {
+  const m = new PBRMaterial("site-" + slot, scene);
+  m.albedoColor = Color3.White();
+  m.metallic = slot === "metal" ? 0.44 : slot === "water" ? 0.08 : 0;
+  m.roughness =
+    slot === "glass"
+      ? 0.25
+      : slot === "water"
+        ? 0.32
+        : slot === "metal"
+          ? 0.46
+          : slot === "leaf"
+            ? 0.87
+            : 0.91;
+  m.environmentIntensity = 0.5;
+  m.directIntensity = 1;
+  if (slot === "glass") {
+    m.alpha = 0.68;
+    m.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+  }
+  if (slot === "light") m.emissiveColor = new Color3(0.2, 0.17, 0.085);
+  if (slot === "leaf" || slot === "cloth" || slot === "wood") {
+    m.backFaceCulling = false;
+    m.twoSidedLighting = true;
+  }
+  if (slot === "stone") new StoneDetail(m);
+  if (slot === "earth" || slot === "wood" || slot === "water") new SiteSurfaceDetail(m, slot);
+  return m;
+}
+/** @param mesh - Native batch.
+ * @param batch - Provider streams. @param mat - Reused finish. */
+function upload(mesh: Mesh, batch: SiteBatch, mat: PBRMaterial): void {
+  const data = new VertexData();
+  data.positions = batch.positions;
+  data.normals = batch.normals;
+  data.colors = batch.colors;
+  data.indices = batch.indices;
+  data.applyToMesh(mesh, false);
+  mesh.hasVertexAlpha = false;
+  mesh.useVertexColors = true;
+  mesh.sideOrientation = Material.CounterClockWiseSideOrientation;
+  mesh.material = mat;
+  mesh.receiveShadows = true;
+  mesh.freezeWorldMatrix();
+}
+/** Fit any selected stock envelope or the whole survey. @param b - Measured bounds.
+ * @returns Dimension and centre used by both orthographic and orbit projections. */
+function envelope(b: SiteBounds) {
+  const a = b.min,
+    c = b.max;
+  const size: SitePoint = [
+    Math.max(0.01, c[0] - a[0]),
+    Math.max(0.01, c[1] - a[1]),
+    Math.max(0.01, c[2] - a[2]),
+  ];
+  return { size, center: new Vector3((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2) };
+}
+/** CPU geometry has already crossed the worker transfer fence. The lease owns all
+ * GPU resources, the fixed light rig and the display canvas controls.
+ * @param canvas - Player-owned focusable canvas. @param geometry - Measured, attributed stock.
+ * @param options - Page cancellation and construction pick callback.
+ * @returns Ready, disposable interactive scene after PBR and shadow shaders compile. */
+export async function openSiteView(
+  canvas: HTMLCanvasElement,
+  geometry: SiteGeometry,
+  options: {
+    readonly signal?: AbortSignal;
+    readonly plan?: SitePlan;
+    readonly onPick?: (hit: SitePartRange | null) => void;
+  } = {},
+): Promise<SiteView> {
+  const { signal, onPick } = options;
+  signal?.throwIfAborted();
+  const engine = new Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true }, false);
+  let walk: ReturnType<typeof mountSiteTraversal> | undefined;
+  let scene: Scene | undefined,
+    observer: ResizeObserver | undefined,
+    disposed = false,
+    abortReady: (() => void) | undefined;
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    observer?.disconnect();
+    signal?.removeEventListener("abort", dispose);
+    abortReady?.();
+    walk?.dispose();
+    engine.stopRenderLoop();
+    scene?.dispose();
+    engine.dispose();
+  };
+  signal?.addEventListener("abort", dispose, { once: true });
+  try {
+    const world = new Scene(engine);
+    scene = world;
+    world.useRightHandedSystem = true;
+    world.clearColor = new Color4(0.64, 0.72, 0.72, 1);
+    world.skipPointerMovePicking = true;
+    const full = envelope(geometry.bounds),
+      span = Math.max(...full.size);
+    const sunDirection = new Vector3(0.68, -1, -0.42).normalize(),
+      sun = new DirectionalLight("afternoon sun", sunDirection, world);
+    sun.position = full.center.subtract(sunDirection.scale(span * 1.9));
+    sun.diffuse = new Color3(1, 0.929, 0.802);
+    sun.intensity = 2.73;
+    sun.shadowMinZ = span * 0.4;
+    sun.shadowMaxZ = span * 3.6;
+    sun.shadowFrustumSize = Math.hypot(...full.size) * 1.13;
+    const hemi = new HemisphericLight("sky and ground", new Vector3(0, 1, 0), world);
+    hemi.diffuse = new Color3(0.84, 0.92, 1);
+    hemi.groundColor = new Color3(0.47, 0.44, 0.36);
+    hemi.intensity = 1.04;
+    const shadows = new ShadowGenerator(canvas.clientWidth >= 850 ? 2048 : 1024, sun);
+    shadows.usePercentageCloserFiltering = true;
+    shadows.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
+    shadows.bias = 0.00013;
+    shadows.normalBias = Math.max(0.002, span * 0.0001);
+    shadows.setDarkness(0.14);
+    const map = shadows.getShadowMap();
+    if (map) map.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
+    const sky = new PBRMaterial("matte backdrop", world);
+    sky.albedoColor = Color3.FromHexString("#9baeb0").toLinearSpace();
+    sky.roughness = 1;
+    sky.metallic = 0;
+    const floor = CreateGround(
+      "presentation floor",
+      { width: span * 22, height: span * 22 },
+      world,
+    );
+    floor.position.y = geometry.bounds.min[1] - 0.025;
+    floor.material = sky;
+    floor.isPickable = false;
+    floor.receiveShadows = true;
+    const batches = new Map<AbstractMesh, SiteBatch>(),
+      mats = new Map<SiteMaterial, PBRMaterial>();
+    let triangles = 0;
+    for (const batch of geometry.batches) {
+      let mat = mats.get(batch.material);
+      if (!mat) {
+        mat = finish(batch.material, world);
+        mats.set(batch.material, mat);
+      }
+      const mesh = new Mesh(batch.material, world);
+      upload(mesh, batch, mat);
+      batches.set(mesh, batch);
+      shadows.addShadowCaster(mesh);
+      triangles += batch.indices.length / 3;
+    }
+    const [alpha, beta] = angles.perspective;
+    const camera = new ArcRotateCamera(
+      "site inspection",
+      alpha,
+      beta,
+      span * 2,
+      full.center,
+      world,
+    );
+    camera.fov = 0.63;
+    camera.minZ = Math.max(0.012, span * 0.00015);
+    camera.maxZ = span * 20;
+    camera.lowerBetaLimit = 0.004;
+    camera.upperBetaLimit = Math.PI * 0.53;
+    camera.lowerRadiusLimit = Math.max(0.14, span * 0.004);
+    camera.upperRadiusLimit = span * 6;
+    camera.wheelDeltaPercentage = 0.011;
+    camera.pinchDeltaPercentage = 0.009;
+    camera.inertia = 0.68;
+    camera.panningSensibility = 170 / Math.max(1, span / 12);
+    camera.attachControl(canvas, false);
+    let current = geometry.bounds,
+      angle: SiteViewAngle = "perspective",
+      lastW = 0,
+      lastH = 0;
+    const fit = () => {
+      const { center, size } = envelope(current),
+        aspect = engine.getRenderWidth() / Math.max(1, engine.getRenderHeight());
+      const [a, b] = angles[angle];
+      camera.inertialRadiusOffset = 0;
+      camera.inertialAlphaOffset = 0;
+      camera.inertialBetaOffset = 0;
+      camera.setTarget(center);
+      camera.alpha = a;
+      camera.beta = b;
+      camera.mode =
+        angle === "perspective" ? Camera.PERSPECTIVE_CAMERA : Camera.ORTHOGRAPHIC_CAMERA;
+      camera.radius = framingRadius(size, a, b, camera.fov, aspect);
+      if (camera.mode === Camera.ORTHOGRAPHIC_CAMERA) {
+        const half =
+          angle === "top"
+            ? Math.max(size[2], size[0] / aspect) * 0.56
+            : Math.max(
+                size[1],
+                (angle === "front" || angle === "back" ? size[0] : size[2]) / aspect,
+              ) * 0.56;
+        camera.orthoTop = half;
+        camera.orthoBottom = -half;
+        camera.orthoRight = half * aspect;
+        camera.orthoLeft = -half * aspect;
+      }
+    };
+    const resize = () => {
+      if (!disposed && (canvas.clientWidth !== lastW || canvas.clientHeight !== lastH)) {
+        lastW = canvas.clientWidth;
+        lastH = canvas.clientHeight;
+        engine.resize();
+        fit();
+      }
+    };
+    resize();
+    fit();
+    observer = new ResizeObserver(resize);
+    observer.observe(canvas);
+    const picked = (mesh: AbstractMesh | null, face: number) => {
+      const batch = mesh ? batches.get(mesh) : undefined;
+      return batch ? (sitePartAtFace(batch, face) ?? null) : null;
+    };
+    const pick = (clientX: number, clientY: number) => {
+      const bounds = canvas.getBoundingClientRect();
+      if (
+        clientX < bounds.left ||
+        clientX >= bounds.right ||
+        clientY < bounds.top ||
+        clientY >= bounds.bottom ||
+        disposed
+      )
+        return null;
+      const hit = world.pick(clientX - bounds.left, clientY - bounds.top, (m) => batches.has(m));
+      return picked(hit.pickedMesh, hit.faceId);
+    };
+    world.onPointerObservable.add((event) => {
+      const hit = event.pickInfo;
+      onPick?.(hit ? picked(hit.pickedMesh, hit.faceId) : null);
+    }, PointerEventTypes.POINTERTAP);
+    const ready = new Promise<never>((_, reject) => {
+      abortReady = () => {
+        reject(new DOMException("Site view disposed", "AbortError"));
+      };
+    });
+    let watchdog: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      watchdog = setTimeout(() => {
+        reject(new Error("Site shader readiness timed out"));
+      }, 30000);
+    });
+    try {
+      await Promise.race([world.whenReadyAsync(), ready, timeout]);
+    } finally {
+      clearTimeout(watchdog);
+      abortReady = undefined;
+    }
+    signal?.throwIfAborted();
+    world.render();
+    engine.runRenderLoop(() => {
+      if (!disposed) world.render();
+    });
+    if (options.plan) walk = mountSiteTraversal(world, geometry, options.plan, camera, canvas);
+    return {
+      stats: { draws: batches.size, triangles },
+      dispose,
+      pick,
+      enterWalk: () => walk?.enter() ?? Promise.resolve(false),
+      exitWalk: () => walk?.exit(),
+      inspectWalk: () => walk?.inspect() ?? null,
+      reset: () => {
+        walk?.exit();
+        current = geometry.bounds;
+        angle = "perspective";
+        fit();
+      },
+      setView: (next) => {
+        walk?.exit();
+        angle = next;
+        fit();
+      },
+      frame: (id) => {
+        const target = geometry.owners.find((o) => o.id === id);
+        if (!target) return false;
+        walk?.exit();
+        current = target.bounds;
+        angle = "perspective";
+        fit();
+        return true;
+      },
+    };
+  } catch (error) {
+    dispose();
+    throw error;
+  }
+}

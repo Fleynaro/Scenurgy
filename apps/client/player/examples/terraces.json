@@ -1,0 +1,427 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "aba229019d0b07cb14045cf54dcac168069420abdba4a935e3352c878e63563c",
+  "setting": "site:setting",
+  "defaultSeed": "50108",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [],
+        "id": "ground",
+        "op": "site:provide.surface"
+      },
+      {
+        "args": [4],
+        "id": "spacing",
+        "op": "site:resolution"
+      },
+      {
+        "args": [1, 0.05, 0, 0],
+        "id": "land",
+        "op": "site:land"
+      },
+      {
+        "args": [0.76, 0.56, 196],
+        "id": "style",
+        "op": "site:palette"
+      },
+      {
+        "args": [
+          {
+            "shape": "forest"
+          }
+        ],
+        "id": "field.forest",
+        "op": "site:paint"
+      },
+      {
+        "args": [
+          {
+            "shape": "exclude"
+          }
+        ],
+        "id": "field.exclude",
+        "op": "site:paint"
+      },
+      {
+        "args": [
+          {
+            "ref": "library"
+          },
+          {
+            "shape": "pin0"
+          }
+        ],
+        "id": "pin0",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "hub"
+          },
+          {
+            "shape": "pin1"
+          }
+        ],
+        "id": "pin1",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "block0"
+          },
+          3
+        ],
+        "id": "floors3",
+        "op": "site:floors"
+      },
+      {
+        "args": [
+          {
+            "ref": "block1"
+          },
+          4
+        ],
+        "id": "floors4",
+        "op": "site:floors"
+      },
+      {
+        "args": [
+          {
+            "ref": "block2"
+          },
+          5
+        ],
+        "id": "floors5",
+        "op": "site:floors"
+      },
+      {
+        "args": [
+          {
+            "ref": "block3"
+          },
+          6
+        ],
+        "id": "floors6",
+        "op": "site:floors"
+      },
+      {
+        "args": [
+          {
+            "ref": "block4"
+          },
+          7
+        ],
+        "id": "floors7",
+        "op": "site:floors"
+      },
+      {
+        "args": [
+          {
+            "ref": "block5"
+          },
+          8
+        ],
+        "id": "floors8",
+        "op": "site:floors"
+      },
+      {
+        "args": [
+          {
+            "ref": "block6"
+          },
+          9
+        ],
+        "id": "floors9",
+        "op": "site:floors"
+      },
+      {
+        "args": [
+          {
+            "ref": "library"
+          },
+          {
+            "ref": "hub"
+          },
+          1
+        ],
+        "id": "link0",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "lamp"
+          },
+          {
+            "ref": "library"
+          },
+          5
+        ],
+        "id": "link1",
+        "op": "site:near"
+      },
+      {
+        "args": [
+          {
+            "ref": "block0"
+          },
+          {
+            "ref": "library"
+          },
+          1
+        ],
+        "id": "link2",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "block1"
+          },
+          {
+            "ref": "hub"
+          },
+          1
+        ],
+        "id": "link3",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "block2"
+          },
+          {
+            "ref": "library"
+          },
+          1
+        ],
+        "id": "link4",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "block3"
+          },
+          {
+            "ref": "hub"
+          },
+          1
+        ],
+        "id": "link5",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "block4"
+          },
+          {
+            "ref": "library"
+          },
+          1
+        ],
+        "id": "link6",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "block5"
+          },
+          {
+            "ref": "hub"
+          },
+          1
+        ],
+        "id": "link7",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "block6"
+          },
+          {
+            "ref": "library"
+          },
+          1
+        ],
+        "id": "link8",
+        "op": "site:connect"
+      }
+    ],
+    "entities": [
+      {
+        "id": "library",
+        "reuse": "new",
+        "type": "site:Gather"
+      },
+      {
+        "id": "hub",
+        "reuse": "new",
+        "type": "site:Trade"
+      },
+      {
+        "id": "lamp",
+        "reuse": "new",
+        "type": "site:Light"
+      },
+      {
+        "id": "block0",
+        "reuse": "new",
+        "type": "site:Tower"
+      },
+      {
+        "id": "block1",
+        "reuse": "new",
+        "type": "site:Tower"
+      },
+      {
+        "id": "block2",
+        "reuse": "new",
+        "type": "site:Tower"
+      },
+      {
+        "id": "block3",
+        "reuse": "new",
+        "type": "site:Tower"
+      },
+      {
+        "id": "block4",
+        "reuse": "new",
+        "type": "site:Tower"
+      },
+      {
+        "id": "block5",
+        "reuse": "new",
+        "type": "site:Tower"
+      },
+      {
+        "id": "block6",
+        "reuse": "new",
+        "type": "site:Tower"
+      }
+    ],
+    "shapes": {
+      "exclude": {
+        "bounds": [0, 0, 27, 27],
+        "cellSize": 4,
+        "channel": "site:paint.exclude",
+        "interpolation": "cellConstant",
+        "kind": "field",
+        "origin": [0, 0],
+        "samples": [
+          [10, 10, 1],
+          [10, 11, 1],
+          [10, 12, 1],
+          [10, 13, 1],
+          [10, 14, 1],
+          [10, 15, 1],
+          [11, 10, 1],
+          [11, 11, 1],
+          [11, 12, 1],
+          [11, 13, 1],
+          [11, 14, 1],
+          [11, 15, 1],
+          [12, 10, 1],
+          [12, 11, 1],
+          [12, 12, 1],
+          [12, 13, 1],
+          [12, 14, 1],
+          [12, 15, 1],
+          [13, 10, 1],
+          [13, 11, 1],
+          [13, 12, 1],
+          [13, 13, 1],
+          [13, 14, 1],
+          [13, 15, 1],
+          [14, 10, 1],
+          [14, 11, 1],
+          [14, 12, 1],
+          [14, 13, 1],
+          [14, 14, 1],
+          [14, 15, 1],
+          [15, 10, 1],
+          [15, 11, 1],
+          [15, 12, 1],
+          [15, 13, 1],
+          [15, 14, 1],
+          [15, 15, 1]
+        ],
+        "unit": "1"
+      },
+      "forest": {
+        "bounds": [0, 0, 27, 27],
+        "cellSize": 4,
+        "channel": "site:paint.forest",
+        "interpolation": "cellConstant",
+        "kind": "field",
+        "origin": [0, 0],
+        "samples": [
+          [10, 10, 0.73],
+          [10, 11, 0.73],
+          [10, 12, 0.73],
+          [10, 13, 0.73],
+          [10, 14, 0.73],
+          [10, 15, 0.73],
+          [11, 10, 0.73],
+          [11, 11, 0.73],
+          [11, 12, 0.73],
+          [11, 13, 0.73],
+          [11, 14, 0.73],
+          [11, 15, 0.73],
+          [12, 10, 0.73],
+          [12, 11, 0.73],
+          [12, 12, 0.73],
+          [12, 13, 0.73],
+          [12, 14, 0.73],
+          [12, 15, 0.73],
+          [13, 10, 0.73],
+          [13, 11, 0.73],
+          [13, 12, 0.73],
+          [13, 13, 0.73],
+          [13, 14, 0.73],
+          [13, 15, 0.73],
+          [14, 10, 0.73],
+          [14, 11, 0.73],
+          [14, 12, 0.73],
+          [14, 13, 0.73],
+          [14, 14, 0.73],
+          [14, 15, 0.73],
+          [15, 10, 0.73],
+          [15, 11, 0.73],
+          [15, 12, 0.73],
+          [15, 13, 0.73],
+          [15, 14, 0.73],
+          [15, 15, 0.73]
+        ],
+        "unit": "1"
+      },
+      "pin0": {
+        "kind": "point",
+        "position": [26, 0, 50]
+      },
+      "pin1": {
+        "kind": "point",
+        "position": [86, 0, 54]
+      }
+    },
+    "extent": {
+      "min": [0, -64, 0],
+      "max": [108, 256, 108],
+      "unit": "m"
+    },
+    "seed": "50108"
+  }
+}

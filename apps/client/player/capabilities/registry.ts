@@ -1,6 +1,7 @@
 import { furnishing, retainedFurnishing } from "./furnishing";
 import { elevation } from "./elevation";
 import { subtractiveGround } from "./subtractive-ground";
+import { site } from "./site";
 import type { PlayerCapability, PlayerDraftContext } from "./contract";
 
 /** The shipped host supplies this finite installation list. A URL, archived provider name,
@@ -9,6 +10,7 @@ export const playerCapabilities: readonly PlayerCapability[] = Object.freeze([
   elevation,
   subtractiveGround,
   furnishing,
+  site,
 ]);
 
 /** @param lock - Final lock from a hash-checked bookmark, used for discovery only.

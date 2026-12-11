@@ -1,0 +1,308 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "aba229019d0b07cb14045cf54dcac168069420abdba4a935e3352c878e63563c",
+  "setting": "site:setting",
+  "defaultSeed": "50104",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [],
+        "id": "ground",
+        "op": "site:provide.surface"
+      },
+      {
+        "args": [3],
+        "id": "spacing",
+        "op": "site:resolution"
+      },
+      {
+        "args": [1, 0.12, 0, 0],
+        "id": "land",
+        "op": "site:land"
+      },
+      {
+        "args": [0.08, 0.56, 8],
+        "id": "style",
+        "op": "site:palette"
+      },
+      {
+        "args": [
+          {
+            "ref": "hall"
+          },
+          {
+            "shape": "pin0"
+          }
+        ],
+        "id": "pin0",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "pump"
+          },
+          {
+            "shape": "pin1"
+          }
+        ],
+        "id": "pin1",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "bread"
+          },
+          {
+            "shape": "pin2"
+          }
+        ],
+        "id": "pin2",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "cloth"
+          },
+          {
+            "shape": "pin3"
+          }
+        ],
+        "id": "pin3",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "fruit"
+          },
+          {
+            "shape": "pin4"
+          }
+        ],
+        "id": "pin4",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "hall"
+          },
+          {
+            "ref": "pump"
+          },
+          1
+        ],
+        "id": "link0",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "bread"
+          },
+          {
+            "ref": "pump"
+          },
+          1
+        ],
+        "id": "link1",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "cloth"
+          },
+          {
+            "ref": "pump"
+          },
+          1
+        ],
+        "id": "link2",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "fruit"
+          },
+          {
+            "ref": "pump"
+          },
+          1
+        ],
+        "id": "link3",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "lot2"
+          },
+          {
+            "ref": "pump"
+          },
+          1
+        ],
+        "id": "link4",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "lot3"
+          },
+          {
+            "ref": "pump"
+          },
+          1
+        ],
+        "id": "link5",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "lot4"
+          },
+          {
+            "ref": "pump"
+          },
+          1
+        ],
+        "id": "link6",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "lot5"
+          },
+          {
+            "ref": "pump"
+          },
+          1
+        ],
+        "id": "link7",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "seat"
+          },
+          {
+            "ref": "pump"
+          },
+          4
+        ],
+        "id": "link8",
+        "op": "site:near"
+      }
+    ],
+    "entities": [
+      {
+        "id": "hall",
+        "reuse": "new",
+        "type": "site:Gather"
+      },
+      {
+        "id": "pump",
+        "reuse": "new",
+        "type": "site:WaterSource"
+      },
+      {
+        "id": "bread",
+        "reuse": "new",
+        "type": "site:Trade"
+      },
+      {
+        "id": "cloth",
+        "reuse": "new",
+        "type": "site:Trade"
+      },
+      {
+        "id": "fruit",
+        "reuse": "new",
+        "type": "site:Trade"
+      },
+      {
+        "id": "seat",
+        "reuse": "new",
+        "type": "site:Rest"
+      },
+      {
+        "id": "lot0",
+        "reuse": "new",
+        "type": "site:Shelter"
+      },
+      {
+        "id": "lot1",
+        "reuse": "new",
+        "type": "site:Shelter"
+      },
+      {
+        "id": "lot2",
+        "reuse": "new",
+        "type": "site:Shelter"
+      },
+      {
+        "id": "lot3",
+        "reuse": "new",
+        "type": "site:Shelter"
+      },
+      {
+        "id": "lot4",
+        "reuse": "new",
+        "type": "site:Shelter"
+      },
+      {
+        "id": "lot5",
+        "reuse": "new",
+        "type": "site:Shelter"
+      },
+      {
+        "id": "lot6",
+        "reuse": "new",
+        "type": "site:Shelter"
+      }
+    ],
+    "shapes": {
+      "pin0": {
+        "kind": "point",
+        "position": [19.5, 0, 16.5]
+      },
+      "pin1": {
+        "kind": "point",
+        "position": [37.5, 0, 37.5]
+      },
+      "pin2": {
+        "kind": "point",
+        "position": [31.5, 0, 28.5]
+      },
+      "pin3": {
+        "kind": "point",
+        "position": [43.5, 0, 31.5]
+      },
+      "pin4": {
+        "kind": "point",
+        "position": [46.5, 0, 43.5]
+      }
+    },
+    "extent": {
+      "min": [0, -64, 0],
+      "max": [72, 256, 72],
+      "unit": "m"
+    },
+    "seed": "50104"
+  }
+}

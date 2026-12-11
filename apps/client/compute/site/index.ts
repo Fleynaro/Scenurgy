@@ -1,0 +1,143 @@
+import { canonicalJson } from "@scenurgy/contracts";
+import type {
+  SiteBounds,
+  SiteDetail,
+  SiteGeometry,
+  SitePlan,
+  SitePoint,
+  SiteRequest,
+  SiteResult,
+} from "@scenurgy/settlement-pack";
+import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
+import type { ComputePool } from "../compute-pool";
+import {
+  record,
+  siteReply,
+  geometryReply,
+  packetHash,
+  siteOutputBytes,
+  type SiteJob,
+  type SitePayload,
+} from "./packet";
+
+/** @param pool - Persistent client compute budget. @param input - Complete operation identity.
+ * @param telemetry - Host telemetry. @param trace - Explicit generation parent. @param signal - Attempt.
+ * @param decode - Reply schema for this operation. @returns Checked result under this digest and trace. */
+async function dispatch<T>(
+  pool: ComputePool,
+  input: SitePayload,
+  telemetry: Telemetry,
+  trace: TraceCarrier,
+  signal: AbortSignal,
+  decode: (v: unknown) => T,
+): Promise<T> {
+  const span = telemetry.start("site.dispatch", {}, telemetry.extract(trace));
+  let status: "ok" | "error" = "error";
+  try {
+    signal.throwIfAborted();
+    const packet = new TextEncoder().encode(canonicalJson(input)).buffer,
+      hash = await packetHash(packet),
+      child = telemetry.inject(span);
+    const job: SiteJob = { kind: "site.work", version: 1, trace: child, hash, packet };
+    const expected = span.spanContext().traceId;
+    const result = await pool.submit({
+      key: "site." + input.op,
+      priority: 0,
+      input: job,
+      transfer: [packet],
+      reserveBytes: packet.byteLength * 2 + (input.op === "plan" ? 1024 * 1024 : siteOutputBytes),
+      signal,
+      observe: () => telemetry.observe("compute.dispatch", telemetry.extract(child)),
+      decode: (v) => {
+        if (
+          !record(v) ||
+          v.kind !== "site.result" ||
+          v.version !== 1 ||
+          v.hash !== hash ||
+          v.traceId !== expected
+        )
+          throw Error("Uncorrelated site result");
+        return decode(v.value);
+      },
+    });
+    signal.throwIfAborted();
+    status = "ok";
+    return result;
+  } finally {
+    telemetry.finish(span, signal.aborted ? "cancelled" : status);
+  }
+}
+/** @param pool - Shared bounded worker. @param request - Admitted spatial input. @param telemetry - Diagnostics.
+ * @param trace - Explicit coordinator parent. @param signal - Attempt fence. @returns Witness or classified absence. */
+export function planSite(
+  pool: ComputePool,
+  request: SiteRequest,
+  telemetry: Telemetry,
+  trace: TraceCarrier,
+  signal: AbortSignal,
+): Promise<SiteResult> {
+  return dispatch(pool, { op: "plan", request }, telemetry, trace, signal, siteReply);
+}
+/** Zero-copy join of separately budgeted native draws. @param strips - Complete ordered row coverage.
+ * @param detail - Requested immutable stock LOD. @returns Whole measured geometry. */
+function join(strips: readonly SiteGeometry[], detail: SiteDetail, plan: SitePlan): SiteGeometry {
+  const p = (i: 0 | 1 | 2, key: keyof SiteBounds) => {
+    const v = strips.map((s) => s.bounds[key][i]);
+    return key === "min" ? Math.min(...v) : Math.max(...v);
+  };
+  const point = (key: keyof SiteBounds): SitePoint => [p(0, key), p(1, key), p(2, key)];
+  return {
+    detail,
+    coverage: { size: plan.size, cellSize: plan.cellSize, firstRow: 0, endRow: plan.size },
+    bounds: { min: point("min"), max: point("max") },
+    owners: strips.flatMap((s) => s.owners),
+    batches: strips.flatMap((s) => s.batches),
+  };
+}
+/** @param pool - Shared bounded worker. @param request - Admitted dependency input.
+ * @param plan - Measured stock and surface recipe. @param telemetry - Diagnostics. @param trace - Explicit parent.
+ * @param signal - Residency lease. @param detail - Provider LOD. @returns Transferable mesh streams. */
+export async function materializeSite(
+  pool: ComputePool,
+  request: SiteRequest,
+  plan: SitePlan,
+  telemetry: Telemetry,
+  trace: TraceCarrier,
+  signal: AbortSignal,
+  detail: SiteDetail = "near",
+): Promise<SiteGeometry> {
+  const strips: SiteGeometry[] = [];
+  const build = async (begin: number, end: number): Promise<void> => {
+    const chunk = await dispatch(
+      pool,
+      { op: "geometry", request, plan, detail, begin, end },
+      telemetry,
+      trace,
+      signal,
+      geometryReply,
+    );
+    if (chunk === "split") {
+      if (end - begin <= 1) throw Error("Invalid split reply");
+      const mid = (begin + end) >>> 1;
+      await build(begin, mid);
+      await build(mid, end);
+    } else {
+      const c = chunk.coverage;
+      if (
+        chunk.detail !== detail ||
+        c.size !== plan.size ||
+        c.cellSize !== plan.cellSize ||
+        c.firstRow !== begin ||
+        c.endRow !== end
+      )
+        throw Error("Incorrect site strip or LOD");
+      strips.push(chunk);
+    }
+  };
+  // Start with a bounded working band on large surveys. Expensive per-owner construction
+  // may require narrower bands. Every retry preserves the same coordinates and stock keys.
+  const rows = plan.size > 32 ? 8 : plan.size;
+  for (let begin = 0; begin < plan.size; begin += rows)
+    await build(begin, Math.min(plan.size, begin + rows));
+  return join(strips, detail, plan);
+}

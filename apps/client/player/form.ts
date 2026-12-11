@@ -1,5 +1,5 @@
 import { playerCapabilities } from "./capabilities/registry";
-import type { PlayerCapability } from "./capabilities/contract";
+import type { PlayerCapability, PlayerFields } from "./capabilities/contract";
 
 /** @param selector - Host-owned menu choice (not a free-form provider identifier).
  * @param group - Container for the active requirements only, so inactive fields do not
@@ -9,7 +9,7 @@ export function bindCapabilityForm(selector: HTMLSelectElement, group: HTMLEleme
   const entries = new Map(playerCapabilities.map((c) => [c.id, c]));
   if (entries.size !== playerCapabilities.length || entries.size === 0)
     throw Error("Invalid player capability registry");
-  const fields = new Map<string, HTMLInputElement | HTMLSelectElement>();
+  let fields = new Map<string, () => string>();
   for (const capability of entries.values())
     selector.add(new Option(capability.title, capability.id));
   const current = (): PlayerCapability => {
@@ -17,14 +17,23 @@ export function bindCapabilityForm(selector: HTMLSelectElement, group: HTMLEleme
     if (!candidate) throw Error("Unknown player capability");
     return candidate;
   };
-  const update = () => {
-    fields.clear();
+  const update = (values?: PlayerFields) => {
+    const next = new Map<string, () => string>();
     const controls = document.createDocumentFragment();
     const explanation = document.createElement("p");
     explanation.textContent = current().requirementsHint;
     controls.append(explanation);
     for (const parameter of current().parameters) {
-      if (fields.has(parameter.id)) throw Error("Duplicate player parameter");
+      const initial = values?.get(parameter.id) ?? parameter.initial;
+      if (next.has(parameter.id)) throw Error("Duplicate player parameter");
+      if (parameter.control) {
+        const region = document.createElement("section");
+        region.id = parameter.id;
+        region.setAttribute("aria-label", parameter.label);
+        next.set(parameter.id, parameter.control(region, initial));
+        controls.append(region);
+        continue;
+      }
       const label = document.createElement("label");
       label.textContent = parameter.label;
       label.htmlFor = parameter.id;
@@ -40,18 +49,22 @@ export function bindCapabilityForm(selector: HTMLSelectElement, group: HTMLEleme
       }
       field.id = parameter.id;
       field.name = parameter.id;
-      field.value = parameter.initial;
+      field.value = initial;
       // Use text nodes / explicit properties, never HTML strings or dynamic imports from input.
       label.append(field);
       controls.append(label);
-      fields.set(parameter.id, field);
+      next.set(parameter.id, () => field.value);
     }
     group.replaceChildren(controls);
+    fields = next;
   };
   update();
-  selector.addEventListener("change", update);
+  selector.addEventListener("change", () => {
+    update();
+  });
   return {
     current,
-    values: () => new Map([...fields].map(([id, field]) => [id, field.value])),
+    update,
+    values: () => new Map([...fields].map(([id, read]) => [id, read()])),
   };
 }

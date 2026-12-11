@@ -60,8 +60,16 @@ export interface PlayerParameter {
   readonly label: string;
   readonly initial: string;
   readonly choices?: readonly string[];
+  /** Install a compound authoring control in this form and return its data-only snapshot.
+   * Only trusted client registrations supply this function. A changed snapshot dispatches
+   * a bubbling input event so all pending admissions and interpretations are invalidated. */
+  readonly control?: (container: HTMLElement, initial: string) => () => string;
 }
 export type PlayerFields = ReadonlyMap<string, string>;
+
+/** A bounded, user-facing planning diagnostic from an installed projection. */
+export class PlayerPlanningFault extends Error {}
+
 export function requireField(fields: PlayerFields, name: string): string {
   const value = fields.get(name);
   if (value === undefined) throw Error("Missing player form requirement");
@@ -98,6 +106,12 @@ export interface PlayerCapability {
   readonly requirementsHint: string;
   readonly cameraHint: string;
   readonly viewportLabel: string;
+  /** Optionally recover ordinary fields from a reviewed advanced draft. Return undefined when
+   * any part of the request cannot survive a full semantic round trip through these controls. */
+  readonly editFields?: {
+    readonly label: string;
+    readonly recover: (request: ReviewedPlayerRequest) => Promise<PlayerFields | undefined>;
+  };
   /** Independent host genesis; never substitute the final head in the archive for this grant. */
   genesis(context: PlayerDraftContext): Promise<WorldGenesis>;
   /** Compile a form into public World.Generate JSON, then admit those bytes. No World created. */

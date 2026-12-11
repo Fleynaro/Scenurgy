@@ -1,0 +1,272 @@
+import type {
+  SiteBatch,
+  SiteBounds,
+  SiteGeometry,
+  SiteItem,
+  SitePlan,
+  SiteRequest,
+  SiteResult,
+} from "@scenurgy/settlement-pack";
+import { siteStock } from "@scenurgy/settlement-pack";
+import { defaultInputLimits } from "@scenurgy/contracts";
+import type { TraceCarrier } from "@scenurgy/telemetry";
+import { isWorkerTrace } from "../compute-protocol";
+
+/** The input and retained reply fit a single shared-pool admission (8 MiB). */
+export const siteOutputBytes = 5 * 1024 * 1024;
+export interface SiteJob {
+  readonly kind: "site.work";
+  readonly version: 1;
+  readonly packet: ArrayBuffer;
+  readonly hash: string;
+  readonly trace: TraceCarrier;
+}
+export type SitePayload =
+  | { readonly op: "plan"; readonly request: SiteRequest }
+  | {
+      readonly op: "geometry";
+      readonly request: SiteRequest;
+      readonly plan: SitePlan;
+      readonly detail: "near" | "far";
+      readonly begin: number;
+      readonly end: number;
+    };
+export type GeometryReply = SiteGeometry | "split";
+/** @param v - Structured-cloned candidate. @returns Whether named fields may be read. */
+export function record(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+/** @param v - Untrusted envelope. @returns Whether input ownership, trace and digest are bounded. */
+export function isSiteJob(v: unknown): v is SiteJob {
+  return (
+    record(v) &&
+    v.kind === "site.work" &&
+    v.version === 1 &&
+    v.packet instanceof ArrayBuffer &&
+    v.packet.byteLength > 0 &&
+    v.packet.byteLength <= defaultInputLimits.maxBytes &&
+    typeof v.hash === "string" &&
+    /^[0-9a-f]{64}$/.test(v.hash) &&
+    isWorkerTrace(v.trace)
+  );
+}
+const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const vec = (v: unknown, n: number): boolean =>
+  Array.isArray(v) && v.length === n && v.every(finite);
+const style = (v: unknown) => record(v) && finite(v.period) && finite(v.richness) && finite(v.hue);
+const stocks = new Set<string>(siteStock.map((row) => row.form));
+const array = (v: unknown, max: number): v is unknown[] => Array.isArray(v) && v.length <= max;
+const integer = (v: unknown, low: number, high: number): v is number =>
+  finite(v) && Number.isSafeInteger(v) && v >= low && v <= high;
+const text = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 512;
+/** @param v - Role in a bounded packet. @returns Whether its vocabulary has a stock implementation. */
+function item(v: unknown): v is SiteItem {
+  return (
+    record(v) &&
+    text(v.id) &&
+    typeof v.form === "string" &&
+    stocks.has(v.form) &&
+    finite(v.width) &&
+    finite(v.depth) &&
+    finite(v.floors) &&
+    style(v.style) &&
+    typeof v.entrance === "boolean" &&
+    (v.support === "land" || v.support === "water") &&
+    (v.pin === undefined || vec(v.pin, 2)) &&
+    (v.region === undefined || vec(v.region, 4)) &&
+    (v.allowedCells === undefined || (array(v.allowedCells, 2304) && v.allowedCells.every(finite)))
+  );
+}
+/** @param v - Decoded packet data. @returns Structural request, for exact numeric admission in the pack. */
+function request(v: unknown): v is SiteRequest {
+  return (
+    record(v) &&
+    integer(v.size, 5, 48) &&
+    finite(v.seed) &&
+    finite(v.cellSize) &&
+    finite(v.vegetation) &&
+    finite(v.relief) &&
+    finite(v.rivers) &&
+    finite(v.lakes) &&
+    style(v.style) &&
+    array(v.samples, v.size * v.size * 7) &&
+    v.samples.every((s) => record(s) && vec(s.at, 2) && text(s.layer) && finite(s.value)) &&
+    array(v.items, 80) &&
+    v.items.every(item) &&
+    array(v.links, 8192) &&
+    v.links.every(
+      (l) => record(l) && text(l.kind) && text(l.from) && text(l.to) && finite(l.distance),
+    )
+  );
+}
+/** @param v - World recipe or proposed result. @returns Structural plan, before independent verification. */
+function plan(v: unknown): v is SitePlan {
+  return (
+    record(v) &&
+    integer(v.size, 5, 48) &&
+    finite(v.seed) &&
+    finite(v.cellSize) &&
+    style(v.style) &&
+    array(v.tiles, 2304) &&
+    v.tiles.length === v.size * v.size &&
+    v.tiles.every(
+      (t) =>
+        record(t) &&
+        finite(t.y) &&
+        finite(t.vegetation) &&
+        finite(t.rock) &&
+        ["road", "bridge", "excluded", "water"].every((k) => typeof t[k] === "boolean"),
+    ) &&
+    array(v.placed, 80) &&
+    v.placed.every(
+      (p) => record(p) && item(p) && vec(p.at, 2) && integer(p.turn, 0, 3) && finite(p.y),
+    ) &&
+    [v.rivers, v.lakes].every(
+      (groups) =>
+        array(groups, 3) && groups.every((g) => array(g, 2304) && g.every((c) => vec(c, 2))),
+    )
+  );
+}
+/** @param v - Input after byte-budget check and canonical JSON decoding. @returns Typed worker operation. */
+export function payload(v: unknown): SitePayload {
+  if (!record(v) || !request(v.request)) throw Error("Invalid site request packet");
+  if (v.op === "plan") return { op: "plan", request: v.request };
+  if (
+    v.op === "geometry" &&
+    plan(v.plan) &&
+    (v.detail === "near" || v.detail === "far") &&
+    integer(v.begin, 0, v.plan.size - 1) &&
+    integer(v.end, v.begin + 1, v.plan.size)
+  )
+    return {
+      op: "geometry",
+      request: v.request,
+      plan: v.plan,
+      begin: v.begin,
+      end: v.end,
+      detail: v.detail,
+    };
+  throw Error("Invalid site materialization packet");
+}
+/** @param v - Worker result. @returns Classified proposal before authoritative verification. */
+export function siteReply(v: unknown): SiteResult {
+  if (!record(v)) throw Error("Invalid site solve reply");
+  if (v.kind === "Witness" && plan(v.plan) && integer(v.work, 0, 20000000))
+    return { kind: "Witness", plan: v.plan, work: v.work };
+  if (
+    v.kind === "Unresolved" &&
+    typeof v.detail === "string" &&
+    v.detail.length <= 8192 &&
+    (v.reason === "Unsupported" ||
+      v.reason === "RejectedAssignment" ||
+      v.reason === "BudgetExceeded" ||
+      v.reason === "IncompleteContext" ||
+      v.reason === "SearchExhausted")
+  )
+    return { kind: "Unresolved", reason: v.reason, detail: v.detail };
+  throw Error("Unclassified site solve reply");
+}
+const bounds = (v: unknown): v is SiteBounds => record(v) && vec(v.min, 3) && vec(v.max, 3);
+const mats = new Set([
+  "earth",
+  "stone",
+  "wood",
+  "roof",
+  "leaf",
+  "cloth",
+  "metal",
+  "glass",
+  "water",
+  "light",
+]);
+/** Check proportional allocation, attributed coverage and index ownership before upload.
+ * @param v - One transferred draw. @returns Structurally valid batch. */
+function batch(v: unknown): v is SiteBatch {
+  if (
+    !record(v) ||
+    typeof v.material !== "string" ||
+    !mats.has(v.material) ||
+    !(v.positions instanceof Float32Array) ||
+    !(v.normals instanceof Float32Array) ||
+    !(v.colors instanceof Float32Array) ||
+    !(v.indices instanceof Uint16Array || v.indices instanceof Uint32Array) ||
+    !array(v.parts, 131072)
+  )
+    return false;
+  const n = v.positions.length / 3,
+    faces = v.indices.length / 3;
+  if (
+    !Number.isInteger(n) ||
+    !Number.isInteger(faces) ||
+    faces <= 0 ||
+    v.normals.length !== 3 * n ||
+    v.colors.length !== 4 * n
+  )
+    return false;
+  let end = 0;
+  for (const r of v.parts) {
+    if (
+      !record(r) ||
+      (r.owner !== null && !text(r.owner)) ||
+      !text(r.part) ||
+      r.firstFace !== end ||
+      !integer(r.faceCount, 1, faces - end)
+    )
+      return false;
+    end += r.faceCount;
+  }
+  return end === faces;
+}
+/** @param batches - Geometry batches. @returns Actual response byte charge, including bounded range metadata. */
+export function geometryBytes(batches: readonly SiteBatch[]): number {
+  return batches.reduce(
+    (n, b) =>
+      n +
+      b.positions.byteLength +
+      b.normals.byteLength +
+      b.colors.byteLength +
+      b.indices.byteLength +
+      b.parts.reduce((sum, p) => sum + 40 + p.part.length * 2 + (p.owner?.length ?? 0) * 2, 0),
+    0,
+  );
+}
+/** @param v - Untrusted result for a strip. @returns Attributed data or a narrower strip request. */
+export function geometryReply(v: unknown): GeometryReply {
+  if (v === "split") return v;
+  if (
+    !record(v) ||
+    (v.detail !== "near" && v.detail !== "far") ||
+    !bounds(v.bounds) ||
+    !array(v.owners, 80) ||
+    !array(v.batches, 10) ||
+    !v.batches.every(batch) ||
+    geometryBytes(v.batches) > siteOutputBytes
+  )
+    throw Error("Invalid site geometry reply");
+  const owners = v.owners.map((o) => {
+    if (!record(o) || !text(o.id) || !bounds(o.bounds)) throw Error("Invalid site owner");
+    return { id: o.id, bounds: o.bounds };
+  });
+  const c = v.coverage;
+  if (
+    !record(c) ||
+    !integer(c.size, 5, 48) ||
+    !finite(c.cellSize) ||
+    !integer(c.firstRow, 0, c.size - 1) ||
+    !integer(c.endRow, c.firstRow + 1, c.size)
+  )
+    throw Error("Invalid site strip coverage");
+  return {
+    detail: v.detail,
+    bounds: v.bounds,
+    owners,
+    batches: v.batches,
+    coverage: { size: c.size, cellSize: c.cellSize, firstRow: c.firstRow, endRow: c.endRow },
+  };
+}
+/** @param packet - Exact owned UTF-8 bytes, containing operation, LOD and strip identity.
+ * @returns SHA-256 correlation key independently recomputed after ownership transfer. */
+export async function packetHash(packet: ArrayBuffer): Promise<string> {
+  const hash = await crypto.subtle.digest("SHA-256", packet);
+  return Array.from(new Uint8Array(hash), (v) => v.toString(16).padStart(2, "0")).join("");
+}

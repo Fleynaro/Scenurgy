@@ -1,0 +1,297 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "aba229019d0b07cb14045cf54dcac168069420abdba4a935e3352c878e63563c",
+  "setting": "site:setting",
+  "defaultSeed": "50110",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [],
+        "id": "ground",
+        "op": "site:provide.surface"
+      },
+      {
+        "args": [5],
+        "id": "spacing",
+        "op": "site:resolution"
+      },
+      {
+        "args": [3, 0.21, 0, 0],
+        "id": "land",
+        "op": "site:land"
+      },
+      {
+        "args": [0.23, 0.56, 42],
+        "id": "style",
+        "op": "site:palette"
+      },
+      {
+        "args": [
+          {
+            "shape": "water"
+          }
+        ],
+        "id": "field.water",
+        "op": "site:paint"
+      },
+      {
+        "args": [
+          {
+            "shape": "exclude"
+          }
+        ],
+        "id": "field.exclude",
+        "op": "site:paint"
+      },
+      {
+        "args": [
+          {
+            "ref": "west"
+          },
+          {
+            "shape": "pin0"
+          }
+        ],
+        "id": "pin0",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "east"
+          },
+          {
+            "shape": "pin1"
+          }
+        ],
+        "id": "pin1",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "west"
+          },
+          {
+            "ref": "east"
+          },
+          1
+        ],
+        "id": "link0",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "west"
+          },
+          {
+            "ref": "signal"
+          },
+          4
+        ],
+        "id": "link1",
+        "op": "site:near"
+      },
+      {
+        "args": [
+          {
+            "ref": "east"
+          },
+          {
+            "ref": "supply"
+          },
+          4
+        ],
+        "id": "link2",
+        "op": "site:near"
+      },
+      {
+        "args": [
+          {
+            "ref": "team"
+          },
+          {
+            "ref": "east"
+          },
+          7
+        ],
+        "id": "link3",
+        "op": "site:near"
+      },
+      {
+        "args": [
+          {
+            "ref": "team"
+          },
+          {
+            "ref": "source"
+          },
+          5
+        ],
+        "id": "link4",
+        "op": "site:near"
+      },
+      {
+        "args": [
+          {
+            "ref": "team"
+          },
+          {
+            "ref": "east"
+          },
+          1
+        ],
+        "id": "link5",
+        "op": "site:connect"
+      }
+    ],
+    "entities": [
+      {
+        "id": "west",
+        "reuse": "new",
+        "type": "site:Shelter"
+      },
+      {
+        "id": "east",
+        "reuse": "new",
+        "type": "site:Shelter"
+      },
+      {
+        "id": "signal",
+        "reuse": "new",
+        "type": "site:Light"
+      },
+      {
+        "id": "supply",
+        "reuse": "new",
+        "type": "site:Storage"
+      },
+      {
+        "id": "team",
+        "reuse": "new",
+        "type": "site:Gather"
+      },
+      {
+        "id": "source",
+        "reuse": "new",
+        "type": "site:WaterSource"
+      }
+    ],
+    "shapes": {
+      "exclude": {
+        "bounds": [0, 0, 36, 36],
+        "cellSize": 5,
+        "channel": "site:paint.exclude",
+        "interpolation": "cellConstant",
+        "kind": "field",
+        "origin": [0, 0],
+        "samples": [
+          [5, 24, 1],
+          [5, 25, 1],
+          [5, 26, 1],
+          [5, 27, 1],
+          [6, 24, 1],
+          [6, 25, 1],
+          [6, 26, 1],
+          [6, 27, 1],
+          [7, 24, 1],
+          [7, 25, 1],
+          [7, 26, 1],
+          [7, 27, 1],
+          [8, 24, 1],
+          [8, 25, 1],
+          [8, 26, 1],
+          [8, 27, 1],
+          [9, 24, 1],
+          [9, 25, 1],
+          [9, 26, 1],
+          [9, 27, 1]
+        ],
+        "unit": "1"
+      },
+      "pin0": {
+        "kind": "point",
+        "position": [27.5, 0, 42.5]
+      },
+      "pin1": {
+        "kind": "point",
+        "position": [132.5, 0, 127.5]
+      },
+      "water": {
+        "bounds": [0, 0, 36, 36],
+        "cellSize": 5,
+        "channel": "site:paint.water",
+        "interpolation": "cellConstant",
+        "kind": "field",
+        "origin": [0, 0],
+        "samples": [
+          [18, 0, 1],
+          [19, 1, 1],
+          [18, 1, 1],
+          [19, 2, 1],
+          [20, 3, 1],
+          [19, 3, 1],
+          [20, 4, 1],
+          [20, 5, 1],
+          [20, 6, 1],
+          [19, 7, 1],
+          [20, 7, 1],
+          [19, 8, 1],
+          [18, 9, 1],
+          [19, 9, 1],
+          [17, 10, 1],
+          [18, 10, 1],
+          [17, 11, 1],
+          [16, 12, 1],
+          [17, 12, 1],
+          [16, 13, 1],
+          [16, 14, 1],
+          [16, 15, 1],
+          [17, 16, 1],
+          [16, 16, 1],
+          [17, 17, 1],
+          [18, 18, 1],
+          [17, 18, 1],
+          [18, 19, 1],
+          [19, 20, 1],
+          [18, 20, 1],
+          [20, 21, 1],
+          [19, 21, 1],
+          [20, 22, 1],
+          [20, 23, 1],
+          [20, 24, 1],
+          [20, 25, 1],
+          [19, 26, 1],
+          [20, 26, 1],
+          [18, 27, 1],
+          [19, 27, 1],
+          [18, 28, 1],
+          [17, 29, 1],
+          [18, 29, 1],
+          [17, 30, 1],
+          [16, 31, 1],
+          [17, 31, 1],
+          [16, 32, 1],
+          [16, 33, 1],
+          [16, 34, 1],
+          [17, 35, 1],
+          [16, 35, 1]
+        ],
+        "unit": "1"
+      }
+    },
+    "extent": {
+      "min": [0, -64, 0],
+      "max": [180, 256, 180],
+      "unit": "m"
+    },
+    "seed": "50110"
+  }
+}

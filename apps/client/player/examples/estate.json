@@ -1,0 +1,198 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "aba229019d0b07cb14045cf54dcac168069420abdba4a935e3352c878e63563c",
+  "setting": "site:setting",
+  "defaultSeed": "50106",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [],
+        "id": "ground",
+        "op": "site:provide.surface"
+      },
+      {
+        "args": [3],
+        "id": "spacing",
+        "op": "site:resolution"
+      },
+      {
+        "args": [3, 0.25, 0, 0],
+        "id": "land",
+        "op": "site:land"
+      },
+      {
+        "args": [0.24, 0.92, 355],
+        "id": "style",
+        "op": "site:palette"
+      },
+      {
+        "args": [
+          {
+            "ref": "manor"
+          },
+          {
+            "shape": "pin0"
+          }
+        ],
+        "id": "pin0",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "manor"
+          },
+          2
+        ],
+        "id": "floors0",
+        "op": "site:floors"
+      },
+      {
+        "args": [
+          {
+            "ref": "annex"
+          },
+          {
+            "shape": "pin1"
+          }
+        ],
+        "id": "pin1",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "garden"
+          },
+          {
+            "shape": "pin2"
+          }
+        ],
+        "id": "pin2",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "seatTwo"
+          },
+          0.86,
+          0.56,
+          195
+        ],
+        "id": "style5",
+        "op": "site:finish"
+      },
+      {
+        "args": [
+          {
+            "ref": "manor"
+          },
+          {
+            "ref": "annex"
+          },
+          1
+        ],
+        "id": "link0",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "garden"
+          },
+          {
+            "ref": "seat"
+          },
+          2
+        ],
+        "id": "link1",
+        "op": "site:near"
+      },
+      {
+        "args": [
+          {
+            "ref": "seat"
+          },
+          {
+            "ref": "seatTwo"
+          },
+          2
+        ],
+        "id": "link2",
+        "op": "site:near"
+      },
+      {
+        "args": [
+          {
+            "ref": "manor"
+          },
+          {
+            "ref": "porch"
+          },
+          4
+        ],
+        "id": "link3",
+        "op": "site:near"
+      }
+    ],
+    "entities": [
+      {
+        "id": "manor",
+        "reuse": "new",
+        "type": "site:Hall"
+      },
+      {
+        "id": "annex",
+        "reuse": "new",
+        "type": "site:House"
+      },
+      {
+        "id": "garden",
+        "reuse": "new",
+        "type": "site:Tree"
+      },
+      {
+        "id": "seat",
+        "reuse": "new",
+        "type": "site:Bench"
+      },
+      {
+        "id": "porch",
+        "reuse": "new",
+        "type": "site:Lamp"
+      },
+      {
+        "id": "seatTwo",
+        "reuse": "new",
+        "type": "site:Seat"
+      }
+    ],
+    "shapes": {
+      "pin0": {
+        "kind": "point",
+        "position": [25.5, 0, 19.5]
+      },
+      "pin1": {
+        "kind": "point",
+        "position": [40.5, 0, 40.5]
+      },
+      "pin2": {
+        "kind": "point",
+        "position": [13.5, 0, 37.5]
+      }
+    },
+    "extent": {
+      "min": [0, -64, 0],
+      "max": [51, 256, 51],
+      "unit": "m"
+    },
+    "seed": "50106"
+  }
+}

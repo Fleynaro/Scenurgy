@@ -6,6 +6,7 @@ import { bindRequirementDialog } from "./requirement-dialog";
 import { bindPresetFiles } from "./preset-files";
 import { bindTextReview } from "./text-review";
 import { bindCapabilityForm } from "./form";
+import { PlayerPlanningFault } from "./capabilities/contract";
 import type {
   EditablePlayerRequest,
   PlayerCapability,
@@ -50,6 +51,7 @@ function wirePlayer(): void {
   const basic = document.querySelector("#basic-requirements");
   const edited = document.querySelector("#edited-source");
   const useBasic = document.querySelector("#use-basic");
+  const editFields = document.querySelector("#edit-as-fields");
   const selector = document.querySelector("#world-capability");
   const group = document.querySelector("#world-parameters");
   const jsonField = document.querySelector("#world-json");
@@ -69,6 +71,7 @@ function wirePlayer(): void {
     !(basic instanceof HTMLFieldSetElement) ||
     !(edited instanceof HTMLElement) ||
     !(useBasic instanceof HTMLButtonElement) ||
+    !(editFields instanceof HTMLButtonElement) ||
     !(selector instanceof HTMLSelectElement) ||
     !(group instanceof HTMLElement) ||
     !(jsonField instanceof HTMLTextAreaElement) ||
@@ -94,6 +97,9 @@ function wirePlayer(): void {
   const showEditedSource = (advanced: boolean): void => {
     basic.hidden = basic.disabled = advanced;
     edited.hidden = !advanced;
+    const adapter = editorContext?.capability.editFields;
+    editFields.hidden = !advanced || !adapter;
+    if (adapter) editFields.textContent = adapter.label;
     buildJson.disabled = advanced;
   };
 
@@ -227,9 +233,11 @@ function wirePlayer(): void {
         state,
         intent.kind === "continue"
           ? "Could not open the saved world."
-          : error instanceof ContractFault
-            ? "Request rejected at " + error.path + "."
-            : "Could not generate world with those requirements. The saved checkpoint was not changed.",
+          : error instanceof PlayerPlanningFault
+            ? error.message
+            : error instanceof ContractFault
+              ? "Request rejected at " + error.path + "."
+              : "Could not generate world with those requirements. The saved checkpoint was not changed.",
       );
     }
   };
@@ -284,8 +292,7 @@ function wirePlayer(): void {
     readDraft,
     (draft) => {
       installEditor(draft.capability, draft.request, draft.request.command, false);
-      status.textContent =
-        "Changes applied to the current draft. Ready to generate or edit again.";
+      status.textContent = "Changes applied to the current draft. Ready to generate or edit again.";
     },
     () => !formGenerate.disabled,
   );
@@ -316,6 +323,34 @@ function wirePlayer(): void {
   jsonField.addEventListener("input", () => {
     invalidateText();
     if (editorContext) showEditedSource(true);
+  });
+  editFields.addEventListener("click", () => {
+    const editor = editorContext,
+      adapter = editor?.capability.editFields;
+    if (active || !editor || !adapter) return;
+    const ticket = ++editEpoch;
+    void editor.capability
+      .review(editor.context, jsonField.value)
+      .then((request) => adapter.recover(request))
+      .then((values) => {
+        if (active || ticket !== editEpoch || editor !== editorContext) return;
+        if (!values) {
+          status.textContent =
+            "This request uses requirements outside the sketch controls. Edit it with structured requirements or Director JSON.";
+          return;
+        }
+        authors.update(values);
+        retireEditor();
+        status.textContent = "Spatial sketch opened with the reviewed requirements.";
+        group.querySelector<HTMLElement>("[role=grid]")?.focus();
+      })
+      .catch((error: unknown) => {
+        if (active || ticket !== editEpoch || editor !== editorContext) return;
+        status.textContent =
+          error instanceof ContractFault
+            ? "Request rejected at " + (error.path || "/") + "."
+            : "Could not open this request in the form.";
+      });
   });
   useBasic.addEventListener("click", () => {
     retireEditor();
@@ -449,6 +484,15 @@ function wirePlayer(): void {
     if (event.persisted) status.textContent = "World closed. You can generate another seed.";
   });
 
-  if (new URLSearchParams(location.search).get("continue") === "1") void open({ kind: "continue" });
+  const route = new URLSearchParams(location.search);
+  if (route.get("continue") === "1") void open({ kind: "continue" });
+  else {
+    // Select only an existing trusted form. Navigating never submits a command.
+    const choice = route.get("type");
+    if (choice && Array.from(selector.options).some((o) => o.value === choice)) {
+      selector.value = choice;
+      authors.update();
+    }
+  }
 }
 wirePlayer();

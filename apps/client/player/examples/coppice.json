@@ -1,0 +1,207 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "aba229019d0b07cb14045cf54dcac168069420abdba4a935e3352c878e63563c",
+  "setting": "site:setting",
+  "defaultSeed": "50102",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [],
+        "id": "ground",
+        "op": "site:provide.surface"
+      },
+      {
+        "args": [3],
+        "id": "spacing",
+        "op": "site:resolution"
+      },
+      {
+        "args": [2.6, 0.62, 0, 0],
+        "id": "land",
+        "op": "site:land"
+      },
+      {
+        "args": [0.12, 0.56, 18],
+        "id": "style",
+        "op": "site:palette"
+      },
+      {
+        "args": [
+          {
+            "shape": "water"
+          }
+        ],
+        "id": "field.water",
+        "op": "site:paint"
+      },
+      {
+        "args": [
+          {
+            "ref": "retreat"
+          },
+          {
+            "shape": "pin0"
+          }
+        ],
+        "id": "pin0",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "spring"
+          },
+          {
+            "shape": "pin1"
+          }
+        ],
+        "id": "pin1",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "retreat"
+          },
+          {
+            "ref": "spring"
+          },
+          1
+        ],
+        "id": "link0",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "spring"
+          },
+          {
+            "ref": "oak"
+          },
+          4
+        ],
+        "id": "link1",
+        "op": "site:near"
+      },
+      {
+        "args": [
+          {
+            "ref": "spring"
+          },
+          {
+            "ref": "seat"
+          },
+          2
+        ],
+        "id": "link2",
+        "op": "site:near"
+      },
+      {
+        "args": [
+          {
+            "ref": "retreat"
+          },
+          {
+            "ref": "beacon"
+          },
+          3
+        ],
+        "id": "link3",
+        "op": "site:near"
+      }
+    ],
+    "entities": [
+      {
+        "id": "retreat",
+        "reuse": "new",
+        "type": "site:House"
+      },
+      {
+        "id": "spring",
+        "reuse": "new",
+        "type": "site:WaterSource"
+      },
+      {
+        "id": "oak",
+        "reuse": "new",
+        "type": "site:Shade"
+      },
+      {
+        "id": "seat",
+        "reuse": "new",
+        "type": "site:Rest"
+      },
+      {
+        "id": "beacon",
+        "reuse": "new",
+        "type": "site:Light"
+      }
+    ],
+    "shapes": {
+      "pin0": {
+        "kind": "point",
+        "position": [16.5, 0, 31.5]
+      },
+      "pin1": {
+        "kind": "point",
+        "position": [55.5, 0, 46.5]
+      },
+      "water": {
+        "bounds": [0, 0, 25, 25],
+        "cellSize": 3,
+        "channel": "site:paint.water",
+        "interpolation": "cellConstant",
+        "kind": "field",
+        "origin": [0, 0],
+        "samples": [
+          [13, 0, 1],
+          [13, 1, 1],
+          [14, 2, 1],
+          [13, 2, 1],
+          [14, 3, 1],
+          [14, 4, 1],
+          [14, 5, 1],
+          [14, 6, 1],
+          [14, 7, 1],
+          [13, 8, 1],
+          [14, 8, 1],
+          [13, 9, 1],
+          [12, 10, 1],
+          [13, 10, 1],
+          [11, 11, 1],
+          [12, 11, 1],
+          [11, 12, 1],
+          [11, 13, 1],
+          [11, 14, 1],
+          [11, 15, 1],
+          [11, 16, 1],
+          [12, 17, 1],
+          [11, 17, 1],
+          [12, 18, 1],
+          [13, 19, 1],
+          [12, 19, 1],
+          [13, 20, 1],
+          [14, 21, 1],
+          [13, 21, 1],
+          [14, 22, 1],
+          [14, 23, 1],
+          [14, 24, 1]
+        ],
+        "unit": "1"
+      }
+    },
+    "extent": {
+      "min": [0, -64, 0],
+      "max": [75, 256, 75],
+      "unit": "m"
+    },
+    "seed": "50102"
+  }
+}

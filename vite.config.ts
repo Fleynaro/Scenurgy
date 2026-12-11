@@ -63,6 +63,11 @@ export default defineConfig({
       // The isolated hall assessment imports these before compiling PBR shaders. Discovering
       // them mid-render can split the shader registry across old and new optimization hashes.
       "@babylonjs/core/Lights/pointLight",
+      // The first materialized site can request a shadow pass while the editor
+      // is still mounted. Keep both lazy shaders on one optimizer generation.
+      "@babylonjs/core/Events/pointerEvents",
+      "@babylonjs/core/Lights/Shadows/shadowGenerator",
+      "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent",
       "@babylonjs/core/Maths/math.plane",
       "@babylonjs/core/Materials/material",
       "@babylonjs/core/Materials/materialPluginBase",

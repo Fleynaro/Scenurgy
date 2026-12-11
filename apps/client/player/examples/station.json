@@ -1,0 +1,233 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "aba229019d0b07cb14045cf54dcac168069420abdba4a935e3352c878e63563c",
+  "setting": "site:setting",
+  "defaultSeed": "50109",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [],
+        "id": "ground",
+        "op": "site:provide.surface"
+      },
+      {
+        "args": [3],
+        "id": "spacing",
+        "op": "site:resolution"
+      },
+      {
+        "args": [2, 0.01, 0, 0],
+        "id": "land",
+        "op": "site:land"
+      },
+      {
+        "args": [1, 0.8, 179],
+        "id": "style",
+        "op": "site:palette"
+      },
+      {
+        "args": [
+          {
+            "ref": "pad"
+          },
+          {
+            "shape": "pin0"
+          }
+        ],
+        "id": "pin0",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "habitat"
+          },
+          {
+            "shape": "pin1"
+          }
+        ],
+        "id": "pin1",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "antenna"
+          },
+          {
+            "shape": "pin2"
+          }
+        ],
+        "id": "pin2",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "antenna"
+          },
+          4
+        ],
+        "id": "floors2",
+        "op": "site:floors"
+      },
+      {
+        "args": [
+          {
+            "ref": "signal"
+          },
+          0.86,
+          0.92,
+          8
+        ],
+        "id": "style4",
+        "op": "site:finish"
+      },
+      {
+        "args": [
+          {
+            "ref": "pad"
+          },
+          {
+            "ref": "habitat"
+          },
+          1
+        ],
+        "id": "link0",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "antenna"
+          },
+          {
+            "ref": "habitat"
+          },
+          1
+        ],
+        "id": "link1",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "desk"
+          },
+          {
+            "ref": "habitat"
+          },
+          5
+        ],
+        "id": "link2",
+        "op": "site:near"
+      },
+      {
+        "args": [
+          {
+            "ref": "signal"
+          },
+          {
+            "ref": "pad"
+          },
+          4
+        ],
+        "id": "link3",
+        "op": "site:near"
+      }
+    ],
+    "entities": [
+      {
+        "id": "pad",
+        "reuse": "new",
+        "type": "site:Landing"
+      },
+      {
+        "id": "habitat",
+        "reuse": "new",
+        "type": "site:Hall"
+      },
+      {
+        "id": "antenna",
+        "reuse": "new",
+        "type": "site:Tower"
+      },
+      {
+        "id": "desk",
+        "reuse": "new",
+        "type": "site:Work"
+      },
+      {
+        "id": "signal",
+        "reuse": "new",
+        "type": "site:Lamp"
+      },
+      {
+        "id": "boulder0",
+        "reuse": "new",
+        "type": "site:Rock"
+      },
+      {
+        "id": "boulder1",
+        "reuse": "new",
+        "type": "site:Rock"
+      },
+      {
+        "id": "boulder2",
+        "reuse": "new",
+        "type": "site:Rock"
+      },
+      {
+        "id": "boulder3",
+        "reuse": "new",
+        "type": "site:Rock"
+      },
+      {
+        "id": "boulder4",
+        "reuse": "new",
+        "type": "site:Rock"
+      },
+      {
+        "id": "boulder5",
+        "reuse": "new",
+        "type": "site:Rock"
+      },
+      {
+        "id": "boulder6",
+        "reuse": "new",
+        "type": "site:Rock"
+      },
+      {
+        "id": "boulder7",
+        "reuse": "new",
+        "type": "site:Rock"
+      }
+    ],
+    "shapes": {
+      "pin0": {
+        "kind": "point",
+        "position": [19.5, 0, 25.5]
+      },
+      "pin1": {
+        "kind": "point",
+        "position": [43.5, 0, 40.5]
+      },
+      "pin2": {
+        "kind": "point",
+        "position": [49.5, 0, 16.5]
+      }
+    },
+    "extent": {
+      "min": [0, -64, 0],
+      "max": [60, 256, 60],
+      "unit": "m"
+    },
+    "seed": "50109"
+  }
+}

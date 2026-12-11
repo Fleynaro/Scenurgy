@@ -1,0 +1,307 @@
+import { parseLocalId } from "@scenurgy/contracts";
+import type { SiteLink, SiteSketch, SketchItem } from "@scenurgy/settlement-pack";
+import { button, choices, element, labeled, numberInput } from "./controls";
+import { addItems, forms, goals, itemLabels, relations } from "./sketch";
+
+export interface EditPorts {
+  readonly read: () => SiteSketch;
+  /** Publish one immutable edit. The caller's exception becomes a local diagnostic. */
+  readonly edit: (operation: (sketch: SiteSketch) => SiteSketch) => void;
+}
+
+/** @param ports - Local sketch edits and access to the map's pin tool.
+ * @returns The goal and relationship controls, currently selected role and redraw callback.
+ * Names are user-owned identities, while concrete forms and abstract goals share this control. */
+export function createObjects(
+  ports: EditPorts,
+  placePin: () => void,
+  selectionChanged: () => void,
+) {
+  const panel = element("div", undefined, "site-object-panel");
+  const title = element("h3", "Objects & goals");
+  const selected = element("select");
+  const objectLabel = labeled("Selected object", selected);
+  const pin = button("Place pin", placePin);
+  const unpin = button("Release pin", () => {
+    ports.edit((sketch) => ({
+      ...sketch,
+      items: sketch.items.map((item) => {
+        if (item.id !== selected.value) return item;
+        const { pin: previous, ...free } = item;
+        return previous ? free : item;
+      }),
+    }));
+  });
+  const remove = button("Remove object", () => {
+    ports.edit((sketch) => ({
+      ...sketch,
+      items: sketch.items.filter((item) => item.id !== selected.value),
+      links: sketch.links.filter(
+        (link) => link.from !== selected.value && link.to !== selected.value,
+      ),
+    }));
+  });
+  const actions = element("div", undefined, "site-actions");
+  actions.append(pin, unpin, remove);
+  const add = element("details");
+  add.open = true;
+  const form = element("select");
+  for (const [category, vocabulary] of [
+    ["Functional goals", goals],
+    ["Explicit objects", forms],
+  ] as const) {
+    const group = element("optgroup");
+    group.label = category;
+    group.append(...Object.entries(vocabulary).map(([value, label]) => new Option(label, value)));
+    form.append(group);
+  }
+  const id = element("input");
+  id.placeholder = "Automatic name";
+  id.maxLength = 128;
+  const quantity = numberInput(1, 80, 1, 1);
+  const addFields = element("div", undefined, "site-fields");
+  const addButton = button("Add to sketch", () => {
+    ports.edit((sketch) => {
+      const updated = addItems(
+        sketch,
+        id.value.trim(),
+        form.value as SketchItem["form"],
+        quantity.valueAsNumber,
+      );
+      desiredSelection = updated.items[sketch.items.length]?.id;
+      id.value = "";
+      return updated;
+    });
+  });
+  addFields.append(
+    labeled("Goal or object", form),
+    labeled("Quantity", quantity),
+    labeled("New object name", id),
+    addButton,
+  );
+  add.append(element("summary", "Add objects"), addFields);
+
+  const details = element("details");
+  const rename = element("input");
+  rename.maxLength = 128;
+  const floor = numberInput(1, 12, 1, 1);
+  floor.placeholder = "Automatic";
+  const regionEnabled = element("input");
+  regionEnabled.type = "checkbox";
+  const bounds = element("div", undefined, "site-fields");
+  const regionInputs = ["Minimum X", "Minimum Z", "Maximum X", "Maximum Z"].map((label) => {
+    const input = numberInput(0, 47, 1, 0);
+    bounds.append(labeled(label, input));
+    return input;
+  });
+  regionEnabled.addEventListener("change", () => {
+    bounds.hidden = !regionEnabled.checked;
+  });
+  const custom = element("input");
+  custom.type = "checkbox";
+  const styleInputs = element("div", undefined, "site-fields");
+  const hue = numberInput(0, 360, 1, 20),
+    period = numberInput(0, 1, 0.01, 0),
+    richness = numberInput(0, 1, 0.01, 0.5);
+  styleInputs.append(
+    labeled("Object hue (°)", hue),
+    labeled("Object era (0–1)", period),
+    labeled("Object finish (0–1)", richness),
+  );
+  custom.addEventListener("change", () => {
+    styleInputs.hidden = !custom.checked;
+  });
+  const objectFields = element("div", undefined, "site-fields");
+  objectFields.append(labeled("Object name", rename), labeled("Floors", floor));
+  details.append(
+    element("summary", "Object settings"),
+    objectFields,
+    labeled("Constrain the footprint to a rectangle", regionEnabled),
+    bounds,
+    labeled("Override world appearance", custom),
+    styleInputs,
+    button("Apply object settings", () => {
+      ports.edit((sketch) => {
+        const current = sketch.items.find((item) => item.id === selected.value);
+        if (!current) throw Error("Select an object first.");
+        const name = rename.value.trim();
+        parseLocalId(name, "/roles");
+        if (name !== current.id && sketch.items.some((item) => item.id === name))
+          throw Error("An object already uses that name.");
+        if (floor.value && !floor.checkValidity())
+          throw Error("Enter a supported whole floor count.");
+        const values = regionInputs.map((input) => input.valueAsNumber);
+        const [x0 = 0, z0 = 0, x1 = 0, z1 = 0] = values;
+        if (
+          regionEnabled.checked &&
+          (values.some((v) => !Number.isInteger(v) || v < 0 || v >= sketch.size) ||
+            x1 < x0 ||
+            z1 < z0)
+        )
+          throw Error("Use ordered grid coordinates inside the sketch for the object rectangle.");
+        if (
+          custom.checked &&
+          [hue, period, richness].some((input) => !input.value || !input.checkValidity())
+        )
+          throw Error("Complete all three appearance values.");
+        const replacement: SketchItem = {
+          id: name,
+          form: current.form,
+          ...(current.pin && { pin: current.pin }),
+          ...(floor.value && { floors: floor.valueAsNumber }),
+          ...(regionEnabled.checked && { region: [x0, z0, x1, z1] as const }),
+          ...(custom.checked && {
+            style: {
+              hue: hue.valueAsNumber,
+              period: period.valueAsNumber,
+              richness: richness.valueAsNumber,
+            },
+          }),
+        };
+        desiredSelection = name;
+        return {
+          ...sketch,
+          items: sketch.items.map((i) => (i === current ? replacement : i)),
+          links: sketch.links.map((link) => ({
+            ...link,
+            from: link.from === current.id ? name : link.from,
+            to: link.to === current.id ? name : link.to,
+          })),
+        };
+      });
+    }),
+  );
+
+  const linkPanel = element("details");
+  const linkList = element("ul", undefined, "site-links"),
+    from = element("select"),
+    to = element("select");
+  const kind = choices(relations),
+    distance = numberInput(0, 96, 1, 4);
+  const distField = labeled("Distance (cells)", distance);
+  const relationFields = element("div", undefined, "site-fields");
+  const syncDistance = () => {
+    distField.hidden = kind.value === "connect";
+  };
+  kind.addEventListener("change", syncDistance);
+  syncDistance();
+  const linkButton = button("Add relationship", () => {
+    ports.edit((sketch) => {
+      if (!from.value || !to.value || from.value === to.value)
+        throw Error("Choose two different objects.");
+      if (kind.value !== "connect" && (!distance.value || !distance.checkValidity()))
+        throw Error("Enter a distance in cells.");
+      const link: SiteLink = {
+        from: from.value,
+        to: to.value,
+        kind: kind.value as SiteLink["kind"],
+        distance: kind.value === "connect" ? 1 : distance.valueAsNumber,
+      };
+      if (
+        sketch.links.some(
+          (l) =>
+            l.from === link.from &&
+            l.to === link.to &&
+            l.kind === link.kind &&
+            l.distance === link.distance,
+        )
+      )
+        throw Error("This relationship is already in the sketch.");
+      return { ...sketch, links: [...sketch.links, link] };
+    });
+  });
+  relationFields.append(
+    labeled("From object", from),
+    labeled("Relationship", kind),
+    labeled("To object", to),
+    distField,
+    linkButton,
+  );
+  const linkSummary = element("summary", "Relationships");
+  linkPanel.append(linkSummary, linkList, relationFields);
+  panel.append(title, objectLabel, actions, add, details, linkPanel);
+
+  let desiredSelection: string | undefined;
+  let previousItems: SiteSketch["items"] | undefined,
+    previousLinks: SiteSketch["links"] | undefined;
+  /** Only changing an object's actual state repopulates its edit fields. Painting unrelated
+   * cells or editing a relation preserves both focus and unfinished entries. */
+  const showSelection = (): void => {
+    const sketch = ports.read(),
+      current = sketch.items.find((item) => item.id === selected.value);
+    pin.disabled = remove.disabled = !current;
+    unpin.disabled = !current?.pin;
+    details.hidden = !current;
+    if (!current) return;
+    rename.value = current.id;
+    floor.value = current.floors === undefined ? "" : String(current.floors);
+    bounds.hidden = !(regionEnabled.checked = Boolean(current.region));
+    regionInputs.forEach((input, index) => {
+      input.max = String(sketch.size - 1);
+      input.value = String(current.region?.[index] ?? (index < 2 ? 0 : sketch.size - 1));
+    });
+    styleInputs.hidden = !(custom.checked = Boolean(current.style));
+    const style = current.style ?? sketch.style;
+    period.value = String(style.period);
+    richness.value = String(style.richness);
+    hue.value = String(style.hue);
+  };
+  selected.addEventListener("change", () => {
+    showSelection();
+    selectionChanged();
+  });
+  const refresh = (): void => {
+    const sketch = ports.read();
+    if (sketch.items !== previousItems) {
+      for (const control of [selected, from, to]) {
+        const prior = (control === selected && desiredSelection) || control.value;
+        control.replaceChildren(
+          ...sketch.items.map(
+            (item, index) =>
+              new Option(
+                control === selected
+                  ? String(index + 1) +
+                    " · " +
+                    item.id +
+                    " · " +
+                    itemLabels[item.form] +
+                    (item.pin ? " (" + item.pin.join(", ") + ")" : "")
+                  : item.id,
+                item.id,
+              ),
+          ),
+        );
+        if (sketch.items.some((i) => i.id === prior)) control.value = prior;
+        else if (control === to && sketch.items[1]) control.value = sketch.items[1].id;
+        control.disabled = !sketch.items.length;
+      }
+      desiredSelection = undefined;
+      previousItems = sketch.items;
+      showSelection();
+    }
+    linkButton.disabled = sketch.items.length < 2;
+    if (sketch.links !== previousLinks) {
+      linkSummary.textContent = "Relationships (" + String(sketch.links.length) + ")";
+      linkList.replaceChildren(
+        ...sketch.links.map((link) => {
+          const row = element("li");
+          const text =
+            link.from +
+            " → " +
+            link.to +
+            " · " +
+            relations[link.kind] +
+            (link.kind === "connect" ? "" : " · " + String(link.distance) + " cells");
+          const drop = button("Remove", () => {
+            ports.edit((s) => ({ ...s, links: s.links.filter((l) => l !== link) }));
+          });
+          drop.setAttribute("aria-label", "Remove relationship " + text);
+          row.append(element("span", text), drop);
+          return row;
+        }),
+      );
+      previousLinks = sketch.links;
+    }
+  };
+  return { panel, refresh, selected: () => selected.value };
+}

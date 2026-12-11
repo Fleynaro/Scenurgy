@@ -1,0 +1,54 @@
+import { decodeBoundedJson } from "@scenurgy/contracts";
+import { buildSiteGeometry, solveSite, verifySite } from "@scenurgy/settlement-pack";
+import type { Telemetry } from "@scenurgy/telemetry";
+import { geometryBytes, packetHash, payload, siteOutputBytes, type SiteJob } from "./packet";
+
+/** Verify identity and independently remeasure the submitted recipe before touching native buffers.
+ * @param job - Bounded transport. @param telemetry - Worker trace owner. @param signal - Job fence.
+ * @returns One result with owned transferable buffers. An oversize strip is subdivided by the host. */
+export async function executeSiteWork(job: SiteJob, telemetry: Telemetry, signal: AbortSignal) {
+  const span = telemetry.start("site.worker", {}, telemetry.extract(job.trace));
+  let outcome: "ok" | "error" = "error";
+  try {
+    signal.throwIfAborted();
+    if ((await packetHash(job.packet)) !== job.hash) throw Error("Mismatched site work digest");
+    const input = payload(
+      decodeBoundedJson(new TextDecoder("utf-8", { fatal: true }).decode(job.packet)),
+    );
+    let value: unknown;
+    const transfer: ArrayBuffer[] = [];
+    if (input.op === "plan") value = solveSite(input.request, { signal });
+    else {
+      if (!verifySite(input.request, input.plan)) throw Error("Unverified site recipe");
+      const geometry = buildSiteGeometry(input.plan, input.detail, input.begin, input.end);
+      if (geometryBytes(geometry.batches) > siteOutputBytes) {
+        if (input.end - input.begin === 1)
+          throw RangeError("One stock row exceeds the site transfer budget");
+        value = "split";
+      } else {
+        value = geometry;
+        for (const b of geometry.batches)
+          for (const data of [b.positions, b.normals, b.colors, b.indices]) {
+            if (!(data.buffer instanceof ArrayBuffer))
+              throw Error("Shared storage cannot be transferred");
+            transfer.push(data.buffer);
+          }
+      }
+    }
+    signal.throwIfAborted();
+    span.setAttribute("scenurgy.site.operation", input.op);
+    outcome = "ok";
+    return {
+      output: {
+        kind: "site.result",
+        version: 1,
+        hash: job.hash,
+        traceId: span.spanContext().traceId,
+        value,
+      },
+      transfer,
+    };
+  } finally {
+    telemetry.finish(span, signal.aborted ? "cancelled" : outcome);
+  }
+}

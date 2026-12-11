@@ -1,0 +1,202 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "aba229019d0b07cb14045cf54dcac168069420abdba4a935e3352c878e63563c",
+  "setting": "site:setting",
+  "defaultSeed": "50107",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [],
+        "id": "ground",
+        "op": "site:provide.surface"
+      },
+      {
+        "args": [3],
+        "id": "spacing",
+        "op": "site:resolution"
+      },
+      {
+        "args": [4, 0.22, 0, 0],
+        "id": "land",
+        "op": "site:land"
+      },
+      {
+        "args": [0.12, 0.56, 18],
+        "id": "style",
+        "op": "site:palette"
+      },
+      {
+        "args": [
+          {
+            "ref": "one"
+          },
+          {
+            "shape": "pin0"
+          }
+        ],
+        "id": "pin0",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "two"
+          },
+          {
+            "shape": "pin1"
+          }
+        ],
+        "id": "pin1",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "three"
+          },
+          {
+            "shape": "pin2"
+          }
+        ],
+        "id": "pin2",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "one"
+          },
+          {
+            "ref": "two"
+          },
+          1
+        ],
+        "id": "link0",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "two"
+          },
+          {
+            "ref": "three"
+          },
+          1
+        ],
+        "id": "link1",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "three"
+          },
+          {
+            "ref": "one"
+          },
+          1
+        ],
+        "id": "link2",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "camp"
+          },
+          {
+            "ref": "one"
+          },
+          6
+        ],
+        "id": "link3",
+        "op": "site:near"
+      },
+      {
+        "args": [
+          {
+            "ref": "camp"
+          },
+          {
+            "ref": "bed"
+          },
+          2
+        ],
+        "id": "link4",
+        "op": "site:near"
+      },
+      {
+        "args": [
+          {
+            "ref": "camp"
+          },
+          {
+            "ref": "tools"
+          },
+          3
+        ],
+        "id": "link5",
+        "op": "site:near"
+      }
+    ],
+    "entities": [
+      {
+        "id": "one",
+        "reuse": "new",
+        "type": "site:Explore"
+      },
+      {
+        "id": "two",
+        "reuse": "new",
+        "type": "site:Explore"
+      },
+      {
+        "id": "three",
+        "reuse": "new",
+        "type": "site:Explore"
+      },
+      {
+        "id": "camp",
+        "reuse": "new",
+        "type": "site:Tent"
+      },
+      {
+        "id": "bed",
+        "reuse": "new",
+        "type": "site:Sleep"
+      },
+      {
+        "id": "tools",
+        "reuse": "new",
+        "type": "site:Work"
+      }
+    ],
+    "shapes": {
+      "pin0": {
+        "kind": "point",
+        "position": [16.5, 0, 19.5]
+      },
+      "pin1": {
+        "kind": "point",
+        "position": [52.5, 0, 22.5]
+      },
+      "pin2": {
+        "kind": "point",
+        "position": [28.5, 0, 55.5]
+      }
+    },
+    "extent": {
+      "min": [0, -64, 0],
+      "max": [72, 256, 72],
+      "unit": "m"
+    },
+    "seed": "50107"
+  }
+}
