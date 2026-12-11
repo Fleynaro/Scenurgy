@@ -1,15 +1,7 @@
 import type { Car, Paint, V } from "./mesh";
 import { openings } from "./fascia-grille";
 import { lighting } from "./fascia-lights";
-import {
-  bevel,
-  contour,
-  crop,
-  endPanel,
-  fill,
-  rings,
-  socket,
-} from "./fascia-surface";
+import { bevel, contour, crop, endPanel, fill, rings, socket } from "./fascia-surface";
 import type { Panel } from "./fascia-surface";
 
 /** @param car - Resolved vehicle. @param end - Front +1, rear −1.
@@ -28,11 +20,7 @@ function numberPlate(car: Car, end: number, name: string): void {
   // measured from the face of the rectangular plate, not the curved bumper.
   const panel: Panel = {
     normal: p.normal,
-    at: (u, v, mm) => [
-      x + end * (u - 0.5) * w,
-      y + (v - 0.5) * h,
-      z + (end * mm) / 1000,
-    ],
+    at: (u, v, mm) => [x + end * (u - 0.5) * w, y + (v - 0.5) * h, z + (end * mm) / 1000],
   };
   car.add(
     name + ".plate",
@@ -60,19 +48,36 @@ function numberPlate(car: Car, end: number, name: string): void {
         [0, 0.19, 0.49, 0.883],
         [0, 1, 0.43, 0.567],
       ] as const;
-      const code = ["02356", "0345", "03456", "012345", "012", "02356"];
+      // Only the numeric suffix varies. The glass, chassis and visible trim
+      // remain identical when the editor cycles through fleet serials.
+      const numbers = [
+        "012345",
+        "12",
+        "01346",
+        "01236",
+        "1256",
+        "02356",
+        "023456",
+        "012",
+        "0123456",
+        "012356",
+      ];
+      const serial = String(Math.abs(Math.trunc(car.seed)) % 1000).padStart(3, "0");
+      const code = [
+        "02356",
+        "0345",
+        "03456",
+        ...Array.from(serial, (k) => numbers[Number(k)] ?? ""),
+      ];
       for (const [i, word] of code.entries()) {
         const u = 0.139 + i * 0.126 + (i >= 3 ? 0.05 : 0);
         const glyph = crop(panel, u, u + 0.089, 0.171, 0.827);
         for (const [k, [a, b, c, d]] of bars.entries()) {
-          if (word.includes(String(k)))
-            fill(m, crop(glyph, a, b, c, d), "black", 1.3);
+          if (word.includes(String(k))) fill(m, crop(glyph, a, b, c, d), "black", 1.3);
         }
       }
       for (const u of [0.108, 0.969])
-        rings(m, crop(panel, u - 0.009, u + 0.009, 0.46, 0.54), 8, 0.8, [
-          ["chrome", 0, 3],
-        ]);
+        rings(m, crop(panel, u - 0.009, u + 0.009, 0.46, 0.54), 8, 0.8, [["chrome", 0, 3]]);
     },
   );
 }
@@ -136,37 +141,15 @@ function bumper(car: Car, end: number): void {
           [0.17, 0.38],
         ],
   );
-  car.add(
-    name,
-    "Bumper",
-    band.at(0.5, 0.5, 25),
-    ["body", "black", "plastic", "trim"],
-    (m) => {
-      const n = m.level === 2 ? 10 : m.level ? 16 : 24;
-      const edge = bevel(
-        m,
-        band,
-        end === 1 ? "body" : "black",
-        0,
-        32,
-        0.021,
-        0.15,
-        n,
-        2,
-      );
-      fill(m, edge, end === 1 ? "black" : "plastic", 32, n, 2);
-      if (m.level !== 2) {
-        // A slight ridge above the contrasting valance catches a rim highlight.
-        fill(
-          m,
-          crop(edge, 0.03, 0.97, 0.764, 0.89),
-          end === 1 ? "body" : "trim",
-          37,
-          n,
-        );
-      }
-    },
-  );
+  car.add(name, "Bumper", band.at(0.5, 0.5, 25), ["body", "black", "plastic", "trim"], (m) => {
+    const n = m.level === 2 ? 10 : m.level ? 16 : 24;
+    const edge = bevel(m, band, end === 1 ? "body" : "black", 0, 32, 0.021, 0.15, n, 2);
+    fill(m, edge, end === 1 ? "black" : "plastic", 32, n, 2);
+    if (m.level !== 2) {
+      // A slight ridge above the contrasting valance catches a rim highlight.
+      fill(m, crop(edge, 0.03, 0.97, 0.764, 0.89), end === 1 ? "body" : "trim", 37, n);
+    }
+  });
   if (car.p.plate) numberPlate(car, end, name);
   badge(car, end, name);
   if (end === 1) return;
@@ -215,14 +198,11 @@ function bumper(car: Car, end: number): void {
     1,
   );
   for (const s of [-1, 1]) {
-    const lamp = contour(
-      crop(endPanel(car, end, s), 0.604, 0.905, 0.268, 0.344),
-      [
-        [0.21, 0.56],
-        [0, 0.787],
-        [0.33, 1],
-      ],
-    );
+    const lamp = contour(crop(endPanel(car, end, s), 0.604, 0.905, 0.268, 0.344), [
+      [0.21, 0.56],
+      [0, 0.787],
+      [0.33, 1],
+    ]);
     car.add(
       s < 0 ? "rear.leftReflector" : "rear.rightReflector",
       "Reflector",
@@ -286,76 +266,64 @@ function pipes(car: Car): void {
 function aero(car: Car): void {
   if (car.p.splitter) {
     const p = endPanel(car, 1);
-    car.add(
-      "front.splitter",
-      "Splitter",
-      p.at(0, 0, 77),
-      ["carbon", "black"],
-      (m) => {
-        const n = m.level === 2 ? 10 : m.level ? 16 : 26;
-        // The lowest edge drops 32 mm from the bottom of the shell, with
-        // stronger kick-up towards the outer fifth to meet the wheel deflectors.
-        const point = (i: number, out: number, drop: number): V => {
-          const u = 0.963 * ((2 * i) / n - 1),
-            kick = Math.max(0, (Math.abs(u) - 0.76) * 0.17);
-          const [x, y, z] = p.at(u, 0, out);
-          return [x, y - drop + kick, z];
-        };
-        for (let i = 0; i < n; i++) {
-          m.face(
-            "carbon",
-            [0, 1, 0],
-            point(i, -39, 0),
-            point(i, 126, 0.008),
-            point(i + 1, 126, 0.008),
-            point(i + 1, -39, 0),
-          );
-          m.face(
-            "black",
-            [0, 0, 1],
-            point(i, 126, 0.008),
-            point(i, 126, 0.032),
-            point(i + 1, 126, 0.032),
-            point(i + 1, 126, 0.008),
-          );
-          m.face(
-            "carbon",
-            [0, -1, 0],
-            point(i, -39, 0.025),
-            point(i + 1, -39, 0.025),
-            point(i + 1, 126, 0.032),
-            point(i, 126, 0.032),
-          );
-        }
-        for (const i of [0, n])
-          m.face(
-            "carbon",
-            [i ? 1 : -1, 0, 0],
-            point(i, -39, 0),
-            point(i, 126, 0.008),
-            point(i, 126, 0.032),
-            point(i, -39, 0.025),
-          );
-      },
-    );
+    car.add("front.splitter", "Splitter", p.at(0, 0, 77), ["carbon", "black"], (m) => {
+      const n = m.level === 2 ? 10 : m.level ? 16 : 26;
+      // The lowest edge drops 32 mm from the bottom of the shell, with
+      // stronger kick-up towards the outer fifth to meet the wheel deflectors.
+      const point = (i: number, out: number, drop: number): V => {
+        const u = 0.963 * ((2 * i) / n - 1),
+          kick = Math.max(0, (Math.abs(u) - 0.76) * 0.17);
+        const [x, y, z] = p.at(u, 0, out);
+        return [x, y - drop + kick, z];
+      };
+      for (let i = 0; i < n; i++) {
+        m.face(
+          "carbon",
+          [0, 1, 0],
+          point(i, -39, 0),
+          point(i, 126, 0.008),
+          point(i + 1, 126, 0.008),
+          point(i + 1, -39, 0),
+        );
+        m.face(
+          "black",
+          [0, 0, 1],
+          point(i, 126, 0.008),
+          point(i, 126, 0.032),
+          point(i + 1, 126, 0.032),
+          point(i + 1, 126, 0.008),
+        );
+        m.face(
+          "carbon",
+          [0, -1, 0],
+          point(i, -39, 0.025),
+          point(i + 1, -39, 0.025),
+          point(i + 1, 126, 0.032),
+          point(i, 126, 0.032),
+        );
+      }
+      for (const i of [0, n])
+        m.face(
+          "carbon",
+          [i ? 1 : -1, 0, 0],
+          point(i, -39, 0),
+          point(i, 126, 0.008),
+          point(i, 126, 0.032),
+          point(i, -39, 0.025),
+        );
+    });
   }
   if (!car.p.diffuser) return;
   const panel = crop(endPanel(car, -1), -0.511, 0.511, 0.005, 0.184);
-  car.add(
-    "rear.diffuser",
-    "Diffuser",
-    panel.at(0.5, 0.5, 44),
-    ["black", "carbon"],
-    (m) => {
-      const n = m.level === 2 ? 6 : 12;
-      const floor = bevel(m, panel, "carbon", 19, 43, 0.046, 0.116, n, 2);
-      fill(m, floor, "black", 43, n, 2);
-      for (const u of [0.072, 0.199, 0.292, 0.708, 0.801, 0.928]) {
-        const [x, y, z] = floor.at(u, 0, 63);
-        m.box("carbon", [x, y + 0.009, z], [0.014, 0.077, 0.144]);
-      }
-    },
-  );
+  car.add("rear.diffuser", "Diffuser", panel.at(0.5, 0.5, 44), ["black", "carbon"], (m) => {
+    const n = m.level === 2 ? 6 : 12;
+    const floor = bevel(m, panel, "carbon", 19, 43, 0.046, 0.116, n, 2);
+    fill(m, floor, "black", 43, n, 2);
+    for (const u of [0.072, 0.199, 0.292, 0.708, 0.801, 0.928]) {
+      const [x, y, z] = floor.at(u, 0, 63);
+      m.box("carbon", [x, y + 0.009, z], [0.014, 0.077, 0.144]);
+    }
+  });
 }
 
 /** @param car - Resolved protection package. The guard follows a low
@@ -365,30 +333,24 @@ function guard(car: Car): void {
   if (!car.p.bullBar) return;
   const p = endPanel(car, 1);
   const rail: Paint = "trim";
-  car.add(
-    "front.guard",
-    "BullBar",
-    p.at(0, 0.195, 146),
-    [rail, "black"],
-    (m) => {
-      const n = m.level === 2 ? 6 : m.level ? 8 : 12;
-      const join = (a: V, b: V) => {
-        m.rod(rail, a, b, 0.029, n, false);
-      };
-      join(p.at(-0.404, 0.182, 154), p.at(0.404, 0.182, 154));
-      for (const side of [-1, 1]) {
-        const a = p.at(side * 0.404, 0.182, 154),
-          b = p.at(side * 0.467, 0.234, 150),
-          c = p.at(side * 0.467, 0.449, 132),
-          d = p.at(side * 0.467, 0.487, 78);
-        join(a, b);
-        join(b, c);
-        join(c, d);
-        join(d, p.at(side * 0.467, 0.487, -9));
-        m.rod("black", p.at(side * 0.404, 0.182, 7), a, 0.032, n);
-      }
-    },
-  );
+  car.add("front.guard", "BullBar", p.at(0, 0.195, 146), [rail, "black"], (m) => {
+    const n = m.level === 2 ? 6 : m.level ? 8 : 12;
+    const join = (a: V, b: V) => {
+      m.rod(rail, a, b, 0.029, n, false);
+    };
+    join(p.at(-0.404, 0.182, 154), p.at(0.404, 0.182, 154));
+    for (const side of [-1, 1]) {
+      const a = p.at(side * 0.404, 0.182, 154),
+        b = p.at(side * 0.467, 0.234, 150),
+        c = p.at(side * 0.467, 0.449, 132),
+        d = p.at(side * 0.467, 0.487, 78);
+      join(a, b);
+      join(b, c);
+      join(c, d);
+      join(d, p.at(side * 0.467, 0.487, -9));
+      m.rod("black", p.at(side * 0.404, 0.182, 7), a, 0.032, n);
+    }
+  });
 }
 
 /** @param car - Immutable assignment and job-local construction sink.

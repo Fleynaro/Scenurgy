@@ -1,3 +1,4 @@
+import { painted, stripe } from "./coachwork";
 import type { Car, Paint, Pen, V } from "./mesh";
 import { cockpit, mirrors, roofEquipment } from "./cabin-fittings";
 export { cabinTypes } from "./cabin-types";
@@ -13,7 +14,7 @@ type Patch = (x: number, y: number) => V;
  * @param car - Resolved body stations, all distances in metres.
  * @returns Point at signed half-width u, fore/aft station t, height fraction h.
  */
-function glasshouse({ p, d }: Car) {
+export function glasshouse({ p, d }: Car) {
   const rounded = 1 - p.boxiness / 100;
   const inset = d.glassWidth * (0.065 + (0.195 * p.roofNarrowing) / 100);
   const rise = p.height - d.belt;
@@ -131,11 +132,11 @@ function heights(m: Pen): number[] {
   return [0, 0.032, ...knots(0.065, 0.89, m.level === 0 ? 7 : m.level === 1 ? 4 : 2), 0.93, 1];
 }
 
-/** @param m - Requested level. @returns Signed width knots shared by roof and
+/** @param m - Requested level. @param car - Livery. @returns Signed width knots shared by roof and
  * windscreens. The 2% bands are the rubber seals, flanked by body-colour steel.
  * The coarsest level keeps the optical border even with just two inner chords. */
-function transverse(m: Pen): number[] {
-  return [
+function transverse(m: Pen, car: Car): number[] {
+  const cuts = [
     -1,
     -0.955,
     -0.922,
@@ -146,6 +147,13 @@ function transverse(m: Pen): number[] {
     0.955,
     1,
   ];
+  // Carry bonnet stripes across the solid roof, retaining the same samples
+  // in both windscreens and in the glass insert. Resolve tiny near-coincidences
+  // in favour of the graphic so the metal strip never flickers.
+  const edges = stripe(car).flatMap((x) => (x === 0 ? [0] : [-x, x]));
+  return [...edges, ...cuts.filter((x) => !edges.some((v) => Math.abs(x - v) < 0.005))].sort(
+    (a, b) => a - b,
+  );
 }
 
 /** @param car - Resolved vehicle. @param at - Analytic glasshouse.
@@ -162,15 +170,15 @@ function windscreen(car: Car, at: Canopy, end: number): void {
   const glass = (u: number, h: number) => Math.abs(u) < 0.922 && h > 0.065 && h < 0.93;
   const metal = (u: number, h: number) => Math.abs(u) > 0.955 || h > 0.93;
   car.add(id, front ? "Windshield" : "RearWindow", point(0, 0.5), ["glass"], (m) => {
-    sheet(m, "glass", normal, point, transverse(m), heights(m), glass);
+    sheet(m, "glass", normal, point, transverse(m, car), heights(m), glass);
   });
   car.add(id + ".seal", "WindowSeal", point(0, 0.032), ["rubber"], (m) => {
-    const xs = transverse(m),
+    const xs = transverse(m, car),
       ys = heights(m);
     sheet(m, "rubber", normal, point, xs, ys, (u, h) => !glass(u, h) && !metal(u, h));
   });
   car.add(id + ".frame", "WindshieldFrame", point(0, 0.965), ["body"], (m) => {
-    sheet(m, "body", normal, point, transverse(m), heights(m), metal);
+    sheet(m, "body", normal, point, transverse(m, car), heights(m), metal);
   });
 
   if (!front) return;
@@ -314,12 +322,22 @@ export function cabin(car: Car): void {
   const pane = (x: number, y: number) =>
     Math.abs(x) < 0.728 && y > (start === 0.5 ? 0.523 : 0.132) && y < 0.918;
   const rows = (m: Pen) => [0, ...parts.flatMap((b) => columns(m, b).slice(1))];
-  car.add("cabin", "RoofPanel", point(0, 0.5), ["roof"], (m) => {
-    sheet(m, "roof", top, point, transverse(m), rows(m), (x, y) => !opening(x, y));
-  });
+  car.add(
+    "cabin",
+    "RoofPanel",
+    point(0, 0.5),
+    stripe(car).length ? ["roof", "accent"] : ["roof"],
+    (m) => {
+      const xs = transverse(m, car),
+        ys = rows(m);
+      sheet(m, "roof", top, point, xs, ys, (x, y) => !opening(x, y) && !painted(car, x));
+      if (stripe(car).length)
+        sheet(m, "accent", top, point, xs, ys, (x, y) => !opening(x, y) && painted(car, x));
+    },
+  );
   if (p.roof !== "solid") {
     car.add("cabin.sunroof", "Sunroof", point(0, (start + 0.93) / 2), ["glass"], (m) => {
-      sheet(m, "glass", top, point, transverse(m), rows(m), pane);
+      sheet(m, "glass", top, point, transverse(m, car), rows(m), pane);
     });
     car.add("cabin.sunroof.seal", "SunroofSeal", point(0, start), ["rubber"], (m) => {
       sheet(
@@ -327,7 +345,7 @@ export function cabin(car: Car): void {
         "rubber",
         top,
         point,
-        transverse(m),
+        transverse(m, car),
         rows(m),
         (x, y) => opening(x, y) && !pane(x, y),
       );

@@ -14,7 +14,7 @@ type Specification = Pick<CarParameters, "body" | "length" | "width" | "height" 
  * have exactly the same meaning as in the parameter inspector.
  * @returns A complete control snapshot. Selecting one car after another
  * therefore cannot inherit the previous car's optional fittings or preview LOD.
- * No example name, seed, or array position participates in construction. */
+ * Only the decorative plate serial depends on the seed. */
 function preset(
   name: string,
   description: string,

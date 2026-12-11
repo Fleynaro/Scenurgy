@@ -202,8 +202,11 @@ export interface Part {
 export class Car {
   readonly parts: Part[] = [];
   readonly d: ReturnType<typeof layout>;
-  /** @param p - Canonical dimensions, finish and equipment. */
-  constructor(readonly p: CarParameters) {
+  /** @param p - Canonical dimensions, finish and equipment. @param seed - Deterministic plate serial. */
+  constructor(
+    readonly p: CarParameters,
+    readonly seed = 75,
+  ) {
     this.d = layout(p);
   }
   /** @param id - Stable hierarchical address. @param type - Registered type.

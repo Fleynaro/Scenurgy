@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
+    ".": "./index.ts",
+    "./gallery": "./gallery.ts",
+    "./manifest": "./manifest.ts",
     "./layout": "./layout.ts",
     "./parameters": "./parameters.ts"
   },

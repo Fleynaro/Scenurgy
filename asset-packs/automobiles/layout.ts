@@ -79,7 +79,12 @@ export function layout(p: CarParameters) {
   // Reserve 270 mm minimum tyre radius and 60 mm of fascia return
   // even on a short wheelbase variant with the maximum forward shift.
   const gap = 0.025 + floor * 0.19;
-  const rounding = Math.min(0.049 + 0.102 * (1 - q), nose - Math.max(front, -rear) - gap - 0.33);
+  const rounding = Math.min(
+    0.049 + 0.102 * (1 - q),
+    nose - Math.max(front, -rear) - gap - 0.33,
+    nose + rearBase - 0.045,
+    nose - frontBase - 0.045,
+  );
   const dropFront = 0.075 + 0.116 * attack + 0.031 * (1 - q);
   const dropRear = 0.025 + 0.046 * (1 - q);
   /** @param z - Nominal body section. @returns Height at the outer shoulder.
@@ -92,7 +97,7 @@ export function layout(p: CarParameters) {
   const wheelLimit = Math.min(
     0.47,
     (Math.min(shoulder(front), shoulder(rear)) - 0.042 - gap) / 2,
-    nose - Math.max(front, -rear) - rounding - gap - 0.052,
+    nose - Math.max(front, -rear) - rounding - gap - 0.06,
   );
   const r = mix(0.27, wheelLimit, p.wheelSize / 100),
     tyre = p.tyreWidth / 1000;
@@ -112,7 +117,14 @@ export function layout(p: CarParameters) {
     const pinch = (0.032 + 0.056 * (1 - q)) * Math.abs(z / nose) ** 6 * bow;
     const foot = 0.067 * (1 - 0.56 * q) * (1 - v) ** 4;
     const crown = 0.039 * v ** 9;
-    return half - waist - pinch - foot - crown - 0.012 * Math.sin(v * Math.PI * 2);
+    // A wide van may carry its upper corner all the way to the last pillar.
+    // Limit the loss of width at the belt so its window never overhangs the ledge.
+    return (
+      Math.max(half - waist - pinch, glassWidth + 0.066) -
+      foot -
+      crown -
+      0.012 * Math.sin(v * Math.PI * 2)
+    );
   }
   /** @param side - Sign of the longitudinal end. @param u - X in signed fractions of half-width.
    * @param v - Normalised height. @param offset - Outward relief in metres.

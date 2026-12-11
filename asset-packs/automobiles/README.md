@@ -5,3 +5,69 @@
 One four-wheel platform accepts independent silhouette, stance, lighting, trim and paint constraints. The invariant is that the same wheel envelope determines wheel openings, wheel centres and the road contacts. A short high-clearance hatch with maximum tyre size, a glass roof and a long-wheelbase coupe with two-tone paint must keep four ground contacts as detail changes. A request for an unsupported axle arrangement must fail at admission.
 
 The drawing is right-handed in metres. X runs across the vehicle, Y is up from the ground and the nose points towards positive Z. Length and width measure body stock before bolt-on equipment. The signed axle and cabin datums come from the assignment and remain stable across detail levels. The parameter groups are display metadata. They carry no preset-specific geometry.
+
+## Modern car
+
+Run `npm run dev` and open [the local workbench](http://localhost:5173/models.html?model=automobiles%2Fmodern-car), or select **Automobiles → Modern car** in the asset library. Pick one of the 28 [showroom presets](presets.ts), filter the parameter groups and edit any field. For a large refit, turn off **Live update** and use **Regenerate** once. A preset always restores every field, including the camera-independent detail level. RGB values can be selected visually or entered as six hex digits.
+
+The class combines cues from the supplied compact sedan, long-roof estate, luxury crossover, upright 4×4, streamlined electric hatch, retro coupe, mid-engine sports car and striped muscle car photographs. They inform the proportions and detailing. The emblems, plates and names are fictional. No photographs, external models or branded textures are used at runtime.
+
+The installed operation is `automobiles:modernCar`, producing `automobiles:Car` with design `automobiles:road-car-v1`. The [manifest](manifest.ts) is unscoped. A host must still admit its pack pin. The [entry point](index.ts) accepts sparse typed pins. For example, the following car has a tall ride, white roof and trail equipment.
+
+```json
+{
+  "body": "offroad",
+  "length": 4.42,
+  "width": 1.94,
+  "height": 1.98,
+  "clearance": 290,
+  "boxiness": 96,
+  "grille": "utility",
+  "lights": "round",
+  "tread": "trail",
+  "flares": "bolted",
+  "bullBar": true,
+  "roofGear": "rack",
+  "livery": "roof",
+  "paint": 3239776,
+  "secondary": 16777215
+}
+```
+
+## Controls
+
+The [typed field list](parameters.ts) is authoritative for allowed values, increments, defaults and help. The editor exposes 63 design controls in eight groups plus two representation controls. A percentage is an artistic interpolation across a feasible range unless a physical ratio is stated.
+
+| Group              | Controls and effects                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Body & proportions | `body` changes the glass feet, rake and belt profile for a sedan, hatchback, wagon, coupe, SUV, offroader, pickup, supercar or van. `length` (3.5–5.8 m), `width` (1.58–2.18 m) and `height` (1.17–2.24 m) resize the shell. `doors` chooses two or four side doors. `era` shifts the cabin, `aggression` drops the nose, `boxiness` tightens the corners and `haunch` narrows the waist between the wheels. `beltLine`, `hoodLength`, `windscreen`, `rearSlope` and `roofNarrowing` set sill height, front overhang of the lid, glass rakes and top taper. |
+| Chassis & stance   | `clearance` sets the main floor 70–350 mm above the road. Aero parts may extend below it. `wheelbase` spans 52–68% of the body, `bias` moves both axles together. `wheelSize` interpolates within the arch limit. `tyreWidth` is 155–345 mm and `track` controls inset. `flares` selects plain, painted, rugged or bolted arches.                                                                                                                                                                                                                           |
+| Front end          | `grille` chooses mesh, horizontal slats, vertical bars, split, sealed or utility hardware. `grilleWidth` and `grilleHeight` scale its opening. `intake` styles the lower apertures. `plate` enables both serial plates.                                                                                                                                                                                                                                                                                                                                     |
+| Lighting           | `lights` selects blade, round, twin, matrix, rectangular, boomerang or split units. `lightSize` and `lampTilt` shape their housings. `lightBar` and `fogLights` add equipment. `tailLights` selects blades, a bar, rings, uprights or blocks. `powered` changes emission and `temperature` chooses daylight, ice, halogen or amber.                                                                                                                                                                                                                         |
+| Roof & cabin       | `roof` selects solid metal, a sunroof or a panoramic opening. `roofGear` adds rails, a rack, an auxiliary light bar or a box. `mirrors`, `handles` and `windowTrim` change hardware. `interior` selects seat upholstery. `tint` gives glass opacity in percent.                                                                                                                                                                                                                                                                                             |
+| Wheels & brakes    | `rimStyle` selects split, star, mesh, aero, steel or turbine construction. `spokes` is the count for spoke-based designs, `rimSize` gives the rim/tyre diameter ratio and `rimFinish` the coating. `tread` chooses road, slick or trail. `brakes` changes the brake assembly and `caliperColor` sets its packed sRGB colour.                                                                                                                                                                                                                                |
+| Aero & tuning      | `splitter`, `bullBar`, `sideVents` and `diffuser` enable fittings. `sideSkirts` selects plain sills, carbon, paint or steps. `hoodDetail` adds vents, a scoop or a power bulge. `spoiler` chooses a lip, wing or track assembly, with `spoilerHeight` for the raised options. `exhaust` selects zero, one, paired, quad or central tailpipes.                                                                                                                                                                                                               |
+| Paint & graphics   | `paint` and `secondary` are packed sRGB8. `finish` selects gloss, metallic, satin or matte, `trim` colours hardware. `livery` selects solid, roof, lower, paired stripes, centre band, side spear, rally, track or blackout. `stripeWidth` scales graphics. The roof insert replaces the paint wherever glass is chosen.                                                                                                                                                                                                                                    |
+| Representation     | `seed` feeds the feature-addressed decorative plate number. It cannot change proportions. `lod` requests near, mid or far. The provider receives seed and level through SDK context, outside the stored design parameters.                                                                                                                                                                                                                                                                                                                                  |
+
+## Construction
+
+[Layout](layout.ts) resolves axle, glass and roof positions before subdivision. A 720 mm minimum roof can reduce both requested rakes together. Tyre radius is limited by overhang, belt and clearance. The model does not claim a production vehicle would be mechanically feasible at every extreme.
+
+[Bodywork](body.ts) and [surface equations](coachwork.ts) use shared stations for door seams, actual arch cutouts, rolled shoulders, bumper caps, lid edges, wheel liners and the open pickup bed. [Tuning](tuning.ts) evaluates fittings against the lid or roof. [Cabin](cabin.ts) partitions the glasshouse into non-overlapping panes, pillars, seals and roof panels around [furnishings](cabin-fittings.ts). [Front and rear equipment](fascia.ts) use the same end curves. [Wheels](wheels.ts) share the same radial frame with their hubs, brakes and arches.
+
+The [builder](builder.ts) seals an inventory with a body root, parent-local component poses, separate substance, finish and optical slots, two body boxes, four approximate tyre spheres and four road support ports. Panes transmit a fraction of light determined by tint. The [mesh writer](mesh.ts) preserves owner ranges while batching by finish. A count pass sizes owned typed arrays before a single emission pass at the requested level. Coarser representations reduce surface rows, tyre segments and spokes' cross sections, then drop small fittings. The inventory, support datums and contacts persist. Only actual surfaces are listed in the level's exact coverage.
+
+## Measured costs
+
+Local runs built all 28 examples at each level through the linked provider and checked the buffers against the SDK. Ranges include each allocated position, normal and index buffer. The construction record adds 96,662–146,658 UTF-8 JSON bytes for 179–263 logical parts and 344–516 surface slots, shared across levels.
+
+| Level  |     Triangles |      Vertices |        Buffer bytes | Batches | Visible parts | Triangle cap |
+| ------ | ------------: | ------------: | ------------------: | ------: | ------------: | -----------: |
+| Near   | 31,004–37,918 | 64,244–79,396 | 1,728,504–2,133,012 |   23–26 |       175–259 |       50,000 |
+| Medium | 12,250–15,456 | 25,334–31,940 |     681,516–859,296 |   23–26 |       155–239 |       22,000 |
+| Far    |   5,100–6,266 | 10,580–13,032 |     284,520–350,364 |   17–23 |       120–183 |        9,000 |
+
+These are static kinematic assets with simplified cabin furnishings. Steering, opening panels, deformation, engine simulation and projected headlights are outside this builder. The collision proxies intentionally simplify the silhouette. Software-rendered browser checks do not measure mobile frame rates.
+
+Run `npm run test:builder -- --provider modern-car` for the recipe, contact, optics, random recombination and gallery checks. Run `npm run test:browser -- automobile.spec.ts` for the actual editor and camera exports.

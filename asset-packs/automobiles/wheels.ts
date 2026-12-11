@@ -333,9 +333,9 @@ function spokes(car: Car, id: string, w: Station): void {
         mid = shape[1];
       const at = point(w, mid[3], mid[0] * w.rim, angle + mid[1] * pitch);
       const index = i * forks.length + (fork > 0 ? 2 : 1);
-      car.add(id + ".rim.spoke" + index, "WheelSpoke", at, ["rim", "gunmetal"], (m) =>
-        spoke(m, w, angle, pitch, shape, cover),
-      );
+      car.add(id + ".rim.spoke" + String(index), "WheelSpoke", at, ["rim", "gunmetal"], (m) => {
+        spoke(m, w, angle, pitch, shape, cover);
+      });
     }
   }
 }
@@ -376,7 +376,7 @@ function hub(car: Car, id: string, w: Station): void {
     const angle = (tau * i) / 5;
     const position = (u: number): V => point(w, u, 0.205 * r, angle);
     car.add(
-      id + ".hub.nut" + (i + 1),
+      id + ".hub.nut" + String(i + 1),
       "WheelNut",
       position(0.814),
       ["disc", "gunmetal"],
@@ -465,7 +465,9 @@ function brakes(car: Car, id: string, w: Station): void {
     "BrakeCaliper",
     point(w, 0.45, 0.88 * radius, angle),
     ["brake"],
-    (m) => caliper(m, w, radius, angle, standard ? 0.33 : 0.49),
+    (m) => {
+      caliper(m, w, radius, angle, standard ? 0.33 : 0.49);
+    },
     1,
   );
 }
