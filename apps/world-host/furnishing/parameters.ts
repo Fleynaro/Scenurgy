@@ -1,6 +1,6 @@
 import type { Catalog, Constraint, GenerationIR, LocalId } from "@scenurgy/contracts";
 import { floorPolicy as p, joineryStockParameters } from "@scenurgy/interior-pack";
-import { expandLocalRules, ExpressionEvaluator, unknown } from "@scenurgy/solver";
+import { directRelation, expandLocalRules, ExpressionEvaluator, unknown } from "@scenurgy/solver";
 import type { FloorCatalog } from "./catalog";
 import type { FurnishingOffer, FurnishingPlan } from "./demand";
 
@@ -79,10 +79,19 @@ export function stockParameters(
     for (const candidate of cases.values())
       if (candidate.role === item.target.ref) requireValue(candidate, item.field, item.value);
   }
-  for (const rule of ir.rules) {
+  // Verification-only predicates remain in the original rule. Projection reads
+  // just the effects that can constrain a provider before its geometry exists.
+  const stockRules = ir.rules
+    .map((rule) => ({
+      ...rule,
+      derive: rule.derive.filter(
+        (effect) => effect.expression.kind === "call" && fields.has(effect.expression.op),
+      ),
+    }))
+    .filter((rule) => rule.derive.length);
+  for (const rule of stockRules) {
     const scope = rule.collection;
     if (
-      rule.guard ||
       scope.ownerKind !== "role" ||
       scope.via !== p.assigned ||
       !metadata.isSubtype(scope.type, edition.member) ||
@@ -108,11 +117,14 @@ export function stockParameters(
         return "Unsupported";
     }
   }
-  // These admitted local rules have no guard and write only their bound member's parameters.
+  // Branch-local membership is known before construction. Geometric guards remain unknown.
   // Thus cases can be grounded independently, without fabricating simultaneous sibling
   // identities or visiting the product. Each case retains the selected provider's own schema.
+  const names = new Map(ir.entities.map((role) => [String(role.id), role.id]));
+  const endpoint = (id: string) => cases.get(id)?.role ?? names.get(id);
+  const assigned = directRelation(endpoint, (owner, member) => stations.get(member) === owner);
   const expanded = expandLocalRules(
-    ir.rules,
+    stockRules,
     {
       roles: Object.fromEntries(ir.entities.map(({ id }) => [id, id])),
       shapes: ir.shapes,
@@ -126,7 +138,7 @@ export function stockParameters(
         complete: via === p.assigned,
       }),
     },
-    new ExpressionEvaluator(new Map()),
+    new ExpressionEvaluator(new Map([[p.assigned, assigned]])),
   );
   if (expanded.kind !== "Expanded") return "BudgetExceeded";
   if (expanded.pending.length) return "IncompleteContext";

@@ -130,6 +130,8 @@ export type { TableRecipe } from "./table/provider";
 
 export { FloorPlacement } from "./layout/placement";
 export type { FloorLayout, FloorRect, FloorItem, FloorResult } from "./layout/placement";
+export type { FloorUsePort } from "./layout/seated-use";
+export { floorUsePorts, seatedUseSamples } from "./layout/seated-use";
 export { verifyFloorLayout } from "./layout/verification";
 export type { FloorMeasurement } from "./layout/verification";
 export {

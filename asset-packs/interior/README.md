@@ -13,3 +13,5 @@ The additive 1.1 manifest exposes the table while preserving the exact original 
 [Shared controls and finishes](gallery/README.md)
 
 [Chair](chair/gallery.ts) and [table](table/gallery.ts) expose the dimensions from their production codecs, both construction families, wood species, seed and LOD. Each materialized surface retains its construction part and finish. The [gallery entry point](gallery.ts) keeps these examples local to the viewer.
+
+[Worker registrations](worker-assets.ts) pair the exact supported manifest editions with local executable providers for static verification and committed mesh reconstruction. See the [SDK installation contract](../../packages/asset-sdk/README.md).

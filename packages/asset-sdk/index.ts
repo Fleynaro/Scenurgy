@@ -38,7 +38,13 @@ export { applyPose, composePoses, rotateVector } from "./pose";
 export { checkBounds as validateAssetBounds, checkPose as validateLocalPose } from "./check-values";
 export { decodeAssetRecipeRecord, hashAssetRecipe, sealAssetRecipe } from "./recipe";
 export { linkAssetProvider } from "./link";
-export type { AssetOperation, InstalledProvider, ProviderLink } from "./link";
+export type {
+  AssetOperation,
+  AssetProviderEdition,
+  AssetProviderPack,
+  InstalledProvider,
+  ProviderLink,
+} from "./link";
 export { encodeTerrainContact, decodeTerrainContact } from "./terrain-contact";
 export type { TerrainContactLimits } from "./terrain-contact";
 export type {

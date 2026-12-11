@@ -58,6 +58,23 @@ export function visibleFloor(
   return { entities, relations, subjects: [] };
 }
 
+/** @param edition - Exact policy and program lock. @param scope - Independently certified direct relation.
+ * @param members - Sorted durable endpoints. @param away - Explicitly authorized signed orientation
+ * for the single incoming use. Ordinary and earlier membership proofs retain their bytes. */
+export const useWitness = (
+  edition: FloorCatalog,
+  scope: RelationScope,
+  members: readonly string[],
+  away = false,
+) =>
+  canonicalHash([
+    edition.metadata.lock,
+    support.frame,
+    scope,
+    members,
+    ...(away ? [[p.useRule, "orientation", p.away]] : []),
+  ]);
+
 /**
  * @param roles - Complete fresh survey, with independently measured bindings.
  * @param edition - Pinned policy and spatial scope.
@@ -85,7 +102,7 @@ export async function certifyUses(
         .sort();
       return {
         scope,
-        witness: await canonicalHash([edition.metadata.lock, support.frame, scope, members]),
+        witness: await useWitness(edition, scope, members, role.authorizedAway),
       };
     }),
   );
@@ -100,6 +117,7 @@ export async function verifyUses(
   edition: FloorCatalog,
 ): Promise<boolean> {
   const claims = await certifyUses(roles, edition);
+  const byOwner = new Map(roles.map((role) => [role.owner, role]));
   for (const { scope, witness } of claims) {
     const complete = after.completeness(scope);
     if (complete.kind !== "closed" || complete.witness !== witness) return false;
@@ -111,7 +129,10 @@ export async function verifyUses(
       capacity + 1,
     );
     const members = actual.map((row) => (scope.direction === "in" ? row.from : row.to)).sort();
-    if ((await canonicalHash([edition.metadata.lock, support.frame, scope, members])) !== witness)
+    if (
+      (await useWitness(edition, scope, members, byOwner.get(scope.owner)?.authorizedAway)) !==
+      witness
+    )
       return false;
   }
   return true;

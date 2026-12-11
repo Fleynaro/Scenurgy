@@ -155,7 +155,10 @@ export function decodeStaticAssetInput(packet: ArrayBuffer): StaticAssetInput {
     op.feature.length > 256
   )
     throw new RangeError("Invalid static asset input scope");
-  const poseFields = logicalFields(row.placement, ["pose"], ["floor"]);
+  const poseFields = logicalFields(row.placement, ["pose"], ["floor", "samples"]);
+  const samples = poseFields.samples;
+  if (samples !== undefined && (!Array.isArray(samples) || samples.length > 128))
+    throw RangeError("Invalid static sample count");
   const pose = logicalFields(poseFields.pose, ["position", "rotation"]);
   if (!Array.isArray(pose.rotation) || pose.rotation.length !== 4)
     throw new RangeError("Invalid static asset rotation");
@@ -215,6 +218,15 @@ export function decodeStaticAssetInput(packet: ArrayBuffer): StaticAssetInput {
     placement: {
       pose: { position: workerVec3(pose.position), rotation: [x, y, z, w] },
       ...(floor === undefined ? {} : { floor }),
+      ...(samples && {
+        samples: samples.map((raw: unknown) => {
+          const entry = logicalFields(raw, ["part", "point"]);
+          return {
+            part: parseLocalId(entry.part, "/samples/part"),
+            point: workerVec3(entry.point),
+          };
+        }),
+      }),
     },
   };
 }
@@ -251,7 +263,15 @@ export function decodeStaticAssetReply(
   const tag = logicalFields(reply.result, ["kind"], ["recipe", "placement", "reason"]);
   if (tag.kind === "Witness") {
     const value = logicalFields(reply.result, ["kind", "recipe", "placement"]);
-    const placement = logicalFields(value.placement, ["kind", "bounds", "contacts"]);
+    const placement = logicalFields(value.placement, ["kind", "bounds", "contacts"], ["sampled"]);
+    const sampled = placement.sampled;
+    if (
+      sampled !== undefined &&
+      (!Array.isArray(sampled) ||
+        sampled.length > 128 ||
+        sampled.some((v) => typeof v !== "boolean"))
+    )
+      throw RangeError("Invalid static surface observations");
     const bounds = logicalFields(placement.bounds, ["min", "max"]);
     if (
       placement.kind !== "Witness" ||
@@ -265,6 +285,7 @@ export function decodeStaticAssetReply(
       placement: {
         kind: "Witness",
         bounds: { min: workerVec3(bounds.min), max: workerVec3(bounds.max) },
+        ...(sampled && { sampled }),
         contacts: placement.contacts.map((contact: unknown) =>
           parseLocalId(contact, "/placement/contacts"),
         ),

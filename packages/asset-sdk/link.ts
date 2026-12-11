@@ -8,7 +8,26 @@ import type {
   ProviderInput,
   ProviderResult,
 } from "./provider";
-import type { PackPin, QualifiedSymbol } from "@scenurgy/contracts";
+import type { PackPin, QualifiedSymbol, SymbolDefinition } from "@scenurgy/contracts";
+
+/** One trusted executable edition with the exact data-only catalog manifest it implements. */
+export interface AssetProviderEdition {
+  readonly manifest: {
+    readonly schemaVersion: number;
+    readonly namespace: string;
+    readonly version: string;
+    readonly dependencies: readonly PackPin[];
+    readonly symbols: readonly SymbolDefinition[];
+  };
+  /** @param pin - Independently verified local artifact address. @returns Exact provider registrations for this edition. */
+  readonly link: (pin: PackPin) => readonly InstalledProvider[];
+}
+
+/** A bundled pack chooses its current edition and can keep older executable editions for recovery. */
+export interface AssetProviderPack {
+  readonly current: AssetProviderEdition;
+  readonly retained?: readonly AssetProviderEdition[];
+}
 
 /** Trusted typed composition-root entry for one namespaced operation. */
 export interface ProviderLink<

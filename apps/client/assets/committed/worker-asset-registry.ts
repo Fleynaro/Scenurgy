@@ -1,19 +1,7 @@
-import {
-  meridianManifest,
-  linkMeridianCourier,
-  bundledTidemarkSource,
-} from "@scenurgy/meridian-pack";
 import { AssetRegistry } from "@scenurgy/asset-runtime";
-import { atlasManifest, bundledKestrelSource, linkAtlasCourier } from "@scenurgy/atlas-pack";
+import type { AssetProviderPack, InstalledProvider } from "@scenurgy/asset-sdk";
 import { canonicalHash } from "@scenurgy/contracts";
 import type { Catalog } from "@scenurgy/contracts";
-import {
-  interiorManifest,
-  interiorManifest1_0,
-  functionalInteriorManifest,
-  linkInteriorChair,
-  linkInteriorTable,
-} from "@scenurgy/interior-pack";
 import { loadWorkerCatalog } from "../../compute/logic/logic-input";
 import type { LogicalManifest } from "../../compute/logic/logic-input";
 
@@ -24,59 +12,62 @@ import type { LogicalManifest } from "../../compute/logic/logic-input";
  * @param manifests - Canonical text and expected digests captured by the host.
  * @param expected - Catalog lock supplying meaning for this job's recipe.
  * @param signal - Cancellation fence for artifact lookups and linking.
+ * @param supplied - Optional trusted composition for a host outside the bundled worker.
  * @returns Verified registry with trusted factories for this execution realm.
  */
 export async function loadWorkerAssetRegistry(
   manifests: readonly LogicalManifest[],
   expected: string,
   signal: AbortSignal,
+  supplied?: readonly AssetProviderPack[],
 ): Promise<AssetRegistry> {
   const catalog = await loadWorkerCatalog(manifests, signal);
   signal.throwIfAborted();
   if (catalog.lock !== expected) throw new RangeError("Asset task loaded a different catalog");
-  return linkWorkerAssetRegistry(catalog, signal);
+  return linkWorkerAssetRegistry(catalog, signal, supplied);
 }
 
 /**
  * @param catalog - Already artifact-verified metadata in this worker realm.
  * @param signal - Worker lease lifetime.
+ * @param supplied - Trusted local pack modules. Omitted for the standard player build.
  * @returns Registry containing only factories for the exact installed pins.
  */
 export async function linkWorkerAssetRegistry(
   catalog: Catalog,
   signal: AbortSignal,
+  supplied?: readonly AssetProviderPack[],
 ): Promise<AssetRegistry> {
-  // Binding built-in executable code to a supplied mutable manifest would
-  // incorrectly authorize a different package with the same namespace.
-  const { namespace } = interiorManifest;
-  const pinned = catalog.packPin(namespace);
-  // A retained chair may use the original chair-only manifest. Link only
-  // its original operation, while the reviewed additive version admits both.
-  const authored = [interiorManifest1_0, interiorManifest, functionalInteriorManifest].find(
-    (entry) => entry.version === pinned?.version,
-  );
-  const digest = authored === undefined ? undefined : await canonicalHash(authored);
   signal.throwIfAborted();
-  const links =
-    pinned !== undefined && pinned.digest === digest
-      ? [
-          linkInteriorChair(pinned),
-          ...(authored !== interiorManifest1_0 ? [linkInteriorTable(pinned)] : []),
-        ]
-      : [];
-  const atlas = catalog.packPin(atlasManifest.namespace);
-  if (
-    atlas?.version === atlasManifest.version &&
-    atlas.digest === (await canonicalHash(atlasManifest))
-  )
-    links.push(linkAtlasCourier(atlas, bundledKestrelSource));
-  signal.throwIfAborted();
-  const meridian = catalog.packPin(meridianManifest.namespace);
-  if (
-    meridian?.version === meridianManifest.version &&
-    meridian.digest === (await canonicalHash(meridianManifest))
-  )
-    links.push(linkMeridianCourier(meridian, bundledTidemarkSource));
+  const packs = supplied ?? (await import("./installed-packs")).bundledAssetPacks;
+  const links: InstalledProvider[] = [];
+  const linked = new Set<string>();
+  for (const pack of packs) {
+    for (const edition of [pack.current, ...(pack.retained ?? [])]) {
+      signal.throwIfAborted();
+      const manifest = edition.manifest,
+        pin = catalog.packPin(manifest.namespace);
+      if (
+        !pin ||
+        pin.version !== manifest.version ||
+        pin.digest !== (await canonicalHash(manifest))
+      )
+        continue;
+      signal.throwIfAborted();
+      if (linked.has(pin.namespace)) throw RangeError("Duplicate executable pack edition");
+      linked.add(pin.namespace);
+      for (const operation of edition.link(pin)) {
+        if (
+          operation.pin.namespace !== pin.namespace ||
+          operation.pin.version !== pin.version ||
+          operation.pin.digest !== pin.digest ||
+          !manifest.symbols.some((s) => s.kind === "provider" && s.id === operation.id)
+        )
+          throw RangeError("Executable provider outside its pinned edition");
+        links.push(operation);
+      }
+    }
+  }
   signal.throwIfAborted();
   return new AssetRegistry(catalog, links);
 }

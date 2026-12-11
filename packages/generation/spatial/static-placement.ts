@@ -27,6 +27,13 @@ export interface FloorEvidence {
   readonly max: Vec2;
 }
 
+/** One point where the reference mesh must be tested for an upward horizontal face of a named part. */
+export interface SurfaceSample {
+  readonly part: LocalId;
+  /** Probe position in the shared placement frame, in metres. */
+  readonly point: Vec3;
+}
+
 /** Assignment and external evidence submitted to the placement probe. */
 export interface StaticPlacement {
   /** Exact frame in which the scope and placement are declared. */
@@ -35,6 +42,8 @@ export interface StaticPlacement {
   readonly pose: LocalPose;
   /** Actual authorized planning box in the declared frame. */
   readonly scope: AssetBounds;
+  /** Optional bounded, part-attributed tests in this pose. Results retain request order. */
+  readonly samples?: readonly SurfaceSample[];
   /** Available bounded floor witness. A missing plane leaves required support unresolved. */
   readonly floor?: FloorEvidence;
 }
@@ -45,6 +54,8 @@ export type PlacementEvidence =
       readonly kind: "Witness";
       /** Actual placement extrema calculated from the reference mesh. */
       readonly bounds: AssetBounds;
+      /** Positive and negative reference-face observations, one per requested sample. */
+      readonly sampled?: readonly boolean[];
       /** Required interfaces whose declared point contacts have mesh witnesses. */
       readonly contacts: readonly LocalId[];
     }
@@ -148,7 +159,7 @@ export function measureStaticPlacement(
 function measure(
   prepared: PreparedAsset,
   built: BuiltAsset,
-  { frame, pose, scope, floor }: StaticPlacement,
+  { frame, pose, scope, floor, samples }: StaticPlacement,
   spend: () => boolean,
 ): PlacementEvidence {
   const { parts, slots, supports } = prepared.construction;
@@ -164,6 +175,15 @@ function measure(
   validateBuiltAsset(prepared, built);
   if (built.geometry.length === 0) return { kind: "Unknown", reason: "IncompleteContext" };
   const workExhausted = { kind: "Unknown", reason: "BudgetExceeded" } as const;
+  if (samples && samples.length > 128) return workExhausted;
+  const probes = new Map<LocalId, number[]>();
+  const sampled = samples?.map(({ part, point }, index) => {
+    if (!point.every(Number.isFinite)) throw RangeError("Invalid surface sample");
+    const group = probes.get(part) ?? [];
+    group.push(index);
+    probes.set(part, group);
+    return false;
+  });
   const partById = new Map(parts.map((part) => [part.id, part]));
   const slotById = new Map(slots.map((slot) => [slot.id, slot.part]));
   const contacts = new Map<LocalId, ContactCheck[]>();
@@ -208,8 +228,8 @@ function measure(
         belowFloor = true;
       }
     }
-    if (floor === undefined) continue;
-    if (belowFloor) {
+    if (!floor && !probes.size) continue;
+    if (belowFloor && floor) {
       // A wide triangle can cross the floor footprint with all of its
       // vertices outside it. Test the full triangle against the bounded
       // solid half-space in this branch, including segment-only contact.
@@ -222,8 +242,30 @@ function measure(
     for (const surface of batch.surfaces) {
       if (!spend()) return workExhausted;
       const part = slotById.get(surface.slot);
-      const checks = part === undefined ? undefined : contacts.get(part);
-      if (checks === undefined) continue;
+      if (part === undefined) continue;
+      const indices = probes.get(part);
+      if (indices && samples && sampled) {
+        for (const i of indices) {
+          const probe = samples[i];
+          if (!probe || sampled[i]) continue;
+          const end = surface.firstIndex + surface.indexCount;
+          for (let first = surface.firstIndex; first < end; first += 3) {
+            if (!spend()) return workExhausted;
+            const face = triangle(batch, first, pose);
+            // Functional planes use the reference Float32 stream. Vertical and sloped
+            // faces touching just one vertex cannot establish a horizontal use surface.
+            if (
+              face.every((v) => Math.abs(v[1] - probe.point[1]) <= 1e-5) &&
+              heightAt(face, probe.point, -1) !== undefined
+            ) {
+              sampled[i] = true;
+              break;
+            }
+          }
+        }
+      }
+      const checks = contacts.get(part);
+      if (!checks || !floor) continue;
       for (const check of checks) {
         if (!spend()) return workExhausted;
         if (check.verified) continue;
@@ -241,7 +283,12 @@ function measure(
   }
   if ([...contacts.values()].some((checks) => checks.some((check) => !check.verified)))
     return { kind: "RejectedAssignment", reason: "MissingContact" };
-  return { kind: "Witness", bounds: { min, max }, contacts: required.map((port) => port.id) };
+  return {
+    kind: "Witness",
+    bounds: { min, max },
+    contacts: required.map((port) => port.id),
+    ...(sampled && { sampled }),
+  };
 }
 
 /**
@@ -344,6 +391,23 @@ function floorContact(
   { point, port }: ContactCheck,
   height: number,
 ): boolean {
+  const y = heightAt([a, b, c], point, 1);
+  return (
+    y !== undefined &&
+    Math.abs(y - height) <= contactEpsilon &&
+    Math.abs(y - point[1]) <= port.tolerance
+  );
+}
+
+/** Intersect a vertical through the sample with the projected reference triangle.
+ * @param face - Placed ordered reference vertices. @param point - Shared-frame sample.
+ * @param winding - Positive for a downward floor contact, negative for an upward use surface.
+ * @returns Interpolated Y of the matching face at this XZ, if covered. */
+function heightAt(
+  [a, b, c]: readonly [Vec3, Vec3, Vec3],
+  point: Vec3,
+  winding: 1 | -1,
+): number | undefined {
   const bx = b[0] - a[0],
     bz = b[2] - a[2],
     cx = c[0] - a[0],
@@ -351,14 +415,11 @@ function floorContact(
   const det = bx * cz - bz * cx;
   // The XZ determinant is the negated Y component of AB × AC.
   // The tested support must face down toward the observed surface.
-  if (det <= Number.EPSILON * Math.max(Math.abs(bx * cz), Math.abs(bz * cx))) return false;
+  if (det * winding <= Number.EPSILON * Math.max(Math.abs(bx * cz), Math.abs(bz * cx))) return;
   const x = point[0] - a[0],
     z = point[2] - a[2];
   const u = (x * cz - z * cx) / det,
     v = (bx * z - bz * x) / det;
-  if (u < -contactEpsilon || v < -contactEpsilon || u + v > 1 + contactEpsilon) return false;
-  const y = a[1] + u * (b[1] - a[1]) + v * (c[1] - a[1]);
-  // Floor contact is a geometric fact, independently of a permissive
-  // interface tolerance. The latter tells us which declared port owns it.
-  return Math.abs(y - height) <= contactEpsilon && Math.abs(y - point[1]) <= port.tolerance;
+  if (u < -contactEpsilon || v < -contactEpsilon || u + v > 1 + contactEpsilon) return;
+  return a[1] + u * (b[1] - a[1]) + v * (c[1] - a[1]);
 }

@@ -1,6 +1,7 @@
 import { canonicalJson, parseLocalId, parseSymbol } from "@scenurgy/contracts";
 import { rotateVector } from "@scenurgy/asset-sdk";
-import { searchProviderAlternatives } from "@scenurgy/solver";
+import type { ExpandedConstructiveGoals } from "@scenurgy/solver";
+import { searchProviderAlternatives, strongerTrialFailure } from "@scenurgy/solver";
 import { GenerationCoordinator } from "@scenurgy/generation";
 import type {
   GenerationCoordinatorOptions,
@@ -9,7 +10,13 @@ import type {
 } from "@scenurgy/generation";
 import { floorPolicy as p } from "@scenurgy/interior-pack";
 import { WorldFault, WorldProtocol } from "@scenurgy/world";
-import type { AssetBinding, Attempt, GenerationTicket, WorldJournal } from "@scenurgy/world";
+import type {
+  AssetBinding,
+  Attempt,
+  GenerationTicket,
+  MutationGrant,
+  WorldJournal,
+} from "@scenurgy/world";
 import {
   capacity,
   floorAuthority,
@@ -19,13 +26,13 @@ import {
   support,
 } from "./catalog";
 import type { FloorCatalog } from "./catalog";
-import { goalPlanner } from "../planning/goals";
+import { goalAlternativesPlanner } from "../planning/goals";
 import { planFloorGoals } from "./planning";
-import type { FloorLimits } from "./planning";
-import type { Furnishing } from "./demand";
+import type { FloorBranch, FloorLimits } from "./planning";
+import type { Furnishing, FurnishingPlan } from "./demand";
 import { measureFloor, refuse } from "./placement";
 import type { FloorOperations, Installation } from "./placement";
-import { certifyUses, useScope, verifyUses, visibleFloor } from "./membership";
+import { certifyUses, useScope, useWitness, verifyUses, visibleFloor } from "./membership";
 import { assignments, bindFloor } from "./semantics";
 export {
   emptyFloorDraft,
@@ -80,7 +87,9 @@ export async function furnishingGeneration(
   const programs = await floorPrograms(head, edition);
   const plans = new WeakMap<GenerationTicket, ReturnType<typeof planFloorGoals>>();
   const spent = new WeakMap<object, number>();
-  const planGoals = goalPlanner(metadata, edition.goals, capacity, 4096);
+  const planGoals = goalAlternativesPlanner(metadata, edition.goals, capacity, 4096, {
+    requiredInterfaces: new Map([[p.seatedUse, edition.station]]),
+  });
   const protocol = new WorldProtocol(
     journal,
     metadata,
@@ -105,6 +114,7 @@ export async function furnishingGeneration(
       readonly roles: readonly Furnishing[];
       readonly data: Installation;
       readonly existing: boolean;
+      readonly constructive: ExpandedConstructiveGoals;
     }
   >();
   const execution: GenerationExecution = {
@@ -116,44 +126,54 @@ export async function furnishingGeneration(
         edition,
         allowed,
         ticket.head.revision !== 0,
-        planGoals(ticket, delivery),
+        (genesisTypes) =>
+          planGoals(ticket.ir, delivery, genesisTypes, Math.max(1, Math.min(32, maxBranches))),
       );
       plans.set(ticket, plan);
-      const domains = plan.kind === "Fresh" ? plan.domains : [];
-      // Edges and role identities are shared across providers. All grants are
-      // narrowed to eligible concrete rows and verified again on the joined state.
-      const roles = domains.flatMap((rows) => rows.slice(0, 1));
-      const offers = domains.flat();
-      return {
-        world: head.world,
-        timeline: head.timeline,
-        continuity: floorContext.continuity,
-        genesisTypes: [...new Set(offers.map((r) => r.type))],
-        subjectGenesis: [],
-        destroyIds: [],
-        roles: (plan.kind === "Unresolved" ? ticket.ir : plan.constructive.ir).entities.map(
-          (r) => r.id,
-        ),
-        relationWrites: assignments(roles),
-        closeScopes: offers.map((r) => useScope(r, edition)),
-        assetBindings: offers.map((r) => {
-          if (!r.packageDigest) throw Error("Missing provider package authority");
-          return {
+      const grant = (
+        domains: FurnishingPlan["domains"],
+        names: readonly string[],
+      ): MutationGrant => {
+        const roles = domains.flatMap((rows) => rows.slice(0, 1));
+        const offers = domains.flat();
+        return {
+          world: head.world,
+          timeline: head.timeline,
+          continuity: floorContext.continuity,
+          genesisTypes: [...new Set(offers.map((r) => r.type))],
+          subjectGenesis: [],
+          destroyIds: [],
+          roles: names,
+          relationWrites: assignments(roles),
+          closeScopes: offers.map((r) => useScope(r, edition)),
+          assetBindings: offers.map((r) => ({
             owner: r.owner,
             frame: support.frame,
             provider: r.provider,
             packageDigest: r.packageDigest,
-          };
-        }),
+          })),
+        };
       };
+      if (plan.kind === "Unresolved")
+        return grant(
+          [],
+          ticket.ir.entities.map((r) => r.id),
+        );
+      const [first, ...alternatives] = plan.branches.map(({ domains, constructive }) =>
+        grant(
+          domains,
+          constructive.ir.entities.map((role) => role.id),
+        ),
+      );
+      if (!first) throw Error("Empty furnishing plan");
+      return alternatives.length ? { ...first, alternatives } : first;
     },
     solve: async ({ ticket, delivery, attempt, snapshot, signal, observe }) => {
       const plan = plans.get(ticket);
       if (!plan) return refuse("IncompleteContext");
       if (plan.kind === "Unresolved") return plan;
-      const { constructive } = plan;
-      const { ir } = constructive;
-      const existing = plan.kind === "Reuse";
+      const { existing } = plan;
+      let last: FloorBranch | undefined;
       if (snapshot.head.parent || snapshot.head.revision !== (existing ? 1 : 0))
         return refuse("IncompleteContext");
       const span = observe?.(existing ? "generation.floor.reuse" : "generation.floor.measure");
@@ -166,87 +186,96 @@ export async function furnishingGeneration(
         const retained = existing
           ? await readFloor(journal, operations, signal, edition)
           : undefined;
-        const check = async (roles: readonly Furnishing[]) => {
-          count++;
-          if (!existing) spent.set(key, (spent.get(key) ?? 0) + 1);
-          const data =
-            retained?.data ??
-            (await measureFloor(snapshot.head, roles, operations, signal, undefined, ir.scope));
-          if (data.kind !== "Measured") return data;
-          if (existing && !(await verifyUses(roles, snapshot.view, edition)))
-            return refuse("IncompleteContext");
-          const result = bindFloor(
-            ir,
-            metadata,
-            { ...programs, constructive },
-            snapshot,
-            roles,
-            data,
-            signal,
-            existing,
-          );
-          if (result.kind !== "Bound") return result;
-          return { kind: "Witness" as const, value: { roles, data, result } };
-        };
-        const selected =
-          plan.kind === "Fresh"
+        if (retained && !(await verifyUses(retained.roles, snapshot.view, edition)))
+          return refuse("IncompleteContext");
+        let reason = plan.reason ?? "RejectedAssignment";
+        for (const branch of plan.branches) {
+          last = branch;
+          const { constructive } = branch,
+            { ir } = constructive;
+          const check = async (roles: readonly Furnishing[]) => {
+            count++;
+            if (!existing) spent.set(key, (spent.get(key) ?? 0) + 1);
+            const data =
+              retained?.data ??
+              (await measureFloor(snapshot.head, roles, operations, signal, undefined, ir.scope));
+            if (data.kind !== "Measured") return data;
+            const result = bindFloor(
+              ir,
+              metadata,
+              { ...programs, constructive },
+              snapshot,
+              roles,
+              data,
+              signal,
+              existing,
+            );
+            if (result.kind !== "Bound") return result;
+            return { kind: "Witness" as const, value: { roles, data, result } };
+          };
+          const selected = !existing
             ? await searchProviderAlternatives(
-                plan.domains,
+                branch.domains,
                 maxBranches - (spent.get(key) ?? 0),
                 signal,
                 check,
               )
             : await check(retained?.roles ?? []);
-        if (selected.kind === "Unresolved") {
-          outcome = selected.reason;
-          return selected;
+          if (selected.kind === "Unresolved") {
+            if (selected.reason === "Stale") return selected;
+            reason = strongerTrialFailure(reason, selected.reason);
+            continue;
+          }
+          const { roles, data, result } = selected.value;
+          outcome = "Measured";
+          trials.set(attempt, { roles, data, existing, constructive });
+          if (existing)
+            return { kind: "Candidate", proposal: { bindings: result.bindings, events: [] } };
+          const uses = await certifyUses(roles, edition);
+          signal.throwIfAborted();
+          return {
+            kind: "Candidate",
+            proposal: {
+              bindings: result.bindings,
+              events: [
+                ...roles.map((r) => ({
+                  kind: "Entity.Genesis" as const,
+                  entity: { id: r.owner, types: [r.type] },
+                })),
+                ...assignments(roles).map((edge) => ({ kind: "Relation.Add" as const, edge })),
+                ...[...data.bindings.values()].map((binding) => ({
+                  kind: "Asset.Bind" as const,
+                  binding,
+                })),
+                // Closing before the edge writes would immediately invalidate the scope.
+                ...uses.map((evidence) => ({ kind: "Scope.Close" as const, evidence })),
+              ],
+            },
+          };
         }
-        const { roles, data, result } = selected.value;
-        outcome = "Measured";
-        trials.set(attempt, { roles, data, existing });
-        if (existing)
-          return { kind: "Candidate", proposal: { bindings: result.bindings, events: [] } };
-        const uses = await certifyUses(roles, edition);
-        signal.throwIfAborted();
-        return {
-          kind: "Candidate",
-          proposal: {
-            bindings: result.bindings,
-            events: [
-              ...roles.map((r) => ({
-                kind: "Entity.Genesis" as const,
-                entity: { id: r.owner, types: [r.type] },
-              })),
-              ...assignments(roles).map((edge) => ({ kind: "Relation.Add" as const, edge })),
-              ...[...data.bindings.values()].map((binding) => ({
-                kind: "Asset.Bind" as const,
-                binding,
-              })),
-              // Closing before the edge writes would immediately invalidate the scope.
-              ...uses.map((evidence) => ({ kind: "Scope.Close" as const, evidence })),
-            ],
-          },
-        };
+        outcome = reason;
+        return refuse(reason);
       } finally {
+        const ir = last?.constructive.ir ?? ticket.ir;
         span?.finish(signal.aborted ? "cancelled" : outcome ? "ok" : "error", outcome, {
           "scenurgy.floor.roles": ir.entities.length,
           "scenurgy.floor.trials": count,
           "scenurgy.floor.derived_roles": ir.entities.length - ticket.ir.entities.length,
-          "scenurgy.floor.closure_work": constructive.work,
+          "scenurgy.floor.closure_work": plan.branches.reduce(
+            (n, branch) => n + branch.constructive.work,
+            0,
+          ),
           "scenurgy.floor.local_rules": ir.rules.length,
         });
       }
     },
     verify: async (
       { before, after, proposal, resultingCatalog },
-      { snapshot, attempt, ticket, signal },
+      { snapshot, attempt, signal },
     ) => {
       const trial = trials.get(attempt);
       if (!trial || before !== snapshot.view || resultingCatalog !== metadata.lock) return false;
-      const plan = plans.get(ticket);
-      if (!plan || plan.kind === "Unresolved") return false;
-      const { constructive } = plan;
-      const { roles, data, existing } = trial;
+      const { roles, data, existing, constructive } = trial;
       const result = bindFloor(
         constructive.ir,
         metadata,
@@ -315,62 +344,72 @@ async function readFloor(
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   if (!objects.length || objects.length > capacity) throw Error("Invalid retained floor size");
   const bindings = new Map<Furnishing["role"], AssetBinding>();
-  const roles = objects.map((entity): Furnishing => {
-    const binding = view.asset(entity.id),
-      type = parseSymbol(entity.types[0], "");
-    if (
-      !binding ||
-      binding.frame !== support.frame ||
-      entity.status !== "live" ||
-      entity.types.length !== 1 ||
-      !entity.id.startsWith("layout:") ||
-      !metadata
-        .providersForType(type, floorContext)
-        .some(
-          (provider) => provider.id === binding.recipe.provider && provider.outputs?.includes(type),
-        ) ||
-      metadata.packPin(binding.recipe.provider.split(":")[0] ?? "")?.digest !==
-        binding.recipe.packageDigest
-    )
-      throw Error("Invalid retained object");
-    const role = parseLocalId(entity.id.slice("layout:".length), "");
-    const rows = view.relations(entity.id, p.assigned, "in", undefined, 2);
-    const target = rows[0]?.from,
-      station = target && view.asset(target);
-    if (
-      rows.length > 1 ||
-      (target &&
-        (!station ||
-          !metadata.isSubtype(type, edition.member) ||
-          !metadata.isSubtype(view.entity(target)?.types[0] ?? "", edition.station)))
-    )
-      throw Error("Invalid retained station");
-    const params = "parameters" in binding.recipe ? binding.recipe.parameters : undefined;
-    // External providers may have no timber or style fields. Only project the
-    // named choices this installation understands. The full recipe must match.
-    const choices: Record<string, string> = {};
-    if (params && typeof params === "object") {
-      if ("wood" in params && typeof params.wood === "string") choices.wood = params.wood;
-      if ("style" in params && typeof params.style === "string") choices.style = params.style;
-    }
-    const [x, , z] = rotateVector([0, 0, 1], binding.pose.rotation);
-    const reversed = station
-      ? x * (station.pose.position[0] - binding.pose.position[0]) +
-          z * (station.pose.position[2] - binding.pose.position[2]) <
-        0
-      : false;
-    bindings.set(role, binding);
-    return {
-      role,
-      type,
-      owner: entity.id,
-      provider: binding.recipe.provider,
-      params: choices,
-      packageDigest: binding.recipe.packageDigest,
-      ...(target && { station: parseLocalId(target.slice("layout:".length), "") }),
-      reversed,
-    };
-  });
+  const roles = await Promise.all(
+    objects.map(async (entity): Promise<Furnishing> => {
+      const binding = view.asset(entity.id),
+        type = parseSymbol(entity.types[0], "");
+      if (
+        !binding ||
+        binding.frame !== support.frame ||
+        entity.status !== "live" ||
+        entity.types.length !== 1 ||
+        !entity.id.startsWith("layout:") ||
+        !metadata
+          .providersForType(type, floorContext)
+          .some(
+            (provider) =>
+              provider.id === binding.recipe.provider && provider.outputs?.includes(type),
+          ) ||
+        metadata.packPin(binding.recipe.provider.split(":")[0] ?? "")?.digest !==
+          binding.recipe.packageDigest
+      )
+        throw Error("Invalid retained object");
+      const role = parseLocalId(entity.id.slice("layout:".length), "");
+      const rows = view.relations(entity.id, p.assigned, "in", undefined, 2);
+      const target = rows[0]?.from,
+        station = target && view.asset(target);
+      if (
+        rows.length > 1 ||
+        (target &&
+          (!station ||
+            !metadata.isSubtype(type, edition.member) ||
+            !metadata.isSubtype(view.entity(target)?.types[0] ?? "", edition.station)))
+      )
+        throw Error("Invalid retained station");
+      const params = "parameters" in binding.recipe ? binding.recipe.parameters : undefined;
+      // External providers may have no timber or style fields. Only project the
+      // named choices this installation understands. The full recipe must match.
+      const choices: Record<string, string> = {};
+      if (params && typeof params === "object") {
+        if ("wood" in params && typeof params.wood === "string") choices.wood = params.wood;
+        if ("style" in params && typeof params.style === "string") choices.style = params.style;
+      }
+      const [x, , z] = rotateVector([0, 0, 1], binding.pose.rotation);
+      const reversed = station
+        ? x * (station.pose.position[0] - binding.pose.position[0]) +
+            z * (station.pose.position[2] - binding.pose.position[2]) <
+          0
+        : false;
+      const scope = useScope({ owner: entity.id, type }, edition);
+      const certificate = view.completeness(scope);
+      const authorizedAway =
+        target &&
+        certificate.kind === "closed" &&
+        certificate.witness === (await useWitness(edition, scope, [target], true));
+      bindings.set(role, binding);
+      return {
+        role,
+        type,
+        owner: entity.id,
+        provider: binding.recipe.provider,
+        params: choices,
+        packageDigest: binding.recipe.packageDigest,
+        ...(target && { station: parseLocalId(target.slice("layout:".length), "") }),
+        reversed,
+        ...(authorizedAway && { authorizedAway: true }),
+      };
+    }),
+  );
   const data = await measureFloor(head, roles, operations, signal, bindings);
   signal.throwIfAborted();
   // A receipt-only command may advance the command cursor without changing

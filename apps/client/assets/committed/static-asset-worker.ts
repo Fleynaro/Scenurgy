@@ -1,3 +1,4 @@
+import type { AssetProviderPack } from "@scenurgy/asset-sdk";
 import { validatePreparedAsset } from "@scenurgy/asset-sdk";
 import { NoProvider } from "@scenurgy/asset-runtime";
 import { canonicalHash, canonicalJson, ContractFault } from "@scenurgy/contracts";
@@ -19,12 +20,14 @@ import type {
  * @param work - Private task containing canonical packet bytes and trace.
  * @param telemetry - Worker-local diagnostics.
  * @param signal - Scheduler cancellation for this lease.
+ * @param packs - Optional trusted worker composition. Only manifests and data cross the job protocol.
  * @returns Classified result bound to the full input hash.
  */
 export async function executeStaticAsset(
   work: StaticAssetWork,
   telemetry: Telemetry,
   signal: AbortSignal,
+  packs?: readonly AssetProviderPack[],
 ): Promise<StaticAssetReply> {
   const span = telemetry.start("worker.asset.static", {}, telemetry.extract(work.trace));
   let status: "ok" | "error" = "error";
@@ -33,7 +36,7 @@ export async function executeStaticAsset(
     const input = decodeStaticAssetInput(work.packet);
     const requestHash = await canonicalHash(input);
     const context = telemetry.extract(telemetry.inject(span));
-    const result = await materialize(input, telemetry, context, signal);
+    const result = await materialize(input, telemetry, context, signal, packs);
     signal.throwIfAborted();
     canonicalJson(result); // Bound the structured clone before returning it to the browser.
     span.setAttribute("scenurgy.asset.outcome", result.kind);
@@ -57,6 +60,7 @@ export async function executeStaticAsset(
  * @param telemetry - Worker-local trace exporter.
  * @param parent - The current task's explicit diagnostic context.
  * @param signal - Request lifetime.
+ * @param packs - Independently installed code for this worker realm.
  * @returns A pinned recipe only when actual reference geometry passes the probe.
  */
 async function materialize(
@@ -64,11 +68,12 @@ async function materialize(
   telemetry: Telemetry,
   parent: ReturnType<Telemetry["extract"]>,
   signal: AbortSignal,
+  packs?: readonly AssetProviderPack[],
 ): Promise<StaticAssetResult> {
   const { operation: job, placement } = input;
   const control = { signal, observe: (phase: string) => telemetry.observe(phase, parent) };
   try {
-    const registry = await loadWorkerAssetRegistry(input.manifests, job.catalog, signal);
+    const registry = await loadWorkerAssetRegistry(input.manifests, job.catalog, signal, packs);
     const operation = registry.open(input.type, input.provider, {
       setting: input.setting,
     });

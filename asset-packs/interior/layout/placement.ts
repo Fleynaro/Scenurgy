@@ -1,3 +1,5 @@
+import { seatedUseSamples } from "./seated-use";
+import type { FloorUsePort } from "./seated-use";
 import { validateAssetBounds } from "@scenurgy/asset-sdk";
 import type { AssetBounds, LocalPose, ProviderControl } from "@scenurgy/asset-sdk";
 import type { LocalId, Vec2 } from "@scenurgy/contracts";
@@ -13,6 +15,8 @@ export interface FloorItem {
   /** Stable private key within this placement attempt. */ readonly key: LocalId;
   /** Local conservative envelope including rear projections, colliders and every LOD. */
   readonly bounds: AssetBounds;
+  /** Optional functional port offers for a seated-use pair, in the asset frame. */
+  readonly ports?: readonly FloorUsePort[];
   /** An explicit use relation to another item. Local +Z is the functional front. */
   readonly use?: {
     /** Exact anchor key, independent of role names, distance and input order. */ readonly station: LocalId;
@@ -224,6 +228,7 @@ export class FloorPlacement {
       }
       if (plan.items.some((i) => i.use && !keys.has(i.use.station)))
         return { kind: "Unknown", reason: "IncompleteContext" };
+      const items = new Map(plan.items.map((item) => [item.key, item]));
       const chosen = new Map<LocalId, Trial>();
       // Order depends on the explicit dependency graph. Attached objects have far fewer
       // trials than floor roots. Keeping them adjacent in the search also detects a blocked
@@ -265,6 +270,18 @@ export class FloorPlacement {
           if (attempts >= limit) return false;
           if ((attempts++ & 63) === 0) control.signal.throwIfAborted();
           if (!clear(candidate)) continue;
+          if (item.use && item.ports) {
+            const anchor = chosen.get(item.use.station),
+              ports = items.get(item.use.station)?.ports;
+            if (!anchor || !ports) continue;
+            if (
+              typeof seatedUseSamples(
+                { ports, pose: anchor.pose },
+                { ports: item.ports, pose: candidate.pose },
+              ) === "string"
+            )
+              continue;
+          }
           chosen.set(item.key, candidate);
           if (place(index + 1)) return true;
           chosen.delete(item.key);

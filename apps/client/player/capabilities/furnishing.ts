@@ -13,22 +13,29 @@ import type { PlayerCapability, PlayerDraftContext, PlayerFields } from "./contr
 
 /** @param historical - Retained metadata for an imported preset or checkpoint.
  * @param context - Host-issued root identity. @returns Exact linked installation for all input methods. */
-async function genesis(context: PlayerDraftContext, historical = false) {
-  const { installedFurnishing } = await import("@scenurgy/world-host/furnishing");
-  return playerGenesis(context, (await installedFurnishing(historical)).metadata.lock);
+async function genesis(context: PlayerDraftContext, historical: boolean | "stock" = false) {
+  const { playerFloorEdition } = await import("./floor-installation");
+  return playerGenesis(context, (await playerFloorEdition(historical)).metadata.lock);
 }
 /** @param historical - Use the retained edition only for its exact previously issued lock.
  * @param context - Independent host context. @returns Read-only review authority. */
-async function admission(context: PlayerDraftContext, historical = false) {
-  const { installedFurnishing, floorAuthority } = await import("@scenurgy/world-host/furnishing");
+async function admission(context: PlayerDraftContext, historical: boolean | "stock" = false) {
+  const [{ floorAuthority }, { playerFloorEdition }] = await Promise.all([
+    import("@scenurgy/world-host/furnishing"),
+    import("./floor-installation"),
+  ]);
   return {
-    metadata: (await installedFurnishing(historical)).metadata,
+    metadata: (await playerFloorEdition(historical)).metadata,
     authority: floorAuthority(await genesis(context, historical)),
   };
 }
 /** @param historical - Preserve the reviewed lock on later edits.
  * @param context - Retained grant. @param command - Exact editable wire bytes. @returns Admitted identity and hash. */
-async function review(context: PlayerDraftContext, command: string, historical = false) {
+async function review(
+  context: PlayerDraftContext,
+  command: string,
+  historical: boolean | "stock" = false,
+) {
   const { metadata, authority } = await admission(context, historical);
   const result = await new GenerationGateway(metadata, authority).admit(command);
   if (result.kind !== "Admitted") throw Error("Expected a generation command");
@@ -175,7 +182,8 @@ export const furnishing: PlayerCapability = {
       ]);
       const root =
         source.kind === "fresh" ? await this.genesis(source.request) : source.journal.head();
-      const edition = await host.forFloorLock(root.catalog);
+      const { playerFloorForLock } = await import("./floor-installation");
+      const edition = await playerFloorForLock(root.catalog);
       const { manifests } = edition,
         setting = host.floorContext.setting;
       let referenceBuilds = 0;
@@ -194,7 +202,7 @@ export const furnishing: PlayerCapability = {
           : new WorldJournal(await this.genesis(source.request), {
               instrumentation: { start: observe },
             });
-      const gateway = await host.furnishingGeneration(journal, operations, { observe });
+      const gateway = await host.furnishingGeneration(journal, operations, { observe, edition });
       let roles:
         | ReturnType<typeof host.publishedFloorOwners>
         | Awaited<ReturnType<typeof host.restoreFurnishing>>;
@@ -210,7 +218,7 @@ export const furnishing: PlayerCapability = {
         // The current writer just independently verified these poses. Request only
         // render buffers now. Cold launch has no live provenance and must remeasure.
         roles = host.publishedFloorOwners(journal, result.outcome);
-      } else roles = await host.restoreFurnishing(journal, operations, signal);
+      } else roles = await host.restoreFurnishing(journal, operations, signal, edition);
       span.setAttribute("scenurgy.floor.reference_builds", referenceBuilds);
       const views: DisplayInstance[] = [];
       // At most one reference job and one transfer at a time, including on a one-worker host.
@@ -368,18 +376,33 @@ export const furnishing: PlayerCapability = {
 
 /** Historical editions participate only in pinned imports and recovery. Their
  * presence must not add a second furniture menu or upgrade the command hash. */
-export const retainedFurnishing: PlayerCapability = {
-  ...furnishing,
-  genesis: (context) => genesis(context, true),
-  admission: (context) => admission(context, true),
-  review: (context, command) => review(context, command, true),
-  async author(seed, suffix, fields) {
-    const context = allocatePlayerDraft(parseWorldSeed(seed), suffix);
-    const draft = await formDraft(context, fields);
-    return review(
-      context,
-      canonicalJson({ ...draft, catalog: (await genesis(context, true)).catalog }),
-      true,
-    );
-  },
-};
+function retainedCapability(edition: true | "stock"): PlayerCapability {
+  return {
+    ...furnishing,
+    genesis: (context) => genesis(context, edition),
+    admission: (context) => admission(context, edition),
+    review: (context, command) => review(context, command, edition),
+    async author(seed, suffix, fields) {
+      const context = allocatePlayerDraft(parseWorldSeed(seed), suffix);
+      const draft = await formDraft(context, fields);
+      return review(
+        context,
+        canonicalJson({ ...draft, catalog: (await genesis(context, edition)).catalog }),
+        edition,
+      );
+    },
+  };
+}
+
+export const retainedFurnishing = retainedCapability(true);
+const stockFurnishing = retainedCapability("stock");
+
+/** @returns Extra exact stock-only recipient when a compatible installed extension changes the active lock. */
+export async function retainedFloorRecipients() {
+  const { playerFloorEdition } = await import("./floor-installation");
+  const active = await playerFloorEdition(),
+    stock = await playerFloorEdition("stock");
+  return active.metadata.lock === stock.metadata.lock
+    ? [retainedFurnishing]
+    : [retainedFurnishing, stockFurnishing];
+}

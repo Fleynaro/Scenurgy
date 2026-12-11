@@ -1,3 +1,4 @@
+import type { AssetProviderPack } from "@scenurgy/asset-sdk";
 import { validatePreparedAsset } from "@scenurgy/asset-sdk";
 import { canonicalHash } from "@scenurgy/contracts";
 import type { Telemetry } from "@scenurgy/telemetry";
@@ -13,18 +14,25 @@ import { loadWorkerAssetRegistry } from "./worker-asset-registry";
  * @param work - Owned view demand packet and distributed trace context.
  * @param telemetry - Worker diagnostic scope.
  * @param signal - Cancellation fence from the active worker lease.
+ * @param packs - Optional trusted local code for this execution realm.
  * @returns Validated CPU geometry and backing buffers to transfer back.
  */
 export async function executeAssetView(
   work: AssetViewWork,
   telemetry: Telemetry,
   signal: AbortSignal,
+  packs?: readonly AssetProviderPack[],
 ): Promise<{ readonly output: AssetViewReply; readonly transfer: ArrayBuffer[] }> {
   const span = telemetry.start("worker.asset.view", {}, telemetry.extract(work.trace));
   let outcome: "ok" | "error" = "error";
   try {
     const input = decodeAssetViewInput(work.packet);
-    const registry = await loadWorkerAssetRegistry(input.manifests, input.recipe.catalog, signal);
+    const registry = await loadWorkerAssetRegistry(
+      input.manifests,
+      input.recipe.catalog,
+      signal,
+      packs,
+    );
     const parent = telemetry.extract(telemetry.inject(span));
     const control = { signal, observe: (name: string) => telemetry.observe(name, parent) };
     const prepared = validatePreparedAsset(input.recipe, { observe: control.observe });

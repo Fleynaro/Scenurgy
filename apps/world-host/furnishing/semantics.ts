@@ -1,3 +1,4 @@
+import { parseSymbol } from "@scenurgy/contracts";
 import { rotateVector } from "@scenurgy/asset-sdk";
 import type { Catalog, GenerationIR, DurableId } from "@scenurgy/contracts";
 import type { GenerationSnapshot, GenerationUnresolved } from "@scenurgy/generation";
@@ -136,8 +137,33 @@ export function bindFloor(
     };
   });
   const context = existing ? ir : facingContext(ir, roles);
+  const orientation = programs.programs
+    .find((rule) => rule.id === p.useRule)
+    ?.derive.find((effect) => effect.id === "orientation");
+  const retainedDefaults = existing
+    ? roles.flatMap((member) => {
+        if (!member.authorizedAway) return [];
+        const owner = roles.find((role) => role.role === member.station);
+        if (!owner || orientation?.expression.kind !== "call")
+          throw Error("Missing retained orientation rule");
+        return [
+          {
+            rule: p.useRule,
+            effect: orientation.id,
+            owner: owner.owner,
+            member: member.owner,
+            replacement: {
+              ...orientation,
+              strength: "hard" as const,
+              expression: { ...orientation.expression, op: parseSymbol(p.away, "") },
+            },
+          },
+        ];
+      })
+    : [];
+
   const session = new LogicalSession(context, snapshot.head, snapshot.view, metadata, scopes, {
-    catalogRules: programs,
+    catalogRules: { ...programs, retainedDefaults },
     operations,
     environment: (bindings) => ({
       roles: bindings,
@@ -171,9 +197,9 @@ export function bindFloor(
         ? "BudgetExceeded"
         : "IncompleteContext",
     );
-  // An existing survey covers all admissible poses of its immutable owners.
-  // One fresh pose does not prove default defeat over untried alternatives.
-  if (!existing && outcome.defaultDefeat !== undefined) return refuse("IncompleteContext");
+  // A retained permission was already checked for its exact pair above. A physical
+  // pose by itself never recovers authority, and a fresh pose cannot exclude alternatives.
+  if (outcome.defaultDefeat !== undefined) return refuse("IncompleteContext");
   const pairs: [string, DurableId][] = [];
   for (const entity of ir.entities) {
     const selected = roles.find((row) => row.owner === outcome.assignment[entity.id]);
