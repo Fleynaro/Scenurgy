@@ -111,6 +111,10 @@ test("a retired player launch cannot install a late renderer", async ({ page }) 
 test("director JSON keeps the same authority and starts no renderer until admitted", async ({
   page,
 }) => {
+  const resources: string[] = [];
+  page.on("request", (request) => {
+    resources.push(request.url());
+  });
   await page.goto("/world.html");
   await page.getByText("Director JSON", { exact: true }).click();
   await page.getByRole("button", { name: "Build JSON draft" }).click();
@@ -126,6 +130,9 @@ test("director JSON keeps the same authority and starts no renderer until admitt
   await expect(status).toHaveText("Request rejected at /seed.");
   await expect(page.getByLabel("Generated terrain window")).toBeHidden();
   expect(page.workers()).toHaveLength(0);
+  expect(
+    resources.filter((url) => /terrain-view[-.]|compute\.worker|havok|babylonjs/i.test(url)),
+  ).toEqual([]);
   await json.fill(draft.replace('"seed":"41017"', '"seed":41017'));
   await page.getByRole("button", { name: "Generate from JSON" }).click();
   await expect(status).toHaveText("Terrain ready", { timeout: 45000 });

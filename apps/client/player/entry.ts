@@ -27,6 +27,14 @@ interface Attempt {
   saving: boolean;
 }
 
+/** @param input - Detached form fields or original director bytes. @returns Shared admission result. */
+async function reviewNew(input: LaunchInput) {
+  const authoring = await import("./terrain-request");
+  return input.kind === "form"
+    ? authoring.authorTerrainRequest(input.inputs, crypto.randomUUID())
+    : authoring.reviewTerrainRequest(input.context, input.text);
+}
+
 /** Start at the normal player route, without the diagnostic probe or its fixed inputs. */
 function wirePlayer(): void {
   const form = document.querySelector("#world-form");
@@ -112,12 +120,14 @@ function wirePlayer(): void {
     storageStatus.textContent = "";
     status.textContent = intent.kind === "new" ? "Generating terrain…" : "Opening checkpoint…";
     try {
-      const [storage, compute, observe, settings, terrain] = await Promise.all([
+      // Parse and admit new draft bytes before requesting renderer or worker modules.
+      // Opening an absent/unreadable checkpoint likewise does not need either resource.
+      const reviewed = intent.kind === "new" ? await reviewNew(intent.input) : undefined;
+      if (active !== state) return;
+      const [storage, observe, settings] = await Promise.all([
         import("./terrain-checkpoint"),
-        import("../compute/compute-browser"),
         import("@scenurgy/telemetry"),
         import("../diagnostics/telemetry-config"),
-        import("../terrain/terrain-view"),
       ]);
       if (active !== state) return;
       state.storage = storage;
@@ -154,13 +164,7 @@ function wirePlayer(): void {
           storageStatus.textContent = "Checkpoint storage is unavailable. You can still explore.";
         }
         if (active !== state) return;
-        const authoring = await import("./terrain-request");
-        if (active !== state) return;
-        const reviewed =
-          intent.input.kind === "form"
-            ? await authoring.authorTerrainRequest(intent.input.inputs, crypto.randomUUID())
-            : await authoring.reviewTerrainRequest(intent.input.context, intent.input.text);
-        if (active !== state) return;
+        if (!reviewed) throw Error("No admitted terrain request");
         source = { kind: "fresh", identity: reviewed.identity, command: reviewed.command };
         seed = reviewed.seed;
         status.dataset.requestHash = reviewed.hash;
@@ -169,6 +173,11 @@ function wirePlayer(): void {
         retireEditor();
       }
 
+      const [compute, terrain] = await Promise.all([
+        import("../compute/compute-browser"),
+        import("../terrain/terrain-view"),
+      ]);
+      if (active !== state) return;
       state.pool = compute.createBrowserComputePool();
       canvas.hidden = false;
       const view = await terrain.openTerrainWindow(
