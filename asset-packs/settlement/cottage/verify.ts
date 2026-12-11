@@ -1,90 +1,8 @@
 import { cottageCounts } from "./builder";
 import type { CottageShellOptions, CottageShellRequest, CottageShellVerification } from "./profile";
 import { checkAnchor, cottageShellProfile, cottageShellVersion } from "./profile";
-import { readSolid } from "./readback";
-import type { SolidReadback, Soup } from "./readback";
-
-/** Narrow structured-clone data without invoking geometry iterators supplied by a provider. */
-const record = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  value !== null && typeof value === "object";
-const array = (value: unknown): value is readonly unknown[] => Array.isArray(value);
-
-/** @param shell - Worker buffers. @param render - Split normal/slot stream, or welded physical topology.
- * @param request - Placement accepted by the caller. @returns Read-back solids, or undefined on a format
- * or physical failure. Exact count checks precede all bulk reads and all O(n) allocations. */
-function readStream(
-  shell: Readonly<Record<string, unknown>>,
-  render: boolean,
-  request: CottageShellRequest,
-): Map<string, SolidReadback> | undefined {
-  const raw = render ? shell.geometry : shell.collision;
-  if (!record(raw)) return;
-  const ranges = render ? shell.parts : raw.solids,
-    positions = raw.positions,
-    indices = raw.indices,
-    vertices = render ? cottageCounts.renderVertices : cottageCounts.contactVertices;
-  if (
-    !(positions instanceof Float32Array) ||
-    !(indices instanceof Uint16Array) ||
-    !(positions.buffer instanceof ArrayBuffer) ||
-    !(indices.buffer instanceof ArrayBuffer) ||
-    positions.length !== 3 * vertices ||
-    indices.length !== cottageCounts.indices ||
-    !array(ranges) ||
-    ranges.length !== cottageShellProfile.solids.length
-  )
-    return;
-  let soup: Soup = { positions, indices },
-    surfaces: readonly unknown[] | undefined;
-  if (render) {
-    const normals = raw.normals,
-      mapping = raw.mapping;
-    if (
-      !(normals instanceof Float32Array) ||
-      !(normals.buffer instanceof ArrayBuffer) ||
-      normals.length !== positions.length ||
-      raw.id !== "cottage" ||
-      !record(mapping) ||
-      mapping.kind !== "triplanar" ||
-      mapping.metresPerUnit !== 1 ||
-      !array(raw.surfaces) ||
-      raw.surfaces.length !== ranges.length
-    )
-      return;
-    soup = { positions, indices, normals };
-    surfaces = raw.surfaces;
-  }
-  const recovered = new Map<string, SolidReadback>(),
-    used = new Uint8Array(vertices);
-  let first = 0;
-  for (const [i, src] of cottageShellProfile.solids.entries()) {
-    const range = ranges[i],
-      count = 12 * (src.section.length - 1);
-    if (
-      !record(range) ||
-      range.id !== src.id ||
-      range.firstIndex !== first ||
-      range.indexCount !== count
-    )
-      return;
-    if (surfaces) {
-      const bound = surfaces[i];
-      if (
-        !record(bound) ||
-        range.slot !== src.slot ||
-        bound.slot !== src.slot ||
-        bound.firstIndex !== first ||
-        bound.indexCount !== count
-      )
-        return;
-    }
-    const solid = readSolid(request, src, soup, { firstIndex: first, indexCount: count }, used);
-    if (!solid) return;
-    recovered.set(src.id, solid);
-    first += count;
-  }
-  return used.includes(0) ? undefined : recovered;
-}
+import { prismRecord as record, readPrismStream } from "../prism-stream";
+import type { SolidReadback } from "./readback";
 
 interface Aperture {
   readonly left: number;
@@ -181,9 +99,23 @@ export function verifyCottageShell(
     checkAnchor(request);
     if (!record(shell) || shell.version !== cottageShellVersion || shell.frame !== request.frame)
       return result;
-    const visible = readStream(shell, true, request);
+    const visible = readPrismStream(
+      shell,
+      true,
+      request,
+      cottageShellProfile.solids,
+      cottageCounts,
+      "cottage",
+    );
     if (!visible) return (result = { kind: "Rejected", reason: "RenderShell" });
-    const contact = readStream(shell, false, request);
+    const contact = readPrismStream(
+      shell,
+      false,
+      request,
+      cottageShellProfile.solids,
+      cottageCounts,
+      "cottage",
+    );
     if (!contact) return (result = { kind: "Rejected", reason: "ContactShell" });
     const a = measureEntry(visible),
       b = measureEntry(contact);
