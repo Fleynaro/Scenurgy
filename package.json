@@ -26,6 +26,7 @@
     "test:fixture-tools": "node --experimental-strip-types --test tools/provider-fixtures/builder.test.mjs tools/provider-fixtures/visual.test.mjs",
     "test:builder": "node --experimental-strip-types tools/provider-fixtures/builder.mjs",
     "test:visual": "node --experimental-strip-types tools/provider-fixtures/visual.mjs",
+    "test:fixture-tools": "node --experimental-strip-types --test tools/provider-fixtures/builder.test.mjs tools/provider-fixtures/visual.test.mjs",
     "test:browser": "npm run build && playwright test",
     "verify:foundation": "npm run typecheck && npm run lint && npm run test:docs && npm run test:fixture-tools && npm run test:coverage && npm run test:browser && npm run test:replay-evidence",
     "verify:stage1": "node --experimental-strip-types tools/stage1/verify.mjs",
