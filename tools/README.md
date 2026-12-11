@@ -12,4 +12,4 @@
 
 [Stage 1 release preflight](stage1/README.md) inspects a candidate assertion manifest and returns the exact blockers, keeping local foundation results separate from authorized release evidence. Run `npm run verify:stage1`.
 
-[Provider fixture commands](provider-fixtures/README.md) select a real builder/case and check independent headless geometry and counterexamples with exact execution accounting.
+[Provider fixture commands](provider-fixtures/README.md) select a real builder/case, check independent headless geometry and run isolated production Chromium capture for human review without accepting baselines.

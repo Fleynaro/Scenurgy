@@ -96,6 +96,23 @@ export function readBuilderVerdicts(cwd: string, selected: readonly BuilderCase[
   return { passed, cases, issues };
 }
 
+/** @param cwd Checkout root. @returns Non-authoritative local source/lock identity and dirty state shared by headless and visual runs. */
+export function readFixtureSource(cwd: string) {
+  const git = (args: readonly string[]): string =>
+    execFileSync("git", ["--no-optional-locks", "-c", "core.fsmonitor=false", ...args], {
+      cwd,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    }).trim();
+  return {
+    revision: git(["rev-parse", "--verify", "HEAD^{commit}"]),
+    dependencyLockSha256: createHash("sha256")
+      .update(readFileSync(resolve(cwd, "package-lock.json")))
+      .digest("hex"),
+    dirty: git(["status", "--porcelain=v1", "--untracked-files=normal"]) !== "",
+  };
+}
+
 /**
  * Select trusted paths and escaped exact titles, never shell fragments or regexes from the caller.
  * Run the pinned Vitest process with one worker and bounded output/time. This is local headless
@@ -107,20 +124,7 @@ export function readBuilderVerdicts(cwd: string, selected: readonly BuilderCase[
 export function runBuilderCases(cwd: string, selected: readonly BuilderCase[]) {
   if (selected.length === 0 || selected.length > 64)
     throw new RangeError("Expected 1–64 fixture cases.");
-  const git = (args: readonly string[]): string =>
-    execFileSync("git", ["--no-optional-locks", "-c", "core.fsmonitor=false", ...args], {
-      cwd,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    }).trim();
-  const source = () => ({
-    revision: git(["rev-parse", "--verify", "HEAD^{commit}"]),
-    dependencyLockSha256: createHash("sha256")
-      .update(readFileSync(resolve(cwd, "package-lock.json")))
-      .digest("hex"),
-    dirty: git(["status", "--porcelain=v1", "--untracked-files=normal"]) !== "",
-  });
-  const before = source();
+  const before = readFixtureSource(cwd);
   const escape = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const expression = "^(?:" + selected.map((c) => escape(c.title)).join("|") + ")$";
   const files = [...new Set(selected.map((c) => c.file))];
@@ -161,7 +165,7 @@ export function runBuilderCases(cwd: string, selected: readonly BuilderCase[]) {
   const { passed, cases, issues } = readBuilderVerdicts(cwd, selected, raw);
   if (run.error || run.status !== 0)
     issues.push(run.error?.message ?? (run.stderr || "Vitest failed.").slice(0, 1600));
-  const after = source();
+  const after = readFixtureSource(cwd);
   if (
     after.revision !== before.revision ||
     after.dependencyLockSha256 !== before.dependencyLockSha256 ||
