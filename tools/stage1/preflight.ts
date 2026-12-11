@@ -27,6 +27,7 @@ export type BlockerCode =
   | "MissingGate"
   | "MissingAssertion"
   | "WrongEvidenceKind"
+  | "OverlappingPropertyFixtures"
   | "MissingSuite"
   | "InvalidObservation"
   | "UnexpectedObservation"
@@ -63,7 +64,12 @@ export interface PreflightReport {
 }
 
 type ObjectData = Readonly<Record<string, unknown>>;
-type EvidenceKind = "automated" | "reviewed-visual" | "physical-mobile" | "configured-adapter";
+type EvidenceKind =
+  | "automated"
+  | "reviewed-architecture"
+  | "reviewed-visual"
+  | "physical-mobile"
+  | "configured-adapter";
 
 /** One proposed assertion in one profile, not a grant of authority for either. */
 interface Requirement {
@@ -116,6 +122,7 @@ function family(suite: string, prefix: string, numbers: readonly number[]): stri
 // plans remain different obligations. Covering an ID here does not certify every assertion inside it.
 const gateFloor = new Set([
   ...family("generation", "G", through(24)),
+  ...family("goal-driven", "GD", through(6)),
   ...family("quality", "Q", through(5)),
   ...family("gui", "UI", through(7)),
   ...family("presets", "GP", through(5)),
@@ -133,9 +140,22 @@ const gateFloor = new Set([
   ...["A", "B", "C", "D", "E", "M", "N", "O"].map((part) => `e2e/E2E-001-${part}`),
 ]);
 
+// Cohort identities are requirements on independent evidence. Actual requests, counts,
+// property oracles and future challenge fixtures belong to the profile and review.
+const developmentProperties = "goal-driven/GD03/development-properties";
+const unseenProperties = "goal-driven/GD03/unseen-properties";
+
 // Split a few indispensable assertions out of their parent gates immediately. In particular, an
 // emulated performance case and a reviewed real phone run may share a gate, but are not fungible.
 const anchors = new Map<string, EvidenceKind>([
+  ["goal-driven/GD01/chained-goal-closure", "automated"],
+  ["goal-driven/GD02/independent-provider-substitution", "automated"],
+  ["goal-driven/GD03/novel-scoped-composition", "automated"],
+  [developmentProperties, "automated"],
+  [unseenProperties, "automated"],
+  ["goal-driven/GD04/failed-first-alternative", "automated"],
+  ["goal-driven/GD05/cumulative-work-limits", "automated"],
+  ["goal-driven/GD06/architecture-review", "reviewed-architecture"],
   ["generation/G01/metric-equivalence", "automated"],
   ["generation/G02/shared-first-genesis", "automated"],
   ["generation/G11/cancel-duplicate", "automated"],
@@ -180,6 +200,7 @@ function requirement(raw: unknown): Requirement | undefined {
     !matches(packLockSha256, digest) ||
     !matches(profileSha256, digest) ||
     (kind !== "automated" &&
+      kind !== "reviewed-architecture" &&
       kind !== "reviewed-visual" &&
       kind !== "physical-mobile" &&
       kind !== "configured-adapter")
@@ -213,10 +234,13 @@ export function inspectStage1(inputs: ReleaseInputs): PreflightReport {
   const declarations = new Map<string, Requirement>();
   const declaredGates = new Set<string>();
   const declaredAnchors = new Set<string>();
+  const developmentFixtures = new Set<string>();
+  const unseenFixtures = new Set<string>();
 
   // These are capabilities not provided by this revision, not checkboxes a manifest can turn on.
   add("AssertionCatalogIncomplete", "release/assertion-mapping");
   add("ReleaseProfilesNotWired", "release/local-suites");
+  add("AuthorityUnavailable", "goal-driven/GD06/architecture-review");
   add("AuthorityUnavailable", "generation/G24/physical-mobile");
   add("AuthorityUnavailable", "quality/Q03/reviewed-views");
   add("AuthorityUnavailable", "presets/GP02/configured-text-adapter");
@@ -272,10 +296,17 @@ export function inspectStage1(inputs: ReleaseInputs): PreflightReport {
       continue;
     }
     declarations.set(key, row);
+    if (row.id === developmentProperties) developmentFixtures.add(row.fixture);
+    if (row.id === unseenProperties) unseenFixtures.add(row.fixture);
     declaredGates.add(gate(row.id));
     const expectedKind = anchors.get(row.id);
     if (expectedKind === row.kind) declaredAnchors.add(row.id);
     else if (expectedKind !== undefined) add("WrongEvidenceKind", key);
+  }
+  // The oracle and generator can be shared, but running the same declared input cohort
+  // under a second display name or worker profile cannot establish unseen composition.
+  for (const fixture of unseenFixtures) {
+    if (developmentFixtures.has(fixture)) add("OverlappingPropertyFixtures", fixture);
   }
   for (const id of gateFloor) if (!declaredGates.has(id)) add("MissingGate", id);
   for (const id of anchors.keys()) if (!declaredAnchors.has(id)) add("MissingAssertion", id);

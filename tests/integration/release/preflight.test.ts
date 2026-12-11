@@ -27,6 +27,8 @@ const observation = {
   cases: 1,
   verdict: "passed",
 };
+/** @param id - Independent assertion ID, bound to the fixed test profile. */
+const rowKeyForTest = (id: string): string => id + "@" + declaration.profile;
 const scripts = new Set(["test:visual:accept", "test:reproduce", "verify:foundation"]);
 
 /**
@@ -70,6 +72,88 @@ describe("Stage 1 release preflight", () => {
       code: "MissingObservation",
       key: "catalog/V02/new-type@named-phone-v1",
     });
+  });
+
+  it("requires an independently identified production discriminator for every goal-driven gate", () => {
+    const expected = [
+      ["GD01", "chained-goal-closure"],
+      ["GD02", "independent-provider-substitution"],
+      ["GD03", "novel-scoped-composition"],
+      ["GD04", "failed-first-alternative"],
+      ["GD05", "cumulative-work-limits"],
+      ["GD06", "architecture-review"],
+    ];
+    const empty = inspect([], []);
+    const rows = expected.map(([gate, name]) => ({
+      ...declaration,
+      id: "goal-driven/" + String(gate) + "/" + String(name),
+      kind: gate === "GD06" ? "reviewed-architecture" : "automated",
+    }));
+    const identified = inspect(rows, []);
+    for (const row of rows) {
+      const family = row.id.slice(0, row.id.lastIndexOf("/"));
+      expect(empty).toContainEqual({ code: "MissingGate", key: family });
+      expect(empty).toContainEqual({ code: "MissingAssertion", key: row.id });
+      expect(identified).not.toContainEqual({ code: "MissingGate", key: family });
+      expect(identified).not.toContainEqual({ code: "MissingAssertion", key: row.id });
+      expect(identified).toContainEqual({ code: "MissingObservation", key: rowKeyForTest(row.id) });
+    }
+    const review = { ...declaration, id: "goal-driven/GD06/architecture-review" };
+    for (const kind of ["automated", "reviewed-visual"]) {
+      const failures = inspect([{ ...review, kind }], []);
+      expect(failures).toContainEqual({ code: "WrongEvidenceKind", key: rowKeyForTest(review.id) });
+      expect(failures).toContainEqual({ code: "MissingAssertion", key: review.id });
+    }
+    // Matching candidate and artifact metadata still cannot authenticate a source review.
+    const formal = { ...review, kind: "reviewed-architecture" };
+    const untrusted = inspect([formal], [{ ...observation, ...formal }]);
+    expect(untrusted).toContainEqual({ code: "AuthorityUnavailable", key: review.id });
+    expect(untrusted).toContainEqual({
+      code: "UnauthenticatedObservation",
+      key: rowKeyForTest(review.id),
+    });
+  });
+
+  it("requires distinct development and unseen property cohorts without fixing a list of scenes", () => {
+    const development = {
+      ...declaration,
+      kind: "automated",
+      id: "goal-driven/GD03/development-properties",
+      fixture: "growth-property-inputs-v2",
+    };
+    const unseen = {
+      ...development,
+      id: "goal-driven/GD03/unseen-properties",
+      fixture: "independently-selected-inputs-v7",
+    };
+    const missing = inspect([development], [{ ...observation, ...development, cases: 500 }]);
+    expect(missing).toContainEqual({ code: "MissingAssertion", key: unseen.id });
+    // The same data cannot become an independent challenge by changing profile or row name.
+    const recycled = inspect(
+      [development, { ...unseen, profile: "other-workers", fixture: development.fixture }],
+      [],
+    );
+    expect(recycled).toContainEqual({
+      code: "OverlappingPropertyFixtures",
+      key: development.fixture,
+    });
+    // Different cohorts may reuse the exact same oracle and run under the same profile.
+    // The case count is an observation, never an exhaustive list of accepted worlds.
+    const checks = inspect(
+      [development, unseen],
+      [
+        { ...observation, ...development, cases: 67 },
+        { ...observation, ...unseen, cases: 3 },
+      ],
+    );
+    expect(checks.some((b) => b.code === "OverlappingPropertyFixtures")).toBe(false);
+    for (const row of [development, unseen]) {
+      expect(checks).not.toContainEqual({ code: "MissingAssertion", key: row.id });
+      expect(checks).toContainEqual({
+        code: "UnauthenticatedObservation",
+        key: rowKeyForTest(row.id),
+      });
+    }
   });
 
   it("keeps physical evidence separate from even passing desktop replay and reviewed images", () => {
