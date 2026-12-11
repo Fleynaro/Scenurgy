@@ -11,7 +11,7 @@ import type {
   ProviderResult,
 } from "@scenurgy/asset-sdk";
 import { canonicalJson, ContractFault, freezeData, parseSymbol } from "@scenurgy/contracts";
-import type { Catalog, CatalogScope, SymbolDefinition } from "@scenurgy/contracts";
+import type { Catalog, CatalogScope, QualifiedSymbol, SymbolDefinition } from "@scenurgy/contracts";
 
 /** Current availability of an authorized provider declaration. */
 export interface ProviderOffer {
@@ -74,28 +74,45 @@ export class AssetRegistry {
   /** @param type - Requested semantic type. @param scope - Authorized setting. @returns Ordered metadata and installation status. */
   public discover(type: string, scope: CatalogScope): readonly ProviderOffer[] {
     return Object.freeze(
-      this.catalog
-        .providersForType(type, scope)
-        .map((symbol) =>
-          Object.freeze({
-            symbol,
-            availability: this.installed.has(symbol.id) ? "Linked" : "Unlinked",
-          }),
-        ),
+      this.catalog.providersForType(type, scope).map((symbol) =>
+        Object.freeze({
+          symbol,
+          availability: this.installed.has(symbol.id) ? "Linked" : "Unlinked",
+        }),
+      ),
     );
   }
 
   /**
-   * @param type - Requested semantic type.
+   * @param type - Selected concrete output. A broader type or alias is accepted when exactly
+   * one output of this provider meets it in the current setting.
    * @param provider - Explicit selected provider from the coordinator's plan.
    * @param scope - Authorized setting for selection.
    * @returns Pinned validating operation ready to run on the compute side.
    */
   public open(type: string, provider: string, scope: CatalogScope): AssetOperation {
-    const selected = this.catalog.resolve(provider, "provider", scope, "/provider").id;
-    if (!this.catalog.providersForType(type, scope).some((symbol) => symbol.id === selected))
-      throw new NoProvider(type);
-    const linked = this.installed.get(selected);
+    const selected = this.catalog.resolve(provider, "provider", scope, "/provider");
+    const required = this.catalog.resolve(type, "type", scope, "/type").id;
+    const outputs: string[] = [];
+    for (const row of this.catalog.providerOutputsForType(required, scope))
+      if (row.provider.id === selected.id) outputs.push(row.type);
+    if (!outputs.length) throw new NoProvider(type);
+    // An exact output pin takes precedence over any of its descendant outputs. A broad
+    // requirement with several matches goes back to selection, independent of manifest order.
+    const candidate = outputs.includes(required)
+      ? required
+      : outputs.length === 1
+        ? outputs[0]
+        : undefined;
+    if (!candidate)
+      throw new ContractFault(
+        "InvalidRequirement",
+        "/provider/outputType",
+        "Select a concrete provider output",
+      );
+    const output = parseSymbol(candidate, "/provider/outputType");
+    const requiresOutput = (selected.outputs?.length ?? 0) > 1;
+    const linked = this.installed.get(selected.id);
     if (linked === undefined)
       throw new ContractFault(
         "PackageUnavailable",
@@ -112,7 +129,7 @@ export class AssetRegistry {
             plan: async (input: ProviderInput<ProviderData>, control: ProviderControl) => {
               return await observeOperation("asset.provider.plan", control, async () => {
                 control.signal.throwIfAborted();
-                const captured = prepareInput(input, catalog);
+                const captured = prepareInput(input, catalog, output);
                 return captureData(await plan(captured, control));
               });
             },
@@ -120,7 +137,7 @@ export class AssetRegistry {
       prepare: (input: ProviderInput<ProviderData>, control: ProviderControl) =>
         observeOperation("asset.provider.prepare", control, async () => {
           control.signal.throwIfAborted();
-          const captured = prepareInput(input, catalog);
+          const captured = prepareInput(input, catalog, output);
           const candidate = captureData(await operation.prepare(captured, control));
           control.signal.throwIfAborted();
           if (candidate.kind === "Witness") {
@@ -130,7 +147,7 @@ export class AssetRegistry {
                 "/dependencyFingerprint",
                 "Prepared recipe uses other dependencies",
               );
-            await verifyRecipe(candidate.value, linked, catalog, control);
+            await verifyRecipe(candidate.value, linked, catalog, output, requiresOutput, control);
           }
           return candidate;
         }),
@@ -142,7 +159,7 @@ export class AssetRegistry {
           control.signal.throwIfAborted();
           const captured = captureData(input);
           validateBudget(captured.budget);
-          await verifyRecipe(captured.prepared, linked, catalog, control);
+          await verifyRecipe(captured.prepared, linked, catalog, output, requiresOutput, control);
           const candidate = await operation.build(captured, control);
           control.signal.throwIfAborted();
           if (candidate.kind !== "Witness") return captureData(candidate);
@@ -225,10 +242,12 @@ function validateBudget(budget: ProviderInput<ProviderData>["budget"]): void {
     throw new ContractFault("BudgetExceeded", "/budget", "Invalid provider work envelope");
 }
 
-/** @param input - Proposed preparation input. @param catalog - Exact eligible lock. @returns Immutable scoped inputs. */
+/** @param input - Proposed preparation input. @param catalog - Exact eligible lock.
+ * @param output - Independently selected concrete output. @returns Immutable scoped inputs. */
 function prepareInput(
   input: ProviderInput<ProviderData>,
   catalog: string,
+  output: QualifiedSymbol,
 ): ProviderInput<ProviderData> {
   const captured = captureData(input);
   if (captured.catalog !== catalog)
@@ -237,20 +256,30 @@ function prepareInput(
       "/catalog",
       "Provider input uses another catalog lock",
     );
+  if (captured.outputType !== undefined && captured.outputType !== output)
+    throw new ContractFault(
+      "InvalidRequirement",
+      "/outputType",
+      "Input differs from selected provider output",
+    );
   validateBudget(captured.budget);
-  return captured;
+  return Object.freeze({ ...captured, outputType: output });
 }
 
 /**
  * @param recipe - Detached prepared result or durable recipe to rematerialize.
  * @param link - Exact trusted registration that owns the recipe.
  * @param catalog - Current selected metadata lock.
+ * @param output - Concrete output selected at this registry entry, also on cold build.
+ * @param requiresOutput - A provider with several declared outputs must disambiguate them inside its digest.
  * @param control - Cancellation and tracing shared with the provider job.
  */
 async function verifyRecipe(
   recipe: PreparedAsset,
   link: InstalledProvider,
   catalog: string,
+  output: QualifiedSymbol,
+  requiresOutput: boolean,
   control: ProviderControl,
 ): Promise<void> {
   if (
@@ -262,6 +291,14 @@ async function verifyRecipe(
       "PackageUnavailable",
       "/recipe",
       "Recipe does not belong to the pinned provider and catalog",
+    );
+  // Single-output historical recipes derive their output from the exact pinned declaration.
+  // A multi-output recipe without this discriminator cannot independently identify a physical branch.
+  if (recipe.outputType !== undefined ? recipe.outputType !== output : requiresOutput)
+    throw new ContractFault(
+      "InvalidAsset",
+      "/recipe/outputType",
+      "Recipe differs from selected provider output",
     );
   validatePreparedAsset(recipe, control.observe === undefined ? {} : { observe: control.observe });
   const { digest, ...complete } = recipe;

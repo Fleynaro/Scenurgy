@@ -42,6 +42,9 @@ export interface ProviderRead {
 
 /** Ordinary input envelope from the coordinator, with job IDs separate from random draws. */
 export interface ProviderInput<Params> {
+  /** Exact active registered output chosen by the registry before plan/prepare. Older direct
+   * single-output callers may omit it. A multi-output provider copies it into its sealed recipe. */
+  readonly outputType?: QualifiedSymbol;
   /** Validated assigned parameters from the provider's public operation schema. */ readonly params: Params;
   /** Right-handed frame of the scoped job. */ readonly frame: DurableId;
   /** Bounds of the job in the scoped frame, in metres. */ readonly scope: AssetBounds;
@@ -67,6 +70,9 @@ export interface ProviderControl {
  */
 export interface AssetRecipeRecord {
   /** Versioned provider operation owning construction and materialization. */ readonly provider: QualifiedSymbol;
+  /** Concrete capability output selected during preparation. Required when the pinned provider
+   * has multiple declared outputs. A legacy single-output recipe is unambiguous without it. */
+  readonly outputType?: QualifiedSymbol;
   /** Exact immutable provider artifact digest. */ readonly packageDigest: string;
   /** Catalog owning the recipe's semantic and material bindings. */ readonly catalog: string;
   /** Complete prepare-input dependency fingerprint. */ readonly dependencyFingerprint: string;

@@ -27,6 +27,9 @@ export function decodeAssetRecipeRecord(raw: unknown, path = "/recipe"): AssetRe
   return {
     ...fields,
     provider: parseSymbol(fields.provider, path + "/provider"),
+    ...(fields.outputType === undefined
+      ? {}
+      : { outputType: parseSymbol(fields.outputType, path + "/outputType") }),
     catalog: recipeDigest(catalog, path + "/catalog"),
     packageDigest: recipeDigest(packageDigest, path + "/packageDigest"),
     dependencyFingerprint: recipeDigest(dependencyFingerprint, path + "/dependencyFingerprint"),

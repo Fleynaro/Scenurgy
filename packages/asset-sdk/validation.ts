@@ -22,6 +22,7 @@ export interface AssetValidationOptions {
 /** @param recipe - Candidate recipe pin. @param records - Bounded reference work. @returns Validated prepared indexes. */
 function prepared(recipe: PreparedAsset, records: number) {
   parseSymbol(recipe.provider, "/provider");
+  if (recipe.outputType !== undefined) parseSymbol(recipe.outputType, "/outputType");
   checkDigest(recipe.packageDigest, "/packageDigest");
   checkDigest(recipe.catalog, "/catalog");
   checkDigest(recipe.dependencyFingerprint, "/dependencyFingerprint");

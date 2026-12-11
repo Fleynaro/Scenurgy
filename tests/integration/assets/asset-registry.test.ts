@@ -31,27 +31,36 @@ interface FixtureRecipe extends PreparedAsset {
 
 /** Trusted provider implementing the SDK without importing the runtime registry. */
 class FixtureProvider implements Provider<number, FixtureRecipe, BuiltAsset> {
-  /** @param pack - Exact selected manifest digest. @param wait - Optional scheduler hook for a cancelled preparation. */
+  /** @param pack - Exact selected manifest digest. @param wait - Optional scheduler hook for a cancelled preparation.
+   * @param multiple - Seal an explicit output in the multi-output edition. Its beacon volume is twice as wide. */
   public constructor(
     private readonly pack: string,
     private readonly wait?: () => Promise<void>,
+    private readonly multiple = false,
   ) {}
+
+  /** @param input - Validated output, independent of the caller's spelling. @returns Which output needs preparation. */
+  public plan(input: ProviderInput<number>): ProviderResult<ProviderData> {
+    return { kind: "Witness", value: input.outputType ?? null };
+  }
 
   /** @param input - Authorized preparation. @returns Digest-pinned empty trigger recipe. */
   public async prepare(input: ProviderInput<number>): Promise<ProviderResult<FixtureRecipe>> {
     await this.wait?.();
+    const width = input.outputType === symbol("Beacon") ? input.params * 2 : input.params;
     return {
       kind: "Witness",
       value: await sealAssetRecipe({
         provider: symbol("triggerProvider"),
+        ...(this.multiple && input.outputType && { outputType: input.outputType }),
         packageDigest: this.pack,
         catalog: input.catalog,
         dependencyFingerprint: input.dependencyFingerprint,
         recipeVersion: 1,
-        width: input.params,
+        width,
         construction: {
           schemaVersion: 1,
-          bounds: { min: [0, 0, 0], max: [input.params, 1, 1] },
+          bounds: { min: [0, 0, 0], max: [width, 1, 1] },
           accuracy: "conservative",
           parts: [],
           slots: [],
@@ -77,8 +86,9 @@ class FixtureProvider implements Provider<number, FixtureRecipe, BuiltAsset> {
   }
 }
 
-/** @param wait - Optional deterministic async barrier for compiler cancellation. @returns Locked runtime fixture. */
-async function fixture(wait?: () => Promise<void>) {
+/** @param wait - Optional deterministic async barrier for compiler cancellation.
+ * @param multiple - Install a second eligible output under this provider. @returns Locked runtime fixture. */
+async function fixture(wait?: () => Promise<void>, multiple = false) {
   const pin = { namespace: "fixture", version: "1.0.0", digest: "a".repeat(64) };
   const catalog = await Catalog.open(
     [pin],
@@ -90,19 +100,20 @@ async function fixture(wait?: () => Promise<void>) {
           { id: symbol("two"), kind: "setting", label: "Restricted setting" },
           { id: symbol("Marker"), kind: "type", label: "Marker", aliases: ["marker"] },
           { id: symbol("Trigger"), kind: "type", label: "Trigger", parents: [symbol("Marker")] },
+          { id: symbol("Beacon"), kind: "type", label: "Beacon", parents: [symbol("Marker")] },
           { id: symbol("Other"), kind: "type", label: "Other" },
           {
             id: symbol("triggerProvider"),
             kind: "provider",
             label: "Fixture Trigger",
-            outputs: [symbol("Trigger")],
+            outputs: multiple ? [symbol("Trigger"), symbol("Beacon")] : [symbol("Trigger")],
             settings: [symbol("one")],
           },
         ],
       },
     ],
   );
-  const create = vi.fn(() => new FixtureProvider(pin.digest, wait));
+  const create = vi.fn(() => new FixtureProvider(pin.digest, wait, multiple));
   const linked = linkAssetProvider({
     pin,
     id: symbol("triggerProvider"),
@@ -175,13 +186,16 @@ it("discovers compatible pinned metadata without running code and distinguishes 
   expect(create).toHaveBeenCalledOnce();
 });
 
-it("retains the exact declared package pin while the catalog hash is asynchronous",async()=>{
-  const supplied={namespace:"fixture",version:"1.0.0",digest:"a".repeat(64)};
-  const pending=Catalog.open([supplied],[{...supplied,symbols:[{id:symbol("one"),kind:"setting",label:"Setting"}]}]);
+it("retains the exact declared package pin while the catalog hash is asynchronous", async () => {
+  const supplied = { namespace: "fixture", version: "1.0.0", digest: "a".repeat(64) };
+  const pending = Catalog.open(
+    [supplied],
+    [{ ...supplied, symbols: [{ id: symbol("one"), kind: "setting", label: "Setting" }] }],
+  );
   // The caller is free to replace its mutable install-list entry after the
   // request. The accepted catalog must retain the pin its hash actually used.
-  supplied.digest="b".repeat(64);
-  const catalog=await pending;
+  supplied.digest = "b".repeat(64);
+  const catalog = await pending;
   expect(catalog.packPin("fixture")?.digest).toBe("a".repeat(64));
 });
 
@@ -199,6 +213,7 @@ it("binds verified construction to complete recipe bytes and restores the same p
     dependencyFingerprint: input.dependencyFingerprint,
   });
   expect(Object.isFrozen(planned.value.construction)).toBe(true);
+  expect(planned.value).not.toHaveProperty("outputType"); // Cold compatibility with the original single-output format.
   const reopened = new AssetRegistry(catalog, [linked]).open(
     "marker",
     symbol("triggerProvider"),
@@ -245,4 +260,63 @@ it("retires a suspended provider invocation before exposing its late candidate",
   release();
   await expect(pending).rejects.toMatchObject({ name: "AbortError" });
   expect(finish).toHaveBeenCalledWith("cancelled", "Cancelled");
+});
+
+it("pins the exact selected output of one multi-output provider through plan, prepare, and an independent cold registry", async () => {
+  const { registry, authority, input, catalog, linked, create } = await fixture(undefined, true);
+  const control = { signal: new AbortController().signal };
+  const id = symbol("triggerProvider");
+  expect(() => registry.open("marker", id, authority)).toThrow("Select a concrete provider output");
+  expect(() => registry.open(symbol("Other"), id, authority)).toThrow(NoProvider);
+  expect(create).not.toHaveBeenCalled();
+  const trigger = registry.open(symbol("Trigger"), id, authority);
+  const beacon = registry.open(symbol("Beacon"), id, authority);
+  expect(await trigger.plan?.(input, control)).toEqual({
+    kind: "Witness",
+    value: symbol("Trigger"),
+  });
+  expect(await beacon.plan?.(input, control)).toEqual({ kind: "Witness", value: symbol("Beacon") });
+  await expect(
+    trigger.prepare({ ...input, outputType: symbol("Beacon") }, control),
+  ).rejects.toMatchObject({ code: "InvalidRequirement", path: "/outputType" });
+  const narrow = await trigger.prepare(input, control);
+  const wide = await beacon.prepare(input, control);
+  if (narrow.kind !== "Witness" || wide.kind !== "Witness")
+    throw Error("Missing output-specific constructions");
+  expect(narrow.value).toMatchObject({
+    outputType: symbol("Trigger"),
+    width: 1,
+    construction: { bounds: { max: [1, 1, 1] } },
+  });
+  expect(wide.value).toMatchObject({
+    outputType: symbol("Beacon"),
+    width: 2,
+    construction: { bounds: { max: [2, 1, 1] } },
+  });
+  expect(narrow.value.digest).not.toBe(wide.value.digest);
+  // Both genuine, correctly hashed recipes have the same provider and package. Those
+  // pins alone cannot justify building one output as the other after deserialization.
+  const cold = new AssetRegistry(catalog, [linked]);
+  const restored = cold.open(symbol("Trigger"), id, authority);
+  const demand = {
+    level: 0,
+    token: input.token,
+    budget: input.budget,
+    prepared: structuredClone(narrow.value),
+  };
+  expect(await restored.build(demand, control)).toMatchObject({
+    kind: "Witness",
+    value: { recipe: narrow.value.digest },
+  });
+  await expect(
+    restored.build({ ...demand, prepared: structuredClone(wide.value) }, control),
+  ).rejects.toMatchObject({ code: "InvalidAsset", path: "/recipe/outputType" });
+  const { digest, outputType, ...rest } = narrow.value;
+  const untyped = await sealAssetRecipe(rest);
+  expect(outputType).toBe(symbol("Trigger"));
+  expect(untyped.digest).not.toBe(digest);
+  await expect(restored.build({ ...demand, prepared: untyped }, control)).rejects.toMatchObject({
+    code: "InvalidAsset",
+    path: "/recipe/outputType",
+  });
 });
