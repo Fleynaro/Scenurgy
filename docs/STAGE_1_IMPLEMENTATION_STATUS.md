@@ -10,6 +10,8 @@ T03 now adds immutable World snapshots, persistent entity/subject/relation index
 
 T04 is in progress. The [current local checkpoint](#local-t04-identity-cuts-rule-budgets-and-seeded-ties) connects admitted identity constraints to branch-local propagation, applies cumulative rule limits and resolves comparable objective ties from the World seed. T05 onward and the Stage 1 release gates remain open.
 
+The [latest implementation checkpoint](#integrated-stage-1-checkpoint) records partial T05m/T05p/T06/T07 work and an explicit T10 checkpoint archive. These increments do not close the Stage 1 release or its physical-mobile gate.
+
 The branch incorporates the 2026-12-11 main-branch plan revision. Continue from the [pre-T05 regressions](STAGE_1_WORLD_GENERATOR_PLAN.md#before-integrating-the-first-builders), including canonical units, commitment groups, command receipt and cancellation semantics, revision policy and shared first genesis.
 
 ## Original T01 bootstrap history
@@ -385,3 +387,19 @@ Both Chromium contact sheets were opened in the initial review and again after t
 The final Windows foundation verification on Node 22 passed 183 Vitest tests, 18 Playwright tests and both deliberate replay controls. Regenerating the original GLB resources in check mode reproduced both committed hashes.
 
 The Windows foundation command passed with 132 Vitest cases, eight Playwright cases and both oracle controls.
+
+## Integrated Stage 1 checkpoint
+
+These are partial increments over the first Atlas courier and existing single-asset vertical slice, not completion of the corresponding tasks or release gates.
+
+| Area | Implemented and independently checked | Still open |
+| --- | --- | --- |
+| T05 authored content | The original, digest-pinned [Meridian Tidemark](../asset-packs/meridian/courier/README.md) joins Atlas in the shared SDK/import/worker path. [Two-pack tests](../tests/integration/two-couriers.test.ts) measure real geometry and check scoped isolation; the Tidemark near and far meshes contain 556 and 268 triangles. | Authorized cross-setting guest binding and the full B15 named-World-commit and restore matrix. |
+| T05m materials | [Versioned linear PBR profiles](../packages/asset-runtime/surface-palette.ts), distinct [per-surface draw ranges](../apps/client/preview-surfaces.ts) without duplicate vertex buffers, and [glTF data-channel binding](../apps/client/pbr-data-maps.ts) for the reference sphere. Numeric swatches, invalid ranges and actual Babylon pick/material bindings have independent probes. | Full textures/provider graph and persisted repaint coverage, complete MAT gates and physical profiles. |
+| T05p physics | [Solid primitive compounds](../apps/client/primitive-physics.ts) and [bounded physical rays](../apps/client/physical-ray.ts) with current tick/coverage checks, stable body attribution and classified incomplete evidence. In [real Havok WASM tests](../tests/integration/primitive-physics.test.ts), the chair is not replaced by a filled bounding box and releasing a lease retires its native shape/body. | Sweep and overlap, mesh/heightfield native integration, material contact, streaming readiness, dynamic changes and full PHY gates. |
+| T06/T07 spatial and nature | [Bounded demand](../packages/generation/surface-demand.ts) and [shared face records](../packages/generation/surface-boundary.ts), plus [seeded relief and indexed surface tiles](../asset-packs/nature/terrain/README.md). Independent [seam tests](../tests/integration/terrain-seams.test.ts) compare both load directions, edge coordinates and normals, and mixed detail. A 64 m reference tile uses 8,192 triangles at 64 subdivisions and 296 at 4 subdivisions while keeping unit-spaced border samples. | Wire terrain tiles through the generation worker into World-owned viewer demand and physics, then add hydrology, vegetation, settlement, interiors and caves. CPU geometry evidence is not a rendered terrain or GPU/mobile performance result. |
+| T10 foundation | A small World checkpoint is [archived in IndexedDB](../apps/client/root-checkpoint-store.ts) with paired event and receipt prefixes and a digest. Two [Playwright profiles](../tests/browser/checkpoint.spec.ts) open a fresh page, restore the accepted recipe, and reject changed bytes. The storage case inspects worker-built geometry independently of rendering. | Live transactional journal, multi-tab writer fences, named slots, long history/pack retention and full release recovery. |
+
+OpenTelemetry remains on the existing diagnostic path: bound attributes describe material installation, physics activation, terrain work and checkpoint outcomes; diagnostics do not publish World facts. Large-world integration and G24 device measurements remain pending.
+
+Linux cloud verification with pinned Node 22.16.0 and Chromium 134.0.6998.35: strict typecheck, lint, documentation checks, production build and all 211 Vitest cases passed. Six unmodified Playwright cases (checkpoint restore/corruption, cold menu and invalid seed across both profiles) passed on the earlier integrated candidate. On this cloud host, native Chromium device enumeration crashes when invoked by the renderer even on the incoming branch; diagnostic captures with only the Gamepad API omitted must be kept separate from unmodified GitHub Actions and physical GPU evidence. No release baseline was updated.
