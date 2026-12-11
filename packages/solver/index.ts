@@ -20,6 +20,7 @@ export type { CapturedRoleEntity,CapturedRoleSubject,RoleSnapshot,RoleSnapshotOp
 export { LogicalSession } from "./solving/session";
 export type { LogicalReadPort,LogicalSessionOptions } from "./solving/session";
 export type { CatalogRelationTrigger } from "./rules/relation-program";
+export type { CatalogDefaultAssumption,DefaultDefeat } from "./rules/predicate-default";
 export type { CatalogRuleProjection } from "./rules/catalog-overlay";
 export type { LogicalInstrumentation,LogicalObservation,LogicalOutcome,LogicalPhase } from "./solving/instrumentation";
 export { resolveDefaults } from "./rules/defaults";

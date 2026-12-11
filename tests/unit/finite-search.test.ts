@@ -162,3 +162,87 @@ it("observes cancellation inside trusted callbacks before accepting or scoring t
   expect(witness.kind).toBe("Witness");
   expect(complete.cancel()).toBe(witness);
 });
+
+it("matches an independent exhaustive oracle for 128 finite default models, including open grants", () => {
+  // Base-4 digits describe the three station offers independently: hard
+  // conflict, customary pose verified, pose refuted, or evidence missing.
+  const failure = { rule: "kit:usual", effect: "position", roles: {}, bindings: {} };
+  for (let mask = 0; mask < 64; mask++) {
+    const outcomes = [mask % 4, Math.floor(mask / 4) % 4, Math.floor(mask / 16)];
+    for (const complete of [true, false]) {
+      const domain = finiteDomain({ id: "station", values: [0, 1, 2], complete });
+      const constraint: FiniteConstraint = {
+        id: "posture",
+        reads: ["station"],
+        check: ({ station }) => {
+          switch (typeof station === "number" ? outcomes[station] : undefined) {
+            case 0:
+              return no;
+            case 1:
+              return yes;
+            case 2:
+              return { kind: "satisfied", defaultFailure: failure };
+            default:
+              return unknown;
+          }
+        },
+      };
+      // An independent preference ranks larger station IDs ahead of smaller
+      // ones *within* their policy class. It is never permission to skip default trials.
+      const solver = new FiniteSearch(
+        [domain],
+        [constraint],
+        undefined,
+        undefined,
+        ({ station }) => [
+          {
+            id: "preference",
+            tier: 0,
+            weight: 1,
+            satisfaction: typeof station === "number" ? station / 2 : 0,
+          },
+        ],
+      );
+      const result = finish(solver, 1);
+      const kept = outcomes.lastIndexOf(1);
+      const fallback = outcomes.lastIndexOf(2);
+      if (kept >= 0) {
+        expect(result).toMatchObject({ kind: "Witness", assignment: { station: kept } });
+        expect(result).not.toHaveProperty("defaultDefeat");
+      } else if (!complete || outcomes.includes(3)) {
+        expect(result.kind).toBe("Unresolved");
+      } else if (fallback >= 0) {
+        expect(result).toMatchObject({
+          kind: "Witness",
+          assignment: { station: fallback },
+          defaultDefeat: failure,
+        });
+      } else {
+        expect(result.kind).toBe("Refuted");
+      }
+    }
+  }
+});
+
+it("discards retained default counterexamples at a node budget or cancellation barrier", () => {
+  const probe: FiniteConstraint = {
+    id: "usual",
+    reads: ["station"],
+    check: () => ({
+      kind: "satisfied",
+      defaultFailure: { rule: "kit:usual", effect: "position", roles: {}, bindings: {} },
+    }),
+  };
+  const limits = { maxNodes: 2, maxChecks: 10, maxVariables: 1, maxConstraints: 1, maxValues: 2 };
+  const domain = finiteDomain({ id: "station", values: [0, 1], complete: true });
+  const exhausted = finish(new FiniteSearch([domain], [probe], limits));
+  if (exhausted.kind !== "Unresolved")
+    throw new Error("An unvisited offer could keep this default");
+  expect(exhausted.reasons).toEqual(["DefaultDefeatUnproven", "NodeBudget"]);
+  const cancelled = new FiniteSearch([domain], [probe], limits);
+  // Exactly the root and first false-default leaf were visited, leaving a retained
+  // fallback and an unchecked sibling when the host cancels this continuation.
+  expect(cancelled.step(2)).toMatchObject({ kind: "Running", stats: { nodes: 2 } });
+  expect(cancelled.cancel().kind).toBe("Cancelled");
+  expect(cancelled.step(20).kind).toBe("Cancelled");
+});

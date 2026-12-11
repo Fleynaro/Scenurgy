@@ -1,14 +1,15 @@
 import { parseLocalId } from "@scenurgy/contracts";
 import { propagateFinite } from "./propagate";
+import type { DefaultDefeat } from "../rules/predicate-default";
 import type { DomainRelation } from "./propagate";
 import { finiteDomain } from "../evaluation/domain";
 import type { Assignment,FiniteDomain,Scalar } from "../evaluation/domain";
-import { compareObjectives,scorePreferences } from "./objective";
+import { CandidateRanking } from "./candidate-ranking";
 import type { ObjectiveScore,PreferenceMeasurement } from "./objective";
 
 /** Only sound refutations exclude a branch. Unsupported or budgeted checks remain unresolved. */
 export type Check =
-  | {readonly kind:"satisfied"}
+  | {readonly kind:"satisfied";readonly defaultFailure?:DefaultDefeat}
   | {readonly kind:"refuted";readonly reason:string;readonly source?:string}
   | {readonly kind:"unknown";readonly reason:string};
 
@@ -51,7 +52,7 @@ export interface SearchRanking {
 export interface SearchStats {readonly nodes:number;readonly checks:number;readonly propagationVisits:number}
 export type SearchResult =
   | {readonly kind:"Running";readonly stats:SearchStats}
-  | {readonly kind:"Witness";readonly assignment:Assignment;readonly stats:SearchStats;readonly ranking?:SearchRanking}
+  | {readonly kind:"Witness";readonly assignment:Assignment;readonly stats:SearchStats;readonly ranking?:SearchRanking;readonly defaultDefeat?:DefaultDefeat}
   | {readonly kind:"Refuted";readonly constraints:readonly string[];readonly stats:SearchStats}
   | {readonly kind:"Unresolved";readonly reasons:readonly string[];readonly stats:SearchStats}
   | {readonly kind:"Cancelled";readonly stats:SearchStats};
@@ -64,6 +65,8 @@ interface Frame {
   checked:boolean;
   /** Unknown checks inherited from ancestors; discarded if this branch is refuted. */
   unknown:readonly {readonly id:string;readonly reason:string}[];
+  /** A failed retractable predicate at a complete leaf. Never a hard refutation. */
+  defaultFailure?:DefaultDefeat;
   choice?:FiniteDomain;
 }
 
@@ -87,8 +90,11 @@ export class FiniteSearch {
   private readonly unknownCauses=new Set<string>();
   private readonly proofs=new Set<string>();
   private readonly propagation:SearchPropagation|undefined;
-  /** The best verified score; its tie key is computed lazily on the first equal score. */
-  private best:{readonly assignment:Assignment;readonly score:ObjectiveScore;tieKey?:string}|undefined;
+  /** Separate incumbents ensure soft preferences cannot defeat an active assumption. */
+  private readonly preferred: CandidateRanking;
+  private readonly fallbacks: CandidateRanking;
+  /** Only complete role coverage and decided hard evidence can prove default defeat. */
+  private feasibilityOpen = false;
   private propagationVisits=0;
   private nodes=0;
   private checks=0;
@@ -104,7 +110,9 @@ export class FiniteSearch {
    */
   public constructor(domains:readonly FiniteDomain[],constraints:readonly FiniteConstraint[],
     limits:SearchLimits={maxNodes:100000,maxChecks:500000,maxVariables:128,maxValues:100000,maxConstraints:1000},
-    propagation?:SearchPropagation,private readonly objective?:SearchObjective,private readonly tieKey?:SearchTieKey) {
+    propagation?:SearchPropagation,private readonly objective?:SearchObjective,tieKey?:SearchTieKey) {
+    this.preferred = new CandidateRanking(objective, tieKey);
+    this.fallbacks = new CandidateRanking(objective, tieKey);
     for(const value of Object.values(limits))if(!Number.isSafeInteger(value)||value<1)throw new RangeError("Invalid finite search budget");
     if(domains.length>limits.maxVariables||constraints.length>limits.maxConstraints||domains.reduce((n,d)=>n+d.values.length,0)>limits.maxValues)throw new RangeError("Finite search input budget exceeded");
     this.limits=Object.freeze({...limits});
@@ -130,6 +138,7 @@ export class FiniteSearch {
       return Object.freeze({id:c.id,reads:Object.freeze([...c.reads]),check:c.check});
     }).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
     for(const domain of this.domains)if(!domain.complete)this.reasons.add("IncompleteDomain:"+domain.id);
+    this.feasibilityOpen = this.reasons.size !== 0;
     // Explicit complete empty domain is a root contradiction regardless of
     // any unrelated incomplete domain. It cannot admit any assignment.
     const empty=this.domains.find(d=>d.complete&&d.values.length===0);
@@ -140,43 +149,33 @@ export class FiniteSearch {
   /** @returns Snapshot of cumulative work counters. */
   private stats():SearchStats {return Object.freeze({nodes:this.nodes,checks:this.checks,propagationVisits:this.propagationVisits});}
 
-  /** @returns Best verified hard-feasible witness, with explicitly limited ranking evidence. */
-  private rankedWitness():SearchResult {
-    const best=this.best;
-    if(best===undefined)throw new Error("Missing ranked witness");
-    const ranking:SearchRanking=Object.freeze({kind:this.reasons.size===0?"Exhaustive":"BestFound",
-      score:best.score,reasons:this.diagnosticReasons()});
-    this.terminal=Object.freeze({kind:"Witness",assignment:best.assignment,stats:this.stats(),ranking});
+  /**
+   * @param candidates - Chosen policy class. Fallbacks require an exhaustive feasibility proof.
+   * @returns Immutable verified binding with its actual soft-ranking evidence and any grounded defeat.
+   */
+  private witness(candidates: CandidateRanking): SearchResult {
+    const best = candidates.best;
+    if (best === undefined) throw new Error("Missing finite witness");
+    for (const reason of candidates.reasons) this.reasons.add(reason);
+    const ranking: SearchRanking | undefined = best.score === undefined ? undefined : Object.freeze({
+      kind: this.reasons.size === 0 ? "Exhaustive" : "BestFound",
+      score: best.score,
+      reasons: this.diagnosticReasons(),
+    });
+    this.terminal = Object.freeze({
+      kind: "Witness", assignment: best.assignment, stats: this.stats(),
+      ...(ranking === undefined ? {} : { ranking }),
+      ...(best.failure === undefined ? {} : { defaultDefeat: best.failure }),
+    });
     return this.terminal;
-  }
-
-  /** @param assignment - Complete hard-feasible binding. Records a candidate without claiming global optimality. */
-  private measure(assignment:Assignment):void {
-    if(this.objective===undefined)throw new Error("Missing objective adapter");
-    const score=scorePreferences(this.objective(assignment));
-    if(score.unmeasured.length!==0)this.reasons.add("UnmeasuredPreference");
-    const best=this.best;
-    if(best===undefined){this.best={assignment,score};return;}
-    const order=compareObjectives(score,best.score);
-    if(order===undefined){
-      this.reasons.add("IncomparableObjective");
-      // Prefer a fully measured report over an unmeasured one, but do not
-      // infer that it is globally better. Stable traversal breaks ties.
-      if(score.unmeasured.length===0&&best.score.unmeasured.length!==0)this.best={assignment,score};
-    }else if(order>0)this.best={assignment,score};
-    else if(order===0&&this.tieKey!==undefined){
-      // A keyed draw breaks only true ties. It cannot displace a higher tier
-      // or promote a score whose policy or measurements are incomparable.
-      best.tieKey??=this.tieKey(best.assignment);
-      const tieKey=this.tieKey(assignment);
-      if(tieKey<best.tieKey)this.best={assignment,score,tieKey};
-    }
   }
 
   /** @param reason - Stable classification. @returns Terminal unresolved or a verified best-found witness. */
   private unresolved(reason:string):SearchResult {
     this.reasons.add(reason);
-    if(this.best!==undefined)return this.rankedWitness();
+    if (this.fallbacks.best !== undefined && this.preferred.best === undefined)
+      this.reasons.add("DefaultDefeatUnproven");
+    if (this.preferred.best !== undefined) return this.witness(this.preferred);
     this.terminal=Object.freeze({kind:"Unresolved",reasons:this.diagnosticReasons(),stats:this.stats()});
     return this.terminal;
   }
@@ -211,6 +210,13 @@ export class FiniteSearch {
       // A trusted check can cancel synchronously. Do not consume more checks
       // or turn the returned evidence into a terminal result after that point.
       if(this.isCancelled(signal))return "cancelled";
+      if (verdict.kind === "satisfied" && verdict.defaultFailure !== undefined) {
+        // A conditional fallback must include every dependency. An internal
+        // adapter that supplies several interacting failures needs a richer policy.
+        if (frame.depth !== this.domains.length || frame.defaultFailure !== undefined)
+          throw new RangeError("Ambiguous finite default assumption");
+        frame.defaultFailure = verdict.defaultFailure;
+      }
       if(verdict.kind==="refuted"){this.proofs.add(verdict.source??c.id);return "refuted";}
       if(verdict.kind==="unknown"){frame.unknown=[...frame.unknown,{id:c.id,reason:verdict.reason}];}
     }
@@ -225,7 +231,8 @@ export class FiniteSearch {
   public cancel():Exclude<SearchResult,{kind:"Running"}> {
     if(this.terminal!==undefined&&this.terminal.kind!=="Cancelled")return this.terminal;
     this.stack.length=0;
-    this.best=undefined;
+    this.preferred.clear();
+    this.fallbacks.clear();
     this.reasons.clear();
     this.unknownCauses.clear();
     this.proofs.clear();
@@ -282,7 +289,11 @@ export class FiniteSearch {
       if(this.isCancelled(signal))return this.cancel();
       const frame=this.stack.at(-1);
       if(frame===undefined){
-        if(this.best!==undefined)return this.rankedWitness();
+        if (this.preferred.best !== undefined) return this.witness(this.preferred);
+        if (this.fallbacks.best !== undefined) {
+          if (this.feasibilityOpen) return this.unresolved("DefaultDefeatUnproven");
+          return this.witness(this.fallbacks);
+        }
         if(this.reasons.size!==0)return this.unresolved("SearchIncomplete");
         return this.refuted();
       }
@@ -308,8 +319,17 @@ export class FiniteSearch {
         if(inspected==="budget")return this.unresolved("CheckBudget");
         if(frame.depth===this.domains.length){
           if(frame.unknown.length===0){
+            if (frame.defaultFailure !== undefined) {
+              // No mandatory check is unknown at this leaf. Retain a reversible
+              // fallback, and keep searching for a witness with every default intact.
+              if (this.preferred.best === undefined)
+                this.fallbacks.consider(frame.assignment, frame.defaultFailure);
+              if (this.isCancelled(signal)) return this.cancel();
+              this.stack.pop();
+              continue;
+            }
             if(this.objective!==undefined){
-              this.measure(frame.assignment);
+              this.preferred.consider(frame.assignment);
               // A callback may have cancelled during scoring. Terminate even
               // if this measurement used the final transition of the slice.
               if(this.isCancelled(signal))return this.cancel();
@@ -318,6 +338,7 @@ export class FiniteSearch {
             this.terminal=Object.freeze({kind:"Witness",assignment:frame.assignment,stats:this.stats()});
             return this.terminal;
           }
+          this.feasibilityOpen = true;
           for(const {id,reason} of frame.unknown){
             this.reasons.add("UnknownCheck:"+id);
             // Keep detailed causes for diagnosis without retaining one entry

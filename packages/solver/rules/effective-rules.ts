@@ -5,6 +5,8 @@ import type { EvaluationEnvironment, ExpressionEvaluator } from "../evaluation/e
 import type { LocalRuleGrounder } from "./rules";
 import { RuleRelationBranch } from "./relation-matches";
 import type { RoleCandidates } from "../roles/roles";
+import { rejectedDefault } from "./predicate-default";
+import type { DefaultDefeat } from "./predicate-default";
 import type { Check } from "../solving/search";
 
 /** Hard feasibility and bounded diagnostic work performed in one branch. */
@@ -60,6 +62,8 @@ export function evaluateRuleBranch(
 ): RuleCheck {
   let incomplete = false;
   let nonhard = false;
+  let activeDefaults = 0;
+  let rejection: DefaultDefeat | undefined;
   let overrideExhausted = false;
   let replaced = 0;
   // The flat program retains its existing batch behavior. A relation program is
@@ -100,7 +104,13 @@ export function evaluateRuleBranch(
         const lexical = new Map(Object.entries(support.bindings));
         for (const active of effective) {
           replaced += active.sources.length;
-          if (active.constraint.strength !== "hard") {
+          const trial =
+            origin === "catalog" &&
+            active.sources.length === 0 &&
+            active.constraint.strength === "default" &&
+            catalog.defaultAssumption?.rule === support.rule &&
+            catalog.defaultAssumption.effect === support.effect;
+          if (active.constraint.strength !== "hard" && !trial) {
             nonhard = true;
             continue;
           }
@@ -111,6 +121,14 @@ export function evaluateRuleBranch(
             active.sources.length === 0 ? instance : env,
             lexical,
           );
+          if (trial) {
+            // False is a counterexample to this assumption only. The branch's
+            // mandatory checks still run, and a sibling may satisfy the default.
+            activeDefaults++;
+            if (value.kind !== "known" || typeof value.value !== "boolean") incomplete = true;
+            else if (!value.value) rejection = rejectedDefault(support, instance.roles);
+            continue;
+          }
           if (value.kind !== "known" || typeof value.value !== "boolean") {
             incomplete = true;
             continue;
@@ -136,8 +154,16 @@ export function evaluateRuleBranch(
   }
   if (overrideExhausted) return { check: { kind: "unknown", reason: "OverrideBudget" }, replaced };
   if (nonhard) return { check: { kind: "unknown", reason: "PolicyIntegrationPending" }, replaced };
+  if (incomplete) return { check: { kind: "unknown", reason: "ConditionalRule" }, replaced };
+  // Multiple active defaults may be kept together. Defeating one among several
+  // requires an explicit precedence policy: a count or iteration order cannot decide it.
+  if (rejection !== undefined && activeDefaults !== 1)
+    return { check: { kind: "unknown", reason: "InteractingDefaultAssumptions" }, replaced };
   return {
-    check: incomplete ? { kind: "unknown", reason: "ConditionalRule" } : { kind: "satisfied" },
+    check:
+      rejection === undefined
+        ? { kind: "satisfied" }
+        : { kind: "satisfied", defaultFailure: rejection },
     replaced,
   };
 }

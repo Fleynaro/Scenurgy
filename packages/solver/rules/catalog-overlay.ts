@@ -11,6 +11,8 @@ import type { RuleSupport } from "./rules";
 import { RelationRuleProgram } from "./relation-program";
 import type { CatalogRelationTrigger } from "./relation-program";
 import { ProgramRoleBinder } from "./program-roles";
+import { selectPredicateDefault } from "./predicate-default";
+import type { CatalogDefaultAssumption } from "./predicate-default";
 import type { ProgramRole } from "./program-roles";
 
 /** Trusted programs selected from the active setting at the exact loaded lock. */
@@ -23,6 +25,8 @@ export interface CatalogRuleProjection {
   readonly programs: readonly LocalRule[];
   /** Optional declared role schema of the admitted pack IR. Each referenced formal ranges over typed identities in the current request assignment. */
   readonly programRoles?: readonly ProgramRole[];
+  /** Opt in to trial and proven defeat of one registered predicate default in the bounded assignment scope. */
+  readonly defaultAssumption?: CatalogDefaultAssumption;
   /** Selected hard effects whose directed entity pairs may activate later positive rule matches. */
   readonly relationTriggers?: readonly CatalogRelationTrigger[];
 }
@@ -60,6 +64,8 @@ export class ScopedCatalogOverlay {
   public readonly relations: RelationRuleProgram | undefined;
   /** Optional binder for pack-local role names; request overlays always use request names. */
   public readonly programRoles: ProgramRoleBinder | undefined;
+  /** Validated default; unrelated defaults retain their original unresolved policy. */
+  public readonly defaultAssumption: CatalogDefaultAssumption | undefined;
   private readonly binders = new Map<string, string>();
   private readonly overrides = new Map<string, IndexedOverride[]>();
   /** Cumulative comparisons, including branches that were later rejected. */
@@ -106,6 +112,12 @@ export class ScopedCatalogOverlay {
       this.binders.set(qualified, program.binding);
     }
     this.rules = structuredClone(registered);
+    this.defaultAssumption = selectPredicateDefault(
+      projection?.defaultAssumption,
+      catalog,
+      ir,
+      this.rules,
+    );
     this.programRoles =
       projection?.programRoles === undefined
         ? undefined

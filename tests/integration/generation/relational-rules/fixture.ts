@@ -191,6 +191,16 @@ interface Options {
   readonly formalSurfaceType?: string;
   /** Admitted director replacements use request-local names. */
   readonly overrides?: readonly RuleOverrideDraft[];
+  /** Configure the catalog fixture's independently measured position as either mandatory or customary. */
+  readonly customary?: boolean;
+  /** Host opts this pinned effect into a finite assumption trial. */
+  readonly tryDefault?: boolean;
+  /** May be false when the host has only sampled the domain. */
+  readonly allStationsKnown?: boolean;
+  /** One offered branch lacks geometry while its siblings can still be fully measured. */
+  readonly unmeasuredStation?: string;
+  /** Independent admitted constraints can conflict with either the default or an actual invariant. */
+  readonly constraints?: GenerationDraft["constraints"];
   readonly venue?: string;
   readonly venues?: readonly string[];
   readonly baseAssociation?: boolean;
@@ -227,7 +237,18 @@ function identities(
  */
 export async function fixture(options: Options = {}) {
   const pin = { namespace: "kit", version: "1.0.0", digest: "e".repeat(64) };
-  const catalog = await Catalog.open([pin], [{ ...pin, symbols }]);
+  const descriptors =
+    options.customary !== true
+      ? symbols
+      : symbols.map((symbol) =>
+          symbol.id === "kit:access"
+            ? {
+                ...symbol,
+                effects: [{ id: "reach", strength: "default" as const, replaceable: true }],
+              }
+            : symbol,
+        );
+  const catalog = await Catalog.open([pin], [{ ...pin, symbols: descriptors }]);
   const world = id("world:one"),
     timeline = id("timeline:one"),
     seed = parseWorldSeed(33);
@@ -287,6 +308,7 @@ export async function fixture(options: Options = {}) {
       { id: names.venue, type: "kit:Place", reuse: "new" },
     ],
     constraints: [
+      ...(options.constraints ?? []),
       author.require(
         "venueHostsSurface",
         "kit:hosts",
@@ -302,7 +324,14 @@ export async function fixture(options: Options = {}) {
     entities: draft.entities.map((role) =>
       role.id === "surface" ? { ...role, type: options.formalSurfaceType ?? role.type } : role,
     ),
-    rules: options.program ?? rules,
+    rules: (options.program ?? rules).map((rule) =>
+      options.customary === true && rule.id === "local:access"
+        ? {
+            ...rule,
+            derive: rule.derive.map((effect) => ({ ...effect, strength: "default" as const })),
+          }
+        : rule,
+    ),
   });
   // Reverse program and trigger order to prove that the calibrated schedule, not
   // authoring order, makes the semantic chain work.
@@ -345,7 +374,10 @@ export async function fixture(options: Options = {}) {
           measured.push([station, seat]);
           const x = positions.get(station),
             y = positions.get(seat);
-          return x === undefined || y === undefined || options.unknownGeometry === true
+          return x === undefined ||
+            y === undefined ||
+            options.unknownGeometry === true ||
+            station === options.unmeasuredStation
             ? unknown("NoGeometry")
             : known(Math.abs(x - y) <= 0.75);
         }),
@@ -356,6 +388,9 @@ export async function fixture(options: Options = {}) {
       catalog: catalog.lock,
       complete: true,
       programs,
+      ...(options.tryDefault === true
+        ? { defaultAssumption: { rule: "kit:access", effect: "reach" } }
+        : {}),
       ...(options.formals === undefined
         ? {}
         : {
@@ -394,7 +429,7 @@ export async function fixture(options: Options = {}) {
     role,
     existing: [],
     existingComplete: true,
-    freshComplete: true,
+    freshComplete: role !== names.surface || options.allStationsKnown !== false,
     fresh: records.map((record) => ({ id: id(record.id), types: [record.type] })),
   });
   const scopes = [

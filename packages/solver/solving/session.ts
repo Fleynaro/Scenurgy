@@ -320,6 +320,8 @@ export class LogicalSession {
             "scenurgy.solver.relation_join_visits": ruleWork.relationVisits,
             "scenurgy.solver.overridden_effects": this.overlayWork.replaced,
             "scenurgy.solver.program_role_visits": this.overlay.programRoles?.work() ?? 0,
+            "scenurgy.solver.default_defeats":
+              result.kind === "Witness" && result.defaultDefeat !== undefined ? 1 : 0,
             "scenurgy.solver.override_checks": this.overlay.work(),
           },
         };
