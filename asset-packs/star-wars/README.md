@@ -2,24 +2,33 @@
 
 [First-party asset packs](../README.md) · [Setting content](../../docs/adr/0002-setting-content-and-first-generator.md)
 
-Within `star-wars:galaxy` the pack provides three capital ships of type `star-wars:Cruiser`, a light freighter of type `star-wars:Freighter`, a transport of type `star-wars:Gunship` and a station of type `star-wars:BattleStation`. Each class owns its geometry and bindings. The shared exterior adapter handles versioned assignments, budgets and deterministic worker jobs. [Exterior adapter](exterior.ts) · [Manifest and retained editions](worker-assets.ts)
+Within `star-wars:galaxy` the pack provides three capital ships of type `star-wars:Cruiser`, a light freighter of type `star-wars:Freighter`, a transport of type `star-wars:Gunship`, a repeatable `star-wars:Frigate` design and a station of type `star-wars:BattleStation`. Each class owns its geometry and bindings. The shared exterior adapter handles versioned assignments, budgets and deterministic worker jobs. [Exterior adapter](exterior.ts) · [Manifest and retained editions](worker-assets.ts)
 
-| Gallery model                                     | Design pin                | Provider operation            | First edition |
-| ------------------------------------------------- | ------------------------- | ----------------------------- | ------------- |
-| [Arclight cruiser](cruiser/README.md)             | `star-wars:arclight-v1`   | `star-wars:arclightCruiser`   | 1.0.0         |
-| [Venator-class Star Destroyer](venator/README.md) | `star-wars:venator-v1`    | `star-wars:venatorCruiser`    | 1.1.0         |
-| [Invisible Hand](invisible-hand/README.md)        | `star-wars:providence-v1` | `star-wars:providenceCruiser` | 1.2.0         |
-| [Millennium Falcon](millennium-falcon/README.md)  | `star-wars:yt-1300-v1`    | `star-wars:yt1300Freighter`   | 1.3.0         |
-| [Death Star](death-star/README.md)                | `star-wars:death-star-v1` | `star-wars:deathStarStation`  | 1.4.0         |
-| [Republic Gunship LAAT/i](laat/README.md)         | `star-wars:laat-v1`       | `star-wars:laatGunship`       | 1.5.0         |
+| Gallery model                                         | Design pin                | Provider operation            | First edition |
+| ----------------------------------------------------- | ------------------------- | ----------------------------- | ------------- |
+| [Arclight cruiser](cruiser/README.md)                 | `star-wars:arclight-v1`   | `star-wars:arclightCruiser`   | 1.0.0         |
+| [Venator-class Star Destroyer](venator/README.md)     | `star-wars:venator-v1`    | `star-wars:venatorCruiser`    | 1.1.0         |
+| [Invisible Hand](invisible-hand/README.md)            | `star-wars:providence-v1` | `star-wars:providenceCruiser` | 1.2.0         |
+| [Millennium Falcon](millennium-falcon/README.md)      | `star-wars:yt-1300-v1`    | `star-wars:yt1300Freighter`   | 1.3.0         |
+| [Death Star](death-star/README.md)                    | `star-wars:death-star-v1` | `star-wars:deathStarStation`  | 1.4.0         |
+| [Republic Gunship LAAT/i](laat/README.md)             | `star-wars:laat-v1`       | `star-wars:laatGunship`       | 1.5.0         |
+| [Munificent-class star frigate](munificent/README.md) | `star-wars:munificent-v1` | `star-wars:munificentFrigate` | 1.6.0         |
 
-Version 1.5.0 adds the gunship. Version 1.4.0 adds the station. Version 1.3.0 retains all four ships. Version 1.2.0 links the three cruisers, 1.1.0 links Arclight and Venator, and 1.0.0 links Arclight alone. The catalog tests rebuild each earlier ship from a sealed recipe in a fresh registry and compare the original manifest, recipe and distant-LOD buffer digests. [Compatibility fixtures](../../tests/integration/assets/arclight-catalog.test.ts)
+Version 1.6.0 adds the frigate. Version 1.5.0 retains the gunship, the station from 1.4.0 and all four ships from 1.3.0. Version 1.2.0 links the three cruisers, 1.1.0 links Arclight and Venator, and 1.0.0 links Arclight alone. The catalog tests rebuild each earlier ship and the station from a sealed recipe in a fresh registry and compare the original manifest, recipe and distant-LOD buffer digests. [Compatibility fixtures](../../tests/integration/assets/arclight-catalog.test.ts)
 
-The `providence` and `yt-1300` design aliases identify repeatable classes. Looking up `Invisible Hand` or `Millennium Falcon` as a subject resolves `star-wars:invisible-hand` or `star-wars:millennium-falcon` with its corresponding design. The model library previews the exterior locally. The host owns World identity, placement and continuity.
+The `munificent`, `laat/i`, `providence` and `yt-1300` design aliases identify repeatable classes. Looking up `Invisible Hand` or `Millennium Falcon` as a subject resolves `star-wars:invisible-hand` or `star-wars:millennium-falcon` with its corresponding design. The model library previews the exterior locally. The host owns World identity, placement and continuity.
 
 The [committed asset worker](../../apps/client/assets/committed/worker-asset-registry.ts) checks the installed manifest's version and digest before loading the [provider implementation](index.ts). The worker follows the common registration contract. Unrelated settings can read their own manifests without loading ship geometry. For example, call `registry.open("freighter", "star-wars:yt1300Freighter", { setting: starWarsSetting })` for a YT-1300. Opening the same operation as a cruiser fails. The [SDK operation](../../packages/asset-sdk/README.md) prepares a sealed recipe and rebuilds the requested geometry level from it. The provider generates local metre-space geometry directly from its parameters and seed. Changes to the model that affect an existing recipe need a new pack edition so retained worlds can select their original implementation.
 
+## What if another class supplies frigates?
+
+The [worker registry](../../apps/client/assets/committed/worker-asset-registry.ts) resolves `registry.discover("frigate", { setting: starWarsSetting })` through the catalog. A second eligible provider would advertise the same output in a new pinned manifest and link its own operation. An explicit `star-wars:munificent-v1` pin still selects that design. This uses the same mechanism as the three cruiser classes. A frigate request cannot select a cruiser or borrow the operation in the Atlas setting.
+
+The [registry tests](../../tests/integration/assets/arclight-catalog.test.ts) exercise a 741.375 m unmarked frigate with tall fins and the named Death Star in the same pack. The [gallery checks](../../tests/unit/pack-gallery.test.ts) resize a 947 m hull with independent wing, fin and lighting changes. These are isolated asset operations. They leave fleet composition, placement and continuity to the host and cover only the pack-level portion of the [goal-driven acceptance gates](../../docs/GOAL_DRIVEN_GENERATION_PLAN.md#acceptance-gates).
+
 ## Model library
+
+Choose **Model library → Star Wars → Munificent-class star frigate** or open `/models.html?model=star-wars%2Fmunificent`. Inspect the 825 m ship from above for the split bow and from the side for the paired fins. **Banking Clan** extends the wings and uses ochre markings. **Silent picket** shortens the wings and fins and switches off the running lights. Run `npm run test:builder -- --provider munificent` for the four geometry cases. [Frigate controls](munificent/gallery.ts) · [Camera exports](../../tests/browser/munificent.spec.ts)
 
 Open `/models.html?model=star-wars%2Flaat-gunship` or choose **Model library → Star Wars → Republic Gunship LAAT/i**. **Republic transport** shows the 17.69 m crimson ship with the troop bay open. **Cobalt patrol** closes the doors. **Field medevac** removes the side pods on a shorter ochre airframe. The lowercase `laat/i` alias resolves the repeatable design in the setting, and `registry.open("gunship", "star-wars:laatGunship", { setting: starWarsSetting })` opens its worker operation. [Gunship controls and presets](laat/gallery.ts)
 

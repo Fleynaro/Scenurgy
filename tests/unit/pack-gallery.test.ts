@@ -20,13 +20,14 @@ const builders: readonly GalleryBuilder[] = [
 ];
 
 /** @param model - Production output. @param part - Optional owner to inspect in isolation.
- * @returns A digest of visible geometry, part and finish (excluding descriptive metadata).
+ * @returns A digest of visible geometry, part attribution and finish (excluding descriptive metadata).
  */
 function visible(model: GalleryModel, part?: string): string {
   const digest = createHash("sha256");
   for (const mesh of model.meshes) {
     if (part !== undefined && mesh.part !== part) continue;
     digest.update(JSON.stringify([mesh.part, mesh.material, mesh.color]));
+    if (mesh.surfaces) digest.update(JSON.stringify(mesh.surfaces));
     digest.update(
       new Uint8Array(mesh.positions.buffer, mesh.positions.byteOffset, mesh.positions.byteLength),
     );
@@ -129,6 +130,91 @@ describe("isolated pack gallery", () => {
     expect(measure(model).size[0]).toBeCloseTo(0.584, 5);
     expect(model.meshes.some((m) => m.material === "interior:walnutOil")).toBe(true);
     expect(() => checkedValues(chair, { ...values, width: 9 })).toThrow();
+  });
+  it("resizes Munificent wings and fins without moving the split bow or changing the drive", async () => {
+    const { builders: installed, catalog } = await discover({
+      "/asset-packs/star-wars/gallery.ts": () => import("@scenurgy/star-wars-pack/gallery"),
+    });
+    expect(catalog.warnings).toEqual([]);
+    const ship = installed.get("star-wars/munificent");
+    const standard = ship?.presets[0];
+    if (!ship || !standard) throw Error("Missing Munificent preview");
+    expect(ship.presets.map((preset) => preset.name)).toEqual([
+      "Munificent-class star frigate",
+      "Banking Clan",
+      "Silent picket",
+    ]);
+    // A new palette / aspect ratio combination exercises the editable schema.
+    // In particular, a dark window must not force an unpowered engine.
+    const edited = {
+      ...standard.values,
+      length: 947,
+      beam: 89,
+      wingSpan: 117,
+      finHeight: 72,
+      livery: "banking",
+      insignia: false,
+      runningLights: false,
+      weathering: 0,
+      engineGlow: 40,
+      seed: 3947,
+      lod: "mid",
+    };
+    const model = await ship.build(checkedValues(ship, edited));
+    expect(model.facts).toMatchObject({ Provider: "star-wars:munificentFrigate", LOD: 1 });
+    const [width, height, length] = measure(model).size;
+    // Two 380-unit wings scale with beam and span. Here the shorter upper fin
+    // ends below the 142-unit mast, so only the lower fin determines the depth.
+    expect(width).toBeCloseTo(0.76 * edited.length * 0.89 * 1.17, 3);
+    expect(height).toBeCloseTo(((142 + 54 + 83 * 0.72) * edited.length) / 1000, 3);
+    expect(length).toBeCloseTo(edited.length, 3);
+    const materials = new Set(model.meshes.map((mesh) => mesh.material));
+    expect(materials).toContain("star-wars:mun-banking");
+    expect(materials).toContain("star-wars:mun-glass");
+    for (const lamp of ["window", "signal", "mint"])
+      expect(materials).not.toContain("star-wars:mun-" + lamp);
+
+    // All five outlets use one core finish. The provider still declares five
+    // separate optical owners, and the worker must preserve those hit ranges
+    // without submitting the same vertex buffer five times to the renderer.
+    const drives = model.meshes.filter((mesh) => mesh.material === "star-wars:mun-core");
+    expect(drives).toHaveLength(1);
+    const cores = drives[0]?.surfaces;
+    if (!cores) throw Error("Lost the drive bank's surface partition");
+    expect(new Set(cores.map((range) => range.part)).size).toBe(5);
+    expect(new Set(cores.map((range) => range.slot)).size).toBe(5);
+    expect(cores.reduce((n, range) => n + range.indexCount, 0)).toBe(drives[0]?.indices.length);
+
+    const clipped = await ship.build(checkedValues(ship, { ...edited, wingSpan: 78 }));
+    const tall = await ship.build(checkedValues(ship, { ...edited, finHeight: 128 }));
+    expect(measure(clipped).size[0]).toBeCloseTo(0.76 * edited.length * 0.89 * 0.78, 3);
+    // Both tips now extend beyond the fixed structures on their respective sides.
+    expect(measure(tall).size[1]).toBeCloseTo(((55 + 54 + 166 * 1.28) * edited.length) / 1000, 3);
+    expect(visible(clipped, "wings")).not.toBe(visible(model, "wings"));
+    expect(visible(clipped, "fins")).toBe(visible(model, "fins"));
+    expect(visible(tall, "wings")).toBe(visible(model, "wings"));
+    expect(visible(tall, "fins")).not.toBe(visible(model, "fins"));
+    for (const part of ["portShell", "starboardShell", "engines"]) {
+      expect(model.meshes.some((mesh) => mesh.part === part)).toBe(true);
+      expect(visible(clipped, part)).toBe(visible(model, part));
+      expect(visible(tall, part)).toBe(visible(model, part));
+    }
+
+    // Wear and thrust are swatch properties. Their changes must preserve
+    // indexed geometry, colour IDs and the material values of earlier builds.
+    const cold = await ship.build(
+      checkedValues(ship, { ...edited, weathering: 53, engineGlow: 0 }),
+    );
+    expect(visible(cold)).toBe(visible(model));
+    for (const paint of ["ion", "core"]) {
+      const id = "star-wars:mun-" + paint;
+      expect(model.meshes.find((m) => m.material === id)?.emission).toBeGreaterThan(0);
+      expect(cold.meshes.find((m) => m.material === id)?.emission).toBe(0);
+    }
+    expect(model.meshes.find((m) => m.material === "star-wars:mun-shell")?.weathering).toBe(0);
+    expect(cold.meshes.find((m) => m.material === "star-wars:mun-shell")?.weathering).toBe(0.53);
+    expect(() => checkedValues(ship, { ...edited, wingSpan: 69 })).toThrow("Wing span");
+    expect(() => checkedValues(ship, { ...edited, finHeight: 131 })).toThrow("Fin height");
   });
   it("discovers the Death Star and combines independent cut and dish edits on a resized station", async () => {
     const { builders: installed, catalog } = await discover({

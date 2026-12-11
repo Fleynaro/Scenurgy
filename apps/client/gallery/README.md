@@ -4,7 +4,7 @@
 
 Choose **Model library** from the main menu or open `/models.html`. The [catalog](GalleryScreen.tsx) and [viewer](ModelViewer.tsx) share a session. For example, `/models.html?model=settlement%2Fsite-house` opens the house directly. A link identifies the builder. Save settings separately to reproduce edited values.
 
-The **Star Wars** pack filter contains three procedural capital ships, a light freighter, a Republic troop transport and a battle station.
+The **Star Wars** pack filter contains three cruisers, a light freighter, a Republic troop transport, a battle station and a star frigate.
 
 - **Arclight cruiser** opens at `/models.html?model=star-wars%2Farclight-cruiser`. Its ten controls include hull length in metres, drive count, bay opening, paint scheme and level of detail. [Arclight builder](../../../asset-packs/star-wars/cruiser/README.md)
 - **Venator-class Star Destroyer** opens at `/models.html?model=star-wars%2Fvenator`. The **Republic fleet** preset shows the 1,137 m carrier with its hangar closed. Choose **Scarlet hull** for sparse plating and a bright red flight deck, or **Open hangar** to see the deck beneath the retracted cobalt doors. The controls also adjust the twin bridges, roundels and engine glow. [Venator builder](../../../asset-packs/star-wars/venator/README.md)
@@ -12,6 +12,7 @@ The **Star Wars** pack filter contains three procedural capital ships, a light f
 - **Millennium Falcon** opens at `/models.html?model=star-wars%2Fmillennium-falcon`. Use **Blue refit** to see the rectangular dish or **Silent runner** for graphite markings and a dim drive. Adjust the tilt from the side, then switch to the top view to compare panel density and weathering. [YT-1300 builder](../../../asset-packs/star-wars/millennium-falcon/README.md)
 - **Republic Gunship LAAT/i** opens at `/models.html?model=star-wars%2Flaat-gunship`. **Republic transport** shows the crimson, open-bay airframe at 17.69 m. Choose **Cobalt patrol** to inspect the closed doors, or **Field medevac** for an ochre airframe with the side pods removed. Adjust wingspan, door travel, wear and lights independently. [LAAT/i builder](../../../asset-packs/star-wars/laat/README.md)
 - **Death Star** opens at `/models.html?model=star-wars%2Fdeath-star`. Select **Death Star II** for the incomplete sphere, then raise **Dish height** to expose the moving carriage. [Station controls and views](../../../asset-packs/star-wars/death-star/README.md)
+- **Munificent-class star frigate** opens at `/models.html?model=star-wars%2Fmunificent`. Start with the 825 m Separatist hull, select **Banking Clan** to see the broader ochre variant or choose **Silent picket** for clipped wings and a dark bridge. Compare **Wing span** from above and **Fin height** from the side. [Frigate builder](../../../asset-packs/star-wars/munificent/README.md)
 
 ## Browse and inspect
 
@@ -19,7 +20,7 @@ The **Star Wars** pack filter contains three procedural capital ships, a light f
 - Move horizontally over a [card](Thumbnail.tsx), swipe, or focus the link and use the arrow keys. The model turns around its vertical axis. Heavy previews wait for an explicit request. Opening the model directly also works.
 - Drag to orbit, scroll or pinch to zoom and right-drag to pan. Use the view menu to check the top, underside and four sides. **F** fits the model, **R** toggles rotation, **W** toggles wireframe and **G** toggles the grid. Try the four lights at different intensities and save a PNG from the camera button.
 - Choose an example under [Parameters](Parameters.tsx). Adjust a slider or enter an exact value. Undo, redo, reset and randomize operate on the draft. Use **Regenerate** for manual builds. Expensive builders start with live updates off. Settings files contain a version, builder key and complete values. Loading validates those values against the current schema.
-- Click a part or search for it under [Inspect](Details.tsx). Isolate its geometry, inspect material data and compare overall dimensions and triangle counts. Fixed assemblies expose their authored components and inspection surfaces. The inspector moves below the viewport on phones.
+- Click a part or search for it under [Inspect](Details.tsx). Isolate its geometry, inspect material data and compare overall dimensions and triangle counts. Fixed assemblies expose their authored components and inspection surfaces. A shared draw, such as the five illuminated cores of the frigate, selects an assembly in the viewer. The [provider adapter](../../../packages/asset-sdk/README.md) retains the individual surface owners. The inspector moves below the viewport on phones.
 - Use **Models** to return to the same filters and scroll position. **Esc** first exits fullscreen. Outside form controls it also returns to the grid from a windowed view.
 
 [Catalog capture](library.png) · [House workbench](workbench.png) · [Camera views](rendering/camera-review.jpg)
