@@ -10,7 +10,8 @@ import type { TraceCarrier } from "@scenurgy/telemetry";
 import { isWorkerTrace } from "../../compute/compute-protocol";
 import { logicalCount, logicalFields } from "../../compute/logic/logic-input";
 import type { StaticOpticalInstance } from "../geometry";
-import type { OpticalStamp, OpticalRayResult } from "../static-rays";
+import type { OpticalStamp, OpticalRayResult, OpticalSegment } from "../static-rays";
+export type { OpticalSegment } from "../static-rays";
 import type { AssetBounds } from "@scenurgy/asset-sdk";
 
 /** A single bounded static capture. Host-certified complete coverage remains independent of asset bounds. */
@@ -34,7 +35,6 @@ export const opticalMetadataLimits = {
   ...defaultInputLimits,
   maxBytes: opticalWorkerLimits.metadata,
 };
-export type OpticalSegment = { readonly from: Vec3; readonly to: Vec3 };
 /** Small control envelope. Numerical arrays are distinct exact-length copies transferred once on install. */
 export interface OpticalWork {
   readonly kind: "optics.static";
@@ -150,6 +150,7 @@ export function decodeOpticalRayResult(raw: unknown, ray: OpticalSegment): Optic
     raw.kind === "Blocked"
       ? ["kind", "transmission", "crossings", "surface", "distance"]
       : ["kind", "transmission", "crossings"],
+    raw.kind === "Blocked" ? ["incidentTransmission"] : [],
   );
   const crossings = logicalCount(v.crossings);
   if (crossings > 512) throw new RangeError("Optical hit count outside profile");
@@ -175,11 +176,15 @@ export function decodeOpticalRayResult(raw: unknown, ray: OpticalSegment): Optic
     v.distance > distance + 1e-7
   )
     throw new RangeError("Invalid optical crossing");
+  const incident = v.incidentTransmission;
+  if (incident !== undefined && (typeof incident !== "number" || !(incident > 0 && incident <= 1)))
+    throw new RangeError("Invalid incident light transmission");
   const s = logicalFields(v.surface, ["instance", "slot", "part"]);
   return {
     kind: "Blocked",
     crossings,
     distance: v.distance,
+    ...(incident !== undefined && { incidentTransmission: incident }),
     transmission: 0,
     surface: {
       instance: parseDurableId(s.instance, "/optics/instance"),

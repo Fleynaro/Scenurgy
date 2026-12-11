@@ -263,6 +263,19 @@ test("the player opens a terrain passage and cold-continues its checked geometry
    * below come from the submitted dimensions and the independent integer-grid fixture. */
   const centre = async (element: Locator) =>
     (await element.getAttribute("data-walk-centre"))?.split(",").map(Number) ?? [];
+  // Observation runs against the displayed World's independently installed optical index.
+  // Neither the contact owner nor hidden recipe/part properties enter the player-facing readout.
+  await page.getByRole("button", { name: "Look around" }).click();
+  const sight = page.getByRole("status", { name: "Visual observation" });
+  await expect(sight).toContainText("stone-colored surface", { timeout: 15000 });
+  await expect(sight).not.toContainText(/rock:|object:|player:world-/u);
+  const observedControls = await page
+    .getByRole("group", { name: "Walking controls" })
+    .screenshot({ path: info.outputPath("player-sight-controls.png") });
+  await info.attach("player-sight-controls.png", {
+    body: observedControls,
+    contentType: "image/png",
+  });
   const start = await centre(status);
   expect(start[0]).toBeCloseTo(9);
   expect(start[2]).toBeCloseTo(2.5);
@@ -272,6 +285,8 @@ test("the player opens a terrain passage and cold-continues its checked geometry
   } finally {
     await page.keyboard.up("w");
   }
+  // A new accepted eye cannot keep presenting a previous viewpoint's recognition.
+  await expect(sight).toBeHidden();
   await checkPlayerFrame(page, viewport, info, "player-passage-interior.png");
   // Look back through the mouth with a real drag. The host maps 0.004 radians per
   // horizontal CSS pixel. Reversing the same drag later restores the forward heading.

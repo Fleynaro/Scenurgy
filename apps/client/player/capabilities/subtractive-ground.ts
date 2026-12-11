@@ -1,4 +1,4 @@
-import { canonicalJson, GenerationGateway, parseWorldSeed } from "@scenurgy/contracts";
+import { canonicalJson, GenerationGateway, parseSymbol, parseWorldSeed } from "@scenurgy/contracts";
 import type { Vec3 } from "@scenurgy/contracts";
 import type { WorldGenesis } from "@scenurgy/world";
 import { allocatePlayerDraft, playerGenesis, requireField } from "./contract";
@@ -150,6 +150,44 @@ export const subtractiveGround: PlayerCapability = {
       // Choose the centreline half a metre inside the measured start so the full capsule
       // can fit when an approach starts exactly at the survey edge. Native reset remains decisive.
       const advance = Math.min(length / 2, 0.5);
+      const current = () => journal.head() === snapshot && snapshot.revision === portal.revision;
+      const [{ createPlayerSensor }, { validatePreparedAsset }] = await Promise.all([
+        import("../perception/sensor"),
+        import("@scenurgy/asset-sdk"),
+      ]);
+      signal.throwIfAborted();
+      const sensor = createPlayerSensor(
+        {
+          stamp: {
+            world: snapshot.world,
+            timeline: snapshot.timeline,
+            frame: portal.frame,
+            worldRevision: snapshot.revision,
+            tick: 0,
+            snapshotEpoch: snapshot.writerEpoch,
+          },
+          covered: [{ min: host.portalScope.min, max: host.portalScope.max }],
+          instances: [
+            {
+              id: portal.owner,
+              pose: asset.pose,
+              prepared: validatePreparedAsset(asset.recipe),
+              thinSheets: [],
+              built: {
+                schemaVersion: 1,
+                recipe: asset.recipe.digest,
+                level: 0,
+                geometry: [portal.mesh.geometry],
+              },
+            },
+          ],
+        },
+        new Map([[parseSymbol("rock:neutralStone", ""), "stone-colored surface"]]),
+        current,
+        telemetry,
+        telemetry.inject(span),
+        signal,
+      );
       const walking = createGroundedView(
         {
           grant: {
@@ -169,7 +207,8 @@ export const subtractiveGround: PlayerCapability = {
           ],
           // Only the headless adapter's exact three-event generation prefix establishes the
           // complete one-owner survey. A later revision could contain additional or moved solids.
-          current: () => journal.head() === snapshot && snapshot.revision === portal.revision,
+          current,
+          observeSight: (eye, live, request) => sensor.observe(eye, live, request),
           ...(source.kind === "restored" && source.viewpoint && { saved: source.viewpoint }),
         },
         controls,
@@ -220,7 +259,14 @@ export const subtractiveGround: PlayerCapability = {
         span.setAttribute("scenurgy.surface.triangles", measured.triangles);
         telemetry.log("debug", "player.static-surface.ready", span);
         shown = true;
-        return { journal, viewpoint: walking.viewpoint, dispose: view.dispose };
+        return {
+          journal,
+          viewpoint: walking.viewpoint,
+          dispose() {
+            sensor.dispose();
+            view.dispose();
+          },
+        };
       } catch (error) {
         view.dispose();
         throw error;

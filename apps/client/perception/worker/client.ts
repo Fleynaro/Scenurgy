@@ -3,7 +3,7 @@ import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
 import type { ComputePool } from "../../compute/compute-pool";
 import { logicalFields } from "../../compute/logic/logic-input";
 import { sameOpticalStamp } from "../static-rays";
-import type { OpticalStamp, OpticalRayResult } from "../static-rays";
+import type { OpticalStamp, OpticalBatchReading } from "../static-rays";
 import {
   decodeOpticalRayResult,
   decodeOpticalSegments,
@@ -14,18 +14,8 @@ import {
 } from "./wire";
 import type { OpticalSegment, OpticalWork, WorkerOpticalSnapshot } from "./wire";
 
-/** Missing/stale/retired execution returns no partial identities. Individual geometric uncertainty
- * such as an unknown coverage interval remains a separate result for the corresponding ray. */
-export type WorkerOpticalReading =
-  | {
-      readonly kind: "Observed";
-      readonly stamp: OpticalStamp;
-      readonly rays: readonly OpticalRayResult[];
-    }
-  | {
-      readonly kind: "Unknown";
-      readonly reason: "Cancelled" | "StaleSnapshot" | "WorkerUnavailable";
-    };
+/** Historical export of the backend-independent batch evidence contract. */
+export type WorkerOpticalReading = OpticalBatchReading;
 
 /** @param pool - Existing shared compute owner; the lease may never terminate it.
  * @param telemetry - Host OTel facade. @param snapshot - Independent full optical coverage and pinned geometry.

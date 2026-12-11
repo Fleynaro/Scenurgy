@@ -54,6 +54,8 @@ export type OpticalRayResult =
       readonly kind: "Blocked";
       readonly surface: OpticalAttribution;
       readonly distance: number;
+      /** Incoming fraction immediately before the opaque terminal hit. Older producers may omit it. */
+      readonly incidentTransmission?: number;
       readonly transmission: 0;
       readonly crossings: number;
     }
@@ -68,6 +70,22 @@ export type OpticalRayResult =
         | "HitBudget"
         | "NumericalRange";
     };
+/** Ordered eye-to-sample segment for either a reference or worker batch in local metres. */
+export type OpticalSegment = { readonly from: Vec3; readonly to: Vec3 };
+
+/** Missing/stale/retired execution returns no partial identities. Individual geometric uncertainty
+ * such as an unknown coverage interval remains a separate result for the corresponding ray. */
+export type OpticalBatchReading =
+  | {
+      readonly kind: "Observed";
+      readonly stamp: OpticalStamp;
+      readonly rays: readonly OpticalRayResult[];
+    }
+  | {
+      readonly kind: "Unknown";
+      readonly reason: "Cancelled" | "StaleSnapshot" | "WorkerUnavailable";
+    };
+
 export interface OpticalProfile {
   /** Maximum ray length in metres and bound on BVH/triangle probes per call. */
   readonly maxDistance: number;
@@ -198,7 +216,14 @@ export function createStaticOpticalRays(
         material.kind === "opaque" ||
         (material.kind === "transmissive" && material.transmittance === 0)
       )
-        return { kind: "Blocked", surface, distance: first.distance, transmission: 0, crossings };
+        return {
+          kind: "Blocked",
+          surface,
+          distance: first.distance,
+          incidentTransmission: throughput,
+          transmission: 0,
+          crossings,
+        };
       if (material.kind === "transmissive") {
         throughput *= material.transmittance;
         if (throughput === 0) return { kind: "Unknown", reason: "NumericalRange" };

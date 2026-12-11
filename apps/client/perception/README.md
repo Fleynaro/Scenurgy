@@ -8,8 +8,10 @@
 
 [A median-split BVH](patch-index.ts) prunes triangle candidates. [Segment tests](intersections.ts) intersect actual two-sided triangles and the separately certified coverage intervals. Distances order crossings; a tessellation seam counts once for the same instance/slot, not once per triangle. Distinct interfaces closer than 0.1 µm, near-origin hits, and coplanar ambiguity return unknown. A proven opaque crossing before a coverage gap blocks the ray; a gap before a decisive crossing does not. Raw-hit and work caps never yield transparent truncation. The optional OpenTelemetry observer receives only aggregate counters and classified outcomes.
 
-Run `npm exec vitest run tests/integration/perception`. This first slice does not implement mutable optical cells, partial-visibility sampling, registered sensors, recognition, appearance disclosure, participating media, refraction, alpha masks, or the actor-facing perception API. No new World state is stored.
+Run `npm exec vitest run tests/integration/perception`. This first slice does not implement mutable optical cells, registered actor sensors, general object recognition, participating media, refraction, alpha masks, or the actor-facing perception API. No new World state is stored.
 
 ## Shared worker execution
 
 [The worker adapter](worker/README.md) retains a bounded static index in the shared ComputePool, accepts ordered ray batches, and revokes obsolete evidence on changed capture, cancellation or realm eviction.
+
+[On-demand surface observation](surface-observation.ts) projects a 3 × 3 perspective field from a synthetic eye, groups exposed samples by physical slot and direction, applies the observer's incident-light and sample thresholds, and emits only generic or explicitly authorized appearance descriptions. A terminal opaque hit now reports the transmission arriving at that surface; its outgoing transmission remains zero. Older records without an incident fraction can only confirm direct opaque visibility. Partial coverage stays partial and stale eyes receive no historical identities. This is sampled visible appearance, not a semantic object classifier, true-ID query or automatic change to actor knowledge. The [player sensor](../player/perception/README.md) consumes the service on a real generated surface.

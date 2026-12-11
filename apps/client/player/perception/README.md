@@ -1,0 +1,11 @@
+# On-demand player sight
+
+[Player entry](../README.md) · [Shared observation projection](../../perception/README.md) · [Native worker lease](../../perception/worker/README.md)
+
+[The control](control.ts) is available inside a grounded observer's walking controls. **Look around** takes the current eye centre/orientation and requests nine angular samples once. Accepted movement, camera turn, exit from first person or cancel clears the previous readout and revokes pending delivery. The button returns keyboard focus to the canvas so a player can keep moving. Sight itself cannot move the player, commit knowledge or update the checkpoint.
+
+[The sensor](sensor.ts) acquires an optical worker/index only on explicit demand. It uses an independent host-certified scope and full reference geometry, never the native body owner or a Babylon pick. The 90° by 60° synthetic observer samples to 16 m. It names an approved appearance only after two rays in a sector see the same owner's slot with at least 0.2 incident transmission. A visible unfamiliar face is described generically. A missing cell remains uncertain. Raw entity/slot identifiers, hidden state and silhouettes of unseen objects never enter the control's data type. This synthetic eye does not simulate illumination, adaptation, attention or memory.
+
+[Player browser test](../../../../tests/browser/player-world.spec.ts) opens the actual accepted entrance, requests a reading, moves, and verifies that the obsolete text is retired. [Independent plane cases](../../../../tests/integration/perception/surface-observation.test.ts) check threshold crossings, hidden entities, unfamiliar surfaces, stale eye and viewing direction.
+
+The [inspected control capture](sight-review.png) is from the production Chromium run on seed 41027 at the measured Z-directed entrance. The readout groups one observed finish across the three sampled sectors. The desktop image is functional evidence for this control, independent of the physical mobile release gate.

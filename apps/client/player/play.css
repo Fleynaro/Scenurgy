@@ -163,3 +163,8 @@ a {
 #preset-status {
   overflow-wrap: anywhere;
 }
+.sight-report {
+  flex-basis: 100%;
+  grid-column: 1 / -1;
+  margin: 0.25rem 0;
+}

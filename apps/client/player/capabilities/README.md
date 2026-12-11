@@ -10,3 +10,5 @@ The [contract](contract.ts) separates form fields, raw admission, committed Worl
 New layouts under the same vocabulary reuse the corresponding binding and public operations. Add a binding only for a different installed host/projection contract, not for a new director example.
 
 [Floor arrangements](furnishing.ts) author a variable number of use relations plus optional per-role construction and facing choices. The [host](../../../world-host/furnishing/README.md) owns admission, planning and recovery. Reference stock, placement proposals and render buffers share one persistent compute worker. A confirmed visual installation grants picking and orbit controls. Native walkability is a separate demand.
+
+The installed passage observer grants a visible appearance vocabulary to the [player sight adapter](../perception/README.md). Its cue is an observer-facing description of the visible finish; it does not reveal the material substance or World identity.

@@ -11,6 +11,8 @@ import { createGroundedTraversal } from "../physics/traversal";
 import type { GroundedTraversal, GroundPose } from "../physics/traversal";
 import type { GroundViewpoint } from "../world/checkpoint-slot";
 import type { PlayerControls } from "./capabilities/contract";
+import { bindSightControl } from "./perception/control";
+import type { ObserveSight } from "./perception/control";
 import { bindWalkingInput } from "./walking-input";
 
 /** Host-certified coverage, pin membership and suggested spawn in one right-handed local frame.
@@ -26,6 +28,8 @@ interface WalkingWorld {
   /** @returns Whether this exact World head still authorizes every pinned solid in scope. */
   current(): boolean;
   readonly saved?: GroundViewpoint;
+  /** Optional authorized observer query, never an orbit or physics pick. */
+  readonly observeSight?: ObserveSight;
 }
 
 const profile = Object.freeze({
@@ -135,6 +139,7 @@ export function createGroundedView(
         pad.hidden = true;
         canvas.after(pad);
         const input = bindWalkingInput(canvas, pad);
+        const sight = world.observeSight && bindSightControl(pad, canvas, world.observeSight);
         const priorTab = canvas.getAttribute("tabindex");
         canvas.tabIndex = 0;
         let active = false,
@@ -154,6 +159,7 @@ export function createGroundedView(
               ),
             ),
           );
+          sight?.aim({ eye: [eye.x, eye.y, eye.z], yaw, pitch });
           bookmark = { witness: world.witness, frame: pose.frame, centre, yaw, pitch };
           status.dataset.walkCentre = centre.join(",");
           status.dataset.walkYaw = String(yaw);
@@ -173,6 +179,7 @@ export function createGroundedView(
             scene.activeCamera = camera;
             canvas.focus({ preventScroll: true });
           } else {
+            sight?.aim();
             bookmark = undefined;
             scene.activeCamera = orbit;
             orbit.attachControl(canvas, true);
@@ -237,6 +244,7 @@ export function createGroundedView(
         unbind = () => {
           scene.onBeforeRenderObservable.remove(update);
           step.removeEventListener("click", toggle);
+          sight?.dispose();
           input.dispose();
           if (priorTab === null) canvas.removeAttribute("tabindex");
           else canvas.setAttribute("tabindex", priorTab);

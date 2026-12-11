@@ -7,3 +7,5 @@
 Run `npm exec vitest run tests/integration/perception` from the repository root.
 
 The shared [planar fixture](optical-fixture.ts) supports both reference and worker backends. [Worker tests](worker-optical-rays.test.ts) dispatch over a transferable, deliberately fault-injectable pool port. [Real browser cases](../../browser/optical-worker.spec.ts) additionally exercise a retained worker index, cancellation, eviction and actual module loading.
+
+[Scoped surface observations](surface-observation.test.ts) exercise the actual nine-ray field over independently placed planar geometry. Two 0.8 panes transmit 0.64 to an opaque target, so a 0.60 recognition threshold qualifies and 0.65 does not. The nearer opaque surface hides the object behind it. Unfamiliar appearance, coverage gaps and a changed eye cannot disclose privileged names.
