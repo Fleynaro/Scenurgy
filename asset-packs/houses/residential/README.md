@@ -7,3 +7,9 @@
 [Draft](draft.ts) represents one right-handed, Y-up pass. The street faces +Z. The XZ origin sits between the exterior walls at grade, and finished storey i begins at plinth + i × storeyHeight. Full box extents are local to a piece, rotations act about its centre, and groups use absolute locations until conversion to the SDK parent frame. Each ID identifies one semantic feature, potentially built from multiple pieces. Keyed randomness prevents a removed shutter from changing wear on the opposite elevation.
 
 **What if the input changes?** Width, depth, circulation, extension and material choices are independent of examples. An unseen narrow eight-storey hybrid must share the routing and aperture invariants of a one-storey cottage. Variations must not rely on gallery preset names. This family accepts an already selected local asset request, with no new scene-recognition path in the solver. The [unit tests](../../../tests/unit/house-parameters.test.ts) cover the wire boundary, fragment ordering and malformed domains.
+
+## Apertures and circulation
+
+The [interior layout](interior/README.md) reserves circulation, landing and partition contacts before the [facade pass](facade/README.md) places openings. The exterior can query only contact intervals even when the current level does not materialize the rooms. Disabled rooms contribute no intervals. The building front is always centred on its threshold.
+
+Run `npx vitest run tests/unit/house-interior.test.ts tests/unit/house-facade.test.ts` to exercise the [traversal sweeps](../../../tests/unit/house-interior.test.ts) and [facade probes](../../../tests/unit/house-facade.test.ts), including the maximum floor count and a deliberately blocked entrance.

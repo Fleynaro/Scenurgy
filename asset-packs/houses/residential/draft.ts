@@ -22,6 +22,7 @@ export const finishes = [
   "rail",
   "panel",
   "brick",
+  "mortar",
 ] as const;
 /** Every rendered surface is assigned a role at the moment it is constructed. */
 export type Finish = (typeof finishes)[number];

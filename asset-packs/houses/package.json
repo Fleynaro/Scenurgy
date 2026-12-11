@@ -5,6 +5,8 @@
   "type": "module",
   "exports": {
     "./draft": "./residential/draft.ts",
+    "./interior": "./residential/interior/index.ts",
+    "./facade": "./residential/facade/index.ts",
     "./parameters": "./residential/parameters.ts"
   },
   "dependencies": {

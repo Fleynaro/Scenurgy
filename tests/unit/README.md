@@ -75,3 +75,5 @@ The [unit-policy regression](normalize.test.ts) compares complete admitted IR an
 [Viewport presentation](viewport-presentation.test.ts) checks independent canvases, nested overlays, hidden-tab suspension and explicit paint barriers. The [inspector browser case](../browser/generation-inspector.spec.ts) checks a resize while covered and native draws after closing the modal.
 
 [Residential construction](house-parameters.test.ts) checks the typed house controls against the public editor, continuous style admission, malformed assignments and stable feature variation.
+
+[Unfurnished interiors](house-interior.test.ts) sweep person-sized paths across actual treads, decks and room openings. [House facades](house-facade.test.ts) check complementary wall intervals, glazing, damage and a closed-door negative control.
