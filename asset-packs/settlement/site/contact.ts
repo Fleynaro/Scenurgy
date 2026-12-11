@@ -20,6 +20,7 @@ export function pairStations(
   for (const item of items) {
     const copy = { ...item };
     delete copy.joint;
+    delete copy.bay;
     pending.set(copy.id, copy);
   }
   const services = (form: string) => registry.form(form)?.services;
@@ -37,6 +38,26 @@ export function pairStations(
       )
     )
       return "RejectedAssignment" as const;
+    for (const contract of registry.policy.contacts) {
+      if (
+        !contract.interior ||
+        !services(a.form)?.includes(contract.parent) ||
+        !services(b.form)?.includes(contract.dependency)
+      )
+        continue;
+      const prior = pending.get(b.id)?.bay;
+      if (
+        prior &&
+        (prior.owner !== a.id ||
+          prior.parent !== contract.parent ||
+          prior.dependency !== contract.dependency)
+      )
+        return "RejectedAssignment" as const;
+      pending.set(b.id, {
+        ...b,
+        bay: { owner: a.id, parent: contract.parent, dependency: contract.dependency },
+      });
+    }
     // The same directed edge can be justified by several rules. Capacity belongs
     // to the physical owner, so duplicate logical supports consume one slot.
     const capacity = registry.form(b.form)?.serviceCapacity;
@@ -68,9 +89,14 @@ export function pairStations(
         Math.abs(a.pin[0] - b.pin[0]) + Math.abs(a.pin[1] - b.pin[1]) !== 1)
     )
       return "RejectedAssignment" as const;
+    // Coupled parts share one support. Their functional contact cannot cross
+    // a wall or silently merge two independently owned interior spaces.
+    if (a.bay && b.bay && a.bay.owner !== b.bay.owner) return "RejectedAssignment" as const;
+    const bay = a.bay ?? b.bay;
     const gap = step - port.separation;
     const place = (piece: SiteItem, other: SiteItem) => ({
       ...piece,
+      ...(bay && { bay }),
       joint: { peer: other.id, inset: piece.pin ? 0 : other.pin ? gap : gap / 2 },
     });
     pending.set(a.id, place(a, b));
@@ -145,7 +171,11 @@ export function checkStations(
     if (
       !peer ||
       peer.joint?.peer !== piece.id ||
-      Math.abs(peer.y - piece.y) > 1e-8 ||
+      // An inclined leg can put the lowest vertex a few millimetres below its
+      // nominal origin. Hosted bodies share a measured surface, checked for
+      // both contacts by fitsInterior, even when their pivots differ.
+      peer.bay?.owner !== piece.bay?.owner ||
+      (!piece.bay && Math.abs(peer.y - piece.y) > 1e-8) ||
       piece.width !== 1 ||
       piece.depth !== 1 ||
       piece.support !== "land" ||

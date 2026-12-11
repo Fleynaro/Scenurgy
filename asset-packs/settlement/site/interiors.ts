@@ -1,0 +1,241 @@
+import { stockExtents, type SiteStockRegistry } from "../builders/site/stock";
+import type { SiteBounds } from "../builders/site/stream";
+import { sitePose } from "./contact";
+import type { SitePlacement, SiteRequest } from "./model";
+import type { SpatialBudget } from "@scenurgy/spatial-solver";
+
+interface Floor {
+  y: number;
+  x: number;
+  z: number;
+  headroom: number;
+  aisle: number;
+  obstacles: readonly SiteBounds[];
+}
+
+/** @param r - A closed assignment, including the authorized support owner of each member.
+ * @param stock - Implementation and policy at the request lock.
+ * @param budget - Shared work allowance. Charge geometry even when a later choice fails.
+ * @returns Local free volumes measured from both LODs. Accept only flat, centred,
+ * axis-aligned rectangular faces. A sloped roof or the bottom of the foundation
+ * must never be mistaken for a walkable surface. Each detail limits the common box. */
+export function interiorFloors(r: SiteRequest, stock: SiteStockRegistry, budget?: SpatialBudget) {
+  const result = new Map<string, Floor>();
+  const byId = new Map(r.items.map((p) => [p.id, p]));
+  const measured = new Map<string, Floor>();
+  for (const item of r.items) {
+    const bay = item.bay;
+    if (!bay) continue;
+    const owner = byId.get(bay.owner);
+    const contract = stock.policy.contacts.find(
+      (c) => c.parent === bay.parent && c.dependency === bay.dependency,
+    )?.interior;
+    if (
+      !contract ||
+      !owner ||
+      owner === item ||
+      owner.joint ||
+      !stock.form(owner.form)?.services.includes(bay.parent) ||
+      item.support !== "land" ||
+      ![item, ...(item.joint ? [byId.get(item.joint.peer)] : [])].some(
+        (p) => p && stock.form(p.form)?.services.includes(bay.dependency),
+      )
+    )
+      return;
+    // Chain ownership must terminate on the survey. Reject cycles before the
+    // placement stack tries to choose an owner that can never become ready.
+    let origin = owner;
+    for (let i = 0; origin.bay; i++) {
+      budget?.spend();
+      const parent = byId.get(origin.bay.owner);
+      if (!parent || i >= r.items.length || parent === item) return;
+      origin = parent;
+    }
+    const key = [owner.id, bay.parent, bay.dependency].join("/");
+    const cached = measured.get(key);
+    if (cached) {
+      result.set(item.id, cached);
+      continue;
+    }
+    const floors = new Map<string, Floor>();
+    // Union actual surfaces from both LODs. A tall roof is not evidence of free
+    // headroom underneath a beam. Keep conservative bounds per individual face.
+    const faces: SiteBounds[] = [];
+    const bounds = stockExtents(
+      owner,
+      r.cellSize,
+      r.seed,
+      () => {
+        budget?.spend();
+      },
+      stock,
+      (part, points, detail) => {
+        const range = (axis: 0 | 1 | 2) => points.map((p) => p[axis]);
+        faces.push({
+          min: [Math.min(...range(0)), Math.min(...range(1)), Math.min(...range(2))],
+          max: [Math.max(...range(0)), Math.max(...range(1)), Math.max(...range(2))],
+        });
+        if (part !== contract.surface || points.length !== 4) return;
+        const [a, b, c, d] = points;
+        // The frame triangulates a quad as ABC + ACD. Checking only ABC
+        // would admit a folded bow tie with a hole in the support.
+        if (!a || !c || !d || (c[2] - a[2]) * (d[0] - a[0]) <= (c[0] - a[0]) * (d[2] - a[2]))
+          return;
+        if (!b || (b[2] - a[2]) * (c[0] - a[0]) <= (b[0] - a[0]) * (c[2] - a[2])) return;
+        const x = Math.abs(a[0]),
+          z = Math.abs(a[2]);
+        if (
+          !points.every((p) => p[1] === a[1] && Math.abs(p[0]) === x && Math.abs(p[2]) === z) ||
+          new Set(points.map(([u, , v]) => String(u) + "/" + String(v))).size !== 4
+        )
+          return;
+        const prior = floors.get(detail);
+        if (!prior || prior.y > a[1])
+          floors.set(detail, {
+            y: a[1],
+            x: x - contract.margin,
+            z: z - contract.margin,
+            headroom: contract.headroom,
+            aisle: contract.aisle,
+            obstacles: [],
+          });
+      },
+    );
+    const a = floors.get("near"),
+      b = floors.get("far");
+    if (!bounds || !a || !b || a.y !== b.y || a.y + contract.headroom > bounds.max[1] + 1e-6)
+      return;
+    const floor = { ...a, x: Math.min(a.x, b.x), z: Math.min(a.z, b.z) };
+    if (floor.x <= floor.aisle / 2 || floor.z <= 0) return;
+    floor.obstacles = faces.filter(
+      ({ min, max }) =>
+        max[1] > floor.y + 1e-7 &&
+        min[1] < floor.y + floor.headroom &&
+        min[0] < floor.x &&
+        max[0] > -floor.x &&
+        min[2] < floor.z &&
+        max[2] > -floor.z,
+    );
+    if (
+      floor.aisle > 0 &&
+      floor.obstacles.some(({ min, max }) => min[0] < floor.aisle / 2 && max[0] > -floor.aisle / 2)
+    )
+      return;
+    measured.set(key, floor);
+    result.set(item.id, floor);
+  }
+  return result;
+}
+
+/** @param p - Actual posed stock. @param bounds - Local union of both meshes.
+ * @param step - Survey spacing in metres.
+ * @returns World-space support envelope. The joint inset belongs to the pose,
+ * so a chair slid towards a table does not still occupy its old centre. */
+function envelope(p: SitePlacement, bounds: SiteBounds, step: number) {
+  const pose = sitePose(p, step);
+  const axes = [
+    [1, 0],
+    [0, 1],
+    [-1, 0],
+    [0, -1],
+  ] as const;
+  const [u, v] = axes[pose.turn];
+  const x = (a: number, b: number) => pose.x + u * a + v * b;
+  const z = (a: number, b: number) => pose.z - v * a + u * b;
+  const { min, max } = bounds;
+  const x0 = x(min[0], min[2]),
+    x1 = x(max[0], max[2]);
+  const z0 = z(min[0], min[2]),
+    z1 = z(max[0], max[2]);
+  return {
+    left: Math.min(x0, x1),
+    right: Math.max(x0, x1),
+    back: Math.min(z0, z1),
+    front: Math.max(z0, z1),
+  };
+}
+
+/** @param p - Proposed child placement. @param owner - Already placed supporting body.
+ * @param others - Earlier reservations or the complete set on independent replay.
+ * @param floor - Common usable rectangle in the owner's local axes.
+ * @param extents - Actual per-role stock dimensions. @param request - Grid reference for area masks.
+ * @returns True for supported, non-intersecting bodies outside the reserved through aisle. */
+export function fitsInterior(
+  p: SitePlacement,
+  owner: SitePlacement,
+  others: Iterable<SitePlacement>,
+  floor: Floor,
+  extents: ReadonlyMap<string, SiteBounds>,
+  request: SiteRequest,
+) {
+  const { cellSize: step, size } = request;
+  const bounds = extents.get(p.id);
+  if (
+    !bounds ||
+    p.bay?.owner !== owner.id ||
+    Math.abs(p.y + bounds.min[1] - owner.y - floor.y) > 1e-7 ||
+    bounds.max[1] - bounds.min[1] > floor.headroom
+  )
+    return false;
+  const body = envelope(p, bounds, step);
+  const centre = sitePose(owner, step),
+    sideways = centre.turn % 2 === 1;
+  const hx = sideways ? floor.z : floor.x,
+    hz = sideways ? floor.x : floor.z;
+  if (
+    body.left < centre.x - hx ||
+    body.right > centre.x + hx ||
+    body.back < centre.z - hz ||
+    body.front > centre.z + hz
+  )
+    return false;
+  const gap = floor.aisle / 2;
+  if (
+    gap > 0 &&
+    (sideways
+      ? body.back < centre.z + gap && body.front > centre.z - gap
+      : body.left < centre.x + gap && body.right > centre.x - gap)
+  )
+    return false;
+  // Check the transformed footprint, including subcell shifts. A pivot can be
+  // inside a painted area while an armrest or the far end of a top is outside.
+  const [x0, z0, x1, z1] = p.region ?? [0, 0, size - 1, size - 1];
+  if (
+    body.left < x0 * step ||
+    body.right > (x1 + 1) * step ||
+    body.back < z0 * step ||
+    body.front > (z1 + 1) * step
+  )
+    return false;
+  if (p.allowedCells) {
+    const mask = new Set(p.allowedCells);
+    for (let x = Math.floor(body.left / step); x < Math.ceil(body.right / step); x++)
+      for (let z = Math.floor(body.back / step); z < Math.ceil(body.front / step); z++)
+        if (!mask.has(z * size + x)) return false;
+  }
+  for (const blocker of floor.obstacles) {
+    if (blocker.min[1] >= floor.y + bounds.max[1] - bounds.min[1]) continue;
+    const wall = envelope(owner, blocker, step);
+    if (
+      body.left < wall.right &&
+      body.right > wall.left &&
+      body.back < wall.front &&
+      body.front > wall.back
+    )
+      return false;
+  }
+  for (const other of others) {
+    if (other.id === p.id || other.bay?.owner !== owner.id) continue;
+    const shape = extents.get(other.id);
+    if (!shape) return false;
+    const peer = envelope(other, shape, step);
+    if (
+      body.left < peer.right &&
+      body.right > peer.left &&
+      body.back < peer.front &&
+      body.front > peer.back
+    )
+      return false;
+  }
+  return true;
+}

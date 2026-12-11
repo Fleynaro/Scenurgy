@@ -15,6 +15,14 @@ export interface SiteUse {
 export interface ServiceContact {
   readonly parent: string;
   readonly dependency: string;
+  /** Place the dependent within a measured rectangular support on its consumer.
+   * All lengths are metres. The aisle follows the local longitudinal axis. */
+  readonly interior?: {
+    readonly surface: string;
+    readonly margin: number;
+    readonly headroom: number;
+    readonly aisle: number;
+  };
   readonly port?: {
     readonly separation: number;
     readonly maxSeparation: number;

@@ -263,11 +263,21 @@ export async function installSiteProviders(
     }
   }
   const pairs = new Set<string>();
-  for (const { parent, dependency, port } of contacts) {
+  for (const { parent, dependency, port, interior } of contacts) {
     const key = parent + "/" + dependency;
     if (pairs.has(key) || !interfaces.has(parent) || !interfaces.has(dependency))
       fault("Duplicate or unregistered contact");
     pairs.add(key);
+    if (
+      interior &&
+      (port ||
+        !interior.surface.trim() ||
+        ![interior.margin, interior.aisle, interior.headroom].every(Number.isFinite) ||
+        interior.margin < 0 ||
+        interior.aisle < 0 ||
+        interior.headroom <= 0)
+    )
+      fault("Invalid interior service contract");
     if (
       port &&
       (![port.separation, port.maxSeparation, port.sourceDepth, port.targetDepth].every(

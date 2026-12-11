@@ -54,6 +54,8 @@ export interface SiteItem {
   readonly allowedCells?: readonly number[];
   readonly support: "land" | "water";
   readonly entrance: boolean;
+  /** The host role and certified contact pair. This is derived from directed assignments. */
+  readonly bay?: { readonly owner: string; readonly parent: string; readonly dependency: string };
   /** Paired interior use faces occupy one joint two-cell reservation. Inset is in metres. */
   readonly joint?: { readonly peer: string; readonly inset: number };
 }

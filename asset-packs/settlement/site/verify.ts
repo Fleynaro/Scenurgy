@@ -1,3 +1,5 @@
+import { interiorFloors, fitsInterior } from "./interiors";
+import type { SiteBounds } from "../builders/site/stream";
 import type { SpatialBudget } from "@scenurgy/spatial-solver";
 import { assessSurvey, AssessmentGap } from "./assessment";
 import { verifyFeatures } from "./features";
@@ -17,6 +19,9 @@ function sameRole(a: SiteItem, b: SiteItem): boolean {
       : y !== undefined && x.length === y.length && x.every((v, i) => v === y[i]);
   return (
     a.id === b.id &&
+    a.bay?.owner === b.bay?.owner &&
+    a.bay?.parent === b.bay?.parent &&
+    a.bay?.dependency === b.bay?.dependency &&
     a.joint?.peer === b.joint?.peer &&
     a.joint?.inset === b.joint?.inset &&
     a.form === b.form &&
@@ -307,6 +312,16 @@ function measure(
           return false;
       }
   }
+  const interiors = interiorFloors(r, registry);
+  if (!interiors) return false;
+  const byOwner = new Map(plan.placed.map((p) => [p.id, p]));
+  const extents = new Map<string, SiteBounds>();
+  for (const p of r.items)
+    if (p.bay) {
+      const bounds = stockExtents(p, r.cellSize, r.seed, undefined, registry);
+      if (!bounds) return false;
+      extents.set(p.id, bounds);
+    }
   const overhangs = new Map<string, readonly number[]>();
   const requested = new Map(r.items.map((item) => [item.id, item])),
     seen = new Map<string, Cell>(),
@@ -334,6 +349,25 @@ function measure(
     // This deliberately uses a different construction to the solver's axis-aligned ranges.
     const [x0, z0, x1, z1] = item.region ?? [0, 0, n - 1, n - 1],
       mask = item.allowedCells ? new Set(item.allowedCells) : undefined;
+    if (p.bay) {
+      const floor = interiors.get(p.id),
+        owner = byOwner.get(p.bay.owner);
+      // Recompute support on the final set. No search reservation, occupied
+      // bitmap or intermediate position can serve as independent evidence.
+      if (
+        !floor ||
+        !owner ||
+        connected.has(p.id) ||
+        x < x0 ||
+        x > x1 ||
+        z < z0 ||
+        z > z1 ||
+        (mask && !mask.has(idx(p.at))) ||
+        !fitsInterior(p, owner, plan.placed, floor, extents, r)
+      )
+        return false;
+      continue;
+    }
     const transform = (u: number, v: number): Cell => {
       switch (p.turn) {
         case 0:

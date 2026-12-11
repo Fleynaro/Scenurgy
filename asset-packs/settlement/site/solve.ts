@@ -1,3 +1,4 @@
+import { interiorFloors, fitsInterior } from "./interiors";
 import { AssessmentGap } from "./assessment";
 import {
   SpatialBudget,
@@ -90,6 +91,9 @@ function assign(
   registry: SiteStockRegistry,
   observation?: SiteObservation,
 ): SitePlan | undefined {
+  const measured = interiorFloors(r, registry, budget);
+  if (!measured) return;
+  const floors = measured;
   const retained = new Map(observation?.plan.placed.map((piece) => [piece.id, piece]));
   const blocked = new Set(observation?.blocked);
   const selections = r.features?.length
@@ -428,7 +432,7 @@ function assign(
     let next: SiteItem | undefined,
       smallest = Infinity;
     for (const item of items)
-      if (!choices.has(item.id)) {
+      if (!choices.has(item.id) && (!item.bay || choices.has(item.bay.owner))) {
         const w = weight(item);
         if (w < smallest) {
           next = item;
@@ -439,6 +443,56 @@ function assign(
   };
   function* candidates(next: SiteItem) {
     const fixed = retained.get(next.id);
+    if (next.bay) {
+      // A supported body consumes space on its actual owner, never a second
+      // terrain column. If the nested search fails, the same reversible stack
+      // revisits the support pose, road layout and eventually provider choice.
+      const parent = choices.get(next.bay.owner)?.placed,
+        floor = floors.get(next.id);
+      const bounds = extents.get(next.id);
+      if (!parent || !floor || !bounds || connected.has(next.id)) return;
+      const hx = ((parent.turn % 2 ? parent.depth : parent.width) - 1) / 2;
+      const hz = ((parent.turn % 2 ? parent.width : parent.depth) - 1) / 2;
+      const others = [...choices.values()].map((entry) => entry.placed);
+      const pin = fixed?.at ?? next.pin;
+      const [left, back, right, front] = next.region ?? [0, 0, size - 1, size - 1];
+      for (let z = parent.at[1] - hz; z <= parent.at[1] + hz; z++)
+        for (let x = parent.at[0] - hx; x <= parent.at[0] + hx; x++) {
+          budget.spend();
+          if (
+            (pin && (x !== pin[0] || z !== pin[1])) ||
+            x < left ||
+            x > right ||
+            z < back ||
+            z > front ||
+            (next.allowedCells && !allowed.get(next.id)?.has(x + size * z))
+          )
+            continue;
+          for (const turn of [0, 1, 2, 3] as const) {
+            if (fixed && fixed.turn !== turn) continue;
+            if (budget.used >= until) return;
+            budget.spend(1 + others.length + floor.obstacles.length);
+            if (next.joint) {
+              const peer = choices.get(next.joint.peer)?.placed;
+              const [dx, dz] = directions[turn];
+              if (
+                peer &&
+                (peer.at[0] !== x - dx || peer.at[1] !== z - dz || (peer.turn + 2) % 4 !== turn)
+              )
+                continue;
+            }
+            const placed: SitePlacement = {
+              ...next,
+              at: [x, z],
+              turn,
+              y: parent.y + floor.y - bounds.min[1],
+            };
+            if (fitsInterior(placed, parent, others, floor, extents, r))
+              yield { placed, body: [], level: [], port: -1, wet: [] };
+          }
+        }
+      return;
+    }
     if (fixed) {
       // Reinsert the exact observed transform before considering any free assignment.
       // A pinned existing stock item may have an asymmetric overhang or a subcell mate.
@@ -543,6 +597,7 @@ export function solveSite(
         detail: "Contradictory spatial bounds, route components or pinned support",
       };
     const extents = new Map<string, SiteBounds>();
+
     for (const item of request.items) {
       const bounds = stockExtents(
         item,

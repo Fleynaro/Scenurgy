@@ -14,6 +14,7 @@ import {
   stockSeed,
   noise,
   type SiteBounds,
+  type SitePoint,
   type SiteGeometry,
 } from "./stream";
 
@@ -168,6 +169,7 @@ export function buildSiteStock(
 /** @param item - Selected physical recipe and resolved floor count and finish.
  * @param step - Survey pitch in metres. @param seed - Survey seed.
  * @param spend - Charge for each emitted face. @param registry - Exact trusted installation.
+ * @param inspect - Optional local surface probe shared with support verification.
  * @returns Union of actual local bounds across construction LODs. A provider with a readback
  * receives the attributed local triangle streams. No claimed envelope can bypass measurement. */
 export function stockExtents(
@@ -176,6 +178,7 @@ export function stockExtents(
   seed: number,
   spend?: () => void,
   registry: SiteStockRegistry = defaultSiteStock,
+  inspect?: (part: string, points: readonly SitePoint[], detail: "near" | "far") => void,
 ): SiteBounds | undefined {
   const recipe = registry.form(item.form);
   if (!recipe) return;
@@ -196,6 +199,7 @@ export function stockExtents(
             measured.valid = false;
             return;
           }
+          inspect?.(part, points, detail);
           for (const point of points) extent.add(point);
           mesh?.face(owner, part, material, tint, points, normals, colors);
         },

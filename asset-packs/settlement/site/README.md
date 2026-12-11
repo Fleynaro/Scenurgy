@@ -69,3 +69,20 @@ An [occupied survey](occupied.ts) contributes one established terrain candidate 
 A [survey specialist](assessment.ts) receives one provisional joint layout, after base support, water and route checks. It may request additional readings and provide alternatives for readings requested by other packs. The [network](../../../packages/generation/specialists/negotiation.ts) matches keys under this survey only. Usable readings require an independent local check and all applicable joint checks. A conflict resumes the worker's pose search. Missing evidence cannot authorize a write. Replay recomputes the bounded measurements on the exact saved layout without searching for a new layout. The measurement envelope is 100,000 operations per proof and the placement worker additionally charges its shared probe budget.
 
 The [two-pack control](../../../tests/integration/generation/site-assessments.test.ts) first observes an unconstrained placement. An independent policy requires another position and asks a separately installed instrument to measure it. Removing the instrument refuses publication, and reversing installation order reproduces the cold readback. Service capacities count distinct directed consumers over the full graph. A stock capacity cannot enlarge an exclusive physical contact port.
+
+### Nested placement
+
+[Supported volumes](interiors.ts) participate in the ordinary placement search. An
+optional `interior` on a directed service contact declares a surface part name,
+wall margin, clear height and longitudinal aisle width in metres. The target
+and its physically mated partner occupy their supplier's floor. Only the host
+reserves terrain. A dead end can reopen an earlier pose, a shell or a stock choice.
+
+Both LODs must provide an upward, centred rectangular face. The lowest such
+surface defines the datum. Measure the bottom of the child, including inclined
+feet, and transform its complete envelope before applying spatial masks. Other
+face bounds intersecting the free height are conservative obstructions. This can
+reject slanted details. Arbitrary sloping floors and selecting a specific upper
+storey require a different support contract. The independent [tests](../../../tests/integration/settlement/interior-services.test.ts)
+exercise three seeds, nested functional stock and an outside road, a false support,
+a blocked aisle, a protruding surface and cold reconstruction.
