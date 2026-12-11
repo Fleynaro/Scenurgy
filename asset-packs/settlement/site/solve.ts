@@ -160,11 +160,14 @@ function assign(
       fixed = peer.y;
     }
     if (item.support === "water" && !Number.isNaN(fixed) && fixed !== 0) return;
+    // A connected foundation can be graded. Match its external path
+    // station to avoid doubling the slope at a single-cell approach.
+    const levelAt = connected.has(item.id) && port >= 0 ? port : z * size + x;
     const y =
       item.support === "water"
         ? 0
         : Number.isNaN(fixed)
-          ? (terrain.tiles[z * size + x]?.y ?? 0)
+          ? (terrain.tiles[levelAt]?.y ?? 0)
           : fixed;
     let pocket: number[] = [];
     if (prepare) {

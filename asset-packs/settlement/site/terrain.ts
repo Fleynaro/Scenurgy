@@ -1,3 +1,4 @@
+import { siteBridgeLiftM, siteRoadGrade, sitePathLiftM } from "./model";
 import type { Cell, SiteLayer, SiteRequest, SiteTile } from "./model";
 import { address, cell, directions, latticePath, noise, type SiteBudget } from "./lattice";
 
@@ -320,6 +321,16 @@ export function makeTerrain(
       }
     }
   }
+  // Leave space for the deck approach on either bank. A dry bearing
+  // has only half a cell to meet the water edge. Allow the generated
+  // shore to rise by half the station grade per step inland. Explicit
+  // elevation samples remain exact even when they make a route infeasible.
+  const shoreCeiling = (i: number) =>
+    hasShore
+      ? siteBridgeLiftM -
+        sitePathLiftM +
+        Math.max(0, (coast[i] ?? 0) - 1) * r.cellSize * (siteRoadGrade / 2)
+      : Infinity;
   const tiles: Tile[] = [];
   for (let i = 0; i < count; i++) {
     const [x, z] = cell(i, size),
@@ -330,9 +341,7 @@ export function makeTerrain(
       field(x, z, Math.max(3, size * 0.24), seed ^ 1771) * 0.72 +
       field(x, z, Math.max(2, size * 0.105), seed ^ 911) * 0.28;
     const y =
-      p.height === undefined
-        ? Math.min(r.relief * n * n, hasShore ? (coast[i] ?? 0) * r.cellSize * 0.31 : Infinity)
-        : r.relief * p.height;
+      p.height === undefined ? Math.min(r.relief * n * n, shoreCeiling(i)) : r.relief * p.height;
     const canopy =
       field(x, z, Math.max(2, size * 0.17), seed ^ 379) * 0.82 +
       field(x, z, 2.15, seed ^ 7601) * 0.18;

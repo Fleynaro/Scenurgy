@@ -14,6 +14,7 @@ import type {
 } from "@scenurgy/contracts";
 import {
   siteLayers,
+  sitePedestrian,
   siteNeed,
   siteRules,
   siteStock,
@@ -37,13 +38,14 @@ export const siteFrame = parseDurableId("site:ground", "");
 async function install() {
   const namespace = "site",
     version =
-      "1.1.0-" +
+      "1.2.0-" +
       (await canonicalHash({
         rules: siteRules,
         stock: siteStock,
         uses: siteUses,
         ports: usePorts,
-        construction: 2,
+        pedestrian: sitePedestrian,
+        construction: 3,
       }));
   const manifest = { namespace, version, schemaVersion: 1, dependencies: [], symbols: siteSymbols };
   const pin = { namespace, version, digest: await canonicalHash(manifest) };

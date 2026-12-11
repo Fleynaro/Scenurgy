@@ -8,18 +8,18 @@ import { PhysicsShapeMesh } from "@babylonjs/core/Physics/v2/physicsShape";
 import type { Scene } from "@babylonjs/core/scene";
 import { parseDurableId } from "@scenurgy/contracts";
 import type { DurableId, Vec3 } from "@scenurgy/contracts";
-import type { SitePlan } from "@scenurgy/settlement-pack";
+import { sitePedestrian, type SitePlan } from "@scenurgy/settlement-pack";
 import { createGroundedTraversal } from "../../physics/traversal";
 import type { GroundedTraversal } from "../../physics/traversal";
 import type { SolidRayDomain } from "../../physics/physical-ray";
 import type { SiteSurfaces } from "./physical-surfaces";
 
 export const siteWalker = Object.freeze({
-  radius: 0.28,
+  radius: sitePedestrian.radius,
   height: 1.72,
   stepMetres: 0.105,
   maxGrade: 0.58,
-  skinMetres: 0.022,
+  skinMetres: sitePedestrian.skinMetres,
   groundSearchMetres: 0.43,
   endpointError: 1e-5,
 });

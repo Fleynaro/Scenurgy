@@ -36,28 +36,28 @@ export const examples: readonly PlayerExample[] = [
     title: "A place to make things",
     description:
       "With no objects specified, find somewhere to work and rest, with storage and a source of light.",
-    version: 2,
+    version: 3,
     source: makers,
   },
   {
     id: "coppice",
     title: "The woodland crossing",
     description: "A secluded cabin, a footpath over water and an old well in a clearing.",
-    version: 2,
+    version: 3,
     source: coppice,
   },
   {
     id: "divide",
     title: "High country",
     description: "Follow the watershed between a lake, a river and a rocky ridge.",
-    version: 2,
+    version: 3,
     source: divide,
   },
   {
     id: "commons",
     title: "Market commons",
     description: "Stalls share a public square with homes, lamps, a gathering place and a well.",
-    version: 2,
+    version: 3,
     source: commons,
   },
   {
@@ -65,7 +65,7 @@ export const examples: readonly PlayerExample[] = [
     title: "City on two banks",
     description:
       "Twelve buildings, a river, busy quays and a connected route to an outlying lodge.",
-    version: 2,
+    version: 3,
     source: quays,
   },
   {
@@ -73,14 +73,14 @@ export const examples: readonly PlayerExample[] = [
     title: "House on the hill",
     description:
       "Explore a two-storey hall, its approach, garden seats and a detached guest house.",
-    version: 2,
+    version: 3,
     source: estate,
   },
   {
     id: "hollows",
     title: "Three hollows",
     description: "Find a loop of paths between three rock entrances with a nearby field camp.",
-    version: 2,
+    version: 3,
     source: hollows,
   },
   {
@@ -88,7 +88,7 @@ export const examples: readonly PlayerExample[] = [
     title: "Glass and greenery",
     description:
       "A modern district with a protected park, a public hall and a cluster of high-rises.",
-    version: 2,
+    version: 3,
     source: terraces,
   },
   {
@@ -96,14 +96,14 @@ export const examples: readonly PlayerExample[] = [
     title: "Orbital relay",
     description:
       "Build a landing site beside a research habitat with contrasting lighting in a stony landscape.",
-    version: 2,
+    version: 3,
     source: station,
   },
   {
     id: "boundary",
     title: "The far bank",
     description: "Two outposts, a winding crossing, a reserve for future use and scattered woods.",
-    version: 2,
+    version: 3,
     source: boundary,
   },
   {

@@ -119,7 +119,18 @@ export type SiteResult =
       readonly detail: string;
     };
 
+/** Minimum supported pedestrian in metres, shared by construction and runtime.
+ * Keep lateral space beyond the capsule skin so an imperfectly centred walk
+ * can traverse the narrowest supported survey without grazing the rail. */
+export const sitePedestrian = Object.freeze({
+  radius: 0.28,
+  skinMetres: 0.022,
+  lateralMarginM: 0.035,
+});
+
 /** Walking surface above wet-tile datum in metres. Dry stations use their exact terrain height. */
 export const siteBridgeLiftM = 0.12;
+/** Distance in metres from a dry terrain station to the path running surface. */
+export const sitePathLiftM = 0.045;
 /** Maximum rise in metres per horizontal metre between adjacent road station centres. */
 export const siteRoadGrade = 0.4;

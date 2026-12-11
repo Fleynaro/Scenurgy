@@ -594,11 +594,11 @@ it("rejects a false service edge even when a separate generated role could fulfi
   }
 });
 
-it("refuses a pre-joint catalog instead of silently upgrading its service evidence", async () => {
-  const legacy = new WorldJournal({
-    ...(await source()),
-    catalog: "aba229019d0b07cb14045cf54dcac168069420abdba4a935e3352c878e63563c",
-  });
+it.each([
+  "aba229019d0b07cb14045cf54dcac168069420abdba4a935e3352c878e63563c",
+  "356519ecdc05143c5e77e703bdf6ead7d41e977a4bd3460e745c4106a1a19128",
+])("refuses to silently upgrade historical service and road evidence (%s)", async (catalog) => {
+  const legacy = new WorldJournal({ ...(await source()), catalog });
   await expect(siteGeneration(legacy)).rejects.toThrow("Unsupported site edition");
 });
 

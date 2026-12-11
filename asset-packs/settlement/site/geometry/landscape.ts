@@ -1,4 +1,10 @@
-import { siteBridgeLiftM, type SitePlan, type SiteTile } from "../model";
+import {
+  siteBridgeLiftM,
+  sitePathLiftM,
+  sitePedestrian,
+  type SitePlan,
+  type SiteTile,
+} from "../model";
 import { beam, slab } from "./solids";
 import type { Stock } from "./stream";
 import { mix, noise, type SitePoint } from "./stream";
@@ -150,11 +156,19 @@ function road(
   frontages: ReadonlySet<string>,
 ): void {
   const cs = p.cellSize,
-    half = cs * 0.247,
+    post = Math.min(0.13, cs * 0.035),
+    railOffset = 0.98,
+    // Station pitch controls the visual proportion only above the walking
+    // envelope. Include both the rail inset and its solid post thickness.
+    // The dry hub stays small enough to leave the full ramp run at the shore.
+    clearance = sitePedestrian.radius + sitePedestrian.skinMetres + sitePedestrian.lateralMarginM,
+    pathHalf = cs * 0.247,
+    deckHalf = Math.max(pathHalf, (clearance + post / 2) / railOffset),
+    half = tile.bridge ? deckHalf : pathHalf,
     deck = p.style.period > 0.6 ? "metal" : "wood";
   const dirt = mix(0xc2aa7a, 0xb6aa8d, noise(p.seed, x, z) * 0.22),
     paved = p.style.period > 0.39;
-  const y = tile.bridge ? siteBridgeLiftM : tile.y + 0.045,
+  const y = tile.bridge ? siteBridgeLiftM : tile.y + sitePathLiftM,
     ground = s.child([metres(x, p), 0, metres(z, p)]);
   const mat = tile.bridge ? deck : paved ? "stone" : "earth",
     tint = tile.bridge ? (deck === "wood" ? 0x98734f : 0x80918c) : paved ? 0x8f9387 : dirt;
@@ -171,8 +185,10 @@ function road(
       half * 0.23,
     );
   else {
-    // Each of the eight radial pieces lies on one underlying terrain plane. A rigid
-    // horizontal square disappears into the high side of a crowned or cross-sloped road.
+    // At a station where several slopes meet, casting twice through the shared
+    // centre vertex can hit two normals. The resulting capsule lifts differ.
+    // Keep a small coplanar landing there, then follow the eight terrain rays
+    // out to the rim. The landing fits within the surfacing thickness.
     const rim = (
       [
         [-1, -1],
@@ -187,14 +203,18 @@ function road(
     ).map(
       ([u, v]): SitePoint => [
         u * half,
-        elevation(p, x + (u * half) / cs, z + (v * half) / cs) + 0.045,
+        elevation(p, x + (u * half) / cs, z + (v * half) / cs) + sitePathLiftM,
         v * half,
       ],
     );
+    const landing = Math.min(sitePathLiftM / 2, half / 10) / half;
+    const inside = ([u, , v]: SitePoint): SitePoint => [u * landing, y, v * landing];
     for (let i = 0; i < rim.length; i++) {
       const a = rim[i],
         b = rim[(i + 1) % rim.length];
-      if (a && b) ground.face("path", mat, tint, [0, y, 0], a, b);
+      if (!a || !b) continue;
+      ground.face("path", mat, tint, [0, y, 0], inside(a), inside(b));
+      ground.face("path", mat, tint, inside(a), a, b, inside(b));
     }
   }
   const dirs = (
@@ -227,10 +247,13 @@ function road(
     const strip = (left: number, right: number, c: number, part: string, offset = 0) => {
       const vertex = (u: number, v: number): SitePoint => {
         const height =
-          elevation(p, x + (dz * u + dx * v) / cs, z + (-dx * u + dz * v) / cs) + 0.045;
+          elevation(p, x + (dz * u + dx * v) / cs, z + (-dx * u + dz * v) / cs) + sitePathLiftM;
         const r = (v - start) / (stop - start);
+        // Flare the approach sideways to meet the full deck width without
+        // moving its dry endpoint uphill or shortening the transition.
+        const across = !tile.bridge && n.bridge ? u * (1 + r * (deckHalf / half - 1)) : u;
         return [
-          u,
+          across,
           (tile.bridge
             ? siteBridgeLiftM
             : n.bridge
@@ -275,8 +298,7 @@ function road(
       }
       if (dirs.length <= 2)
         for (const side of [-1, 1]) {
-          const k = side * half * 0.98,
-            post = Math.min(0.13, cs * 0.035),
+          const k = side * half * railOffset,
             rail = Math.min(0.83, cs * 0.21);
           beam(
             arm,

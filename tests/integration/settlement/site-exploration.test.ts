@@ -7,13 +7,23 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin";
 import "@babylonjs/core/Physics/v2/physicsEngineComponent";
 import { Scene } from "@babylonjs/core/scene";
+import { canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
+import { WorldJournal } from "@scenurgy/world";
+import { installedSite, restoreSite, siteDraft, siteGeneration } from "@scenurgy/world-host/site";
 import { createSolidRayQuery } from "../../../apps/client/physics/physical-ray";
 import { buildSiteGeometry, solveSite } from "@scenurgy/settlement-pack";
-import type { SiteBatch, SiteGeometry, SiteRequest, SiteSample } from "@scenurgy/settlement-pack";
+import type {
+  Cell,
+  SiteBatch,
+  SiteGeometry,
+  SiteRequest,
+  SiteSample,
+} from "@scenurgy/settlement-pack";
 import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
 import {
   enterSiteGround,
   installSiteGround,
+  siteWalker,
 } from "../../../apps/client/rendering/site/native-ground";
 
 const style = { hue: 32, period: 0.23, richness: 0.55 };
@@ -102,37 +112,96 @@ describe("physical and optical realization of the complete committed site", () =
       engine.dispose();
     }
   });
-  it("uses the actual deck across a water barrier and refuses to stand on open water", async () => {
-    const samples: SiteSample[] = [];
-    for (let z = 0; z < 11; z++)
-      for (let x = 4; x <= 6; x++) samples.push({ at: [x, z], layer: "water", value: 1 });
-    for (let x = 2; x <= 8; x++) samples.push({ at: [x, 5], layer: "road", value: 1 });
-    const result = solveSite({ ...req, items: [], samples });
-    if (result.kind !== "Witness") throw Error("No surveyed span");
-    const { plan } = result,
-      life = new AbortController(),
-      surfaces = await readSiteSurfaces(buildSiteGeometry(plan), plan, life.signal);
-    if (!surfaces) throw Error("Missing constructed deck");
-    const { scene, engine } = await nativeScene();
-    const ground = await installSiteGround(scene, plan, surfaces, life.signal);
-    try {
-      if (!ground) throw Error("No active span contacts");
-      expect(ground.controller.reset(ground.current(), [-9, 1.15, 0]).kind).toBe("Placed");
-      for (let i = 0; i < 168; i++) {
-        ground.advance();
-        expect(ground.controller.step(ground.current(), [1, 0]).kind).toBe("Moved");
-      }
-      expect(ground.controller.snapshot()?.centre[0]).toBeGreaterThan(8);
-      expect(ground.controller.reset(ground.current(), [0, 1.1, -6])).toMatchObject({
-        kind: "Blocked",
-        reason: "unsupported",
+  it.each([
+    { direction: "east", cellSize: 3, relief: 0 },
+    { direction: "east", cellSize: 1, relief: 0 },
+    { direction: "south", cellSize: 1, relief: 0 },
+    { direction: "south", cellSize: 1, relief: 4 },
+    { direction: "east", cellSize: 1.27, relief: 4 },
+    { direction: "east", cellSize: 2.5, relief: 4 },
+  ])(
+    "walks the committed $direction connection at $cellSize m per cell with $relief m of relief",
+    async ({ direction, cellSize, relief }) => {
+      const orient = (along: number, across: number): Cell =>
+        direction === "east" ? [along, across] : [across, along];
+      const samples: SiteSample[] = [];
+      for (let along = 0; along < req.size; along++)
+        for (let across = 0; across < req.size; across++) {
+          const at = orient(along, across);
+          if (along >= 4 && along <= 6) samples.push({ at, layer: "water", value: 1 });
+          if (across !== 5 || along < 2 || along > 8) samples.push({ at, layer: "road", value: 0 });
+        }
+      const root = {
+        world: parseDurableId("director:crossing", ""),
+        timeline: parseDurableId("director:root", ""),
+        seed: parseWorldSeed(req.seed),
+        catalog: (await installedSite()).metadata.lock,
+        writerEpoch: 1,
+        nextSequence: 1,
+        revision: 0,
+      };
+      const journal = new WorldJournal(root),
+        host = await siteGeneration(journal),
+        life = new AbortController();
+      const draft = siteDraft(root, {
+        size: req.size,
+        cellSize,
+        style,
+        rivers: 0,
+        lakes: 0,
+        relief,
+        vegetation: 0,
+        samples,
+        items: [
+          { id: "start", form: "lamp", pin: orient(1, 5) },
+          { id: "end", form: "lamp", pin: orient(9, 5) },
+        ],
+        links: [{ from: "start", to: "end", kind: "connect", distance: 1 }],
       });
-    } finally {
-      ground?.dispose();
-      scene.dispose();
-      engine.dispose();
-    }
-  });
+      expect(await host.handle(canonicalJson(draft), life.signal)).toMatchObject({
+        kind: "Committed",
+        outcome: { revision: 1 },
+      });
+      const { plan } = await restoreSite(
+        WorldJournal.recover(root, journal.captureRootCheckpoint()),
+      );
+      const surfaces = await readSiteSurfaces(buildSiteGeometry(plan), plan, life.signal);
+      if (!surfaces) throw Error("Missing constructed deck");
+      const { scene, engine } = await nativeScene();
+      const ground = await installSiteGround(scene, plan, surfaces, life.signal);
+      try {
+        if (!ground) throw Error("No active span contacts");
+        const [sx, sz] = orient(-3 * cellSize, 0),
+          forward = orient(1, 0);
+        const start = plan.placed.find((p) => p.id === "start");
+        if (!start) throw Error("Missing bound origin");
+        expect(ground.controller.reset(ground.current(), [sx, start.y + 1.15, sz]).kind).toBe(
+          "Placed",
+        );
+        const ticks = Math.round((6 * cellSize) / siteWalker.stepMetres);
+        for (let i = 0; i < ticks; i++) {
+          ground.advance();
+          expect(ground.controller.step(ground.current(), forward)).toMatchObject({
+            kind: "Moved",
+          });
+        }
+        const centre = ground.controller.snapshot()?.centre;
+        if (!centre) throw Error("Missing arrival pose");
+        expect(Math.abs(centre[direction === "east" ? 0 : 2] - 3 * cellSize)).toBeLessThan(
+          siteWalker.stepMetres,
+        );
+        const [wx, wz] = orient(0, -2 * cellSize);
+        expect(ground.controller.reset(ground.current(), [wx, 1.1, wz])).toMatchObject({
+          kind: "Blocked",
+          reason: "unsupported",
+        });
+      } finally {
+        ground?.dispose();
+        scene.dispose();
+        engine.dispose();
+      }
+    },
+  );
   it("keeps a 12-storey tower, a 40 m mountain face and a standing eye in one real 10 m/cell frame", async () => {
     const samples: SiteSample[] = [];
     for (let z = 0; z < 11; z++)
