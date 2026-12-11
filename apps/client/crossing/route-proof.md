@@ -3,18 +3,18 @@
 [Shared spatial surveys](../../../packages/generation/spatial/routes/README.md) · [T08 and its limits](../../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md)
 
 [`verifyCrossingRoute`](route.ts) consumes the supplied final indexed render **and** contact
-buffers for each of two streets and the bridge. The [finite profile](route-contract.ts) specifies
+buffers for each of two streets and the bridge. The [finite profile](../../../asset-packs/settlement/specialists/circulation/route-contract.ts) specifies
 which volumes must be supported; it is not itself evidence. Local units are half-millimetres
 relative to the west joint at finished grade. The water's X/Z are addressed *separately* by its
 signed 64 m cell. The ground specialist remains responsible for verifying wet and dry terrain.
 
-- [Support and clearance](route-support.ts): each owner's outward, upward triangles must cover its
+- [Support and clearance](../../../asset-packs/settlement/specialists/circulation/route-support.ts): each owner's outward, upward triangles must cover its
   whole 3 m wide rectangle, including both ends, exactly at grade. The intervals are 1.5 m, 28 m
   and 6 m; no owner may overlap the other's interval or fill its holes. Both dry bearing solids,
   the slab and each street must have all six correctly oriented faces, not just an outline. An
   exact triangle/prism check rejects objects in the joined 3 m × 1.8 m air space, including thin
   caps at a seam. Tangency to the sole, side or head boundary is permitted.
-- [Wet join](route-water.ts): bind the separately verified footprint to the actual water frame,
+- [Wet join](../../../asset-packs/settlement/specialists/circulation/route-water.ts): bind the separately verified footprint to the actual water frame,
   indices and entire inclined water sheet. Its positive-width projection must cross both shoulders,
   and clear the **closed** footprints of both bearings. No deep geometry may be smuggled under
   the water as a third pier. The highest vertex of every water triangle whose extent reaches

@@ -19,7 +19,10 @@
     "./specialists/access/world": "./specialists/access/world.ts",
     "./specialists/access/evidence": "./specialists/access/evidence.ts",
     "./specialists/access/observations": "./specialists/access/observations.ts",
-    "./specialists/access/geometry": "./specialists/access/geometry/index.ts"
+    "./specialists/access/geometry": "./specialists/access/geometry/index.ts",
+    "./entry-apron": "./infrastructure/entry-apron.ts",
+    "./specialists/circulation/storey-route": "./specialists/circulation/storey-route.ts",
+    "./specialists/circulation/span-route": "./specialists/circulation/span-route.ts"
   },
   "dependencies": {
     "@scenurgy/asset-sdk": "0.1.0",
