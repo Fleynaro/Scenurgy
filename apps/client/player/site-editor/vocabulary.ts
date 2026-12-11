@@ -1,0 +1,125 @@
+import { freezeData } from "@scenurgy/contracts";
+import { siteRoot, siteStock, siteType, siteUses } from "@scenurgy/settlement-pack";
+import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists/input";
+
+interface Offer {
+  readonly provider?: string;
+  readonly type: string;
+  readonly services: readonly string[];
+  readonly width: number;
+  readonly depth: number;
+  readonly floors: number;
+  readonly maxFloors: number;
+}
+interface Use {
+  readonly operation: string;
+  readonly type: string;
+}
+export interface SketchVocabulary {
+  readonly forms: Readonly<Record<string, string>>;
+  readonly goals: Readonly<Record<string, string>>;
+  readonly uses: Readonly<Record<string, string>>;
+  readonly items: Readonly<Record<string, string>>;
+  readonly stockGuide: string;
+}
+// Established English display names that differ from the built-in catalog spelling.
+// Extensions own their display labels. Their serialized choices keep qualified identities.
+const captions: Readonly<Record<string, string>> = {
+  gather: "Gathering",
+  sleep: "Sleeping",
+  light: "Lighting",
+  waterSource: "Drinking water",
+  explore: "Exploration",
+  moor: "Mooring",
+  pad: "Platform",
+};
+/** @param type - Qualified catalog identity. @returns The stable original sketch spelling
+ * for built-in types, or the complete symbol for a separately installed package. */
+function choice(type: string) {
+  const name = type.slice(5);
+  return type.startsWith("site:") ? name.slice(0, 1).toLowerCase() + name.slice(1) : type;
+}
+/** @param rows - Linked concrete offers. @param uses - Admitted unary activity operations.
+ * @param label - Human-readable catalog label in the selected setting. The menu deduplicates
+ * implementations of the same type. The compact guide exposes differing physical envelopes. */
+function describe(
+  rows: readonly Offer[],
+  uses: readonly Use[],
+  label: (id: string, kind: "type" | "operation") => string,
+): SketchVocabulary {
+  const goals: Record<string, string> = {},
+    forms: Record<string, string> = {},
+    activity: Record<string, string> = {};
+  const core = new Set<string>(),
+    extra = new Set<string>();
+  const title = (type: string) => {
+    const text = label(type, "type");
+    return type.startsWith("site:")
+      ? (captions[choice(type)] ?? text.slice(0, 1).toUpperCase() + text.slice(1))
+      : text;
+  };
+  for (const row of rows) {
+    const key = choice(row.type);
+    forms[key] = title(row.type);
+    for (const type of row.services) if (type !== siteRoot) goals[choice(type)] = title(type);
+    const footprint = row.width !== 1 || row.depth !== 1 ? [row.width, row.depth].join("x") : "";
+    const floors = row.maxFloors > 1 ? "," + [row.floors, row.maxFloors].join("/") : "";
+    const entry =
+      key +
+      (footprint || floors ? "[" + footprint + floors + "]" : "") +
+      (row.services.length ? "=" + row.services.map(choice).join("+") : "");
+    ((row.provider ?? row.type).startsWith("site:") ? core : extra).add(entry);
+  }
+  for (const use of uses) {
+    if (use.type === siteRoot) continue;
+    const key = use.operation.startsWith("site:use.") ? use.operation.slice(9) : use.operation;
+    activity[key] = use.operation.startsWith("site:use.")
+      ? title(use.type)
+      : label(use.operation, "operation");
+    if (key.includes(":")) extra.add(key + "(" + choice(use.type) + ")");
+  }
+  // The discovery API serves the complete pinned catalog. One large installation must not
+  // repeatedly send thousands of provider IDs to the language model on every sketch turn.
+  let extension = "";
+  for (const entry of extra) {
+    if (extension.length + entry.length > 600) {
+      extension += " …";
+      break;
+    }
+    extension += " " + entry;
+  }
+  return freezeData({
+    goals,
+    forms,
+    uses: activity,
+    items: { ...goals, ...forms },
+    stockGuide: [...core].join(" ") + extension,
+  });
+}
+/** Standard data-only vocabulary for standalone tools pinned to the original installation. */
+export const standardVocabulary = describe(
+  siteStock.map((row) => ({
+    ...row,
+    type: siteType(row.form),
+    services: row.services.map(siteType),
+  })),
+  siteUses,
+  choice,
+);
+/** @param kit - Same digest-checked installation used for admission, construction and replay.
+ * @returns UI field choices tied to that installation, with no executable provider data. */
+export function sketchVocabulary(kit: SiteInstallation): SketchVocabulary {
+  return describe(
+    kit.stock.rows,
+    kit.stock.policy.uses,
+    (id, kind) =>
+      kit.metadata.resolve(id, kind, { setting: "site:setting" }, "/sketch/choice").label,
+  );
+}
+let app: Promise<SketchVocabulary> | undefined;
+/** @returns The same trusted choices in the form, headless author, Director roundtrip and compact prompt. */
+export function installedVocabulary() {
+  return (app ??= import("../../composition/site-installation").then(async ({ bundledSite }) =>
+    sketchVocabulary(await bundledSite()),
+  ));
+}

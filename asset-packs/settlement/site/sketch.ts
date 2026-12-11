@@ -23,11 +23,14 @@ export type SiteGoal =
   | "waterSource"
   | "explore"
   | "moor";
+/** Existing sketches use short names for built-in services. Other packages own qualified
+ * activity operation IDs and catalog type IDs, both resolved against the admitted lock. */
+export type SketchUse = SiteGoal | `${string}:${string}`;
 export interface SketchItem {
   readonly id: string;
-  readonly form: SiteForm | SiteGoal;
+  readonly form: SiteForm | SiteGoal | `${string}:${string}`;
   /** Additional activities on this same identity, each retained as a hard predicate. */
-  readonly uses?: readonly SiteGoal[];
+  readonly uses?: readonly SketchUse[];
   /** Positive inclusive population size or instances per hectare. */
   readonly amount?: readonly [number, number];
   readonly density?: readonly [number, number];

@@ -9,6 +9,7 @@ import type { SiteView } from "../../rendering/site";
 import type { ComputePool } from "../../compute/compute-pool";
 import { siteNavigation } from "../site-navigation";
 import { siteSketchParameter } from "../site-editor";
+import { installedVocabulary } from "../site-editor/vocabulary";
 
 /** @param context - Host-selected new World address, never inferred from uploaded JSON. */
 async function genesis(context: PlayerDraftContext) {
@@ -52,15 +53,16 @@ export const site: PlayerCapability = {
   editFields: {
     label: "Edit spatial sketch",
     async recover(request) {
-      const [{ sketchCandidate }, { siteDraft }, grant] = await Promise.all([
+      const [{ sketchCandidate }, { siteDraft }, grant, vocabulary] = await Promise.all([
         import("../site-editor/from-command"),
         import("@scenurgy/settlement-pack/specialists/input"),
         admission(request),
+        installedVocabulary(),
       ]);
       const gate = new GenerationGateway(grant.metadata, grant.authority);
       const original = await gate.admit(request.command);
       if (original.kind !== "Admitted" || original.hash !== request.hash) return undefined;
-      const sketch = sketchCandidate(request.command);
+      const sketch = sketchCandidate(request.command, vocabulary);
       if (!sketch) return undefined;
       // The imported command ID belongs to the current authoring session. Match it solely
       // for this semantic comparison; generating from recovered fields allocates a fresh one.
@@ -76,12 +78,13 @@ export const site: PlayerCapability = {
   admission,
   review,
   async author(seed, suffix, fields) {
-    const [{ siteDraft }, { readSiteSketch }] = await Promise.all([
+    const [{ siteDraft }, { readSiteSketch }, vocabulary] = await Promise.all([
       import("@scenurgy/settlement-pack/specialists/input"),
       import("../site-editor/read"),
+      installedVocabulary(),
     ]);
     const context = allocatePlayerDraft(parseWorldSeed(seed), suffix);
-    const sketch = readSiteSketch(requireField(fields, siteSketchParameter.id));
+    const sketch = readSiteSketch(requireField(fields, siteSketchParameter.id), vocabulary);
     return review(context, canonicalJson(siteDraft(await genesis(context), sketch)));
   },
   async open(source, { canvas, step, status, inspect, trace: reportDecision }, telemetry, signal) {

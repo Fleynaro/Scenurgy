@@ -12,7 +12,7 @@ The [grid](grid.ts) uses one keyboard focus target and individually labelled cel
 
 ### Create a site from a description
 
-The [prompt field](prompt.ts) accepts one JSON object. An empty object describes a flat, unmarked 25 × 25 survey at 4 metres per cell, with zero vegetation, rivers and lakes. The field guide lists the footprints, storey limits and functions of the [installed stock](../../../../asset-packs/settlement/semantics/site-stock.ts). For example, this input requests two reading tables and a separate working surface. The planner chooses the working surface and supplies its seat.
+The [prompt field](prompt.ts) accepts one JSON object. An empty object describes a flat, unmarked 25 × 25 survey at 4 metres per cell, with zero vegetation, rivers and lakes. The field guide, object picker, activity checkboxes, group limits and recovery form read the same [pinned vocabulary](vocabulary.ts) as the generator. Separate site packages supply qualified type and activity IDs plus their own catalog labels. Two providers for one type create one choice. The compact guide bounds extension descriptions and full catalog discovery retains the remaining metadata. For example, this input requests two reading tables and a separate working surface. The planner chooses the working surface and supplies its seat.
 
 ```json
 {

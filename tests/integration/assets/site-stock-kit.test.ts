@@ -465,3 +465,67 @@ it("refuses shadowed uses and unmeasurable physical contracts at installation", 
     ]),
   ).rejects.toThrow(/dimensions/i);
 });
+
+import { createSitePromptField } from "../../../apps/client/player/site-editor/prompt";
+import { readSiteSketch } from "../../../apps/client/player/site-editor/read";
+import { sketchCandidate } from "../../../apps/client/player/site-editor/from-command";
+import { sketchVocabulary } from "../../../apps/client/player/site-editor/vocabulary";
+
+it.each([47, 283])(
+  "round-trips installed type and activity choices through compact input, manual form, admission and cold replay, seed %i",
+  async (seed) => {
+    const kit = await installSiteProviders([instruments()]);
+    const vocabulary = sketchVocabulary(kit),
+      field = createSitePromptField(vocabulary);
+    expect(vocabulary.forms[mast.type]).toBe("Weather instrument");
+    expect(vocabulary.goals["weather:Station"]).toBe("Weather observation station");
+    expect(vocabulary.uses["weather:read"]).toBe("Provide a local weather reading");
+    expect(field.guide).toContain("weather:Instrument");
+    expect(field.guide).toContain("weather:read");
+    const raw = field.encode({
+      size: 7,
+      cellSize: 2,
+      items: [{ form: "weather:Instrument", uses: ["weather:read"] }],
+      limits: [{ form: "weather:Station", max: 1 }],
+    });
+    const sketch = readSiteSketch(raw, vocabulary);
+    expect(sketch.items).toEqual([
+      { id: "weather.Instrument-1", form: "weather:Instrument", uses: ["weather:read"] },
+    ]);
+    expect(() => readSiteSketch(raw)).toThrow();
+    expect(() => field.encode({ items: ["weather:Unlinked"] })).toThrow();
+    expect(field.summary(raw)).toMatchObject({
+      "Requested objects and uses": "Weather instrument × 1",
+    });
+    const root = {
+      world: parseDurableId("case:weather-editor", ""),
+      timeline: parseDurableId("case:time", ""),
+      seed: parseWorldSeed(seed),
+      catalog: kit.metadata.lock,
+      writerEpoch: 1,
+      revision: 0,
+      nextSequence: 1,
+    };
+    const draft = siteDraft(root, sketch),
+      command = canonicalJson(draft);
+    const reopened = sketchCandidate(command, vocabulary);
+    expect(reopened).toEqual(sketch);
+    if (!reopened) throw Error("Missing package choices in recovered form");
+    expect(canonicalJson(siteDraft(root, reopened))).toBe(command);
+    expect(sketchCandidate(command)).toBeUndefined();
+    const journal = new WorldJournal(root);
+    const result = await (
+      await siteGeneration(journal, undefined, { installation: kit })
+    ).handle(command, new AbortController().signal);
+    expect(result.kind).toBe("Committed");
+    const record = await restoreSite(
+      WorldJournal.recover(root, journal.captureRootCheckpoint()),
+      undefined,
+      await installSiteProviders([instruments()]),
+    );
+    expect(record.decisions).toMatchObject([
+      { id: "weather.Instrument-1", requested: "weather:Instrument", uses: ["weather:Station"] },
+    ]);
+    expect(record.request.typeLimits).toEqual([{ type: "weather:Station", max: 1 }]);
+  },
+);

@@ -8,14 +8,20 @@ import type {
   SiteSketch,
   SiteStyle,
   SketchItem,
+  SketchUse,
 } from "@scenurgy/settlement-pack";
-import { goalNames, itemLabels, layers, relations } from "./sketch";
+import { layers, relations } from "./sketch";
+import { standardVocabulary, type SketchVocabulary } from "./vocabulary";
 import { readSiteSketch } from "./read";
 
 /** @param command - Already admitted wire bytes from the local installation. Returns only
  * a candidate form projection. The caller must recompile and readmit it under the original
- * root and compare the entire semantic hash before offering the user an editable sketch. */
-export function sketchCandidate(command: string): SiteSketch | undefined {
+ * root and compare the entire semantic hash before offering the user an editable sketch.
+ * @param vocabulary - Constructors and activities published by this installation. */
+export function sketchCandidate(
+  command: string,
+  vocabulary: SketchVocabulary = standardVocabulary,
+): SiteSketch | undefined {
   // Only inspect this shape after authoritative admission. Non-basic operand representations
   // (including registered aliases or alternate geometry) may have no lossless form view.
   const wire = decodeStrictJson(command) as GenerationDraft;
@@ -60,9 +66,9 @@ export function sketchCandidate(command: string): SiteSketch | undefined {
     const samples: SiteSample[] = [],
       links: SketchLink[] = [],
       items = new Map<string, SketchItem>();
-    const vocabulary = Object.keys(itemLabels) as SketchItem["form"][];
+    const choices = Object.keys(vocabulary.items) as SketchItem["form"][];
     for (const entity of wire.entities) {
-      const form = vocabulary.find((key) => siteType(key) === entity.type);
+      const form = choices.find((key) => siteType(key) === entity.type);
       if (!form) return undefined;
       items.set(entity.id, { id: entity.id, form });
     }
@@ -118,12 +124,12 @@ export function sketchCandidate(command: string): SiteSketch | undefined {
           });
         continue;
       }
-      if (op.startsWith("site:use.")) {
-        const use = goalNames.find((name) => "site:use." + name === op);
+      const use = op.startsWith("site:use.") ? op.slice(9) : op;
+      if (Object.hasOwn(vocabulary.uses, use)) {
         const id = reference(args[0]);
         const item = items.get(id);
-        if (!use || !item) return undefined;
-        items.set(id, { ...item, uses: [...(item.uses ?? []), use] });
+        if (!item) return undefined;
+        items.set(id, { ...item, uses: [...(item.uses ?? []), use as SketchUse] });
         continue;
       }
       const kind = (Object.keys(relations) as SketchLink["kind"][]).find(
@@ -181,7 +187,7 @@ export function sketchCandidate(command: string): SiteSketch | undefined {
       items: [...items.values()],
       links,
     };
-    return readSiteSketch(JSON.stringify(sketch));
+    return readSiteSketch(JSON.stringify(sketch), vocabulary);
   } catch {
     // A previously admitted request can be more expressive than the player controls.
     return undefined;

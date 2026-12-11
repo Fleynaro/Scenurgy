@@ -1,8 +1,6 @@
 import { parseLocalId } from "@scenurgy/contracts";
 import type {
   Cell,
-  SiteForm,
-  SiteGoal,
   SiteLayer,
   SketchLink,
   SiteSample,
@@ -16,45 +14,6 @@ export function cellMeasure(count: number) {
   return String(count) + (count === 1 ? " cell" : " cells");
 }
 
-/** Labels describe the requested service. Implementations and derived stock belong to the host. */
-export const goals = {
-  shelter: "Shelter",
-  trade: "Trade",
-  rest: "Rest",
-  work: "Work",
-  gather: "Gathering",
-  landing: "Landing",
-  storage: "Storage",
-  sleep: "Sleeping",
-  light: "Lighting",
-  shade: "Shade",
-  waterSource: "Drinking water",
-  explore: "Exploration",
-  moor: "Mooring",
-} satisfies Record<SiteGoal, string>;
-/** The order of explicit uses in a draft is chosen by its author. This list defines only the UI vocabulary. */
-export const goalNames = Object.keys(goals) as SiteGoal[];
-export const forms = {
-  house: "House",
-  hall: "Hall",
-  tower: "Tower",
-  stall: "Stall",
-  well: "Well",
-  bench: "Bench",
-  lamp: "Lamp",
-  pad: "Platform",
-  tree: "Tree",
-  rock: "Rock",
-  table: "Table",
-  seat: "Seat",
-  bed: "Bed",
-  shelf: "Shelf",
-  room: "Room",
-  cave: "Cave",
-  tent: "Tent",
-  boat: "Boat",
-} satisfies Record<SiteForm, string>;
-export const itemLabels = { ...goals, ...forms };
 export const layers = {
   water: "Water",
   forest: "Forest",
@@ -190,7 +149,9 @@ export function addItems(
     if (!name && id) name = id + "-" + String(i + 1);
     if (!name)
       do {
-        name = form + "-" + String(sequence++);
+        // Qualified package symbols may contain a namespace delimiter and exceed the local
+        // identifier budget. Preserve a readable prefix and probe against existing names.
+        name = form.replace(":", ".").slice(0, 116) + "-" + String(sequence++);
       } while (used.has(name));
     parseLocalId(name, "/roles");
     if (used.has(name)) throw Error("An object named " + name + " already exists.");

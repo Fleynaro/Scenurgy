@@ -1,7 +1,8 @@
 import { parseLocalId } from "@scenurgy/contracts";
-import type { SiteGoal, SiteLink, SiteSketch, SketchItem } from "@scenurgy/settlement-pack";
+import type { SketchUse, SiteLink, SiteSketch, SketchItem } from "@scenurgy/settlement-pack";
 import { button, choices, element, labeled, numberInput } from "./controls";
-import { addItems, forms, goalNames, goals, itemLabels, relations } from "./sketch";
+import { addItems, relations } from "./sketch";
+import type { SketchVocabulary } from "./vocabulary";
 
 export interface EditPorts {
   readonly read: () => SiteSketch;
@@ -40,12 +41,14 @@ export function editSketchObject(
 /** @param ports - Local sketch edits and access to the map's pin tool.
  * @param placePin - Select the map pin tool for the current role.
  * @param selectionChanged - Cancel outstanding gestures and refresh the selected footprint outline.
+ * @param vocabulary - Pinned object, goal and functional-operation metadata.
  * @returns The goal and relationship controls, currently selected role and redraw callback.
  * Names are user-owned identities, while concrete forms and abstract goals share this control. */
 export function createObjects(
   ports: EditPorts,
   placePin: () => void,
   selectionChanged: () => void,
+  vocabulary: SketchVocabulary,
 ) {
   const panel = element("div", undefined, "site-object-panel");
   const title = element("h3", "Objects & goals");
@@ -70,13 +73,13 @@ export function createObjects(
   const add = element("details");
   add.open = true;
   const form = element("select");
-  for (const [category, vocabulary] of [
-    ["Functional goals", goals],
-    ["Explicit objects", forms],
+  for (const [category, entries] of [
+    ["Functional goals", vocabulary.goals],
+    ["Explicit objects", vocabulary.forms],
   ] as const) {
     const group = element("optgroup");
     group.label = category;
-    group.append(...Object.entries(vocabulary).map(([value, label]) => new Option(label, value)));
+    group.append(...Object.entries(entries).map(([value, label]) => new Option(label, value)));
     form.append(group);
   }
   const id = element("input");
@@ -137,15 +140,16 @@ export function createObjects(
   });
   const usePanel = element("details");
   const useFields = element("div", undefined, "site-fields");
-  const selectedUses = new Set<SiteGoal>();
-  const useBoxes = goalNames.map((goal) => {
+  const selectedUses = new Set<SketchUse>();
+  const useBoxes = Object.entries(vocabulary.uses).map(([key, label]) => {
+    const goal = key as SketchUse;
     const checkbox = element("input");
     checkbox.type = "checkbox";
     checkbox.addEventListener("change", () => {
       if (checkbox.checked) selectedUses.add(goal);
       else selectedUses.delete(goal);
     });
-    useFields.append(labeled("Request " + goals[goal], checkbox));
+    useFields.append(labeled("Request " + label, checkbox));
     return { goal, checkbox };
   });
   const useSummary = element("summary", "Functional uses");
@@ -315,7 +319,7 @@ export function createObjects(
                     " · " +
                     item.id +
                     " · " +
-                    itemLabels[item.form] +
+                    (vocabulary.items[item.form] ?? item.form) +
                     (item.pin ? " (" + item.pin.join(", ") + ")" : "")
                   : item.id,
                 item.id,

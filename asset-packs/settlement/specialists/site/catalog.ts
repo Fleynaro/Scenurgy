@@ -112,8 +112,18 @@ export function siteDraft(head: WorldGenesis, sketch: SiteSketch): GenerationDra
         ),
       );
     }
-    for (const goal of item.uses ?? [])
-      constraints.push(author.require("use." + suffix + "." + goal, "site:use." + goal, role));
+    for (const [i, use] of (item.uses ?? []).entries()) {
+      // Keep existing semantic hashes for the historical short names. An external operation
+      // is already qualified and cannot be embedded literally in a command-local ID.
+      const external = use.includes(":");
+      constraints.push(
+        author.require(
+          "use." + suffix + "." + (external ? String(i) : use),
+          external ? use : "site:use." + use,
+          role,
+        ),
+      );
+    }
     if (item.pin) {
       const key = "pin" + suffix;
       shapes[key] = {

@@ -6,15 +6,21 @@ import type {
   FeatureConstraint,
 } from "@scenurgy/settlement-pack";
 import { button, choices, element, labeled, numberInput } from "./controls";
-import { cellMeasure, itemLabels } from "./sketch";
+import { cellMeasure } from "./sketch";
+import type { SketchVocabulary } from "./vocabulary";
 import type { EditPorts } from "./objects";
 import { readSiteSketch } from "./read";
 
 /** @param ports - Undoable sketch edits. @param selected - The existing role selector.
+ * @param vocabulary - Installed functional and concrete types for population limits.
  * @returns Controls for editing declarative requirements without placing anything.
  * Advanced inputs keep all additional constraints. A single removal affects only
  * the chosen predicate, including when min, max and density apply together. */
-export function createComposition(ports: EditPorts, selected: () => string) {
+export function createComposition(
+  ports: EditPorts,
+  selected: () => string,
+  vocabulary: SketchVocabulary,
+) {
   const panel = element("details", undefined, "site-landscape");
   const layout = () => element("div", undefined, "site-landscape-fields");
   const name = element("input"),
@@ -115,7 +121,7 @@ export function createComposition(ports: EditPorts, selected: () => string) {
       });
     }),
   );
-  const type = choices(itemLabels),
+  const type = choices(vocabulary.items),
     max = numberInput(0, 80, 1, 0);
   policy.append(
     labeled("Limit across site", type),

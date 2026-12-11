@@ -6,6 +6,7 @@ import { createSiteGrid } from "./grid";
 import { createObjects } from "./objects";
 import type { EditPorts } from "./objects";
 import { readSiteSketch } from "./read";
+import { installedVocabulary, type SketchVocabulary } from "./vocabulary";
 import { cellBounds, initialSketch, layers, paintSketch, resizeSketch } from "./sketch";
 import type { Brush } from "./sketch";
 
@@ -60,9 +61,10 @@ function createLandscape(ports: EditPorts) {
 /** @param root - The currently mounted trusted compound field. This control emits only immutable
  * ordinary data. Unmounting the form releases its locally owned history, DOM and pointer target.
  * @param initial - Registered default or a recovered sketch whose complete semantics were readmitted.
+ * @param vocabulary - Independently authenticated metadata for the current bundle.
  * @returns A detached snapshot of the current form value. */
-function mount(root: HTMLElement, initial: string): () => string {
-  let state = readSiteSketch(initial),
+function mount(root: HTMLElement, initial: string, vocabulary: SketchVocabulary): () => string {
+  let state = readSiteSketch(initial, vocabulary),
     brush: Brush = "water";
   const history: SiteSketch[] = [];
   root.classList.add("site-editor");
@@ -155,8 +157,9 @@ function mount(root: HTMLElement, initial: string): () => string {
       composition.refresh();
       grid.cancel();
     },
+    vocabulary,
   );
-  const composition = createComposition({ read, edit }, objects.selected);
+  const composition = createComposition({ read, edit }, objects.selected, vocabulary);
   const landscape = createLandscape({ read, edit });
   const grid = createSiteGrid({
     read,
@@ -249,8 +252,36 @@ function mount(root: HTMLElement, initial: string): () => string {
 /** Installed input declaration. Headless callers start from exactly the same data as the form. */
 export const siteSketchParameter: PlayerParameter = {
   id: "sketch",
-  prompt: async () => (await import("./prompt")).sitePromptField,
+  prompt: async () => {
+    const [{ createSitePromptField }, vocabulary] = await Promise.all([
+      import("./prompt"),
+      installedVocabulary(),
+    ]);
+    return createSitePromptField(vocabulary);
+  },
   label: "World sketch",
   initial: JSON.stringify(initialSketch()),
-  control: mount,
+  control(root, initial) {
+    // Compound fields have a synchronous snapshot port. Until registration finishes the
+    // initial serialized intent remains available to the independently validating author.
+    let snapshot = () => initial;
+    root.setAttribute("aria-busy", "true");
+    root.textContent = "Loading site choices…";
+    void installedVocabulary()
+      .then((vocabulary) => {
+        root.replaceChildren();
+        snapshot = mount(root, initial, vocabulary);
+      })
+      .catch((error: unknown) => {
+        root.textContent =
+          error instanceof Error ? error.message : "Site choices could not be loaded.";
+        snapshot = () => {
+          throw error;
+        };
+      })
+      .finally(() => {
+        root.removeAttribute("aria-busy");
+      });
+    return () => snapshot();
+  },
 };

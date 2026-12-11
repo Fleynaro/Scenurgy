@@ -3,11 +3,14 @@ import { siteFeatureKinds } from "@scenurgy/settlement-pack";
 import type {
   Cell,
   SiteSketch,
+  SketchItem,
+  SketchUse,
   SiteStyle,
   SiteFeature,
   FeatureConstraint,
 } from "@scenurgy/settlement-pack";
-import { goalNames, goals, itemLabels, layers, relations } from "./sketch";
+import { layers, relations } from "./sketch";
+import { standardVocabulary, type SketchVocabulary } from "./vocabulary";
 
 /** @param path - Form-data location. @param message - Expected value contract. */
 function invalid(path: string, message: string): never {
@@ -67,8 +70,12 @@ function style(input: unknown, path: string): SiteStyle {
 /** Decode the compound basic form before it reaches a typed TS combinator. Director JSON uses
  * the public admission path directly, preserving its exact tokens and any additional vocabulary.
  * @param raw - Serialized basic form value, possibly from an external headless caller.
+ * @param vocabulary - Pinned form, functional type and unary operation choices.
  * @returns Known sketch data; hostile keys, dropped requirements and unbounded arrays are rejected. */
-export function readSiteSketch(raw: string): SiteSketch {
+export function readSiteSketch(
+  raw: string,
+  vocabulary: SketchVocabulary = standardVocabulary,
+): SiteSketch {
   const root = object(
     decodeStrictJson(raw),
     [
@@ -147,7 +154,7 @@ export function readSiteSketch(raw: string): SiteSketch {
       : list(root.limits, 64, "/limits").map((e) => {
           const row = object(e, ["form", "max"], "/limits");
           return {
-            form: member(row.form, itemLabels, "/limits/form"),
+            form: member(row.form, vocabulary.items, "/limits/form") as SketchItem["form"],
             max: number(row.max, 0, 80, "/limits/max", true),
           };
         });
@@ -210,8 +217,9 @@ export function readSiteSketch(raw: string): SiteSketch {
       const uses =
         row.uses === undefined
           ? []
-          : list(row.uses, goalNames.length, path + "/uses").map((use, index) =>
-              member(use, goals, path + "/uses/" + String(index)),
+          : list(row.uses, Object.keys(vocabulary.uses).length, path + "/uses").map(
+              (use, index) =>
+                member(use, vocabulary.uses, path + "/uses/" + String(index)) as SketchUse,
             );
       if (new Set(uses).size !== uses.length)
         return invalid(path + "/uses", "Duplicate functional use");
@@ -272,7 +280,7 @@ export function readSiteSketch(raw: string): SiteSketch {
           ),
         }),
         ...(terrain.length && { terrain }),
-        form: member(row.form, itemLabels, path + "/form"),
+        form: member(row.form, vocabulary.items, path + "/form") as SketchItem["form"],
         ...(uses.length && { uses }),
         ...(row.pin !== undefined && { pin: cell(row.pin, path + "/pin") }),
         ...(region && { region }),
