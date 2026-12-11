@@ -3,6 +3,7 @@ import type {
   SiteBounds,
   SiteGeometry,
   SiteItem,
+  SiteObservation,
   SitePlan,
   SiteRequest,
   SiteResult,
@@ -11,7 +12,7 @@ import { record } from "./wire";
 /** The input and retained reply fit a single shared-pool admission (8 MiB). */
 export const siteOutputBytes = 5 * 1024 * 1024;
 export type SitePayload =
-  | { readonly op: "plan"; readonly request: SiteRequest }
+  | { readonly op: "plan"; readonly request: SiteRequest; readonly observation?: SiteObservation }
   | {
       readonly op: "geometry";
       readonly request: SiteRequest;
@@ -103,7 +104,23 @@ function plan(v: unknown): v is SitePlan {
 /** @param v - Input after byte-budget check and canonical JSON decoding. @returns Typed worker operation. */
 export function payload(v: unknown): SitePayload {
   if (!record(v) || !request(v.request)) throw Error("Invalid site request packet");
-  if (v.op === "plan") return { op: "plan", request: v.request };
+  if (v.op === "plan") {
+    const observed = v.observation;
+    if (observed === undefined) return { op: "plan", request: v.request };
+    const maxCell = v.request.size ** 2 - 1;
+    if (
+      !record(observed) ||
+      !plan(observed.plan) ||
+      !array(observed.blocked, 2304) ||
+      !observed.blocked.every((i): i is number => integer(i, 0, maxCell))
+    )
+      throw Error("Invalid site observation packet");
+    return {
+      op: "plan",
+      request: v.request,
+      observation: { plan: observed.plan, blocked: observed.blocked },
+    };
+  }
   if (
     v.op === "geometry" &&
     plan(v.plan) &&

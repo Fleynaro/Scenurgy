@@ -222,3 +222,77 @@ it("pins published dimensions, rejects missing operations and disallows a false 
     ]),
   ).rejects.toThrow("service declaration");
 });
+
+it("counts shared service capacity across World revisions and searches another supplier when a retained instrument is full", async () => {
+  const contribution = weatherPack();
+  const installation = await installSiteProviders([
+    { ...contribution, recipes: contribution.recipes.map((r) => ({ ...r, serviceCapacity: 2 })) },
+  ]);
+  const root = {
+    world: parseDurableId("capacity:site", ""),
+    timeline: parseDurableId("capacity:root", ""),
+    seed: parseWorldSeed(851),
+    catalog: installation.metadata.lock,
+    revision: 0,
+    nextSequence: 1,
+    writerEpoch: 1,
+  };
+  const journal = new WorldJournal(root);
+  const first = siteDraft(root, {
+    size: 10,
+    cellSize: 2,
+    style,
+    relief: 0,
+    vegetation: 0,
+    rivers: 0,
+    lakes: 0,
+    items: [],
+    links: [],
+    samples: [],
+  });
+  const host = await siteGeneration(journal, undefined, { installation });
+  const req = (id: string, existing: boolean, explicit: boolean) => {
+    const source = { id: "market", type: "site:Trade", reuse: "new" as const };
+    return {
+      ...first,
+      commandId: "capacity:" + id,
+      entities: explicit
+        ? [
+            source,
+            {
+              id: "supply",
+              type: mast.type,
+              ...(existing
+                ? { reuse: "existing-only" as const, worldRef: "site:supply" }
+                : { reuse: "new" as const }),
+            },
+          ]
+        : [source],
+      constraints: [
+        ...first.constraints,
+        ...(explicit
+          ? [author.require("current", "site:servedBy", author.ref("market"), author.ref("supply"))]
+          : []),
+      ],
+    };
+  };
+  const stop = new AbortController().signal;
+  expect((await host.handle(canonicalJson(req("one", false, true)), stop)).kind).toBe("Committed");
+  expect((await host.handle(canonicalJson(req("two", true, true)), stop)).kind).toBe("Committed");
+  const saved = journal.captureRootCheckpoint();
+  const isolated = WorldJournal.recover(root, structuredClone(saved));
+  const saturated = await (
+    await siteGeneration(isolated, undefined, { installation })
+  ).handle(canonicalJson(req("over", true, true)), stop);
+  expect(saturated.kind).toBe("Unresolved");
+  expect(isolated.batches(undefined, 10)).toEqual(saved.batches);
+  expect((await host.handle(canonicalJson(req("free", true, false)), stop)).kind).toBe("Committed");
+  const record = await restoreSite(
+    WorldJournal.recover(root, journal.captureRootCheckpoint()),
+    undefined,
+    installation,
+  );
+  expect(record.edges.filter((e) => e.to === "site:supply")).toHaveLength(2);
+  expect(new Set(record.edges.map((e) => e.to)).size).toBe(2);
+  expect(record.plan.placed.filter((p) => p.form === "stall")).toHaveLength(3);
+});

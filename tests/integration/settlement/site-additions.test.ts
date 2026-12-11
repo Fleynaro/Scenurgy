@@ -61,3 +61,158 @@ it.each([3, 17, 71, 139])(
     expect(preservesSite(joined, changed, free, defaultSiteStock)).toBe(false);
   },
 );
+
+import { author, canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
+import type { GenerationDraft } from "@scenurgy/contracts";
+import {
+  installedSite,
+  restoreSite,
+  siteDraft,
+  siteGeneration,
+  siteFrame,
+} from "@scenurgy/settlement-pack/specialists";
+import { WorldJournal } from "@scenurgy/world";
+import type { SiteOperation } from "@scenurgy/settlement-pack/specialists";
+
+const stop = new AbortController().signal;
+async function history(seed: number) {
+  const kit = await installedSite(),
+    root = {
+      world: parseDurableId("occupied:world", ""),
+      timeline: parseDurableId("occupied:timeline", ""),
+      revision: 0,
+      nextSequence: 1,
+      writerEpoch: 1,
+      catalog: kit.metadata.lock,
+      seed: parseWorldSeed(seed),
+    };
+  const journal = new WorldJournal(root);
+  const first = siteDraft(root, {
+    size: 14,
+    cellSize: 2,
+    style,
+    relief: 0,
+    vegetation: 0,
+    rivers: 0,
+    lakes: 0,
+    samples: [],
+    links: [],
+    items: [
+      { id: "shared", form: "lamp", pin: [7, 6] },
+      { id: "merchant", form: "trade", pin: [7, 9] },
+    ],
+  });
+  const host = await siteGeneration(journal);
+  const one = await host.handle(
+    canonicalJson({
+      ...first,
+      constraints: [
+        ...first.constraints,
+        author.require("contract", "site:servedBy", author.ref("merchant"), author.ref("shared")),
+      ],
+    }),
+    stop,
+  );
+  if (one.kind !== "Committed") throw Error(canonicalJson(one));
+  const saved = await restoreSite(journal),
+    ground = journal.read().byType("site:Surface", undefined, 2)[0];
+  if (!ground) throw Error("Missing established surface");
+  const add: GenerationDraft = {
+    ...first,
+    commandId: "occupied:extend",
+    entities: [
+      { id: "already", type: "site:Surface", reuse: "existing-only", worldRef: ground.id },
+      { id: "renamedSupply", type: "site:Light", reuse: "existing-only", worldRef: "site:shared" },
+      { id: "merchant", type: "site:Trade", reuse: "new" },
+    ],
+    shapes: { there: { kind: "point", position: [21, 0, 13] } },
+    constraints: [
+      author.require("spacing", "site:resolution", 2),
+      author.require("spot", "site:at", author.ref("merchant"), author.shape("there")),
+      author.require(
+        "contract",
+        "site:servedBy",
+        author.ref("merchant"),
+        author.ref("renamedSupply"),
+      ),
+    ],
+  };
+  return { kit, root, journal, host, add, saved };
+}
+it.each([79, 218, 637])(
+  "shares one occupied light with a second merchant, refusing an occupied pin and recovering exactly two atomic revisions, seed %i",
+  async (seed) => {
+    const { root, journal, host, add, saved } = await history(seed);
+    const previous = journal.captureRootCheckpoint(),
+      oldLight = journal.read().asset(parseDurableId("site:shared", ""));
+    const denied = WorldJournal.recover(root, structuredClone(previous));
+    const bad = await (
+      await siteGeneration(denied)
+    ).handle(
+      canonicalJson({
+        ...add,
+        commandId: "occupied:blocked",
+        shapes: { there: { kind: "point", position: [15, 0, 19] } },
+      }),
+      stop,
+    );
+    expect(bad.kind).toBe("Unresolved");
+    expect(denied.batches(undefined, 100)).toEqual(previous.batches);
+    expect(denied.head()).toEqual(journal.head());
+    const second = await host.handle(canonicalJson(add), stop);
+    if (second.kind !== "Committed") throw Error(canonicalJson(second));
+    expect(second.outcome.bindings).toMatchObject({
+      renamedSupply: "site:shared",
+      merchant: "site:merchant.new1",
+    });
+    const delta = journal.batchAtRevision(2);
+    expect(delta?.events.map((e) => e.kind)).toEqual([
+      "Entity.Genesis",
+      "Relation.Add",
+      "Asset.Bind",
+    ]);
+    expect(journal.read().asset(parseDurableId("site:shared", ""))).toEqual(oldLight);
+    const cold = WorldJournal.recover(root, structuredClone(journal.captureRootCheckpoint()));
+    const data = await restoreSite(cold);
+    expect(data.plan.tiles).toEqual(saved.plan.tiles);
+    expect(data.plan.placed.filter((p) => p.id !== "merchant.new1")).toEqual(saved.plan.placed);
+    expect(
+      data.edges
+        .filter((e) => e.to === "site:shared")
+        .map((e) => e.from)
+        .sort(),
+    ).toEqual(["site:merchant", "site:merchant.new1"]);
+    expect(cold.read().occupancy(siteFrame, 100).assets).toEqual(
+      journal.read().occupancy(siteFrame, 100).assets,
+    );
+    const again = await (await siteGeneration(cold)).handle(canonicalJson(add), stop);
+    expect(again).toMatchObject({
+      kind: "GenerationFinalized",
+      receipt: { kind: "Committed", outcome: second.outcome },
+    });
+    expect(cold.head().revision).toBe(2);
+  },
+);
+it("detects worker movement of an earlier World owner before publishing an addition", async () => {
+  const { journal, add } = await history(41);
+  const before = journal.captureRootCheckpoint();
+  const hostile: SiteOperation = async (r, signal, observation) => {
+    const result = await Promise.resolve(
+      solveSite(r, { signal, ...(observation && { observation }) }),
+    );
+    if (result.kind !== "Witness") return result;
+    return {
+      ...result,
+      plan: {
+        ...result.plan,
+        placed: result.plan.placed.map((p) =>
+          p.id === "merchant" ? { ...p, turn: ((p.turn + 1) % 4) as typeof p.turn } : p,
+        ),
+      },
+    };
+  };
+  const outcome = await (await siteGeneration(journal, hostile)).handle(canonicalJson(add), stop);
+  expect(outcome.kind).toBe("Unresolved");
+  expect(journal.batches(undefined, 100)).toEqual(before.batches);
+  expect(journal.head().revision).toBe(1);
+});

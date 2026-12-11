@@ -1,3 +1,4 @@
+import type { SiteIdentities } from "./additions";
 import { projectFeatures } from "./features";
 import type { SitePopulation, SiteStockRegistry } from "@scenurgy/settlement-pack";
 import { canonicalJson, freezeData, parseDurableId } from "@scenurgy/contracts";
@@ -70,6 +71,7 @@ function prepare(
   populations: readonly SitePopulation[],
   stock: SiteStockRegistry,
   budget?: ProjectionBudget,
+  identities?: SiteIdentities,
 ) {
   const { ir } = expanded;
   ensure(!ir.overrides.length && !ir.commit.groups?.length && !ir.commit.allowPartial);
@@ -106,7 +108,8 @@ function prepare(
     to: owner(s.to),
     relation: supportRelation,
   }));
-  const step = spacing ?? 4,
+  const old = identities?.site.record.request;
+  const step = spacing ?? old?.cellSize ?? 4,
     { min, max } = ir.scope;
   ensure(min[0] === 0 && min[1] === -64 && min[2] === 0 && max[0] === max[2] && max[1] === 256);
   const survey = new Survey(gridRatio(max[0] / step), step, budget);
@@ -208,11 +211,15 @@ function prepare(
   const base = {
     size: survey.size,
     cellSize: survey.step,
-    style: palette ?? { period: 0.25, richness: 0.5, hue: 32 },
-    relief: land?.relief ?? 0,
-    vegetation: land?.vegetation ?? 0,
-    rivers: (land?.rivers ?? 0) + features.filter((f) => f.kind === "river").length,
-    lakes: (land?.lakes ?? 0) + features.filter((f) => f.kind === "lake").length,
+    style: palette ?? old?.style ?? { period: 0.25, richness: 0.5, hue: 32 },
+    relief: land?.relief ?? old?.relief ?? 0,
+    vegetation: land?.vegetation ?? old?.vegetation ?? 0,
+    rivers: land
+      ? land.rivers + features.filter((f) => f.kind === "river").length
+      : (old?.rivers ?? features.filter((f) => f.kind === "river").length),
+    lakes: land
+      ? land.lakes + features.filter((f) => f.kind === "lake").length
+      : (old?.lakes ?? features.filter((f) => f.kind === "lake").length),
     ...(features.length && { features }),
     ...(featureLinks.length && { featureLinks }),
     ...(populations.length && { populations }),
@@ -228,7 +235,8 @@ function prepare(
     floors: d?.floors ?? item.floors,
   });
   const domains = ir.entities.map((e) => {
-    ensure(!e.subject && !e.worldRef && e.reuse !== "existing-only");
+    ensure(!e.subject && (identities || (!e.worldRef && e.reuse !== "existing-only")));
+    const prior = identities?.fixed.get(e.id);
     const offers = discoverProviderAlternatives(catalog, ir.context, e.type, 64);
     if (typeof offers === "string") throw new ProjectionFault(offers);
     const rows: Offer[] = [];
@@ -242,17 +250,22 @@ function prepare(
         continue;
       }
       const recipe = stock.offer(offer.provider, offer.type);
-      if (!recipe || (e.design && e.design !== recipe.design)) continue;
+      if (
+        !recipe ||
+        (prior && prior.form !== recipe.form) ||
+        (e.design && e.design !== recipe.design)
+      )
+        continue;
       const item = refine(
         {
           form: recipe.form,
           id: e.id,
           width: recipe.width,
           depth: recipe.depth,
-          style: base.style,
-          floors: recipe.floors,
+          style: prior?.style ?? base.style,
+          floors: prior?.floors ?? recipe.floors,
           support: recipe.water ? "water" : "land",
-          entrance: siteApproach(recipe, e.type, demanded.get(e.id) ?? []),
+          entrance: prior?.entrance || siteApproach(recipe, e.type, demanded.get(e.id) ?? []),
         },
         demands.get(e.id),
       );
@@ -281,6 +294,7 @@ function prepare(
     edges,
     domains,
     ground: ground.id,
+    identities,
     decisions: explainSite(expanded, demanded),
     request(rows: readonly Offer[], seed: number, matched?: RuleSupport[]): SiteRequest {
       const map = new Map([...demands.entries()].map(([id, v]) => [id, { ...v }]));
@@ -338,9 +352,10 @@ export function projectSite(
   stock: SiteStockRegistry,
   populations: readonly SitePopulation[] = [],
   budget?: ProjectionBudget,
+  identities?: SiteIdentities,
 ): ReturnType<typeof prepare> | GenerationUnresolved {
   try {
-    return prepare(expanded, catalog, populations, stock, budget);
+    return prepare(expanded, catalog, populations, stock, budget, identities);
   } catch (error) {
     if (error instanceof ProjectionFault) return { kind: "Unresolved", reason: error.reason };
     throw error;

@@ -33,7 +33,11 @@ export async function executeSiteWork(
     let value: unknown;
     const transfer: ArrayBuffer[] = [];
     if (input.op === "plan") {
-      value = solveSite(input.request, { signal, stock: kit.stock });
+      value = solveSite(input.request, {
+        signal,
+        stock: kit.stock,
+        ...(input.observation && { observation: input.observation }),
+      });
       canonicalJson(value);
     } else {
       if (!verifySite(input.request, input.plan, kit.stock)) throw Error("Unverified site recipe");

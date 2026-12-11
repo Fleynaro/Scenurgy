@@ -122,8 +122,15 @@ export const site: PlayerCapability = {
         let diagnostic = "";
         const gateway = await host.siteGeneration(
           journal,
-          async (request, stop) => {
-            const result = await worker.planSite(owner, request, telemetry, trace, stop);
+          async (request, stop, observation) => {
+            const result = await worker.planSite(
+              owner,
+              request,
+              telemetry,
+              trace,
+              stop,
+              observation,
+            );
             if (result.kind === "Unresolved") diagnostic = result.detail.slice(0, 224);
             return result;
           },

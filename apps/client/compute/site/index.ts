@@ -6,6 +6,7 @@ import type {
   SiteDetail,
   SiteGeometry,
   SitePlan,
+  SiteObservation,
   SitePoint,
   SiteRequest,
   SiteResult,
@@ -72,8 +73,16 @@ export function planSite(
   telemetry: Telemetry,
   trace: TraceCarrier,
   signal: AbortSignal,
+  observation?: SiteObservation,
 ): Promise<SiteResult> {
-  return dispatch(pool, { op: "plan", request }, telemetry, trace, signal, siteReply);
+  return dispatch(
+    pool,
+    { op: "plan", request, ...(observation && { observation }) },
+    telemetry,
+    trace,
+    signal,
+    siteReply,
+  );
 }
 /** Zero-copy join of separately budgeted native draws. @param strips - Complete ordered row coverage.
  * @param detail - Requested immutable stock LOD. @returns Whole measured geometry. */
