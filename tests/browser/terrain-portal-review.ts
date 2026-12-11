@@ -5,6 +5,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
+import { Material } from "@babylonjs/core/Materials/material";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
@@ -70,6 +71,10 @@ async function open() {
   const raw = volume.geometry,
     mesh = new Mesh("actual-rock", scene),
     data = new VertexData();
+  // Match the real client adapters: the SDK emits outward counterclockwise faces, whereas
+  // Babylon defaults this right-handed mesh to clockwise. Rendering the reverse side can make
+  // an opaque back wall look like the entrance even when a geometric raycast is still correct.
+  mesh.sideOrientation = Material.CounterClockWiseSideOrientation;
   data.positions = raw.positions;
   data.normals = raw.normals;
   data.indices = raw.indices;
