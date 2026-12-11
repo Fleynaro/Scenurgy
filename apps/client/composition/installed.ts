@@ -3,8 +3,7 @@ import type {
   InstalledLayoutCapability,
   InstalledLayoutRegistryOptions,
 } from "@scenurgy/generation";
-import { installedAccess, installedGoalAccess } from "./access-catalog";
-import { accessLayoutCapability } from "./access-world";
+import { installation } from "./installed-packs";
 
 /**
  * Link independently verified editions before any director input is read. Unknown
@@ -18,6 +17,5 @@ export async function installedWorldGeneration(
   additions: readonly InstalledLayoutCapability[] = [],
 ) {
   const links = additions.map(({ catalog, open }) => ({ catalog, open }));
-  const editions = await Promise.all([installedAccess(), installedGoalAccess()]);
-  return new InstalledLayoutRegistry([...editions.map(accessLayoutCapability), ...links], options);
+  return new InstalledLayoutRegistry([...(await installation.layouts()), ...links], options);
 }

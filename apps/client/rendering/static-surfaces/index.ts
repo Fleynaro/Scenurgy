@@ -1,3 +1,4 @@
+import { shouldPresent } from "../presentation";
 import { makePreviewFinish } from "../preview-finishes";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Camera } from "@babylonjs/core/Cameras/camera";
@@ -312,7 +313,7 @@ export async function openStaticSurfaceView(
       new Promise<void>((drawn) => {
         let first: (() => void) | undefined = drawn;
         gpu.runRenderLoop(() => {
-          if (closed) return;
+          if (closed || !shouldPresent(canvas, !!first)) return;
           try {
             viewport.render();
             if (first) {

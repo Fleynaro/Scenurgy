@@ -8,14 +8,14 @@ import {
   riverHouseSiteDraft,
   riverHouseSiteGeneration,
   riverSiteGeneration,
-} from "../../../apps/world-host/compatibility/river-site/river-site-generation";
+} from "@scenurgy/settlement-pack/legacy-river-site";
 import {
   houseIds,
   houseOps,
   installedRiverSite,
-} from "../../../apps/world-host/compatibility/river-site/river-site-design";
-import type { RiverSiteGenerationOptions } from "../../../apps/world-host/compatibility/river-site/river-site-generation";
-import { surveyRiverHouseSite } from "../../../apps/world-host/compatibility/river-site/house/river-house-specialist";
+} from "@scenurgy/settlement-pack/legacy-river-site/design";
+import type { RiverSiteGenerationOptions } from "@scenurgy/settlement-pack/legacy-river-site";
+import { surveyRiverHouseSite } from "@scenurgy/settlement-pack/legacy-river-site/house";
 
 const signal = new AbortController().signal;
 

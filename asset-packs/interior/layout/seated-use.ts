@@ -1,3 +1,4 @@
+import { above, distance, near } from "@scenurgy/spatial-solver";
 import { applyPose, composePoses, rotateVector } from "@scenurgy/asset-sdk";
 import type { AssetBounds, AssetConstruction, LocalPose } from "@scenurgy/asset-sdk";
 import type { LocalId, Vec3 } from "@scenurgy/contracts";
@@ -91,12 +92,21 @@ export function seatedUseSamples(stock: PlacedPorts, user: PlacedPorts, checkRea
           Math.min(local[axis], patch.max[axis] - profile.contactInset),
         );
       const point = applyPose([closest(0), 0, closest(2)], top.pose);
-      const rise = point[1] - position[1];
+      const upper = { kind: "point", position: point } as const;
+      const lower = { kind: "point", position } as const;
       if (
-        rise < profile.minRise - epsilon ||
-        rise > profile.maxRise + epsilon ||
+        !above(upper, lower, profile.minRise, epsilon) ||
+        point[1] - position[1] > profile.maxRise + epsilon ||
         (checkReach &&
-          Math.hypot(point[0] - position[0], point[2] - position[2]) > profile.reach + epsilon)
+          !near(
+            distance(
+              { kind: "point", position: [point[0], point[2]] },
+              { kind: "point", position: [position[0], position[2]] },
+              { metric: "euclidean", unit: "m" },
+            ),
+            profile.reach,
+            epsilon,
+          ))
       )
         continue;
       candidates.push({

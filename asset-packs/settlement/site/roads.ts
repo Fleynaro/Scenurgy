@@ -1,5 +1,6 @@
+import { type SpatialBudget, latticePath } from "@scenurgy/spatial-solver";
 import type { SiteRequest } from "./model";
-import { address, cell, directions, latticePath, type SiteBudget } from "./lattice";
+import { address, cell, directions } from "./lattice";
 import { requiresCover, type Paint, type Tile } from "./terrain";
 
 import { siteBridgeLiftM, sitePathLiftM } from "./model";
@@ -10,7 +11,12 @@ import { roadRise } from "./road-profile";
  * @param r - Metric scale and elevation range. @param tiles - Reversible trial tiles.
  * @param locked - Exact height of paint, foundations and access stations (NaN elsewhere).
  * @param budget - Cumulative quota. @returns False when a fixed pair is too close for its rise. */
-function grade(r: SiteRequest, tiles: Tile[], locked: Float64Array, budget: SiteBudget): boolean {
+function grade(
+  r: SiteRequest,
+  tiles: Tile[],
+  locked: Float64Array,
+  budget: SpatialBudget,
+): boolean {
   const active: number[] = [],
     floor = new Float64Array(tiles.length),
     height = new Float64Array(tiles.length);
@@ -91,7 +97,7 @@ export function routeSite(
   occupied: Int16Array,
   locked: Float64Array,
   ports: ReadonlyMap<string, number>,
-  budget: SiteBudget,
+  budget: SpatialBudget,
 ): boolean {
   const { size } = r;
   const allows = (i: number) => {
@@ -191,7 +197,7 @@ export function routeSite(
       )
         return false;
       const path = latticePath(
-        size,
+        { width: size, height: size },
         [from],
         (i) => i === to,
         (i, visit) => {

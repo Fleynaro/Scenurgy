@@ -8,13 +8,13 @@ import {
   portalScope,
   terrainPortalDraft,
   terrainPortalGeneration,
-} from "@scenurgy/world-host/terrain-portals";
-import { installedTerrain } from "../../../../apps/client/terrain/generation/terrain-design";
+} from "@scenurgy/nature-pack/portals";
+import { installedTerrain } from "@scenurgy/nature-pack/elevation/terrain-design";
 import {
   terrainGeneration,
   terrainGenerationDraft,
   terrainInputAuthority,
-} from "../../../../apps/client/terrain/generation/terrain-generation";
+} from "@scenurgy/nature-pack/elevation/terrain-generation";
 import { terrainGenesis } from "../../../../apps/client/terrain/terrain-region";
 
 /** These fixtures author the exact ordinary requests independently of the text backend. */

@@ -1,6 +1,6 @@
 import { canonicalHash, parseWorldSeed } from "@scenurgy/contracts";
 import { describe, expect, it } from "vitest";
-import { terrainSampler } from "../../../apps/client/terrain/generation/terrain-design";
+import { terrainSampler } from "@scenurgy/nature-pack/elevation/terrain-design";
 import { createTerrainRegion } from "../../../apps/client/terrain/terrain-region";
 import { prepareTerrainVegetation } from "../../../apps/client/terrain/rendering/terrain-vegetation";
 import type { TerrainVegetationMask } from "../../../apps/client/terrain/rendering/terrain-vegetation";

@@ -6,7 +6,7 @@ import { editableMembers, fields, readWire, reject, wireLimits, writeMembers } f
 export const maxPresetBytes = wireLimits.maxBytes;
 const format = "Scenurgy.GenerationPreset";
 const required = ["entities", "constraints", "commit", "extent"];
-const optional = ["shapes", "rules", "overrides", "expectedRevision", "seed"];
+const optional = ["shapes", "rules", "contexts", "overrides", "expectedRevision", "seed"];
 
 /** @param input - Detached request intent. @param location - Source pointer for diagnostics.
  * A pinned entity identity belongs to one World; silently removing that binding would change intent. */

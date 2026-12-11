@@ -97,19 +97,21 @@ const commit = object({
   extent: { const: "declaredRoles" }, evidence: { const: "staticGeometry" }, allowPartial: bool,
   groups: list(ref("commitmentGroup")),
 }, ["groups"]);
+const parameterDefault = object({ op: str, value: { anyOf: [str, bool, num, quantity] } });
+const parameterContext = object({ id: local, parent: local, roles: localSet, defaults: list(ref("parameterDefault")) }, ["parent"]);
 const generation = object({
   schemaVersion: { const: 1 }, op: { const: "World.Generate" }, commandId: durable, world: durable, timeline: durable,
   expectedRevision: uint, catalog: str, seed: { anyOf: [uint, { type: "string", pattern: "^(0|[1-9][0-9]*)$" }] },
   context, scope, commit,
-  entities: list(ref("role")), shapes: { type: "object", propertyNames: local, additionalProperties: ref("shape") },
+  entities: list(ref("role")), contexts: list(ref("parameterContext")), shapes: { type: "object", propertyNames: local, additionalProperties: ref("shape") },
   constraints: list(ref("constraint")), rules: list(ref("rule")), overrides: list(ref("override")),
-}, ["expectedRevision", "seed", "shapes", "rules", "overrides"]);
+}, ["expectedRevision", "seed", "contexts", "shapes", "rules", "overrides"]);
 const discovery = object({ schemaVersion: { const: 1 }, op: { const: "Catalog.Discover" }, catalog: str, setting: str,
   limit: { type: "integer", minimum: 1, maximum: 100 }, kind: choices("type", "property", "operation", "setting", "design", "subject", "profile", "rule", "provider", "value", "metric", "fieldChannel"), search: str, cursor: str }, ["kind", "search", "cursor"]);
 
 /** Shared runtime record shapes. This is the structural grammar, not a second solver. */
 const records = {
-  generation, discovery, role, constraint, rule, ruleMatch, override, call, roleRef, variableRef, binder,
+  generation, parameterDefault, parameterContext, discovery, role, constraint, rule, ruleMatch, override, call, roleRef, variableRef, binder,
   shapeRef, collection, profile, symbol, metric, quantity, point, volume, path, region, field: signedField, graph,
   context, scope, commit, commitmentGroup,
 };

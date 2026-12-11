@@ -25,3 +25,7 @@ use the same measurement in the normal tiered objective. The adapter cannot turn
 into a measured property of generated geometry or a permission to publish.
 
 The shared `directRelation` evaluator reads complete directed relations in a provisional branch. The host resolves candidate or role keys to the same endpoint identities used by its collection matches. Known reversed or missing edges evaluate false. An unknown endpoint stays unknown. Both the floor and site adapters use it for local rule guards.
+
+The [spatial measurement package](../../spatial-solver/geometry/README.md) owns exact XZ
+projection and coverage. This adapter retains the registered operation, threshold units,
+per-attempt scan allowance and conversion into known or unknown semantic evidence.

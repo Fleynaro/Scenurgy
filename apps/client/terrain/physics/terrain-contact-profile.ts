@@ -3,7 +3,7 @@ import type { LocalPose } from "@scenurgy/asset-sdk";
 import { parseLocalId, parseSymbol } from "@scenurgy/contracts";
 import type { SurfaceCell } from "@scenurgy/contracts";
 import { TerrainTileBuilder } from "@scenurgy/nature-pack";
-import { terrainSampler } from "../generation/terrain-design";
+import { terrainSampler } from "@scenurgy/nature-pack/elevation/terrain-design";
 import type { TerrainAuthority } from "../terrain-region";
 import type { PhysicalConstruction } from "../../physics/primitive-physics";
 import { viewCell } from "../generation/terrain-work";

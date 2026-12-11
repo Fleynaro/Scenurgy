@@ -9,7 +9,7 @@ The [terrain kernel](terrain/README.md) implements reusable seeded base relief i
 
 The [vegetation distribution kernel](vegetation/README.md) proposes bounded, owned sites from explicit final ground and density reads, independently of mesh LOD. It does not instantiate trees.
 
-The [coarse evergreen](tree/README.md) supplies bounded trunk and crown geometry for accepted decorative sites.
+The [coarse evergreen](builders/tree/README.md) supplies bounded trunk and crown geometry for accepted decorative sites.
 
 [Subtractive rock volumes and terrain openings](volumetric/README.md) share a single bounded exterior/interior material boundary, independently welded contact mesh and measured cardinal passage. This is a physical capability, not a cave preset or global terrain modifier.
 
@@ -17,4 +17,6 @@ The [coarse evergreen](tree/README.md) supplies bounded trunk and crown geometry
 
 [Local terrain for model previews](gallery/README.md)
 
-[Relief tiles](terrain/gallery.ts), [evergreens](tree/gallery.ts), [subtractive rock](volumetric/gallery.ts), [lake surfaces](hydrology/gallery-lake.ts), [river reaches](hydrology/gallery-river.ts) and [vegetation distribution](vegetation/gallery.ts) use their respective pack builders. Water examples display the same indexed bank supplied to the solver. Scatter examples instantiate the tree prototype at the accepted sites. The tree prototype has one authored level of detail. The [gallery entry point](gallery.ts) keeps these examples local to the viewer.
+[Relief tiles](terrain/gallery.ts), [evergreens](builders/tree/gallery.ts), [subtractive rock](volumetric/gallery.ts), [lake surfaces](hydrology/gallery-lake.ts), [river reaches](hydrology/gallery-river.ts) and [vegetation distribution](vegetation/gallery.ts) use their respective pack builders. Water examples display the same indexed bank supplied to the solver. Scatter examples instantiate the tree prototype at the accepted sites. The tree prototype has one authored level of detail. The [gallery entry point](gallery.ts) keeps these examples local to the viewer.
+
+[Registration](manifest.ts) exposes lazy contributions to the [installed pack registry](../../packages/generation/planning/README.md). [Specialists](specialists/README.md) translate admitted obligations and independently check evidence. [Builders](builders/README.md) own physical outputs. [Inspection](inspection.ts) exposes declarations for a verified edition.

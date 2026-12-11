@@ -1,0 +1,223 @@
+import { installation } from "../../composition/installed-packs";
+import { siteModule } from "@scenurgy/settlement-pack/manifest";
+import { canonicalJson, GenerationGateway, parseWorldSeed } from "@scenurgy/contracts";
+import { allocatePlayerDraft, playerGenesis, PlayerPlanningFault, requireField } from "./contract";
+import type { PlayerCapability, PlayerDraftContext } from "./contract";
+import type { GenerationEvidence } from "@scenurgy/generation/planning";
+import type { SiteView } from "../../rendering/site";
+import type { ComputePool } from "../../compute/compute-pool";
+import { siteNavigation } from "../site-navigation";
+import { siteSketchParameter } from "../site-editor";
+
+/** @param context - Host-selected new World address, never inferred from uploaded JSON. */
+async function genesis(context: PlayerDraftContext) {
+  const { installedSite } = await import("@scenurgy/settlement-pack/specialists/input");
+  return playerGenesis(context, (await installedSite()).metadata.lock);
+}
+/** @param context - Independently retained lock and root grant for every input mode. */
+async function admission(context: PlayerDraftContext) {
+  const { installedSite, siteAuthority } = await import(
+    "@scenurgy/settlement-pack/specialists/input"
+  );
+  const { metadata, usage } = await installedSite();
+  return { metadata, usage, authority: siteAuthority(playerGenesis(context, metadata.lock)) };
+}
+/** @param context - Host grant. @param command - Exact submitted bytes. @returns Admitted
+ * creation command. A similarly shaped query, different lock or foreign root fails here. */
+async function review(context: PlayerDraftContext, command: string) {
+  const { metadata, authority } = await admission(context);
+  const accepted = await new GenerationGateway(metadata, authority).admit(command);
+  if (accepted.kind !== "Admitted") throw Error("Expected World.Generate");
+  return { ...context, command, hash: accepted.hash, ir: accepted.ir };
+}
+
+/** One projection serves the installed site vocabulary, irrespective of examples, object
+ * names or counts. Only the host interprets goals and commits the jointly verified result. */
+export const site: PlayerCapability = {
+  id: "site",
+  title: "World composer",
+  viewportLabel: "Generated site",
+  promptHint:
+    "Landscapes, buildings, services, paths, named rivers, lakes, forests, clearings, proximity, groups and densities. Use sketch features and item terrain for relative location. Request catalog for graphs, polygons or explicit courses.",
+  requirementsHint: "Choose the goals, landscape and spatial relationships for this world.",
+  cameraHint:
+    "Drag to orbit, scroll or pinch to zoom, and select a part to inspect it. Choose Walk on ground to explore on foot.",
+  parameters: [siteSketchParameter],
+  editFields: {
+    label: "Edit spatial sketch",
+    async recover(request) {
+      const [{ sketchCandidate }, { siteDraft }, grant] = await Promise.all([
+        import("../site-editor/from-command"),
+        import("@scenurgy/settlement-pack/specialists/input"),
+        admission(request),
+      ]);
+      const gate = new GenerationGateway(grant.metadata, grant.authority);
+      const original = await gate.admit(request.command);
+      if (original.kind !== "Admitted" || original.hash !== request.hash) return undefined;
+      const sketch = sketchCandidate(request.command);
+      if (!sketch) return undefined;
+      // The imported command ID belongs to the current authoring session. Match it solely
+      // for this semantic comparison; generating from recovered fields allocates a fresh one.
+      const roundtrip = await gate.admitDraft({
+        ...siteDraft(await genesis(request), sketch),
+        commandId: original.ir.commandId,
+      });
+      if (roundtrip.kind !== "Admitted" || roundtrip.hash !== original.hash) return undefined;
+      return new Map([[siteSketchParameter.id, JSON.stringify(sketch)]]);
+    },
+  },
+  genesis,
+  admission,
+  review,
+  async author(seed, suffix, fields) {
+    const [{ siteDraft }, { readSiteSketch }] = await Promise.all([
+      import("@scenurgy/settlement-pack/specialists/input"),
+      import("../site-editor/read"),
+    ]);
+    const context = allocatePlayerDraft(parseWorldSeed(seed), suffix);
+    const sketch = readSiteSketch(requireField(fields, siteSketchParameter.id));
+    return review(context, canonicalJson(siteDraft(await genesis(context), sketch)));
+  },
+  async open(source, { canvas, step, status, inspect, trace: reportDecision }, telemetry, signal) {
+    const span = telemetry.start("player.site.open"),
+      trace = telemetry.inject(span);
+    const parent = telemetry.extract(trace),
+      observe = (name: string) => telemetry.observe(name, parent);
+    let ready = false,
+      released = false;
+    let view: SiteView | undefined;
+    let pool: ComputePool | undefined;
+    let navigation: ReturnType<typeof siteNavigation> | undefined;
+    const dispose = () => {
+      if (released) return;
+      released = true;
+      signal.removeEventListener("abort", dispose);
+      navigation?.dispose();
+      view?.dispose();
+      pool?.dispose();
+    };
+    try {
+      const [host, compute, worker, { WorldJournal }] = await Promise.all([
+        installation.resolve(siteModule),
+        import("../../compute/compute-browser"),
+        import("../../compute/site"),
+        import("@scenurgy/world"),
+      ]);
+      signal.throwIfAborted();
+      const owner = compute.createBrowserComputePool();
+      pool = owner;
+      signal.addEventListener("abort", dispose, { once: true });
+      const journal =
+        source.kind === "restored"
+          ? source.journal
+          : new WorldJournal(await genesis(source.request), {
+              instrumentation: { start: observe },
+            });
+      let evidence: GenerationEvidence | undefined;
+      const collect =
+        inspect &&
+        ((value: GenerationEvidence) => {
+          evidence = value;
+        });
+      if (source.kind === "fresh") {
+        let diagnostic = "";
+        const gateway = await host.siteGeneration(
+          journal,
+          async (request, stop) => {
+            const result = await worker.planSite(owner, request, telemetry, trace, stop);
+            if (result.kind === "Unresolved") diagnostic = result.detail.slice(0, 224);
+            return result;
+          },
+          {
+            observe,
+            ...(reportDecision && { trace: reportDecision }),
+            ...(collect && { inspect: collect }),
+          },
+        );
+        const result = await gateway.handle(source.request.command, signal);
+        signal.throwIfAborted();
+        if (result.kind !== "Committed") {
+          const reason = result.kind === "Unresolved" ? result.reason : result.kind;
+          span.setAttribute("scenurgy.site.refusal", reason);
+          throw new PlayerPlanningFault(
+            "World generation stopped (" +
+              reason +
+              ")." +
+              (diagnostic
+                ? " Last placement check: " + diagnostic
+                : " Review the goals, pins and relationships."),
+          );
+        }
+        if (result.outcome.hash !== source.request.hash)
+          throw Error("Site commitment differs from the reviewed request");
+      }
+      // New and restored Worlds read the same retained witness. Camera interaction never
+      // regenerates the committed plan or admits authoring data from an archive as a writer.
+      const { request, plan, decisions, edges } = await host.restoreSite(
+        journal,
+        evidence ? undefined : collect,
+      );
+      signal.throwIfAborted();
+      if (evidence && inspect) {
+        // An inspection panel cannot interrupt materialization of the verified World.
+        void Promise.resolve(evidence)
+          .then(inspect)
+          .catch(() => {});
+      }
+      const geometry = await worker.materializeSite(owner, request, plan, telemetry, trace, signal);
+      const { openSiteView } = await import("../../rendering/site");
+      signal.throwIfAborted();
+      const display = await openSiteView(canvas, geometry, {
+        signal,
+        plan,
+        observe,
+        onPick: (part) => {
+          navigation?.pick(part);
+        },
+      });
+      // A renderer can finish while its outer attempt is retiring. Claim or dispose that
+      // lease before exposing the UI; an earlier abort already released the worker.
+      if (signal.aborted) {
+        display.dispose();
+        signal.throwIfAborted();
+      }
+      view = display;
+      navigation = siteNavigation(
+        display,
+        { status, step, canvas },
+        plan,
+        signal,
+        decisions,
+        edges,
+        request,
+      );
+      const head = journal.head();
+      Object.assign(status.dataset, {
+        worldId: head.world,
+        timeline: head.timeline,
+        worldRevision: String(head.revision),
+        worldSeed: head.seed,
+        worldSource: source.kind,
+        view: "perspective",
+        visualReady: "true",
+        collisionReady: "false",
+        pieces: String(plan.placed.length),
+        draws: String(display.stats.draws),
+        triangles: String(display.stats.triangles),
+      });
+      status.textContent =
+        String(plan.placed.length) +
+        (plan.placed.length === 1 ? " object ready" : " objects ready");
+      span.setAttribute("scenurgy.site.instances", plan.placed.length);
+      telemetry.log("debug", "player.site.ready", span);
+      ready = true;
+      return { journal, flight: display.flight, dispose };
+    } finally {
+      if (!ready) dispose();
+      telemetry.finish(span, signal.aborted ? "cancelled" : ready ? "ok" : "error");
+    }
+  },
+};
+
+/** Trusted menu order is independent of the order in which modules were discovered. */
+export const registration = { order: 40, capability: site };

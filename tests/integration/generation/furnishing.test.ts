@@ -9,7 +9,7 @@ import {
   furnishingGeneration,
   publishedFloorOwners,
   restoreFurnishing,
-} from "@scenurgy/world-host/furnishing";
+} from "@scenurgy/interior-pack/specialists";
 const id = (s: string) => parseDurableId(s, "");
 const signal = new AbortController().signal;
 

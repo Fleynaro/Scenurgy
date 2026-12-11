@@ -2,7 +2,7 @@ import { canonicalHash } from "@scenurgy/contracts";
 import type { WorldSeed } from "@scenurgy/contracts";
 import { buildCrossingDeck, verifyCrossingDeck } from "@scenurgy/settlement-pack";
 import type { OperationObservation } from "@scenurgy/telemetry";
-import { sealMeshLayer, sealNumericMeshBuffer } from "../spatial/mesh-witness";
+import { sealMeshLayer, sealNumericMeshBuffer } from "@scenurgy/generation";
 import { crossingClaimBounds, installedCrossing } from "./design";
 import { verifyCrossingRoute } from "./route";
 import { constructCrossingSite, crossingSiteProfile } from "./site";

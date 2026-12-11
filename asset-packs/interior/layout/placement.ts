@@ -1,14 +1,12 @@
+import { inside, overlaps, searchPlacements } from "@scenurgy/spatial-solver";
 import { seatedUseSamples } from "./seated-use";
 import type { FloorUsePort } from "./seated-use";
 import { validateAssetBounds } from "@scenurgy/asset-sdk";
 import type { AssetBounds, LocalPose, ProviderControl } from "@scenurgy/asset-sdk";
-import type { LocalId, Vec2 } from "@scenurgy/contracts";
+import type { LocalId, PlanarBounds, Vec2 } from "@scenurgy/contracts";
 
 /** A rectangle in one surveyed XZ floor frame, measured in metres. */
-export interface FloorRect {
-  /** Southwest corner, inclusive. */ readonly min: Vec2;
-  /** Northeast corner, inclusive. */ readonly max: Vec2;
-}
+export type FloorRect = PlanarBounds;
 
 /** One bound requirement. Unassigned items never acquire the nearest station by accident. */
 export interface FloorItem {
@@ -67,16 +65,6 @@ function valid(box: FloorRect): boolean {
     (i) =>
       box.min[i] < box.max[i] && Math.abs(box.min[i]) <= 16384 && Math.abs(box.max[i]) <= 16384,
   );
-}
-
-/** @param box - Closed candidate extent. @param floor - Known usable coverage. @returns Whole-footprint containment. */
-function contains(floor: FloorRect, box: FloorRect): boolean {
-  return axes.every((i) => floor.min[i] <= box.min[i] && box.max[i] <= floor.max[i]);
-}
-
-/** @param a - Candidate footprint. @param b - Protected volume. @returns Whether interiors overlap. */
-function overlaps(a: FloorRect, b: FloorRect): boolean {
-  return axes.every((i) => a.min[i] < b.max[i] && b.min[i] < a.max[i]);
 }
 
 /**
@@ -250,7 +238,7 @@ export class FloorPlacement {
       // door sweeps or the unknown region outside the floor.
       function clear(candidate: Trial): boolean {
         const { box, access } = candidate;
-        if (!contains(plan.floor, box) || (access && !contains(plan.floor, access))) return false;
+        if (!inside(box, plan.floor) || (access && !inside(access, plan.floor))) return false;
         for (const obstacle of reserved ?? [])
           if (overlaps(obstacle, box) || (access && overlaps(obstacle, access))) return false;
         for (const other of chosen.values()) {
@@ -263,35 +251,38 @@ export class FloorPlacement {
         }
         return true;
       }
-      function place(index: number): boolean {
-        const item = ordered[index];
-        if (!item) return true;
-        for (const candidate of choices(item, plan, item.use && chosen.get(item.use.station))) {
-          if (attempts >= limit) return false;
-          if ((attempts++ & 63) === 0) control.signal.throwIfAborted();
-          if (!clear(candidate)) continue;
+      const outcome = searchPlacements<FloorItem, Trial, ReadonlyMap<LocalId, LocalPose>>({
+        count: ordered.length,
+        limit,
+        signal: control.signal,
+        select: (index) => ordered[index],
+        candidates: (item) => choices(item, plan, item.use && chosen.get(item.use.station)),
+        reserve(item, candidate) {
+          if (!clear(candidate)) return;
           if (item.use && item.ports) {
             const anchor = chosen.get(item.use.station),
               ports = items.get(item.use.station)?.ports;
-            if (!anchor || !ports) continue;
+            if (!anchor || !ports) return;
             if (
               typeof seatedUseSamples(
                 { ports, pose: anchor.pose },
                 { ports: item.ports, pose: candidate.pose },
               ) === "string"
             )
-              continue;
+              return;
           }
           chosen.set(item.key, candidate);
-          if (place(index + 1)) return true;
-          chosen.delete(item.key);
-          backtracks++;
-        }
-        return false;
-      }
-      return place(0)
-        ? { kind: "Proposed", poses: new Map([...chosen].map(([key, v]) => [key, v.pose])) }
-        : { kind: "Unknown", reason: attempts >= limit ? "BudgetExceeded" : "SearchExhausted" };
+          return () => {
+            chosen.delete(item.key);
+          };
+        },
+        finish: () => new Map([...chosen].map(([key, v]) => [key, v.pose])),
+      });
+      attempts = outcome.attempts;
+      backtracks = outcome.backtracks;
+      return outcome.kind === "Proposed"
+        ? { kind: "Proposed", poses: outcome.value }
+        : { kind: "Unknown", reason: outcome.reason };
     };
     try {
       result = solve();

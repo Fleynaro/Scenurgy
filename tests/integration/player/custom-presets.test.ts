@@ -5,9 +5,9 @@ import {
 } from "@scenurgy/world-host/generation-presets";
 import { describe, expect, it } from "vitest";
 import { allocatePlayerDraft } from "../../../apps/client/player/capabilities/contract";
-import { furnishing } from "../../../apps/client/player/capabilities/furnishing";
-import { elevation } from "../../../apps/client/player/capabilities/elevation";
-import { subtractiveGround } from "../../../apps/client/player/capabilities/subtractive-ground";
+import { furnishing } from "../../../apps/client/player/capabilities/furnishing.player";
+import { elevation } from "../../../apps/client/player/capabilities/elevation.player";
+import { subtractiveGround } from "../../../apps/client/player/capabilities/subtractive-ground.player";
 
 const root = "eeeeeeee-1000-4000-8000-000000000001";
 const other = "ffffffff-2000-4000-8000-000000000002";

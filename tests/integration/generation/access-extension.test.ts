@@ -19,21 +19,22 @@ import {
   installAccessProviders,
   installedAccess,
   installedGoalAccess,
-} from "../../../apps/client/composition/access-catalog";
-import type { AccessProviderLink } from "../../../apps/client/composition/access-catalog";
+} from "@scenurgy/settlement-pack/specialists/access/catalog";
+import type { AccessProviderLink } from "@scenurgy/settlement-pack/specialists/access/catalog";
 import {
   accessDraft,
   accessLayoutCapability,
   restoreAccess,
-} from "../../../apps/client/composition/access-world";
+} from "@scenurgy/settlement-pack/specialists/access/world";
 import { installedWorldGeneration } from "../../../apps/client/composition/installed";
-import { refuse, strip } from "../../../apps/client/spatial/access/contract";
-import { admitMaterialBounds } from "../../../apps/client/spatial/access/proof";
 import {
+  refuse,
+  strip,
+  admitMaterialBounds,
   inspectSite,
   levelBearing,
   spanClearance,
-} from "../../../apps/client/spatial/access/survey";
+} from "@scenurgy/settlement-pack/specialists/access/geometry";
 
 const signal = new AbortController().signal;
 const type = "walkways:BeamPassage";

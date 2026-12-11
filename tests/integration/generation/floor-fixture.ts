@@ -9,8 +9,8 @@ import {
   emptyFloorDraft,
   floorContext,
   installedFurnishing,
-} from "@scenurgy/world-host/furnishing";
-import type { FloorOperations, FloorCatalog } from "@scenurgy/world-host/furnishing";
+} from "@scenurgy/interior-pack/specialists";
+import type { FloorOperations, FloorCatalog } from "@scenurgy/interior-pack/specialists";
 const id = (s: string) => parseDurableId(s, "");
 /** Real CPU reference bodies and probes in the test process. Only the browser transport
  * is substituted. No measurement or role interpretation is scripted in this positive path.

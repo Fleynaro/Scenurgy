@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { GenerationEvidence } from "@scenurgy/world-host/planning";
+import type { GenerationEvidence } from "@scenurgy/generation/planning";
 import {
   author,
   canonicalHash,
@@ -21,13 +21,13 @@ import { executeAssetView } from "../../../apps/client/assets/committed/asset-vi
 import { executeStaticAsset } from "../../../apps/client/assets/committed/static-asset-worker";
 import { linkWorkerAssetRegistry } from "../../../apps/client/assets/committed/worker-asset-registry";
 import { installPlayerFloor } from "../../../apps/client/player/capabilities/floor-installation";
-import type { FloorManifest, FloorOperations } from "@scenurgy/world-host/furnishing";
+import type { FloorManifest, FloorOperations } from "@scenurgy/interior-pack/specialists";
 import {
   extendFurnishing,
   installedFurnishing,
   furnishingGeneration,
   restoreFurnishing,
-} from "@scenurgy/world-host/furnishing";
+} from "@scenurgy/interior-pack/specialists";
 import { WorldJournal } from "@scenurgy/world";
 import { floorFixture } from "./floor-fixture";
 

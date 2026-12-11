@@ -67,4 +67,4 @@ The [artifact reader](visual.ts) checks the exact camera and far-LOD originals. 
 Run `npm run test:fixture-tools` to verify the selectors and evidence collectors separately.
 Foundation CI runs these safeguards without capturing or accepting new visual baselines.
 
-The site pack registers its [108-case geometry matrix](../../tests/integration/assets/site-geometry.test.ts) under `npm run test:builder -- --provider site`. The [five-view architectural sheet](../../asset-packs/settlement/site/geometry/README.md) records the reviewed fabrication variants.
+The site pack registers its [108-case geometry matrix](../../tests/integration/assets/site-geometry.test.ts) under `npm run test:builder -- --provider site`. The [five-view architectural sheet](../../asset-packs/settlement/builders/site/README.md) records the reviewed fabrication variants.

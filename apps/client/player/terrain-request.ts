@@ -4,11 +4,11 @@ import {
   normalizeQuantity,
   parseWorldSeed,
 } from "@scenurgy/contracts";
-import { installedTerrain } from "../terrain/generation/terrain-design";
+import { installedTerrain } from "@scenurgy/nature-pack/elevation/terrain-design";
 import {
   terrainGenerationDraft,
   terrainInputAuthority,
-} from "../terrain/generation/terrain-generation";
+} from "@scenurgy/nature-pack/elevation/terrain-generation";
 import { terrainGenesis } from "../terrain/terrain-region";
 import { allocatePlayerDraft } from "./capabilities/contract";
 import type { PlayerDraftContext, ReviewedPlayerRequest } from "./capabilities/contract";

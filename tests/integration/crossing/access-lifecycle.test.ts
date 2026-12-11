@@ -2,12 +2,12 @@ import { author, canonicalHash, parseDurableId, parseWorldSeed } from "@scenurgy
 import { accessPolicyIds } from "@scenurgy/settlement-pack";
 import { WorldJournal } from "@scenurgy/world";
 import { expect, it } from "vitest";
-import { accessContext } from "../../../apps/client/composition/access-evidence";
+import { accessContext } from "@scenurgy/settlement-pack/specialists/access/evidence";
 import {
   accessDraft,
   installedAccess,
   restoreAccess,
-} from "../../../apps/client/composition/access-world";
+} from "@scenurgy/settlement-pack/specialists/access/world";
 import { installedWorldGeneration } from "../../../apps/client/composition/installed";
 
 const signal = new AbortController().signal;

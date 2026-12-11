@@ -23,10 +23,11 @@ type Point = readonly [bigint, bigint];
  * Every finite ECMAScript number is an integer times a power of two.
  * Express it on the minimum subnormal lattice (2^-1074), so orientation
  * and area are exact even for large coordinates and tiny separations.
- * This is admission-only, never a per-frame geometry algorithm.
+ * Use for bounded admission and specialist predicates, never per-frame geometry.
  * @param value - Finite input coordinate. @returns Exact integer lattice coordinate.
  */
-function exact(value: number): bigint {
+export function binaryCoordinate(value: number): bigint {
+  if (!Number.isFinite(value)) throw RangeError("Invalid binary coordinate");
   const view = new DataView(new ArrayBuffer(8));
   view.setFloat64(0, value);
   const bits = view.getBigUint64(0);
@@ -67,7 +68,7 @@ function intersects(a: Point, b: Point, c: Point, d: Point): boolean {
 export function validatePolygon(vertices: readonly Vec2[], path: string, budget: GeometryBudget): void {
   const n = vertices.length;
   budget.charge(n * (n - 1) / 2, path);
-  const points: Point[] = vertices.map(([x,z]) => [exact(x), exact(z)]);
+  const points: Point[] = vertices.map(([x,z]) => [binaryCoordinate(x), binaryCoordinate(z)]);
   const edges = points.map((a,i) => {
     const b = points[(i+1)%n];
     const prev = points[(i+n-1)%n];

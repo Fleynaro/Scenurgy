@@ -1,7 +1,7 @@
 import { cellMeasure } from "./site-editor/sketch";
 import type { SitePartRange, SitePlan, SiteRequest } from "@scenurgy/settlement-pack";
 import type { RelationRecord } from "@scenurgy/world";
-import type { SiteDecision } from "@scenurgy/world-host/site";
+import type { SiteDecision } from "@scenurgy/settlement-pack/specialists";
 import type { SiteView, SiteViewAngle } from "../rendering/site";
 import type { PlayerControls } from "./capabilities/contract";
 

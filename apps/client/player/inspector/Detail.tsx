@@ -1,84 +1,12 @@
 import { useState } from "react";
 import { Measurements } from "./Measurements";
-import { Icon } from "../../ui/Icon";
+import { Fields, Links, Raw } from "./Records";
+import type { Navigation } from "./Records";
+import { Decision, decisionKeys } from "./Decision";
 import type { InspectorRule, InspectorSymbol } from "./catalog-types";
 import { entityKey, inputKey, ruleKey, symbolKey } from "./indexes";
 import type { Item, InspectionIndex } from "./indexes";
 import type { GroundedEffect } from "./trace";
-
-export interface Navigation {
-  readonly model: InspectionIndex;
-  readonly visit: (item: Item) => void;
-}
-
-/** @param props - A possibly large record. @returns Raw data only while the
- * disclosure is open. The original Director string is preserved byte for byte. */
-export function Raw({ label, data }: { readonly label: string; readonly data: unknown }) {
-  const [shown, set] = useState(false);
-  return (
-    <details
-      className="gx-raw"
-      onToggle={(event) => {
-        set(event.currentTarget.open);
-      }}
-    >
-      <summary>{label}</summary>
-      {shown && (
-        <pre tabIndex={0}>{typeof data === "string" ? data : JSON.stringify(data, null, 2)}</pre>
-      )}
-    </details>
-  );
-}
-
-/** @param props - Human labels and optional values from installed or verified data. */
-function Fields({ values }: { readonly values: Readonly<Record<string, string | undefined>> }) {
-  return (
-    <dl className="gx-fields">
-      {Object.entries(values).map(
-        ([key, value]) =>
-          value && (
-            <div key={key}>
-              <dt>{key}</dt>
-              <dd>{value}</dd>
-            </div>
-          ),
-      )}
-    </dl>
-  );
-}
-
-/** @param props - Exact, namespaced references. @returns Linked records in this
- * snapshot, omitting missing targets instead of guessing another installation. */
-function Links({
-  nav,
-  title,
-  keys,
-}: {
-  readonly nav: Navigation;
-  readonly title: string;
-  readonly keys: readonly string[];
-}) {
-  const rows = [...new Set(keys)].flatMap((k) => nav.model.index.get(k) ?? []);
-  if (!rows.length) return null;
-  return (
-    <div className="gx-links">
-      <h4>{title}</h4>
-      {rows.map((row) => (
-        <button
-          key={row.key}
-          type="button"
-          onClick={() => {
-            nav.visit(row);
-          }}
-          title={row.subtitle}
-        >
-          {row.kind === "symbol" ? row.symbol.id : row.title}
-          <Icon name="diagonal" size={13} />
-        </button>
-      ))}
-    </div>
-  );
-}
 
 /** @param props - Bounded references to the executable declaration and pack edition. */
 function Source({
@@ -305,6 +233,15 @@ function SymbolDetails({
             .map((e) => e.key)}
         />
       )}
+      {s.installation === nav.model.run?.installation &&
+        (s.editionLock ?? nav.model.installations.get(s.installation)?.lock) ===
+          nav.model.run.lock && (
+          <Links
+            nav={nav}
+            title="Search trace"
+            keys={decisionKeys(nav.model, (o) => o.provider === s.id || o.type === s.id)}
+          />
+        )}
       <Source model={nav.model} row={s} />
       <Raw label="Symbol definition" data={s} />
     </>
@@ -323,7 +260,9 @@ export function Detail({ nav, item }: { readonly nav: Navigation; readonly item:
         ? item.rule.id
         : item.kind === "entity"
           ? item.entity.owner
-          : item.symbol.id;
+          : item.kind === "decision"
+            ? item.event.specialist
+            : item.symbol.id;
   return (
     <>
       <div className="gx-meta">
@@ -334,7 +273,9 @@ export function Detail({ nav, item }: { readonly nav: Navigation; readonly item:
       </div>
       <h3>{item.title}</h3>
       <code className="gx-id">{key}</code>
-      {item.kind === "rule" ? (
+      {item.kind === "decision" ? (
+        <Decision nav={nav} item={item} />
+      ) : item.kind === "rule" ? (
         <RuleDetails nav={nav} item={item} />
       ) : item.kind === "symbol" ? (
         <SymbolDetails nav={nav} symbol={item.symbol} />
@@ -345,7 +286,15 @@ export function Detail({ nav, item }: { readonly nav: Navigation; readonly item:
             run?.phase === "Committed" &&
             item.input.strength === "hard" &&
             !run.request?.ir?.commit.allowPartial && (
-              <div className="gx-confirmed">Verified at commit</div>
+              <Links
+                nav={nav}
+                title="Joint verification of the complete plan"
+                keys={lists.decisions
+                  .filter(
+                    ({ event }) => event.phase === "verification" && event.outcome === "verified",
+                  )
+                  .map((r) => r.key)}
+              />
             )}
           <Links
             nav={nav}
@@ -397,6 +346,11 @@ export function Detail({ nav, item }: { readonly nav: Navigation; readonly item:
               )
               .map((r) => r.key)}
           />
+          <Links
+            nav={nav}
+            title="Search by role"
+            keys={decisionKeys(nav.model, (offer) => item.input.roles.includes(offer.role))}
+          />
           <Raw label="Normalized requirement" data={item.input.data} />
         </>
       ) : (
@@ -440,6 +394,11 @@ export function Detail({ nav, item }: { readonly nav: Navigation; readonly item:
               symbolKey(installation, item.entity.type),
               symbolKey(installation, item.entity.provider ?? ""),
             ]}
+          />
+          <Links
+            nav={nav}
+            title="Search for this role"
+            keys={decisionKeys(nav.model, (o) => o.role === item.entity.role)}
           />
           <Measurements data={item.entity.detail} />
           <Raw label="Entity details" data={item.entity.detail ?? item.entity} />

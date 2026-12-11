@@ -61,7 +61,7 @@ Review does not start world generation. A malformed or foreign request cannot co
 saved World or select a different authority. This is terrain-only evidence for part of GP02 and
 T10u, not the ten presets or the configured text adapter.
 
-The [headless terrain passage installation](../apps/world-host/terrain-portals/README.md)
+The [headless terrain passage installation](../asset-packs/nature/specialists/portals/README.md)
 accepts directed paths and dimensional requirements through World.Generate. Under the same
 lock, different positions and axes publish independently measured render/contact geometry;
 cold replay retains the measured placement and rejects disagreement at F11. Its result

@@ -5,10 +5,10 @@ import {
   restoreTerrainPortal,
   terrainPortalDraft,
   terrainPortalGeneration,
-} from "@scenurgy/world-host/terrain-portals";
+} from "@scenurgy/nature-pack/portals";
 import { describe, expect, it } from "vitest";
 import { measureStaticSurfaces } from "../../../apps/client/rendering/static-surfaces/projection";
-import { inspectTerrainPortal } from "../../../apps/client/player/capabilities/subtractive-ground";
+import { inspectTerrainPortal } from "../../../apps/client/player/capabilities/subtractive-ground.player";
 
 /** The player renderer's contract is given only recovered, already-committed mesh bytes.
  * It shares no role IDs, scene routing, or fixture options with the headless generator. */

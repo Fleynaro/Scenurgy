@@ -7,7 +7,7 @@ import type {
   VegetationOptions,
   VegetationTile,
 } from "@scenurgy/nature-pack";
-import { terrainDomain, terrainSampler } from "../generation/terrain-design";
+import { terrainDomain, terrainSampler } from "@scenurgy/nature-pack/elevation/terrain-design";
 import type { TerrainAuthority } from "../terrain-region";
 
 /** These immutable inputs affect geometry. World, writer and demand epochs are delivery fences. */

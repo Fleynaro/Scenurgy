@@ -17,14 +17,14 @@ import {
 } from "@scenurgy/interior-pack";
 import type { ChairParameters } from "@scenurgy/interior-pack";
 import { WorldJournal } from "@scenurgy/world";
-import type { GenerationEvidence } from "@scenurgy/world-host/planning";
+import type { GenerationEvidence } from "@scenurgy/generation/planning";
 import {
   extendFurnishing,
   furnishingGeneration,
   installedFurnishing,
   restoreFurnishing,
-} from "@scenurgy/world-host/furnishing";
-import type { FloorOperations } from "@scenurgy/world-host/furnishing";
+} from "@scenurgy/interior-pack/specialists";
+import type { FloorOperations } from "@scenurgy/interior-pack/specialists";
 import { floorFixture } from "./floor-fixture";
 
 const type = "guild:ReadingSettle";

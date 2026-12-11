@@ -67,8 +67,8 @@ export const surfaceGallery: GalleryBuilder = {
   async build(v) {
     const [{ solveSite }, { buildSiteGeometry }, { siteGalleryModel }] = await Promise.all([
       import("./solve"),
-      import("./geometry/index"),
-      import("./geometry/gallery-model"),
+      import("../builders/site/index"),
+      import("../builders/site/gallery-model"),
     ]);
     const style = { period: 0.18, richness: 0.7, hue: 35 };
     const items: readonly SiteItem[] = v.frontage

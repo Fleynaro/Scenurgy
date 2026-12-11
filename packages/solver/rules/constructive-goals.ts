@@ -1,8 +1,24 @@
-import { canonicalJson, freezeData, parseLocalId, parseSymbol } from "@scenurgy/contracts";
-import type { Catalog, Constraint, GenerationIR, LocalId, Role, Term } from "@scenurgy/contracts";
+import {
+  canonicalJson,
+  freezeData,
+  parseLocalId,
+  parseSymbol,
+  isSlotEndpoint,
+} from "@scenurgy/contracts";
+import type {
+  Catalog,
+  Constraint,
+  GenerationIR,
+  LocalId,
+  Role,
+  Term,
+  SlotEndpoint,
+} from "@scenurgy/contracts";
 import { observeLogical } from "../solving/instrumentation";
 import type { LogicalInstrumentation } from "../solving/instrumentation";
 import { fold } from "../solving/ties";
+import { instantiate } from "./constructive-effects";
+import type { PreparedRule } from "./constructive-program";
 import { collectPositiveTerms } from "./positive-terms";
 import { assignsSlot, constructiveProgram } from "./constructive-program";
 import type {
@@ -129,6 +145,11 @@ function identity(term: Term): term is Extract<Term, { kind: "role" }> {
 
 /** One bounded immutable-root rebuild, with no World reads or writes. */
 class GoalAgenda {
+  /** Unlike positive edges, preferences and complex predicates can never become
+   * proof of their own truth. Their IDs also include the effect's provenance. */
+  private readonly predicates = new Map<string, Goal>();
+  readonly defaults: ConstructiveDefault[] = [];
+  private readonly activations = new Set<string>();
   private readonly nodes: Goal[] = [];
   private readonly types = new Map<LocalId, string>();
   private readonly declarations: Goal[] = [];
@@ -551,7 +572,7 @@ class GoalAgenda {
     this.support(goal, link);
   }
 
-  private fire(rule: ConstructiveRule, trigger: Goal): void {
+  private fire(rule: PreparedRule, trigger: Goal): void {
     let source = trigger;
     this.visit();
     const bindings: Partial<Record<ConstructiveEndpoint, LocalId>> = {};
@@ -605,59 +626,120 @@ class GoalAgenda {
     };
   }
 
+  /** Bind all suppliers *once* per activation. Several explicit compatible edges can jointly
+   * witness a bare existential. Only reading that supplier in a further effect or ownership
+   * expression needs a particular choice. Alternative search then reuses that same identity.
+   * @param rule - Validated suppliers in parent order. @param bindings - This firing's identities.
+   * @param link - Independent sufficient activation.
+   * @returns Branch-local role lookup and the proof combinations for each consumed tuple. */
+  private ground(
+    rule: PreparedRule,
+    bindings: Partial<Record<ConstructiveEndpoint, LocalId>>,
+    link: SupportLink,
+  ) {
+    const authored = new Map<SlotEndpoint, { key: string; candidates: SlotCandidate[] }>();
+    /** @param endpoint - A declared formal. @returns The single chosen role in this branch. */
+    const bound = (endpoint: ConstructiveEndpoint): LocalId => {
+      const known = bindings[endpoint];
+      if (known) return known;
+      const row = isSlotEndpoint(endpoint) && authored.get(endpoint);
+      if (!row) throw new Error("Unbound constructive endpoint");
+      row.candidates = this.select(row.key, row.candidates, false);
+      const selected = row.candidates[0];
+      if (!selected) throw new Incomplete("AmbiguousSlot");
+      bindings[endpoint] = selected.role;
+      return selected.role;
+    };
+    /** Stream the product of independent proofs, never a Cartesian array of all possibilities.
+     * @param parameters - Exact references read by this output.
+     * @param accept - Emit one support after all of these suppliers have sufficient evidence. */
+    const supports = (
+      parameters: readonly ConstructiveEndpoint[],
+      accept: (cause: SupportLink) => void,
+    ) => {
+      const selected: SlotCandidate[] = [];
+      for (const name of new Set(parameters)) {
+        if (!isSlotEndpoint(name)) continue;
+        const row = authored.get(name);
+        if (!row) continue;
+        bound(name);
+        const candidate = row.candidates[0];
+        if (candidate) selected.push(candidate);
+      }
+      if (!selected.length) {
+        accept(link);
+        return;
+      }
+      const premises = [...link.premises];
+      /** @param index - Next selected supplier. Recursion depth is bounded by the slot ceiling. */
+      const visit = (index: number): void => {
+        const next = selected[index];
+        if (!next) {
+          accept(this.link(link.rule, link.source, premises));
+          return;
+        }
+        const start = premises.length;
+        for (const proof of next.typeProofs ?? [undefined]) {
+          this.visit();
+          premises.push(next.edge);
+          if (proof) premises.push(proof);
+          visit(index + 1);
+          premises.length = start;
+        }
+      };
+      visit(0);
+    };
+    for (const [name, slot] of rule.suppliers) {
+      const owner = slot.owner === "scope" ? undefined : bound(slot.owner);
+      const candidates = this.authoredSlots(owner, slot);
+      if (!candidates.length) {
+        const parents = slot.owner === "scope" ? [] : [slot.owner];
+        supports(parents, (cause) => {
+          bindings[name] = this.slot(slot, owner, cause).ref.id;
+        });
+        continue;
+      }
+      for (const { role, edge, typeProofs } of candidates) {
+        const assignment: AuthoredSlotBinding = {
+          rule: rule.id,
+          slot: slot.key,
+          ...(owner && { owner }),
+          role,
+          edge: edge.ref,
+          ...(typeProofs && { typeProofs: typeProofs.map((proof) => proof.ref) }),
+        };
+        const key = canonicalJson([rule.id, slot.key, owner ?? null, role, edge.ref]);
+        link.source.authoredBindings.set(key, assignment);
+      }
+      authored.set(name, { key: canonicalJson([owner ?? null, slot.key]), candidates });
+      const single = candidates[0];
+      if (candidates.length === 1 && single) bindings[name] = single.role;
+    }
+    return { authored, bound, supports };
+  }
+
   /** @param rule - Activated catalog program. @param bindings - Exact endpoints on this branch.
    * @param link - One independently sufficient justification for this firing. */
   private emit(
-    rule: ConstructiveRule,
+    rule: PreparedRule,
     bindings: Partial<Record<ConstructiveEndpoint, LocalId>>,
     link: SupportLink,
   ): void {
-    const bound = (endpoint: ConstructiveEndpoint): LocalId => {
-      const id = bindings[endpoint];
-      if (id === undefined) throw new Error("Unbound constructive endpoint");
-      return id;
-    };
-    const slot = rule.slot;
-    const outputs = rule.require ?? [];
-    const ownerId = slot && slot.owner !== "scope" ? bound(slot.owner) : undefined;
-    let authored = slot ? this.authoredSlots(ownerId, slot) : [];
-    if (slot) {
-      if (authored.length === 0) {
-        bindings.slot = this.slot(slot, ownerId, link).ref.id;
-      } else {
-        for (const { role, edge, typeProofs } of authored) {
-          const assignment: AuthoredSlotBinding = {
-            rule: rule.id,
-            slot: slot.key,
-            ...(ownerId && { owner: ownerId }),
-            role,
-            edge: edge.ref,
-            ...(typeProofs && { typeProofs: typeProofs.map((proof) => proof.ref) }),
-          };
-          const key = canonicalJson([rule.id, slot.key, ownerId ?? null, role, edge.ref]);
-          link.source.authoredBindings.set(key, assignment);
-        }
-        const single = authored[0];
-        if (authored.length === 1 && single) bindings.slot = single.role;
-      }
-    }
-    for (const out of outputs) {
+    const { authored, bound, supports } = this.ground(rule, bindings, link);
+    outputs: for (const out of rule.require ?? []) {
       this.visit();
-      // Each matching authored edge is independently verified. A bare existential
-      // is covered by any of them. Do not assign additional constraints to all
-      // candidates or guess one identity for an endpoint-specific requirement.
-      const usesAuthoredSlot = authored.length > 0 && out.args.includes("slot");
-      if (usesAuthoredSlot) {
-        // Reify the membership already implied by each covered declaration.
-        // The ordinary verifier must still check it against the chosen offer.
-        // Only this exact marker is entailed. Other effects still need a
-        // unique binding below, even if every role has the right interface.
+      for (const name of out.args) {
+        if (!isSlotEndpoint(name)) continue;
+        const row = authored.get(name);
+        if (!row) continue;
+        const slot = rule.suppliers.get(name);
+        // Reify only the unary marker implied by certified scope membership.
         if (
           slot?.owner === "scope" &&
-          assignsSlot(slot, out) &&
-          authored[0]?.edge.ref.kind === "role"
+          assignsSlot(slot, out, name) &&
+          row.candidates[0]?.edge.ref.kind === "role"
         ) {
-          for (const { role, edge } of authored) {
+          for (const { role, edge } of row.candidates) {
             this.visit();
             this.require(
               out.operation,
@@ -665,46 +747,100 @@ class GoalAgenda {
               this.link(link.rule, link.source, [...link.premises, edge]),
             );
           }
-          continue;
+          continue outputs;
         }
-        // Lexical endpoints may alias the same role. Compare the grounded call,
-        // including direction, so its own authored source never becomes a proof of itself.
-        const covered = authored.every(({ role, edge }) => {
-          this.visit();
-          return (
-            edge.operation === out.operation &&
-            edge.args.length === out.args.length &&
-            out.args.every(
-              (endpoint, i) => edge.args[i] === (endpoint === "slot" ? role : bound(endpoint)),
-            )
-          );
-        });
-        if (covered) continue;
-        if (authored.length !== 1) {
-          if (!slot || !this.choose) throw new Incomplete("AmbiguousSlot");
-          const key = canonicalJson([ownerId ?? null, slot.key]);
-          authored = this.select(key, authored, false);
-          const selected = authored[0];
-          if (!selected) throw Error("Missing constructive choice");
-          bindings.slot = selected.role;
-        }
+        // Compare grounded calls, including direction and aliases. An authored source
+        // is already checked independently and cannot become a proof of itself.
+        if (
+          row.candidates.every(({ role, edge }) => {
+            this.visit();
+            return (
+              edge.operation === out.operation &&
+              edge.args.length === out.args.length &&
+              out.args.every(
+                (endpoint, i) => edge.args[i] === (endpoint === name ? role : bound(endpoint)),
+              )
+            );
+          })
+        )
+          continue outputs;
       }
-      const selected = usesAuthoredSlot ? authored[0] : undefined;
       const args = out.args.map(bound);
-      if (!selected) this.require(out.operation, args, link);
-      else {
-        for (const proof of selected.typeProofs ?? [undefined]) {
-          this.visit();
-          const premises = [...link.premises, selected.edge];
-          if (proof) premises.push(proof);
-          this.require(out.operation, args, this.link(link.rule, link.source, premises));
-        }
+      supports(out.args, (cause) => {
+        this.require(out.operation, args, cause);
+      });
+    }
+    for (const { constraint, slots } of rule.templates) {
+      this.visit();
+      const expression = instantiate(constraint.expression, bound, this.visit);
+      // A scoped override selects the first supplier read by the predicate. The
+      // complete tuple, including every other supplier, determines its grounding.
+      const supplied = slots.map(bound);
+      const target = supplied[0] ?? bindings.member ?? bindings.owner;
+      const key = canonicalJson([
+        rule.id,
+        constraint.id,
+        bindings.owner ?? null,
+        bindings.member ?? null,
+        supplied,
+      ]);
+      let goal = this.predicates.get(key);
+      if (!goal) {
+        const id = this.allocate(key, "effect.", this.constraintIds);
+        const grounded = { ...constraint, id, expression };
+        this.addedConstraints.push(grounded);
+        goal = this.node("constraint", id, [], [], undefined, link);
+        this.predicates.set(key, goal);
+        if (grounded.strength === "default")
+          this.defaults.push({
+            rule: rule.id,
+            effect: constraint.id,
+            constraint: grounded,
+            reads: [bindings.owner, bindings.member, ...supplied].filter(
+              (ref): ref is LocalId => ref !== undefined,
+            ),
+            ...(target && { target }),
+          });
       }
+      const output = goal;
+      supports(slots, (cause) => {
+        this.visit();
+        this.support(output, cause);
+        // Only logical consequences of a mandatory expression may seed the next
+        // stratum. Never infer a positive trigger from a preference or a disjunction.
+        if (
+          constraint.strength === "hard" &&
+          !collectPositiveTerms(
+            expression,
+            (term) => {
+              if (
+                term.kind !== "call" ||
+                term.connective ||
+                !term.args.every(identity) ||
+                term.args.length > 2
+              )
+                return false;
+              if (!this.activations.has(term.op) && !this.requiredInterfaces?.has(term.op))
+                return true;
+              this.require(
+                term.op,
+                term.args.map((a) => a.ref),
+                cause,
+              );
+              return true;
+            },
+            (op) => this.activations.has(op) || !!this.requiredInterfaces?.has(op),
+            this.visit,
+          )
+        )
+          throw new Incomplete("UnsupportedExpression");
+      });
     }
   }
 
   /** Saturate only positive interned nodes and return a detached provenance graph. */
-  public run(program: ReadonlyMap<string, readonly ConstructiveRule[]>, grants: readonly string[]) {
+  public run(program: ReadonlyMap<string, readonly PreparedRule[]>, grants: readonly string[]) {
+    for (const operation of program.keys()) this.activations.add(operation);
     for (const { match } of program.get("") ?? []) {
       if (match.kind === "role" && match.requestedBy !== undefined) {
         this.visit();
@@ -773,10 +909,24 @@ class GoalAgenda {
   }
 }
 
+/** A checked default is replaceable only on its selected branch-local role. */
+export interface ConstructiveDefault {
+  readonly rule: string;
+  readonly effect: LocalId;
+  readonly constraint: Constraint;
+  readonly target?: LocalId;
+  /** Only these matched roles affect this grounding. Unrelated assignments may vary. */
+  readonly reads: readonly LocalId[];
+}
+
 /** Runtime receipts prevent a string allowlist or forged/spread result from completing unseen catalog rules. */
 const prepared = new WeakMap<
   ExpandedConstructiveGoals,
-  { readonly catalog: Catalog; readonly rules: ReadonlySet<string> }
+  {
+    readonly catalog: Catalog;
+    readonly rules: ReadonlySet<string>;
+    readonly defaults: readonly ConstructiveDefault[];
+  }
 >();
 
 /** Verify the exact pinned expansion used for this session. A host may add scoped ordinary
@@ -812,6 +962,13 @@ export function coveredConstructiveRules(
   )
     throw new RangeError("Constructive closure does not cover this logical session");
   return receipt.rules;
+}
+
+/** @param result - Already checked closure. @returns Trusted default origins only for this receipt. */
+export function constructiveDefaults(
+  result: ExpandedConstructiveGoals,
+): readonly ConstructiveDefault[] {
+  return prepared.get(result)?.defaults ?? [];
 }
 
 /**
@@ -854,7 +1011,7 @@ export function expandConstructiveBranch(
       try {
         visit();
         const program = constructiveProgram(rules, ir, catalog, visit);
-        const data = new GoalAgenda(
+        const agenda = new GoalAgenda(
           ir,
           catalog,
           Math.min(maxRoles, 128),
@@ -862,9 +1019,14 @@ export function expandConstructiveBranch(
           options.requiredInterfaces,
           options.coverDeclaredInterfaces,
           choose,
-        ).run(program, options.genesisTypes);
+        );
+        const data = agenda.run(program, options.genesisTypes);
         const result = freezeData({ kind: "Expanded" as const, ...data, work });
-        prepared.set(result, { catalog, rules: new Set(rules.map((rule) => rule.id)) });
+        prepared.set(result, {
+          catalog,
+          rules: new Set(rules.map((rule) => rule.id)),
+          defaults: freezeData(agenda.defaults),
+        });
         return result;
       } catch (error) {
         if (!(error instanceof Incomplete)) throw error;

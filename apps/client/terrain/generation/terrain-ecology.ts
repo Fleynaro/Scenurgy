@@ -2,7 +2,7 @@ import { canonicalHash } from "@scenurgy/contracts";
 import { TerrainTileBuilder, terrainMeshVersion } from "@scenurgy/nature-pack";
 import type { VegetationExclusion } from "@scenurgy/nature-pack";
 import type { OperationObservation } from "@scenurgy/telemetry";
-import { terrainDomain, terrainSampler } from "./terrain-design";
+import { terrainDomain, terrainSampler } from "@scenurgy/nature-pack/elevation/terrain-design";
 import {
   composeTerrainWater,
   planTerrainWater,

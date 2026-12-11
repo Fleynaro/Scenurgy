@@ -34,7 +34,7 @@ The translator returns a partial parameter patch or a brief clarification or uns
 
 ## Add a builder
 
-1. Place a [GalleryBuilder](../../../packages/asset-sdk/gallery.ts) beside the builder, including its field schema, complete named examples with descriptions and a local geometry function. The first example supplies the card. See the [joinery chair](../../../asset-packs/interior/chair/gallery.ts).
+1. Place a [GalleryBuilder](../../../packages/asset-sdk/gallery.ts) beside the builder, including its field schema, complete named examples with descriptions and a local geometry function. The first example supplies the card. See the [joinery chair](../../../asset-packs/interior/builders/chair/gallery.ts).
 2. Export the descriptors as the default array in `asset-packs/<pack>/gallery.ts`, following the [interior entry](../../../asset-packs/interior/gallery.ts). Mark expensive entries `heavy`. Use fresh typed arrays for every build because the worker transfers their buffers. Include stable part and material identities.
 3. Rebuild for deployment. Vite discovers installed modules at build time. The [worker](gallery.worker.ts) imports them on opening the library and keeps executable code on its side of the [message boundary](jobs.ts). The [catalog](catalog.ts) checks identities and examples and reports rejected entries. Only trusted local code participates. Imported JSON cannot install a pack or invoke arbitrary modules.
 

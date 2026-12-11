@@ -12,6 +12,10 @@ Packages expose explicit workspace exports. [Telemetry](telemetry/README.md) own
 
 [Generation coordination](generation/README.md) owns the attempt-local specialist dependency projection and deterministic component plan.
 
+[Rule SDK](rule-sdk/README.md) compiles trusted pack declarations into checked catalog metadata, discoverable descriptions and serializable programs for the existing solver.
+
 [Asset SDK](asset-sdk/README.md) owns provider request and recipe contracts, construction references and validation of actual geometry buffers. Concrete providers are separate workspaces.
 
 [Asset runtime](asset-runtime/README.md) links exact catalog metadata to authorized provider operations and validates their prepared recipes and CPU outputs.
+
+[Rule SDK](rule-sdk/README.md) compiles typed declarations into pack symbols, formal programs and inspection metadata. [Spatial solver](spatial-solver/README.md) supplies reusable geometric relations and bounded search. [Generation planning](generation/planning/README.md) joins symbolic alternatives to physical trials and the publication barrier.

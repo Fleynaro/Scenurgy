@@ -7,3 +7,5 @@ Runs checked admission and retries, dispatches exact catalog capabilities and as
 **Start here:** [coordinator.ts](coordinator.ts). The parent guide links the public contracts and the relevant tests; external callers should use the package’s existing exports.
 
 The optional `committed` observer receives the winning attempt after the journal stores the verified receipt. It cannot veto publication. An exception or rejected promise in diagnostics cannot turn a success into a retry. Unresolved proposals, stale trials and redelivery of an existing receipt do not produce a fresh observation. See [the site tests](../../../tests/integration/generation/site-composition.test.ts) and [floor selection tests](../../../tests/integration/generation/furnishing-inspection.test.ts).
+
+[Decision reporting](decisions.ts) observes the live delivery only. It detaches records, caps the history at 128 entries and reserves room for verification and resolution. A successful specialist trial can still fail at the writer. A terminal receipt replay emits no invented attempts.

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { GenerationDraft } from "@scenurgy/contracts";
-import { site } from "../../../apps/client/player/capabilities/site";
+import { site } from "../../../apps/client/player/capabilities/site.player";
 import { initialSketch } from "../../../apps/client/player/site-editor/sketch";
 import type { SiteSketch } from "@scenurgy/settlement-pack";
 

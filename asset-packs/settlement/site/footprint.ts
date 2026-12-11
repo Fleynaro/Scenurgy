@@ -1,5 +1,5 @@
 import { sitePose } from "./contact";
-import type { SiteBounds } from "./geometry/stream";
+import type { SiteBounds } from "../builders/site/stream";
 import { directions } from "./lattice";
 import { sitePedestrian, type SitePlacement } from "./model";
 

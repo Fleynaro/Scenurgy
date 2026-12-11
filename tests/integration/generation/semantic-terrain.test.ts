@@ -13,15 +13,15 @@ import { describe, expect, it, vi } from "vitest";
 import {
   terrainGeneration,
   terrainGenerationDraft,
-} from "../../../apps/client/terrain/generation/terrain-generation";
+} from "@scenurgy/nature-pack/elevation/terrain-generation";
 import {
   installedTerrain,
   reliefPredicate,
   terrainRecipe,
   terrainOwner,
-} from "../../../apps/client/terrain/generation/terrain-design";
-import type { TerrainGenerationOptions } from "../../../apps/client/terrain/generation/terrain-generation";
-import type { ConfirmedRelief } from "../../../apps/client/terrain/generation/terrain-generation";
+} from "@scenurgy/nature-pack/elevation/terrain-design";
+import type { TerrainGenerationOptions } from "@scenurgy/nature-pack/elevation/terrain-generation";
+import type { ConfirmedRelief } from "@scenurgy/nature-pack/elevation/terrain-generation";
 import {
   inspectTerrainRegion,
   readTerrainRegion,

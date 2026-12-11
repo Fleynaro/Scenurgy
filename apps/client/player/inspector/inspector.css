@@ -585,3 +585,57 @@ dialog.gx {
   color: var(--accent);
   font-size: 0.88rem;
 }
+.gx button.gx-trace {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.7rem;
+  width: 100%;
+  padding: 0.85rem 1rem;
+  text-align: left;
+  margin: 0 0 1rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.gx-trace > span {
+  font-size: 0.86rem;
+  color: var(--muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.gx-trace svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.gx-trace svg:last-child {
+  margin-left: auto;
+}
+.gx-trace [data-outcome="verified"],
+.gx-list [data-outcome="verified"] .gx-row-label {
+  color: var(--accent);
+}
+.gx-trace :is([data-outcome="truncated"], [data-outcome="rejected"], [data-outcome="unresolved"]),
+.gx-list
+  :is([data-outcome="truncated"], [data-outcome="rejected"], [data-outcome="unresolved"])
+  .gx-row-label {
+  color: var(--warm);
+}
+.gx-effect[data-outcome] {
+  border-left-color: var(--sky);
+}
+.gx-effect:is([data-outcome="rejected"], [data-outcome="unresolved"]) {
+  border-left-color: var(--warm);
+}
+@media (max-width: 740px) {
+  .gx button.gx-trace {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 0.4rem 0.65rem;
+  }
+  .gx-trace > span {
+    grid-area: 2 / 2 / 3 / 4;
+  }
+  .gx-trace svg:last-child {
+    grid-area: 1 / 3;
+  }
+}

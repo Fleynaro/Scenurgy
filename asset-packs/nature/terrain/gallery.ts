@@ -2,7 +2,7 @@ import type { GalleryBuilder } from "@scenurgy/asset-sdk";
 import { parseWorldSeed } from "@scenurgy/contracts";
 import { frame, cell, detail, ground } from "../gallery/ground";
 import { ReliefSampler } from "./relief";
-import { TerrainTileBuilder } from "./tile";
+import { TerrainTileBuilder } from "../builders/tile";
 /** Viewer-only examples and controls for the pack-owned Relief tile builder. */
 export default {
   id: "relief-tile",

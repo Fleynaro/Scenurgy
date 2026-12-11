@@ -1,0 +1,32 @@
+# Exact local triangle surveys
+
+[Generation spatial evidence](../README.md) · [Spatial contracts](../../../../docs/SPATIAL_LAYOUT_PLAN.md)
+
+These queries operate on geometry. A caller supplies final indexed
+Float32 positions, an explicit shared frame and its own candidate profile. The survey never chooses
+an entity, changes a World, runs physics, rounds a coordinate or accepts a builder's labels as proof.
+
+- [Physical access providers](../../../../asset-packs/settlement/specialists/access/geometry/README.md) independently join supported paving or a finite spanning deck to the same complete land/water survey. Both receive frame-space dimensions, never a scene or role label.
+- [Mesh reader and clearance](mesh.ts) validate a bounded indexed stream and express its
+  triangles in anchor-relative, exact half-millimetre ticks. Clip triangles against an axis-aligned
+  clearance prism with integer homogeneous coordinates. A wall of zero thickness still matters. The same clipper can certify a closed XZ patch is level or never exceeds a specified elevation, including edges of neighboring slopes.
+- [Planar coverage](coverage.ts) proves an entire oriented rectangular patch using the union
+  of actual coplanar, correctly wound triangles. Merely touching an edge or adding duplicate areas
+  does not fill a hole. Work is bounded per stream and per overlapping planar candidate set.
+
+The [hall route](../../../../apps/client/hall/route.ts) supplies its own treads, turns and clearance policy. Other
+compositions may choose different planes or volumes without importing any hall-specific design.
+Callers interpret `Missing`, `Budget`, and invalid mesh evidence separately from infeasibility.
+The [hall adversarial tests](../../../../tests/integration/hall/hall-route.test.ts) include wrong winding,
+nonintegral handoffs between faces, tangent caps and missing support. Run `npx vitest run tests/integration/hall/hall-route.test.ts`.
+
+Use `@scenurgy/generation/routes/mesh` and `@scenurgy/generation/routes/coverage` from
+trusted specialists. The reader admits at most 8,192 vertices and 4,096 faces per stream.
+All decoded local coordinates must fit ±128,000 ticks. Planar coverage accepts up to 48
+faces per patch. The caller bounds the number of queries and interprets evidence in the
+original frame. [Mesh witness sealing](../mesh-witness.ts) snapshots the same indexed
+streams at publication. All operations are CPU-only and retain no renderer or World handles.
+
+The [access survey](../../../../tests/integration/spatial/access-survey.test.ts) verifies both
+water clearance and whole support. The [crossing route](../../../../tests/integration/crossing/crossing-route.test.ts)
+adds separate joints and a bounded swept corridor. Run `npm exec vitest run tests/integration/crossing/crossing-route.test.ts tests/integration/spatial/access-survey.test.ts`.

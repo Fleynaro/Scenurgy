@@ -1,4 +1,4 @@
-import * as ground from "../../../apps/world-host/reference-surveys/terraced-reach";
+import * as ground from "@scenurgy/settlement-pack/reference-terrace";
 import type { TerrainTile } from "@scenurgy/nature-pack";
 import type { PlanarReservation, WorldJournal } from "@scenurgy/world";
 import { expect, vi } from "vitest";

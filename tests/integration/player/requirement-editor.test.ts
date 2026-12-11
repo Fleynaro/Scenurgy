@@ -2,8 +2,8 @@ import { Catalog, canonicalJson } from "@scenurgy/contracts";
 import type { SymbolDefinition } from "@scenurgy/contracts";
 import { openRequirementEditor } from "@scenurgy/world-host/requirement-editor";
 import { describe, expect, it } from "vitest";
-import { elevation } from "../../../apps/client/player/capabilities/elevation";
-import { subtractiveGround } from "../../../apps/client/player/capabilities/subtractive-ground";
+import { elevation } from "../../../apps/client/player/capabilities/elevation.player";
+import { subtractiveGround } from "../../../apps/client/player/capabilities/subtractive-ground.player";
 const root = "00000000-0000-4000-8000-000000000001";
 
 describe("schema-driven predicate editing", () => {

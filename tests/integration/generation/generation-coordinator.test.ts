@@ -2,7 +2,11 @@ import { expect, it, vi } from "vitest";
 import { Catalog, canonicalHash, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import type { GenerationDraft } from "@scenurgy/contracts";
 import { GenerationCoordinator } from "@scenurgy/generation";
-import type { GenerationAttemptContext, GenerationExecution } from "@scenurgy/generation";
+import type {
+  GenerationAttemptContext,
+  GenerationDecision,
+  GenerationExecution,
+} from "@scenurgy/generation";
 import { WorldJournal, WorldProtocol } from "@scenurgy/world";
 import type { MutationGrant, Proposal, ProtocolAuthority } from "@scenurgy/world";
 
@@ -112,6 +116,7 @@ it.each([false, true])(
     const authorizations = new Set<object>();
     const active = new Set<object | undefined>();
     const finish = vi.fn();
+    const trace: GenerationDecision[] = [];
     const execution: GenerationExecution = {
       authorize: (_ticket, _snapshot, delivery) => {
         authorizations.add(delivery);
@@ -121,6 +126,15 @@ it.each([false, true])(
         expect(context.delivery).toBeDefined();
         if (context.delivery) expect(authorizations.has(context.delivery)).toBe(true);
         active.add(context.delivery);
+        // Saturate the public observer before losing the writer race. A stale
+        // verification must not consume the space reserved for the final proof.
+        for (let branch = 1; branch <= 180; branch++)
+          context.trace?.({
+            phase: "providers",
+            outcome: "considered",
+            specialist: "fixture",
+            branch,
+          });
         order.push(context.snapshot.head.revision);
         hashes.push(context.ticket.intent.hash);
         return Promise.resolve({ kind: "Candidate", proposal: delta(context) });
@@ -135,6 +149,7 @@ it.each([false, true])(
       },
     };
     const coordinator = new GenerationCoordinator(protocol, journal, execution, {
+      trace: (event) => trace.push(event),
       observe: () => ({
         child: () => {
           throw new Error("Optional diagnostics unavailable");
@@ -199,6 +214,14 @@ it.each([false, true])(
       });
       expect(order).toEqual([0, 1]);
     }
+    expect(trace).toHaveLength(128);
+    expect(trace.slice(-3)).toMatchObject([
+      { phase: "limit", outcome: "truncated" },
+      { phase: "verification", outcome: "verified" },
+      exact
+        ? { phase: "resolution", outcome: "rejected", reason: "StaleRevision" }
+        : { phase: "resolution", outcome: "accepted" },
+    ]);
     expect(active.size).toBe(1);
     expect(journal.read().entity(id("fixture:revision-0"))).toBeUndefined();
     expect(finish).toHaveBeenCalledWith(

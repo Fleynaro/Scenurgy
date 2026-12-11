@@ -1,7 +1,7 @@
-import { covers } from "../spatial/route-coverage";
-import type { FacePatch } from "../spatial/route-coverage";
-import { obstructs } from "../spatial/route-mesh";
-import type { Face, Point } from "../spatial/route-mesh";
+import { covers } from "@scenurgy/generation/routes/coverage";
+import type { FacePatch } from "@scenurgy/generation/routes/coverage";
+import { obstructs } from "@scenurgy/generation/routes/mesh";
+import type { Face, Point } from "@scenurgy/generation/routes/mesh";
 import { crossingRouteProfile as p } from "./route-contract";
 import type { CrossingOwner, CrossingRouteRefusal } from "./route-contract";
 

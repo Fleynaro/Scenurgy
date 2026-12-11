@@ -4,9 +4,11 @@
 
 This folder owns **what must be true**, expressed in catalog vocabulary and rule programs. It does not own the search algorithm, material or mesh construction, a list of scenes, or permission to write to World.
 
+[Rules by responsibility](rules/README.md) are compiled with the [rule SDK](../../../packages/rule-sdk/README.md). [Site registration](site.ts) combines published operations and the guide for service dependencies. [Stock dimensions and capabilities](site-stock.ts) remain available to the physical specialist. Run `npx vitest run tests/unit/pack-rule-pins.test.ts` to compare the retained program and vocabulary digests.
+
 ## Access policy
 
-[access-policy.ts](access-policy.ts) exports the stable IDs, discoverable symbols and `accessPrograms(areaRole)` from `@scenurgy/settlement-pack`. Bind the area role that was admitted for this request; a stable lexical variable identifies each passage, not the first member and not the area itself.
+[Access vocabulary](access-vocabulary.ts) exports stable IDs and operations. The [access registration](access.ts) publishes both editions and `accessPrograms(areaRole)` through `@scenurgy/settlement-pack`. Bind the area role admitted for this request. A lexical variable identifies each passage.
 
 | When                                                                                  | Required for that exact member               |
 | ------------------------------------------------------------------------------------- | -------------------------------------------- |
@@ -23,11 +25,11 @@ Run `npm exec vitest run tests/integration/settlement/access-policy.test.ts` fro
 
 The optional `ingress` manifest depends on the exact access vocabulary. An ordinary hard `ingress:connect()` requests a connection within the admitted scope. The first rule requires an area satisfying `ingress:serve(area)`. The second requires a passage related by `access:member(area, passage)`. An explicit served area or directed membership can bind the matching slot. A similarly typed object in another area cannot cover that edge. These are provisional roles and obligations. The access rules and specialist geometry supply the support and water-clearance evidence needed for publication.
 
-The [installation](../../../apps/client/composition/access-catalog.ts) hashes both constructive rule bodies into the supplemental manifest version. `installedGoalAccess()` includes these rules. `installedAccess()` retains the original physical rules and saved catalog digest. Both editions use the same [dispatcher](../../../apps/client/composition/installed.ts) and access providers.
+The [installation](../specialists/access/catalog.ts) hashes both constructive rule bodies into the supplemental manifest version. `installedGoalAccess()` includes these rules. `installedAccess()` retains the original physical rules and saved catalog digest. Both editions use the same [dispatcher](../../../apps/client/composition/installed.ts) and access providers.
 
 ## Building support and entrance frontage
 
-[Building frontage](building-frontage.ts) declares **which exact relationship needs
+[Frontage vocabulary](building-frontage.ts) preserves physical predicate IDs. [Building frontage](rules/building-frontage.rules.ts) declares **which exact relationship needs
 a witness**. A ground-assigned building must be supported by the assigned parcel. An
 approach assigned to an entrance must reach that building's threshold. Neither assignment
 says the geometry fits. A nearby road is not automatically assigned; a floating building

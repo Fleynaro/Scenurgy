@@ -1,8 +1,15 @@
+import {
+  type SpatialBudget,
+  cellCoverage,
+  cellDistances,
+  clearance,
+  near,
+} from "@scenurgy/spatial-solver";
 import { protectContacts, contactAnchors, type PreparedExtents } from "./anchors";
 import type { Cell, FeatureConstraint, SiteFeature, SitePlan, SiteRequest } from "./model";
 import type { Paint, Terrain } from "./terrain";
 import { requiresCover } from "./terrain";
-import { address, cell, directions, itemKey, noise, type SiteBudget } from "./lattice";
+import { address, cell, directions, itemKey, noise } from "./lattice";
 
 type Link = FeatureConstraint & { readonly role: string };
 type Coverage = ReadonlyMap<string, readonly number[]>;
@@ -30,27 +37,6 @@ function waterways(r: SiteRequest, land: Pick<SitePlan, "rivers" | "lakes">) {
   return result;
 }
 
-/** Two sweeps give exact Manhattan distances on the unobstructed survey. Roads and
- * barriers affect travel, never geographic distance. @param cells - Source coverage.
- * @param size - Survey width. @param budget - Shared specialist work. @returns Per-cell distances. */
-function distances(cells: readonly number[], size: number, budget: SiteBudget) {
-  const d = new Uint16Array(size * size).fill(size * 2);
-  budget.spend(2 * d.length + cells.length);
-  for (const i of cells) d[i] = 0;
-  for (const sign of [1, -1]) {
-    for (let k = 0; k < d.length; k++) {
-      const i = sign === 1 ? k : d.length - 1 - k;
-      const prev = i % size === (sign === 1 ? 0 : size - 1) ? Infinity : d[i - sign];
-      d[i] = Math.min(
-        d[i] ?? Infinity,
-        (prev ?? Infinity) + 1,
-        (d[i - sign * size] ?? Infinity) + 1,
-      );
-    }
-  }
-  return d;
-}
-
 /** Bound one compact connected patch by hard paint and previously committed
  * provisional features. A sampled centre never supplies membership evidence.
  * @param r - Survey. @param f - Requested dry patch. @param paint - Trial-local hard fields.
@@ -67,7 +53,7 @@ function patch(
   seed: number,
   trial: number,
   neighbours: readonly { map: Uint16Array; distance: number }[],
-  budget: SiteBudget,
+  budget: SpatialBudget,
   extents?: PreparedExtents,
 ) {
   const n = r.size,
@@ -173,7 +159,7 @@ export function prepareFeatures(
   land: Terrain,
   input: readonly Paint[],
   trial: number,
-  budget: SiteBudget,
+  budget: SpatialBudget,
   extents?: PreparedExtents,
 ) {
   const names = waterways(r, land),
@@ -181,7 +167,7 @@ export function prepareFeatures(
   const data = (name: string) => {
     const previous = maps.get(name);
     if (previous) return previous;
-    const d = distances(names.get(name) ?? [], r.size, budget);
+    const d = cellDistances({ width: r.size, height: r.size }, names.get(name) ?? [], budget);
     maps.set(name, d);
     return d;
   };
@@ -225,10 +211,9 @@ export function prepareFeatures(
     patches.push({ id: f.id, cells });
   }
   for (const f of r.features ?? []) {
-    const near = f.near;
-    if (!near) continue;
-    const d = data(near.feature);
-    if (!names.get(f.id)?.some((i) => (d[i] ?? Infinity) <= near.distance)) return;
+    if (!f.near) continue;
+    const cells = names.get(f.id);
+    if (!cells || !near(cellCoverage(data(f.near.feature), cells, budget), f.near.distance)) return;
   }
   const byRole = new Map<string, Link[]>();
   for (const link of r.featureLinks ?? []) {
@@ -242,14 +227,14 @@ export function prepareFeatures(
     byRole,
     fits: (id: string, body: readonly number[]) => {
       for (const l of byRole.get(id) ?? []) {
-        const d = data(l.feature);
-        budget.spend(body.length);
+        const d = cellCoverage(data(l.feature), body, budget);
+        // Near/apart compare the closest pair. Inclusion binds every reserved cell.
         if (
           l.kind === "inside"
-            ? body.some((i) => d[i] !== 0)
+            ? d.max !== 0
             : l.kind === "near"
-              ? !body.some((i) => (d[i] ?? Infinity) <= l.distance)
-              : body.some((i) => (d[i] ?? Infinity) < l.distance)
+              ? !near(d, l.distance)
+              : !clearance(d, l.distance)
         )
           return false;
       }

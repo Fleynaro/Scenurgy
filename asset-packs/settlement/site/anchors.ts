@@ -1,6 +1,7 @@
-import { address, directions, itemKey, noise, type SiteBudget } from "./lattice";
+import type { SpatialBudget } from "@scenurgy/spatial-solver";
+import { address, directions, itemKey, noise } from "./lattice";
 import type { SiteRequest, SitePlacement } from "./model";
-import type { SiteBounds } from "./geometry/stream";
+import type { SiteBounds } from "../builders/site/stream";
 import { stockSpill } from "./footprint";
 export type PreparedExtents = ReadonlyMap<string, SiteBounds>;
 
@@ -19,7 +20,7 @@ export function contactAnchors(
   feature: string | undefined,
   trial: number,
   eligible: (i: number) => boolean,
-  budget: SiteBudget,
+  budget: SpatialBudget,
 ) {
   const result = new Set<number>();
   if (!feature) return [];

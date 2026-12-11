@@ -8,6 +8,7 @@ import type { RoleCandidates } from "../roles/roles";
 import { rejectedDefault } from "./predicate-default";
 import type { DefaultDefeat } from "./predicate-default";
 import type { Check } from "../solving/search";
+import type { PreferenceMeasurement } from "../solving/objective";
 
 /** Hard feasibility and bounded diagnostic work performed in one branch. */
 interface RuleCheck {
@@ -60,6 +61,7 @@ function* groups(
  * @param grounder - Shared cumulative rule budget and fresh branch-local grounder.
  * @param candidates - Candidate records used to match registered pack role types.
  * @param evidence - Optional attempt-local buffer. Only the returned witness may expose its buffer.
+ * @param scores - Optional per-assignment preference evidence, retained only for a feasible leaf.
  * @returns Typed feasibility check and replacement accounting.
  */
 export function evaluateRuleBranch(
@@ -71,6 +73,7 @@ export function evaluateRuleBranch(
   grounder: LocalRuleGrounder,
   candidates: RoleCandidates,
   evidence?: AppliedRuleEffect[],
+  scores?: PreferenceMeasurement[],
 ): RuleCheck {
   let incomplete = false;
   let nonhard = false;
@@ -121,6 +124,27 @@ export function evaluateRuleBranch(
             active.constraint.strength === "default" &&
             catalog.defaultAssumption?.rule === support.rule &&
             catalog.defaultAssumption.effect === support.effect;
+          // A registered soft effect ranks an already feasible assignment. Predicate
+          // uncertainty remains an unmeasured score. It cannot refute a candidate.
+          if (
+            scores &&
+            origin === "catalog" &&
+            active.sources.length === 0 &&
+            active.constraint.strength === "soft"
+          ) {
+            const { tier, weight, expression } = active.constraint;
+            if (tier === undefined || weight === undefined)
+              throw new RangeError("Missing registered preference metadata");
+            const value = evaluator.evaluateBound(expression, instance, lexical);
+            scores.push({
+              id: support.key,
+              tier,
+              weight,
+              ...(value.kind === "known" &&
+                typeof value.value === "boolean" && { satisfaction: value.value ? 1 : 0 }),
+            });
+            continue;
+          }
           if (active.constraint.strength !== "hard" && !trial) {
             nonhard = true;
             continue;
@@ -167,6 +191,43 @@ export function evaluateRuleBranch(
             return { check: { kind: "refuted", reason: "PredicateFalse", source }, replaced };
           }
         }
+      }
+    }
+  }
+  // Mixed effects already have concrete role references in the expanded IR. Include
+  // them in the same complete-leaf trial as every matched relational default.
+  for (const goal of catalog.goalDefaults) {
+    const replacements = catalog.replacements(goal, assignment);
+    if (!replacements) {
+      overrideExhausted = true;
+      continue;
+    }
+    replaced += replacements.length;
+    for (const constraint of replacements.length ? replacements : [goal.constraint]) {
+      if (replacements.length && constraint.strength !== "hard") {
+        nonhard = true;
+        continue;
+      }
+      const value = evaluator.evaluate(constraint.expression, env);
+      if (value.kind !== "known" || typeof value.value !== "boolean") incomplete = true;
+      else if (!value.value) {
+        if (replacements.length)
+          return {
+            check: { kind: "refuted", reason: "PredicateFalse", source: constraint.id },
+            replaced,
+          };
+        rejections.push({
+          rule: goal.rule,
+          effect: goal.effect,
+          roles: Object.fromEntries(
+            goal.reads.map((role) => {
+              const bound = env.roles[role];
+              if (bound === undefined) throw new Error("Missing grounded goal identity");
+              return [role, bound];
+            }),
+          ),
+          bindings: {},
+        });
       }
     }
   }

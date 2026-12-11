@@ -157,7 +157,10 @@ export async function promptWorld(
   discovering?.();
   const sample = await capability.author(seedValue, suffix, encode());
   const grant = await capability.admission(sample);
-  const input = await directorRequest(prompt, sample.command, grant, signal);
+  const { installedRuleGuide } = await import("../composition/rule-catalog");
+  const ruleGuide = await installedRuleGuide(grant.metadata, grant.authority.context.setting);
+  signal.throwIfAborted();
+  const input = await directorRequest(prompt, sample.command, { ...grant, ruleGuide }, signal);
   const answer = parseWorldAnswer(await query(input), sample.command);
   if (answer.kind === "diagnosis") return answer;
   if (answer.kind !== "intent") throw Error("Expected Director intent");

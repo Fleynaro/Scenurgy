@@ -8,6 +8,14 @@ export type {
   PreparedCapabilityOffers,
 } from "./specialists/capability-offers";
 export { planSpecialists } from "./specialists/specialist-graph";
+export { executeSpecialists } from "./specialists/execution";
+export type {
+  SpecialistTask,
+  SpecialistInputs,
+  SpecialistReply,
+  SpecialistExecutionOptions,
+  SpecialistExecutionResult,
+} from "./specialists/execution";
 export { closeCommitment } from "./commitments/commitment";
 export { verifyExclusiveLayout } from "./spatial/exclusive-layout";
 export { measureStaticPlacement } from "./spatial/static-placement";
@@ -79,3 +87,4 @@ export type { DetailHost, DetailLease, DetailPriority, DetailResource } from "./
 export type { DetailLimits, DetailRef, DetailUnit, DemandRefusal } from "./spatial/detail/demand";
 export { DetailFrontier } from "./spatial/detail/frontier";
 export type { FrontierRead, FrontierResult } from "./spatial/detail/frontier";
+export type { GenerationDecision } from "./execution/decisions";

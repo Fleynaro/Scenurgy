@@ -6,7 +6,7 @@ import {
   readTerrainRegion,
   terrainCurrent,
 } from "../../../apps/client/terrain/terrain-region";
-import { terrainOwner } from "../../../apps/client/terrain/generation/terrain-design";
+import { terrainOwner } from "@scenurgy/nature-pack/elevation/terrain-design";
 import { decodeTerrainTile, isTerrainWork, runTerrainWork } from "../../../apps/client/terrain/generation/terrain-work";
 import type { TerrainWork } from "../../../apps/client/terrain/generation/terrain-work";
 

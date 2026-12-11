@@ -70,7 +70,7 @@ export async function runTerrainWork(
   signal: AbortSignal,
 ) {
   const [{ terrainSampler }, { TerrainTileBuilder }] = await Promise.all([
-    import("./terrain-design"),
+    import("@scenurgy/nature-pack/elevation/terrain-design"),
     import("@scenurgy/nature-pack"),
   ]);
   const sampler = await terrainSampler(parseWorldSeed(input.seed), input.catalog, input.pin);

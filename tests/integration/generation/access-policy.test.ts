@@ -15,10 +15,13 @@ import {
   accessGeneration,
   installedAccess,
   restoreAccess,
-} from "../../../apps/client/composition/access-world";
+} from "@scenurgy/settlement-pack/specialists/access/world";
 import { installedWorldGeneration } from "../../../apps/client/composition/installed";
-import { accessEnvironment, inferAccess } from "../../../apps/client/semantics/access";
-import { accessContext, accessScope } from "../../../apps/client/composition/access-evidence";
+import {
+  accessEnvironment,
+  inferAccess,
+} from "@scenurgy/settlement-pack/specialists/access/observations";
+import { accessContext, accessScope } from "@scenurgy/settlement-pack/specialists/access/evidence";
 
 const signal = new AbortController().signal;
 

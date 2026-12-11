@@ -53,14 +53,14 @@ export * from "./hall-shell";
 
 export * from "./crossing-deck";
 
+export { accessGoalIds, accessPolicyIds } from "./semantics/access-vocabulary";
 export {
-  accessGoalIds,
+  accessRuleGuide,
   accessGoals,
   accessGoalSymbols,
-  accessPolicyIds,
   accessPolicySymbols,
   accessPrograms,
-} from "./semantics/access-policy";
+} from "./semantics/access";
 
 export { verifyFlushEntrance } from "./geometry/flush-entrance";
 export type { FlushEntranceReadback } from "./geometry/flush-entrance";
@@ -69,11 +69,14 @@ export {
   buildingFrontageOps,
   buildingFrontageOperations,
   buildingFrontageRequirements,
-  frontageDeclarations,
   frontagePolicyIds,
+} from "./semantics/building-frontage";
+export {
+  frontageDeclarations,
   frontagePolicySymbols,
   frontagePrograms,
-} from "./semantics/building-frontage";
+  frontageRuleGuide,
+} from "./semantics/rules/building-frontage.rules";
 export type { BuildingFrontageRoles, BuildingFrontageRoots } from "./semantics/building-frontage";
 export type {
   Cell,
@@ -98,7 +101,6 @@ export {
   siteStock,
   siteApproach,
   siteUses,
-  siteUsage,
   siteLayers,
   siteRelations,
   siteTypes,
@@ -107,16 +109,14 @@ export {
   siteNeed,
   siteRoot,
   supportRelation,
-  siteRules,
-  siteRuleGuide,
-  siteSymbols,
-} from "./site/policy";
-export type { SiteStock } from "./site/policy";
+} from "./semantics/site-stock";
+export { siteRules, siteRuleGuide, siteSymbols, siteUsage } from "./semantics/site";
+export type { SiteStock } from "./semantics/site-stock";
 export { solveSite } from "./site/solve";
-export { stockExtents } from "./site/geometry/stock";
+export { stockExtents } from "./builders/site/stock";
 export { verifySite } from "./site/verify";
 export { siteIssue } from "./site/lattice";
-export { buildSiteGeometry, sitePartAtFace, siteSurfaceBehavior } from "./site/geometry/index";
+export { buildSiteGeometry, sitePartAtFace, siteSurfaceBehavior } from "./builders/site/index";
 export type {
   SiteGeometry,
   SiteBounds,
@@ -125,5 +125,5 @@ export type {
   SitePartRange,
   SiteMaterial,
   SitePoint,
-} from "./site/geometry/index";
+} from "./builders/site/index";
 export { pairStations, sitePose, usePorts } from "./site/contact";

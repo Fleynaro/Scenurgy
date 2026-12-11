@@ -1,3 +1,5 @@
+import { shouldPresent } from "../rendering/presentation";
+import type { GenerationDecision } from "@scenurgy/generation";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
@@ -20,7 +22,7 @@ import { terrainInspector } from "./rendering/inspection";
 import { bindTerrainCameraInput } from "./rendering/terrain-camera-input";
 import { clampTerrainFocus, terrainWindowAt } from "./rendering/terrain-camera";
 import type { TerrainWindowX } from "./rendering/terrain-camera";
-import { terrainDomain } from "./generation/terrain-design";
+import { terrainDomain } from "@scenurgy/nature-pack/elevation/terrain-design";
 import { terrainWorkerSurvey } from "./generation/terrain-worker-survey";
 import {
   createTerrainRegion,
@@ -28,8 +30,8 @@ import {
   readTerrainRegion,
   terrainCurrent,
 } from "./terrain-region";
-import type { GenerationEvidence } from "@scenurgy/world-host/planning";
-import type { ConfirmedRelief } from "./generation/terrain-generation";
+import type { GenerationEvidence } from "@scenurgy/generation/planning";
+import type { ConfirmedRelief } from "@scenurgy/nature-pack/elevation/terrain-generation";
 export { TerrainGenerationRefusal } from "./terrain-region";
 import type { TerrainRootIdentity } from "./terrain-region";
 import { prepareUplandEcology } from "./generation/terrain-ecology";
@@ -128,6 +130,7 @@ function installMesh(tile: ViewTile, scene: Scene, ground: PBRMaterial): Mesh {
 
 /** Controls are supplied by the regular probe page. No renderer-specific fixture is spun up. */
 export interface TerrainControls {
+  readonly trace?: (decision: GenerationDecision) => void;
   readonly canvas: HTMLCanvasElement;
   readonly status: HTMLElement;
   readonly step: HTMLButtonElement;
@@ -150,7 +153,7 @@ export type TerrainWindowSource =
  * @param source - A fresh root request, or a journal independently recovered before this call.
  */
 export async function openTerrainWindow(
-  { canvas, status, step, inspect }: TerrainControls,
+  { canvas, status, step, inspect, trace: reportDecision }: TerrainControls,
   seed: WorldSeed,
   compute: ComputePool,
   telemetry: Telemetry,
@@ -183,6 +186,7 @@ export async function openTerrainWindow(
               }),
               ...(source.identity ? { identity: source.identity } : {}),
               ...(source.command !== undefined ? { command: source.command } : {}),
+              ...(reportDecision && { trace: reportDecision }),
               observe: (n) => telemetry.observe(n, parent),
               survey: terrainWorkerSurvey(compute, seed, telemetry, trace),
             },
@@ -632,7 +636,7 @@ export async function openTerrainWindow(
     await reconcile();
     signal.throwIfAborted();
     engine.runRenderLoop(() => {
-      if (!disposed) {
+      if (!disposed && shouldPresent(canvas)) {
         if (freeCamera.active && scene.activeCamera) {
           const next = terrainWindowAt(scene.activeCamera.position.x, wanted);
           if (next !== wanted) requestWindow(next);

@@ -13,8 +13,8 @@ import {
   siteAuthority,
   siteDraft,
   siteGeneration,
-} from "@scenurgy/world-host/site";
-import { site } from "../../apps/client/player/capabilities/site";
+} from "@scenurgy/settlement-pack/specialists";
+import { site } from "../../apps/client/player/capabilities/site.player";
 import { editSketchObject } from "../../apps/client/player/site-editor/objects";
 import { sitePromptField } from "../../apps/client/player/site-editor/prompt";
 import { readSiteSketch } from "../../apps/client/player/site-editor/read";

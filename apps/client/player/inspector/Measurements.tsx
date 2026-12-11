@@ -35,7 +35,13 @@ function fields(data: unknown, label: string, depth: number): [string, string][]
 /** @param props - Optional data-only host record. @returns A compact account of
  * measured values, parameters, group members and named features. A nested list
  * is summarized one record per line, without assuming an asset-specific shape. */
-export function Measurements({ data }: { readonly data: unknown }) {
+export function Measurements({
+  data,
+  title = "Placement & properties",
+}: {
+  readonly data: unknown;
+  readonly title?: string;
+}) {
   const [expanded, toggle] = useState(false);
   if (!data || typeof data !== "object") return null;
   const rows = fields(data, "", 3);
@@ -50,7 +56,7 @@ export function Measurements({ data }: { readonly data: unknown }) {
   if (!rows.length) return null;
   return (
     <>
-      <h4>Placement & properties</h4>
+      <h4>{title}</h4>
       <dl className="gx-fields">
         {rows.slice(0, expanded ? rows.length : 8).map(([name, value], i) => (
           <div key={i}>

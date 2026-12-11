@@ -1,22 +1,6 @@
 import { siteFeatureKinds } from "./model";
 import type { Cell, SiteRequest, SiteStyle } from "./model";
 
-/** A single quota covers terrain variants, placement branches and wavefronts. */
-export class SiteBudget {
-  public used = 0;
-  /** Unique sentinel distinguishes exhaustion of this delivery from a programming error. */
-  public readonly exhausted = new Error("Site work ceiling reached");
-  public constructor(
-    private readonly limit: number,
-    private readonly signal?: AbortSignal,
-  ) {}
-  /** @param amount - Number of bounded primitive probes about to be performed. */
-  public spend(amount = 1): void {
-    if (this.signal?.aborted || amount > this.limit - this.used) throw this.exhausted;
-    this.used += amount;
-  }
-}
-
 export const directions = [
   [0, 1],
   [1, 0],
@@ -155,90 +139,6 @@ function validateInput(r: SiteRequest): string | undefined {
       l.distance < 0
     )
       return "Invalid spatial relation";
-  return undefined;
-}
-
-/** Small indexed heap. One slot per reached node, including after decrease-key; capacities
- * cannot grow with the number of competing edges. Long edges expand into all intervening cells.
- * @param size - Square side. @param starts - Admissible source addresses. @param target - Goal membership.
- * @param edges - Emit only legal cardinal edges with positive cost. @param budget - Shared CPU quota.
- * @returns Ordered simple cell route, or undefined if this finite graph has no connection. */
-export function latticePath(
-  size: number,
-  starts: readonly number[],
-  target: (i: number) => boolean,
-  edges: (i: number, visit: (j: number, cost: number) => void) => void,
-  budget: SiteBudget,
-): number[] | undefined {
-  const count = size * size,
-    dist = new Float64Array(count).fill(Infinity),
-    parent = new Int32Array(count).fill(-1),
-    heap = new Int32Array(count),
-    slots = new Int32Array(count).fill(-1);
-  let length = 0;
-  const before = (a: number, b: number) =>
-    (dist[a] ?? Infinity) < (dist[b] ?? Infinity) ||
-    ((dist[a] ?? Infinity) === (dist[b] ?? Infinity) && a < b);
-  const put = (at: number, value: number) => {
-    heap[at] = value;
-    slots[value] = at;
-  };
-  const insert = (index: number) => {
-    let pos = slots[index] ?? -1;
-    if (pos < 0) pos = length++;
-    while (pos > 0) {
-      const above = (pos - 1) >> 1,
-        other = heap[above] ?? 0;
-      if (!before(index, other)) break;
-      put(pos, other);
-      pos = above;
-    }
-    put(pos, index);
-  };
-  for (const i of starts)
-    if (parent[i] === -1) {
-      dist[i] = 0;
-      parent[i] = i;
-      insert(i);
-    }
-  while (length > 0) {
-    budget.spend();
-    const current = heap[0] ?? 0,
-      last = heap[--length] ?? 0;
-    slots[current] = -1;
-    if (length) {
-      let pos = 0;
-      while (pos * 2 + 1 < length) {
-        let child = pos * 2 + 1;
-        if (child + 1 < length && before(heap[child + 1] ?? 0, heap[child] ?? 0)) child++;
-        const value = heap[child] ?? 0;
-        if (!before(value, last)) break;
-        put(pos, value);
-        pos = child;
-      }
-      put(pos, last);
-    }
-    if (target(current)) {
-      const reverse = [current];
-      let p = current;
-      while (parent[p] !== p) {
-        const previous = parent[p] ?? -1;
-        const step = (p % size === previous % size ? size : 1) * Math.sign(previous - p);
-        while (p !== previous) {
-          p += step;
-          reverse.push(p);
-        }
-      }
-      return reverse.reverse();
-    }
-    edges(current, (j, cost) => {
-      const candidate = (dist[current] ?? Infinity) + cost;
-      if (candidate >= (dist[j] ?? Infinity)) return;
-      dist[j] = candidate;
-      parent[j] = current;
-      insert(j);
-    });
-  }
   return undefined;
 }
 

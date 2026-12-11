@@ -20,7 +20,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["packages/{contracts,solver,generation}/**/*.ts"],
+    files: ["packages/{contracts,solver,generation,rule-sdk,spatial-solver}/**/*.ts", "apps/world-host/**/*.ts"],
     rules: {
       "no-restricted-imports": [
         "error",

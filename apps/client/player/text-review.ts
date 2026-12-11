@@ -128,6 +128,10 @@ export function bindTextReview(
       signal.throwIfAborted();
       const transport = await client.browserTranslationTransport(signal);
       signal.throwIfAborted();
+      const { installedRuleGuide } = await import("../composition/rule-catalog");
+      const ruleGuide =
+        transport && (await installedRuleGuide(grant.metadata, grant.authority.context.setting));
+      signal.throwIfAborted();
       // A slow or unconfigured probe remains bounded by the original deadline.
       // Once the host advertises its policy, count time already spent preparing
       // the draft. A longer inference never gets a second full time allowance.
@@ -148,6 +152,7 @@ export function bindTextReview(
       const session = new host.TranslationSession(grant.metadata, grant.authority, transport, {
         timeoutMs,
         ...(grant.usage && { usage: grant.usage }),
+        ...(ruleGuide && { ruleGuide }),
         observe: (name) => diagnostic.observe(name),
       });
       state.session = session;

@@ -1,4 +1,5 @@
-import type { GenerationEvidence } from "@scenurgy/world-host/planning";
+import type { GenerationDecision } from "@scenurgy/generation";
+import type { GenerationEvidence } from "@scenurgy/generation/planning";
 import { parseDurableId } from "@scenurgy/contracts";
 import type {
   Catalog,
@@ -144,6 +145,7 @@ export type PlayerSource =
     };
 
 export interface PlayerControls {
+  readonly trace?: (decision: GenerationDecision) => void;
   /** Present verified results only to the attempt that owns the displayed view. */
   readonly inspect?: (evidence: GenerationEvidence) => void;
   readonly status: HTMLElement;

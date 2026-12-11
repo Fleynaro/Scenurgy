@@ -1,7 +1,7 @@
 import type { DurableId } from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
-import { meshLimits, readFaces } from "../spatial/route-mesh";
-import type { Point } from "../spatial/route-mesh";
+import { meshLimits, readFaces } from "@scenurgy/generation/routes/mesh";
+import type { Point } from "@scenurgy/generation/routes/mesh";
 import { crossingRouteProfile as p } from "./route-contract";
 import type {
   CrossingRouteInput,

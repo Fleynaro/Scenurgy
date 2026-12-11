@@ -2,11 +2,11 @@
 
 [Settlement pack](../README.md) · [Stage 1 requirements](../../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md) · [Goal-driven composition](../../../docs/GOAL_DRIVEN_GENERATION_PLAN.md)
 
-[Policy](policy.ts) declares offered services, stock dimensions, storey capacity and scoped rules. The [editable sketch](sketch.ts) is translated into ordinary director IR by the [host](../../../apps/world-host/site/README.md). The host binds and authorizes the roles before handing their resolved obligations to the CPU specialist. Neither stock names nor preset identities select a placement or routing algorithm.
+[Stock policy](../semantics/site-stock.ts) declares offered services, stock dimensions and storey capacity. [Scoped service rules](../semantics/rules/site-service.rules.ts) derive missing obligations. The [editable sketch](sketch.ts) is translated into ordinary director IR by the [host](../specialists/site/README.md). The host binds and authorizes the roles before handing their resolved obligations to the CPU specialist. Neither stock names nor preset identities select a placement or routing algorithm.
 
 ## Survey and measurements
 
-The [specialist contract](model.ts) uses a 5–48-cell square survey, 1–10 metres per cell. Row-major Z then X addresses the field. The stock foundation is an odd rectangle of 1–9 cells per side. The [physical recipe](geometry/stock.ts) also measures its oriented trim, awnings, arms and other projections at both detail levels. [Reservation](footprint.ts) includes each cell with positive area inside this conservative metric envelope. A pin fixes the centre. A region or surveyed cell mask constrains every foundation and projected cell. A shared cell edge alone consumes no area. Exact quarter turns rotate the local +Z front. An intrinsic opening, active service requiring access, paired station or explicit transport connection reserves an exterior approach. An idle rock or lamp only needs its own space and support. Flat foundations and their access cells share one measured height. Near and apart compare Manhattan distance between centres inclusively. West and north require projected separation of at least the requested distance and at least one cell.
+The [specialist contract](model.ts) uses a 5–48-cell square survey, 1–10 metres per cell. Row-major Z then X addresses the field. The stock foundation is an odd rectangle of 1–9 cells per side. The [physical recipe](../builders/site/stock.ts) also measures its oriented trim, awnings, arms and other projections at both detail levels. [Reservation](footprint.ts) includes each cell with positive area inside this conservative metric envelope. A pin fixes the centre. A region or surveyed cell mask constrains every foundation and projected cell. A shared cell edge alone consumes no area. Exact quarter turns rotate the local +Z front. An intrinsic opening, active service requiring access, paired station or explicit transport connection reserves an exterior approach. An idle rock or lamp only needs its own space and support. Flat foundations and their access cells share one measured height. Near and apart compare Manhattan distance between centres inclusively. West and north require projected separation of at least the requested distance and at least one cell.
 
 A [contact inset](contact.ts) moves a centre by a distance in metres. Search and verification allow for binary64 rounding when converting that inset to a lattice coordinate and subtracting the two centres. The error bound scales with the coordinates on the measured axes and is below `1e-13` cells throughout the supported survey. Axes with two integral endpoint coordinates use exact comparisons. For example, two centres 0.94 m apart on a 2 m grid satisfy both a minimum and a maximum of 0.47 cells.
 
@@ -22,7 +22,7 @@ Each land footprint holds a common elevation across all incident terrain quads, 
 
 Before scanning a station domain the planner intersects its region and pin with the conservative bounds of fixed neighbours. A contact uses raw adjacent reservation cells, while proximity to an offset object uses its physical centre. Unbound relationships wait for the second endpoint. Each branch records scratch ownership, ports and height locks. [Transport](roads.ts) runs a least-cost search on dry land with explicit straight bearing-to-bearing edges over wet runs. Existing links can share asphalt or a deck. A painted wet station retains both eligible bearing axes until the whole arrangement grades successfully. A pair of graph-distance envelopes uses the [road cross-section](road-profile.ts), including the widths of the level hubs and the clearance required by the upright walker. Wet running surfaces sit 0.12 m above water and dry running surfaces sit 0.045 m above their stations. Ramps share the plane between the two hub rims. At a one-metre pitch a 0.15 m bank supports this crossing, while a fixed 0.24 m bank exceeds the available run. A three-metre pitch admits a 0.40 m bank. A rejected route or elevation assignment releases its provisional stock assignments. Six terrain/layout alternatives share a default ceiling of two million charged probes; exhaustion or an incomplete numerical search has no authority to prove world-level infeasibility.
 
-The [independent checker](verify.ts) reconstructs the stock envelope and its transformed footprint cells, straight dry bearings, lake and stream membership, grade, paint and route components. It catches detached roads, broken spans, signed directional inversions and altered stock or field values. Only the host can publish the complete verified result. This check certifies station geometry, while final surface construction, capsule sweeps and optical queries use the actual [geometry](geometry/README.md).
+The [independent checker](verify.ts) reconstructs the stock envelope and its transformed footprint cells, straight dry bearings, lake and stream membership, grade, paint and route components. It catches detached roads, broken spans, signed directional inversions and altered stock or field values. Only the host can publish the complete verified result. This check certifies station geometry, while final surface construction, capsule sweeps and optical queries use the actual [geometry](../builders/site/README.md).
 
 ## Validation
 
@@ -44,4 +44,18 @@ For each target, a two-pass Manhattan distance transform makes candidate proximi
 
 The [public reservation controls](../../../tests/integration/settlement/site-reservations.test.ts) compare vertices at both detail levels against allowed cells, including 1 m surveys. [Spatial tests](../../../tests/integration/settlement/site-spatial.test.ts) reopen a single-cell gate and verify that the route uses it. Search is bounded, including six terrain variants. Thin winding corridors and coupled free patches can remain unresolved.
 
-The [policy module](policy.ts) exports `siteRuleGuide()` for the generation inspector. It describes each scope request and service dependency using the actual rule slot and directed dependency. Registered provider outputs determine which stock appears in the inspector. The captions are independent of saved catalog digests.
+The [site registration](../semantics/site.ts) exports `siteRuleGuide()` for the generation inspector. It describes each scope request and service dependency using the actual rule slot and directed dependency. Registered provider outputs determine which stock appears in the inspector. The captions are independent of saved catalog digests.
+
+## Shared spatial operations
+
+[Placement search](../../../packages/spatial-solver/search/README.md) supplies reversible
+traversal, difference propagation and a cardinal least-cost path for both terrain channels
+and roads. A trial retains local authority over valid path edges, terrain, joint insets,
+candidate ordering, locks and service ports. All alternatives share a single work account.
+Route starts, expanded crossings and feature comparisons consume probes, so a search
+near its limit can stop earlier. No published placement is resampled during recovery.
+
+[Measurements](../../../packages/spatial-solver/geometry/README.md) use the same inclusive
+proximity and clearance comparisons for fractional centres and discrete projected cells.
+The independent [feature checker](features.ts) still compares cell pairs directly and the
+[site checker](verify.ts) reconstructs final occupancy, relation direction and route evidence.

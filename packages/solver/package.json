@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@scenurgy/contracts": "0.1.0",
+    "@scenurgy/spatial-solver": "0.1.0",
     "@scenurgy/world": "0.1.0"
   }
 }

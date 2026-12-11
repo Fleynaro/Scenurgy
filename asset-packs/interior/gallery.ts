@@ -1,5 +1,5 @@
-import chair from "./chair/gallery";
-import table from "./table/gallery";
+import chair from "./builders/chair/gallery";
+import table from "./builders/table/gallery";
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
 
 /** Viewer discovery entry point. Runtime manifests do not import these examples. */

@@ -76,7 +76,8 @@ export type SpecialistGraphResult =
   | InvalidGraph
   | GraphBudget;
 
-const defaultLimits: SpecialistGraphLimits = Object.freeze({
+/** Shared static and incremental graph bounds for one planning attempt. */
+export const defaultLimits: SpecialistGraphLimits = Object.freeze({
   maxJobs: 2048,
   maxReads: 8192,
   maxKeyUnits: 256,

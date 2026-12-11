@@ -15,8 +15,8 @@ import {
   terrainPortalGeneration,
   restoreTerrainPortal,
   portalIds,
-} from "@scenurgy/world-host/terrain-portals";
-import type { PortalDemand } from "@scenurgy/world-host/terrain-portals";
+} from "@scenurgy/nature-pack/portals";
+import type { PortalDemand } from "@scenurgy/nature-pack/portals";
 import { describe, expect, it } from "vitest";
 import { withNativeContacts } from "../physics/native-contact-chamber";
 import { publishedPrefix, staticPublicationCases } from "./publication-fence-fixture";

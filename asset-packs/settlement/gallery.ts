@@ -5,7 +5,7 @@ import { gallery as hall } from "./hall-shell/gallery";
 import { gallery as stair } from "./hall-stair/gallery";
 import { gallery as pavement } from "./infrastructure/gallery";
 import { surfaceGallery } from "./site/gallery";
-import { stockGallery } from "./site/geometry/gallery";
+import { stockGallery } from "./builders/site/gallery";
 
 /** Optional Studio entry point. No semantic offers or World services consume these examples. */
 export default [

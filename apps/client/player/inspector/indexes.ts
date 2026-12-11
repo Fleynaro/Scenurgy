@@ -1,5 +1,6 @@
+import type { GenerationDecision } from "@scenurgy/generation";
 import type { GenerationIR } from "@scenurgy/contracts";
-import type { GeneratedEntity } from "@scenurgy/world-host/planning";
+import type { GeneratedEntity } from "@scenurgy/generation/planning";
 import type { InspectorCatalog, InspectorRule } from "./catalog-types";
 import type { InspectionRun } from "./run";
 import { describeDirectorRule } from "./catalog";
@@ -45,7 +46,7 @@ function requirements(
         kind: "constraint" as const,
         id: c.id,
         title: expression(term),
-        description: term.kind === "call" ? term.op : c.id,
+        description: c.inherited ? "Context " + c.inherited.context + " · inherited from " + c.inherited.from : term.kind === "call" ? term.op : c.id,
         strength: c.strength,
         roles: references(term),
         data: c,
@@ -112,7 +113,13 @@ function requirements(
   ];
 }
 
-export type ListPage = "requirements" | "applied" | "entities" | "rules" | "vocabulary";
+export type ListPage =
+  | "requirements"
+  | "applied"
+  | "entities"
+  | "rules"
+  | "vocabulary"
+  | "decisions";
 export interface Summary {
   readonly key: string;
   readonly title: string;
@@ -128,6 +135,12 @@ export type Item = Summary &
         readonly kind: "rule";
         readonly rule: InspectorRule;
         readonly effects: readonly GroundedEffect[];
+      }
+    | {
+        readonly kind: "decision";
+        readonly event: GenerationDecision;
+        readonly offers: NonNullable<GenerationDecision["offers"]>;
+        readonly related: readonly string[];
       }
     | { readonly kind: "symbol"; readonly symbol: InspectorCatalog["symbols"][number] }
     | { readonly kind: "input"; readonly input: Requirement }
@@ -152,11 +165,85 @@ function searchable<T extends Omit<Summary, "search">>(row: T, more: unknown): T
   };
 }
 
+const phases = {
+  expansion: "Goal expansion",
+  providers: "Provider selection",
+  specialist: "Specialist call",
+  verification: "Joint verification",
+  resolution: "Resolution",
+  limit: "Trace limit",
+} satisfies Record<GenerationDecision["phase"], string>;
+
+/** @param event - Bounded, detached observation from the generation coordinator.
+ * @param order - Zero-based position in the delivered trace. Distinct attempts can examine
+ * the same role, type and provider. Keep each observation, including its refusal reason.
+ * @param related - Keys of related observations on exactly this provisional branch.
+ * @param offers - The candidate associated with this branch, if recorded.
+ * @returns A searchable event with no applied status or ownership of a published entity. */
+function decisionRow(
+  event: GenerationDecision,
+  order: number,
+  related: string[],
+  offers: NonNullable<GenerationDecision["offers"]>,
+) {
+  const phase = phases[event.phase],
+    outcome = human(event.outcome);
+  const branch = event.branch === undefined ? undefined : "Branch " + String(event.branch);
+  const summary = offers.slice(0, 2).map((o) => o.role + " → " + o.provider);
+  if (offers.length > 2) summary.push("+" + String(offers.length - 2) + " more");
+  return searchable(
+    {
+      kind: "decision" as const,
+      event,
+      related,
+      offers,
+      key: inputKey("decision", String(order + 1)),
+      title: String(order + 1) + " · " + phase,
+      subtitle: event.reason ?? (summary.join(" · ") || event.specialist),
+      tags: [outcome, ...(branch ? [branch] : [])],
+      facets: {
+        Phase: phase,
+        Outcome: outcome,
+        Specialist: event.specialist,
+        ...(branch && { Branch: branch }),
+      },
+    },
+    [event.phase, event.specialist, offers],
+  );
+}
+
+/** @param events - Bounded observations ordered by delivery.
+ * @returns The provider assignment and feedback linked by explicit branch and specialist.
+ * A fresh attempt can reuse an ordinal. Drop the associations at a retry, terminal record
+ * or trace gap. A later event never changes the original record in the exported trace. */
+function decisionRows(events: readonly GenerationDecision[]) {
+  const branches = new Map<
+    string,
+    { keys: string[]; offers: NonNullable<GenerationDecision["offers"]> }
+  >();
+  return events.map((event, order) => {
+    if (event.phase === "expansion" || event.phase === "resolution" || event.phase === "limit")
+      branches.clear();
+    if (event.branch === undefined) return decisionRow(event, order, [], event.offers ?? []);
+    const branch = event.specialist + "/" + String(event.branch);
+    const group = branches.get(branch) ?? { keys: [], offers: [] };
+    const offers = event.offers ?? group.offers;
+    const row = decisionRow(event, order, group.keys, offers);
+    group.keys.push(row.key);
+    branches.set(branch, { keys: group.keys, offers });
+    return row;
+  });
+}
+
 /** @param catalog - Trusted installation snapshots. @param run - One attempt, if available.
  * @returns A bidirectional, UI-only index over immutable input and observed output.
  * A rule is listed as applied only if there is an unsuppressed effect on this exact installation. */
 export function inspectionIndex(catalog: InspectorCatalog, run?: InspectionRun) {
   const ir = run?.request?.ir;
+  // A speculative observation and a matching catalog declaration prove no effect.
+  const published =
+    run?.phase === "Committed" || run?.phase === "Restored" ? run.evidence : undefined;
+  const decisions = decisionRows(run?.trace ?? []);
   const installation = run?.installation ?? "";
   const local =
     ir?.rules.map((rule) =>
@@ -168,7 +255,7 @@ export function inspectionIndex(catalog: InspectorCatalog, run?: InspectionRun) 
       ),
     ) ?? [];
   const effects = new Map<string, GroundedEffect[]>();
-  for (const effect of traceEffects(run?.evidence)) {
+  for (const effect of traceEffects(published)) {
     const key = ruleKey(installation, effect.rule, effect.kind === "local");
     const rows = effects.get(key) ?? [];
     rows.push(effect);
@@ -270,7 +357,7 @@ export function inspectionIndex(catalog: InspectorCatalog, run?: InspectionRun) 
       [input.description, input.roles, input.links],
     ),
   );
-  const entities: Item[] = (run?.evidence?.entities ?? []).map((entity) => {
+  const entities: Item[] = (published?.entities ?? []).map((entity) => {
     const origin = !ir
       ? "Readback"
       : entity.group
@@ -336,9 +423,12 @@ export function inspectionIndex(catalog: InspectorCatalog, run?: InspectionRun) 
     rules.filter((r) => r.kind === "rule" && r.effects.length).map((r) => r.key),
   );
   const unlinked = [...effects].filter(([key]) => !known.has(key)).flatMap(([, rows]) => rows);
-  const lists = { requirements: requirementsList, rules, vocabulary, entities, applied };
+  const lists = { requirements: requirementsList, rules, vocabulary, entities, applied, decisions };
   const index = new Map(
-    [...rules, ...vocabulary, ...requirementsList, ...entities].map((item) => [item.key, item]),
+    [...rules, ...vocabulary, ...requirementsList, ...entities, ...decisions].map((item) => [
+      item.key,
+      item,
+    ]),
   );
   return { lists, index, installations, run, unlinked };
 }

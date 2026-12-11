@@ -21,6 +21,34 @@ async function launch(page: Page, title: string) {
   return dialog;
 }
 
+/** @param page - A committed site with native indexed geometry.
+ * @returns Actual WebGL submissions across two paint opportunities. The hook is
+ * local to this canvas and removed before the next action, including on failure. */
+async function siteDraws(page: Page) {
+  return page.locator("#viewport").evaluate(async (node) => {
+    if (!(node instanceof HTMLCanvasElement)) throw Error("Missing viewport");
+    const gl = node.getContext("webgl2");
+    if (!gl) throw Error("Missing site WebGL context");
+    const draw = gl.drawElements.bind(gl);
+    let draws = 0;
+    gl.drawElements = (mode, count, type, offset) => {
+      draws++;
+      draw(mode, count, type, offset);
+    };
+    try {
+      for (let i = 0; i < 2; i++)
+        await new Promise<void>((done) => {
+          requestAnimationFrame(() => {
+            done();
+          });
+        });
+      return draws;
+    } finally {
+      gl.drawElements = draw;
+    }
+  });
+}
+
 test("catalog is searchable before launch, with asset, source, types and reversible navigation", async ({
   page,
 }, info) => {
@@ -34,7 +62,9 @@ test("catalog is searchable before launch, with asset, source, types and reversi
   await query.fill("site:supply.shelter");
   const detail = dialog.getByRole("article");
   await expect(detail).toContainText("site:supply.shelter");
-  await expect(detail).toContainText("asset-packs/settlement/site/policy.ts");
+  await expect(detail).toContainText(
+    "asset-packs/settlement/semantics/rules/site-service.rules.ts",
+  );
   await expect(detail).toContainText("site:House");
   await page.screenshot({ path: info.outputPath("catalog.png") });
   await detail.getByRole("button", { name: "site:House", exact: true }).click();
@@ -69,6 +99,24 @@ test("an abstract request links its predicate to the committed providers and exp
   await detail.locator(".gx-effect").first().getByRole("button", { name: /Table/ }).first().click();
   await expect(detail).toContainText("interior:joineryTable");
   await expect(detail).toContainText("Rules involving this entity");
+  await dialog
+    .getByRole("navigation")
+    .getByRole("button", { name: /Search trace/ })
+    .click();
+  await dialog.getByLabel("Outcome", { exact: true }).selectOption("Considered");
+  await dialog.getByRole("searchbox").fill("interior:joineryTable");
+  await expect(detail.getByRole("region", { name: "Provider offers" })).toContainText(
+    "interior:joineryTable",
+  );
+  await page.screenshot({ path: info.outputPath("trace.png") });
+  await detail
+    .getByRole("button", { name: /Specialist call/ })
+    .last()
+    .click();
+  await expect(detail).toContainText("Accepted");
+  await expect(detail).toContainText("Matching published binding");
+  await dialog.getByLabel("Outcome", { exact: true }).selectOption("Verified");
+  await expect(detail).toContainText("Joint verification");
   const pending = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Download report" }).click();
   const report = JSON.parse(await readFile(await (await pending).path(), "utf8")) as unknown;
@@ -77,6 +125,11 @@ test("an abstract request links its predicate to the committed providers and exp
     run: {
       phase: "Committed",
       seed: "41047",
+      trace: expect.arrayContaining([
+        expect.objectContaining({ phase: "providers", outcome: "considered" }),
+        expect.objectContaining({ phase: "verification", outcome: "verified" }),
+        expect.objectContaining({ phase: "resolution", outcome: "accepted" }),
+      ]),
       request: { ir: { entities: [], constraints: [{ id: "equip" }] } },
       evidence: {
         entities: expect.arrayContaining([expect.objectContaining({ type: "interior:Chair" })]),
@@ -136,6 +189,7 @@ test("a quantified site keeps requested counts separate from inferred seats, inc
   await expect(page.locator("#status")).toHaveText("11 objects ready", { timeout: 45000 });
   await page.getByRole("button", { name: "Generation report" }).click();
   await expect(dialog).toContainText("Checkpoint readback");
+  await expect(dialog.getByRole("button", { name: /Search trace/ })).toHaveCount(0);
   await expect(dialog.getByRole("region", { name: "Requirements", exact: true })).toContainText(
     "No admitted command",
   );
@@ -160,8 +214,20 @@ test("phone views expose entity details, a return path and the keyboard-safe clo
   await page.screenshot({ path: info.outputPath("mobile.png") });
   await dialog.getByRole("button", { name: "Back to list" }).click();
   await expect(dialog.getByRole("searchbox")).toBeVisible();
+  await dialog
+    .getByRole("navigation")
+    .getByRole("button", { name: /Search trace/ })
+    .click();
+  await dialog.getByRole("searchbox").fill("site:House");
+  await dialog.locator(".gx-list .gx-row").first().click();
+  await expect(dialog.getByRole("article")).toContainText("Provider offers");
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath("trace-mobile.png") });
+  expect(await siteDraws(page)).toBe(0);
+  await page.setViewportSize({ width: 414, height: 844 });
   await dialog.getByRole("button", { name: "Close inspector" }).click();
   await expect(page.locator("#viewport")).toBeVisible();
+  expect(await siteDraws(page)).toBeGreaterThan(0);
 });
 
 test("draft review does not allocate workers or report effects, and a stopped request cannot inherit evidence", async ({

@@ -16,16 +16,6 @@
           {
             "ref": "worktop"
           },
-          "oak"
-        ],
-        "id": "topFinish",
-        "op": "layout:wood"
-      },
-      {
-        "args": [
-          {
-            "ref": "worktop"
-          },
           "trestle"
         ],
         "id": "base",
@@ -56,16 +46,6 @@
       {
         "args": [
           {
-            "ref": "seat1"
-          },
-          "upholstered"
-        ],
-        "id": "style.seat1",
-        "op": "layout:style"
-      },
-      {
-        "args": [
-          {
             "ref": "worktop"
           },
           {
@@ -74,26 +54,6 @@
         ],
         "id": "assigned.seat2",
         "op": "layout:assigned"
-      },
-      {
-        "args": [
-          {
-            "ref": "seat2"
-          },
-          "oak"
-        ],
-        "id": "finish.seat2",
-        "op": "layout:wood"
-      },
-      {
-        "args": [
-          {
-            "ref": "seat2"
-          },
-          "upholstered"
-        ],
-        "id": "style.seat2",
-        "op": "layout:style"
       },
       {
         "args": [
@@ -110,26 +70,6 @@
       {
         "args": [
           {
-            "ref": "seat3"
-          },
-          "oak"
-        ],
-        "id": "finish.seat3",
-        "op": "layout:wood"
-      },
-      {
-        "args": [
-          {
-            "ref": "seat3"
-          },
-          "upholstered"
-        ],
-        "id": "style.seat3",
-        "op": "layout:style"
-      },
-      {
-        "args": [
-          {
             "ref": "worktop"
           },
           {
@@ -138,26 +78,6 @@
         ],
         "id": "assigned.seat4",
         "op": "layout:assigned"
-      },
-      {
-        "args": [
-          {
-            "ref": "seat4"
-          },
-          "oak"
-        ],
-        "id": "finish.seat4",
-        "op": "layout:wood"
-      },
-      {
-        "args": [
-          {
-            "ref": "seat4"
-          },
-          "upholstered"
-        ],
-        "id": "style.seat4",
-        "op": "layout:style"
       }
     ],
     "entities": [
@@ -222,6 +142,36 @@
       ],
       "unit": "m"
     },
-    "seed": "41001"
+    "seed": "41001",
+    "contexts": [
+      {
+        "id": "workshop",
+        "roles": [
+          "worktop"
+        ],
+        "defaults": [
+          {
+            "op": "layout:wood",
+            "value": "oak"
+          }
+        ]
+      },
+      {
+        "id": "seating",
+        "parent": "workshop",
+        "roles": [
+          "seat1",
+          "seat2",
+          "seat3",
+          "seat4"
+        ],
+        "defaults": [
+          {
+            "op": "layout:style",
+            "value": "upholstered"
+          }
+        ]
+      }
+    ]
   }
 }

@@ -1,7 +1,7 @@
 import { parseWorldSeed } from "@scenurgy/contracts";
 import { ReliefSampler, TerrainTileBuilder } from "@scenurgy/nature-pack";
 import { describe, expect, it } from "vitest";
-import { terrainRecipe } from "../../../apps/client/terrain/generation/terrain-design";
+import { terrainRecipe } from "@scenurgy/nature-pack/elevation/terrain-design";
 import {
   composeTerrainWater,
   containsTerrainWater,

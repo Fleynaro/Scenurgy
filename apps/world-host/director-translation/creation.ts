@@ -1,3 +1,4 @@
+import type { RuleGuide } from "@scenurgy/generation/planning";
 import {
   ContractFault,
   GenerationGateway,
@@ -43,6 +44,7 @@ export async function directorRequest(
     metadata: Catalog;
     authority: GenerationAuthority;
     usage?: Readonly<Record<string, string>>;
+    ruleGuide?: RuleGuide;
   },
   signal: AbortSignal,
 ) {
@@ -57,6 +59,7 @@ export async function directorRequest(
     { catalog: authority.catalogId, setting },
     signal,
     usage,
+    grant.ruleGuide,
   );
   return boundedPayload({
     kind: "director",
@@ -74,7 +77,7 @@ export async function directorRequest(
  * The only new members come from the editable grammar. No remote address, grant or partial flag. */
 function compose(wire: ReturnType<typeof readWire>, example: string) {
   const intent = fields(wire.value.intent, "/intent");
-  const members = ["entities", "constraints", "rules", "overrides", "shapes"];
+  const members = ["entities", "constraints", "rules", "contexts", "overrides", "shapes"];
   if (
     Object.keys(intent).some((key) => ![...members, "extent", "groups"].includes(key)) ||
     !Array.isArray(intent.entities) ||

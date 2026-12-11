@@ -1,3 +1,4 @@
+import type { RuleGuide } from "@scenurgy/generation/planning";
 import { discoverTerms } from "./discovery";
 import {
   ContractFault,
@@ -38,6 +39,8 @@ export type TranslationResult =
   | { readonly kind: UnavailableReason }
   | { readonly kind: "rejected"; readonly code: FaultCode; readonly path: string };
 export interface ReviewOptions {
+  /** Trusted pack readbacks for the active installation, scoped again by discovery. */
+  readonly ruleGuide?: RuleGuide;
   /** Optional pack-owned operand and unit notes. Only already discovered
    * symbols can acquire a note. Descriptions grant no executable capability. */
   readonly usage?: Readonly<Record<string, string>>;
@@ -190,6 +193,7 @@ export class TranslationSession {
       this.coordinates,
       signal,
       this.options.usage,
+      this.options.ruleGuide,
     );
     const input = boundedPayload({
       prompt,

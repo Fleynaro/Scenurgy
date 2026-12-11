@@ -10,7 +10,7 @@ import "@babylonjs/core/Physics/v2/physicsEngineComponent";
 import { Scene } from "@babylonjs/core/scene";
 import { canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import { WorldJournal } from "@scenurgy/world";
-import { installedSite, restoreSite, siteDraft, siteGeneration } from "@scenurgy/world-host/site";
+import { installedSite, restoreSite, siteDraft, siteGeneration } from "@scenurgy/settlement-pack/specialists";
 import { createSolidRayQuery } from "../../../apps/client/physics/physical-ray";
 import { buildSiteGeometry, solveSite } from "@scenurgy/settlement-pack";
 import type {

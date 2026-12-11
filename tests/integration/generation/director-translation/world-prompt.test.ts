@@ -129,6 +129,12 @@ describe("description to editable World requirements", () => {
     expect(full).toContain("layout:service");
     expect(full).toContain("replaceable");
     expect(full).toContain("layout:seatedWork");
+    expect(full).toContain("Provide a surface for seated work");
+    expect(full).toContain('"policy":[["layout:seatedWork"]');
+    expect(full).toContain('["orientation","default",true]');
+    expect(full).not.toMatch(
+      /asset-packs|inspection\.ts|site:supply|joineryChair|access:spanObservedWater/,
+    );
     expect(full).toContain("match");
     expect(full).toContain("replacement");
     expect(full).not.toMatch(/player:|9810015|\$defs|commandId|continuity/);
@@ -171,6 +177,9 @@ describe("description to editable World requirements", () => {
     ])
       expect(content).toContain(word);
     expect(content).not.toMatch(/wayhouse|player:|\$defs|frame":|9810015/);
+    expect(content).toContain("Gathering requires a place to rest");
+    expect(content).toContain('["site:use.gather"],["site:Gather","site:Rest"],["site:servedBy"]');
+    expect(content).not.toMatch(/asset-packs|layout:provideSurface|site:build\./);
     expect(content.length).toBeLessThan(21000);
   });
   it("keeps host authority out of both response types and rejects invalid and unoffered controls", async () => {
@@ -261,7 +270,7 @@ it("keeps the wire-array limit on model output while displaying a larger admitte
     ),
   ).toThrow("Array item budget exceeded");
   const { WorldJournal } = await import("@scenurgy/world");
-  const { siteGeneration, restoreSite } = await import("@scenurgy/world-host/site");
+  const { siteGeneration, restoreSite } = await import("@scenurgy/settlement-pack/specialists");
   const journal = new WorldJournal(await result.capability.genesis(result.request));
   const gateway = await siteGeneration(journal);
   expect(journal.head().revision).toBe(0);
@@ -283,7 +292,7 @@ it("leaves sparse housing free and preserves density through typed translation a
   if (sparse.kind !== "offer") throw Error("Missing site");
   expect(sparse.intent).not.toContain("site:at");
   const { WorldJournal } = await import("@scenurgy/world");
-  const { siteGeneration, restoreSite } = await import("@scenurgy/world-host/site");
+  const { siteGeneration, restoreSite } = await import("@scenurgy/settlement-pack/specialists");
   const journal = new WorldJournal(await sparse.capability.genesis(sparse.request));
   const gateway = await siteGeneration(journal);
   expect((await gateway.handle(sparse.request.command, new AbortController().signal)).kind).toBe(

@@ -75,7 +75,7 @@ export function readWire(text: string) {
 /** @param draft - Original checked wire data. @returns Detached portable intent for review or file export.
  * World, timeline, command identity, seed, continuity, revision and writer grants never leave the host here. */
 export function editableMembers(draft: ReturnType<typeof readWire>): (readonly [string, string])[] {
-  const pick = ["entities", "constraints", "shapes", "rules", "overrides", "commit"];
+  const pick = ["entities", "constraints", "shapes", "rules", "contexts", "overrides", "commit"];
   const selected = Object.entries(draft.value).filter(([key]) => pick.includes(key));
   const bounds = fields(draft.value.scope, "/scope");
   const extent = ["min", "max", "unit"].map(

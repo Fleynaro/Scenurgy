@@ -10,9 +10,9 @@ import {
   furnishingGeneration,
   installedFurnishing,
   restoreFurnishing,
-} from "@scenurgy/world-host/furnishing";
-import type { FloorOperations } from "@scenurgy/world-host/furnishing";
-import type { GenerationEvidence } from "@scenurgy/world-host/planning";
+} from "@scenurgy/interior-pack/specialists";
+import type { FloorOperations } from "@scenurgy/interior-pack/specialists";
+import type { GenerationEvidence } from "@scenurgy/generation/planning";
 import { executeStaticAsset } from "../../../apps/client/assets/committed/static-asset-worker";
 
 /** @param text - Stable fixture scope key. @returns Valid durable identity. */

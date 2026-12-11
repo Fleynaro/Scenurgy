@@ -1,10 +1,10 @@
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
 import { parseWorldSeed } from "@scenurgy/contracts";
 import { ReliefSampler } from "../terrain/relief";
-import { TerrainTileBuilder } from "../terrain/tile";
+import { TerrainTileBuilder } from "../builders/tile";
 import { frame, cell, ground } from "../gallery/ground";
-import { buildCoarseTreePrototype } from "../tree/prototype";
-import { treeMeshes } from "../tree/gallery-instance";
+import { buildCoarseTreePrototype } from "../builders/tree/prototype";
+import { treeMeshes } from "../builders/tree/gallery-instance";
 import { ReliefVegetationGround } from "./relief-ground";
 import { VegetationDistribution } from "./distribution";
 /** Viewer-only examples and controls for the pack-owned Vegetation distribution builder. */

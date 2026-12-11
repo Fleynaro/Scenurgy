@@ -1,17 +1,12 @@
+import {
+  type SpatialBudget,
+  propagateBounds,
+  gridComponents,
+  type Difference,
+  type Interval,
+} from "@scenurgy/spatial-solver";
 import type { Cell, SiteRequest } from "./model";
-import { address, directions, type SiteBudget } from "./lattice";
 import { requiresCover, type Paint } from "./terrain";
-
-interface Interval {
-  lo: number;
-  hi: number;
-}
-interface Difference {
-  source: Interval;
-  target: Interval;
-  /** The target coordinate must be at least this far beyond the source. */
-  step: number;
-}
 
 type Rect = readonly [number, number, number, number];
 /** Necessary coordinate bounds before generating terrain. These are only a relaxation.
@@ -24,7 +19,7 @@ type Rect = readonly [number, number, number, number];
 export function stationDomains(
   request: SiteRequest,
   paint: readonly Paint[],
-  budget: SiteBudget,
+  budget: SpatialBudget,
 ): ReadonlyMap<string, Rect> | undefined {
   const spans = new Map<
     string,
@@ -85,30 +80,11 @@ export function stationDomains(
     }
     // Neither minimum Manhattan distance nor connectivity fixes an axis.
   }
-  // Bellman–Ford on each axis, forward on lower bounds and backward on
-  // upper bounds. A simple path has fewer edges than roles. Continued
-  // tightening on the last pass requires a positive-weight cycle.
   // A simple path adds at most one rounded step per role at survey-coordinate scale.
   // Allow both interval endpoints that error before pruning; the final pose check
   // only needs the local roundoff of the two centres it actually measures.
   const eps = 4 * Number.EPSILON * (request.size + 1) * (spans.size + 1);
-  for (let pass = 0; pass < spans.size && edges.length; pass++) {
-    let changed = false;
-    for (const { source, target, step } of edges) {
-      budget.spend();
-      if (source.lo + step > target.lo + eps) {
-        target.lo = source.lo + step;
-        changed = true;
-      }
-      if (target.hi - step < source.hi - eps) {
-        source.hi = target.hi - step;
-        changed = true;
-      }
-      if (source.lo > source.hi + eps || target.lo > target.hi + eps) return;
-    }
-    if (!changed) break;
-    if (pass + 1 === spans.size) return;
-  }
+  if (!propagateBounds(edges, eps, budget)) return;
   const result = new Map<string, Rect>();
   for (const [id, { axes, slack }] of spans) {
     const bounds = ({ lo, hi }: Interval): Cell => [
@@ -136,7 +112,7 @@ function canConnect(
   request: SiteRequest,
   paint: readonly Paint[],
   bounds: ReadonlyMap<string, Rect>,
-  budget: SiteBudget,
+  budget: SpatialBudget,
 ): boolean {
   const links = request.links.filter((link) => link.kind === "connect");
   if (!links.length) return true;
@@ -144,23 +120,7 @@ function canConnect(
   const open = paint.map((p) => !p.exclude && !requiresCover(p));
   if (open.every(Boolean)) return true;
   const size = request.size;
-  const labels = new Uint16Array(open.length);
-  let label = 0;
-  for (let start = 0; start < open.length; start++) {
-    if (!open[start] || labels[start]) continue;
-    const queue = [start];
-    labels[start] = ++label;
-    for (let at = 0; at < queue.length; at++) {
-      const i = queue[at] ?? 0;
-      budget.spend(directions.length);
-      for (const [dx, dz] of directions) {
-        const j = address((i % size) + dx, Math.floor(i / size) + dz, size);
-        if (!open[j] || labels[j]) continue;
-        labels[j] = label;
-        queue.push(j);
-      }
-    }
-  }
+  const labels = gridComponents({ width: size, height: size }, open, budget);
   const participants = new Set(links.flatMap((l) => [l.from, l.to]));
   const options = new Map<string, Set<number>>();
   for (const item of request.items) {

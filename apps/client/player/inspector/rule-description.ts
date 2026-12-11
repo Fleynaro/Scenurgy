@@ -1,4 +1,4 @@
-import type { LocalRule, RuleEffectSchema, Term } from "@scenurgy/contracts";
+import type { LocalRule, OperandDraft, RuleEffectSchema, Term } from "@scenurgy/contracts";
 import type { ConstructiveRule } from "@scenurgy/solver";
 import type { InspectorRule, InspectorSymbol } from "./catalog-types";
 
@@ -54,8 +54,34 @@ export function indexSymbols(symbols: readonly InspectorSymbol[]) {
 type SymbolIndex = ReturnType<typeof indexSymbols>;
 type Origin = Pick<InspectorRule, "installation" | "pack" | "source" | "pin" | "scope">;
 
+/** @param value - Typed draft attached to a constructive program.
+ * @param types - Referenced membership interfaces for catalog links.
+ * @param operations - Operations found while following nested groups and aggregates.
+ * @returns An ordered expression, preserving the difference between formal references,
+ * lexical variables and literal values. No interpretation or rule execution is involved. */
+function draftExpression(value: OperandDraft, types: string[], operations: string[]): string {
+  const child = (arg: OperandDraft) => draftExpression(arg, types, operations);
+  if (typeof value !== "object") return JSON.stringify(value);
+  if ("op" in value) {
+    operations.push(value.op);
+    return value.op + "(" + value.args.map(child).join(", ") + ")";
+  }
+  if ("membersOf" in value) {
+    types.push(value.type);
+    operations.push(value.via);
+    return value.membersOf + " → " + value.via + " (" + value.type + ")";
+  }
+  if ("as" in value) return "$" + value.as + " where " + child(value.where);
+  if ("ref" in value) return [value.ref, ...(value.path ?? [])].join(".");
+  if ("var" in value) return "$" + [value.var, ...(value.path ?? [])].join(".");
+  if ("value" in value) return String(value.value) + " " + value.unit;
+  if ("metric" in value) return value.metric + " ± " + String(value.tolerance) + " " + value.unit;
+  if ("shape" in value) return "#" + value.shape;
+  return "symbol" in value ? value.symbol : value.profile;
+}
+
 /** @param rule - Executable rule from the installed program. @param index - Visible vocabulary.
- * @param origin - Declaration site. @returns Match, existential slot and ordered requirements. */
+ * @param origin - Declaration site. @returns Match, owned slots and ordered requirements. */
 export function describeConstructive(
   rule: ConstructiveRule,
   index: SymbolIndex,
@@ -95,21 +121,39 @@ export function describeConstructive(
       condition = `When a role of type “${label(match.type)}”${match.operation ? ` has the goal “${label(match.operation)}”` : " is present"}`;
     }
   }
-  if (slot) {
-    entities.push(slot.type);
-    outputs.push(`Require a ${label(slot.type)} role · ${slot.key} · ${slot.reuse}`);
-    if (slot.satisfiedBy) operations.push(slot.satisfiedBy.operation);
+  const slots = slot ? [slot, ...(rule.additionalSlots ?? [])] : [];
+  for (const [i, supplier] of slots.entries()) {
+    const alias = i === 0 ? "slot" : "slot." + String(i + 1);
+    const via = supplier.satisfiedBy?.operation;
+    if (via) operations.push(via);
+    entities.push(supplier.type);
+    outputs.push(
+      `Require a ${label(supplier.type)} role · ${alias} owned by ${supplier.owner} · ${supplier.key} · ${supplier.reuse}` +
+        (via ? " · covered by " + via : ""),
+    );
   }
   const outputOps = (rule.require ?? []).map((req) => req.operation);
   operations.push(...outputOps);
   for (const req of rule.require ?? [])
     outputs.push(`${label(req.operation)} · ${req.operation}(${req.args.join(", ")})`);
+  for (const effect of rule.derive ?? []) {
+    const expression = draftExpression(effect, entities, operations);
+    const strength =
+      effect.strength === "soft"
+        ? "soft · tier " + String(effect.tier) + " · weight " + String(effect.weight)
+        : (effect.strength ?? "hard");
+    // Preferences can rank offers. They cannot evict an otherwise valid provider.
+    if (strength === "hard") outputOps.push(effect.op);
+    outputs.push(effect.id + " · " + strength + " · " + expression);
+  }
   let description =
     condition +
-    (slot
-      ? `, require a “${label(slot.type)}” role for ${slot.owner === "scope" ? "the scope" : `this ${slot.owner}`}.`
-      : `, derive the listed requirements.`);
-  if (slot?.satisfiedBy)
+    (slots.length > 1
+      ? ", require the following roles in ownership order."
+      : slot
+        ? `, require a “${label(slot.type)}” role for ${slot.owner === "scope" ? "the scope" : `this ${slot.owner}`}.`
+        : `, derive the listed requirements.`);
+  if (slots.length === 1 && slot?.satisfiedBy)
     description += ` An authored ${slot.satisfiedBy.ownerArgument === undefined ? "goal" : "assignment"} for “${label(slot.satisfiedBy.operation)}” can fill this slot.`;
   return {
     ...origin,

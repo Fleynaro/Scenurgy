@@ -1,6 +1,6 @@
 import { Icon } from "../../ui/Icon";
-import { Raw } from "./Detail";
-import type { Navigation } from "./Detail";
+import { Raw } from "./Records";
+import type { Navigation } from "./Records";
 import type { Item, ListPage } from "./indexes";
 
 /** @param props - Summary or list context. @returns A compact row, reserving full IDs and
@@ -16,7 +16,13 @@ export function Row({
 }) {
   const count = item.kind === "rule" ? item.effects.filter((e) => !e.suppressed).length : 0;
   return (
-    <button type="button" className="gx-row" aria-pressed={active} onClick={select}>
+    <button
+      type="button"
+      className="gx-row"
+      data-outcome={item.kind === "decision" ? item.event.outcome : undefined}
+      aria-pressed={active}
+      onClick={select}
+    >
       <span className="gx-row-label">
         {item.tags.join(" · ")}
         {count > 0 && (
@@ -75,6 +81,31 @@ export function Overview({
           Generating the world. Rule effects and entities appear after the selected plan has been
           verified.
         </p>
+      )}
+      {lists.decisions.length > 0 && (
+        <button
+          type="button"
+          className="gx-trace"
+          onClick={() => {
+            select("decisions");
+          }}
+        >
+          <Icon name="resume" size={20} />
+          <strong>Search trace</strong>
+          <span>
+            {lists.decisions.length} {lists.decisions.length === 1 ? "observation" : "observations"}
+            {["considered", "rejected", "unresolved", "verified", "truncated"].map((outcome) => {
+              const count = lists.decisions.filter(({ event }) => event.outcome === outcome).length;
+              return count ? (
+                <span key={outcome} data-outcome={outcome}>
+                  {" "}
+                  · {outcome === "truncated" ? "Trace truncated" : String(count) + " " + outcome}
+                </span>
+              ) : null;
+            })}
+          </span>
+          <Icon name="arrow" size={17} />
+        </button>
       )}
       <div className="gx-columns">
         {steps.map(([page, label, icon, empty]) => {

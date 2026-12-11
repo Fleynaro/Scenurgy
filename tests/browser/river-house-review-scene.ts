@@ -18,7 +18,7 @@ import {
   restoreRiverHouseSite,
   riverHouseSiteDraft,
   riverHouseSiteGeneration,
-} from "@scenurgy/world-host/legacy-river-site";
+} from "@scenurgy/settlement-pack/legacy-river-site";
 
 export type HouseReviewView =
   | "Site"

@@ -15,3 +15,9 @@ The [Death Star](star-wars/death-star/README.md) adds a separate `star-wars:Batt
 The [nature pack](nature/README.md) owns deterministic environment construction. Its first terrain kernel samples frame-space relief independently of chunk completion order.
 
 The [settlement pack](settlement/README.md) owns bounded single-frame ground-route alignment, including full-width protected areas and fixed approach headings.
+
+## Registering a contributor
+
+A pack offering generation entry points exports a default `GenerationPack` from a top-level `manifest.ts`. [Settlement](settlement/manifest.ts) exposes site generation and historical access editions. [Interior](interior/manifest.ts) exposes a furnishing specialist and worker providers. [Nature](nature/manifest.ts) supplies two independent physical measurement operations. Provider-only packs can export just an ID and an asset loader. Gallery-only modules retain their own opt-in gallery registration.
+
+The [installation](../packages/generation/planning/installation.ts) is built from trusted modules before reading a request. A director can select visible types, operations and parameters. A runtime string never becomes an import path. The [rule SDK](../packages/rule-sdk/README.md) owns declaration syntax. Use a pack's `semantics/rules` for obligations, its specialists for scoped measurements and its builders for physical construction. Shared metric and search operations belong in the [spatial solver](../packages/spatial-solver/README.md).

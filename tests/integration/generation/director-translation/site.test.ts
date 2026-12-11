@@ -6,12 +6,13 @@ import {
   siteGeneration,
   installedSite,
   restoreSite,
-} from "@scenurgy/world-host/site";
+} from "@scenurgy/settlement-pack/specialists";
 import { siteNeed } from "@scenurgy/settlement-pack";
 import { reviewItems } from "@scenurgy/world-host/director-translation/browser";
 import { TranslationSession } from "@scenurgy/world-host/director-translation";
 import { WorldJournal } from "@scenurgy/world";
 import { proposal } from "./fixtures";
+import { installedRuleGuide } from "../../../../apps/client/composition/rule-catalog";
 
 /** Exercise the complete discovery payload and source-span review without a live LLM or network. */
 it("admits a reviewed functional addition to a site while retaining painted director requirements", async () => {
@@ -39,6 +40,9 @@ it("admits a reviewed functional addition to a site while retaining painted dire
   });
   const journal = new WorldJournal(root);
   const text = "Нужно место для работы";
+  const ruleGuide = await installedRuleGuide(metadata, siteAuthority(root).context.setting);
+  const known = ruleGuide["site:supply.work"];
+  if (!known) throw Error("Missing installed policy");
   let offered = false;
   const session = new TranslationSession(
     metadata,
@@ -50,6 +54,10 @@ it("admits a reviewed functional addition to a site while retaining painted dire
           wire.includes("walkable pedestrian path") &&
           wire.includes("Manhattan distance") &&
           wire.includes("shelf (1×1 cells)") &&
+          wire.includes(known.name) &&
+          wire.includes('"policy":') &&
+          !wire.includes(known.source) &&
+          !wire.includes("unknown:operator") &&
           !wire.includes("outside visibility");
         return Promise.resolve(
           proposal([
@@ -62,7 +70,14 @@ it("admits a reviewed functional addition to a site while retaining painted dire
         );
       },
     },
-    { usage: { ...usage, "unknown:operator": "outside visibility" } },
+    {
+      usage: { ...usage, "unknown:operator": "outside visibility" },
+      ruleGuide: {
+        ...ruleGuide,
+        [known.id]: { ...known, triggers: [...known.triggers, "unknown:operator"] },
+        "unknown:operator": { ...known, id: "unknown:operator", name: "outside visibility" },
+      },
+    },
   );
   const result = await session.review(text, canonicalJson(base));
   expect(result).toMatchObject({ kind: "review" });

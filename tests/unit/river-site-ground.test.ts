@@ -1,8 +1,8 @@
 import { parseWorldSeed } from "@scenurgy/contracts";
 import { TerrainTileBuilder } from "@scenurgy/nature-pack";
-import { riverSiteFrame } from "../../apps/world-host/reference-surveys/terraced-reach";
+import { riverSiteFrame } from "@scenurgy/settlement-pack/reference-terrace";
 import { describe, expect, it } from "vitest";
-import { buildRiverSiteGround, measureRiverSiteGround } from "../../apps/world-host/reference-surveys/terraced-reach";
+import { buildRiverSiteGround, measureRiverSiteGround } from "@scenurgy/settlement-pack/reference-terrace";
 
 describe("river-site reference ground and finite survey", () => {
   it("measures actual triangles and recreates the same physical pin without a residency cache", async () => {

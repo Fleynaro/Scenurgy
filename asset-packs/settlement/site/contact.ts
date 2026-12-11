@@ -1,5 +1,5 @@
 import type { Cell, SiteItem, SiteLink, SitePlacement } from "./model";
-import { servicePairs, siteStock } from "./policy";
+import { servicePairs, siteStock } from "../semantics/site-stock";
 
 /** Paired use ports. The two projected forward envelopes sum to 0.74 m at
  * adult scale. Another 0.20 m between their edges allows the user to sit.

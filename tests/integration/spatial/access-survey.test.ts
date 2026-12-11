@@ -6,10 +6,16 @@ import { describe, expect, it } from "vitest";
 import {
   buildRiverSiteGround,
   surveyTerracedReach,
-} from "../../../apps/world-host/reference-surveys/terraced-reach";
-import { realizeSpanningDeck, realizeSupportedPavement } from "../../../apps/client/spatial/access";
-import type { AccessPassage, AccessSurvey } from "../../../apps/client/spatial/access";
-import { readFaces, respectsPatchHeight } from "../../../apps/client/spatial/route-mesh";
+} from "@scenurgy/settlement-pack/reference-terrace";
+import {
+  realizeSpanningDeck,
+  realizeSupportedPavement,
+} from "@scenurgy/settlement-pack/specialists/access/geometry";
+import type {
+  AccessPassage,
+  AccessSurvey,
+} from "@scenurgy/settlement-pack/specialists/access/geometry";
+import { readFaces, respectsPatchHeight } from "@scenurgy/generation/routes/mesh";
 
 const frame = parseDurableId("other:ground", ""),
   tilePin = "a".repeat(64),

@@ -1,7 +1,8 @@
-import { freezeData, scanSparseField } from "@scenurgy/contracts";
-import type { SparseFieldGeometry, SymbolDefinition, Vec2 } from "@scenurgy/contracts";
+import { coverage, fieldFootprint } from "@scenurgy/spatial-solver";
+import { freezeData } from "@scenurgy/contracts";
+import type { SymbolDefinition } from "@scenurgy/contracts";
 import { known, unknown } from "./evaluate";
-import type { OperationEvaluator, SemanticValue } from "./evaluate";
+import type { OperationEvaluator } from "./evaluate";
 
 /** Registered boolean relation between an admitted shape and a dimensionless input field.
  * Used identically by hard constraints and ranked soft preferences; it never creates geometry
@@ -25,56 +26,6 @@ export interface FieldAtLeastOptions {
   readonly maxScans?: number;
   /** Attempt lifetime shared by preparation and cooperative evaluation. */
   readonly signal?: AbortSignal;
-}
-
-/**
- * @param corners - A measured rectangle may begin at any corner and use either winding.
- * @returns Exact XZ bounds only if the region *is* that rectangle. Four edges and an AABB
- * alone accept a bow tie, a duplicate corner, or a slanted quadrilateral.
- */
-function rectangle(corners: readonly Vec2[]) {
-  if (corners.length !== 4) return undefined;
-  const xs = corners.map((p) => p[0]),
-    zs = corners.map((p) => p[1]);
-  if (!xs.every(Number.isFinite) || !zs.every(Number.isFinite)) return undefined;
-  const min = [Math.min(...xs), Math.min(...zs)] as const;
-  const max = [Math.max(...xs), Math.max(...zs)] as const;
-  if (!(min[0] < max[0] && min[1] < max[1])) return undefined;
-  let visited = 0;
-  for (const [i, [x, z]] of corners.entries()) {
-    const end = corners[(i + 1) % 4];
-    // Exactly one coordinate stays constant along every boundary edge.
-    if (!end || (x === end[0]) === (z === end[1])) return undefined;
-    if ((x !== min[0] && x !== max[0]) || (z !== min[1] && z !== max[1])) return undefined;
-    visited |= 1 << ((x === max[0] ? 2 : 0) + (z === max[1] ? 1 : 0));
-  }
-  return visited === 15 ? { kind: "rectangle" as const, min, max } : undefined;
-}
-
-/** @param geometry - One operand from the scoped evaluator, not necessarily a geometry value.
- * @returns A verified 2-D measurement target, never a broad-phase approximation. */
-function footprint(geometry: SemanticValue): SparseFieldGeometry | undefined {
-  if (typeof geometry !== "object" || !("kind" in geometry)) return undefined;
-  switch (geometry.kind) {
-    case "region":
-      return rectangle(geometry.vertices);
-    case "point":
-      return geometry.position.every(Number.isFinite)
-        ? { kind: "point", position: [geometry.position[0], geometry.position[2]] }
-        : undefined;
-    case "volume":
-      return geometry.min.every(Number.isFinite) &&
-        geometry.max.every(Number.isFinite) &&
-        geometry.min[1] < geometry.max[1]
-        ? {
-            kind: "rectangle",
-            min: [geometry.min[0], geometry.min[2]],
-            max: [geometry.max[0], geometry.max[2]],
-          }
-        : undefined;
-    default:
-      return undefined;
-  }
 }
 
 /** @param value - Read-once trusted override; zero deliberately disables work.
@@ -131,13 +82,14 @@ export function fieldAtLeastOperation(options: FieldAtLeastOptions = {}): Operat
       !Number.isFinite(minimum.value)
     )
       return unknown("FieldDimensionMismatch");
-    const region = footprint(geometry);
+    const region =
+      typeof geometry === "object" && "kind" in geometry ? fieldFootprint(geometry) : undefined;
     if (region === undefined) return unknown("UnsupportedFieldFootprint");
     if (signal?.aborted) return unknown("FieldScanCancelled");
     if (remainingScans === 0) return unknown("FieldScanBudget");
     // Charge unsuccessful reads too: a field with a single missing cell near the end is not free.
     remainingScans--;
-    const scan = scanSparseField(source, region, limits);
+    const scan = coverage(source, region, limits);
     switch (scan.kind) {
       case "Complete":
         return known(scan.min >= minimum.value);

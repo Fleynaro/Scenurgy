@@ -1,8 +1,9 @@
+import { contextualConstraints } from "./contexts";
 import { observed, phase } from "./instrumentation";
 import type { AdmissionInstrumentation } from "./instrumentation";
 import { GeometryBudget } from "../spatial/polygon";
 import { freezeData } from "../values/immutable";
-import type { GenerationDraft } from "./authoring";
+import type { ConstraintDraft, GenerationDraft, LocalRuleDraft } from "./authoring";
 import { canonicalHash, canonicalJson } from "../values/canonical";
 import type { Catalog, CatalogScope, DiscoveryPage, SymbolKind } from "../catalogue/catalog";
 import { array, choice, finite, record, reject, text } from "./decode";
@@ -98,6 +99,8 @@ export interface RuleOverride {
 }
 
 export interface Constraint {
+  /** Origin of a resolved request-local parameter, if inherited. */
+  readonly inherited?: { readonly from: LocalId; readonly context: LocalId };
   readonly id: LocalId;
   readonly strength: "hard" | "default" | "soft";
   readonly tier?: number;
@@ -152,7 +155,7 @@ class ExpressionDecoder {
    * @param numberSource - Lexical evidence for numeric wire operands.
    * @param bindings - Active lexical variable names and their types.
    */
-  public constructor(private readonly catalog: Catalog, private readonly scope: CatalogScope,
+  public constructor(private readonly catalog: Pick<Catalog, "resolve" | "isSubtype">, private readonly scope: CatalogScope,
     private readonly roles: ReadonlyMap<string, Role>, private readonly shapes: Readonly<Record<string, RequestShape>>,
     private readonly numberSource: WireNumberSource, private readonly bindings: ReadonlyMap<string, string> = new Map()) {}
 
@@ -375,6 +378,40 @@ class ExpressionDecoder {
   }
 }
 
+/**
+ * Trusted pack declarations use exactly the same expression validation as director JSON.
+ * Formal parameters identify role *types* only and grant no authority to create those roles.
+ * Metadata-only packs can supply their own vocabulary before an installed lock exists.
+ * @param catalog - Pinned catalog or the pack's formal metadata projection.
+ * @param scope - Visibility of the registered operations.
+ * @param types - Free parameter names and their published semantic types.
+ * @returns Synchronous decoders for typed constraints and collection rules, never a command.
+ */
+export function packExpressions(
+  catalog: Pick<Catalog, "resolve" | "isSubtype">,
+  scope: CatalogScope,
+  types: Readonly<Record<string, string>>,
+) {
+  const path = "/catalogRules";
+  const roles = new Map<string, Role>();
+  for (const [name, type] of Object.entries(types)) {
+    const id = parseLocalId(name, path);
+    const declared = catalog.resolve(parseSymbol(type, path), "type", scope, path);
+    roles.set(id, { id, type: declared.id, reuse: "existing-only" });
+  }
+  const decoder = new ExpressionDecoder(catalog, scope, roles, {}, () => undefined);
+  return {
+    /** @param draft - One mandatory or ranked effect. @returns Checked, immutable predicate. */
+    constraint(draft: ConstraintDraft): Constraint {
+      return freezeData(decoder.constraint(decodeStrictJson(canonicalJson(draft)), path));
+    },
+    /** @param draft - A bounded rule over a formal owner. @returns Checked collection and effects. */
+    rule(draft: LocalRuleDraft): LocalRule {
+      return freezeData(decoder.rule(decodeStrictJson(canonicalJson(draft)), path));
+    },
+  };
+}
+
 /** Strict shared JSON/TypeScript admission boundary; it never invokes a builder or World writer. */
 export class GenerationGateway {
   private readonly authority: GenerationAuthority;
@@ -488,11 +525,18 @@ export class GenerationGateway {
         Object.defineProperty(shapes, id, { value: decoded, enumerable: true });
       }
     }
-    const decoder = new ExpressionDecoder(this.catalog, this.authority.context, new Map(entities.map((role) => [role.id, role])), shapes, numberSource);
-    const constraints = uniqueById(array(value.constraints, "/constraints").map((entry, index) => {
+    const roleMap = new Map(entities.map((role) => [role.id, role]));
+    const decoder = new ExpressionDecoder(this.catalog, this.authority.context, roleMap, shapes, numberSource);
+    const roots = uniqueById(array(value.constraints, "/constraints").map((entry, index) => {
       const path = "/constraints/" + String(index);
       return decoder.constraint(entry, path);
     }), "/constraints");
+    const inherited = contextualConstraints(value.contexts, entities, roots, (entry, path) => {
+      const member = new ExpressionDecoder(this.catalog, this.authority.context, roleMap, shapes,
+        (key) => numberSource(key.replace(path + "/args/1", path + "/value")));
+      return member.constraint(entry, path);
+    });
+    const constraints = inherited.length ? uniqueById([...roots, ...inherited], "/constraints") : roots;
     if (value.rules !== undefined && this.authority.allowLocalRules !== true) reject("Local rules outside authority", "/rules");
     const rules = value.rules === undefined ? [] : uniqueById(array(value.rules, "/rules").map((rule, index) => decoder.rule(rule, "/rules/" + String(index))), "/rules");
     const targets = new Set<string>();

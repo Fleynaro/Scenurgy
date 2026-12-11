@@ -4,28 +4,17 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./site": "./site/index.ts",
-    "./site/input": "./site/catalog.ts",
-    "./planning": "./planning/goals.ts",
-    "./legacy-river-site": "./compatibility/river-site/river-site-generation.ts",
-    "./reference-terrace": "./reference-surveys/terraced-reach.ts",
-    "./terrain-portals": "./terrain-portals/generation.ts",
-    "./terrain-portals/input": "./terrain-portals/request.ts",
     "./requirement-editor": "./request-editor/requirements.ts",
     "./generation-presets": "./request-editor/preset.ts",
     "./director-translation": "./director-translation/session.ts",
     "./director-translation/browser": "./director-translation/browser.ts",
     "./director-translation/model": "./director-translation/model.ts",
-    "./director-translation/host": "./director-translation/host.ts",
-    "./furnishing": "./furnishing/generation.ts"
+    "./director-translation/host": "./director-translation/host.ts"
   },
   "dependencies": {
     "@scenurgy/asset-sdk": "0.1.0",
     "@scenurgy/contracts": "0.1.0",
     "@scenurgy/generation": "0.1.0",
-    "@scenurgy/interior-pack": "0.1.0",
-    "@scenurgy/nature-pack": "0.1.0",
-    "@scenurgy/settlement-pack": "0.1.0",
     "@scenurgy/solver": "0.1.0",
     "@scenurgy/telemetry": "0.1.0",
     "@scenurgy/world": "0.1.0"

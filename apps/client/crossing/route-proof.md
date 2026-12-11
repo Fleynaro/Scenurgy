@@ -1,6 +1,6 @@
 # What the bank-to-bank route actually proves
 
-[Client spatial surveys](../spatial/README.md) · [T08 and its limits](../../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md)
+[Shared spatial surveys](../../../packages/generation/spatial/routes/README.md) · [T08 and its limits](../../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md)
 
 [`verifyCrossingRoute`](route.ts) consumes the supplied final indexed render **and** contact
 buffers for each of two streets and the bridge. The [finite profile](route-contract.ts) specifies

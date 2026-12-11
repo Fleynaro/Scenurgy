@@ -1,0 +1,7 @@
+# Nature geometry
+
+[Nature pack](../README.md) · [Specialists](../specialists/README.md)
+
+[Tile construction](tile.ts) reads a bounded, frame-local height source and emits indexed terrain and a shared edge profile. [Water construction](water-mesh.ts) consumes a lake witness and surveyed banks, clips the wet faces and provides a measurable surface. [The tree prototype](tree/README.md) supplies reusable geometry for separately selected sites.
+
+Relief and drainage decisions belong to [terrain](../terrain/README.md) and [hydrology](../hydrology/README.md). Mesh generation cannot change water levels, authorize a missing neighbor or publish a World. Preserve edge coordinates across changes to sampling and LOD. Exercise the terrain and lake suites with `npm exec vitest run -- terrain lake`.

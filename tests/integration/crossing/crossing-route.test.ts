@@ -3,7 +3,7 @@ import type { Vec3 } from "@scenurgy/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { verifyCrossingRoute } from "../../../apps/client/crossing/route";
 import type { CrossingRouteInput } from "../../../apps/client/crossing/route";
-import type { RouteMesh } from "../../../apps/client/spatial/route-mesh";
+import type { RouteMesh } from "@scenurgy/generation/routes/mesh";
 
 const frame = parseDurableId("route-test:physical", "");
 type Tri = readonly [Vec3, Vec3, Vec3];

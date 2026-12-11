@@ -1,3 +1,4 @@
+import { shouldPresent } from "../../rendering/presentation";
 import { displayInstaller } from "./display-lease";
 import type { PickBinding } from "./display-lease";
 import { streamDetail } from "../../rendering/detail-stream";
@@ -456,7 +457,7 @@ export async function createAssetGroupRenderer(
     let previousCoarse = -1,
       previousSettled: boolean | undefined;
     engine.runRenderLoop(() => {
-      if (!dirty && !flight.active) return;
+      if ((!dirty && !flight.active) || !shouldPresent(canvas, paints.size > 0)) return;
       dirty = false;
       scene.render();
       awaitingPaint = false;

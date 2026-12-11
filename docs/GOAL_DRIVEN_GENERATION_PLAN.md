@@ -2,6 +2,8 @@
 
 **Status:** Owner-approved architectural direction, 2026-12-11. The [Stage 1 migration](GOAL_DRIVEN_MIGRATION.md) is in progress. Full GD01–GD06 verification is pending. This contract refines the [Engine Plan](IMPLEMENTATION_PLAN.md), [Semantic Layer](SEMANTIC_LAYER_PLAN.md), [Catalog](SEMANTIC_CATALOG_PLAN.md), [Builder Architecture](BUILDER_ARCHITECTURE_PLAN.md), [Spatial Layout](SPATIAL_LAYOUT_PLAN.md) and [Stage 1](STAGE_1_WORLD_GENERATOR_PLAN.md). Track P20 in [Project Issues](PROJECT_ISSUES.md). Existing authority, evidence, deterministic streaming, performance and temporal invariants remain normative.
 
+[Rule and specialist refactor](GOAL_DRIVEN_MIGRATION.md#rule-and-specialist-refactor--2026-12-12) maps the eleven implementation decisions to source, production paths, checks and remaining installation limits.
+
 ## Purpose and minimal model
 
 [Inspecting the accepted plan](../apps/client/player/inspector/README.md) follows the original goals through the selected expansion and predicate checks to the committed owners. A locally satisfied slot can explain an activation even when it adds no new role.

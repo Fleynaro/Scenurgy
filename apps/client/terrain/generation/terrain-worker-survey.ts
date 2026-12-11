@@ -1,9 +1,9 @@
 import type { WorldSeed } from "@scenurgy/contracts";
 import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
 import type { ComputePool } from "../../compute/compute-pool";
-import { installedTerrain } from "./terrain-design";
-import { reliefDetail } from "./terrain-relief-specialist";
-import type { TerrainSurvey } from "./terrain-relief-specialist";
+import { installedTerrain } from "@scenurgy/nature-pack/elevation/terrain-design";
+import { reliefDetail } from "@scenurgy/nature-pack/elevation/terrain-relief-specialist";
+import type { TerrainSurvey } from "@scenurgy/nature-pack/elevation/terrain-relief-specialist";
 import { decodeTerrainTile } from "./terrain-work";
 import type { TerrainWork } from "./terrain-work";
 

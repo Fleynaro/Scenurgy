@@ -1,9 +1,9 @@
 import { canonicalJson, parseDurableId } from "@scenurgy/contracts";
 import { describe, expect, it, vi } from "vitest";
-import type { SiteMeasures } from "../../../apps/world-host/compatibility/river-site/river-site-generation";
+import type { SiteMeasures } from "@scenurgy/settlement-pack/legacy-river-site";
 import type { PlanarReservation, Proposal } from "@scenurgy/world";
-import { installedRiverSite } from "../../../apps/world-host/compatibility/river-site/river-site-design";
-import { riverSiteDraft, riverSiteGeneration } from "../../../apps/world-host/compatibility/river-site/river-site-generation";
+import { installedRiverSite } from "@scenurgy/settlement-pack/legacy-river-site/design";
+import { riverSiteDraft, riverSiteGeneration } from "@scenurgy/settlement-pack/legacy-river-site";
 import {
   mutateFirstProposal,
   openPublicationFixture,

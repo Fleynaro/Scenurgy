@@ -4,5 +4,5 @@ export const hallBufferEvidenceVersion = "hall-buffer-evidence/le-v1";
 export {
   sealNumericMeshBuffer as sealHallBuffer,
   sealMeshLayer as sealHallLayer,
-} from "../spatial/mesh-witness";
-export type { ContactRenderLayers as HallMeshLayer } from "../spatial/mesh-witness";
+} from "@scenurgy/generation";
+export type { ContactRenderLayers as HallMeshLayer } from "@scenurgy/generation";

@@ -12,7 +12,7 @@ import type {
   SiteSketch,
   SketchItem,
 } from "@scenurgy/settlement-pack";
-import { installedSite, restoreSite, siteDraft, siteGeneration } from "@scenurgy/world-host/site";
+import { installedSite, restoreSite, siteDraft, siteGeneration } from "@scenurgy/settlement-pack/specialists";
 import { WorldJournal } from "@scenurgy/world";
 
 /** Independent acceptance domains. Expected functional suppliers do not read the production registry. */

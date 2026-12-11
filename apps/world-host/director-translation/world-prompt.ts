@@ -62,6 +62,14 @@ function vocabulary(symbols: unknown[]) {
     delete details.settings;
     delete details.aliases;
     if (kind === "provider" || kind === "setting") continue;
+    // The same schema repeats on each rule. Keep the effect ID and protection together
+    // in the documented tuple so the scoped vocabulary stays inside the response budget.
+    if (kind === "rule" && Array.isArray(details.effects)) {
+      details.effects = details.effects.map((effect: unknown) => {
+        const { id, strength, replaceable } = fields(effect, "/effects");
+        return [id, strength, replaceable];
+      });
+    }
     if (signature) {
       const { args, result, ...more } = fields(signature, "/signature");
       const domain = (d: unknown) => {
@@ -85,7 +93,7 @@ function vocabulary(symbols: unknown[]) {
 
 const directorGuide = [
   "Write a complete NEW intent. The supplied draft illustrates valid baseline structure for this installation. Replace its example content with the request. Preserve necessary setup and use the example extent unless a different size was requested and is supported.",
-  'Return {"kind":"intent","intent":{"entities":[role],"constraints":[constraint],"shapes":{"name":shape},"rules":[rule],"overrides":[override],"extent":{"min":[x,y,z],"max":[x,y,z],"unit":"m"},"groups":[commitmentGroup]},"assumptions":[]}. Only entities and constraints are mandatory. Omit unused collections. Default commitment is all required now. Never ask for partial commitment.',
+  'Return {"kind":"intent","intent":{"entities":[role],"constraints":[constraint],"shapes":{"name":shape},"rules":[rule],"overrides":[override],"extent":{"min":[x,y,z],"max":[x,y,z],"unit":"m"},"groups":[commitmentGroup]},"assumptions":[]}. Only entities and constraints are mandatory. Optional contexts:[{id,parent?,roles:[id],defaults:[{op,value}]}] inherit scalar op(role,value). One leaf per role. Nearest context wins, then direct hard values override. Omit unused collections. Default commitment is all required now. Never ask for partial commitment.',
   "Each local rule id starts local: and quantifies over direct membership with a lexical variable. Overrides target one replaceable effect of an existing rule and one local role.",
 ].join(" ");
 const appendGuide = [
@@ -112,6 +120,7 @@ export function worldMessages(input: string): { role: "system" | "user"; content
     instructions = [
       complete ? directorGuide : appendGuide,
       'Catalog rows are [kind,id,label,optional details]. Use exact IDs. note indexes notes from 0. Operation args are ordered. Call boolean operations in constraints. Use {ref:id} for entities, {shape:name} for geometry/field/graph, {value:number,unit:"m"} for lengths and bare numbers for scalars.',
+      "Rule policy lists [triggers, related types, other operations]. Effects list [id,strength,replaceable]. State requested goals and let installed rules derive prerequisites. Never call a rule as an operation.",
       "Use unique local IDs starting with a Latin letter followed by letters, digits, dot, _ or -. Default strength is hard. Soft constraints require an integer tier and positive weight. Grammar uses ? for optional fields and […] for lists.",
       grammar(complete),
     ].join("\n");

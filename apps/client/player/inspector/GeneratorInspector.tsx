@@ -7,7 +7,7 @@ import type { InspectionIndex, Item, ListPage } from "./indexes";
 import type { InspectionRun } from "./run";
 import { Overview, Row } from "./Overview";
 import { Detail } from "./Detail";
-import type { Navigation } from "./Detail";
+import type { Navigation } from "./Records";
 import "./inspector.css";
 
 type Page = ListPage | "overview";
@@ -16,6 +16,7 @@ const labels = {
   requirements: "Requirements",
   applied: "Applied rules",
   entities: "Entities",
+  decisions: "Search trace",
   rules: "All rules",
   vocabulary: "Vocabulary",
 } as const;
@@ -24,6 +25,7 @@ const pages: readonly Page[] = [
   "requirements",
   "applied",
   "entities",
+  "decisions",
   "rules",
   "vocabulary",
 ];
@@ -214,7 +216,9 @@ function Content({ model, start }: { readonly model: InspectionIndex; readonly s
             ? "requirements"
             : item.kind === "symbol"
               ? "vocabulary"
-              : "entities";
+              : item.kind === "decision"
+                ? "decisions"
+                : "entities";
       remember([...history.slice(-31), current]);
       update({ ...initial(next), selected: item.key });
     },
@@ -228,7 +232,11 @@ function Content({ model, start }: { readonly model: InspectionIndex; readonly s
           </button>
         )}
         {pages
-          .filter((p) => model.run || p === "rules" || p === "vocabulary")
+          .filter((p) =>
+            p === "decisions"
+              ? model.lists.decisions.length > 0
+              : model.run || p === "rules" || p === "vocabulary",
+          )
           .map((p) => (
             <button
               key={p}

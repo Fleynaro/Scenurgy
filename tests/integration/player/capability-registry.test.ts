@@ -3,13 +3,13 @@ import { WorldJournal } from "@scenurgy/world";
 import {
   restoreTerrainPortal,
   terrainPortalGeneration,
-} from "@scenurgy/world-host/terrain-portals";
+} from "@scenurgy/nature-pack/portals";
 import { describe, expect, it } from "vitest";
 import { allocatePlayerDraft } from "../../../apps/client/player/capabilities/contract";
 import type { PlayerCapability } from "../../../apps/client/player/capabilities/contract";
-import { elevation } from "../../../apps/client/player/capabilities/elevation";
+import { elevation } from "../../../apps/client/player/capabilities/elevation.player";
 import { resolvePlayerCatalog } from "../../../apps/client/player/capabilities/registry";
-import { subtractiveGround } from "../../../apps/client/player/capabilities/subtractive-ground";
+import { subtractiveGround } from "../../../apps/client/player/capabilities/subtractive-ground.player";
 import { terrainGenesis } from "../../../apps/client/terrain/terrain-region";
 
 const root = "12345678-0000-4000-8000-0123456789ab";

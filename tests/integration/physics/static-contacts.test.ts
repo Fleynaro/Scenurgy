@@ -18,7 +18,7 @@ import {
   terrainPortalDraft,
   terrainPortalGeneration,
   portalScope,
-} from "@scenurgy/world-host/terrain-portals";
+} from "@scenurgy/nature-pack/portals";
 import { describe, expect, it } from "vitest";
 import {
   activateStaticContacts,

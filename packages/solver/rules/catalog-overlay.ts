@@ -15,8 +15,8 @@ import { ProgramRoleBinder } from "./program-roles";
 import { selectPredicateDefault } from "./predicate-default";
 import type { CatalogDefaultAssumption, SelectedDefault } from "./predicate-default";
 import type { ProgramRole } from "./program-roles";
-import { coveredConstructiveRules } from "./constructive-goals";
-import type { ExpandedConstructiveGoals } from "./constructive-goals";
+import { coveredConstructiveRules, constructiveDefaults } from "./constructive-goals";
+import type { ExpandedConstructiveGoals, ConstructiveDefault } from "./constructive-goals";
 
 /** Verified at this World revision for exactly one directed collection match in the catalog lock. */
 interface RetainedDefault {
@@ -85,6 +85,8 @@ export class ScopedCatalogOverlay {
   public readonly programRoles: ProgramRoleBinder | undefined;
   /** Validated default; unrelated defaults retain their original unresolved policy. */
   public readonly defaultAssumption: SelectedDefault | undefined;
+  /** Only defaults originating in the exact covered closure may join assumption search. */
+  public readonly goalDefaults: readonly ConstructiveDefault[];
   private readonly binders = new Map<string, string>();
   private readonly retained = new Map<string, Constraint>();
   private readonly collectionOwners = new Map<string, string>();
@@ -173,6 +175,27 @@ export class ScopedCatalogOverlay {
         ? undefined
         : new RelationRuleProgram(catalog, ir, this.rules, triggers, this.programRoles?.types);
 
+    // Metadata discovers missing programs even when the director sent no
+    // override. Dropping an unseen hard or invariant effect would be unsound.
+    const constructive =
+      projection?.constructive === undefined
+        ? undefined
+        : coveredConstructiveRules(projection.constructive, ir, catalog);
+    if (constructive && [...constructive].some((id) => this.binders.has(id)))
+      throw new RangeError("Duplicate constructive and ordinary catalog rule program");
+    this.goalDefaults = projection?.constructive
+      ? constructiveDefaults(projection.constructive)
+      : [];
+    // Coverage checks every registered effect, even if no demand fired. An
+    // admitted exception for a dormant default is valid but must have no effect.
+    if (ir.overrides.length && constructive)
+      for (const id of constructive) {
+        const definition = catalog.resolve(id, "rule", ir.context, "/catalogRules/constructive");
+        for (const effect of definition.effects ?? []) {
+          if (effect.strength === "default" && effect.replaceable)
+            known.add(effectKey(id, effect.id));
+        }
+      }
     // The admitted IR already checked explicit replacement permission. If
     // a pack program is unavailable, its exception cannot produce evidence.
     let missingOverride = false;
@@ -188,14 +211,6 @@ export class ScopedCatalogOverlay {
       entries.push({ directive, predicate });
       this.overrides.set(key, entries);
     }
-    // Metadata discovers missing programs even when the director sent no
-    // override. Dropping an unseen hard or invariant effect would be unsound.
-    const constructive =
-      projection?.constructive === undefined
-        ? undefined
-        : coveredConstructiveRules(projection.constructive, ir, catalog);
-    if (constructive && [...constructive].some((id) => this.binders.has(id)))
-      throw new RangeError("Duplicate constructive and ordinary catalog rule program");
     this.complete =
       !missingOverride &&
       (projection?.complete ?? true) &&
@@ -207,6 +222,24 @@ export class ScopedCatalogOverlay {
   /** @returns Number of comparisons charged to this attempt. */
   public work(): number {
     return this.comparisons;
+  }
+
+  /** @param goal - Verified grounded default. @param assignment - Complete current identities.
+   * @returns Matching authorized replacements, an empty list for the ordinary trial, or undefined
+   * when checking aliases would exceed the shared exception budget. */
+  public replacements(
+    goal: ConstructiveDefault,
+    assignment: Assignment,
+  ): readonly Constraint[] | undefined {
+    const entries = this.overrides.get(effectKey(goal.rule, goal.effect)) ?? [];
+    if (entries.length > this.maxComparisons - this.comparisons) return undefined;
+    this.comparisons += entries.length;
+    const target = goal.target && assignment[goal.target];
+    return entries
+      .filter(
+        ({ directive }) => target !== undefined && assignment[directive.selector.role] === target,
+      )
+      .map(({ directive }) => directive.replacement);
   }
 
   /**

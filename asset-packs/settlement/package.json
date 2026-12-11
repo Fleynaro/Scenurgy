@@ -5,11 +5,31 @@
   "type": "module",
   "exports": {
     ".": "./index.ts",
-    "./gallery": "./gallery.ts"
+    "./gallery": "./gallery.ts",
+    "./specialists": "./specialists/site/index.ts",
+    "./specialists/input": "./specialists/site/catalog.ts",
+    "./legacy-river-site": "./compatibility/river-site/river-site-generation.ts",
+    "./legacy-river-site/design": "./compatibility/river-site/river-site-design.ts",
+    "./legacy-river-site/specialists": "./compatibility/river-site/river-site-specialists.ts",
+    "./legacy-river-site/siting": "./compatibility/river-site/house/river-house-siting.ts",
+    "./legacy-river-site/house": "./compatibility/river-site/house/river-house-specialist.ts",
+    "./reference-terrace": "./reference-surveys/terraced-reach.ts",
+    "./manifest": "./manifest.ts",
+    "./specialists/access/catalog": "./specialists/access/catalog.ts",
+    "./specialists/access/world": "./specialists/access/world.ts",
+    "./specialists/access/evidence": "./specialists/access/evidence.ts",
+    "./specialists/access/observations": "./specialists/access/observations.ts",
+    "./specialists/access/geometry": "./specialists/access/geometry/index.ts"
   },
   "dependencies": {
     "@scenurgy/asset-sdk": "0.1.0",
     "@scenurgy/contracts": "0.1.0",
-    "@scenurgy/telemetry": "0.1.0"
+    "@scenurgy/generation": "0.1.0",
+    "@scenurgy/nature-pack": "0.1.0",
+    "@scenurgy/rule-sdk": "0.1.0",
+    "@scenurgy/solver": "0.1.0",
+    "@scenurgy/spatial-solver": "0.1.0",
+    "@scenurgy/telemetry": "0.1.0",
+    "@scenurgy/world": "0.1.0"
   }
 }

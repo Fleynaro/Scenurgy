@@ -9,7 +9,7 @@ import {
   installedFurnishing,
   publishedFloorOwners,
   restoreFurnishing,
-} from "@scenurgy/world-host/furnishing";
+} from "@scenurgy/interior-pack/specialists";
 import { expect, it } from "vitest";
 import { installedWorldGeneration } from "../../../apps/client/composition/installed";
 import { floorFixture } from "./floor-fixture";

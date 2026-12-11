@@ -1,3 +1,4 @@
+import type { GenerationDecision } from "@scenurgy/generation";
 import { author, canonicalJson, GenerationGateway } from "@scenurgy/contracts";
 import type { GenerationDraft } from "@scenurgy/contracts";
 import { floorPolicy as p } from "@scenurgy/interior-pack";
@@ -5,8 +6,8 @@ import {
   floorAuthority,
   furnishingGeneration,
   installedFurnishing,
-} from "@scenurgy/world-host/furnishing";
-import type { GenerationEvidence } from "@scenurgy/world-host/planning";
+} from "@scenurgy/interior-pack/specialists";
+import type { GenerationEvidence } from "@scenurgy/generation/planning";
 import { expect, it } from "vitest";
 import { discoverCatalog } from "../../../apps/client/player/inspector/catalog";
 import {
@@ -28,8 +29,12 @@ async function inspect(edit: Pick<GenerationDraft, "constraints" | "entities" | 
   );
   if (admitted.kind !== "Admitted") throw Error("Missing admission");
   const hostEvidence: GenerationEvidence[] = [];
+  const trace: GenerationDecision[] = [];
   const coordinator = await furnishingGeneration(journal, operations, {
     edition,
+    trace(record) {
+      trace.push(record);
+    },
     inspect(report) {
       hostEvidence.push(report);
     },
@@ -53,6 +58,7 @@ async function inspect(edit: Pick<GenerationDraft, "constraints" | "entities" | 
     },
     seed: head.seed,
     evidence,
+    trace,
   });
 }
 
@@ -132,4 +138,89 @@ it("never misattributes an inactive edition or an unknown local ID to a catalog 
   expect(
     filterItems(model.lists.rules, "", { "Run status": "Other edition" }).length,
   ).toBeGreaterThan(0);
+});
+
+it("links the actual joint search, independent check and resolution to a renamed functional role", async () => {
+  const model = await inspect({
+    entities: [{ id: "westCounter", type: p.station }],
+    constraints: [author.require("operate", p.seatedUse, author.ref("westCounter"))],
+  });
+  const ordered = model.lists.decisions.map(({ event }) => [event.phase, event.outcome]);
+  expect(ordered).toContainEqual(["providers", "considered"]);
+  expect(ordered).toContainEqual(["specialist", "accepted"]);
+  expect(ordered.slice(-2)).toEqual([
+    ["verification", "verified"],
+    ["resolution", "accepted"],
+  ]);
+  const candidates = filterItems(model.lists.decisions, "WESTCOUNTER interior:joineryTable", {
+    Outcome: "Considered",
+  });
+  expect(candidates).toHaveLength(1);
+  const [choice] = candidates;
+  if (choice?.kind !== "decision") throw Error("Missing provider search");
+  expect(
+    choice.related.some((key) => {
+      const linked = model.index.get(key);
+      return (
+        linked?.kind === "decision" &&
+        linked.event.phase === "specialist" &&
+        linked.event.outcome === "accepted"
+      );
+    }),
+  ).toBe(true);
+  expect(
+    model.run?.evidence?.entities.find((entity) => entity.role === "westCounter")?.provider,
+  ).toBe("interior:joineryTable");
+});
+
+it("preserves conflicts and budget limits without assigning a rejected provider to a retry or a stopped world", async () => {
+  const specialist = "extension:arrange";
+  const trace: GenerationDecision[] = [
+    {
+      specialist,
+      phase: "providers",
+      outcome: "considered",
+      branch: 1,
+      offers: [{ role: "guest", type: "ext:Bench", provider: "ext:folding" }],
+    },
+    {
+      specialist,
+      phase: "specialist",
+      outcome: "rejected",
+      branch: 1,
+      reason: "RejectedAssignment",
+    },
+    { specialist, phase: "resolution", outcome: "rejected", reason: "Stale" },
+    { specialist, phase: "expansion", outcome: "considered" },
+    {
+      specialist,
+      phase: "specialist",
+      outcome: "unresolved",
+      branch: 1,
+      reason: "IncompleteContext",
+    },
+    { specialist, phase: "limit", outcome: "truncated" },
+    { specialist, phase: "resolution", outcome: "unresolved", reason: "BudgetExceeded" },
+  ];
+  const original = structuredClone(trace);
+  const model = inspectionIndex(await discoverCatalog(), {
+    title: "Failed retry",
+    phase: "Stopped",
+    installation: "furnishing",
+    seed: "0",
+    trace,
+  });
+  expect(filterItems(model.lists.decisions, "ext:folding", { Outcome: "Rejected" })).toHaveLength(
+    1,
+  );
+  expect(filterItems(model.lists.decisions, "ext:folding", { Outcome: "Unresolved" })).toHaveLength(
+    0,
+  );
+  expect(
+    filterItems(model.lists.decisions, "BudgetExceeded", { Outcome: "Unresolved" }),
+  ).toHaveLength(1);
+  expect(filterItems(model.lists.decisions, "", { Outcome: "Truncated" })).toHaveLength(1);
+  expect(model.lists.applied).toHaveLength(0);
+  expect(model.lists.entities).toHaveLength(0);
+  expect(trace).toEqual(original);
 });

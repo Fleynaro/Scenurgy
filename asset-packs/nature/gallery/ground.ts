@@ -1,7 +1,7 @@
 import { canonicalHash, parseDurableId } from "@scenurgy/contracts";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
-import { TerrainTileBuilder } from "../terrain/tile";
-import type { TerrainDetail, TerrainTile } from "../terrain/tile";
+import { TerrainTileBuilder } from "../builders/tile";
+import type { TerrainDetail, TerrainTile } from "../builders/tile";
 import type { LakeBank } from "../hydrology/water-bank";
 
 /** Isolated preview frame, shared by the bank, vegetation and water projections. */

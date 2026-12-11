@@ -6,7 +6,7 @@ import {
   restoreTerrainPortal,
   terrainPortalDraft,
   terrainPortalGeneration,
-} from "@scenurgy/world-host/terrain-portals";
+} from "@scenurgy/nature-pack/portals";
 import { describe, expect, it } from "vitest";
 import { createGroundedTraversal } from "../../../apps/client/physics/traversal";
 import type { TraversalProfile } from "../../../apps/client/physics/traversal";

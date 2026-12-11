@@ -1,0 +1,27 @@
+# Planning from admitted goals
+
+[World host](../../../apps/world-host/README.md) · [Constructive rules](../../solver/rules/README.md) · [Generation coordinator](../execution/README.md)
+
+[Goal planning](goals.ts) binds one verified catalog and its constructive program to the existing coordinator's delivery lifetime. An attempt supplies the ticket and its separately granted concrete types. A stale retry re-expands the original roots against the new grant with the remaining work allowance. No World state or provider selection lives in this helper.
+
+[Furnishing](../../../asset-packs/interior/specialists/furnishing/planning.ts) and [access](../../../asset-packs/settlement/specialists/access/world.ts) use the same entry for declared or implicit roles. They project the resulting obligations into different spatial jobs and recheck the selected witnesses at publication. Run `npm exec vitest run tests/integration/generation` to exercise the shared public paths.
+
+A host can pin a mapping from hard unary requirements to minimum role interfaces. The [site installation](../../../asset-packs/settlement/specialists/site/README.md) uses that contract for functional uses. The [agenda](../../solver/rules/constructive-goals.ts) indexes authored and derived hard requirements and revisits affected type and relation matches. It keeps the admitted type and all unary constraints for concrete provider filtering. A possible output that happens to implement another service never adds that service to the request.
+
+`goalAlternativesPlanner` takes the admitted IR, delivery identity, independent type grants and a branch cap. It charges each clean rebuild to that delivery and returns the closed graphs for physical trials. The site and furnishing hosts keep the authorized shapes of those graphs together through verification. Several named candidates may cover one scope activity, and a compatible declared peer can cover an unfilled directed slot. An omitted branch records an unresolved reason alongside any complete alternatives.
+
+[Generation evidence](inspection.ts) is an optional read-only projection shared by the player hosts. Constructive provenance belongs to the accepted expansion. Ordinary matches carry the exact affected roles, guard evidence and replacements where applicable. Presentation and display text live in the [inspector](../../../apps/client/player/inspector/README.md). The journal and workers never accept these structures as proof.
+
+## Installing a measured policy
+
+A trusted [generation pack](installation.ts) may supply `semantics(setting)` for a host that accepts [semantic contributions](semantic-contributions.ts). Each contribution declares its own namespace and exact dependencies, [SDK programs](../../rule-sdk/README.md) and typed operation definitions. The manifest version covers the setting, rule bodies, observation formals and evaluator version IDs. Changing an evaluator requires changing its version. Callbacks remain local to the trusted host. The worker receives ordinary manifest bytes, and command data cannot add modules.
+
+The registry exposes conditional program readback for the exact matched pin. [Inspector and Director discovery](../../../apps/client/composition/rule-catalog.ts) consume that same projection. The [floor host](../../../asset-packs/interior/specialists/furnishing/README.md) admits the programs and evaluates the predicates from independently measured operands. Other hosts must explicitly provide a suitable observation port before enabling this extension. A [regression](../../../tests/integration/generation/furnishing-semantics.test.ts) checks a separately registered rule, successful and rejected geometry, changed statement and evaluator pins, and unchanged stock policy identity.
+
+## Joint search and lifetime
+
+[Resolution](resolution.ts) takes expansion, a per-branch authorization, shared snapshot preparation, physical evaluation and independent verification. Its only knowledge of an offer is role, provider, concrete output and optional cost. The [site](../../../asset-packs/settlement/specialists/site/generation.ts) and [furnishing](../../../asset-packs/interior/specialists/furnishing/generation.ts) bindings supply different domains. A spread traversal divides the remaining allowance across symbolic closures. Ordered traversal keeps lower-cost assignments first. The underlying [mixed-radix iterator](../../solver/solving/provider-alternatives.ts) avoids allocating the Cartesian product.
+
+The command identity, delivery and writer attempt have different lifetimes. Closure work and fresh-configuration debits are keyed by delivery. A stale revision renews the ticket and recomputes branch grants. A winning witness belongs to one attempt. Failure consumes budget but cannot publish a partial trace as rule effects. Retained readback has no new provider domains and must independently remeasure existing owners. Direct one-choice measurements can implement the [execution ports](../execution/coordinator.ts) without simulating unused alternatives.
+
+[Pack discovery](installation.ts) sorts contributions, rejects duplicate IDs before loading code and resolves exact installed handles. The [browser](../../../apps/client/composition/installed-packs.ts) discovers trusted modules from the build. Rule descriptions, predicates, providers, historical recipients and specialist operations have separate activation requirements. Transient [decision records](../execution/decisions.ts) are bounded and detached. They never participate in a recipe digest.

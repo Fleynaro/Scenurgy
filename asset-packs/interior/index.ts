@@ -1,13 +1,13 @@
-import { floorPolicy } from "./layout/policy";
+import { floorPolicy } from "./semantics/layout-vocabulary";
 import { linkAssetProvider } from "@scenurgy/asset-sdk";
 import type { InstalledProvider } from "@scenurgy/asset-sdk";
 import { freezeData } from "@scenurgy/contracts";
 import type { PackPin, SymbolDefinition } from "@scenurgy/contracts";
-import { chairDimensions, decodeChairParameters } from "./chair/parameters";
-import { decodeChairRecipe, JoineryChairProvider } from "./chair/provider";
-import { interior } from "./chair/stock";
-import { decodeTableParameters, tableDimensions } from "./table/parameters";
-import { decodeTableRecipe, JoineryTableProvider } from "./table/provider";
+import { chairDimensions, decodeChairParameters } from "./builders/chair/parameters";
+import { decodeChairRecipe, JoineryChairProvider } from "./builders/chair/provider";
+import { interior } from "./builders/chair/stock";
+import { decodeTableParameters, tableDimensions } from "./builders/table/parameters";
+import { decodeTableRecipe, JoineryTableProvider } from "./builders/table/provider";
 
 /** Public, data-only semantic declarations owned by this pack. */
 const chairSymbols: readonly SymbolDefinition[] = [
@@ -123,10 +123,10 @@ export function linkInteriorTable(pin: PackPin): InstalledProvider {
 
 export { chairDimensions, decodeChairParameters, JoineryChairProvider };
 export { decodeTableParameters, tableDimensions, JoineryTableProvider };
-export type { ChairParameters } from "./chair/parameters";
-export type { ChairRecipe } from "./chair/provider";
-export type { TableParameters } from "./table/parameters";
-export type { TableRecipe } from "./table/provider";
+export type { ChairParameters } from "./builders/chair/parameters";
+export type { ChairRecipe } from "./builders/chair/provider";
+export type { TableParameters } from "./builders/table/parameters";
+export type { TableRecipe } from "./builders/table/provider";
 
 export { FloorPlacement } from "./layout/placement";
 export type { FloorLayout, FloorRect, FloorItem, FloorResult } from "./layout/placement";
@@ -135,11 +135,11 @@ export { floorUsePorts, seatedUseSamples } from "./layout/seated-use";
 export { verifyFloorLayout } from "./layout/verification";
 export type { FloorMeasurement } from "./layout/verification";
 export {
-  floorPolicy,
   floorRules,
+  historicalFloorRuleGuide,
   floorRuleGuide,
   layoutSymbols,
   floorGoals,
   goalSymbols,
-  historicalPolicy,
-} from "./layout/policy";
+} from "./semantics/layout";
+export { floorPolicy, historicalPolicy } from "./semantics/layout-vocabulary";

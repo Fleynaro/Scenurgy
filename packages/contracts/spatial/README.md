@@ -14,3 +14,8 @@ into a neighbour. Omitted or out-of-bounds data is unknown, never zero; a work c
 the read before sampling. No dense map, protected-space policy or fixture-specific dispatch is
 part of this utility. [Independent field oracles](../../../tests/property/spatial-field-read.test.ts)
 exercise signed extents, decimal faces and sparse coverage.
+
+[Binary coordinates](polygon.ts) expose the same finite-number lattice to admission and
+[exact boundary predicates](../../spatial-solver/geometry/README.md). The integer encodes
+the binary64 input in units of 2⁻¹⁰⁷⁴. This is a temporary computation value. The original
+canonical request, units and serialization remain unchanged.

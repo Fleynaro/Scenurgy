@@ -8,6 +8,8 @@
 
 [Performance cases](performance.test.ts) check ring wraparound, percentiles and monotonic timing without relying on wall-clock sleeps.
 
+[Rule declarations](rule-sdk.test.ts) exercise mixed obligations through the public gateway, alternative suppliers, typed groups and scoped overrides. [Pack rule digests](pack-rule-pins.test.ts) preserve five historical and active program bundles. Run `npx vitest run tests/unit/rule-sdk.test.ts tests/unit/pack-rule-pins.test.ts`.
+
 [Contract tests](contracts.test.ts) exercise canonical ordering, UTF-8 SHA-256, malformed values, limits, decimal seeds and independent keyed digests.
 
 [Wire tests](wire.test.ts) reject duplicate escaped JSON names, malformed syntax, excessive input, incompatible units and wrong identity forms before semantic processing.
@@ -67,3 +69,7 @@ The [unit-policy regression](normalize.test.ts) compares complete admitted IR an
 [Constructive closure cases](constructive-goals.test.ts) compare direct, inferred and nested positive uses on false, missing and true measurements. They also check both endpoint premises, independent proof removal, finite slot alternatives, exact work boundaries and existing-only grants.
 
 [Population grounding](role-populations.test.ts) tests mixed-radix count traversal at the 4,096-fact boundary, exact external work accounting, empty populations, identity preservation and invalid resource limits.
+
+[Specialist execution](specialist-execution.test.ts) compares one-worker and reordered parallel schedules with an independent recurrence. It covers discovered dependencies, cycles requiring joint output, cancellation, stale evidence, failed ports and closure budgets.
+
+[Viewport presentation](viewport-presentation.test.ts) checks independent canvases, nested overlays, hidden-tab suspension and explicit paint barriers. The [inspector browser case](../browser/generation-inspector.spec.ts) checks a resize while covered and native draws after closing the modal.

@@ -1,3 +1,4 @@
+import { shouldPresent } from "../presentation";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Camera } from "@babylonjs/core/Cameras/camera";
 import "@babylonjs/core/Culling/ray";
@@ -354,7 +355,7 @@ export async function openSiteView(
     signal?.throwIfAborted();
     world.render();
     engine.runRenderLoop(() => {
-      if (!disposed) world.render();
+      if (!disposed && shouldPresent(canvas)) world.render();
     });
     if (options.plan) walk = mountSiteTraversal(world, geometry, options.plan, camera, canvas);
     flight = createFlightView({

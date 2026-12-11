@@ -1,10 +1,18 @@
+import {
+  SpatialBudget,
+  clearance,
+  distance,
+  faces,
+  near,
+  searchPlacements,
+} from "@scenurgy/spatial-solver";
 import { prepareFeatures } from "./features";
 import { centreRoundoff, siteCentre } from "./contact";
 import { stockSpill } from "./footprint";
-import { stockExtents } from "./geometry/stock";
-import type { SiteBounds } from "./geometry/stream";
+import { stockExtents } from "../builders/site/stock";
+import type { SiteBounds } from "../builders/site/stream";
 import { stationDomains } from "./domains";
-import { address, directions, itemKey, noise, siteIssue, SiteBudget } from "./lattice";
+import { address, directions, itemKey, noise, siteIssue } from "./lattice";
 import type {
   Cell,
   SiteItem,
@@ -27,17 +35,25 @@ interface Choice {
   wet: number[];
 }
 
+/** @param a - First centre. @param b - Second centre in the same survey.
+ * @returns L1 distance in cells, including any fractional contact offsets. */
+const separation = (a: Cell, b: Cell) =>
+  distance(
+    { kind: "point", position: a },
+    { kind: "point", position: b },
+    { metric: "manhattan", unit: "cell" },
+  );
+
 /** @param link - Directed semantic constraint. @param a - Source centre. @param b - Target centre.
  * @returns Inclusive predicate over the declared cell metric; connection has a separate route proof. */
 function relation(link: SiteLink, a: Cell, b: Cell): boolean {
   const dx = b[0] - a[0],
-    dz = b[1] - a[1],
-    d = Math.abs(dx) + Math.abs(dz);
+    dz = b[1] - a[1];
   switch (link.kind) {
     case "near":
-      return d - link.distance <= centreRoundoff(a, b);
+      return near(separation(a, b), link.distance, centreRoundoff(a, b));
     case "apart":
-      return link.distance - d <= centreRoundoff(a, b);
+      return clearance(separation(a, b), link.distance, centreRoundoff(a, b));
     case "west":
       return Math.max(1, link.distance) - dx <= centreRoundoff(a, b, 0);
     case "north":
@@ -59,7 +75,7 @@ function assign(
   terrain: Terrain,
   input: readonly Paint[],
   trial: number,
-  budget: SiteBudget,
+  budget: SpatialBudget,
   domains: NonNullable<ReturnType<typeof stationDomains>>,
   until: number,
   extents: ReadonlyMap<string, SiteBounds>,
@@ -129,7 +145,7 @@ function assign(
       if (!other || other.joint?.peer !== item.id) return;
       const pos = peer?.at ?? other.pin;
       if (pos && (pos[0] !== x - dx || pos[1] !== z - dz)) return;
-      if (peer && (peer.turn + 2) % 4 !== turn) return;
+      if (peer && !faces(directions[peer.turn], [-dx, -dz], 0)) return;
       const target = address(x - dx, z - dz, size);
       if (target < 0 || (!peer && (occupied[target] || access[target] || !looksClear(target))))
         return;
@@ -302,8 +318,7 @@ function assign(
             ok = false;
             break;
           }
-          if (link.kind === "connect")
-            score += (Math.abs(from[0] - to[0]) + Math.abs(from[1] - to[1])) / (size * 1.35);
+          if (link.kind === "connect") score += separation(from, to).value / (size * 1.35);
         }
         if (ok) candidates.push({ at, rank: score });
       }
@@ -357,9 +372,7 @@ function assign(
     };
     return verifySite(r, plan) ? plan : undefined;
   };
-  const visit = (): SitePlan | undefined => {
-    if (budget.used >= until) return;
-    if (choices.size === items.length) return finish();
+  const select = () => {
     // Pins, small regions, scarce habitats and relatives already bound reduce the next domain.
     const weight = (item: SiteItem) => {
       // A placed mate fixes both the adjacent cell and the opposite facing.
@@ -389,7 +402,9 @@ function assign(
           smallest = w;
         }
       }
-    if (!next) return;
+    return next;
+  };
+  function* candidates(next: SiteItem) {
     const key = itemKey(next.id, r.seed ^ trial),
       needsPort = next.entrance || next.joint || connected.has(next.id);
     const bounds = extents.get(next.id);
@@ -405,30 +420,40 @@ function assign(
         const phase = Math.floor(noise(key ^ (at[1] * size + at[0])) * 4);
         for (let ord = 0; ord < turnCount; ord++) {
           if (budget.used >= until) return;
-          const ch = options(next, at, ((ord + phase) % 4) as Turn, prepare);
-          if (!ch) continue;
-          choices.set(next.id, ch);
-          const footprint = ch.level;
-          const prior = footprint.map((i) => locks[i] ?? NaN);
-          for (const i of ch.body) occupied[i] = 1;
-          for (const i of ch.wet) wetUse[i] = (wetUse[i] ?? 0) + 1;
-          if (ch.port >= 0) access[ch.port] = (access[ch.port] ?? 0) + 1;
-          for (const i of footprint) locks[i] = ch.placed.y;
-          const found = visit();
-          if (found) return found;
-          footprint.forEach((i, k) => {
-            locks[i] = prior[k] ?? NaN;
-          });
-          if (ch.port >= 0) access[ch.port] = (access[ch.port] ?? 0) - 1;
-          for (const i of ch.body) occupied[i] = 0;
-          for (const i of ch.wet) wetUse[i] = (wetUse[i] ?? 0) - 1;
-          choices.delete(next.id);
+          yield options(next, at, ((ord + phase) % 4) as Turn, prepare);
         }
       }
     }
-    return undefined;
-  };
-  return visit();
+  }
+  const result = searchPlacements<SiteItem, Choice, SitePlan>({
+    count: items.length,
+    // Each charged anchor emits at most four orientations. The shared allowance
+    // remains authoritative for terrain, contacts, grading and route work.
+    limit: 4 * until,
+    depleted: () => budget.used >= until,
+    select,
+    candidates,
+    reserve(next, ch) {
+      choices.set(next.id, ch);
+      const footprint = ch.level;
+      const prior = footprint.map((i) => locks[i] ?? NaN);
+      for (const i of ch.body) occupied[i] = 1;
+      for (const i of ch.wet) wetUse[i] = (wetUse[i] ?? 0) + 1;
+      if (ch.port >= 0) access[ch.port] = (access[ch.port] ?? 0) + 1;
+      for (const i of footprint) locks[i] = ch.placed.y;
+      return () => {
+        footprint.forEach((i, k) => {
+          locks[i] = prior[k] ?? NaN;
+        });
+        if (ch.port >= 0) access[ch.port] = (access[ch.port] ?? 0) - 1;
+        for (const i of ch.body) occupied[i] = 0;
+        for (const i of ch.wet) wetUse[i] = (wetUse[i] ?? 0) - 1;
+        choices.delete(next.id);
+      };
+    },
+    finish,
+  });
+  return result.kind === "Proposed" ? result.value : undefined;
 }
 
 /** Bounded CPU specialist. The caller owns semantic expansion, the survey frame and commit.
@@ -444,7 +469,7 @@ export function solveSite(
   const max = options.maxWork ?? 2_000_000;
   if (!Number.isSafeInteger(max) || max < 0 || max > 20_000_000)
     return { kind: "Unresolved", reason: "Unsupported", detail: "Invalid site work allowance" };
-  const budget = new SiteBudget(max, options.signal);
+  const budget = new SpatialBudget(max, options.signal);
   try {
     budget.spend();
     const paint = readPaint(request);
@@ -488,7 +513,8 @@ export function solveSite(
       detail: "No jointly measured terrain, footprint and route in the searched alternatives",
     };
   } catch (error) {
-    if (error !== budget.exhausted) throw error;
+    if (error !== budget.exhausted && !(options.signal?.aborted && error === options.signal.reason))
+      throw error;
     return {
       kind: "Unresolved",
       reason: "BudgetExceeded",

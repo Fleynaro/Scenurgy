@@ -8,7 +8,7 @@ import {
   installedTerrainPortals,
   terrainPortalDraft,
   terrainPortalInputAuthority,
-} from "@scenurgy/world-host/terrain-portals/input";
+} from "@scenurgy/nature-pack/portals/input";
 import { expect, it, vi } from "vitest";
 
 // These are *tripwires*, not stubs: a regression that evaluates a writing or solving entry

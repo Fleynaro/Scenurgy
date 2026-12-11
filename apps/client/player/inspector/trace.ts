@@ -1,5 +1,5 @@
 import type { Constraint, GenerationIR, RequestShape, Term } from "@scenurgy/contracts";
-import type { GenerationEvidence, RuleEffect } from "@scenurgy/world-host/planning";
+import type { GenerationEvidence, RuleEffect } from "@scenurgy/generation/planning";
 
 /** A provenance link can originate at a role or at a constraint with the same spelling. */
 type Reference = { readonly kind: "role" | "constraint"; readonly id: string };

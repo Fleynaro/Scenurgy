@@ -1,6 +1,6 @@
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
 import { frame, bank, detail, ground, survey } from "../gallery/ground";
-import { buildLakeMesh } from "./water-mesh";
+import { buildLakeMesh } from "../builders/water-mesh";
 /** Viewer-only examples and controls for the pack-owned Clipped lake builder. */
 export default {
   id: "lake-surface",

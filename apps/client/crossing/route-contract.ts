@@ -2,9 +2,9 @@ import { freezeData } from "@scenurgy/contracts";
 import type { DurableId } from "@scenurgy/contracts";
 import type { RiverFootprint, RiverReachMesh } from "@scenurgy/nature-pack";
 import type { OperationObservation } from "@scenurgy/telemetry";
-import { maxCoverFaces } from "../spatial/route-coverage";
-import { meshLimits } from "../spatial/route-mesh";
-import type { RouteMesh } from "../spatial/route-mesh";
+import { maxCoverFaces } from "@scenurgy/generation/routes/coverage";
+import { meshLimits } from "@scenurgy/generation/routes/mesh";
+import type { RouteMesh } from "@scenurgy/generation/routes/mesh";
 
 /** A finite crossing edition, not defaults for every bridge. Local coordinates are exact 0.5 mm
  * ticks from the walking surface at the west joint. The caller may place that frame elsewhere. */

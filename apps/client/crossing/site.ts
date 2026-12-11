@@ -10,10 +10,10 @@ import {
   measureRiverSiteGround,
   siteGroundProfile,
   surveyTerracedReach,
-} from "@scenurgy/world-host/reference-terrace";
-import { covers } from "../spatial/route-coverage";
-import { readFaces, respectsPatchHeight } from "../spatial/route-mesh";
-import type { HorizontalPatch } from "../spatial/route-mesh";
+} from "@scenurgy/settlement-pack/reference-terrace";
+import { covers } from "@scenurgy/generation/routes/coverage";
+import { readFaces, respectsPatchHeight } from "@scenurgy/generation/routes/mesh";
+import type { HorizontalPatch } from "@scenurgy/generation/routes/mesh";
 
 /** One installed straight crossing offer, not universal dimensions or a hardcoded director intent.
  * All coordinates are in the shared frame's integer millimetres; no earthworks are authorized. */

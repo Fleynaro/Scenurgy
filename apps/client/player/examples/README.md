@@ -5,8 +5,8 @@
 Choose **Ready-made examples** and select a card, then **Generate world**. The same draft can be edited, inspected as Director JSON or downloaded. Each [catalog entry](catalog.ts) carries a version, title, description and a plain, downloadable generation preset. Only the catalog digest and setting resolve an installed capability. The browser allocates a fresh address before re-admission. These small exercises are independent of the full P01–P10 release compositions.
 
 - [A seated workspace](seated-workspace.json) supplies only `layout:seatedWork()` in a bounded volume. The installed rules derive both a usable surface and a seat. The two older furniture examples keep the original catalog digest.
-- [Two worktables](workshop.json) assigns four seats across two distinct stations, leaves a fifth spare and requires one explicit orientation. Version 2 uses two [local rules](../../../world-host/furnishing/README.md#construction-choices-for-a-functional-group). All seats assigned to the eastern station require walnut. Those assigned to the western station require upholstery. Reassigning a seat changes its construction obligations without editing either rule. The separate facing request still names its exact directed pair.
-- [One seat turned away](joinery.json) uses one replaceable orientation in an otherwise coordinated set.
+- [Two worktables](workshop.json) assigns four seats across two distinct stations, leaves a fifth spare and requires one explicit orientation. Version 2 uses two [local rules](../../../../asset-packs/interior/specialists/furnishing/README.md#construction-choices-for-a-functional-group). All seats assigned to the eastern station require walnut. Those assigned to the western station require upholstery. Reassigning a seat changes its construction obligations without editing either rule. The separate facing request still names its exact directed pair.
+- [One seat turned away](joinery.json) uses nested parameter contexts. The workshop supplies oak and the seating group supplies upholstery. A direct walnut requirement and one authorized orientation replacement belong to the same named chair. Version 2 keeps the original catalog lock.
 - [Through the rock](passage.json) uses a directed path and measured width and headroom.
 - [Upland traverse](upland.json) expresses relief in metres for the existing streamed view.
 
@@ -16,7 +16,7 @@ The [reviewed two-station view](workshop.png) comes from the production browser 
 
 ## Editable site worlds
 
-[World composer](../site-editor/README.md) provides twenty independent portable inputs. Each uses the same [site installation](../../../world-host/site/README.md). The menu can recover a sketch when its round trip preserves every admitted requirement. Inputs with additional goals stay available through the structured editor and Director JSON.
+[World composer](../site-editor/README.md) provides twenty independent portable inputs. Each uses the same [site installation](../../../../asset-packs/settlement/specialists/site/README.md). The menu can recover a sketch when its round trip preserves every admitted requirement. Inputs with additional goals stay available through the structured editor and Director JSON.
 
 | Input                                 | What to inspect                                                                      |
 | ------------------------------------- | ------------------------------------------------------------------------------------ |
@@ -35,7 +35,7 @@ The [browser tests](../../../../tests/browser/player-examples.spec.ts) use the o
 
 ![All ten site inputs rendered in the production player](sites.jpg)
 
-The original ten inputs now use edition 5 with site 1.4. Edition 4 used the 1.3 site catalog. The three hall requests retain their exact form and now explicitly require gathering there. All ten examples keep their original default seeds. The historical gallery above shows edition 3 and can differ in terrain and placement from a fresh run. These are reduced Chromium canvas captures for the ten site inputs in the order listed above. The caption gives the catalog title and seed. Run `npm run test:browser -- player-examples.spec.ts --project chromium-production` and inspect the corresponding `world.png` attachments. Check the [grid editor](../site-editor/composer.png) and [three period variants](../../../../asset-packs/settlement/site/geometry/stock-styles.webp) separately. These views document the implementation checkpoint and do not grant visual release approval.
+The original ten inputs now use edition 5 with site 1.4. Edition 4 used the 1.3 site catalog. The three hall requests retain their exact form and now explicitly require gathering there. All ten examples keep their original default seeds. The historical gallery above shows edition 3 and can differ in terrain and placement from a fresh run. These are reduced Chromium canvas captures for the ten site inputs in the order listed above. The caption gives the catalog title and seed. Run `npm run test:browser -- player-examples.spec.ts --project chromium-production` and inspect the corresponding `world.png` attachments. Check the [grid editor](../site-editor/composer.png) and [three period variants](../../../../asset-packs/settlement/builders/site/stock-styles.webp) separately. These views document the implementation checkpoint and do not grant visual release approval.
 
 ## Ten mixed-scale inputs
 

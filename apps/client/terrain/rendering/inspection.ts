@@ -4,7 +4,7 @@ import type { SurfaceCell } from "@scenurgy/contracts";
 import type { FlightPick } from "../../rendering/flight";
 import { inspectSurface, metricPosition } from "../../rendering/inspection";
 import type { PlayerInspection } from "../../rendering/inspection";
-import { terrainOwner } from "../generation/terrain-design";
+import { terrainOwner } from "@scenurgy/nature-pack/elevation/terrain-design";
 import type { TreeTileLease } from "./tree-lease";
 
 interface TileLayer {

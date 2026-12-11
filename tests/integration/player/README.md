@@ -23,3 +23,5 @@ the native contact and browser rendering tests.
 and atomic rejection of dangling references through the production gateway.
 
 [Spatial sketch recovery](site-sketch.test.ts) reconstructs fields under a rebound command identity and rechecks complete intent hashes. Advanced preconditions, named obligations and soft preferences outside the basic form stay in the exact Director draft.
+
+[Example deliveries](example-delivery.test.ts) feed every menu input through the portable codec, exact-lock discovery, command review, physical generation and a second idempotent delivery. Headless joinery uses the production geometry over the CPU fixture. The [browser suite](../../browser/player-examples.spec.ts) separately exercises the player, WebGL, worker and teardown lifetimes.

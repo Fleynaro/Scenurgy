@@ -1,6 +1,6 @@
 import { verifyFeatures } from "./features";
 import { stockSpill } from "./footprint";
-import { stockExtents } from "./geometry/stock";
+import { stockExtents } from "../builders/site/stock";
 import { centreRoundoff, checkStations, siteCentre } from "./contact";
 import type { Cell, SiteItem, SitePlan, SiteRequest, SiteStyle } from "./model";
 import { roadRise, roadSurface } from "./road-profile";

@@ -213,9 +213,9 @@ export const examples: readonly PlayerExample[] = [
   },
   {
     id: "joinery",
-    version: 1,
+    version: 2,
     title: "One seat turned away",
-    description: "Inspect a trestle table and four upholstered seats. One walnut chair faces away.",
+    description: "Four seats inherit oak and upholstery. One walnut chair faces away from its table.",
     source: joinery,
   },
   {

@@ -1,8 +1,9 @@
+import { type SpatialBudget, latticePath } from "@scenurgy/spatial-solver";
 import { protectContacts, contactAnchors, type PreparedExtents } from "./anchors";
 import { siteBridgeLiftM, sitePathLiftM } from "./model";
 import { roadRise } from "./road-profile";
 import type { Cell, SiteLayer, SiteRequest, SiteTile } from "./model";
-import { address, cell, directions, latticePath, noise, type SiteBudget } from "./lattice";
+import { address, cell, directions, noise } from "./lattice";
 
 /** Painted controls remain separate from generated guesses throughout backtracking. */
 export type Paint = Partial<Record<SiteLayer, number>>;
@@ -78,7 +79,7 @@ function channel(
   dry: Uint8Array,
   prior: Uint8Array,
   anchors: number[],
-  budget: SiteBudget,
+  budget: SpatialBudget,
 ): number[] | undefined {
   const across = noise(seed ^ 998) < 0.5,
     phase = noise(seed + ordinal * 907) * 2 * Math.PI,
@@ -115,7 +116,7 @@ function channel(
       if (target !== undefined && used.has(target)) continue;
       const last = path.at(-1) ?? start;
       const route = latticePath(
-        size,
+        { width: size, height: size },
         [last],
         (i) => (target === undefined ? along(i) === size - 1 : i === target),
         (i, visit) => {
@@ -157,7 +158,7 @@ function basin(
   targetArea: number,
   dry: Uint8Array,
   taken: Uint8Array,
-  budget: SiteBudget,
+  budget: SpatialBudget,
 ): number[] | undefined {
   const candidates = Array.from({ length: size * size }, (_, i) => i).sort(
     (a, b) => noise(seed ^ a) - noise(seed ^ b),
@@ -231,7 +232,7 @@ export function makeTerrain(
   r: SiteRequest,
   paint: readonly Paint[],
   trial: number,
-  budget: SiteBudget,
+  budget: SpatialBudget,
   extents?: PreparedExtents,
 ): Terrain | undefined {
   const { size } = r,

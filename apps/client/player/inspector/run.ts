@@ -1,10 +1,12 @@
+import type { GenerationDecision } from "@scenurgy/generation";
 import type { WorldJournal } from "@scenurgy/world";
-import type { GeneratedEntity, GenerationEvidence } from "@scenurgy/world-host/planning";
+import type { GeneratedEntity, GenerationEvidence } from "@scenurgy/generation/planning";
 import type { ReviewedPlayerRequest } from "../capabilities/contract";
 
 /** One route-local snapshot. The command belongs to the reviewed generation,
  * even if the form has since changed or a retry acquired a different root. */
 export interface InspectionRun {
+  readonly trace?: readonly GenerationDecision[];
   readonly installation: string;
   readonly title: string;
   readonly phase: "Generating" | "Committed" | "Restored" | "Stopped" | "Cancelled" | "Draft";

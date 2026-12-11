@@ -1,4 +1,5 @@
-import type { GenerationEvidence } from "@scenurgy/world-host/planning";
+import type { GenerationDecision } from "@scenurgy/generation";
+import type { GenerationEvidence } from "@scenurgy/generation/planning";
 import { readEvidence, type InspectionRun } from "./inspector/run";
 import type { PromptBridge } from "./WorldPrompt";
 import { ContractFault, parseWorldSeed } from "@scenurgy/contracts";
@@ -186,6 +187,7 @@ export function wirePlayer(
     prompt.invalidate?.();
     nextEdit();
     const state: Attempt = { signal: new AbortController(), saving: false };
+    const decisions: GenerationDecision[] = [];
     active = state;
     publish(undefined);
     const { signal } = state.signal;
@@ -208,6 +210,7 @@ export function wirePlayer(
       if (reviewed && intent.kind === "new") {
         state.report = {
           phase: "Generating",
+          trace: decisions,
           installation: intent.capability.id,
           title: intent.capability.title,
           seed: reviewed.seed,
@@ -278,7 +281,15 @@ export function wirePlayer(
       };
       const view = await capability.open(
         source,
-        { canvas, status, step, inspect },
+        {
+          canvas,
+          status,
+          step,
+          inspect,
+          trace: (decision) => {
+            if (active === state && !signal.aborted) decisions.push(decision);
+          },
+        },
         state.telemetry,
         signal,
       );
@@ -293,6 +304,7 @@ export function wirePlayer(
         installation: capability.id,
         title: capability.title,
         phase: restored ? "Restored" : "Committed",
+        ...(decisions.length && { trace: decisions.slice() }),
         seed: head.seed,
         revision: head.revision,
         lock: head.catalog,

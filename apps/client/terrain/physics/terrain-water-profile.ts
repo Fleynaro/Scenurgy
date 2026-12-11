@@ -15,7 +15,7 @@ import type {
   WaterMesh,
 } from "@scenurgy/nature-pack";
 import type { SurfaceCell } from "@scenurgy/contracts";
-import { terrainDomain, terrainFrame } from "../generation/terrain-design";
+import { terrainDomain, terrainFrame } from "@scenurgy/nature-pack/elevation/terrain-design";
 
 export type TerrainWater =
   | WaterMesh

@@ -1,7 +1,7 @@
 import { floorPolicy as p } from "@scenurgy/interior-pack";
 import { openRequirementEditor } from "@scenurgy/world-host/requirement-editor";
 import { expect, it } from "vitest";
-import { furnishing } from "../../../apps/client/player/capabilities/furnishing";
+import { furnishing } from "../../../apps/client/player/capabilities/furnishing.player";
 
 it("admits stock edits against the scoped catalog and refuses a dangling relationship atomically", async () => {
   const draft = await furnishing.author(

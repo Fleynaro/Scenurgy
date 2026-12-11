@@ -1,7 +1,7 @@
 import { isSurfaceCell, surfaceCellMetres } from "@scenurgy/contracts";
-import { covers, maxCoverFaces } from "../spatial/route-coverage";
-import { meshLimits, readFaces } from "../spatial/route-mesh";
-import type { Face, Point } from "../spatial/route-mesh";
+import { covers, maxCoverFaces } from "@scenurgy/generation/routes/coverage";
+import { meshLimits, readFaces } from "@scenurgy/generation/routes/mesh";
+import type { Face, Point } from "@scenurgy/generation/routes/mesh";
 import { crossingRouteProfile as p } from "./route-contract";
 import type { CrossingRouteInput, CrossingRouteRefusal } from "./route-contract";
 

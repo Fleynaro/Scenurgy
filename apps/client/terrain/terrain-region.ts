@@ -3,10 +3,17 @@ import type { DurableId, WorldSeed } from "@scenurgy/contracts";
 import { ReliefSampler } from "@scenurgy/nature-pack";
 import { WorldJournal } from "@scenurgy/world";
 import type { CommandInstrumentation, WorldGenesis } from "@scenurgy/world";
-import type { ConfirmedRelief, TerrainGenerationOptions } from "./generation/terrain-generation";
-import type { GenerationEvidence } from "@scenurgy/world-host/planning";
-import { measureEmittedRelief, reliefDetail } from "./generation/terrain-relief-specialist";
-import { terrainGeneration, terrainGenerationDraft } from "./generation/terrain-generation";
+import type {
+  ConfirmedRelief,
+  TerrainGenerationOptions,
+} from "@scenurgy/nature-pack/elevation/terrain-generation";
+import type { GenerationEvidence } from "@scenurgy/generation/planning";
+import {
+  measureEmittedRelief,
+  reliefDetail,
+} from "@scenurgy/nature-pack/elevation/terrain-relief-specialist";
+import { installation } from "../composition/installed-packs";
+import { elevationModule } from "@scenurgy/nature-pack/manifest";
 import {
   installedTerrain,
   terrainDesign,
@@ -15,7 +22,7 @@ import {
   terrainFrame,
   terrainSampler,
   terrainDomain,
-} from "./generation/terrain-design";
+} from "@scenurgy/nature-pack/elevation/terrain-design";
 
 /** Only these detached scalars cross the worker boundary, never the journal or a live view. */
 export interface TerrainAuthority {
@@ -173,6 +180,7 @@ export async function createTerrainRegion(
   const genesis = await terrainGenesis(seed, run.identity);
   const options = instrumentation === undefined ? {} : { instrumentation };
   const writer = new WorldJournal(genesis, options);
+  const { terrainGeneration, terrainGenerationDraft } = await installation.resolve(elevationModule);
   const generation = await terrainGeneration(writer, run);
   const result = await generation.handle(
     run.command ?? terrainGenerationDraft(writer.head()),

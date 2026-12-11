@@ -10,6 +10,7 @@ import type { RoleEvaluationHead, RoleReadView, RoleScope, RoleCandidates } from
 import { LocalRuleGrounder } from "../rules/rules";
 import type { RuleExpansionLimits } from "../rules/rules";
 import { FiniteSearch } from "./search";
+import type { PreferenceMeasurement } from "./objective";
 import type { Check, FiniteConstraint, SearchLimits, SearchResult } from "./search";
 import type { Assignment } from "../evaluation/domain";
 import { lowerRoleRelation } from "../roles/role-relations";
@@ -186,12 +187,23 @@ export class LogicalSession {
             return { kind: "satisfied" };
           },
         });
-        if (ir.rules.length !== 0 || overlay.rules.length !== 0)
+        const soft = ir.constraints.filter((c) => c.strength === "soft");
+        const measured = overlay.rules.some((rule) =>
+          rule.derive.some((c) => c.strength === "soft"),
+        )
+          ? new WeakMap<Assignment, readonly PreferenceMeasurement[]>()
+          : undefined;
+        if (
+          ir.rules.length !== 0 ||
+          overlay.rules.length !== 0 ||
+          overlay.goalDefaults.length !== 0
+        )
           constraints.push({
             id: "internal.ruleLocal",
             reads: all,
             check: (assignment) => {
               const effects: AppliedRuleEffect[] | undefined = this.effects && [];
+              const scores: PreferenceMeasurement[] | undefined = measured && [];
               const result = evaluateRuleBranch(
                 ir.rules,
                 overlay,
@@ -201,14 +213,21 @@ export class LogicalSession {
                 ruleGrounder,
                 candidates,
                 effects,
+                scores,
               );
+              if (scores && result.check.kind === "satisfied") {
+                // Preserve the scorer's total input ceiling after combining local and root preferences.
+                if (scores.length + soft.length > 10000)
+                  return { kind: "unknown", reason: "PreferenceBudget" };
+                measured?.set(assignment, scores);
+              }
               if (effects && result.check.kind === "satisfied")
                 this.effects?.set(assignment, effects);
               overlayWork.replaced += result.replaced;
               return result.check;
             },
           });
-        const soft = ir.constraints.filter((c) => c.strength === "soft");
+        const ranked = soft.length > 0 || measured !== undefined;
         const propagation =
           relations.length === 0
             ? undefined
@@ -218,11 +237,11 @@ export class LogicalSession {
           constraints,
           limits,
           propagation,
-          soft.length === 0
+          !ranked
             ? undefined
             : (assignment) => {
                 const env = environment(assignment);
-                return soft.map((c) => {
+                const roots = soft.map((c) => {
                   const value = evaluator.evaluate(c.expression, env);
                   // Admission requires these fields for soft constraints.
                   if (c.tier === undefined || c.weight === undefined)
@@ -236,8 +255,9 @@ export class LogicalSession {
                       : {}),
                   };
                 });
+                return [...roots, ...(measured?.get(assignment) ?? [])];
               },
-          soft.length === 0 ? undefined : makeRoleTieKey(ir),
+          ranked ? makeRoleTieKey(ir) : undefined,
         );
         return {
           search,
@@ -247,7 +267,8 @@ export class LogicalSession {
           overlay,
           policyBlockers: Object.freeze([
             ...(overlay.complete ? [] : ["CatalogRuleProjectionIncomplete"]),
-            ...(ir.constraints.some((constraint) => constraint.strength === "default")
+            ...(ir.constraints.filter((constraint) => constraint.strength === "default").length !==
+            overlay.goalDefaults.length
               ? ["PolicyIntegrationPending"]
               : []),
           ]),

@@ -56,6 +56,18 @@ export type ShapeDraft = Exclude<RequestShape, { readonly kind: "graph" }> |
   { readonly kind: "graph"; readonly directed: boolean; readonly nodes: readonly string[];
     readonly edges: readonly { readonly id: string; readonly from: string; readonly to: string }[] };
 
+/** Parameter assignments inherited along a request-local parent chain. A role has a single
+ * leaf. A child shadows an ancestor per operation, and a direct hard value has final say. */
+export interface ParameterContextDraft {
+  readonly id: string;
+  readonly parent?: string;
+  readonly roles: readonly string[];
+  readonly defaults: readonly {
+    readonly op: string;
+    readonly value: string | boolean | number | { readonly value: number; readonly unit: string };
+  }[];
+}
+
 /** First supported director-generation request subset; no authority or executable code fields. */
 export interface GenerationDraft {
   readonly schemaVersion: 1;
@@ -77,6 +89,7 @@ export interface GenerationDraft {
     readonly groups?: readonly CommitmentGroupDraft[];
   };
   readonly entities: readonly RoleDraft[];
+  readonly contexts?: readonly ParameterContextDraft[];
   readonly shapes?: Readonly<Record<string, ShapeDraft>>;
   readonly constraints: readonly ConstraintDraft[];
   readonly rules?: readonly LocalRuleDraft[];
@@ -103,3 +116,20 @@ export const author = Object.freeze({
   /** @param id - Stable constraint key. @param op - Registered predicate. @param args - Ordered operands. @returns Hard wire constraint. */
   require(id: string, op: string, ...args: readonly OperandDraft[]): ConstraintDraft { return { id, op, args }; },
 });
+
+/** Formal role in an installed pack rule. These parameters never name World entities. */
+export type SlotEndpoint = "slot" | `slot.${number}`;
+
+/** @param name - Local parameter spelling. @returns Whether this is a supplier formal. */
+export function isSlotEndpoint(name: string): name is SlotEndpoint {
+  return name === "slot" || /^slot\.(?:[2-9]|[1-9][0-9]+)$/u.test(name);
+}
+
+/** @param index - Zero-based supplier ordinal in validated ownership order.
+ * @returns The stable original parameter for one supplier and numbered parameters thereafter. */
+export function slotEndpoint(index: number): SlotEndpoint {
+  if (!Number.isSafeInteger(index) || index < 0) throw new RangeError("Invalid supplier ordinal");
+  const name = index === 0 ? "slot" : "slot." + String(index + 1);
+  if (!isSlotEndpoint(name)) throw new RangeError("Invalid supplier parameter");
+  return name;
+}

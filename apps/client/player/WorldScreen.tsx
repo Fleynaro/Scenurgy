@@ -4,6 +4,7 @@ import type { PlayerView } from "./capabilities/contract";
 import { WorldPrompt } from "./WorldPrompt";
 import type { PromptBridge } from "./WorldPrompt";
 import { wirePlayer } from "./entry";
+import { suspendPresentation } from "../rendering/presentation";
 import { Icon } from "../ui/Icon";
 import { WorkspaceHeader } from "../ui/Workspace";
 import { FlightViewport } from "./FlightViewport";
@@ -211,6 +212,14 @@ export default function WorldScreen() {
   const [inspector, show] = useState<"rules" | "overview" | InspectionRun>();
   const [bridge] = useState<PromptBridge>(() => ({}));
   useLayoutEffect(() => wirePlayer(expose, bridge, publish, show), [bridge]);
+  // Cover the lazy import as well as the open dialog. Releasing the canvas is
+  // independent of catalog success, a changed run, Escape or route disposal.
+  const inspecting = inspector !== undefined;
+  useLayoutEffect(() => {
+    if (!inspecting) return;
+    const canvas = document.getElementById("viewport");
+    return canvas instanceof HTMLCanvasElement ? suspendPresentation(canvas) : undefined;
+  }, [inspecting]);
   return (
     <main className="workspace world-screen">
       <WorkspaceHeader>

@@ -1,3 +1,4 @@
+import { decisionReporter, type GenerationDecision } from "./decisions";
 import { canonicalJson } from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
 import { WorldFault } from "@scenurgy/world";
@@ -25,6 +26,8 @@ export interface GenerationSnapshot {
 
 /** Host-local execution context. The view and attempt handle never cross RPC. */
 export interface GenerationAttemptContext {
+  /** Transient branch diagnostics. No events are reconstructed on receipt replay. */
+  readonly trace?: (decision: GenerationDecision) => void;
   /** Strict public IR plus canonical identity and the current admission head. */
   readonly ticket: GenerationTicket;
   /** Stable opaque identity shared only by retries of this live delivery. */
@@ -66,6 +69,8 @@ export type GenerationPlan =
 
 /** Trusted composition of the solver and specialists, independent of the writer. */
 export interface GenerationExecution {
+  /** Trusted installation name for live diagnostic attribution. */
+  readonly specialist?: string;
   /**
    * @param ticket - Admitted command whose authority still needs to be checked.
    * @param snapshot - Current read view, captured without yielding for admission.
@@ -100,6 +105,8 @@ export type GenerationResult =
 
 /** Host-owned per-delivery policy. */
 export interface GenerationCoordinatorOptions {
+  /** Transient branch diagnostics. No events are reconstructed on receipt replay. */
+  readonly trace?: (decision: GenerationDecision) => void;
   /** Total admitted attempts including refresh after a stale base. */
   readonly maxAttempts?: number;
   /** @param phase - Stable operation name. @returns Optional explicitly parented observation. */
@@ -154,6 +161,8 @@ export class GenerationCoordinator {
       signal.throwIfAborted();
       const source = typeof input === "string" ? input : canonicalJson(input);
       const delivery = {};
+      const trace = decisionReporter(this.options.trace);
+      const specialist = this.execution.specialist ?? "generation";
       while (count < this.maxAttempts) {
         signal.throwIfAborted();
         // The protocol rechecks authority and looks up any terminal receipt
@@ -170,7 +179,16 @@ export class GenerationCoordinator {
         let roundOutcome: "ok" | "error" = "error";
         let roundReason = "InternalError";
         try {
-          const result = await this.execute(ticket, signal, delivery, round);
+          const result = await this.execute(ticket, signal, delivery, round, trace);
+          if (result.kind === "Committed")
+            trace?.({ specialist, phase: "resolution", outcome: "accepted" });
+          if (result.kind === "Unresolved")
+            trace?.({
+              specialist,
+              phase: "resolution",
+              outcome: "unresolved",
+              reason: result.reason,
+            });
           outcome = "ok";
           reason = result.kind === "Unresolved" ? result.reason : result.kind;
           roundReason = reason;
@@ -180,7 +198,17 @@ export class GenerationCoordinator {
           if (error instanceof WorldFault) roundReason = error.code;
           // An exact client revision cannot be silently replaced. A writer
           // or observation refresh at the same revision remains eligible.
-          if (!canRefresh(error, ticket)) throw error;
+          const retrying = canRefresh(error, ticket);
+          trace?.(
+            {
+              specialist,
+              phase: "resolution",
+              outcome: "rejected",
+              reason: signal.aborted ? "Cancelled" : roundReason,
+            },
+            retrying,
+          );
+          if (!retrying) throw error;
         } finally {
           try {
             round?.finish(
@@ -198,6 +226,7 @@ export class GenerationCoordinator {
       }
       outcome = "ok";
       reason = "Stale";
+      trace?.({ specialist, phase: "resolution", outcome: "unresolved", reason });
       return { kind: "Unresolved", reason: "Stale" };
     } catch (error) {
       if (error instanceof WorldFault) reason = error.code;
@@ -222,6 +251,7 @@ export class GenerationCoordinator {
    * @param ticket - Current public command and stable identity.
    * @param signal - Delivery cancellation.
    * @param delivery - Lifetime key for work budgets shared across stale retries.
+   * @param trace - Bounded reporter shared by stale attempts.
    * @param span - Parent generation observation.
    * @returns Receipt, active duplicate or result of planning and checked publication.
    */
@@ -230,6 +260,7 @@ export class GenerationCoordinator {
     signal: AbortSignal,
     delivery: object,
     span: OperationObservation | undefined,
+    trace: GenerationAttemptContext["trace"],
   ): Promise<GenerationResult> {
     const snapshot = this.journal.snapshot();
     requireSameBase(ticket.head, snapshot.head);
@@ -252,7 +283,10 @@ export class GenerationCoordinator {
     try {
       requireSameBase(snapshot.head, attempt.head);
       signal.throwIfAborted();
+      const specialist = this.execution.specialist ?? "generation";
+      trace?.({ specialist, phase: "specialist", outcome: "started" });
       const context: GenerationAttemptContext = {
+        ...(trace && { trace }),
         delivery,
         ticket,
         attempt,
@@ -268,9 +302,11 @@ export class GenerationCoordinator {
         requireSameBase(attempt.head, this.journal.head());
         return plan;
       }
-      const checked = await this.journal.prepare(attempt, plan.proposal, (candidate) =>
-        this.execution.verify(candidate, context),
-      );
+      const checked = await this.journal.prepare(attempt, plan.proposal, async (candidate) => {
+        const verified = await this.execution.verify(candidate, context);
+        trace?.({ specialist, phase: "verification", outcome: verified ? "verified" : "rejected" });
+        return verified;
+      });
       signal.throwIfAborted();
       const outcome = this.journal.commit(checked);
       try {

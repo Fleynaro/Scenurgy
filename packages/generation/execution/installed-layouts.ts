@@ -22,12 +22,13 @@ export interface InstalledLayoutCapability {
    */
   readonly open: (
     journal: WorldJournal,
-    tracing: Pick<GenerationCoordinatorOptions, "observe">,
+    tracing: Pick<GenerationCoordinatorOptions, "observe" | "trace">,
   ) => GenerationCoordinator | Promise<GenerationCoordinator>;
 }
 
 /** Optional host instrumentation; registry selection is never conditional on trace availability. */
 export interface InstalledLayoutRegistryOptions {
+  readonly trace?: GenerationCoordinatorOptions["trace"];
   /** @param phase - Stable operation name. @returns A parented OpenTelemetry observation. */
   readonly observe?: (phase: "generation.layout.dispatch") => OperationObservation;
 }
@@ -41,6 +42,7 @@ export class InstalledLayoutRegistry {
   /** Private copy of lock-to-factory entries; later mutation of the input table cannot relink an edition. */
   readonly #openers: ReadonlyMap<string, InstalledLayoutCapability["open"]>;
   /** Copy the function rather than retaining a caller-owned mutable options object. */
+  readonly #trace: GenerationCoordinatorOptions["trace"];
   readonly #observe: InstalledLayoutRegistryOptions["observe"];
 
   /**
@@ -68,6 +70,7 @@ export class InstalledLayoutRegistry {
     }
     this.#openers = openers;
     this.#observe = options.observe;
+    this.#trace = options.trace;
   }
 
   /**
@@ -138,7 +141,10 @@ export class InstalledLayoutRegistry {
     const source = typeof input === "string" ? input : canonicalJson(input);
     let coordinator: GenerationCoordinator;
     try {
-      coordinator = await open(journal, span ? { observe: (phase) => span.child(phase) } : {});
+      coordinator = await open(journal, {
+        ...(span && { observe: (phase) => span.child(phase) }),
+        ...(this.#trace && { trace: this.#trace }),
+      });
     } catch (error) {
       signal.throwIfAborted();
       // A factory may itself notice that its pinned edition is gone while reading metadata.

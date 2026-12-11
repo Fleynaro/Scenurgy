@@ -3,8 +3,8 @@ import { author, canonicalJson } from "@scenurgy/contracts";
 import type { GenerationDraft } from "@scenurgy/contracts";
 import { floorPolicy as p } from "@scenurgy/interior-pack";
 import { WorldJournal } from "@scenurgy/world";
-import { furnishingGeneration, restoreFurnishing } from "@scenurgy/world-host/furnishing";
-import type { GenerationEvidence } from "@scenurgy/world-host/planning";
+import { furnishingGeneration, restoreFurnishing } from "@scenurgy/interior-pack/specialists";
+import type { GenerationEvidence } from "@scenurgy/generation/planning";
 import { floorFixture } from "./floor-fixture";
 
 it("reports the checked local guard, pack defaults, replacement and originating access on their actual members only", async () => {

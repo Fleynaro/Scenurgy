@@ -5,10 +5,10 @@ import { describe, expect, it, vi } from "vitest";
 import {
   planRiverHouseSiting,
   verifyRiverHouseSiting,
-} from "../../../apps/world-host/compatibility/river-site/house/river-house-siting";
-import { riverSiteOffers } from "../../../apps/world-host/compatibility/river-site/river-site-design";
-import { constructRiverSite } from "../../../apps/world-host/compatibility/river-site/river-site-specialists";
-import type { SitePlacement } from "../../../apps/world-host/compatibility/river-site/river-site-specialists";
+} from "@scenurgy/settlement-pack/legacy-river-site/siting";
+import { riverSiteOffers } from "@scenurgy/settlement-pack/legacy-river-site/design";
+import { constructRiverSite } from "@scenurgy/settlement-pack/legacy-river-site/specialists";
+import type { SitePlacement } from "@scenurgy/settlement-pack/legacy-river-site/specialists";
 import { measureSweep } from "./river-site-surface-oracle";
 
 /** @param seed - Any installed World seed; the terrace datum must come from indexed geometry.

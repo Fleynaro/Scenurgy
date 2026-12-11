@@ -6,14 +6,14 @@ import {
   riverSiteGeneration,
   riverSiteDraft,
   restoreRiverSite,
-} from "../../../apps/world-host/compatibility/river-site/river-site-generation";
-import type { RiverSiteGenerationOptions } from "../../../apps/world-host/compatibility/river-site/river-site-generation";
+} from "@scenurgy/settlement-pack/legacy-river-site";
+import type { RiverSiteGenerationOptions } from "@scenurgy/settlement-pack/legacy-river-site";
 import {
   installedRiverSite,
   riverSiteOffers as offers,
   riverSiteOps as ops,
-} from "../../../apps/world-host/compatibility/river-site/river-site-design";
-import { surveyRiverSite } from "../../../apps/world-host/compatibility/river-site/river-site-specialists";
+} from "@scenurgy/settlement-pack/legacy-river-site/design";
+import { surveyRiverSite } from "@scenurgy/settlement-pack/legacy-river-site/specialists";
 const signal = new AbortController().signal;
 async function fixture(options: RiverSiteGenerationOptions = {}, seed = 41017) {
   const { catalog } = await installedRiverSite();

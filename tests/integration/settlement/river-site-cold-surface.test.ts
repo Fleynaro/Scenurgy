@@ -4,12 +4,12 @@ import {
   installedRiverSite,
   riverSiteOffers,
   riverSiteOps,
-} from "../../../apps/world-host/compatibility/river-site/river-site-design";
+} from "@scenurgy/settlement-pack/legacy-river-site/design";
 import {
   restoreRiverSite,
   riverSiteDraft,
   riverSiteGeneration,
-} from "../../../apps/world-host/compatibility/river-site/river-site-generation";
+} from "@scenurgy/settlement-pack/legacy-river-site";
 import { openPublicationFixture, publishedPrefix } from "../generation/publication-fence-fixture";
 import { measureSweep, sweptSection } from "./river-site-surface-oracle";
 

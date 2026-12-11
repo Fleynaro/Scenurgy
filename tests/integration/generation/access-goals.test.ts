@@ -3,8 +3,8 @@ import type { GenerationDraft } from "@scenurgy/contracts";
 import { accessGoalIds as goal, accessPolicyIds as p } from "@scenurgy/settlement-pack";
 import { WorldJournal } from "@scenurgy/world";
 import { expect, it } from "vitest";
-import { installedGoalAccess } from "../../../apps/client/composition/access-catalog";
-import { accessDraft, restoreAccess } from "../../../apps/client/composition/access-world";
+import { installedGoalAccess } from "@scenurgy/settlement-pack/specialists/access/catalog";
+import { accessDraft, restoreAccess } from "@scenurgy/settlement-pack/specialists/access/world";
 import { installedWorldGeneration } from "../../../apps/client/composition/installed";
 
 const signal = new AbortController().signal;

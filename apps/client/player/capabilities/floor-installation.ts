@@ -1,27 +1,32 @@
 import { canonicalHash } from "@scenurgy/contracts";
 import type { PackPin } from "@scenurgy/contracts";
+import type { LinkedSemantics } from "@scenurgy/generation/planning";
+import { installation } from "../../composition/installed-packs";
 import type { AssetProviderPack } from "@scenurgy/asset-sdk";
 import {
+  floorContext,
   extendFurnishing,
   forFloorLock,
   installedFurnishing,
-} from "@scenurgy/world-host/furnishing";
-import type { FloorCatalog, FloorManifest } from "@scenurgy/world-host/furnishing";
+} from "@scenurgy/interior-pack/specialists";
+import type { FloorCatalog, FloorManifest } from "@scenurgy/interior-pack/specialists";
 
 const matches = (a: PackPin, b: PackPin) =>
   a.namespace === b.namespace && a.version === b.version && a.digest === b.digest;
 
 /** @param packs - Trusted build-time registrations, including retained dependency artifacts.
+ * @param semantics - Trusted declarative programs and measured predicates, at their own exact pins.
  * @returns The ordinary stock installation extended by current modules targeting its exact public interface.
  * All transitive dependencies must have matching executable edition data in the same installation. */
 export async function installPlayerFloor(
   packs: readonly AssetProviderPack[],
+  semantics: readonly LinkedSemantics[] = [],
 ): Promise<FloorCatalog> {
   const base = await installedFurnishing();
   const roots = packs
     .map((pack) => pack.current.manifest)
     .filter((manifest) => manifest.dependencies.some((pin) => matches(pin, base.pin)));
-  if (!roots.length) return base;
+  if (!roots.length && !semantics.length) return base;
   if (new Set(roots.map((manifest) => manifest.namespace)).size !== roots.length)
     throw RangeError("Duplicate current floor pack");
   const editions = packs.flatMap((pack) => [pack.current, ...(pack.retained ?? [])]);
@@ -55,7 +60,10 @@ export async function installPlayerFloor(
       queue.push(exact);
     }
   }
-  return extendFurnishing([...selected.values()].map(({ manifest }) => manifest));
+  return extendFurnishing(
+    [...selected.values()].map(({ manifest }) => manifest),
+    semantics,
+  );
 }
 
 let active: Promise<FloorCatalog> | undefined;
@@ -63,8 +71,11 @@ let active: Promise<FloorCatalog> | undefined;
  * @returns Immutable catalog and rules for the selected build. */
 export function playerFloorEdition(edition: boolean | "stock" = false) {
   if (edition === true || edition === "stock") return installedFurnishing(edition === true);
-  return (active ??= import("../../assets/committed/installed-packs").then(
-    ({ bundledAssetPacks }) => installPlayerFloor(bundledAssetPacks),
+  return (active ??= Promise.all([
+    import("../../assets/committed/installed-packs"),
+    installation.semantics(floorContext.setting),
+  ]).then(([{ bundledAssetPacks }, semantics]) =>
+    installPlayerFloor(bundledAssetPacks, semantics),
   ));
 }
 

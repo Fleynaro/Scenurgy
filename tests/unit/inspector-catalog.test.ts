@@ -1,4 +1,6 @@
 import { expect, it } from "vitest";
+import { installedRuleGuide, mergeRuleGuides } from "../../apps/client/composition/rule-catalog";
+import { installedFurnishing, floorContext } from "@scenurgy/interior-pack/specialists";
 import { parseLocalId } from "@scenurgy/contracts";
 import { floorGoals, floorPolicy } from "@scenurgy/interior-pack";
 import {
@@ -15,7 +17,10 @@ import {
   describeDirectorRule,
 } from "../../apps/client/player/inspector/catalog";
 import type { InspectorSymbol } from "../../apps/client/player/inspector/catalog";
-import { indexSymbols } from "../../apps/client/player/inspector/rule-description";
+import {
+  describeConstructive,
+  indexSymbols,
+} from "../../apps/client/player/inspector/rule-description";
 
 it("discovers every declared shipped policy, preserving its actual executable body and installation", async () => {
   const catalog = await discoverCatalog();
@@ -204,4 +209,96 @@ it("projects the actual retained rule bodies, owner type, provider ancestry, lab
   expect(await discoverEdition(run, "furnishing", currentLock)).toBe(current);
   expect(await discoverEdition(run, "furnishing", "0".repeat(64))).toBe(current);
   expect(await discoverEdition(current, "site", historical.lock)).toBe(current);
+});
+
+it("joins the exact activated rule edition and declines unrelated settings or ambiguous contributions", async () => {
+  const [current, historical] = await Promise.all([
+    installedFurnishing(),
+    installedFurnishing(true),
+  ]);
+  const guide = await installedRuleGuide(current.metadata, floorContext.setting);
+  const legacy = await installedRuleGuide(historical.metadata, floorContext.setting);
+  expect(guide[floorPolicy.useRule]?.types).toContain(floorPolicy.seating);
+  expect(legacy[floorPolicy.useRule]?.types).toContain(floorPolicy.member);
+  expect(legacy[floorPolicy.equip]).toBeUndefined();
+  expect(await installedRuleGuide(current.metadata, "unknown:setting")).toEqual({});
+  const pack = { pack: "Independent provider", sources: {}, guide };
+  expect(() => mergeRuleGuides([pack, pack])).toThrow(/ambiguous rule metadata/i);
+  const rules = (await discoverCatalog()).rules;
+  for (const rule of Object.values(guide)) {
+    expect(rules.find((r) => r.installation === "furnishing" && r.id === rule.id)).toMatchObject({
+      name: rule.name,
+      description: rule.description,
+      source: rule.source,
+      effects: rule.effects,
+    });
+  }
+});
+
+it("presents nested constructive checks and ranked preferences as distinct effects", () => {
+  const row = describeConstructive(
+    {
+      id: "extent:coverage",
+      match: { kind: "role", type: "extent:Area" },
+      derive: [
+        {
+          id: "capacity",
+          op: "extent:atLeast",
+          args: [
+            {
+              op: "extent:count",
+              args: [{ membersOf: "owner", via: "extent:contains", type: "extent:Station" }],
+            },
+            2,
+          ],
+        },
+        {
+          id: "span",
+          op: "extent:distance",
+          args: [{ ref: "owner" }, { value: 85, unit: "cm" }],
+          strength: "soft",
+          tier: 2,
+          weight: 4,
+        },
+      ],
+    },
+    indexSymbols([]),
+    { installation: "trial", pack: "Survey", source: "Survey rules", scope: "Reference" },
+  );
+  expect(row.outputs[0]).toContain("extent:count(owner → extent:contains (extent:Station))");
+  expect(row.outputs[1]).toContain("soft · tier 2 · weight 4 · extent:distance(owner, 85 cm)");
+  expect(row.entities).toEqual(["extent:Area", "extent:Station"]);
+  expect(row.operations).toEqual([
+    "extent:atLeast",
+    "extent:contains",
+    "extent:count",
+    "extent:distance",
+  ]);
+});
+
+it("preserves supplier ownership and ordered predicate arguments across nested slots", () => {
+  const row = describeConstructive(
+    {
+      id: "extent:enclose",
+      match: { kind: "role", type: "extent:Area" },
+      slot: { key: "extent:bay", type: "extent:Bay", owner: "owner", reuse: "new" },
+      additionalSlots: [
+        {
+          key: "extent:panel",
+          type: "extent:Panel",
+          owner: "slot",
+          reuse: "new",
+          satisfiedBy: { operation: "extent:covers", ownerArgument: 1 },
+        },
+      ],
+      require: [{ operation: "extent:covers", args: ["slot.2", "slot"] }],
+    },
+    indexSymbols([]),
+    { installation: "trial", pack: "Survey", source: "Survey rules", scope: "Reference" },
+  );
+  expect(row.entities).toEqual(["extent:Area", "extent:Bay", "extent:Panel"]);
+  expect(row.operations).toEqual(["extent:covers"]);
+  expect(row.outputs[0]).toContain("slot owned by owner");
+  expect(row.outputs[1]).toContain("slot.2 owned by slot");
+  expect(row.outputs[2]).toContain("extent:covers(slot.2, slot)");
 });

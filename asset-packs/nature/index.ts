@@ -1,13 +1,13 @@
 export { ReliefSampler, reliefVersion } from "./terrain/relief";
 export type { ReliefBand, ReliefRecipe } from "./terrain/relief";
-export { TerrainTileBuilder, terrainEdgeProfile, terrainMeshVersion } from "./terrain/tile";
+export { TerrainTileBuilder, terrainEdgeProfile, terrainMeshVersion } from "./builders/tile";
 export type {
   TerrainHeightSource,
   TerrainTile,
   TerrainTileOptions,
   TerrainSide,
   TerrainDetail,
-} from "./terrain/tile";
+} from "./builders/tile";
 export { DrainageField, drainageVersion } from "./hydrology/drainage";
 export type {
   DrainageSurface,
@@ -40,16 +40,16 @@ export type {
 } from "./hydrology/river-level";
 export { ReliefVegetationGround } from "./vegetation/relief-ground";
 export type { ReliefGroundWindow, VegetationExclusion } from "./vegetation/relief-ground";
-export { buildCoarseTreePrototype, treePrototypeVersion } from "./tree/prototype";
-export type { CoarseTreePrototype } from "./tree/prototype";
-export { buildLakeMesh, lakeMeshRequest } from "./hydrology/water-mesh";
+export { buildCoarseTreePrototype, treePrototypeVersion } from "./builders/tree/prototype";
+export type { CoarseTreePrototype } from "./builders/tree/prototype";
+export { buildLakeMesh, lakeMeshRequest } from "./builders/water-mesh";
 export type {
   LakeBank,
   LakeMeshRequest,
   LakeMeshResult,
   WaterMesh,
   LakeMeshOptions,
-} from "./hydrology/water-mesh";
+} from "./builders/water-mesh";
 export { buildRiverReach, verifyRiverReach } from "./hydrology/river-reach";
 export { riverReachVersion } from "./hydrology/river-reach-contract";
 export type {

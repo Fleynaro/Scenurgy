@@ -35,3 +35,9 @@ The [site cases](site-composition.test.ts) exercise an unusable pinned owner wit
 [Site populations](site-populations.test.ts) sends compact typed sketches through admission, the installed coordinator and a new writer recovered from the checkpoint. It verifies count fallback within bounds, non-additive named membership, scoped density, foundation fractions and global prohibitions. An independent cell oracle checks two named rivers and 100 terrain seeds. Negative cases replace a worker patch, swap courses, contradict a quantity or remove an eligible role. The tests assert zero publication on refusal.
 
 [Inspection indexes](inspection-index.test.ts) follow multiple typed premises through a real floor publication, including authored coverage and an unmatched local rule. [Furnishing inspection](furnishing-inspection.test.ts) covers grounded predicates, suppressed defaults and byte-identical checkpoints. [Site composition](site-composition.test.ts) tests winning alternatives, population readback and observer isolation.
+
+[Pack composition](pack-composition.test.ts) checks nested request defaults, explicit exceptions, receipt replay, direct and derived roles, package identity and negative membership cases through public admission and the installed coordinator.
+
+[Independent floor semantics](furnishing-semantics.test.ts) installs a separate pack through the trusted registry. A constructive declaration activates an existing capability. An observation rule checks measured seat height with the new pack's versioned predicate before commitment. The test covers excess height without publication, inspector visibility, evaluator and program pinning and cold readback of actual owners.
+
+[Floor scheduling](furnishing-schedule.test.ts) reverses independent reference builds for two inferred service groups, checks byte-identical checkpoints and cold readback, and expires work during active measurement.

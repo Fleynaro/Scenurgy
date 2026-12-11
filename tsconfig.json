@@ -21,6 +21,7 @@
     "apps/**/*.ts",
     "apps/**/*.tsx",
     "asset-packs/*/worker-assets.ts",
+    "asset-packs/*/manifest.ts",
     "packages/**/*.ts",
     "tests/**/*.ts",
     "tools/**/*.ts",

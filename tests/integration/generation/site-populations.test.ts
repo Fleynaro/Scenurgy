@@ -13,7 +13,7 @@ import {
   siteGeneration,
   restoreSite,
   type SiteOperation,
-} from "@scenurgy/world-host/site";
+} from "@scenurgy/settlement-pack/specialists";
 import { WorldJournal } from "@scenurgy/world";
 import { sitePromptField } from "../../../apps/client/player/site-editor/prompt";
 import { readSiteSketch } from "../../../apps/client/player/site-editor/read";

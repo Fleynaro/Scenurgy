@@ -1,5 +1,5 @@
 import terrain from "./terrain/gallery";
-import evergreen from "./tree/gallery";
+import evergreen from "./builders/tree/gallery";
 import volume from "./volumetric/gallery";
 import lake from "./hydrology/gallery-lake";
 import river from "./hydrology/gallery-river";

@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import { buildSiteGeometry, verifySite } from "@scenurgy/settlement-pack";
 import type { Cell, SiteSample, SiteSketch } from "@scenurgy/settlement-pack";
-import { installedSite, restoreSite, siteDraft, siteGeneration } from "@scenurgy/world-host/site";
+import { installedSite, restoreSite, siteDraft, siteGeneration } from "@scenurgy/settlement-pack/specialists";
 import { WorldJournal } from "@scenurgy/world";
 
 const style = { period: 0.95, richness: 0.7, hue: 187 };
