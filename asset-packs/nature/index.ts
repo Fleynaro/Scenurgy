@@ -36,3 +36,11 @@ export { ReliefVegetationGround } from "./vegetation/relief-ground";
 export type { ReliefGroundWindow, VegetationExclusion } from "./vegetation/relief-ground";
 export { buildCoarseTreePrototype, treePrototypeVersion } from "./tree/prototype";
 export type { CoarseTreePrototype } from "./tree/prototype";
+export { buildLakeMesh, lakeMeshRequest } from "./hydrology/water-mesh";
+export type {
+  LakeBank,
+  LakeMeshRequest,
+  LakeMeshResult,
+  WaterMesh,
+  LakeMeshOptions,
+} from "./hydrology/water-mesh";
