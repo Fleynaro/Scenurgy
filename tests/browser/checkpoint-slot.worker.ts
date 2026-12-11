@@ -1,0 +1,136 @@
+import { canonicalHash, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
+import { WorldJournal } from "@scenurgy/world";
+import type { WorldGenesis } from "@scenurgy/world";
+import {
+  CheckpointSlotConflict,
+  RootCheckpointStore,
+} from "../../apps/client/world/root-checkpoint-store";
+import type { CheckpointSlotStamp } from "../../apps/client/world/root-checkpoint-store";
+
+/** Each browser tab runs this independent test-only worker against the real same-origin database. */
+export type ArchiveStep =
+  | { readonly kind: "Read" }
+  | {
+      readonly kind: "Write";
+      readonly expected: CheckpointSlotStamp | null;
+      readonly command?: string;
+      readonly abortAfterWrites?: boolean;
+    }
+  | { readonly kind: "Restore"; readonly digest: string; readonly command: string };
+
+/** The writer and reader recover this independently supplied catalog and revision-zero authority. */
+const world = parseDurableId("fixture:slot-world", ""),
+  timeline = parseDurableId("fixture:slot-root", "");
+const genesis: WorldGenesis = {
+  world,
+  timeline,
+  catalog: "a".repeat(64),
+  seed: parseWorldSeed("18446744073709551617"),
+  revision: 0,
+  nextSequence: 1,
+  writerEpoch: 1,
+};
+
+/** @param command - Optional independent cancellation; no entity or event is needed to advance a receipt cursor.
+ * @returns A quiescent root at revision zero. Different command IDs produce distinct valid prefix digests. */
+function writer(command?: string): WorldJournal {
+  const journal = new WorldJournal(genesis);
+  if (command !== undefined) {
+    const commandId = parseDurableId(command, ""),
+      identity = { world, timeline, commandId, hash: "d".repeat(64) };
+    journal.begin(
+      { ...identity, catalog: genesis.catalog },
+      {
+        world,
+        timeline,
+        continuity: parseDurableId("fixture:continuity", ""),
+        genesisTypes: [],
+        subjectGenesis: [],
+        destroyIds: [],
+        roles: [],
+      },
+    );
+    journal.cancelCommand(identity, { world, timeline, commandId, writerEpoch: 1 });
+  }
+  return journal;
+}
+
+/** Inject one failure *after* IDB successfully processed the final slot put, while the real
+ * transaction can still abort. No fake IDB, quota claims, or early acknowledgement in this test.
+ * @returns Cleanup to keep the native API unchanged for the next request. */
+function interruptPublication(): () => void {
+  const descriptor = Object.getOwnPropertyDescriptor(IDBObjectStore.prototype, "put");
+  const original: unknown = descriptor?.value;
+  if (descriptor === undefined || typeof original !== "function")
+    throw new Error("Native put unavailable");
+  Object.defineProperty(IDBObjectStore.prototype, "put", {
+    ...descriptor,
+    value(this: IDBObjectStore, value: unknown, key?: IDBValidKey) {
+      // Preserve the real IDB receiver and request event ordering. The wrapper injects only the abort.
+      const result: unknown = Reflect.apply(original, this, [value, key]);
+      if (!(result instanceof IDBRequest)) throw new Error("Expected a native IDB request");
+      if (Array.isArray(key))
+        result.addEventListener("success", () => {
+          result.transaction?.abort();
+        });
+      return result;
+    },
+  });
+  return () => {
+    Object.defineProperty(IDBObjectStore.prototype, "put", descriptor);
+  };
+}
+
+/** @param step - Test harness action. @returns Observable public archive and restored World results. */
+async function exercise(step: ArchiveStep) {
+  const archive = new RootCheckpointStore(indexedDB);
+  if (step.kind === "Read") return { kind: "Read", slot: await archive.readSlot("quick") };
+  if (step.kind === "Restore") {
+    const journal = await archive.restore(
+      step.digest,
+      genesis,
+      parseDurableId("fixture:continuation", ""),
+    );
+    return {
+      kind: "Restored",
+      head: journal.head(),
+      receipt: journal.inheritedReceipt(timeline, parseDurableId(step.command, ""))?.kind ?? null,
+    };
+  }
+  const journal = writer(step.command);
+  const predicted = await canonicalHash({
+    format: "scenurgy.root-checkpoint.v1",
+    checkpoint: journal.captureRootCheckpoint(),
+  });
+  const restoreNative = step.abortAfterWrites ? interruptPublication() : undefined;
+  try {
+    const slot = await archive.saveSlot("quick", step.expected, journal);
+    return { kind: "Saved", slot };
+  } catch (error) {
+    if (error instanceof CheckpointSlotConflict) return { kind: "Conflict" };
+    if (!step.abortAfterWrites) throw error;
+    // A transaction abort must roll back both writes. Check the new digest via the ordinary
+    // restore entry; a surviving archive would otherwise be an orphan hidden by the old pointer.
+    let missing = false;
+    try {
+      await archive.restore(predicted, genesis, parseDurableId("fixture:unreachable", ""));
+    } catch (cause) {
+      if (cause instanceof Error && cause.message === "Checkpoint not found") missing = true;
+      else throw cause;
+    }
+    return { kind: "Aborted", missing, slot: await archive.readSlot("quick") };
+  } finally {
+    restoreNative?.();
+  }
+}
+
+self.onmessage = (event: MessageEvent<ArchiveStep>) => {
+  void exercise(event.data).then(
+    (value) => {
+      self.postMessage({ ok: true, value });
+    },
+    (cause: unknown) => {
+      self.postMessage({ ok: false, message: cause instanceof Error ? cause.message : "Failed" });
+    },
+  );
+};

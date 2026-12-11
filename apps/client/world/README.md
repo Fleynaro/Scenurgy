@@ -4,4 +4,14 @@
 
 Persists an approved small World checkpoint in browser storage and reads committed asset metadata. Does not own the event reducer, platform-independent journal, or provider mesh generation.
 
-**Entry point:** [root-checkpoint-store.ts](root-checkpoint-store.ts). The checkpoint probe exercises exact catalog pin, replay and restoration boundaries.
+**Entry point:** [RootCheckpointStore](root-checkpoint-store.ts). A root journal captures one quiescent event **and** receipt prefix. The host establishes the safe simulation barrier; the adapter neither commits World commands nor fences a live World writer. A resumed child cannot be archived as an independent root and lose its ancestry.
+
+### Content-addressed checkpoints and named slots
+
+`save(journal)` returns a v1 SHA-256 handle after the strict IndexedDB readwrite transaction completes. `restore(digest, hostGenesis, freshTimeline)` verifies the archive bytes, replays against the **independently authorized** original World and genesis, and opens a new child timeline. No geometry, negotiation, historical action or live writer grant is reconstructed from a name.
+
+`readSlot("quick")` returns null only if that explicit slot is absent; a corrupt/missing archive throws. Otherwise it returns `{ generation, digest, head }`. The head (world, timeline, seed, **final** catalog, revision, event and receipt cursors and writer epoch) comes from the exact hash-checked archive, not unverified metadata in a browser preference. This supports local discovery, not proof of who authored a save. The loading host checks supported World, timeline, seed and installed pins and supplies original genesis. A final migrated catalog or elevated writer epoch is not necessarily the original one.
+
+`saveSlot("quick", openedStampOrNull, journal)` atomically compares the stamp the tab opened and writes the v1 archive and a single [slot index record](checkpoint-slot.ts). Null means create only. A competing update rejects with `CheckpointSlotConflict`; do not fetch the newest stamp and blindly retry. After a lost reply, read the slot to reconcile the recorded result. The monotone slot generation fences a return to an earlier digest (A→B→A), even at unchanged World revision. Each successful explicit save advances the slot generation, not the World revision. Archive and slot update share one strict IndexedDB transaction; request success alone is not a durable acknowledgement. Slot array keys and legacy digest string keys cannot collide, and no database-version upgrade is necessary. Hashing, replay, worker waits and callbacks into game code run outside the transaction.
+
+Old immutable versions remain readable by their original digests. This is a bounded small-root archive, not a storage-backed live journal, garbage collector, quota guarantee, portable export or multi-tab World writer lock. [Real browser tests](../../../tests/browser/checkpoint-slot.spec.ts) open two tabs, race distinct receipt-only saves at the same revision, reopen and inspect restored historical winners, cancel publication after both native writes, and test stale ABA. Reproduce with `npm run test:browser -- --grep "checkpoint slots"`.

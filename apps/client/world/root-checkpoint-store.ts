@@ -3,6 +3,18 @@ import type { DurableId } from "@scenurgy/contracts";
 import { WorldJournal } from "@scenurgy/world";
 import type { WorldGenesis, WorldReplayCheckpoint } from "@scenurgy/world";
 import type { OperationObservation } from "@scenurgy/telemetry";
+import {
+  advanceSlot,
+  checkpointHeader,
+  CheckpointSlotConflict,
+  currentStamp,
+  isCheckpointDigest,
+  slotKey,
+  slotStamp,
+} from "./checkpoint-slot";
+import type { CheckpointSlot, CheckpointSlotStamp } from "./checkpoint-slot";
+export { CheckpointSlotConflict } from "./checkpoint-slot";
+export type { CheckpointSlot, CheckpointSlotStamp } from "./checkpoint-slot";
 
 /** This format is immutable: future migrations need a new tag and a reader. */
 const format = "scenurgy.root-checkpoint.v1";
@@ -10,14 +22,25 @@ const store = "checkpoints";
 
 /** A host can trace aggregate phases, without receiving identities or history. */
 type Observe = (
-  phase: "world.checkpoint.save" | "world.checkpoint.restore",
-) => OperationObservation;
+  phase:
+    | "world.checkpoint.save"
+    | "world.checkpoint.restore"
+    | "world.checkpoint.slot.read"
+    | "world.checkpoint.slot.save",
+) => Pick<OperationObservation, "finish">;
+
+/** A typed operation can stage its return value, but only transaction completion acknowledges it. */
+type Schedule<T> = (
+  rows: IDBObjectStore,
+  stage: (result: T) => void,
+  stop: (cause: unknown) => void,
+) => void;
 
 /**
  * Immutable, content-addressed archive for small, quiescent root timelines.
  * This is a manual checkpoint adapter, NOT storage-backed command publication.
- * The owner retains a trusted digest; a key received from a director is not
- * evidence of authorization. No global "latest" pointer can clobber another save.
+ * An optional named slot is a local, compare-and-swap bookmark; its metadata
+ * is not permission to execute a command or load arbitrary dependencies.
  */
 export class RootCheckpointStore {
   /**
@@ -36,11 +59,81 @@ export class RootCheckpointStore {
   public save(journal: WorldJournal): Promise<string> {
     return this.measured("world.checkpoint.save", async () => {
       const record = { format, checkpoint: journal.captureRootCheckpoint() };
-      // Canonical hashing applies bounded depth/node/byte limits outside IDB.
-      // The immutable captured prefix stays stable if later commands advance.
       const digest = await canonicalHash(record);
-      await this.transfer("readwrite", digest, record);
+      await this.transaction<undefined>("readwrite", (rows, stage) => {
+        rows.put(record, digest);
+        stage(undefined);
+      });
       return digest;
+    });
+  }
+
+  /**
+   * @param slot - Explicit host bookmark. No global "latest" key is consulted.
+   * @param expected - Stamp seen on opening this slot, or null to create. Do not refresh a stale
+   * tab's expectation automatically: that would defeat the user's lost-update protection.
+   * @param journal - Quiescent root at the host's external simulation barrier.
+   * @returns The new slot generation and immutable snapshot only when *both* records commit.
+   * @throws CheckpointSlotConflict when another writer changed this slot, including A→B→A.
+   */
+  public saveSlot(
+    slot: string,
+    expected: CheckpointSlotStamp | null,
+    journal: WorldJournal,
+  ): Promise<CheckpointSlot> {
+    return this.measured("world.checkpoint.slot.save", async () => {
+      // Snapshot every mutable host input before the first await; no hashing or replay inside IDB.
+      const key = slotKey(slot),
+        prior = expected === null ? null : slotStamp(expected);
+      const record = { format, checkpoint: journal.captureRootCheckpoint() };
+      const digest = await canonicalHash(record);
+      return this.transaction<CheckpointSlot>("readwrite", (rows, stage, stop) => {
+        const cursor = rows.openCursor(key);
+        cursor.onsuccess = () => {
+          try {
+            const next = advanceSlot(currentStamp(cursor.result), prior, digest);
+            // The archive and pointer are in one object store and one strict transaction. A
+            // quota abort after either request cannot leave a dangling pointer or orphan artifact.
+            rows.put(record, digest);
+            rows.put(next, key);
+            stage(
+              Object.freeze({ generation: next.generation, digest, head: record.checkpoint.head }),
+            );
+          } catch (error) {
+            stop(error);
+          }
+        };
+      });
+    });
+  }
+
+  /**
+   * @param slot - Explicit host bookmark to inspect.
+   * @returns Null for an absent bookmark; otherwise its stamp and the integrity-checked root
+   * head (including seed and both cursors). A broken link fails explicitly. Validate the
+   * World, timeline and installed pins independently before restoring by this exact digest.
+   */
+  public readSlot(slot: string): Promise<CheckpointSlot | null> {
+    return this.measured("world.checkpoint.slot.read", async () => {
+      const key = slotKey(slot);
+      const stamp = await this.transaction<CheckpointSlotStamp | null>(
+        "readonly",
+        (rows, stage, stop) => {
+          const cursor = rows.openCursor(key);
+          cursor.onsuccess = () => {
+            try {
+              stage(currentStamp(cursor.result));
+            } catch (error) {
+              stop(error);
+            }
+          };
+        },
+      );
+      if (stamp === null) return null;
+      // Content-addressed archives never move when another tab advances the bookmark. Hashing
+      // outside IDB is safe: this read addresses the original digest, not the mutable slot a second time.
+      const checkpoint = await this.verifiedArchive(stamp.digest);
+      return Object.freeze({ ...stamp, head: checkpointHeader(checkpoint.head) });
     });
   }
 
@@ -56,24 +149,45 @@ export class RootCheckpointStore {
     continuation: DurableId,
   ): Promise<WorldJournal> {
     return this.measured("world.checkpoint.restore", async () => {
-      if (!/^[0-9a-f]{64}$/u.test(digest)) throw new Error("Invalid checkpoint handle");
-      const record = await this.transfer("readonly", digest);
-      if (record === undefined) throw new Error("Checkpoint not found");
-      if (
-        typeof record !== "object" ||
-        record === null ||
-        !("format" in record) ||
-        record.format !== format ||
-        !("checkpoint" in record) ||
-        (await canonicalHash(record)) !== digest
-      )
-        throw new Error("Checkpoint integrity mismatch");
-      // A matching trusted handle identifies exactly the bytes admitted by save.
-      // Still replay both chains against the independently supplied genesis:
-      // a digest does not establish that the caller selected the right World.
-      const historical = WorldJournal.recover(genesis, record.checkpoint as WorldReplayCheckpoint);
+      // Genesis contains only scalars. Capture the host-approved identity before opening storage.
+      const authorized = { ...genesis };
+      const checkpoint = await this.verifiedArchive(digest);
+      // A matching digest identifies archived bytes, not the authorized World or its genesis.
+      const historical = WorldJournal.recover(authorized, checkpoint);
       return historical.fork(continuation);
     });
+  }
+
+  /** @param digest - Exact address to read; never a slot key or a substitute "latest" value.
+   * @returns Hash-checked v1 checkpoint bytes. World.recover separately validates their meaning. */
+  private async verifiedArchive(digest: string): Promise<WorldReplayCheckpoint> {
+    if (!isCheckpointDigest(digest)) throw new Error("Invalid checkpoint handle");
+    const record = await this.transaction<unknown>("readonly", (rows, stage) => {
+      const request = rows.get(digest);
+      request.onsuccess = () => {
+        stage(request.result as unknown);
+      };
+    });
+    if (record === undefined) throw new Error("Checkpoint not found");
+    if (
+      typeof record !== "object" ||
+      record === null ||
+      !("format" in record) ||
+      record.format !== format ||
+      !("checkpoint" in record) ||
+      typeof record.checkpoint !== "object" ||
+      record.checkpoint === null ||
+      !("head" in record.checkpoint) ||
+      !("batches" in record.checkpoint) ||
+      !Array.isArray(record.checkpoint.batches) ||
+      !("receipts" in record.checkpoint) ||
+      !Array.isArray(record.checkpoint.receipts) ||
+      (await canonicalHash(record)) !== digest
+    )
+      throw new Error("Checkpoint integrity mismatch");
+    // This is the existing v1 wire codec; replay's typed World decoders, not a bookmark stamp,
+    // are authoritative for each retained event, binding, command identity and both counters.
+    return record.checkpoint as WorldReplayCheckpoint;
   }
 
   /** Open per operation so a closed page cannot leave a long-lived blocker. */
@@ -101,37 +215,40 @@ export class RootCheckpointStore {
     });
   }
 
-  /**
-   * A successful request alone does not acknowledge a save: the transaction
-   * may still abort (e.g. quota). No Promise/hash/worker wait occurs within it.
-   * @param mode - A read or an explicit immutable write.
-   * @param key - Verified or requested SHA-256 address.
-   * @param value - Detached record for a write; absent on reads.
-   * @returns Stored value only after transaction completion.
-   */
-  private async transfer(
-    mode: "readonly" | "readwrite",
-    key: string,
-    value?: unknown,
-  ): Promise<unknown> {
+  /** @param mode - Read or explicit publication. @param schedule - Synchronously enqueue IDB
+   * requests, including from active request callbacks. Do not wait for promises, workers or hashes.
+   * @returns The staged value ONLY after successful completion, never from request.onsuccess alone. */
+  private async transaction<T>(mode: "readonly" | "readwrite", schedule: Schedule<T>): Promise<T> {
     const db = await this.open();
     try {
-      return await new Promise<unknown>((resolve, reject) => {
+      return await new Promise<T>((resolve, reject) => {
         const tx = db.transaction(store, mode, {
           durability: mode === "readwrite" ? "strict" : "default",
         });
-        let result: unknown;
+        let staged: { readonly value: T } | undefined;
+        let failure: Error | undefined;
         tx.oncomplete = () => {
-          resolve(result);
+          if (staged === undefined) reject(new Error("Checkpoint transaction produced no result"));
+          else resolve(staged.value);
         };
         tx.onabort = () => {
-          reject(tx.error ?? new Error("Checkpoint transaction aborted"));
+          reject(failure ?? tx.error ?? new Error("Checkpoint transaction aborted"));
         };
-        const rows = tx.objectStore(store);
-        const request = mode === "readwrite" ? rows.put(value, key) : rows.get(key);
-        request.onsuccess = () => {
-          result = request.result as unknown;
+        const stop = (cause: unknown): void => {
+          failure = cause instanceof Error ? cause : new Error("Checkpoint transaction failed");
+          tx.abort();
         };
+        try {
+          schedule(
+            tx.objectStore(store),
+            (value) => {
+              staged = { value };
+            },
+            stop,
+          );
+        } catch (error) {
+          stop(error);
+        }
       });
     } finally {
       db.close();
@@ -140,20 +257,23 @@ export class RootCheckpointStore {
 
   /** @param phase - Bounded, static operation name. @param work - Actual storage call. */
   private async measured<T>(phase: Parameters<Observe>[0], work: () => Promise<T>): Promise<T> {
-    let observation: OperationObservation | undefined;
+    let observation: Pick<OperationObservation, "finish"> | undefined;
     try {
       observation = this.observe?.(phase);
     } catch {
       /* Storage is independent of diagnostics. */
     }
-    let ok = false;
+    let reason = "Rejected";
     try {
       const value = await work();
-      ok = true;
+      reason = "Complete";
       return value;
+    } catch (error) {
+      if (error instanceof CheckpointSlotConflict) reason = "SlotConflict";
+      throw error;
     } finally {
       try {
-        observation?.finish(ok ? "ok" : "error", ok ? "Complete" : "Rejected");
+        observation?.finish(reason === "Complete" ? "ok" : "error", reason);
       } catch {
         /* A broken exporter cannot turn a durable save into a failed one. */
       }
