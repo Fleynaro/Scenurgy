@@ -1,0 +1,15 @@
+{
+  "name": "@scenurgy/houses-pack",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./draft": "./residential/draft.ts",
+    "./parameters": "./residential/parameters.ts"
+  },
+  "dependencies": {
+    "@scenurgy/asset-sdk": "0.1.0",
+    "@scenurgy/contracts": "0.1.0",
+    "@scenurgy/generation": "0.1.0"
+  }
+}

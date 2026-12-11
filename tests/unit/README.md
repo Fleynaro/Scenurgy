@@ -73,3 +73,5 @@ The [unit-policy regression](normalize.test.ts) compares complete admitted IR an
 [Specialist execution](specialist-execution.test.ts) compares one-worker and reordered parallel schedules with an independent recurrence. It covers discovered dependencies, cycles requiring joint output, cancellation, stale evidence, failed ports and closure budgets.
 
 [Viewport presentation](viewport-presentation.test.ts) checks independent canvases, nested overlays, hidden-tab suspension and explicit paint barriers. The [inspector browser case](../browser/generation-inspector.spec.ts) checks a resize while covered and native draws after closing the modal.
+
+[Residential construction](house-parameters.test.ts) checks the typed house controls against the public editor, continuous style admission, malformed assignments and stable feature variation.
