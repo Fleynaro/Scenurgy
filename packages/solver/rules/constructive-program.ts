@@ -4,7 +4,14 @@ import type { Catalog, GenerationIR, Role } from "@scenurgy/contracts";
 /** Positive obligation patterns cover the request scope, a typed role or a direct relation. */
 type ConstructiveMatch =
   | { readonly kind: "scope"; readonly operation: string }
-  | { readonly kind: "role"; readonly type: string; readonly operation?: string }
+  | {
+      readonly kind: "role";
+      readonly type: string;
+      readonly operation?: string;
+      /** Activate only for this exact functional request or an explicit positive
+       * use of the interface. A concrete subtype may be present but idle. */
+      readonly requestedBy?: string;
+    }
   | {
       readonly kind: "relation";
       readonly operation: string;
@@ -113,6 +120,11 @@ export function constructiveProgram(
     } else if (match.kind === "role") {
       resolve(match.type, "type");
       if (match.operation !== undefined) operation(match.operation, 1, false);
+      if (match.requestedBy !== undefined) {
+        if (match.operation !== undefined)
+          throw new RangeError("Conflicting constructive triggers");
+        operation(match.requestedBy, 1, false);
+      }
     } else {
       resolve(match.ownerType, "type");
       resolve(match.memberType, "type");
@@ -174,15 +186,21 @@ export function constructiveProgram(
         throw new RangeError("Unbound constructive effect operand");
       operation(out.operation, out.args.length, false);
     }
-    const key = match.operation ?? "";
-    const bucket = index.get(key) ?? [];
     // An effect list is a conjunction. Canonicalize its traversal so reordering a pack
     // cannot change discovery order, colliding local names or the first budget stop.
     const ordered = outputs
       .map((effect) => ({ effect, key: effect.operation + "/" + effect.args.join("/") }))
       .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
-    bucket.push({ ...rule, require: ordered.map((row) => row.effect) });
-    index.set(key, bucket);
+    const compiled = { ...rule, require: ordered.map((row) => row.effect) };
+    const triggers =
+      match.kind === "role" && match.requestedBy !== undefined
+        ? ["", match.requestedBy]
+        : [match.operation ?? ""];
+    for (const key of triggers) {
+      const bucket = index.get(key) ?? [];
+      bucket.push(compiled);
+      index.set(key, bucket);
+    }
   }
   return index;
 }

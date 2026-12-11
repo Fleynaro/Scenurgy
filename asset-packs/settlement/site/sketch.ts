@@ -18,6 +18,8 @@ export type SiteGoal =
 export interface SketchItem {
   readonly id: string;
   readonly form: SiteForm | SiteGoal;
+  /** Additional activities on this same identity, each retained as a hard predicate. */
+  readonly uses?: readonly SiteGoal[];
   readonly pin?: Cell;
   readonly style?: SiteStyle;
   readonly floors?: number;

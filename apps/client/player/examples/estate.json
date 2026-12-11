@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "Scenurgy.GenerationPreset",
-  "catalogLock": "8b0aa1c4454a9325e221b855443fa7823f5a6c143cc7374140c5a419290a28fa",
+  "catalogLock": "4b544f55d8c5aee97f1f1dd353f26f2dd2414969f3cf5e671d942be02432d06b",
   "setting": "site:setting",
   "defaultSeed": "50106",
   "intent": {
@@ -30,6 +30,11 @@
         "args": [0.24, 0.92, 355],
         "id": "style",
         "op": "site:palette"
+      },
+      {
+        "args": [{ "ref": "manor" }],
+        "id": "use.0.gather",
+        "op": "site:use.gather"
       },
       {
         "args": [

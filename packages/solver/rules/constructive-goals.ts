@@ -118,6 +118,8 @@ class GoalAgenda {
   private readonly nodes: Goal[] = [];
   private readonly types = new Map<LocalId, string>();
   private readonly declarations: Goal[] = [];
+  private readonly roles = new Map<LocalId, Goal>();
+  private readonly demands = new Set<string>();
   private readonly additional = new Map<LocalId, Map<string, Goal>>();
   private readonly calls = new Map<string, Goal>();
   private readonly slots = new Map<string, Goal>();
@@ -254,6 +256,7 @@ class GoalAgenda {
       ...(operation !== undefined && { operation }),
       ...(parent && { parent }),
     };
+    if (kind === "role") this.roles.set(id, goal);
     this.nodes.push(goal);
     return goal;
   }
@@ -336,6 +339,14 @@ class GoalAgenda {
         const declared = this.types.get(role);
         if (declared && this.catalog.isSubtype(declared, slot.type)) found.push({ role, edge });
       }
+      // Activating a dormant capability can introduce additional requirements.
+      // Existing active uses have priority. Never equip every idle implementation
+      // or pick a particular owner arbitrarily when the choice matters.
+      if (found.length > 1 && this.demands.has(via.operation)) {
+        const active = found.filter(({ role }) => this.types.get(role) === slot.type);
+        if (!active.length) throw new Incomplete("AmbiguousSlot");
+        return active;
+      }
     }
     return found;
   }
@@ -405,7 +416,8 @@ class GoalAgenda {
     this.support(goal, link);
   }
 
-  private fire(rule: ConstructiveRule, source: Goal): void {
+  private fire(rule: ConstructiveRule, trigger: Goal): void {
+    let source = trigger;
     this.visit();
     const bindings: Partial<Record<ConstructiveEndpoint, LocalId>> = {};
     const match = rule.match;
@@ -414,9 +426,20 @@ class GoalAgenda {
       const [owner, member] = source.args;
       const first = owner && this.types.get(owner);
       if (!owner || !first) throw new Error("Missing admitted constructive operand");
+      if (match.kind === "role" && match.requestedBy !== undefined) {
+        if (source.ref.kind === "role") {
+          if (first !== match.type) return;
+        } else {
+          if (first === match.type) return; // Already triggered by its declaration.
+          const declared = this.roles.get(owner);
+          if (!declared) throw Error("Missing constructive owner");
+          supportingRoot = source;
+          source = declared;
+        }
+      }
       const applicable = this.matches(owner, match.kind === "role" ? match.type : match.ownerType);
       if (!applicable) return;
-      if (applicable !== true && applicable !== source) supportingRoot = applicable;
+      if (applicable !== true && applicable !== source) supportingRoot ??= applicable;
       bindings.owner = owner;
       if (match.kind === "relation") {
         const second = member && this.types.get(member);
@@ -499,6 +522,14 @@ class GoalAgenda {
 
   /** Saturate only positive interned nodes and return a detached provenance graph. */
   public run(program: ReadonlyMap<string, readonly ConstructiveRule[]>, grants: readonly string[]) {
+    for (const { match } of program.get("") ?? []) {
+      if (match.kind === "role" && match.requestedBy !== undefined) {
+        this.visit();
+        if (this.requiredInterfaces?.get(match.requestedBy) !== match.type)
+          throw new RangeError("Missing requested interface contract");
+        this.demands.add(match.requestedBy);
+      }
+    }
     this.seed(grants);
     for (const node of this.nodes) {
       this.visit();

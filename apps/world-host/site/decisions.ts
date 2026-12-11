@@ -101,8 +101,7 @@ export function checkSiteDecisions(
         return false;
     }
     for (const { match, slot } of siteRules) {
-      if (match.kind !== "role" || ![...required].some((t) => catalog.isSubtype(t, match.type)))
-        continue;
+      if (match.kind !== "role" || !required.has(match.type)) continue;
       if (
         ![...(members.get(d.id) ?? [])].some((id) =>
           catalog.isSubtype(providers.get(id) ?? "", slot.type),

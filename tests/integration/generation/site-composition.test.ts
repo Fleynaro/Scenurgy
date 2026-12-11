@@ -595,6 +595,7 @@ it("rejects a false service edge even when a separate generated role could fulfi
 });
 
 it.each([
+  "8b0aa1c4454a9325e221b855443fa7823f5a6c143cc7374140c5a419290a28fa",
   "aba229019d0b07cb14045cf54dcac168069420abdba4a935e3352c878e63563c",
   "356519ecdc05143c5e77e703bdf6ead7d41e977a4bd3460e745c4106a1a19128",
 ])("refuses to silently upgrade historical service and road evidence (%s)", async (catalog) => {
@@ -793,4 +794,50 @@ it("checks the final grade of the full support patch on a worker proposal", asyn
   );
   expect(result).toMatchObject({ kind: "Unresolved", reason: "RejectedAssignment" });
   expect(journal.head().revision).toBe(0);
+});
+
+describe("activity requirements and inactive forms", () => {
+  it.each([
+    ["table", "work", "bench"],
+    ["stall", "trade", "lamp"],
+    ["pad", "landing", "lamp"],
+    ["hall", "gather", "bench"],
+  ] as const)("keeps %s idle until its use is required", async (form, goal, support) => {
+    const items = [item("owner", form, [6, 7])];
+    expect(forms((await generate({ items })).plan)).toEqual([form]);
+    for (const extra of [
+      [author.require("assigned", "site:use." + goal, author.ref("owner"))],
+      [author.require("activity", siteNeed(goal))],
+    ]) {
+      const active = await generate({ items, extra });
+      expect(forms(active.plan)).toEqual([form, support].sort());
+      expect(active.get("owner").at).toEqual([6, 7]);
+      expect(active.decisions.find((d) => d.id !== "owner")?.supports).toMatchObject([
+        {
+          source: "owner",
+          rule: "site:require." + goal + "." + (support === "lamp" ? "light" : "rest"),
+        },
+      ]);
+    }
+  });
+
+  it("avoids equipping every idle surface and preserves an unrelated bench", async () => {
+    const bare = [item("a", "table"), item("b", "table"), item("spare", "bench")];
+    const ask = author.require("activity", siteNeed("work"));
+    const { journal, result } = await submit({ items: bare, extra: [ask] });
+    expect(result).toMatchObject({ kind: "Unresolved", reason: "Unsupported" });
+    expect(journal.head().revision).toBe(0);
+    const chosen = await generate({
+      items: bare,
+      extra: [ask, author.require("purpose", "site:use.work", author.ref("b"))],
+    });
+    expect(chosen.get("a").joint).toBeUndefined();
+    expect(chosen.get("spare").joint).toBeUndefined();
+    expect(chosen.get("b").joint).toBeDefined();
+    expect(forms(chosen.plan)).toEqual(["bench", "bench", "table", "table"]);
+    const mixed = await generate({ items: [...bare, item("active", "work")], extra: [ask] });
+    expect(mixed.get("active").joint).toBeDefined();
+    for (const name of ["a", "b", "spare"]) expect(mixed.get(name).joint).toBeUndefined();
+    expect(mixed.plan.placed).toHaveLength(5);
+  });
 });

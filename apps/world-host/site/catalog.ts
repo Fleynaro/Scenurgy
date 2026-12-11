@@ -38,7 +38,7 @@ export const siteFrame = parseDurableId("site:ground", "");
 async function install() {
   const namespace = "site",
     version =
-      "1.2.0-" +
+      "1.3.0-" +
       (await canonicalHash({
         rules: siteRules,
         stock: siteStock,
@@ -114,6 +114,8 @@ export function siteDraft(head: WorldGenesis, sketch: SiteSketch): GenerationDra
   for (const [index, item] of items.entries()) {
     const role = author.ref(item.id),
       suffix = String(index);
+    for (const goal of item.uses ?? [])
+      constraints.push(author.require("use." + suffix + "." + goal, "site:use." + goal, role));
     if (item.pin) {
       const key = "pin" + suffix;
       shapes[key] = {

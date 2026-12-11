@@ -93,7 +93,7 @@ export const supportRelation = "site:servedBy";
 const asRole = "slot";
 const child = (parent: SiteGoal, dependency: SiteGoal) => ({
   id: "site:require." + parent + "." + dependency,
-  match: { kind: "role" as const, type: siteType(parent) },
+  match: { kind: "role" as const, type: siteType(parent), requestedBy: "site:use." + parent },
   slot: {
     owner: "owner" as const,
     key: "site:service." + dependency,
@@ -214,7 +214,7 @@ export const siteUsage: Readonly<Record<string, string>> = freezeData({
     }),
   ),
   "site:setting":
-    "Fresh site. New roles use reuse=new. Prefer functional types for unspecified implementations. All supported additions are hard requirements. Coordinates X increase east, Z south. A cell is indexed from zero.",
+    "Fresh site. New roles use reuse=new. Use functional roles for activities with supporting services. Concrete forms alone supply idle objects. To activate an activity on a specified form, also request the matching site:use operation. All supported additions are hard requirements. Coordinates X increase east, Z south. A cell is indexed from zero.",
   "site:at":
     "Pin the role's horizontal centre to a point in metres at Y=0. Cell (x,z) has centre [(x+0.5)*metresPerCell,0,(z+0.5)*metresPerCell].",
   "site:inside":
