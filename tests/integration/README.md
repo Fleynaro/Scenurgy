@@ -63,3 +63,5 @@ The [view demand race fixture](asset-view.test.ts) uses the [shared real chair r
 [Upright capsule sweeps](capsule-sweep.test.ts) run against the pinned Havok WASM. A one-metre doorway passes a centred actor, catches its offset shoulder even when a ray fits, and becomes blocked when a real panel is installed. The fixture measures the independently predicted contact fraction and verifies overlap-at-start, insufficient envelope coverage, stale epochs, missing ownership and disposal.
 
 [Ground approach planning](ground-approach.test.ts) independently measures a returned full-width road detour, checks grade thresholds, and compares outcomes against exhaustive simple-path enumeration on small, partially surveyed grids.
+
+[Tree lease tests](tree-lease.test.ts) inspect actual Babylon thin-instance matrices, scale, sparse half-open ownership, bounded allocation, stale pins, empty tiles and idempotent release. NullEngine bookkeeping is not GPU or physical-device evidence.
