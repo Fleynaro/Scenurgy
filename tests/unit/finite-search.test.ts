@@ -295,3 +295,23 @@ it("intersects exact grounded failures across all hard-feasible offers, retainin
     }
   }
 });
+
+it("classifies oversized finite inputs before accepting a prefix or running any check", () => {
+  const limits = { maxNodes: 8, maxChecks: 10, maxVariables: 2, maxConstraints: 1, maxValues: 4 };
+  const domains = [booleanDomain("a"), booleanDomain("b")];
+  const checks = ["first", "second"].map((id) => ({
+    id, reads: [], check: () => { throw Error("Unexpected partial solve"); },
+  }));
+  for (const search of [
+    new FiniteSearch(domains, checks, limits),
+    new FiniteSearch(domains, [], { ...limits, maxVariables: 1 }),
+    new FiniteSearch(domains, [], { ...limits, maxValues: 3 }),
+  ]) {
+    const result = search.step(1);
+    expect(result).toEqual({
+      kind: "Unresolved", reasons: ["InputBudget"], stats: { nodes: 0, checks: 0, propagationVisits: 0 },
+    });
+    expect(search.step(1)).toBe(result);
+  }
+  expect(() => new FiniteSearch(domains, [], { ...limits, maxVariables: 0 })).toThrow(RangeError);
+});

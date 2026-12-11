@@ -109,10 +109,18 @@ it.each([false, true])(
       resume = barrier();
     const order: number[] = [];
     const hashes: string[] = [];
+    const authorizations = new Set<object>();
+    const active = new Set<object | undefined>();
     const finish = vi.fn();
     const execution: GenerationExecution = {
-      authorize: () => grant,
+      authorize: (_ticket, _snapshot, delivery) => {
+        authorizations.add(delivery);
+        return grant;
+      },
       solve: (context) => {
+        expect(context.delivery).toBeDefined();
+        if (context.delivery) expect(authorizations.has(context.delivery)).toBe(true);
+        active.add(context.delivery);
         order.push(context.snapshot.head.revision);
         hashes.push(context.ticket.intent.hash);
         return Promise.resolve({ kind: "Candidate", proposal: delta(context) });
@@ -191,6 +199,7 @@ it.each([false, true])(
       });
       expect(order).toEqual([0, 1]);
     }
+    expect(active.size).toBe(1);
     expect(journal.read().entity(id("fixture:revision-0"))).toBeUndefined();
     expect(finish).toHaveBeenCalledWith(
       exact ? "error" : "ok",

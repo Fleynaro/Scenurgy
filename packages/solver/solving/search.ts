@@ -122,13 +122,26 @@ export class FiniteSearch {
     this.preferred = new CandidateRanking(objective, tieKey);
     this.fallbacks = new CandidateRanking(objective, tieKey);
     for(const value of Object.values(limits))if(!Number.isSafeInteger(value)||value<1)throw new RangeError("Invalid finite search budget");
-    if(domains.length>limits.maxVariables||constraints.length>limits.maxConstraints||domains.reduce((n,d)=>n+d.values.length,0)>limits.maxValues)throw new RangeError("Finite search input budget exceeded");
     this.limits=Object.freeze({...limits});
+    // A valid command can exceed this installation's finite model envelope,
+    // including checks introduced by trusted rules. Never evaluate a truncated
+    // model or let one over-large request escape as a constructor exception.
+    if (
+      domains.length > limits.maxVariables ||
+      constraints.length > limits.maxConstraints ||
+      (propagation?.relations.length ?? 0) > limits.maxConstraints ||
+      domains.reduce((n, d) => n + d.values.length, 0) > limits.maxValues
+    ) {
+      this.domains = [];
+      this.constraints = [];
+      this.unresolved("InputBudget");
+      return;
+    }
     this.domains=domains.map(finiteDomain).sort((a,b)=>a.values.length-b.values.length||(a.id<b.id?-1:a.id>b.id?1:0));
     const ids=new Set(this.domains.map(d=>d.id));
     if(ids.size!==domains.length)throw new RangeError("Duplicate variable");
     if(propagation!==undefined){
-      if(!Number.isSafeInteger(propagation.maxVisits)||propagation.maxVisits<1||propagation.relations.length>limits.maxConstraints)throw new RangeError("Invalid search propagation budget");
+      if(!Number.isSafeInteger(propagation.maxVisits)||propagation.maxVisits<1)throw new RangeError("Invalid search propagation budget");
       const relations=propagation.relations.map(relation=>Object.freeze({...relation}));
       const relationIds=new Set<string>();
       for(const relation of relations){

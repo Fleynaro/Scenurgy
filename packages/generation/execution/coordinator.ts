@@ -27,6 +27,8 @@ export interface GenerationSnapshot {
 export interface GenerationAttemptContext {
   /** Strict public IR plus canonical identity and the current admission head. */
   readonly ticket: GenerationTicket;
+  /** Stable opaque identity shared only by retries of this live delivery. */
+  readonly delivery?: object;
   /** Journal-local fenced handle. Needed to stamp jobs, never serialized. */
   readonly attempt: Attempt;
   /** Exact read view from which any scoped worker input is extracted. */
@@ -47,6 +49,8 @@ export type GenerationUnresolved = {
   /** Unsupported capability, uncertified search, or an exhausted bounded retry. */
   readonly reason:
     | "Unsupported"
+    /** A needed fresh identity is outside the independently granted creation envelope. */
+    | "GenesisDenied"
     | "IncompleteContext"
     | "BudgetExceeded"
     | "SearchExhausted"
@@ -65,9 +69,14 @@ export interface GenerationExecution {
   /**
    * @param ticket - Admitted command whose authority still needs to be checked.
    * @param snapshot - Current read view, captured without yielding for admission.
+   * @param delivery - Identity for cumulative work limits across fresh attempts of this delivery.
    * @returns Exact World mutation grant, or undefined when no execution is authorized.
    */
-  authorize(ticket: GenerationTicket, snapshot: GenerationSnapshot): MutationGrant | undefined;
+  authorize(
+    ticket: GenerationTicket,
+    snapshot: GenerationSnapshot,
+    delivery: object,
+  ): MutationGrant | undefined;
   /** @param context - Fenced execution with the current immutable read root. @returns Candidate writes or a classified lack of evidence. */
   solve(context: GenerationAttemptContext): Promise<GenerationPlan>;
   /**
@@ -140,6 +149,7 @@ export class GenerationCoordinator {
     try {
       signal.throwIfAborted();
       const source = typeof input === "string" ? input : canonicalJson(input);
+      const delivery = {};
       while (count < this.maxAttempts) {
         signal.throwIfAborted();
         // The protocol rechecks authority and looks up any terminal receipt
@@ -156,7 +166,7 @@ export class GenerationCoordinator {
         let roundOutcome: "ok" | "error" = "error";
         let roundReason = "InternalError";
         try {
-          const result = await this.execute(ticket, signal, round);
+          const result = await this.execute(ticket, signal, delivery, round);
           outcome = "ok";
           reason = result.kind === "Unresolved" ? result.reason : result.kind;
           roundReason = reason;
@@ -207,17 +217,19 @@ export class GenerationCoordinator {
    * Execute one attempt without retaining any resident geometry on success or failure.
    * @param ticket - Current public command and stable identity.
    * @param signal - Delivery cancellation.
+   * @param delivery - Lifetime key for work budgets shared across stale retries.
    * @param span - Parent generation observation.
    * @returns Receipt, active duplicate or result of planning and checked publication.
    */
   private async execute(
     ticket: GenerationTicket,
     signal: AbortSignal,
+    delivery: object,
     span: OperationObservation | undefined,
   ): Promise<GenerationResult> {
     const snapshot = this.journal.snapshot();
     requireSameBase(ticket.head, snapshot.head);
-    const grant = this.execution.authorize(ticket, snapshot);
+    const grant = this.execution.authorize(ticket, snapshot, delivery);
     if (grant === undefined)
       throw new WorldFault("Unauthorized", "No grant for generation execution");
     signal.throwIfAborted();
@@ -237,6 +249,7 @@ export class GenerationCoordinator {
       requireSameBase(snapshot.head, attempt.head);
       signal.throwIfAborted();
       const context: GenerationAttemptContext = {
+        delivery,
         ticket,
         attempt,
         snapshot,
