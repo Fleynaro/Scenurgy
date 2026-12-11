@@ -57,3 +57,7 @@ The [static optical batch proof](optical-worker.spec.ts) invokes the real shared
 [Built-in examples](player-examples.spec.ts) opens each [shipped portable request](../../apps/client/player/examples/README.md) without an external translator. It checks the seed, initial World revision, submission barrier and teardown, then records the actual canvas. These are small runnable examples within three installed capabilities.
 
 The passage walk test watches the live movement sample on each animation frame while W is held. It checks the saved eye is between 6 and 7 m along the reference passage and compares the restored yaw, pitch and centre. Slower assertion polling previously allowed several extra metres of travel before release, occasionally filling a portrait capture with the blind wall. The central image contrast threshold remains unchanged.
+
+The [grounded input regression](walking-input.spec.ts) covers changing modifiers before releasing a movement key, cancelled touch gestures and loss of pointer capture. A tap contributes one step. Completing a held input cannot enqueue a trailing synthetic click.
+
+The [furniture fixture](furnishing.spec.ts) also asserts ten reference probes for five freshly placed objects and five for the same reopened floor. It checks actual render output and part picking after the fresh path omits the redundant recovery pass.

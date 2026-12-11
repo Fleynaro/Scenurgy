@@ -15,6 +15,7 @@ import {
   floorContext,
   furnishingGeneration,
   installedFurnishing,
+  publishedFloorOwners,
   restoreFurnishing,
 } from "@scenurgy/world-host/furnishing";
 import type { FloorOperations } from "@scenurgy/world-host/furnishing";
@@ -124,6 +125,20 @@ it("publishes two stations, their own assignments, a reversed member and a spare
   const reply = await host.handle(canonicalJson(draft), signal);
   expect(reply).toMatchObject({ kind: "Committed", outcome: { revision: 1 } });
   expect(await host.handle(draft, signal)).toMatchObject({ kind: "GenerationFinalized" });
+  if (reply.kind !== "Committed") throw Error("Missing initial publication");
+  const owners = publishedFloorOwners(journal, reply.outcome);
+  expect(owners.map((row) => row.owner)).toEqual([
+    "layout:east",
+    "layout:first",
+    "layout:second",
+    "layout:spare",
+    "layout:west",
+  ]);
+  // Copying the receipt content cannot transfer the in-process optimization
+  // across a World recovery, import or lost-writer boundary.
+  expect(() => publishedFloorOwners(journal, structuredClone(reply.outcome))).toThrow(
+    "publication",
+  );
   const checkpoint = journal.head();
   // The same host now admits exactly the direct edges certified at the
   // writer barrier, not all chairs in the same frame. A reverse read on an
@@ -160,6 +175,7 @@ it("publishes two stations, their own assignments, a reversed member and a spare
       receipts: journal.commandReceipts(undefined, 10),
     }),
   );
+  expect(() => publishedFloorOwners(cold, reply.outcome)).toThrow("publication");
   const reader = await furnishingGeneration(cold, operations);
   expect(await reader.handle(query("west", "out"), signal)).toEqual(west);
   const roles = await restoreFurnishing(
@@ -185,6 +201,8 @@ it("publishes two stations, their own assignments, a reversed member and a spare
   });
   expect(roles.find((r) => r.role === "spare")?.station).toBeUndefined();
   expect(cold.head().revision).toBe(1);
+  journal.acquireWriter();
+  expect(() => publishedFloorOwners(journal, reply.outcome)).toThrow("publication");
 });
 
 it("runs a six-place request through the same catalog and keeps lexical role names private", async () => {

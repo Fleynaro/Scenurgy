@@ -150,9 +150,12 @@ export const furnishing: PlayerCapability = {
         ]);
       const { manifests } = await host.installedFurnishing(),
         setting = host.floorContext.setting;
+      let referenceBuilds = 0;
       const operations: FloorOperations = {
-        measure: (job, stop) =>
-          runStaticAsset(pool, { ...job, manifests, setting }, telemetry, stop, trace),
+        measure: (job, stop) => {
+          referenceBuilds++;
+          return runStaticAsset(pool, { ...job, manifests, setting }, telemetry, stop, trace);
+        },
         propose: (plan, stop) => planFloor(pool, plan, telemetry, trace, stop),
       };
       signal.throwIfAborted();
@@ -164,6 +167,9 @@ export const furnishing: PlayerCapability = {
               instrumentation: { start: observe },
             });
       const gateway = await host.furnishingGeneration(journal, operations, { observe });
+      let roles:
+        | ReturnType<typeof host.publishedFloorOwners>
+        | Awaited<ReturnType<typeof host.restoreFurnishing>>;
       if (source.kind === "fresh") {
         const result = await gateway.handle(source.request.command, signal);
         if (result.kind !== "Committed" || result.outcome.hash !== source.request.hash) {
@@ -173,8 +179,11 @@ export const furnishing: PlayerCapability = {
           );
           throw Error("Floor was not published");
         }
-      }
-      const roles = await host.restoreFurnishing(journal, operations, signal);
+        // The current writer just independently verified these poses. Request only
+        // render buffers now. Cold launch has no live provenance and must remeasure.
+        roles = host.publishedFloorOwners(journal, result.outcome);
+      } else roles = await host.restoreFurnishing(journal, operations, signal);
+      span.setAttribute("scenurgy.floor.reference_builds", referenceBuilds);
       const views: DisplayInstance[] = [];
       // At most one reference job and one transfer at a time, including on a one-worker host.
       // Every demand is checked against the authoritative binding again after transfer.
@@ -212,6 +221,7 @@ export const furnishing: PlayerCapability = {
         recipe: witness,
         triangles: String(report.triangles),
         pieces: String(roles.length),
+        referenceBuilds: String(referenceBuilds),
         draws: String(report.draws),
         visibleParts: String(report.parts),
       });

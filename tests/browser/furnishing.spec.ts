@@ -24,6 +24,9 @@ test("places a scoped furniture exception, inspects the group and resumes its ex
   expect(page.workers()).toHaveLength(1);
   // Upholstery and timber need distinct native draws. The seat frame itself
   // has many named parts, none of which should force its own draw submission.
+  // One source and one final placement probe per object. Repeating the
+  // cold recovery pass here would add five avoidable full reference builds.
+  await expect(status).toHaveAttribute("data-reference-builds", "10");
   await expect(status).toHaveAttribute("data-draws", "9");
   expect(Number(await status.getAttribute("data-visible-parts"))).toBeGreaterThan(40);
   for (const name of ["Perspective", "Front", "Back", "Left", "Right"]) {
@@ -84,6 +87,7 @@ test("places a scoped furniture exception, inspects the group and resumes its ex
   await expect(saved).toHaveAttribute("data-world-id", root);
   await expect(saved).toHaveAttribute("data-recipe", recipe);
   await expect(saved).toHaveAttribute("data-world-source", "restored");
+  await expect(saved).toHaveAttribute("data-reference-builds", "5");
   await cold
     .getByLabel("Generated furniture layout")
     .screenshot({ path: info.outputPath("mobile.png") });

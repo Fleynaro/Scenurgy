@@ -1,6 +1,12 @@
-import { canonicalHash } from "@scenurgy/contracts";
+import { canonicalHash, parseSymbol } from "@scenurgy/contracts";
 import { floorPolicy as p } from "@scenurgy/interior-pack";
-import type { RelationScope, ScopeEvidence, WorldJournal, WorldView } from "@scenurgy/world";
+import type {
+  CommandOutcome,
+  RelationScope,
+  ScopeEvidence,
+  WorldJournal,
+  WorldView,
+} from "@scenurgy/world";
 import { capacity, support } from "./catalog";
 import type { Furnishing } from "./demand";
 import { assignments } from "./semantics";
@@ -98,4 +104,42 @@ export async function verifyUses(
     if ((await canonicalHash([catalog, support.frame, scope, members])) !== witness) return false;
   }
   return true;
+}
+
+/**
+ * @param journal - Freshly published writer, still held exclusively by the launch.
+ * @param outcome - Exact object returned from this writer's successful F11 publication.
+ * @returns Ordered visual identities for an immediate render demand. Grants no physics,
+ * movement or read authority. An imported, replayed or stale launch must run the
+ * independent physical recovery path instead of supplying a serialized outcome.
+ */
+export function publishedFloorOwners(journal: WorldJournal, outcome: CommandOutcome) {
+  const snapshot = journal.snapshot();
+  const { head, view } = snapshot;
+  const receipt = journal.receipt(outcome.commandId);
+  const batch = journal.batches(undefined, 1)[0];
+  if (
+    head.parent ||
+    head.revision !== 1 ||
+    outcome.revision !== head.revision ||
+    receipt?.kind !== "Committed" ||
+    receipt.outcome !== outcome ||
+    batch?.outcome !== outcome ||
+    batch.writerEpoch !== head.writerEpoch ||
+    batch.catalog !== head.catalog
+  )
+    throw Error("Expected this writer's floor publication");
+  const granted = visibleFloor(snapshot);
+  const owners = Object.values(outcome.bindings).sort();
+  if (
+    !owners.length ||
+    new Set(owners).size !== owners.length ||
+    granted.entities.length !== owners.length
+  )
+    throw Error("Incomplete published owner list");
+  return owners.map((owner) => {
+    const entity = view.entity(owner);
+    if (!entity || !granted.entities.includes(owner)) throw Error("Unexpected published owner");
+    return { owner, type: parseSymbol(entity.types[0], "") };
+  });
 }
