@@ -1,0 +1,22 @@
+# Grounded traversal in a static frame
+
+[Parent: native physics adapters](../README.md) · [Physics contract](../../../../docs/PHYSICS_PLAN.md) · [Native acceptance cases](../../../../tests/integration/physics/grounded-traversal.test.ts)
+
+[The controller](index.ts) consumes normalized X/Z movement in fixed host ticks. It owns **one native query capsule**, not a simulated dynamic body. The host supplies already activated, independently checked solid bodies, ownership attribution and a complete local coverage certificate for its current right-handed metre frame. A reconstructed World mesh, render bounds or a saved pose alone is not this certificate. No DOM input, clock, renderer, collider activation, checkpoint persistence or World writes live here.
+
+## Acquire, move, restore
+
+Choose an actor [profile](support.ts), call `createGroundedTraversal(scene, currentDomain, profile, observation?)`, then:
+
+1. `reset(stamp, proposedCentre)` places the actor over actual nearby upward support. The proposed centre must be at or slightly above standing height: for a level floor at zero, height 1.8 m and skin 0.02 m, `[x, 1.0, z]` can settle to `[x, 0.92, z]`. The complete downward adjustment must be clear. A request to pop out of a floor or snap from another storey fails.
+2. `step(stamp, [axisX, axisZ])` consumes exactly one bounded input tick. Use the host’s fixed update/input policy, **not** an unbounded elapsed-time multiplier. A diagonal does not move faster. Only `Moved` means an advance; `Idle` means no input rather than renewed readiness. A rejected substep retains the last accepted pose unchanged.
+3. `snapshot()` returns the last immutable pose, not proof it is still resident. After binding the matching World/checkpoint to a new native domain, call `restore(newStamp, oldPose)`: the frame must match and both support and clearance are checked anew. A changed epoch cannot reuse a previous walking lease by calling `step` alone. The host must separately authenticate save lineage, World and catalog.
+4. `dispose()` releases the native shape exactly once, before the scene or plugin is retired. A supplied OpenTelemetry observation records a bounded summary of completed moves, blocked attempts and incomplete attempts. No spans or per-coordinate logs are created on each tick.
+
+## What a step verifies
+
+The [native floor query](../physical-ray.ts) finds attributed support under the current centre, midpoint and destination. Its normal and the measured height transition must fit the configured rise/run. On a plane with unit normal Y component `n.y`, an upright lower spherical cap stands `r * (1 / n.y - 1)` higher than the level-floor approximation. Each of the two centre segments then executes the [native capsule sweep](../capsule-sweep.ts), including start overlap, conservative Float32 extents and full-volume residency. State is committed once, after the final stamp fence. The longest stride is half a capsule radius. An obstruction, excessive grade, observed gap or abrupt ledge holds position; unknown coverage, precision, ownership or a changed stamp is independently reported as `Incomplete`.
+
+This is local conservative exploration, **not** a universal route/support proof or a navigation solver. Floor support is sampled, so a narrow gap between probes can be missed. No continuous support or actor-footprint coverage can be inferred for an arbitrary mesh. A steep edge, discontinuous stair or low headroom can hold a move; the controller does not slide, jump, fall, push moving bodies or infer a ramp. The host owns streaming, camera integration, input scheduling, actors and persistent progress.
+
+Run `npm exec -- vitest run tests/integration/physics/grounded-traversal.test.ts`. The test restores two independently generated and oriented passages, walks in both directions against their actual Havok triangles, and checks ledges, slope, precision, coverage, lifecycle and stale observations. This is not a claim about browser controls, mobile performance or a complete six-room dungeon.

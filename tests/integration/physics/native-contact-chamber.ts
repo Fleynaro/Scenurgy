@@ -14,7 +14,10 @@ import HavokPhysics from "@babylonjs/havok";
 import type { AssetBounds, GeometryBatch } from "@scenurgy/asset-sdk";
 import type { DurableId, Vec3 } from "@scenurgy/contracts";
 import { createUprightSweep } from "../../../apps/client/physics/capsule-sweep";
-import type { CapsuleProfile, CapsuleSweepResult } from "../../../apps/client/physics/capsule-sweep";
+import type {
+  CapsuleProfile,
+  CapsuleSweepResult,
+} from "../../../apps/client/physics/capsule-sweep";
 import { createSolidRayQuery } from "../../../apps/client/physics/physical-ray";
 import type { SolidRayDomain, SolidRayResult } from "../../../apps/client/physics/physical-ray";
 
@@ -48,11 +51,14 @@ interface ContactChamber {
 /** Inspect all nominated cold meshes simultaneously using the pinned Havok WASM. NullEngine
  * stands in for rendering only. Mesh shapes preserve openings which convex hulls would fill.
  * @param chamber - Exact owned triangle soups and the independently chosen bounded query frame.
- * @param inspect - Synchronous visitor; no query service may be used after it returns.
+ * @param inspect - Synchronous visitor; no query service or native scene may be used after it returns.
  * @returns The visitor's result; all native allocations are retired on success and failure. */
 export async function withNativeContacts<T>(
   chamber: ContactChamber,
-  inspect: (queries: ContactQueries) => T,
+  inspect: (
+    queries: ContactQueries,
+    native: { readonly scene: Scene; readonly domain: SolidRayDomain },
+  ) => T,
 ): Promise<T> {
   const wasm = await readFile(
     join(process.cwd(), "node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm"),
@@ -92,10 +98,13 @@ export async function withNativeContacts<T>(
     );
     const sweep = createUprightSweep(scene, () => domain, chamber.profile);
     profile = sweep;
-    return inspect({
-      ray: (from, to) => ray({ ...stamp, from, to }),
-      sweep: (from, to) => sweep.check({ ...stamp, from, to }),
-    });
+    return inspect(
+      {
+        ray: (from, to) => ray({ ...stamp, from, to }),
+        sweep: (from, to) => sweep.check({ ...stamp, from, to }),
+      },
+      { scene, domain },
+    );
   } finally {
     profile?.dispose();
     for (const body of bodies) body.dispose();
