@@ -4,7 +4,7 @@
 
 ## Reproduction and scope
 
-On 2026-12-11 the implementation branch was at [879e963](https://github.com/Fleynaro/Scenurgy/commit/879e9636fc332e261b2100915cd3bb927932b3f3). [Merge e97b2b0](https://github.com/Fleynaro/Scenurgy/commit/e97b2b0b652784d93239bb85276535ff8254f352) incorporates main at `5eb5408`. The following inventory describes the recovery through [5f20d9a](https://github.com/Fleynaro/Scenurgy/commit/5f20d9a6623f2de49d3301e016ae922ae9f32dc0). P20, T04 and T05g remain in progress.
+On 2026-12-11 the implementation branch was at [879e963](https://github.com/Fleynaro/Scenurgy/commit/879e9636fc332e261b2100915cd3bb927932b3f3). [Merge e97b2b0](https://github.com/Fleynaro/Scenurgy/commit/e97b2b0b652784d93239bb85276535ff8254f352) incorporates main at `5eb5408`. The following inventory describes the recovery through [e4038ad](https://github.com/Fleynaro/Scenurgy/commit/e4038ad4059d37bfe23d225b21005fd764365431). P20, T04 and T05g remain in progress.
 
 Open **New world → Ready-made examples → A seated workspace → Generate world**. The [entire portable request](../apps/client/player/examples/seated-workspace.json) has an empty entity array, one hard `layout:seatedWork()` constraint and a metric extent. The client supplies the normal World address, catalog and seed. The only inputs describing furniture are in the installed rules and provider contracts.
 
@@ -14,9 +14,15 @@ Open **New world → Ready-made examples → A seated workspace → Generate wor
 4. The host searches concrete provider assignments. For each trial, reference geometry supplies dimensions, the placement worker proposes poses and independent probes recheck transformed bodies, support, approach space and height. The semantic solver evaluates every hard root and applicable rule. F11 checks the joined identities, bindings and directed scopes before one atomic publication. A rule activation alone supplies no physical evidence.
 5. An occupied root can rebind compatible identities without movement, including under different local names. A receipt-only success keeps the same revision. Recovery rebuilds the exact pinned recipes without searching again. The older two furniture examples retain their 1.1 lock.
 
+## The same goal planner on another domain
+
+The [access installation](../apps/client/composition/README.md#request-a-connection-without-enumerating-roles) accepts one hard `ingress:connect()` constraint and no entities. Both access and furnishing call [the same host planner](../apps/world-host/planning/goals.ts). Each delivery has a bounded allowance. The registered settlement rules derive an area, a served-area requirement, a passage and a directed membership. The survey and existing guard decide which physical obligations apply.
+
+With the same catalog and the same root goal, [the public tests](../tests/integration/generation/access-goals.test.ts) produce paving on dry terrain and a supported span over water. The tests restore collision and visible geometry from the journal. An explicit area or a full directed assignment can already cover the corresponding slot. A pinned dry-only design over water leaves the journal empty. [An independent provider](../tests/integration/generation/access-extension.test.ts) satisfies a 32 m crossing without authored child roles. The original access catalog remains available under its exact digest. This feature is available through the generation API. The player passage example continues to exercise the separate terrain portal.
+
 ## Inventory of generation paths
 
-The shared [gateway](../packages/contracts/admission/gateway.ts) admits the original IR. The [coordinator](../packages/generation/execution/coordinator.ts) acquires fresh grants per attempt, runs the selected execution policy and sends joined verification to the [journal](../packages/world/history/journal.ts). The [installation registry](../packages/generation/execution/installed-layouts.ts) resolves the recipient's trusted catalog lock. Each lock still selects one execution policy. Different capabilities in the registry do not yet share a single cross-domain search.
+The shared [gateway](../packages/contracts/admission/gateway.ts) admits the original IR. The [coordinator](../packages/generation/execution/coordinator.ts) acquires fresh grants per attempt, runs the selected execution policy and sends joined verification to the [journal](../packages/world/history/journal.ts). The [installation registry](../packages/generation/execution/installed-layouts.ts) resolves the recipient's trusted catalog lock. Access and furnishing share the goal expansion stage. Each lock still selects one spatial execution policy. Different capabilities in the registry do not yet share a single cross-domain search.
 
 | Owner and classification | What reaches verification | Bounded assumption and exit test |
 | --- | --- | --- |
@@ -36,11 +42,16 @@ The shared [gateway](../packages/contracts/admission/gateway.ts) admits the orig
 - **GD05.** The floor budget covers eight roles, 4,096 closure visits per delivery, up to 256 discovered offer rows per plan and 16 joint trials by default, configurable up to 64. These are host work limits. The survey bounds describe actual available observations. [Retry tests](../tests/integration/generation/generation-coordinator.test.ts) check delivery identity. [Finite search](../tests/unit/finite-search.test.ts) returns an unresolved input budget before evaluating an oversized model. A refused candidate cannot publish facts, and exhausted alternatives cannot prove global impossibility.
 - **GD06.** [ESLint](../eslint.config.mjs) checks import boundaries for the kernel and packs. The two scoped constructive rules belong to the interior pack. The kernel knows the arity, type guard, slot and evidence contract. It contains no workstation or example dispatch. The release audit still requires all ten production compositions, cross-family prerequisite feedback, browser and device evidence on the final release candidate.
 
-## Local evidence for 5f20d9a
+## Verification by revision
+
+At [e4038ad](https://github.com/Fleynaro/Scenurgy/commit/e4038ad4059d37bfe23d225b21005fd764365431), all 701 Vitest tests in 161 files passed locally, with 97.21% line and 86.71% branch coverage. The build, ESLint and documentation checks passed. After sharing the planner, both browser profiles repeated the scoped furnishing and workspace launch checks successfully with the local gamepad workaround described below.
+
+At [5f20d9a](https://github.com/Fleynaro/Scenurgy/commit/5f20d9a6623f2de49d3301e016ae922ae9f32dc0), the unmodified [Foundation workflow](https://github.com/Fleynaro/Scenurgy/actions/runs/48798046929) passed all 90 Playwright checks and replayed positive and negative evidence. This run predates the shared access planner.
+
 
 The build with TypeScript checks, ESLint, documentation links and seven fixture-tool tests passed. Vitest passed 695 tests in 160 files with 97.16% line and 86.71% branch coverage. Vite warned about the roughly 619 kB minified scene chunk. This remains a performance review item.
 
-The focused player and furnishing suites passed 21 checks in each of the development and production Chromium profiles. The local headless environment crashed on gamepad discovery. An uncommitted browser initialization script disabled gamepad polling and gamepad event subscriptions for these runs. It left the application code, rendering and assertions unchanged. Reviewed four orthographic views and a perspective of the earlier layout, plus the new scoped request's perspective. Gamepad support, physical device performance and the complete release suite are outside this local evidence.
+The local player, furnishing and foundation suites passed 25 checks in each of the development and production Chromium profiles. Both profiles replayed the positive and negative reports. The local headless environment crashed on gamepad discovery. An uncommitted browser initialization script disabled gamepad polling and gamepad event subscriptions for these runs. It left the application code, rendering and assertions unchanged. Reviewed four orthographic views and a perspective of the earlier layout, plus the new scoped request's perspective. Gamepad support, physical device performance and the complete release suite are outside this local evidence.
 
 ## Reproduce
 

@@ -712,7 +712,7 @@ Work down the dependency table. Complete each row through its normal entry point
 
 ### Architecture recovery checkpoint — mandatory before more content integration
 
-**Current branch evidence, 2026-12-11.** [Path inventory, production tests and remaining exits](GOAL_DRIVEN_MIGRATION.md) supersede the historical review as the implementation baseline. A scope goal can now derive both furniture roles and retry measured alternatives. T04 and T05g remain open until the common planner handles coupled capabilities and the other discriminators below. Preserve the original regression requirements.
+**Current branch evidence, 2026-12-11.** [Path inventory, production tests and remaining exits](GOAL_DRIVEN_MIGRATION.md) supersede the historical review as the implementation baseline. The same planner can now derive furniture roles or passage roles from a scope goal. Furnishing can retry measured alternatives. T04 and T05g remain open until the common planner handles coupled capabilities and the other discriminators below. Preserve the original regression requirements.
 
 The Stage 1 branch already contains useful vertical slices. The 2026-12-11 review (branch snapshot `3e6d98756d77220bcdc12cb9b6c57e2f451a3b0b`) found real rule chaining and bounded search, alongside finite scenario recognizers and fixed installation paths. This is P20, not a reason to discard the implementation. Before proceeding, check the current branch for newer work and reconcile the latest governing plans from main; do not overwrite unrelated changes or count a superseded plan as complete.
 

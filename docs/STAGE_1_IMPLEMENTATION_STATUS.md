@@ -8,7 +8,7 @@
 
 ### Goal-driven recovery
 
-Open **A seated workspace** to request a functional use without specifying any objects. The [portable input](../apps/client/player/examples/seated-workspace.json) declares no roles. The engine derives a work surface, compatible seating, the exact assignment and its access and clearance checks. [The migration inventory](GOAL_DRIVEN_MIGRATION.md) maps each current generation path to implementation, evidence and remaining limits. P20 and T05g are still open. In particular, the default dispatcher excludes the finite hall and crossing readers, and access and furnishing still have separate planning policies.
+Open **A seated workspace** to request a functional use without specifying any objects. The [portable input](../apps/client/player/examples/seated-workspace.json) declares no roles. The engine derives a work surface, compatible seating, the exact assignment and its access and clearance checks. [The migration inventory](GOAL_DRIVEN_MIGRATION.md) maps each current generation path to implementation, evidence and remaining limits. P20 and T05g are still open. The [access API](../apps/client/composition/README.md#request-a-connection-without-enumerating-roles) shares the same goal planner and can infer both roles for a dry path or water crossing. Access and furnishing still have separate spatial policies. The default dispatcher excludes the finite hall and crossing readers.
 
 ### Rules, geometry and readback
 
