@@ -11,6 +11,7 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Scene } from "@babylonjs/core/scene";
 import { surfaceCellMetres } from "@scenurgy/contracts";
 import type { WorldSeed } from "@scenurgy/contracts";
+import type { WorldJournal } from "@scenurgy/world";
 import { planSurfaceDemand } from "@scenurgy/generation";
 import type { Telemetry } from "@scenurgy/telemetry";
 import type { ComputePool } from "../compute/compute-pool";
@@ -19,7 +20,8 @@ import { clampTerrainFocus, terrainWindowAt } from "./rendering/terrain-camera";
 import type { TerrainWindowX } from "./rendering/terrain-camera";
 import { terrainDomain } from "./generation/terrain-design";
 import { terrainWorkerSurvey } from "./generation/terrain-worker-survey";
-import { createTerrainRegion, terrainCurrent } from "./terrain-region";
+import { createTerrainRegion, readTerrainRegion, terrainCurrent } from "./terrain-region";
+import type { TerrainRootIdentity } from "./terrain-region";
 import { prepareUplandEcology } from "./generation/terrain-ecology";
 import { installTreeTile } from "./rendering/tree-lease";
 import type { TreeTileLease } from "./rendering/tree-lease";
@@ -121,6 +123,11 @@ export interface TerrainControls {
   readonly step: HTMLButtonElement;
 }
 
+/** A browser entry can supply a recovered journal, or allocate a new root before admission. */
+export type TerrainWindowSource =
+  | { readonly kind: "fresh"; readonly identity?: TerrainRootIdentity }
+  | { readonly kind: "restored"; readonly journal: WorldJournal };
+
 /**
  * Create one World-backed surface window. Visual readiness is independent from
  * the optional local Havok bodies; neither flag is a navigable-area certificate.
@@ -129,6 +136,7 @@ export interface TerrainControls {
  * @param compute - One shared worker slot, owned and disposed by the page.
  * @param telemetry - Common OpenTelemetry facade for worker and renderer spans.
  * @param signal - Page lifetime; also fences an in-flight upload or window swap.
+ * @param source - A fresh root request, or a journal independently recovered before this call.
  */
 export async function openTerrainWindow(
   { canvas, status, step }: TerrainControls,
@@ -136,6 +144,7 @@ export async function openTerrainWindow(
   compute: ComputePool,
   telemetry: Telemetry,
   signal: AbortSignal,
+  source: TerrainWindowSource = { kind: "fresh" },
 ) {
   const root = telemetry.start("terrain.viewer.open"),
     trace = telemetry.inject(root),
@@ -147,17 +156,25 @@ export async function openTerrainWindow(
   try {
     // Admission, speculative tile reads, and F11 verification all precede GPU allocation.
     // Releasing the page retires the attempt, even if a worker finishes after cancellation.
-    const { journal, authority: a } = await createTerrainRegion(
-      seed,
-      {
-        start: (n) => telemetry.observe(n, parent),
-      },
-      {
-        signal,
-        observe: (n) => telemetry.observe(n, parent),
-        survey: terrainWorkerSurvey(compute, seed, telemetry, trace),
-      },
-    );
+    const { journal, authority: a } =
+      source.kind === "restored"
+        ? { journal: source.journal, authority: await readTerrainRegion(source.journal) }
+        : await createTerrainRegion(
+            seed,
+            { start: (n) => telemetry.observe(n, parent) },
+            {
+              signal,
+              ...(source.identity ? { identity: source.identity } : {}),
+              observe: (n) => telemetry.observe(n, parent),
+              survey: terrainWorkerSurvey(compute, seed, telemetry, trace),
+            },
+          );
+    if (a.seed !== seed) throw new Error("Restored terrain seed does not match the selected world");
+    // Expose exact resolved identity, not an inferred flag from the renderer.
+    status.dataset.worldId = a.world;
+    status.dataset.timeline = a.timeline;
+    status.dataset.worldSeed = a.seed;
+    status.dataset.worldSource = source.kind;
     signal.throwIfAborted();
     const engine = new Engine(canvas, true, { preserveDrawingBuffer: true });
     shut = () => {
@@ -548,7 +565,7 @@ export async function openTerrainWindow(
       }
     });
     result = "ok";
-    return { dispose, snapshot: report };
+    return { dispose, snapshot: report, journal };
   } catch (error) {
     shut();
     throw error;

@@ -2,12 +2,13 @@
 
 [Applications](../README.md) · [Stage 1](../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md) · [Runtime and fixture notes](runtime-notes.md)
 
-Vite serves [player](index.html), [probe](probe.html), and [Studio](studio.html) at their
-existing routes. That public surface, the two TypeScript bootstraps, and package metadata
-stay at the client root. Implementations live with their owners:
+Vite serves the [cold menu](index.html), the [player world](world.html), the [probe](probe.html), and [Studio](studio.html) at their
+public routes. Document entries and workspace metadata stay at the client root. Their
+launch, worker and presentation implementations live with their owners:
 
 | Branch                                                    | What to look for                                                                         |
 | --------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| [player](player/README.md)                                | Seeded World launch and cold checkpoint continuation.                                    |
 | [ui](ui/README.md)                                        | Cold player menu, settings and DOM styles.                                               |
 | [diagnostics](diagnostics/README.md)                      | Browser smoke flows and the telemetry installation.                                      |
 | [compute](compute/README.md)                              | Worker owner, transport protocol and logical worker jobs.                                |

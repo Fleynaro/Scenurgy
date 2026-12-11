@@ -1,12 +1,24 @@
 import { expect, test } from "@playwright/test";
 
-test("cold menu stays renderer-free and restores keyboard focus after settings", async ({ page }, testInfo) => {
+test("cold menu stays renderer-free and restores keyboard focus after settings", async ({
+  page,
+}, testInfo) => {
   const requested: string[] = [];
-  page.on("request", (request) => { requested.push(request.url()); });
+  page.on("request", (request) => {
+    requested.push(request.url());
+  });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Imagine a world. Shape its story." })).toBeVisible();
-  await expect(page.getByRole("button", { name: /New world/ })).toBeDisabled();
-  await expect(page.getByRole("button", { name: /Continue/ })).toBeDisabled();
+  await expect(
+    page.getByRole("heading", { name: "Imagine a world. Shape its story." }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "New world" })).toHaveAttribute(
+    "href",
+    "/world.html",
+  );
+  await expect(page.getByRole("link", { name: "Continue" })).toHaveAttribute(
+    "href",
+    "/world.html?continue=1",
+  );
   const settings = page.getByRole("button", { name: "Settings" });
   await settings.focus();
   await page.keyboard.press("Enter");
@@ -22,7 +34,13 @@ test("cold menu stays renderer-free and restores keyboard focus after settings",
   await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced");
   // Cold menu must not fetch Babylon, Havok, worker or Studio code even on a
   // production build; otherwise the first-paint separation is illusory.
-  expect(requested.filter((url) => /babylonjs|havok|scene-probe|(?:echo|compute)\.worker|\/terrain[-.][^/]*\.(?:ts|js)|terrain=1|studio\/main/i.test(url))).toEqual([]);
+  expect(
+    requested.filter((url) =>
+      /babylonjs|havok|scene-probe|(?:echo|compute)\.worker|\/terrain[-.][^/]*\.(?:ts|js)|terrain=1|studio\/main/i.test(
+        url,
+      ),
+    ),
+  ).toEqual([]);
   await page.setViewportSize({ width: 360, height: 800 });
   await expect(page.getByRole("link", { name: /Run engine preview/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
@@ -63,12 +81,16 @@ test.describe("native terrain demo link", () => {
       expect(bounds.height).toBeGreaterThanOrEqual(44);
       expect(await demo.evaluate((link) => link.scrollWidth <= link.clientWidth)).toBe(true);
     }
-    await expect(menu.getByRole("button", { name: /New world/ })).toBeDisabled();
-    await expect(menu.getByRole("button", { name: /Continue/ })).toBeDisabled();
+    await expect(menu.getByRole("link", { name: "New world" })).toBeVisible();
+    await expect(menu.getByRole("link", { name: "Continue" })).toBeVisible();
     // Start in ordinary document tab order, rather than forcing focus on
     // the target: a link buried behind an unreachable control would fail.
     await page.keyboard.press("Tab");
     await expect(page.getByRole("link", { name: "Scenurgy home" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(menu.getByRole("link", { name: "New world" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(menu.getByRole("link", { name: "Continue" })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(demo).toBeFocused();
     await page.keyboard.press("Enter");
@@ -76,7 +98,9 @@ test.describe("native terrain demo link", () => {
   });
 });
 
-test("separate Studio lazily starts and releases one real isolated preview", async ({ page }, testInfo) => {
+test("separate Studio lazily starts and releases one real isolated preview", async ({
+  page,
+}, testInfo) => {
   await page.goto("/studio.html");
   await expect(page.getByRole("heading", { name: "Foundation lab" })).toBeVisible();
   const opener = page.getByRole("button", { name: "Open isolated preview" });

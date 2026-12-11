@@ -31,16 +31,14 @@
           <h1 id="heading">Imagine a world.<br />Shape its story.</h1>
           <p class="description">Scenurgy is a procedural world and cinematic engine. The first release is under construction.</p>
           <nav class="menu" aria-label="Main menu">
-            <!-- This is a plain document link. The cold shell never imports the
-                 terrain renderer or asks the browser to prefetch the demo. The
-                 chosen seed showcases a closed eastern lake, not a guarantee for other seeds. -->
-            <a class="action primary" href="/probe.html?terrain=1&amp;seed=41017">Explore terrain demo <span aria-hidden="true">→</span></a>
-            <button type="button" disabled aria-describedby="pending">New world <span>Not available</span></button>
-            <button type="button" disabled aria-describedby="pending">Continue <span>Not available</span></button>
+            <!-- Document links keep the menu cold: the browser loads world code only on navigation. -->
+            <a class="action primary" href="/world.html">New world <span aria-hidden="true">→</span></a>
+            <a class="action" href="/world.html?continue=1">Continue <span aria-hidden="true">→</span></a>
+            <a class="action" href="/probe.html?terrain=1&amp;seed=41017">Explore terrain demo <span aria-hidden="true">→</span></a>
             <button id="settings-open" type="button">Settings <span aria-hidden="true">↗</span></button>
             <a class="action" href="/probe.html">Run engine preview <span aria-hidden="true">→</span></a>
           </nav>
-          <p id="pending" class="hint">The terrain demo is a development preview. Creating and continuing a full world are not available yet.</p>
+          <p id="pending" class="hint">New world and Continue currently support one explorable terrain region. The full Stage 1 game is still under construction.</p>
         </div>
       </section>
       <footer class="footer"><span>Foundation preview available</span><span>Procedural vector interface · No runtime image assets</span></footer>

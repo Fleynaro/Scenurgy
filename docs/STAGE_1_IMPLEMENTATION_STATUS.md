@@ -93,6 +93,27 @@ not a Studio brush UI or a new durable painted World format. It does not close
 arbitrary polygons or interpolate categorical hints. New installed public generation needs to
 retain the exact admitted field and chosen evidence at the F11 boundary before publishing.
 
+## First player launch and cold resume
+
+The [player route](../apps/client/player/README.md) now opens from the normal cold menu, without
+the diagnostic probe. The explicit seed form starts the real offline terrain World.Generate,
+then installs the measured near/far terrain and independently checked static contact window.
+The same window already exposed by the terrain viewer supports camera movement and resource
+release. The menu itself still loads no runtime terrain renderer, Babylon, or worker.
+
+The user can save the accepted root World to one named local checkpoint and use Continue after
+opening a fresh document. IndexedDB compares the slot stamp observed by the opening tab and
+updates the archive and pointer in the same transaction; a stale tab cannot silently replace
+the previous save. Continue checks the installed catalog against the stored identity, then
+replays events and receipts into a fresh continuation timeline, without generating a replacement
+World. Camera pose is presentation, not a save event; continued forks are read-only in this
+terrain slice. [Browser tests](../tests/browser/player-world.spec.ts) cover a cold start,
+exploration, save/reopen, missing checkpoint and explicit cancel.
+
+This starts the player portion of T10u but does not close it. The three required creation paths,
+ten presets, runtime movement/recovery, joined T10a, and physical G24 remain gates in the
+[release checklist](STAGE_1_RELEASE_CHECKLIST.md).
+
 ## Original T01 bootstrap history
 
 T01 has started. The initial workspace pins direct dependencies and includes strict TypeScript, ESLint, Prettier, Vite, Vitest, fast-check and Playwright; a real Babylon/Havok smoke path, one worker echo with explicit W3C context, a test clock, an independent negative-control oracle and README presence/local link checks. These are code changes, not verified outcomes.

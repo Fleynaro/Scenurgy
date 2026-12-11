@@ -1,0 +1,31 @@
+[hidden] {
+  display: none !important;
+}
+a {
+  color: #9fd3ff;
+}
+#world-form,
+.world-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+#world-form button,
+.world-actions button {
+  margin-top: 0;
+}
+#world-seed {
+  min-height: 44px;
+  padding: 0.5rem;
+  color: inherit;
+  background: #1c2634;
+  border: 1px solid #8194ad;
+  border-radius: 6px;
+  font: inherit;
+  max-width: 100%;
+}
+#world-seed:focus-visible {
+  outline: 3px solid #74c4ff;
+  outline-offset: 3px;
+}

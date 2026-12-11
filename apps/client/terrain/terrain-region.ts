@@ -1,11 +1,16 @@
 import { parseDurableId } from "@scenurgy/contracts";
-import type { WorldSeed } from "@scenurgy/contracts";
+import type { DurableId, WorldSeed } from "@scenurgy/contracts";
 import { ReliefSampler } from "@scenurgy/nature-pack";
 import { WorldJournal } from "@scenurgy/world";
-import type { CommandInstrumentation } from "@scenurgy/world";
+import type { CommandInstrumentation, WorldGenesis } from "@scenurgy/world";
 import type { TerrainGenerationOptions } from "./generation/terrain-generation";
 import { terrainGeneration, terrainGenerationDraft } from "./generation/terrain-generation";
-import { installedTerrain, terrainDesign, terrainOwner, terrainRecipe } from "./generation/terrain-design";
+import {
+  installedTerrain,
+  terrainDesign,
+  terrainOwner,
+  terrainRecipe,
+} from "./generation/terrain-design";
 
 /** Only these detached scalars cross the worker boundary, never the journal or a live view. */
 export interface TerrainAuthority {
@@ -54,6 +59,30 @@ export function terrainCurrent(journal: WorldJournal, a: TerrainAuthority): bool
     owner.design === terrainDesign
   );
 }
+/** Host-generated root identities. Diagnostics may keep their historical fixed names. */
+export interface TerrainRootIdentity {
+  readonly world: DurableId;
+  readonly timeline: DurableId;
+}
+
+/** @param seed - Canonical accepted World seed. @param identity - Optional new player-root names.
+ * @returns The same pinned revision-zero authority used for admission and cold readback. */
+export async function terrainGenesis(
+  seed: WorldSeed,
+  identity?: TerrainRootIdentity,
+): Promise<WorldGenesis> {
+  const { catalog } = await installedTerrain();
+  return {
+    world: identity?.world ?? parseDurableId("terrain:world", ""),
+    timeline: identity?.timeline ?? parseDurableId("terrain:timeline", ""),
+    writerEpoch: 1,
+    seed,
+    catalog,
+    revision: 0,
+    nextSequence: 1,
+  };
+}
+
 /**
  * Bootstrap one logical region through the ordinary World writer and replay its actual
  * event and command prefixes. Cells and all GPU resources remain disposable projections.
@@ -64,12 +93,12 @@ export function terrainCurrent(journal: WorldJournal, a: TerrainAuthority): bool
 export async function createTerrainRegion(
   seed: WorldSeed,
   instrumentation?: CommandInstrumentation,
-  run: TerrainGenerationOptions & { readonly signal?: AbortSignal } = {},
+  run: TerrainGenerationOptions & {
+    readonly signal?: AbortSignal;
+    readonly identity?: TerrainRootIdentity;
+  } = {},
 ) {
-  const { catalog } = await installedTerrain();
-  const world = parseDurableId("terrain:world", ""),
-    timeline = parseDurableId("terrain:timeline", "");
-  const genesis = { world, timeline, writerEpoch: 1, seed, catalog, revision: 0, nextSequence: 1 };
+  const genesis = await terrainGenesis(seed, run.identity);
   const options = instrumentation === undefined ? {} : { instrumentation };
   const writer = new WorldJournal(genesis, options);
   const generation = await terrainGeneration(writer, run);
