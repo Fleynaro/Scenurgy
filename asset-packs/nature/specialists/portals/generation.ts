@@ -13,7 +13,13 @@ import type { Attempt, Proposal, WorldHead, WorldJournal } from "@scenurgy/world
 import type { VolumeOptions } from "@scenurgy/nature-pack";
 import type { OperationObservation } from "@scenurgy/telemetry";
 import { installedTerrainPortals, portalContext, portalIds, portalScope } from "./catalog";
-import { portalClaim, portalEntity, portalFootprint } from "./commitment";
+import {
+  portalClaim,
+  portalEntity,
+  portalFootprint,
+  restoreTerrainPortal,
+  sectionAvailability,
+} from "./commitment";
 import { measurePortal } from "./materialization";
 import type { MeasuredPortal, PortalMaterializer } from "./materialization";
 import { readPortalIntent, terrainPortalInputAuthority } from "./request";
@@ -55,9 +61,10 @@ function satisfies(
   input: PortalIntent,
   snapshot: GenerationSnapshot,
   metadata: Catalog,
-  m: MeasuredPortal,
+  m: Pick<MeasuredPortal, "actualPath" | "metrics">,
   signal: AbortSignal,
 ): boolean {
+  const retained = snapshot.view.entity(portalEntity.id) !== undefined;
   const ambient = () => unknown("NoScopedPortalRead");
   const predicate: OperationEvaluator = ([subject, path, width, height]) => {
     if (
@@ -93,9 +100,9 @@ function satisfies(
     [
       {
         role: input.role,
-        existing: [],
+        existing: retained ? [portalEntity.id] : [],
         existingComplete: true,
-        fresh: [portalEntity],
+        fresh: retained ? [] : [portalEntity],
         freshComplete: true,
       },
     ],
@@ -117,8 +124,8 @@ function satisfies(
 
 /** @param journal - Live writer with the precise installed catalog. @param options - Optional
  * provisional transport and tracing. @returns The ordinary World.Generate coordinator. Genesis is
- * deliberately restricted to fresh, complete survey scope; occupied-World excavation needs an actual
- * cross-owner read/modify authority and cannot be conjured by a compile-time geometry grant. */
+ * admitted only on a completely surveyed free column. An existing section can independently
+ * witness a later compatible request at its original pose, recipe and claim. */
 export async function terrainPortalGeneration(
   journal: WorldJournal,
   options: PortalGenerationOptions = {},
@@ -143,39 +150,65 @@ export async function terrainPortalGeneration(
   const predicted = new WeakMap<Attempt, string>();
   const execution: GenerationExecution = {
     specialist: "nature:portals",
-    authorize: ({ ir }) => ({
-      world: head.world,
-      timeline: head.timeline,
-      continuity: portalContext.continuity,
-      genesisTypes: [portalIds.type],
-      subjectGenesis: [],
-      destroyIds: [],
-      roles: ir.entities.map((r) => r.id),
-      relationWrites: [],
-      planarClaims: [
-        {
-          owner: portalEntity.id,
-          obligation: portalIds.claim,
-          frame: portalScope.frame,
-          bounds: portalFootprint,
-        },
-      ],
-      assetBindings: [
-        {
-          owner: portalEntity.id,
-          frame: portalScope.frame,
-          provider: portalIds.provider,
-          packageDigest,
-        },
-      ],
-    }),
+    authorize: ({ ir }, snapshot) => {
+      const fresh =
+        !snapshot.view.entity(portalEntity.id) &&
+        ir.entities[0]?.reuse !== "existing-only" &&
+        !ir.entities[0]?.worldRef;
+      return {
+        world: head.world,
+        timeline: head.timeline,
+        continuity: portalContext.continuity,
+        genesisTypes: fresh ? [portalIds.type] : [],
+        subjectGenesis: [],
+        destroyIds: [],
+        roles: ir.entities.map((r) => r.id),
+        relationWrites: [],
+        planarClaims: fresh
+          ? [
+              {
+                owner: portalEntity.id,
+                obligation: portalIds.claim,
+                frame: portalScope.frame,
+                bounds: portalFootprint,
+              },
+            ]
+          : [],
+        assetBindings: fresh
+          ? [
+              {
+                owner: portalEntity.id,
+                frame: portalScope.frame,
+                provider: portalIds.provider,
+                packageDigest,
+              },
+            ]
+          : [],
+      };
+    },
     solve: async ({ ticket, snapshot, attempt, signal, observe }) => {
       const intent = readPortalIntent(ticket.ir);
       if (!intent) return refuse("Unsupported");
-      // A competing publication took this sole fresh identity: this particular assignment is
-      // rejected, as distinct from an unrelated occupied scope whose contents are not surveyed.
-      if (snapshot.view.entity(portalEntity.id)) return refuse("RejectedAssignment");
-      if (snapshot.head.revision !== 0 || snapshot.head.parent) return refuse("IncompleteContext");
+      const requested = ticket.ir.entities[0];
+      if (!requested || (requested.worldRef && requested.worldRef !== portalEntity.id))
+        return refuse("RejectedAssignment");
+      const retained = snapshot.view.entity(portalEntity.id);
+      if (retained && (requested.reuse === "new" || retained.status !== "live"))
+        return refuse("RejectedAssignment");
+      const blocked = sectionAvailability(snapshot.view, !!retained);
+      if (blocked) return refuse(blocked);
+      if (retained) {
+        const original = await restoreTerrainPortal(journal, signal);
+        if (!original || !satisfies(ticket.ir, intent, snapshot, metadata, original, signal))
+          return refuse("RejectedAssignment");
+        predicted.set(attempt, original.witness);
+        return {
+          kind: "Candidate",
+          proposal: { events: [], bindings: { [intent.role]: portalEntity.id } },
+        };
+      }
+      if (requested.reuse === "existing-only" || requested.worldRef)
+        return refuse("RejectedAssignment");
       const candidate = await measurePortal(
         snapshot.head,
         intent.demand,
@@ -200,6 +233,18 @@ export async function terrainPortalGeneration(
         hash = predicted.get(attempt);
       if (!input || !hash || check.before !== snapshot.view || check.resultingCatalog !== catalog)
         return false;
+      if (snapshot.view.entity(portalEntity.id)) {
+        const original = await restoreTerrainPortal(journal, signal);
+        return (
+          !!original &&
+          original.witness === hash &&
+          check.after === check.before &&
+          canonicalJson(check.proposal) ===
+            canonicalJson({ events: [], bindings: { [input.role]: portalEntity.id } }) &&
+          satisfies(ticket.ir, input, snapshot, metadata, original, signal)
+        );
+      }
+      if (sectionAvailability(snapshot.view, false)) return false;
       // No worker, cached mesh or submitted facts here. Reconstruct *current* ground/protections,
       // read both fresh triangle streams and reevaluate the same exact directed hard constraint.
       const actual = await measurePortal(

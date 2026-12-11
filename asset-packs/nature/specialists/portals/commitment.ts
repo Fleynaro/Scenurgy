@@ -1,5 +1,6 @@
 import { canonicalJson } from "@scenurgy/contracts";
-import type { PlanarReservation, WorldHead, WorldJournal } from "@scenurgy/world";
+import { columnConflict, surveyColumns } from "@scenurgy/world";
+import type { PlanarReservation, WorldHead, WorldJournal, WorldView } from "@scenurgy/world";
 import { installedTerrainPortals, portalIds, portalScope } from "./catalog";
 import { measurePortal } from "./materialization";
 import type { PortalEvidenceAddress } from "./materialization";
@@ -16,6 +17,25 @@ export const portalFootprint = {
   min: [portalScope.min[0], portalScope.min[2]] as const,
   max: [portalScope.max[0], portalScope.max[2]] as const,
 };
+/**
+ * @param view - Exact granted frame snapshot, independent of the materializer.
+ * @param retained - Only the existing section's own construction and its named claim may overlap.
+ * @returns A bounded failure or a complete free-column survey. The rock author owns this one
+ * substrate column and has no grant to remove or rewrite another owner's construction.
+ */
+export function sectionAvailability(view: WorldView, retained: boolean) {
+  const survey = surveyColumns(view, portalScope.frame, 100);
+  if (survey.kind === "BudgetExceeded") return survey.kind;
+  const blocked = survey.columns.some(
+    ({ owner, claim, bounds }) =>
+      !(
+        retained &&
+        owner === portalEntity.id &&
+        (claim === undefined || claim === portalIds.claim)
+      ) && columnConflict(portalFootprint, bounds),
+  );
+  return blocked ? ("RejectedAssignment" as const) : undefined;
+}
 /** @param head - The installed catalog and the revision immediately before publication.
  * @param witness - Physical evidence sealed at that address. @returns The complete planar
  * commitment; disjoint walking volumes alone cannot authorize independent stacked owners. */
@@ -36,19 +56,17 @@ export function portalClaim(
 }
 /** @param journal - Live or cold writer with its validated immutable event and receipt indexes.
  * @param head - Head captured in the same synchronous turn as the historical reads.
- * @returns Only a committed revision-one origin that actually belongs to this snapshot's
+ * @returns Only the committed section origin that actually belongs to this snapshot's
  * prefix. The first event batch need not correspond to receipt cursor one: earlier terminal
  * cancellations or no-op commands can consume cursors without changing revision zero. */
-function publicationOrigin(journal: WorldJournal, head: WorldHead) {
-  const batch = journal.batches(undefined, 1)[0];
+function publicationOrigin(journal: WorldJournal, head: WorldHead, revision: number) {
+  const batch = journal.batchAtRevision(revision);
   if (
     !batch ||
     batch.world !== head.world ||
     batch.catalog !== head.catalog ||
-    batch.priorRevision !== 0 ||
-    batch.revision !== 1 ||
-    batch.firstSequence !== 1 ||
-    batch.nextSequence !== 4 ||
+    batch.priorRevision + 1 !== revision ||
+    batch.nextSequence !== batch.firstSequence + 3 ||
     batch.events.length !== 3
   )
     return;
@@ -88,15 +106,16 @@ function publicationOrigin(journal: WorldJournal, head: WorldHead) {
 export async function restoreTerrainPortal(journal: WorldJournal, signal: AbortSignal) {
   signal.throwIfAborted();
   const { head, view } = journal.snapshot(),
-    origin = publicationOrigin(journal, head),
     binding = view.asset(portalEntity.id),
     saved = view.reservation(portalIds.claim),
-    owner = view.entity(portalEntity.id);
+    owner = view.entity(portalEntity.id),
+    origin = saved && publicationOrigin(journal, head, saved.verifiedRevision);
   if (
     !origin ||
     !binding ||
     !saved ||
     !owner ||
+    sectionAvailability(view, true) !== undefined ||
     binding.frame !== portalScope.frame ||
     saved.verifiedRevision !== origin.batch.revision ||
     canonicalJson(owner) !== canonicalJson({ ...portalEntity, status: "live" })

@@ -148,6 +148,103 @@ describe("World.Generate: a checked durable terrain opening", () => {
       expect(publishedPrefix(cold)).toEqual(prefix);
     },
   );
+  it.each([false, true])(
+    "surveys foreign occupied columns and preserves the original section on reuse (blocked %s)",
+    async (blocked) => {
+      const { genesis, journal } = await fresh();
+      const { world, timeline, catalog } = genesis;
+      const owner = parseDurableId("other:structure", ""),
+        id = parseDurableId("other:claim", "");
+      const draft = terrainPortalDraft(journal.head(), west);
+      const frame = parseDurableId(draft.scope.frame, "");
+      const bounds = { min: [blocked ? 11 : 12, 2], max: [14, 3] } as const;
+      const witness = await canonicalHash([owner, bounds]);
+      const claim = {
+        id,
+        obligation: id,
+        owner,
+        frame,
+        bounds,
+        witness,
+        catalog,
+        verifiedRevision: 1,
+      };
+      const prior = journal.begin(
+        { world, timeline, catalog, hash: witness, commandId: parseDurableId("other:protect", "") },
+        {
+          world,
+          timeline,
+          continuity: portalIds.continuity,
+          genesisTypes: ["other:Structure"],
+          roles: [],
+          subjectGenesis: [],
+          destroyIds: [],
+          planarClaims: [{ ...claim }],
+        },
+      );
+      if (prior.kind !== "Attempt") throw Error("Expected foreign publication");
+      journal.commit(
+        await journal.prepare(
+          prior.attempt,
+          {
+            bindings: {},
+            events: [
+              { kind: "Entity.Genesis", entity: { id: owner, types: ["other:Structure"] } },
+              { kind: "Reservation.Claim", reservation: claim },
+            ],
+          },
+          ({ after }) => canonicalJson(after.reservation(id)) === canonicalJson(claim),
+        ),
+      );
+      const before = journal.snapshot();
+      const run = await terrainPortalGeneration(journal);
+      const result = await run.handle(draft, signal);
+      if (blocked) {
+        expect(result).toEqual({ kind: "Unresolved", reason: "RejectedAssignment" });
+        expect(journal.snapshot()).toEqual(before);
+        return;
+      }
+      expect(result).toMatchObject({ kind: "Committed", outcome: { revision: 2 } });
+      const written = journal.snapshot();
+      const compatible = terrainPortalDraft(
+        written.head,
+        { ...west, headroomM: 2 },
+        "test:remeasure",
+      );
+      const reuse = {
+        ...compatible,
+        entities: [
+          {
+            id: "section",
+            type: portalIds.type,
+            reuse: "existing-only",
+            worldRef: portalIds.owner,
+          },
+        ],
+      };
+      expect(await run.handle(reuse, signal)).toMatchObject({
+        kind: "Committed",
+        outcome: { revision: 2, bindings: { section: portalIds.owner } },
+      });
+      expect(journal.read()).toBe(written.view);
+      expect(journal.head().commandCursor).toBe(3);
+      const cold = WorldJournal.recover(genesis, journal.captureRootCheckpoint());
+      const impossible = terrainPortalDraft(written.head, south, "test:other-direction");
+      expect(await run.handle({ ...impossible, entities: reuse.entities }, signal)).toEqual({
+        kind: "Unresolved",
+        reason: "RejectedAssignment",
+      });
+      expect(journal.read().reservation(id)).toBe(before.view.reservation(id));
+      expect(await restoreTerrainPortal(cold, signal)).toMatchObject({
+        placement: west,
+        provenance: { revision: 2, firstSequence: 3 },
+      });
+      expect(cold.batchAtRevision(2)).toEqual(journal.batchAtRevision(2));
+      expect(await (await terrainPortalGeneration(cold)).handle(reuse, signal)).toMatchObject({
+        kind: "GenerationFinalized",
+      });
+    },
+  );
   it("uses the original receipt and event coordinates through successive forks, not the immediate parent", async () => {
     const { genesis, journal } = await fresh();
     const head = journal.head(),
@@ -280,6 +377,14 @@ describe("World.Generate: a checked durable terrain opening", () => {
           check.after.entity(portalIds.owner)?.status === "destroyed",
       ),
     );
+    const frame = original.read().asset(portalIds.owner)?.frame;
+    if (!frame) throw Error("Expected physical section");
+    expect(child.read().occupancy(frame, 3)).toMatchObject({
+      assets: [],
+      reservations: [{ owner: portalIds.owner }],
+    });
+    expect(original.read().occupancy(frame, 3).assets).toHaveLength(1);
+    expect(() => original.read().occupancy(frame, 1)).toThrow("budget");
     expect(child.read().asset(portalIds.owner)).toBeDefined();
     expect(child.read().reservation(portalIds.claim)).toBeDefined();
     expect(await restoreTerrainPortal(child, signal)).toBeUndefined();

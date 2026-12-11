@@ -87,8 +87,6 @@ export function readPortalIntent(ir: GenerationIR): PortalIntent | undefined {
     ir.entities.length !== 1 ||
     !role ||
     role.type !== portalIds.type ||
-    role.reuse !== "new" ||
-    role.worldRef ||
     role.subject ||
     (role.design !== undefined && role.design !== portalIds.design) ||
     ir.rules.length ||
