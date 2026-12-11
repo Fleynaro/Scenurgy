@@ -47,6 +47,30 @@ synthesis, recursive rule closure, native movement proof or full Stage 1 accepta
 claimed. The historical cottage, hall and crossing records keep their existing pins;
 they are not a template for adding a directory or solver path per scenario.
 
+## Headless parcel and entrance placement migration
+
+The old [four- and five-role river editions](../apps/world-host/compatibility/river-site/README.md)
+live in the headless host. The browser only [projects accepted geometry](../apps/client/rendering/previews/README.md).
+The same two published catalogs and canonical command format remain available. The
+[legacy integration](../tests/integration/settlement/semantic-river-house.test.ts) checks the
+original catalog locks and exact cottage witness, as well as command replay and failure fencing.
+
+[Settlement frontage policy](../asset-packs/settlement/semantics/building-frontage.ts) owns
+support and entrance obligations. Assigned membership triggers an obligation; it does not
+prove physical support or grant placement permission. The historical lock registers only its
+original operation metadata. The settlement [geometric builder](../asset-packs/settlement/parcels/frontage-placement.ts)
+checks bounded candidate transforms against the surveyed parcel, triangulated support, approach
+and roof clearance envelope. Alternate insets and directions are supported by this one algorithm
+without referring to rivers, cottages or caller role names. The pack [flush entrance verifier](../asset-packs/settlement/geometry/flush-entrance.ts)
+joins separately measured shell and exterior data. F11/cold readback verifies the exact
+selected pose and retains the original World evidence. OTel covers geometric planning and verification.
+
+This is bounded frontage migration evidence, not a general route planner: only straight,
+at-grade approaches and cardinal placement are covered. Fresh generalized frontage rules are
+tested under a separately installed catalog; the legacy public gateway does not silently
+enable those rules or change its saved contracts. Multi-entrance, obstructed or sloped sites,
+and the rest of F05's general coupled worker orchestration remain open.
+
 ## Original T01 bootstrap history
 
 T01 has started. The initial workspace pins direct dependencies and includes strict TypeScript, ESLint, Prettier, Vite, Vitest, fast-check and Playwright; a real Babylon/Havok smoke path, one worker echo with explicit W3C context, a test clock, an independent negative-control oracle and README presence/local link checks. These are code changes, not verified outcomes.

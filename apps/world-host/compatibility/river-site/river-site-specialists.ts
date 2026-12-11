@@ -2,6 +2,7 @@ import { canonicalHash } from "@scenurgy/contracts";
 import type { WorldSeed } from "@scenurgy/contracts";
 import type { RiverReachMesh, TerrainTile } from "@scenurgy/nature-pack";
 import {
+  checkLevelSupport,
   planParcelSite,
   verifyParcelSite,
   planParcelApproach,
@@ -13,6 +14,7 @@ import type {
   ParcelGroundSurvey,
   ParcelApproachGeometry,
   ProtectedRect,
+  LevelSupportGrid,
 } from "@scenurgy/settlement-pack";
 import type { OperationObservation } from "@scenurgy/telemetry";
 import {
@@ -47,47 +49,20 @@ const failure = (r: { readonly kind: string }): SiteBuild => ({
   kind: r.kind === "BudgetExceeded" ? "BudgetExceeded" : "IncompleteContext",
 });
 
-/** Zero-grade evidence includes both shoulders and the square start cap, not only the sampled
- * centerline. Every triangle in every grid cell crossed by the positive-area pavement must be
- * at the path datum. Corner extrema suffice because measureRiverSiteGround proved both affine
- * triangles actually exist. This conservative test does not claim general cambered/sloped roads. */
-export function hasFlatRoadSupport(
-  grid: Pick<
-    ParcelGroundSurvey,
-    "surface" | "columns" | "rows" | "spacingMm" | "originXmm" | "originZmm" | "heightsMm"
-  >,
+/** @param grid - Already verified terrain cells in the installed reference frame.
+ * @param footprints - Complete owned road strips, including shoulders and terminal bounds.
+ * @param heightMm - Exact required datum. @param signal - Attempt-wide cooperative cancellation.
+ * @returns A conservative support witness only if every required strip is proved by the pack. */
+function hasFlatRoadSupport(
+  grid: LevelSupportGrid,
   footprints: readonly ProtectedRect[],
   heightMm: number,
+  signal: AbortSignal,
 ): boolean {
-  const { columns, rows, spacingMm, originXmm, originZmm } = grid;
-  if (
-    !footprints.length ||
-    footprints.length > 32 ||
-    grid.surface !== "triangulatedCells" ||
-    !Number.isSafeInteger(heightMm)
-  )
-    return false;
-  for (const r of footprints) {
-    const x0 = (r.minXmm - originXmm) / spacingMm,
-      x1 = (r.maxXmm - originXmm) / spacingMm;
-    const z0 = (r.minZmm - originZmm) / spacingMm,
-      z1 = (r.maxZmm - originZmm) / spacingMm;
-    if (!(x0 >= 0 && x1 <= columns - 1 && x0 < x1 && z0 >= 0 && z1 <= rows - 1 && z0 < z1))
-      return false;
-    // The interior of the final crossed cell can end on a grid line. Its closed faces already
-    // include that line; the undemanded cell on the opposite side need not also be flat.
-    for (let z = Math.floor(z0); z < Math.ceil(z1); z++)
-      for (let x = Math.floor(x0); x < Math.ceil(x1); x++) {
-        const i = z * columns + x;
-        if (
-          [i, i + 1, i + columns, i + columns + 1].some(
-            (index) => grid.heightsMm[index] !== heightMm,
-          )
-        )
-          return false;
-      }
-  }
-  return true;
+  if (!footprints.length || footprints.length > 32) return false;
+  // One budget covers all strips, rather than starting a fresh allowance at each join.
+  const work = { limit: 65536, visited: 0, signal };
+  return footprints.every((bounds) => checkLevelSupport(grid, bounds, heightMm, work) === "Level");
 }
 
 /** Reconstruct one finite site from immutable World seed and design pins. Planning offers small
@@ -179,7 +154,7 @@ export async function constructRiverSite(
     if (
       elevation === undefined ||
       road.geometry.stations.some((s) => s.yMm !== elevation) ||
-      !hasFlatRoadSupport(grid, road.footprints, elevation)
+      !hasFlatRoadSupport(grid, road.footprints, elevation, signal)
     )
       return { kind: "IncompleteContext" };
     const footprint = parcel.site.footprint,

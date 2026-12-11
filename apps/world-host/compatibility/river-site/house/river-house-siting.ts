@@ -1,35 +1,29 @@
 import { canonicalJson, ContractFault } from "@scenurgy/contracts";
 import type { DurableId } from "@scenurgy/contracts";
 import type { TerrainTile } from "@scenurgy/nature-pack";
-import { parcelApproachVersion } from "@scenurgy/settlement-pack";
-import type { ProtectedRect, SurveyedStation } from "@scenurgy/settlement-pack";
+import {
+  frontagePlacementVersion,
+  planFrontagePlacement,
+  verifyFrontagePlacement,
+} from "@scenurgy/settlement-pack";
+import type {
+  FrontageConnector,
+  FrontagePlacementOptions,
+  FrontagePlacementRequest,
+  ProtectedRect,
+} from "@scenurgy/settlement-pack";
 import {
   riverHouseSitingProfile as policy,
   riverHouseSitingVersion,
 } from "./river-house-siting-profile";
 import { riverSiteOffers as offers } from "../river-site-design";
 import { measureRiverSiteGround } from "../../../reference-surveys/terraced-reach";
-import { hasFlatRoadSupport } from "../river-site-specialists";
 import type { SiteObserver, SitePlacement } from "../river-site-specialists";
 
 export { riverHouseSitingProfile, riverHouseSitingVersion } from "./river-house-siting-profile";
 
-/** A rectangular static ground skin, not a supplemental collider or a "reachable" label.
- * Both edges are at the measured site datum. The shared frontage and threshold are closed:
- * no gap, dilation under a wall, hidden shortcut or transition action is implied. */
-export interface HouseGroundConnector {
-  /** Includes both edges along Z and stops at the outer west wall plane. */
-  readonly footprint: ProtectedRect;
-  /** Edge midpoints; both are frame-local integer millimetres. */
-  readonly from: SurveyedStation;
-  readonly to: SurveyedStation;
-  /** Lateral extent either side of the connector centre in millimetres. */
-  readonly halfWidthMm: number;
-  /** Four owned XYZ vertices, in the same millimetres as the approach, not terrain-buffer metres. */
-  readonly positionsMm: readonly number[];
-  /** Two upward-facing triangles; never submit coordinates or faces selected by a renderer. */
-  readonly indices: readonly number[];
-}
+/** Historical name for the shared framed geometric connector representation. */
+export type HouseGroundConnector = FrontageConnector;
 
 /** Pinned, deterministic placement backed by actual road/land geometry. This complements the
  * upstream river-site proof; it does not itself survey water or authorize a World reservation. */
@@ -56,12 +50,7 @@ export interface RiverHouseSiting {
   readonly connector: HouseGroundConnector;
 }
 
-type Refusal =
-  | "InconsistentSite"
-  | "MissingGround"
-  | "DisconnectedApproach"
-  | "UnsupportedSurface"
-  | "GeometryMismatch";
+type Refusal = "InconsistentSite" | "MissingGround" | "UnprovedPlacement" | "GeometryMismatch";
 type Measurement = RiverHouseSiting | Refusal;
 const validPin = (s: string) => s.length === 64 && /^[0-9a-f]{64}$/u.test(s);
 
@@ -70,82 +59,17 @@ const validPin = (s: string) => s.length === 64 && /^[0-9a-f]{64}$/u.test(s);
 const sameRect = (a: ProtectedRect, b: ProtectedRect): boolean =>
   a.minXmm === b.minXmm && a.maxXmm === b.maxXmm && a.minZmm === b.minZmm && a.maxZmm === b.maxZmm;
 
-/** @param inner - Candidate part, including overhang where applicable.
- * @param outer - Selected parcel's closed bounds in the same XZ frame.
- * @returns Whether all four corners of this positive-area, axis-aligned part are owned by the lot. */
-const contains = (outer: ProtectedRect, inner: ProtectedRect): boolean =>
-  outer.minXmm <= inner.minXmm &&
-  inner.maxXmm <= outer.maxXmm &&
-  outer.minZmm <= inner.minZmm &&
-  inner.maxZmm <= outer.maxZmm;
-
-/** Read the real inbound strip, including its support width, not just a direction tag or final point.
- * This edition admits only the straight, zero-grade bench ending at a west-facing frontage.
- * @param placement - Geometry produced by the upstream site; no bulk input is assumed small.
- * @param spacingMm - Lattice spacing independently read from the native ground.
- * @returns Its whole closed sweep, or no usable frontage when faces, heights or pins disagree. */
-function readApproach(placement: SitePlacement, spacingMm: number): ProtectedRect | undefined {
-  const { parcel, approach, footprints } = placement,
-    p = parcel.access;
-  const w = approach.halfWidthMm,
-    n = approach.stations.length;
-  if (
-    approach.version !== parcelApproachVersion ||
-    approach.frame !== parcel.frame ||
-    approach.sourceDigest !== parcel.sourceDigest ||
-    w !== policy.doorHalfWidthMm ||
-    w > p.halfWidthMm ||
-    n < 2 ||
-    n > 32 ||
-    footprints.length !== n - 1 ||
-    offers.startXmm + (n - 1) * spacingMm !== p.xMm
-  )
-    return undefined;
-  for (let i = 0; i < n; i++) {
-    const station = approach.stations[i],
-      xMm = offers.startXmm + i * spacingMm;
-    if (!station || station.xMm !== xMm || station.yMm !== p.yMm || station.zMm !== p.zMm)
-      return undefined;
-    if (i === 0) continue;
-    // Internal joins have two square caps. The last cap is trimmed at the actual plot edge:
-    // an approach that merely points the right way (or pokes under the cottage) is not joined.
-    const emitted = footprints[i - 1];
-    if (
-      !emitted ||
-      !sameRect(emitted, {
-        minXmm: xMm - spacingMm - w,
-        maxXmm: xMm + (i === n - 1 ? 0 : w),
-        minZmm: p.zMm - w,
-        maxZmm: p.zMm + w,
-      })
-    )
-      return undefined;
-  }
-  return { minXmm: offers.startXmm - w, maxXmm: p.xMm, minZmm: p.zMm - w, maxZmm: p.zMm + w };
-}
-
-/** @param port - Independently read frontage station, at the same level as the finished floor.
- * @param westMm - Certified west face of the future shell in frame-local millimetres.
- * @returns A real indexed connector: opposite corners of each triangle determine its planar support. */
-function makeConnector(port: SurveyedStation, westMm: number): HouseGroundConnector {
-  const { xMm: x, yMm: y, zMm: z } = port,
-    w = policy.doorHalfWidthMm;
-  return {
-    footprint: { minXmm: x, maxXmm: westMm, minZmm: z - w, maxZmm: z + w },
-    from: { xMm: x, yMm: y, zMm: z },
-    to: { xMm: westMm, yMm: y, zMm: z },
-    halfWidthMm: w,
-    // In right-handed XYZ, the projection below is clockwise in XZ when viewed as a 2D graph;
-    // the corresponding 3D cross product points up. Each shared edge is present exactly once per face.
-    positionsMm: [x, y, z - w, x, y, z + w, westMm, y, z + w, westMm, y, z - w],
-    indices: [0, 1, 2, 0, 2, 3],
-  };
-}
-
 /** @param tile - The emitted reference tile, not the sampler recipe or a synthetic height list.
  * @param placement - One already surveyed river-site offer (water/occupancy authority stays upstream).
+ * @param options - Optional cancellable builder read and diagnostic bridge.
+ * @param candidate - Already canonicalized historical witness, present only during F11/readback.
  * @returns Detached geometry at the measured elevation, or a bounded diagnostic classification. */
-function measure(tile: TerrainTile, placement: SitePlacement): Measurement {
+function measure(
+  tile: TerrainTile,
+  placement: SitePlacement,
+  options: FrontagePlacementOptions,
+  candidate?: Readonly<Record<string, unknown>>,
+): Measurement {
   const { pair, parcel } = placement,
     port = parcel.access;
   const installed = offers.pairs.find((v) => v.key === pair.key);
@@ -175,39 +99,66 @@ function measure(tile: TerrainTile, placement: SitePlacement): Measurement {
   // proves both native triangles exist in every interior cell and agree on their corner heights.
   const ground = measureRiverSiteGround(tile);
   if (!ground) return "MissingGround";
-  const road = readApproach(placement, ground.grid.spacingMm);
-  if (!road) return "DisconnectedApproach";
-
-  const west = port.xMm + policy.westInsetMm,
-    center = port.zMm;
-  const pad = {
-    minXmm: west,
-    maxXmm: west + policy.shellDepthMm,
-    minZmm: center - policy.shellHalfWidthMm,
-    maxZmm: center + policy.shellHalfWidthMm,
+  // This lock restricts the candidate domain to the recorded inset. The same placement
+  // builder can search other insets and orientations for a new, explicitly admitted site.
+  const request: FrontagePlacementRequest = {
+    frame: tile.frame,
+    terrainDigest: tile.samplerDigest,
+    sourceDigest: parcel.sourceDigest,
+    parcel,
+    approach: placement.approach,
+    footprints: placement.footprints,
+    start: { xMm: offers.startXmm, yMm: port.yMm, zMm: offers.entryZmm },
+    profile: {
+      depthMm: policy.shellDepthMm,
+      halfWidthMm: policy.shellHalfWidthMm,
+      overhangMm: policy.roofOverhangMm,
+      openingHalfWidthMm: policy.doorHalfWidthMm,
+    },
+    insetsMm: [policy.westInsetMm],
   };
-  const eave = policy.roofOverhangMm;
-  const roofBounds = {
-    minXmm: pad.minXmm - eave,
-    maxXmm: pad.maxXmm + eave,
-    minZmm: pad.minZmm - eave,
-    maxZmm: pad.maxZmm + eave,
-  };
-  const connector = makeConnector(port, west);
-  if (!contains(parcel.footprint, roofBounds) || !contains(parcel.footprint, connector.footprint))
-    return "InconsistentSite";
-  // At zero step the surface and the finished floor must meet across the ENTIRE landing and
-  // terminal strip. Four equal corner heights bound every point of the two affine cell faces.
-  // Requiring the entire touched grid cell to be flat is conservative, not a general slope solver.
-  if (!hasFlatRoadSupport(ground.grid, [road, connector.footprint, pad], port.yMm))
-    return "UnsupportedSurface";
+  let result;
+  if (candidate) {
+    const pose = candidate.pose;
+    if (!isRecord(pose)) return "GeometryMismatch";
+    // Map the detached exact candidate, not a fresh preferred pose, into the builder's
+    // projection. The complete historical payload is compared again after readback.
+    result = verifyFrontagePlacement(
+      ground.grid,
+      request,
+      {
+        version: frontagePlacementVersion,
+        frame: candidate.frame,
+        terrainDigest: candidate.terrainDigest,
+        sourceDigest: candidate.sourceDigest,
+        insetMm: policy.westInsetMm,
+        outward: policy.frontage,
+        threshold: { xMm: pose.westMm, yMm: pose.floorMm, zMm: pose.centerZmm },
+        pad: candidate.pad,
+        roofBounds: candidate.roofBounds,
+        connector: candidate.connector,
+      },
+      options,
+    );
+  } else {
+    result = planFrontagePlacement(ground.grid, request, options);
+  }
+  if (result.kind !== "Placed") return candidate ? "GeometryMismatch" : "UnprovedPlacement";
+  const { threshold, pad, roofBounds, connector } = result.placement;
+  // Preserve the v1 witness shape and field meanings. Solver-only details such as the
+  // search rank and original domain are not part of the published historical payload.
   return {
     version: riverHouseSitingVersion,
     frame: tile.frame,
     sourceDigest: parcel.sourceDigest,
     terrainDigest: tile.samplerDigest,
     siteWitness: placement.witness,
-    pose: { frame: tile.frame, westMm: west, floorMm: port.yMm, centerZmm: center },
+    pose: {
+      frame: tile.frame,
+      westMm: threshold.xMm,
+      floorMm: threshold.yMm,
+      centerZmm: threshold.zMm,
+    },
     pad,
     roofBounds,
     connector,
@@ -248,20 +199,34 @@ function observed(
 
 /** @param tile - Actual framed ground output for the site whose water/occupancy was accepted.
  * @param placement - Proposed parcel plus its terminal road, not a free-floating XYZ.
- * @param observe - Optional bounded diagnostics. @returns A provisional physical envelope or no
+ * @param observe - Optional bounded diagnostics.
+ * @param signal - Cooperative lifetime of the detached attempt.
+ * @returns A provisional physical envelope or no
  * evidence; absence is NOT a proof that no house can be placed elsewhere. */
 export function planRiverHouseSiting(
   tile: TerrainTile,
   placement: SitePlacement,
   observe?: SiteObserver,
+  signal?: AbortSignal,
 ): RiverHouseSiting | undefined {
-  const result = observed("plan", observe, () => measure(tile, placement));
+  const result = observed("plan", observe, () =>
+    measure(tile, placement, {
+      ...(observe ? { observe } : {}),
+      ...(signal ? { signal } : {}),
+    }),
+  );
   return typeof result === "string" ? undefined : result;
 }
 
+/** @param value - Detached plain JSON from the bounded codec. @returns A non-array record. */
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+
 /** @param tile - Fresh authoritative terrain. @param placement - Matching upstream river proof.
  * @param candidate - Framed locator and final emitted connector offered for publication.
- * @param observe - Optional OTel bridge. @returns Whether a bounded complete readback matches the
+ * @param observe - Optional OTel bridge.
+ * @param signal - Exact authorized attempt lifetime.
+ * @returns Whether a bounded complete readback matches the
  * measured geometry exactly. A correct-looking port cannot excuse a folded face, gap, raised edge,
  * omitted vertex, moved roof or mismatched underlying tile. Shell aperture is verified separately. */
 export function verifyRiverHouseSiting(
@@ -269,12 +234,11 @@ export function verifyRiverHouseSiting(
   placement: SitePlacement,
   candidate: unknown,
   observe?: SiteObserver,
+  signal?: AbortSignal,
 ): boolean {
   const result = observed("verify", observe, () => {
-    const measured = measure(tile, placement);
-    if (typeof measured === "string") return measured;
-    // Compare only the admitted representation of this edition. Canonicalization also rejects
-    // accessors, cycles, non-finite vertices and unknown oversized input before serialization.
+    // Parse only after a bounded accessor-free canonicalization. The resulting trusted data
+    // container can be projected safely without ever executing a detached worker's properties.
     const limits = {
       maxBytes: 4096,
       maxDepth: 4,
@@ -282,9 +246,21 @@ export function verifyRiverHouseSiting(
       maxArrayItems: 12,
       maxObjectFields: 12,
     };
-    const expected = canonicalJson(measured, limits);
     try {
-      return expected === canonicalJson(candidate, limits) ? measured : "GeometryMismatch";
+      const offered = canonicalJson(candidate, limits);
+      const value: unknown = JSON.parse(offered);
+      if (!isRecord(value)) return "GeometryMismatch";
+      const measured = measure(
+        tile,
+        placement,
+        {
+          ...(observe ? { observe } : {}),
+          ...(signal ? { signal } : {}),
+        },
+        value,
+      );
+      if (typeof measured === "string") return measured;
+      return canonicalJson(measured, limits) === offered ? measured : "GeometryMismatch";
     } catch (error) {
       if (error instanceof ContractFault) return "GeometryMismatch";
       throw error;

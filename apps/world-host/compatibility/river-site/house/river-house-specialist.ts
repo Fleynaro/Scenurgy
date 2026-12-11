@@ -4,6 +4,7 @@ import {
   buildCottageShell,
   cottageShellProfile,
   verifyCottageShell,
+  verifyFlushEntrance,
 } from "@scenurgy/settlement-pack";
 import type { CottageShell } from "@scenurgy/settlement-pack";
 import {
@@ -93,27 +94,28 @@ function proveJoin(
   shell: CottageShell,
   observe?: SiteObserver,
 ): number | undefined {
-  const { pose, connector } = site,
-    end = connector.to,
-    start = connector.from;
+  const { pose, connector } = site;
   const measured = verifyCottageShell(pose, shell, observe ? { observe } : {});
-  if (
-    measured.kind !== "Verified" ||
-    shell.frame !== pose.frame ||
-    !insideEnvelope(site, shell) ||
-    start.xMm >= end.xMm ||
-    start.yMm !== pose.floorMm ||
-    end.yMm !== pose.floorMm ||
-    start.zMm !== pose.centerZmm ||
-    end.zMm !== pose.centerZmm ||
-    end.xMm !== pose.westMm ||
-    connector.halfWidthMm * 2 < walker.widthMm ||
-    measured.clearWidthMm < walker.widthMm ||
-    measured.clearHeightMm < walker.heightMm ||
-    measured.interiorReachMm < walker.radiusMm * 2
-  )
+  if (measured.kind !== "Verified" || shell.frame !== pose.frame || !insideEnvelope(site, shell))
     return undefined;
-  return measured.clearWidthMm / 1000;
+  // This historical shell fixes a west-wall port. The independent seam verifier works for
+  // any cardinal shell/connector pair that supplies matching, measured boundary data.
+  const clearWidthMm = verifyFlushEntrance({
+    exteriorFrame: site.frame,
+    connector,
+    aperture: {
+      frame: shell.frame,
+      outward: "-x",
+      threshold: { xMm: pose.westMm, yMm: pose.floorMm, zMm: pose.centerZmm },
+      ...measured,
+    },
+    profile: {
+      widthMm: walker.widthMm,
+      heightMm: walker.heightMm,
+      interiorReachMm: walker.radiusMm * 2,
+    },
+  });
+  return clearWidthMm === undefined ? undefined : clearWidthMm / 1000;
 }
 
 /** Seal the actual indexed outputs as named immutable evidence. Typed arrays are not durable
@@ -188,8 +190,11 @@ export async function constructRiverHouseSite(
     const rows = [];
     for (const placement of ground.placements) {
       signal.throwIfAborted();
-      const siting = planRiverHouseSiting(ground.tile, placement, observe);
-      if (!siting || (verify && !verifyRiverHouseSiting(ground.tile, placement, siting, observe)))
+      const siting = planRiverHouseSiting(ground.tile, placement, observe, signal);
+      if (
+        !siting ||
+        (verify && !verifyRiverHouseSiting(ground.tile, placement, siting, observe, signal))
+      )
         return { kind: "IncompleteContext" };
       const shell = buildCottageShell(siting.pose, observe ? { observe } : {});
       const doorWidthM = proveJoin(siting, shell, observe);

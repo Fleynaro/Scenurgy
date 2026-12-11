@@ -9,6 +9,9 @@ import {
 import type { GenerationDraft, SymbolDefinition } from "@scenurgy/contracts";
 import { riverReachVersion } from "@scenurgy/nature-pack";
 import {
+  buildingFrontageOps,
+  buildingFrontageOperations,
+  buildingFrontageRequirements,
   cottageShellProfile,
   parcelApproachVersion,
   parcelSiteVersion,
@@ -33,11 +36,8 @@ export const houseRole = freezeData({
   type: "settlement:House",
   design: "settlement:terrace-cottage-v1",
 } as const);
-export const houseOps = freezeData({
-  on: "settlement:houseOn",
-  access: "settlement:leadsToDoor",
-  width: "settlement:doorWidthAtLeast",
-} as const);
+/** Historical alias; operation metadata is now authored in the settlement semantics pack. */
+export const houseOps = buildingFrontageOps;
 export const houseIds = freezeData({ a: id("site:house-a"), b: id("site:house-b") });
 /** Static verification envelope from the Stage 1 reference walker: 300 mm capsule radius,
  * plus 50 mm of lateral clearance on each side. Future profiles get independent edition pins. */
@@ -167,22 +167,9 @@ async function install(withHouse: boolean) {
       true,
     ),
   ];
-  if (withHouse)
-    symbols.push(
-      operation(
-        houseOps.on,
-        "Cottage foundation lies entirely on the verified plot",
-        [entity, entity],
-        true,
-      ),
-      operation(
-        houseOps.access,
-        "Measured ground approach continues through the cottage doorway",
-        [entity, entity],
-        true,
-      ),
-      operation(houseOps.width, "Minimum unobstructed clear entrance width", [entity, length]),
-    );
+  // Only the already published operation schemas enter this exact legacy lock. Fresh
+  // installs may register the additive frontage policy without changing recorded commands.
+  if (withHouse) symbols.push(...buildingFrontageOperations);
   for (const [key, definition] of Object.entries(
     withHouse ? { ...siteRole, house: houseRole } : siteRole,
   )) {
@@ -275,12 +262,10 @@ export function riverHouseSiteDraft(
     entities: [...base.entities, { id: "house", ...houseRole, reuse: "new" }],
     constraints: [
       ...base.constraints,
-      author.require("foundation", houseOps.on, author.ref("house"), author.ref("plot")),
-      author.require("door", houseOps.access, author.ref("road"), author.ref("house")),
-      author.require("door-width", houseOps.width, author.ref("house"), {
-        value: minimumDoorWidthM,
-        unit: "m",
-      }),
+      ...buildingFrontageRequirements(
+        { building: "house", parcel: "plot", approach: "road" },
+        minimumDoorWidthM,
+      ),
     ],
   };
 }

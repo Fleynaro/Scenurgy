@@ -9,7 +9,11 @@ import {
   riverHouseSiteGeneration,
   riverSiteGeneration,
 } from "../../../apps/world-host/compatibility/river-site/river-site-generation";
-import { houseIds, houseOps, installedRiverSite } from "../../../apps/world-host/compatibility/river-site/river-site-design";
+import {
+  houseIds,
+  houseOps,
+  installedRiverSite,
+} from "../../../apps/world-host/compatibility/river-site/river-site-design";
 import type { RiverSiteGenerationOptions } from "../../../apps/world-host/compatibility/river-site/river-site-generation";
 import { surveyRiverHouseSite } from "../../../apps/world-host/compatibility/river-site/house/river-house-specialist";
 
@@ -93,6 +97,7 @@ describe("five-role World.Generate cottage edition", () => {
       expect.arrayContaining([
         "generation.river_house.survey",
         "generation.river_house.verify",
+        "settlement.placement.frontage.plan",
         "solver.logical.slice",
       ]),
     );

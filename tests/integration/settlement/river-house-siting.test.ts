@@ -1,7 +1,11 @@
+import type { OperationObservation } from "@scenurgy/telemetry";
 import { parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import type { TerrainTile } from "@scenurgy/nature-pack";
 import { describe, expect, it, vi } from "vitest";
-import { planRiverHouseSiting, verifyRiverHouseSiting } from "../../../apps/world-host/compatibility/river-site/house/river-house-siting";
+import {
+  planRiverHouseSiting,
+  verifyRiverHouseSiting,
+} from "../../../apps/world-host/compatibility/river-site/house/river-house-siting";
 import { riverSiteOffers } from "../../../apps/world-host/compatibility/river-site/river-site-design";
 import { constructRiverSite } from "../../../apps/world-host/compatibility/river-site/river-site-specialists";
 import type { SitePlacement } from "../../../apps/world-host/compatibility/river-site/river-site-specialists";
@@ -226,17 +230,23 @@ describe("measured parcel-to-west-door siting, in one immutable surface frame", 
 
   it("emits bounded OTel finish reasons; disabled and throwing exporters don't alter geometry", async () => {
     const { tile, placement, site } = await fixture(),
-      finish = vi.fn(),
+      finish = vi.fn<OperationObservation["finish"]>(),
       observe = vi.fn(() => ({ finish }));
     expect(planRiverHouseSiting(tile, placement, observe)).toEqual(site);
-    expect(verifyRiverHouseSiting(tile, placement, {}, observe)).toBe(false);
+    // A structurally valid but changed connector reaches the independent builder readback.
+    const forged = { ...site, connector: { ...site.connector, indices: [0, 1, 2, 0, 1, 2] } };
+    expect(verifyRiverHouseSiting(tile, placement, forged, observe)).toBe(false);
     expect(observe.mock.calls).toEqual([
       ["settlement.house.siting.plan"],
+      ["settlement.placement.frontage.plan"],
       ["settlement.house.siting.verify"],
+      ["settlement.placement.frontage.verify"],
     ]);
-    expect(finish.mock.calls).toEqual([
-      ["ok", "Surveyed", { "scenurgy.house.connector.triangles": 2 }],
-      ["ok", "GeometryMismatch", { "scenurgy.house.connector.triangles": 0 }],
+    expect(finish.mock.calls.map((entry) => entry[1])).toEqual([
+      "Placed",
+      "Surveyed",
+      "Candidate",
+      "GeometryMismatch",
     ]);
     const broken = () => {
       throw Error("offline collector");
