@@ -53,7 +53,10 @@ const failure = (r: { readonly kind: string }): SiteBuild => ({
  * at the path datum. Corner extrema suffice because measureRiverSiteGround proved both affine
  * triangles actually exist. This conservative test does not claim general cambered/sloped roads. */
 export function hasFlatRoadSupport(
-  grid: ParcelGroundSurvey,
+  grid: Pick<
+    ParcelGroundSurvey,
+    "surface" | "columns" | "rows" | "spacingMm" | "originXmm" | "originZmm" | "heightsMm"
+  >,
   footprints: readonly ProtectedRect[],
   heightMm: number,
 ): boolean {
