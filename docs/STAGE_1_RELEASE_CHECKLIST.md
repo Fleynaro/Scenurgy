@@ -62,3 +62,8 @@ cold replay retains the measured placement and rejects disagreement at F11. Its 
 fits the [shared static surface projection](../apps/client/rendering/static-surfaces/README.md)
 without scenario-specific renderer inputs. This is not an underground player preset or the
 full dungeon topology, occupancy, route and streaming gates.
+
+The [foreground timing recorder](../apps/client/diagnostics/README.md) measures one
+predeclared route without double-counting overlapping readiness holds. It rejects skipped
+or implausibly fast checkpoints, hidden pauses, and incomplete traversal. An unobserved or
+unintegrated route still produces no valid mobile evidence; G24 and GP04 remain open.
