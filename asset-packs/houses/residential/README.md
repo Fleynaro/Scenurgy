@@ -13,3 +13,7 @@
 The [interior layout](interior/README.md) reserves circulation, landing and partition contacts before the [facade pass](facade/README.md) places openings. The exterior can query only contact intervals even when the current level does not materialize the rooms. Disabled rooms contribute no intervals. The building front is always centred on its threshold.
 
 Run `npx vitest run tests/unit/house-interior.test.ts tests/unit/house-facade.test.ts` to exercise the [traversal sweeps](../../../tests/unit/house-interior.test.ts) and [facade probes](../../../tests/unit/house-facade.test.ts), including the maximum floor count and a deliberately blocked entrance.
+
+## Roof and mesh
+
+The [roof geometry](roof/README.md) supplies pitched planes, gable infill, parapets and dormer openings. The [mesh writer](mesh.ts) measures a single draft, groups stock by finish and fills owned buffers. Oriented boxes use the same rotation as contact. A mirrored sheet reverses its triangle winding when its geometric normal points into the structure. Each finish retains a partition of its indices by part and slot. Validation covers the [profile matrix](../../../tests/unit/house-roof.test.ts), including ridge collapse at equal spans.

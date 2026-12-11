@@ -77,3 +77,5 @@ The [unit-policy regression](normalize.test.ts) compares complete admitted IR an
 [Residential construction](house-parameters.test.ts) checks the typed house controls against the public editor, continuous style admission, malformed assignments and stable feature variation.
 
 [Unfurnished interiors](house-interior.test.ts) sweep person-sized paths across actual treads, decks and room openings. [House facades](house-facade.test.ts) check complementary wall intervals, glazing, damage and a closed-door negative control.
+
+[House roof tests](house-roof.test.ts) measure clipped slopes, dormer apertures, deterministic ageing and all three roof representations.
