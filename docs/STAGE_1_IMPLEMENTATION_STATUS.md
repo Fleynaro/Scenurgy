@@ -131,7 +131,9 @@ writer's authority. The browser witnesses are linked from the
 
 This is one finite authored terrain-passage scope, not the full six-room P07 preset or
 multilevel natural cave. Orbiting a rendered view is not physical player traversal,
-demand-led underground streaming, or mobile acceptance.
+demand-led underground streaming, or mobile acceptance. The current bounded passage
+runs the host in the browser realm; the surface terrain installation retains its compute
+worker. A small checked first view does not establish an off-main-thread/mobile budget.
 
 In the reviewed development and built browser captures, the approach sees a distinct
 opening, shaded inner wall, and continuous floor. This neutral 12 m survey does not

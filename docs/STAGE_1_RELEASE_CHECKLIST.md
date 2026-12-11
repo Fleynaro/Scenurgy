@@ -80,3 +80,9 @@ additive text-derived constraints against pinned discovery and the existing gate
 without a World writer. A real loopback HTTP test exercises the server-only transport
 with injected responses; it is not a configured live model smoke. The player text editor
 and full three-mode launch parity remain open.
+
+A [closed chamber network verifier](../asset-packs/nature/volumetric/topology/README.md)
+reconstructs bounded rooms and passages from the issued surfaces, not from an intended
+plan graph. The six-room fixture checks the loop and mandatory passage, exercises each
+link in both directions with Havok and rejects an unlisted physical bypass. This is not
+a general dungeon builder, a World publication, vertically separated cave or P07 sign-off.
