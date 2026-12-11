@@ -5,7 +5,7 @@ import { enumerateRoles } from "@scenurgy/solver";
 import type { ExpandedConstructiveGoals } from "@scenurgy/solver";
 import { columnConflict, occupiedAssetBounds, WorldFault } from "@scenurgy/world";
 import type { AssetBinding, RelationRecord, WorldJournal } from "@scenurgy/world";
-import { pairStations, siteRoot, siteUses, stockExtents } from "@scenurgy/settlement-pack";
+import { pairStations, siteRoot, stockExtents } from "@scenurgy/settlement-pack";
 import type {
   SiteItem,
   SiteObservation,
@@ -314,7 +314,7 @@ export function joinSite(
           ...new Set([
             ...prior.uses,
             ...choice.uses,
-            ...siteUses.filter((u) => u.type === choice.requested).map((u) => u.type),
+            ...kit.policy.uses.filter((u) => u.type === choice.requested).map((u) => u.type),
           ]),
         ].sort(),
         supports: union(prior.supports, supports),

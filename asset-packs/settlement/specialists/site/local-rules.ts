@@ -1,5 +1,6 @@
 import type { Catalog, Constraint, GenerationIR, Term } from "@scenurgy/contracts";
-import { siteRelations, siteRules, siteUses, supportRelation } from "@scenurgy/settlement-pack";
+import type { ServicePolicy } from "../../semantics/services";
+import { siteRelations, supportRelation } from "@scenurgy/settlement-pack";
 import type { SiteLink } from "@scenurgy/settlement-pack";
 import { directRelation, expandLocalRules, ExpressionEvaluator, unknown } from "@scenurgy/solver";
 import type { RuleSupport } from "@scenurgy/solver";
@@ -13,6 +14,7 @@ export function call(c: Constraint) {
 /** Ground local effects only against the complete positive service graph of this fresh batch.
  * @param ir - Constructive closure, including inferred supports. @param catalog - Installed types.
  * @param types - Candidate-specific concrete types. @param services - Exact provisional edges.
+ * @param policy - The same use and supplier declarations as the expansion agenda.
  * @param matched - Optional attempt-local sink for effects whose lexical guard succeeded.
  * @returns Positive ground calls. New service edges require a new stratum. Physical predicates remain unknown here. */
 export function localEffects(
@@ -20,6 +22,7 @@ export function localEffects(
   catalog: Catalog,
   types: ReadonlyMap<string, string>,
   services: readonly SiteLink[],
+  { uses: siteUses, rules: siteRules }: ServicePolicy,
   matched?: RuleSupport[],
 ) {
   if (!ir.rules.length) return [];

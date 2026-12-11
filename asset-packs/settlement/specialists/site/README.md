@@ -63,3 +63,19 @@ See the [parent module](../README.md) for the installation and responsibility bo
 A positive local membership guard can require another use or an additional scope goal. The [shared agenda](../../../../packages/solver/rules/README.md#local-requirements-feeding-a-pack) opens all corresponding slots before authorization. [Local evaluation](local-rules.ts) rechecks the concrete matches and refuses any active service that lacks an authorized implication. A missing measurement still leaves the command unresolved.
 
 Trusted `site-stock.ts` contributions may export `assessments` alongside or independently of recipes. Each ID belongs to the contributing namespace. Bump its version whenever measurement code, semantics or resource units change. The installation pins IDs, English descriptions, versions and declared per-provider service capacities. [Survey feedback](../../site/README.md#physical-requirements-from-another-package) is checked in the placement worker, host and cold readback.
+
+### Linking service policies
+
+A `site-stock.ts` module can declare additional `uses` (unary public operation,
+required type and optional nullary goal) and `contacts` (directed interfaces,
+optionally with the depths and separation of a pair of mating ports in metres).
+Describe the operations in the same catalog. A scoped goal must have a supplier
+program. The [installation](installation.ts) rejects ambiguous interfaces, invalid
+ports and mismatched operation signatures before opening a World.
+
+Target `site:setting` from the regular pack manifest to supply constructive SDK
+rules. The worker, player and cold verifier share the same exact catalog and use
+the same physical declarations. Site geometry predicates use survey assessments.
+Floor-style measured expressions and standalone relational programs fail explicitly
+at site link time. See the [instrumentation fixture](../../../../tests/integration/assets/site-stock-kit.test.ts)
+for policies distributed separately from their implementation.

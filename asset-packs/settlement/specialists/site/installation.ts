@@ -1,3 +1,5 @@
+import type { LinkedSemantics } from "@scenurgy/generation/planning";
+import { standardServices, type SiteUse, type ServiceContact } from "../../semantics/services";
 import type { SiteSurveySpecialist } from "../../site/assessment";
 import {
   canonicalHash,
@@ -27,6 +29,10 @@ export interface SiteProviderPack {
   readonly version: string;
   readonly symbols: readonly SymbolDefinition[];
   readonly recipes: readonly SiteProviderLink[];
+  /** A use binds a public unary operation to the interface that physically realizes it. */
+  readonly uses?: readonly SiteUse[];
+  /** Directed capabilities. Two compatible owners may also require a measured use port. */
+  readonly contacts?: readonly ServiceContact[];
   /** Independent geometry obligations or alternatives for another pack’s operation. */
   readonly assessments?: readonly SiteSurveySpecialist[];
   /** Optional director-facing descriptions, restricted to the package's own symbols. */
@@ -79,17 +85,19 @@ async function foundation() {
 let base: ReturnType<typeof foundation> | undefined;
 
 /** @param paths - Independently delivered trusted link modules. Caller order is immaterial.
+ * @param semantics - Site-targeted SDK declarations from the common trusted module registry.
  * @returns An immutable host/worker installation, bound to all manifests, physical dimensions
  * and implementation editions. Foreign providers can realize an existing concrete output.
  * A declaration without its exact physical link cannot acquire permission to publish. */
 export async function installSiteProviders(
   paths: readonly SiteProviderPack[],
+  semantics: readonly LinkedSemantics[] = [],
 ): Promise<SiteInstallation> {
   const fault = (message: string): never => {
     throw new ContractFault("InvalidAsset", "/site/installation", message);
   };
   if (
-    paths.length > 32 ||
+    paths.length + semantics.length > 32 ||
     paths.reduce((n, p) => n + p.recipes.length, defaultSiteStock.rows.length) > 64
   )
     throw new ContractFault(
@@ -105,6 +113,8 @@ export async function installSiteProviders(
         version: p.version,
         symbols: p.symbols,
         usage: p.usage ?? {},
+        uses: p.uses ?? [],
+        contacts: p.contacts ?? [],
         dependencies: p.dependencies ?? [],
       }),
       assessments: [...(p.assessments ?? [])].sort((a, b) =>
@@ -163,6 +173,8 @@ export async function installSiteProviders(
       (await canonicalHash({
         recipes: descriptors,
         usage: p.usage,
+        ...(p.uses.length && { uses: p.uses }),
+        ...(p.contacts.length && { contacts: p.contacts }),
         ...(assessments.length && { assessments }),
       }));
     artifacts.push(
@@ -174,6 +186,14 @@ export async function installSiteProviders(
       }),
     );
     recipes.push(...p.recipes);
+  }
+  const programs = [...semantics].sort((a, b) =>
+    a.pin.namespace < b.pin.namespace ? -1 : a.pin.namespace > b.pin.namespace ? 1 : 0,
+  );
+  for (const link of programs) {
+    if (link.setting !== "site:setting" || link.predicates.length)
+      fault("Use a survey assessment for geometry outside the site predicate vocabulary");
+    artifacts.push(await artifact(link.manifest));
   }
   const metadata = await loadCatalog(
     artifacts.map((a) => a.pin),
@@ -205,6 +225,59 @@ export async function installSiteProviders(
       )
         fault("Missing constructor for a declared site output");
   }
+  const rules = [...standardServices.rules];
+  for (const link of programs) {
+    const readback = link.project(metadata);
+    if (!readback || readback.relational?.length)
+      return fault("Expected a constructive program at its exact catalog pin");
+    rules.push(...(readback.constructive ?? []));
+  }
+  const uses = [...standardServices.uses, ...extensions.flatMap((p) => p.uses)];
+  const contacts = [...standardServices.contacts, ...extensions.flatMap((p) => p.contacts)];
+  // Do not let one registration silently shadow another through find() order.
+  // Each operation must also have the exact public signature consumed by projection.
+  const operations = new Set<string>();
+  const interfaces = new Set<string>();
+  for (const use of uses) {
+    metadata.resolve(use.type, "type", context, "/site/interface");
+    if (interfaces.has(use.type)) fault("Ambiguous site interface");
+    interfaces.add(use.type);
+    for (const op of [use.operation, ...(use.goal === undefined ? [] : [use.goal])]) {
+      const signature = metadata.resolve(op, "operation", context, "/site/uses").signature;
+      if (
+        operations.has(op) ||
+        signature?.result.kind !== "boolean" ||
+        (op === use.operation
+          ? signature.args.length !== 1 || signature.args[0]?.kind !== "entity"
+          : signature.args.length !== 0 ||
+            !rules.some(
+              (rule) =>
+                rule.match.kind === "scope" &&
+                rule.match.operation === op &&
+                rule.slot?.type === use.type &&
+                rule.slot.satisfiedBy?.operation === use.operation,
+            ))
+      )
+        fault("Invalid or shadowed service operation");
+      operations.add(op);
+    }
+  }
+  const pairs = new Set<string>();
+  for (const { parent, dependency, port } of contacts) {
+    const key = parent + "/" + dependency;
+    if (pairs.has(key) || !interfaces.has(parent) || !interfaces.has(dependency))
+      fault("Duplicate or unregistered contact");
+    pairs.add(key);
+    if (
+      port &&
+      (![port.separation, port.maxSeparation, port.sourceDepth, port.targetDepth].every(
+        (v) => Number.isFinite(v) && v > 0,
+      ) ||
+        port.maxSeparation < port.separation ||
+        port.sourceDepth + port.targetDepth > port.separation)
+    )
+      fault("Invalid use port dimensions");
+  }
   return Object.freeze({
     metadata,
     pin: core.pin,
@@ -212,6 +285,7 @@ export async function installSiteProviders(
     stock: siteStockRegistry(
       recipes,
       extensions.flatMap((p) => p.assessments),
+      freezeData({ rules, uses, contacts }),
     ),
   });
 }

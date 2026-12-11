@@ -296,3 +296,172 @@ it("counts shared service capacity across World revisions and searches another s
   expect(new Set(record.edges.map((e) => e.to)).size).toBe(2);
   expect(record.plan.placed.filter((p) => p.form === "stall")).toHaveLength(3);
 });
+
+import { installGenerationPacks, type GenerationPack } from "@scenurgy/generation/installation";
+import { defineRule, entity, ensureExists, require as demand, scope } from "@scenurgy/rule-sdk";
+
+/** A new service, public unary predicate and directed physical capability. Only the
+ * policy modules below decide when the service and its downstream use are necessary. */
+function instruments(): SiteProviderPack {
+  const base = weatherPack();
+  return {
+    ...base,
+    uses: [{ type: "weather:Station", operation: "weather:read" }],
+    contacts: [{ parent: "weather:Station", dependency: "site:Work" }],
+    symbols: [
+      { kind: "type", id: "weather:Station", label: "Weather observation station" },
+      {
+        kind: "operation",
+        id: "weather:read",
+        label: "Provide a local weather reading",
+        signature: { args: [{ kind: "entity" }], result: { kind: "boolean" } },
+      },
+      ...base.symbols.map((s) =>
+        s.id === mast.type ? { ...s, parents: ["site:Light", "weather:Station"] } : s,
+      ),
+    ],
+    recipes: base.recipes.map((r) => ({ ...r, services: [...r.services, "weather:Station"] })),
+  };
+}
+it.each([119, 5807, 91231])(
+  "chains two installed SDK policies into a new physical service and stock obligations, seed %i",
+  async (seed) => {
+    const hardware = instruments();
+    const preliminary = await installSiteProviders([hardware]);
+    const pin = preliminary.metadata.packPin("weather");
+    if (!pin) throw Error("No instrument module");
+    const source = "tests/integration/assets/site-stock-kit.test.ts";
+    const sensor = ensureExists("survey:station", "weather:Station", {
+      via: "weather:read",
+      reuse: "new",
+    });
+    const station = entity("station", "weather:Station", { requestedBy: "weather:read" });
+    const surface = ensureExists("records:surface", "site:Work", {
+      owner: station,
+      via: "site:servedBy",
+    });
+    const survey: GenerationPack = {
+      id: "survey",
+      semantics: () =>
+        Promise.resolve([
+          {
+            namespace: "survey",
+            pack: "Survey",
+            version: "1.0.0",
+            source,
+            dependencies: [preliminary.pin, pin],
+            predicates: [],
+            rules: [
+              defineRule({
+                id: "survey:observe",
+                name: "Observe the local weather",
+                description: "Record local conditions at a requested water supply.",
+                source,
+                match: scope("site:provide.waterSource"),
+                then: [sensor, demand("observe", "weather:read", sensor)],
+              }),
+            ],
+          },
+        ]),
+    };
+    const records: GenerationPack = {
+      id: "records",
+      requires: ["survey"],
+      semantics: (_, required) =>
+        Promise.resolve([
+          {
+            namespace: "records",
+            pack: "Record keeping",
+            version: "1.0.0",
+            source,
+            dependencies: [preliminary.pin, pin, ...(required.get("survey") ?? [])],
+            predicates: [],
+            rules: [
+              defineRule({
+                id: "records:record",
+                name: "Record the measurements",
+                description:
+                  "A working observation station needs a nearby surface for recording readings.",
+                source,
+                match: station,
+                then: [surface, demand("serve", "site:servedBy", station, surface)],
+              }),
+            ],
+          },
+        ]),
+    };
+    const programs = await installGenerationPacks([records, survey]).semantics("site:setting");
+    const kit = await installSiteProviders([hardware], programs);
+    const root = {
+      world: parseDurableId("case:field", ""),
+      timeline: parseDurableId("case:base", ""),
+      seed: parseWorldSeed(seed),
+      catalog: kit.metadata.lock,
+      writerEpoch: 1,
+      revision: 0,
+      nextSequence: 1,
+    };
+    const journal = new WorldJournal(root);
+    const raw = siteDraft(root, {
+      size: 14,
+      cellSize: 2,
+      style,
+      samples: [],
+      links: [],
+      items: [],
+      relief: 0,
+      vegetation: 0,
+      rivers: 0,
+      lakes: 0,
+    });
+    const host = await siteGeneration(journal, undefined, { installation: kit });
+    const result = await host.handle(
+      {
+        ...raw,
+        constraints: [...raw.constraints, author.require("supply", "site:provide.waterSource")],
+      },
+      new AbortController().signal,
+    );
+    expect(result).toMatchObject({ kind: "Committed" });
+    const cold = WorldJournal.recover(root, structuredClone(journal.captureRootCheckpoint()));
+    const retained = await restoreSite(
+      cold,
+      undefined,
+      await installSiteProviders([instruments()], [...programs].reverse()),
+    );
+    expect(retained.plan.placed.map((p) => p.form).sort()).toEqual(
+      ["seat", "table", mast.form, "well"].sort(),
+    );
+    expect(retained.edges).toHaveLength(2);
+    expect(retained.decisions.flatMap((d) => d.supports.map((s) => s.rule))).toEqual(
+      expect.arrayContaining(["survey:observe", "records:record", "site:require.work.rest"]),
+    );
+  },
+);
+it("refuses shadowed uses and unmeasurable physical contracts at installation", async () => {
+  const hardware = instruments();
+  await expect(
+    installSiteProviders([
+      { ...hardware, uses: [...(hardware.uses ?? []), ...(hardware.uses ?? [])] },
+    ]),
+  ).rejects.toThrow(/ambiguous/i);
+  await expect(
+    installSiteProviders([
+      {
+        ...hardware,
+        contacts: [
+          {
+            parent: "weather:Station",
+            dependency: "site:Work",
+            port: {
+              sourceDepth: 0.8,
+              targetDepth: 0.3,
+              separation: 0.5,
+              maxSeparation: 0.7,
+            },
+          },
+        ],
+      },
+    ]),
+  ).rejects.toThrow(/dimensions/i);
+});

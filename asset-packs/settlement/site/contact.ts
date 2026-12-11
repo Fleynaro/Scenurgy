@@ -1,21 +1,7 @@
 import type { Cell, SiteItem, SiteLink, SitePlacement } from "./model";
-import { servicePairs, siteType } from "../semantics/site-stock";
+export { usePorts } from "../semantics/services";
 
 import { defaultSiteStock, type SiteStockRegistry } from "../builders/site/stock";
-
-/** Paired use ports. The two projected forward envelopes sum to 0.74 m at
- * adult scale. Another 0.20 m between their edges allows the user to sit.
- * This relationship is intrinsic to the participating services at any site. */
-export const usePorts = [
-  {
-    source: "work",
-    target: "rest",
-    separation: 0.94,
-    maxSeparation: 1.06,
-    sourceDepth: 0.46,
-    targetDepth: 0.31,
-  },
-] as const;
 
 /** @param items - Concrete implementations after role and provider search.
  * @param edges - Ordered functional dependencies, including explicit reuse.
@@ -45,10 +31,9 @@ export function pairStations(
       !a ||
       !b ||
       a === b ||
-      !servicePairs.some(
+      !registry.policy.contacts.some(
         ({ parent, dependency }) =>
-          services(a.form)?.includes(siteType(parent)) &&
-          services(b.form)?.includes(siteType(dependency)),
+          services(a.form)?.includes(parent) && services(b.form)?.includes(dependency),
       )
     )
       return "RejectedAssignment" as const;
@@ -66,10 +51,8 @@ export function pairStations(
     const a = pending.get(e.from),
       b = pending.get(e.to);
     if (!a || !b) return [];
-    const port = usePorts.find(
-      (p) =>
-        services(a.form)?.includes(siteType(p.source)) &&
-        services(b.form)?.includes(siteType(p.target)),
+    const port = registry.ports.find(
+      (p) => services(a.form)?.includes(p.source) && services(b.form)?.includes(p.target),
     );
     return port ? [{ a, b, port }] : [];
   });
@@ -174,10 +157,10 @@ export function checkStations(
       return false;
     const options = registry.form(piece.form)?.services;
     const other = registry.form(peer.form)?.services;
-    const port = usePorts.find(
+    const port = registry.ports.find(
       (q) =>
-        (options?.includes(siteType(q.source)) && other?.includes(siteType(q.target))) ||
-        (options?.includes(siteType(q.target)) && other?.includes(siteType(q.source))),
+        (options?.includes(q.source) && other?.includes(q.target)) ||
+        (options?.includes(q.target) && other?.includes(q.source)),
     );
     if (!port) return false;
     const a = sitePose(piece, step),
@@ -195,7 +178,7 @@ export function checkStations(
       return false;
     // The shift is parallel to the depth axis. Width stays inside the original
     // column by construction. Test both projected extremes against the mask.
-    const reach = options?.includes(siteType(port.source)) ? port.sourceDepth : port.targetDepth;
+    const reach = options?.includes(port.source) ? port.sourceDepth : port.targetDepth;
     for (const end of [-reach, reach]) {
       const x = Math.floor((a.x + dx * end) / step),
         z = Math.floor((a.z + dz * end) / step);

@@ -3,7 +3,7 @@ import { rolePopulations } from "@scenurgy/solver";
 import type { Multiplicity } from "@scenurgy/solver";
 import { parseLocalId } from "@scenurgy/contracts";
 import type { SitePopulation, SiteStockRegistry } from "@scenurgy/settlement-pack";
-import { siteUses, siteRoot } from "@scenurgy/settlement-pack";
+import { siteRoot } from "@scenurgy/settlement-pack";
 import { ensure, gridRatio, ProjectionFault, Survey, type ProjectionBudget } from "./survey";
 
 /** @param t - One normalized, unitless scalar.
@@ -123,7 +123,7 @@ export function* sitePopulations(
       ensure(!members.has(child), "Unsupported");
       // A concrete member inherits the group's requested activity. Merely
       // matching the subtype would let a named idle implementation evade its rules.
-      const use = siteUses.find((u) => u.type === r.type);
+      const use = stock.policy.uses.find((u) => u.type === r.type);
       if (use && specific.type !== r.type) {
         let marker: LocalId;
         do {

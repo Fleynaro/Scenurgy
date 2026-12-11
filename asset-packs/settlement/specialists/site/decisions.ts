@@ -1,6 +1,6 @@
 import type { Catalog } from "@scenurgy/contracts";
 import type { ConstructiveSupport, ExpandedConstructiveGoals } from "@scenurgy/solver";
-import { siteRoot, siteRules, siteUses, supportRelation } from "@scenurgy/settlement-pack";
+import { siteRoot, siteRules, supportRelation } from "@scenurgy/settlement-pack";
 import type { SiteRequest, SiteStockRegistry } from "@scenurgy/settlement-pack";
 import type { RelationRecord } from "@scenurgy/world";
 
@@ -77,6 +77,7 @@ export function checkSiteDecisions(
   decisions: readonly SiteDecision[],
   edges: readonly RelationRecord[],
 ): boolean {
+  const { rules, uses: siteUses } = stock.policy;
   if (!Array.isArray(decisions) || decisions.length !== request.items.length) return false;
   const providers = new Map<string, string>();
   for (const item of request.items) {
@@ -110,7 +111,8 @@ export function checkSiteDecisions(
       !Array.isArray(d.uses) ||
       !Array.isArray(d.supports) ||
       d.uses.length > siteUses.length ||
-      d.supports.length > siteRules.length * (1 + edges.length) ||
+      d.supports.length >
+        rules.reduce((n, r) => n + 1 + (r.additionalSlots?.length ?? 0), 0) * (1 + edges.length) ||
       !catalog.isSubtype(output, d.requested)
     )
       return false;
@@ -121,15 +123,23 @@ export function checkSiteDecisions(
       required.add(use);
     }
     for (const evidence of d.supports as SiteDecision["supports"]) {
-      const rule = siteRules.find((rule) => rule.id === evidence.rule);
+      const rule = rules.find((rule) => rule.id === evidence.rule);
+      // A scope supplier has no owner edge. A directed slot must reproduce the
+      // actual durable edge, even when another policy supported this same role.
+      const slots = rule?.slot ? [rule.slot, ...(rule.additionalSlots ?? [])] : [];
       if (
         !rule ||
-        !catalog.isSubtype(output, rule.slot.type) ||
+        !slots.some(
+          (slot) =>
+            catalog.isSubtype(output, slot.type) &&
+            (slot.satisfiedBy?.operation !== supportRelation ||
+              slot.owner !== "owner" ||
+              members.get(evidence.source)?.has(d.id)),
+        ) ||
         typeof evidence.source !== "string" ||
         (evidence.via !== undefined && typeof evidence.via !== "string") ||
         (evidence.also !== undefined &&
-          (!Array.isArray(evidence.also) || evidence.also.some((id) => typeof id !== "string"))) ||
-        (rule.match.kind === "role" && !members.get(evidence.source)?.has(d.id))
+          (!Array.isArray(evidence.also) || evidence.also.some((id) => typeof id !== "string")))
       )
         return false;
     }

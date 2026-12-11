@@ -2,9 +2,7 @@ import { canonicalJson, deriveSeedDigest, freezeData } from "@scenurgy/contracts
 import { GenerationCoordinator } from "@scenurgy/generation";
 import type { GenerationCoordinatorOptions, GenerationUnresolved } from "@scenurgy/generation";
 import {
-  siteUses,
   siteRoot,
-  siteRules,
   solveSite,
   supportRelation,
   verifySite,
@@ -39,7 +37,7 @@ export type SiteOperation = (
 ) => Promise<SiteResult>;
 /** Inspection may complete asynchronously and cannot block publication or readback. */
 export type SiteObserver = (evidence: GenerationEvidence) => void | Promise<void>;
-/** @param journal - Fenced empty root, shared with other World protocols.
+/** @param journal - Fenced world journal, shared with other World protocols.
  * @param operation - Disposable placement port. The browser uses the compute pool.
  * @param options - Trace observation, coordinator limits and optional post-commit inspection.
  * @returns The installed World.Generate endpoint. Every branch must pass the same verification. */
@@ -72,8 +70,8 @@ export async function siteGeneration(
       relations: [],
     },
   });
-  const expand = goalAlternativesPlanner(metadata, siteRules, 81, 100000, {
-    requiredInterfaces: new Map(siteUses.map(({ operation, type }) => [operation, type])),
+  const expand = goalAlternativesPlanner(metadata, stock.policy.rules, 81, 100000, {
+    requiredInterfaces: new Map(stock.policy.uses.map(({ operation, type }) => [operation, type])),
     coverDeclaredInterfaces: true,
     positiveMemberships: new Set([supportRelation]),
   });

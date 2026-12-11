@@ -10,13 +10,10 @@ import { explainSite } from "./decisions";
 import type { ExpandedConstructiveGoals, ProviderAlternative, RuleSupport } from "@scenurgy/solver";
 import {
   pairStations,
-  siteNeed,
   siteRelations,
   siteRoot,
   siteApproach,
   siteType,
-  siteTypes,
-  siteUses,
   supportRelation,
 } from "@scenurgy/settlement-pack";
 import type { Cell, SiteItem, SiteLink, SiteRequest, SiteStyle } from "@scenurgy/settlement-pack";
@@ -94,7 +91,7 @@ function prepare(
       if (!services.some((s) => s.from === from && s.to === to))
         services.push({ from, to, kind: "near", distance: 5 });
     }
-    const use = siteUses.find((u) => u.operation === op);
+    const use = stock.policy.uses.find((u) => u.operation === op);
     if (use) {
       const type = use.type,
         ref = role(args[0]);
@@ -174,17 +171,22 @@ function prepare(
       ensure(
         [
           siteRoot,
-          ...siteTypes.map(siteType),
+          ...stock.policy.uses.map((u) => u.type),
           ...stock.rows.flatMap((row) => [row.type, ...row.services]),
         ].includes(siteType(key.value)),
       );
       limits.push({ type: siteType(key.value), max });
       continue;
     }
-    if (op === supportRelation || op === "site:resolution" || op.startsWith("site:use.")) continue;
-    const goal = ["surface", ...siteTypes].find((k) => siteNeed(k) === op);
+    if (
+      op === supportRelation ||
+      op === "site:resolution" ||
+      stock.policy.uses.some((use) => use.operation === op)
+    )
+      continue;
+    const goal = stock.policy.uses.find((use) => use.goal === op);
     if (goal) {
-      ensure([...demanded.values()].some((set) => set.has(siteType(goal))));
+      ensure([...demanded.values()].some((set) => set.has(goal.type)));
       continue;
     }
     if (op === "site:land")
@@ -304,6 +306,7 @@ function prepare(
         catalog,
         new Map(rows.map((r) => [r.role, r.type])),
         services,
+        stock.policy,
         matched,
       ))
         apply(effect, map, routes);

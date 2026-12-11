@@ -1,0 +1,53 @@
+import type { ConstructiveRule } from "@scenurgy/solver";
+import { freezeData } from "@scenurgy/contracts";
+import { siteRules } from "./site";
+import { servicePairs, siteNeed, siteType, siteUses } from "./site-stock";
+
+/** One directed use of a physical interface. The nullary goal, if advertised,
+ * requires a corresponding scoped supplier rule. Every use requires a real provider. */
+export interface SiteUse {
+  readonly type: string;
+  readonly operation: string;
+  readonly goal?: string;
+}
+/** Distances in metres along the opposing local forward axes. A missing port
+ * means an ordinary proximity contract, without a claim of physical mating. */
+export interface ServiceContact {
+  readonly parent: string;
+  readonly dependency: string;
+  readonly port?: {
+    readonly separation: number;
+    readonly maxSeparation: number;
+    readonly sourceDepth: number;
+    readonly targetDepth: number;
+  };
+}
+export interface ServicePolicy {
+  readonly uses: readonly SiteUse[];
+  readonly contacts: readonly ServiceContact[];
+  readonly rules: readonly ConstructiveRule[];
+}
+
+/** The projected forward envelopes sum to 0.77 m at adult scale. The remaining
+ * gap permits seated use. Preserve the original representation in the stock pin. */
+export const usePorts: readonly (NonNullable<ServiceContact["port"]> & {
+  source: string;
+  target: string;
+})[] = [
+  {
+    source: "work",
+    target: "rest",
+    separation: 0.94,
+    maxSeparation: 1.06,
+    sourceDepth: 0.46,
+    targetDepth: 0.31,
+  },
+] as const;
+export const standardServices: ServicePolicy = freezeData({
+  uses: siteUses.map((u) => ({ ...u, goal: siteNeed(u.operation.slice("site:use.".length)) })),
+  rules: siteRules,
+  contacts: servicePairs.map(({ parent, dependency }) => {
+    const port = usePorts.find((p) => p.source === parent && p.target === dependency);
+    return { parent: siteType(parent), dependency: siteType(dependency), ...(port && { port }) };
+  }),
+});

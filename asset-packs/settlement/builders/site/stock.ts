@@ -1,3 +1,4 @@
+import { standardServices, type ServicePolicy } from "../../semantics/services";
 import type { SiteSurveySpecialist } from "../../site/assessment";
 import type { SiteForm, SiteItem } from "../../site/model";
 import { siteBuilder, siteStock, siteType } from "../../semantics/site-stock";
@@ -105,10 +106,12 @@ export interface SiteStockRecipe {
 /** Realm-local trusted recipe index. Serialized commands and recovered Worlds carry only keys.
  * @param recipes - Ordered physical offers; earlier equal-cost offers are preferred.
  * @param assessments - Whole-survey physical proof algorithms under the same installation lock.
+ * @param policy - Pinned use, mating and constructive declarations shared by planning and readback.
  * @returns Read-only lookup by wire key and exact catalog offer. */
 export function siteStockRegistry(
   recipes: readonly SiteStockRecipe[],
   assessments: readonly SiteSurveySpecialist[] = [],
+  policy: ServicePolicy = standardServices,
 ) {
   const forms = new Map<string, SiteStockRecipe>();
   const offers = new Map<string, SiteStockRecipe>();
@@ -120,6 +123,12 @@ export function siteStockRegistry(
     offers.set(key, row);
   }
   return Object.freeze({
+    policy,
+    ports: Object.freeze(
+      policy.contacts.flatMap(({ parent, dependency, port }) =>
+        port ? [Object.freeze({ ...port, source: parent, target: dependency })] : [],
+      ),
+    ),
     assessments: Object.freeze(assessments.map((s) => Object.freeze({ ...s }))),
     rows: Object.freeze([...forms.values()]),
     form: (key: string) => forms.get(key),
