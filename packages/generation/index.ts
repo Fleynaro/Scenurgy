@@ -11,6 +11,8 @@ export { planSpecialists } from "./specialists/specialist-graph";
 export { closeCommitment } from "./commitments/commitment";
 export { verifyExclusiveLayout } from "./spatial/exclusive-layout";
 export { measureStaticPlacement } from "./spatial/static-placement";
+export { projectFramedPlanarEvidence } from "./spatial/framed-planar-evidence";
+export type { FramedPlanarEvidence, FramedEvidenceScope } from "./spatial/framed-planar-evidence";
 export type {
   FloorEvidence,
   PlacementEvidence,
@@ -63,6 +65,9 @@ export type {
 export { prepareSurfaceFace, tileFaceSamples } from "./spatial/surface-boundary";
 export type { FaceSample, SurfaceCrossing, SurfaceFaceSnapshot } from "./spatial/surface-boundary";
 export { InstalledLayoutRegistry } from "./execution/installed-layouts";
-export type { InstalledLayoutCapability, InstalledLayoutRegistryOptions } from "./execution/installed-layouts";
+export type {
+  InstalledLayoutCapability,
+  InstalledLayoutRegistryOptions,
+} from "./execution/installed-layouts";
 export { buildFiniteLayoutProposal } from "./execution/finite-layout-proposal";
 export type { FiniteLayoutAssignment } from "./execution/finite-layout-proposal";

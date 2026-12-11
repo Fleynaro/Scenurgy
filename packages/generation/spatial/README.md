@@ -5,3 +5,8 @@
 Measures independent placement, closed exclusions and boundary samples. Owns reusable spatial evidence, not renderer or native collision handles.
 
 **Start here:** [static-placement.ts](static-placement.ts). The parent guide links the public contracts and the relevant tests; external callers should use the package’s existing exports.
+
+[Framed planar projection](framed-planar-evidence.ts) adapts an exact measured rectangle
+to an existing semantic region property without expanding its shape or admitting a foreign
+frame. A specialist first proves the pad or envelope; a logical field predicate can then ask
+about that same region instead of a preferred anchor or an arbitrary bounding box.
