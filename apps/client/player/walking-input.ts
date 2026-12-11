@@ -23,7 +23,7 @@ export function bindWalkingInput(canvas: HTMLCanvasElement, pad: HTMLElement) {
     ["ArrowRight", "turnRight"],
   ]);
   const keys = new Set<string>(),
-    pointers = new Map<number, string>(),
+    pointers = new Map<number, { direction: string; sampled: boolean }>(),
     pulses = new Set<string>();
   let look: { id: number; x: number; y: number } | undefined;
   let dx = 0,
@@ -37,11 +37,17 @@ export function bindWalkingInput(canvas: HTMLCanvasElement, pad: HTMLElement) {
     dx = dy = 0;
   }
   const key = (e: KeyboardEvent): void => {
+    const modified = e.altKey || e.ctrlKey || e.metaKey;
+    if (e.type === "keyup") {
+      // A modifier may have changed since keydown. Always release our own held
+      // key while preserving the browser's handling of unclaimed shortcuts.
+      if (keys.delete(e.code) && !modified) e.preventDefault();
+      return;
+    }
     const value = codes.get(e.code);
-    if (pad.hidden || !value || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (pad.hidden || !value || modified) return;
     e.preventDefault();
-    if (e.type === "keyup") keys.delete(e.code);
-    else if (!e.repeat) {
+    if (!e.repeat) {
       keys.add(e.code);
       pulses.add(value);
     }
@@ -93,8 +99,7 @@ export function bindWalkingInput(canvas: HTMLCanvasElement, pad: HTMLElement) {
         // Retain canvas focus so a second finger can keep looking while the first moves.
         e.preventDefault();
         button.setPointerCapture(e.pointerId);
-        pointers.set(e.pointerId, direction);
-        pulses.add(direction);
+        pointers.set(e.pointerId, { direction, sampled: false });
       },
       { signal },
     );
@@ -102,6 +107,11 @@ export function bindWalkingInput(canvas: HTMLCanvasElement, pad: HTMLElement) {
       button.addEventListener(
         event,
         (e) => {
+          const held = pointers.get(e.pointerId);
+          // Synthesize one tick only for a completed tap between samples. Cancel
+          // and premature capture loss abandon just this contact. The ordinary
+          // lostpointercapture following pointerup cannot erase another tap.
+          if (e.type === "pointerup" && held && !held.sampled) pulses.add(held.direction);
           pointers.delete(e.pointerId);
         },
         { signal },
@@ -110,7 +120,9 @@ export function bindWalkingInput(canvas: HTMLCanvasElement, pad: HTMLElement) {
       "click",
       (e) => {
         // Keyboard and assistive-tech activation supply a real one-tick tap without a pointer.
-        if (e.detail === 0) pulses.add(direction);
+        // Chromium also emits detail=0 on a native touch click. Its pointerType
+        // identifies the gesture already consumed on pointerup, including a sampled hold.
+        if (e.detail === 0 && !(e instanceof PointerEvent && e.pointerType)) pulses.add(direction);
       },
       { signal },
     );
@@ -126,7 +138,10 @@ export function bindWalkingInput(canvas: HTMLCanvasElement, pad: HTMLElement) {
         const value = codes.get(id);
         if (value) down.add(value);
       }
-      for (const value of pointers.values()) down.add(value);
+      for (const held of pointers.values()) {
+        down.add(held.direction);
+        held.sampled = true;
+      }
       const axis = (plus: string, minus: string) =>
         Number(down.has(plus)) - Number(down.has(minus));
       const result = {
