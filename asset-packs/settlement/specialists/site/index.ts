@@ -1,4 +1,12 @@
-export { installedSite, siteAuthority, siteContext, siteDraft, siteFrame } from "./catalog";
+export {
+  installedSite,
+  installSiteProviders,
+  siteAuthority,
+  siteContext,
+  siteDraft,
+  siteFrame,
+} from "./catalog";
 export { siteGeneration, restoreSite } from "./generation";
 export type { SiteDecision } from "./decisions";
-export type { SiteOperation } from "./generation";
+export type { SiteInstallation, SiteProviderPack, SiteProviderLink } from "./installation";
+export type { SiteOperation, SiteRecord } from "./generation";

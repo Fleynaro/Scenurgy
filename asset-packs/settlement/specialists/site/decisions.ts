@@ -1,13 +1,7 @@
 import type { Catalog } from "@scenurgy/contracts";
 import type { ConstructiveSupport, ExpandedConstructiveGoals } from "@scenurgy/solver";
-import {
-  siteRoot,
-  siteRules,
-  siteType,
-  siteUses,
-  supportRelation,
-} from "@scenurgy/settlement-pack";
-import type { SiteRequest } from "@scenurgy/settlement-pack";
+import { siteRoot, siteRules, siteUses, supportRelation } from "@scenurgy/settlement-pack";
+import type { SiteRequest, SiteStockRegistry } from "@scenurgy/settlement-pack";
 import type { RelationRecord } from "@scenurgy/world";
 
 /** Only the host supplies these reasons. A placement worker cannot claim it has
@@ -78,12 +72,18 @@ export function explainSite(
  * role expansion occurs on restore. An incidental service on a provider is not a goal. */
 export function checkSiteDecisions(
   catalog: Catalog,
+  stock: SiteStockRegistry,
   request: SiteRequest,
   decisions: readonly SiteDecision[],
   edges: readonly RelationRecord[],
 ): boolean {
   if (!Array.isArray(decisions) || decisions.length !== request.items.length) return false;
-  const providers = new Map(request.items.map((p) => [p.id, siteType(p.form)]));
+  const providers = new Map<string, string>();
+  for (const item of request.items) {
+    const row = stock.form(item.form);
+    if (!row) return false;
+    providers.set(item.id, row.type);
+  }
   for (const bound of request.typeLimits ?? [])
     if (
       !Number.isSafeInteger(bound.max) ||

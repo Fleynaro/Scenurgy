@@ -72,6 +72,8 @@ export interface SiteStockRecipe {
   /** Qualified catalog symbols for eligibility, grant and recipe pinning. */
   readonly provider: string;
   readonly type: string;
+  /** Optional explicit authored design pin for this resolver. */
+  readonly design?: string;
   /** Nominal foundation spans, odd cell counts. Physical overhangs are measured separately. */
   readonly width: number;
   readonly depth: number;

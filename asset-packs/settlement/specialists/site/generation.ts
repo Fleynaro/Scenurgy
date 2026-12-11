@@ -15,7 +15,6 @@ import {
   sitePose,
   siteRoot,
   siteRules,
-  siteStock,
   siteApproach,
   siteType,
   solveSite,
@@ -41,8 +40,9 @@ import { goalAlternativesPlanner, resolveAlternatives } from "@scenurgy/generati
 import type { GenerationEvidence } from "@scenurgy/generation/planning";
 import { inspectSite } from "./inspection";
 import type { SiteBranchEvidence } from "./inspection";
+import type { SiteInstallation } from "./installation";
 import { installedSite, siteAuthority, siteContext, siteFrame } from "./catalog";
-import { concreteTypes, owner, projectSite } from "./planning";
+import { owner, projectSite } from "./planning";
 import type { Offer } from "./planning";
 import { ProjectionFault, type ProjectionBudget } from "./survey";
 
@@ -72,18 +72,24 @@ const rotations = [
  * @param fingerprint - Intent dependency. @param piece - Omitted only for the terrain owner.
  * @returns A durable recipe with no worker objects, transient geometry or camera state. */
 async function bind(
+  installation: SiteInstallation,
   role: string,
   data: SiteRecord,
   fingerprint: string,
   piece?: SitePlacement,
 ): Promise<AssetBinding> {
-  const { metadata, pin } = await installedSite();
+  const { metadata, stock } = installation;
   const form = piece?.form ?? "surface",
     step = data.plan.cellSize;
   const transform = piece && sitePose(piece, step);
+  const recipe = piece && stock.form(form);
+  if (piece && !recipe) throw Error("Unlinked site recipe");
+  const provider = recipe?.provider ?? siteBuilder("surface");
+  const pin = metadata.packPin(provider.split(":")[0] ?? "");
+  if (!pin) throw Error("Missing site package");
   const raw = {
-    provider: parseSymbol(siteBuilder(form), ""),
-    outputType: parseSymbol(siteType(form), ""),
+    provider: parseSymbol(provider, ""),
+    outputType: parseSymbol(recipe?.type ?? siteType("surface"), ""),
     catalog: metadata.lock,
     packageDigest: pin.digest,
     recipeVersion: 1,
@@ -107,13 +113,14 @@ async function bind(
 /** @param ground - Scope role. @param data - Independently checked plan. @param fingerprint - Command hash.
  * @returns One detached event batch irrespective of how many proposals were rejected. */
 async function prepareBatch(
+  installation: SiteInstallation,
   ground: string,
   data: SiteRecord,
   fingerprint: string,
 ): Promise<CheckedSite> {
   const assets = await Promise.all([
-    bind(ground, data, fingerprint),
-    ...data.plan.placed.map((piece) => bind(piece.id, data, fingerprint, piece)),
+    bind(installation, ground, data, fingerprint),
+    ...data.plan.placed.map((piece) => bind(installation, piece.id, data, fingerprint, piece)),
   ]);
   const proposal: Proposal = {
     bindings: Object.fromEntries(assets.map((b) => [b.owner.slice(5), b.owner])),
@@ -130,8 +137,8 @@ async function prepareBatch(
 }
 /** @param view - Joined writer state or recovered checkpoint. @param trial - Exact expected records.
  * @returns Whether each concrete identity, pose, recipe and relationship can be read back. */
-function matches(view: WorldView, trial: CheckedSite) {
-  if (!verifySite(trial.request, trial.plan)) return false;
+function matches(view: WorldView, trial: CheckedSite, installation: SiteInstallation) {
+  if (!verifySite(trial.request, trial.plan, installation.stock)) return false;
   const expected = new Set(trial.edges.map((e) => canonicalJson(e)));
   for (const binding of trial.assets) {
     const entity = view.entity(binding.owner),
@@ -156,8 +163,10 @@ function matches(view: WorldView, trial: CheckedSite) {
 export async function restoreSite(
   journal: WorldJournal,
   inspect?: SiteObserver,
+  installation?: SiteInstallation,
 ): Promise<SiteRecord> {
-  const { metadata } = await installedSite(),
+  const kit = installation ?? (await installedSite());
+  const { metadata, stock } = kit,
     { view, head } = journal.snapshot();
   const roots = view.byType(siteRoot, undefined, 2),
     root = roots[0],
@@ -170,23 +179,23 @@ export async function restoreSite(
   if (
     !Array.isArray(data.edges) ||
     data.edges.length > 6400 ||
-    !verifySite(data.request, data.plan) ||
-    !checkSiteDecisions(metadata, data.request, data.decisions, data.edges)
+    !verifySite(data.request, data.plan, stock) ||
+    !checkSiteDecisions(metadata, stock, data.request, data.decisions, data.edges)
   )
     throw Error("Invalid site survey");
   const decisions = new Map(data.decisions.map((d) => [d.id, d]));
   for (const item of data.request.items) {
     parseLocalId(item.id, "");
-    const stock = siteStock.find((s) => s.form === item.form),
+    const row = stock.form(item.form),
       decision = decisions.get(item.id);
     if (
-      !stock ||
-      stock.width !== item.width ||
-      stock.depth !== item.depth ||
-      item.floors > stock.maxFloors ||
+      !row ||
+      row.width !== item.width ||
+      row.depth !== item.depth ||
+      item.floors > row.maxFloors ||
       !decision ||
-      siteApproach(stock, decision.requested, decision.uses) !== item.entrance ||
-      stock.water !== (item.support === "water")
+      siteApproach(row, decision.requested, decision.uses) !== item.entrance ||
+      row.water !== (item.support === "water")
     )
       throw Error("Invalid site construction");
   }
@@ -213,17 +222,18 @@ export async function restoreSite(
       distance: 5,
     })),
     data.request.cellSize,
+    stock,
   );
   if (typeof fitted === "string" || canonicalJson(fitted) !== canonicalJson(data.request.items))
     throw Error("Invalid service interface");
   const batch = journal.batches(undefined, 1)[0];
   if (!batch || batch.outcome.hash !== binding.recipe.dependencyFingerprint)
     throw Error("Site intent mismatch");
-  const checked = await prepareBatch(ground, data, batch.outcome.hash);
+  const checked = await prepareBatch(kit, ground, data, batch.outcome.hash);
   if (
     batch.events.length !== checked.proposal.events.length ||
     canonicalJson(batch.outcome.bindings) !== canonicalJson(checked.proposal.bindings) ||
-    !matches(view, checked) ||
+    !matches(view, checked, kit) ||
     journal.read() !== view ||
     journal.head().writerEpoch !== head.writerEpoch
   )
@@ -245,12 +255,18 @@ export async function restoreSite(
  * @returns The installed World.Generate endpoint. Every branch must pass the same verification. */
 export async function siteGeneration(
   journal: WorldJournal,
-  operation: SiteOperation = (r, signal) => Promise.resolve(solveSite(r, { signal })),
-  options: GenerationCoordinatorOptions & { inspect?: SiteObserver } = {},
+  operation?: SiteOperation,
+  options: GenerationCoordinatorOptions & {
+    inspect?: SiteObserver;
+    installation?: SiteInstallation;
+  } = {},
 ) {
-  const { metadata, pin } = await installedSite(),
+  const kit = options.installation ?? (await installedSite());
+  const { metadata, pin, stock } = kit,
     head = journal.head();
   if (head.catalog !== metadata.lock) throw Error("Unsupported site edition");
+  const realize = operation ?? ((r, signal) => Promise.resolve(solveSite(r, { signal, stock })));
+  const concreteTypes = [siteRoot, ...new Set(stock.rows.map((row) => row.type))];
   const protocol = new WorldProtocol(journal, metadata, {
     generation: siteAuthority(head),
     canGenerate: !head.parent,
@@ -305,6 +321,7 @@ export async function siteGeneration(
     metrics: (_branch, choices, trials, proof) => ({
       "scenurgy.site.roles": proof?.request.items.length ?? 0,
       "scenurgy.site.inventories": choices.length,
+      "scenurgy.site.installed_offers": stock.rows.length,
       "scenurgy.site.trials": trials,
     }),
     grant,
@@ -322,7 +339,7 @@ export async function siteGeneration(
           cost.grounding -= units;
           if (cost.grounding < 0) throw new ProjectionFault("BudgetExceeded");
         };
-        for (const inventory of sitePopulations(ticket.ir, metadata, cost.survey, debit)) {
+        for (const inventory of sitePopulations(ticket.ir, metadata, stock, cost.survey, debit)) {
           if (examined >= 32) {
             reason = stronger(reason, "BudgetExceeded");
             break;
@@ -339,7 +356,7 @@ export async function siteGeneration(
           examined += Math.max(1, batch.attempts);
           if (batch.reason) reason = stronger(reason, batch.reason);
           for (const expansion of batch.alternatives) {
-            const plan = projectSite(expansion, metadata, inventory.groups, cost.survey);
+            const plan = projectSite(expansion, metadata, stock, inventory.groups, cost.survey);
             if (plan.kind === "Ready") choices.push(plan);
             else reason = stronger(reason, plan.reason);
           }
@@ -373,13 +390,14 @@ export async function siteGeneration(
       try {
         const matched: RuleSupport[] | undefined = options.inspect ? [] : undefined;
         const request = plan.request(rows, seed, matched);
-        const result = await operation(request, signal);
+        const result = await realize(request, signal);
         signal.throwIfAborted();
         if (result.kind === "Unresolved") return { kind: "Unresolved", reason: result.reason };
         const layout = freezeData(result.plan);
-        if (!verifySite(request, layout))
+        if (!verifySite(request, layout, stock))
           return { kind: "Unresolved", reason: "RejectedAssignment" };
         const value = await prepareBatch(
+          kit,
           plan.ground,
           { request, plan: layout, edges: plan.edges, decisions: plan.decisions },
           ticket.intent.hash,
@@ -414,8 +432,8 @@ export async function siteGeneration(
         snapshot.view === before &&
           resultingCatalog === metadata.lock &&
           canonicalJson(trial.proposal) === canonicalJson(proposal) &&
-          checkSiteDecisions(metadata, trial.request, trial.decisions, trial.edges) &&
-          matches(after, trial),
+          checkSiteDecisions(metadata, stock, trial.request, trial.decisions, trial.edges) &&
+          matches(after, trial, kit),
       );
     },
     committed(_outcome, _context, winner) {

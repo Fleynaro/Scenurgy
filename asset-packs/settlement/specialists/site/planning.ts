@@ -1,5 +1,5 @@
 import { projectFeatures } from "./features";
-import type { SitePopulation } from "@scenurgy/settlement-pack";
+import type { SitePopulation, SiteStockRegistry } from "@scenurgy/settlement-pack";
 import { canonicalJson, freezeData, parseDurableId } from "@scenurgy/contracts";
 import type { Catalog, LocalId, Term } from "@scenurgy/contracts";
 import type { GenerationUnresolved } from "@scenurgy/generation";
@@ -8,12 +8,10 @@ import { call, localEffects } from "./local-rules";
 import { explainSite } from "./decisions";
 import type { ExpandedConstructiveGoals, ProviderAlternative, RuleSupport } from "@scenurgy/solver";
 import {
-  siteBuilder,
   pairStations,
   siteNeed,
   siteRelations,
   siteRoot,
-  siteStock,
   siteApproach,
   siteType,
   siteTypes,
@@ -23,7 +21,6 @@ import {
 import type { Cell, SiteItem, SiteLink, SiteRequest, SiteStyle } from "@scenurgy/settlement-pack";
 import { ensure, gridRatio, ProjectionFault, Survey, type ProjectionBudget } from "./survey";
 
-export const concreteTypes = [siteRoot, ...siteStock.map((s) => siteType(s.form))];
 /** @param role - Opaque command role, unique on the empty root. @returns Durable owner. */
 export function owner(role: string) {
   return parseDurableId("site:" + role, "");
@@ -71,6 +68,7 @@ function prepare(
   expanded: ExpandedConstructiveGoals,
   catalog: Catalog,
   populations: readonly SitePopulation[],
+  stock: SiteStockRegistry,
   budget?: ProjectionBudget,
 ) {
   const { ir } = expanded;
@@ -170,7 +168,13 @@ function prepare(
           Number.isSafeInteger(max) &&
           max >= 0,
       );
-      ensure([...siteTypes, ...siteStock.map((s) => s.form)].some((form) => form === key.value));
+      ensure(
+        [
+          siteRoot,
+          ...siteTypes.map(siteType),
+          ...stock.rows.flatMap((row) => [row.type, ...row.services]),
+        ].includes(siteType(key.value)),
+      );
       limits.push({ type: siteType(key.value), max });
       continue;
     }
@@ -224,7 +228,7 @@ function prepare(
     floors: d?.floors ?? item.floors,
   });
   const domains = ir.entities.map((e) => {
-    ensure(!e.design && !e.subject && !e.worldRef && e.reuse !== "existing-only");
+    ensure(!e.subject && !e.worldRef && e.reuse !== "existing-only");
     const offers = discoverProviderAlternatives(catalog, ir.context, e.type, 64);
     if (typeof offers === "string") throw new ProjectionFault(offers);
     const rows: Offer[] = [];
@@ -232,27 +236,27 @@ function prepare(
       if (limits.some((l) => l.max === 0 && catalog.isSubtype(offer.type, l.type))) continue;
       if (![...(demanded.get(e.id) ?? [])].every((t) => catalog.isSubtype(offer.type, t))) continue;
       if (e === ground) {
+        if (e.design || offer.provider !== "site:build.surface" || offer.type !== siteRoot)
+          continue;
         rows.push({ ...offer, role: e.id, cost: 0 });
         continue;
       }
-      const stock = siteStock.find(
-        (s) => siteBuilder(s.form) === offer.provider && siteType(s.form) === offer.type,
-      );
-      ensure(stock);
+      const recipe = stock.offer(offer.provider, offer.type);
+      if (!recipe || (e.design && e.design !== recipe.design)) continue;
       const item = refine(
         {
-          form: stock.form,
+          form: recipe.form,
           id: e.id,
-          width: stock.width,
-          depth: stock.depth,
+          width: recipe.width,
+          depth: recipe.depth,
           style: base.style,
-          floors: stock.floors,
-          support: stock.water ? "water" : "land",
-          entrance: siteApproach(stock, e.type, demanded.get(e.id) ?? []),
+          floors: recipe.floors,
+          support: recipe.water ? "water" : "land",
+          entrance: siteApproach(recipe, e.type, demanded.get(e.id) ?? []),
         },
         demands.get(e.id),
       );
-      if (!Number.isInteger(item.floors) || item.floors < 1 || item.floors > stock.maxFloors)
+      if (!Number.isInteger(item.floors) || item.floors < 1 || item.floors > recipe.maxFloors)
         continue;
       if (item.allowedCells && item.width * item.depth > item.allowedCells.length) continue;
       // Exclude only geometrically impossible providers. A rectangular implementation
@@ -266,7 +270,7 @@ function prepare(
       )
         continue;
       // Prefer the pack's installed defaults only after intersecting all hard requirements.
-      rows.push({ ...offer, role: e.id, item, cost: siteStock.indexOf(stock) });
+      rows.push({ ...offer, role: e.id, item, cost: stock.rows.indexOf(recipe) });
     }
     ensure(rows.length, "RejectedAssignment");
     return rows;
@@ -292,12 +296,12 @@ function prepare(
       const items = rows.flatMap((row) => {
         if (!row.item) return [];
         const item = refine(row.item, map.get(row.role)),
-          stock = siteStock.find((s) => s.form === item.form);
+          recipe = stock.form(item.form);
         ensure(
-          stock &&
+          recipe &&
             Number.isInteger(item.floors) &&
             item.floors >= 1 &&
-            item.floors <= stock.maxFloors,
+            item.floors <= recipe.maxFloors,
           "RejectedAssignment",
         );
         return [item];
@@ -313,7 +317,7 @@ function prepare(
           const cells = g.ids.reduce((n, id) => n + (area.get(id) ?? 0), 0);
           ensure(cells >= g.occupied[0] && cells <= g.occupied[1], "RejectedAssignment");
         }
-      const fitted = pairStations(items, services, step);
+      const fitted = pairStations(items, services, step, stock);
       if (typeof fitted === "string") throw new ProjectionFault(fitted);
       return freezeData({
         ...base,
@@ -331,11 +335,12 @@ function prepare(
 export function projectSite(
   expanded: ExpandedConstructiveGoals,
   catalog: Catalog,
+  stock: SiteStockRegistry,
   populations: readonly SitePopulation[] = [],
   budget?: ProjectionBudget,
 ): ReturnType<typeof prepare> | GenerationUnresolved {
   try {
-    return prepare(expanded, catalog, populations, budget);
+    return prepare(expanded, catalog, populations, stock, budget);
   } catch (error) {
     if (error instanceof ProjectionFault) return { kind: "Unresolved", reason: error.reason };
     throw error;

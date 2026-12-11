@@ -68,7 +68,11 @@ export const siteStock = freezeData([
 /** @param offer - Registered support and port contract. @param requested - Declared role type.
  * @param uses - Additional required interfaces. @returns Whether this realization consumes
  * an approach by itself. An explicit transport link can also require one on any endpoint. */
-export function siteApproach(offer: SiteStock, requested: string, uses: Iterable<string>): boolean {
+export function siteApproach(
+  offer: Pick<SiteStock, "entrance" | "useApproach"> & { readonly services: readonly string[] },
+  requested: string,
+  uses: Iterable<string>,
+): boolean {
   const active = new Set([requested, ...uses]);
   return (
     offer.entrance ||
@@ -93,7 +97,8 @@ export const siteRelations: readonly SiteLink["kind"][] = Object.freeze([
 ]);
 export const siteTypes = [...new Set(siteStock.flatMap((row) => row.services))];
 /** @param id - A functional interface or a concrete shape family. @returns Catalog type. */
-export const siteType = (id: string) => "site:" + id.slice(0, 1).toUpperCase() + id.slice(1);
+export const siteType = (id: string) =>
+  id.includes(":") ? id : "site:" + id.slice(0, 1).toUpperCase() + id.slice(1);
 /** @param form - A registered construction family. @returns The exact operation for the family. */
 export const siteBuilder = (form: string) => "site:build." + form;
 /** @param goal - The service a director needs in this scope. @returns Its nullary requirement. */

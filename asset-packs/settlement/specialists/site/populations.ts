@@ -2,8 +2,8 @@ import type { Catalog, GenerationIR, LocalId, Term } from "@scenurgy/contracts";
 import { rolePopulations } from "@scenurgy/solver";
 import type { Multiplicity } from "@scenurgy/solver";
 import { parseLocalId } from "@scenurgy/contracts";
-import type { SitePopulation } from "@scenurgy/settlement-pack";
-import { siteUses, siteStock, siteType, siteRoot } from "@scenurgy/settlement-pack";
+import type { SitePopulation, SiteStockRegistry } from "@scenurgy/settlement-pack";
+import { siteUses, siteRoot } from "@scenurgy/settlement-pack";
 import { ensure, gridRatio, ProjectionFault, Survey, type ProjectionBudget } from "./survey";
 
 /** @param t - One normalized, unitless scalar.
@@ -34,6 +34,7 @@ function role(t?: Term) {
 export function* sitePopulations(
   ir: GenerationIR,
   catalog: Catalog,
+  stock: SiteStockRegistry,
   budget: ProjectionBudget,
   debit: (units: number) => void,
 ): Generator<{ ir: GenerationIR; groups: readonly SitePopulation[] }> {
@@ -165,8 +166,8 @@ export function* sitePopulations(
       occupied.set(id, [required, allowed]);
       // The available suppliers can differ in area. This relaxation eliminates only
       // impossible counts. Every joint choice is measured again after binding.
-      const sizes = siteStock
-        .filter((s) => catalog.isSubtype(siteType(s.form), r.type))
+      const sizes = stock.rows
+        .filter((s) => catalog.isSubtype(s.type, r.type))
         .map((s) => s.width * s.depth);
       ensure(sizes.length);
       lower = required / Math.max(...sizes);

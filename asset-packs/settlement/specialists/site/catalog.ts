@@ -1,30 +1,11 @@
-import {
-  author,
-  canonicalHash,
-  canonicalJson,
-  freezeData,
-  loadCatalog,
-  parseDurableId,
-} from "@scenurgy/contracts";
+import { author, freezeData, parseDurableId } from "@scenurgy/contracts";
 import type {
   ConstraintDraft,
   GenerationAuthority,
   GenerationDraft,
   ShapeDraft,
 } from "@scenurgy/contracts";
-import {
-  siteLayers,
-  sitePedestrian,
-  siteNeed,
-  siteRules,
-  siteStock,
-  siteUses,
-  siteUsage,
-  usePorts,
-  siteSymbols,
-  siteType,
-  supportRelation,
-} from "@scenurgy/settlement-pack";
+import { siteLayers, siteNeed, siteType, supportRelation } from "@scenurgy/settlement-pack";
 import type { SiteSketch } from "@scenurgy/settlement-pack";
 import type { WorldGenesis } from "@scenurgy/world";
 
@@ -33,32 +14,8 @@ export const siteContext = freezeData({
   continuity: parseDurableId("site:local", ""),
 });
 export const siteFrame = parseDurableId("site:ground", "");
-/** Tie the installation to its actual policy and stock, including non-symbol envelope data.
- * @returns A package read back through normal digest and catalog validation. */
-async function install() {
-  const namespace = "site",
-    version =
-      "1.4.0-" +
-      (await canonicalHash({
-        rules: siteRules,
-        stock: siteStock,
-        uses: siteUses,
-        ports: usePorts,
-        pedestrian: sitePedestrian,
-        construction: 4,
-      }));
-  const manifest = { namespace, version, schemaVersion: 1, dependencies: [], symbols: siteSymbols };
-  const pin = { namespace, version, digest: await canonicalHash(manifest) };
-  const metadata = await loadCatalog([pin], {
-    read: () => Promise.resolve(new TextEncoder().encode(canonicalJson(manifest))),
-  });
-  return { metadata, pin, usage: siteUsage };
-}
-let edition: ReturnType<typeof install> | undefined;
-/** @returns The one trusted installation across form, reviewed text, JSON, examples and restore. */
-export function installedSite() {
-  return (edition ??= install());
-}
+export { installedSite, installSiteProviders } from "./installation";
+export type { SiteInstallation, SiteProviderPack, SiteProviderLink } from "./installation";
 /** @param head - Host-selected root. @returns Maximum admitted region, in metres. */
 export function siteAuthority(head: WorldGenesis): GenerationAuthority {
   return {

@@ -91,3 +91,134 @@ it.each([71, 101, 283])(
     expect(verifySite(request, result.plan, broken)).toBe(false);
   },
 );
+
+import { author, canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
+import {
+  installSiteProviders,
+  installedSite,
+  restoreSite,
+  siteDraft,
+  siteGeneration,
+} from "@scenurgy/settlement-pack/specialists";
+import type { SiteProviderLink, SiteProviderPack } from "@scenurgy/settlement-pack/specialists";
+import { WorldJournal } from "@scenurgy/world";
+
+function weatherPack(): SiteProviderPack {
+  if (!mast.verify) throw Error("Missing fixture verifier");
+  const good: SiteProviderLink = {
+    ...mast,
+    version: "1",
+    verify: mast.verify,
+    services: ["site:Light"],
+  };
+  const failed: SiteProviderLink = {
+    ...good,
+    form: "weather:unlit",
+    provider: "weather:broken",
+    verify: () => false,
+  };
+  const recipes = [failed, good];
+  return {
+    namespace: "weather",
+    version: "1.0.0",
+    symbols: [
+      { kind: "type", id: good.type, label: "Weather instrument", parents: ["site:Light"] },
+      ...recipes.map(({ provider }) => ({
+        kind: "provider" as const,
+        id: provider,
+        outputs: [good.type],
+        label: provider,
+      })),
+    ],
+    usage: { [good.type]: "Weather instrument with an illuminated readout." },
+    recipes,
+  };
+}
+it.each([11, 105, 1007])(
+  "publishes, recovers and renders a separate package supplying a service in revision one, seed %i",
+  async (seed) => {
+    const contribution = weatherPack();
+    const kit = await installSiteProviders([contribution]);
+    const root = {
+      world: parseDurableId("case:weather", ""),
+      timeline: parseDurableId("case:time", ""),
+      seed: parseWorldSeed(seed),
+      catalog: kit.metadata.lock,
+      writerEpoch: 1,
+      revision: 0,
+      nextSequence: 1,
+    };
+    const journal = new WorldJournal(root);
+    const raw = siteDraft(root, {
+      size: 9,
+      cellSize: 2,
+      style,
+      samples: [],
+      links: [],
+      items: [],
+      relief: 0,
+      vegetation: 0,
+      rivers: 0,
+      lakes: 0,
+    });
+    const draft = {
+      ...raw,
+      entities: [
+        { id: "hut", type: "site:Trade", reuse: "new" as const },
+        { id: "wind", type: mast.type, reuse: "new" as const },
+      ],
+      constraints: [
+        ...raw.constraints,
+        author.require("lightByInstrument", "site:servedBy", author.ref("hut"), author.ref("wind")),
+      ],
+    };
+    const result = await (
+      await siteGeneration(journal, undefined, { installation: kit })
+    ).handle(canonicalJson(draft), new AbortController().signal);
+    expect(result.kind).toBe("Committed");
+    const reference = journal.read().asset(parseDurableId("site:wind", ""));
+    expect(reference?.recipe).toMatchObject({
+      provider: mast.provider,
+      outputType: mast.type,
+      packageDigest: kit.metadata.packPin("weather")?.digest,
+    });
+    expect(kit.usage[mast.type]).toBe(contribution.usage?.[mast.type]);
+    const freshKit = await installSiteProviders([weatherPack()]);
+    const cold = WorldJournal.recover(root, structuredClone(journal.captureRootCheckpoint()));
+    const record = await restoreSite(cold, undefined, freshKit);
+    expect(record.plan.placed.map((p) => p.form).sort()).toEqual(["stall", mast.form]);
+    const mesh = buildSiteGeometry(
+      record.plan,
+      "near",
+      0,
+      record.plan.size,
+      undefined,
+      freshKit.stock,
+    );
+    expect(
+      mesh.batches
+        .flatMap((b) => b.parts)
+        .some((p) => p.owner === "wind" && p.part === "anemometer"),
+    ).toBe(true);
+    await expect(restoreSite(cold)).rejects.toThrow("Unsupported site edition");
+  },
+);
+it("pins published dimensions, rejects missing operations and disallows a false service declaration", async () => {
+  expect((await installSiteProviders([])).metadata.lock).toBe(
+    (await installedSite()).metadata.lock,
+  );
+  const pack = weatherPack();
+  const edition = await installSiteProviders([pack]);
+  const larger = await installSiteProviders([
+    { ...pack, recipes: pack.recipes.map((r) => ({ ...r, width: 3 })) },
+  ]);
+  expect(larger.metadata.lock).not.toBe(edition.metadata.lock);
+  await expect(installSiteProviders([{ ...pack, recipes: [] }])).rejects.toThrow(
+    "Missing constructor",
+  );
+  await expect(
+    installSiteProviders([
+      { ...pack, recipes: pack.recipes.map((r) => ({ ...r, services: ["site:Sleep"] })) },
+    ]),
+  ).rejects.toThrow("service declaration");
+});
