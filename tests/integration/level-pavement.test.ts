@@ -21,7 +21,7 @@ describe("reusable finished level paving", () => {
     expect(road.geometry.indices).toHaveLength(36);
     expect(road.collision.indices).toHaveLength(36);
     for (const stream of [road.geometry, road.collision]) {
-      const levels = new Set([...stream.indices].map((i) => stream.positions[i * 3 + 1]));
+      const levels = new Set(Array.from(stream.indices).map((i) => stream.positions[i * 3 + 1]));
       expect(levels).toEqual(new Set([6.5, 6.625]));
     }
   });
