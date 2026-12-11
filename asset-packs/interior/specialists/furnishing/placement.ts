@@ -118,6 +118,8 @@ async function layout(
   roles: readonly Furnishing[],
   bindings: ReadonlyMap<LocalId, AssetBinding>,
   scope: GenerationIR["scope"],
+  retained: ReadonlyMap<LocalId, AssetBinding> | undefined,
+  obstacles: FloorLayout["protected"],
 ): Promise<FloorLayout> {
   const draw = await deriveSeedDigest(head.seed, {
     feature: support.frame,
@@ -127,14 +129,16 @@ async function layout(
   });
   const stations = new Set(roles.map((role) => role.station));
   return {
-    floor: floorRect(scope),
+    floor: floorRect(retained?.size ? roomScope : scope),
+    ...(retained?.size && { placement: floorRect(scope) }),
     height: support.height,
-    protected: [],
+    protected: obstacles ?? [],
     turn: parseInt(draw.slice(0, 2), 16) % 4,
     items: roles.map((role) => {
       const binding = bindings.get(role.role);
       if (!binding) throw Error("Missing retained construction");
-      return itemFor(role, binding.recipe, stations.has(role.role));
+      const fixed = retained?.get(role.role)?.pose;
+      return { ...itemFor(role, binding.recipe, stations.has(role.role)), ...(fixed && { fixed }) };
     }),
   };
 }
@@ -199,6 +203,7 @@ export async function measureFloor(
   },
   retained?: ReadonlyMap<LocalId, AssetBinding>,
   scope: GenerationIR["scope"] = roomScope,
+  obstacles: NonNullable<FloorLayout["protected"]> = [],
 ): Promise<Installation | GenerationUnresolved> {
   const { signal, current } = execution;
   signal.throwIfAborted();
@@ -225,6 +230,7 @@ export async function measureFloor(
   const run = async (role: Furnishing, pose: LocalPose, samples?: readonly SurfaceSample[]) => {
     signal.throwIfAborted();
     const saved = retained?.get(role.role);
+    const dependency = saved?.recipe.dependencyFingerprint ?? fingerprint;
     const job: StockJob = {
       ...(saved && { retained: saved.recipe }),
       type: role.type,
@@ -238,7 +244,7 @@ export async function measureFloor(
         feature: role.owner,
         params: saved ? {} : role.params,
         reads: [],
-        dependencyFingerprint: fingerprint,
+        dependencyFingerprint: dependency,
         token: {
           world: head.world,
           timeline: head.timeline,
@@ -265,7 +271,7 @@ export async function measureFloor(
       !ports.length ||
       contacts.size !== ports.length ||
       ports.some((s) => !contacts.has(s.id)) ||
-      recipe.dependencyFingerprint !== fingerprint ||
+      recipe.dependencyFingerprint !== dependency ||
       recipe.catalog !== head.catalog ||
       recipe.provider !== role.provider ||
       (role.packageDigest !== undefined && recipe.packageDigest !== role.packageDigest)
@@ -289,7 +295,7 @@ export async function measureFloor(
   /** @param originals - Pinned recipes from origin probes or the journal.
    * @returns Poses and the exact cross-owner surface requests they imply. */
   const arrange = async (originals: ReadonlyMap<LocalId, AssetBinding>) => {
-    const plan = await layout(head, roles, originals, scope);
+    const plan = await layout(head, roles, originals, scope, retained, obstacles);
     signal.throwIfAborted();
     if (!current()) return refuse("Stale");
     const items = new Map(plan.items.map((item) => [item.key, item]));
@@ -306,9 +312,10 @@ export async function measureFloor(
       const fit = seatedUseSamples(level(station), level(item), false);
       if (typeof fit === "string") return refuse(fit);
     }
-    const result: FloorResult = retained
-      ? { kind: "Proposed", poses: new Map([...retained].map(([id, b]) => [id, b.pose])) }
-      : await operations.propose(structuredClone(plan), signal);
+    const result: FloorResult =
+      retained && retained.size === roles.length
+        ? { kind: "Proposed", poses: new Map([...retained].map(([id, b]) => [id, b.pose])) }
+        : await operations.propose(structuredClone(plan), signal);
     signal.throwIfAborted();
     if (!current()) return refuse("Stale");
     if (result.kind !== "Proposed") return refuse(result.reason);
@@ -362,24 +369,21 @@ export async function measureFloor(
   const probe = (id: LocalId) => "probe/" + id;
 
   // A retained floor already has complete recipes. Only the physical proof is ephemeral.
-  const sources: SpecialistTask<Evidence>[] = retained
-    ? []
-    : roles.map((role) => ({
-        key: origin(role.role),
-        reads: [],
-        run: async () => produced(await run(role, { position: [0, 0, 0], rotation: [0, 0, 0, 1] })),
-      }));
+  const fresh = roles.filter((role) => !retained?.has(role.role));
+  const sources: SpecialistTask<Evidence>[] = fresh.map((role) => ({
+    key: origin(role.role),
+    reads: [],
+    run: async () => produced(await run(role, { position: [0, 0, 0], rotation: [0, 0, 0, 1] })),
+  }));
   const placement: SpecialistTask<Evidence> = {
     key: "layout",
     reads: sources.map((job) => job.key),
     async run({ inputs }) {
       const originals = new Map(retained);
-      if (!retained) {
-        for (const role of roles) {
-          const source = inputs.get(origin(role.role));
-          if (source?.kind !== "Probe") return refuse("IncompleteContext");
-          originals.set(role.role, source.binding);
-        }
+      for (const role of fresh) {
+        const source = inputs.get(origin(role.role));
+        if (source?.kind !== "Probe") return refuse("IncompleteContext");
+        originals.set(role.role, source.binding);
       }
       return produced(await arrange(originals));
     },
@@ -408,7 +412,8 @@ export async function measureFloor(
           return refuse("RejectedAssignment");
         // A fit of the planning rectangle still needs a real vertical and
         // horizontal witness. A probe at the stock origin is never this witness.
-        if (!withinBounds(checked.measured, scope)) return refuse("RejectedAssignment");
+        if (!withinBounds(checked.measured, retained?.has(role.role) ? roomScope : scope))
+          return refuse("RejectedAssignment");
         if (checked.sampled) observations.set(role.role, checked.sampled);
         observed.set(role.role, { pose, measured: checked.measured });
         bindings.set(role.role, checked.binding);

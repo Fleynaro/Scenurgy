@@ -1,4 +1,4 @@
-import { canonicalHash, parseSymbol } from "@scenurgy/contracts";
+import { canonicalHash } from "@scenurgy/contracts";
 import { floorPolicy as p } from "@scenurgy/interior-pack";
 import type {
   CommandOutcome,
@@ -11,6 +11,7 @@ import { capacity, support } from "./catalog";
 import type { FloorCatalog } from "./catalog";
 import type { Furnishing } from "./demand";
 import { assignments } from "./semantics";
+import { floorInventory } from "./retained";
 
 type Owner = { readonly owner: Furnishing["owner"]; readonly type: string };
 
@@ -31,10 +32,11 @@ export function visibleFloor(
   edition: FloorCatalog,
 ) {
   const none = { entities: [], relations: [], subjects: [] };
-  if (head.revision !== 1 || head.catalog !== edition.metadata.lock) return none;
-  const objects = edition.stock.flatMap(({ type }) =>
-    view.byType(type, undefined, capacity + 1).map((entity) => ({ type, entity })),
-  );
+  if (head.catalog !== edition.metadata.lock) return none;
+  const objects = floorInventory(view, edition).objects.flatMap((entity) => {
+    const type = entity.types[0];
+    return type ? [{ entity, type }] : [];
+  });
   if (objects.length > capacity) return none;
   const entities = objects.map(({ entity }) => entity.id);
   const relations: RelationScope[] = [];
@@ -138,6 +140,29 @@ export async function verifyUses(
   return true;
 }
 
+/** Only the coordinator's post-commit callback can associate verified display owners with the
+ * exact live outcome object. Imported receipts still go through independent cold measurement. */
+const checkedPublications = new WeakMap<
+  CommandOutcome,
+  readonly Pick<Furnishing, "owner" | "type">[]
+>();
+
+/** @param journal - Writer after atomic commit. @param outcome - Original receipt-bound object.
+ * @param roles - Complete measured inventory including unselected neighbors. */
+export function recordFloorOwners(
+  journal: WorldJournal,
+  outcome: CommandOutcome,
+  roles: readonly Furnishing[],
+) {
+  if (journal.receipt(outcome.commandId)?.outcome === outcome)
+    checkedPublications.set(
+      outcome,
+      roles
+        .map(({ owner, type }) => ({ owner, type }))
+        .sort((a, b) => (a.owner < b.owner ? -1 : 1)),
+    );
+}
+
 /**
  * @param journal - Freshly published writer, still held exclusively by the launch.
  * @param outcome - Exact object returned from this writer's successful F11 publication.
@@ -149,35 +174,29 @@ export function publishedFloorOwners(journal: WorldJournal, outcome: CommandOutc
   const snapshot = journal.snapshot();
   const { head, view } = snapshot;
   const receipt = journal.receipt(outcome.commandId);
-  const batch = journal.batches(undefined, 1)[0];
+  const batch = journal.batchAtRevision(outcome.revision);
   if (
     head.parent ||
-    head.revision !== 1 ||
+    !head.revision ||
     outcome.revision !== head.revision ||
     receipt?.kind !== "Committed" ||
     receipt.outcome !== outcome ||
-    batch?.outcome !== outcome ||
-    batch.writerEpoch !== head.writerEpoch ||
-    batch.catalog !== head.catalog
+    receipt.writerEpoch !== head.writerEpoch ||
+    receipt.catalog !== head.catalog ||
+    (receipt.firstSequence !== undefined && batch?.outcome !== outcome)
   )
     throw Error("Expected this writer's floor publication");
-  // This is the initial, writer-verified genesis batch. Its actual event owners
-  // cover all pinned providers, even ones installed after the built-in stock.
-  const created = batch.events.flatMap((event) =>
-    event.kind === "Entity.Genesis" ? [event.entity.id] : [],
-  );
-  const owners = Object.values(outcome.bindings).sort();
-  if (!owners.length || new Set(owners).size !== owners.length || created.length !== owners.length)
-    throw Error("Incomplete published owner list");
-  return owners.map((owner) => {
-    const entity = view.entity(owner);
-    if (
-      !entity ||
-      entity.status !== "live" ||
-      !created.includes(owner) ||
-      view.asset(owner)?.frame !== support.frame
+  const owners = checkedPublications.get(outcome);
+  if (
+    !owners ||
+    !owners.length ||
+    owners.some(
+      ({ owner, type }) =>
+        view.entity(owner)?.status !== "live" ||
+        view.entity(owner)?.types[0] !== type ||
+        view.asset(owner)?.frame !== support.frame,
     )
-      throw Error("Unexpected published owner");
-    return { owner, type: parseSymbol(entity.types[0], "") };
-  });
+  )
+    throw Error("Unverified floor publication");
+  return owners.map(({ owner, type }) => ({ owner, type }));
 }

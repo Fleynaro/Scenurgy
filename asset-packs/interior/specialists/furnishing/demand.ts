@@ -35,6 +35,8 @@ export interface Furnishing {
 /** All submitted alternatives carry their exact operation pin for the F11 asset-binding grant. */
 export interface FurnishingOffer extends Furnishing {
   readonly packageDigest: string;
+  /** This domain row refers to measured live stock and cannot grant genesis. */
+  readonly retained?: true;
 }
 
 /** One complete finite domain per role. Every row in that domain shares its fresh identity. */
@@ -133,7 +135,7 @@ export function resolveFurnishing(
   let remainingOffers = 256;
   const domains: FurnishingOffer[][] = [];
   for (const role of ir.entities) {
-    if (role.reuse === "existing-only" || role.worldRef || role.design || role.subject) return;
+    if (role.design || role.subject) return;
     const offers = discoverProviderAlternatives(metadata, ir.context, role.type, remainingOffers);
     if (typeof offers === "string") return offers;
     // Charge before filtering. Many incompatible outputs must not hide an expensive lookup.

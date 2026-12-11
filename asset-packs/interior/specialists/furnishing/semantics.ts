@@ -43,6 +43,7 @@ export function bindFloor(
   signal: AbortSignal,
   existing: boolean,
   captureRuleEffects = false,
+  selected?: ReadonlyMap<string, DurableId>,
 ):
   | GenerationUnresolved
   | {
@@ -102,7 +103,7 @@ export function bindFloor(
     };
   // A unary goal needs physical observations of both endpoints and the complete
   // verified clearance graph. No inferred membership alone can discharge it.
-  const eligible = existing ? scopedStock(data, ir.scope) : undefined;
+  const eligible = existing || selected ? scopedStock(data, ir.scope) : undefined;
   const supportsUse = (surface: Furnishing) =>
     allClear &&
     (!eligible || eligible.has(surface.role)) &&
@@ -158,15 +159,19 @@ export function bindFloor(
     const stock = roles.filter(
       (r) => (!eligible || eligible.has(r.role)) && metadata.isSubtype(r.type, requested.type),
     );
+    const bound = selected?.get(requested.id);
+    const candidates = bound === undefined ? stock : stock.filter((r) => r.owner === bound);
     return {
       role: requested.id,
-      existing: existing ? stock.map((r) => r.owner) : [],
+      existing: candidates
+        .filter((r) => snapshot.view.entity(r.owner)?.status === "live")
+        .map((r) => r.owner),
       existingComplete: true,
       freshComplete: true,
       fresh: existing
         ? []
-        : stock
-            .filter((r) => r.role === requested.id)
+        : candidates
+            .filter((r) => r.role === requested.id && !snapshot.view.entity(r.owner))
             .map((r) => ({ id: r.owner, types: [r.type] })),
     };
   });
@@ -174,27 +179,25 @@ export function bindFloor(
   const orientation = programs.programs
     .find((rule) => rule.id === p.useRule)
     ?.derive.find((effect) => effect.id === "orientation");
-  const retainedDefaults = existing
-    ? roles.flatMap((member) => {
-        if (!member.authorizedAway) return [];
-        const owner = roles.find((role) => role.role === member.station);
-        if (!owner || orientation?.expression.kind !== "call")
-          throw Error("Missing retained orientation rule");
-        return [
-          {
-            rule: p.useRule,
-            effect: orientation.id,
-            owner: owner.owner,
-            member: member.owner,
-            replacement: {
-              ...orientation,
-              strength: "hard" as const,
-              expression: { ...orientation.expression, op: parseSymbol(p.away, "") },
-            },
-          },
-        ];
-      })
-    : [];
+  const retainedDefaults = roles.flatMap((member) => {
+    if (!member.authorizedAway || !snapshot.view.asset(member.owner)) return [];
+    const owner = roles.find((role) => role.role === member.station);
+    if (!owner || orientation?.expression.kind !== "call")
+      throw Error("Missing retained orientation rule");
+    return [
+      {
+        rule: p.useRule,
+        effect: orientation.id,
+        owner: owner.owner,
+        member: member.owner,
+        replacement: {
+          ...orientation,
+          strength: "hard" as const,
+          expression: { ...orientation.expression, op: parseSymbol(p.away, "") },
+        },
+      },
+    ];
+  });
 
   const session = new LogicalSession(
     context,

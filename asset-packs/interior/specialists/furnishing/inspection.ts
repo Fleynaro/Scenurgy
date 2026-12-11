@@ -1,10 +1,9 @@
 import type { Constraint, DurableId, GenerationIR, LocalRule, Term } from "@scenurgy/contracts";
 import { collectRoles } from "@scenurgy/solver";
 import type { AppliedRuleEffect } from "@scenurgy/solver";
-import type { WorldView } from "@scenurgy/world";
+import type { WorldView, RelationRecord } from "@scenurgy/world";
 import type { GeneratedEntity, RuleEffect } from "@scenurgy/generation/planning";
 import type { Furnishing } from "./demand";
-import type { assignments } from "./semantics";
 
 type Bindings = Readonly<Record<string, DurableId>>;
 
@@ -95,7 +94,7 @@ export function floorRuleEffects(
   ir: GenerationIR,
   installed: readonly LocalRule[],
   bindings: Bindings,
-  newEdges: ReturnType<typeof assignments>,
+  newEdges: readonly RelationRecord[],
 ): RuleEffect[] {
   const definitions = {
     request: new Map(ir.rules.map((r) => [r.id, r])),

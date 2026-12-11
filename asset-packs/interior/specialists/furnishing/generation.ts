@@ -9,7 +9,13 @@ import type {
 } from "@scenurgy/generation";
 import { floorPolicy as p } from "@scenurgy/interior-pack";
 import { WorldFault, WorldProtocol } from "@scenurgy/world";
-import type { AssetBinding, Proposal, MutationGrant, WorldJournal } from "@scenurgy/world";
+import type {
+  AssetBinding,
+  Proposal,
+  MutationGrant,
+  WorldJournal,
+  WorldView,
+} from "@scenurgy/world";
 import {
   capacity,
   floorAuthority,
@@ -26,9 +32,17 @@ import type { FloorBranch, FloorLimits } from "./planning";
 import type { Furnishing } from "./demand";
 import { measureFloor, refuse } from "./placement";
 import type { FloorOperations, Installation } from "./placement";
-import { certifyUses, useScope, useWitness, verifyUses, visibleFloor } from "./membership";
+import {
+  certifyUses,
+  recordFloorOwners,
+  useScope,
+  useWitness,
+  verifyUses,
+  visibleFloor,
+} from "./membership";
 import { assignments, bindFloor } from "./semantics";
 import { floorEntities, floorRuleEffects } from "./inspection";
+import { floorInventory, joinStock } from "./retained";
 export {
   emptyFloorDraft,
   installedFurnishing,
@@ -59,6 +73,44 @@ function currentFloor(journal: WorldJournal, { head, view }: GenerationSnapshot)
   );
 }
 
+/** @param before - Exact immutable projection against which authority was issued.
+ * @param roles - Complete joined use graph, including unselected neighbors.
+ * @param data - Independently measured poses, preserved recipes and contact evidence.
+ * @param edition - Installed membership contract. @returns Only the proven delta.
+ * Closing an unchanged scope is observable, so emit certificates only for changed memberships.
+ * An existing binding is compared at F11 and never rewritten, even when it anchors new geometry. */
+async function floorEvents(
+  before: WorldView,
+  roles: readonly Furnishing[],
+  data: Installation,
+  edition: FloorCatalog,
+): Promise<Proposal["events"]> {
+  const fresh = roles.filter((r) => !before.entity(r.owner));
+  const edges = assignments(roles).filter(
+    (e) =>
+      !before
+        .relations(e.from, e.relation, "out", undefined, capacity + 1)
+        .some((old) => old.to === e.to),
+  );
+  const scopes = (await certifyUses(roles, edition)).filter(({ scope, witness }) => {
+    const old = before.completeness(scope);
+    return old.kind !== "closed" || old.witness !== witness;
+  });
+  return [
+    ...fresh.map((r) => ({
+      kind: "Entity.Genesis" as const,
+      entity: { id: r.owner, types: [r.type] },
+    })),
+    ...edges.map((edge) => ({ kind: "Relation.Add" as const, edge })),
+    ...fresh.map((r) => {
+      const binding = data.bindings.get(r.role);
+      if (!binding) throw Error("Missing measured binding");
+      return { kind: "Asset.Bind" as const, binding };
+    }),
+    ...scopes.map((evidence) => ({ kind: "Scope.Close" as const, evidence })),
+  ];
+}
+
 /** Read-only diagnostics are emitted after a live receipt or an independently verified restore. */
 type InspectFloor = (evidence: GenerationEvidence) => void | Promise<void>;
 
@@ -79,7 +131,7 @@ export function furnishingCapability(
 }
 
 /**
- * @param journal - Exact target writer. Only an empty root has a surveyed floor here.
+ * @param journal - Target root with complete, bounded frame occupancy available.
  * @param operations - Trusted reference probe plus disposable worker proposals.
  * @param options - Host tracing and execution limits.
  * @returns Ordinary generation protocol. All roles, relations and assets publish as one batch.
@@ -127,17 +179,25 @@ export async function furnishingGeneration(
     readonly roles: readonly Furnishing[];
     readonly data: Installation;
     readonly existing: boolean;
+    readonly selected?: ReadonlyMap<string, Furnishing["owner"]>;
     readonly constructive: ExpandedConstructiveGoals;
     ruleEffects?: readonly AppliedRuleEffect[];
   };
-  type Branch = FloorBranch & { readonly existing: boolean; readonly roots: number };
+  type Branch = FloorBranch & { readonly roots: number };
   type Retained = Awaited<ReturnType<typeof readFloor>> | undefined;
   const execution = resolveAlternatives<Furnishing, Branch, Retained, Proof>({
     specialist: "interior:furnishing",
     maxTrials: maxBranches,
     operation: ({ existing }) => (existing ? "generation.floor.reuse" : "generation.floor.measure"),
     retained: (branch) => branch.existing,
-    metrics: ({ constructive: { ir }, roots }, branches, trials) => ({
+    metrics: ({ constructive: { ir }, roots }, branches, trials, proof) => ({
+      "scenurgy.floor.retained":
+        proof?.roles.filter(
+          (r) =>
+            !proof.proposal.events.some(
+              (e) => e.kind === "Entity.Genesis" && e.entity.id === r.owner,
+            ),
+        ).length ?? 0,
       "scenurgy.floor.roles": ir.entities.length,
       "scenurgy.floor.trials": trials,
       "scenurgy.floor.derived_roles": ir.entities.length - roots,
@@ -147,22 +207,23 @@ export async function furnishingGeneration(
       ),
       "scenurgy.floor.local_rules": ir.rules.length,
     }),
-    expand: (ticket, _snapshot, delivery) => {
+    expand: (ticket, snapshot, delivery) => {
       // Rebuild against the new read root after a stale attempt. A new revision
       // must never replenish either the logical work or the physical trial limit.
-      const plan = planFloorGoals(
-        ticket.ir,
-        edition,
-        allowed,
-        ticket.head.revision !== 0,
-        (genesisTypes) =>
+      let plan: ReturnType<typeof planFloorGoals>;
+      try {
+        plan = planFloorGoals(ticket.ir, edition, allowed, snapshot.view, (genesisTypes) =>
           planGoals(ticket.ir, delivery, genesisTypes, Math.max(1, Math.min(32, maxBranches))),
-      );
+        );
+      } catch (error) {
+        if (error instanceof WorldFault && error.code === "BudgetExceeded")
+          return { branches: [], reason: "BudgetExceeded" };
+        throw error;
+      }
       if (plan.kind === "Unresolved") return { branches: [], reason: plan.reason };
       return {
         branches: plan.branches.map((branch) => ({
           ...branch,
-          existing: plan.existing,
           roots: ticket.ir.entities.length,
         })),
         reason: plan.reason,
@@ -173,17 +234,18 @@ export async function furnishingGeneration(
       const names = (branch?.constructive.ir ?? ticket.ir).entities.map((role) => role.id);
       const roles = domains.flatMap((rows) => rows.slice(0, 1));
       const offers = domains.flat();
+      const fresh = offers.filter((row) => !row.retained);
       return {
         world: head.world,
         timeline: head.timeline,
         continuity: floorContext.continuity,
-        genesisTypes: [...new Set(offers.map((r) => r.type))],
+        genesisTypes: [...new Set(fresh.map((r) => r.type))],
         subjectGenesis: [],
         destroyIds: [],
         roles: names,
         relationWrites: assignments(roles),
         closeScopes: offers.map((r) => useScope(r, edition)),
-        assetBindings: offers.map((r) => ({
+        assetBindings: fresh.map((r) => ({
           owner: r.owner,
           frame: support.frame,
           provider: r.provider,
@@ -191,29 +253,44 @@ export async function furnishingGeneration(
         })),
       };
     },
-    async begin({ snapshot, signal }, { existing }) {
-      if (snapshot.head.parent || snapshot.head.revision !== (existing ? 1 : 0))
-        return refuse("IncompleteContext");
-      // A reuse-only command has no genesis/placement authority. Remeasure
-      // all previously installed owners and check the certified closed edges.
-      const retained = existing ? await readFloor(journal, operations, signal, edition) : undefined;
+    async begin({ snapshot, signal }) {
+      if (snapshot.head.parent) return refuse("IncompleteContext");
+      const { objects } = floorInventory(snapshot.view, edition);
+      const retained = objects.length
+        ? await readFloor(journal, operations, signal, edition)
+        : undefined;
+      if (retained?.data.kind === "Unresolved") return retained.data;
       if (retained && !(await verifyUses(retained.roles, snapshot.view, edition)))
         return refuse("IncompleteContext");
       return { kind: "Witness", value: retained };
     },
     async evaluate({ snapshot, signal, observe }, { constructive, existing }, rows, retained) {
       const { ir } = constructive;
-      const roles = retained?.roles ?? rows;
+      const roles = existing ? retained?.roles : joinStock(rows, retained?.roles ?? []);
+      if (!roles) return refuse("RejectedAssignment");
+      const selected = existing ? undefined : new Map(rows.map((r) => [r.role, r.owner]));
+      const kept = new Map(
+        roles.flatMap((r) => {
+          const binding = snapshot.view.asset(r.owner);
+          return binding ? [[r.role, binding] as const] : [];
+        }),
+      );
       const data =
-        retained?.data ??
-        (await measureFloor(
-          snapshot.head,
-          roles,
-          operations,
-          { signal, ...(observe && { observe }), current: () => currentFloor(journal, snapshot) },
-          undefined,
-          ir.scope,
-        ));
+        existing && retained
+          ? retained.data
+          : await measureFloor(
+              snapshot.head,
+              roles,
+              operations,
+              {
+                signal,
+                ...(observe && { observe }),
+                current: () => currentFloor(journal, snapshot),
+              },
+              kept.size ? kept : undefined,
+              ir.scope,
+              floorInventory(snapshot.view, edition).obstacles,
+            );
       if (data.kind !== "Measured") return data;
       const result = bindFloor(
         ir,
@@ -224,36 +301,22 @@ export async function furnishingGeneration(
         data,
         signal,
         existing,
+        false,
+        selected,
       );
       if (result.kind !== "Bound") return result;
-      const proof = { roles, data, existing, constructive, workflow: data.workflow };
-      if (existing)
-        return {
-          kind: "Witness",
-          value: { ...proof, proposal: { bindings: result.bindings, events: [] } },
-        };
-      const uses = await certifyUses(roles, edition);
+      const events = existing ? [] : await floorEvents(snapshot.view, roles, data, edition);
       signal.throwIfAborted();
       return {
         kind: "Witness",
         value: {
-          ...proof,
-          proposal: {
-            bindings: result.bindings,
-            events: [
-              ...roles.map((r) => ({
-                kind: "Entity.Genesis" as const,
-                entity: { id: r.owner, types: [r.type] },
-              })),
-              ...assignments(roles).map((edge) => ({ kind: "Relation.Add" as const, edge })),
-              ...[...data.bindings.values()].map((binding) => ({
-                kind: "Asset.Bind" as const,
-                binding,
-              })),
-              // Closing before the edge writes would immediately invalidate the scope.
-              ...uses.map((evidence) => ({ kind: "Scope.Close" as const, evidence })),
-            ],
-          },
+          roles,
+          data,
+          existing,
+          constructive,
+          workflow: data.workflow,
+          ...(selected && { selected }),
+          proposal: { bindings: result.bindings, events },
         },
       };
     },
@@ -270,6 +333,7 @@ export async function furnishingGeneration(
         signal,
         existing,
         !!options.inspect,
+        trial.selected,
       );
       if (
         result.kind !== "Bound" ||
@@ -277,35 +341,30 @@ export async function furnishingGeneration(
       )
         return false;
       if (result.ruleEffects) trial.ruleEffects = result.ruleEffects;
-      // Reuse is receipt-only, including when repeated with completely different
-      // local variable names. A forged event must never slip through this path.
-      if (existing)
-        return (
-          proposal.events.length === 0 && before === after && verifyUses(roles, after, edition)
-        );
-      // Consult the writer's joined post-state. A successful worker or an unchanged
-      // binding count cannot justify a new edge between a different pair.
-      const edges = assignments(roles);
-      if (proposal.events.length !== roles.length * 3 + edges.length) return false;
+      const expected = existing ? [] : await floorEvents(before, roles, data, edition);
+      if (
+        canonicalJson(expected) !== canonicalJson(proposal.events) ||
+        (!expected.length && before !== after)
+      )
+        return false;
       for (const r of roles) {
         const entity = after.entity(r.owner),
-          bound = after.asset(r.owner);
+          bound = after.asset(r.owner),
+          prior = before.asset(r.owner);
         if (
-          before.entity(r.owner) ||
           entity?.status !== "live" ||
           entity.types.length !== 1 ||
           entity.types[0] !== r.type ||
-          proposal.bindings[r.role] !== r.owner ||
           !bound ||
+          (prior && (prior !== bound || before.entity(r.owner) !== entity)) ||
           canonicalJson(bound) !== canonicalJson(data.bindings.get(r.role))
         )
           return false;
       }
-      if (!(await verifyUses(roles, after, edition))) return false;
-      signal.throwIfAborted();
-      return true;
+      return verifyUses(roles, after, edition);
     },
     committed: (outcome, _context, trial) => {
+      recordFloorOwners(journal, outcome, trial.roles);
       if (!options.inspect || !trial.ruleEffects) return;
       return options.inspect(
         structuredClone({
@@ -315,7 +374,9 @@ export async function furnishingGeneration(
             trial.constructive.ir,
             programs.programs,
             outcome.bindings,
-            trial.existing ? [] : assignments(trial.roles),
+            trial.proposal.events.flatMap((event) =>
+              event.kind === "Relation.Add" ? [event.edge] : [],
+            ),
           ),
           entities: floorEntities(journal.read(), trial.roles, outcome.bindings),
         }),
@@ -339,11 +400,8 @@ async function readFloor(
 ) {
   const { metadata } = edition,
     { view, head } = journal.snapshot();
-  if (head.catalog !== metadata.lock || head.revision !== 1)
-    throw Error("Missing surveyed floor revision");
-  const objects = edition.stock
-    .flatMap(({ type }) => view.byType(type, undefined, capacity + 1))
-    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  if (head.catalog !== metadata.lock) throw Error("Uninstalled floor catalog");
+  const { objects, obstacles } = floorInventory(view, edition);
   if (!objects.length || objects.length > capacity) throw Error("Invalid retained floor size");
   const bindings = new Map<Furnishing["role"], AssetBinding>();
   const roles = await Promise.all(
@@ -418,6 +476,8 @@ async function readFloor(
     operations,
     { signal, current: () => currentFloor(journal, { head, view }) },
     bindings,
+    undefined,
+    obstacles,
   );
   signal.throwIfAborted();
   // A receipt-only command may advance the command cursor without changing
