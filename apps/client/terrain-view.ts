@@ -19,6 +19,7 @@ import { clampTerrainFocus, terrainWindowAt } from "./terrain-camera";
 import type { TerrainWindowX } from "./terrain-camera";
 import { terrainDomain } from "./terrain-design";
 import { createTerrainRegion, terrainCurrent } from "./terrain-region";
+import { installWaterLayer } from "./terrain-water-view";
 import { registerTerrainContact } from "./terrain-contact-profile";
 import {
   enableTerrainPhysics,
@@ -181,6 +182,13 @@ export async function openTerrainWindow(
     finish.albedoColor = Color3.White();
     finish.roughness = 0.94;
     finish.metallic = 0;
+    // One material is shared across the two optional closed pond meshes.
+    // No transparent full-cell underlay or speculative water is emitted.
+    const waterFinish = new PBRMaterial("upland-water", scene);
+    waterFinish.albedoColor = new Color3(0.027, 0.2, 0.28);
+    waterFinish.roughness = 0.19;
+    waterFinish.metallic = 0;
+    const waters: Mesh[] = [];
     const resize = new ResizeObserver(() => {
       engine.resize();
     });
@@ -217,6 +225,8 @@ export async function openTerrainWindow(
     };
     const report = () => ({
       residentTiles: active.length,
+      waterMeshes: waters.length,
+      waterTriangles: waters.reduce((n, m) => n + m.getTotalIndices() / 3, 0),
       windowX: displayed,
       triangles,
       cameraX,
@@ -243,6 +253,9 @@ export async function openTerrainWindow(
       clearContacts();
       for (const m of active) m.dispose();
       active = [];
+      for (const water of waters.splice(0)) water.dispose();
+      status.dataset.waterMeshes = "0";
+      status.dataset.waterTriangles = "0";
       scene.dispose();
       engine.dispose();
       status.dataset.residentTiles = "0";
@@ -257,6 +270,7 @@ export async function openTerrainWindow(
         span = telemetry.start("terrain.viewer.demand", { "scenurgy.terrain.window_x": x }, parent);
       const ctx = telemetry.extract(telemetry.inject(span));
       const staged: Mesh[] = [];
+      const stagedWater: Mesh[] = [];
       let success = false;
       busy = true;
       presented = false;
@@ -292,6 +306,7 @@ export async function openTerrainWindow(
             pin: a.pin,
             cell: { x: c.x, z: c.z },
             detail: c.x === x ? 16 : 8,
+            resource: "scenery-v1",
             trace: telemetry.inject(span),
           };
           const tile = await compute.submit({
@@ -299,7 +314,7 @@ export async function openTerrainWindow(
             priority: 10,
             input,
             signal: runSignal,
-            reserveBytes: 128 * 1024,
+            reserveBytes: 512 * 1024,
             decode: (v) => decodeTerrainTile(v, input),
             observe: () => telemetry.observe("terrain.worker.dispatch", ctx),
           });
@@ -310,13 +325,20 @@ export async function openTerrainWindow(
           if (!current()) throw new Error("Retired terrain upload");
           const m = installMesh(tile, scene, finish);
           staged.push(m);
+          if (!tile.lake) throw new Error("Missing terrain water diagnosis");
+          const water = installWaterLayer(scene, waterFinish, tile.cell, tile.lake);
+          if (water) stagedWater.push(water);
           n += m.getTotalIndices() / 3;
         }
         for (const m of staged) await compile(m, finish, runSignal);
+        for (const m of stagedWater) await compile(m, waterFinish, runSignal);
         if (!current()) throw new Error("Retired terrain activation");
         // Old physical leases are invalid before publishing the replacement visual window.
         clearContacts();
         for (const m of staged) m.setEnabled(true);
+        for (const m of stagedWater) m.setEnabled(true);
+        for (const m of waters.splice(0)) m.dispose();
+        waters.push(...stagedWater.splice(0));
         for (const m of active) m.dispose();
         active.splice(0, active.length, ...staged.splice(0));
         displayed = x;
@@ -326,6 +348,11 @@ export async function openTerrainWindow(
         if (!current()) throw new Error("Retired terrain paint");
         status.dataset.residentTiles = String(active.length);
         status.dataset.triangles = String(n);
+        status.dataset.waterMeshes = String(waters.length);
+        status.dataset.waterTriangles = String(
+          waters.reduce((n, m) => n + m.getTotalIndices() / 3, 0),
+        );
+        span.setAttribute("scenurgy.terrain.water_meshes", waters.length);
         status.dataset.windowX = String(x);
         status.dataset.worldRevision = String(a.revision);
         status.dataset.recipe = a.pin;
@@ -399,6 +426,7 @@ export async function openTerrainWindow(
         mark(contactHits === 2 ? "Terrain ready" : "Terrain visible; static contact unavailable");
       } finally {
         for (const m of staged) m.dispose();
+        for (const m of stagedWater) m.dispose();
         busy = false;
         step.disabled = disposed;
         if (runSignal.aborted && !isDisposed()) {

@@ -26,6 +26,12 @@ test("renders and releases adjacent World terrain at mixed resolution", async ({
     // reports installed index counts; counts are not estimated from camera distance.
     await expect(status).toHaveAttribute("data-triangles", "1232");
     expect(await status.getAttribute("data-recipe")).toBe(pin);
+    if (x === 0) {
+      // This seed actually drains into a closed pond in the right tile.
+      // Read uploaded triangle counts; a full-cell blue material is not water.
+      await expect(status).toHaveAttribute("data-water-meshes", /^[1-2]$/);
+      expect(Number(await status.getAttribute("data-water-triangles"))).toBeGreaterThan(0);
+    }
     const name = x < 0 ? "upland-west.png" : "upland-east.png";
     await info.attach(name, {
       body: await viewport.screenshot({ path: info.outputPath(name) }),
@@ -40,6 +46,7 @@ test("renders and releases adjacent World terrain at mixed resolution", async ({
   await expect(status).toHaveAttribute("data-resident-tiles", "0");
   await expect(status).toHaveAttribute("data-resident-bodies", "0");
   await expect(status).toHaveAttribute("data-collision-ready", "false");
+  await expect(status).toHaveAttribute("data-water-meshes", "0");
   await expect.poll(() => page.workers().length).toBe(0);
 });
 

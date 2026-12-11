@@ -1,6 +1,8 @@
 import { parseWorldSeed, surfaceCellMetres } from "@scenurgy/contracts";
 import type { SurfaceCell, WorldSeed } from "@scenurgy/contracts";
 import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
+import { decodeLakeLayer } from "./terrain-lake-layer";
+import type { LakeLayer } from "./terrain-lake-layer";
 import { isWorkerTrace } from "./compute-protocol";
 
 /** Two useful production levels keep the host output and worst-case work small. */
@@ -14,12 +16,13 @@ export interface TerrainWork {
   readonly cell: SurfaceCell;
   readonly detail: ViewDetail;
   /** Only a fixed independent contact request may carry this discriminator. */
-  readonly resource?: "contact-v1";
+  readonly resource?: "contact-v1" | "scenery-v1";
   readonly trace: TraceCarrier;
 }
 export interface ViewTile {
   readonly cell: SurfaceCell;
   readonly detail: ViewDetail;
+  readonly lake?: LakeLayer;
   readonly positions: Float32Array;
   readonly normals: Float32Array;
   readonly indices: Uint16Array;
@@ -52,7 +55,9 @@ export function isTerrainWork(v: unknown): v is TerrainWork {
     digest(v.catalog) &&
     viewCell(v.cell) &&
     (v.detail === 8 || v.detail === 16) &&
-    (v.resource === undefined || (v.resource === "contact-v1" && v.detail === 8)) &&
+    (v.resource === undefined ||
+      v.resource === "scenery-v1" ||
+      (v.resource === "contact-v1" && v.detail === 8)) &&
     isWorkerTrace(v.trace)
   );
 }
@@ -99,8 +104,31 @@ export async function runTerrainWork(
     if (!(b instanceof ArrayBuffer)) throw new Error("Non-transferable terrain output");
     return b;
   });
+  // The hydrology clip uses exactly the emitted bank, not a second sampler
+  // or a guessed plane. Only the opt-in visual path pays for its result.
+  const lake =
+    input.resource === "scenery-v1"
+      ? (await import("./terrain-water-profile")).composeTerrainWater(
+          sampler,
+          {
+            cell: tile.cell,
+            frame: tile.frame,
+            samplerDigest: tile.samplerDigest,
+            positions,
+            indices,
+          },
+          (n) => telemetry.observe(n, telemetry.extract(input.trace)),
+        )
+      : undefined;
+  if (lake?.kind === "WaterMesh")
+    for (const a of [lake.positions, lake.normals, lake.indices]) {
+      if (!(a.buffer instanceof ArrayBuffer)) throw new Error("Non-transferable lake output");
+      transfer.push(a.buffer);
+    }
+  signal.throwIfAborted();
   return {
     output: {
+      ...(lake === undefined ? {} : { lake }),
       kind: "terrain.result",
       version: 1,
       pin: sampler.digest,
@@ -161,7 +189,16 @@ export function decodeTerrainTile(v: unknown, request: TerrainWork): ViewTile {
       throw new Error("Invalid terrain vertex");
   }
   for (const k of i) if (k >= vertices) throw new Error("Invalid terrain triangle");
-  return { cell: { ...v.cell }, detail: request.detail, positions: p, normals: n, indices: i };
+  const layers =
+    request.resource === "scenery-v1" ? { lake: decodeLakeLayer(v.lake, request.cell) } : {};
+  return {
+    ...layers,
+    cell: { ...v.cell },
+    detail: request.detail,
+    positions: p,
+    normals: n,
+    indices: i,
+  };
 }
 
 /** Check transport identity and a tight allocation bound; SHA and topology are checked at native installation. */
