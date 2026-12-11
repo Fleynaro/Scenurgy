@@ -18,6 +18,12 @@
     "@scenurgy/solver": "0.1.0",
     "@scenurgy/telemetry": "0.1.0",
     "@scenurgy/world": "0.1.0",
-    "@scenurgy/world-host": "0.1.0"
+    "@scenurgy/world-host": "0.1.0",
+    "react": "19.2.3",
+    "react-dom": "19.2.3"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.7",
+    "@types/react-dom": "19.2.3"
   }
 }

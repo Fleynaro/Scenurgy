@@ -45,8 +45,10 @@ function reviewNew(capability: PlayerCapability, input: LaunchInput) {
     : capability.review(input.context, input.text);
 }
 
-/** Start at the normal player route, without the diagnostic probe or its fixed inputs. */
-function wirePlayer(): void {
+/** Mount the authoring controls once per route, keeping admitted drafts outside React renders.
+ * @param expose - The visible renderer's inspection capability, cleared before shutdown.
+ * @returns Retire a complete route, including in-flight reviews, workers and storage reads. */
+export function wirePlayer(expose: (flight: PlayerView["flight"]) => void): () => void {
   const form = document.querySelector("#world-form");
   const formGenerate = document.querySelector("#world-create");
   const seedField = document.querySelector("#world-seed");
@@ -137,6 +139,7 @@ function wirePlayer(): void {
   const close = (state: Attempt, message?: string): void => {
     if (active !== state) return;
     active = undefined;
+    expose(undefined);
     // Abort before terminating the pool or releasing the viewer. All asynchronous completion
     // paths test the same fence before installing or updating controls.
     state.signal.abort();
@@ -168,6 +171,7 @@ function wirePlayer(): void {
     active = state;
     const { signal } = state.signal;
     form.hidden = true;
+    window.scrollTo(0, 0);
     // Do not let stale terrain contact/mesh diagnostics leak into a different projection.
     for (const name of status.getAttributeNames())
       if (name.startsWith("data-")) status.removeAttribute(name);
@@ -244,6 +248,7 @@ function wirePlayer(): void {
         return;
       }
       state.view = view;
+      expose(view.flight);
       delete state.retry;
       hint.textContent = capability.cameraHint;
       hint.hidden = false;
@@ -511,16 +516,22 @@ function wirePlayer(): void {
         save.disabled = false;
       });
   });
-  window.addEventListener("pagehide", () => {
+  const lifetime = new AbortController();
+  const retire = (): void => {
     invalidateRequirements();
     invalidateText();
     nextEdit();
     if (active) close(active);
-  });
-  window.addEventListener("pageshow", (event) => {
-    // A restored page must never show GPU state belonging to the retired document.
-    if (event.persisted) status.textContent = "World closed. You can generate another seed.";
-  });
+  };
+  window.addEventListener("pagehide", retire, { signal: lifetime.signal });
+  window.addEventListener(
+    "pageshow",
+    (event) => {
+      // A restored page must never show GPU state belonging to the retired document.
+      if (event.persisted) status.textContent = "World closed. You can generate another seed.";
+    },
+    { signal: lifetime.signal },
+  );
 
   const route = new URLSearchParams(location.search);
   if (route.get("continue") === "1") void open({ kind: "continue" });
@@ -532,5 +543,8 @@ function wirePlayer(): void {
       authors.update();
     }
   }
+  return () => {
+    lifetime.abort();
+    retire();
+  };
 }
-wirePlayer();

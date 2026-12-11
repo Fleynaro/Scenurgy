@@ -2,6 +2,8 @@
 
 [Tests](../README.md) · [Client](../../apps/client/README.md)
 
+[Free flight](free-flight.spec.ts) checks same-document navigation, cancellation, worker ownership, fullscreen and browser exit, windowed fallback, actual surface ownership and camera handoff. It also exercises a touch viewport. Run `npm run test:browser -- free-flight.spec.ts shell.spec.ts`. Inspect the menu, form, selected surfaces and touch captures at the configured scale. [Reviewed menu](../../apps/client/ui/menu.png) · [Reviewed selection](../../apps/client/player/flight-inspector.png).
+
 [Foundation test](foundation.spec.ts) runs real Chromium against the Vite server and captures the canvas after explicit readiness, then requests resource disposal. Run npx playwright install chromium and npm run test:browser. Review the resulting PNG; no golden has been accepted. This desktop reference does not substitute for a physical mobile device.
 
 The browser fixture additionally checks real round-trip transferable ownership, actual Havok sphere/floor contact height against the analytic radius, and attaches a positive/negative echo report plus on-demand performance counters. These are a small reference workload, not an optimized world benchmark.

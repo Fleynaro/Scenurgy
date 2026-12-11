@@ -54,6 +54,10 @@ export default defineConfig({
     // entry after the click. Vite would otherwise re-optimize and reload
     // the page while the preview owns its worker and canvas.
     include: [
+      "react",
+      "react/jsx-runtime",
+      "react/jsx-dev-runtime",
+      "react-dom/client",
       "@babylonjs/core/Cameras/camera",
       // The isolated tree review is loaded outside the client HTML scan. Discovering
       // its target camera mid-frame would replace the optimized module graph while

@@ -2,6 +2,8 @@
 
 [Parent overview](../README.md)
 
+[ProbeScreen](ProbeScreen.tsx) starts [boot](../main.ts) with the current route's abort signal. An unmount retires its worker and any active renderer, including a late installation. The terrain demo shares the [player viewport](../player/FlightViewport.tsx). [Studio](../../studio/main.ts) starts its diagnostic view explicitly outside the player navigation tree.
+
 Smoke probes exercise the actual worker, solver, asset and render boundaries without becoming a gameplay controller. Configuration owns the browser/worker telemetry export knobs; interval measurement is sampled and bounded.
 
 **Entry point:** [telemetry-config.ts](telemetry-config.ts). The runtime notes explain the probe URL switches. The foundation Playwright suite exercises work correlation, cancellation and disposal.

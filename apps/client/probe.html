@@ -3,23 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
     <title>Scenurgy | Foundation probe</title>
-    <link rel="stylesheet" href="./ui/style.css" />
   </head>
   <body>
-    <main class="probe-layout">
-      <header><a href="/">← Main menu</a><h1>Scenurgy</h1><p>Stage 1 · rendering and worker foundation probe</p></header>
-      <p id="status" role="status" aria-label="Foundation status" aria-live="polite">Initializing WebGL, Havok and worker…</p>
-      <canvas id="viewport" aria-label="Physics and PBR reference scene"></canvas>
-      <label id="world-camera-control" hidden>World camera
-        <select id="world-camera" disabled></select>
-      </label>
-      <p id="terrain-camera-hint" hidden>Focus the terrain and hold A or D to move the camera west or east. Drag to orbit; scroll to zoom.</p>
-      <button id="terrain-step" type="button" hidden disabled>View eastern terrain</button>
-      <button id="measure" type="button" disabled>Measure probe</button>
-      <output id="diagnostics" aria-label="Probe diagnostics"></output>
-      <button id="dispose" type="button" disabled>Release probe resources</button>
-    </main>
-    <script type="module" src="./main.ts"></script>
+    <div id="app"></div>
+    <noscript>
+      <a href="/">Main menu</a>
+      <p>Enable JavaScript to run the world viewer.</p>
+    </noscript>
+    <script type="module" src="./ui/Application.tsx"></script>
   </body>
 </html>

@@ -5,133 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark" />
     <title>Scenurgy | Explore a world</title>
-    <link rel="stylesheet" href="./ui/style.css" />
-    <link rel="stylesheet" href="./player/play.css" />
-    <link rel="stylesheet" href="./player/site-editor/editor.css" />
   </head>
   <body>
-    <main>
-      <header><a href="/">← Main menu</a><h1>Explore a world</h1>
-        <p>Sketch a world, describe what it needs and explore the result.</p>
-      </header>
-      <form id="world-form">
-        <details id="ready-examples">
-          <summary>Ready-made examples</summary>
-          <div id="example-choices"></div>
-          <p role="status" aria-label="Example status" id="example-status"></p>
-        </details>
-        <label for="world-seed">World seed</label>
-        <input id="world-seed" name="seed" value="41017" inputmode="numeric" maxlength="39" required />
-        <label for="world-capability">World type</label>
-        <select id="world-capability" aria-label="World type"></select>
-        <fieldset id="basic-requirements"><legend>Requirements</legend><div id="world-parameters"></div></fieldset>
-        <div id="edited-source" hidden>
-          <p>Edited requirements are active. Changing the seed or world type starts a new draft.</p>
-          <button id="edit-as-fields" type="button" hidden>Edit form fields</button>
-          <button id="use-basic" type="button">Use basic form values</button>
-        </div>
-        <button id="requirements-open" type="button">Edit structured requirements</button>
-        <button id="world-create" type="submit">Generate world</button>
-        <details id="text-tools">
-          <summary>Describe more requirements</summary>
-          <label for="intent-prompt">Additional requirements in your own words</label>
-          <textarea id="intent-prompt" aria-describedby="intent-disclosure" rows="3" maxlength="4096" placeholder="For example, require at least two metres between the highest and lowest ground."></textarea>
-          <p id="intent-disclosure">Review sends your text, editable requirements and catalog terms to the translator configured by this host.</p>
-          <div class="intent-actions">
-            <button id="intent-review" type="button">Review interpretation</button>
-            <button id="intent-cancel" type="button" hidden>Discard interpretation</button>
-          </div>
-          <p id="intent-status" role="status" aria-label="Interpretation status"></p>
-          <section id="intent-result" aria-label="Reviewed requirements" hidden>
-            <h2>Interpreted requirements</h2>
-            <ul id="intent-items"></ul>
-            <h3>Assumptions</h3>
-            <ul id="intent-assumptions"></ul>
-            <div class="intent-actions">
-              <button id="intent-generate" type="button">Generate reviewed world</button>
-              <button id="intent-edit" type="button">Edit interpreted JSON</button>
-            </div>
-          </section>
-        </details>
-        <details id="preset-tools">
-          <summary>Custom presets</summary>
-          <p>Save this seed and its requirements as a file, or open a preset to review it in a new world.</p>
-          <button id="preset-download" type="button">Download custom preset</button>
-          <label for="preset-file">Open preset file</label>
-          <input id="preset-file" type="file" accept=".json,application/json" />
-          <p id="preset-status" role="status" aria-label="Preset status"></p>
-        </details>
-        <details id="director-tools">
-          <summary>Director JSON</summary>
-          <p>Build a request for the current seed and review or edit its requirements before generation.</p>
-          <button id="world-build-json" type="button">Build JSON draft</button>
-          <label for="world-json">World.Generate JSON</label>
-          <textarea id="world-json" rows="9" spellcheck="false" disabled></textarea>
-          <button id="world-generate-json" type="button" disabled>Generate from JSON</button>
-        </details>
-      </form>
-      <dialog id="requirements-dialog" aria-labelledby="requirements-heading">
-        <h2 id="requirements-heading">Structured requirements</h2>
-        <div id="requirements-body" hidden>
-          <label for="edit-section">Edit</label>
-          <select id="edit-section"><option value="requirements">Requirements</option><option value="roles">Entity roles</option></select>
-          <div id="role-fields" hidden>
-            <label for="role-action">Role action</label>
-            <select id="role-action"><option value="add">Add a new role</option><option value="rename">Rename a role</option><option value="remove">Remove a role</option></select>
-            <div id="role-existing"><label for="role-selected">Current role</label><select id="role-selected"></select></div>
-            <div id="role-name"><label for="role-id">New role ID</label><input id="role-id" maxlength="128" /></div>
-            <div id="role-vocabulary">
-              <label for="role-type">Entity type</label><select id="role-type"></select>
-              <details><summary>Find entity types</summary>
-                <label for="role-search">Search types</label><input id="role-search" maxlength="256" />
-                <button type="button" id="role-find">Search types</button>
-                <button type="button" id="role-next" hidden>Next type page</button>
-              </details>
-            </div>
-            <p>Reassign references before renaming or removing a role they use.</p>
-          </div>
-          <div id="predicate-fields">
-          <div class="requirement-identity">
-          <label>Requirement <select id="requirement-row"></select></label>
-          <label>Requirement ID <input id="requirement-id" maxlength="128" /></label>
-          </div>
-          <label>Catalog operation <select id="requirement-op"></select></label>
-          <details>
-            <summary>Find catalog operations</summary>
-            <label>Search operations <input id="requirement-search" maxlength="256" /></label>
-            <button id="requirement-find" type="button">Search catalog</button>
-            <button id="requirement-next" type="button" hidden>Next page</button>
-          </details>
-          <fieldset><legend>Arguments</legend><div id="requirement-operands"></div></fieldset>
-          <label for="requirement-strength">Strength</label><select id="requirement-strength">
-            <option value="hard">Hard requirement</option><option value="default">Default requirement</option><option value="soft">Soft preference</option>
-          </select>
-          <div id="requirement-priority" hidden>
-            <label>Priority tier <input id="requirement-tier" inputmode="numeric" maxlength="32" value="0" /></label>
-            <label>Weight <input id="requirement-weight" inputmode="decimal" maxlength="96" value="1" /></label>
-          </div>
-          <details><summary>Operation JSON schema</summary><p id="requirement-lock"></p><pre id="requirement-schema"></pre></details>
-        </div>
-        </div>
-        <footer>
-        <p id="requirement-status" role="status" aria-label="Requirement editor status"></p>
-        <div class="intent-actions">
-          <button id="requirement-apply" type="button" disabled>Apply requirement</button>
-          <button id="requirements-close" type="button">Cancel editing</button>
-        </div>
-        </footer>
-      </dialog>
-      <p id="status" role="status" aria-label="World status" aria-live="polite">Choose a world type and seed.</p>
-      <canvas id="viewport" aria-label="Generated terrain window" hidden></canvas>
-      <p id="terrain-camera-hint" hidden>Focus the terrain and hold A or D to move the camera. Drag to orbit; scroll to zoom.</p>
-      <div class="world-actions">
-        <button id="terrain-step" type="button" hidden disabled>View eastern terrain</button>
-        <button id="world-save" type="button" hidden disabled>Save checkpoint</button>
-        <button id="world-stop" type="button" hidden disabled>Cancel generation</button>
-      </div>
-      <p id="storage-status" role="status" aria-label="Checkpoint status" aria-live="polite"></p>
-      <noscript>Enable JavaScript to run world generation and the viewer.</noscript>
-    </main>
-    <script type="module" src="./player/entry.ts"></script>
+    <div id="app"></div>
+    <noscript>
+      <a href="/">Main menu</a>
+      <p>Enable JavaScript to run the world viewer.</p>
+    </noscript>
+    <script type="module" src="./ui/Application.tsx"></script>
   </body>
 </html>

@@ -6,6 +6,12 @@
 
 **Release status is pending.** Choose **World composer** on the main menu, or **New world → Ready-made examples** for the [fifteen portable inputs](../apps/client/player/examples/README.md). The four installed player capabilities cover streaming terrain, a measured passage, furniture layouts and site generation. A retained furniture edition can still read the old inputs. The full P01–P10 release compositions remain open.
 
+### Navigation and free flight
+
+The [player menu](../apps/client/ui/menu.png), generation workspace, terrain demo and diagnostics share a React document. The [read-only inspector](../apps/client/player/README.md#free-flight-and-selection) runs over the existing Babylon canvas. [Browser checks](../tests/browser/free-flight.spec.ts) exercise route retirement, fullscreen, flight from a walking view, real surface selection, misses and touch input. Development and production use the same route handling.
+
+**What if? review.** A view lends the camera and resolves the nearest resident surface through its own geometry bindings. A renamed site object and a batched furniture part share the same controls. A streamed tree also needs a current instance index. [Foreign instances](../tests/integration/nature/tree-lease.test.ts) and [invalid material bindings](../tests/unit/static-surface-projection.test.ts) cannot identify a selection. Compatible content needs no new UI branch. A new projection can supply the optional [flight capability](../apps/client/player/capabilities/contract.ts) with its own ownership resolver. Without that capability the toolbar omits the action. No placement rules, publication gates or GD01–GD06 acceptance claims change. Physical-device performance and full [P15](PROJECT_ISSUES.md#p15) verification remain open.
+
 ### Site composition
 
 The [spatial editor](../apps/client/player/site-editor/README.md) provides a 5–48 cell square grid with 1–10 metre spacing, sparse layers, hard positive and negative samples, bounded parcels, exact pins, batch additions and relationships. Compatible custom presets can return to the grid after a semantic hash comparison. Other requests retain their structured and JSON editors. The [World host](../apps/world-host/site/README.md) accepts typed shapes, including aligned coarse fields, polylines, polygons and undirected networks. An optional translator can propose further constraints for review. Installation and input budgets limit which requirements can be admitted.

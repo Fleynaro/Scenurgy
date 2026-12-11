@@ -5,55 +5,35 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark" />
     <title>Scenurgy</title>
-    <link rel="stylesheet" href="./ui/shell.css" />
   </head>
   <body>
-    <main class="shell">
-      <header class="masthead">
-        <a class="wordmark" href="/" aria-label="Scenurgy home"><span class="mark" aria-hidden="true">S</span> SCENURGY</a>
-        <span class="edition">DEVELOPMENT BUILD · STAGE 1</span>
-      </header>
-      <section class="hero" aria-labelledby="heading">
-        <svg class="world-lines" viewBox="0 0 640 520" aria-hidden="true" focusable="false">
-          <g fill="none" stroke="currentColor">
-            <ellipse cx="388" cy="250" rx="211" ry="211" />
-            <ellipse cx="388" cy="250" rx="160" ry="211" />
-            <ellipse cx="388" cy="250" rx="80" ry="211" />
-            <ellipse cx="388" cy="250" rx="211" ry="80" />
-            <ellipse cx="388" cy="250" rx="211" ry="160" />
-            <path d="M177 250h422M388 39v422M230 102l316 296M230 398l316-296" />
-            <path d="M25 450l130-125 91 56 93-151 112 83 92-134 97 76" stroke-dasharray="4 8" />
-          </g>
-          <g fill="currentColor"><circle cx="339" cy="230" r="4"/><circle cx="451" cy="313" r="4"/><circle cx="543" cy="179" r="4"/></g>
-        </svg>
-        <div class="hero-copy">
-          <p class="eyebrow">THE WORLD IS YOUR STAGE</p>
-          <h1 id="heading">Imagine a world.<br />Shape its story.</h1>
-          <p class="description">Scenurgy is a procedural world and cinematic engine. The first release is under construction.</p>
-          <nav class="menu" aria-label="Main menu">
-            <!-- Document links keep the menu cold: the browser loads world code only on navigation. -->
-            <a class="action primary" href="/world.html">New world <span aria-hidden="true">→</span></a>
-            <a class="action" href="/world.html?continue=1">Continue <span aria-hidden="true">→</span></a>
-            <a class="action" href="/probe.html?terrain=1&amp;seed=41017">Explore terrain demo <span aria-hidden="true">→</span></a>
-            <a class="action" href="/world.html?type=site">World composer <span aria-hidden="true">→</span></a>
-            <button id="settings-open" type="button">Settings <span aria-hidden="true">↗</span></button>
-            <a class="action" href="/probe.html">Run engine preview <span aria-hidden="true">→</span></a>
-          </nav>
-          <p id="pending" class="hint">Paint a map in World composer, or choose a ready-made example in New world. Save a checkpoint to come back with Continue.</p>
-        </div>
-      </section>
-      <footer class="footer"><span>Foundation preview available</span><span>Procedural vector interface · No runtime image assets</span></footer>
-    </main>
-    <dialog id="settings" aria-labelledby="settings-heading">
-      <form method="dialog" class="dialog-body">
-        <div class="dialog-header"><h2 id="settings-heading">Settings</h2><button class="compact" value="close" aria-label="Close settings">×</button></div>
-        <p class="hint">Appearance preferences affect this interface only.</p>
-        <label class="setting"><span>High contrast</span><input id="contrast" type="checkbox" /></label>
-        <label class="setting"><span>Reduce motion</span><input id="motion" type="checkbox" /></label>
-        <p id="settings-status" role="status" class="hint" aria-live="polite"></p>
-        <button class="primary" value="close">Done</button>
-      </form>
-    </dialog>
-    <script type="module" src="./ui/shell.ts"></script>
+    <div id="app"></div>
+    <noscript>
+      <style>
+        body {
+          background: #0c1518;
+          color: #f5f3e9;
+          font:
+            16px/1.5 system-ui,
+            sans-serif;
+        }
+        a {
+          display: block;
+          color: #b5ebc9;
+          padding: 10px 0;
+          min-height: 24px;
+        }
+      </style>
+      <a href="/" aria-label="Scenurgy home">SCENURGY</a>
+      <nav aria-label="Main menu">
+        <a href="/world.html">New world</a>
+        <a href="/world.html?continue=1">Continue</a>
+        <a href="/probe.html?terrain=1&amp;seed=41017">Explore terrain demo</a>
+        <a href="/world.html?type=site">World composer</a>
+        <a href="/probe.html">Run engine preview</a>
+      </nav>
+      <p>Enable JavaScript to run the world viewer.</p>
+    </noscript>
+    <script type="module" src="./ui/Application.tsx"></script>
   </body>
 </html>

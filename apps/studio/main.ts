@@ -129,10 +129,12 @@ function initializeStudio(): void {
     document
       .querySelector("#viewport")
       ?.setAttribute("aria-label", "Physics and PBR reference scene");
-    void import("../client/main").catch((error: unknown) => {
-      status.textContent = "Foundation failed";
-      console.error(error);
-    });
+    void import("../client/main")
+      .then(({ boot }) => boot())
+      .catch((error: unknown) => {
+        status.textContent = "Foundation failed";
+        console.error(error);
+      });
   });
 }
 

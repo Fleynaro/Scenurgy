@@ -2,6 +2,22 @@
 
 [Browser client](../README.md) · [Capabilities](capabilities/README.md) · [Checkpoint storage](../world/README.md)
 
+[WorldScreen](WorldScreen.tsx) mounts the form, [requirement dialog](RequirementDialog.tsx) and [viewport](FlightViewport.tsx). [The player controller](entry.ts) owns draft validation, admission and the active World. React owns navigation and the overlay. Existing controls for spatial and semantic input stay mounted through camera changes.
+
+## Free flight and selection
+
+Generate a world, **Continue** a checkpoint or open **Explore terrain demo**. Select **Free flight** above the loaded viewport. The [fullscreen controller](flight-mode.ts) expands the scene and inspector together, using the whole browser window if native fullscreen is unavailable. The [camera](../rendering/flight/README.md) starts at the current view. It passes through geometry and can leave the visible area. Flying does not move an actor or extend the generated region. Terrain still streams within its installed survey.
+
+- Drag to look, fly with **WASD**, rise with **E** or **Space**, descend with **Q** or **C**, hold **Shift** for four times the speed. Touch users can hold the direction pad and drag with a second finger.
+- Click or tap a visible surface to highlight it. The right panel shows its available owner, part, material and other measured or authored fields. **Surface point** is the actual hit in metres in the displayed frame. It can differ from the object's **Placement**. A miss or **Clear selection** removes the highlight. The panel starts collapsed on small screens and opens on a hit.
+- **Reset view** restores the entry pose. **Exit flight** or **Esc** returns to the original orbit or walk. **Main menu** releases the World. Choose **Save checkpoint** first to open it again with **Continue**.
+
+[City capture](flight-city.png) · [Furniture capture](flight-inspector.png) · [Browser checks](../../../tests/browser/free-flight.spec.ts)
+
+To reproduce the city view, choose **City on two banks** with seed **50105**, generate and focus **home2**. Enter flight, back up along the initial gaze to about **(28.9, 17.7, 27.3) m** and click the roof. The capture uses a 1360 × 850 viewport.
+
+## Creating a world
+
 From the cold menu choose **New world**, select **World composer**, **Upland terrain**, **Terrain passage** or **Furniture layout**, enter a seed and requirements, then **Generate world**. Alternatively open **Director JSON** → **Build JSON draft**, edit the public request and **Generate from JSON**. Both routes admit the original request against the same host-owned World, seed, catalog and frame; reviewing data creates no World, worker or renderer.
 
 If a launch using an admitted Director draft is refused or cancelled before the view opens, the player returns the requirements to the JSON editor. A new attempt receives fresh World, timeline and command IDs. The [retry check](../../../tests/browser/site-editor.spec.ts) exercises correction of a conflict, preserving numeric spelling, escaped keys and an explicit revision precondition. The next generation still goes through full admission and planning.
