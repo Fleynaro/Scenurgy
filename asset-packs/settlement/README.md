@@ -2,6 +2,8 @@
 
 [Parcel frontage binding](parcel-approach.md) verifies the full-width join of an actual surveyed ground strip to one measured entrance before publication.
 
+[Straight hall stair](hall-stair/README.md) emits and measures a real 16-rise concave flight and landing; neither its renderer nor its collider substitutes a ramp.
+
 [Stage 1 bounded transport planning](../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md) · [Public API](index.ts) · [Independent tests](../../tests/integration/ground-approach.test.ts)
 
 [Surveyed parcel siting](parcel.md) verifies a closed, ground-supported rectangle and its frontage port against a complete water/manual exclusion survey. The [parcel API](parcel-site.ts) measures full-footprint relief and exact Euclidean setback; a site is not yet a house or road.

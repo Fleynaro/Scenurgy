@@ -1,3 +1,4 @@
+export * from "./hall-stair";
 export { parcelApproachVersion, planParcelApproach, verifyParcelApproach } from "./parcel-approach";
 export type {
   ParcelApproachGeometry,
