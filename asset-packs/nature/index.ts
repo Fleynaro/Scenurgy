@@ -61,3 +61,16 @@ export type {
   RiverReachResult,
   RiverReachVerification,
 } from "./hydrology/river-reach-contract";
+export { SubtractiveVolumeBuilder } from "./volumetric/builder";
+export { verifyTerrainPortal } from "./volumetric/portal";
+export { subtractiveVolumeVersion, volumeLimits } from "./volumetric/contract";
+export type {
+  SubtractiveVolume,
+  TerrainPortal,
+  VolumeBuild,
+  VolumeOptions,
+  VolumeSurface,
+  PortalMetrics,
+  PortalVerification,
+  VoxelBox,
+} from "./volumetric/contract";

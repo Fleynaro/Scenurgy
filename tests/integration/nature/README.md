@@ -5,3 +5,5 @@
 Actual terrain tile windows, elevation and water surfaces, deterministic distribution and scenery correctness. Nature-pack topology does not depend on a plot or authored building.
 
 **Representative test:** [terrain-world.test.ts](terrain-world.test.ts). Run the group from the repository root with `npm exec vitest run tests/integration/nature`.
+
+[Subtractive rock / portal probes](terrain-portal.test.ts) read one finite 3-D field with actual Havok contacts. The [shared granted fixture](volume-fixture.ts) varies gate axis/direction; a sealed alternative blocks the same continuous capsule path. A stacked void retains a measured slab and an alternate opening can remain usable without carving a protected wall.
