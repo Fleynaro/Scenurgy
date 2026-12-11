@@ -50,7 +50,7 @@ export interface AccessSemantics {
 /** Recognize the supported role *signature*, not a scenario name or a fixed provider.
  * @param ir - Already admitted request. @param metadata - Pinned semantic subtype graph.
  * @returns Two caller-owned role IDs, or undefined for unsupported intent.
- * Larger sets and reuse require an actual scoped occupancy/read adapter, not widened grants. */
+ * Identity/reuse policy is handled separately by the bounded frame inventory. */
 export function accessRoles(ir: GenerationIR, metadata: Catalog): AccessRoles | undefined {
   if (
     ir.entities.length !== 2 ||
@@ -59,7 +59,7 @@ export function accessRoles(ir: GenerationIR, metadata: Catalog): AccessRoles | 
     ir.commit.allowPartial ||
     ir.commit.groups?.length ||
     ir.entities.some(
-      (r) => r.reuse === "existing-only" || r.subject !== undefined || r.worldRef !== undefined,
+      (r) => r.subject !== undefined || (r.type === accessPolicyIds.area && r.design !== undefined),
     )
   )
     return undefined;
@@ -85,6 +85,7 @@ export function accessEnvironment(
   roles: AccessRoles,
   bound: Readonly<Record<string, string>>,
   complete: boolean,
+  retainedMembers: readonly DurableId[] = [],
 ): EvaluationEnvironment {
   const owner = bound[roles.area],
     member = bound[roles.passage];
@@ -99,7 +100,7 @@ export function accessEnvironment(
       id === owner &&
       via === accessPolicyIds.member &&
       type === accessPolicyIds.passage
-        ? { members: [member], complete: true }
+        ? { members: [...new Set([...retainedMembers, member])].sort(), complete: true }
         : { members: [], complete: false },
   };
 }

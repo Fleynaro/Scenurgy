@@ -71,6 +71,7 @@ export async function prepareAccess(
   signal: AbortSignal,
   observe?: (name: string) => Pick<OperationObservation, "finish">,
   selected?: DurableId,
+  owners?: ReadonlyMap<DurableId, DurableId>,
 ) {
   const passage = passageOf(captured.scope);
   if (!passage) return undefined;
@@ -99,7 +100,8 @@ export async function prepareAccess(
   const providers: CapabilityProvider<GeometryInput, AccessOffer>[] = installation.providers
     .filter(
       (link) =>
-        (selected === undefined || link.owner === selected) &&
+        (!owners || owners.has(link.owner)) &&
+        (selected === undefined || (owners?.get(link.owner) ?? link.owner) === selected) &&
         (roles.design === undefined || link.design === roles.design) &&
         installation.metadata.isSubtype(
           link.outputType,
@@ -134,7 +136,7 @@ export async function prepareAccess(
         if (typeof measured !== "object") return { kind: "Unknown", reason: measured };
         const facts: string[] = [accessPolicyIds.support];
         if (context.overlapsWater && measured.crossesWater) facts.push(accessPolicyIds.crossing);
-        const id = l.owner;
+        const id = owners?.get(l.owner) ?? l.owner;
         return {
           kind: "Offers",
           offers: [
