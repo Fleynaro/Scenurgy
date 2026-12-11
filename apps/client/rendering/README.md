@@ -15,3 +15,5 @@ exercise index order, independent palettes, and distinct input budgets. The adap
 allocate Babylon materials or meshes, own scene/worker lifetime or generate geometry.
 
 [Reference previews](previews/README.md) contain rendering-only projections of verified outputs.
+
+[Static surface inspection](static-surfaces/README.md) uploads independently accepted, bounded finite SDK triangle surfaces to an owned Babylon orbit viewport. It supports both translated tile-local geometry and frame-local volumes without acquiring World authority or guessing at traversal.

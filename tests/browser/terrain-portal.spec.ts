@@ -45,6 +45,7 @@ test("inspects a real subtractive terrain mouth from exterior and underground", 
   await page.goto(venue);
   await page.waitForFunction(() => Reflect.has(window, "volumeInspection"));
   const metrics = await page.evaluate(async () => (await window.volumeInspection).report);
+  expect(metrics.backId).toBe("actual-rock");
   expect(metrics.backX).toBeCloseTo(7, 4);
   expect(metrics.roofY).toBeCloseTo(3, 4);
   expect(metrics.indices).toBe(metrics.faces * 6);
@@ -64,7 +65,18 @@ test("inspects a real subtractive terrain mouth from exterior and underground", 
       png = await page.locator("canvas").screenshot({ path: info.outputPath(file) });
     await info.attach(file, { body: png, contentType: "image/png" });
   }
+  // The review venue supplies only domain inputs and canonical camera poses. A real native orbit
+  // drag, not a test implementation of camera math, must change a rendered frame.
   await page.evaluate(async () => {
-    (await window.volumeInspection).close();
+    (await window.volumeInspection).paint("overview");
   });
+  const baseline = await page.locator("canvas").screenshot();
+  await page.mouse.move(300, 175);
+  await page.mouse.down();
+  await page.mouse.move(382, 194, { steps: 6 });
+  await page.mouse.up();
+  await expect
+    .poll(async () => (await page.locator("canvas").screenshot()).equals(baseline))
+    .toBe(false);
+  expect(await page.evaluate(async () => (await window.volumeInspection).close())).toBe(0);
 });

@@ -51,3 +51,5 @@ The [unit-policy regression](normalize.test.ts) compares complete admitted IR an
 [Finite layout candidate assembly](finite-layout-proposal.test.ts) checks shared fresh identities, conflicting declarations, event ordering, count ceilings and ownership of detached data. It tests provisional World deltas, not physical feasibility.
 
 [Capability offer preparation](capability-offers.test.ts) exercises multiple independent realizations of one operation, exact and exhausted bounds, cancellation, provider refusal, and ambiguous offer IDs. Finite scope closure and independent F11 verification are different responsibilities.
+
+[Static surface projections](static-surface-projection.test.ts) validate actual render indices, frame translations and backing-store bounds before any GPU allocation.
