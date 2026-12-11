@@ -108,6 +108,7 @@ export interface Ring {
   readonly y: number;
   readonly x: number;
   readonly z: number;
+  readonly skirt?: number;
   readonly dx?: number;
   readonly dz?: number;
   readonly angle?: number;
@@ -133,7 +134,7 @@ export function turned(
         j = 1 + (noise(seed, i, k) - 0.5) * irregularity;
       return [
         p[0] + (r.dx ?? 0) + Math.cos(a) * r.x * j,
-        p[1] + r.y,
+        p[1] + r.y + (r.skirt ?? 0) * (noise(seed, i, 0) - 0.5),
         p[2] + (r.dz ?? 0) + Math.sin(a) * r.z * j,
       ];
     });

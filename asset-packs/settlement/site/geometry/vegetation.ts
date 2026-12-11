@@ -10,10 +10,10 @@ export function tree(s: Stock, h: number, radius: number, seed: number, pine: bo
     r = radius * 0.89;
   const tone = noise(seed, 0, 19);
   const greens = pine
-    ? mix(0x356358, 0x5b8260, tone)
+    ? mix(0x295746, 0x4e7757, tone)
     : tone > 0.8
       ? mix(0xb3a35d, 0xc3a263, (tone - 0.8) * 4)
-      : mix(0x698650, 0x99a95f, tone);
+      : mix(0x547647, 0x99a95f, tone);
   turned(
     s,
     "trunk",
@@ -41,8 +41,8 @@ export function tree(s: Stock, h: number, radius: number, seed: number, pine: bo
         mix(greens, 0x93a575, t * 0.41),
         [r * 0.05 * t, y, 0],
         [
-          { y: 0, x: w * 0.69, z: w * 0.69 },
-          { y: h * 0.045, x: w, z: w, angle: i * 0.28 },
+          { y: 0, x: w * 0.85, z: w * 0.85, skirt: h * 0.069 },
+          { y: h * 0.045, x: w, z: w, angle: i * 0.28, skirt: h * 0.035 },
           { y: (top - y) * 0.42, x: w * 0.65, z: w * 0.65, angle: i * 0.28 + 0.1 },
           { y: top - y, x: w * 0.027, z: w * 0.027 },
         ],
@@ -144,7 +144,18 @@ export function cave(s: Stock, w: number, d: number, seed: number): void {
     s.face("inner-vault", "stone", 0x626961, c, e, E, C);
     s.face("back", "stone", tint, A, C, E, B);
   }
+  const heel: SitePoint = [0, h * 0.35, -depth * 1.035];
+  for (let i = 0; i < steps; i++)
+    s.face(
+      "rear-outcrop",
+      "stone",
+      mix(0x777e74, 0x969d85, noise(seed, i, 18) * 0.48),
+      ring(i + 1, true, false),
+      ring(i, true, false),
+      heel,
+    );
+  s.face("rear-outcrop", "stone", 0x777b71, ring(0, true, false), ring(steps, true, false), heel);
   const far: SitePoint[] = [];
-  for (let i = steps; i >= 0; i--) far.push(ring(i, false, false));
+  for (let i = 0; i <= steps; i++) far.push(ring(i, false, false));
   s.face("chamber", "stone", 0x4c544e, ...far);
 }

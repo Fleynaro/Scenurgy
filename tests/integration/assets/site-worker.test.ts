@@ -1,0 +1,125 @@
+import { describe, expect, it } from "vitest";
+import { canonicalJson } from "@scenurgy/contracts";
+import { Telemetry } from "@scenurgy/telemetry";
+import type { SiteRequest } from "@scenurgy/settlement-pack";
+import { solveSite } from "@scenurgy/settlement-pack";
+import { geometryReply, packetHash, siteReply } from "../../../apps/client/compute/site/packet";
+import { isSiteJob, type SiteJob } from "../../../apps/client/compute/site/wire";
+import { executeSiteWork } from "../../../apps/client/compute/site/worker";
+
+const style = { period: 0.22, richness: 0.65, hue: 31 };
+const request: SiteRequest = {
+  seed: 408,
+  size: 9,
+  cellSize: 2,
+  style,
+  relief: 0,
+  vegetation: 0,
+  rivers: 0,
+  lakes: 0,
+  samples: [],
+  links: [],
+  items: [
+    {
+      id: "work",
+      form: "table",
+      width: 1,
+      depth: 1,
+      floors: 1,
+      support: "land",
+      entrance: true,
+      style,
+      pin: [4, 4],
+    },
+  ],
+};
+/** Prepare bytes and trace independently from the worker. @param source - Candidate operation. */
+async function packet(source: unknown) {
+  const t = new Telemetry("test.site.worker", false),
+    span = t.start("test.site.request"),
+    data = new TextEncoder().encode(canonicalJson(source)).buffer;
+  const job: SiteJob = {
+    kind: "site.work",
+    version: 1,
+    packet: data,
+    hash: await packetHash(data),
+    trace: t.inject(span),
+  };
+  return { t, span, job };
+}
+describe("site compute transport", () => {
+  it("correlates the solve, transfers actual geometry buffers and rejects a changed dependency", async () => {
+    const signal = new AbortController().signal,
+      a = await packet({ op: "plan", request });
+    const b = await executeSiteWork(a.job, a.t, signal);
+    expect(b.output.hash).toBe(a.job.hash);
+    expect(b.output.traceId).toBe(a.span.spanContext().traceId);
+    const proposed = siteReply(b.output.value);
+    if (proposed.kind !== "Witness") throw Error("No plan");
+    const setup = {
+      op: "geometry",
+      request,
+      plan: proposed.plan,
+      detail: "near",
+      begin: 0,
+      end: 9,
+      firstSurface: 0,
+    };
+    const c = await packet(setup),
+      { output, transfer } = await executeSiteWork(c.job, c.t, signal);
+    const received: unknown = structuredClone(output.value, { transfer }),
+      mesh = geometryReply(received);
+    if (mesh === "split") throw Error("Unexpected split");
+    expect(mesh.owners.map((o) => o.id)).toEqual(["work"]);
+    expect(transfer.every((b) => b.byteLength === 0)).toBe(true);
+    expect(mesh.coverage).toEqual({ size: 9, cellSize: 2, firstRow: 0, endRow: 9 });
+    expect(mesh.batches.some((b) => b.parts.some((r) => r.part === "worktop"))).toBe(true);
+    const stale = await packet({ ...setup, plan: { ...proposed.plan, placed: [] } });
+    await expect(executeSiteWork(stale.job, stale.t, signal)).rejects.toThrow("Unverified");
+    for (const { t, span } of [a, c, stale]) t.finish(span, "ok");
+  });
+  it("rejects altered hashes, unknown stock and broken output attribution", async () => {
+    const a = await packet({ op: "plan", request }),
+      signal = new AbortController().signal;
+    expect(isSiteJob({ ...a.job, hash: "wrong" })).toBe(false);
+    await expect(executeSiteWork({ ...a.job, hash: "0".repeat(64) }, a.t, signal)).rejects.toThrow(
+      "digest",
+    );
+    const unknown = await packet({
+      op: "plan",
+      request: { ...request, items: [{ ...request.items[0], form: "missing" }] },
+    });
+    await expect(executeSiteWork(unknown.job, unknown.t, signal)).rejects.toThrow("packet");
+    const result = solveSite(request);
+    if (result.kind !== "Witness") throw Error("Missing stock");
+    const c = await packet({
+      op: "geometry",
+      request,
+      plan: result.plan,
+      detail: "far",
+      begin: 0,
+      end: 9,
+      firstSurface: 0,
+    });
+    const { output } = await executeSiteWork(c.job, c.t, signal),
+      g = geometryReply(output.value);
+    if (g === "split") throw Error("Unexpected split");
+    expect(() =>
+      geometryReply({ ...g, batches: g.batches.map((b) => ({ ...b, parts: [] })) }),
+    ).toThrow();
+    const batch = g.batches[0];
+    if (!batch) throw Error("Missing transfer batch");
+    const invalid = Uint32Array.from(batch.indices);
+    invalid[0] = batch.positions.length / 3;
+    expect(() => geometryReply({ ...g, batches: [{ ...batch, indices: invalid }] })).toThrow();
+    const extra = new Float32Array(batch.positions.length + 1);
+    extra.set(batch.positions);
+    expect(() =>
+      geometryReply({
+        ...g,
+        batches: [{ ...batch, positions: extra.subarray(0, batch.positions.length) }],
+      }),
+    ).toThrow();
+    for (const { t, span } of [a, unknown, c]) t.finish(span, "ok");
+  });
+});

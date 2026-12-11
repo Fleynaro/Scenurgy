@@ -6,7 +6,7 @@ import type { EchoReply } from "./echo-protocol";
 import { isTerrainWork } from "../terrain/generation/terrain-work";
 import { isComputeCommand } from "./compute-protocol";
 import type { ComputeReply } from "./compute-protocol";
-import { isSiteJob } from "./site/packet";
+import { isSiteJob } from "./site/wire";
 import { isOpticalWork } from "../perception/worker/wire";
 import { isLogicalWork } from "./logic/logic-protocol";
 import { isAssetPreviewWork } from "../assets/preview/asset-preview-protocol";

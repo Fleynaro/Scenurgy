@@ -1,26 +1,12 @@
 import { siteBridgeLiftM, type SitePlan, type SiteTile } from "../model";
 import { beam, slab } from "./solids";
-import type { Stock} from "./stream";
+import type { Stock } from "./stream";
 import { mix, noise, type SitePoint } from "./stream";
 import { rock, tree } from "./vegetation";
 
-interface Sample {
-  readonly pos: SitePoint;
-  readonly tile: SiteTile;
-}
-/** Cell centres map to integer coordinates; the survey edge is half a cell farther.
- * @param i - Fractional grid coordinate. @param plan - Closed survey.
- * @returns Signed, centred world coordinate in metres. */
-export function metres(i: number, plan: SitePlan): number {
-  return (i + 0.5 - plan.size / 2) * plan.cellSize;
-}
-/** @param x - Grid X. @param z - Grid Z. @param p - Closed survey. @returns Clamped boundary sample. */
-function sample(x: number, z: number, p: SitePlan): Sample {
-  const clamp = (v: number) => Math.max(0, Math.min(p.size - 1, v));
-  const tile = p.tiles[clamp(Math.round(z)) * p.size + clamp(Math.round(x))];
-  if (!tile) throw RangeError("Truncated terrain survey");
-  return { pos: [metres(x, p), tile.y, metres(z, p)], tile };
-}
+import { metres, sample, terrainQuad, shoreEdge, type GroundSample } from "./terrain-surface";
+export { metres } from "./terrain-surface";
+
 /** Bilinear centre sampling for small surface details within a dry tile. @param p - Survey.
  * @param x - Fractional column. @param z - Fractional row. @returns Local elevation. */
 function elevation(p: SitePlan, x: number, z: number): number {
@@ -28,60 +14,28 @@ function elevation(p: SitePlan, x: number, z: number): number {
     b = Math.floor(z),
     u = x - a,
     v = z - b;
-  const h = (i: number, j: number) => sample(a + i, b + j, p).tile.y;
+  const h = (i: number, j: number) =>
+    p.tiles[
+      Math.max(0, Math.min(p.size - 1, b + j)) * p.size + Math.max(0, Math.min(p.size - 1, a + i))
+    ]?.y ?? 0;
   // Same diagonal as the triangulated ground, including all planar roads.
   return u <= v
     ? h(0, 0) * (1 - v) + h(0, 1) * (v - u) + h(1, 1) * u
     : h(0, 0) * (1 - u) + h(1, 1) * v + h(1, 0) * (u - v);
 }
-/** Split a triangle at the midpoints of wet/dry edges. Water remains level. Common
- * edges share bit-identical crossings even across separate job strips. @param s - Global frame.
- * @param vertices - Upward-wound centre samples. @param seed - Local colour variation. */
-function terrainFace(s: Stock, vertices: readonly Sample[], seed: number): void {
-  const wet = vertices.filter((v) => v.tile.water).length;
-  const green = vertices.reduce((a, v) => a + v.tile.vegetation, 0) / 3;
-  const crag = vertices.reduce((a, v) => a + v.tile.rock, 0) / 3;
-  const field = mix(mix(0xabb77a, 0x789560, 0.2 + 0.67 * green), 0x9a9d83, crag * 0.8);
-  const landTint = mix(field, 0xc8b882, noise(seed, 5, 2) * 0.14),
-    waterTint = mix(0x478f92, 0x60aaa7, noise(seed, 7, 0) * 0.14);
-  if (wet === 0 || wet === 3) {
-    s.face(
-      wet ? "water" : "ground",
-      wet ? "water" : "earth",
-      wet ? waterTint : landTint,
-      ...vertices.map((v) => v.pos),
-    );
-    return;
-  }
-  const land: SitePoint[] = [],
-    water: SitePoint[] = [];
-  for (let i = 0; i < 3; i++) {
-    const a = vertices[i],
-      b = vertices[(i + 1) % 3];
-    if (!a || !b) continue;
-    (a.tile.water ? water : land).push(a.pos);
-    if (a.tile.water !== b.tile.water) {
-      const x = (a.pos[0] + b.pos[0]) / 2,
-        z = (a.pos[2] + b.pos[2]) / 2;
-      water.push([x, 0, z]);
-      land.push([x, 0, z]);
-    }
-  }
-  s.face("bank", "earth", mix(landTint, 0xc9ba88, 0.62), ...land);
-  s.face("shallows", "water", mix(waterTint, 0x90c2b2, 0.48), ...water);
-}
 /** Expose thin topsoil over weathered strata at the true survey edge. @param s - Terrain frame.
  * @param a - Edge start. @param b - Edge end, oriented for an outward face. @param floor - Section base.
  * @param seed - Local strata tone. */
-function section(s: Stock, a: Sample, b: Sample, floor: number, seed: number): void {
-  const cut = (v: Sample, q: number): SitePoint => [
+function section(s: Stock, a: GroundSample, b: GroundSample, floor: number, seed: number): void {
+  const cut = (v: GroundSample, q: number): SitePoint => [
     v.pos[0],
     v.pos[1] + (floor - v.pos[1]) * q,
     v.pos[2],
   ];
-  const band = (f: number, t: number, tint: number) =>
-    { s.face("geologic-section", "earth", tint, cut(a, f), cut(b, f), cut(b, t), cut(a, t)); };
-  const wet = a.tile.water && b.tile.water;
+  const band = (f: number, t: number, tint: number) => {
+    s.face("geologic-section", "earth", tint, cut(a, f), cut(b, f), cut(b, t), cut(a, t));
+  };
+  const wet = a.field < 0 && b.field < 0;
   band(0, 0.13, wet ? 0x599b94 : 0x827754);
   band(0.13, 0.53, mix(0x937c5a, 0xb09872, noise(seed, 2, 1) * 0.7));
   band(0.53, 1, mix(0x727167, 0x8b826e, noise(seed, 2, 3) * 0.6));
@@ -102,12 +56,19 @@ export function land(s: Stock, p: SitePlan, begin: number, end: number): void {
         c = sample(x1, z1, p),
         d = sample(x1, z0, p);
       const seed = (noise(p.seed, x, z) * 0x7fffffff) | 0;
-      terrainFace(s, [a, b, c], seed);
-      terrainFace(s, [a, c, d], seed + 29);
-      if (x === -1) section(s, b, a, floor, seed);
-      if (x === p.size - 1) section(s, d, c, floor, seed);
-      if (z === -1) section(s, a, d, floor, seed);
-      if (z === p.size - 1) section(s, c, b, floor, seed);
+      terrainQuad(s, a, b, c, d);
+      const edge = (u: GroundSample, v: GroundSample) => {
+        const points = shoreEdge(u, v);
+        for (let i = 1; i < points.length; i++) {
+          const prev = points[i - 1],
+            next = points[i];
+          if (prev && next) section(s, prev, next, floor, seed);
+        }
+      };
+      if (x === -1) edge(b, a);
+      if (x === p.size - 1) edge(d, c);
+      if (z === -1) edge(a, d);
+      if (z === p.size - 1) edge(c, b);
     }
 }
 /** Emit semi-natural cover only where density and neighbouring reservations permit it.
@@ -143,7 +104,7 @@ function cover(s: Stock, p: SitePlan, x: number, z: number, tile: SiteTile): voi
     }
     return;
   }
-  if (tile.excluded || tile.road) return;
+  if (tile.road) return;
   if (tile.vegetation > 0 && draw(37) < tile.vegetation * 0.76) {
     tree(frame, Math.min(cs * 2.25, 6.6) * (0.59 + 0.4 * draw(33)), radius, key, draw(39) < 0.54);
   } else if (tile.rock > 0 && draw(41) < tile.rock * 0.74) {
@@ -155,7 +116,11 @@ function cover(s: Stock, p: SitePlan, x: number, z: number, tile: SiteTile): voi
       key,
       mix(0x89918a, 0xa6a895, draw(56)),
     );
-  } else if (s.fine && tile.vegetation > 0.04 && draw(77) < tile.vegetation * 0.37) {
+  } else if (
+    s.fine &&
+    tile.vegetation > 0.04 &&
+    (tile.vegetation > 0.34 || draw(77) < tile.vegetation)
+  ) {
     const h = Math.min(0.42, cs * 0.14);
     for (let i = 0; i < 3; i++) {
       const a = draw(80 + i) * Math.PI * 2,
@@ -193,10 +158,45 @@ function road(
     ground = s.child([metres(x, p), 0, metres(z, p)]);
   const mat = tile.bridge ? deck : paved ? "stone" : "earth",
     tint = tile.bridge ? (deck === "wood" ? 0x98734f : 0x80918c) : paved ? 0x8f9387 : dirt;
-  const rounded = half * 0.41;
-  const surface = (span: number, h: number, d: number, c: number, cut = 0) =>
-    { slab(ground, tile.bridge ? "bridge-deck" : "path", mat, c, [0, y - h, 0], span, h, d, cut); };
-  surface(half * 2, 0.066, half * 2, tint, rounded);
+  if (tile.bridge)
+    slab(
+      ground,
+      "bridge-deck",
+      mat,
+      tint,
+      [0, y - 0.066, 0],
+      half * 2,
+      0.066,
+      half * 2,
+      half * 0.23,
+    );
+  else {
+    // Each of the eight radial pieces lies on one underlying terrain plane. A rigid
+    // horizontal square disappears into the high side of a crowned or cross-sloped road.
+    const rim = (
+      [
+        [-1, -1],
+        [-1, 0],
+        [-1, 1],
+        [0, 1],
+        [1, 1],
+        [1, 0],
+        [1, -1],
+        [0, -1],
+      ] as const
+    ).map(
+      ([u, v]): SitePoint => [
+        u * half,
+        elevation(p, x + (u * half) / cs, z + (v * half) / cs) + 0.045,
+        v * half,
+      ],
+    );
+    for (let i = 0; i < rim.length; i++) {
+      const a = rim[i],
+        b = rim[(i + 1) % rim.length];
+      if (a && b) ground.face("path", mat, tint, [0, y, 0], a, b);
+    }
+  }
   const dirs = (
     [
       [0, 1],
@@ -221,21 +221,39 @@ function road(
       n = p.tiles[nz * p.size + nx];
     if (!n) continue;
     const arm = ground.child([0, 0, 0], Math.atan2(dx, dz)),
-      start = half * 0.52,
+      start = tile.bridge ? half * 0.52 : half,
       stop = cs * 0.5;
     // The surveyed bridge is level up to the wet cell edge. Dry arms meet that deck.
-    const end = tile.bridge || n.bridge ? siteBridgeLiftM : (n.y + tile.y) / 2 + 0.045;
-    const yAt = (v: number) => y + ((end - y) * (v - start)) / (stop - start);
     const strip = (left: number, right: number, c: number, part: string, offset = 0) => {
-      arm.face(
-        part,
-        mat,
-        c,
-        [left, yAt(start) + offset, start],
-        [left, yAt(stop) + offset, stop],
-        [right, yAt(stop) + offset, stop],
-        [right, yAt(start) + offset, start],
-      );
+      const vertex = (u: number, v: number): SitePoint => {
+        const height =
+          elevation(p, x + (dz * u + dx * v) / cs, z + (-dx * u + dz * v) / cs) + 0.045;
+        const r = (v - start) / (stop - start);
+        return [
+          u,
+          (tile.bridge
+            ? siteBridgeLiftM
+            : n.bridge
+              ? height * (1 - r) + siteBridgeLiftM * r
+              : height) + offset,
+          v,
+        ];
+      };
+      const lane = (u: number, v: number) => {
+        arm.face(
+          part,
+          mat,
+          c,
+          vertex(u, start),
+          vertex(u, stop),
+          vertex(v, stop),
+          vertex(v, start),
+        );
+      };
+      if (left < 0 && right > 0) {
+        lane(left, 0);
+        lane(0, right);
+      } else lane(left, right);
     };
     strip(-half, half, tint, tile.bridge ? "bridge-deck" : "path", 0.002);
     if (tile.bridge) {

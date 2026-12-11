@@ -22,8 +22,11 @@ function facade(
     advanced = item.style.period > 0.67,
     scale = h / 3,
     t = 0.16 * scale;
-  const stations = Math.min(9, Math.max(1, Math.floor(w / (advanced ? 3 : 2.65) / scale)));
-  const count = door && stations % 2 === 0 ? stations - 1 : stations;
+  const stations = w / (advanced ? 3 : 2.65) / scale;
+  const count = Math.min(
+    9,
+    Math.max(1, door ? 2 * Math.round((stations - 1) / 2) + 1 : Math.round(stations)),
+  );
   const bay = w / count,
     doorBay = Math.floor((count - 1) / 2);
   const baseY = 0.25 * scale + floor * h;
@@ -126,6 +129,45 @@ function facade(
         }
       }
     }
+    if (s.fine && !entry && !vintage) {
+      if (advanced) {
+        // Recessed ribbon glazing is sheltered by folded, offset face columns. Keep the
+        // foot entirely within the occupied bay and clear of the entrance and threshold.
+        const left = x - bay * 0.44;
+        beam(
+          s,
+          "facade-rib",
+          "metal",
+          p.metal,
+          [left, baseY + 0.12 * scale, t * 0.75],
+          [left + 0.16 * scale, baseY + h * 0.86, t * 1.6],
+          0.15 * scale,
+          0.23 * scale,
+        );
+        slab(
+          s,
+          "ribbon",
+          "light",
+          p.accent,
+          [x, baseY + head + 0.14 * scale, t * 0.74],
+          opening * 0.82,
+          0.055 * scale,
+          0.09 * scale,
+        );
+      } else if (item.style.richness > 0.32) {
+        slab(
+          s,
+          "sunshade",
+          "wood",
+          p.cut,
+          [x, baseY + head + 0.12 * scale, t * 0.99],
+          opening + 0.23 * scale,
+          0.1 * scale,
+          0.44 * scale,
+          0.025 * scale,
+        );
+      }
+    }
     if (vintage) {
       const edge = x - bay / 2 + 0.065 * scale;
       slab(s, "stud", "wood", p.wood, [edge, baseY, t * 0.29], 0.14 * scale, h, t * 1.65);
@@ -179,6 +221,40 @@ function pitchedRoof(
       [0, plate + rise * 0.965, z],
     ];
     s.face("gable", "stone", p.render, ...(side > 0 ? gable : gable.reverse()));
+    if (s.fine) {
+      const out = z + side * t * 0.51;
+      for (const k of [-1, 1]) {
+        beam(
+          s,
+          "gable-brace",
+          "wood",
+          p.wood,
+          [k * w * 0.33, plate, out],
+          [0, plate + rise * 0.55, out],
+          t * 0.77,
+        );
+        beam(
+          s,
+          "gable-stud",
+          "wood",
+          p.wood,
+          [k * w * 0.19, plate, out],
+          [k * w * 0.19, plate + rise * 0.51, out],
+          t * 0.71,
+        );
+      }
+      for (let i = 0; i < 3; i++)
+        slab(
+          s,
+          "gable-vent",
+          "wood",
+          p.wood,
+          [0, plate + rise * (0.66 + i * 0.048), out + side * t * 0.36],
+          w * (0.105 - i * 0.018),
+          t * 0.42,
+          t * 0.39,
+        );
+    }
     beam(
       s,
       "gable-frame",
@@ -363,9 +439,9 @@ export function buildShell(
       p.roof,
       [0, 0, 0],
       [
-        { y: 0, x: foot * Math.SQRT2, z: roofD * 0.53 * Math.SQRT2, angle: Math.PI/4 },
-        { y: 0.17 * rise, x: foot * 1.05, z: roofD * 0.53 * 1.05, angle: Math.PI/4 },
-        { y: rise, x: 0.025, z: 0.025, angle: Math.PI/4 },
+        { y: 0, x: foot * Math.SQRT2, z: roofD * 0.53 * Math.SQRT2, angle: Math.PI / 4 },
+        { y: 0.17 * rise, x: foot * 1.05, z: roofD * 0.53 * 1.05, angle: Math.PI / 4 },
+        { y: rise, x: 0.025, z: 0.025, angle: Math.PI / 4 },
       ],
       4,
     );
@@ -405,29 +481,66 @@ export function buildShell(
         roofD * 0.91,
         0.03 * scale,
       );
-    const upper = s.child([-w * 0.12, height + 0.35 * scale, -d * 0.08]);
-    slab(
-      upper,
-      "clerestory",
-      "glass",
-      p.glass,
-      [0, 0, 0],
-      w * 0.57,
-      0.44 * scale,
-      d * 0.49,
-      chamfer,
-    );
+    const advanced = period > 0.67,
+      topH = (advanced ? 0.88 : 0.62) * scale;
+    const upper = s.child([advanced ? w * 0.04 : -w * 0.12, height + 0.35 * scale, -d * 0.08]);
+    slab(upper, "clerestory", "glass", p.glass, [0, 0, 0], w * 0.57, topH, d * 0.49, chamfer);
     slab(
       upper,
       "clerestory-cap",
       "metal",
       p.metal,
-      [0, 0.44 * scale, 0],
+      [0, topH, 0],
       w * 0.6,
       0.14 * scale,
       d * 0.52,
       chamfer,
     );
+    if (advanced) {
+      const base = height + 0.37 * scale,
+        peak = height + 1.23 * scale;
+      // The splayed ring presents a different skyline independent of tint.
+      for (const k of [-1, 1]) {
+        const outside = k * w * 0.45,
+          inside = k * w * 0.28,
+          z0 = -d * 0.38,
+          z1 = d * 0.31;
+        const pts: SitePoint[] = [
+          [outside, base, z0],
+          [outside, base, z1],
+          [inside, peak, z1],
+          [inside, peak, z0],
+        ];
+        s.face("shoulder", "metal", mix(p.metal, p.roof, 0.24), ...(k < 0 ? pts : pts.reverse()));
+        beam(
+          s,
+          "collector",
+          "light",
+          p.accent,
+          [inside, peak + 0.015 * scale, z0],
+          [inside, peak + 0.015 * scale, z1],
+          0.1 * scale,
+        );
+      }
+    } else if (s.fine) {
+      // A clerestory shades a second pitched bank of solar glass. The panel can be read at
+      // street level from its elevated end, and the small breaks delineate individual pads.
+      const y = height + 0.45 * scale,
+        dz = d * 0.35;
+      for (let i = 0; i < 4; i++) {
+        const z0 = (i / 4 - 0.5) * dz,
+          z1 = ((i + 0.94) / 4 - 0.5) * dz;
+        s.face(
+          "collector",
+          "glass",
+          0x324e58,
+          [w * 0.22, y, z0],
+          [w * 0.22, y, z1],
+          [w * 0.395, y + 0.46 * scale, z1],
+          [w * 0.395, y + 0.46 * scale, z0],
+        );
+      }
+    }
     if (s.fine)
       for (let i = 0; i < 5; i++)
         slab(
@@ -435,7 +548,7 @@ export function buildShell(
           "roof-louvre",
           "metal",
           p.roofEdge,
-          [(i - 2) * w * 0.09, 0.58 * scale, 0],
+          [(i - 2) * w * 0.09, topH + 0.14 * scale, 0],
           w * 0.035,
           0.09 * scale,
           d * 0.39,

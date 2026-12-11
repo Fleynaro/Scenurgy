@@ -1,7 +1,8 @@
-import { decodeBoundedJson } from "@scenurgy/contracts";
+import type { SiteJob } from "./wire";
+import { canonicalJson, decodeBoundedJson } from "@scenurgy/contracts";
 import { buildSiteGeometry, solveSite, verifySite } from "@scenurgy/settlement-pack";
 import type { Telemetry } from "@scenurgy/telemetry";
-import { geometryBytes, packetHash, payload, siteOutputBytes, type SiteJob } from "./packet";
+import { geometryBytes, packetHash, payload, siteOutputBytes } from "./packet";
 
 /** Verify identity and independently remeasure the submitted recipe before touching native buffers.
  * @param job - Bounded transport. @param telemetry - Worker trace owner. @param signal - Job fence.
@@ -17,13 +18,18 @@ export async function executeSiteWork(job: SiteJob, telemetry: Telemetry, signal
     );
     let value: unknown;
     const transfer: ArrayBuffer[] = [];
-    if (input.op === "plan") value = solveSite(input.request, { signal });
-    else {
+    if (input.op === "plan") {
+      value = solveSite(input.request, { signal });
+      canonicalJson(value);
+    } else {
       if (!verifySite(input.request, input.plan)) throw Error("Unverified site recipe");
-      const geometry = buildSiteGeometry(input.plan, input.detail, input.begin, input.end);
-      if (geometryBytes(geometry.batches) > siteOutputBytes) {
-        if (input.end - input.begin === 1)
-          throw RangeError("One stock row exceeds the site transfer budget");
+      const geometry = buildSiteGeometry(input.plan, input.detail, input.begin, input.end, {
+        firstSurface: input.firstSurface,
+        maxBytes: siteOutputBytes,
+      });
+      if (geometryBytes(geometry.batches) > siteOutputBytes)
+        throw Error("Geometry page charge exceeded");
+      if (geometry.nextSurface !== undefined && input.end - input.begin > 1) {
         value = "split";
       } else {
         value = geometry;

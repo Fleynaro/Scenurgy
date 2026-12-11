@@ -38,6 +38,18 @@ function awning(
       s.face("hem", "cloth", c, ...(sign > 0 ? hem : hem.reverse()));
     }
   }
+  for (const sign of [-1, 1])
+    for (const side of [-1, 1]) {
+      beam(
+        s,
+        "rafter",
+        "wood",
+        p.cut,
+        [sign * w * 0.46, y, side * d * 0.45],
+        [sign * w * 0.46, y + rise - 0.032, 0],
+        Math.min(0.09, w * 0.038),
+      );
+    }
   beam(
     s,
     "ridge-pole",
@@ -48,11 +60,11 @@ function awning(
     Math.min(0.09, w * 0.04),
   );
 }
-/** Fabric shelters share pole and tensioned cloth construction. @param s - Placement.
+/** Fabric shelters share pole and tensioned cloth construction. @param placement - Placement.
  * @param item - Stock design. @param width - Reservation. @param depth - Reservation.
  * @param p - Palette. @param seed - Stable merchandise/display variation. */
 export function shelter(
-  s: Stock,
+  placement: Stock,
   item: SitePlacement,
   width: number,
   depth: number,
@@ -60,8 +72,9 @@ export function shelter(
   seed: number,
 ): void {
   const tent = item.form === "tent",
-    w = Math.min(width * 0.86, tent ? 7 : 4.1),
-    d = Math.min(depth * 0.79, tent ? 4.8 : 2.9);
+    s = tent ? placement.child([0, 0, 0], Math.PI / 2) : placement,
+    w = Math.min((tent ? depth : width) * 0.86, tent ? 7 : 4.1),
+    d = Math.min((tent ? width : depth) * 0.79, tent ? 4.8 : 2.9);
   const u = Math.min(1, w / 2.25, d / 1.5),
     h = (tent ? 0.35 : 2.03) * u,
     rise = (tent ? 1.93 : 0.65) * u;
@@ -78,16 +91,42 @@ export function shelter(
       );
   awning(s, w, d, h, rise, p, !tent);
   if (tent) {
-    for (const sign of [-1, 1]) {
-      beam(
-        s,
-        "main-pole",
-        "wood",
-        p.cut,
-        [sign * w * 0.475, 0, 0],
-        [sign * w * 0.475, h + rise, 0],
-        0.105 * u,
+    const rear = w * 0.479,
+      front = -w * 0.479,
+      tint = mix(p.cloth, p.wood, 0.17);
+    s.face(
+      "end-panel",
+      "cloth",
+      tint,
+      [rear, 0, -d * 0.47],
+      [rear, 0, d * 0.47],
+      [rear, h, d * 0.47],
+      [rear, h + rise, 0],
+      [rear, h, -d * 0.47],
+    );
+    for (const side of [-1, 1]) {
+      s.face(
+        "door-flap",
+        "cloth",
+        mix(p.cloth, p.cut, 0.13),
+        [front, h + rise, 0],
+        [front, h, side * d * 0.47],
+        [front, 0, side * d * 0.47],
+        [front, 0, side * d * 0.33],
       );
+    }
+    for (const sign of [-1, 1]) {
+      for (const z of sign < 0 ? [-0.44 * d, 0.44 * d] : [0]) {
+        beam(
+          s,
+          "main-pole",
+          "wood",
+          p.cut,
+          [sign * w * 0.475, 0, z],
+          [sign * w * 0.475, h + rise, 0],
+          0.105 * u,
+        );
+      }
       for (const b of [-1, 1])
         beam(
           s,
@@ -183,7 +222,7 @@ export function well(s: Stock, u: number, p: Palette, rich: number): void {
       "wood",
       p.wood,
       [x * 0.75 * u, 0.61 * u, 0],
-      [x * 0.75 * u, 2.03 * u, 0],
+      [x * 0.75 * u, (rich > 0.24 ? 2.41 : 2.03) * u, 0],
       0.15 * u,
     );
   beam(s, "windlass", "wood", p.cut, [-0.83 * u, 1.53 * u, 0], [0.92 * u, 1.53 * u, 0], 0.15 * u);
@@ -194,7 +233,7 @@ export function well(s: Stock, u: number, p: Palette, rich: number): void {
  * @param s - Placement. @param w - Reserved width. @param d - Reserved depth.
  * @param p - Palette. @param period - Design era. */
 export function boat(s: Stock, w: number, d: number, p: Palette, period: number): void {
-  const wide = w * 0.41,
+  const wide = Math.min(w * 0.41, d * 0.22),
     long = d * 0.45,
     h = Math.min(1.3, wide * 0.8, long * 0.43);
   const count = s.fine ? 10 : 6,

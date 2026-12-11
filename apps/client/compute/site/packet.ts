@@ -8,19 +8,9 @@ import type {
   SiteResult,
 } from "@scenurgy/settlement-pack";
 import { siteStock } from "@scenurgy/settlement-pack";
-import { defaultInputLimits } from "@scenurgy/contracts";
-import type { TraceCarrier } from "@scenurgy/telemetry";
-import { isWorkerTrace } from "../compute-protocol";
-
+import { record } from "./wire";
 /** The input and retained reply fit a single shared-pool admission (8 MiB). */
 export const siteOutputBytes = 5 * 1024 * 1024;
-export interface SiteJob {
-  readonly kind: "site.work";
-  readonly version: 1;
-  readonly packet: ArrayBuffer;
-  readonly hash: string;
-  readonly trace: TraceCarrier;
-}
 export type SitePayload =
   | { readonly op: "plan"; readonly request: SiteRequest }
   | {
@@ -29,27 +19,10 @@ export type SitePayload =
       readonly plan: SitePlan;
       readonly detail: "near" | "far";
       readonly begin: number;
+      readonly firstSurface: number;
       readonly end: number;
     };
 export type GeometryReply = SiteGeometry | "split";
-/** @param v - Structured-cloned candidate. @returns Whether named fields may be read. */
-export function record(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
-}
-/** @param v - Untrusted envelope. @returns Whether input ownership, trace and digest are bounded. */
-export function isSiteJob(v: unknown): v is SiteJob {
-  return (
-    record(v) &&
-    v.kind === "site.work" &&
-    v.version === 1 &&
-    v.packet instanceof ArrayBuffer &&
-    v.packet.byteLength > 0 &&
-    v.packet.byteLength <= defaultInputLimits.maxBytes &&
-    typeof v.hash === "string" &&
-    /^[0-9a-f]{64}$/.test(v.hash) &&
-    isWorkerTrace(v.trace)
-  );
-}
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const vec = (v: unknown, n: number): boolean =>
   Array.isArray(v) && v.length === n && v.every(finite);
@@ -74,6 +47,7 @@ function item(v: unknown): v is SiteItem {
     (v.support === "land" || v.support === "water") &&
     (v.pin === undefined || vec(v.pin, 2)) &&
     (v.region === undefined || vec(v.region, 4)) &&
+    (v.joint === undefined || (record(v.joint) && text(v.joint.peer) && finite(v.joint.inset))) &&
     (v.allowedCells === undefined || (array(v.allowedCells, 2304) && v.allowedCells.every(finite)))
   );
 }
@@ -117,6 +91,8 @@ function plan(v: unknown): v is SitePlan {
         finite(t.rock) &&
         ["road", "bridge", "excluded", "water"].every((k) => typeof t[k] === "boolean"),
     ) &&
+    (v.preparedWater === undefined ||
+      (array(v.preparedWater, 80) && v.preparedWater.every(text))) &&
     array(v.placed, 80) &&
     v.placed.every(
       (p) => record(p) && item(p) && vec(p.at, 2) && integer(p.turn, 0, 3) && finite(p.y),
@@ -136,13 +112,15 @@ export function payload(v: unknown): SitePayload {
     plan(v.plan) &&
     (v.detail === "near" || v.detail === "far") &&
     integer(v.begin, 0, v.plan.size - 1) &&
-    integer(v.end, v.begin + 1, v.plan.size)
+    integer(v.end, v.begin + 1, v.plan.size) &&
+    integer(v.firstSurface, 0, 20_000_000)
   )
     return {
       op: "geometry",
       request: v.request,
       plan: v.plan,
       begin: v.begin,
+      firstSurface: v.firstSurface,
       end: v.end,
       detail: v.detail,
     };
@@ -203,6 +181,23 @@ function batch(v: unknown): v is SiteBatch {
     v.colors.length !== 4 * n
   )
     return false;
+  // Reject backings larger than the nominated slices before inspecting their contents:
+  // a tiny view can otherwise retain an arbitrarily large transferred allocation.
+  const streams = [v.positions, v.normals, v.colors, v.indices];
+  if (
+    streams.some(
+      (a) =>
+        !(a.buffer instanceof ArrayBuffer) ||
+        a.byteOffset !== 0 ||
+        a.byteLength !== a.buffer.byteLength,
+    ) ||
+    streams.reduce((bytes, a) => bytes + a.byteLength, 0) > siteOutputBytes
+  )
+    return false;
+  for (const index of v.indices) if (index >= n) return false;
+  for (const f of v.positions) if (!Number.isFinite(f)) return false;
+  for (const f of v.normals) if (!Number.isFinite(f)) return false;
+  for (const f of v.colors) if (!(f >= 0 && f <= 1)) return false;
   let end = 0;
   for (const r of v.parts) {
     if (
@@ -249,6 +244,7 @@ export function geometryReply(v: unknown): GeometryReply {
   });
   const c = v.coverage;
   if (
+    (v.nextSurface !== undefined && !integer(v.nextSurface, 1, 20_000_000)) ||
     !record(c) ||
     !integer(c.size, 5, 48) ||
     !finite(c.cellSize) ||
@@ -257,6 +253,7 @@ export function geometryReply(v: unknown): GeometryReply {
   )
     throw Error("Invalid site strip coverage");
   return {
+    ...(v.nextSurface === undefined ? {} : { nextSurface: v.nextSurface }),
     detail: v.detail,
     bounds: v.bounds,
     owners,

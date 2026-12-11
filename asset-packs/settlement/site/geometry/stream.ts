@@ -37,7 +37,14 @@ export interface SiteBounds {
   readonly min: SitePoint;
   readonly max: SitePoint;
 }
+/** Optional deterministic window in the provider's polygon generation order. */
+export interface MeshPage {
+  readonly firstSurface: number;
+  readonly maxBytes: number;
+}
 export interface SiteGeometry {
+  /** If present, resume this same row at this polygon index to complete the geometry. */
+  readonly nextSurface?: number;
   readonly batches: readonly SiteBatch[];
   readonly bounds: SiteBounds;
   readonly owners: readonly { readonly id: string; readonly bounds: SiteBounds }[];
@@ -100,19 +107,53 @@ export class SiteMesh {
   private readonly streams = new Map<SiteMaterial, Stream>();
   private readonly whole = new Extent();
   private readonly owned = new Map<string, Extent>();
-  constructor(readonly detail: SiteDetail) {}
+  private next = 0;
+  private bytes = 0;
+  private resume: number | undefined;
+  constructor(
+    readonly detail: SiteDetail,
+    private readonly page?: MeshPage,
+  ) {
+    if (
+      page &&
+      (!Number.isSafeInteger(page.firstSurface) ||
+        page.firstSurface < 0 ||
+        !Number.isSafeInteger(page.maxBytes) ||
+        page.maxBytes < 4096)
+    )
+      throw RangeError("Invalid geometry page allowance");
+  }
   /** Emit one planar convex polygon using outward CCW winding. A per-vertex normal is
    * intentionally flat so edges and roof facets retain their profiles at review distance.
    * @param owner - Semantic instance or null for surveyed landscape. @param part - Stable feature.
    * @param material - Shared PBR recipe. @param tint - Base sRGB swatch.
-   * @param points - World-space loop. Triangles use a local fan. */
+   * @param points - World-space loop. Triangles use a local fan. @param shading - Optional continuous field normals. @param tints - Optional per-corner terrain colours. */
   face(
     owner: string | null,
     part: string,
     material: SiteMaterial,
     tint: Swatch,
     points: readonly SitePoint[],
+    shading?: readonly SitePoint[],
+    tints?: readonly number[],
   ): void {
+    let s = this.streams.get(material);
+    if (this.page) {
+      const index = this.next++;
+      if (index < this.page.firstSurface || this.resume !== undefined) return;
+      // Charge possible 32-bit indices even when the finished draw fits 16-bit.
+      const prior = s?.parts.at(-1),
+        same = prior?.owner === owner && prior.part === part;
+      const charge =
+        points.length * 40 +
+        (points.length - 2) * 12 +
+        (same ? 0 : 80 + part.length * 2 + (owner?.length ?? 0) * 2);
+      if (this.bytes + charge > this.page.maxBytes) {
+        this.resume = index;
+        return;
+      }
+      this.bytes += charge;
+    }
     const [a, b, c] = points;
     if (!a || !b || !c) throw new Error("A surface needs three vertices");
     const ux = b[0] - a[0],
@@ -126,7 +167,6 @@ export class SiteMesh {
       nz = ux * vy - uy * vx,
       len = Math.hypot(nx, ny, nz);
     if (!(len > 1e-9)) throw new Error("Degenerate site surface " + part);
-    let s = this.streams.get(material);
     if (!s) {
       s = { xyz: [], normals: [], colors: [], indices: [], parts: [] };
       this.streams.set(material, s);
@@ -141,10 +181,20 @@ export class SiteMesh {
       blue = linear[tint & 255] ?? 0;
     const base = s.xyz.length / 3,
       first = s.indices.length / 3;
-    for (const p of points) {
+    for (const [i, p] of points.entries()) {
       s.xyz.push(...p);
-      s.normals.push(nx / len, ny / len, nz / len);
-      s.colors.push(red, green, blue, 1);
+      const n = shading?.[i];
+      if (n) s.normals.push(...n);
+      else s.normals.push(nx / len, ny / len, nz / len);
+      const tint = tints?.[i];
+      if (tint !== undefined)
+        s.colors.push(
+          linear[(tint >>> 16) & 255] ?? 0,
+          linear[(tint >>> 8) & 255] ?? 0,
+          linear[tint & 255] ?? 0,
+          1,
+        );
+      else s.colors.push(red, green, blue, 1);
       this.whole.add(p);
       extent?.add(p);
     }
@@ -155,7 +205,9 @@ export class SiteMesh {
   }
   /** @returns Independent transferable buffers and extents derived from these exact vertices. */
   finish(coverage: SiteGeometry["coverage"]): SiteGeometry {
+    if (!this.streams.size) throw RangeError("Geometry page starts outside emitted stock");
     return {
+      ...(this.resume === undefined ? {} : { nextSurface: this.resume }),
       coverage,
       detail: this.detail,
       bounds: { min: this.whole.min, max: this.whole.max },

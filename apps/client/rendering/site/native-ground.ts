@@ -66,19 +66,20 @@ export async function installSiteGround(
     retired = false,
     revoked = false,
     controller: GroundedTraversal | undefined;
+  const attribution = Object.freeze({
+    get: (body: PhysicsBody) => (revoked || retired ? undefined : owners.get(body)),
+  });
   const current = (): SolidRayDomain => {
+    if (retired || signal.aborted || scene.isDisposed || scene.getPhysicsEngine() !== physics)
+      revoked = true;
     if (!revoked) {
       const native = physics.getBodies();
       revoked =
-        retired ||
-        signal.aborted ||
-        scene.isDisposed ||
-        scene.getPhysicsEngine() !== physics ||
         native.length !== bodies.length ||
         native.some((b) => !owners.has(b)) ||
         bodies.some((b, i) => b.isDisposed || b.shape !== shapes[i]);
     }
-    return { frame, epoch: 1, tick, owners, covered: revoked ? undefined : covered };
+    return { frame, epoch: 1, tick, owners: attribution, covered: revoked ? undefined : covered };
   };
   const dispose = () => {
     if (retired) return;

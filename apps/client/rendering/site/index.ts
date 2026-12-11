@@ -27,6 +27,7 @@ import type {
   SitePartRange,
   SitePoint,
 } from "@scenurgy/settlement-pack";
+import { surveyFraming } from "./framing";
 import { framingRadius } from "../../assets/preview/framing";
 import { StoneDetail } from "../stone-detail";
 import { mountSiteTraversal } from "./traversal";
@@ -168,12 +169,13 @@ export async function openSiteView(
     const hemi = new HemisphericLight("sky and ground", new Vector3(0, 1, 0), world);
     hemi.diffuse = new Color3(0.84, 0.92, 1);
     hemi.groundColor = new Color3(0.47, 0.44, 0.36);
-    hemi.intensity = 1.04;
+    hemi.intensity = 0.92;
     const shadows = new ShadowGenerator(canvas.clientWidth >= 850 ? 2048 : 1024, sun);
     shadows.usePercentageCloserFiltering = true;
-    shadows.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
-    shadows.bias = 0.00013;
-    shadows.normalBias = Math.max(0.002, span * 0.0001);
+    shadows.filteringQuality = ShadowGenerator.QUALITY_HIGH;
+    shadows.forceBackFacesOnly = true;
+    shadows.bias = 0.00045;
+    shadows.normalBias = Math.max(0.002, span * 0.00024);
     shadows.setDarkness(0.14);
     const map = shadows.getShadowMap();
     if (map) map.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
@@ -192,11 +194,20 @@ export async function openSiteView(
     floor.receiveShadows = true;
     const batches = new Map<AbstractMesh, SiteBatch>(),
       mats = new Map<SiteMaterial, PBRMaterial>();
-    let triangles = 0;
+    let triangles = 0,
+      uploaded = 0,
+      startUpload = performance.now();
+    let rejectShader: ((error: Error) => void) | undefined;
+    const shaderFailure = new Promise<never>((_resolve, reject) => {
+      rejectShader = reject;
+    });
     for (const batch of geometry.batches) {
       let mat = mats.get(batch.material);
       if (!mat) {
         mat = finish(batch.material, world);
+        mat.onError = (_effect, errors) => {
+          rejectShader?.(new Error(errors));
+        };
         mats.set(batch.material, mat);
       }
       const mesh = new Mesh(batch.material, world);
@@ -204,6 +215,18 @@ export async function openSiteView(
       batches.set(mesh, batch);
       shadows.addShadowCaster(mesh);
       triangles += batch.indices.length / 3;
+      uploaded +=
+        batch.positions.byteLength +
+        batch.normals.byteLength +
+        batch.colors.byteLength +
+        batch.indices.byteLength;
+      if (uploaded >= 512 * 1024 || performance.now() - startUpload >= 6) {
+        // Give cancellation, resizing and player controls a browser task between native uploads.
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        signal?.throwIfAborted();
+        uploaded = 0;
+        startUpload = performance.now();
+      }
     }
     const [alpha, beta] = angles.perspective;
     const camera = new ArcRotateCamera(
@@ -215,7 +238,7 @@ export async function openSiteView(
       world,
     );
     camera.fov = 0.63;
-    camera.minZ = Math.max(0.012, span * 0.00015);
+    camera.minZ = Math.max(0.012, span * 0.000245);
     camera.maxZ = span * 20;
     camera.lowerBetaLimit = 0.004;
     camera.upperBetaLimit = Math.PI * 0.53;
@@ -237,12 +260,16 @@ export async function openSiteView(
       camera.inertialRadiusOffset = 0;
       camera.inertialAlphaOffset = 0;
       camera.inertialBetaOffset = 0;
-      camera.setTarget(center);
+      const skyline =
+        current === geometry.bounds && angle === "perspective"
+          ? surveyFraming(geometry, a, b, camera.fov, aspect)
+          : undefined;
+      camera.setTarget(skyline ? new Vector3(...skyline.center) : center);
       camera.alpha = a;
       camera.beta = b;
       camera.mode =
         angle === "perspective" ? Camera.PERSPECTIVE_CAMERA : Camera.ORTHOGRAPHIC_CAMERA;
-      camera.radius = framingRadius(size, a, b, camera.fov, aspect);
+      camera.radius = skyline?.radius ?? framingRadius(size, a, b, camera.fov, aspect);
       if (camera.mode === Camera.ORTHOGRAPHIC_CAMERA) {
         const half =
           angle === "top"
@@ -302,10 +329,11 @@ export async function openSiteView(
       }, 30000);
     });
     try {
-      await Promise.race([world.whenReadyAsync(), ready, timeout]);
+      await Promise.race([world.whenReadyAsync(), ready, shaderFailure, timeout]);
     } finally {
       clearTimeout(watchdog);
       abortReady = undefined;
+      rejectShader = undefined;
     }
     signal?.throwIfAborted();
     world.render();

@@ -1,3 +1,4 @@
+import { record, type SiteJob } from "./wire";
 import { canonicalJson } from "@scenurgy/contracts";
 import type {
   SiteBounds,
@@ -10,15 +11,7 @@ import type {
 } from "@scenurgy/settlement-pack";
 import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
 import type { ComputePool } from "../compute-pool";
-import {
-  record,
-  siteReply,
-  geometryReply,
-  packetHash,
-  siteOutputBytes,
-  type SiteJob,
-  type SitePayload,
-} from "./packet";
+import { siteReply, geometryReply, packetHash, siteOutputBytes, type SitePayload } from "./packet";
 
 /** @param pool - Persistent client compute budget. @param input - Complete operation identity.
  * @param telemetry - Host telemetry. @param trace - Explicit generation parent. @param signal - Attempt.
@@ -86,11 +79,25 @@ function join(strips: readonly SiteGeometry[], detail: SiteDetail, plan: SitePla
     return key === "min" ? Math.min(...v) : Math.max(...v);
   };
   const point = (key: keyof SiteBounds): SitePoint => [p(0, key), p(1, key), p(2, key)];
+  const owners = new Map<string, SiteBounds>();
+  for (const piece of strips)
+    for (const { id, bounds } of piece.owners) {
+      const old = owners.get(id);
+      const merge = (k: keyof SiteBounds): SitePoint => {
+        const f = k === "min" ? Math.min : Math.max;
+        return [
+          f(bounds[k][0], old?.[k][0] ?? bounds[k][0]),
+          f(bounds[k][1], old?.[k][1] ?? bounds[k][1]),
+          f(bounds[k][2], old?.[k][2] ?? bounds[k][2]),
+        ];
+      };
+      owners.set(id, old ? { min: merge("min"), max: merge("max") } : bounds);
+    }
   return {
     detail,
     coverage: { size: plan.size, cellSize: plan.cellSize, firstRow: 0, endRow: plan.size },
     bounds: { min: point("min"), max: point("max") },
-    owners: strips.flatMap((s) => s.owners),
+    owners: [...owners].map(([id, bounds]) => ({ id, bounds })),
     batches: strips.flatMap((s) => s.batches),
   };
 }
@@ -107,10 +114,10 @@ export async function materializeSite(
   detail: SiteDetail = "near",
 ): Promise<SiteGeometry> {
   const strips: SiteGeometry[] = [];
-  const build = async (begin: number, end: number): Promise<void> => {
+  const build = async (begin: number, end: number, firstSurface = 0): Promise<void> => {
     const chunk = await dispatch(
       pool,
-      { op: "geometry", request, plan, detail, begin, end },
+      { op: "geometry", request, plan, detail, begin, end, firstSurface },
       telemetry,
       trace,
       signal,
@@ -132,6 +139,11 @@ export async function materializeSite(
       )
         throw Error("Incorrect site strip or LOD");
       strips.push(chunk);
+      if (chunk.nextSurface !== undefined) {
+        if (end - begin !== 1 || chunk.nextSurface <= firstSurface)
+          throw Error("Invalid geometry page continuation");
+        await build(begin, end, chunk.nextSurface);
+      }
     }
   };
   // Start with a bounded working band on large surveys. Expensive per-owner construction
