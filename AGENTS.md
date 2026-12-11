@@ -2,6 +2,17 @@
 
 These instructions apply to the entire repository, including maintained asset packs. Read [the engine architecture and implementation plan](docs/IMPLEMENTATION_PLAN.md) before architectural changes. It is a draft roadmap, not a claim that its proposed interfaces already exist. Preserve owner-approved invariants; record significant deviations in an ADR and explain them to the owner.
 
+## Incremental commits and immediate remote publication — mandatory
+
+Cloud agent sessions and local workspaces are disposable: context limits, cancellation or infrastructure failure can interrupt work without warning. The remote branch must be the durable recovery point.
+
+- Before starting a substantial task, divide it into small, logically cohesive, independently reviewable subtasks. Each completed subtask must produce its own commit. Do not accumulate an entire feature, migration or refactor into one large final commit. Conversely, do not create meaningless micro-commits for individual lines or files when they belong to one coherent change. There is no fixed line-count quota.
+- Implement one bounded increment, run its relevant local checks, commit it with a descriptive message, and **immediately push that commit to the authorized remote working branch before starting the next increment**. Never batch several local commits for a later push or postpone publication until the end of the task, the conversation, a final report or remote CI completion.
+- Treat commit and push as one checkpoint operation. Verify successful remote publication (the commit is reachable from the intended remote branch); a local commit alone is not a completed checkpoint. When using the GitHub API directly, a successful commit on the intended remote branch satisfies this requirement.
+- Keep checkpoints coherent and preferably buildable; use targeted checks rather than waiting for an entire expensive test suite at every increment. If a larger migration needs intermediate steps, preserve compatibility or isolate unfinished behavior and document remaining work. Never claim unrun checks passed.
+- If a push fails, resolve the failure promptly and safely before beginning another subtask. Fetch and reconcile concurrent changes without overwriting other agents' work; never force-push or rewrite published history without explicit owner authorization. If publication remains blocked, report the blocker and unpublished commit SHA explicitly; do not silently continue accumulating local-only work.
+- Apply this workflow to all agents and delegated subagents, including documentation, refactoring, asset packs and tests. Coordinate branch ownership and integration to avoid concurrent overwrites. Before reporting completion or pausing, publish any remaining coherent changes and report the remote commit SHA(s). Do not rely on a final cleanup opportunity or advance warning of session limits.
+
 ## Required project documents
 
 - [IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md): governing architecture, owner-approved invariants and milestones.
