@@ -95,6 +95,7 @@ function wirePlayer(): void {
     state.signal.abort();
     state.view?.dispose();
     status.dataset.visualReady = "false";
+    status.dataset.collisionReady = "false";
     if (state.telemetry) void state.telemetry.shutdown();
     canvas.hidden = hint.hidden = step.hidden = save.hidden = stop.hidden = true;
     step.disabled = save.disabled = stop.disabled = true;

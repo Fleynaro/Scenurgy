@@ -30,6 +30,11 @@ export interface SurfaceCamera {
 }
 export interface SurfaceViewOptions {
   readonly camera?: SurfaceCamera;
+  /** Host-owned interaction may acquire resources in this scene before the first paint.
+   * @param scene - The same right-handed scene as the verified visual projection.
+   * @param orbit - Initial inspection camera; the host may temporarily switch active cameras.
+   * @returns Teardown to run before native scene disposal. An asynchronous installer must fence its own awaits. */
+  readonly installInteraction?: (scene: Scene, orbit: ArcRotateCamera) => Promise<() => void>;
   /** Cancellation retires an in-flight shader/first-frame wait and a previously ready view alike. */
   readonly signal?: AbortSignal;
   /** @param phase - Aggregate host-parented diagnostic only. @returns Observation isolated from GPU ownership. */
@@ -108,6 +113,7 @@ export async function openStaticSurfaceView(
   let closed = false,
     installed = false,
     summary: StaticSurfaceReport | undefined;
+  let releaseInteraction: (() => void) | undefined;
   let releaseLookup: (() => void) | undefined;
   let interrupt: (error: Error) => void = () => {};
   const interrupted = new Promise<never>((_, reject) => {
@@ -120,6 +126,7 @@ export async function openStaticSurfaceView(
     closed = true;
     signal?.removeEventListener("abort", dispose);
     interrupt(new DOMException("Static surface view closed", "AbortError"));
+    releaseInteraction?.();
     releaseLookup?.();
     releaseLookup = undefined;
     resize?.disconnect();
@@ -269,6 +276,19 @@ export async function openStaticSurfaceView(
     orbit.attachControl(canvas, true);
     resize = new ResizeObserver(size);
     resize.observe(canvas);
+    if (options.installInteraction) {
+      const release = await options.installInteraction(viewport, orbit);
+      // An abort between the installer resolving and this continuation still owns a teardown.
+      if (signal?.aborted) {
+        release();
+        throw new DOMException("Surface interaction closed", "AbortError");
+      }
+      releaseInteraction = release;
+    }
+    viewport.onActiveCameraChanged.add(() => {
+      light.parent = viewport.activeCamera;
+    });
+    light.parent = viewport.activeCamera;
     await Promise.race([viewport.whenReadyAsync(), interrupted]);
     signal?.throwIfAborted();
     await Promise.race([

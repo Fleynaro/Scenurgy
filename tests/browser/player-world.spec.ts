@@ -231,9 +231,10 @@ test("the player opens a terrain passage and cold-continues its checked geometry
   await expect(status).toHaveAttribute("data-view", "static-surfaces", { timeout: 45000 });
   await expect(status).toHaveAttribute("data-world-source", "fresh");
   await expect(status).toHaveAttribute("data-visual-ready", "true");
-  // This viewer uploads static surfaces; claiming collision readiness here would equate
-  // a picture with a native runtime lease that the player has not installed.
-  await expect(status).toHaveAttribute("data-collision-ready", "false");
+  // The body is installed from independently sealed collision triangles; handing a
+  // visible route to an unconstrained free camera would fail the wall check below.
+  await expect(status).toHaveAttribute("data-collision-ready", "true");
+  await expect(status).toHaveAttribute("data-contact-bodies", "1");
   await expect(status).toHaveAttribute("data-world-seed", "41027");
   await expect(status).toHaveAttribute("data-world-revision", "1");
   await expect(status).toHaveAttribute("data-witness", /^[0-9a-f]{64}$/u);
@@ -256,6 +257,46 @@ test("the player opens a terrain passage and cold-continues its checked geometry
   const cutSides = 2 * (2 + 2) * 6;
   expect(Number(triangles)).toBe(2 * (horizontal + baseSides + riseSides + cutSides));
   await checkPlayerFrame(page, viewport, info, "player-passage-fresh.png");
+  await page.getByRole("button", { name: "Walk on ground" }).click();
+  await expect(status).toHaveAttribute("data-walk-mode", "walking");
+  /** Read the camera host's accepted centre only. The expected centreline, roof and rear wall
+   * below come from the submitted dimensions and the independent integer-grid fixture. */
+  const centre = async (element: Locator) =>
+    (await element.getAttribute("data-walk-centre"))?.split(",").map(Number) ?? [];
+  const start = await centre(status);
+  expect(start[0]).toBeCloseTo(9);
+  expect(start[2]).toBeCloseTo(2.5);
+  await page.keyboard.down("w");
+  try {
+    await expect.poll(async () => (await centre(status))[2], { timeout: 18000 }).toBeGreaterThan(6);
+  } finally {
+    await page.keyboard.up("w");
+  }
+  await checkPlayerFrame(page, viewport, info, "player-passage-interior.png");
+  // Look back through the mouth with a real drag. The host maps 0.004 radians per
+  // horizontal CSS pixel. Reversing the same drag later restores the forward heading.
+  const bounds = await viewport.boundingBox();
+  if (!bounds) throw Error("Missing inspection viewport");
+  const begin = bounds.x + 100,
+    end = begin + Math.PI / 0.004,
+    row = bounds.y + bounds.height / 2;
+  const turn = async (from: number, to: number): Promise<void> => {
+    await page.mouse.move(from, row);
+    await page.mouse.down();
+    await page.mouse.move(to, row, { steps: 8 });
+    await page.mouse.up();
+  };
+  await turn(begin, end);
+  await expect
+    .poll(async () => Math.sin(Number(await status.getAttribute("data-walk-yaw"))))
+    .toBeLessThan(-0.999);
+  await checkPlayerFrame(page, viewport, info, "player-passage-return-view.png");
+  await turn(end, begin);
+  await expect
+    .poll(async () => Math.sin(Number(await status.getAttribute("data-walk-yaw"))))
+    .toBeGreaterThan(0.999);
+  // Save under the roof. A fresh page must recover this pose and obtain native support again.
+  const saved = await centre(status);
   await page.getByRole("button", { name: "Save checkpoint" }).click();
   await expect(page.getByRole("status", { name: "Checkpoint status" })).toHaveText(
     "Checkpoint saved.",
@@ -283,6 +324,8 @@ test("the player opens a terrain passage and cold-continues its checked geometry
   // The first document and its heap are gone. Only the same-origin browser storage remains:
   // a cached scene or a regenerated default cannot masquerade as a valid continuation.
   const cold = await context.newPage();
+  // A phone-sized layout still needs operable controls without obscuring the canvas.
+  await cold.setViewportSize({ width: 390, height: 844 });
   await cold.goto("/");
   await cold.getByRole("link", { name: "Continue" }).click();
   const restored = cold.getByRole("status", { name: "World status" });
@@ -297,12 +340,107 @@ test("the player opens a terrain passage and cold-continues its checked geometry
   await expect(restored).toHaveAttribute("data-witness", witness);
   await expect(restored).toHaveAttribute("data-triangles", triangles);
   await expect(restored).toHaveAttribute("data-visual-ready", "true");
-  await expect(restored).toHaveAttribute("data-collision-ready", "false");
+  await expect(restored).toHaveAttribute("data-collision-ready", "true");
+  await expect(restored).toHaveAttribute("data-walk-mode", "walking");
+  const recovered = await centre(restored);
+  expect(recovered[0]).toBeCloseTo(Number(saved[0]), 4);
+  expect(recovered[1]).toBeCloseTo(Number(saved[1]), 4);
+  expect(recovered[2]).toBeCloseTo(Number(saved[2]), 4);
   await checkPlayerFrame(
     cold,
     cold.getByLabel("Generated terrain passage"),
     info,
     "player-passage-restored.png",
   );
+  // Real Chromium touch events hold the mobile pad with no keyboard, page script or test-only
+  // teleport. The blind end is at z=11, so a 0.35m capsule must stop before z=10.65.
+  const forward = cold.getByRole("button", { name: "Walk forward" });
+  await forward.scrollIntoViewIfNeeded();
+  const rect = await forward.boundingBox();
+  if (!rect) throw Error("Missing walking pad");
+  const input = await context.newCDPSession(cold);
+  try {
+    await input.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }],
+    });
+    await expect(restored).toHaveAttribute("data-walk-result", "Blocked", { timeout: 18000 });
+    const end = await centre(restored);
+    expect(end[0]).toBeCloseTo(9);
+    expect(end[2]).toBeGreaterThan(10.5);
+    expect(end[2]).toBeLessThanOrEqual(10.65);
+    await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  } finally {
+    await input.detach();
+  }
+  await cold.getByRole("button", { name: "Inspect from outside" }).click();
+  await expect(restored).toHaveAttribute("data-walk-mode", "orbit");
+  await cold.getByRole("button", { name: "Close world" }).click();
+  await expect(forward).toHaveCount(0);
+  await expect(restored).toHaveAttribute("data-collision-ready", "false");
+  // A valid archive can sit beside an unusable camera preference (an older observer size,
+  // a moved/obstructed centre, or corrupt local UI metadata). Inject only a centre deep
+  // inside the solid substrate. Continue must still rebuild the original World and offer
+  // fresh entry instead of teleporting the observer out through the roof.
+  await cold.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open("scenurgy.root-checkpoints", 1);
+        open.onerror = () => {
+          reject(open.error ?? Error("Cannot open checkpoint database"));
+        };
+        open.onsuccess = () => {
+          const db = open.result,
+            tx = db.transaction("checkpoints", "readwrite");
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          tx.onerror = () => {
+            db.close();
+            reject(tx.error ?? Error("Checkpoint transaction failed"));
+          };
+          const row = tx
+            .objectStore("checkpoints")
+            .openCursor(["scenurgy.root-checkpoint-slot.v1", "player.terrain"]);
+          row.onsuccess = () => {
+            const cursor = row.result;
+            if (!cursor) {
+              tx.abort();
+              return;
+            }
+            const value = cursor.value as { viewpoint: { centre: number[] } };
+            cursor.update({ ...value, viewpoint: { ...value.viewpoint, centre: [6, -1.5, 6] } });
+          };
+          tx.onabort = () => {
+            db.close();
+            reject(tx.error ?? Error("Missing camera bookmark"));
+          };
+        };
+      }),
+  );
+  await cold.reload();
+  await expect(restored).toHaveAttribute("data-world-id", world, { timeout: 45000 });
+  await expect(restored).toHaveAttribute("data-walk-mode", "orbit");
+  await expect(restored).toHaveAttribute("data-collision-ready", "true");
+  await cold.getByRole("button", { name: "Walk on ground" }).click();
+  expect((await centre(restored))[2]).toBeCloseTo(Number(start[2]), 4);
   await cold.close();
+});
+
+/** Refuse movement when the physical backend cannot start. The committed surface and
+ * its independent inspection camera remain usable, including on a browser without WASM. */
+test("a visible passage with unavailable native physics offers inspection only", async ({
+  page,
+}) => {
+  await page.route(/\.wasm(?:\?|$)/u, (route) => route.abort("failed"));
+  await page.goto("/world.html");
+  await page.getByRole("combobox", { name: "World type" }).selectOption("terrain-portal");
+  await page.getByRole("button", { name: "Generate world" }).click();
+  const status = page.getByRole("status", { name: "World status" });
+  await expect(status).toHaveAttribute("data-visual-ready", "true", { timeout: 45000 });
+  await expect(status).toHaveAttribute("data-collision-ready", "false");
+  await expect(status).toHaveAttribute("data-walk-mode", "unavailable");
+  await expect(page.getByRole("button", { name: "Walk on ground" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Save checkpoint" })).toBeEnabled();
 });

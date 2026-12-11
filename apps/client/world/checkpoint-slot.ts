@@ -30,7 +30,7 @@ export function readGroundViewpoint(raw: unknown): GroundViewpoint | undefined {
     !isCheckpointDigest(raw.witness) ||
     !Array.isArray(raw.centre) ||
     raw.centre.length !== 3 ||
-    !raw.centre.every((v: unknown) => typeof v === "number" && Number.isFinite(v)) ||
+    !Array.from(raw.centre).every((v: unknown) => typeof v === "number" && Number.isFinite(v)) ||
     typeof raw.yaw !== "number" ||
     !Number.isFinite(raw.yaw) ||
     Math.abs(raw.yaw) > Math.PI ||

@@ -65,7 +65,7 @@ export const subtractiveGround: PlayerCapability = {
   requirementsHint:
     "Choose a straight X or Z route from open ground into raised rock on the 12 × 12 m survey. The opening must fit the one-metre grid and cannot cut protected rock.",
   cameraHint:
-    "Drag to orbit the checked passage; scroll or pinch to zoom. This view has no walking controls.",
+    "Drag to orbit. Choose Walk on ground for first person. Use W/A/S/D or the movement buttons. Drag to look, or turn with the left and right arrows.",
   viewportLabel: "Generated terrain passage",
   parameters: [
     { id: "portal-from-x", label: "Start X (m)", initial: "2" },
@@ -89,7 +89,8 @@ export const subtractiveGround: PlayerCapability = {
     });
     return review(context, canonicalJson({ ...draft, seed: context.seed }));
   },
-  async open(source, { canvas, status }, telemetry, signal) {
+  async open(source, controls, telemetry, signal) {
+    const { canvas, status } = controls;
     const span = telemetry.start("player.static-surface.open");
     const parent = telemetry.extract(telemetry.inject(span));
     const observe = (phase: string) => telemetry.observe(phase, parent);
@@ -124,7 +125,50 @@ export const subtractiveGround: PlayerCapability = {
       const asset = journal.read().asset(portal.owner);
       if (!asset) throw Error("Missing retained ground binding");
       signal.throwIfAborted();
-      const { openStaticSurfaceView } = await import("../../rendering/static-surfaces");
+      const snapshot = journal.head();
+      const [{ openStaticSurfaceView }, { createGroundedView }, { retainedStaticContactPin }] =
+        await Promise.all([
+          import("../../rendering/static-surfaces"),
+          import("../grounded-view"),
+          import("../../physics/static-contacts"),
+        ]);
+      const pin = retainedStaticContactPin(asset);
+      const from = portal.actualPath.vertices[0],
+        to = portal.actualPath.vertices[1];
+      if (!from || !to) throw Error("Missing measured entrance path");
+      const dx = to[0] - from[0],
+        dz = to[1] - from[1],
+        length = Math.hypot(dx, dz);
+      if (!Number.isFinite(length) || !length) throw Error("Empty measured entrance path");
+      // Choose the centreline half a metre inside the measured start so the full capsule
+      // can fit when an approach starts exactly at the survey edge. Native reset remains decisive.
+      const advance = Math.min(length / 2, 0.5);
+      const walking = createGroundedView(
+        {
+          grant: {
+            frame: portal.frame,
+            epoch: snapshot.writerEpoch,
+            tick: 0,
+            covered: host.portalScope,
+            pins: [pin],
+          },
+          candidates: [{ ...pin, collision: portal.mesh.collision }],
+          witness: portal.witness,
+          forward: [dx, dz],
+          start: [
+            from[0] + (advance * dx) / length,
+            portal.metrics.floorMm / 1000 + 1,
+            from[1] + (advance * dz) / length,
+          ],
+          // Only the headless adapter's exact three-event generation prefix establishes the
+          // complete one-owner survey. A later revision could contain additional or moved solids.
+          current: () => journal.head() === snapshot && snapshot.revision === portal.revision,
+          ...(source.kind === "restored" && source.viewpoint && { saved: source.viewpoint }),
+        },
+        controls,
+        signal,
+        observe,
+      );
       signal.throwIfAborted();
       const view = await openStaticSurfaceView(
         canvas,
@@ -135,6 +179,7 @@ export const subtractiveGround: PlayerCapability = {
         {
           signal,
           observe,
+          installInteraction: walking.install,
           camera: approachCamera(
             portal.placement.from,
             portal.placement.to,
@@ -148,8 +193,7 @@ export const subtractiveGround: PlayerCapability = {
         signal.throwIfAborted();
         const head = journal.head(),
           measured = view.report();
-        // A successful first paint is *not* interactive character support. The checkpoint
-        // receipt, inherited owner/witness and index-derived triangles have distinct origins.
+        // Native movement and rendered geometry publish their readiness independently.
         Object.assign(status.dataset, {
           view: "static-surfaces",
           worldId: head.world,
@@ -161,13 +205,15 @@ export const subtractiveGround: PlayerCapability = {
           recipe: asset.recipe.digest,
           triangles: String(measured.triangles),
           visualReady: "true",
-          collisionReady: "false",
         });
-        status.textContent = "Terrain passage visible. Drag to inspect.";
+        status.textContent =
+          status.dataset.collisionReady === "true"
+            ? "Terrain passage ready to explore."
+            : "Terrain passage visible. Grounded walking is unavailable.";
         span.setAttribute("scenurgy.surface.triangles", measured.triangles);
         telemetry.log("debug", "player.static-surface.ready", span);
         shown = true;
-        return { journal, dispose: view.dispose };
+        return { journal, viewpoint: walking.viewpoint, dispose: view.dispose };
       } catch (error) {
         view.dispose();
         throw error;

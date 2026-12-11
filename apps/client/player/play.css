@@ -85,3 +85,22 @@ a {
   flex: 1 0 100%;
   margin: 0.2rem 0;
 }
+
+.walk-pad {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.5rem 0;
+}
+.walk-pad button {
+  margin: 0;
+  touch-action: none;
+  user-select: none;
+}
+
+@media (max-width: 32rem) {
+  .walk-pad {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

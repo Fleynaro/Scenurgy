@@ -20,6 +20,8 @@ describe("grounded observer bookmarks", () => {
       { ...valid, frame: 3 },
       { ...valid, witness: "fake" },
       { ...valid, centre: [0, 0] },
+      // IndexedDB structured clone preserves sparse arrays. An absent coordinate cannot become NaN.
+      { ...valid, centre: new Array<number>(3) },
       { ...valid, centre: [1, Infinity, 2] },
       { ...valid, yaw: 7 },
       { ...valid, pitch: NaN },
