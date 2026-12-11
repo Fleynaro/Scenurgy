@@ -1,0 +1,7 @@
+# Release preflight controls
+
+[Integration suite](../README.md) · [Verifier and input format](../../../tools/stage1/README.md) · [Testing plan](../../../docs/TESTING_PLAN.md#9-subsystem-coverage-and-executable-scenarios)
+
+[Preflight tests](preflight.test.ts) make a wrong-suite V02, a missing MAT assertion family, an emulated G24, stale build/source/lock metadata and a mismatched measurement profile fail under their own keys. Even internally consistent metadata is deliberately not authenticated. The CLI test builds a clean temporary Git candidate, records its baseline and raw Git index, runs the actual verifier and checks that neither changed; an invalid flag cannot trigger a baseline update. The temporary checkout is removed after the test.
+
+Run `npx vitest run tests/integration/release`. These tests verify the **verifier's rejection behavior**, not an engine gate, an approved visual or a physical-device run.

@@ -25,6 +25,7 @@
     "test:coverage": "vitest run --coverage",
     "test:browser": "npm run build && playwright test",
     "verify:foundation": "npm run typecheck && npm run lint && npm run test:docs && npm run test:coverage && npm run test:browser && npm run test:replay-evidence",
+    "verify:stage1": "node --experimental-strip-types tools/stage1/verify.mjs",
     "test:reproduce": "node tools/reproduce.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
     "test:perf": "vitest run tests/unit/performance.test.ts && npm run test:browser -- --grep \"real browser\"",

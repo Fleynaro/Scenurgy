@@ -8,6 +8,7 @@
 - [Two-storey hall](hall/README.md): Geometry proofs for apron, shell, stair and route; typed World generation, cold replay and independent native contact.
 - [Terrain, hydrology and vegetation](nature/README.md): Actual terrain tile windows, elevation and water surfaces, deterministic distribution and scenery correctness.
 - [Native physics queries](physics/README.md): Shared Havok construction and query fixtures.
+- [Release preflight](release/README.md): Candidate identity, suite-qualified assertion coverage and fail-closed external evidence checks.
 - [River site, cottage and parcels](settlement/README.md): Ground survey, frontage, paving, geometry readback and atomic river/named-cottage proofs.
 - [General physical access](spatial/README.md): single-cell dry support, verifiable spans, clipped water clearance and independent material/contact evidence.
 - [Telemetry and deterministic replay](telemetry/README.md): OTLP and trace boundaries plus the recorded echo-evidence replay cases.
