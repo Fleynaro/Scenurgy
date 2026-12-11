@@ -1,0 +1,156 @@
+import type { Vec3 } from "@scenurgy/contracts";
+import type { CarParameters } from "./parameters";
+
+/** Continuous profile anchors. Fractions of stock length are measured from
+ * midships. The first two columns are the front and rear glass feet, followed
+ * by the longitudinal runs of the front and rear screens and the share of the
+ * body below the windows. These proportions describe body architecture only.
+ * For example, the pickup leaves a long bed, the van moves the windscreen
+ * over the front axle, and the coupe trades rear headroom for a long backlight.
+ * No entry chooses a wheel, nose drawing, equipment or preset. */
+const profiles = {
+  sedan: [0.222, -0.301, 0.164, 0.137, 0.603],
+  hatchback: [0.253, -0.434, 0.171, 0.069, 0.585],
+  wagon: [0.221, -0.437, 0.151, 0.06, 0.584],
+  coupe: [0.156, -0.316, 0.154, 0.156, 0.644],
+  suv: [0.241, -0.431, 0.147, 0.068, 0.578],
+  offroad: [0.217, -0.446, 0.079, 0.027, 0.559],
+  pickup: [0.228, -0.164, 0.105, 0.028, 0.587],
+  supercar: [0.262, -0.252, 0.199, 0.141, 0.659],
+  van: [0.37, -0.461, 0.126, 0.02, 0.544],
+} as const;
+
+/** @param v - Proposed measurement. @param lo - Closed lower limit.
+ * @param hi - Closed upper limit. @returns Feasible value for a relative styling control. */
+export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, hi));
+/** @param a - Initial value. @param b - Final value. @param t - Fraction along the segment.
+ * @returns Affine interpolation, including both endpoints. */
+export const mix = (a: number, b: number, t: number) => a + t * (b - a);
+/** @param t - Normalised longitudinal progress. @returns Cubic easing with level tangents at the joins. */
+export function ease(t: number) {
+  const x = clamp(t, 0, 1);
+  return x * x * (3 - 2 * x);
+}
+
+/** @param p - Complete, validated assignment.
+ * @returns Shared design datums in right-handed metres. A new level may
+ * resample the surfaces but never moves an axle, window sill or panel joint.
+ */
+export function layout(p: CarParameters) {
+  const [cowl, back, rake, slope, ratio] = profiles[p.body];
+  const q = p.boxiness / 100,
+    age = p.era / 100,
+    attack = p.aggression / 100;
+  const length = p.length,
+    nose = length / 2,
+    tail = -nose,
+    half = p.width / 2,
+    floor = p.clearance / 1000;
+  // Keep 320 mm for the shallowest greenhouse. The short-body limit keeps a
+  // usable rocker and a high enough scuttle even on a raised, low-roof coupe.
+  const belt = clamp(
+    floor + (p.height - floor) * (ratio + 0.0014 * (p.beltLine - 50)),
+    Math.max(floor + 0.49, 0.738 + floor * 0.19),
+    p.height - 0.32,
+  );
+  // The free cabin length is allocated before either glass rake. On a short
+  // pickup the forward screen foot advances to make up the lost rear seat width.
+  const rearBase = back * length;
+  const frontBase = Math.max(
+    rearBase + 1.5,
+    (cowl + 0.03 * (age - 0.5) - 0.0011 * (p.hoodLength - 50)) * length,
+  );
+  const cabin = frontBase - rearBase;
+  const frontRun = rake * (0.65 + 0.007 * p.windscreen) * length;
+  const backRun = slope * (0.53 + 0.0094 * p.rearSlope) * length;
+  // Preserve at least 720 mm of continuous roof. Scaling the two requests
+  // together keeps their relative rake on an unusually short glasshouse.
+  const k = Math.min(1, (cabin - 0.72) / (frontRun + backRun));
+  const roofFront = frontBase - frontRun * k,
+    roofRear = rearBase + backRun * k;
+  const pillar = rearBase + cabin * (p.doors === "two" ? 0.37 : 0.515);
+  const glassWidth = half * (0.831 + 0.048 * q - 0.024 * attack);
+  const base = (length * p.wheelbase) / 100;
+  const shift = (p.bias - 50) * 0.00023 * length;
+  const front = shift + base / 2,
+    rear = shift - base / 2;
+  // The shoulders blend into a rolled nose. Keep enough metal above a tyre
+  // at the axle by reserving a full lip, an air gap and a narrow paint band.
+  // Reserve 270 mm minimum tyre radius and 60 mm of fascia return
+  // even on a short wheelbase variant with the maximum forward shift.
+  const gap = 0.025 + floor * 0.19;
+  const rounding = Math.min(0.049 + 0.102 * (1 - q), nose - Math.max(front, -rear) - gap - 0.33);
+  const dropFront = 0.075 + 0.116 * attack + 0.031 * (1 - q);
+  const dropRear = 0.025 + 0.046 * (1 - q);
+  /** @param z - Nominal body section. @returns Height at the outer shoulder.
+   * Start the roll late so the bonnet slopes gently over the wheel arch. */
+  function shoulder(z: number): number {
+    const u =
+      z >= frontBase ? (z - frontBase) / (nose - frontBase) : (rearBase - z) / (rearBase - tail);
+    return belt - 0.032 - (z >= frontBase ? dropFront : dropRear) * Math.max(0, u) ** 2.4;
+  }
+  const wheelLimit = Math.min(
+    0.47,
+    (Math.min(shoulder(front), shoulder(rear)) - 0.042 - gap) / 2,
+    nose - Math.max(front, -rear) - rounding - gap - 0.052,
+  );
+  const r = mix(0.27, wheelLimit, p.wheelSize / 100),
+    tyre = p.tyreWidth / 1000;
+  const rim = (r * p.rimSize) / 100;
+  // The tread stays tucked beneath the widest fender. Tyre width therefore
+  // changes the centre track, not the vehicle's declared body width.
+  const track = half - tyre / 2 - 0.018 - 0.092 * (1 - p.track / 100);
+  /** @param z - Nominal section. @param v - Fraction of height between floor and shoulder.
+   * @returns Half-width, from the rocker tuck to the shoulder highlight. The
+   * fourth power concentrates the taper near the two bumpers. A local cosine
+   * swelling above each wheel leaves the belt treatment independent of stance. */
+  function flank(z: number, v: number): number {
+    const bow = z > 0 ? 1 : 0.88;
+    const delta = Math.min(Math.abs(z - front), Math.abs(z - rear));
+    const bulge = 1 - ease((delta - r * 0.45) / (r * 1.7));
+    const waist = (0.016 + (0.03 * p.haunch) / 100) * (1 - bulge);
+    const pinch = (0.032 + 0.056 * (1 - q)) * Math.abs(z / nose) ** 6 * bow;
+    const foot = 0.067 * (1 - 0.56 * q) * (1 - v) ** 4;
+    const crown = 0.039 * v ** 9;
+    return half - waist - pinch - foot - crown - 0.012 * Math.sin(v * Math.PI * 2);
+  }
+  /** @param side - Sign of the longitudinal end. @param u - X in signed fractions of half-width.
+   * @param v - Normalised height. @param offset - Outward relief in metres.
+   * @returns A point on the actual bumper. At u=±1 this is the terminating side
+   * section. Both ends share the cap equations with their optical trim. */
+  function end(side: number, u: number, v: number, offset = 0): Vec3 {
+    const z = side * nose;
+    const round = rounding * (0.38 * u * u + 0.62 * u ** 6);
+    const chin = (0.035 + 0.02 * attack) * (1 - v) ** 3 + 0.013 * v ** 6;
+    return [
+      flank(z, v) * u,
+      mix(floor, shoulder(z), v) + (0.047 - 0.021 * q) * (1 - u ** 4) * v ** 3,
+      side * (nose - round - chin + offset),
+    ];
+  }
+  return {
+    half,
+    nose,
+    tail,
+    front,
+    rear,
+    belt,
+    floor,
+    frontBase,
+    rearBase,
+    roofFront,
+    roofRear,
+    pillar,
+    glassWidth,
+    track,
+    r,
+    tyre,
+    rim,
+    gap,
+    shoulder,
+    flank,
+    end,
+  };
+}
+/** Coherent frame shared by the provider, render passes and contact proxies. */
+export type Layout = ReturnType<typeof layout>;
