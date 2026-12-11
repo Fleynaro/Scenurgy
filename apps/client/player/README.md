@@ -34,3 +34,7 @@ and installed type, or select an existing role to rename or remove. Apply the
 change to make new roles available as predicate operands. A referenced role
 must have its references reassigned before renaming or removing it. Rejected
 edits leave the current draft available.
+
+### Furniture detail under zoom
+
+The physical wheel or pinch gesture changes the inspection distance. The [camera detail path](../rendering/README.md#adaptive-provider-levels) replaces individual owner meshes through the same persistent worker. In the [browser scenario](../../../tests/browser/player-detail.spec.ts) at seed 41001 the [closest view](furniture-near.png) shows the tabletop bevel and grain. The [most distant view](furniture-far.png) exercises the opposite limit. Its tabletop is intentionally tiny, and the inspection ground extends beyond the viewport. Both images are actual Chromium production captures at a 1440 × 1000 page viewport. The object totals changed from 37,632 triangles to 768. Independent picks after the return still reported all four seats. These fixed-case samples do not certify phone performance.

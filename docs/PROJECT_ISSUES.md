@@ -1014,6 +1014,8 @@ For P16, one scoped hard construction rule now covers all assigned members of on
 
 A [portrait browser regression](https://github.com/Fleynaro/Scenurgy/actions/runs/48785013913) exposed delayed release of a held input during the passage check. Sampling on animation frames bounds the saved centre to 6–7 m. The [updated check](../tests/browser/player-world.spec.ts) compares recovered direction and position and keeps the same image threshold. The [corrected run](https://github.com/Fleynaro/Scenurgy/actions/runs/48786961620) passed. The [input fixture](../tests/browser/walking-input.spec.ts) separately checks modifiers, capture loss and cancelled gestures. Physical phone performance remains unmeasured.
 
+The initial player inspection always requested reference geometry. The [adaptive display path](STAGE_1_IMPLEMENTATION_STATUS.md#camera-driven-provider-detail) now measures the viewport, replaces one owner at a time, gates picks until paint and respects writer and demand changes. A change of demand for an earlier owner cannot be stranded by a later cancellation in the same camera update. The [browser proof](../tests/browser/player-detail.spec.ts) checks active resource reduction and identity. G23 remains open for integrated live damage and streamed boundaries.
+
 ## Related documents
 
 - [Physics foundation](PHYSICS_PLAN.md) — collider/body contracts, Physics V2/Havok adapter and PHY01–PHY05.
