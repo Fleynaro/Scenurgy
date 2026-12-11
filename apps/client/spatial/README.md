@@ -6,6 +6,7 @@ These are geometry tools, not semantic rules or terrain recipes. A caller suppli
 Float32 positions, an explicit shared frame and its own candidate profile. The survey never chooses
 an entity, changes a World, runs physics, rounds a coordinate or accepts a builder's labels as proof.
 
+- [Physical access providers](access/README.md): independently join supported paving or a finite spanning deck to the same complete land/water survey. Both receive frame-space dimensions, never a scene or role label.
 - [Mesh reader and clearance](route-mesh.ts): validate a bounded indexed stream and express its
   triangles in anchor-relative, exact half-millimetre ticks. Clip triangles against an axis-aligned
   clearance prism with integer homogeneous coordinates; a wall of zero thickness still matters. The same clipper can certify a closed XZ patch is level or never exceeds a specified elevation, including edges of neighboring slopes.

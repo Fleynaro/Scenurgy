@@ -9,6 +9,7 @@
 - [Terrain, hydrology and vegetation](nature/README.md): Actual terrain tile windows, elevation and water surfaces, deterministic distribution and scenery correctness.
 - [Native physics queries](physics/README.md): Shared Havok construction and query fixtures.
 - [River site, cottage and parcels](settlement/README.md): Ground survey, frontage, paving, geometry readback and atomic river/named-cottage proofs.
+- [General physical access](spatial/README.md): single-cell dry support, verifiable spans, clipped water clearance and independent material/contact evidence.
 - [Telemetry and deterministic replay](telemetry/README.md): OTLP and trace boundaries plus the recorded echo-evidence replay cases.
 - [World state and checkpoints](world/README.md): Cross-layer tests for transaction authority, read queries, spatial reservations and cold browser checkpoint data.
 

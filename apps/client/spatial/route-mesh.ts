@@ -202,7 +202,8 @@ export interface HorizontalPatch {
 /** @param face - One affine triangle already decoded from the final indexed mesh.
  * @param p - A finite rectangle with strictly positive X and Z extent.
  * @param height - Elevation in the same local half-mm ticks as the triangle.
- * @param relation - Require level support or merely require no terrain above a clearance plane.
+ * @param relation - Require level support, allow contact at a ceiling, or demand strictly open
+ * clearance (e.g. a water triangle touching the underside of a suspended structure is not clear).
  * @returns Whether every point actually intersecting the *closed* rectangle meets the elevation
  * condition. Adjacent slopes sharing only an edge must be tested on that edge, not at unrelated
  * vertices outside the request. A disjoint face vacuously passes. Clip in integer homogeneous
@@ -211,7 +212,7 @@ export function respectsPatchHeight(
   face: Face,
   p: HorizontalPatch,
   height: number,
-  relation: "level" | "atMost",
+  relation: "level" | "atMost" | "below",
 ): boolean {
   if (
     face.max[0] < p.x0 ||
@@ -220,7 +221,9 @@ export function respectsPatchHeight(
     face.min[2] > p.z1 ||
     (relation === "level"
       ? face.min[1] === height && face.max[1] === height
-      : face.max[1] <= height)
+      : relation === "below"
+        ? face.max[1] < height
+        : face.max[1] <= height)
   )
     return true;
   let poly: HPoint[] = face.points.map(([x, y, z]) => [BigInt(x), BigInt(y), BigInt(z), 1n]);
@@ -235,6 +238,10 @@ export function respectsPatchHeight(
   }
   const h = BigInt(height);
   return poly.every((point) =>
-    relation === "level" ? point[1] === h * point[3] : point[1] <= h * point[3],
+    relation === "level"
+      ? point[1] === h * point[3]
+      : relation === "below"
+        ? point[1] < h * point[3]
+        : point[1] <= h * point[3],
   );
 }
