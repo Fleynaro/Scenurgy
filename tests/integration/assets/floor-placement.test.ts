@@ -90,6 +90,31 @@ describe("reversible floor placement", () => {
           }
     }
   });
+  it("preserves fixed owners in both directions of a service pair and rejects moved witnesses", () => {
+    for (const seed of [0, 1, 2, 3]) {
+      const full = domain(seed),
+        plan = { ...full, items: full.items.slice(0, 2) };
+      const first = proposed(plan);
+      for (const fixed of plan.items) {
+        const pose = first.get(fixed.key)?.pose;
+        if (!pose) throw Error("Missing source pose");
+        const joined = {
+          ...plan,
+          turn: (plan.turn + 2) % 4,
+          items: plan.items.map((row) => (row.key === fixed.key ? { ...row, fixed: pose } : row)),
+        };
+        const measured = proposed(joined);
+        expect(measured.get(fixed.key)?.pose).toEqual(pose);
+        expect(verifyFloorLayout(joined, measured)).toBe(true);
+        const moved = {
+          ...pose,
+          position: [pose.position[0] + 0.1, pose.position[1], pose.position[2]] as const,
+        };
+        measured.set(fixed.key, observe(fixed, moved));
+        expect(verifyFloorLayout(joined, measured)).toBe(false);
+      }
+    }
+  });
   it("moves the root when a protected area blocks a dependent, then rechecks every pose", () => {
     const plan = domain(0);
     // The two aisles miss the root at every yaw. Only the two short sides or

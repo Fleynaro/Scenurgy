@@ -1,7 +1,12 @@
 import { inside, overlaps, searchPlacements } from "@scenurgy/spatial-solver";
 import { seatedUseSamples } from "./seated-use";
 import type { FloorUsePort } from "./seated-use";
-import { validateAssetBounds } from "@scenurgy/asset-sdk";
+import {
+  applyPose,
+  rotateVector,
+  validateAssetBounds,
+  validateLocalPose,
+} from "@scenurgy/asset-sdk";
 import type { AssetBounds, LocalPose, ProviderControl } from "@scenurgy/asset-sdk";
 import type { LocalId, PlanarBounds, Vec2 } from "@scenurgy/contracts";
 
@@ -15,6 +20,8 @@ export interface FloorItem {
   readonly bounds: AssetBounds;
   /** Optional functional port offers for a seated-use pair, in the asset frame. */
   readonly ports?: readonly FloorUsePort[];
+  /** Immutable pose of an already bound owner, in floor-frame metres. */
+  readonly fixed?: LocalPose;
   /** An explicit use relation to another item. Local +Z is the functional front. */
   readonly use?: {
     /** Exact anchor key, independent of role names, distance and input order. */ readonly station: LocalId;
@@ -29,6 +36,8 @@ export interface FloorLayout {
   /** Known flat, usable part of one floor. */ readonly floor: FloorRect;
   /** Door sweeps, traffic lanes, existing claims. Omit if the survey is incomplete. */
   readonly protected?: readonly FloorRect[];
+  /** Subset in which every newly placed body and approach must fit. Fixed neighbors can lie outside it. */
+  readonly placement?: FloorRect;
   /** Elevation of the support plane, metres. */ readonly height: number;
   /** Already resolved bindings, with local construction envelopes. */ readonly items: readonly FloorItem[];
   /** Seeded initial orientation as a quarter-turn count. */ readonly turn: number;
@@ -102,6 +111,58 @@ function trial(item: FloorItem, centre: Vec2, turn: number, height: number, outw
   return { box, pose, access: { min: [ax - hx, az - hz], max: [ax + hx, az + hz] } };
 }
 
+/** @param item - Retained construction including its exact saved pose.
+ * @param height - Surveyed support elevation. @returns Its footprint and outward approach.
+ * The all-level box may be asymmetric around the asset origin, so rotate its local centre
+ * before recovering the cardinal rectangle. Preserve the source quaternion byte-for-byte. */
+function fixedTrial(item: FloorItem, height: number): Trial | undefined {
+  if (!item.fixed) return;
+  const pose = item.fixed;
+  validateLocalPose(pose, "/item/fixed");
+  const { min, max } = item.bounds;
+  const [x, , z] = applyPose([(min[0] + max[0]) / 2, 0, (min[2] + max[2]) / 2], pose);
+  const forward = rotateVector([0, 0, 1], pose.rotation);
+  const yaw = directions.findIndex(
+    ([dx, dz]) => Math.abs(dx - forward[0]) < 1e-12 && Math.abs(dz - forward[2]) < 1e-12,
+  );
+  if (yaw < 0 || Math.abs(pose.position[1] + min[1] - height) > 1e-8) return;
+  const front = directions[yaw];
+  if (!front) return;
+  const sign = item.use?.facing === "toward" ? -1 : 1;
+  return { ...trial(item, [x, z], yaw, height, [front[0] * sign, front[1] * sign]), pose };
+}
+
+/** @param member - Fixed dependent whose front constrains the station.
+ * @returns Axis index in XZ and signed direction towards its exact station. */
+function towardStation(member: FloorItem) {
+  if (!member.fixed || !member.use) throw Error("Expected fixed use");
+  const forward = rotateVector(
+    [0, 0, member.use.facing === "toward" ? 1 : -1],
+    member.fixed.rotation,
+  );
+  const normal = Math.abs(forward[0]) > 0.5 ? 0 : 1;
+  return {
+    normal,
+    tangent: normal === 0 ? (1 as const) : (0 as const),
+    sign: (normal === 0 ? forward[0] : forward[2]) > 0 ? 1 : -1,
+  } as const;
+}
+
+/** @param item - Fixed member with a directed use.
+ * @param body - Its measured planning envelope. @param station - Placement currently assigned
+ * to its required station. @returns Whether the actual edges align, allowing quaternion roundoff. */
+function joinsFixed(item: FloorItem, body: FloorRect, station: FloorRect) {
+  if (!item.use) return false;
+  const { normal, tangent, sign } = towardStation(item);
+  const gap =
+    sign > 0 ? station.min[normal] - body.max[normal] : body.min[normal] - station.max[normal];
+  return (
+    Math.abs(gap - item.use.gap) < 1e-8 &&
+    body.min[tangent] >= station.min[tangent] - 1e-8 &&
+    body.max[tangent] <= station.max[tangent] + 1e-8
+  );
+}
+
 /**
  * @param item - Role whose anchor, if any, has already been placed.
  * @param plan - Host-bounded support domain.
@@ -109,7 +170,13 @@ function trial(item: FloorItem, centre: Vec2, turn: number, height: number, outw
  * @returns Lazy, centre-first lattice for free objects or edge slots for assigned objects.
  */
 function* choices(item: FloorItem, plan: FloorLayout, anchor?: Trial): Generator<Trial> {
-  const { floor, height, turn } = plan;
+  const { height, turn } = plan;
+  const floor = plan.placement ?? plan.floor;
+  if (item.fixed) {
+    const held = fixedTrial(item, height);
+    if (held && (!item.use || (anchor && joinsFixed(item, held.box, anchor.box)))) yield held;
+    return;
+  }
   if (item.use && anchor) {
     const width = item.bounds.max[0] - item.bounds.min[0];
     const depth = item.bounds.max[2] - item.bounds.min[2];
@@ -139,6 +206,29 @@ function* choices(item: FloorItem, plan: FloorLayout, anchor?: Trial): Generator
           height,
           normal,
         );
+      }
+    }
+    return;
+  }
+  // A stationary seat can constrain a newly requested workstation as well. Solve the same
+  // edge-gap equation in reverse: the anchor's near face sits one gap beyond the seat's front.
+  // The tangent interval covers all centre positions that contain the seat's whole edge.
+  const child = plan.items.find((other) => other.fixed && other.use?.station === item.key);
+  if (child?.use) {
+    const held = fixedTrial(child, height);
+    if (!held) return;
+    const { normal, tangent, sign } = towardStation(child);
+    for (const offset of turns) {
+      const yaw = (turn + offset) % 4;
+      const box = trial(item, [0, 0], yaw, height).box;
+      const half = (box.max[normal] - box.min[normal]) / 2;
+      const reach = child.use.gap + half;
+      const coordinate = sign > 0 ? held.box.max[normal] + reach : held.box.min[normal] - reach;
+      const low = held.box.max[tangent] - box.max[tangent],
+        high = held.box.min[tangent] - box.min[tangent];
+      if (low > high + 1e-10) continue;
+      for (const along of new Set([(low + high) / 2, low, high])) {
+        yield trial(item, normal === 0 ? [coordinate, along] : [along, coordinate], yaw, height);
       }
     }
     return;
@@ -186,6 +276,7 @@ export class FloorPlacement {
         limit < 1 ||
         limit > 100000 ||
         !valid(plan.floor) ||
+        (plan.placement && (!valid(plan.placement) || !inside(plan.placement, plan.floor))) ||
         !Number.isFinite(plan.height) ||
         !Number.isInteger(plan.turn) ||
         plan.turn < 0 ||
@@ -223,7 +314,10 @@ export class FloorPlacement {
       // approach before enumerating unrelated roots. Cycles require another planner.
       const ordered: FloorItem[] = [];
       const pending = [...plan.items].sort(
-        (a, b) => Number(!!b.use) - Number(!!a.use) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0),
+        (a, b) =>
+          Number(!!b.fixed) - Number(!!a.fixed) ||
+          Number(!!b.use) - Number(!!a.use) ||
+          (a.key < b.key ? -1 : a.key > b.key ? 1 : 0),
       );
       while (pending.length) {
         const next = pending.findIndex(
@@ -236,9 +330,10 @@ export class FloorPlacement {
       }
       // Access strips can overlap one another (a shared aisle), but never solid stock,
       // door sweeps or the unknown region outside the floor.
-      function clear(candidate: Trial): boolean {
+      function clear(item: FloorItem, candidate: Trial): boolean {
         const { box, access } = candidate;
-        if (!inside(box, plan.floor) || (access && !inside(access, plan.floor))) return false;
+        const permitted = (!item.fixed && plan.placement) || plan.floor;
+        if (!inside(box, permitted) || (access && !inside(access, permitted))) return false;
         for (const obstacle of reserved ?? [])
           if (overlaps(obstacle, box) || (access && overlaps(obstacle, access))) return false;
         for (const other of chosen.values()) {
@@ -258,7 +353,7 @@ export class FloorPlacement {
         select: (index) => ordered[index],
         candidates: (item) => choices(item, plan, item.use && chosen.get(item.use.station)),
         reserve(item, candidate) {
-          if (!clear(candidate)) return;
+          if (!clear(item, candidate)) return;
           if (item.use && item.ports) {
             const anchor = chosen.get(item.use.station),
               ports = items.get(item.use.station)?.ports;

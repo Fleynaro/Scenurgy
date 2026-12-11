@@ -1,5 +1,6 @@
 import { applyPose, rotateVector, validateLocalPose } from "@scenurgy/asset-sdk";
 import type { AssetBounds, LocalPose } from "@scenurgy/asset-sdk";
+import { canonicalJson } from "@scenurgy/contracts";
 import type { LocalId, Vec2 } from "@scenurgy/contracts";
 import type { FloorLayout, FloorRect } from "./placement";
 
@@ -63,6 +64,7 @@ export function verifyFloorLayout(
     if (!result || occupied.has(item.key)) return false;
     const { pose, measured } = result;
     validateLocalPose(pose, "/layout/pose");
+    if (item.fixed && canonicalJson(item.fixed) !== canonicalJson(pose)) return false;
     // Refuse arbitrary yaw and tilt. A rectangular AABB at 45° cannot witness a parallel edge.
     const [qx, qy, qz, qw] = pose.rotation;
     if (
@@ -76,6 +78,7 @@ export function verifyFloorLayout(
     const top = pose.position[1] + item.bounds.max[1];
     if (
       !clear(box) ||
+      (!item.fixed && plan.placement && !inside(box, plan.placement)) ||
       !(
         Math.abs(measured.min[1] - plan.height) < epsilon &&
         Math.abs(pose.position[1] + item.bounds.min[1] - plan.height) < epsilon &&
@@ -97,7 +100,7 @@ export function verifyFloorLayout(
     }
     occupied.set(item.key, box);
   }
-  for (const { key, use } of plan.items) {
+  for (const { key, use, fixed } of plan.items) {
     if (!use) continue;
     const member = occupied.get(key),
       target = occupied.get(use.station);
@@ -129,12 +132,11 @@ export function verifyFloorLayout(
       const far = sign > 0 ? member.min[normal] : member.max[normal];
       const point = (side: "min" | "max", value: number): Vec2 =>
         normal === 0 ? [value, member[side][1]] : [member[side][0], value];
-      if (
-        !clear({
-          min: point("min", far - (sign > 0 ? use.approach : 0)),
-          max: point("max", far + (sign < 0 ? use.approach : 0)),
-        })
-      )
+      const strip = {
+        min: point("min", far - (sign > 0 ? use.approach : 0)),
+        max: point("max", far + (sign < 0 ? use.approach : 0)),
+      };
+      if (!clear(strip) || (!fixed && plan.placement && !inside(strip, plan.placement)))
         return false;
     }
   }
