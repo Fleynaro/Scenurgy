@@ -20,6 +20,33 @@ The [joint river-site checkpoint](#joint-river-site-through-worldgenerate) binds
 
 The branch incorporates the 2026-12-11 main-branch plan revision. Continue from the [pre-T05 regressions](STAGE_1_WORLD_GENERATOR_PLAN.md#before-integrating-the-first-builders), including canonical units, commitment groups, command receipt and cancellation semantics, revision policy and shared first genesis.
 
+## Demand-led access and scoped relational rules
+
+The [composition ADR](adr/0003-demand-led-composition.md) separates authored semantics,
+contextual evaluation, capability enumeration, spatial evidence and the World writer. The
+[client map](../apps/client/README.md#which-layer-owns-what) shows each owner. Authored
+[settlement access rules](../asset-packs/settlement/semantics/README.md) quantify only over the
+admitted area's own passage; complete observed water adds a crossing obligation. A single
+catalog and public World.Generate dispatch resolve dry support or a feasible spanning
+solution, with no request-selected implementation or named scenario. The host reconstructs
+the selected mesh and collision, rechecks the logical binding at F11, and can recover the
+retained result without another write. The
+[access integration cases](../tests/integration/generation/access-policy.test.ts) include
+wrong-owner, unknown water, an unsupported span and an additional hard bounding shape.
+Specialist preparation and readback report low-cardinality OpenTelemetry operations.
+
+The solver's [scoped relational-rule tests](../tests/integration/generation/relational-rules/README.md)
+exercise another axis: a declared relationship can activate a second rule for exactly the
+bound owner (for example one table's seats), without becoming evidence that the resulting
+spacing constraint is satisfied. The same rules also apply to a different furniture context.
+Unrelated branches and incomplete reads cannot become inherited permissions or negative facts.
+
+These are finite increments towards T04/T05: one fresh surveyed strip in the access install,
+and positive acyclic relational composition in the solver. No arbitrary or occupied-World
+synthesis, recursive rule closure, native movement proof or full Stage 1 acceptance is
+claimed. The historical cottage, hall and crossing records keep their existing pins;
+they are not a template for adding a directory or solver path per scenario.
+
 ## Original T01 bootstrap history
 
 T01 has started. The initial workspace pins direct dependencies and includes strict TypeScript, ESLint, Prettier, Vite, Vitest, fast-check and Playwright; a real Babylon/Havok smoke path, one worker echo with explicit W3C context, a test clock, an independent negative-control oracle and README presence/local link checks. These are code changes, not verified outcomes.
