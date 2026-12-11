@@ -46,6 +46,8 @@ export default defineConfig({
       "@babylonjs/core/Maths/math.plane",
       "@babylonjs/core/Materials/material",
       "@babylonjs/core/Materials/materialPluginBase",
+      // Keep an existing terrain-only dev cache from reloading the active passage viewport.
+      "@babylonjs/core/Materials/standardMaterial",
       "@babylonjs/core/Materials/Textures/renderTargetTexture",
       "@babylonjs/core/Meshes/Builders/groundBuilder",
       "@babylonjs/core/Meshes/mesh",
