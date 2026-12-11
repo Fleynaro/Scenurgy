@@ -7,6 +7,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin";
 import "@babylonjs/core/Physics/v2/physicsEngineComponent";
 import { Scene } from "@babylonjs/core/scene";
+import { createSolidRayQuery } from "../../../apps/client/physics/physical-ray";
 import { buildSiteGeometry, solveSite } from "@scenurgy/settlement-pack";
 import type { SiteBatch, SiteGeometry, SiteRequest, SiteSample } from "@scenurgy/settlement-pack";
 import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
@@ -46,20 +47,25 @@ function actual() {
   if (r.kind !== "Witness") throw Error("No spatial witness for test");
   return { plan: r.plan, geometry: buildSiteGeometry(r.plan) };
 }
+/** @returns Isolated right-handed native test scene, using the checked-in Havok ABI. */
+async function nativeScene() {
+  const binary = await readFile(
+    join(process.cwd(), "node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm"),
+  );
+  const backend = await HavokPhysics({ wasmBinary: new Uint8Array(binary).buffer }),
+    engine = new NullEngine(),
+    scene = new Scene(engine);
+  scene.useRightHandedSystem = true;
+  expect(scene.enablePhysics(Vector3.Zero(), new HavokPlugin(false, backend))).toBe(true);
+  return { engine, scene };
+}
 describe("physical and optical realization of the complete committed site", () => {
   it("walks through a real cottage threshold, stops at its opposite solid wall and releases every native body", async () => {
     const { plan, geometry } = actual(),
       life = new AbortController(),
       surfaces = await readSiteSurfaces(geometry, plan, life.signal);
     if (!surfaces) throw Error("No complete construction surfaces");
-    const binary = await readFile(
-      join(process.cwd(), "node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm"),
-    );
-    const backend = await HavokPhysics({ wasmBinary: new Uint8Array(binary).buffer }),
-      engine = new NullEngine(),
-      scene = new Scene(engine);
-    scene.useRightHandedSystem = true;
-    expect(scene.enablePhysics(Vector3.Zero(), new HavokPlugin(false, backend))).toBe(true);
+    const { scene, engine } = await nativeScene();
     const ground = await installSiteGround(scene, plan, surfaces, life.signal);
     try {
       if (!ground) throw Error("No native lease");
@@ -107,14 +113,7 @@ describe("physical and optical realization of the complete committed site", () =
       life = new AbortController(),
       surfaces = await readSiteSurfaces(buildSiteGeometry(plan), plan, life.signal);
     if (!surfaces) throw Error("Missing constructed deck");
-    const binary = await readFile(
-      join(process.cwd(), "node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm"),
-    );
-    const backend = await HavokPhysics({ wasmBinary: new Uint8Array(binary).buffer }),
-      engine = new NullEngine(),
-      scene = new Scene(engine);
-    scene.useRightHandedSystem = true;
-    expect(scene.enablePhysics(Vector3.Zero(), new HavokPlugin(false, backend))).toBe(true);
+    const { scene, engine } = await nativeScene();
     const ground = await installSiteGround(scene, plan, surfaces, life.signal);
     try {
       if (!ground) throw Error("No active span contacts");
@@ -128,6 +127,66 @@ describe("physical and optical realization of the complete committed site", () =
         kind: "Blocked",
         reason: "unsupported",
       });
+    } finally {
+      ground?.dispose();
+      scene.dispose();
+      engine.dispose();
+    }
+  });
+  it("keeps a 12-storey tower, a 40 m mountain face and a standing eye in one real 10 m/cell frame", async () => {
+    const samples: SiteSample[] = [];
+    for (let z = 0; z < 11; z++)
+      for (let x = 0; x < 11; x++)
+        samples.push(
+          { at: [x, z], layer: "height", value: x < 2 ? 0 : 1 },
+          { at: [x, z], layer: "clear", value: 1 },
+        );
+    const r: SiteRequest = {
+      ...req,
+      cellSize: 10,
+      relief: 40,
+      samples,
+      items: [
+        {
+          id: "tall",
+          form: "tower",
+          style,
+          width: 3,
+          depth: 3,
+          floors: 12,
+          support: "land",
+          entrance: true,
+          pin: [6, 5],
+        },
+      ],
+    };
+    const result = solveSite(r);
+    if (result.kind !== "Witness") throw Error("Missing high-relief tower");
+    const { plan } = result,
+      signal = new AbortController().signal,
+      geometry = buildSiteGeometry(plan),
+      surfaces = await readSiteSurfaces(geometry, plan, signal);
+    if (!surfaces) throw Error("Missing native tower surfaces");
+    const { scene, engine } = await nativeScene(),
+      ground = await installSiteGround(scene, plan, surfaces, signal);
+    try {
+      if (!ground) throw Error("No tower lease");
+      const spawn = enterSiteGround(plan, ground);
+      expect(spawn?.pose.centre[1]).toBeGreaterThan(40);
+      expect(spawn?.pose.centre[1]).toBeLessThan(41.4);
+      const ray = createSolidRayQuery(scene, () => ground.current(), 170, 1e-5),
+        roof = ray({ ...ground.current(), from: [10, 130, 0], to: [10, 42, 0] });
+      expect(roof).toMatchObject({ kind: "Hit", owner: "site:tall" });
+      if (roof.kind === "Hit") expect(roof.position[1]).toBeGreaterThan(80);
+      const obs = surfaces.inspect([10, 131, 0], [0, -1, 0], 100);
+      expect(obs?.owner).toBe("tall");
+      // The same terrain triangles rise 40 m over 10 m between x=-40 and x=-30.
+      // At their midpoint no upright surface within the policy grade may certify a spawn.
+      expect(ground.controller.reset(ground.current(), [-35, 21.15, 0])).toMatchObject({
+        kind: "Blocked",
+        reason: "grade",
+      });
+      expect(ground.controller.snapshot()?.centre).toEqual(spawn?.pose.centre);
     } finally {
       ground?.dispose();
       scene.dispose();

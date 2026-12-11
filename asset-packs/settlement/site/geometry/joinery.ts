@@ -105,7 +105,33 @@ export function furniture(
         d,
         thin * 0.24,
       );
-    for (let i = 0; i <= 4; i++) deck(s, "shelf", w, d, (0.06 + i * 0.44) * u, thin, p, period);
+    const back = period > 0.62 ? mix(p.metal, 0x536e73, 0.45) : mix(p.cut, p.wood, 0.38);
+    slab(
+      s,
+      "back-panel",
+      period > 0.62 ? "metal" : "wood",
+      back,
+      [0, thin, -d * 0.375],
+      w - thin * 2,
+      h - thin * 1.8,
+      thin * 0.58,
+      thin * 0.21,
+    );
+    for (let i = 0; i <= 4; i++) {
+      const y = (0.06 + i * 0.44) * u;
+      deck(s, "shelf", w, d, y, thin, p, period);
+      slab(
+        s,
+        "edge-band",
+        period > 0.62 ? "metal" : "wood",
+        period > 0.62 ? mix(p.metal, p.accent, 0.55) : p.cut,
+        [0, y - thin * 0.22, d * 0.474],
+        w * 0.97,
+        thin * 1.24,
+        thin * 0.61,
+        thin * 0.13,
+      );
+    }
     for (const side of [-1, 1])
       beam(
         s,
@@ -172,7 +198,9 @@ export function furniture(
   const seat = item.form !== "table",
     w = Math.min(width * 0.86, (item.form === "bench" ? 1.9 : seat ? 0.56 : 1.65) * u),
     d = Math.min(depth * 0.85, (seat ? 0.57 : 0.91) * u);
-  const h = (seat ? 0.45 : 0.76) * u;
+  // The grid constrains plan dimensions, while seated reach remains in metres.
+  // Uniformly shrinking the height would put a narrow worktop below a full-size seat.
+  const h = seat ? 0.45 : 0.76;
   legs(s, w, d, h - 0.07 * u, p, period, u);
   deck(s, seat ? "seat" : "worktop", w, d, h - 0.07 * u, 0.09 * u, p, period);
   if (seat) {

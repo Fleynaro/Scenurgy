@@ -1,3 +1,4 @@
+import { siteCentre } from "./contact";
 import { address, directions, itemKey, noise, siteIssue, SiteBudget } from "./lattice";
 import type {
   Cell,
@@ -17,6 +18,7 @@ interface Choice {
   placed: SitePlacement;
   body: number[];
   port: number;
+  wet: number[];
 }
 
 /** @param link - Directed semantic constraint. @param a - Source centre. @param b - Target centre.
@@ -57,6 +59,7 @@ function assign(
     count = size * size,
     occupied = new Int16Array(count),
     access = new Int16Array(count),
+    wetUse = new Uint16Array(count),
     choices = new Map<string, Choice>();
   const allowed = new Map(
     r.items.filter((i) => i.allowedCells).map((i) => [i.id, new Set(i.allowedCells)]),
@@ -83,23 +86,49 @@ function assign(
       t = terrain.tiles[i];
     return p && t && !t.excluded && (p.forest ?? 0) === 0 && (p.rock ?? 0) === 0;
   };
-  const options = (item: SiteItem, at: Cell, turn: Turn): Choice | undefined => {
+  const wet = (i: number): boolean => !!terrain.tiles[i]?.water || !!wetUse[i];
+  // Permission to generate terrain at an unpainted station does not override a hard dry
+  // sample, an observed positive height or a port already held on another branch.
+  const mayWet = (i: number) =>
+    i >= 0 &&
+    looksClear(i) &&
+    !occupied[i] &&
+    !access[i] &&
+    paint[i]?.water !== 0 &&
+    (paint[i]?.height ?? 0) * r.relief === 0 &&
+    (paint[i]?.road ?? 0) === 0;
+  const supports = (item: SiteItem, i: number, prepare: boolean) =>
+    item.support === "water" ? wet(i) || (prepare && mayWet(i)) : !wet(i);
+  const options = (item: SiteItem, at: Cell, turn: Turn, prepare: boolean): Choice | undefined => {
     const [x, z] = at,
       hx = ((turn % 2 ? item.depth : item.width) - 1) / 2,
       hz = ((turn % 2 ? item.width : item.depth) - 1) / 2,
       [x0, z0, x1, z1] = item.region ?? [0, 0, size - 1, size - 1];
     if (x - hx < x0 || z - hz < z0 || x + hx > x1 || z + hz > z1) return;
-    const [dx, dz] = directions[turn],
-      port =
-        item.entrance || connected.has(item.id)
-          ? address(x + dx * (hx + 1), z + dz * (hz + 1), size)
-          : -1;
+    const [dx, dz] = directions[turn];
+    // A contact consumes the next cell on the inward side, leaving the
+    // outward approach free. Filter against a fixed peer before descending.
+    const peer = item.joint && choices.get(item.joint.peer)?.placed;
+    if (item.joint) {
+      const other = byId.get(item.joint.peer);
+      if (!other || other.joint?.peer !== item.id) return;
+      const pos = peer?.at ?? other.pin;
+      if (pos && (pos[0] !== x - dx || pos[1] !== z - dz)) return;
+      if (peer && (peer.turn + 2) % 4 !== turn) return;
+      const target = address(x - dx, z - dz, size);
+      if (target < 0 || (!peer && (occupied[target] || access[target] || !looksClear(target))))
+        return;
+    }
+    const port =
+      item.entrance || connected.has(item.id)
+        ? address(x + dx * (hx + 1), z + dz * (hz + 1), size)
+        : -1;
     if (
       (item.entrance || connected.has(item.id)) &&
       (port < 0 ||
         !looksClear(port) ||
         occupied[port] ||
-        terrain.tiles[port]?.water ||
+        wet(port) ||
         (connected.has(item.id) && paint[port]?.road === 0))
     )
       return;
@@ -116,7 +145,7 @@ function assign(
           occupied[i] ||
           access[i] ||
           (paint[i]?.road ?? 0) > 0 ||
-          terrain.tiles[i]?.water !== (item.support === "water")
+          !supports(item, i, prepare)
         )
           return;
         const h = locks[i] ?? NaN;
@@ -126,6 +155,10 @@ function assign(
         }
         body.push(i);
       }
+    if (peer) {
+      if (!Number.isNaN(fixed) && Math.abs(peer.y - fixed) > 1e-8) return;
+      fixed = peer.y;
+    }
     if (item.support === "water" && !Number.isNaN(fixed) && fixed !== 0) return;
     const y =
       item.support === "water"
@@ -133,11 +166,31 @@ function assign(
         : Number.isNaN(fixed)
           ? (terrain.tiles[z * size + x]?.y ?? 0)
           : fixed;
-    return { placed: { ...item, at, turn, y }, body, port };
+    let pocket: number[] = [];
+    if (prepare) {
+      // A constructed berth has an actual wetted backing beyond the hull, while its
+      // outward access remains dry. Only its supporting footprint can nominate this work.
+      if (body.every((i) => wet(i))) return;
+      const back = address(x - dx * (hx + 1), z - dz * (hz + 1), size);
+      if (back < 0 || (!wet(back) && !mayWet(back))) return;
+      pocket = [...body, back];
+    }
+    const placed = { ...item, at, turn, y };
+    if (item.joint) {
+      const centre = siteCentre(placed, r.cellSize);
+      for (const link of links.get(item.id) ?? []) {
+        const from = link.from === item.id ? centre : position(link.from),
+          to = link.to === item.id ? centre : position(link.to);
+        if (from && to && !relation(link, from, to)) return;
+      }
+    }
+    return { placed, body, port, wet: pocket };
   };
-  const position = (id: string): Cell | undefined =>
-    choices.get(id)?.placed.at ?? byId.get(id)?.pin;
-  const anchors = (item: SiteItem) => {
+  const position = (id: string): Cell | undefined => {
+    const entry = choices.get(id)?.placed;
+    return entry ? siteCentre(entry, r.cellSize) : byId.get(id)?.pin;
+  };
+  const anchors = (item: SiteItem, prepare: boolean) => {
     const seed = itemKey(item.id, r.seed ^ Math.imul(trial, 120139)),
       relative = links.get(item.id) ?? [];
     const candidates: { at: Cell; rank: number }[] = [];
@@ -155,17 +208,22 @@ function assign(
           occupied[idx] ||
           access[idx] ||
           (paint[idx]?.road ?? 0) > 0 ||
-          terrain.tiles[idx]?.water !== (item.support === "water")
+          !supports(item, idx, prepare)
         )
           continue;
         budget.spend(relative.length);
         let score = noise(seed ^ Math.imul(idx, 131071)),
           ok = true;
+        if (prepare) {
+          // Extend the observed shore before cutting a separate local water pocket.
+          const touches = directions.some(([a, b]) => wet(address(x + a, z + b, size)));
+          score += (touches ? 0 : 2) + (terrain.tiles[idx]?.y ?? 0) / (r.relief || 1);
+        }
         for (const link of relative) {
           const from = link.from === item.id ? at : position(link.from),
             to = link.to === item.id ? at : position(link.to);
           if (!from || !to) continue;
-          if (!relation(link, from, to)) {
+          if (!item.joint && !relation(link, from, to)) {
             ok = false;
             break;
           }
@@ -180,11 +238,22 @@ function assign(
     budget.spend(count);
     const tiles = terrain.tiles.map((t) => ({ ...t })),
       ports = new Map<string, number>(),
-      placed: SitePlacement[] = [];
+      placed: SitePlacement[] = [],
+      preparedWater: string[] = [];
+    for (let i = 0; i < count; i++) {
+      const t = tiles[i];
+      if (t && wetUse[i]) {
+        t.water = true;
+        t.y = 0;
+        t.vegetation = 0;
+        t.rock = 0;
+      }
+    }
     for (const item of items) {
       const ch = choices.get(item.id);
       if (!ch) return;
       placed.push(ch.placed);
+      if (ch.wet.length) preparedWater.push(item.id);
       if (ch.port >= 0) ports.set(item.id, ch.port);
       for (const i of ch.port < 0 ? ch.body : [...ch.body, ch.port]) {
         const t = tiles[i];
@@ -203,6 +272,7 @@ function assign(
       style: r.style,
       tiles,
       placed,
+      ...(preparedWater.length ? { preparedWater } : {}),
       rivers: terrain.rivers,
       lakes: terrain.lakes,
     };
@@ -214,6 +284,7 @@ function assign(
     // Pins, small regions, scarce habitats and relatives already bound reduce the next domain.
     const weight = (item: SiteItem) => {
       const [x, z, xx, zz] = item.region ?? [0, 0, size - 1, size - 1];
+      budget.spend(links.get(item.id)?.length ?? 0);
       const bound = (links.get(item.id) ?? []).filter((l) =>
         position(l.from === item.id ? l.to : l.from),
       ).length;
@@ -237,27 +308,31 @@ function assign(
     const key = itemKey(next.id, r.seed ^ trial),
       needsPort = next.entrance || connected.has(next.id);
     // Without a directional frontage the other sides of a square yield the same footprint.
-    const turnCount = needsPort ? 4 : next.width === next.depth ? 1 : 2;
-    for (const { at } of anchors(next)) {
-      const phase = Math.floor(noise(key ^ (at[1] * size + at[0])) * 4);
-      for (let ord = 0; ord < turnCount; ord++) {
-        if (budget.used >= until) return;
-        const ch = options(next, at, ((ord + phase) % 4) as Turn);
-        if (!ch) continue;
-        choices.set(next.id, ch);
-        const footprint = ch.port >= 0 ? [...ch.body, ch.port] : ch.body;
-        const prior = footprint.map((i) => locks[i] ?? NaN);
-        for (const i of ch.body) occupied[i] = 1;
-        if (ch.port >= 0) access[ch.port] = (access[ch.port] ?? 0) + 1;
-        for (const i of footprint) locks[i] = ch.placed.y;
-        const found = visit();
-        if (found) return found;
-        footprint.forEach((i, k) => {
-          locks[i] = prior[k] ?? NaN;
-        });
-        if (ch.port >= 0) access[ch.port] = (access[ch.port] ?? 0) - 1;
-        for (const i of ch.body) occupied[i] = 0;
-        choices.delete(next.id);
+    for (const prepare of next.support === "water" ? [false, true] : [false]) {
+      const turnCount = needsPort || prepare ? 4 : next.width === next.depth ? 1 : 2;
+      for (const { at } of anchors(next, prepare)) {
+        const phase = Math.floor(noise(key ^ (at[1] * size + at[0])) * 4);
+        for (let ord = 0; ord < turnCount; ord++) {
+          if (budget.used >= until) return;
+          const ch = options(next, at, ((ord + phase) % 4) as Turn, prepare);
+          if (!ch) continue;
+          choices.set(next.id, ch);
+          const footprint = ch.port >= 0 ? [...ch.body, ch.port] : ch.body;
+          const prior = footprint.map((i) => locks[i] ?? NaN);
+          for (const i of ch.body) occupied[i] = 1;
+          for (const i of ch.wet) wetUse[i] = (wetUse[i] ?? 0) + 1;
+          if (ch.port >= 0) access[ch.port] = (access[ch.port] ?? 0) + 1;
+          for (const i of footprint) locks[i] = ch.placed.y;
+          const found = visit();
+          if (found) return found;
+          footprint.forEach((i, k) => {
+            locks[i] = prior[k] ?? NaN;
+          });
+          if (ch.port >= 0) access[ch.port] = (access[ch.port] ?? 0) - 1;
+          for (const i of ch.body) occupied[i] = 0;
+          for (const i of ch.wet) wetUse[i] = (wetUse[i] ?? 0) - 1;
+          choices.delete(next.id);
+        }
       }
     }
     return undefined;

@@ -132,11 +132,26 @@ function basin(
   );
   for (const center of [...centers, ...candidates]) {
     budget.spend();
-    const [cx, cz] = cell(center, size),
-      x = Math.min(size - 2, cx),
-      z = Math.min(size - 2, cz);
-    const first = [z * size + x, z * size + x + 1, (z + 1) * size + x, (z + 1) * size + x + 1];
-    if (first.some((i) => dry[i] || taken[i])) continue;
+    const [cx, cz] = cell(center, size);
+    // A nominated shoreline cell can touch its dry landing on any side. Try all four
+    // square nuclei containing it before considering a different location.
+    let first: number[] | undefined;
+    for (const [ox, oz] of [
+      [0, 0],
+      [-1, 0],
+      [0, -1],
+      [-1, -1],
+    ] as const) {
+      const a = cx + ox,
+        b = cz + oz;
+      if (a < 0 || b < 0 || a >= size - 1 || b >= size - 1) continue;
+      const square = [b * size + a, b * size + a + 1, (b + 1) * size + a, (b + 1) * size + a + 1];
+      if (square.every((i) => !dry[i] && !taken[i])) {
+        first = square;
+        break;
+      }
+    }
+    if (!first) continue;
     const seen = new Set<number>(first),
       wet: number[] = [...first],
       frontier: number[] = [];
@@ -208,6 +223,33 @@ export function makeTerrain(
     const [x, z] = item.pin;
     if (item.support === "water") {
       ports.push(z * size + x);
+      // A pinned floating body may bind an outward dry access station. Protect a candidate
+      // landing while generating free water, so an otherwise feasible shore does not drown
+      // the fixed hull on all four sides. A later variant reopens the orientation decision.
+      if (
+        item.entrance ||
+        r.links.some((l) => l.kind === "connect" && (l.from === item.id || l.to === item.id))
+      ) {
+        const start = Math.floor(noise(seed ^ (z * size + x)) * 4);
+        for (let k = 0; k < 4; k++) {
+          const [dx, dz] = directions[(start + k) % 4] ?? [0, 1],
+            reach = (item.depth + 1) / 2;
+          const i = address(x + dx * reach, z + dz * reach, size),
+            p = paint[i];
+          if (
+            i < 0 ||
+            !p ||
+            (p.water ?? 0) > 0 ||
+            (p.exclude ?? 0) > 0 ||
+            (p.forest ?? 0) > 0 ||
+            (p.rock ?? 0) > 0 ||
+            (p.height ?? 0) * r.relief > 0
+          )
+            continue;
+          dry[i] = 1;
+          break;
+        }
+      }
       continue;
     }
     const half = (Math.min(item.width, item.depth) - 1) / 2;
@@ -260,6 +302,7 @@ export function makeTerrain(
       coast[i] = 0;
       queue.push(i);
     }
+  const hasShore = queue.length > 0;
   for (let q = 0; q < queue.length; q++) {
     const i = queue[q] ?? 0,
       [x, z] = cell(i, size),
@@ -283,7 +326,7 @@ export function makeTerrain(
       field(x, z, Math.max(2, size * 0.105), seed ^ 911) * 0.28;
     const y =
       p.height === undefined
-        ? Math.min(r.relief * n * n, (coast[i] ?? 0) * r.cellSize * 0.31)
+        ? Math.min(r.relief * n * n, hasShore ? (coast[i] ?? 0) * r.cellSize * 0.31 : Infinity)
         : r.relief * p.height;
     const canopy =
       field(x, z, Math.max(2, size * 0.17), seed ^ 379) * 0.82 +

@@ -14,6 +14,7 @@ import type {
 } from "@scenurgy/generation";
 import {
   siteBuilder,
+  sitePose,
   siteRoot,
   siteRules,
   siteStock,
@@ -71,6 +72,7 @@ async function bind(
   const { metadata, pin } = await installedSite();
   const form = piece?.form ?? "surface",
     step = data.plan.cellSize;
+  const transform = piece && sitePose(piece, step);
   const raw = {
     provider: parseSymbol(siteBuilder(form), ""),
     outputType: parseSymbol(siteType(form), ""),
@@ -85,12 +87,13 @@ async function bind(
     frame: siteFrame,
     owner: owner(role),
     recipe: { ...raw, digest: await hashAssetRecipe(raw) },
-    pose: piece
-      ? {
-          position: [(piece.at[0] + 0.5) * step, piece.y, (piece.at[1] + 0.5) * step],
-          rotation: rotations[piece.turn],
-        }
-      : { position: [0, 0, 0], rotation: rotations[0] },
+    pose:
+      piece && transform
+        ? {
+            position: [transform.x, piece.y, transform.z],
+            rotation: rotations[transform.turn],
+          }
+        : { position: [0, 0, 0], rotation: rotations[0] },
   };
 }
 /** @param ground - Scope role. @param data - Independently checked plan. @param fingerprint - Command hash.
@@ -175,21 +178,27 @@ export async function restoreSite(journal: WorldJournal) {
     )
       throw Error("Invalid site construction");
   }
+  // Index positive supports once. A densely linked input must not turn cold
+  // recovery into a scan of the entire relation product per service edge.
+  const near = new Set(
+    data.request.links
+      .filter((l) => l.kind === "near" && l.distance <= 5)
+      .map((l) => owner(l.from) + "/" + owner(l.to)),
+  );
+  const services = new Set<string>();
   for (const edge of data.edges as readonly RelationRecord[]) {
-    if (
-      edge.relation !== supportRelation ||
-      !data.request.links.some(
-        (l) =>
-          l.kind === "near" &&
-          l.distance <= 5 &&
-          owner(l.from) === edge.from &&
-          owner(l.to) === edge.to,
-      )
-    )
+    const key = edge.from + "/" + edge.to;
+    if (edge.relation !== supportRelation || !near.has(key) || services.has(key))
       throw Error("Missing service witness");
+    services.add(key);
   }
-  const checked = await prepareBatch(ground, data, binding.recipe.dependencyFingerprint);
+  const batch = journal.batches(undefined, 1)[0];
+  if (!batch || batch.outcome.hash !== binding.recipe.dependencyFingerprint)
+    throw Error("Site intent mismatch");
+  const checked = await prepareBatch(ground, data, batch.outcome.hash);
   if (
+    batch.events.length !== checked.proposal.events.length ||
+    canonicalJson(batch.outcome.bindings) !== canonicalJson(checked.proposal.bindings) ||
     !matches(view, checked) ||
     journal.read() !== view ||
     journal.head().writerEpoch !== head.writerEpoch

@@ -1,11 +1,21 @@
+import { sitePose } from "../contact";
 import type { SiteForm, SitePlacement, SitePlan } from "../model";
 import { sitePalette, type Palette } from "./palette";
-import { land, metres, surfaceFeatures } from "./landscape";
+import { land, surfaceFeatures } from "./landscape";
 import { buildShell } from "./shell";
 import { furniture, lamp } from "./joinery";
 import { boat, pad, shelter, well } from "./outdoor";
 import { cave, rock, tree } from "./vegetation";
-import { SiteMesh, Stock, stockSeed, noise, type SiteMaterial, type SiteDetail, type SiteGeometry } from "./stream";
+import {
+  SiteMesh,
+  type MeshPage,
+  Stock,
+  stockSeed,
+  noise,
+  type SiteMaterial,
+  type SiteDetail,
+  type SiteGeometry,
+} from "./stream";
 
 export type {
   SiteBatch,
@@ -39,33 +49,46 @@ const stock: Readonly<Record<SiteForm, Shape>> = {
   bed: furniture,
   tent: shelter,
   stall: shelter,
-  lamp: (s, item, w, d, p) => { lamp(s, p, Math.min(1, Math.min(w, d) * 0.82), item.style.period); },
-  well: (s, item, w, d, p) => { well(s, Math.min(1.48, Math.min(w, d) * 0.4), p, item.style.richness); },
-  tree: (s, _item, w, d, _p, seed) =>
-    { tree(
+  lamp: (s, item, w, d, p) => {
+    lamp(s, p, Math.min(1, Math.min(w, d) * 0.82), item.style.period);
+  },
+  well: (s, item, w, d, p) => {
+    well(s, Math.min(1.48, Math.min(w, d) * 0.4), p, item.style.richness);
+  },
+  tree: (s, _item, w, d, _p, seed) => {
+    tree(
       s,
       Math.min(11, Math.min(w, d) * 2.13),
       Math.min(w, d) * 0.455,
       seed,
       noise(seed, 5, 1) < 0.51,
-    ); },
-  rock: (s, _item, w, d, p, seed) =>
-    { rock(s, w * 0.88, Math.min(w, d) * (0.39 + 0.22 * noise(seed, 13, 3)), d * 0.85, seed, p.stone); },
-  cave: (s, _item, w, d, _p, seed) => { cave(s, w, d, seed); },
-  pad: (s, _item, w, d, p) => { pad(s, w, d, p); },
-  boat: (s, item, w, d, p) => { boat(s, w, d, p, item.style.period); },
+    );
+  },
+  rock: (s, _item, w, d, p, seed) => {
+    rock(s, w * 0.88, Math.min(w, d) * (0.39 + 0.22 * noise(seed, 13, 3)), d * 0.85, seed, p.stone);
+  },
+  cave: (s, _item, w, d, _p, seed) => {
+    cave(s, w, d, seed);
+  },
+  pad: (s, _item, w, d, p) => {
+    pad(s, w, d, p);
+  },
+  boat: (s, item, w, d, p) => {
+    boat(s, w, d, p, item.style.period);
+  },
 };
 /** Build a closed, checked survey or a half-open strip of it. Separate strips share edge
  * coordinates and emit each stock instance exactly once, according to its centre station.
  * @param plan - Independently verified placement and terrain, in signed world metres.
  * @param detail - Construction LOD. Near also emits individual rafters, shingles and contact fittings.
- * @param begin - Inclusive station row. @param end - Exclusive station row.
+ * @param begin - Inclusive station row. @param end - Exclusive station row. @param page - Optional byte-bounded projection window.
  * @returns Flat material streams with exact construction attribution and measured extents. */
 export function buildSiteGeometry(
   plan: SitePlan,
   detail: SiteDetail = "near",
   begin = 0,
   end = plan.size,
+  page?: MeshPage,
 ): SiteGeometry {
   if (
     !Number.isSafeInteger(plan.size) ||
@@ -81,18 +104,20 @@ export function buildSiteGeometry(
     end > plan.size
   )
     throw new RangeError("Invalid geometry survey or strip");
-  const mesh = new SiteMesh(detail),
+  const mesh = new SiteMesh(detail, page),
     ground = new Stock(mesh, null, [0, 0, 0]);
   land(ground, plan, begin, end);
   surfaceFeatures(ground, plan, begin, end);
   for (const item of plan.placed) {
     if (item.at[1] < begin || item.at[1] >= end) continue;
     const seed = stockSeed(item.id, plan.seed),
+      pose = sitePose(item, plan.cellSize),
+      centre = (plan.size * plan.cellSize) / 2,
       frame = new Stock(
         mesh,
         item.id,
-        [metres(item.at[0], plan), item.y, metres(item.at[1], plan)],
-        (item.turn * Math.PI) / 2,
+        [pose.x - centre, item.y, pose.z - centre],
+        (pose.turn * Math.PI) / 2,
       );
     stock[item.form](
       frame,

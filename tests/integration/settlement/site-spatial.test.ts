@@ -231,6 +231,41 @@ describe("goal-directed survey geometry", () => {
       }),
     ).toBe(false);
   });
+  it("prepares only the missing support of a water-dependent role and reuses a painted shore first", () => {
+    const o = stock("vessel", { support: "water", pin: [5, 5], width: 3, depth: 1 });
+    const r = { ...base, items: [o] },
+      p = witness(r),
+      roles = p.preparedWater;
+    expect(roles).toEqual(["vessel"]);
+    expect(p.rivers).toHaveLength(0);
+    expect(p.lakes).toHaveLength(0);
+    const wet = p.tiles.flatMap((t, i) => (t.water ? [i] : []));
+    expect(wet).toHaveLength(4);
+    const painted = {
+      ...r,
+      samples: wet.map((i) => sample("water", i % r.size, Math.floor(i / r.size))),
+    };
+    expect(witness(painted).preparedWater).toBeUndefined();
+    expect(witness({ ...r, items: [] }).tiles.every((t) => !t.water)).toBe(true);
+    expect(solveSite({ ...r, samples: [sample("water", 5, 5, 0)] }).kind).toBe("Unresolved");
+    expect(verifySite(r, { ...p, preparedWater: ["orphan"] })).toBe(false);
+    expect(verifySite(r, { ...p, preparedWater: [] })).toBe(false);
+    const fullDry = Array.from({ length: r.size ** 2 }, (_, i) =>
+      sample("water", i % r.size, Math.floor(i / r.size), 0),
+    );
+    expect(
+      solveSite({ ...r, items: [stock("floating", { support: "water" })], samples: fullDry }).kind,
+    ).toBe("Unresolved");
+    // A natural lake with a hard water pin admits an actual dry mooring station.
+    const lake = witness({
+      ...base,
+      lakes: 1,
+      size: 31,
+      items: [stock("tender", { support: "water", pin: [15, 15] })],
+    });
+    expect(lake.preparedWater).toBeUndefined();
+    expect(lake.lakes[0]).toContainEqual([15, 15]);
+  });
   it("reports cancellation, budget and unsupported dimensions without leaking trial state", () => {
     const input = barrier(),
       unchanged = structuredClone(input),

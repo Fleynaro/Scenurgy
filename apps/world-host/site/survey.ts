@@ -17,6 +17,14 @@ export function ensure(
   if (!condition) throw new ProjectionFault(reason);
 }
 
+/** Divide metre coordinates by spacing and remove only the rounding noise of that
+ * conversion. In particular, 5.5 × 1.3 ÷ 1.3 may not come back as exactly 5.5.
+ * @param value - Grid ratio. @returns Original ratio unless within four ulps of a cell boundary. */
+export function gridRatio(value: number) {
+  const n = Math.round(value);
+  return Math.abs(value - n) <= 4 * Number.EPSILON * Math.max(1, Math.abs(n)) ? n : value;
+}
+
 /** Shared cell grid. Unknown cells are left free. Multiple requirements are intersected.
  * Work includes overwritten samples and rejected polygon tests, independently of output size. */
 export class Survey {
@@ -35,8 +43,9 @@ export class Survey {
   }
   /** @param v - Cell coordinate. @returns A legal cell index, without silent pin snapping. */
   private index(v: number) {
-    ensure(Number.isInteger(v) && v >= 0 && v < this.size, "RejectedAssignment");
-    return v;
+    const n = gridRatio(v);
+    ensure(Number.isInteger(n) && n >= 0 && n < this.size, "RejectedAssignment");
+    return n;
   }
   /** @param shape - Exact horizontal centre on the survey datum. @returns Grid anchor. */
   pin(shape: RequestShape): Cell {
@@ -59,7 +68,7 @@ export class Survey {
   field(shape: RequestShape) {
     ensure(shape.kind === "field" && shape.unit === "1");
     const layer = siteLayers.find((k) => "site:paint." + k === shape.channel);
-    const ratio = shape.cellSize / this.step;
+    const ratio = gridRatio(shape.cellSize / this.step);
     ensure(layer && Number.isInteger(ratio) && ratio >= 1 && ratio <= this.size);
     for (const [x, z, v] of shape.samples) {
       const left = shape.origin[0] / this.step + x * ratio,
@@ -81,7 +90,7 @@ export class Survey {
         b = path.vertices[i];
       ensure(a && b);
       const [p, q] = a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]) ? [a, b] : [b, a];
-      const col = (v: number) => this.index(Math.floor(v / this.step));
+      const col = (v: number) => this.index(Math.floor(gridRatio(v / this.step)));
       let x = col(p[0]),
         z = col(p[1]);
       const tx = col(q[0]),
@@ -99,12 +108,27 @@ export class Survey {
       }
     }
   }
+  /** @param shape - A surveyed box. @param prior - Previous inclusive cell bounds.
+   * @returns Complete contained cells. Intersect rectangles in constant space even if
+   * all eighty roles reference the same large parcel. */
+  bounds(
+    shape: Extract<RequestShape, { kind: "volume" }>,
+    prior?: readonly [number, number, number, number],
+  ): readonly [number, number, number, number] {
+    ensure(shape.min[1] === -64 && shape.max[1] === 256);
+    const [x, z, u, v] = prior ?? [0, 0, this.size - 1, this.size - 1];
+    const left = Math.max(x, Math.ceil(gridRatio(shape.min[0] / this.step))),
+      top = Math.max(z, Math.ceil(gridRatio(shape.min[2] / this.step)));
+    const right = Math.min(u, Math.floor(gridRatio(shape.max[0] / this.step)) - 1),
+      bottom = Math.min(v, Math.floor(gridRatio(shape.max[2] / this.step)) - 1);
+    ensure(left <= right && top <= bottom, "RejectedAssignment");
+    return [left, top, right, bottom];
+  }
   /** @param shape - A polygon selects cell centres by parity. Boundary centres count inside.
    * The placement specialist checks the entire rotated footprint against this mask.
    * @returns Bounded row-major cell addresses. */
   region(shape: RequestShape): number[] {
-    ensure(shape.kind === "region" || shape.kind === "volume");
-    if (shape.kind === "volume") ensure(shape.min[1] === -64 && shape.max[1] === 256);
+    ensure(shape.kind === "region");
     const inside = (x: number, z: number, vertices: readonly Vec2[]) => {
       let hit = false,
         prev = vertices.at(-1);
@@ -132,15 +156,7 @@ export class Survey {
       this.charge();
       const x = (i % this.size) * this.step,
         z = Math.floor(i / this.size) * this.step;
-      if (
-        shape.kind === "volume"
-          ? x >= shape.min[0] &&
-            z >= shape.min[2] &&
-            x + this.step <= shape.max[0] &&
-            z + this.step <= shape.max[2]
-          : inside(x + this.step / 2, z + this.step / 2, shape.vertices)
-      )
-        result.push(i);
+      if (inside(x + this.step / 2, z + this.step / 2, shape.vertices)) result.push(i);
     }
     return result;
   }

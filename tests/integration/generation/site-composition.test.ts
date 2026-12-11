@@ -1,7 +1,9 @@
+import { rotateVector } from "@scenurgy/asset-sdk";
 import { expect, it, describe } from "vitest";
 import { author, canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import type { GenerationDraft, ShapeDraft, ConstraintDraft } from "@scenurgy/contracts";
 import {
+  buildSiteGeometry,
   siteNeed,
   siteType,
   solveSite,
@@ -447,4 +449,108 @@ describe("anti-memorization controls", () => {
     expect(result).toMatchObject({ kind: "Unresolved", reason: "RejectedAssignment" });
     expect(journal.head().revision).toBe(0);
   });
+});
+
+it("keeps physical use distance and facing when a pinned work surface is placed on a coarse grid", async () => {
+  for (const cellSize of [1, 1.5, 4, 10]) {
+    const { journal, result } = await submit({
+      size: 10,
+      cellSize,
+      items: [item("counter", "work", [5, 5])],
+      relief: 2,
+    });
+    expect(result.kind).toBe("Committed");
+    const { plan, request } = await restoreSite(journal);
+    const worker = plan.placed.find((p) => p.id !== "counter");
+    if (!worker) throw Error("Missing derived rest point");
+    const seat = journal.read().asset(parseDurableId("site:" + worker.id, ""))?.pose;
+    const counter = journal.read().asset(parseDurableId("site:counter", ""))?.pose;
+    if (!seat || !counter) throw Error("Missing native construction poses");
+    expect(counter.position[0]).toBe(5.5 * cellSize);
+    expect(counter.position[2]).toBe(5.5 * cellSize);
+    const [x, , z] = rotateVector([0, 0, 1], seat.rotation);
+    const dx = counter.position[0] - seat.position[0],
+      dz = counter.position[2] - seat.position[2];
+    expect(x * dx + z * dz).toBeCloseTo(0.94, 6);
+    expect(seat.position[1]).toBe(counter.position[1]);
+    // Check that both render levels and the World position agree on the two sides of the joint.
+    for (const level of ["near", "far"] as const) {
+      const bodies = buildSiteGeometry(plan, level).owners;
+      const top = bodies.find((o) => o.id === "counter")?.bounds,
+        base = bodies.find((o) => o.id === worker.id)?.bounds;
+      if (!top || !base) throw Error("Geometry owner missing");
+      const along = (b: typeof top) => [b.min[0] * x + b.min[2] * z, b.max[0] * x + b.max[2] * z];
+      const gap = Math.min(...along(top)) - Math.max(...along(base));
+      expect(gap).toBeGreaterThan(0.05);
+      expect(gap).toBeLessThan(0.55);
+    }
+    expect(
+      verifySite(request, {
+        ...plan,
+        placed: plan.placed.map((p) =>
+          p.id === worker.id ? { ...p, turn: ((p.turn + 1) % 4) as typeof p.turn } : p,
+        ),
+      }),
+    ).toBe(false);
+  }
+});
+
+it("intersects two parcels at fractional scale without allocating a cell list per rectangle", async () => {
+  for (const cellSize of [1.1, 1.3, 2.7]) {
+    const { get } = await generate({
+      cellSize,
+      size: 23,
+      items: [{ ...item("window", "gather", [5, 6]), region: [2, 4, 7, 8] }],
+      shapes: {
+        second: {
+          kind: "volume",
+          min: [4 * cellSize, -64, cellSize],
+          max: [7 * cellSize, 256, 10 * cellSize],
+        },
+      },
+      extra: [
+        author.require("second", "site:inside", author.ref("window"), author.shape("second")),
+      ],
+    });
+    expect(get("window")).toMatchObject({ at: [5, 6], region: [4, 4, 6, 8] });
+    expect(get("window").turn % 2).toBe(1);
+    expect(get("window").allowedCells).toBeUndefined();
+  }
+});
+it("checks conflicting uses against the actual pose, occupied envelope and port capacity", async () => {
+  const a = item("a", "work", [4, 4]),
+    b = item("b", "rest");
+  const extra = [use("a", "b")];
+  for (const settings of [
+    { cellSize: 10, items: [a, { ...b, pin: [4, 6] as Cell }], extra },
+    { cellSize: 10, items: [a, b], extra, links: [link("a", "apart", "b", 1)] },
+    { cellSize: 1.8, items: [a, { ...b, region: [4, 5, 4, 5] as const }], extra },
+    { cellSize: 2, items: [a, b, item("c", "work")], extra: [...extra, use("c", "b")] },
+  ]) {
+    const { result, journal } = await submit({ ...settings, size: 9 });
+    expect(result.kind).toBe("Unresolved");
+    expect(journal.head().revision).toBe(0);
+  }
+  const { plan } = await generate({
+    cellSize: 1,
+    size: 9,
+    items: [a, { ...b, pin: [4, 5] }],
+    extra,
+  });
+  expect(plan.placed.every((p) => p.joint?.inset === 0)).toBe(true);
+});
+
+it("fences cold recovery against a substituted receipt even when the two history prefixes agree", async () => {
+  const { journal, root } = await submit({ items: [item("unit", "well")] });
+  const saved = journal.captureRootCheckpoint();
+  const hash = "0".repeat(64);
+  const changed = {
+    ...saved,
+    batches: saved.batches.map((batch) => ({ ...batch, outcome: { ...batch.outcome, hash } })),
+    receipts: saved.receipts.map((r) =>
+      r.kind === "Committed" ? { ...r, outcome: { ...r.outcome, hash } } : r,
+    ),
+  };
+  const recovered = WorldJournal.recover(root, changed);
+  await expect(restoreSite(recovered)).rejects.toThrow("intent mismatch");
 });

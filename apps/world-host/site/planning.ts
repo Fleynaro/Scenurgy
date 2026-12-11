@@ -10,6 +10,7 @@ import {
 import type { ProviderAlternative } from "@scenurgy/solver";
 import {
   siteBuilder,
+  pairStations,
   siteNeed,
   siteRelations,
   siteRoot,
@@ -19,7 +20,7 @@ import {
   supportRelation,
 } from "@scenurgy/settlement-pack";
 import type { Cell, SiteItem, SiteLink, SiteRequest, SiteStyle } from "@scenurgy/settlement-pack";
-import { ensure, ProjectionFault, Survey } from "./survey";
+import { ensure, gridRatio, ProjectionFault, Survey } from "./survey";
 
 export const concreteTypes = [siteRoot, ...siteStock.map((s) => siteType(s.form))];
 /** @param role - Opaque command role, unique on the empty root. @returns Durable owner. */
@@ -36,6 +37,7 @@ interface Demand {
   floors?: number;
   style?: SiteStyle;
   allowed?: number[];
+  region?: readonly [number, number, number, number];
 }
 /** @param term - A hard, ground operand. @returns Numeric value in the declared domain. */
 function number(term: Term | undefined) {
@@ -153,7 +155,7 @@ function prepare(ir: GenerationIR, catalog: Catalog) {
   const step = spacing ?? 4,
     { min, max } = ir.scope;
   ensure(min[0] === 0 && min[1] === -64 && min[2] === 0 && max[0] === max[2] && max[1] === 256);
-  const survey = new Survey(max[0] / step, step);
+  const survey = new Survey(gridRatio(max[0] / step), step);
   const links: SiteLink[] = [...services];
   const demands = new Map<string, Demand>();
   let palette: SiteStyle | undefined,
@@ -187,12 +189,16 @@ function prepare(ir: GenerationIR, catalog: Catalog) {
     else if (op === "site:floors") obj.floors = agree(obj.floors, number(args[1]));
     else if (op === "site:at") obj.pin = agree(obj.pin, survey.pin(shape(args[1])));
     else if (op === "site:inside") {
-      const cells = survey.region(shape(args[1]));
-      if (obj.allowed) {
-        const set = new Set(cells);
-        obj.allowed = obj.allowed.filter((i) => set.has(i));
-      } else obj.allowed = cells;
-      ensure(obj.allowed.length, "RejectedAssignment");
+      const area = shape(args[1]);
+      if (area.kind === "volume") obj.region = survey.bounds(area, obj.region);
+      else {
+        const cells = survey.region(area);
+        if (obj.allowed) {
+          const set = new Set(cells);
+          obj.allowed = obj.allowed.filter((i) => set.has(i));
+        } else obj.allowed = cells;
+        ensure(obj.allowed.length, "RejectedAssignment");
+      }
     } else throw new ProjectionFault("Unsupported");
     map.set(id, obj);
   };
@@ -235,6 +241,7 @@ function prepare(ir: GenerationIR, catalog: Catalog) {
     ...item,
     ...(d?.pin && { pin: d.pin }),
     ...(d?.allowed && { allowedCells: d.allowed }),
+    ...(d?.region && { region: d.region }),
     style: d?.style ?? item.style,
     floors: d?.floors ?? item.floors,
   });
@@ -269,6 +276,16 @@ function prepare(ir: GenerationIR, catalog: Catalog) {
       if (!Number.isInteger(item.floors) || item.floors < 1 || item.floors > stock.maxFloors)
         continue;
       if (item.allowedCells && item.width * item.depth > item.allowedCells.length) continue;
+      // Exclude only geometrically impossible providers. A rectangular implementation
+      // may fit after turning even when its default orientation crosses the boundary.
+      const [x, z, u, v] = item.region ?? [0, 0, survey.size - 1, survey.size - 1];
+      const w = item.pin ? 2 * Math.min(item.pin[0] - x, u - item.pin[0]) + 1 : u - x + 1;
+      const d = item.pin ? 2 * Math.min(item.pin[1] - z, v - item.pin[1]) + 1 : v - z + 1;
+      if (
+        Math.min(w, d) < Math.min(item.width, item.depth) ||
+        Math.max(w, d) < Math.max(item.width, item.depth)
+      )
+        continue;
       // Prefer the pack's installed defaults only after intersecting all hard requirements.
       rows.push({ ...offer, role: e.id, item, cost: siteStock.indexOf(stock) });
     }
@@ -303,7 +320,14 @@ function prepare(ir: GenerationIR, catalog: Catalog) {
         );
         return [item];
       });
-      return freezeData({ ...base, seed, items, links: routes });
+      const fitted = pairStations(items, services, step);
+      if (typeof fitted === "string") throw new ProjectionFault(fitted);
+      return freezeData({
+        ...base,
+        seed,
+        items: fitted,
+        links: routes,
+      });
     },
   };
 }

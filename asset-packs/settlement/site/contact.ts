@@ -1,0 +1,149 @@
+import type { Cell, SiteItem, SiteLink, SitePlacement } from "./model";
+import { siteStock } from "./policy";
+
+/** Paired use ports. The two projected forward envelopes sum to 0.74 m at
+ * adult scale. Another 0.20 m between their edges allows the user to sit.
+ * This relationship is intrinsic to the participating services at any site. */
+export const usePorts = [
+  {
+    source: "work",
+    target: "rest",
+    separation: 0.94,
+    maxSeparation: 1.06,
+    sourceDepth: 0.46,
+    targetDepth: 0.31,
+  },
+] as const;
+
+/** @param items - Concrete implementations after role and provider search.
+ * @param edges - Ordered functional dependencies, including explicit reuse.
+ * @param step - Survey spacing in metres.
+ * @returns Coupled stations sharing an approach axis, or a classified refusal.
+ * A physical use port cannot bind multiple independent users simultaneously. */
+export function pairStations(items: readonly SiteItem[], edges: readonly SiteLink[], step: number) {
+  const pending = new Map(items.map((i) => [i.id, i]));
+  const capabilities = new Map(siteStock.map((s) => [s.form, s.services]));
+  const candidates = edges.flatMap((e) => {
+    const a = pending.get(e.from),
+      b = pending.get(e.to);
+    if (!a || !b) return [];
+    const port = usePorts.find(
+      (p) =>
+        capabilities.get(a.form)?.includes(p.source) &&
+        capabilities.get(b.form)?.includes(p.target),
+    );
+    return port ? [{ a, b, port }] : [];
+  });
+  const use = new Map<string, number>();
+  for (const { a, b } of candidates)
+    for (const id of [a.id, b.id]) use.set(id, (use.get(id) ?? 0) + 1);
+  for (const { a, b, port } of candidates) {
+    if (use.get(a.id) !== 1 || use.get(b.id) !== 1) return "Unsupported" as const;
+    if (
+      a.pin &&
+      b.pin &&
+      (step > port.maxSeparation ||
+        Math.abs(a.pin[0] - b.pin[0]) + Math.abs(a.pin[1] - b.pin[1]) !== 1)
+    )
+      return "RejectedAssignment" as const;
+    const gap = step - port.separation;
+    const place = (piece: SiteItem, other: SiteItem) => ({
+      ...piece,
+      joint: { peer: other.id, inset: piece.pin ? 0 : other.pin ? gap : gap / 2 },
+    });
+    pending.set(a.id, place(a, b));
+    pending.set(b.id, place(b, a));
+  }
+  return [...pending.values()];
+}
+
+const facing = [
+  [0, 1],
+  [1, 0],
+  [0, -1],
+  [-1, 0],
+] as const;
+/** @param p - A reserved envelope with an outward access station.
+ * @param step - Cell spacing in metres.
+ * @returns The asset pose in survey metres. The approach is behind a paired
+ * piece. Its use face points towards the shared interface, independently of
+ * grid scale. This conversion is shared across the writer and both render LODs. */
+export function sitePose(p: SitePlacement, step: number) {
+  const [dx, dz] = facing[p.turn],
+    shift = p.joint?.inset ?? 0;
+  return {
+    x: (p.at[0] + 0.5) * step - dx * shift,
+    z: (p.at[1] + 0.5) * step - dz * shift,
+    turn: p.joint ? (((p.turn + 2) % 4) as SitePlacement["turn"]) : p.turn,
+  };
+}
+
+/** @param p - Concrete pose. @param step - Grid spacing.
+ * @returns Actual subcell centre in lattice units, for distances after joint placement. */
+export function siteCentre(p: SitePlacement, step: number): Cell {
+  if (!p.joint) return p.at;
+  const [dx, dz] = facing[p.turn],
+    shift = p.joint.inset / step;
+  return [p.at[0] - dx * shift, p.at[1] - dz * shift];
+}
+
+/** @param placed - Actual independently indexed placements. @param step - Metres per station.
+ * @param size - Width of the row-major footprint mask.
+ * @returns Whether every mated pair is mutual, coplanar, oriented, and in reach.
+ * A free endpoint moving into its mate's reservation must still satisfy its own area. */
+export function checkStations(placed: readonly SitePlacement[], step: number, size: number) {
+  const byId = new Map(placed.map((p) => [p.id, p]));
+  for (const piece of placed) {
+    const joint = piece.joint;
+    if (!joint) continue;
+    const peer = byId.get(joint.peer);
+    if (
+      !peer ||
+      peer.joint?.peer !== piece.id ||
+      Math.abs(peer.y - piece.y) > 1e-8 ||
+      piece.width !== 1 ||
+      piece.depth !== 1 ||
+      piece.support !== "land" ||
+      !Number.isFinite(joint.inset) ||
+      joint.inset < 0 ||
+      joint.inset >= step ||
+      (piece.pin && joint.inset !== 0)
+    )
+      return false;
+    const options = siteStock.find((s) => s.form === piece.form)?.services;
+    const other = siteStock.find((s) => s.form === peer.form)?.services;
+    const port = usePorts.find(
+      (q) =>
+        (options?.includes(q.source) && other?.includes(q.target)) ||
+        (options?.includes(q.target) && other?.includes(q.source)),
+    );
+    if (!port) return false;
+    const a = sitePose(piece, step),
+      b = sitePose(peer, step),
+      [dx, dz] = facing[a.turn];
+    const distance = (b.x - a.x) * dx + (b.z - a.z) * dz;
+    const expected = piece.pin && peer.pin ? step : port.separation;
+    if (
+      distance > port.maxSeparation + 1e-8 ||
+      Math.abs(distance - expected) > 1e-8 ||
+      (a.turn + 2) % 4 !== b.turn ||
+      piece.at[0] + dx !== peer.at[0] ||
+      piece.at[1] + dz !== peer.at[1]
+    )
+      return false;
+    // The shift is parallel to the depth axis. Width stays inside the original
+    // column by construction. Test both projected extremes against the mask.
+    const reach = options?.includes(port.source) ? port.sourceDepth : port.targetDepth;
+    for (const end of [-reach, reach]) {
+      const x = Math.floor((a.x + dx * end) / step),
+        z = Math.floor((a.z + dz * end) / step);
+      if (piece.allowedCells && !piece.allowedCells.includes(z * size + x)) return false;
+      if (
+        piece.region &&
+        (x < piece.region[0] || z < piece.region[1] || x > piece.region[2] || z > piece.region[3])
+      )
+        return false;
+    }
+  }
+  return true;
+}

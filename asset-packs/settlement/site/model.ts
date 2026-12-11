@@ -52,6 +52,8 @@ export interface SiteItem {
   readonly allowedCells?: readonly number[];
   readonly support: "land" | "water";
   readonly entrance: boolean;
+  /** Paired interior use faces occupy one joint two-cell reservation. Inset is in metres. */
+  readonly joint?: { readonly peer: string; readonly inset: number };
 }
 /** Distance in grid steps. Connect requires a continuous walkable path between access points. */
 export interface SiteLink {
@@ -98,6 +100,9 @@ export interface SitePlan {
   readonly style: SiteStyle;
   readonly tiles: readonly SiteTile[];
   readonly placed: readonly SitePlacement[];
+  /** A water-supported role may need a constructed wet footprint with one backing
+   * water station. Natural streams, basins and painted wet cells are owned separately. */
+  readonly preparedWater?: readonly string[];
   readonly rivers: readonly (readonly Cell[])[];
   readonly lakes: readonly (readonly Cell[])[];
 }

@@ -1,3 +1,4 @@
+import { checkStations, siteCentre } from "./contact";
 import type { Cell, SiteItem, SitePlan, SiteRequest, SiteStyle } from "./model";
 import { siteBridgeLiftM, siteRoadGrade } from "./model";
 import { siteIssue } from "./lattice";
@@ -11,6 +12,8 @@ function sameRole(a: SiteItem, b: SiteItem): boolean {
       : y !== undefined && x.length === y.length && x.every((v, i) => v === y[i]);
   return (
     a.id === b.id &&
+    a.joint?.peer === b.joint?.peer &&
+    a.joint?.inset === b.joint?.inset &&
     a.form === b.form &&
     a.width === b.width &&
     a.depth === b.depth &&
@@ -172,6 +175,47 @@ function measure(r: SiteRequest, plan: SitePlan): boolean {
         break;
     }
   }
+  if (plan.preparedWater !== undefined) {
+    const ids = plan.preparedWater;
+    if (!list(ids) || ids.length > r.items.length || new Set(ids).size !== ids.length) return false;
+    const natural = wet.slice(),
+      roles = new Map(r.items.map((item) => [item.id, item]));
+    for (const id of ids) {
+      const role = roles.get(id),
+        p = plan.placed.find((item) => item.id === id);
+      if (
+        !role ||
+        role.support !== "water" ||
+        !p ||
+        !inGrid(p.at) ||
+        !Number.isInteger(p.turn) ||
+        p.turn < 0 ||
+        p.turn > 3
+      )
+        return false;
+      const hx = ((p.turn % 2 ? role.depth : role.width) - 1) / 2,
+        hz = ((p.turn % 2 ? role.width : role.depth) - 1) / 2,
+        [x, z] = p.at;
+      let added = false;
+      for (let b = z - hz; b <= z + hz; b++)
+        for (let a = x - hx; a <= x + hx; a++) {
+          if (!inGrid([a, b])) return false;
+          const i = b * n + a;
+          if (!natural[i]) added = true;
+          wet[i] = 1;
+        }
+      const back: Cell =
+        p.turn === 0
+          ? [x, z - hz - 1]
+          : p.turn === 1
+            ? [x - hx - 1, z]
+            : p.turn === 2
+              ? [x, z + hz + 1]
+              : [x + hx + 1, z];
+      if (!added || !inGrid(back)) return false;
+      wet[idx(back)] = 1;
+    }
+  }
   const supportedSpan = (i: number, dx: number, dz: number) => {
     const x = i % n,
       z = Math.floor(i / n);
@@ -241,7 +285,7 @@ function measure(r: SiteRequest, plan: SitePlan): boolean {
       return false;
     const [x, z] = p.at;
     if (item.pin && (item.pin[0] !== x || item.pin[1] !== z)) return false;
-    seen.set(p.id, p.at);
+    seen.set(p.id, siteCentre(p, r.cellSize));
     // Intersect a rotated local rectangle against the mask using transformed local *cells*.
     // This deliberately uses a different construction to the solver's axis-aligned ranges.
     const [x0, z0, x1, z1] = item.region ?? [0, 0, n - 1, n - 1],
@@ -306,6 +350,7 @@ function measure(r: SiteRequest, plan: SitePlan): boolean {
       }
     }
   }
+  if (!checkStations(plan.placed, r.cellSize, n)) return false;
   if ([...access].some((i) => occupied[i])) return false;
   // Evidence for connectivity is ownership of the same component in the actual walkable
   // field. A path's claimed reachability or a list of drawn segments has no authority here.
