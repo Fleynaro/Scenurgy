@@ -228,10 +228,12 @@ export async function createAssetGroupRenderer(
     camera.maxZ = Math.max(20, scale * 8);
     camera.inertia = 0;
     camera.attachControl(canvas, true);
-    const key = new DirectionalLight("studio-key", new Vector3(-2, -4, -3), scene);
+    // Cross-light the orbit's default azimuth. Lighting from directly behind
+    // the eye hid the leg contacts under the very objects being inspected.
+    const key = new DirectionalLight("studio-key", new Vector3(3, -4, -2), scene);
     const stageScale = Math.max(1, scale / 2);
-    key.position = new Vector3(2 * stageScale, 4 * stageScale, 3 * stageScale);
-    key.intensity = 2.35;
+    key.position = new Vector3(-3 * stageScale, 4 * stageScale, 2 * stageScale);
+    key.intensity = 2.7;
     key.shadowFrustumSize = 2.8 * stageScale;
     if (group) {
       key.position.addInPlace(center);
@@ -242,7 +244,7 @@ export async function createAssetGroupRenderer(
     const fill = new HemisphericLight("studio-fill", new Vector3(0, 1, 0), scene);
     fill.diffuse = new Color3(0.8, 0.85, 0.96);
     fill.groundColor = new Color3(0.28, 0.24, 0.22);
-    fill.intensity = 0.76;
+    fill.intensity = 0.6;
     const ground = CreateGround(
       "studio-ground",
       { width: 50 * stageScale, height: 50 * stageScale },
@@ -259,7 +261,7 @@ export async function createAssetGroupRenderer(
     shadows.usePercentageCloserFiltering = true;
     shadows.filteringQuality = ShadowGenerator.QUALITY_HIGH;
     shadows.bias = 0.00014;
-    shadows.normalBias = 0.01;
+    shadows.normalBias = 0.004;
     shadows.setDarkness(0.18);
     const shadowMap = shadows.getShadowMap();
     if (shadowMap !== null) shadowMap.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;

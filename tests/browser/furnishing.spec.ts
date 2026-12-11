@@ -32,6 +32,34 @@ test("places a scoped furniture exception, inspects the group and resumes its ex
     const photo = await canvas.screenshot({ path: info.outputPath(name + ".png") });
     // Empty or entirely flat canvases must never count as visual feedback.
     expect(photo.byteLength).toBeGreaterThan(6000);
+    if (name === "Perspective") {
+      // Sample the retained WebGL buffer independently of renderer metadata.
+      // In this warm timber fixture both lit and shadowed neutral floor pixels
+      // must exist. Exclude the border and the colored furniture itself.
+      const contrast = await canvas.evaluate((element) => {
+        if (!(element instanceof HTMLCanvasElement)) throw Error("Expected WebGL view");
+        const copy = document.createElement("canvas");
+        copy.width = 240;
+        copy.height = 140;
+        const ctx = copy.getContext("2d");
+        if (!ctx) throw Error("No readback context");
+        ctx.drawImage(element, 0, 0, 240, 140);
+        const pixels = ctx.getImageData(4, 4, 232, 132).data;
+        let shadow = 0,
+          lit = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+          const r = pixels[i] ?? 0,
+            g = pixels[i + 1] ?? 0,
+            b = pixels[i + 2] ?? 0;
+          if (Math.max(r, g, b) - Math.min(r, g, b) > 15) continue;
+          if (g > 60 && g < 120) shadow++;
+          if (g > 125) lit++;
+        }
+        return { shadow, lit };
+      });
+      expect(contrast.lit).toBeGreaterThan(3000);
+      expect(contrast.shadow).toBeGreaterThan(250);
+    }
   }
   await page.getByRole("button", { name: "View Perspective" }).click();
   await expect(status).toHaveAttribute("data-view", "Perspective");
