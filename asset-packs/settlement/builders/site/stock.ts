@@ -1,10 +1,19 @@
 import type { SiteForm, SiteItem } from "../../site/model";
+import { siteBuilder, siteStock, siteType } from "../../semantics/site-stock";
 import { sitePalette, type Palette } from "./palette";
 import { buildShell } from "./shell";
 import { furniture, lamp } from "./joinery";
 import { boat, pad, shelter, well } from "./outdoor";
 import { cave, rock, tree } from "./vegetation";
-import { Extent, Stock, stockSeed, noise, type SiteBounds } from "./stream";
+import {
+  Extent,
+  SiteMesh,
+  Stock,
+  stockSeed,
+  noise,
+  type SiteBounds,
+  type SiteGeometry,
+} from "./stream";
 
 type Shape = (
   s: Stock,
@@ -55,45 +64,132 @@ const stock: Readonly<Record<SiteForm, Shape>> = {
     boat(s, w, d, p, item.style.period);
   },
 };
-/** Emit one selected physical form into a stock frame shared by surveys and isolated previews.
+/** Pack-owned implementation of one concrete output. Distinct providers may realize the same type.
+ * Frames are in metres with Y up and local +Z facing the approach. */
+export interface SiteStockRecipe {
+  /** Unique construction key carried in the worker request and retained survey. */
+  readonly form: string;
+  /** Qualified catalog symbols for eligibility, grant and recipe pinning. */
+  readonly provider: string;
+  readonly type: string;
+  /** Nominal foundation spans, odd cell counts. Physical overhangs are measured separately. */
+  readonly width: number;
+  readonly depth: number;
+  /** Default and maximum usable storeys. */
+  readonly floors: number;
+  readonly maxFloors: number;
+  /** Wet foundation, mandatory entrance and an approach required only for an active use. */
+  readonly water: boolean;
+  readonly entrance: boolean;
+  readonly useApproach: boolean;
+  /** Functional interfaces supplied under this exact catalog. */
+  readonly services: readonly string[];
+  /** Build the selected representation only, using the stable instance subseed. */
+  readonly build: (
+    frame: Stock,
+    item: SiteItem,
+    width: number,
+    depth: number,
+    seed: number,
+  ) => void;
+  /** Independently inspect actual local triangles and attributed part ranges at this detail. */
+  readonly verify?: (item: SiteItem, geometry: SiteGeometry) => boolean;
+}
+
+/** Realm-local trusted recipe index. Serialized commands and recovered Worlds carry only keys.
+ * @param recipes - Ordered physical offers; earlier equal-cost offers are preferred.
+ * @returns Read-only lookup by wire key and exact catalog offer. */
+export function siteStockRegistry(recipes: readonly SiteStockRecipe[]) {
+  const forms = new Map<string, SiteStockRecipe>();
+  const offers = new Map<string, SiteStockRecipe>();
+  for (const recipe of recipes) {
+    const key = recipe.provider + "/" + recipe.type;
+    if (forms.has(recipe.form) || offers.has(key)) throw RangeError("Ambiguous site stock recipe");
+    const row = Object.freeze({ ...recipe, services: Object.freeze([...recipe.services]) });
+    forms.set(row.form, row);
+    offers.set(key, row);
+  }
+  return Object.freeze({
+    rows: Object.freeze([...forms.values()]),
+    form: (key: string) => forms.get(key),
+    offer: (provider: string, outputType: string) => offers.get(provider + "/" + outputType),
+  });
+}
+export type SiteStockRegistry = ReturnType<typeof siteStockRegistry>;
+/** Default geometry and physical contracts. This binding also reproduces legacy survey keys. */
+export const defaultSiteStock = siteStockRegistry(
+  siteStock.map((row) => ({
+    ...row,
+    provider: siteBuilder(row.form),
+    type: siteType(row.form),
+    services: row.services.map(siteType),
+    build(frame, item, width, depth, seed) {
+      stock[row.form](frame, item, width, depth, sitePalette(item.style, seed), seed);
+    },
+  })),
+);
+
+/** Emit the already selected, trusted recipe in the same frame used for envelope measurement.
  * @param frame - Oriented construction frame in metres. @param item - Resolved stock inputs.
- * @param width - Nominal foundation width in metres. @param depth - Nominal foundation depth in metres.
- * @param seed - Instance-specific construction seed. */
+ * @param width - Foundation width in metres. @param depth - Foundation depth in metres.
+ * @param seed - Instance-specific construction seed. @param registry - Host-installed code. */
 export function buildSiteStock(
   frame: Stock,
   item: SiteItem,
   width: number,
   depth: number,
   seed: number,
+  registry: SiteStockRegistry = defaultSiteStock,
 ): void {
-  stock[item.form](frame, item, width, depth, sitePalette(item.style, seed), seed);
+  const recipe = registry.form(item.form);
+  if (!recipe) throw RangeError("Missing site stock geometry");
+  recipe.build(frame, item, width, depth, seed);
 }
-/** @param item - Trusted recipe parameters including the resolved storeys and finish.
+/** @param item - Selected physical recipe and resolved floor count and finish.
  * @param step - Survey pitch in metres. @param seed - Survey seed.
- * @param spend - Optional charge for every emitted face during bounded search.
- * @returns The union of the actual local bounds at both details. The measurement sink
- * retains six numbers and allocates no draw buffers. Unknown recipes have no evidence. */
+ * @param spend - Charge for each emitted face. @param registry - Exact trusted installation.
+ * @returns Union of actual local bounds across construction LODs. A provider with a readback
+ * receives the attributed local triangle streams. No claimed envelope can bypass measurement. */
 export function stockExtents(
   item: SiteItem,
   step: number,
   seed: number,
   spend?: () => void,
+  registry: SiteStockRegistry = defaultSiteStock,
 ): SiteBounds | undefined {
-  if (!Object.hasOwn(stock, item.form)) return;
+  const recipe = registry.form(item.form);
+  if (!recipe) return;
   const extent = new Extent();
   for (const detail of ["near", "far"] as const) {
+    // Keep the historical stock path allocation-free. An external verifier may need the
+    // actual openings, semantic labels and surface normals, which an AABB cannot prove.
+    const mesh = recipe.verify && new SiteMesh(detail);
+    const measured = { valid: true, faces: 0 };
     const frame = new Stock(
       {
         detail,
-        face(_owner, _part, _material, _tint, points) {
+        face(owner, part, material, tint, points, normals, colors) {
           spend?.();
+          if (++measured.faces > 65536 || points.length > 64)
+            throw RangeError("Site recipe exceeds the surface budget");
+          if (owner !== item.id || !part || !points.every((p) => p.every(Number.isFinite))) {
+            measured.valid = false;
+            return;
+          }
           for (const point of points) extent.add(point);
+          mesh?.face(owner, part, material, tint, points, normals, colors);
         },
       },
       item.id,
       [0, 0, 0],
     );
-    buildSiteStock(frame, item, item.width * step, item.depth * step, stockSeed(item.id, seed));
+    recipe.build(frame, item, item.width * step, item.depth * step, stockSeed(item.id, seed));
+    if (!measured.valid || !measured.faces) return;
+    if (
+      mesh &&
+      !recipe.verify(item, mesh.finish({ size: 1, cellSize: step, firstRow: 0, endRow: 1 }))
+    )
+      return;
   }
   return extent;
 }

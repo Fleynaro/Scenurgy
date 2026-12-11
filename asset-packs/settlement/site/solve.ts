@@ -9,7 +9,7 @@ import {
 import { prepareFeatures } from "./features";
 import { centreRoundoff, siteCentre } from "./contact";
 import { stockSpill } from "./footprint";
-import { stockExtents } from "../builders/site/stock";
+import { stockExtents, defaultSiteStock, type SiteStockRegistry } from "../builders/site/stock";
 import type { SiteBounds } from "../builders/site/stream";
 import { stationDomains } from "./domains";
 import { address, directions, itemKey, noise, siteIssue } from "./lattice";
@@ -79,6 +79,7 @@ function assign(
   domains: NonNullable<ReturnType<typeof stationDomains>>,
   until: number,
   extents: ReadonlyMap<string, SiteBounds>,
+  registry: SiteStockRegistry,
 ): SitePlan | undefined {
   const selections = r.features?.length
     ? prepareFeatures(r, terrain, input, trial, budget, extents)
@@ -370,7 +371,7 @@ function assign(
       rivers: terrain.rivers,
       lakes: terrain.lakes,
     };
-    return verifySite(r, plan) ? plan : undefined;
+    return verifySite(r, plan, registry) ? plan : undefined;
   };
   const select = () => {
     // Pins, small regions, scarce habitats and relatives already bound reduce the next domain.
@@ -462,8 +463,9 @@ function assign(
  * sampling failure never proves a contradiction over all possible world layouts. */
 export function solveSite(
   request: SiteRequest,
-  options: { signal?: AbortSignal; maxWork?: number } = {},
+  options: { signal?: AbortSignal; maxWork?: number; stock?: SiteStockRegistry } = {},
 ): SiteResult {
+  const registry = options.stock ?? defaultSiteStock;
   const issue = siteIssue(request);
   if (issue) return { kind: "Unresolved", reason: "Unsupported", detail: issue };
   const max = options.maxWork ?? 2_000_000;
@@ -484,9 +486,15 @@ export function solveSite(
       };
     const extents = new Map<string, SiteBounds>();
     for (const item of request.items) {
-      const bounds = stockExtents(item, request.cellSize, request.seed, () => {
-        budget.spend();
-      });
+      const bounds = stockExtents(
+        item,
+        request.cellSize,
+        request.seed,
+        () => {
+          budget.spend();
+        },
+        registry,
+      );
       if (!bounds)
         return { kind: "Unresolved", reason: "Unsupported", detail: "Missing stock geometry" };
       extents.set(item.id, bounds);
@@ -504,6 +512,7 @@ export function solveSite(
         domains,
         Math.ceil((max * (trial + 1)) / trials),
         extents,
+        registry,
       );
       if (plan) return { kind: "Witness", plan: structuredClone(plan), work: budget.used };
     }

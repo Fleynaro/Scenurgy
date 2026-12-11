@@ -1,6 +1,6 @@
 import { verifyFeatures } from "./features";
 import { stockSpill } from "./footprint";
-import { stockExtents } from "../builders/site/stock";
+import { stockExtents, defaultSiteStock, type SiteStockRegistry } from "../builders/site/stock";
 import { centreRoundoff, checkStations, siteCentre } from "./contact";
 import type { Cell, SiteItem, SitePlan, SiteRequest, SiteStyle } from "./model";
 import { roadRise, roadSurface } from "./road-profile";
@@ -40,9 +40,13 @@ function sameStyle(a: SiteStyle, b: SiteStyle): boolean {
  * own independent checks downstream.
  * @param r - Original bounded semantic subproblem and hard observations.
  * @param plan - Candidate/wire plan. @returns False for any malformed or unproven obligation. */
-export function verifySite(r: SiteRequest, plan: SitePlan): boolean {
+export function verifySite(
+  r: SiteRequest,
+  plan: SitePlan,
+  registry: SiteStockRegistry = defaultSiteStock,
+): boolean {
   try {
-    return measure(r, plan);
+    return measure(r, plan, registry);
   } catch {
     // Receipt readback can encounter absent nested records before a numeric probe is possible.
     return false;
@@ -51,7 +55,11 @@ export function verifySite(r: SiteRequest, plan: SitePlan): boolean {
 
 /** @param r - Admitted roots. @param plan - Candidate cell and stock records.
  * @returns True only after metadata, field, support, hydrographic and transport probes pass. */
-function measure(r: SiteRequest, plan: SitePlan): boolean {
+function measure(
+  r: SiteRequest,
+  plan: SitePlan,
+  registry: SiteStockRegistry = defaultSiteStock,
+): boolean {
   if (
     siteIssue(r) ||
     r.size !== plan.size ||
@@ -370,7 +378,7 @@ function measure(r: SiteRequest, plan: SitePlan): boolean {
       }
     const needsPort = p.entrance || p.joint || connected.has(p.id);
     const front = transform(0, halfZ + 1);
-    const bounds = stockExtents(item, r.cellSize, r.seed);
+    const bounds = stockExtents(item, r.cellSize, r.seed, undefined, registry);
     if (!bounds) return false;
     const shared: number[] = [];
     const spill = stockSpill(
@@ -411,7 +419,7 @@ function measure(r: SiteRequest, plan: SitePlan): boolean {
       }
     }
   }
-  if (!checkStations(plan.placed, r.cellSize, n)) return false;
+  if (!checkStations(plan.placed, r.cellSize, n, registry)) return false;
   if ([...access].some((i) => occupied[i])) return false;
   // Evidence for connectivity is ownership of the same component in the actual walkable
   // field. A path's claimed reachability or a list of drawn segments has no authority here.

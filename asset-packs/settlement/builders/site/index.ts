@@ -1,6 +1,6 @@
 import { sitePose } from "../../site/contact";
 import type { SitePlan } from "../../site/model";
-import { buildSiteStock } from "./stock";
+import { buildSiteStock, defaultSiteStock, type SiteStockRegistry } from "./stock";
 export { buildSiteStock } from "./stock";
 import { land, surfaceFeatures } from "./landscape";
 import {
@@ -36,6 +36,7 @@ export function buildSiteGeometry(
   begin = 0,
   end = plan.size,
   page?: MeshPage,
+  registry: SiteStockRegistry = defaultSiteStock,
 ): SiteGeometry {
   if (
     !Number.isSafeInteger(plan.size) ||
@@ -66,7 +67,14 @@ export function buildSiteGeometry(
         [pose.x - centre, item.y, pose.z - centre],
         (pose.turn * Math.PI) / 2,
       );
-    buildSiteStock(frame, item, item.width * plan.cellSize, item.depth * plan.cellSize, seed);
+    buildSiteStock(
+      frame,
+      item,
+      item.width * plan.cellSize,
+      item.depth * plan.cellSize,
+      seed,
+      registry,
+    );
   }
   return mesh.finish({ size: plan.size, cellSize: plan.cellSize, firstRow: begin, endRow: end });
 }

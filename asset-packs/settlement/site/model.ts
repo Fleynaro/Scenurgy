@@ -42,7 +42,8 @@ export interface SiteSample {
  * All additional physical projections are measured from the selected recipe. */
 export interface SiteItem {
   readonly id: string;
-  readonly form: SiteForm;
+  /** Stable recipe key. Stock keys predate extensions; external keys are qualified by their pack. */
+  readonly form: string;
   readonly width: number;
   readonly depth: number;
   readonly floors: number;

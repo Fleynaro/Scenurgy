@@ -1,5 +1,7 @@
 import type { Cell, SiteItem, SiteLink, SitePlacement } from "./model";
-import { servicePairs, siteStock } from "../semantics/site-stock";
+import { servicePairs, siteType } from "../semantics/site-stock";
+
+import { defaultSiteStock, type SiteStockRegistry } from "../builders/site/stock";
 
 /** Paired use ports. The two projected forward envelopes sum to 0.74 m at
  * adult scale. Another 0.20 m between their edges allows the user to sit.
@@ -20,7 +22,12 @@ export const usePorts = [
  * @param step - Survey spacing in metres.
  * @returns Coupled stations sharing an approach axis, or a classified refusal.
  * A physical use port cannot bind multiple independent users simultaneously. */
-export function pairStations(items: readonly SiteItem[], edges: readonly SiteLink[], step: number) {
+export function pairStations(
+  items: readonly SiteItem[],
+  edges: readonly SiteLink[],
+  step: number,
+  registry: SiteStockRegistry = defaultSiteStock,
+) {
   // Rebuild all mates from trusted functional interfaces. A retained witness
   // cannot suppress a missing joint or introduce a joint with no service edge.
   const pending = new Map<string, SiteItem>();
@@ -29,7 +36,7 @@ export function pairStations(items: readonly SiteItem[], edges: readonly SiteLin
     delete copy.joint;
     pending.set(copy.id, copy);
   }
-  const capabilities = new Map(siteStock.map((s) => [s.form, s.services]));
+  const services = (form: string) => registry.form(form)?.services;
   for (const edge of edges) {
     const a = pending.get(edge.from),
       b = pending.get(edge.to);
@@ -39,8 +46,8 @@ export function pairStations(items: readonly SiteItem[], edges: readonly SiteLin
       a === b ||
       !servicePairs.some(
         ({ parent, dependency }) =>
-          capabilities.get(a.form)?.includes(parent) &&
-          capabilities.get(b.form)?.includes(dependency),
+          services(a.form)?.includes(siteType(parent)) &&
+          services(b.form)?.includes(siteType(dependency)),
       )
     )
       return "RejectedAssignment" as const;
@@ -51,8 +58,8 @@ export function pairStations(items: readonly SiteItem[], edges: readonly SiteLin
     if (!a || !b) return [];
     const port = usePorts.find(
       (p) =>
-        capabilities.get(a.form)?.includes(p.source) &&
-        capabilities.get(b.form)?.includes(p.target),
+        services(a.form)?.includes(siteType(p.source)) &&
+        services(b.form)?.includes(siteType(p.target)),
     );
     return port ? [{ a, b, port }] : [];
   });
@@ -131,7 +138,12 @@ export function centreRoundoff(a: Cell, b: Cell, axis?: 0 | 1): number {
  * @param size - Width of the row-major footprint mask.
  * @returns Whether every mated pair is mutual, coplanar, oriented, and in reach.
  * A free endpoint moving into its mate's reservation must still satisfy its own area. */
-export function checkStations(placed: readonly SitePlacement[], step: number, size: number) {
+export function checkStations(
+  placed: readonly SitePlacement[],
+  step: number,
+  size: number,
+  registry: SiteStockRegistry = defaultSiteStock,
+) {
   const byId = new Map(placed.map((p) => [p.id, p]));
   for (const piece of placed) {
     const joint = piece.joint;
@@ -150,12 +162,12 @@ export function checkStations(placed: readonly SitePlacement[], step: number, si
       (piece.pin && joint.inset !== 0)
     )
       return false;
-    const options = siteStock.find((s) => s.form === piece.form)?.services;
-    const other = siteStock.find((s) => s.form === peer.form)?.services;
+    const options = registry.form(piece.form)?.services;
+    const other = registry.form(peer.form)?.services;
     const port = usePorts.find(
       (q) =>
-        (options?.includes(q.source) && other?.includes(q.target)) ||
-        (options?.includes(q.target) && other?.includes(q.source)),
+        (options?.includes(siteType(q.source)) && other?.includes(siteType(q.target))) ||
+        (options?.includes(siteType(q.target)) && other?.includes(siteType(q.source))),
     );
     if (!port) return false;
     const a = sitePose(piece, step),
@@ -173,7 +185,7 @@ export function checkStations(placed: readonly SitePlacement[], step: number, si
       return false;
     // The shift is parallel to the depth axis. Width stays inside the original
     // column by construction. Test both projected extremes against the mask.
-    const reach = options?.includes(port.source) ? port.sourceDepth : port.targetDepth;
+    const reach = options?.includes(siteType(port.source)) ? port.sourceDepth : port.targetDepth;
     for (const end of [-reach, reach]) {
       const x = Math.floor((a.x + dx * end) / step),
         z = Math.floor((a.z + dz * end) / step);

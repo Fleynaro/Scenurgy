@@ -113,7 +113,9 @@ export {
 export { siteRules, siteRuleGuide, siteSymbols, siteUsage } from "./semantics/site";
 export type { SiteStock } from "./semantics/site-stock";
 export { solveSite } from "./site/solve";
-export { stockExtents } from "./builders/site/stock";
+export type { SiteStockRegistry, SiteStockRecipe } from "./builders/site/stock";
+export type { Stock as SiteStockFrame } from "./builders/site/stream";
+export { stockExtents, siteStockRegistry, defaultSiteStock } from "./builders/site/stock";
 export { verifySite } from "./site/verify";
 export { siteIssue } from "./site/lattice";
 export { buildSiteGeometry, sitePartAtFace, siteSurfaceBehavior } from "./builders/site/index";
