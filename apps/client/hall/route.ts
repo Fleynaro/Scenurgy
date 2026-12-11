@@ -1,10 +1,10 @@
 import { freezeData } from "@scenurgy/contracts";
 import type { DurableId } from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
-import { covers, maxCoverFaces } from "./route-coverage";
-import type { FacePatch } from "./route-coverage";
-import { meshLimits, obstructs, readFaces } from "./route-mesh";
-import type { Face, Point, RouteMesh } from "./route-mesh";
+import { covers, maxCoverFaces } from "../spatial/route-coverage";
+import type { FacePatch } from "../spatial/route-coverage";
+import { meshLimits, obstructs, readFaces } from "../spatial/route-mesh";
+import type { Face, Point, RouteMesh } from "../spatial/route-mesh";
 
 /** Immutable semantic evidence profile. All integers are in 0.5 mm ticks unless named otherwise.
  * A wider/taller walker needs a new survey; refusal to certify it does not prove impossibility. */

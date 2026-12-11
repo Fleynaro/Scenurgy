@@ -3,7 +3,7 @@ import type { Vec3 } from "@scenurgy/contracts";
 import { describe, expect, it } from "vitest";
 import { hallRouteProfile, verifyHallRoute } from "../../apps/client/hall/route";
 import type { HallRouteInput, HallRouteLayer } from "../../apps/client/hall/route";
-import type { RouteMesh } from "../../apps/client/hall/route-mesh";
+import type { RouteMesh } from "../../apps/client/spatial/route-mesh";
 
 const frame = parseDurableId("hall-test:surface", "");
 type Face = readonly [Vec3, Vec3, Vec3];
