@@ -6,7 +6,7 @@ import type {
   ProviderData,
 } from "@scenurgy/asset-sdk";
 import { canonicalHash, canonicalJson, deriveSeedDigest, parseLocalId } from "@scenurgy/contracts";
-import type { LocalId, QualifiedSymbol } from "@scenurgy/contracts";
+import type { GenerationIR, LocalId, QualifiedSymbol } from "@scenurgy/contracts";
 import type { FloorEvidence, PlacementEvidence, GenerationUnresolved } from "@scenurgy/generation";
 import { floorPolicy as p, verifyFloorLayout } from "@scenurgy/interior-pack";
 import type {
@@ -24,6 +24,8 @@ export interface StockJob {
   readonly type: QualifiedSymbol;
   readonly provider: QualifiedSymbol;
   readonly operation: ProviderInput<ProviderData>;
+  /** Exact committed preparation for cold reference measurement. Never re-solve its parameters. */
+  readonly retained?: AssetRecipeRecord;
   readonly placement: { readonly floor: FloorEvidence; readonly pose: LocalPose };
 }
 /** Authority grants one independent static reference probe per pose. The spatial
@@ -81,11 +83,13 @@ function itemFor(role: Furnishing, recipe: AssetRecipeRecord): FloorItem {
 }
 
 /** @param head - Matched World snapshot. @param roles - All resolved roles of this fresh floor.
+ * @param scope - Requested subvolume of the trusted support frame.
  * @param bindings - Exact retained constructions. @returns Complete use graph and scoped floor survey. */
 async function layout(
   head: WorldHead,
   roles: readonly Furnishing[],
   bindings: ReadonlyMap<LocalId, AssetBinding>,
+  scope: GenerationIR["scope"],
 ): Promise<FloorLayout> {
   const draw = await deriveSeedDigest(head.seed, {
     feature: support.frame,
@@ -94,7 +98,7 @@ async function layout(
     candidate: "first",
   });
   return {
-    floor: { min: support.min, max: support.max },
+    floor: floorRect(scope),
     height: support.height,
     protected: [],
     turn: parseInt(draw.slice(0, 2), 16) % 4,
@@ -106,6 +110,46 @@ async function layout(
   };
 }
 
+/** @param bounds - Real mesh extrema. @param scope - Admitted 3D request bounds.
+ * @returns Full containment. Invalid numbers never certify an axis. */
+function withinBounds(bounds: FloorMeasurement["measured"], scope: GenerationIR["scope"]) {
+  return ([0, 1, 2] as const).every(
+    (i) => bounds.min[i] >= scope.min[i] && bounds.max[i] <= scope.max[i],
+  );
+}
+
+/** The full surveyed floor has already passed its collision and membership checks.
+ * A smaller scope still needs the entire local service group including approach strips.
+ * Isolated items are singleton groups. Never hide a sibling to manufacture clearance.
+ * @param data - Independently remeasured original poses and construction envelopes.
+ * @param scope - Existing-only request in the same frame.
+ * @returns Bound identities whose complete use group fits this request. */
+export function scopedStock(data: Installation, scope: GenerationIR["scope"]) {
+  const groups = new Map<LocalId, FloorItem[]>();
+  for (const item of data.plan.items) {
+    const root = item.use?.station ?? item.key;
+    const group = groups.get(root) ?? [];
+    group.push(item);
+    groups.set(root, group);
+  }
+  const eligible = new Set<LocalId>();
+  for (const items of groups.values()) {
+    const observations = new Map<LocalId, FloorMeasurement>();
+    for (const item of items) {
+      const fact = data.observed.get(item.key);
+      if (fact && withinBounds(fact.measured, scope)) observations.set(item.key, fact);
+    }
+    if (verifyFloorLayout({ ...data.plan, items, floor: floorRect(scope) }, observations))
+      for (const item of items) eligible.add(item.key);
+  }
+  return eligible;
+}
+
+/** @param scope - Axis-aligned volume in the published Y-up frame. @returns Its XZ footprint. */
+function floorRect(scope: GenerationIR["scope"]): FloorLayout["floor"] {
+  return { min: [scope.min[0], scope.min[2]], max: [scope.max[0], scope.max[2]] };
+}
+
 /**
  * Resolve actual dimensions at the origin, then independently rebuild only the chosen
  * trial at its final pose. Replay skips both the origin pass and placement search.
@@ -113,6 +157,7 @@ async function layout(
  * @param roles - Fully bound functional graph. No World lookup by proximity.
  * @param operations - Independently installed probe and planning services.
  * @param signal - Compute lifetime including the gap between operations.
+ * @param scope - Admitted placement bounds, possibly offset from the survey origin.
  * @param retained - Exact poses and recipes to remeasure without generating new choices.
  * @returns Detached physical evidence or a bounded refusal without changing the World.
  */
@@ -122,7 +167,18 @@ export async function measureFloor(
   operations: FloorOperations,
   signal: AbortSignal,
   retained?: ReadonlyMap<LocalId, AssetBinding>,
+  scope: GenerationIR["scope"] = roomScope,
 ): Promise<Installation | GenerationUnresolved> {
+  if (
+    scope.min[1] > support.height ||
+    scope.max[1] <= support.height ||
+    scope.min[0] >= scope.max[0] ||
+    scope.min[2] >= scope.max[2]
+  )
+    return refuse("RejectedAssignment");
+  // Stock is a local construction independent of the target subset. Prepare
+  // it in the full survey at the origin so retained recipes can be remeasured
+  // without inventing the original placement request from a save file.
   const fingerprint = await canonicalHash([
     head.catalog,
     head.seed,
@@ -133,7 +189,9 @@ export async function measureFloor(
    * @returns Prepared recipe and actual transformed triangle evidence, or classified lack of support. */
   const run = async (role: Furnishing, pose: LocalPose) => {
     signal.throwIfAborted();
+    const saved = retained?.get(role.role);
     const job: StockJob = {
+      ...(saved && { retained: saved.recipe }),
       type: role.type,
       provider: role.provider,
       placement: { pose, floor: support },
@@ -143,7 +201,7 @@ export async function measureFloor(
         catalog: head.catalog,
         seed: head.seed,
         feature: role.owner,
-        params: role.params,
+        params: saved ? {} : role.params,
         reads: [],
         dependencyFingerprint: fingerprint,
         token: {
@@ -173,7 +231,8 @@ export async function measureFloor(
       ports.some((s) => !contacts.has(s.id)) ||
       recipe.dependencyFingerprint !== fingerprint ||
       recipe.catalog !== head.catalog ||
-      recipe.provider !== role.provider
+      recipe.provider !== role.provider ||
+      (role.packageDigest !== undefined && recipe.packageDigest !== role.packageDigest)
     )
       return refuse("IncompleteContext");
     const binding: AssetBinding = {
@@ -195,7 +254,7 @@ export async function measureFloor(
       originals.set(role.role, source.binding);
     }
   }
-  const plan = await layout(head, roles, originals);
+  const plan = await layout(head, roles, originals, scope);
   const result: FloorResult = retained
     ? { kind: "Proposed", poses: new Map([...retained].map(([id, b]) => [id, b.pose])) }
     : await operations.propose(structuredClone(plan), signal);
@@ -211,6 +270,9 @@ export async function measureFloor(
     if (checked.kind === "Unresolved") return checked;
     if (canonicalJson({ ...original, pose }) !== canonicalJson(checked.binding))
       return refuse("RejectedAssignment");
+    // A fit of the planning rectangle still needs a real vertical and
+    // horizontal witness. A probe at the stock origin is never this witness.
+    if (!withinBounds(checked.measured, scope)) return refuse("RejectedAssignment");
     observed.set(role.role, { pose, measured: checked.measured });
     bindings.set(role.role, checked.binding);
   }

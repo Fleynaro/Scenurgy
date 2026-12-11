@@ -1,3 +1,4 @@
+import { validatePreparedAsset } from "@scenurgy/asset-sdk";
 import { NoProvider } from "@scenurgy/asset-runtime";
 import { canonicalHash, canonicalJson, ContractFault } from "@scenurgy/contracts";
 import { measureStaticPlacement } from "@scenurgy/generation";
@@ -71,7 +72,11 @@ async function materialize(
     const operation = registry.open(input.type, input.provider, {
       setting: input.setting,
     });
-    const prepared = await operation.prepare(job, control);
+    // The registry validates provider, package, full recipe digest and construction
+    // before building. No inverse mapping from a provider recipe to its input exists.
+    const prepared = input.retained
+      ? { kind: "Witness" as const, value: validatePreparedAsset(input.retained) }
+      : await operation.prepare(job, control);
     if (prepared.kind !== "Witness") return unresolved(prepared);
     const built = await operation.build(
       { prepared: prepared.value, level: 0, token: job.token, budget: job.budget },

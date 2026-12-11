@@ -1,5 +1,7 @@
+import { floorPolicy } from "./layout/policy";
 import { linkAssetProvider } from "@scenurgy/asset-sdk";
 import type { InstalledProvider } from "@scenurgy/asset-sdk";
+import { freezeData } from "@scenurgy/contracts";
 import type { PackPin, SymbolDefinition } from "@scenurgy/contracts";
 import { chairDimensions, decodeChairParameters } from "./chair/parameters";
 import { decodeChairRecipe, JoineryChairProvider } from "./chair/provider";
@@ -62,6 +64,41 @@ export const interiorManifest = {
   ] satisfies readonly SymbolDefinition[],
 } as const;
 
+/** Additive functional interfaces. Leave the original 1.0 and 1.1 bytes available for restores. */
+export const functionalInteriorManifest = {
+  ...interiorManifest,
+  version: "1.2.0",
+  symbols: [
+    { kind: "type", id: floorPolicy.surface, label: "Work surface" },
+    { kind: "type", id: floorPolicy.seating, label: "Seating" },
+    ...interiorManifest.symbols.map((symbol) => {
+      if (symbol.id === floorPolicy.station) return { ...symbol, parents: [floorPolicy.surface] };
+      if (symbol.id === floorPolicy.member) return { ...symbol, parents: [floorPolicy.seating] };
+      return symbol;
+    }),
+  ] satisfies readonly SymbolDefinition[],
+} as const;
+
+/** Parameter projections for the exact physical operations of the joinery pack. A different
+ * pack producing the same semantic type does not thereby accept either joinery input codec.
+ * Shared between the 1.1 and 1.2 manifests, whose operation IDs and stock domains are identical. */
+export const joineryStockParameters: readonly {
+  readonly provider: string;
+  readonly type: string;
+  readonly fields: Readonly<Record<string, readonly string[]>>;
+}[] = freezeData([
+  {
+    provider: interior("joineryChair"),
+    type: floorPolicy.member,
+    fields: floorPolicy.parameters[floorPolicy.member],
+  },
+  {
+    provider: interior("joineryTable"),
+    type: floorPolicy.station,
+    fields: floorPolicy.parameters[floorPolicy.station],
+  },
+]);
+
 /** @param pin - Exact digest-verified installation metadata. @returns Trusted chair operation linked to that manifest. */
 export function linkInteriorChair(pin: PackPin): InstalledProvider {
   return linkAssetProvider({
@@ -95,4 +132,11 @@ export { FloorPlacement } from "./layout/placement";
 export type { FloorLayout, FloorRect, FloorItem, FloorResult } from "./layout/placement";
 export { verifyFloorLayout } from "./layout/verification";
 export type { FloorMeasurement } from "./layout/verification";
-export { floorPolicy, floorRules, layoutSymbols } from "./layout/policy";
+export {
+  floorPolicy,
+  floorRules,
+  layoutSymbols,
+  floorGoals,
+  goalSymbols,
+  historicalPolicy,
+} from "./layout/policy";

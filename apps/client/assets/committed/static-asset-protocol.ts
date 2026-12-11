@@ -32,6 +32,7 @@ export interface StaticAssetInput {
   /** Trusted provider operation selected for this trial. */ readonly provider: QualifiedSymbol;
   /** Pinned semantic setting for registry eligibility. */ readonly setting: QualifiedSymbol;
   /** Original digest-pinned manifest bytes. */ readonly manifests: readonly LogicalManifest[];
+  /** Previously committed recipe, present only on a cold measurement job. */ readonly retained?: AssetRecipeRecord;
   /** Current immutable specialist input and job fence. */ readonly operation: ProviderInput<ProviderData>;
   /** External support observations and resolved pose. Scope comes from the same provider input. */
   readonly placement: Omit<StaticPlacement, "scope" | "frame">;
@@ -128,6 +129,7 @@ export function decodeStaticAssetInput(packet: ArrayBuffer): StaticAssetInput {
   const row = logicalFields(
     decodeStrictJson(new TextDecoder("utf-8", { fatal: true }).decode(packet)),
     ["type", "provider", "setting", "manifests", "operation", "placement"],
+    ["retained"],
   );
   const op = logicalFields(row.operation, [
     "params",
@@ -183,7 +185,17 @@ export function decodeStaticAssetInput(packet: ArrayBuffer): StaticAssetInput {
       value: read.value as ProviderData,
     } as const;
   });
+  const retained =
+    row.retained === undefined ? undefined : decodeAssetRecipeRecord(row.retained, "/retained");
+  if (
+    retained &&
+    (retained.provider !== row.provider ||
+      retained.dependencyFingerprint !== op.dependencyFingerprint ||
+      retained.catalog !== op.catalog)
+  )
+    throw new RangeError("Retained construction pins do not match the trial");
   return {
+    ...(retained && { retained }),
     type: parseSymbol(row.type, "/type"),
     provider: parseSymbol(row.provider, "/provider"),
     setting: parseSymbol(row.setting, "/setting"),

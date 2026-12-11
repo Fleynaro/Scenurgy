@@ -1,4 +1,4 @@
-import { canonicalJson, parseDurableId, parseLocalId, parseSymbol } from "@scenurgy/contracts";
+import { parseDurableId, parseLocalId } from "@scenurgy/contracts";
 import type {
   Catalog,
   Constraint,
@@ -10,7 +10,8 @@ import type {
   Term,
 } from "@scenurgy/contracts";
 import { floorPolicy as p } from "@scenurgy/interior-pack";
-import { capacity, floorContext, roomScope } from "./catalog";
+import { discoverProviderAlternatives } from "@scenurgy/solver";
+import type { FloorCatalog } from "./catalog";
 import { stockParameters } from "./parameters";
 
 /** One fresh object, its selected operation and explicit material/shape constraints. */
@@ -19,6 +20,8 @@ export interface Furnishing {
   readonly owner: DurableId;
   readonly type: QualifiedSymbol;
   readonly provider: QualifiedSymbol;
+  /** Immutable pin of the provider's own package when prepared for publication. */
+  readonly packageDigest?: string;
   readonly params: Readonly<Record<string, string>>;
   /** A member may have one assigned station. Absence means unassigned, never nearest. */
   readonly station?: LocalId;
@@ -27,34 +30,44 @@ export interface Furnishing {
   readonly hardAway?: Constraint;
 }
 
+/** All submitted alternatives carry their exact operation pin for the F11 asset-binding grant. */
+export interface FurnishingOffer extends Furnishing {
+  readonly packageDigest: string;
+}
+
+/** One complete finite domain per role. Every row in that domain shares its fresh identity. */
+export interface FurnishingPlan {
+  readonly domains: readonly (readonly FurnishingOffer[])[];
+}
+
 /** @param value - Admitted expression. @returns Bare entity role only, excluding projected properties. */
 function ref(value: Term | undefined) {
   return value?.kind === "role" && !value.path.length ? value.ref : undefined;
 }
 
-/** @param ir - Admitted public data. @param metadata - The exact verified provider catalog.
- * @returns A graph of supported assignments with no dependencies on director role spelling.
+/** @param ir - Admitted goals and their authorized finite closure.
+ * @param metadata - The exact verified provider catalog.
+ * @param edition - Installed semantics of this lock, including historical concrete interfaces.
+ * @returns Distinct concrete alternatives on each role of the functional graph.
  * A foreign clause, a second functional owner or an inapplicable replacement refuses the whole
  * request. In particular, an unsupported material cannot silently receive the pack default. */
 export function resolveFurnishing(
   ir: GenerationIR,
   metadata: Catalog,
+  edition: FloorCatalog,
 ):
-  | readonly Furnishing[]
+  | FurnishingPlan
   | "RejectedAssignment"
   | "IncompleteContext"
   | "BudgetExceeded"
+  | "Unsupported"
   | undefined {
-  if (
-    !ir.entities.length ||
-    ir.entities.length > capacity ||
-    ir.commit.groups?.length ||
-    ir.commit.allowPartial ||
-    Object.keys(ir.shapes).length ||
-    canonicalJson(ir.scope) !== canonicalJson(roomScope)
-  )
-    return;
+  // The admitted request and closure already passed host budget and scope checks.
+  // Only the resulting physical edges and parameter choices need projection here.
+  // The logical session independently evaluates every trigger, including scoped roots.
+  const triggers = new Set<string>(edition.goals.map((rule) => rule.match.operation));
   const roles = new Map(ir.entities.map((role) => [role.id, role.type]));
+  const surfaceRoles = new Set<LocalId>();
   const stations = new Map<LocalId, LocalId>(),
     reversed = new Set<LocalId>();
   const facing = new Map<
@@ -64,23 +77,25 @@ export function resolveFurnishing(
   const direct: Constraint[] = [];
   for (const constraint of ir.constraints) {
     const expr = constraint.expression;
-    if (constraint.strength !== "hard" || expr.kind !== "call" || expr.args.length !== 2) return;
+    if (constraint.strength !== "hard" || expr.kind !== "call") return;
+    if (triggers.has(expr.op)) continue;
     const target = ref(expr.args[0]),
       value = expr.args[1];
-    if (!target || !value) return;
+    if (!target || !roles.has(target)) return;
+    if (!value || expr.args.length !== 2) return;
     if (expr.op === p.assigned) {
       const member = ref(value);
       if (
         !member ||
-        roles.get(target) !== p.station ||
-        roles.get(member) !== p.member ||
+        !roles.has(member) ||
         (stations.has(member) && stations.get(member) !== target)
       )
         return;
+      surfaceRoles.add(target);
       stations.set(member, target);
     } else if (expr.op === p.toward || expr.op === p.away) {
       const member = ref(value);
-      if (!member || roles.get(target) !== p.station || roles.get(member) !== p.member) return;
+      if (!member || !roles.has(member)) return;
       const away = expr.op === p.away,
         prior = facing.get(member);
       // Preserve exact ordered endpoints even if the authored facing constraint
@@ -91,8 +106,6 @@ export function resolveFurnishing(
   }
   // Close the provisional assignment relation first. A group requirement may
   // appear before any of the edges that determine its membership.
-  const choices = stockParameters(ir, stations, direct);
-  if (!choices || typeof choices === "string") return choices;
   for (const [member, requirement] of facing) {
     if (stations.get(member) !== requirement.station) return;
     if (requirement.away) reversed.add(member);
@@ -113,28 +126,44 @@ export function resolveFurnishing(
       return;
     reversed.add(role);
   }
-  const result: Furnishing[] = [];
+  let remainingOffers = 256;
+  const domains: FurnishingOffer[][] = [];
   for (const role of ir.entities) {
-    if (role.reuse !== "new" || role.worldRef || role.design || role.subject) return;
-    const offers = metadata.providersForType(role.type, floorContext);
-    const selected = offers[0];
-    // The current installation has one linked algorithm per physical output. Never take
-    // the first row as a preference if another implementation is introduced.
-    if (offers.length !== 1 || !selected) return;
+    if (role.reuse === "existing-only" || role.worldRef || role.design || role.subject) return;
+    const offers = discoverProviderAlternatives(metadata, ir.context, role.type, remainingOffers);
+    if (typeof offers === "string") return offers;
+    // Charge before filtering. Many incompatible outputs must not hide an expensive lookup.
+    remainingOffers -= offers.length;
     const station = stations.get(role.id);
     const direction = facing.get(role.id);
-    result.push({
-      role: role.id,
-      owner: parseDurableId("layout:" + role.id, ""),
-      type: parseSymbol(role.type, ""),
-      provider: parseSymbol(selected.id, ""),
-      params: choices.get(role.id) ?? {},
-      ...(station && { station }),
-      reversed: reversed.has(role.id),
-      ...(direction?.away && { hardAway: direction.root }),
+    const owner = parseDurableId("layout:" + role.id, "");
+    const domain = offers.flatMap((offer) => {
+      const isSurface = metadata.isSubtype(offer.type, edition.station);
+      const isSeat = metadata.isSubtype(offer.type, edition.member);
+      // The required relation can narrow a broad role. A free object may use either
+      // supported floor contract, and an explicit subtype cannot widen to a sibling.
+      if (
+        (!isSurface && !isSeat) ||
+        (surfaceRoles.has(role.id) && !isSurface) ||
+        (station && !isSeat)
+      )
+        return [];
+      return [
+        {
+          ...offer,
+          role: role.id,
+          owner,
+          params: {},
+          ...(station && { station }),
+          reversed: reversed.has(role.id),
+          ...(direction?.away && { hardAway: direction.root }),
+        },
+      ];
     });
+    if (!domain.length) return "Unsupported";
+    domains.push(domain);
   }
-  return result;
+  return stockParameters(ir, stations, direct, metadata, edition, domains);
 }
 
 /**

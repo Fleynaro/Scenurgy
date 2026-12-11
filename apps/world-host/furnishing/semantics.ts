@@ -6,7 +6,7 @@ import { known, unknown, LogicalSession } from "@scenurgy/solver";
 import type { CatalogRuleProjection, OperationEvaluator } from "@scenurgy/solver";
 import { facingContext } from "./demand";
 import type { Furnishing } from "./demand";
-import { refuse } from "./placement";
+import { refuse, scopedStock } from "./placement";
 import type { Installation } from "./placement";
 
 /** @param roles - Fresh, uniquely bound members. @returns Only the explicitly requested edges. */
@@ -87,7 +87,28 @@ export function bindFloor(
             : undefined;
       return known(actual === value.value);
     };
+  // A unary goal needs physical observations of both endpoints and the complete
+  // verified clearance graph. No inferred membership alone can discharge it.
+  const eligible = existing ? scopedStock(data, ir.scope) : undefined;
+  const supportsUse = (surface: Furnishing) =>
+    allClear &&
+    (!eligible || eligible.has(surface.role)) &&
+    metadata.isSubtype(surface.type, p.surface) &&
+    data.observed.has(surface.role) &&
+    roles.some(
+      (member) =>
+        member.station === surface.role &&
+        metadata.isSubtype(member.type, p.seating) &&
+        data.observed.has(member.role),
+    );
+  const seated: OperationEvaluator = ([value]) => {
+    if (value?.kind !== "known") return missing();
+    const surface = roles.find((r) => r.owner === value.value);
+    return surface ? known(supportsUse(surface)) : missing();
+  };
   const operations = new Map<string, OperationEvaluator>([
+    [p.seatedWork, () => known(roles.some(supportsUse))],
+    [p.seatedUse, seated],
     [p.assigned, pair(() => true)],
     [p.needs, pair((a, b) => data.observed.has(a.role) && data.observed.has(b.role))],
     [p.clear, pair(() => allClear)],
@@ -99,7 +120,9 @@ export function bindFloor(
   const scopes = ir.entities.map((requested) => {
     // The trusted host has surveyed this entire finite installation. An
     // existing-only request may search it. Fresh domains remain singletons.
-    const stock = roles.filter((r) => r.type === requested.type);
+    const stock = roles.filter(
+      (r) => (!eligible || eligible.has(r.role)) && metadata.isSubtype(r.type, requested.type),
+    );
     return {
       role: requested.id,
       existing: existing ? stock.map((r) => r.owner) : [],
@@ -121,10 +144,19 @@ export function bindFloor(
       shapes: ir.shapes,
       read: missing,
       members: (owner, via, type) => ({
-        members: via === p.assigned ? edges.filter((e) => e.from === owner).map((e) => e.to) : [],
+        members:
+          via === p.assigned
+            ? edges
+                .filter(
+                  (e) =>
+                    e.from === owner &&
+                    roles.some((r) => r.owner === e.to && metadata.isSubtype(r.type, type)),
+                )
+                .map((e) => e.to)
+            : [],
         // The whole surveyed installation is complete. Access obligations originate
         // exclusively from the triggered rule, never a copied list of claims.
-        complete: type === p.member && (via === p.assigned || via === p.needs),
+        complete: via === p.assigned || via === p.needs,
       }),
     }),
   });
@@ -132,14 +164,24 @@ export function bindFloor(
   signal.throwIfAborted();
   if (!allClear || outcome.kind === "Refuted") return refuse("RejectedAssignment");
   if (outcome.kind !== "Witness")
-    return refuse(outcome.kind === "Running" ? "BudgetExceeded" : "IncompleteContext");
+    return refuse(
+      outcome.kind === "Running" ||
+        (outcome.kind === "Unresolved" &&
+          outcome.reasons.some((reason) => reason.includes("Budget")))
+        ? "BudgetExceeded"
+        : "IncompleteContext",
+    );
   // An existing survey covers all admissible poses of its immutable owners.
   // One fresh pose does not prove default defeat over untried alternatives.
   if (!existing && outcome.defaultDefeat !== undefined) return refuse("IncompleteContext");
   const pairs: [string, DurableId][] = [];
   for (const entity of ir.entities) {
     const selected = roles.find((row) => row.owner === outcome.assignment[entity.id]);
-    if (!selected || selected.type !== entity.type || (!existing && selected.role !== entity.id))
+    if (
+      !selected ||
+      !metadata.isSubtype(selected.type, entity.type) ||
+      (!existing && selected.role !== entity.id)
+    )
       return refuse("RejectedAssignment");
     pairs.push([entity.id, selected.owner]);
   }

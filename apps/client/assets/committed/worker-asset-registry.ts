@@ -10,6 +10,7 @@ import type { Catalog } from "@scenurgy/contracts";
 import {
   interiorManifest,
   interiorManifest1_0,
+  functionalInteriorManifest,
   linkInteriorChair,
   linkInteriorTable,
 } from "@scenurgy/interior-pack";
@@ -51,7 +52,7 @@ export async function linkWorkerAssetRegistry(
   const pinned = catalog.packPin(namespace);
   // A retained chair may use the original chair-only manifest. Link only
   // its original operation, while the reviewed additive version admits both.
-  const authored = [interiorManifest1_0, interiorManifest].find(
+  const authored = [interiorManifest1_0, interiorManifest, functionalInteriorManifest].find(
     (entry) => entry.version === pinned?.version,
   );
   const digest = authored === undefined ? undefined : await canonicalHash(authored);
@@ -60,7 +61,7 @@ export async function linkWorkerAssetRegistry(
     pinned !== undefined && pinned.digest === digest
       ? [
           linkInteriorChair(pinned),
-          ...(authored === interiorManifest ? [linkInteriorTable(pinned)] : []),
+          ...(authored !== interiorManifest1_0 ? [linkInteriorTable(pinned)] : []),
         ]
       : [];
   const atlas = catalog.packPin(atlasManifest.namespace);

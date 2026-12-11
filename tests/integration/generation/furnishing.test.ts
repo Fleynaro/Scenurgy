@@ -1,68 +1,17 @@
 import { expect, it } from "vitest";
-import { AssetRegistry } from "@scenurgy/asset-runtime";
-import { author, canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
+import { floorFixture as fixture } from "./floor-fixture";
+import { author, canonicalJson, parseDurableId } from "@scenurgy/contracts";
 import type { GenerationDraft } from "@scenurgy/contracts";
-import { measureStaticPlacement } from "@scenurgy/generation";
-import {
-  FloorPlacement,
-  linkInteriorChair,
-  linkInteriorTable,
-  floorPolicy as p,
-} from "@scenurgy/interior-pack";
+import { floorPolicy as p } from "@scenurgy/interior-pack";
 import { WorldJournal } from "@scenurgy/world";
 import {
-  emptyFloorDraft,
   floorContext,
   furnishingGeneration,
-  installedFurnishing,
   publishedFloorOwners,
   restoreFurnishing,
 } from "@scenurgy/world-host/furnishing";
-import type { FloorOperations } from "@scenurgy/world-host/furnishing";
 const id = (s: string) => parseDurableId(s, "");
 const signal = new AbortController().signal;
-
-/** Real CPU reference bodies and probes in the test process. Only the browser transport
- * is substituted. No measurement or role interpretation is scripted in this positive path. */
-async function fixture() {
-  const { pin, metadata } = await installedFurnishing();
-  const registry = new AssetRegistry(metadata, [linkInteriorChair(pin), linkInteriorTable(pin)]);
-  const genesis = {
-    world: id("test:floor"),
-    timeline: id("test:original"),
-    revision: 0,
-    nextSequence: 1,
-    writerEpoch: 1,
-    seed: parseWorldSeed(41001),
-    catalog: metadata.lock,
-  };
-  const journal = new WorldJournal(genesis);
-  const operations: FloorOperations = {
-    propose: (plan, stop) => Promise.resolve(new FloorPlacement().propose(plan, { signal: stop })),
-    measure: async ({ type, provider, operation, placement }, stop) => {
-      const asset = registry.open(type, provider, floorContext),
-        control = { signal: stop };
-      const recipe = await asset.prepare(operation, control);
-      if (recipe.kind !== "Witness") throw Error("Missing stock");
-      const built = await asset.build(
-        { level: 0, prepared: recipe.value, token: operation.token, budget: operation.budget },
-        control,
-      );
-      if (built.kind !== "Witness") throw Error("Missing reference geometry");
-      const proof = measureStaticPlacement(
-        recipe.value,
-        built.value,
-        { ...placement, frame: operation.frame, scope: operation.scope },
-        control,
-      );
-      return proof.kind === "Witness"
-        ? { kind: "Witness", recipe: recipe.value, placement: proof }
-        : proof;
-    },
-  };
-  const base = emptyFloorDraft(genesis);
-  return { genesis, base, journal, operations };
-}
 
 const role = (name: string, type: string) => ({ id: name, type, reuse: "new" as const });
 const link = (a: string, b: string) =>

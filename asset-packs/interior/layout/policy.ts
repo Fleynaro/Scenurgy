@@ -2,7 +2,7 @@ import { author, freezeData, parseSymbol } from "@scenurgy/contracts";
 import type { LocalRuleDraft, SymbolDefinition } from "@scenurgy/contracts";
 
 /** The two operand types and the vocabulary belong to this installed policy, not the solver. */
-export const floorPolicy = freezeData({
+export const historicalPolicy = freezeData({
   setting: parseSymbol("layout:workshop", ""),
   station: "interior:Table",
   member: "interior:Chair",
@@ -24,7 +24,47 @@ export const floorPolicy = freezeData({
     "interior:Table": { wood: ["oak", "walnut"], style: ["apron", "trestle"] },
   },
 } as const);
+/** Capability types are separate from specific stock and from geometric part labels. */
+export const floorPolicy = freezeData({
+  ...historicalPolicy,
+  surface: "interior:WorkSurface",
+  seating: "interior:Seating",
+  seatedUse: "layout:seatedUse",
+  seatedWork: "layout:seatedWork",
+  provideSurface: "layout:provideSurface",
+  equip: "layout:provideSeating",
+} as const);
 const p = floorPolicy;
+
+/** The owner of a seated activity needs a usable place at that interface.
+ * No requirement follows from an idle worktop or mere proximity. */
+export const floorGoals = freezeData([
+  {
+    id: p.provideSurface,
+    match: { kind: "scope", operation: p.seatedWork },
+    slot: {
+      key: "layout:surfaceForWork",
+      satisfiedBy: { operation: p.seatedUse },
+      owner: "scope",
+      type: p.surface,
+      reuse: "bind-compatible",
+    },
+    require: [{ operation: p.seatedUse, args: ["slot"] }],
+  },
+  {
+    id: p.equip,
+    match: { kind: "role", type: p.surface, operation: p.seatedUse },
+    slot: {
+      key: "layout:seatForUse",
+      owner: "owner",
+      type: p.seating,
+      reuse: "bind-compatible",
+      satisfiedBy: { operation: p.assigned, ownerArgument: 0 },
+    },
+    require: [{ operation: p.assigned, args: ["owner", "slot"] }],
+  },
+] as const);
+
 const entity = { kind: "entity" } as const,
   bool = { kind: "boolean" } as const;
 const pair = { args: [entity, entity], result: bool } as const;
@@ -34,22 +74,29 @@ const station = author.ref("station"),
   member = author.variable("member");
 
 /** Register hard access independently of replaceable orientation. A relation obligation
- * can activate another check without becoming its own evidence of physical fitness. */
-export const floorRules: readonly LocalRuleDraft[] = freezeData([
-  {
-    id: "local:service",
-    match: { type: p.member, as: "member", within: { ref: "station" }, via: p.assigned },
-    derive: [
-      author.require("access", p.needs, station, member),
-      { ...author.require("orientation", p.toward, station, member), strength: "default" as const },
-    ],
-  },
-  {
-    id: "local:spacing",
-    match: { type: p.member, as: "member", within: { ref: "station" }, via: p.needs },
-    derive: [author.require("clearance", p.clear, station, member)],
-  },
-]);
+ * can activate another check without becoming its own evidence of physical fitness.
+ * @param memberType - Interface available in the selected edition.
+ * @returns Pack-owned rules with identical semantics on retained chair-only worlds. */
+export function floorRules(memberType: string): readonly LocalRuleDraft[] {
+  return freezeData([
+    {
+      id: "local:service",
+      match: { type: memberType, as: "member", within: { ref: "station" }, via: p.assigned },
+      derive: [
+        author.require("access", p.needs, station, member),
+        {
+          ...author.require("orientation", p.toward, station, member),
+          strength: "default" as const,
+        },
+      ],
+    },
+    {
+      id: "local:spacing",
+      match: { type: memberType, as: "member", within: { ref: "station" }, via: p.needs },
+      derive: [author.require("clearance", p.clear, station, member)],
+    },
+  ]);
+}
 
 /** Discoverable pack meanings. The host pins the rule bodies alongside this metadata. */
 export const layoutSymbols: readonly SymbolDefinition[] = freezeData([
@@ -90,5 +137,34 @@ export const layoutSymbols: readonly SymbolDefinition[] = freezeData([
     id: p.spacingRule,
     label: "Verified spacing for assigned uses",
     effects: [{ id: "clearance", strength: "invariant", replaceable: false }],
+  },
+]);
+
+/** Only the new lock publishes the functional request and its constructive effect. */
+export const goalSymbols: readonly SymbolDefinition[] = freezeData([
+  ...layoutSymbols,
+  {
+    kind: "operation",
+    id: p.seatedWork,
+    label: "Provide a place to work seated in this area",
+    signature: { args: [], result: bool },
+  },
+  {
+    kind: "rule",
+    id: p.provideSurface,
+    label: "Seated work requires a usable surface",
+    effects: [{ id: "construct", strength: "invariant", replaceable: false }],
+  },
+  {
+    kind: "operation",
+    id: p.seatedUse,
+    label: "Equip this surface for seated use",
+    signature: { args: [entity], result: bool },
+  },
+  {
+    kind: "rule",
+    id: p.equip,
+    label: "Provide seating for a requested use",
+    effects: [{ id: "construct", strength: "invariant", replaceable: false }],
   },
 ]);
