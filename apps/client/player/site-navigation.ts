@@ -1,3 +1,4 @@
+import { cellMeasure } from "./site-editor/sketch";
 import type { SitePartRange, SitePlan, SiteRequest } from "@scenurgy/settlement-pack";
 import type { RelationRecord } from "@scenurgy/world";
 import type { SiteDecision } from "@scenurgy/world-host/site";
@@ -92,7 +93,8 @@ export function siteNavigation(
         : f.kind === "lake"
           ? plan.lakes[lake++]?.length
           : plan.patches?.find((p) => p.id === f.id)?.cells.length;
-    row.textContent = f.id + " · " + f.kind + " · " + String(cells) + " cells";
+    row.textContent =
+      f.id + " · " + f.kind + " · " + (cells === undefined ? "unavailable" : cellMeasure(cells));
     reasons.append(row);
   }
   for (const d of decisions) {
@@ -127,7 +129,7 @@ export function siteNavigation(
             l.kind +
             " " +
             l.feature +
-            (l.kind === "inside" ? "" : " (" + String(l.distance) + " cells)"),
+            (l.kind === "inside" ? "" : " (" + cellMeasure(l.distance) + ")"),
         )
         .join("") +
       (served ? " · Served by " + served.join(", ") : "");

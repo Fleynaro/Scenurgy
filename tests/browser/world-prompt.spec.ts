@@ -173,7 +173,8 @@ test("a reviewed woodland prompt keeps a named river through editing, launch and
   await page.getByRole("button", { name: "Use in editor" }).click();
   await page.getByText("Terrain features & groups", { exact: true }).click();
   const list = page.getByRole("list", { name: "Composition constraints" });
-  await expect(list).toContainText("lodge · near stream");
+  await expect(list).toContainText("lodge · near stream · 1 cell");
+  await expect(page.getByLabel("Named member", { exact: true })).toBeDisabled();
   await page.getByLabel("Maximum", { exact: true }).fill("2");
   await page.getByRole("button", { name: "Set group range" }).click();
   await expect(list).toContainText("amount 2–2");

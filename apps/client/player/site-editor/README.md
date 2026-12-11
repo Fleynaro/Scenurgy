@@ -63,6 +63,8 @@ For example, this is a complete `sketch` value. A forest covers the background. 
 }
 ```
 
+![Editor after a prompt review with a named course and a two-member housing group](features.png)
+
 A request for a separate clearing and a house near a river only needs the second item predicate. Omit the patch's own `near` to leave its position free. A named river or lake adds one course or basin. The numeric `rivers` and `lakes` count extra anonymous features. Up to 16 named features fit in one survey, subject to three rivers and three lakes total. Dry `forest`, `rock` and `clearing` support an optional exact `area` in cells. Forest marks density. Use a tree population for a count of individual trees.
 
 A second independent example asks for two to four useful work surfaces, including a table in a particular place. Each needs an available rest point. Only one table needs the warm finish. No additional table is implied by naming it.

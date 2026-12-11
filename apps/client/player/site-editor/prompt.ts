@@ -3,7 +3,16 @@ import { siteStock, siteUsage } from "@scenurgy/settlement-pack";
 import type { Cell, SiteSketch, SketchItem } from "@scenurgy/settlement-pack";
 import type { PromptField } from "../capabilities/contract";
 import { readSiteSketch } from "./read";
-import { addItems, cellBounds, cellKey, itemLabels, layers, lineCells, relations } from "./sketch";
+import {
+  addItems,
+  cellBounds,
+  cellKey,
+  cellMeasure,
+  itemLabels,
+  layers,
+  lineCells,
+  relations,
+} from "./sketch";
 
 // The manual editor opens a creek example. A description starts with an unmarked site.
 const empty: SiteSketch = {
@@ -209,8 +218,8 @@ export const sitePromptField = {
               f.id +
               " · " +
               f.kind +
-              (f.area ? " × " + String(f.area) + " cells" : "") +
-              (f.near ? " within " + String(f.near.distance) + " cells of " + f.near.feature : ""),
+              (f.area ? " × " + cellMeasure(f.area) : "") +
+              (f.near ? " within " + cellMeasure(f.near.distance) + " of " + f.near.feature : ""),
           )
           .join(", "),
       }),
@@ -229,9 +238,7 @@ export const sitePromptField = {
                   t.kind +
                   " " +
                   t.feature +
-                  (t.kind === "inside"
-                    ? ""
-                    : " " + String(t.distance) + (t.distance === 1 ? " cell" : " cells")),
+                  (t.kind === "inside" ? "" : " " + cellMeasure(t.distance)),
               ) ?? []),
             ]
               .filter(Boolean)

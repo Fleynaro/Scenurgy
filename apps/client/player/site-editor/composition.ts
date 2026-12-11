@@ -6,7 +6,7 @@ import type {
   FeatureConstraint,
 } from "@scenurgy/settlement-pack";
 import { button, choices, element, labeled, numberInput } from "./controls";
-import { itemLabels } from "./sketch";
+import { cellMeasure, itemLabels } from "./sketch";
 import type { EditPorts } from "./objects";
 import { readSiteSketch } from "./read";
 
@@ -155,7 +155,10 @@ export function createComposition(ports: EditPorts, selected: () => string) {
   };
   const fill = (select: HTMLSelectElement, options: readonly string[]) => {
     const prev = select.value;
-    select.replaceChildren(...options.map((v) => new Option(v || "None", v)));
+    select.disabled = !options.length;
+    select.replaceChildren(
+      ...(options.length ? options : [""]).map((v) => new Option(v || "None", v)),
+    );
     if (options.includes(prev)) select.value = prev;
   };
   const refresh = () => {
@@ -168,7 +171,9 @@ export function createComposition(ports: EditPorts, selected: () => string) {
     fill(feature, names);
     fill(
       included,
-      s.items.map((i) => i.id).filter((id) => id !== selected()),
+      s.items
+        .filter((i) => i.id !== selected() && !i.amount && !i.density && !i.coverage)
+        .map((i) => i.id),
     );
     links.replaceChildren();
     for (const f of s.features ?? [])
@@ -176,8 +181,8 @@ export function createComposition(ports: EditPorts, selected: () => string) {
         f.id +
           " · " +
           f.kind +
-          (f.area ? " × " + String(f.area) : "") +
-          (f.near ? " within " + String(f.near.distance) + " of " + f.near.feature : ""),
+          (f.area ? " × " + cellMeasure(f.area) : "") +
+          (f.near ? " within " + cellMeasure(f.near.distance) + " of " + f.near.feature : ""),
         (state) => {
           if (
             state.items.some((i) => i.terrain?.some((l) => l.feature === f.id)) ||
@@ -208,10 +213,7 @@ export function createComposition(ports: EditPorts, selected: () => string) {
         });
       for (const t of i.terrain ?? [])
         remove(
-          t.kind +
-            " " +
-            t.feature +
-            (t.kind === "inside" ? "" : " · " + String(t.distance) + " cells"),
+          t.kind + " " + t.feature + (t.kind === "inside" ? "" : " · " + cellMeasure(t.distance)),
           (item) => ({ ...item, terrain: item.terrain?.filter((v) => v !== t) ?? [] }),
         );
     }

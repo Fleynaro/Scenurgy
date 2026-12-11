@@ -101,7 +101,7 @@ and input are still separate work; no physical-mobile timing was collected.
 
 ## Integrated player evidence
 
-The [current checkpoint](STAGE_1_IMPLEMENTATION_STATUS.md#playable-checkpoint--2026-12-11) records four player capabilities and [fifteen portable examples](../apps/client/player/examples/README.md). From the [main menu](../README.md#development), start the two-station example and select each visible table. Then open the passage, walk under the roof, inspect the view, save, close the document and continue. These actions use the public generation, inspection and checkpoint paths.
+The [current checkpoint](STAGE_1_IMPLEMENTATION_STATUS.md#playable-checkpoint--2026-12-12) records four player capabilities and [twenty-five portable examples](../apps/client/player/examples/README.md). From the [main menu](../README.md#development), start the two-station example and select each visible table. Then open the passage, walk under the roof, inspect the view, save, close the document and continue. These actions use the public generation, inspection and checkpoint paths.
 
 | Area | Reproduction | What is covered |
 | --- | --- | --- |
