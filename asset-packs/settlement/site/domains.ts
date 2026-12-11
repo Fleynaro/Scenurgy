@@ -75,7 +75,10 @@ export function stationDomains(
   // Bellman–Ford on each axis, forward on lower bounds and backward on
   // upper bounds. A simple path has fewer edges than roles. Continued
   // tightening on the last pass requires a positive-weight cycle.
-  const eps = 1e-8;
+  // A simple path adds at most one rounded step per role at survey-coordinate scale.
+  // Allow both interval endpoints that error before pruning; the final pose check
+  // only needs the local roundoff of the two centres it actually measures.
+  const eps = 2 * Number.EPSILON * (request.size + 1) * (spans.size + 1);
   for (let pass = 0; pass < spans.size && edges.length; pass++) {
     let changed = false;
     for (const { source, target, step } of edges) {

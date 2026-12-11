@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import HavokPhysics from "@babylonjs/havok";
+import { Ray } from "@babylonjs/core/Culling/ray";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin";
@@ -57,6 +58,22 @@ function actual() {
   if (r.kind !== "Witness") throw Error("No spatial witness for test");
   return { plan: r.plan, geometry: buildSiteGeometry(r.plan) };
 }
+/** Highest intersection with the named constructed surface, in the rendered metre frame. */
+function surfaceHeight(geometry: SiteGeometry, ray: Ray, owner: string | null, part: string) {
+  let y = -Infinity;
+  for (const batch of geometry.batches) {
+    const vertex = (i: number) => Vector3.FromArray(batch.positions, 3 * Number(batch.indices[i]));
+    for (const range of batch.parts) {
+      if (range.owner !== owner || range.part !== part) continue;
+      for (let f = range.firstFace; f < range.firstFace + range.faceCount; f++) {
+        const i = 3 * f;
+        const hit = ray.intersectsTriangle(vertex(i), vertex(i + 1), vertex(i + 2));
+        if (hit && hit.distance >= 0) y = Math.max(y, ray.origin.y - hit.distance);
+      }
+    }
+  }
+  return y;
+}
 /** @returns Isolated right-handed native test scene, using the checked-in Havok ABI. */
 async function nativeScene() {
   const binary = await readFile(
@@ -70,6 +87,71 @@ async function nativeScene() {
   return { engine, scene };
 }
 describe("physical and optical realization of the complete committed site", () => {
+  it.each([
+    { condition: "pinned on level ground", cliff: false, pinned: true, target: [4, 4] },
+    { condition: "free beside a locked ledge", cliff: true, pinned: false, target: [1, 4] },
+    { condition: "pinned against the ledge", cliff: true, pinned: true, target: null },
+  ])("checks the sleeping surface of a bed $condition", async ({ cliff, pinned, target }) => {
+    const size = 9,
+      cellSize = 4;
+    const root = {
+      world: parseDurableId("director:sleep", ""),
+      timeline: parseDurableId("director:root", ""),
+      seed: parseWorldSeed(49203),
+      catalog: (await installedSite()).metadata.lock,
+      writerEpoch: 1,
+      nextSequence: 1,
+      revision: 0,
+    };
+    const samples: SiteSample[] = [];
+    for (let z = 0; z < size; z++)
+      for (let x = 0; x < size; x++) {
+        const raised = (z === 4 && (x === 3 || x === 5)) || (x === 4 && z === 3);
+        samples.push({ at: [x, z], layer: "height", value: cliff && raised ? 1 : 0 });
+      }
+    // Only the two end cells of this strip may hold the bed. The original centre and
+    // its southern approach have equal heights in every case, including the buried bed.
+    for (const x of [2, 3]) samples.push({ at: [x, 4], layer: "exclude", value: 1 });
+    const draft = siteDraft(root, {
+      ...req,
+      size,
+      cellSize,
+      relief: 8,
+      samples,
+      items: [{ id: "bunk", form: "sleep", region: [1, 4, 4, 4], ...(pinned && { pin: [4, 4] }) }],
+    });
+    const journal = new WorldJournal(root),
+      before = journal.read();
+    const host = await siteGeneration(journal);
+    const result = await host.handle(canonicalJson(draft), new AbortController().signal);
+    if (!target) {
+      expect(result.kind).toBe("Unresolved");
+      expect(journal.read()).toBe(before);
+      expect(journal.head().revision).toBe(0);
+      expect(journal.batches(undefined, 1)).toEqual([]);
+      expect(journal.commandReceipts(undefined, 1)).toEqual([]);
+      return;
+    }
+    expect(result).toMatchObject({ kind: "Committed", outcome: { revision: 1 } });
+    const cold = WorldJournal.recover(root, journal.captureRootCheckpoint());
+    const { plan } = await restoreSite(cold);
+    expect(plan.placed).toMatchObject([{ id: "bunk", form: "bed", at: target }]);
+    const foot = cold.read().asset(parseDurableId("site:bunk", ""))?.pose.position;
+    if (!foot) throw Error("Missing sleeping place");
+    const geometry = buildSiteGeometry(plan),
+      half = (size * cellSize) / 2;
+    for (const dx of [-0.55, 0.55])
+      for (const dz of [-0.4, 0.4]) {
+        const ray = new Ray(
+          new Vector3(foot[0] - half + dx, 20, foot[2] - half + dz),
+          Vector3.Down(),
+        );
+        const ground = surfaceHeight(geometry, ray, null, "ground");
+        const mattress = surfaceHeight(geometry, ray, "bunk", "mattress");
+        expect(ground).toBeCloseTo(foot[1], 5);
+        expect(mattress - ground).toBeGreaterThan(0.5);
+      }
+  });
   it("walks through a real cottage threshold, stops at its opposite solid wall and releases every native body", async () => {
     const { plan, geometry } = actual(),
       life = new AbortController(),

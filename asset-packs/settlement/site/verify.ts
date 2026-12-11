@@ -1,4 +1,4 @@
-import { checkStations, siteCentre } from "./contact";
+import { centreRoundoff, checkStations, siteCentre } from "./contact";
 import type { Cell, SiteItem, SitePlan, SiteRequest, SiteStyle } from "./model";
 import { siteBridgeLiftM, siteRoadGrade } from "./model";
 import { siteIssue } from "./lattice";
@@ -341,6 +341,17 @@ function measure(r: SiteRequest, plan: SitePlan): boolean {
           Math.abs(t.y - p.y) > eps
         )
           return false;
+        // Check the vertices contributing to each occupied half-cell against
+        // the final terrain after road grading, independently of placement locks.
+        if (p.support === "land") {
+          for (let dz = -1; dz <= 1; dz++)
+            for (let dx = -1; dx <= 1; dx++) {
+              const vertex: Cell = [c[0] + dx, c[1] + dz];
+              if (!inGrid(vertex)) continue;
+              const adjacentTile = plan.tiles[idx(vertex)];
+              if (!adjacentTile || Math.abs(adjacentTile.y - p.y) > eps) return false;
+            }
+        }
         occupied[i] = 1;
       }
     if (p.entrance || connected.has(p.id)) {
@@ -392,16 +403,16 @@ function measure(r: SiteRequest, plan: SitePlan): boolean {
       d = Math.abs(dx) + Math.abs(dz);
     switch (link.kind) {
       case "near":
-        if (d > link.distance) return false;
+        if (d - link.distance > centreRoundoff(a, b)) return false;
         break;
       case "apart":
-        if (d < link.distance) return false;
+        if (link.distance - d > centreRoundoff(a, b)) return false;
         break;
       case "west":
-        if (dx < Math.max(1, link.distance)) return false;
+        if (Math.max(1, link.distance) - dx > centreRoundoff(a, b, 0)) return false;
         break;
       case "north":
-        if (dz < Math.max(1, link.distance)) return false;
+        if (Math.max(1, link.distance) - dz > centreRoundoff(a, b, 1)) return false;
         break;
       case "connect": {
         const s = mouths.get(link.from),

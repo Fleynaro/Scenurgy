@@ -863,6 +863,8 @@ A refused generation consumed the edited draft before displaying the planning fa
 
 An independently authored cycle of directional requirements exhausted the geometry budget. [Coordinate propagation](../asset-packs/settlement/site/domains.ts) now checks necessary projected bounds across the entire role graph before trying any terrain. The [public regressions](../tests/integration/generation/site-composition.test.ts) include feasible reversed chains on both axes, mixed proximity conflicts and short work allowances. A contradicted assignment may still have an eligible alternative. An interrupted pass remains unresolved.
 
+An independent mixed-use survey exposed numeric rejection of exact cell distances after subcell adjustment. The [physical metric](../asset-packs/settlement/site/contact.ts) bounds binary roundoff only for non-integral projections. The same audit exposed solid terrain piercing a mattress despite a valid centre height. Each land footprint now grades the adjacent terrain vertices too. [Triangle probes](../tests/integration/settlement/site-exploration.test.ts) inspect the actual surface and mattress after a cold restore. Forced height conflicts prevent publication.
+
 **History.** On 2026-12-11 the owner approved the goal-driven design and mandatory review. P20 advanced to IN_PROGRESS after the first measured production paths and regression tests landed. The Stage 1 gate remains open.
 
 ### P20-deps

@@ -1,4 +1,4 @@
-import { siteCentre } from "./contact";
+import { centreRoundoff, siteCentre } from "./contact";
 import { stationDomains } from "./domains";
 import { address, directions, itemKey, noise, siteIssue, SiteBudget } from "./lattice";
 import type {
@@ -18,25 +18,26 @@ type Turn = SitePlacement["turn"];
 interface Choice {
   placed: SitePlacement;
   body: number[];
+  level: number[];
   port: number;
   wet: number[];
 }
 
 /** @param link - Directed semantic constraint. @param a - Source centre. @param b - Target centre.
- * @returns Exact predicate over the declared cell metric; connection has a separate route proof. */
+ * @returns Inclusive predicate over the declared cell metric; connection has a separate route proof. */
 function relation(link: SiteLink, a: Cell, b: Cell): boolean {
   const dx = b[0] - a[0],
     dz = b[1] - a[1],
     d = Math.abs(dx) + Math.abs(dz);
   switch (link.kind) {
     case "near":
-      return d <= link.distance;
+      return d - link.distance <= centreRoundoff(a, b);
     case "apart":
-      return d >= link.distance;
+      return link.distance - d <= centreRoundoff(a, b);
     case "west":
-      return dx >= Math.max(1, link.distance);
+      return Math.max(1, link.distance) - dx <= centreRoundoff(a, b, 0);
     case "north":
-      return dz >= Math.max(1, link.distance);
+      return Math.max(1, link.distance) - dz <= centreRoundoff(a, b, 1);
     case "connect":
       return true;
   }
@@ -97,6 +98,7 @@ function assign(
     looksClear(i) &&
     !occupied[i] &&
     !access[i] &&
+    !((locks[i] ?? 0) > 0) &&
     paint[i]?.water !== 0 &&
     (paint[i]?.height ?? 0) * r.relief === 0 &&
     (paint[i]?.road ?? 0) === 0;
@@ -158,6 +160,27 @@ function assign(
         }
         body.push(i);
       }
+    // Terrain triangles interpolate between stations. Grading only the occupied
+    // centres lets a neighbouring slope pierce a bed, platform or outer wall.
+    // A one-station apron fixes the vertices of all incident ground quads.
+    // It constrains elevation only: neighbouring sites may share these vertices.
+    const level = [...body];
+    if (item.support === "land") {
+      budget.spend(4 * (hx + hz + 2));
+      for (let v = z - hz - 1; v <= z + hz + 1; v++) {
+        for (let u = x - hx - 1; u <= x + hx + 1; u++) {
+          if (Math.abs(u - x) <= hx && Math.abs(v - z) <= hz) continue;
+          const i = address(u, v, size);
+          if (i < 0) continue;
+          const h = wet(i) ? 0 : (locks[i] ?? NaN);
+          if (!Number.isNaN(h)) {
+            if (!Number.isNaN(fixed) && Math.abs(h - fixed) > 1e-8) return;
+            fixed = h;
+          }
+          level.push(i);
+        }
+      }
+    } else if (port >= 0) level.push(port);
     if (peer) {
       if (!Number.isNaN(fixed) && Math.abs(peer.y - fixed) > 1e-8) return;
       fixed = peer.y;
@@ -186,7 +209,7 @@ function assign(
         if (from && to && !relation(link, from, to)) return;
       }
     }
-    return { placed, body, port, wet: pocket };
+    return { placed, body, level, port, wet: pocket };
   };
   const position = (id: string): Cell | undefined => {
     const entry = choices.get(id)?.placed;
@@ -284,12 +307,15 @@ function assign(
       placed.push(ch.placed);
       if (ch.wet.length) preparedWater.push(item.id);
       if (ch.port >= 0) ports.set(item.id, ch.port);
+      for (const i of ch.level) {
+        const t = tiles[i];
+        if (t) t.y = ch.placed.y;
+      }
       for (const i of ch.port < 0 ? ch.body : [...ch.body, ch.port]) {
         const t = tiles[i];
         if (t) {
           t.vegetation = 0;
           t.rock = 0;
-          t.y = ch.placed.y;
         }
       }
     }
@@ -346,7 +372,7 @@ function assign(
           const ch = options(next, at, ((ord + phase) % 4) as Turn, prepare);
           if (!ch) continue;
           choices.set(next.id, ch);
-          const footprint = ch.port >= 0 ? [...ch.body, ch.port] : ch.body;
+          const footprint = ch.level;
           const prior = footprint.map((i) => locks[i] ?? NaN);
           for (const i of ch.body) occupied[i] = 1;
           for (const i of ch.wet) wetUse[i] = (wetUse[i] ?? 0) + 1;

@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { solveSite, verifySite } from "@scenurgy/settlement-pack";
-import type { Cell, SiteItem, SitePlan, SiteRequest, SiteSample } from "@scenurgy/settlement-pack";
+import { pairStations, solveSite, verifySite } from "@scenurgy/settlement-pack";
+import type {
+  Cell,
+  SiteItem,
+  SiteLink,
+  SitePlan,
+  SiteRequest,
+  SiteSample,
+} from "@scenurgy/settlement-pack";
 
 const style = { period: 0.28, richness: 0.64, hue: 242 };
 const base: SiteRequest = {
@@ -260,6 +267,118 @@ describe("goal-directed survey geometry", () => {
         samples: [...r.samples].reverse(),
       }),
     ).toEqual(p);
+  });
+  it.each([0, 1] as const)(
+    "checks contact and ordinary neighbours at exact fractional bounds on axis %i",
+    (axis) => {
+      const at = (u: number): Cell => (axis === 0 ? [u, 7] : [7, u]);
+      const pin = at(7),
+        raw = at(8),
+        remote = at(11);
+      const link = (kind: SiteLink["kind"], to: string, distance: number): SiteLink => ({
+        from: "rest",
+        to,
+        kind,
+        distance,
+      });
+      const items = pairStations(
+        [
+          stock("work", { form: "table", pin }),
+          stock("rest", { form: "seat", region: [...pin, ...raw] }),
+          stock("remote", { allowedCells: [remote[1] * base.size + remote[0]] }),
+        ],
+        [{ from: "work", to: "rest", kind: "near", distance: 5 }],
+        2,
+      );
+      if (typeof items === "string") throw Error(items);
+      const r = {
+        ...base,
+        cellSize: 2,
+        relief: 0,
+        items,
+        links: [
+          link("near", "work", 0.47),
+          link("apart", "work", 0.47),
+          link("near", "remote", 3.53),
+          link("apart", "remote", 3.53),
+        ],
+      };
+      const plan = witness(r),
+        rest = plan.placed.find((p) => p.id === "rest");
+      expect(rest?.at).toEqual(raw);
+      expect(rest?.turn).toBe(axis === 0 ? 1 : 0);
+      // The measured inward inset is in metres. The independent cell index and facing
+      // above determine its sign without consulting the planner's centre conversion.
+      expect((raw[axis] - pin[axis]) * r.cellSize - (rest?.joint?.inset ?? NaN)).toBeCloseTo(
+        0.94,
+        14,
+      );
+      for (const original of r.links) {
+        const distance = original.distance + (original.kind === "near" ? -1e-9 : 1e-9);
+        const invalid = { ...r, links: [{ ...original, distance }] };
+        expect(verifySite(invalid, plan)).toBe(false);
+        expect(solveSite(invalid).kind).toBe("Unresolved");
+      }
+    },
+  );
+  it.each([0, 1] as const)(
+    "keeps signed translations between equal metre offsets on axis %i",
+    (axis) => {
+      const at = (u: number): Cell => (axis === 0 ? [u, 4] : [4, u]);
+      const items = [1, 8].flatMap((u) => {
+        const name = String(u),
+          from = "table" + name,
+          to = "seat" + name;
+        const pair = pairStations(
+          [
+            stock(from, { form: "table", region: [...at(u), ...at(u + 1)] }),
+            stock(to, { form: "seat", pin: at(u) }),
+          ],
+          [{ from, to, kind: "near", distance: 5 }],
+          1.3,
+        );
+        if (typeof pair === "string") throw Error(pair);
+        return pair;
+      });
+      const projected: SiteLink = {
+        from: "table1",
+        to: "table8",
+        kind: axis === 0 ? "west" : "north",
+        distance: 7,
+      };
+      const r = {
+        ...base,
+        cellSize: 1.3,
+        relief: 0,
+        items,
+        links: [projected, { ...projected, kind: "near" as const }],
+      };
+      const plan = witness(r);
+      for (const u of [1, 8])
+        expect(plan.placed.find((p) => p.id === "table" + String(u))?.at).toEqual(at(u + 1));
+      const invalid = { ...r, links: [{ ...projected, distance: 7.000000001 }] };
+      expect(verifySite(invalid, plan)).toBe(false);
+      expect(solveSite(invalid).kind).toBe("Unresolved");
+    },
+  );
+  it("retains strict representable bounds for integer stations", () => {
+    const r = {
+      ...base,
+      cellSize: 1.3,
+      items: [stock("a", { pin: [2, 2] }), stock("b", { pin: [3, 3] })],
+    };
+    const plan = witness(r);
+    for (const kind of ["near", "apart", "west", "north"] as const) {
+      const distance =
+        kind === "near"
+          ? 2 - Number.EPSILON
+          : kind === "apart"
+            ? 2 + 2 * Number.EPSILON
+            : 1 + Number.EPSILON;
+      const invalid = { ...r, links: [{ from: "a", to: "b", kind, distance }] };
+      expect(verifySite(invalid, plan)).toBe(false);
+      expect(solveSite(invalid).kind).toBe("Unresolved");
+    }
   });
   it("retains explicit dry paint and wet stock, with continuous channels and separate connected lake records", () => {
     const r: SiteRequest = {

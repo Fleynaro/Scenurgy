@@ -751,3 +751,46 @@ describe("declared coverage of whole-site uses", () => {
     expect((await restoreSite(journal)).plan.placed).toHaveLength(0);
   });
 });
+
+it("keeps exact bounds after translating two working positions across a river", async () => {
+  const { plan, get } = await generate({
+    size: 12,
+    cellSize: 1.3,
+    items: [
+      { ...item("first", "work"), region: [1, 4, 2, 4] },
+      item("westSeat", "seat", [1, 4]),
+      { ...item("second", "work"), region: [8, 4, 9, 4] },
+      item("eastSeat", "seat", [8, 4]),
+    ],
+    samples: Array.from({ length: 12 }, (_, z) => sample([5, z], "water")),
+    links: [
+      { from: "first", to: "westSeat", kind: "servedBy" },
+      { from: "second", to: "eastSeat", kind: "servedBy" },
+      link("first", "near", "second", 7),
+      link("first", "west", "second", 7),
+      link("first", "connect", "second"),
+    ],
+  });
+  expect(plan.tiles.some((tile) => tile.bridge)).toBe(true);
+  expect(get("first").at).toEqual([2, 4]);
+  expect(get("second").at).toEqual([9, 4]);
+  expect(get("first").joint?.inset).toBeCloseTo(0.36, 12);
+  expect(get("second").joint?.inset).toBe(get("first").joint?.inset);
+});
+
+it("checks the final grade of the full support patch on a worker proposal", async () => {
+  const { result, journal } = await submit(
+    { size: 9, relief: 8, items: [item("exhibit", "storage", [4, 4])] },
+    (r) => {
+      const solved = solveSite(r);
+      if (solved.kind !== "Witness") throw Error("Missing valid support");
+      const { plan } = solved;
+      const tiles = plan.tiles.map((t, i) =>
+        i === 3 * r.size + 3 ? { ...t, y: t.y > 4 ? 0 : 8 } : t,
+      );
+      return Promise.resolve({ ...solved, plan: { ...plan, tiles } });
+    },
+  );
+  expect(result).toMatchObject({ kind: "Unresolved", reason: "RejectedAssignment" });
+  expect(journal.head().revision).toBe(0);
+});

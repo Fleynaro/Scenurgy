@@ -109,6 +109,24 @@ export function siteCentre(p: SitePlacement, step: number): Cell {
   return [p.at[0] - dx * shift, p.at[1] - dz * shift];
 }
 
+/** Bound binary64 roundoff when subtracting centres with a subcell inset.
+ * Constructing an absolute coordinate rounds at the scale of its lattice anchor.
+ * The inset is less than one cell, so the unit term covers its conversion from metres.
+ * Two integral endpoint coordinates subtract exactly throughout the bounded survey.
+ * @param a - First physical centre in cells. @param b - Second physical centre in cells.
+ * @param axis - Projected axis, or both axes for an L1 distance.
+ * @returns Numerical error in cells for this measurement. */
+export function centreRoundoff(a: Cell, b: Cell, axis?: 0 | 1): number {
+  const projected = (u: number, v: number) =>
+    Number.isInteger(u) && Number.isInteger(v)
+      ? 0
+      : Number.EPSILON * (1 + Math.abs(u) + Math.abs(v));
+  if (axis !== undefined) return projected(a[axis], b[axis]);
+  const error = projected(a[0], b[0]) + projected(a[1], b[1]);
+  // Adding an integral projection to a fractional one can round again at their sum's scale.
+  return error === 0 ? 0 : error + Number.EPSILON * (Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]));
+}
+
 /** @param placed - Actual independently indexed placements. @param step - Metres per station.
  * @param size - Width of the row-major footprint mask.
  * @returns Whether every mated pair is mutual, coplanar, oriented, and in reach.
