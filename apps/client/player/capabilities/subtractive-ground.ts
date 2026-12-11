@@ -68,6 +68,8 @@ function approachCamera(
 export const subtractiveGround: PlayerCapability = {
   id: "terrain-portal",
   title: "Terrain passage",
+  promptHint:
+    "One straight X or Z passage in a 12 m square survey. For a clear opening, use integral widths and headroom in metres, centre on a half cell for odd widths and a whole cell for even widths. Defaults cross the open ground boundary into raised rock.",
   requirementsHint:
     "Choose a straight X or Z route from open ground into raised rock on the 12 × 12 m survey. The opening must fit the one-metre grid and cannot cut protected rock.",
   cameraHint:

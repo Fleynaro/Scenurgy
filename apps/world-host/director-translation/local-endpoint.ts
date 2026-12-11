@@ -3,8 +3,11 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { ContractFault } from "@scenurgy/contracts";
 import { timeoutHeader, translationPath, translationTimeout } from "./browser";
 import { configuredTranslationTransport } from "./host";
-import { fields, readWire, wireLimits } from "./proposal";
+import { validateModelRequest } from "./model";
+import { TranslatorConfigurationError, translatorEnvironment } from "./operator-config";
+import { readWire, wireLimits } from "./proposal";
 import type { TranslationTransport } from "./session";
+import { validateWorldRequest } from "./world-prompt";
 
 /** @param request - Incoming Node connection with no trusted proxy headers.
  * @returns True only for a local peer addressing a literal loopback host or localhost. */
@@ -118,24 +121,31 @@ async function translateLocal(
   const input = new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks, length));
   // The relay cannot allocate a root or dispatch. Reject extra top-level authority/transport
   // fields even if an alternate local caller bypassed our browser adapter.
-  fields(readWire(input).value, "", ["prompt", "setting", "lock", "draft", "symbols", "schema"]);
+  const { value } = readWire(input);
+  if (value.kind === "model") validateModelRequest(value);
+  else validateWorldRequest(value);
   signal.throwIfAborted();
   return transport.translate(input, signal);
 }
 
-/** @param warn - Operator-facing dev-server logger; receives no environment or prompt data.
- * @returns Local middleware even for an incomplete installation, keeping the ordinary
- * player and form available when an optional model cannot be configured. */
-export function configuredLocalEndpoint(warn: (message: string) => void) {
+/** @param warn - Operator-facing diagnostic sink. It receives only fixed messages about settings.
+ * @param directory - Optional trusted repository root. Vite dev and preview both supply it.
+ * @returns A disabled relay for an incomplete installation so offline tools remain available. */
+export function configuredLocalEndpoint(warn: (message: string) => void, directory?: string) {
   try {
+    const source = directory === undefined ? process.env : translatorEnvironment(directory);
     return localTranslationEndpoint(
-      configuredTranslationTransport(),
-      process.env.SCENURGY_TRANSLATOR_TIMEOUT_MS,
+      configuredTranslationTransport(source),
+      source.SCENURGY_TRANSLATOR_TIMEOUT_MS,
     );
-  } catch {
-    warn(
-      "Player translation disabled: check the server translator URL, model, timeout and optional bearer.",
-    );
+  } catch (error) {
+    const reason =
+      error instanceof TranslatorConfigurationError
+        ? error.message
+        : error instanceof RangeError
+          ? "SCENURGY_TRANSLATOR_TIMEOUT_MS must be an integer from 1 to 60000."
+          : "Check the repository's translator settings.";
+    warn("Local translation disabled. " + reason);
     return localTranslationEndpoint();
   }
 }

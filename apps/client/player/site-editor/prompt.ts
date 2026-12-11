@@ -1,0 +1,213 @@
+import { canonicalJson, ContractFault, parseLocalId } from "@scenurgy/contracts";
+import { siteStock, siteUsage } from "@scenurgy/settlement-pack";
+import type { Cell, SiteSketch, SketchItem } from "@scenurgy/settlement-pack";
+import type { PromptField } from "../capabilities/contract";
+import { readSiteSketch } from "./read";
+import { addItems, cellBounds, cellKey, itemLabels, layers, lineCells, relations } from "./sketch";
+
+// The manual editor opens a creek example. A description starts with an unmarked site.
+const empty: SiteSketch = {
+  size: 25,
+  cellSize: 4,
+  relief: 0,
+  vegetation: 0,
+  rivers: 0,
+  lakes: 0,
+  style: { period: 0.2, richness: 0.58, hue: 28 },
+  items: [],
+  links: [],
+  samples: [],
+};
+const stock = siteStock.map(({ form, services, width, depth, floors, maxFloors }) => {
+  const footprint = width !== 1 || depth !== 1 ? [width, depth].join("x") : "";
+  const storeys = maxFloors > 1 ? "," + [floors, maxFloors].join("/") : "";
+  return (
+    form +
+    (footprint || storeys ? "[" + footprint + storeys + "]" : "") +
+    (services.length ? "=" + services.join("+") : "")
+  );
+});
+
+/** @param input - Canonical JSON node. @param path - Location in the field.
+ * @returns The supplied record, preserving unknown keys for the ordinary sketch reader. */
+function record(input: unknown, path: string): Record<string, unknown> {
+  if (!input || typeof input !== "object" || Array.isArray(input))
+    throw new ContractFault("InvalidRequirement", path, "Expected a sketch object");
+  return input as Record<string, unknown>;
+}
+
+/** @param input - Canonical JSON node. @param limit - Form budget before expansion.
+ * @param path - Array location. @returns Input entries in author order. */
+function entries(input: unknown, limit: number, path: string): readonly unknown[] {
+  if (!Array.isArray(input))
+    throw new ContractFault("InvalidRequirement", path, "Expected an array");
+  if (input.length > limit)
+    throw new ContractFault("BudgetExceeded", path, "Sketch array is too large");
+  return input;
+}
+
+/** @param input - Coordinate of a compact paint stroke. @param size - Validated grid width.
+ * @param path - Endpoint location. @returns Integer X/Z bounded before rasterizing any stroke. */
+function cell(input: unknown, size: number, path: string): Cell {
+  if (
+    !Array.isArray(input) ||
+    input.length !== 2 ||
+    !input.every((n: unknown) => typeof n === "number" && Number.isInteger(n) && n >= 0 && n < size)
+  )
+    throw new ContractFault("InvalidRequirement", path, "Expected an X/Z cell inside the site");
+  return [input[0] as number, input[1] as number];
+}
+
+/** @param rows - Untrusted point, line or rectangle samples. @param size - Validated square width.
+ * @returns Sparse samples. Touching strokes can share endpoints. Conflicting values are rejected.
+ * Each touched station spends the same budget, including repeated visits to earlier marks. */
+function expandSamples(rows: unknown, size: number) {
+  const marks = new Map<string, { at: Cell; layer: string; value: unknown }>();
+  let visits = 0;
+  for (const [index, input] of entries(rows, 4096, "/samples").entries()) {
+    const path = "/samples/" + String(index);
+    const { at, layer, value = 1, lineTo, fillTo, ...extra } = record(input, path);
+    if (Object.keys(extra).length || typeof layer !== "string" || !Object.hasOwn(layers, layer))
+      throw new ContractFault("InvalidRequirement", path, "Unknown sample field or layer");
+    if (lineTo !== undefined && fillTo !== undefined)
+      throw new ContractFault("InvalidRequirement", path, "Choose one paint stroke shape");
+    const start = cell(at, size, path + "/at");
+    const mark = (point: Cell) => {
+      if (++visits > 4096)
+        throw new ContractFault("BudgetExceeded", path, "Paint exceeds 4,096 cell visits");
+      const key = layer + "/" + cellKey(point);
+      const previous = marks.get(key);
+      if (previous && previous.value !== value)
+        throw new ContractFault(
+          "InvalidRequirement",
+          path,
+          "Conflicting values for the same layer and cell",
+        );
+      marks.set(key, { at: point, layer, value });
+    };
+    if (lineTo !== undefined) {
+      for (const point of lineCells(start, cell(lineTo, size, path + "/lineTo"))) mark(point);
+    } else if (fillTo !== undefined) {
+      const [left, top, right, bottom] = cellBounds(start, cell(fillTo, size, path + "/fillTo"));
+      for (let z = top; z <= bottom; z++) for (let x = left; x <= right; x++) mark([x, z]);
+    } else mark(start);
+  }
+  return [...marks.values()];
+}
+
+/** @param input - Untrusted provider field. @returns Valid basic-form bytes. Bound JSON before
+ * copying optional fields or expanding counts. The shared reader checks each ordinary field,
+ * and the caller still submits the compiled request to the installed admission gateway. */
+function encode(input: unknown): string {
+  canonicalJson(input);
+  const { items = [], links = [], samples = [], style = {}, ...landscape } = record(input, "");
+  const base = readSiteSketch(
+    canonicalJson({
+      ...empty,
+      ...landscape,
+      style: { ...empty.style, ...record(style, "/style") },
+    }),
+  );
+  let named = base;
+  const expanded: Record<string, unknown>[] = [];
+  for (const [index, entry] of entries(items, 80, "/items").entries()) {
+    const path = "/items/" + String(index);
+    const {
+      form,
+      id,
+      count = 1,
+      style: finish,
+      ...options
+    } = record(typeof entry === "string" ? { form: entry } : entry, path);
+    if (typeof form !== "string" || !Object.hasOwn(itemLabels, form))
+      throw new ContractFault("InvalidRequirement", path + "/form", "Unknown site goal or form");
+    if (typeof count !== "number")
+      throw new ContractFault(
+        "InvalidRequirement",
+        path + "/count",
+        "Expected an integer quantity",
+      );
+    const next = addItems(
+      named,
+      id === undefined ? "" : parseLocalId(id, path + "/id"),
+      form as SketchItem["form"],
+      count,
+    );
+    const appearance =
+      finish === undefined ? {} : { style: { ...base.style, ...record(finish, path + "/style") } };
+    for (const role of next.items.slice(named.items.length))
+      expanded.push({ ...role, ...options, ...appearance });
+    named = next;
+  }
+  const relationships = entries(links, 4096, "/links").map((entry, index) => {
+    const row = record(entry, "/links/" + String(index));
+    return row.kind === "servedBy" ? row : { distance: 1, ...row };
+  });
+  const raw = canonicalJson({
+    ...base,
+    items: expanded,
+    samples: expandSamples(samples, base.size),
+    links: relationships,
+  });
+  const checked = readSiteSketch(raw);
+  const ids = new Set(checked.items.map((item) => item.id));
+  for (const [index, { from, to }] of checked.links.entries())
+    if (from === to || !ids.has(from) || !ids.has(to))
+      throw new ContractFault(
+        "InvalidRequirement",
+        "/links/" + String(index),
+        "Choose two distinct named items",
+      );
+  return raw;
+}
+
+/** Installed composer vocabulary for describing a fresh world with the ordinary site form. */
+export const sitePromptField = {
+  guide: [
+    "Square site JSON object. Omitted items, links and samples are empty. Include requested features only.",
+    "size=25 (5..48 whole cells/side), cellSize=4 (1..10 m/cell), relief=0 (0..40 m), vegetation=0 (0..1 density), rivers=0, lakes=0 (0..3 extra generated courses/basins each). For a river in a specific position paint a continuous water line and leave rivers=0 to avoid another course. [x,z] are integer cells 0..size-1, east +x, south +z.",
+    "style={period,richness,hue}. Defaults 0.2,0.58,28. Period 0..1 traditional→advanced, richness 0..1 plain→ornate, hue 0..360 degrees. Item style overrides individual site values.",
+    "items[] take a form string or {form,id?,count?,uses?,pin?,region?,floors?,style?}. A goal used as form activates its function and inferred supports. Concrete stock alone stays idle. uses lists distinct goals on this item. Installed form[width x depth in cells,default/max floors]=goals (unmarked 1x1,1 floor). " +
+      stock.join(" ") +
+      ".",
+    "count=1. Omitted id generates form-1, form-2, etc. A named batch generates id-1..id-count. Unique IDs start with an ASCII letter, then letters/digits/_.-, max 128 characters. Max 80 items including inferred supports. pin=[x,z] fixes centre. region=[minX,minZ,maxX,maxZ] contains entire footprint, inclusive. floors is whole 1..12 within stock capacity. Leave footprint and access space. Boats need water and dry landing, other stock needs land. Delegate positions unless required.",
+    "links[] use {from,to,kind,distance?} between distinct item IDs. connect requests a walkable route, distance=1. near/apart are maximum/minimum Manhattan centre distances. west/north place from at least that many cells west/north of to, minimum one. Reverse endpoints for east/south. distance=1 by default, integer 0..96. For servedBy omit distance. Services must fit within five cell steps. Each working surface needs its own reachable seat.",
+    siteUsage["site:servedBy"],
+    "samples[] use {at:[x,z],layer,value?,lineTo?:[x,z],fillTo?:[x,z]}. Choose one point, cardinal line to endpoint, or inclusive rectangle to opposite corner. value=1. water/road/exclude/clear take 0 or 1 for absence/presence. Exclusion blocks routes and objects. clear=1 forbids forest and rock, clear=0 requires some cover. forest/rock fix density 0..1. height=0..1 times relief. Missing samples are free, zero is explicit. Layers coexist. Leave dry approaches for crossings. Max 4096 painted cell visits and 4096 links.",
+    'Example {"items":[{"id":"desk","form":"table","uses":["work"]}]}.',
+  ].join("\n"),
+  encode,
+  summary(encoded) {
+    const s = readSiteSketch(encoded),
+      span = Number((s.size * s.cellSize).toFixed(3));
+    const counts = new Map<string, number>();
+    for (const item of s.items) {
+      const name = itemLabels[item.form];
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+    const marks = Array.from(new Set(s.samples.map((p) => layers[p.layer])));
+    return {
+      Survey: `${String(span)} × ${String(span)} m · ${String(s.size)} cells per side`,
+      Terrain: `${String(s.relief)} m relief · ${String(Number((s.vegetation * 100).toFixed(2)))}% vegetation`,
+      "Generated water": `${String(s.rivers)} river${s.rivers === 1 ? "" : "s"} · ${String(s.lakes)} lake${s.lakes === 1 ? "" : "s"}`,
+      ...(counts.size
+        ? {
+            "Requested objects and uses": Array.from(
+              counts,
+              ([name, n]) => `${name} × ${String(n)}`,
+            ).join(" · "),
+          }
+        : {}),
+      ...(marks.length ? { "Painted layers": marks.join(", ") } : {}),
+      ...(s.links.length
+        ? {
+            Connections:
+              s.links
+                .slice(0, 4)
+                .map((l) => l.from + " → " + l.to + " (" + relations[l.kind] + ")")
+                .join(" · ") + (s.links.length > 4 ? ` +${String(s.links.length - 4)}` : ""),
+          }
+        : {}),
+    };
+  },
+} satisfies PromptField;

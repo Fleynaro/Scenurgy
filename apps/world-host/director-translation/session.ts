@@ -1,15 +1,11 @@
+import { discoverTerms } from "./discovery";
 import {
   ContractFault,
   exportDirectorSchema,
   freezeData,
   GenerationGateway,
 } from "@scenurgy/contracts";
-import type {
-  Catalog,
-  FaultCode,
-  GenerationAuthority,
-  SymbolDefinition,
-} from "@scenurgy/contracts";
+import type { Catalog, FaultCode, GenerationAuthority } from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
 import { boundedPayload, editableIntent, readProposal, readWire } from "./proposal";
 import type { Explanation, SourceBinding } from "./proposal";
@@ -188,44 +184,19 @@ export class TranslationSession {
     const local = readWire(command);
     if ((await this.gateway.admit(command)).kind !== "Admitted")
       throw new ContractFault("InvalidRequirement", "/op", "Review requires a generation draft");
-    const symbols: SymbolDefinition[] = [];
-    let cursor: string | undefined;
-    for (let i = 0; i < 4; i++) {
-      signal.throwIfAborted();
-      const found = await this.gateway.admit({
-        schemaVersion: 1,
-        op: "Catalog.Discover",
-        ...this.coordinates,
-        limit: 32,
-        ...(cursor ? { cursor } : {}),
-      });
-      if (
-        found.kind !== "Discovery" ||
-        found.page.lock !== this.catalog.lock ||
-        found.page.setting !== this.coordinates.setting
-      )
-        throw new ContractFault("PackageUnavailable", "/catalog", "Discovery lock changed");
-      symbols.push(...found.page.symbols);
-      cursor = found.page.next;
-      if (!cursor) break;
-    }
-    if (cursor)
-      throw new ContractFault(
-        "BudgetExceeded",
-        "/catalog",
-        "Incomplete discovery; narrow the installation",
-      );
+    const symbols = await discoverTerms(
+      this.gateway,
+      this.catalog,
+      this.coordinates,
+      signal,
+      this.options.usage,
+    );
     const input = boundedPayload({
       prompt,
       setting: this.coordinates.setting,
       lock: this.catalog.lock,
       draft: editableIntent(local),
-      symbols: symbols.map((symbol) => {
-        const notes = this.options.usage;
-        return notes && Object.hasOwn(notes, symbol.id)
-          ? { ...symbol, usage: notes[symbol.id] }
-          : symbol;
-      }),
+      symbols,
       schema: exportDirectorSchema(),
     });
     signal.throwIfAborted();
@@ -247,3 +218,5 @@ export class TranslationSession {
     });
   }
 }
+
+export { parseWorldAnswer, directorRequest, formRequest, readableIntent } from "./creation";

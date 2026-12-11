@@ -93,7 +93,15 @@ export function playerGenesis(context: PlayerDraftContext, installedCatalog: str
 
 /** Presentation declarations are bounded inputs, never capability or builder dispatch names
  * accepted from a World. They describe the form, not the geometric solution. */
+export interface PromptField {
+  readonly guide: string;
+  readonly encode: (value: unknown) => string;
+  readonly summary: (encoded: string) => Readonly<Record<string, string>>;
+}
+
 export interface PlayerParameter {
+  /** Request field metadata lazily, only while an explicit prompt is being prepared. */
+  readonly prompt?: () => Promise<PromptField>;
   readonly id: string;
   readonly label: string;
   readonly initial: string;
@@ -144,6 +152,8 @@ export interface PlayerCapability {
   readonly title: string;
   readonly parameters: readonly PlayerParameter[];
   readonly requirementsHint: string;
+  /** Installed task scope and limits that cannot be inferred from basic controls alone. */
+  readonly promptHint?: string;
   readonly cameraHint: string;
   readonly viewportLabel: string;
   /** Optionally recover ordinary fields from a reviewed advanced draft. Return undefined when

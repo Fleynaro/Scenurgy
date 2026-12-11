@@ -240,6 +240,7 @@ function mount(root: HTMLElement, initial: string): () => string {
 /** Installed input declaration. Headless callers start from exactly the same data as the form. */
 export const siteSketchParameter: PlayerParameter = {
   id: "sketch",
+  prompt: async () => (await import("./prompt")).sitePromptField,
   label: "World sketch",
   initial: JSON.stringify(initialSketch()),
   control: mount,

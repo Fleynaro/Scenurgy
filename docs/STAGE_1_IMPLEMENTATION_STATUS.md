@@ -6,6 +6,12 @@
 
 **Release status is pending.** Choose **World composer** on the main menu, or **New world → Ready-made examples** for the [fifteen portable inputs](../apps/client/player/examples/README.md). The four installed player capabilities cover streaming terrain, a measured passage, furniture layouts and site generation. A retained furniture edition can still read the old inputs. The full P01–P10 release compositions remain open.
 
+### Prompt authoring
+
+[Optional Chat Completions](../apps/world-host/director-translation/README.md) supports [fresh worlds](../apps/client/player/world-prompt.png), additions to existing Director drafts and [edits to the current model](../apps/client/gallery/model-prompt.png). The local host reads server settings from the repository root. [Loopback tests](../tests/integration/generation/director-translation/vite-host.test.ts) cover both servers with a scripted responder. The configured MixRoute account and physical phones remain untested.
+
+**What if? review.** The common goal is to propose validated editor input. An upland request and a site with directed services reuse installed form definitions and the same admission path as manual input. A new compatible provider appears through scoped discovery. A new compound form needs a codec. The [composer checks](../tests/unit/site-prompt.test.ts) reject reversed dependencies. An independent model trial with a Russian village description exposed a review failure when compact strokes expanded above the raw array limit. The [regression](../tests/integration/generation/director-translation/world-prompt.test.ts) keeps the external bound while admitting large local paint. A gallery chair and vegetation patch use their respective builder schemas and no World writer. A stale reply changes neither editor. One optional follow-up bounds context costs. This work adds no semantic rule, solver or geometry exception and closes no GD01–GD06 or P20 migration gate.
+
 ### Model library
 
 The [catalog](../apps/client/gallery/README.md) exposes 35 renderable entries and 75 named examples across all six installed packs. The [grid](../apps/client/gallery/library.png) uses worker-generated views. The [workbench](../apps/client/gallery/workbench.png) opens one isolated Babylon scene. Local production Chromium review covered two examples and picking for each entry. The [browser suite](../tests/browser/model-library.spec.ts) checks lazy loading, card rotation, filtering, settings validation and model inspection. Physical-device timing and release acceptance remain open.

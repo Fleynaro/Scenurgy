@@ -1,6 +1,37 @@
-import { defineConfig } from "vite";
+import { defineConfig, runnerImport } from "vite";
+import type { PreviewServer } from "vite";
 import type * as LocalEndpoint from "./apps/world-host/director-translation/local-endpoint";
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+
+const repositoryRoot = fileURLToPath(new URL(".", import.meta.url));
+
+/** @param server - Node middleware stack shared by Vite dev and preview.
+ * @returns Once the loopback relay is installed. The module runner resolves workspace TypeScript
+ * in its own server graph and closes after import. The client environment never receives the key. */
+async function installLocalTranslation(server: Pick<PreviewServer, "config" | "middlewares">) {
+  const filename = join(repositoryRoot, "apps/world-host/director-translation/local-endpoint.ts");
+  const { module } = await runnerImport<typeof LocalEndpoint>(filename, { root: repositoryRoot });
+  const local = module.configuredLocalEndpoint((message) => {
+    server.config.logger.warn(message);
+  }, repositoryRoot);
+  server.middlewares.use((request, response, next) => {
+    // This check also covers transformed asset URLs in dev and accidentally copied dotfiles in preview.
+    let path: string;
+    try {
+      path = decodeURIComponent((request.url ?? "").split("?", 1)[0] ?? "");
+    } catch {
+      response.writeHead(400).end();
+      return;
+    }
+    if (/(?:^|[/\\])\.env(?:[./\\?#]|$)/iu.test(path)) {
+      response.writeHead(403, { "cache-control": "no-store" }).end();
+      return;
+    }
+    void local(request, response, next).catch(next);
+  });
+}
 
 // Local diagnostics only: route exactly the three OTLP signal endpoints.
 // A deployed host must provide its own authenticated, rate-limited collector proxy.
@@ -16,20 +47,14 @@ export default defineConfig({
   plugins: [
     {
       name: "local-director-translation",
-      async configureServer(server) {
-        // Load server-only workspace TypeScript through Vite's SSR module graph. Preview builds
-        // and static deployments never expose the operator environment in a browser constant.
-        const filename = fileURLToPath(
-          new URL("./apps/world-host/director-translation/local-endpoint.ts", import.meta.url),
-        );
-        const endpoint = (await server.ssrLoadModule(filename)) as typeof LocalEndpoint;
-        const local = endpoint.configuredLocalEndpoint((message) => {
-          server.config.logger.warn(message);
-        });
-        server.middlewares.use((req, res, next) => {
-          void local(req, res, next).catch(next);
-        });
+      apply(config, { isPreview }) {
+        // Vite reports a missing build only when no plugin claims preview. A relay alone cannot
+        // serve the player. Leave that normal CLI diagnostic intact before the first build.
+        const output = config.environments?.client?.build?.outDir ?? config.build?.outDir ?? "dist";
+        return !isPreview || existsSync(resolve(config.root ?? repositoryRoot, output));
       },
+      configureServer: installLocalTranslation,
+      configurePreviewServer: installLocalTranslation,
     },
   ],
   build: {
@@ -97,6 +122,25 @@ export default defineConfig({
       "@babylonjs/core/Meshes/transformNode",
     ],
   },
-  server: { strictPort: true, port: 5173, proxy: otlpProxy },
+  server: {
+    strictPort: true,
+    port: 5173,
+    proxy: otlpProxy,
+    fs: {
+      strict: true,
+      // The client and independent browser probes import these workspace sources. Serving the
+      // entire repository root would also grant access to operator configuration and tooling.
+      allow: ["apps", "packages", "asset-packs", "node_modules", "tests/browser"].map((dir) =>
+        join(repositoryRoot, dir),
+      ),
+      deny: [
+        ".env",
+        ".env.*",
+        "*.{crt,pem}",
+        "**/.git/**",
+        "**/director-translation/{host,operator-config,local-endpoint}.ts",
+      ],
+    },
+  },
   preview: { proxy: otlpProxy },
 });

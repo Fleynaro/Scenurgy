@@ -70,10 +70,13 @@ export function Parameters({
   item,
   values,
   apply,
+  onInput,
 }: {
   readonly item: Card;
   readonly values: GalleryValues;
   readonly apply: (values: GalleryValues) => void;
+  /** A typed decimal can invalidate pending interpretation before it commits on blur. */
+  readonly onInput: () => void;
 }) {
   const index = item.presets.findIndex((p) =>
     item.fields.every((f) => p.values[f.key] === values[f.key]),
@@ -102,7 +105,7 @@ export function Parameters({
           {preset?.description ?? "Custom settings. Choose a preset to restore all its values."}
         </p>
       </div>
-      <div className="parameter-controls">
+      <div className="parameter-controls" onInput={onInput}>
         {item.fields.map((field, i) => {
           const value = values[field.key];
           const change: Change = (v) => {

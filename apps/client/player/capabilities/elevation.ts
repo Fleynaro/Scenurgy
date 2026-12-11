@@ -6,6 +6,8 @@ import type { PlayerCapability } from "./contract";
 export const elevation: PlayerCapability = {
   id: "terrain",
   title: "Upland terrain",
+  promptHint:
+    "Streamed upland terrain with a single nonnegative minimum relief in m, cm or mm. For editable terrain, water, vegetation or objects choose a compatible composition type.",
   requirementsHint:
     "Minimum difference between high and low ground. One metre is 100 cm or 1000 mm.",
   cameraHint:

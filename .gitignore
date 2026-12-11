@@ -6,4 +6,5 @@ playwright-report/
 .vite/
 *.tsbuildinfo
 .env
-.env.local
+.env.*
+!.env.example

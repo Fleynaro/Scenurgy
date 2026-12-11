@@ -1,0 +1,118 @@
+.world-prompt {
+  margin: 1.2rem 0 0;
+  background: color-mix(in srgb, var(--panel), var(--accent) 4%);
+  border: 1px solid color-mix(in srgb, var(--line), var(--accent) 22%);
+  border-radius: 12px;
+}
+.world-prompt > summary {
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 50px;
+  padding: 0.7rem 1rem;
+  font-size: 0.97rem;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+.world-prompt > summary::-webkit-details-marker {
+  display: none;
+}
+.world-prompt > summary svg:last-child {
+  margin-left: auto;
+}
+.world-prompt[open] > summary svg:last-child {
+  transform: rotate(180deg);
+}
+.world-prompt-body {
+  padding: 0 1rem 1rem;
+  max-width: 62rem;
+  overflow-wrap: anywhere;
+}
+.world-prompt textarea {
+  width: 100%;
+  display: block;
+  line-height: 1.5;
+  resize: vertical;
+  min-height: 6rem;
+}
+.prompt-actions {
+  margin-top: 0.85rem;
+  display: flex;
+  gap: 0.55rem;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.prompt-actions select {
+  min-width: 0;
+  max-width: 100%;
+  font-size: 0.92rem;
+}
+.world-prompt-body p {
+  margin: 0.7rem 0 0;
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+.world-prompt-body p:empty {
+  display: none;
+}
+#prompt-policy,
+.prompt-proposal dt,
+.prompt-proposal small {
+  color: var(--muted);
+}
+.prompt-proposal {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.92rem;
+}
+.prompt-proposal h2 {
+  margin: 0 0 0.7rem;
+  font-size: 1.1rem;
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.prompt-proposal small {
+  font: 0.82rem var(--mono, monospace);
+}
+.prompt-proposal dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+  gap: 0.5rem;
+}
+.prompt-proposal dd {
+  margin: 0;
+}
+.prompt-proposal summary {
+  cursor: pointer;
+  color: var(--accent);
+  margin: 0.65rem 0;
+}
+.prompt-proposal ul {
+  margin: 0.3rem 0 0.6rem;
+  padding-left: 1.2rem;
+}
+.prompt-proposal pre,
+.prompt-proposal code {
+  white-space: pre-wrap;
+  display: block;
+  overflow: auto;
+  max-height: 13rem;
+  background: var(--field);
+  padding: 0.65rem;
+  border-radius: 8px;
+  font: 0.84rem/1.5 var(--mono, monospace);
+}
+@media (max-width: 600px) {
+  .prompt-actions :is(select, button) {
+    width: 100%;
+  }
+  .world-prompt-body {
+    padding-inline: 0.7rem;
+  }
+}

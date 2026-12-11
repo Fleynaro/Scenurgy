@@ -38,7 +38,10 @@ Open **World details** after generation for a list of roles, chosen forms and se
 - **Through the rock** opens a measured passage. Choose **Walk on ground**, move with W/A/S/D or touch controls, and use **Look around** for a fresh observation. **Save checkpoint** remembers the position. **Continue** reopens the accepted World from local IndexedDB.
 - **One seat turned away** exercises an individual exception. **Upland traverse** opens a streaming two-tile surface window. The [fifteen examples](apps/client/player/examples/README.md) use the same editable format as custom preset files.
 
-Optional [free-text interpretation](apps/world-host/director-translation/README.md#configuring-the-host-transport) needs a configured model. After review, a [Russian request](apps/world-host/director-translation/reviewed-intent.webp) produced [two trading points sharing one lamp](apps/world-host/director-translation/reviewed-world.jpg).
+**Optional AI prompts.** Copy [.env.example](.env.example) to `.env` at the repository root, set `SCENURGY_TRANSLATOR_API_KEY` and restart `npm run dev`. In PowerShell use `Copy-Item .env.example .env` for the first setup. The template selects MixRoute GPT-6 Luna with medium reasoning. See [OpenAI-compatible Chat Completions settings](apps/world-host/director-translation/README.md#configuring-the-host-transport) for other providers.
+
+- **New world → Create from a prompt → Review world** proposes a [fresh set of requirements](apps/client/player/world-prompt.png). Review, edit or generate with the current seed. **Describe more requirements** adds to an existing draft. A [Russian request](apps/world-host/director-translation/reviewed-intent.webp) produced [two trading points sharing one lamp](apps/world-host/director-translation/reviewed-world.jpg).
+- **Model library → open a model → Model prompt** adjusts [the current builder's parameters](apps/client/gallery/model-prompt.png). Manual controls and local generation work without a provider.
 
 The reference probe remains at `/probe.html` and Studio at `/studio.html`. See the [release checklist](docs/STAGE_1_RELEASE_CHECKLIST.md#integrated-player-evidence) for the outstanding Stage 1 requirements.
 

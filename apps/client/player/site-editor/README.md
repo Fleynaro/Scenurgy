@@ -10,6 +10,21 @@ The [grid](grid.ts) uses one keyboard focus target and individually labelled cel
 
 [Sketch operations and vocabulary labels](sketch.ts) handle local authoring only. The default creek and named goals are editable example data. Providers, derived dependencies, transformed geometry, authorizations and acceptance are owned by the installation. The basic control covers the exposed site vocabulary; other admitted expressions remain available through the structured and JSON editors. Opening an advanced draft retains its exact bytes in the ordinary player lifecycle. **Edit spatial sketch** reconstructs a [candidate form](from-command.ts), readmits the compiled result under the same authority and command identity, and only opens it when the complete semantic hashes match. Graphs, extra preconditions or rules outside these controls stay in the advanced editor.
 
+### Create a site from a description
+
+The [prompt field](prompt.ts) accepts one JSON object. An empty object describes a flat, unmarked 25 × 25 survey at 4 metres per cell, with zero vegetation, rivers and lakes. The field guide lists the footprints, storey limits and functions of the [installed stock](../../../../asset-packs/settlement/site/policy.ts). For example, this input requests two reading tables and a separate working surface. The planner chooses the working surface and supplies its seat.
+
+```json
+{
+  "items": [{ "form": "table", "id": "reading", "count": 2 }, "work"],
+  "links": [{ "kind": "near", "from": "reading-2", "to": "work-1", "distance": 4 }]
+}
+```
+
+All ordinary sketch fields are available. A batch shares its declared uses, parcel and finish, and receives the same numbered IDs as the manual editor. Partial item styles inherit the site palette. A spatial link defaults to one cell. A service link runs from consumer to supplier and takes no distance. Samples may extend from `at` to a `lineTo` endpoint with the editor’s cardinal stroke, or to the opposite `fillTo` corner for an inclusive rectangle. Strokes sharing a cell and layer must agree on its value. A total of 4,096 cell visits bounds paint expansion even when strokes overlap. The sketch accepts up to 80 authored items and 4,096 links. Derived supports count towards the planner’s 80-item budget.
+
+The field expands these shorthands to ordinary sketch bytes. The [reader](read.ts), [site draft compiler](../../../world-host/site/catalog.ts) and [generation gateway](../../../world-host/site/generation.ts) then follow the manual form path. Unknown fields, invalid cells and missing link endpoints fail before admission. The planner checks physical feasibility. Run `npm exec vitest run tests/unit/site-prompt.test.ts` for [format tests and real generation](../../../../tests/unit/site-prompt.test.ts), including measured work/seat contact, a constrained multi-storey shelter and rejection of a reversed service edge.
+
 Run `npm run test:browser -- --grep "site sketch"` for pointer, keyboard, narrow-layout, draft and launch coverage. The [headless sketch tests](../../../../tests/unit/site-editor.test.ts) exercise local edits and malformed form data. [Form recovery](../../../../tests/integration/player/site-sketch.test.ts) checks exact semantic hashes and advanced requests that must stay in the JSON editor.
 
 ![Editable survey with two pinned locations and a painted river](composer.png)

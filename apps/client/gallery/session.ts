@@ -57,6 +57,11 @@ export class GallerySession {
   private readonly telemetry = new Telemetry("scenurgy.gallery", false, telemetryOptions());
   private closed = false;
 
+  /** @returns A span for one explicit model prompt, with only its outcome recorded. */
+  observePrompt(): OperationObservation {
+    return this.telemetry.observe("gallery.model-prompt");
+  }
+
   /** @param key - Gallery identity. @returns Whether the current visit still owns a generated cover. */
   hasCover(key: string) {
     return this.cache.read("cover/" + key) !== undefined;

@@ -1,5 +1,7 @@
 import { memo, useLayoutEffect, useState } from "react";
 import type { PlayerView } from "./capabilities/contract";
+import { WorldPrompt } from "./WorldPrompt";
+import type { PromptBridge } from "./WorldPrompt";
 import { wirePlayer } from "./entry";
 import { Icon } from "../ui/Icon";
 import { WorkspaceHeader } from "../ui/Workspace";
@@ -10,7 +12,7 @@ import "./site-editor/editor.css";
 
 /** The controls are intentionally uncontrolled. Draft bytes, validation and edit epochs
  * have a single owner even when an asynchronous view replaces the flight toolbar. */
-const Authoring = memo(function Authoring() {
+const Authoring = memo(function Authoring({ bridge }: { readonly bridge: PromptBridge }) {
   /** Draw a new unsigned seed and invalidate pending reviews like a manual edit. */
   function randomize(): void {
     const field = document.getElementById("world-seed");
@@ -46,7 +48,7 @@ const Authoring = memo(function Authoring() {
             </g>
           </svg>
           <h1>Explore a world</h1>
-          <p>Start with an example or set the conditions for a new world.</p>
+          <p>Describe your world, start with an example or set your own requirements.</p>
         </div>
         <div className="world-setup">
           <div className="world-fields">
@@ -76,6 +78,7 @@ const Authoring = memo(function Authoring() {
               </div>
             </div>
           </div>
+          <WorldPrompt bridge={bridge} />
           <fieldset id="basic-requirements">
             <legend>Requirements</legend>
             <div id="world-parameters"></div>
@@ -112,7 +115,7 @@ const Authoring = memo(function Authoring() {
             <div id="example-choices"></div>
             <p role="status" aria-label="Example status" id="example-status"></p>
           </details>
-          <details id="text-tools">
+          <details id="text-tools" name="description-mode">
             <summary>
               <Icon name="text" />
               <span>Describe more requirements</span>
@@ -198,11 +201,12 @@ const Authoring = memo(function Authoring() {
  * viewer keeps the editor mounted so typed fields and retry grants survive. */
 export default function WorldScreen() {
   const [flight, expose] = useState<PlayerView["flight"]>();
-  useLayoutEffect(() => wirePlayer(expose), []);
+  const [bridge] = useState<PromptBridge>(() => ({}));
+  useLayoutEffect(() => wirePlayer(expose, bridge), [bridge]);
   return (
     <main className="workspace world-screen">
       <WorkspaceHeader />
-      <Authoring />
+      <Authoring bridge={bridge} />
       <FlightViewport flight={flight} hidden>
         <p id="status" role="status" aria-label="World status" aria-live="polite">
           Choose a world type and seed.

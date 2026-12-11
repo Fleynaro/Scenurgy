@@ -1,5 +1,6 @@
 /** Trusted vector paths in a common 24-unit coordinate space. */
 const paths = {
+  spark: "M10 4l2.3 6.7L19 13l-6.7 2.3L10 22l-2.3-6.7L1 13l6.7-2.3L10 4ZM19 2v6M16 5h6",
   search: "M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5",
   star: "m12 3 2.8 5.7 6.3 1-4.55 4.4 1.05 6.25-5.6-2.96-5.6 2.96 1.05-6.25L2.9 9.7l6.3-1Z",
   spin: "M3 12a9 5 0 1 1 2.5 3.4M3 17v-5h5M12 3v4m0 10v4",

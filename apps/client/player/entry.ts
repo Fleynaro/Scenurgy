@@ -1,3 +1,4 @@
+import type { PromptBridge } from "./WorldPrompt";
 import { ContractFault, parseWorldSeed } from "@scenurgy/contracts";
 import type { Telemetry } from "@scenurgy/telemetry";
 import type { CheckpointSlotStamp } from "../world/root-checkpoint-store";
@@ -47,8 +48,12 @@ function reviewNew(capability: PlayerCapability, input: LaunchInput) {
 
 /** Mount the authoring controls once per route, keeping admitted drafts outside React renders.
  * @param expose - The visible renderer's inspection capability, cleared before shutdown.
+ * @param prompt - Bridge to the React review panel for this editor lifetime.
  * @returns Retire a complete route, including in-flight reviews, workers and storage reads. */
-export function wirePlayer(expose: (flight: PlayerView["flight"]) => void): () => void {
+export function wirePlayer(
+  expose: (flight: PlayerView["flight"]) => void,
+  prompt: PromptBridge,
+): () => void {
   const form = document.querySelector("#world-form");
   const formGenerate = document.querySelector("#world-create");
   const seedField = document.querySelector("#world-seed");
@@ -97,12 +102,13 @@ export function wirePlayer(expose: (flight: PlayerView["flight"]) => void): () =
   const authors = bindCapabilityForm(selector, group);
   let loadingPreset = false;
   let pendingText = false;
+  let pendingCreation = false;
 
   // A matching seed says nothing about which draft is active. Both launch paths
   // must wait for admission, even when lazy catalog loading takes several frames.
   const syncLaunch = (): void => {
-    formGenerate.disabled = loadingPreset || pendingText;
-    generateJson.disabled = loadingPreset || !editorContext;
+    formGenerate.disabled = loadingPreset || pendingText || pendingCreation;
+    generateJson.disabled = loadingPreset || pendingText || pendingCreation || !editorContext;
   };
   /** @param replacing - A file or example will replace the active draft if still current.
    * @returns Only this ticket can release the launch controls after an asynchronous read. */
@@ -127,6 +133,7 @@ export function wirePlayer(expose: (flight: PlayerView["flight"]) => void): () =
   const retireEditor = (): void => {
     nextEdit();
     invalidateText();
+    prompt.invalidate?.();
     invalidateRequirements();
     editorContext = undefined;
     showEditedSource(false);
@@ -166,6 +173,7 @@ export function wirePlayer(expose: (flight: PlayerView["flight"]) => void): () =
     if (active || loadingPreset) return;
     invalidateRequirements();
     invalidateText();
+    prompt.invalidate?.();
     nextEdit();
     const state: Attempt = { signal: new AbortController(), saving: false };
     active = state;
@@ -326,6 +334,33 @@ export function wirePlayer(expose: (flight: PlayerView["flight"]) => void): () =
       status.textContent = "Edit the interpreted request before generating.";
     },
   );
+  prompt.editor = {
+    current: authors.current,
+    seed: () => seedField.value,
+    pending: (blocked) => {
+      pendingCreation = blocked;
+      syncLaunch();
+    },
+    accept: (offer, generate) => {
+      if (active || loadingPreset) return;
+      selector.value = offer.capability.id;
+      retireEditor();
+      authors.update(offer.values);
+      if (generate) {
+        void open({
+          kind: "new",
+          capability: offer.capability,
+          input: { kind: "json", context: offer.request, text: offer.request.command },
+        });
+      } else if (offer.values) {
+        status.textContent = "New requirements loaded. Review or adjust them before generation.";
+        basic.querySelector<HTMLElement>("input,select,[role=grid]")?.focus();
+      } else {
+        installEditor(offer.capability, offer.request, offer.request.command);
+        status.textContent = "Director requirements ready to edit.";
+      }
+    },
+  };
   const invalidateRequirements = bindRequirementDialog(
     readDraft,
     (draft) => {
@@ -365,6 +400,7 @@ export function wirePlayer(expose: (flight: PlayerView["flight"]) => void): () =
   });
   jsonField.addEventListener("input", () => {
     invalidateText();
+    prompt.invalidate?.();
     if (editorContext) showEditedSource(true);
   });
   editFields.addEventListener("click", () => {
@@ -428,7 +464,10 @@ export function wirePlayer(expose: (flight: PlayerView["flight"]) => void): () =
     seedField.setCustomValidity("");
     retireEditor();
   });
-  selector.addEventListener("change", retireEditor);
+  selector.addEventListener("change", () => {
+    retireEditor();
+    prompt.invalidate?.(true);
+  });
   group.addEventListener("input", retireEditor);
   group.addEventListener("change", retireEditor);
   buildJson.addEventListener("click", () => {
@@ -441,6 +480,7 @@ export function wirePlayer(expose: (flight: PlayerView["flight"]) => void): () =
       .then((reviewed) => {
         if (active || ticket !== editEpoch) return;
         invalidateText();
+        prompt.invalidate?.();
         editorContext = {
           capability,
           context: { seed: reviewed.seed, identity: reviewed.identity },
@@ -520,6 +560,7 @@ export function wirePlayer(expose: (flight: PlayerView["flight"]) => void): () =
   const retire = (): void => {
     invalidateRequirements();
     invalidateText();
+    prompt.invalidate?.();
     nextEdit();
     if (active) close(active);
   };
@@ -540,10 +581,12 @@ export function wirePlayer(expose: (flight: PlayerView["flight"]) => void): () =
     const choice = route.get("type");
     if (choice && Array.from(selector.options).some((o) => o.value === choice)) {
       selector.value = choice;
+      prompt.invalidate?.(true);
       authors.update();
     }
   }
   return () => {
+    delete prompt.editor;
     lifetime.abort();
     retire();
   };

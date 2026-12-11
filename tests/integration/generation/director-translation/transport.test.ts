@@ -48,6 +48,9 @@ describe("opt-in host-only text transport", () => {
       expect(headers).toEqual(["Bearer unit-only-nonsecret"]);
       expect(bodies).toHaveLength(1);
       const sent = bodies[0] ?? "";
+      const { messages, ...settings } = JSON.parse(sent) as Record<string, unknown>;
+      expect(messages).toHaveLength(2);
+      expect(settings).toEqual({ model: "test-model", stream: false, max_tokens: 4096 });
       expect(sent).toContain(prompt);
       expect(sent).toContain("nature:reliefAtLeast");
       expect(sent).toContain(metadata.lock);
@@ -68,6 +71,44 @@ describe("opt-in host-only text transport", () => {
         }),
       );
     }
+  });
+
+  it("disables incomplete or ambiguous operator settings before sending any request", () => {
+    const valid = {
+      SCENURGY_TRANSLATOR_BASE_URL: "http://[::1]:1234/project/v1/",
+      SCENURGY_TRANSLATOR_MODEL: "installed",
+    };
+    expect(configuredTranslationTransport({})).toBeUndefined();
+    expect(configuredTranslationTransport(valid)).toBeDefined();
+    expect(
+      configuredTranslationTransport({ ...valid, SCENURGY_TRANSLATOR_JSON_MODE: "false" }),
+    ).toBeDefined();
+    for (const settings of [
+      { SCENURGY_TRANSLATOR_URL: "https://different.invalid/chat/completions" },
+      { SCENURGY_TRANSLATOR_API_KEY: "" },
+      { SCENURGY_TRANSLATOR_API_KEY: "with space" },
+      { SCENURGY_TRANSLATOR_API_KEY: "one", SCENURGY_TRANSLATOR_BEARER: "two" },
+      { SCENURGY_TRANSLATOR_MODEL: "   " },
+      { SCENURGY_TRANSLATOR_MODEL: "a".repeat(129) },
+      { SCENURGY_TRANSLATOR_BASE_URL: "" },
+      { SCENURGY_TRANSLATOR_BASE_URL: "invalid" },
+      { SCENURGY_TRANSLATOR_BASE_URL: "http://remote.invalid/v1" },
+      { SCENURGY_TRANSLATOR_BASE_URL: "https://example.invalid/v1?credential=invalid" },
+      { SCENURGY_TRANSLATOR_REASONING_EFFORT: "unbounded" },
+      { SCENURGY_TRANSLATOR_MAX_TOKENS: "65537" },
+      { SCENURGY_TRANSLATOR_MAX_TOKENS: "0" },
+      { SCENURGY_TRANSLATOR_MAX_TOKENS: "1.5" },
+      { SCENURGY_TRANSLATOR_MAX_TOKENS_PARAM: "model" },
+      { SCENURGY_TRANSLATOR_JSON_MODE: "yes" },
+      { SCENURGY_TRANSLATOR_TEMPERATURE: "" },
+      { SCENURGY_TRANSLATOR_TEMPERATURE: "2.1" },
+      { SCENURGY_TRANSLATOR_TOP_P: "NaN" },
+      { SCENURGY_TRANSLATOR_TOP_P: "-0.1" },
+    ])
+      expect(() => configuredTranslationTransport({ ...valid, ...settings })).toThrow();
+    expect(() =>
+      configuredTranslationTransport({ SCENURGY_TRANSLATOR_TEMPERATURE: "0.2" }),
+    ).toThrow();
   });
 
   it("keeps endpoint configuration, redirects, streaming byte limits and untrusted response shape fail-closed", async () => {

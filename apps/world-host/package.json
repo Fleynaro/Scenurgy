@@ -15,6 +15,7 @@
     "./generation-presets": "./request-editor/preset.ts",
     "./director-translation": "./director-translation/session.ts",
     "./director-translation/browser": "./director-translation/browser.ts",
+    "./director-translation/model": "./director-translation/model.ts",
     "./director-translation/host": "./director-translation/host.ts",
     "./furnishing": "./furnishing/generation.ts"
   },

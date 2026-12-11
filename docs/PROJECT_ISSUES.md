@@ -787,6 +787,8 @@ The inventory covers 13 semantic findings, eight narrative findings and 25 proje
 
 **2026-12-11 · Model library evidence.** The [isolated gallery](../apps/client/gallery/README.md) accepts installed preview modules and schema-checked control values. [Browser tests](../tests/browser/model-library.spec.ts) cover deferred worker and scene ownership, settings rejection and returning to the catalog. [Contract tests](../tests/unit/model-library.test.ts) exercise independent pack failure and invalid geometry. P15 remains OPEN for privileged operations, journal equivalence, disclosure and actor authority.
 
+**2026-12-11 · Prompt authority evidence.** [Fresh world review](../tests/browser/world-prompt.spec.ts) isolates proposed intent until approval and rejects late responses. [Builder prompts](../tests/browser/model-prompt.spec.ts) exercise cancellation, invalid settings and one-step undo in the isolated viewer. The [local host test](../tests/integration/generation/director-translation/vite-host.test.ts) checks operator key isolation in dev and preview. P15 stays OPEN for deployed access control and wider presentation guarantees.
+
 <a id="p16"></a>
 ### P16 — Surface material semantics, design cohesion and resource isolation
 

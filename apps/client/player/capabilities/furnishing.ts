@@ -108,6 +108,8 @@ export const furnishing: PlayerCapability = {
   id: "furnishing",
   title: "Furniture layout",
   viewportLabel: "Generated furniture layout",
+  promptHint:
+    "One table with 1–6 seats on an 8 m square floor. Use accent=Match set for uniform timber. For several tables, independent pieces, or a functional goal without a named table, request catalog. Up to eight roles including inferred ones.",
   requirementsHint:
     "Place seats around a table on an 8 × 8 m floor. Change the first seat independently, or edit the assignments in Director JSON.",
   cameraHint:

@@ -4,6 +4,7 @@ import { Icon } from "../ui/Icon";
 import type { Card } from "./catalog";
 import { checkedValues } from "./catalog";
 import { Details } from "./Details";
+import { ModelPrompt } from "./ModelPrompt";
 import type { Output } from "./jobs";
 import { Parameters, DraftTools, variation } from "./Parameters";
 import type { GallerySession } from "./session";
@@ -59,6 +60,7 @@ export default function ModelViewer({
 }) {
   const first = item.presets[0]?.values ?? {};
   const [edit, setEdit] = useState<Edit>({ values: first, before: [], after: [] });
+  const [inputRevision, markInput] = useState(0);
   const [target, submit] = useState({ values: first });
   const [auto, setAuto] = useState(!item.heavy);
   const [displayed, display] = useState<Displayed>();
@@ -80,11 +82,14 @@ export default function ModelViewer({
   const pending = target.values !== edit.values;
   const dirty = displayed?.values !== edit.values;
 
-  function apply(values: GalleryValues) {
-    const next = checkedValues(item, values);
+  /** @param next - Complete values admitted by the shared gallery validator.
+   * @param regenerate - A submitted prompt explicitly requests geometry even in manual mode.
+   * Treat its batch as one undo step, independently of a nearby manual slider movement. */
+  function editChecked(next: GalleryValues, regenerate = false) {
     const diff = item.fields.filter((f) => next[f.key] !== edit.values[f.key]);
+    if (regenerate) submit({ values: diff.length ? next : edit.values });
     if (!diff.length) return;
-    const key = diff.length === 1 && diff[0]?.kind === "range" ? diff[0].key : "";
+    const key = !regenerate && diff.length === 1 && diff[0]?.kind === "range" ? diff[0].key : "";
     const now = performance.now();
     const merge = key && lastEdit.current.key === key && now - lastEdit.current.time < 450;
     lastEdit.current = { key, time: now };
@@ -95,6 +100,9 @@ export default function ModelViewer({
     });
     fail("");
     say("");
+  }
+  function apply(values: GalleryValues) {
+    editChecked(checkedValues(item, values));
   }
   function move(direction: "before" | "after") {
     const previous = edit[direction].at(-1);
@@ -256,7 +264,7 @@ export default function ModelViewer({
       )
         throw Error("Choose a settings file for this builder.");
       const values = checkedValues(item, data.values);
-      apply(values);
+      editChecked(values);
       open("parameters");
       say("Settings loaded.");
     } catch (e) {
@@ -436,7 +444,23 @@ export default function ModelViewer({
           <div className="inspector-scroll" ref={scroll}>
             {tab === "parameters" ? (
               <>
-                <Parameters item={item} values={edit.values} apply={apply} />
+                <ModelPrompt
+                  item={item}
+                  values={edit.values}
+                  inputRevision={inputRevision}
+                  session={session}
+                  generate={(values) => {
+                    editChecked(values, true);
+                  }}
+                />
+                <Parameters
+                  item={item}
+                  values={edit.values}
+                  apply={apply}
+                  onInput={() => {
+                    markInput((revision) => revision + 1);
+                  }}
+                />
                 <div className="config-io">
                   <button
                     onClick={() => {
