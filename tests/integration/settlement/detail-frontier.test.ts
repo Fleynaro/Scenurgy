@@ -1,4 +1,7 @@
 import { expect, it } from "vitest";
+import type { GroundPose } from "../../../apps/client/physics/traversal";
+import { createGroundedTraversal } from "../../../apps/client/physics/traversal";
+import { withNativeContacts } from "../physics/native-contact-chamber";
 import { parseDurableId } from "@scenurgy/contracts";
 import { DetailFrontier, DetailResidency } from "@scenurgy/generation";
 import type {
@@ -166,14 +169,22 @@ it.each(["cottage", "rock"] as const)(
       [apron.id, buildApproach],
       [opening.id, buildOpening],
     ]);
+    // The second opening load is deliberately suspended while the capsule reaches
+    // the edge of the only native authority it has, the exterior pavement.
+    let releaseOpening: (() => void) | undefined;
+    const gate = new Promise<void>((resolve) => {
+      releaseOpening = resolve;
+    });
+    let delayOpening = false;
     const disposed: string[] = [];
     const stream = new DetailResidency<CrossingResource>(
       {
         lookup: (id) => (id === apron.id ? apron : id === opening.id ? opening : undefined),
-        load: (spec) => {
+        load: async (spec) => {
+          if (spec.id === opening.id && delayOpening) await gate;
           const value = jobs.get(spec.id)?.();
           if (!value) throw new Error("Unknown recipe");
-          return Promise.resolve({ value, bytes: bytes(value.mesh) });
+          return { value, bytes: bytes(value.mesh) };
         },
         dispose: (resource) => {
           disposed.push(resource.value.kind);
@@ -189,11 +200,114 @@ it.each(["cottage", "rock"] as const)(
     expect(wide).toEqual({ kind: "Held", reason: "Blocked" });
     expect(frontier.read(apron)?.kind).toBe("approach");
     expect(disposed).toEqual(["opening"]);
-    const entered = await frontier.move([opening], verify(apron, opening, 1000));
-    expect(entered).toEqual({ kind: "Advanced" });
-    expect(disposed).toEqual(["opening", "approach"]);
+    const profile = {
+      radius: 0.35,
+      height: 1.8,
+      stepMetres: 0.125,
+      maxGrade: 0.125,
+      skinMetres: 0.02,
+      groundSearchMetres: 0.25,
+      endpointError: 1e-5,
+      maxDistance: 12,
+    };
+    const join = verify(apron, opening, 1000);
+    const outside = frontier.read(apron);
+    if (outside?.kind !== "approach") throw Error("Missing verified pavement");
+    const x = outside.connector.to.xMm / 1000;
+    const z = outside.connector.to.zMm / 1000;
+    const sourceBody = { owner: apron.owner, contact: outside.mesh.collision };
+    delayOpening = true;
+    const late = frontier.move([apron, opening], join);
+    // Exercise a real movement command against source-only coverage. The start
+    // fits, but moving one eighth of a metre places the capsule across the seam.
+    // Its whole swept volume must remain certified, even though its centre still
+    // lies over the old pavement. An incomplete move cannot update the pose.
+    const held = await withNativeContacts(
+      {
+        frame: outside.frame,
+        covered: { min: [-2, -1, 9], max: [x, 3, 12] },
+        bodies: [sourceBody],
+        profile,
+      },
+      (_, { scene, domain }): GroundPose => {
+        const walker = createGroundedTraversal(scene, () => domain, profile);
+        try {
+          const placed = walker.reset(domain, [x - 0.4375, 1, z]);
+          if (placed.kind !== "Placed") throw Error("Could not place on verified exterior");
+          expect(placed.pose.support).toBe(apron.owner);
+          expect(frontier.read(opening)).toBeUndefined();
+          expect(stream.stats()).toMatchObject({ running: 1, providerCalls: 3 });
+          expect(walker.step(domain, [1, 0])).toEqual({ kind: "Incomplete", reason: "coverage" });
+          expect(walker.snapshot()).toBe(placed.pose);
+          return placed.pose;
+        } finally {
+          walker.dispose();
+        }
+      },
+    );
+    // An incompatible pin supersedes the suspended load. Even if that original
+    // provider finishes later, it cannot install the obsolete request or evict
+    // the current actor's support. A fresh request must recheck the join.
+    expect(await frontier.move([{ ...opening, recipe: "f".repeat(64) }], join)).toEqual({
+      kind: "Held",
+      reason: "IncompatibleRecipe",
+    });
+    expect(await late).toEqual({ kind: "Stopped", reason: "Superseded" });
+    releaseOpening?.();
+    expect(frontier.read(apron)).toBe(outside);
+    expect(frontier.read(opening)).toBeUndefined();
+    expect(await frontier.move([apron, opening], join)).toEqual({ kind: "Advanced" });
+    const inside = frontier.read(opening);
+    if (inside?.kind !== "opening" || frontier.read(apron) !== outside)
+      throw Error("Crossing requires both verified surfaces");
+    // Install both occupants of the accepted contact closure. Restore uses a
+    // fresh native epoch at the exact old coordinates; it cannot teleport the
+    // capsule across the boundary. Independent rays identify the actual floor
+    // on each substep, and every complete capsule translation must clear.
+    await withNativeContacts(
+      {
+        frame: outside.frame,
+        covered: { min: [-2, -1, 9], max: [x + 3, 3, 12] },
+        bodies: [sourceBody, { owner: opening.owner, contact: inside.mesh.collision }],
+        profile,
+      },
+      (query, { scene, domain }) => {
+        const joined = { ...domain, epoch: held.epoch + 1 };
+        const walker = createGroundedTraversal(scene, () => joined, profile);
+        try {
+          expect(walker.restore(joined, held)).toMatchObject({
+            kind: "Placed",
+            pose: { centre: held.centre },
+          });
+          const restored = walker.snapshot();
+          expect(walker.step(held, [1, 0])).toEqual({ kind: "Incomplete", reason: "stale" });
+          expect(walker.snapshot()).toBe(restored);
+          for (let i = 1; i <= 16; i++) {
+            const moved = walker.step(joined, [1, 0]);
+            if (moved.kind !== "Moved")
+              throw Error("Native seam traversal failed: " + JSON.stringify(moved));
+            expect(moved.pose.centre[0]).toBeCloseTo(held.centre[0] + i * profile.stepMetres, 5);
+            expect(moved.pose.centre[1]).toBeCloseTo(held.centre[1], 4);
+            expect(moved.pose.centre[2]).toBeCloseTo(z, 5);
+            if (moved.pose.centre[0] > x) expect(moved.pose.support).toBe(opening.owner);
+          }
+          const end = walker.snapshot();
+          if (!end) throw Error("Missing measured interior pose");
+          expect(end.centre[0] - profile.radius).toBeGreaterThan(x);
+          expect(query.ray(end.centre, [end.centre[0], -0.5, z])).toMatchObject({
+            kind: "Hit",
+            owner: opening.owner,
+          });
+        } finally {
+          walker.dispose();
+        }
+      },
+    );
+    // Only release the source after the entire capsule is over the inside floor.
+    expect(await frontier.move([opening], join)).toEqual({ kind: "Advanced" });
+    expect(disposed).toEqual(["opening", "opening", "approach"]);
     expect(frontier.read(apron)).toBeUndefined();
-    expect(frontier.read(opening)?.kind).toBe("opening");
+    expect(frontier.read(opening)).toBe(inside);
     frontier.close();
     expect(stream.stats().residentBytes).toBe(0);
   },

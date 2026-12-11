@@ -16,4 +16,4 @@ and geometry. A coastal lodge and an inland workshop run the same policy/lock.
 different frames/roles with real geometric alternatives: moving paint changes the chosen
 pose, while a hard footprint requirement overrides a conflicting preference.
 
-[Detail frontier](detail-frontier.test.ts) passes actual checked paving, cottage and terrain opening geometry through the public residency handoff. A rejected width holds the exterior support. A verified shared boundary moves the owned resource lease; native actor traversal is a separate physics test.
+[Detail frontier](detail-frontier.test.ts) passes actual checked paving, cottage and terrain opening geometry through the public residency handoff. A rejected width holds the exterior support. A pending opening holds an actual Havok capsule at the exterior coverage boundary. An incompatible request supersedes the delayed load. Once a new request verifies the join, the same capsule pose advances in fixed increments into the cottage or rock opening over both retained contact meshes. The exterior lease is released after the capsule clears the seam.
