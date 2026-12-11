@@ -1,6 +1,6 @@
 import { canonicalJson, parseLocalId, parseSymbol } from "@scenurgy/contracts";
 import { rotateVector } from "@scenurgy/asset-sdk";
-import type { ExpandedConstructiveGoals } from "@scenurgy/solver";
+import type { AppliedRuleEffect, ExpandedConstructiveGoals } from "@scenurgy/solver";
 import { searchProviderAlternatives, strongerTrialFailure } from "@scenurgy/solver";
 import { GenerationCoordinator } from "@scenurgy/generation";
 import type {
@@ -27,6 +27,7 @@ import {
 } from "./catalog";
 import type { FloorCatalog } from "./catalog";
 import { goalAlternativesPlanner } from "../planning/goals";
+import type { GenerationEvidence } from "../planning/inspection";
 import { planFloorGoals } from "./planning";
 import type { FloorBranch, FloorLimits } from "./planning";
 import type { Furnishing, FurnishingPlan } from "./demand";
@@ -34,6 +35,7 @@ import { measureFloor, refuse } from "./placement";
 import type { FloorOperations, Installation } from "./placement";
 import { certifyUses, useScope, useWitness, verifyUses, visibleFloor } from "./membership";
 import { assignments, bindFloor } from "./semantics";
+import { floorEntities, floorRuleEffects } from "./inspection";
 export {
   emptyFloorDraft,
   installedFurnishing,
@@ -41,12 +43,16 @@ export {
   forFloorLock,
   floorAuthority,
   floorContext,
+  floorPrograms,
   capacity,
 } from "./catalog";
 export type { FloorCatalog, FloorManifest } from "./catalog";
 export type { FloorLimits } from "./planning";
 export type { StockJob, FloorOperations } from "./placement";
 export { publishedFloorOwners, useScope } from "./membership";
+
+/** Read-only diagnostics are emitted after a live receipt or an independently verified restore. */
+type InspectFloor = (evidence: GenerationEvidence) => void | Promise<void>;
 
 /** @param edition - Verified catalog including any independent provider contributions.
  * @param operations - Independently linked measurement and proposal ports.
@@ -55,7 +61,7 @@ export { publishedFloorOwners, useScope } from "./membership";
 export function furnishingCapability(
   edition: FloorCatalog,
   operations: FloorOperations,
-  limits: FloorLimits = {},
+  limits: FloorLimits & { readonly inspect?: InspectFloor } = {},
 ): InstalledLayoutCapability {
   return {
     catalog: edition.metadata.lock,
@@ -73,7 +79,8 @@ export function furnishingCapability(
 export async function furnishingGeneration(
   journal: WorldJournal,
   operations: FloorOperations,
-  options: GenerationCoordinatorOptions & FloorLimits & { readonly edition?: FloorCatalog } = {},
+  options: GenerationCoordinatorOptions &
+    FloorLimits & { readonly edition?: FloorCatalog; readonly inspect?: InspectFloor } = {},
 ) {
   const head = journal.head();
   const edition = await forFloorLock(head.catalog, options.edition);
@@ -115,6 +122,7 @@ export async function furnishingGeneration(
       readonly data: Installation;
       readonly existing: boolean;
       readonly constructive: ExpandedConstructiveGoals;
+      ruleEffects?: readonly AppliedRuleEffect[];
     }
   >();
   const execution: GenerationExecution = {
@@ -285,12 +293,14 @@ export async function furnishingGeneration(
         data,
         signal,
         existing,
+        !!options.inspect,
       );
       if (
         result.kind !== "Bound" ||
         canonicalJson(result.bindings) !== canonicalJson(proposal.bindings)
       )
         return false;
+      if (result.ruleEffects) trial.ruleEffects = result.ruleEffects;
       // Reuse is receipt-only, including when repeated with completely different
       // local variable names. A forged event must never slip through this path.
       if (existing)
@@ -318,6 +328,23 @@ export async function furnishingGeneration(
       if (!(await verifyUses(roles, after, edition))) return false;
       signal.throwIfAborted();
       return true;
+    },
+    committed: (outcome, { attempt }) => {
+      const trial = trials.get(attempt);
+      if (!options.inspect || !trial?.ruleEffects) return;
+      return options.inspect(
+        structuredClone({
+          expanded: trial.constructive,
+          effects: floorRuleEffects(
+            trial.ruleEffects,
+            trial.constructive.ir,
+            programs.programs,
+            outcome.bindings,
+            trial.existing ? [] : assignments(trial.roles),
+          ),
+          entities: floorEntities(journal.read(), trial.roles, outcome.bindings),
+        }),
+      );
     },
   };
   return new GenerationCoordinator(protocol, journal, execution, options);
@@ -428,15 +455,34 @@ async function readFloor(
 
 /** @param journal - Recovered World. @param operations - Trusted static measurements.
  * @param supplied - Optional host installation used for independent extensions.
+ * @param inspect - Optional consumer of retained entities after the independent check.
  * @param signal - Current view lifetime. @returns Displayable owners after a full safety check. */
 export async function restoreFurnishing(
   journal: WorldJournal,
   operations: FloorOperations,
   signal: AbortSignal,
   supplied?: FloorCatalog,
+  inspect?: InspectFloor,
 ) {
   const edition = await forFloorLock(journal.head().catalog, supplied);
   const { roles, data } = await readFloor(journal, operations, signal, edition);
   if (data.kind !== "Measured") throw Error("Floor readback incomplete: " + data.reason);
+  if (inspect) {
+    try {
+      const reported = inspect(
+        structuredClone({
+          partial: true,
+          effects: [],
+          entities: floorEntities(journal.read(), roles),
+        }),
+      );
+      if (reported)
+        void reported.catch(() => {
+          /* Ignore asynchronous diagnostic failures. */
+        });
+    } catch {
+      /* Optional inspection is independent from the recovered World. */
+    }
+  }
   return roles;
 }

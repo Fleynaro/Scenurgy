@@ -20,6 +20,7 @@ import type {
 } from "@scenurgy/settlement-pack";
 import { installedSite, siteDraft, siteGeneration, restoreSite } from "@scenurgy/world-host/site";
 import type { SiteOperation } from "@scenurgy/world-host/site";
+import type { GenerationEvidence } from "@scenurgy/world-host/planning";
 import { WorldJournal } from "@scenurgy/world";
 import type { RelationRecord } from "@scenurgy/world";
 
@@ -59,7 +60,8 @@ type Inputs = Partial<SiteSketch> & {
   rules?: GenerationDraft["rules"];
   seed?: number | string;
 };
-async function submit(input: Inputs, operation?: SiteOperation) {
+type Inspect = NonNullable<Parameters<typeof restoreSite>[1]>;
+async function submit(input: Inputs, operation?: SiteOperation, inspect?: Inspect) {
   const root = await source(input.seed);
   const journal = new WorldJournal(root);
   const base = siteDraft(root, {
@@ -81,13 +83,13 @@ async function submit(input: Inputs, operation?: SiteOperation) {
     shapes: { ...base.shapes, ...input.shapes },
     ...(input.rules && { rules: input.rules }),
   };
-  const host = await siteGeneration(journal, operation);
+  const host = await siteGeneration(journal, operation, inspect ? { inspect } : {});
   const result = await host.handle(canonicalJson(draft), abort);
   return { root, journal, result, draft, host };
 }
 /** Every example reopens the paired event/receipt prefix in another writer. */
-async function generate(input: Inputs) {
-  const { root, journal, result } = await submit(input);
+async function generate(input: Inputs, inspect?: Inspect) {
+  const { root, journal, result } = await submit(input, undefined, inspect);
   expect(result).toMatchObject({ kind: "Committed", outcome: { revision: 1 } });
   const replay = WorldJournal.recover(root, structuredClone(journal.captureRootCheckpoint()));
   const { request, plan, decisions, edges } = await restoreSite(replay);
@@ -871,17 +873,23 @@ describe("directed service guards on the chosen branch", () => {
   for (const reversed of [false, true]) {
     it("reads ordered relation membership with reversed = " + String(reversed), async () => {
       const guard = { op: supportRelation, args: reversed ? [partner, reach] : [reach, partner] };
-      const { plan, get, edges } = await generate({
-        items: [item("desk", "work")],
-        rules: [
-          {
-            id: "local:conditional",
-            match,
-            guard,
-            derive: [colour, author.require("use", "site:use.rest", partner)],
-          },
-        ],
-      });
+      const observed: GenerationEvidence[] = [];
+      const { plan, get, edges } = await generate(
+        {
+          items: [item("desk", "work")],
+          rules: [
+            {
+              id: "local:conditional",
+              match,
+              guard,
+              derive: [colour, author.require("use", "site:use.rest", partner)],
+            },
+          ],
+        },
+        (report) => {
+          observed.push(report);
+        },
+      );
       const seat = plan.placed.find((piece) => piece.id !== "desk");
       expect(get("desk").style).toEqual(style);
       expect(seat?.style).toEqual(reversed ? style : modern);
@@ -889,10 +897,31 @@ describe("directed service guards on the chosen branch", () => {
         { from: "site:desk", relation: supportRelation, to: "site:" + String(seat?.id) },
       ]);
       expect(seat?.joint?.peer).toBe("desk");
+      expect(observed).toHaveLength(1);
+      const effects = observed[0]?.effects;
+      if (reversed) expect(effects).toEqual([]);
+      else {
+        expect(effects?.map((e) => e.detail)).toMatchObject([
+          { effect: "tone", arguments: [seat?.id, modern.period, modern.richness, modern.hue] },
+          { effect: "use", arguments: [seat?.id] },
+        ]);
+        expect(
+          effects?.every((e) => e.rule === "local:conditional" && e.roles.includes("desk")),
+        ).toBe(true);
+        const service = observed[0]?.expanded?.ir.constraints.find(
+          (c) => c.expression.kind === "call" && c.expression.op === supportRelation,
+        );
+        expect(effects?.[0]?.premises).toEqual([{ kind: "constraint", id: service?.id }]);
+        expect(effects?.[0]?.detail).toMatchObject({
+          premises: [service?.id],
+          membership: { from: "desk", relation: supportRelation, to: seat?.id },
+        });
+      }
     });
   }
   it("leaves an unmeasured spatial guard unresolved without publishing the membership as evidence", async () => {
     let placements = 0;
+    const reports: GenerationEvidence[] = [];
     const { journal, result } = await submit(
       {
         items: [item("desk", "work")],
@@ -909,12 +938,140 @@ describe("directed service guards on the chosen branch", () => {
         placements++;
         return Promise.resolve(solveSite(request, { signal }));
       },
+      (report) => {
+        reports.push(report);
+      },
     );
     expect(result).toMatchObject({ kind: "Unresolved", reason: "IncompleteContext" });
     expect(placements).toBe(0);
     expect(journal.head().revision).toBe(0);
+    expect(reports).toEqual([]);
+  });
+  it("links both directed premises when a different owner shares the matched service", async () => {
+    const reports: GenerationEvidence[] = [];
+    const helper = author.variable("light");
+    await generate(
+      {
+        items: [item("market", "trade"), item("strip", "landing"), item("beacon", "lamp")],
+        extra: [use("market", "beacon"), use("strip", "beacon")],
+        rules: [
+          {
+            id: "local:shared",
+            match: {
+              type: siteType("light"),
+              as: "light",
+              within: { ref: "market" },
+              via: supportRelation,
+            },
+            guard: { op: supportRelation, args: [author.ref("strip"), helper] },
+            derive: [author.require("lightCheck", "site:use.light", helper)],
+          },
+        ],
+      },
+      (report) => {
+        reports.push(report);
+      },
+    );
+    expect(reports[0]?.effects).toMatchObject([
+      {
+        rule: "local:shared",
+        roles: ["market", "beacon", "strip"],
+        premises: [
+          { kind: "constraint", id: "serve.market" },
+          { kind: "constraint", id: "serve.strip" },
+        ],
+      },
+    ]);
   });
 });
+
+it("reports just the committed service assignment after discarding a matched branch", async () => {
+  const stations = ["potter", "painter"];
+  const input: Inputs = {
+    items: [...stations.map((id) => item(id, "table")), item("stool", "bench")],
+    extra: [author.require("task", siteNeed("work"))],
+    rules: stations.map((id) => ({
+      id: "local:" + id,
+      match: { type: siteType("rest"), as: "seat", within: { ref: id }, via: supportRelation },
+      derive: [author.require("finish", "site:finish", author.variable("seat"), 0.5, 0.8, 14)],
+    })),
+  };
+  let refused: string | undefined;
+  const reports: GenerationEvidence[] = [];
+  const { root, journal, result } = await submit(
+    input,
+    (request, signal) => {
+      const station = request.items.find((i) => stations.includes(i.id) && i.joint)?.id;
+      refused ??= station;
+      if (station === refused)
+        return Promise.resolve({
+          kind: "Unresolved",
+          reason: "RejectedAssignment",
+          detail: "This owner has no placement",
+        });
+      return Promise.resolve(solveSite(request, { signal }));
+    },
+    (report) => {
+      reports.push(report);
+    },
+  );
+  expect(result.kind).toBe("Committed");
+  expect(refused).toBeDefined();
+  expect(reports).toHaveLength(1);
+  const winner = stations.find((id) => id !== refused);
+  expect(reports[0]?.effects).toMatchObject([
+    { kind: "local", rule: "local:" + String(winner), roles: [winner, "stool"] },
+  ]);
+  expect(
+    reports[0]?.expanded?.provenance.some((n) => n.supports.some((s) => s.source.id === "task")),
+  ).toBe(true);
+  const cold = WorldJournal.recover(root, journal.captureRootCheckpoint());
+  const restored: GenerationEvidence[] = [];
+  const record = await restoreSite(cold, (report) => {
+    restored.push(report);
+  });
+  expect(record.edges).toEqual([
+    { from: "site:" + String(winner), relation: supportRelation, to: "site:stool" },
+  ]);
+  expect(restored[0]?.partial).toBe(true);
+  expect(restored[0]?.expanded).toBeUndefined();
+  expect(restored[0]?.entities).toEqual(reports[0]?.entities);
+  expect(restored[0]?.effects.every((e) => e.kind === "pack")).toBe(true);
+  expect(restored[0]?.effects.length).toBeGreaterThan(0);
+});
+
+it.each(["throw", "reject"])(
+  "keeps an observer %s outside commitment and checkpoint readback",
+  async (failure) => {
+    const input: Inputs = {
+      items: [{ ...item("pear", "tree"), amount: [2, 2] }],
+      features: [{ id: "grove", kind: "forest", area: 4 }],
+    };
+    const plain = await submit(input);
+    const reports: GenerationEvidence[] = [];
+    const broken = (report: GenerationEvidence) => {
+      reports.push(report);
+      if (failure === "reject") return Promise.reject(new Error("Detached inspector"));
+      throw Error("Detached inspector");
+    };
+    const inspected = await submit(input, undefined, broken);
+    expect(inspected.result.kind).toBe("Committed");
+    expect(inspected.journal.captureRootCheckpoint()).toEqual(
+      plain.journal.captureRootCheckpoint(),
+    );
+    const record = await restoreSite(inspected.journal, broken);
+    expect(reports).toHaveLength(2);
+    expect(
+      reports[0]?.entities
+        .filter((e) => e.group === "pear")
+        .map((e) => e.role)
+        .sort(),
+    ).toEqual(record.plan.placed.map((e) => e.id).sort());
+    expect(reports[0]?.entities.find((e) => !e.group)?.detail).toMatchObject({
+      features: [{ id: "grove", kind: "forest", cells: 4 }],
+    });
+  },
+);
 
 describe("existential owner and member choices under exact physical pins", () => {
   it.each([

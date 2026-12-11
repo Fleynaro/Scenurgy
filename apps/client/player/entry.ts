@@ -1,3 +1,5 @@
+import type { GenerationEvidence } from "@scenurgy/world-host/planning";
+import { readEvidence, type InspectionRun } from "./inspector/run";
 import type { PromptBridge } from "./WorldPrompt";
 import { ContractFault, parseWorldSeed } from "@scenurgy/contracts";
 import type { Telemetry } from "@scenurgy/telemetry";
@@ -7,7 +9,7 @@ import { bindRequirementDialog } from "./requirement-dialog";
 import { bindPresetFiles } from "./preset-files";
 import { bindTextReview } from "./text-review";
 import { bindCapabilityForm } from "./form";
-import { PlayerPlanningFault, renewPlayerDraft } from "./capabilities/contract";
+import { PlayerPlanningFault, PlayerRefusal, renewPlayerDraft } from "./capabilities/contract";
 import type {
   EditablePlayerRequest,
   PlayerCapability,
@@ -35,6 +37,8 @@ interface Attempt {
   base?: CheckpointSlotStamp | null;
   /** Admitted Director input to return for editing if the launch never opens its view. */
   retry?: EditablePlayerRequest;
+  /** Kept under the attempt fence so a late worker cannot replace the next report. */
+  report?: InspectionRun;
   saving: boolean;
 }
 
@@ -49,12 +53,17 @@ function reviewNew(capability: PlayerCapability, input: LaunchInput) {
 /** Mount the authoring controls once per route, keeping admitted drafts outside React renders.
  * @param expose - The visible renderer's inspection capability, cleared before shutdown.
  * @param prompt - Bridge to the React review panel for this editor lifetime.
+ * @param publish - Replace the route's single visible diagnostic snapshot.
+ * @param preview - Open an admitted draft independently from the last run.
  * @returns Retire a complete route, including in-flight reviews, workers and storage reads. */
 export function wirePlayer(
   expose: (flight: PlayerView["flight"]) => void,
   prompt: PromptBridge,
+  publish: (run: InspectionRun | undefined) => void,
+  preview: (draft: InspectionRun) => void,
 ): () => void {
   const form = document.querySelector("#world-form");
+  const inspectDraft = document.querySelector("#inspect-draft");
   const formGenerate = document.querySelector("#world-create");
   const seedField = document.querySelector("#world-seed");
   const basic = document.querySelector("#basic-requirements");
@@ -75,6 +84,7 @@ export function wirePlayer(
   const storageStatus = document.querySelector("#storage-status");
   if (
     !(form instanceof HTMLFormElement) ||
+    !(inspectDraft instanceof HTMLButtonElement) ||
     !(formGenerate instanceof HTMLButtonElement) ||
     !(seedField instanceof HTMLInputElement) ||
     !(basic instanceof HTMLFieldSetElement) ||
@@ -107,7 +117,7 @@ export function wirePlayer(
   // A matching seed says nothing about which draft is active. Both launch paths
   // must wait for admission, even when lazy catalog loading takes several frames.
   const syncLaunch = (): void => {
-    formGenerate.disabled = loadingPreset || pendingText || pendingCreation;
+    inspectDraft.disabled = formGenerate.disabled = loadingPreset || pendingText || pendingCreation;
     generateJson.disabled = loadingPreset || pendingText || pendingCreation || !editorContext;
   };
   /** @param replacing - A file or example will replace the active draft if still current.
@@ -177,6 +187,7 @@ export function wirePlayer(
     nextEdit();
     const state: Attempt = { signal: new AbortController(), saving: false };
     active = state;
+    publish(undefined);
     const { signal } = state.signal;
     form.hidden = true;
     window.scrollTo(0, 0);
@@ -194,6 +205,17 @@ export function wirePlayer(
       const reviewed =
         intent.kind === "new" ? await reviewNew(intent.capability, intent.input) : undefined;
       if (active !== state) return;
+      if (reviewed && intent.kind === "new") {
+        state.report = {
+          phase: "Generating",
+          installation: intent.capability.id,
+          title: intent.capability.title,
+          seed: reviewed.seed,
+          request: reviewed,
+          ...(reviewed.ir && { lock: reviewed.ir.catalog }),
+        };
+        publish(state.report);
+      }
       const [storage, observe, settings] = await Promise.all([
         import("./checkpoint"),
         import("@scenurgy/telemetry"),
@@ -250,12 +272,34 @@ export function wirePlayer(
 
       canvas.setAttribute("aria-label", capability.viewportLabel);
       canvas.hidden = false;
-      const view = await capability.open(source, { canvas, status, step }, state.telemetry, signal);
+      let evidence: GenerationEvidence | undefined;
+      const inspect = (value: GenerationEvidence) => {
+        if (active === state && !signal.aborted) evidence = value;
+      };
+      const view = await capability.open(
+        source,
+        { canvas, status, step, inspect },
+        state.telemetry,
+        signal,
+      );
       if (active !== state) {
         view.dispose();
         return;
       }
       state.view = view;
+      const head = view.journal.head();
+      const restored = source.kind === "restored";
+      state.report = {
+        installation: capability.id,
+        title: capability.title,
+        phase: restored ? "Restored" : "Committed",
+        seed: head.seed,
+        revision: head.revision,
+        lock: head.catalog,
+        ...(reviewed && { request: reviewed }),
+        evidence: readEvidence(view.journal, evidence, restored),
+      };
+      publish(state.report);
       expose(view.flight);
       delete state.retry;
       hint.textContent = capability.cameraHint;
@@ -270,16 +314,25 @@ export function wirePlayer(
     } catch (error) {
       if (active !== state) return;
       console.error(error);
-      close(
-        state,
+      const notice =
         intent.kind === "continue"
           ? "Could not open the saved world."
           : error instanceof PlayerPlanningFault
             ? error.message
             : error instanceof ContractFault
               ? "Request rejected at " + error.path + "."
-              : "Could not generate world with those requirements. The saved checkpoint was not changed.",
-      );
+              : "Could not generate world with those requirements. The saved checkpoint was not changed.";
+      if (intent.kind === "new") {
+        publish({
+          installation: intent.capability.id,
+          title: intent.capability.title,
+          seed: intent.input.kind === "form" ? intent.input.seed : intent.input.context.seed,
+          ...state.report,
+          phase: "Stopped",
+          notice: error instanceof PlayerRefusal ? error.message : notice,
+        });
+      }
+      close(state, notice);
     }
   };
 
@@ -470,6 +523,31 @@ export function wirePlayer(
   });
   group.addEventListener("input", retireEditor);
   group.addEventListener("change", retireEditor);
+  // Preview uses the same input as Generate world. Never publish a stale
+  // interpretation, replace the previous report or allocate a writer.
+  inspectDraft.addEventListener("click", () => {
+    const epoch = editEpoch;
+    if (active || inspectDraft.disabled) return;
+    void readDraft()
+      .then(({ capability, request }) => {
+        if (active || epoch !== editEpoch) return;
+        preview({
+          installation: capability.id,
+          title: capability.title,
+          seed: request.seed,
+          phase: "Draft",
+          request,
+          ...(request.ir && { lock: request.ir.catalog }),
+        });
+      })
+      .catch((error: unknown) => {
+        if (active || epoch !== editEpoch) return;
+        status.textContent =
+          error instanceof ContractFault
+            ? "Request rejected at " + error.path + "."
+            : "Check the seed and world requirements.";
+      });
+  });
   buildJson.addEventListener("click", () => {
     if (active || !form.reportValidity()) return;
     retireEditor();
@@ -510,6 +588,7 @@ export function wirePlayer(
   stop.addEventListener("click", () => {
     const state = active;
     if (!state) return;
+    if (!state.view && state.report) publish({ ...state.report, phase: "Cancelled" });
     close(
       state,
       state.view ? "World closed. You can generate another seed." : "World generation cancelled.",

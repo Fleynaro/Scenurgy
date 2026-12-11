@@ -850,6 +850,7 @@ The [finite floor fixture](STAGE_1_IMPLEMENTATION_STATUS.md#t05-measured-static-
 - **Subsystems:** Semantic / Solver / Generation / Asset SDK / Stage 1
 - **Severity:** Critical for Stage 1 (proposed assessment)
 - **Status:** `IN_PROGRESS`
+- **Inspection evidence · 2026-12-12.** The [player inspector](../apps/client/player/inspector/README.md) exposes selected derivations and defaults without treating an available provider or a rejected alternative as an applied rule. Restored worlds retain only part of the explanation. P20 remains in progress.
 - **2026-12-12 · IN_PROGRESS.** The [mixed-scale checkpoint](GOAL_DRIVEN_MIGRATION.md#mixed-scale-checkpoint) adds bounded populations, named terrain, service alternatives and physically checked contacts. R7 still prevents additive generation in an occupied site. R11 has a trusted floor pack installation path. Arbitrary site stock extension, mixed occupied scopes and dynamic prerequisites across spatial hosts are still outside the current policy.
 - **Initial evidence.** The 2026-12-11 branch review identified finite request recognizers in `apps/client/hall/requirements.ts`, `apps/client/crossing/requirements.ts`, `apps/world-host/compatibility/river-site/river-site-requirements.ts` and `apps/world-host/furnishing/demand.ts` on `stage-1/world-generator`. They are evidence of bounded slices, not proof that all generation paths have this defect.
 

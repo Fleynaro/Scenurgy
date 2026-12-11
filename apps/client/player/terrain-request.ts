@@ -67,5 +67,5 @@ export async function reviewTerrainRequest(
   const gate = new GenerationGateway(metadata, authority);
   const admitted = await gate.admit(command);
   if (admitted.kind !== "Admitted") throw Error("Expected a World.Generate request");
-  return { ...context, command, hash: admitted.hash };
+  return { ...context, command, hash: admitted.hash, ir: admitted.ir };
 }

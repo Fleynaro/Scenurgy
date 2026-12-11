@@ -4,6 +4,8 @@
 
 ## Purpose and minimal model
 
+[Inspecting the accepted plan](../apps/client/player/inspector/README.md) follows the original goals through the selected expansion and predicate checks to the committed owners. A locally satisfied slot can explain an activation even when it adds no new role.
+
 **Fundamental director freedom requirement (MANDATORY): The director may specify any characteristics of the future world at any level of abstraction, from global distributions to precise details of individual objects. Everything left unspecified is chosen autonomously by the engine within the given context, rules and constraints.**
 
 The director may combine coarse intent with sparse exact pins, named exceptions, bounded counts, ranges, densities, distributions, relationships, and scoped rules at any depth. No mandatory world hierarchy or pre-enumerated list of ordinary objects, coordinates, or connections may be imposed on the director. Unknown or omitted is not zero, prohibition, or a demand to fill every gap: exactly two isolated houses in a field must remain two, while a dense residential region may need the engine to choose many houses. Explicit hard constraints and committed facts are preserved; replaceable defaults and preferences guide only free choices. Accept open-ended intent through extensible vocabulary; report unsupported requirements, contradictions, and exhausted budgets honestly. This is a requirement on expressiveness and autonomous completion, not a promise of unlimited content or computation.

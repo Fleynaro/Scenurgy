@@ -28,7 +28,7 @@ import {
 } from "@scenurgy/settlement-pack";
 import type { SitePlan, SitePlacement, SiteRequest, SiteResult } from "@scenurgy/settlement-pack";
 import { strongerTrialFailure, searchProviderAlternatives } from "@scenurgy/solver";
-import type { ProviderTrial } from "@scenurgy/solver";
+import type { ProviderTrial, RuleSupport } from "@scenurgy/solver";
 import { WorldProtocol } from "@scenurgy/world";
 import type {
   AssetBinding,
@@ -44,6 +44,9 @@ import { checkSiteDecisions } from "./decisions";
 import type { SiteDecision } from "./decisions";
 import { sitePopulations } from "./populations";
 import { goalAlternativesPlanner } from "../planning/goals";
+import type { GenerationEvidence } from "../planning/inspection";
+import { inspectSite } from "./inspection";
+import type { SiteBranchEvidence } from "./inspection";
 import { installedSite, siteAuthority, siteContext, siteFrame } from "./catalog";
 import { concreteTypes, owner, projectSite } from "./planning";
 import type { Offer } from "./planning";
@@ -51,13 +54,16 @@ import { ProjectionFault, type ProjectionBudget } from "./survey";
 
 /** A worker can propose one bounded layout. It never supplies a grant, receipt or binding. */
 export type SiteOperation = (request: SiteRequest, signal: AbortSignal) => Promise<SiteResult>;
-interface RecordData {
+/** Inspection may complete asynchronously and cannot block publication or readback. */
+type SiteObserver = (evidence: GenerationEvidence) => void | Promise<void>;
+/** Data retained by the surface recipe and checked against the committed owners on restore. */
+export interface SiteRecord {
   readonly request: SiteRequest;
   readonly decisions: readonly SiteDecision[];
   readonly plan: SitePlan;
   readonly edges: readonly RelationRecord[];
 }
-interface CheckedSite extends RecordData {
+interface CheckedSite extends SiteRecord {
   readonly proposal: Proposal;
   readonly assets: readonly AssetBinding[];
 }
@@ -73,7 +79,7 @@ const rotations = [
  * @returns A durable recipe with no worker objects, transient geometry or camera state. */
 async function bind(
   role: string,
-  data: RecordData,
+  data: SiteRecord,
   fingerprint: string,
   piece?: SitePlacement,
 ): Promise<AssetBinding> {
@@ -108,7 +114,7 @@ async function bind(
  * @returns One detached event batch irrespective of how many proposals were rejected. */
 async function prepareBatch(
   ground: string,
-  data: RecordData,
+  data: SiteRecord,
   fingerprint: string,
 ): Promise<CheckedSite> {
   const assets = await Promise.all([
@@ -149,9 +155,14 @@ function matches(view: WorldView, trial: CheckedSite) {
   }
   return expected.size === 0;
 }
-/** @param journal - Integrity-checked command/event history. @returns Checked original construction.
+/** @param journal - Integrity-checked command/event history.
+ * @param inspect - Optional read-only observer of the surviving decisions and actual bindings.
+ * @returns Checked original construction.
  * Cold recovery validates the same stock, cells and joins without invoking a placement search. */
-export async function restoreSite(journal: WorldJournal): Promise<RecordData> {
+export async function restoreSite(
+  journal: WorldJournal,
+  inspect?: SiteObserver,
+): Promise<SiteRecord> {
   const { metadata } = await installedSite(),
     { view, head } = journal.snapshot();
   const roots = view.byType(siteRoot, undefined, 2),
@@ -161,7 +172,7 @@ export async function restoreSite(journal: WorldJournal): Promise<RecordData> {
   if (!root || !binding || roots.length !== 1 || head.revision !== 1)
     throw Error("Missing site root");
   const ground = parseLocalId(root.id.slice(5), "");
-  const data = binding.recipe.construction as RecordData;
+  const data = binding.recipe.construction as SiteRecord;
   if (
     !Array.isArray(data.edges) ||
     data.edges.length > 6400 ||
@@ -223,16 +234,25 @@ export async function restoreSite(journal: WorldJournal): Promise<RecordData> {
     journal.head().writerEpoch !== head.writerEpoch
   )
     throw Error("Site readback failed");
+  if (inspect) {
+    try {
+      void Promise.resolve(inspectSite(checked, checked.assets))
+        .then(inspect)
+        .catch(() => {});
+    } catch {
+      // A diagnostic consumer cannot invalidate an independently verified historical World.
+    }
+  }
   return { request: data.request, plan: data.plan, decisions: data.decisions, edges: data.edges };
 }
 /** @param journal - Fenced empty root, shared with other World protocols.
  * @param operation - Disposable placement port. The browser uses the compute pool.
- * @param options - Trace observation and normal coordinator limits.
+ * @param options - Trace observation, coordinator limits and optional post-commit inspection.
  * @returns The installed World.Generate endpoint. Every branch must pass the same verification. */
 export async function siteGeneration(
   journal: WorldJournal,
   operation: SiteOperation = (r, signal) => Promise.resolve(solveSite(r, { signal })),
-  options: GenerationCoordinatorOptions = {},
+  options: GenerationCoordinatorOptions & { inspect?: SiteObserver } = {},
 ) {
   const { metadata, pin } = await installedSite(),
     head = journal.head();
@@ -254,10 +274,11 @@ export async function siteGeneration(
     coverDeclaredInterfaces: true,
   });
   type Plan = Extract<ReturnType<typeof projectSite>, { kind: "Ready" }>;
+  type Trial = CheckedSite & { readonly branch?: SiteBranchEvidence };
   type Reason = GenerationUnresolved["reason"];
   const resources = new WeakMap<object, { grounding: number; survey: ProjectionBudget }>();
   const plans = new WeakMap<GenerationTicket, { choices: Plan[]; reason?: Reason }>(),
-    trials = new WeakMap<Attempt, CheckedSite>(),
+    trials = new WeakMap<Attempt, Trial>(),
     spent = new WeakMap<object, number>();
   // A collision rejects one assignment only. Preserve uncertainty about omitted
   // branches and missing observations when no candidate has a verified witness.
@@ -352,10 +373,11 @@ export async function siteGeneration(
         );
         let pending = prepared.reason;
         for (const [index, plan] of prepared.choices.entries()) {
-          const check = async (rows: readonly Offer[]): Promise<ProviderTrial<CheckedSite>> => {
+          const check = async (rows: readonly Offer[]): Promise<ProviderTrial<Trial>> => {
             spent.set(key, (spent.get(key) ?? 0) + 1);
             try {
-              const request = plan.request(rows, seed);
+              const matched: RuleSupport[] | undefined = options.inspect ? [] : undefined;
+              const request = plan.request(rows, seed, matched);
               const result = await operation(request, signal);
               signal.throwIfAborted();
               if (result.kind === "Unresolved")
@@ -368,7 +390,11 @@ export async function siteGeneration(
                 { request, plan: layout, edges: plan.edges, decisions: plan.decisions },
                 ticket.intent.hash,
               );
-              return { kind: "Witness", value };
+              // Inspection belongs to this trial, outside the recipe and its content address.
+              return {
+                kind: "Witness",
+                value: matched ? { ...value, branch: { expanded: plan.expanded, matched } } : value,
+              };
             } catch (error) {
               if (error instanceof ProjectionFault)
                 return { kind: "Unresolved", reason: error.reason };
@@ -409,6 +435,13 @@ export async function siteGeneration(
           canonicalJson(trial.proposal) === canonicalJson(proposal) &&
           checkSiteDecisions(metadata, trial.request, trial.decisions, trial.edges) &&
           matches(after, trial),
+      );
+    },
+    committed(_outcome, { attempt }) {
+      const winner = trials.get(attempt);
+      if (!winner?.branch || !options.inspect) return;
+      return Promise.resolve(inspectSite(winner, winner.assets, winner.branch)).then(
+        options.inspect,
       );
     },
   };

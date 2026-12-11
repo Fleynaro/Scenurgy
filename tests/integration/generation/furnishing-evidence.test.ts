@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import type { GenerationEvidence } from "@scenurgy/world-host/planning";
 import {
   author,
   canonicalHash,
@@ -181,8 +182,26 @@ it("retries two named surfaces after rejecting the first one's 2.2 m use, preser
     reason: "BudgetExceeded",
   });
   expect(journal.head().revision).toBe(0);
-  const host = await furnishingGeneration(journal, operations, { edition });
+  const reports: GenerationEvidence[] = [];
+  const host = await furnishingGeneration(journal, operations, {
+    edition,
+    inspect: (report) => {
+      reports.push(report);
+    },
+  });
   expect(await host.handle(draft, stop)).toMatchObject({ kind: "Committed" });
+  expect(reports).toHaveLength(1);
+  expect(
+    reports[0]?.expanded?.ir.constraints.find(
+      ({ expression }) => expression.kind === "call" && expression.op === p.assigned,
+    )?.expression,
+  ).toMatchObject({ args: [{ ref: "zLow" }, {}] });
+  expect(reports[0]?.entities.some((entity) => entity.role === "aHigh")).toBe(true);
+  expect(
+    reports[0]?.effects.every(
+      (effect) => effect.roles.includes("zLow") && !effect.roles.includes("aHigh"),
+    ),
+  ).toBe(true);
   expect(highest()).toBeCloseTo(2.2, 6);
   expect(seats(journal, "aHigh")).toEqual([]);
   expect(seats(journal, "zLow")).toHaveLength(1);

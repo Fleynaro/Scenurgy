@@ -1,5 +1,12 @@
+import type { GenerationEvidence } from "@scenurgy/world-host/planning";
 import { parseDurableId } from "@scenurgy/contracts";
-import type { Catalog, DurableId, GenerationAuthority, WorldSeed } from "@scenurgy/contracts";
+import type {
+  Catalog,
+  DurableId,
+  GenerationAuthority,
+  GenerationIR,
+  WorldSeed,
+} from "@scenurgy/contracts";
 import type { Telemetry } from "@scenurgy/telemetry";
 import type { GroundViewpoint } from "../../world/checkpoint-slot";
 import type { FlightView } from "../../rendering/flight";
@@ -19,6 +26,8 @@ export interface ReviewedPlayerRequest extends PlayerDraftContext {
   readonly command: string;
   /** Semantic hash admitted by the installed public gateway. */
   readonly hash: string;
+  /** Normalized requirements for read-only inspection. Execution still re-admits command bytes. */
+  readonly ir?: GenerationIR;
 }
 
 /** An admitted draft and the independently installed adapter responsible for it. */
@@ -116,6 +125,10 @@ export type PlayerFields = ReadonlyMap<string, string>;
 /** A bounded, user-facing planning diagnostic from an installed projection. */
 export class PlayerPlanningFault extends Error {}
 
+/** An installed adapter can add a bounded explanation to the report without
+ * exposing arbitrary exception messages from storage, transport or renderers. */
+export class PlayerRefusal extends Error {}
+
 export function requireField(fields: PlayerFields, name: string): string {
   const value = fields.get(name);
   if (value === undefined) throw Error("Missing player form requirement");
@@ -131,6 +144,8 @@ export type PlayerSource =
     };
 
 export interface PlayerControls {
+  /** Present verified results only to the attempt that owns the displayed view. */
+  readonly inspect?: (evidence: GenerationEvidence) => void;
   readonly status: HTMLElement;
   readonly canvas: HTMLCanvasElement;
   readonly step: HTMLButtonElement;

@@ -22,7 +22,15 @@ import { clampTerrainFocus, terrainWindowAt } from "./rendering/terrain-camera";
 import type { TerrainWindowX } from "./rendering/terrain-camera";
 import { terrainDomain } from "./generation/terrain-design";
 import { terrainWorkerSurvey } from "./generation/terrain-worker-survey";
-import { createTerrainRegion, readTerrainRegion, terrainCurrent } from "./terrain-region";
+import {
+  createTerrainRegion,
+  inspectTerrainRegion,
+  readTerrainRegion,
+  terrainCurrent,
+} from "./terrain-region";
+import type { GenerationEvidence } from "@scenurgy/world-host/planning";
+import type { ConfirmedRelief } from "./generation/terrain-generation";
+export { TerrainGenerationRefusal } from "./terrain-region";
 import type { TerrainRootIdentity } from "./terrain-region";
 import { prepareUplandEcology } from "./generation/terrain-ecology";
 import { installTreeTile } from "./rendering/tree-lease";
@@ -123,6 +131,7 @@ export interface TerrainControls {
   readonly canvas: HTMLCanvasElement;
   readonly status: HTMLElement;
   readonly step: HTMLButtonElement;
+  readonly inspect?: (evidence: GenerationEvidence) => void;
 }
 
 /** A browser entry can supply a recovered journal, or allocate a new root before admission. */
@@ -141,7 +150,7 @@ export type TerrainWindowSource =
  * @param source - A fresh root request, or a journal independently recovered before this call.
  */
 export async function openTerrainWindow(
-  { canvas, status, step }: TerrainControls,
+  { canvas, status, step, inspect }: TerrainControls,
   seed: WorldSeed,
   compute: ComputePool,
   telemetry: Telemetry,
@@ -158,6 +167,7 @@ export async function openTerrainWindow(
   try {
     // Admission, speculative tile reads, and F11 verification all precede GPU allocation.
     // Releasing the page retires the attempt, even if a worker finishes after cancellation.
+    let relief: ConfirmedRelief | undefined;
     const { journal, authority: a } =
       source.kind === "restored"
         ? { journal: source.journal, authority: await readTerrainRegion(source.journal) }
@@ -166,6 +176,11 @@ export async function openTerrainWindow(
             { start: (n) => telemetry.observe(n, parent) },
             {
               signal,
+              ...(inspect && {
+                onRelief: (value: ConfirmedRelief) => {
+                  relief = value;
+                },
+              }),
               ...(source.identity ? { identity: source.identity } : {}),
               ...(source.command !== undefined ? { command: source.command } : {}),
               observe: (n) => telemetry.observe(n, parent),
@@ -173,6 +188,16 @@ export async function openTerrainWindow(
             },
           );
     if (a.seed !== seed) throw new Error("Restored terrain seed does not match the selected world");
+    if (inspect) {
+      try {
+        const evidence = await inspectTerrainRegion(journal, a, signal, relief);
+        void Promise.resolve(evidence)
+          .then(inspect)
+          .catch(() => {});
+      } catch {
+        signal.throwIfAborted();
+      }
+    }
     // Expose exact resolved identity, not an inferred flag from the renderer.
     status.dataset.worldId = a.world;
     status.dataset.timeline = a.timeline;

@@ -1,7 +1,9 @@
 import { canonicalJson, GenerationGateway, parseSymbol, parseWorldSeed } from "@scenurgy/contracts";
 import type { Vec3 } from "@scenurgy/contracts";
-import type { WorldGenesis } from "@scenurgy/world";
-import { allocatePlayerDraft, playerGenesis, requireField } from "./contract";
+import type { WorldGenesis, WorldJournal } from "@scenurgy/world";
+import type { GenerationEvidence } from "@scenurgy/world-host/planning";
+import type { restoreTerrainPortal } from "@scenurgy/world-host/terrain-portals";
+import { allocatePlayerDraft, playerGenesis, PlayerRefusal, requireField } from "./contract";
 import type { PlayerCapability, PlayerDraftContext, PlayerFields } from "./contract";
 
 /** Only the installed host chooses this lock. The form selects envelope/path requirements;
@@ -26,7 +28,7 @@ async function review(context: PlayerDraftContext, command: string) {
   const gate = new GenerationGateway(metadata, authority);
   const result = await gate.admit(command);
   if (result.kind !== "Admitted") throw Error("Expected a World.Generate request");
-  return { ...context, command, hash: result.hash };
+  return { ...context, command, hash: result.hash, ir: result.ir };
 }
 
 /** Bound form decimals before converting to binary64. At most three fractional digits
@@ -63,6 +65,56 @@ function approachCamera(
     from[1] - z * widthM * 1.45 + x * widthM * 0.55,
   ];
   return { eye, target };
+}
+
+/** @param journal - Source of the actual role binding. @param portal - Independently remeasured
+ * published passage. @param restored - Historical read with no original rule trace.
+ * @param constraint - Reviewed root ID when available. @returns Geometry and clearance evidence
+ * in frame metres, excluding transient mesh buffers. */
+export function inspectTerrainPortal(
+  journal: WorldJournal,
+  portal: NonNullable<Awaited<ReturnType<typeof restoreTerrainPortal>>>,
+  restored: boolean,
+  constraint?: string,
+): GenerationEvidence {
+  const role = Object.entries(journal.batches(undefined, 1)[0]?.outcome.bindings ?? {}).find(
+    ([, value]) => value === portal.owner,
+  )?.[0];
+  const entity = journal.read().entity(portal.owner),
+    asset = journal.read().asset(portal.owner);
+  if (!role || !entity || !asset) throw Error("Missing confirmed portal owner");
+  const clearWidthM = portal.metrics.clearWidthMm / 1000,
+    headroomM = portal.metrics.headroomMm / 1000,
+    lengthM = portal.metrics.lengthMm / 1000;
+  const path = portal.actualPath.vertices.map((p) => "(" + p.join(", ") + ")").join(" → ");
+  return {
+    ...(restored && { partial: true }),
+    effects: [],
+    entities: [
+      {
+        role,
+        owner: entity.id,
+        type: entity.types.join(", "),
+        provider: asset.recipe.provider,
+        description: `${path} m · ${String(clearWidthM)} m clear width · ${String(headroomM)} m headroom · ${String(lengthM)} m long`,
+        detail: {
+          actualPath: portal.actualPath,
+          clearWidthM,
+          headroomM,
+          lengthM,
+          floorM: portal.metrics.floorMm / 1000,
+          requested: portal.placement,
+          ...(constraint && { verifiedConstraint: constraint }),
+          metrics: portal.metrics,
+          frame: portal.frame,
+          pose: asset.pose,
+          witness: portal.witness,
+          recipeDigest: asset.recipe.digest,
+          provenance: portal.provenance,
+        },
+      },
+    ],
+  };
 }
 
 export const subtractiveGround: PlayerCapability = {
@@ -121,7 +173,7 @@ export const subtractiveGround: PlayerCapability = {
           // not a transport failure; the uncommitted root is never returned or saved.
           const reason = result.kind === "Unresolved" ? result.reason : result.kind;
           span.setAttribute("scenurgy.generation.refusal", reason);
-          throw Error("Terrain passage was not committed: " + reason);
+          throw new PlayerRefusal("Terrain passage was not committed (" + reason + ").");
         }
         if (result.outcome.hash !== source.request.hash)
           throw Error("The committed terrain passage did not match the reviewed request");
@@ -134,6 +186,21 @@ export const subtractiveGround: PlayerCapability = {
       const asset = journal.read().asset(portal.owner);
       if (!asset) throw Error("Missing retained ground binding");
       signal.throwIfAborted();
+      if (controls.inspect) {
+        try {
+          const report = inspectTerrainPortal(
+            journal,
+            portal,
+            source.kind === "restored",
+            source.kind === "fresh" ? source.request.ir?.constraints[0]?.id : undefined,
+          );
+          void Promise.resolve(report)
+            .then(controls.inspect)
+            .catch(() => {});
+        } catch {
+          // Inspection cannot retire the verified surface or its contact resources.
+        }
+      }
       const snapshot = journal.head();
       const [{ openStaticSurfaceView }, { createGroundedView }, { retainedStaticContactPin }] =
         await Promise.all([

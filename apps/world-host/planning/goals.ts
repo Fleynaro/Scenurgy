@@ -96,3 +96,5 @@ export function goalAlternativesPlanner(
     };
   };
 }
+
+export type { GeneratedEntity, GenerationEvidence, RuleEffect } from "./inspection";

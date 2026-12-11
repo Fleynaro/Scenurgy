@@ -13,3 +13,5 @@ Ordinary same-tab links use browser history and tear down the preceding screen. 
 [shell.ts](shell.ts) validates the existing versioned appearance record at boot and applies it to the document. Saving updates the current session even when local storage is unavailable. Native modal focus containment, Escape and return to the opener work with keyboard input. The system reduced-motion preference remains effective alongside the in-app preference. These settings do not write to World.
 
 Run `npm run dev` to open the player. [Browser shell tests](../../../tests/browser/shell.spec.ts) exercise renderer isolation, keyboard navigation, saved appearance, small-screen layout and the independent Studio entry.
+
+[Workspace navigation](Workspace.tsx) accepts optional route-owned tools. The World route opens [Rule explorer and Generation report](../player/inspector/README.md) on demand without loading the inspector on the home or gallery routes.

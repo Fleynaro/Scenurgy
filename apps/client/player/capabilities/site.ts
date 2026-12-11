@@ -1,6 +1,7 @@
 import { canonicalJson, GenerationGateway, parseWorldSeed } from "@scenurgy/contracts";
 import { allocatePlayerDraft, playerGenesis, PlayerPlanningFault, requireField } from "./contract";
 import type { PlayerCapability, PlayerDraftContext } from "./contract";
+import type { GenerationEvidence } from "@scenurgy/world-host/planning";
 import type { SiteView } from "../../rendering/site";
 import type { ComputePool } from "../../compute/compute-pool";
 import { siteNavigation } from "../site-navigation";
@@ -23,7 +24,7 @@ async function review(context: PlayerDraftContext, command: string) {
   const { metadata, authority } = await admission(context);
   const accepted = await new GenerationGateway(metadata, authority).admit(command);
   if (accepted.kind !== "Admitted") throw Error("Expected World.Generate");
-  return { ...context, command, hash: accepted.hash };
+  return { ...context, command, hash: accepted.hash, ir: accepted.ir };
 }
 
 /** One projection serves the installed site vocabulary, irrespective of examples, object
@@ -73,7 +74,7 @@ export const site: PlayerCapability = {
     const sketch = readSiteSketch(requireField(fields, siteSketchParameter.id));
     return review(context, canonicalJson(siteDraft(await genesis(context), sketch)));
   },
-  async open(source, { canvas, step, status }, telemetry, signal) {
+  async open(source, { canvas, step, status, inspect }, telemetry, signal) {
     const span = telemetry.start("player.site.open"),
       trace = telemetry.inject(span);
     const parent = telemetry.extract(trace),
@@ -108,6 +109,12 @@ export const site: PlayerCapability = {
           : new WorldJournal(await genesis(source.request), {
               instrumentation: { start: observe },
             });
+      let evidence: GenerationEvidence | undefined;
+      const collect =
+        inspect &&
+        ((value: GenerationEvidence) => {
+          evidence = value;
+        });
       if (source.kind === "fresh") {
         let diagnostic = "";
         const gateway = await host.siteGeneration(
@@ -117,7 +124,7 @@ export const site: PlayerCapability = {
             if (result.kind === "Unresolved") diagnostic = result.detail.slice(0, 224);
             return result;
           },
-          { observe },
+          { observe, ...(collect && { inspect: collect }) },
         );
         const result = await gateway.handle(source.request.command, signal);
         signal.throwIfAborted();
@@ -138,8 +145,17 @@ export const site: PlayerCapability = {
       }
       // New and restored Worlds read the same retained witness. Camera interaction never
       // regenerates the committed plan or admits authoring data from an archive as a writer.
-      const { request, plan, decisions, edges } = await host.restoreSite(journal);
+      const { request, plan, decisions, edges } = await host.restoreSite(
+        journal,
+        evidence ? undefined : collect,
+      );
       signal.throwIfAborted();
+      if (evidence && inspect) {
+        // An inspection panel cannot interrupt materialization of the verified World.
+        void Promise.resolve(evidence)
+          .then(inspect)
+          .catch(() => {});
+      }
       const geometry = await worker.materializeSite(owner, request, plan, telemetry, trace, signal);
       const { openSiteView } = await import("../../rendering/site");
       signal.throwIfAborted();

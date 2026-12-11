@@ -6,6 +6,8 @@
 
 ## When one rule activates another
 
+A host can request `LogicalSessionOptions.captureRuleEffects` to inspect a successful witness. Its `ruleEffects` contain the original support, the effective predicate that evaluated true, its formal and lexical bindings and any replacement sources. Evidence is associated with the exact assignment retained by the search. Hard failures, unknown guards and discarded siblings supply no confirmed effects to the returned witness. Aggregate work counters still include every attempt.
+
 The trusted host may set `LogicalReadPort.catalogRules.relationTriggers` to an array of `{ rule, effect }` entries. The named installed program must emit a nonreplaceable hard or invariant effect consisting of a single registered direct binary relation on two bare role or member identities. For instance, an assignment rule may require `serves(surface, seat)`; a shared use-interface rule consuming that exact surface's serving seats may require access; and a geometry adapter must still measure whether the seat can actually be used. A spare chair in the same building is not associated. The venue, furniture type and eventual renderer need no branches in the solver.
 
 1. [Program preparation](relation-program.ts) resolves named effects against the pinned catalog, validates operand identity and builds the acyclic producer/consumer order once. Request rules can consume but cannot publish new trigger kinds.

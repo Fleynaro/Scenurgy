@@ -279,3 +279,52 @@ export const siteUsage: Readonly<Record<string, string>> = freezeData({
     servicePairs.map((p) => p.parent + " / " + p.dependency).join(", ") +
     ". Without an explicit assignment, prerequisites are inferred.",
 });
+
+/** Reader-facing names for service interfaces. These are presentation metadata outside the
+ * content-addressed rule artifact. The program still supplies the dependency direction and
+ * slot type, and a new compatible provider enters through its ordinary catalog registration. */
+const serviceNames = {
+  surface: ["Ground support", "a surveyed ground surface"],
+  shelter: ["Shelter", "shelter"],
+  trade: ["Trade", "a place to trade"],
+  rest: ["Rest", "a place to rest"],
+  work: ["Work", "a work surface"],
+  gather: ["Gathering", "a gathering place"],
+  landing: ["Landing", "a landing area"],
+  storage: ["Storage", "storage space"],
+  sleep: ["Sleeping", "a place to sleep"],
+  light: ["Lighting", "a light source"],
+  shade: ["Shade", "shade"],
+  waterSource: ["Water supply", "a water source"],
+  explore: ["Exploration", "a place to explore"],
+  moor: ["Mooring", "a mooring place"],
+} as const satisfies Partial<Record<SiteGoal | "surface", readonly [string, string]>>;
+/** @returns Captions composed from the actual implications. The solver and catalog hash never
+ * read them. A future interface without editorial copy still has its manifest label and body. */
+export function siteRuleGuide(): Readonly<
+  Record<string, { readonly name: string; readonly description: string }>
+> {
+  const namesByType = new Map(
+    Object.entries(serviceNames).map(([goal, names]) => [siteType(goal), names]),
+  );
+  const guide: Record<string, { name: string; description: string }> = {};
+  for (const rule of siteRules) {
+    const target = namesByType.get(rule.slot.type);
+    if (!target) continue;
+    const resource = target[1];
+    if (rule.match.kind === "scope") {
+      guide[rule.id] = {
+        name: "Provide " + resource,
+        description: `A request for ${resource} needs a role that supplies this use. An explicitly assigned role can fill it. Otherwise the planner derives a role and considers stock that supplies the service.`,
+      };
+    } else {
+      const parent = namesByType.get(rule.match.type);
+      if (parent)
+        guide[rule.id] = {
+          name: `${parent[0]} requires ${resource}`,
+          description: `A role requested for ${parent[0].toLowerCase()} needs ${resource} within service distance. The request can name its supplier with a directed assignment, or the planner can find one.`,
+        };
+    }
+  }
+  return guide;
+}

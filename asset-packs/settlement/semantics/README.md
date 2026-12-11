@@ -37,6 +37,7 @@ is not required to bear on a ground parcel simply because both are in the same W
   published labels/order. `buildingFrontageRequirements({ building, parcel, approach }, widthM)`
   emits the original three wire constraints with caller-owned roles. Supply distinct
   optional root IDs for multiple joins in the same request.
+- `frontageDeclarations` exposes the unbound vocabulary, host-supplied type dependencies and effect descriptions for discovery. Its exported rules have no active setting until a host opts in.
 - Fresh policies may additionally install `frontagePolicySymbols(settings)` alongside the existing
   Plot, GroundApproach and measured operations. Provide the World’s configured setting(s),
   not a per-location catalog lock. GroundedBuilding is a capability-bearing semantic type;

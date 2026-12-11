@@ -14,6 +14,8 @@
 
 [Catalog tests](catalog.test.ts) use independent synthetic setting manifests to check exact pins, scoped aliases, type graph validation and cursor fencing. No provider execution occurs.
 
+[Inspector catalog tests](inspector-catalog.test.ts) match every shipped rule body and scoped vocabulary against its owning installation. They check retained floor types and pins, default protections, guarded effects, new provider subtypes and request-local rules.
+
 [Normalize tests](normalize.test.ts) admit the full twelve-constraint river-town example through the shared JSON/TS boundary, compare canonical order/seed/units, and check malformed or unauthorized requests. The fixtures are metadata only; no generated geometry is claimed.
 
 [Preset manifest tests](presets.test.ts) preserve all ten IDs, canonical default seeds and nonempty required capability/evidence metadata. They are not visual or world-generation acceptance tests.

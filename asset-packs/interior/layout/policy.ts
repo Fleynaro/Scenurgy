@@ -168,3 +168,28 @@ export const goalSymbols: readonly SymbolDefinition[] = freezeData([
     effects: [{ id: "construct", strength: "invariant", replaceable: false }],
   },
 ]);
+
+/** Explanatory copy for the inspector. Program IDs and effect protections keep their existing
+ * hashed definitions; changing these descriptions cannot select furniture or grant an override. */
+export const floorRuleGuide = freezeData({
+  [p.useRule]: {
+    name: "Access and facing for assigned seating",
+    description:
+      "Seating assigned to a station needs a usable approach. Its normal orientation faces that station. A permitted override can change the facing for one member.",
+  },
+  [p.spacingRule]: {
+    name: "Verify clearance for assigned seating",
+    description:
+      "Once a station requires access for a seating role, the arrangement must leave enough measured clearance to use that seat.",
+  },
+  [p.provideSurface]: {
+    name: "Provide a surface for seated work",
+    description:
+      "A seated-work request needs a work surface equipped for that activity. A surface already designated for seated use can fill this role.",
+  },
+  [p.equip]: {
+    name: "Equip a work surface with seating",
+    description:
+      "A surface requested for seated use needs seating assigned to that particular surface. An authored assignment can supply the seat.",
+  },
+});

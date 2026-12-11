@@ -4,7 +4,11 @@ import type { Catalog, GenerationIR, DurableId } from "@scenurgy/contracts";
 import type { GenerationSnapshot, GenerationUnresolved } from "@scenurgy/generation";
 import { floorPolicy as p, verifyFloorLayout } from "@scenurgy/interior-pack";
 import { known, unknown, LogicalSession } from "@scenurgy/solver";
-import type { CatalogRuleProjection, OperationEvaluator } from "@scenurgy/solver";
+import type {
+  AppliedRuleEffect,
+  CatalogRuleProjection,
+  OperationEvaluator,
+} from "@scenurgy/solver";
 import { facingContext } from "./demand";
 import type { Furnishing } from "./demand";
 import { refuse, scopedStock } from "./placement";
@@ -26,6 +30,7 @@ export function assignments(roles: readonly Furnishing[]) {
  * @param roles - Independently surveyed original identities. @param data - Measured reference geometry for this branch.
  * @param signal - Attempt lifetime. @param existing - Restrict candidates to measured,
  * already published stock. The new request's local role names are independent.
+ * @param captureRuleEffects - Retain measured effects for the selected witness at verification.
  * @returns A binding supported by measured facts, or a bounded refusal. */
 export function bindFloor(
   ir: GenerationIR,
@@ -36,9 +41,14 @@ export function bindFloor(
   data: Installation,
   signal: AbortSignal,
   existing: boolean,
+  captureRuleEffects = false,
 ):
   | GenerationUnresolved
-  | { readonly kind: "Bound"; readonly bindings: Readonly<Record<string, DurableId>> } {
+  | {
+      readonly kind: "Bound";
+      readonly bindings: Readonly<Record<string, DurableId>>;
+      readonly ruleEffects?: readonly AppliedRuleEffect[];
+    } {
   const edges = assignments(roles);
   const allClear = verifyFloorLayout(data.plan, data.observed);
   const missing = () => unknown("UnmeasuredFloorUse");
@@ -162,30 +172,40 @@ export function bindFloor(
       })
     : [];
 
-  const session = new LogicalSession(context, snapshot.head, snapshot.view, metadata, scopes, {
-    catalogRules: { ...programs, retainedDefaults },
-    operations,
-    environment: (bindings) => ({
-      roles: bindings,
-      shapes: ir.shapes,
-      read: missing,
-      members: (owner, via, type) => ({
-        members:
-          via === p.assigned
-            ? edges
-                .filter(
-                  (e) =>
-                    e.from === owner &&
-                    roles.some((r) => r.owner === e.to && metadata.isSubtype(r.type, type)),
-                )
-                .map((e) => e.to)
-            : [],
-        // The whole surveyed installation is complete. Access obligations originate
-        // exclusively from the triggered rule, never a copied list of claims.
-        complete: via === p.assigned || via === p.needs,
+  const session = new LogicalSession(
+    context,
+    snapshot.head,
+    snapshot.view,
+    metadata,
+    scopes,
+    {
+      catalogRules: { ...programs, retainedDefaults },
+      operations,
+      environment: (bindings) => ({
+        roles: bindings,
+        shapes: ir.shapes,
+        read: missing,
+        members: (owner, via, type) => ({
+          members:
+            via === p.assigned
+              ? edges
+                  .filter(
+                    (e) =>
+                      e.from === owner &&
+                      roles.some((r) => r.owner === e.to && metadata.isSubtype(r.type, type)),
+                  )
+                  .map((e) => e.to)
+              : [],
+          // The whole surveyed installation is complete. Access obligations originate
+          // exclusively from the triggered rule, never a copied list of claims.
+          complete: via === p.assigned || via === p.needs,
+        }),
       }),
-    }),
-  });
+    },
+    undefined,
+    undefined,
+    { captureRuleEffects },
+  );
   const outcome = session.step(256, signal);
   signal.throwIfAborted();
   if (!allClear || outcome.kind === "Refuted") return refuse("RejectedAssignment");
@@ -211,5 +231,9 @@ export function bindFloor(
       return refuse("RejectedAssignment");
     pairs.push([entity.id, selected.owner]);
   }
-  return { kind: "Bound", bindings: Object.fromEntries(pairs) };
+  return {
+    kind: "Bound",
+    bindings: Object.fromEntries(pairs),
+    ...(outcome.ruleEffects && { ruleEffects: outcome.ruleEffects }),
+  };
 }

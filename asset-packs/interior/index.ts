@@ -137,6 +137,7 @@ export type { FloorMeasurement } from "./layout/verification";
 export {
   floorPolicy,
   floorRules,
+  floorRuleGuide,
   layoutSymbols,
   floorGoals,
   goalSymbols,

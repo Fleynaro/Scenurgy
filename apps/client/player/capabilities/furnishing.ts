@@ -7,8 +7,9 @@ import {
 } from "@scenurgy/contracts";
 import type { ConstraintDraft, GenerationDraft } from "@scenurgy/contracts";
 import type { FloorOperations } from "@scenurgy/world-host/furnishing";
+import type { GenerationEvidence } from "@scenurgy/world-host/planning";
 import type { DisplayInstance } from "../../assets/preview/asset-preview-renderer";
-import { allocatePlayerDraft, playerGenesis, requireField } from "./contract";
+import { allocatePlayerDraft, playerGenesis, PlayerRefusal, requireField } from "./contract";
 import type { PlayerCapability, PlayerDraftContext, PlayerFields } from "./contract";
 
 /** @param historical - Retained metadata for an imported preset or checkpoint.
@@ -39,7 +40,7 @@ async function review(
   const { metadata, authority } = await admission(context, historical);
   const result = await new GenerationGateway(metadata, authority).admit(command);
   if (result.kind !== "Admitted") throw Error("Expected a generation command");
-  return { ...context, command, hash: result.hash };
+  return { ...context, command, hash: result.hash, ir: result.ir };
 }
 
 /** Preset data for the simple form. JSON may request multiple stations, unassigned
@@ -151,7 +152,7 @@ export const furnishing: PlayerCapability = {
     const context = allocatePlayerDraft(parseWorldSeed(seed), suffix);
     return review(context, canonicalJson(await formDraft(context, fields)));
   },
-  async open(source, { canvas, step, status }, telemetry, signal) {
+  async open(source, { canvas, step, status, inspect }, telemetry, signal) {
     const span = telemetry.start("player.furnishing.open"),
       trace = telemetry.inject(span);
     const parent = telemetry.extract(trace);
@@ -202,23 +203,45 @@ export const furnishing: PlayerCapability = {
           : new WorldJournal(await this.genesis(source.request), {
               instrumentation: { start: observe },
             });
-      const gateway = await host.furnishingGeneration(journal, operations, { observe, edition });
+      let evidence: GenerationEvidence | undefined;
+      const collect =
+        inspect &&
+        ((report: GenerationEvidence) => {
+          evidence = report;
+        });
+      const gateway = await host.furnishingGeneration(journal, operations, {
+        observe,
+        edition,
+        ...(collect && { inspect: collect }),
+      });
       let roles:
         | ReturnType<typeof host.publishedFloorOwners>
         | Awaited<ReturnType<typeof host.restoreFurnishing>>;
       if (source.kind === "fresh") {
         const result = await gateway.handle(source.request.command, signal);
-        if (result.kind !== "Committed" || result.outcome.hash !== source.request.hash) {
-          span.setAttribute(
-            "scenurgy.floor.refusal",
-            result.kind === "Unresolved" ? result.reason : result.kind,
+        if (result.kind !== "Committed") {
+          const reason = result.kind === "Unresolved" ? result.reason : result.kind;
+          span.setAttribute("scenurgy.floor.refusal", reason);
+          throw new PlayerRefusal("Floor generation stopped (" + reason + ").");
+        }
+        if (result.outcome.hash !== source.request.hash) {
+          span.setAttribute("scenurgy.floor.refusal", "ReceiptHashMismatch");
+          throw new PlayerRefusal(
+            "The floor receipt differs from the reviewed request (ReceiptHashMismatch).",
           );
-          throw Error("Floor was not published");
         }
         // The current writer just independently verified these poses. Request only
         // render buffers now. Cold launch has no live provenance and must remeasure.
         roles = host.publishedFloorOwners(journal, result.outcome);
-      } else roles = await host.restoreFurnishing(journal, operations, signal, edition);
+      } else roles = await host.restoreFurnishing(journal, operations, signal, edition, collect);
+      signal.throwIfAborted();
+      if (evidence && inspect) {
+        void Promise.resolve(evidence)
+          .then(inspect)
+          .catch(() => {
+            /* Opening the independently verified World does not depend on its inspector. */
+          });
+      }
       span.setAttribute("scenurgy.floor.reference_builds", referenceBuilds);
       const views: DisplayInstance[] = [];
       // At most one reference job and one transfer at a time, including on a one-worker host.

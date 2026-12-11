@@ -69,6 +69,7 @@ export {
   buildingFrontageOps,
   buildingFrontageOperations,
   buildingFrontageRequirements,
+  frontageDeclarations,
   frontagePolicyIds,
   frontagePolicySymbols,
   frontagePrograms,
@@ -107,6 +108,7 @@ export {
   siteRoot,
   supportRelation,
   siteRules,
+  siteRuleGuide,
   siteSymbols,
 } from "./site/policy";
 export type { SiteStock } from "./site/policy";

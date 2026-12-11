@@ -17,6 +17,7 @@ import {
 } from "@scenurgy/interior-pack";
 import type { ChairParameters } from "@scenurgy/interior-pack";
 import { WorldJournal } from "@scenurgy/world";
+import type { GenerationEvidence } from "@scenurgy/world-host/planning";
 import {
   extendFurnishing,
   furnishingGeneration,
@@ -181,14 +182,27 @@ it("exhausts exactly one geometric trial below the settle's actual height then r
     scope: { ...demand.scope, max: [4, 1, 4] },
   };
   const before = journal.read();
-  const bounded = await furnishingGeneration(journal, operations, { edition, maxBranches: 1 });
+  const reports: GenerationEvidence[] = [];
+  const inspect = (report: GenerationEvidence) => {
+    reports.push(report);
+  };
+  const bounded = await furnishingGeneration(journal, operations, {
+    edition,
+    maxBranches: 1,
+    inspect,
+  });
   expect(await bounded.handle(low, stop)).toEqual({ kind: "Unresolved", reason: "BudgetExceeded" });
   expect(journal.read()).toBe(before);
   expect(journal.batches(undefined, 2)).toEqual([]);
   expect(journal.commandReceipts(undefined, 2)).toEqual([]);
   expect(measured.some((row) => row.type === type && row.height > 1)).toBe(true);
   expect(measured.some((row) => row.type === p.member)).toBe(false);
-  const retry = await furnishingGeneration(journal, operations, { edition, maxBranches: 2 });
+  expect(reports).toEqual([]);
+  const retry = await furnishingGeneration(journal, operations, {
+    edition,
+    maxBranches: 2,
+    inspect,
+  });
   expect(await retry.handle(low, stop)).toMatchObject({
     kind: "Committed",
     outcome: { revision: 1 },
@@ -199,6 +213,15 @@ it("exhausts exactly one geometric trial below the settle's actual height then r
   const seat = journal.read().relations(station[0].id, p.assigned, "out", undefined, 3)[0]?.to;
   if (!seat) throw Error("Missing retained substitute");
   expect(journal.read().entity(seat)?.types).toEqual([p.member]);
+  expect(reports).toHaveLength(1);
+  expect(reports[0]?.entities.find((entity) => entity.owner === seat)).toMatchObject({
+    type: p.member,
+    provider: journal.read().asset(seat)?.recipe.provider,
+  });
+  expect(reports[0]?.entities.some((entity) => entity.type === type)).toBe(false);
+  expect(
+    new Set(reports[0]?.expanded?.provenance.flatMap((node) => node.supports.map((s) => s.rule))),
+  ).toEqual(new Set([p.provideSurface, p.equip]));
   expect(measured.some((row) => row.type === p.member && row.height < 1)).toBe(true);
   expect(journal.read().byType(type, undefined, 3)).toEqual([]);
   expect(journal.batches(undefined, 2)).toHaveLength(1);

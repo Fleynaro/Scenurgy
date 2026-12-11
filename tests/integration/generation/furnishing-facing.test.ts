@@ -12,6 +12,7 @@ import {
   restoreFurnishing,
 } from "@scenurgy/world-host/furnishing";
 import type { FloorOperations } from "@scenurgy/world-host/furnishing";
+import type { GenerationEvidence } from "@scenurgy/world-host/planning";
 import { executeStaticAsset } from "../../../apps/client/assets/committed/static-asset-worker";
 
 /** @param text - Stable fixture scope key. @returns Valid durable identity. */
@@ -83,7 +84,12 @@ it("proves a mandatory orientation against its exact assigned pair, preserves ot
   ];
   const opposite = pair("hardFacing", p.away, "left", "turned");
   try {
-    const coordinator = await furnishingGeneration(journal, operations);
+    const reports: GenerationEvidence[] = [];
+    const coordinator = await furnishingGeneration(journal, operations, {
+      inspect: (report) => {
+        reports.push(report);
+      },
+    });
     // The wrong station and two incompatible mandatory signs cannot leak an exception
     // to another table or change the journal. Root ordering is independent of match order.
     for (const [commandId, addition] of [
@@ -104,6 +110,19 @@ it("proves a mandatory orientation against its exact assigned pair, preserves ot
       constraints: [opposite, pair("keep", p.toward, "left", "ordered"), ...assignments],
     };
     expect(await coordinator.handle(draft, signal)).toMatchObject({ kind: "Committed" });
+    expect(reports).toHaveLength(1);
+    const suppressed = reports[0]?.effects.filter((effect) => effect.suppressed);
+    expect(suppressed).toMatchObject([
+      {
+        rule: p.useRule,
+        roles: ["left", "turned"],
+        premises: [
+          { kind: "constraint", id: "linkA" },
+          { kind: "constraint", id: "hardFacing" },
+        ],
+      },
+    ]);
+    expect(suppressed?.[0]?.overrides).toBeUndefined();
     expect(alignment(journal, "left", "turned")).toBeLessThan(0);
     expect(alignment(journal, "left", "ordered")).toBeGreaterThan(0);
     expect(alignment(journal, "right", "usual")).toBeGreaterThan(0);

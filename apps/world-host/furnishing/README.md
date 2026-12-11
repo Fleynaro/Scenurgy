@@ -56,6 +56,8 @@ The [extension test](../../../tests/integration/generation/furnishing-extension.
 
 ## Evidence and limits
 
+The optional `inspect` observer receives the selected constructive expansion, grounded rule effects and committed role bindings after the writer stores a live receipt. For each affected seat it can distinguish an ordinary orientation from the exact director override or mandatory root that replaced it. Each clearance check links to the grounded access effect that activated it. On cold readback the observer receives independently verified owners, provider choices, poses and assignments with `partial: true`. See the [projection](inspection.ts) and [public generation regression](../../../tests/integration/generation/furnishing-inspection.test.ts).
+
 | Input | Evidence consumed |
 | --- | --- |
 | Hard `layout:assigned`, `layout:seatedUse` or `layout:seatedWork` | Directed bindings, complete membership, independently checked seated contacts and usable space |

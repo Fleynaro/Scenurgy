@@ -4,10 +4,16 @@ import { ReliefSampler, TerrainTileBuilder } from "@scenurgy/nature-pack";
 import { Telemetry } from "@scenurgy/telemetry";
 import { terrainWorkerSurvey } from "../../../apps/client/terrain/generation/terrain-worker-survey";
 import { ComputePool } from "../../../apps/client/compute/compute-pool";
-import { isTerrainWork, runTerrainWork } from "../../../apps/client/terrain/generation/terrain-work";
+import {
+  isTerrainWork,
+  runTerrainWork,
+} from "../../../apps/client/terrain/generation/terrain-work";
 import { WorldJournal } from "@scenurgy/world";
 import { describe, expect, it, vi } from "vitest";
-import { terrainGeneration, terrainGenerationDraft } from "../../../apps/client/terrain/generation/terrain-generation";
+import {
+  terrainGeneration,
+  terrainGenerationDraft,
+} from "../../../apps/client/terrain/generation/terrain-generation";
 import {
   installedTerrain,
   reliefPredicate,
@@ -15,6 +21,11 @@ import {
   terrainOwner,
 } from "../../../apps/client/terrain/generation/terrain-design";
 import type { TerrainGenerationOptions } from "../../../apps/client/terrain/generation/terrain-generation";
+import type { ConfirmedRelief } from "../../../apps/client/terrain/generation/terrain-generation";
+import {
+  inspectTerrainRegion,
+  readTerrainRegion,
+} from "../../../apps/client/terrain/terrain-region";
 const signal = new AbortController().signal;
 /** Fresh authority for each schedule: no materialized preview, World seed change or direct Genesis. */
 async function fresh(opts: TerrainGenerationOptions = {}) {
@@ -49,11 +60,15 @@ async function oracle(): Promise<number> {
 describe("World.Generate upland admitted/solved/checked on true relief", () => {
   it("binds an authored role, reuses its normalized JSON receipt, and reconstructs the published decision", async () => {
     const phases: string[] = [];
+    const proofs: ConfirmedRelief[] = [];
     const observation = (phase: string) => {
       phases.push(phase);
       return { child: observation, finish: () => {} };
     };
-    const { journal, genesis, run, draft } = await fresh({ observe: observation }),
+    const { journal, genesis, run, draft } = await fresh({
+        observe: observation,
+        onRelief: (proof) => proofs.push(proof),
+      }),
       minimum = 5;
     expect(await oracle()).toBeGreaterThan(minimum);
     const wire: GenerationDraft = {
@@ -95,6 +110,26 @@ describe("World.Generate upland admitted/solved/checked on true relief", () => {
       types: ["nature:Terrain"],
       design: "nature:upland-v1",
     });
+    expect(proofs).toHaveLength(1);
+    const authority = await readTerrainRegion(restored);
+    const live = await inspectTerrainRegion(restored, authority, signal, proofs[0]);
+    const cold = await inspectTerrainRegion(restored, authority, signal);
+    const reliefM = await oracle();
+    expect(live.entities).toMatchObject([
+      {
+        role: "land",
+        owner: terrainOwner,
+        detail: { reliefM, verifiedThresholds: [{ constraint: "relief", minimumM: 5 }] },
+      },
+    ]);
+    expect(cold).toMatchObject({
+      partial: true,
+      effects: [],
+      entities: [
+        { role: "land", detail: { reliefM, lowM: proofs[0]?.lowM, highM: proofs[0]?.highM } },
+      ],
+    });
+    expect(cold.entities[0]?.detail).not.toHaveProperty("verifiedThresholds");
     expect(phases).toEqual(
       expect.arrayContaining([
         "generation.execute",

@@ -3,13 +3,18 @@ import type { DurableId, WorldSeed } from "@scenurgy/contracts";
 import { ReliefSampler } from "@scenurgy/nature-pack";
 import { WorldJournal } from "@scenurgy/world";
 import type { CommandInstrumentation, WorldGenesis } from "@scenurgy/world";
-import type { TerrainGenerationOptions } from "./generation/terrain-generation";
+import type { ConfirmedRelief, TerrainGenerationOptions } from "./generation/terrain-generation";
+import type { GenerationEvidence } from "@scenurgy/world-host/planning";
+import { measureEmittedRelief, reliefDetail } from "./generation/terrain-relief-specialist";
 import { terrainGeneration, terrainGenerationDraft } from "./generation/terrain-generation";
 import {
   installedTerrain,
   terrainDesign,
   terrainOwner,
   terrainRecipe,
+  terrainFrame,
+  terrainSampler,
+  terrainDomain,
 } from "./generation/terrain-design";
 
 /** Only these detached scalars cross the worker boundary, never the journal or a live view. */
@@ -65,6 +70,72 @@ export interface TerrainRootIdentity {
   readonly timeline: DurableId;
 }
 
+/** Checked generation refusal kept distinct from renderer, transport and checkpoint failures. */
+export class TerrainGenerationRefusal extends Error {}
+
+/** @param journal - Live published World or checked historical prefix. @param authority - Exact
+ * pinned region. @param signal - Readback lifetime. @param proof - Optional verified live extrema
+ * and threshold IDs. @returns Actual bound role and geometry. A cold read remeasures only the
+ * pinned triangles, without solving the command or attributing unrecorded requirements. */
+export async function inspectTerrainRegion(
+  journal: WorldJournal,
+  authority: TerrainAuthority,
+  signal: AbortSignal,
+  proof?: ConfirmedRelief,
+): Promise<GenerationEvidence> {
+  const batch = journal.batches(undefined, 1)[0];
+  const role = Object.entries(batch?.outcome.bindings ?? {}).find(
+    ([, value]) => value === terrainOwner,
+  )?.[0];
+  const owner = journal.read().entity(terrainOwner);
+  if (
+    !batch ||
+    !role ||
+    !owner ||
+    !batch.events.some((event) => event.kind === "Entity.Genesis" && event.entity.id === owner.id)
+  )
+    throw Error("Missing committed terrain role");
+  const range =
+    proof ??
+    measureEmittedRelief(
+      await terrainSampler(authority.seed, authority.catalog, authority.pin),
+      signal,
+    );
+  signal.throwIfAborted();
+  if (!terrainCurrent(journal, authority)) throw Error("Terrain inspection was superseded");
+  const reliefM = range.highM - range.lowM;
+  return {
+    ...(proof ? {} : { partial: true }),
+    effects: [],
+    entities: [
+      {
+        role,
+        owner: owner.id,
+        type: owner.types.join(", "),
+        description: `Measured relief ${reliefM.toFixed(3)} m · low ${range.lowM.toFixed(3)} m · high ${range.highM.toFixed(3)} m`,
+        detail: {
+          lowM: range.lowM,
+          highM: range.highM,
+          reliefM,
+          ...(proof && { verifiedThresholds: proof.minima }),
+          design: terrainDesign,
+          frame: terrainFrame,
+          domain: terrainDomain(),
+          referenceDetail: reliefDetail,
+          recipeDigest: authority.pin,
+          provenance: {
+            world: batch.world,
+            timeline: batch.timeline,
+            revision: batch.revision,
+            commandId: batch.outcome.commandId,
+            requestHash: batch.outcome.hash,
+          },
+        },
+      },
+    ],
+  };
+}
+
 /** @param seed - Canonical accepted World seed. @param identity - Optional new player-root names.
  * @returns The same pinned revision-zero authority used for admission and cold readback. */
 export async function terrainGenesis(
@@ -108,7 +179,7 @@ export async function createTerrainRegion(
     run.signal ?? new AbortController().signal,
   );
   if (result.kind !== "Committed")
-    throw new Error(
+    throw new TerrainGenerationRefusal(
       "Terrain generation did not commit: " +
         result.kind +
         (result.kind === "Unresolved" ? ":" + result.reason : ""),

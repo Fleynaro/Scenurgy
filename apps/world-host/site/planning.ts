@@ -6,7 +6,7 @@ import type { GenerationUnresolved } from "@scenurgy/generation";
 import { discoverProviderAlternatives } from "@scenurgy/solver";
 import { call, localEffects } from "./local-rules";
 import { explainSite } from "./decisions";
-import type { ExpandedConstructiveGoals, ProviderAlternative } from "@scenurgy/solver";
+import type { ExpandedConstructiveGoals, ProviderAlternative, RuleSupport } from "@scenurgy/solver";
 import {
   siteBuilder,
   pairStations,
@@ -273,11 +273,12 @@ function prepare(
   });
   return {
     kind: "Ready" as const,
+    expanded,
     edges,
     domains,
     ground: ground.id,
     decisions: explainSite(expanded, demanded),
-    request(rows: readonly Offer[], seed: number): SiteRequest {
+    request(rows: readonly Offer[], seed: number, matched?: RuleSupport[]): SiteRequest {
       const map = new Map([...demands.entries()].map(([id, v]) => [id, { ...v }]));
       const routes = [...links];
       for (const effect of localEffects(
@@ -285,6 +286,7 @@ function prepare(
         catalog,
         new Map(rows.map((r) => [r.role, r.type])),
         services,
+        matched,
       ))
         apply(effect, map, routes);
       const items = rows.flatMap((row) => {

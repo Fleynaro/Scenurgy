@@ -19,6 +19,14 @@ import { makeRoleTieKey } from "./ties";
 import { ScopedCatalogOverlay } from "../rules/catalog-overlay";
 import type { CatalogRuleProjection } from "../rules/catalog-overlay";
 import { evaluateRuleBranch } from "../rules/effective-rules";
+import type { AppliedRuleEffect } from "../rules/effective-rules";
+
+/** Detailed effects, when requested, belong to the exact selected finite assignment. */
+export type LogicalResult =
+  | Exclude<SearchResult, { kind: "Witness" }>
+  | (Extract<SearchResult, { kind: "Witness" }> & {
+      readonly ruleEffects?: readonly AppliedRuleEffect[];
+    });
 
 /** Host-owned logical read adapter. It must honor the captured view and grant. */
 export interface LogicalReadPort {
@@ -35,6 +43,8 @@ export interface LogicalReadPort {
 
 /** Host controls for a single logical attempt. */
 export interface LogicalSessionOptions {
+  /** Retain confirmed ordinary rule effects for inspection of the returned witness. */
+  readonly captureRuleEffects?: boolean;
   /** Cumulative binary propagation visits across all branches and slices. */
   readonly maxPropagationVisits?: number;
   /** Cumulative rule, match and support work across the effective rules of this attempt. */
@@ -78,6 +88,8 @@ export class LogicalSession {
   private readonly overlayWork: { replaced: number };
   /** Session-local exception index and cumulative work accounting. */
   private readonly overlay: ScopedCatalogOverlay;
+  /** The search retains its exact winning assignment. Discarded branches can be collected. */
+  private readonly effects: WeakMap<Assignment, readonly AppliedRuleEffect[]> | undefined;
 
   /**
    * @param ir - Immutable admitted command. @param head - Captured exact head.
@@ -99,6 +111,7 @@ export class LogicalSession {
     options: LogicalSessionOptions = {},
   ) {
     this.instrumentation = options.instrumentation;
+    this.effects = options.captureRuleEffects ? new WeakMap() : undefined;
     const prepared = observeLogical(
       this.instrumentation,
       "solver.logical.prepare",
@@ -178,6 +191,7 @@ export class LogicalSession {
             id: "internal.ruleLocal",
             reads: all,
             check: (assignment) => {
+              const effects: AppliedRuleEffect[] | undefined = this.effects && [];
               const result = evaluateRuleBranch(
                 ir.rules,
                 overlay,
@@ -186,7 +200,10 @@ export class LogicalSession {
                 evaluator,
                 ruleGrounder,
                 candidates,
+                effects,
               );
+              if (effects && result.check.kind === "satisfied")
+                this.effects?.set(assignment, effects);
               overlayWork.replaced += result.replaced;
               return result.check;
             },
@@ -264,7 +281,7 @@ export class LogicalSession {
    * @param signal - Optional live attempt signal supplied by the scheduler.
    * @returns Logical outcome or a continuation status.
    */
-  public step(transitions = 128, signal?: AbortSignal): SearchResult {
+  public step(transitions = 128, signal?: AbortSignal): LogicalResult {
     return this.observeSearch("solver.logical.slice", () => this.search.step(transitions, signal));
   }
 
@@ -272,7 +289,7 @@ export class LogicalSession {
    * Drop an active attempt when the scheduler retires it between slices.
    * @returns Cancellation or the already completed logical outcome.
    */
-  public cancel(): SearchResult {
+  public cancel(): LogicalResult {
     return this.observeSearch("solver.logical.cancel", () => this.search.cancel());
   }
 
@@ -285,11 +302,11 @@ export class LogicalSession {
    * @param action - Search action, invoked once with the retained continuation.
    * @returns Classified logical outcome with source IDs restored.
    */
-  private observeSearch(phase: LogicalPhase, action: () => SearchResult): SearchResult {
+  private observeSearch(phase: LogicalPhase, action: () => SearchResult): LogicalResult {
     return observeLogical(
       this.instrumentation,
       phase,
-      (): SearchResult => {
+      (): LogicalResult => {
         const result = action();
         if (
           this.policyBlockers.length !== 0 &&
@@ -304,6 +321,8 @@ export class LogicalSession {
               result.constraints.map((id) => this.sourceIds.get(id) ?? id),
             ),
           };
+        if (this.effects && result.kind === "Witness")
+          return { ...result, ruleEffects: this.effects.get(result.assignment) ?? [] };
         return result;
       },
       (result) => {

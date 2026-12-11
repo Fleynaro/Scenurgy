@@ -85,6 +85,10 @@ export interface GenerationExecution {
    * @returns Whether independent checks establish the promised result on this candidate.
    */
   verify(candidate: CheckedProposal, context: GenerationAttemptContext): boolean | Promise<boolean>;
+  /** Optional read-only diagnostics for this live attempt, after its writer stored the receipt.
+   * @param outcome - Exact committed receipt outcome. @param context - Winning attempt.
+   * @returns Optional observer completion. Delivery and redelivery remain independent of it. */
+  committed?(outcome: CommandOutcome, context: GenerationAttemptContext): void | Promise<void>;
 }
 
 /** Public command outcomes. An accepted command can still await runtime activation. */
@@ -268,7 +272,17 @@ export class GenerationCoordinator {
         this.execution.verify(candidate, context),
       );
       signal.throwIfAborted();
-      return { kind: "Committed", outcome: this.journal.commit(checked) };
+      const outcome = this.journal.commit(checked);
+      try {
+        const reported = this.execution.committed?.(outcome, context);
+        if (reported)
+          void reported.catch(() => {
+            /* An asynchronous observer may also fail. */
+          });
+      } catch {
+        /* Losing diagnostic evidence cannot change a stored receipt or trigger a retry. */
+      }
+      return { kind: "Committed", outcome };
     } finally {
       signal.removeEventListener("abort", retire);
       // Publication removes the claim first. On an error or unresolved

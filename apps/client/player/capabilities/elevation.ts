@@ -1,4 +1,4 @@
-import { playerGenesis, requireField } from "./contract";
+import { playerGenesis, PlayerRefusal, requireField } from "./contract";
 import type { PlayerCapability } from "./contract";
 
 /** The installed streamed-elevation adapter owns its worker only from real activation
@@ -74,6 +74,7 @@ export const elevation: PlayerCapability = {
       };
     } catch (error) {
       releasePool();
+      if (error instanceof terrain.TerrainGenerationRefusal) throw new PlayerRefusal(error.message);
       throw error;
     }
   },

@@ -8,6 +8,7 @@ import {
 } from "@scenurgy/world-host/terrain-portals";
 import { describe, expect, it } from "vitest";
 import { measureStaticSurfaces } from "../../../apps/client/rendering/static-surfaces/projection";
+import { inspectTerrainPortal } from "../../../apps/client/player/capabilities/subtractive-ground";
 
 /** The player renderer's contract is given only recovered, already-committed mesh bytes.
  * It shares no role IDs, scene routing, or fixture options with the headless generator. */
@@ -42,6 +43,29 @@ describe("cold World terrain portal projection", () => {
     });
     const portal = await restoreTerrainPortal(cold, signal);
     if (!portal) throw Error("No checked retained portal");
+    expect(inspectTerrainPortal(cold, portal, true)).toMatchObject({
+      partial: true,
+      effects: [],
+      entities: [
+        {
+          role: "section",
+          owner: portal.owner,
+          provider: "rock:materializeEarth",
+          detail: {
+            clearWidthM: 2,
+            headroomM: 2,
+            lengthM: 9,
+            actualPath: {
+              vertices: [
+                [9, 2],
+                [9, 11],
+              ],
+            },
+            witness: portal.witness,
+          },
+        },
+      ],
+    });
     // The detached proof is already in frame metres. Adding a second origin transform would
     // move the entrance independently of the World witness, so the default is exact zero.
     const surface = { id: portal.owner, frame: portal.frame, geometry: portal.mesh.geometry };

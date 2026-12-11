@@ -51,6 +51,12 @@ export interface TerrainGenerationOptions {
   /** Optional bounded scheduler adapter. The default runs the small data-only port in process. */
   readonly survey?: TerrainSurvey;
   readonly observe?: GenerationCoordinatorOptions["observe"];
+  /** Runs only after publication of the independently checked reference triangulation. */
+  readonly onRelief?: (proof: ConfirmedRelief) => void;
+}
+/** Exact reference-mesh extrema and the hard thresholds verified for this command. */
+export interface ConfirmedRelief extends ReliefRange {
+  readonly minima: readonly { readonly constraint: string; readonly minimumM: number }[];
 }
 /** @param head - Real World/timeline/catalog; no director field can grant access to a different one.
  * @param minimumRelief - Inclusive reference relief, either metres or an explicit length quantity. The default 0.001m
@@ -90,7 +96,7 @@ function verifiesCommit(commit: { readonly extent: string; readonly evidence: st
 }
 /** Interpret only the registered, measured hard-predicate form, after admission has normalized aliases,
  * units and scope. Never drop an extra operation, soft preference or declared future obligation. */
-function requirements(ir: GenerationIR): readonly number[] | undefined {
+function requirements(ir: GenerationIR): ConfirmedRelief["minima"] | undefined {
   const role = ir.entities[0];
   if (
     !role ||
@@ -109,7 +115,7 @@ function requirements(ir: GenerationIR): readonly number[] | undefined {
     ir.commit.groups?.length
   )
     return undefined;
-  const minima: number[] = [];
+  const minima: { constraint: string; minimumM: number }[] = [];
   for (const c of ir.constraints) {
     const t = c.expression;
     if (c.strength !== "hard" || t.kind !== "call" || t.op !== reliefPredicate) return undefined;
@@ -123,7 +129,7 @@ function requirements(ir: GenerationIR): readonly number[] | undefined {
       n.value.value < 0
     )
       return undefined;
-    minima.push(n.value.value);
+    minima.push({ constraint: c.id, minimumM: n.value.value });
   }
   return minima;
 }
@@ -273,7 +279,7 @@ export async function terrainGeneration(
           reason:
             actual.lowM === lowM &&
             actual.highM === highM &&
-            minima.some((m) => actual.highM - actual.lowM < m)
+            minima.some((m) => actual.highM - actual.lowM < m.minimumM)
               ? "RejectedAssignment"
               : "IncompleteContext",
         };
@@ -320,8 +326,15 @@ export async function terrainGeneration(
         actual.highM === record.prediction.highM &&
         actual.lowM >= bounds.min[1] &&
         actual.highM <= bounds.max[1] &&
-        minima.every((m) => actual.highM - actual.lowM >= m)
+        minima.every((m) => actual.highM - actual.lowM >= m.minimumM)
       );
+    },
+    committed(_outcome, { attempt, ticket }) {
+      if (!options.onRelief) return;
+      const accepted = records.get(attempt),
+        minima = requirements(ticket.ir);
+      if (!accepted || !minima) return;
+      return Promise.resolve({ ...accepted.prediction, minima }).then(options.onRelief);
     },
   };
   return new GenerationCoordinator(protocol, journal, execution, {

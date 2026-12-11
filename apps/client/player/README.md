@@ -18,6 +18,8 @@ To reproduce the city view, choose **City on two banks** with seed **50105**, ge
 
 ## Creating a world
 
+[Rule explorer and generation report](inspector/README.md) show the installed programs, current draft, applied effects and actual entity bindings. Try **A seated workspace** and follow the scope goal through both constructive rules to the selected table and chair.
+
 From the cold menu choose **New world**, select **World composer**, **Upland terrain**, **Terrain passage** or **Furniture layout**, enter a seed and requirements, then **Generate world**. Alternatively open **Director JSON** → **Build JSON draft**, edit the public request and **Generate from JSON**. Both routes admit the original request against the same host-owned World, seed, catalog and frame; reviewing data creates no World, worker or renderer.
 
 Open **Create from a prompt** to describe a fresh world in your own language. For example, try “Place a well in the middle of three houses, connect one house to it and keep a strip of forest in the south.” Choose **Review world** or Ctrl+Enter (⌘+Enter on macOS) to send the description and applicable form definitions to the [configured service](../../world-host/director-translation/README.md#configuring-the-host-transport). The current seed stays local. Manual controls work offline.

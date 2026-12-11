@@ -138,18 +138,12 @@ const obligations = [
   },
 ] as const;
 
-/**
- * Register only the additive policy for a new installation; old locks must not gain new
- * invariant metadata. Host catalog assembly also supplies the existing Plot, GroundApproach
- * and buildingFrontageOperations once, plus one or more settings of its own choosing.
- * @param settings - Exact setting symbols in which the host opts in. No scene or world name
- * is built into the rules. An empty scope is rejected, never widened to an unscoped policy.
- * @returns Pack-owned new type, intent relations, and invariant discovery records.
- */
-export function frontagePolicySymbols(settings: readonly string[]): readonly SymbolDefinition[] {
-  if (!settings.length) throw new RangeError("A building frontage policy needs an active setting");
-  const scope = [...new Set(settings)].sort();
-  return freezeData<readonly SymbolDefinition[]>([
+/** Unbound authoring metadata for tools that inspect this policy before a host chooses its
+ * active settings. The rule descriptions lack a symbol kind deliberately. Only the scoped
+ * registration below turns them into catalog rule symbols. */
+export const frontageDeclarations = freezeData({
+  requiredTypes: [ids.parcel, ids.approach],
+  vocabulary: [
     { id: ids.building, kind: "type", label: "Building requiring support on a parcel" },
     {
       id: ids.plannedBuilding,
@@ -163,13 +157,34 @@ export function frontagePolicySymbols(settings: readonly string[]): readonly Sym
       label: "Building is assigned an approach to its entrance",
       signature: direct,
     },
-    ...obligations.map(
-      ({ rule, effect, label }): SymbolDefinition => ({
-        id: rule,
+  ] satisfies readonly SymbolDefinition[],
+  rules: obligations.map(({ rule, effect, label }) => ({
+    id: rule,
+    label,
+    effects: [{ id: effect, replaceable: false, strength: "invariant" as const }],
+  })),
+});
+
+/**
+ * Register only the additive policy for a new installation; old locks must not gain new
+ * invariant metadata. Host catalog assembly also supplies the existing Plot, GroundApproach
+ * and buildingFrontageOperations once, plus one or more settings of its own choosing.
+ * @param settings - Exact setting symbols in which the host opts in. No scene or world name
+ * is built into the rules. An empty scope is rejected, never widened to an unscoped policy.
+ * @returns Pack-owned new type, intent relations, and invariant discovery records.
+ */
+export function frontagePolicySymbols(settings: readonly string[]): readonly SymbolDefinition[] {
+  if (!settings.length) throw new RangeError("A building frontage policy needs an active setting");
+  const scope = [...new Set(settings)].sort();
+  return freezeData<readonly SymbolDefinition[]>([
+    ...frontageDeclarations.vocabulary,
+    ...frontageDeclarations.rules.map(
+      ({ id, label, effects }): SymbolDefinition => ({
+        id,
         kind: "rule",
         label,
         settings: scope,
-        effects: [{ id: effect, replaceable: false, strength: "invariant" }],
+        effects,
       }),
     ),
   ]);

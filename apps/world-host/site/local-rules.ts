@@ -2,6 +2,7 @@ import type { Catalog, Constraint, GenerationIR, Term } from "@scenurgy/contract
 import { siteRelations, siteRules, siteUses, supportRelation } from "@scenurgy/settlement-pack";
 import type { SiteLink } from "@scenurgy/settlement-pack";
 import { directRelation, expandLocalRules, ExpressionEvaluator, unknown } from "@scenurgy/solver";
+import type { RuleSupport } from "@scenurgy/solver";
 import { ensure } from "./survey";
 
 /** @param c - Admitted root or grounded rule effect. @returns Mandatory predicate for site realization. */
@@ -12,12 +13,14 @@ export function call(c: Constraint) {
 /** Ground local effects only against the complete positive service graph of this fresh batch.
  * @param ir - Constructive closure, including inferred supports. @param catalog - Installed types.
  * @param types - Candidate-specific concrete types. @param services - Exact provisional edges.
+ * @param matched - Optional attempt-local sink for effects whose lexical guard succeeded.
  * @returns Positive ground calls. New service edges require a new stratum. Physical predicates remain unknown here. */
 export function localEffects(
   ir: GenerationIR,
   catalog: Catalog,
   types: ReadonlyMap<string, string>,
   services: readonly SiteLink[],
+  matched?: RuleSupport[],
 ) {
   if (!ir.rules.length) return [];
   // The chosen branch has a closed assignment relation before placement. Read
@@ -61,6 +64,9 @@ export function localEffects(
   );
   ensure(result.kind === "Expanded", "BudgetExceeded");
   ensure(result.pending.length === 0, "IncompleteContext");
+  // Includes effects that recheck a type guarantee and therefore add no spatial call.
+  // The coordinator retains this array only if this exact provider assignment commits.
+  matched?.push(...result.supports);
   return result.supports.flatMap(({ bindings, constraint, rule }) => {
     const c = call(constraint);
     const declared = siteUses.find((use) => use.operation === c.op);

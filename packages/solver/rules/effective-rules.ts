@@ -1,8 +1,8 @@
 import type { LocalRule } from "@scenurgy/contracts";
-import type { ScopedCatalogOverlay } from "./catalog-overlay";
+import type { EffectiveRuleSupport, ScopedCatalogOverlay } from "./catalog-overlay";
 import type { Assignment } from "../evaluation/domain";
 import type { EvaluationEnvironment, ExpressionEvaluator } from "../evaluation/evaluate";
-import type { LocalRuleGrounder } from "./rules";
+import type { LocalRuleGrounder, RuleSupport } from "./rules";
 import { RuleRelationBranch } from "./relation-matches";
 import type { RoleCandidates } from "../roles/roles";
 import { rejectedDefault } from "./predicate-default";
@@ -15,6 +15,16 @@ interface RuleCheck {
   readonly check: Check;
   /** Replacement sources actually considered by the traversal. */
   readonly replaced: number;
+}
+
+/** A matched predicate actually measured true. Replacements keep both their own sources
+ * and the original grounded support. The two namespaces can use the same role names. */
+export interface AppliedRuleEffect {
+  readonly origin: "catalog" | "request";
+  readonly support: RuleSupport;
+  readonly effective: EffectiveRuleSupport;
+  readonly matchRoles: Readonly<Record<string, string>>;
+  readonly predicateRoles: Readonly<Record<string, string>>;
 }
 
 /**
@@ -49,6 +59,7 @@ function* groups(
  * @param evaluator - Shared cumulative expression evaluator.
  * @param grounder - Shared cumulative rule budget and fresh branch-local grounder.
  * @param candidates - Candidate records used to match registered pack role types.
+ * @param evidence - Optional attempt-local buffer. Only the returned witness may expose its buffer.
  * @returns Typed feasibility check and replacement accounting.
  */
 export function evaluateRuleBranch(
@@ -59,6 +70,7 @@ export function evaluateRuleBranch(
   evaluator: ExpressionEvaluator,
   grounder: LocalRuleGrounder,
   candidates: RoleCandidates,
+  evidence?: AppliedRuleEffect[],
 ): RuleCheck {
   let incomplete = false;
   let nonhard = false;
@@ -115,11 +127,16 @@ export function evaluateRuleBranch(
           }
           // A replacement is admitted in the request namespace. A colliding
           // formal name must never capture a director's explicit role reference.
-          const value = evaluator.evaluateBound(
-            active.constraint.expression,
-            active.sources.length === 0 || active.programScope ? instance : env,
-            lexical,
-          );
+          const scope = active.sources.length === 0 || active.programScope ? instance : env;
+          const value = evaluator.evaluateBound(active.constraint.expression, scope, lexical);
+          if (evidence && value.kind === "known" && value.value === true)
+            evidence.push({
+              origin,
+              support,
+              effective: active,
+              matchRoles: instance.roles,
+              predicateRoles: scope.roles,
+            });
           if (trial) {
             // False is a counterexample to this assumption only. The branch's
             // mandatory checks still run, and a sibling may satisfy the default.

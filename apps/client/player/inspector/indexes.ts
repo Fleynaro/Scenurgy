@@ -1,0 +1,364 @@
+import type { GenerationIR } from "@scenurgy/contracts";
+import type { GeneratedEntity } from "@scenurgy/world-host/planning";
+import type { InspectorCatalog, InspectorRule } from "./catalog-types";
+import type { InspectionRun } from "./run";
+import { describeDirectorRule } from "./catalog";
+import { expression, human, references, shapeSummary, spatialInputs, traceEffects } from "./trace";
+import type { GroundedEffect } from "./trace";
+
+/** An index key never doubles as a solver identifier, even when a Director
+ * supplies a rule, a shape, a role and a constraint with identical local names. */
+export const ruleKey = (installation: string, id: string, local = false) =>
+  [local ? "local" : "pack", installation, id].join("/");
+export const symbolKey = (installation: string, id: string) =>
+  ["symbol", installation, id].join("/");
+export const inputKey = (kind: string, id: string) => [kind, id].join("/");
+export const entityKey = (id: string) => inputKey("entity", id);
+export const keyOf = (rule: InspectorRule) =>
+  ruleKey(rule.installation, rule.id, rule.kind === "Director");
+
+export interface Requirement {
+  readonly kind: "role" | "constraint" | "shape" | "override" | "rule";
+  readonly id: string;
+  readonly title: string;
+  readonly description: string;
+  readonly strength: string;
+  readonly roles: readonly string[];
+  readonly links: readonly string[];
+  readonly data: unknown;
+}
+
+/** @param ir - Original admitted roots, before population or constructive expansion.
+ * @param installation - Recipient installation, independent from Director symbol prefixes.
+ * @param rules - Request programs with discoverable display names.
+ * @returns Readable input rows with exact expressions, units, strength and typed links. */
+function requirements(
+  ir: GenerationIR,
+  installation: string,
+  rules: readonly InspectorRule[],
+): Requirement[] {
+  const symbol = (id: string) => symbolKey(installation, id);
+  return [
+    ...ir.constraints.map((c) => {
+      const term = c.expression;
+      return {
+        kind: "constraint" as const,
+        id: c.id,
+        title: expression(term),
+        description: term.kind === "call" ? term.op : c.id,
+        strength: c.strength,
+        roles: references(term),
+        data: c,
+        links: [
+          ...(term.kind === "call" ? [symbol(term.op)] : []),
+          ...spatialInputs(ir, term).map((id) => inputKey("shape", id)),
+        ],
+      };
+    }),
+    ...ir.entities.map((r) => ({
+      kind: "role" as const,
+      id: r.id,
+      title: r.id + " · " + human(r.type),
+      description: r.type + " · " + r.reuse,
+      strength: "Role",
+      roles: [r.id],
+      links: [symbol(r.type), ...(r.design ? [symbol(r.design)] : [])],
+      data: r,
+    })),
+    ...Object.entries(ir.shapes).map(([id, shape]) => ({
+      kind: "shape" as const,
+      id,
+      title: human(shape.kind) + " · " + id,
+      description: shapeSummary(shape),
+      strength: "Shape",
+      roles: shape.kind === "graph" ? shape.nodes : [],
+      links: [],
+      data: shape,
+    })),
+    ...ir.overrides.map((o) => ({
+      kind: "override" as const,
+      id: o.id,
+      title: "Replace " + o.effect + " for " + o.selector.role,
+      description: expression(o.replacement.expression),
+      strength: "Override",
+      roles: [o.selector.role],
+      links: [ruleKey(installation, o.rule)],
+      data: o,
+    })),
+    ...rules.map((r) => {
+      const rule = r.definition;
+      const terms =
+        "collection" in rule
+          ? [
+              rule.collection,
+              ...(rule.guard ? [rule.guard] : []),
+              ...rule.derive.map((c) => c.expression),
+            ]
+          : [];
+      return {
+        kind: "rule" as const,
+        id: r.id,
+        title: r.name,
+        description: r.description,
+        strength: "Local rule",
+        roles: [...new Set(terms.flatMap(references))],
+        links: [
+          keyOf(r),
+          ...terms.flatMap((t) => spatialInputs(ir, t)).map((id) => inputKey("shape", id)),
+        ],
+        data: rule,
+      };
+    }),
+  ];
+}
+
+export type ListPage = "requirements" | "applied" | "entities" | "rules" | "vocabulary";
+export interface Summary {
+  readonly key: string;
+  readonly title: string;
+  readonly subtitle: string;
+  readonly tags: readonly string[];
+  readonly facets: Readonly<Record<string, string | readonly string[]>>;
+  readonly search: string;
+  readonly applied?: boolean;
+}
+export type Item = Summary &
+  (
+    | {
+        readonly kind: "rule";
+        readonly rule: InspectorRule;
+        readonly effects: readonly GroundedEffect[];
+      }
+    | { readonly kind: "symbol"; readonly symbol: InspectorCatalog["symbols"][number] }
+    | { readonly kind: "input"; readonly input: Requirement }
+    | { readonly kind: "entity"; readonly entity: GeneratedEntity }
+  );
+
+/** @param row - Identity and display metadata. @param more - Synonyms, role IDs, operations and bindings.
+ * @returns Stable search text, computed once per report, never per render or per keystroke. */
+function searchable<T extends Omit<Summary, "search">>(row: T, more: unknown): T & Summary {
+  return {
+    ...row,
+    search: [
+      row.title,
+      row.key,
+      row.subtitle,
+      ...row.tags,
+      ...Object.values(row.facets),
+      JSON.stringify(more),
+    ]
+      .join(" ")
+      .toLowerCase(),
+  };
+}
+
+/** @param catalog - Trusted installation snapshots. @param run - One attempt, if available.
+ * @returns A bidirectional, UI-only index over immutable input and observed output.
+ * A rule is listed as applied only if there is an unsuppressed effect on this exact installation. */
+export function inspectionIndex(catalog: InspectorCatalog, run?: InspectionRun) {
+  const ir = run?.request?.ir;
+  const installation = run?.installation ?? "";
+  const local =
+    ir?.rules.map((rule) =>
+      describeDirectorRule(
+        rule,
+        installation,
+        catalog.symbols,
+        new Map(ir.entities.map((r) => [r.id, r.type])),
+      ),
+    ) ?? [];
+  const effects = new Map<string, GroundedEffect[]>();
+  for (const effect of traceEffects(run?.evidence)) {
+    const key = ruleKey(installation, effect.rule, effect.kind === "local");
+    const rows = effects.get(key) ?? [];
+    rows.push(effect);
+    effects.set(key, rows);
+  }
+  const inputs = ir ? requirements(ir, installation, local) : [];
+  const installations = new Map(catalog.installations.map((i) => [i.id, i]));
+  const rules: Item[] = [...catalog.rules, ...local].map((rule) => {
+    const key = keyOf(rule);
+    const active = rule.installation === installation;
+    const otherEdition =
+      active &&
+      rule.scope !== "Director" &&
+      run?.lock !== undefined &&
+      (rule.editionLock ?? installations.get(installation)?.lock) !== run.lock;
+    const matches = otherEdition ? [] : (effects.get(key) ?? []);
+    const applied = matches.some((e) => !e.suppressed);
+    const status = otherEdition
+      ? "Other edition"
+      : applied
+        ? "Applied"
+        : matches.length
+          ? "Suppressed"
+          : !active
+            ? "Other installation"
+            : run?.phase === "Committed" && !run.evidence?.partial
+              ? "No recorded effect"
+              : "No evidence";
+    return searchable(
+      {
+        kind: "rule" as const,
+        rule,
+        effects: matches,
+        key,
+        applied,
+        title: rule.name,
+        subtitle: rule.description,
+        tags: [
+          rule.pack,
+          rule.kind,
+          ...(otherEdition
+            ? ["Other edition"]
+            : rule.scope === "Player" || rule.scope === "Director"
+              ? []
+              : [rule.scope]),
+        ],
+        facets: {
+          "Asset pack": rule.pack,
+          "Rule kind": rule.kind,
+          Scope: rule.scope,
+          "Entity type": [...rule.entities, ...rule.compatibleTypes],
+          ...(run && { "Run status": status }),
+        },
+      },
+      [
+        rule.id,
+        rule.source,
+        rule.triggers,
+        rule.outputs,
+        rule.entities,
+        rule.operations,
+        rule.providers,
+        rule.compatibleTypes,
+        installations.get(rule.installation)?.name,
+        rule.effects,
+        matches.map((m) => [m.description, m.roles]),
+      ],
+    );
+  });
+  const vocabulary: Item[] = catalog.symbols.map((symbol) =>
+    searchable(
+      {
+        kind: "symbol" as const,
+        symbol,
+        key: symbolKey(symbol.installation, symbol.id),
+        title: symbol.label || human(symbol.id),
+        subtitle: symbol.id,
+        tags: [symbol.pack, symbol.kind],
+        facets: {
+          "Asset pack": symbol.pack,
+          "Symbol kind": symbol.kind,
+          Installation: installations.get(symbol.installation)?.name ?? symbol.installation,
+        },
+      },
+      symbol,
+    ),
+  );
+  const requirementsList: Item[] = inputs.map((input) =>
+    searchable(
+      {
+        kind: "input" as const,
+        input,
+        key: inputKey(input.kind, input.id),
+        title: input.title,
+        subtitle: input.id,
+        tags: [input.strength],
+        facets: { Requirement: input.strength },
+      },
+      [input.description, input.roles, input.links],
+    ),
+  );
+  const entities: Item[] = (run?.evidence?.entities ?? []).map((entity) => {
+    const origin = !ir
+      ? "Readback"
+      : entity.group
+        ? "Group"
+        : ir.entities.some((e) => e.id === entity.role)
+          ? "Declared"
+          : "Inferred";
+    return searchable(
+      {
+        kind: "entity" as const,
+        entity,
+        key: entityKey(entity.role),
+        title: human(entity.type) + " · " + entity.role,
+        subtitle: entity.description ?? entity.owner,
+        tags: [origin],
+        facets: {
+          "Entity type": entity.type,
+          Origin: origin,
+          Provider: entity.provider ?? "Unspecified",
+        },
+      },
+      [entity.group, entity.owner, entity.type, entity.provider],
+    );
+  });
+  // Place prerequisite programs before their consumers. The same rule can
+  // appear at several depths. Never interpret this as the solver's wall clock.
+  const applied: Item[] = [];
+  const emitted = new Set<string>();
+  const remaining = rules.filter((r) => r.applied);
+  const dependencies = new Map<string, Set<string>>();
+  const producers = new Map<string, string[]>();
+  for (const item of remaining)
+    if (item.kind === "rule")
+      for (const effect of item.effects) {
+        if (!effect.result || effect.suppressed) continue;
+        const ref = inputKey(effect.result.kind, effect.result.id);
+        producers.set(ref, [...(producers.get(ref) ?? []), item.key]);
+      }
+  for (const item of remaining)
+    if (item.kind === "rule") {
+      const prior = new Set<string>();
+      for (const e of item.effects) {
+        for (const p of e.premises ?? [])
+          for (const key of producers.get(inputKey(p.kind, p.id)) ?? []) prior.add(key);
+        for (const a of e.antecedents ?? [])
+          prior.add(ruleKey(installation, a.rule, a.kind === "local"));
+      }
+      prior.delete(item.key);
+      dependencies.set(item.key, prior);
+    }
+  while (remaining.length) {
+    const i = remaining.findIndex((r) =>
+      [...(dependencies.get(r.key) ?? [])].every((key) => emitted.has(key)),
+    );
+    const next = remaining.splice(Math.max(i, 0), 1)[0];
+    if (!next) break;
+    emitted.add(next.key);
+    applied.push(next);
+  }
+  // Keep observed evidence visible even when an older or third-party policy
+  // has no linked display declaration. Never guess an asset from an ID prefix.
+  const known = new Set(
+    rules.filter((r) => r.kind === "rule" && r.effects.length).map((r) => r.key),
+  );
+  const unlinked = [...effects].filter(([key]) => !known.has(key)).flatMap(([, rows]) => rows);
+  const lists = { requirements: requirementsList, rules, vocabulary, entities, applied };
+  const index = new Map(
+    [...rules, ...vocabulary, ...requirementsList, ...entities].map((item) => [item.key, item]),
+  );
+  return { lists, index, installations, run, unlinked };
+}
+
+export type InspectionIndex = ReturnType<typeof inspectionIndex>;
+
+/** @param items - One list. @param query - Space-separated words or IDs.
+ * @param filters - Exact facets. @returns Intersection with the current list, in declaration order. */
+export function filterItems(
+  items: readonly Item[],
+  query: string,
+  filters: Readonly<Record<string, string>>,
+) {
+  const terms = query.trim().toLowerCase().split(/\s+/u);
+  return items.filter(
+    (item) =>
+      terms.every((t) => item.search.includes(t)) &&
+      Object.entries(filters).every(([k, v]) => {
+        const facet = item.facets[k];
+        return !v || (typeof facet === "string" ? facet === v : facet?.includes(v));
+      }),
+  );
+}

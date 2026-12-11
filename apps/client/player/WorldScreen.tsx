@@ -1,4 +1,5 @@
-import { memo, useLayoutEffect, useState } from "react";
+import { lazy, memo, Suspense, useLayoutEffect, useState } from "react";
+import type { InspectionRun } from "./inspector/run";
 import type { PlayerView } from "./capabilities/contract";
 import { WorldPrompt } from "./WorldPrompt";
 import type { PromptBridge } from "./WorldPrompt";
@@ -9,6 +10,8 @@ import { FlightViewport } from "./FlightViewport";
 import { RequirementDialog } from "./RequirementDialog";
 import "./play.css";
 import "./site-editor/editor.css";
+
+const GeneratorInspector = lazy(() => import("./inspector/GeneratorInspector"));
 
 /** The controls are intentionally uncontrolled. Draft bytes, validation and edit epochs
  * have a single owner even when an asynchronous view replaces the flight toolbar. */
@@ -99,6 +102,9 @@ const Authoring = memo(function Authoring({ bridge }: { readonly bridge: PromptB
             <button id="requirements-open" type="button">
               <Icon name="sliders" />
               Edit structured requirements
+            </button>
+            <button id="inspect-draft" type="button" aria-haspopup="dialog">
+              <Icon name="search" size={18} /> Inspect draft
             </button>
             <button className="workspace-primary" id="world-create" type="submit">
               Generate world
@@ -201,11 +207,47 @@ const Authoring = memo(function Authoring({ bridge }: { readonly bridge: PromptB
  * viewer keeps the editor mounted so typed fields and retry grants survive. */
 export default function WorldScreen() {
   const [flight, expose] = useState<PlayerView["flight"]>();
+  const [run, publish] = useState<InspectionRun>();
+  const [inspector, show] = useState<"rules" | "overview" | InspectionRun>();
   const [bridge] = useState<PromptBridge>(() => ({}));
-  useLayoutEffect(() => wirePlayer(expose, bridge), [bridge]);
+  useLayoutEffect(() => wirePlayer(expose, bridge, publish, show), [bridge]);
   return (
     <main className="workspace world-screen">
-      <WorkspaceHeader />
+      <WorkspaceHeader>
+        <button
+          type="button"
+          className="rule-launch"
+          onClick={() => {
+            show("rules");
+          }}
+          aria-haspopup="dialog"
+        >
+          <Icon name="layers" size={18} /> Rule explorer
+        </button>
+        {run && (
+          <button
+            type="button"
+            className="report-launch"
+            onClick={() => {
+              show("overview");
+            }}
+            aria-haspopup="dialog"
+          >
+            <Icon name="panel" size={18} /> Generation report
+          </button>
+        )}
+      </WorkspaceHeader>
+      {inspector && (
+        <Suspense fallback={<span role="status">Opening inspector…</span>}>
+          <GeneratorInspector
+            start={typeof inspector === "string" ? inspector : "overview"}
+            run={typeof inspector === "string" ? run : inspector}
+            close={() => {
+              show(undefined);
+            }}
+          />
+        </Suspense>
+      )}
       <Authoring bridge={bridge} />
       <FlightViewport flight={flight} hidden>
         <p id="status" role="status" aria-label="World status" aria-live="polite">

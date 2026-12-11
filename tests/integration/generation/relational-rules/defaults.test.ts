@@ -79,6 +79,38 @@ it("publishes a grounded defeat only after all hard-feasible bindings disprove t
   expect(journal.snapshot().head).toEqual(head);
 });
 
+it("keeps rule evidence with an earlier ranked witness after checking a different feasible venue", async () => {
+  const { session, measured } = await fixture({
+    ...trial,
+    venues: [scene.tavern, scene.library],
+    surfaces: [scene.safe, scene.desk],
+    additional: [{ role: "reader", type: "kit:Seat", id: scene.bench }],
+    constraints: [
+      {
+        id: "preferredDesk",
+        strength: "soft",
+        tier: 0,
+        weight: 5,
+        op: "kit:same",
+        args: [author.ref("surface"), author.ref("reader", ["kit:station"])],
+      },
+    ],
+    options: { captureRuleEffects: true },
+  });
+  const result = session.step(500);
+  expect(measured).toEqual([
+    [scene.desk, scene.bench],
+    [scene.safe, scene.chairB],
+  ]);
+  if (result.kind !== "Witness") throw Error("Missing closed ranked witness");
+  expect(result.assignment.surface).toBe(scene.desk);
+  expect(result.ruleEffects?.map(({ support }) => [support.rule, support.bindings.item])).toEqual([
+    ["kit:assign", scene.bench],
+    ["kit:interface", scene.bench],
+    ["kit:access", scene.bench],
+  ]);
+});
+
 it("refuses defeat when a sibling has unknown evidence, the role domain is open, or the rule budget runs out", async () => {
   for (const opts of [
     { unmeasuredStation: scene.safe },
