@@ -59,3 +59,60 @@ test("shows terrain when the Havok resource cannot be fetched", async ({ page })
   await expect(status).toHaveAttribute("data-window-x", "0");
   await expect(status).toHaveText("Terrain visible; static contact unavailable");
 });
+
+/** Drive the real focused camera and the same worker used by the button. A
+ * latest-only burst must not leave a late mesh/body pair from an intermediate
+ * window. No player collision, navmesh or whole-cell coverage is inferred. */
+test("streams the latest camera window and retains one pair inside the hysteresis band", async ({
+  page,
+}) => {
+  await page.goto("/probe.html?terrain=1&seed=41017");
+  const status = page.getByRole("status", { name: "Terrain status" });
+  const canvas = page.getByLabel("Generated terrain window");
+  await expect(status).toHaveText("Terrain ready", { timeout: 45000 });
+  const worker = page.workers()[0];
+  await canvas.focus();
+  // A held key moves on render time even without keyboard repeat events.
+  await page.keyboard.down("d");
+  try {
+    await expect
+      .poll(async () => Number(await status.getAttribute("data-camera-x")))
+      .toBeGreaterThanOrEqual(60);
+  } finally {
+    await page.keyboard.up("d");
+  }
+  await expect(status).toHaveText("Terrain ready");
+  await expect(status).toHaveAttribute("data-window-x", "0");
+  // Return to the centre of the shared cell: this is in the deadband, so
+  // the viewer must keep the eastern pair instead of reversing at x=32.
+  await canvas.evaluate((node) => {
+    for (let i = 0; i < 7; i++)
+      for (const type of ["keydown", "keyup"])
+        node.dispatchEvent(new KeyboardEvent(type, { code: "KeyA", bubbles: true }));
+  });
+  expect(Number(await status.getAttribute("data-camera-x"))).toBeGreaterThan(24);
+  await expect(status).toHaveAttribute("data-completed-windows", "2");
+  // Burst W→E→W synchronously in one browser event turn, before any pending
+  // shader, worker or Havok callback can finish. Only the final west publishes.
+  await canvas.evaluate((node) => {
+    const tap = (code: string, count: number) => {
+      for (let i = 0; i < count; i++)
+        for (const type of ["keydown", "keyup"])
+          node.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true }));
+    };
+    tap("KeyA", 16);
+    tap("KeyD", 16);
+    tap("KeyA", 16);
+  });
+  await expect(status).toHaveText("Terrain ready");
+  await expect(status).toHaveAttribute("data-window-x", "-1");
+  await expect(status).toHaveAttribute("data-completed-windows", "3");
+  await expect(status).toHaveAttribute("data-resident-tiles", "2");
+  await expect(status).toHaveAttribute("data-resident-bodies", "2");
+  await expect(status).toHaveAttribute("data-contact-ray-hits", "2");
+  expect(page.workers()).toEqual([worker]);
+  await page.getByRole("button", { name: "Release probe resources" }).click();
+  await expect(status).toHaveAttribute("data-resident-tiles", "0");
+  await expect(status).toHaveAttribute("data-resident-bodies", "0");
+  await expect.poll(() => page.workers().length).toBe(0);
+});

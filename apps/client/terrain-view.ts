@@ -14,6 +14,9 @@ import type { WorldSeed } from "@scenurgy/contracts";
 import { planSurfaceDemand } from "@scenurgy/generation";
 import type { Telemetry } from "@scenurgy/telemetry";
 import type { ComputePool } from "./compute-pool";
+import { bindTerrainCameraInput } from "./terrain-camera-input";
+import { clampTerrainFocus, terrainWindowAt } from "./terrain-camera";
+import type { TerrainWindowX } from "./terrain-camera";
 import { terrainDomain } from "./terrain-design";
 import { createTerrainRegion, terrainCurrent } from "./terrain-region";
 import { registerTerrainContact } from "./terrain-contact-profile";
@@ -166,6 +169,9 @@ export async function openTerrainWindow(
     camera.upperRadiusLimit = 240;
     camera.lowerBetaLimit = 0.18;
     camera.upperBetaLimit = 1.45;
+    // Orbit/zoom stay free. Translation is owned by the corridor controller
+    // so an unbounded default pointer-pan cannot bypass its admission policy.
+    camera.panningSensibility = 0;
     camera.attachControl(canvas, true);
     const sky = new HemisphericLight("sky", new Vector3(0, 1, 0), scene);
     sky.intensity = 0.88;
@@ -181,11 +187,20 @@ export async function openTerrainWindow(
     resize.observe(canvas);
     let active: Mesh[] = [],
       disposed = false,
-      displayed: -1 | 0 = -1,
+      displayed: TerrainWindowX = -1,
       busy = false,
       presented = false,
       triangles = 0,
       gate = 0;
+    let wanted: TerrainWindowX = -1,
+      settled: TerrainWindowX | undefined,
+      flight: AbortController | undefined,
+      cameraX = 0,
+      completedWindows = 0;
+    const isDisposed = () => disposed;
+    const input = bindTerrainCameraInput(canvas, (d) => {
+      focus(cameraX + d);
+    });
     const contacts: Awaited<ReturnType<typeof installWindowContact>>[] = [];
     const register = registerTerrainContact(a);
     const backend = enableTerrainPhysics(scene, () => !disposed && !signal.aborted);
@@ -204,6 +219,8 @@ export async function openTerrainWindow(
       residentTiles: active.length,
       windowX: displayed,
       triangles,
+      cameraX,
+      completedWindows,
       logicalRevision: journal.head().revision,
       recipe: a.pin,
       visualReady: !disposed && presented && active.length === 2,
@@ -215,6 +232,8 @@ export async function openTerrainWindow(
       if (disposed) return;
       disposed = true;
       gate++;
+      flight?.abort();
+      input.dispose();
       step.removeEventListener("click", toggle);
       signal.removeEventListener("abort", dispose);
       step.disabled = true;
@@ -232,10 +251,10 @@ export async function openTerrainWindow(
     shut = dispose;
     signal.addEventListener("abort", dispose, { once: true });
     /** The old window remains installed until both replacement meshes are checked and ready to draw. */
-    async function demand(x: -1 | 0) {
+    async function demand(x: TerrainWindowX, runSignal: AbortSignal) {
       if (disposed || busy) return;
       const ticket = ++gate,
-        span = telemetry.start("terrain.viewer.demand", {}, parent);
+        span = telemetry.start("terrain.viewer.demand", { "scenurgy.terrain.window_x": x }, parent);
       const ctx = telemetry.extract(telemetry.inject(span));
       const staged: Mesh[] = [];
       let success = false;
@@ -246,7 +265,11 @@ export async function openTerrainWindow(
       status.dataset.collisionReady = "false";
       mark("Preparing terrain window");
       const current = () =>
-        !disposed && !signal.aborted && gate === ticket && terrainCurrent(journal, a);
+        !disposed &&
+        !runSignal.aborted &&
+        wanted === x &&
+        gate === ticket &&
+        terrainCurrent(journal, a);
       try {
         const list = planSurfaceDemand(
           terrainDomain(),
@@ -275,7 +298,7 @@ export async function openTerrainWindow(
             key: "terrain/" + String(c.x) + "/0/" + String(input.detail),
             priority: 10,
             input,
-            signal,
+            signal: runSignal,
             reserveBytes: 128 * 1024,
             decode: (v) => decodeTerrainTile(v, input),
             observe: () => telemetry.observe("terrain.worker.dispatch", ctx),
@@ -283,13 +306,13 @@ export async function openTerrainWindow(
           if (!current()) throw new Error("Retired terrain projection");
           // Install at most one small tile per browser frame. No mesh is
           // marked visible just because its worker returned some buffers.
-          await nextPaint(signal);
+          await nextPaint(runSignal);
           if (!current()) throw new Error("Retired terrain upload");
           const m = installMesh(tile, scene, finish);
           staged.push(m);
           n += m.getTotalIndices() / 3;
         }
-        for (const m of staged) await compile(m, finish, signal);
+        for (const m of staged) await compile(m, finish, runSignal);
         if (!current()) throw new Error("Retired terrain activation");
         // Old physical leases are invalid before publishing the replacement visual window.
         clearContacts();
@@ -298,9 +321,8 @@ export async function openTerrainWindow(
         active.splice(0, active.length, ...staged.splice(0));
         displayed = x;
         triangles = n;
-        camera.setTarget(new Vector3((x + 1) * surfaceCellMetres, 0, surfaceCellMetres / 2));
         scene.render();
-        await nextPaint(signal);
+        await nextPaint(runSignal);
         if (!current()) throw new Error("Retired terrain paint");
         status.dataset.residentTiles = String(active.length);
         status.dataset.triangles = String(n);
@@ -315,7 +337,7 @@ export async function openTerrainWindow(
         if ((await backend) && current()) {
           try {
             for (const c of list.cells) {
-              await nextPaint(signal);
+              await nextPaint(runSignal);
               if (!current()) throw new Error("Retired terrain contact request");
               const trusted = await register(c);
               if (!current()) throw new Error("Retired terrain contact registration");
@@ -334,7 +356,7 @@ export async function openTerrainWindow(
                 key: "terrain/contact/" + String(c.x),
                 priority: 10,
                 input,
-                signal,
+                signal: runSignal,
                 reserveBytes: 128 * 1024,
                 decode: (v) => decodeTerrainContactBytes(v, input),
                 observe: () => telemetry.observe("terrain.contact.resolve", ctx),
@@ -371,25 +393,71 @@ export async function openTerrainWindow(
         telemetry.log("debug", "terrain.viewer.window-ready", span);
         span.setAttribute("scenurgy.terrain.resident_tiles", active.length);
         span.setAttribute("scenurgy.terrain.triangles", n);
+        completedWindows++;
+        status.dataset.completedWindows = String(completedWindows);
         success = true;
         mark(contactHits === 2 ? "Terrain ready" : "Terrain visible; static contact unavailable");
       } finally {
         for (const m of staged) m.dispose();
         busy = false;
         step.disabled = disposed;
-        telemetry.finish(span, signal.aborted ? "cancelled" : success ? "ok" : "error");
+        if (runSignal.aborted && !isDisposed()) {
+          // The next request may target the old window again, even after one of
+          // this attempt's native bodies had already been installed.
+          clearContacts();
+          status.dataset.visualReady = "false";
+        }
+        telemetry.finish(span, runSignal.aborted ? "cancelled" : success ? "ok" : "error");
       }
     }
-    function toggle() {
-      void demand(displayed === -1 ? 0 : -1).catch(() => {
+    /** Keep at most one in-flight transaction and one desired scalar. No input
+     * event appends jobs. A stale reply cannot activate: both the signal and
+     * the live desired window are checked around each async boundary. */
+    async function reconcile(): Promise<void> {
+      if (flight || disposed) return;
+      while (!isDisposed() && settled !== wanted) {
+        const x = wanted;
+        const ticket = new AbortController();
+        flight = ticket;
+        // An interrupted commit can already have replaced the displayed pair,
+        // so do not infer readiness from the pre-attempt resident X.
+        settled = undefined;
+        try {
+          await demand(x, ticket.signal);
+          if (!ticket.signal.aborted) settled = x;
+        } catch (error) {
+          if (!ticket.signal.aborted) throw error;
+        } finally {
+          flight = undefined;
+        }
+      }
+    }
+    function focus(metres: number): void {
+      if (disposed) return;
+      cameraX = clampTerrainFocus(metres);
+      camera.target.x = cameraX;
+      status.dataset.cameraX = cameraX.toFixed(2);
+      const next = terrainWindowAt(cameraX, wanted);
+      if (next !== wanted) {
+        wanted = next;
+        flight?.abort();
+      } else if (settled === wanted || flight) return;
+      void reconcile().catch(() => {
         if (!disposed) mark("Terrain window unavailable");
       });
     }
+    function toggle() {
+      focus(wanted === -1 ? surfaceCellMetres : 0);
+    }
+    status.dataset.cameraX = "0.00";
     step.addEventListener("click", toggle);
-    await demand(-1);
+    await reconcile();
     signal.throwIfAborted();
     engine.runRenderLoop(() => {
-      if (!disposed) scene.render();
+      if (!disposed) {
+        input.frame(engine.getDeltaTime());
+        scene.render();
+      }
     });
     result = "ok";
     return { dispose, snapshot: report };
