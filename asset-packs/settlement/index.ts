@@ -56,3 +56,13 @@ export { accessPolicyIds, accessPolicySymbols, accessPrograms } from "./semantic
 
 export { verifyFlushEntrance } from "./geometry/flush-entrance";
 export type { FlushEntranceReadback } from "./geometry/flush-entrance";
+// Pack-authored obligations are data, separate from the physical placement builder.
+export {
+  buildingFrontageOps,
+  buildingFrontageOperations,
+  buildingFrontageRequirements,
+  frontagePolicyIds,
+  frontagePolicySymbols,
+  frontagePrograms,
+} from "./semantics/building-frontage";
+export type { BuildingFrontageRoles, BuildingFrontageRoots } from "./semantics/building-frontage";
