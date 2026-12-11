@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { GalleryBuilder, GalleryModel } from "@scenurgy/asset-sdk";
 import { checkedValues, discover, measure } from "../../apps/client/gallery/catalog";
+import { measureModel } from "../../apps/client/gallery/rendering/bounds";
 import atlas from "@scenurgy/atlas-pack/gallery";
 import base from "@scenurgy/base-pack/gallery";
 import interior from "@scenurgy/interior-pack/gallery";
@@ -285,6 +286,105 @@ describe("isolated pack gallery", () => {
       shapes.add(visible(model));
     }
     expect(shapes.size).toBe(1);
+  });
+  it("edits the Imperial hangar and switches the drive and running lights independently", async () => {
+    const { builders: installed, catalog } = await discover({
+      "/asset-packs/star-wars/gallery.ts": () => import("@scenurgy/star-wars-pack/gallery"),
+    });
+    expect(catalog.warnings).toEqual([]);
+    const ship = installed.get("star-wars/star-destroyer");
+    if (!ship) throw Error("Missing Imperial Star Destroyer preview");
+    expect(ship.name).toBe("Imperial Star Destroyer");
+    expect(ship.presets.map((preset) => preset.name)).toEqual([
+      "Imperial fleet",
+      "Sealed hangar",
+      "Silent running",
+    ]);
+    expect(ship.presets[0]?.values).toEqual({
+      length: 1600,
+      hangarOpen: 100,
+      panelDensity: 85,
+      engineGlow: true,
+      runningLights: true,
+      seed: 1729,
+      lod: "near",
+    });
+    const edited = {
+      length: 1379,
+      hangarOpen: 43,
+      panelDensity: 19,
+      engineGlow: false,
+      runningLights: true,
+      seed: 35278,
+      lod: "mid",
+    };
+    const running = await ship.build(checkedValues(ship, edited));
+    const drives = await ship.build(
+      checkedValues(ship, { ...edited, engineGlow: true, runningLights: false }),
+    );
+    /** @param model - Preview with shared finish batches. @param part - Stable hit owner.
+     * @returns Indexed slices that optically belong to this specific part. The vertex
+     * buffers may also contain its siblings, so bounds must follow the index stream.
+     */
+    function selected(model: GalleryModel, part: string): GalleryModel {
+      return {
+        meshes: model.meshes.flatMap((m) =>
+          m.surfaces
+            ? m.surfaces
+                .filter((r) => r.part === part)
+                .map((r) => ({
+                  ...m,
+                  part,
+                  indices: m.indices.subarray(r.firstIndex, r.firstIndex + r.indexCount),
+                }))
+            : m.part === part
+              ? [m]
+              : [],
+        ),
+      };
+    }
+    for (const model of [running, drives]) {
+      expect(model.facts).toMatchObject({ Provider: "star-wars:imperialCruiser", LOD: 1 });
+      expect(measure(model).size[2]).toBeCloseTo(edited.length, 2);
+      const lit = model.meshes.filter((m) => (m.emission ?? 0) > 0);
+      expect(lit.some((m) => m.material === "star-wars:imperial-window")).toBe(model === running);
+      expect(lit.some((m) => m.material === "star-wars:imperial-core")).toBe(model === drives);
+      for (const side of ["port", "center", "starboard"]) {
+        const emitter = selected(model, "drive." + side + ".emitter").meshes;
+        expect(emitter.length).toBeGreaterThan(0);
+        expect(emitter.some((m) => (m.emission ?? 0) > 0)).toBe(model === drives);
+        // A single lens is narrower than the group, and the three brightest
+        // disks share one draw with three independently addressable ranges.
+        expect(measureModel({ meshes: emitter }).size[0]).toBeLessThan(edited.length * 0.04);
+      }
+      const bright = model.meshes.find((m) =>
+        m.surfaces?.some((r) => r.slot === "drive.center.emitter.core"),
+      );
+      expect(bright?.surfaces?.map((r) => r.part).sort()).toEqual([
+        "drive.center.emitter",
+        "drive.port.emitter",
+        "drive.starboard.emitter",
+      ]);
+    }
+    /** @param model - Compacted gallery ranges. @returns Distance in metres between the
+     * opposing inner edges. Positive X is starboard and the two leaves meet at X = 0.
+     */
+    function opening(model: GalleryModel): number {
+      const port = measureModel(selected(model, "portDoor"));
+      const starboard = measureModel(selected(model, "starboardDoor"));
+      return starboard.center[0] - starboard.size[0] / 2 - (port.center[0] + port.size[0] / 2);
+    }
+    const sealed = await ship.build(checkedValues(ship, { ...edited, hangarOpen: 0 }));
+    const open = await ship.build(checkedValues(ship, { ...edited, hangarOpen: 100 }));
+    expect(opening(sealed)).toBeCloseTo(0, 4);
+    expect(opening(open)).toBeGreaterThan(0);
+    expect(opening(running)).toBeCloseTo(opening(open) * (edited.hangarOpen / 100), 4);
+    expect(opening(drives)).toBe(opening(running));
+    expect(visible(selected(sealed, "drive.center.emitter"))).toBe(
+      visible(selected(running, "drive.center.emitter")),
+    );
+    expect(() => checkedValues(ship, { ...edited, hangarOpen: 43.5 })).toThrow("Hangar opening");
+    expect(() => checkedValues(ship, { ...edited, engineGlow: 100 })).toThrow("Engine glow");
   });
   it.each([
     { id: "venator", provider: "star-wars:venatorCruiser", paint: "star-wars:vnt-" },

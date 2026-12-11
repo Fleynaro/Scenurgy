@@ -2,6 +2,10 @@
 
 The [builder](builder.ts) fabricates a repeatable Imperial fleet member. The three supplied views establish the shallow diamond at the stern, the stepped island under a T-shaped bridge and an illuminated recess behind the keel. Dimensions other than the nominal 1,600 m length are estimates from those views. No film still, painted window map or imported ship mesh ships with the builder.
 
+![Imperial fleet hull seen from the forward quarter](star-destroyer.jpg)
+
+Open **Model library → Star Wars → Imperial Star Destroyer** at `/models.html?model=star-wars%2Fstar-destroyer`. The [gallery](gallery.ts) uses the same `star-wars:imperialCruiser` operation as the worker. **Imperial fleet**, **Sealed hangar** and **Silent running** share a seed. Change the camera to **Bottom** to see the shutters and **Back** to inspect the three luminous and four dark outlets.
+
 ## Drawing and controls
 
 [Layout](layout.ts) uses right-handed metres about mid-length. Forward is +Z, dorsal is +Y and port is −X. The transom sits at −740 m. The three largest nozzle lips reach −800 m and the prow reaches +800 m. [Hull construction](hull.ts) sweeps four planar quadrants, each with a 0.205 transverse fall and a 0.062 longitudinal fall per metre. Exact longitudinal breaks allow the underside to stop at the two bay mouths. The recessed belt connects the upper and lower edges. The [writer](mesh.ts) scales all positions uniformly at the end.
@@ -40,6 +44,18 @@ The [finish table](materials.ts) reserves only coatings that the relevant kind o
 The local sweep exercised 101 combinations per level. It covered every integer door opening, both ends of the length and density ranges, varied seeds and independent lighting states. The highest observed counts were 46,984 / 15,600 / 4,232 triangles. All 303 builds passed SDK validation. These are sample maxima. Software rendering on a desktop does not establish mobile frame time.
 
 Run `npm run test:builder -- --provider star-destroyer` for the [ship fixtures](../../../tests/integration/assets/star-destroyer.test.ts). The five cases check transverse sections, the port, door travel and contact clearance, bridge and drive hits, appearance-only changes, replay, budget refusal and cancellation. Run `npm run test:builder -- --case star-destroyer/hangar` for the isolated bay check.
+
+## Render review
+
+![Recessed transom with three luminous main drives and four auxiliaries](stern.jpg)
+
+The supplied stern view sets the spacing of the three bright discs, the relatively small central cores and the paired auxiliaries. In the [forward and bridge views](bridge.jpg), check the paired domes, short aerial lattice and three stepped galleries. The [underside view](hangar.jpg) shows the two ranks of floodlights, ceiling rails and cargo bulkhead. The fine patterns in the maintenance bays are procedural approximations. The smaller shuttle well remains simpler than the main aperture.
+
+- [Six workbench views](views.jpg) show front and back, port and starboard, then top and bottom. The [preset comparison](presets.jpg) shows powered and silent drives above matched crops of the open and sealed hangar.
+- [Near, medium and far](levels.jpg) use the same camera, from top to bottom. The central tower silhouette, long belt and foredeck angle survive. Fine panel relief and many scattered windows disappear at distance.
+- The space views use the actual Babylon gallery mesh and finishes in an off-gallery inspection scene with a static star field, no ground and a grazing key light. The comparison camera looks from (−790, 350, 1730) toward (53, 77, −5) with a vertical field of view of 0.397 radians. The background and lighting are presentation choices. The normal gallery retains its own grid and studio lighting.
+
+Run `npm run build`, then `npx playwright test tests/browser/star-destroyer.spec.ts`. The [browser fixture](../../../tests/browser/star-destroyer.spec.ts) exports seven standard gallery angles and four comparison frames per environment. Both the development server and production build were checked locally in Chromium 133 with SwiftShader. These images serve as inspection evidence. They are not pixel comparison baselines.
 
 ## What if only the port side is visible?
 

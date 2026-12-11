@@ -2,7 +2,9 @@
 
 [First-party asset packs](../README.md) · [Setting content](../../docs/adr/0002-setting-content-and-first-generator.md)
 
-Within `star-wars:galaxy` the pack provides three capital ships of type `star-wars:Cruiser`, a light freighter of type `star-wars:Freighter`, a transport of type `star-wars:Gunship`, a repeatable `star-wars:Frigate` design and a station of type `star-wars:BattleStation`. Each class owns its geometry and bindings. The shared exterior adapter handles versioned assignments, budgets and deterministic worker jobs. [Exterior adapter](exterior.ts) · [Manifest and retained editions](worker-assets.ts)
+Choose **Model library → Star Wars → Imperial Star Destroyer** or open `/models.html?model=star-wars%2Fstar-destroyer`. **Imperial fleet** starts with the 1,600 m hull and fully open hangar. Compare **Sealed hangar** from underneath, then turn to the stern and choose **Silent running** to see the unlit drives. The [three presets](star-destroyer/gallery.ts) share the same seed so the panel layout stays fixed. [Length, door travel, panel density and lighting](star-destroyer/parameters.ts)
+
+Within `star-wars:galaxy` the pack provides four capital ships of type `star-wars:Cruiser`, a light freighter of type `star-wars:Freighter`, a transport of type `star-wars:Gunship`, a repeatable `star-wars:Frigate` design and a station of type `star-wars:BattleStation`. Each class owns its geometry and bindings. The shared exterior adapter handles versioned assignments, budgets and deterministic worker jobs. [Exterior adapter](exterior.ts) · [Manifest and retained editions](worker-assets.ts)
 
 | Gallery model                                         | Design pin                | Provider operation            | First edition |
 | ----------------------------------------------------- | ------------------------- | ----------------------------- | ------------- |
@@ -13,8 +15,11 @@ Within `star-wars:galaxy` the pack provides three capital ships of type `star-wa
 | [Death Star](death-star/README.md)                    | `star-wars:death-star-v1` | `star-wars:deathStarStation`  | 1.4.0         |
 | [Republic Gunship LAAT/i](laat/README.md)             | `star-wars:laat-v1`       | `star-wars:laatGunship`       | 1.5.0         |
 | [Munificent-class star frigate](munificent/README.md) | `star-wars:munificent-v1` | `star-wars:munificentFrigate` | 1.6.0         |
+| [Imperial Star Destroyer](star-destroyer/README.md)   | `star-wars:imperial-v1`   | `star-wars:imperialCruiser`   | 1.7.0         |
 
-Version 1.6.0 adds the frigate. Version 1.5.0 retains the gunship, the station from 1.4.0 and all four ships from 1.3.0. Version 1.2.0 links the three cruisers, 1.1.0 links Arclight and Venator, and 1.0.0 links Arclight alone. The catalog tests rebuild each earlier ship and the station from a sealed recipe in a fresh registry and compare the original manifest, recipe and distant-LOD buffer digests. [Compatibility fixtures](../../tests/integration/assets/arclight-catalog.test.ts)
+Version 1.7.0 introduces the Imperial Star Destroyer. Version 1.6.0 adds the frigate. Version 1.5.0 retains the gunship, the station from 1.4.0 and all four ships from 1.3.0. Version 1.2.0 links the three cruisers, 1.1.0 links Arclight and Venator, and 1.0.0 links Arclight alone. The catalog tests rebuild each earlier ship and the station from a sealed recipe in a fresh registry and compare the original manifest, recipe and distant-LOD buffer digests. [Compatibility fixtures](../../tests/integration/assets/arclight-catalog.test.ts)
+
+Both Star Destroyers use the existing cruiser type. Resolve `imperial`, `imperial-star-destroyer` or `Imperial Star Destroyer` as a design to select the Imperial class, or `venator` to select the Republic carrier. Each accepts multiple instances. The two operations reject each other's design pins. Open the Imperial operation with `registry.open("cruiser", "star-wars:imperialCruiser", { setting: starWarsSetting })`.
 
 The `munificent`, `laat/i`, `providence` and `yt-1300` design aliases identify repeatable classes. Looking up `Invisible Hand` or `Millennium Falcon` as a subject resolves `star-wars:invisible-hand` or `star-wars:millennium-falcon` with its corresponding design. The model library previews the exterior locally. The host owns World identity, placement and continuity.
 

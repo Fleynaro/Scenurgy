@@ -4,7 +4,7 @@
 
 Choose **Model library** from the main menu or open `/models.html`. The [catalog](GalleryScreen.tsx) and [viewer](ModelViewer.tsx) share a session. For example, `/models.html?model=settlement%2Fsite-house` opens the house directly. A link identifies the builder. Save settings separately to reproduce edited values.
 
-The **Star Wars** pack filter contains three cruisers, a light freighter, a Republic troop transport, a battle station and a star frigate.
+The **Star Wars** pack filter contains four cruisers, a light freighter, a Republic troop transport, a battle station and a star frigate.
 
 - **Arclight cruiser** opens at `/models.html?model=star-wars%2Farclight-cruiser`. Its ten controls include hull length in metres, drive count, bay opening, paint scheme and level of detail. [Arclight builder](../../../asset-packs/star-wars/cruiser/README.md)
 - **Venator-class Star Destroyer** opens at `/models.html?model=star-wars%2Fvenator`. The **Republic fleet** preset shows the 1,137 m carrier with its hangar closed. Choose **Scarlet hull** for sparse plating and a bright red flight deck, or **Open hangar** to see the deck beneath the retracted cobalt doors. The controls also adjust the twin bridges, roundels and engine glow. [Venator builder](../../../asset-packs/star-wars/venator/README.md)
@@ -13,6 +13,7 @@ The **Star Wars** pack filter contains three cruisers, a light freighter, a Repu
 - **Republic Gunship LAAT/i** opens at `/models.html?model=star-wars%2Flaat-gunship`. **Republic transport** shows the crimson, open-bay airframe at 17.69 m. Choose **Cobalt patrol** to inspect the closed doors, or **Field medevac** for an ochre airframe with the side pods removed. Adjust wingspan, door travel, wear and lights independently. [LAAT/i builder](../../../asset-packs/star-wars/laat/README.md)
 - **Death Star** opens at `/models.html?model=star-wars%2Fdeath-star`. Select **Death Star II** for the incomplete sphere, then raise **Dish height** to expose the moving carriage. [Station controls and views](../../../asset-packs/star-wars/death-star/README.md)
 - **Munificent-class star frigate** opens at `/models.html?model=star-wars%2Fmunificent`. Start with the 825 m Separatist hull, select **Banking Clan** to see the broader ochre variant or choose **Silent picket** for clipped wings and a dark bridge. Compare **Wing span** from above and **Fin height** from the side. [Frigate builder](../../../asset-packs/star-wars/munificent/README.md)
+- **Imperial Star Destroyer** opens at `/models.html?model=star-wars%2Fstar-destroyer`. Compare **Imperial fleet** and **Sealed hangar** from the underside to see both door leaves on the same 1,600 m hull. Choose **Silent running** for dark drive outlets and unlit windows. Switch the two light circuits independently or edit the hull length and panel density. [Imperial builder](../../../asset-packs/star-wars/star-destroyer/README.md)
 
 ## Browse and inspect
 
