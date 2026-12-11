@@ -49,7 +49,8 @@ test.describe("native terrain demo link", () => {
     await page.goto("/");
     const menu = page.getByRole("navigation", { name: "Main menu" });
     const demo = menu.getByRole("link", { name: "Explore terrain demo" });
-    await expect(demo).toHaveAttribute("href", "/probe.html?terrain=1");
+    // The handoff selects a reproducible showcase, without rewriting arbitrary user seeds.
+    await expect(demo).toHaveAttribute("href", "/probe.html?terrain=1&seed=41017");
     for (const width of [240, 360, 1280]) {
       await page.setViewportSize({ width, height: 800 });
       // Body scrollWidth alone can miss text clipped inside the decorative
@@ -71,7 +72,7 @@ test.describe("native terrain demo link", () => {
     await page.keyboard.press("Tab");
     await expect(demo).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(/\/probe\.html\?terrain=1$/u);
+    await expect(page).toHaveURL(/\/probe\.html\?terrain=1&seed=41017$/u);
   });
 });
 
