@@ -115,6 +115,7 @@ export async function discover(packs: Readonly<Record<string, Loader>>) {
           tags,
           heavy: !!heavy,
           featured: !!builder.featured,
+          ...(builder.presetSheet ? { presetSheet: builder.presetSheet } : {}),
         });
         builders.set(key, builder);
       } catch (error) {

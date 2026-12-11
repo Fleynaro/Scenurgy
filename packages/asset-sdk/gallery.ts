@@ -45,6 +45,14 @@ export interface GalleryBuilder {
   readonly featured?: boolean;
   readonly fields: readonly GalleryField[];
   readonly presets: readonly GalleryPreset[];
+  /** Optional same-size thumbnails in preset order, left-to-right, top-to-bottom.
+   * Trusted module asset URLs are presentation metadata only. The final row
+   * can be padded. The inspector never takes URLs from saved values or prompts. */
+  readonly presetSheet?: {
+    /** Bundler-resolved URL to a single local sheet. */ readonly url: string;
+    /** Positive number of tiles across the image. */ readonly columns: number;
+    /** Width divided by height for each individual tile. */ readonly aspect: number;
+  };
   /** @param values - Complete validated controls. @returns Local geometry, never a World write. */
   build(values: GalleryValues): GalleryModel | Promise<GalleryModel>;
 }

@@ -317,6 +317,68 @@
   color: var(--muted);
   line-height: 1.44;
 }
+.preset-control .browse-presets {
+  margin-top: 12px;
+  width: 100%;
+  min-height: 40px;
+  color: var(--accent);
+  background: var(--surface);
+  border: 1px solid #a0e3cc50;
+  border-radius: 7px;
+}
+.preset-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(111px, 100%), 1fr));
+  gap: 8px;
+  max-height: min(42dvh, 410px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  margin-top: 8px;
+}
+.preset-tiles button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: start;
+  gap: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid #ffffff32;
+  border-radius: 7px;
+  overflow: hidden;
+  font-size: 0.76rem;
+  text-align: left;
+  padding: 0;
+  line-height: 1.32;
+  white-space: normal;
+}
+.preset-tiles button:hover,
+.preset-control .browse-presets:hover {
+  border-color: var(--accent);
+}
+.preset-tiles button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.preset-tiles button span:last-child {
+  padding: 0 7px 8px;
+  overflow-wrap: anywhere;
+}
+.preset-crop {
+  display: block;
+  overflow: hidden;
+  position: relative;
+  width: 100%;
+  flex: none;
+}
+.preset-crop img {
+  position: absolute;
+  max-width: none;
+  height: auto;
+  pointer-events: none;
+}
 .parameter-controls {
   display: grid;
   gap: 18px;

@@ -41,6 +41,13 @@ const automobile: GalleryBuilder = {
     },
   ],
   presets,
+  // Row-major thumbnails of the real near-level builds. Keep the atlas in
+  // showroom order. Its URL is resolved by Vite for both worker entry points.
+  presetSheet: {
+    url: new URL("./thumbnails.jpg", import.meta.url).href,
+    columns: 4,
+    aspect: 272 / 164,
+  },
   /** @param values - Editor controls, including seed and selected detail.
    * @returns Validated material batches with exact picking ranges and part counts. */
   async build(values) {

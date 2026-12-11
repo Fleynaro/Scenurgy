@@ -145,6 +145,8 @@ export function Parameters({
   // Switching groups must neither retire a pending prompt nor lose fields
   // from the complete draft sent to the worker, history and saved settings.
   const [group, filter] = useState("");
+  const [browsing, browse] = useState(false);
+  const sheet = item.presetSheet;
   const groups = Array.from(new Set(item.fields.flatMap((f) => (f.group ? [f.group] : []))));
   const visible = group ? item.fields.filter((f) => f.group === group) : item.fields;
   const index = item.presets.findIndex((p) =>
@@ -173,6 +175,50 @@ export function Parameters({
         <p>
           {preset?.description ?? "Custom settings. Choose a preset to restore all its values."}
         </p>
+        {sheet && (
+          <>
+            <button
+              type="button"
+              className="browse-presets"
+              aria-expanded={browsing}
+              onClick={() => {
+                browse(!browsing);
+              }}
+            >
+              {browsing ? "Hide previews" : "Browse " + String(item.presets.length) + " presets"}
+            </button>
+            {browsing && (
+              <div className="preset-tiles" role="group" aria-label="Preset previews">
+                {item.presets.map((choice, i) => (
+                  <button
+                    type="button"
+                    key={i}
+                    aria-pressed={index === i}
+                    title={choice.description}
+                    onClick={() => {
+                      apply(choice.values);
+                    }}
+                  >
+                    {/* Translate the atlas in units of one viewport. All tiles
+                    share a single image resource. No preview runs a builder. */}
+                    <span className="preset-crop" style={{ aspectRatio: sheet.aspect }}>
+                      <img
+                        alt=""
+                        src={sheet.url}
+                        style={{
+                          width: String(100 * sheet.columns) + "%",
+                          left: String(-100 * (i % sheet.columns)) + "%",
+                          top: String(-100 * Math.floor(i / sheet.columns)) + "%",
+                        }}
+                      />
+                    </span>
+                    <span>{choice.name}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
+        )}
       </div>
       {/* Six sections justify an extra control. Small schemas retain their original layout. */}
       {groups.length >= 6 && (

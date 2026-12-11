@@ -69,6 +69,23 @@ test("Automobiles filters controls, edits paint and compares the same car at thr
   await expect(preset.locator("option")).toHaveCount(28);
   await expect(preset).toHaveValue("0");
   await expect(preset.locator("option:checked")).toHaveText("Carmine S · Sports sedan");
+  const tiles = page.getByRole("group", { name: "Preset previews" });
+  await expect(tiles).toHaveCount(0);
+  await page.getByRole("button", { name: "Browse 28 presets" }).click();
+  await expect(tiles.getByRole("button")).toHaveCount(28);
+  const tile = tiles.getByRole("button", { name: "Quarry · Trail 4×4" });
+  await expect
+    .poll(() => tile.locator("img").evaluate((el: HTMLImageElement) => el.naturalWidth))
+    .toBe(1088);
+  await tile.click();
+  await expect(tile).toHaveAttribute("aria-pressed", "true");
+  await expect(preset).toHaveValue("13");
+  await tiles.screenshot({ path: info.outputPath("preset-list.png") });
+  await expect(page.getByRole("combobox", { name: "Body style", exact: true })).toHaveValue(
+    "offroad",
+  );
+  await page.getByRole("button", { name: "Hide previews" }).click();
+  await preset.selectOption("0");
   const firstHex = await hex.inputValue();
   const firstLength = await length.inputValue();
 
