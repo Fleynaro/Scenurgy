@@ -54,6 +54,8 @@ export interface PartProvider {
   readonly parameters?: readonly (keyof PartSize)[];
   /** The lowest-cost physically acceptable form may serve an abstract goal. */
   readonly cost: number;
+  /** Can attempt a free span. Only measured water and supports certify a crossing. */
+  readonly crossesWater?: boolean;
   readonly ports: (size: PartSize) => Ports;
   /** Conservative lower bound on horizontal extent, used only to skip out-of-scope proposals. */
   readonly envelope: (at: PartPose, size: PartSize) => ProtectedRect;

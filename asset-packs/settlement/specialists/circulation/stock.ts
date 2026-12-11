@@ -137,6 +137,7 @@ function run(span: boolean): PartProvider {
     label: span ? "Two-bearing pedestrian deck" : "Continuously supported pavement",
     version: span ? spanningDeckAccessVersion : supportedPavementAccessVersion,
     interfaces: ["circulation:Run"],
+    crossesWater: span,
     cost: span ? 2 : 1,
     size: {
       length: span ? crossingDeckProfile.lengthMm : 4000,

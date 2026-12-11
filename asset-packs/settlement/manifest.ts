@@ -8,12 +8,21 @@ export const siteModule = Object.freeze({
   load: () => import("./specialists/site"),
 });
 
+export const circulationModule = Object.freeze({
+  id: "settlement:circulation",
+  load: () => import("./specialists/circulation"),
+});
+
 /** Lazy trusted registration. Importing the manifest never constructs a model or opens a World. */
 export default {
   id: "settlement",
-  specialists: [siteModule, accessModule],
+  specialists: [siteModule, accessModule, circulationModule],
   async layouts() {
-    const [access, site] = await Promise.all([accessModule.load(), siteModule.load()]);
+    const [access, site, circulation] = await Promise.all([
+      accessModule.load(),
+      siteModule.load(),
+      circulationModule.load(),
+    ]);
     const [previous, current, survey] = await Promise.all([
       access.installedAccess(),
       access.installedGoalAccess(),
@@ -21,6 +30,7 @@ export default {
     ]);
     return [
       ...[previous, current].map(access.accessLayoutCapability),
+      circulation.circulationCapability(await circulation.installedCirculation()),
       {
         catalog: survey.metadata.lock,
         open: (journal, tracing) => site.siteGeneration(journal, undefined, tracing),

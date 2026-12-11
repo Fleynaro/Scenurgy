@@ -23,7 +23,8 @@
     "./entry-apron": "./infrastructure/entry-apron.ts",
     "./specialists/circulation/storey-route": "./specialists/circulation/storey-route.ts",
     "./specialists/circulation/span-route": "./specialists/circulation/span-route.ts",
-    "./specialists/circulation/geometry": "./specialists/circulation/geometry.ts"
+    "./specialists/circulation/geometry": "./specialists/circulation/geometry.ts",
+    "./specialists/circulation": "./specialists/circulation/index.ts"
   },
   "dependencies": {
     "@scenurgy/asset-sdk": "0.1.0",
