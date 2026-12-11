@@ -68,3 +68,15 @@ The [foreground timing recorder](../apps/client/diagnostics/README.md) measures 
 predeclared route without double-counting overlapping readiness holds. It rejects skipped
 or implausibly fast checkpoints, hidden pauses, and incomplete traversal. An unobserved or
 unintegrated route still produces no valid mobile evidence; G24 and GP04 remain open.
+
+[Grounded traversal](../apps/client/physics/traversal/README.md) advances one bounded input
+step against stamped static Havok contacts and keeps the last accepted pose when coverage,
+floor, clearance or scope fails. Native tests walk two recovered passage orientations and
+reject an obstruction or stale contact. The menu still opens an inspection view; browser
+input, collider activation and saveable player movement have not been wired into it.
+
+[Director translation](../apps/world-host/director-translation/README.md) can review
+additive text-derived constraints against pinned discovery and the existing gateway,
+without a World writer. A real loopback HTTP test exercises the server-only transport
+with injected responses; it is not a configured live model smoke. The player text editor
+and full three-mode launch parity remain open.
