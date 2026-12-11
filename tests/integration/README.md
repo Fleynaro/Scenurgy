@@ -86,3 +86,16 @@ measurable support gap; a deliberately inserted slab cap must block the same cli
 body attribution. This checks a frozen chamber, not a player controller.
 
 [Installed layout dispatch](installed-layouts.test.ts) sends ordinary `World.Generate` commands to independent installed editions, then uses exact schedules to exercise caller mutation, forged pins, unavailable factories, cancellation, and a real F11 catalog update during opening. A recipe remains responsible for independent physical verification.
+
+[Native two-bank crossing](crossing-native.test.ts) submits the five-role request through
+`World.Generate`, discards the original journal, and reconstructs the actual terrain triangles
+and both street and bridge contact buffers from a durable prefix. A [shared Havok chamber](native-contact-chamber.ts)
+casts a 0.35 m radius, 1.80 m high capsule along three lanes, 34 m each way, without restarting
+at either seam. [Independent native probes](crossing-native-route.ts) measure the finished height,
+dry banks, both footing undersides, real bed and 705 support samples. Offset travellers must hit
+each real guard despite unobstructed centre rays. Two [isolated fault controls](crossing-native-damage.ts)
+leave render buffers intact: splitting the deck makes support disappear where a horizontal sweep
+still passes; sealing the east joint must obstruct both directions with the cap's actual body ID.
+Run `npx vitest run tests/integration/{crossing,hall}-native.test.ts` (or give the two paths
+separately). This is a frozen, bounded reference chamber, not a character controller, structural
+engineering proof, dynamic bridge closure or river-town-wide routing certificate.
