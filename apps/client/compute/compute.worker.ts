@@ -6,6 +6,7 @@ import type { EchoReply } from "./echo-protocol";
 import { isTerrainWork } from "../terrain/generation/terrain-work";
 import { isComputeCommand } from "./compute-protocol";
 import type { ComputeReply } from "./compute-protocol";
+import { isOpticalWork } from "../perception/worker/wire";
 import { isLogicalWork } from "./logic/logic-protocol";
 import { isAssetPreviewWork } from "../assets/preview/asset-preview-protocol";
 import { isStaticAssetWork } from "../assets/committed/static-asset-protocol";
@@ -62,6 +63,9 @@ async function handle(id: number, input: unknown, controller: AbortController): 
       // persistent compute realm receives a task that needs it.
       const { executeLogicalWork } = await import("./logic/logic-worker");
       output = await executeLogicalWork(input, telemetry, controller.signal);
+    } else if (isOpticalWork(input)) {
+      const { executeOpticalWork } = await import("../perception/worker/kernel");
+      output = await executeOpticalWork(input, telemetry, controller.signal);
     } else if (isTerrainWork(input)) {
       const { runTerrainWork } = await import("../terrain/generation/terrain-work");
       ({ output, transfer } = await runTerrainWork(input, telemetry, controller.signal));

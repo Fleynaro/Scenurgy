@@ -26,6 +26,19 @@ export interface OpticalStamp {
   /** Advance on changed geometry, poses, coverage, or session replacement. */
   readonly snapshotEpoch: number;
 }
+/** @param a - Stamp of the certified capture. @param b - Latest live stamp if still available.
+ * @returns Whether a result may describe the same optical frame, including transient pose and coverage. */
+export function sameOpticalStamp(a: OpticalStamp, b: OpticalStamp | undefined): boolean {
+  return (
+    b !== undefined &&
+    a.world === b.world &&
+    a.timeline === b.timeline &&
+    a.frame === b.frame &&
+    a.worldRevision === b.worldRevision &&
+    a.tick === b.tick &&
+    a.snapshotEpoch === b.snapshotEpoch
+  );
+}
 /** A single privileged point-to-point query, not an actor-facing observation. */
 export interface OpticalRay {
   /** Reject stale requests before returning any spatial attribution. */
@@ -119,15 +132,7 @@ export function createStaticOpticalRays(
 
   const trace = (query: OpticalRay, work: Work): OpticalRayResult => {
     const expected = query.expected;
-    if (
-      pinned.world !== expected.world ||
-      pinned.timeline !== expected.timeline ||
-      pinned.frame !== expected.frame ||
-      pinned.worldRevision !== expected.worldRevision ||
-      pinned.tick !== expected.tick ||
-      pinned.snapshotEpoch !== expected.snapshotEpoch
-    )
-      return { kind: "Unknown", reason: "StaleSnapshot" };
+    if (!sameOpticalStamp(pinned, expected)) return { kind: "Unknown", reason: "StaleSnapshot" };
     if (!validPoint(query.from) || !validPoint(query.to))
       throw new RangeError("Invalid optical endpoints");
     const delta = subtract(query.to, query.from),

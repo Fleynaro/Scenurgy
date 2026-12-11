@@ -22,7 +22,7 @@ export default defineConfig({
         "asset-packs/nature/volumetric/**/*.ts",
         "apps/client/assets/committed/floor-work.ts",
         "apps/client/assets/preview/framing.ts",
-        "apps/client/perception/*.ts",
+        "apps/client/perception/**/*.ts",
         "apps/world-host/terrain-portals/*.ts",
         "apps/world-host/furnishing/*.ts",
         "apps/world-host/director-translation/*.ts",

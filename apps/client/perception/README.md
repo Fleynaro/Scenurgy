@@ -8,4 +8,8 @@
 
 [A median-split BVH](patch-index.ts) prunes triangle candidates. [Segment tests](intersections.ts) intersect actual two-sided triangles and the separately certified coverage intervals. Distances order crossings; a tessellation seam counts once for the same instance/slot, not once per triangle. Distinct interfaces closer than 0.1 µm, near-origin hits, and coplanar ambiguity return unknown. A proven opaque crossing before a coverage gap blocks the ray; a gap before a decisive crossing does not. Raw-hit and work caps never yield transparent truncation. The optional OpenTelemetry observer receives only aggregate counters and classified outcomes.
 
-Run `npm exec vitest run tests/integration/perception`. This first slice does not implement mutable optical cells, a worker, partial-visibility sampling, registered sensors, recognition, appearance disclosure, participating media, refraction, alpha masks, or the actor-facing perception API. No new World state is stored.
+Run `npm exec vitest run tests/integration/perception`. This first slice does not implement mutable optical cells, partial-visibility sampling, registered sensors, recognition, appearance disclosure, participating media, refraction, alpha masks, or the actor-facing perception API. No new World state is stored.
+
+## Shared worker execution
+
+[The worker adapter](worker/README.md) retains a bounded static index in the shared ComputePool, accepts ordered ray batches, and revokes obsolete evidence on changed capture, cancellation or realm eviction.
