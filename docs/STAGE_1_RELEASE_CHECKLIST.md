@@ -30,3 +30,15 @@ All exit claims in this table are **open at this baseline**. Start the first-pla
 - **Configured optional text adapter.** Deterministic offline CI must cover missing/network-failure and stale/malformed draft paths; separately record a successful configured translator smoke with reviewed normalized intent. Presets and forms must still work offline. Do not ship secrets, log prompts indiscriminately, or silently substitute canned text for an exercised adapter.
 
 For each exit retain: suite-qualified gate/assertion ID and scope (e.g. `generation/G24/physical-mobile`, not merely `G24`); exact branch commit/lock, seed, catalog/pack versions, browser/device and profile; ordinary entry point; command and executable negative control; independent measurement, report and reviewed capture when applicable. Record newly passing or blocked assertions in [implementation status](STAGE_1_IMPLEMENTATION_STATUS.md) with their exact candidate. A well-formed manifest and matching artifact hash do not independently establish who produced an external phone or visual-review report; retain its run/reviewer provenance and compare its assertions. Do not silently lower a hard requirement, promote a diagnostic-only browser run, or call a preview the finished engine.
+
+## Work after the audit
+
+The [player milestone](STAGE_1_IMPLEMENTATION_STATUS.md#first-player-launch-and-cold-resume)
+adds the first normal menu-to-World-to-checkpoint path. It remains terrain exploration, not a
+claim that all player input modes, prefabricated Worlds or movement checks work. The new
+[release preflight](../tools/stage1/README.md) names missing or untrusted evidence and exits
+nonzero while acceptance is open. It does not record test, visual or physical-device passes.
+
+The first [static optical query](../apps/client/perception/README.md) evaluates independently
+validated construction triangles and ordered transmission. It does not make photographs or mesh
+IDs into actor knowledge, and it leaves the worker, perception protocol and joined fixture open.
