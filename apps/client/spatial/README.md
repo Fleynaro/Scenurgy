@@ -8,7 +8,7 @@ an entity, changes a World, runs physics, rounds a coordinate or accepts a build
 
 - [Mesh reader and clearance](route-mesh.ts): validate a bounded indexed stream and express its
   triangles in anchor-relative, exact half-millimetre ticks. Clip triangles against an axis-aligned
-  clearance prism with integer homogeneous coordinates; a wall of zero thickness still matters.
+  clearance prism with integer homogeneous coordinates; a wall of zero thickness still matters. The same clipper can certify a closed XZ patch is level or never exceeds a specified elevation, including edges of neighboring slopes.
 - [Planar coverage](route-coverage.ts): prove an entire oriented rectangular patch using the union
   of actual coplanar, correctly wound triangles. Merely touching an edge or adding duplicate areas
   does not fill a hole. Work is bounded per stream and per overlapping planar candidate set.

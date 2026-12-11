@@ -190,3 +190,51 @@ export function obstructs(face: Face, box: WalkBox): boolean {
     (!box.omitUpperX || notOn(0, box.max[0]))
   );
 }
+
+/** A closed XZ rectangle in the same local half-mm lattice as a decoded face. */
+export interface HorizontalPatch {
+  readonly x0: number;
+  readonly x1: number;
+  readonly z0: number;
+  readonly z1: number;
+}
+
+/** @param face - One affine triangle already decoded from the final indexed mesh.
+ * @param p - A finite rectangle with strictly positive X and Z extent.
+ * @param height - Elevation in the same local half-mm ticks as the triangle.
+ * @param relation - Require level support or merely require no terrain above a clearance plane.
+ * @returns Whether every point actually intersecting the *closed* rectangle meets the elevation
+ * condition. Adjacent slopes sharing only an edge must be tested on that edge, not at unrelated
+ * vertices outside the request. A disjoint face vacuously passes. Clip in integer homogeneous
+ * coordinates, so a fractional intersection at a strip corner does not acquire an epsilon. */
+export function respectsPatchHeight(
+  face: Face,
+  p: HorizontalPatch,
+  height: number,
+  relation: "level" | "atMost",
+): boolean {
+  if (
+    face.max[0] < p.x0 ||
+    face.min[0] > p.x1 ||
+    face.max[2] < p.z0 ||
+    face.min[2] > p.z1 ||
+    (relation === "level"
+      ? face.min[1] === height && face.max[1] === height
+      : face.max[1] <= height)
+  )
+    return true;
+  let poly: HPoint[] = face.points.map(([x, y, z]) => [BigInt(x), BigInt(y), BigInt(z), 1n]);
+  for (const [axis, boundary, above] of [
+    [0, p.x0, true],
+    [0, p.x1, false],
+    [2, p.z0, true],
+    [2, p.z1, false],
+  ] as const) {
+    poly = clip(poly, axis, BigInt(boundary), above);
+    if (!poly.length) return true;
+  }
+  const h = BigInt(height);
+  return poly.every((point) =>
+    relation === "level" ? point[1] === h * point[3] : point[1] <= h * point[3],
+  );
+}

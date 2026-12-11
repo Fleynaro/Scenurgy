@@ -6,7 +6,11 @@ export type {
   ParcelApproachRequest,
   ParcelApproachResult,
 } from "./parcel-approach";
-export { materializeLevelPavement, verifyLevelPavement } from "./level-pavement";
+export {
+  levelPavementVersion,
+  materializeLevelPavement,
+  verifyLevelPavement,
+} from "./level-pavement";
 export type { LevelPavementRequest, LevelPavement } from "./level-pavement";
 export { planGroundApproach } from "./ground-approach";
 export type {

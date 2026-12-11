@@ -15,6 +15,8 @@ export interface LevelPavementRequest {
   readonly thicknessMm: number;
 }
 export type LevelPavement = PrismBuffers & Pick<LevelPavementRequest, "frame" | "footprint">;
+/** Pin the straight-solid and read-back edition in compositions that persist its dimensions. */
+export const levelPavementVersion = "settlement:level-pavement/v1";
 const drawId = "pavement";
 
 /** @param at - Candidate frame-local rectangle and both elevations.
