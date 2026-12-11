@@ -2,25 +2,14 @@ import { canonicalJson, parseLocalId } from "@scenurgy/contracts";
 import type { Catalog, DurableId, GenerationDraft, GenerationIR, Vec3 } from "@scenurgy/contracts";
 import { GenerationCoordinator } from "@scenurgy/generation";
 import type { OperationObservation } from "@scenurgy/telemetry";
-import type {
-  GenerationCoordinatorOptions,
-  GenerationExecution,
-  GenerationSnapshot,
-} from "@scenurgy/generation";
-import { goalPlanner } from "@scenurgy/generation/planning";
+import type { GenerationCoordinatorOptions, GenerationSnapshot } from "@scenurgy/generation";
+import { goalPlanner, resolveAlternatives } from "@scenurgy/generation/planning";
 import type { GoalExpansion } from "@scenurgy/generation/planning";
 import { accessGoalIds, accessPolicyIds } from "../../semantics/access-vocabulary";
 import { known, LogicalSession, unknown } from "@scenurgy/solver";
 import type { EvidenceValue, OperationEvaluator } from "@scenurgy/solver";
-import { WorldProtocol } from "@scenurgy/world";
-import type {
-  Attempt,
-  GenerationTicket,
-  PlanarReservation,
-  Proposal,
-  WorldHead,
-  WorldJournal,
-} from "@scenurgy/world";
+import { surveyColumns, WorldProtocol } from "@scenurgy/world";
+import type { PlanarReservation, Proposal, WorldHead, WorldJournal } from "@scenurgy/world";
 import { accessEnvironment, accessRoles } from "./observations";
 import type { AccessRoles } from "./observations";
 import {
@@ -29,10 +18,11 @@ import {
   accessContext,
   accessScope,
   accessWitness,
-  prepareAccess,
 } from "./evidence";
-import type { AccessOffer } from "./evidence";
-import { accessAddress, accessBounds as bounds, membershipLimit } from "./occupancy";
+import type { AccessOffer, prepareAccess } from "./evidence";
+import { measure, readClaim } from "./materialization";
+import type { HeldPassage } from "./materialization";
+import { accessAddresses, accessBounds as bounds, membershipLimit } from "./occupancy";
 import type { AccessAddress } from "./occupancy";
 
 import { installedAccess, installedGoalAccess } from "./catalog";
@@ -141,35 +131,6 @@ function operations(
   ]);
 }
 
-function measure(
-  snapshot: GenerationSnapshot,
-  scope: Scope,
-  roles: AccessRoles,
-  installation: AccessInstallation,
-  signal: AbortSignal,
-  observe?: (phase: string) => OperationObservation | undefined,
-  selected?: DurableId,
-  owners?: ReadonlyMap<DurableId, DurableId>,
-) {
-  const { head } = snapshot;
-  return prepareAccess(
-    {
-      ...accessContext,
-      scope,
-      world: head.world,
-      timeline: head.timeline,
-      catalog: head.catalog,
-      revision: head.revision,
-      seed: head.seed,
-    },
-    roles,
-    installation,
-    signal,
-    observe ? (phase) => observe(phase) ?? { finish: () => {} } : undefined,
-    selected,
-    owners,
-  );
-}
 function reservation(
   head: WorldHead,
   scope: Scope,
@@ -214,98 +175,6 @@ function proposal(
   return { bindings: { [roles.area]: address.area, [roles.passage]: offer.id }, events };
 }
 
-type AccessPlan = NonNullable<Awaited<ReturnType<typeof measure>>>;
-/** Original proof and measured native geometry at the exact creation coordinates. */
-interface HeldPassage {
-  readonly offer: AccessOffer;
-  readonly wet: boolean;
-  readonly plan: AccessPlan;
-}
-
-/** @param journal - Authoritative history. @param snapshot - Captured revision.
- * @param held - Exact claim at this revision. @param roles - Scoped logical bindings.
- * @param installation - Trusted producer editions. @param signal - Cancellation fence.
- * @param observe - Optional diagnostics. @returns Proven live passage. The original revision,
- * timeline, design, member edge and measured mesh must all agree before a historical offer is used. */
-async function readClaim(
-  journal: WorldJournal,
-  snapshot: GenerationSnapshot,
-  held: PlanarReservation,
-  roles: AccessRoles,
-  installation: AccessInstallation,
-  signal: AbortSignal,
-  observe?: (phase: string) => OperationObservation | undefined,
-): Promise<HeldPassage | undefined> {
-  const { view, head } = snapshot;
-  const origin = journal.batchAtRevision(held.verifiedRevision),
-    actor = view.entity(held.owner);
-  if (
-    !origin ||
-    origin.catalog !== installation.catalog ||
-    held.catalog !== origin.catalog ||
-    held.frame !== accessScope.frame ||
-    held.obligation !== accessClaimId ||
-    actor?.status !== "live" ||
-    !origin.events.some(
-      (e) => e.kind === "Reservation.Claim" && canonicalJson(e.reservation) === canonicalJson(held),
-    ) ||
-    !origin.events.some((e) => e.kind === "Entity.Genesis" && e.entity.id === held.owner) ||
-    !origin.events.some(
-      (e) =>
-        e.kind === "Relation.Add" &&
-        e.edge.relation === accessPolicyIds.member &&
-        e.edge.to === held.owner,
-    )
-  )
-    return;
-  const memberships = view.relations(
-    held.owner,
-    accessPolicyIds.member,
-    "in",
-    undefined,
-    membershipLimit + 1,
-  );
-  if (
-    memberships.length > membershipLimit ||
-    !memberships.some(
-      (r) =>
-        view.entity(r.from)?.status === "live" &&
-        view.entity(r.from)?.types.includes(accessPolicyIds.area),
-    )
-  )
-    return;
-  const ownerMap = new Map(
-    installation.providers
-      .filter((p) => p.design === actor.design)
-      .map((p) => [p.owner, held.owner]),
-  );
-  const scope: Scope = {
-    frame: held.frame,
-    min: [held.bounds.min[0], accessScope.min[1], held.bounds.min[1]],
-    max: [held.bounds.max[0], accessScope.max[1], held.bounds.max[1]],
-  };
-  const plan = await measure(
-    { view, head: { ...head, timeline: origin.timeline, revision: origin.priorRevision } },
-    scope,
-    roles,
-    installation,
-    signal,
-    observe,
-    held.owner,
-    ownerMap,
-  );
-  const offer = plan?.prepared.offers.find((r) => r.value.id === held.owner)?.value;
-  if (
-    plan &&
-    offer &&
-    actor.types.length === 1 &&
-    actor.types[0] === offer.type &&
-    plan.context.overlapsWater !== undefined &&
-    (await accessWitness(plan, offer)) === held.witness
-  )
-    return { plan, offer, wet: plan.context.overlapsWater };
-  return undefined;
-}
 /** Evaluate the actual requested constraints as well as the catalog obligations. F11 calls the
  * same logical protocol with an independently reconstructed singleton domain, never cached facts. */
 function evaluateAccess(
@@ -329,7 +198,7 @@ function evaluateAccess(
     ...offers.map((offer) => [offer.id, operations(offer, overlapsWater, address.area)] as const),
   ]);
   // Route-argument position belongs to the typed predicate, not a story. No callback
-  // enters another owner's branch. This world has exactly one allowed owner.
+  // supplies facts for a different passage, including neighbors outside this request's footprint.
   for (const key of [
     accessPolicyIds.overWater,
     accessPolicyIds.support,
@@ -444,12 +313,14 @@ export async function accessGeneration(
         const areas = view.byType(accessPolicyIds.area, undefined, membershipLimit + 1);
         if (areas.length > membershipLimit) return { entities: [], subjects: [], relations: [] };
         const accepted = areas.filter((r) => r.status === "live").map((r) => r.id);
-        const passages = view
-          .occupancy(accessScope.frame, 100)
-          .reservations.filter(
-            (r) => r.obligation === accessClaimId && view.entity(r.owner)?.status === "live",
-          )
-          .map((r) => r.owner);
+        const survey = surveyColumns(view, accessScope.frame, 100);
+        if (survey.kind === "BudgetExceeded") return { entities: [], subjects: [], relations: [] };
+        const passages = survey.columns.flatMap(({ claim }) => {
+          const r = claim && view.reservation(claim);
+          return r && r.obligation === accessClaimId && view.entity(r.owner)?.status === "live"
+            ? [r.owner]
+            : [];
+        });
         return {
           entities: [accessAreaId, ...passageIds, ...accepted, ...passages],
           subjects: [],
@@ -462,14 +333,23 @@ export async function accessGeneration(
       },
     },
   );
-  const predictions = new WeakMap<Attempt, { readonly id: DurableId; readonly witness: string }>();
   const genesisTypes = [
     accessPolicyIds.area,
     ...new Set(installation.providers.map((p) => p.outputType)),
   ];
   const planGoals = goalPlanner(metadata, installation.goals, 128, 4096);
-  const attempts = new WeakMap<GenerationTicket, ReturnType<GoalExpansion>>();
-  const addresses = new WeakMap<GenerationTicket, ReturnType<typeof accessAddress>>();
+  type Branch = {
+    readonly domains: readonly [];
+    readonly closure: Extract<ReturnType<GoalExpansion>, { kind: "Expanded" }>;
+    readonly address: AccessAddress;
+    readonly roles: AccessRoles;
+  };
+  type Proof = {
+    readonly proposal: Proposal;
+    readonly branch: Branch;
+    readonly id: DurableId;
+    readonly witness: string;
+  };
 
   // Independently reproduce every existing member used by a scoped "every passage" rule,
   // with its own wet/dry observation. A sibling outside the new envelope can still be an
@@ -483,6 +363,8 @@ export async function accessGeneration(
     observe?: (phase: string) => OperationObservation | undefined,
     selected?: DurableId,
   ) => {
+    const survey = surveyColumns(snapshot.view, accessScope.frame, 100);
+    if (survey.kind === "BudgetExceeded") return;
     const peers: HeldPassage[] = [];
     const generic = { area: roles.area, passage: roles.passage };
     for (const claim of address.members) {
@@ -494,14 +376,25 @@ export async function accessGeneration(
         generic,
         installation,
         signal,
+        survey.columns,
         observe,
       );
       if (!peer) return;
       peers.push(peer);
     }
     const plan = address.retained
-      ? (await readClaim(journal, snapshot, address.retained, roles, installation, signal, observe))
-          ?.plan
+      ? (
+          await readClaim(
+            journal,
+            snapshot,
+            address.retained,
+            roles,
+            installation,
+            signal,
+            survey.columns,
+            observe,
+          )
+        )?.plan
       : await measure(
           snapshot,
           ir.scope,
@@ -516,19 +409,41 @@ export async function accessGeneration(
       ? { plan, peers, wet: plan.context.overlapsWater }
       : undefined;
   };
-  const execution: GenerationExecution = {
+  const execution = resolveAlternatives<never, Branch, undefined, Proof>({
     specialist: "settlement:access",
-    authorize: (ticket, snapshot, delivery) => {
+    maxTrials: membershipLimit + 1,
+    operation: () => "generation.access.resolve",
+    metrics: (branch, alternatives, trials) => ({
+      "scenurgy.access.area_alternatives": alternatives.length,
+      "scenurgy.access.trials": trials,
+      "scenurgy.access.retained_members": branch.address.members.length,
+      "scenurgy.access.retained_passage": Number(!!branch.address.retained),
+    }),
+    expand(ticket, snapshot, delivery) {
       const closure = planGoals(ticket, delivery)(genesisTypes);
-      attempts.set(ticket, closure);
-      const ir = closure.kind === "Expanded" ? closure.ir : ticket.ir;
-      const roles = accessRoles(ir, metadata);
-      const address =
-        roles && guard(ir.scope)
-          ? accessAddress(snapshot.view, ir, roles, installation)
-          : "IncompleteContext";
-      addresses.set(ticket, address);
-      const active = typeof address === "object" ? address : undefined;
+      if (closure.kind !== "Expanded") return { branches: [], reason: closure.reason };
+      const { ir } = closure,
+        roles = accessRoles(ir, metadata);
+      if (!roles || !guard(ir.scope)) return { branches: [], reason: "Unsupported" };
+      if (ir.constraints.filter((c) => c.strength === "hard").length > maxAccessHardRoots)
+        return { branches: [], reason: "BudgetExceeded" };
+      if (snapshot.head.parent) return { branches: [], reason: "IncompleteContext" };
+      const candidates = accessAddresses(snapshot.view, ir, roles, installation);
+      return typeof candidates === "string"
+        ? { branches: [], reason: candidates }
+        : {
+            branches: candidates.alternatives.map((address) => ({
+              roles,
+              closure,
+              address,
+              domains: [] as const,
+            })),
+            reason: candidates.reason,
+          };
+    },
+    grant(branch, ticket) {
+      const ir = branch?.closure.ir ?? ticket.ir;
+      const active = branch?.address;
       const ids = active ? [...new Set(active.owners.values())] : [];
       return {
         world: head.world,
@@ -536,7 +451,7 @@ export async function accessGeneration(
         continuity: accessContext.continuity,
         genesisTypes: active
           ? [
-              ...(!snapshot.view.entity(active.area) ? [accessPolicyIds.area] : []),
+              ...(active.freshArea ? [accessPolicyIds.area] : []),
               ...(!active.retained ? installation.providers.map((p) => p.outputType) : []),
             ]
           : [],
@@ -555,19 +470,10 @@ export async function accessGeneration(
             : [],
       };
     },
-    solve: async ({ ticket, snapshot, attempt, signal, observe, trace }) => {
-      const closure = attempts.get(ticket);
-      if (!closure) return boundedRefusal("IncompleteContext");
-      if (closure.kind === "Unresolved") return closure;
-      const { ir } = closure,
-        roles = accessRoles(ir, metadata);
-      if (!roles || !guard(ir.scope)) return boundedRefusal("Unsupported");
-      if (ir.constraints.filter((c) => c.strength === "hard").length > maxAccessHardRoots)
-        return boundedRefusal("BudgetExceeded");
-      if (snapshot.head.parent) return boundedRefusal("IncompleteContext");
-      const address = addresses.get(ticket);
-      if (!address || typeof address === "string")
-        return boundedRefusal(address ?? "IncompleteContext");
+    begin: () => Promise.resolve({ kind: "Witness", value: undefined }),
+    async evaluate({ snapshot, signal, observe, trace }, branch) {
+      const { address, closure, roles } = branch,
+        { ir } = closure;
       trace?.({
         specialist: "settlement:access",
         phase: "specialist",
@@ -621,28 +527,21 @@ export async function accessGeneration(
         return boundedRefusal("IncompleteContext");
       const witness = address.retained?.witness ?? (await accessWitness(plan, accepted));
       signal.throwIfAborted();
-      predictions.set(attempt, { id: accepted.id, witness });
       return {
-        kind: "Candidate",
-        proposal: proposal(snapshot, ir.scope, roles, accepted, witness, address),
+        kind: "Witness",
+        value: {
+          branch,
+          id: accepted.id,
+          witness,
+          proposal: proposal(snapshot, ir.scope, roles, accepted, witness, address),
+        },
       };
     },
-    verify: async (candidate, { snapshot, ticket, attempt, signal, observe }) => {
-      const closure = attempts.get(ticket),
-        predicted = predictions.get(attempt),
-        address = addresses.get(ticket);
-      if (
-        closure?.kind !== "Expanded" ||
-        !address ||
-        typeof address === "string" ||
-        !predicted ||
-        candidate.before !== snapshot.view ||
-        candidate.resultingCatalog !== catalog
-      )
+    verify: async (candidate, { snapshot, signal, observe }, predicted) => {
+      const { closure, roles, address } = predicted.branch,
+        { ir } = closure;
+      if (candidate.before !== snapshot.view || candidate.resultingCatalog !== catalog)
         return false;
-      const { ir } = closure,
-        roles = accessRoles(ir, metadata);
-      if (!roles) return false;
       const prepared = await material(snapshot, ir, roles, address, signal, observe, predicted.id);
       if (!prepared) return false;
       const { plan, peers, wet } = prepared,
@@ -686,7 +585,7 @@ export async function accessGeneration(
           .some((e) => e.to === actual.id)
       );
     },
-  };
+  });
   return new GenerationCoordinator(protocol, journal, execution, options);
 }
 
@@ -702,19 +601,39 @@ export async function restoreAccess(
     { head, view } = snapshot;
   const installation = configured ?? (await accessForLock(head.catalog));
   if (head.catalog !== installation.catalog) return;
+  const survey = surveyColumns(view, accessScope.frame, 100);
+  if (survey.kind === "BudgetExceeded") return;
   const saved =
     owner === undefined
       ? view.reservation(accessClaimId)
-      : view
-          .occupancy(accessScope.frame, 100)
-          .reservations.find(
-            (claim) => claim.owner === owner && claim.obligation === accessClaimId,
-          );
+      : survey.columns.flatMap(({ claim }) => {
+          const record = claim && view.reservation(claim);
+          return record && record.owner === owner && record.obligation === accessClaimId
+            ? [record]
+            : [];
+        })[0];
   if (!saved) return;
   const roles = { area: parseLocalId("area", ""), passage: parseLocalId("passage", "") };
-  const result = await readClaim(journal, snapshot, saved, roles, installation, signal);
+  const result = await readClaim(
+    journal,
+    snapshot,
+    saved,
+    roles,
+    installation,
+    signal,
+    survey.columns,
+  );
   signal.throwIfAborted();
-  if (!result || view !== journal.read() || head.writerEpoch !== journal.head().writerEpoch) return;
+  const live = journal.head();
+  if (
+    !result ||
+    view !== journal.read() ||
+    head.timeline !== live.timeline ||
+    head.catalog !== live.catalog ||
+    head.revision !== live.revision ||
+    head.writerEpoch !== live.writerEpoch
+  )
+    return;
   const { plan, offer } = result;
   return {
     revision: saved.verifiedRevision,

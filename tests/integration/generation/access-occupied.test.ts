@@ -6,6 +6,9 @@ import {
   installedGoalAccess,
   restoreAccess,
 } from "@scenurgy/settlement-pack/specialists/access/world";
+import { accessContext, accessScope } from "@scenurgy/settlement-pack/specialists/access/evidence";
+import { installedWorldGeneration } from "../../../apps/client/composition/installed";
+import { placeForeignBody } from "./occupied-fixture";
 import { WorldJournal } from "@scenurgy/world";
 import { expect, it } from "vitest";
 
@@ -122,4 +125,80 @@ it("extends a surveyed area across disjoint wet and dry reaches, shares the same
     canonicalJson(journal.batches(undefined, 8)),
   );
   expect(cold.head()).toMatchObject({ revision: 3, commandCursor: 4 });
+}, 30000);
+
+it("tries another authorized area when a foreign construction obstructs a retained member on a cold root", async () => {
+  const edition = await installedGoalAccess();
+  const genesis = {
+    world: id("holdout:town"),
+    timeline: id("holdout:root"),
+    catalog: edition.catalog,
+    seed: parseWorldSeed(41017),
+    revision: 0,
+    nextSequence: 1,
+    writerEpoch: 1,
+  };
+  const journal = new WorldJournal(genesis),
+    host = await installedWorldGeneration();
+  const river = await host.handle(
+    journal,
+    accessDraft(journal.head(), [2, -8, 30], [30, 16, 34]),
+    signal,
+  );
+  if (river.kind !== "Committed" || !river.outcome.bindings.area || !river.outcome.bindings.passage)
+    throw Error("Missing initial passage");
+  const area = river.outcome.bindings.area,
+    passage = river.outcome.bindings.passage;
+  await placeForeignBody(
+    journal,
+    accessContext.continuity,
+    id("fixture:fallen-column"),
+    accessScope.frame,
+    [15, 1, 31],
+    [1, 1, 1],
+  );
+  const cold = WorldJournal.recover(genesis, journal.captureRootCheckpoint());
+  expect(await restoreAccess(cold, signal, edition, passage)).toBeUndefined();
+  const before = cold.snapshot(),
+    dry = accessDraft(before.head, [30, -8, 30], [56, 16, 34]);
+  const add = {
+    ...dry,
+    commandId: "holdout:another-area",
+    entities: [
+      { id: "area", type: p.area, reuse: "bind-compatible" },
+      { id: "walk", type: p.passage, reuse: "new" },
+    ],
+  };
+  expect(
+    await host.handle(
+      cold,
+      {
+        ...add,
+        commandId: "holdout:pinned-area",
+        entities: [
+          { id: "area", type: p.area, reuse: "existing-only", worldRef: area },
+          add.entities[1],
+        ],
+      },
+      signal,
+    ),
+  ).toMatchObject({ kind: "Unresolved", reason: "IncompleteContext" });
+  expect(cold.snapshot()).toEqual(before);
+  const added = await host.handle(cold, add, signal);
+  if (added.kind !== "Committed" || !added.outcome.bindings.walk)
+    throw Error("Missing disjoint passage");
+  expect(added.outcome.revision).toBe(3);
+  expect(added.outcome.bindings.area).not.toBe(area);
+  expect(cold.read().entity(passage)).toBe(before.view.entity(passage));
+  expect(
+    cold
+      .read()
+      .relations(area, p.member, "out", undefined, 8)
+      .map((r) => r.to),
+  ).toEqual([passage]);
+  expect(await restoreAccess(cold, signal, edition, added.outcome.bindings.walk)).toMatchObject({
+    revision: 3,
+    obligations: [p.support],
+  });
+  expect(cold.head().commandCursor).toBe(3);
 }, 30000);

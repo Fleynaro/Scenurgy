@@ -18,6 +18,8 @@ export const accessBounds = (scope: GenerationIR["scope"]) => ({
  * distinguishes an installed provider from an instance of its design in this World. */
 export interface AccessAddress {
   readonly area: DurableId;
+  /** True only when the captured root permits genesis for this specific area trial. */
+  readonly freshArea: boolean;
   readonly claim: DurableId;
   readonly owners: ReadonlyMap<DurableId, DurableId>;
   readonly retained?: PlanarReservation;
@@ -40,12 +42,19 @@ function vacant(base: DurableId, used: (id: DurableId) => boolean) {
  * @param roles - Roles selected by the installed interface. @param edition - Verified options.
  * @returns Bound identities and every old passage in the selected area's membership. A column
  * can be shared only by reusing its proven passage. A different or dead owner stays protected. */
-export function accessAddress(
+export function accessAddresses(
   view: WorldView,
   ir: GenerationIR,
   roles: AccessRoles,
   edition: AccessInstallation,
-): AccessAddress | "RejectedAssignment" | "IncompleteContext" | "BudgetExceeded" {
+):
+  | {
+      readonly alternatives: readonly AccessAddress[];
+      readonly reason?: "BudgetExceeded" | "IncompleteContext";
+    }
+  | "RejectedAssignment"
+  | "IncompleteContext"
+  | "BudgetExceeded" {
   const footprint = accessBounds(ir.scope);
   const survey = surveyColumns(view, accessScope.frame, 100);
   if (survey.kind === "BudgetExceeded") return survey.kind;
@@ -80,39 +89,72 @@ export function accessAddress(
   const eligible = areas.filter(
     (e) => e.status === "live" && (!area.worldRef || e.id === area.worldRef),
   );
-  // Prefer a fully read, already established membership to an equivalent new edge.
-  const existing =
-    area.reuse === "new"
-      ? undefined
-      : (eligible.find(
-          (e) =>
-            held &&
-            view
-              .relations(e.id, p.member, "out", undefined, membershipLimit + 1)
-              .some((r) => r.to === held.owner),
-        ) ?? eligible[0]);
-  if (!existing && (area.worldRef || area.reuse === "existing-only")) return "RejectedAssignment";
-  const areaOwner = existing?.id ?? vacant(accessAreaId, (id) => !!view.entity(id));
-  const claim = held?.id ?? vacant(accessClaimId, (id) => !!view.reservation(id));
-  if (!areaOwner || !claim) return "BudgetExceeded";
-  const members: PlanarReservation[] = [];
-  const outgoing = view.relations(areaOwner, p.member, "out", undefined, membershipLimit + 1);
-  if (outgoing.length > membershipLimit || (!held && outgoing.length === membershipLimit))
-    return "BudgetExceeded";
-  for (const edge of outgoing) {
-    const saved = inventory.find((r) => r.owner === edge.to);
-    if (!saved || view.entity(edge.to)?.status !== "live") return "IncompleteContext";
-    members.push(saved);
+  // Prefer an established edge, then other compatible live areas, then permitted creation.
+  // Each candidate receives a separate mutation grant and can fail an independent peer survey.
+  const candidates: DurableId[] = [];
+  const prior = held
+    ? view.relations(held.owner, p.member, "in", undefined, membershipLimit + 1).map((e) => e.from)
+    : [];
+  if (prior.length > membershipLimit) return "BudgetExceeded";
+  if (area.reuse !== "new") {
+    candidates.push(
+      ...eligible
+        .map((e) => e.id)
+        .sort((a, b) => Number(prior.includes(b)) - Number(prior.includes(a))),
+    );
   }
+  let reason: "BudgetExceeded" | "IncompleteContext" | undefined;
+  if (area.reuse !== "existing-only" && !area.worldRef) {
+    const id = areas.length < membershipLimit && vacant(accessAreaId, (id) => !!view.entity(id));
+    if (id) candidates.push(id);
+    else reason = "BudgetExceeded";
+  }
+  if (!candidates.length) return reason ?? "RejectedAssignment";
+  if (!held && survey.columns.length >= 100) return "BudgetExceeded";
+  const claim = held?.id ?? vacant(accessClaimId, (id) => !!view.reservation(id));
+  if (!claim) return "BudgetExceeded";
   const owners = new Map<DurableId, DurableId>();
   for (const link of edition.providers) {
     if (held) {
       if (link.design === view.entity(held.owner)?.design) owners.set(link.owner, held.owner);
       continue;
     }
-    const id = vacant(link.owner, (id) => !!view.entity(id) || [...owners.values()].includes(id));
+    const id = vacant(
+      link.owner,
+      (id) => !!view.entity(id) || candidates.includes(id) || [...owners.values()].includes(id),
+    );
     if (!id) return "BudgetExceeded";
     owners.set(link.owner, id);
   }
-  return { area: areaOwner, claim, owners, ...(held && { retained: held }), members };
+  const alternatives: AccessAddress[] = [];
+  for (const areaOwner of candidates) {
+    const outgoing = view.relations(areaOwner, p.member, "out", undefined, membershipLimit + 1);
+    const joined =
+      new Set(outgoing.map((e) => e.to)).size +
+      Number(!held || !outgoing.some((e) => e.to === held.owner));
+    if (
+      joined > membershipLimit ||
+      (prior.length === membershipLimit && !prior.includes(areaOwner))
+    ) {
+      reason = "BudgetExceeded";
+      continue;
+    }
+    const members = outgoing.flatMap((e) => {
+      const claim = inventory.find((r) => r.owner === e.to);
+      return claim && view.entity(e.to)?.status === "live" ? [claim] : [];
+    });
+    if (members.length !== outgoing.length) {
+      reason ??= "IncompleteContext";
+      continue;
+    }
+    alternatives.push({
+      area: areaOwner,
+      freshArea: !view.entity(areaOwner),
+      claim,
+      owners,
+      ...(held && { retained: held }),
+      members,
+    });
+  }
+  return { alternatives, ...(reason && { reason }) };
 }

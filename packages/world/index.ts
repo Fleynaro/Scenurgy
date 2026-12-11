@@ -12,3 +12,4 @@ export type { ReadGrant, QueryDraft, QueryResult } from "./access/query";
 export { WorldProtocol } from "./access/protocol";
 export type { ProtocolAuthority, ProtocolResult, WorldProtocolOptions, GenerationTicket, GenerationFinalized } from "./access/protocol";
 export { columnConflict, surveyColumns } from "./state/occupancy";
+export type { OccupiedColumn } from "./state/occupancy";
