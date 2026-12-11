@@ -6,6 +6,10 @@ One four-wheel platform accepts independent silhouette, stance, lighting, trim a
 
 The drawing is right-handed in metres. X runs across the vehicle, Y is up from the ground and the nose points towards positive Z. Length and width measure body stock before bolt-on equipment. The signed axle and cabin datums come from the assignment and remain stable across detail levels. The parameter groups are display metadata. They carry no preset-specific geometry.
 
+![Six cars assembled by the same road-car provider](cars.jpg)
+
+[All 28 presets with names](showroom.jpg) · [Orthographic views and LOD comparison](levels.jpg) · [Public registry checks](../../tests/integration/assets/automobile.test.ts) · [Editor test](../../tests/browser/automobile.spec.ts)
+
 ## Modern car
 
 Run `npm run dev` and open [the local workbench](http://localhost:5173/models.html?model=automobiles%2Fmodern-car), or select **Automobiles → Modern car** in the asset library. Pick one of the 28 [showroom presets](presets.ts), filter the parameter groups and edit any field. For a large refit, turn off **Live update** and use **Regenerate** once. A preset always restores every field, including the camera-independent detail level. RGB values can be selected visually or entered as six hex digits.
@@ -71,3 +75,9 @@ Local runs built all 28 examples at each level through the linked provider and c
 These are static kinematic assets with simplified cabin furnishings. Steering, opening panels, deformation, engine simulation and projected headlights are outside this builder. The collision proxies intentionally simplify the silhouette. Software-rendered browser checks do not measure mobile frame rates.
 
 Run `npm run test:builder -- --provider modern-car` for the recipe, contact, optics, random recombination and gallery checks. Run `npm run test:browser -- automobile.spec.ts` for the actual editor and camera exports.
+
+## Visual and geometry review
+
+The showroom contains the actual Babylon canvas for each near preset in display order. To reproduce its angle use the studio rig, grid off, perspective FOV 0.436 radians, azimuth 2.33 and elevation 0.243. Aim at (0, 0.46 × height, 0.043 × length) from 1.81 × max(length, 1.85 × (height + 0.54)) metres. The [comparison](levels.jpg) uses the workbench's native fixed views and PNG exports for Carmine S with 35,744, 14,444 and 5,666 triangles. The browser test also changes a packed colour, resizes the body and verifies a subsequent preset restores both.
+
+A short coupe with maximum wheel size exposed a reversed rear-quarter triangle at seed 79, zero-based row 5 in the odd recombination test, at far detail. The bumper return now starts after the 5 mm vertical arch runout. The regression stays in the seeded matrix. Independent rays into the SUV fixture distinguish near-side doors, side glass, roof glass and tyres at all three levels, without consulting the collider proxies. This tests the rendered part bindings. In-world recognition and gameplay decisions still belong to the host.
