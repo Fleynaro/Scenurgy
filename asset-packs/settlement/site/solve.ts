@@ -338,6 +338,10 @@ function assign(
     if (choices.size === items.length) return finish();
     // Pins, small regions, scarce habitats and relatives already bound reduce the next domain.
     const weight = (item: SiteItem) => {
+      // A placed mate fixes both the adjacent cell and the opposite facing.
+      // Test that single possibility before branching on unrelated stations.
+      // A blocked approach then backtracks to the choice that imposed it.
+      if (item.joint && choices.has(item.joint.peer)) return 0;
       const [x, z, xx, zz] = item.region ?? [0, 0, size - 1, size - 1];
       budget.spend(links.get(item.id)?.length ?? 0);
       const bound = (links.get(item.id) ?? []).filter((l) =>

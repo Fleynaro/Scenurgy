@@ -268,6 +268,35 @@ describe("goal-directed survey geometry", () => {
       }),
     ).toEqual(p);
   });
+  it.each([
+    [16, 3, 2],
+    [29, 2, 3],
+    [26, 1, 2],
+    [7, 2, 1],
+  ] as const)(
+    "fits an oriented pair and an independent item within the site budget (seed %i)",
+    (seed, x, z) => {
+      const size = 9,
+        cellSize = 1,
+        from = "axis" + String(seed),
+        to = "mate" + String(seed);
+      const links: SiteLink[] = [{ kind: "near", from, to, distance: 1 }];
+      const items = pairStations(
+        [
+          stock(from, { form: "table", pin: [2, 2] }),
+          stock(to, { form: "seat", allowedCells: [z * size + x] }),
+          stock("loose", { region: [5, 5, 7, 7] }),
+        ],
+        links,
+        cellSize,
+      );
+      if (typeof items === "string") throw Error(items);
+      const r = { ...base, size, cellSize, seed, relief: 0, items, links };
+      const result = solveSite(r, { maxWork: 3_000 });
+      if (result.kind !== "Witness") throw Error(result.reason);
+      expect(verifySite(r, result.plan)).toBe(true);
+    },
+  );
   it.each([0, 1] as const)(
     "checks contact and ordinary neighbours at exact fractional bounds on axis %i",
     (axis) => {
