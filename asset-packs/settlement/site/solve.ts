@@ -1,4 +1,5 @@
 import { siteCentre } from "./contact";
+import { stationDomains } from "./domains";
 import { address, directions, itemKey, noise, siteIssue, SiteBudget } from "./lattice";
 import type {
   Cell,
@@ -45,6 +46,7 @@ function relation(link: SiteLink, a: Cell, b: Cell): boolean {
  * same footprint/orientation choice. No tentative mutation crosses variant or publication.
  * @param r - Resolved roles and ordered hard constraints. @param terrain - Terrain alternative.
  * @param paint - Hard survey. @param trial - Reproducible trial. @param budget - Shared work.
+ * @param domains - Necessary bounds on raw station centres for the current offer assignment.
  * @param until - Per-variant fair share of the overall quota, ensuring terrain can also backtrack.
  * @returns A checked geometric plan if one is found before the variant allowance. */
 function assign(
@@ -53,6 +55,7 @@ function assign(
   paint: readonly Paint[],
   trial: number,
   budget: SiteBudget,
+  domains: NonNullable<ReturnType<typeof stationDomains>>,
   until: number,
 ): SitePlan | undefined {
   const { size } = r,
@@ -164,11 +167,7 @@ function assign(
     // station to avoid doubling the slope at a single-cell approach.
     const levelAt = connected.has(item.id) && port >= 0 ? port : z * size + x;
     const y =
-      item.support === "water"
-        ? 0
-        : Number.isNaN(fixed)
-          ? (terrain.tiles[levelAt]?.y ?? 0)
-          : fixed;
+      item.support === "water" ? 0 : Number.isNaN(fixed) ? (terrain.tiles[levelAt]?.y ?? 0) : fixed;
     let pocket: number[] = [];
     if (prepare) {
       // A constructed berth has an actual wetted backing beyond the hull, while its
@@ -197,7 +196,9 @@ function assign(
     const seed = itemKey(item.id, r.seed ^ Math.imul(trial, 120139)),
       incident = links.get(item.id) ?? [];
     const candidates: { at: Cell; rank: number }[] = [];
-    let [x0, z0, x1, z1] = item.region ?? [0, 0, size - 1, size - 1];
+    const bounds = domains.get(item.id);
+    if (!bounds) return candidates;
+    let [x0, z0, x1, z1] = bounds;
     // Round outwards because a previously placed centre can be fractional.
     // The final checks still enforce the exact metric and oriented footprint.
     const intersect = ([x, z]: Cell, radius: number) => {
@@ -387,6 +388,13 @@ export function solveSite(
     const paint = readPaint(request);
     if (typeof paint === "string")
       return { kind: "Unresolved", reason: "RejectedAssignment", detail: paint };
+    const domains = stationDomains(request, paint, budget);
+    if (!domains)
+      return {
+        kind: "Unresolved",
+        reason: "RejectedAssignment",
+        detail: "Contradictory spatial bounds or pinned support",
+      };
     const trials = 6;
     for (let trial = 0; trial < trials; trial++) {
       const terrain = makeTerrain(request, paint, trial, budget);
@@ -397,6 +405,7 @@ export function solveSite(
         paint,
         trial,
         budget,
+        domains,
         Math.ceil((max * (trial + 1)) / trials),
       );
       if (plan) return { kind: "Witness", plan: structuredClone(plan), work: budget.used };

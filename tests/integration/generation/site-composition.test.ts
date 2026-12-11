@@ -622,3 +622,74 @@ it("bounds background cover independently, while exact paint overrides its own c
   expect(tile(0, 0)).toMatchObject({ vegetation: 1, rock: 0 });
   expect(tile(1, 1)).toMatchObject({ vegetation: 0, rock: 1 });
 });
+
+describe("necessary projection bounds before terrain search", () => {
+  it.each(["west", "north"] as const)(
+    "propagates a reversed %s chain and rejects only its inconsistent variants",
+    async (axis) => {
+      const at = (n: number): Cell => (axis === "west" ? [n, 8] : [8, n]);
+      const ids = Array.from({ length: 7 }, (_, i) => "station" + String(i));
+      const items = ids.map((id, i) =>
+        item(id, i % 2 ? "bench" : "light", i === 0 ? at(2) : undefined),
+      );
+      const sequence = ids
+        .slice(1)
+        .flatMap((to, i) => {
+          const from = ids[i];
+          if (!from) throw Error("Missing neighbour");
+          return [link(from, axis, to, 2), link(from, "near", to, 2)];
+        })
+        .reverse();
+      const good = await submit({ items, links: sequence });
+      expect(good.result.kind).toBe("Committed");
+      const { plan } = await restoreSite(good.journal);
+      for (const [index, id] of ids.entries()) {
+        expect(plan.placed.find((p) => p.id === id)?.at).toEqual(at(2 + 2 * index));
+      }
+      for (const conflict of [
+        link("station6", axis, "station2"),
+        link("station6", "near", "station0", 11.99),
+        link("station0", axis, "station6", 19),
+      ]) {
+        const { result, journal } = await submit(
+          { size: 20, items: [...items].reverse(), links: [...sequence, conflict] },
+          (request) =>
+            // The allowance fits propagation but is smaller than a single terrain pass.
+            Promise.resolve(solveSite(request, { maxWork: 300 })),
+        );
+        expect(result).toMatchObject({ kind: "Unresolved", reason: "RejectedAssignment" });
+        expect(journal.head().revision).toBe(0);
+      }
+    },
+  );
+  it("reserves exhaustion for incomplete propagation and classifies fixed habitat conflicts", async () => {
+    const items = [item("vine", "shade"), item("rest", "bench"), item("source", "well")];
+    const links = [
+      link("vine", "west", "rest"),
+      link("rest", "west", "source"),
+      link("source", "west", "vine"),
+    ];
+    for (const [maxWork, reason] of [
+      [8, "BudgetExceeded"],
+      [30, "RejectedAssignment"],
+    ] as const) {
+      const { result, journal } = await submit({ items, links }, (request) =>
+        Promise.resolve(solveSite(request, { maxWork })),
+      );
+      expect(result).toMatchObject({ kind: "Unresolved", reason });
+      expect(journal.head().revision).toBe(0);
+    }
+    for (const [form, value] of [
+      ["boat", 0],
+      ["bench", 1],
+    ] as const) {
+      const pin: Cell = [11, 4];
+      const { result, journal } = await submit(
+        { items: [item("supply", form, pin)], samples: [sample(pin, "water", value)] },
+        (request) => Promise.resolve(solveSite(request, { maxWork: 4 })),
+      );
+      expect(result).toMatchObject({ kind: "Unresolved", reason: "RejectedAssignment" });
+      expect(journal.head().revision).toBe(0);
+    }
+  });
+});

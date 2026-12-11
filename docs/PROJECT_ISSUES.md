@@ -859,6 +859,8 @@ A one-metre grid admitted a [connected path](../tests/integration/settlement/sit
 
 A refused generation consumed the edited draft before displaying the planning fault. The [player](../apps/client/player/README.md) now restores admitted JSON for correction when the view never opens. Only the three fresh address tokens change. The [browser regression](../tests/browser/site-editor.spec.ts) verifies the exact remaining bytes, a contradiction, correction and successful generation under the new identity. This applies across ordinary player capabilities.
 
+An independently authored cycle of directional requirements exhausted the geometry budget. [Coordinate propagation](../asset-packs/settlement/site/domains.ts) now checks necessary projected bounds across the entire role graph before trying any terrain. The [public regressions](../tests/integration/generation/site-composition.test.ts) include feasible reversed chains on both axes, mixed proximity conflicts and short work allowances. A contradicted assignment may still have an eligible alternative. An interrupted pass remains unresolved.
+
 **History.** On 2026-12-11 the owner approved the goal-driven design and mandatory review. P20 advanced to IN_PROGRESS after the first measured production paths and regression tests landed. The Stage 1 gate remains open.
 
 ### P20-deps
