@@ -37,6 +37,7 @@ export function pairStations(
     pending.set(copy.id, copy);
   }
   const services = (form: string) => registry.form(form)?.services;
+  const consumers = new Map<string, Set<string>>();
   for (const edge of edges) {
     const a = pending.get(edge.from),
       b = pending.get(edge.to);
@@ -51,6 +52,15 @@ export function pairStations(
       )
     )
       return "RejectedAssignment" as const;
+    // The same directed edge can be justified by several rules. Capacity belongs
+    // to the physical owner, so duplicate logical supports consume one slot.
+    const capacity = registry.form(b.form)?.serviceCapacity;
+    if (capacity !== undefined) {
+      const uses = consumers.get(b.id) ?? new Set<string>();
+      uses.add(a.id);
+      if (uses.size > capacity) return "RejectedAssignment" as const;
+      consumers.set(b.id, uses);
+    }
   }
   const candidates = edges.flatMap((e) => {
     const a = pending.get(e.from),

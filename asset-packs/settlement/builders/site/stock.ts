@@ -1,3 +1,4 @@
+import type { SiteSurveySpecialist } from "../../site/assessment";
 import type { SiteForm, SiteItem } from "../../site/model";
 import { siteBuilder, siteStock, siteType } from "../../semantics/site-stock";
 import { sitePalette, type Palette } from "./palette";
@@ -86,6 +87,9 @@ export interface SiteStockRecipe {
   readonly useApproach: boolean;
   /** Functional interfaces supplied under this exact catalog. */
   readonly services: readonly string[];
+  /** Maximum simultaneous distinct consumers of this owner. Absence adds no numeric bound
+   * beyond the independent port, reach, exclusion and support checks. */
+  readonly serviceCapacity?: number;
   /** Build the selected representation only, using the stable instance subseed. */
   readonly build: (
     frame: Stock,
@@ -100,8 +104,12 @@ export interface SiteStockRecipe {
 
 /** Realm-local trusted recipe index. Serialized commands and recovered Worlds carry only keys.
  * @param recipes - Ordered physical offers; earlier equal-cost offers are preferred.
+ * @param assessments - Whole-survey physical proof algorithms under the same installation lock.
  * @returns Read-only lookup by wire key and exact catalog offer. */
-export function siteStockRegistry(recipes: readonly SiteStockRecipe[]) {
+export function siteStockRegistry(
+  recipes: readonly SiteStockRecipe[],
+  assessments: readonly SiteSurveySpecialist[] = [],
+) {
   const forms = new Map<string, SiteStockRecipe>();
   const offers = new Map<string, SiteStockRecipe>();
   for (const recipe of recipes) {
@@ -112,6 +120,7 @@ export function siteStockRegistry(recipes: readonly SiteStockRecipe[]) {
     offers.set(key, row);
   }
   return Object.freeze({
+    assessments: Object.freeze(assessments.map((s) => Object.freeze({ ...s }))),
     rows: Object.freeze([...forms.values()]),
     form: (key: string) => forms.get(key),
     offer: (provider: string, outputType: string) => offers.get(provider + "/" + outputType),

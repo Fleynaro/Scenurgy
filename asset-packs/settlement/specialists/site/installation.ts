@@ -1,3 +1,4 @@
+import type { SiteSurveySpecialist } from "../../site/assessment";
 import {
   canonicalHash,
   canonicalJson,
@@ -26,6 +27,8 @@ export interface SiteProviderPack {
   readonly version: string;
   readonly symbols: readonly SymbolDefinition[];
   readonly recipes: readonly SiteProviderLink[];
+  /** Independent geometry obligations or alternatives for another pack’s operation. */
+  readonly assessments?: readonly SiteSurveySpecialist[];
   /** Optional director-facing descriptions, restricted to the package's own symbols. */
   readonly usage?: Readonly<Record<string, string>>;
   /** Any additional exact dependencies besides the stock site vocabulary. */
@@ -104,6 +107,9 @@ export async function installSiteProviders(
         usage: p.usage ?? {},
         dependencies: p.dependencies ?? [],
       }),
+      assessments: [...(p.assessments ?? [])].sort((a, b) =>
+        a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+      ),
       recipes: p.recipes.map((row) =>
         Object.freeze({ ...row, services: Object.freeze([...row.services]) }),
       ),
@@ -124,6 +130,8 @@ export async function installSiteProviders(
         !row.provider.startsWith(ns) ||
         !row.form.startsWith(ns) ||
         !row.version ||
+        (row.serviceCapacity !== undefined &&
+          (!Number.isSafeInteger(row.serviceCapacity) || row.serviceCapacity < 0)) ||
         typeof build !== "function" ||
         typeof verify !== "function" ||
         [row.width, row.depth].some((n) => !Number.isInteger(n) || n < 1 || n > 9 || n % 2 !== 1) ||
@@ -136,8 +144,27 @@ export async function installSiteProviders(
         fault("Invalid site implementation declaration");
       return row;
     });
+    const seen = new Set<string>();
+    const assessments = p.assessments.map(({ id, version, description, project }) => {
+      if (
+        !id.startsWith(ns) ||
+        !version.trim() ||
+        !description.trim() ||
+        typeof project !== "function" ||
+        seen.has(id)
+      )
+        fault("Invalid physical assessment");
+      seen.add(id);
+      return { id, version, description };
+    });
     const version =
-      p.version + "-" + (await canonicalHash({ recipes: descriptors, usage: p.usage }));
+      p.version +
+      "-" +
+      (await canonicalHash({
+        recipes: descriptors,
+        usage: p.usage,
+        ...(assessments.length && { assessments }),
+      }));
     artifacts.push(
       await artifact({
         namespace: p.namespace,
@@ -182,7 +209,10 @@ export async function installSiteProviders(
     metadata,
     pin: core.pin,
     usage: Object.freeze(usage),
-    stock: siteStockRegistry(recipes),
+    stock: siteStockRegistry(
+      recipes,
+      extensions.flatMap((p) => p.assessments),
+    ),
   });
 }
 let edition: Promise<SiteInstallation> | undefined;

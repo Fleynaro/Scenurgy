@@ -55,3 +55,5 @@ The [local guard evaluator](local-rules.ts) sees the selected directed service g
 See the [parent module](../README.md) for the installation and responsibility boundaries.
 
 A positive local membership guard can require another use or an additional scope goal. The [shared agenda](../../../../packages/solver/rules/README.md#local-requirements-feeding-a-pack) opens all corresponding slots before authorization. [Local evaluation](local-rules.ts) rechecks the concrete matches and refuses any active service that lacks an authorized implication. A missing measurement still leaves the command unresolved.
+
+Trusted `site-stock.ts` contributions may export `assessments` alongside or independently of recipes. Each ID belongs to the contributing namespace. Bump its version whenever measurement code, semantics or resource units change. The installation pins IDs, English descriptions, versions and declared per-provider service capacities. [Survey feedback](../../site/README.md#physical-requirements-from-another-package) is checked in the placement worker, host and cold readback.

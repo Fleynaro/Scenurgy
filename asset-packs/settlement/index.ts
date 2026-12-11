@@ -131,3 +131,4 @@ export type {
   SitePoint,
 } from "./builders/site/index";
 export { pairStations, sitePose, usePorts } from "./site/contact";
+export type { SiteSurveySpecialist, SiteAssessment, SurveyReading } from "./site/assessment";

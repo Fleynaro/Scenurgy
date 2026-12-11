@@ -1,3 +1,4 @@
+import { AssessmentGap } from "./assessment";
 import {
   SpatialBudget,
   clearance,
@@ -398,7 +399,7 @@ function assign(
       rivers: terrain.rivers,
       lakes: terrain.lakes,
     };
-    return verifySite(r, plan, registry) &&
+    return verifySite(r, plan, registry, budget) &&
       (!observation || preservesSite(r, plan, observation, registry))
       ? plan
       : undefined;
@@ -575,6 +576,15 @@ export function solveSite(
       options.trace,
     );
   } catch (error) {
+    if (error instanceof AssessmentGap)
+      return {
+        kind: "Unresolved",
+        reason:
+          error.reason === "Unsupported" || error.reason === "BudgetExceeded"
+            ? error.reason
+            : "IncompleteContext",
+        detail: "Missing required survey evidence",
+      };
     if (error !== budget.exhausted && !(options.signal?.aborted && error === options.signal.reason))
       throw error;
     return {

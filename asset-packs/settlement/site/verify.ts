@@ -1,3 +1,5 @@
+import type { SpatialBudget } from "@scenurgy/spatial-solver";
+import { assessSurvey, AssessmentGap } from "./assessment";
 import { verifyFeatures } from "./features";
 import { stockSpill } from "./footprint";
 import { stockExtents, defaultSiteStock, type SiteStockRegistry } from "../builders/site/stock";
@@ -39,15 +41,20 @@ function sameStyle(a: SiteStyle, b: SiteStyle): boolean {
  * It verifies a cell-scale geometric plan; mesh, collision, lifecycle and publication have their
  * own independent checks downstream.
  * @param r - Original bounded semantic subproblem and hard observations.
+ * @param registry - Exact linked stock and survey assessments.
+ * @param budget - Worker-only shared account. Readback is independently bounded.
  * @param plan - Candidate/wire plan. @returns False for any malformed or unproven obligation. */
 export function verifySite(
   r: SiteRequest,
   plan: SitePlan,
   registry: SiteStockRegistry = defaultSiteStock,
+  budget?: SpatialBudget,
 ): boolean {
   try {
-    return measure(r, plan, registry);
-  } catch {
+    return measure(r, plan, registry) && assessSurvey(registry.assessments, r, plan, budget);
+  } catch (error) {
+    if (budget && error === budget.exhausted) throw budget.exhausted;
+    if (budget && error instanceof AssessmentGap) throw error;
     // Receipt readback can encounter absent nested records before a numeric probe is possible.
     return false;
   }
