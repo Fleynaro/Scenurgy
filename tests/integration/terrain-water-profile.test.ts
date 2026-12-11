@@ -1,14 +1,14 @@
 import { parseWorldSeed } from "@scenurgy/contracts";
 import { ReliefSampler, TerrainTileBuilder } from "@scenurgy/nature-pack";
 import { describe, expect, it } from "vitest";
-import { terrainRecipe } from "../../apps/client/terrain-design";
+import { terrainRecipe } from "../../apps/client/terrain/generation/terrain-design";
 import {
   composeTerrainWater,
   containsTerrainWater,
   terrainWaterExclusion,
   planTerrainWater,
-} from "../../apps/client/terrain-water-profile";
-import type { TerrainWater } from "../../apps/client/terrain-water-profile";
+} from "../../apps/client/terrain/physics/terrain-water-profile";
+import type { TerrainWater } from "../../apps/client/terrain/physics/terrain-water-profile";
 /** Reuse the exact game terrain and emitted mixed-resolution banks, not an artificial pond. */
 async function fixture() {
   const sampler = await ReliefSampler.prepare(terrainRecipe(parseWorldSeed("41017")));

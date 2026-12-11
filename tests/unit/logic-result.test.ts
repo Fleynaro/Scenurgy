@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { canonicalJson } from "@scenurgy/contracts";
-import { decodeLogicalReply } from "../../apps/client/logic-result";
+import { decodeLogicalReply } from "../../apps/client/compute/logic/logic-result";
 
 it("rejects stale logical replies and accepts only terminal results with scalar durable bindings", () => {
   const hash = "a".repeat(64), traceId = "b".repeat(32), spanId = "c".repeat(16);

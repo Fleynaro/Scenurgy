@@ -1,0 +1,21 @@
+# House siting on a surveyed river terrace
+
+[Client](../../README.md) · [Pinned dimensions](river-house-siting-profile.ts) · [Siting API](river-house-siting.ts) · [River site geometry](../river-site-specialists.ts) · [Integration and fault tests](../../../../tests/integration/river-house-siting.test.ts)
+
+This **static** composition adapter accepts one real river-site placement and its emitted terrain, not a plot ID or a render pick. It determines a buildable pad and constructs a finite, terrain-backed strip connecting the actual approach to the west wall of a reference cottage. It does not create entities, move characters, perform an Open/Walk action, activate Havok or insert replacement ground. The host must separately prove that the shell occupies the accepted pad and really leaves the requested aperture clear, and must obtain a current, complete occupancy/water survey.
+
+## Inputs and output
+
+Call `planRiverHouseSiting(tile, placement, observe?)`. A successful `RiverHouseSiting` contains the immutable edition and input pins, the shell anchor (`frame, westMm, floorMm, centerZmm`), closed wall and roof rectangles, and the ground connector. Coordinates are frame-local **integer millimetres**; terrain vertex buffers are **metres**. The connector contains four actual XYZ vertices and two upward-facing indexed triangles in addition to its bounds and contacts. A rejected input returns `undefined`, never a global infeasibility statement. `verifyRiverHouseSiting(tile, placement, candidate, observe?)` requires independent reconstructed terrain and placement inputs. It rebuilds their physical support and compares the candidate's bounded, canonical geometry (including every connector face). Both calls can finish an aggregate OpenTelemetry observation; exporter failure is not a siting failure.
+
+The current edition has a west frontage, straight positive-X approach and a zero-height step. A 1 m by 1.5 m exterior walk strip links the endpoint to the centred opening. A 6 m by 8 m flat bearing pad begins there; even the 0.5 m roof overhang remains inside the selected plot. For near/far offers on the reference terrain the frontage is X=36/48 m and the west wall is X=37/49 m. The two share Z=32 m; **Y is obtained from the actual indexed terrain**, not from these landmarks. The shell's finished floor is flush to this measured terrain; an embedded slab is not licensed to cover an unsupported hole. These dimensions are acceptance constraints for a specific edition, not universal road or building requirements.
+
+## Measurement and limits
+
+1. Check frame, pins, role pairing, parcel bounds, frontage location and width against this finite river-site edition.
+2. Read back the actual reference terrain. Every relevant cell must contain exactly the native pair of affine triangles, with consistent heights at shared nodes. Holes and duplicate coverage do not count as a complete height survey.
+3. Check the approach stations and every emitted swept rectangle. A valid terminal is butt-ended across its **whole width** at the target frontage, not an arbitrary point near the parcel. Include the rear cap when checking support.
+4. Require flat support under the complete pavement, connector and foundation. Equal heights at all four independently read corners of every touched grid cell imply exact support over both triangles and their shared edge. The policy is deliberately conservative on an off-grid boundary: a non-flat cell can be declined even when part of that cell would fit a more capable design.
+5. Require the entire roof and exterior connector to stay in the verified lot. Construct only the ground strip; the shell's clearance and any scene materialization happen independently. No mesh or witness mutates the World by itself.
+
+Work is bounded by the upstream reference tile's index/vertex admission, at most 32 road stations, three swept support rectangles and a 4 KiB read-back limit. No per-vertex spans, unbounded flood fills or per-frame work. Pins are only meaningful with inputs from the same authoritative river-site reconstruction: a digest string is not a signed geology, dryness or walkability certificate. Curved or graded streets, other orientations, local excavation, dynamic blockers, vehicle access and foundation engineering are not certified by this reference.

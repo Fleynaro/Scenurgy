@@ -8,8 +8,8 @@ import { MultiMaterial } from "@babylonjs/core/Materials/multiMaterial";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Scene } from "@babylonjs/core/scene";
 import { parseLocalId, parseSymbol } from "@scenurgy/contracts";
-import { installPreviewSurfaces, surfaceAtFace } from "../../apps/client/preview-surfaces";
-import type { PreviewSurface } from "../../apps/client/asset-preview-protocol";
+import { installPreviewSurfaces, surfaceAtFace } from "../../apps/client/rendering/preview-surfaces";
+import type { PreviewSurface } from "../../apps/client/assets/preview/asset-preview-protocol";
 
 /**
  * A three-panel calibration strip has disjoint x intervals. The left and

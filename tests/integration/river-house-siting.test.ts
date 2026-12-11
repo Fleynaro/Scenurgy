@@ -1,10 +1,10 @@
 import { parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import type { TerrainTile } from "@scenurgy/nature-pack";
 import { describe, expect, it, vi } from "vitest";
-import { planRiverHouseSiting, verifyRiverHouseSiting } from "../../apps/client/river-house-siting";
-import { riverSiteOffers } from "../../apps/client/river-site-design";
-import { constructRiverSite } from "../../apps/client/river-site-specialists";
-import type { SitePlacement } from "../../apps/client/river-site-specialists";
+import { planRiverHouseSiting, verifyRiverHouseSiting } from "../../apps/client/river-site/house/river-house-siting";
+import { riverSiteOffers } from "../../apps/client/river-site/river-site-design";
+import { constructRiverSite } from "../../apps/client/river-site/river-site-specialists";
+import type { SitePlacement } from "../../apps/client/river-site/river-site-specialists";
 import { measureSweep } from "./river-site-surface-oracle";
 
 /** @param seed - Any installed World seed; the terrace datum must come from indexed geometry.

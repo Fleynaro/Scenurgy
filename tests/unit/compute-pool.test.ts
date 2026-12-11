@@ -1,8 +1,8 @@
 import { expect, it, vi } from "vitest";
-import { ComputePool } from "../../apps/client/compute-pool";
-import type { ComputeJob, ComputeWorkerPort } from "../../apps/client/compute-pool";
-import type { ComputeCommand, ComputeReply } from "../../apps/client/compute-protocol";
-import { isComputeCommand } from "../../apps/client/compute-protocol";
+import { ComputePool } from "../../apps/client/compute/compute-pool";
+import type { ComputeJob, ComputeWorkerPort } from "../../apps/client/compute/compute-pool";
+import type { ComputeCommand, ComputeReply } from "../../apps/client/compute/compute-protocol";
+import { isComputeCommand } from "../../apps/client/compute/compute-protocol";
 
 /** Independent endpoint lets each test deliver, drop or replay a message at a precise boundary. */
 class FakeWorker implements ComputeWorkerPort {

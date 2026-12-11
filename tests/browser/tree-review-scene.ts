@@ -13,7 +13,7 @@ import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { Ray } from "@babylonjs/core/Culling/ray";
 import { parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import { VegetationDistribution } from "@scenurgy/nature-pack";
-import { installTreeTile } from "../../apps/client/tree-lease";
+import { installTreeTile } from "../../apps/client/terrain/rendering/tree-lease";
 
 /** This camera is not part of the game and never reads input devices. It renders deterministic
  * close and location views of the real client lease while counting actual WebGL2 instanced calls. */

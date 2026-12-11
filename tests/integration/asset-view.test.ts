@@ -3,11 +3,11 @@ import { canonicalHash, parseDurableId, parseSymbol } from "@scenurgy/contracts"
 import { Telemetry } from "@scenurgy/telemetry";
 import { WorldJournal } from "@scenurgy/world";
 import type { MutationGrant } from "@scenurgy/world";
-import { executeAssetView } from "../../apps/client/asset-view-worker";
-import { isAssetViewWork } from "../../apps/client/asset-view-protocol";
-import { ComputePool } from "../../apps/client/compute-pool";
-import type { ComputeReply } from "../../apps/client/compute-protocol";
-import { materializeWorldAssetView } from "../../apps/client/world-asset-view";
+import { executeAssetView } from "../../apps/client/assets/committed/asset-view-worker";
+import { isAssetViewWork } from "../../apps/client/assets/committed/asset-view-protocol";
+import { ComputePool } from "../../apps/client/compute/compute-pool";
+import type { ComputeReply } from "../../apps/client/compute/compute-protocol";
+import { materializeWorldAssetView } from "../../apps/client/world/world-asset-view";
 import { chairFixture } from "./chair-fixture";
 
 /** @param value - Local test identity. @returns Canonical durable key. */

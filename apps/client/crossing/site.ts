@@ -10,7 +10,7 @@ import {
   measureRiverSiteGround,
   siteGroundProfile,
   surveyTerracedReach,
-} from "../river-site-ground";
+} from "../river-site/river-site-ground";
 import { covers } from "../spatial/route-coverage";
 import { readFaces, respectsPatchHeight } from "../spatial/route-mesh";
 import type { HorizontalPatch } from "../spatial/route-mesh";

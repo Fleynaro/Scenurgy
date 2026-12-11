@@ -1,9 +1,9 @@
 import { Telemetry } from "@scenurgy/telemetry";
-import { createBrowserComputePool } from "../client/compute-browser";
-import { telemetryOptions } from "../client/telemetry-config";
-import { decodeAssetPreview, previewByteLimit } from "../client/asset-preview-protocol";
-import type { AssetPreviewWork, AssetPreviewChoice } from "../client/asset-preview-protocol";
-import type { AssetPreviewRenderer } from "../client/asset-preview-renderer";
+import { createBrowserComputePool } from "../client/compute/compute-browser";
+import { telemetryOptions } from "../client/diagnostics/telemetry-config";
+import { decodeAssetPreview, previewByteLimit } from "../client/assets/preview/asset-preview-protocol";
+import type { AssetPreviewWork, AssetPreviewChoice } from "../client/assets/preview/asset-preview-protocol";
+import type { AssetPreviewRenderer } from "../client/assets/preview/asset-preview-renderer";
 
 /** Required Studio controls scoped to this one preview lifetime. */
 interface AssetPreviewElements {
@@ -103,7 +103,7 @@ export async function startAssetPreview(
     });
     signal.throwIfAborted();
     const { createAssetPreviewRenderer, previewViews } = await import(
-      "../client/asset-preview-renderer"
+      "../client/assets/preview/asset-preview-renderer"
     );
     signal.throwIfAborted();
     renderer = await createAssetPreviewRenderer(canvas, asset, telemetry, signal, trace);

@@ -1,11 +1,11 @@
 import { expect, it } from "vitest";
 import { parseWorldSeed } from "@scenurgy/contracts";
 import { Telemetry } from "@scenurgy/telemetry";
-import { createTerrainRegion } from "../../apps/client/terrain-region";
-import { createUplandEcologyCache } from "../../apps/client/terrain-ecology";
-import { decodeTreeTile } from "../../apps/client/tree-lease";
-import { decodeTerrainTile, runTerrainWork } from "../../apps/client/terrain-work";
-import type { TerrainWork } from "../../apps/client/terrain-work";
+import { createTerrainRegion } from "../../apps/client/terrain/terrain-region";
+import { createUplandEcologyCache } from "../../apps/client/terrain/generation/terrain-ecology";
+import { decodeTreeTile } from "../../apps/client/terrain/rendering/tree-lease";
+import { decodeTerrainTile, runTerrainWork } from "../../apps/client/terrain/generation/terrain-work";
+import type { TerrainWork } from "../../apps/client/terrain/generation/terrain-work";
 
 /** Exercise the opt-in compute entry rather than calling a scatter generator in
  * isolation. The host prepares pins in an independent cache, just as it would in

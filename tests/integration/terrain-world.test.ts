@@ -5,10 +5,10 @@ import {
   createTerrainRegion,
   readTerrainRegion,
   terrainCurrent,
-} from "../../apps/client/terrain-region";
-import { terrainOwner } from "../../apps/client/terrain-design";
-import { decodeTerrainTile, isTerrainWork, runTerrainWork } from "../../apps/client/terrain-work";
-import type { TerrainWork } from "../../apps/client/terrain-work";
+} from "../../apps/client/terrain/terrain-region";
+import { terrainOwner } from "../../apps/client/terrain/generation/terrain-design";
+import { decodeTerrainTile, isTerrainWork, runTerrainWork } from "../../apps/client/terrain/generation/terrain-work";
+import type { TerrainWork } from "../../apps/client/terrain/generation/terrain-work";
 
 /** Compare the actual returned boundary values. Do not call the noise function
  * as an oracle: matching noise does not prove the emitted vertex buffers agree. */
@@ -74,9 +74,9 @@ it("materializes only demanded mixed-LOD tiles from the replayed World region an
 it("verifies a fixed physical recipe against separately resolved worker bytes", async () => {
   const { decodeTerrainContact } = await import("@scenurgy/asset-sdk");
   const { contactLimits, registerTerrainContact } = await import(
-    "../../apps/client/terrain-contact-profile"
+    "../../apps/client/terrain/physics/terrain-contact-profile"
   );
-  const { decodeTerrainContactBytes } = await import("../../apps/client/terrain-work");
+  const { decodeTerrainContactBytes } = await import("../../apps/client/terrain/generation/terrain-work");
   const { authority: a } = await createTerrainRegion(parseWorldSeed(77));
   const t = new Telemetry("terrain.contact.test", false),
     span = t.start("test.contact");

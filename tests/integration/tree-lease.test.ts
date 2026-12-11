@@ -3,7 +3,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { Scene } from "@babylonjs/core/scene";
 import { parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import { VegetationDistribution } from "@scenurgy/nature-pack";
-import { decodeTreeTile, installTreeTile } from "../../apps/client/tree-lease";
+import { decodeTreeTile, installTreeTile } from "../../apps/client/terrain/rendering/tree-lease";
 import { expect, it, vi } from "vitest";
 
 const frame = parseDurableId("fixture:trees", "/frame"),

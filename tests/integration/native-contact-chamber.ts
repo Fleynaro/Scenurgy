@@ -13,10 +13,10 @@ import { Scene } from "@babylonjs/core/scene";
 import HavokPhysics from "@babylonjs/havok";
 import type { AssetBounds, GeometryBatch } from "@scenurgy/asset-sdk";
 import type { DurableId, Vec3 } from "@scenurgy/contracts";
-import { createUprightSweep } from "../../apps/client/capsule-sweep";
-import type { CapsuleProfile, CapsuleSweepResult } from "../../apps/client/capsule-sweep";
-import { createSolidRayQuery } from "../../apps/client/physical-ray";
-import type { SolidRayDomain, SolidRayResult } from "../../apps/client/physical-ray";
+import { createUprightSweep } from "../../apps/client/physics/capsule-sweep";
+import type { CapsuleProfile, CapsuleSweepResult } from "../../apps/client/physics/capsule-sweep";
+import { createSolidRayQuery } from "../../apps/client/physics/physical-ray";
+import type { SolidRayDomain, SolidRayResult } from "../../apps/client/physics/physical-ray";
 
 /** Final, indexed frame-space triangles; a recipe, bounding box or expected route is not a solid. */
 export type IndexedContact = Pick<GeometryBatch, "positions" | "indices">;

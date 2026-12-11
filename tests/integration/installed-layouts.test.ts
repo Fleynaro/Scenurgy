@@ -10,8 +10,8 @@ import {
   hallIds,
   installedHall,
 } from "../../apps/client/hall/generation";
-import { installedTerrain, terrainOwner } from "../../apps/client/terrain-design";
-import { terrainGeneration, terrainGenerationDraft } from "../../apps/client/terrain-generation";
+import { installedTerrain, terrainOwner } from "../../apps/client/terrain/generation/terrain-design";
+import { terrainGeneration, terrainGenerationDraft } from "../../apps/client/terrain/generation/terrain-generation";
 
 const signal = new AbortController().signal;
 const id = (value: string) => parseDurableId("registry:" + value, "/id");

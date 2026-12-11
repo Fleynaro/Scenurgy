@@ -14,9 +14,9 @@ import HavokPhysics from "@babylonjs/havok";
 import type { GeometryBatch } from "@scenurgy/asset-sdk";
 import type { DurableId, Vec3 } from "@scenurgy/contracts";
 import { expect } from "vitest";
-import { createUprightSweep } from "../../apps/client/capsule-sweep";
-import { createSolidRayQuery } from "../../apps/client/physical-ray";
-import type { SolidRayDomain } from "../../apps/client/physical-ray";
+import { createUprightSweep } from "../../apps/client/physics/capsule-sweep";
+import { createSolidRayQuery } from "../../apps/client/physics/physical-ray";
+import type { SolidRayDomain } from "../../apps/client/physics/physical-ray";
 
 /** Crown and finished floor are in the same metre frame as emitted vertices. */
 export interface DoorProbe {

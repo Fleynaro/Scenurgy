@@ -1,5 +1,5 @@
 import type { DurableId, Vec3 } from "@scenurgy/contracts";
-import type { SolidRayResult } from "../../apps/client/physical-ray";
+import type { SolidRayResult } from "../../apps/client/physics/physical-ray";
 import type { ContactQueries } from "./native-contact-chamber";
 
 /** Independent reference chamber in right-handed site metres. None of these probes import the

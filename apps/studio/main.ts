@@ -1,4 +1,4 @@
-import type { AssetPreviewChoice } from "../client/asset-preview-protocol";
+import type { AssetPreviewChoice } from "../client/assets/preview/asset-preview-protocol";
 
 /** Start the isolated reference renderer only from an explicit Studio action. */
 function initializeStudio(): void {

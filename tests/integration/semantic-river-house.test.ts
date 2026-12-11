@@ -8,10 +8,10 @@ import {
   riverHouseSiteDraft,
   riverHouseSiteGeneration,
   riverSiteGeneration,
-} from "../../apps/client/river-site-generation";
-import { houseIds, houseOps, installedRiverSite } from "../../apps/client/river-site-design";
-import type { RiverSiteGenerationOptions } from "../../apps/client/river-site-generation";
-import { surveyRiverHouseSite } from "../../apps/client/river-house-specialist";
+} from "../../apps/client/river-site/river-site-generation";
+import { houseIds, houseOps, installedRiverSite } from "../../apps/client/river-site/river-site-design";
+import type { RiverSiteGenerationOptions } from "../../apps/client/river-site/river-site-generation";
+import { surveyRiverHouseSite } from "../../apps/client/river-site/house/river-house-specialist";
 
 const signal = new AbortController().signal;
 

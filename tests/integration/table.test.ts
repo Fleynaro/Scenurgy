@@ -9,8 +9,8 @@ import {
 } from "@scenurgy/contracts";
 import { measureStaticPlacement } from "@scenurgy/generation";
 import { interiorManifest, interiorManifest1_0 } from "@scenurgy/interior-pack";
-import { loadWorkerCatalog } from "../../apps/client/logic-input";
-import { loadWorkerAssetRegistry } from "../../apps/client/worker-asset-registry";
+import { loadWorkerCatalog } from "../../apps/client/compute/logic/logic-input";
+import { loadWorkerAssetRegistry } from "../../apps/client/assets/committed/worker-asset-registry";
 
 /** @param value - Fixture durable ID. @returns Branded identity. */
 const id = (value: string) => parseDurableId(value, "");

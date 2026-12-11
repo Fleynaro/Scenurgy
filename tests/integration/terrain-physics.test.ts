@@ -12,12 +12,12 @@ import { decodeTerrainContact, encodeTerrainContact } from "@scenurgy/asset-sdk"
 import type { GeometryBatch, LocalPose } from "@scenurgy/asset-sdk";
 import { parseLocalId, parseDurableId, parseSymbol, parseWorldSeed } from "@scenurgy/contracts";
 import { ReliefSampler, TerrainTileBuilder } from "@scenurgy/nature-pack";
-import { activateTerrainContact } from "../../apps/client/terrain-physics";
-import type { TerrainContactResult } from "../../apps/client/terrain-physics";
-import { activateSolidBody } from "../../apps/client/primitive-physics";
-import type { PhysicalConstruction } from "../../apps/client/primitive-physics";
-import { createSolidRayQuery } from "../../apps/client/physical-ray";
-import type { SolidRayDomain } from "../../apps/client/physical-ray";
+import { activateTerrainContact } from "../../apps/client/terrain/physics/terrain-physics";
+import type { TerrainContactResult } from "../../apps/client/terrain/physics/terrain-physics";
+import { activateSolidBody } from "../../apps/client/physics/primitive-physics";
+import type { PhysicalConstruction } from "../../apps/client/physics/primitive-physics";
+import { createSolidRayQuery } from "../../apps/client/physics/physical-ray";
+import type { SolidRayDomain } from "../../apps/client/physics/physical-ray";
 
 const limits = { bytes: 1_000_000, triangles: 10_000, localMetres: 128 };
 const patch = {

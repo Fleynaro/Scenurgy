@@ -1,4 +1,4 @@
-import * as ground from "../../apps/client/river-site-ground";
+import * as ground from "../../apps/client/river-site/river-site-ground";
 import type { TerrainTile } from "@scenurgy/nature-pack";
 import type { PlanarReservation, WorldJournal } from "@scenurgy/world";
 import { expect, vi } from "vitest";

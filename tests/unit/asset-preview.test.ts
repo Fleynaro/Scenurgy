@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { decodeAssetPreview } from "../../apps/client/asset-preview-protocol";
-import { decodeAssetViewReply } from "../../apps/client/asset-view-protocol";
+import { decodeAssetPreview } from "../../apps/client/assets/preview/asset-preview-protocol";
+import { decodeAssetViewReply } from "../../apps/client/assets/committed/asset-view-protocol";
 
 const trace = "0123456789abcdef0123456789abcdef";
 

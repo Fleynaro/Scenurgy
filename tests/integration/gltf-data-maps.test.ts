@@ -4,7 +4,7 @@ import { Scene } from "@babylonjs/core/scene";
 import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
-import { bindGltfDataMaps, makeDataSwatch } from "../../apps/client/pbr-data-maps";
+import { bindGltfDataMaps, makeDataSwatch } from "../../apps/client/rendering/pbr-data-maps";
 
 it("binds actual G/B material selectors and samples R only when AO was requested", () => {
   const engine = new NullEngine();

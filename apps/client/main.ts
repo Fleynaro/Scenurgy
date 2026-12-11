@@ -1,8 +1,8 @@
 import { Telemetry } from "@scenurgy/telemetry";
-import { telemetryOptions } from "./telemetry-config";
-import type { runStaticGenerationProbe } from "./static-generation-probe";
-import { runWorkerProbe } from "./worker-probe";
-import { createBrowserComputePool } from "./compute-browser";
+import { telemetryOptions } from "./diagnostics/telemetry-config";
+import type { runStaticGenerationProbe } from "./diagnostics/static-generation-probe";
+import { runWorkerProbe } from "./diagnostics/worker-probe";
+import { createBrowserComputePool } from "./compute/compute-browser";
 
 /** Boot the actual browser smoke path; never advertise a generator as ready here. */
 async function boot(): Promise<void> {
@@ -45,7 +45,7 @@ async function boot(): Promise<void> {
       const step=document.querySelector("#terrain-step");
       if(!(step instanceof HTMLButtonElement))throw new Error("Missing terrain demand control");
       button.disabled=false;
-      const [{openTerrainWindow},{parseWorldSeed}]=await Promise.all([import("./terrain-view"),import("@scenurgy/contracts")]);
+      const [{openTerrainWindow},{parseWorldSeed}]=await Promise.all([import("./terrain/terrain-view"),import("@scenurgy/contracts")]);
       if(isClosed())return;
       canvas.setAttribute("aria-label","Generated terrain window");status.setAttribute("aria-label","Terrain status");
       probe=await openTerrainWindow({canvas,status,step},parseWorldSeed(seed),compute,telemetry,lifecycle.signal);
@@ -56,7 +56,7 @@ async function boot(): Promise<void> {
     const echo = await runWorkerProbe(compute, telemetry, seed, lifecycle.signal);
     if (isClosed()) return;
     if(params.get("logical")==="1") {
-      const {runLogicalProbe}=await import("./logical-probe");
+      const {runLogicalProbe}=await import("./diagnostics/logical-probe");
       const logical=await runLogicalProbe(compute,telemetry,lifecycle.signal);
       if(isClosed())return;
       status.dataset.logicalBinding=logical.binding;
@@ -65,7 +65,7 @@ async function boot(): Promise<void> {
     }
     let generated: Awaited<ReturnType<typeof runStaticGenerationProbe>> | undefined;
     if (params.get("static") === "1") {
-      const run = (await import("./static-generation-probe")).runStaticGenerationProbe;
+      const run = (await import("./diagnostics/static-generation-probe")).runStaticGenerationProbe;
       generated = await run(compute, telemetry, lifecycle.signal, params.get("checkpoint") ?? undefined);
       if (isClosed()) return;
       status.dataset.staticRevision = String(generated.revision);
@@ -89,11 +89,11 @@ async function boot(): Promise<void> {
     // Keep the shell and cancellation fence responsive before loading Babylon/WASM.
     if (isClosed()) return;
     if (generated === undefined) {
-      const { createSceneProbe } = await import("./scene-probe");
+      const { createSceneProbe } = await import("./diagnostics/scene-probe");
       if (isClosed()) return;
       probe = await createSceneProbe(canvas, telemetry);
     } else {
-      const { openCommittedView } = await import("./committed-view");
+      const { openCommittedView } = await import("./rendering/committed-view");
       if (isClosed()) return;
       probe = await openCommittedView(canvas, status, generated.view, telemetry, lifecycle.signal, generated.trace, diagnostics);
     }

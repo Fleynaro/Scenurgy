@@ -7,12 +7,12 @@ import { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin";
 import { Scene } from "@babylonjs/core/scene";
 import HavokPhysics from "@babylonjs/havok";
 import { expect, it } from "vitest";
-import { activateSolidBody } from "../../apps/client/primitive-physics";
-import { createSolidRayQuery } from "../../apps/client/physical-ray";
-import type { SolidRayDomain } from "../../apps/client/physical-ray";
+import { activateSolidBody } from "../../apps/client/physics/primitive-physics";
+import { createSolidRayQuery } from "../../apps/client/physics/physical-ray";
+import type { SolidRayDomain } from "../../apps/client/physics/physical-ray";
 import { parseDurableId, parseLocalId, parseSymbol } from "@scenurgy/contracts";
 import type { LocalPose } from "@scenurgy/asset-sdk";
-import type { PhysicalConstruction, SolidBodyLease } from "../../apps/client/primitive-physics";
+import type { PhysicalConstruction, SolidBodyLease } from "../../apps/client/physics/primitive-physics";
 import { chairFixture } from "./chair-fixture";
 
 /**

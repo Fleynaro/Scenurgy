@@ -2,19 +2,19 @@ import { author, canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy
 import type { GenerationDraft } from "@scenurgy/contracts";
 import { ReliefSampler, TerrainTileBuilder } from "@scenurgy/nature-pack";
 import { Telemetry } from "@scenurgy/telemetry";
-import { terrainWorkerSurvey } from "../../apps/client/terrain-worker-survey";
-import { ComputePool } from "../../apps/client/compute-pool";
-import { isTerrainWork, runTerrainWork } from "../../apps/client/terrain-work";
+import { terrainWorkerSurvey } from "../../apps/client/terrain/generation/terrain-worker-survey";
+import { ComputePool } from "../../apps/client/compute/compute-pool";
+import { isTerrainWork, runTerrainWork } from "../../apps/client/terrain/generation/terrain-work";
 import { WorldJournal } from "@scenurgy/world";
 import { describe, expect, it, vi } from "vitest";
-import { terrainGeneration, terrainGenerationDraft } from "../../apps/client/terrain-generation";
+import { terrainGeneration, terrainGenerationDraft } from "../../apps/client/terrain/generation/terrain-generation";
 import {
   installedTerrain,
   reliefPredicate,
   terrainRecipe,
   terrainOwner,
-} from "../../apps/client/terrain-design";
-import type { TerrainGenerationOptions } from "../../apps/client/terrain-generation";
+} from "../../apps/client/terrain/generation/terrain-design";
+import type { TerrainGenerationOptions } from "../../apps/client/terrain/generation/terrain-generation";
 const signal = new AbortController().signal;
 /** Fresh authority for each schedule: no materialized preview, World seed change or direct Genesis. */
 async function fresh(opts: TerrainGenerationOptions = {}) {

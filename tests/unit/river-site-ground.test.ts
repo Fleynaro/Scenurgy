@@ -1,8 +1,8 @@
 import { parseWorldSeed } from "@scenurgy/contracts";
 import { TerrainTileBuilder } from "@scenurgy/nature-pack";
-import { riverSiteFrame } from "../../apps/client/river-site-ground";
+import { riverSiteFrame } from "../../apps/client/river-site/river-site-ground";
 import { describe, expect, it } from "vitest";
-import { buildRiverSiteGround, measureRiverSiteGround } from "../../apps/client/river-site-ground";
+import { buildRiverSiteGround, measureRiverSiteGround } from "../../apps/client/river-site/river-site-ground";
 
 describe("river-site reference ground and finite survey", () => {
   it("measures actual triangles and recreates the same physical pin without a residency cache", async () => {

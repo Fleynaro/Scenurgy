@@ -1,5 +1,5 @@
 import type { DurableId, Vec3 } from "@scenurgy/contracts";
-import type { CapsuleSweepResult } from "../../apps/client/capsule-sweep";
+import type { CapsuleSweepResult } from "../../apps/client/physics/capsule-sweep";
 import { nativeHallWalker } from "./hall-native-world";
 import type { HallQueries, NativeHallScene } from "./hall-native-world";
 

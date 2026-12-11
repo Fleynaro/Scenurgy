@@ -1,10 +1,10 @@
 import { parseWorldSeed } from "@scenurgy/contracts";
 import { TerrainTileBuilder } from "@scenurgy/nature-pack";
 import { describe, expect, it } from "vitest";
-import { createUplandEcologyCache } from "../../apps/client/terrain-ecology";
-import { terrainSampler } from "../../apps/client/terrain-design";
-import { createTerrainRegion } from "../../apps/client/terrain-region";
-import { composeTerrainWater } from "../../apps/client/terrain-water-profile";
+import { createUplandEcologyCache } from "../../apps/client/terrain/generation/terrain-ecology";
+import { terrainSampler } from "../../apps/client/terrain/generation/terrain-design";
+import { createTerrainRegion } from "../../apps/client/terrain/terrain-region";
+import { composeTerrainWater } from "../../apps/client/terrain/physics/terrain-water-profile";
 
 describe("decorative upland ecology", () => {
   it("reconstructs independent pins and keeps every trunk clear of BOTH actually rendered bank footprints", async () => {

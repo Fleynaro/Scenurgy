@@ -1,6 +1,6 @@
 # Dry approaches and bridge bearing survey
 
-[Crossing composition](README.md) · [Terrain and passive channel](../river-site-ground.ts) · [Local triangle tools](../spatial/README.md) · [Stage 1](../../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md)
+[Crossing composition](README.md) · [Terrain and passive channel](../river-site/river-site-ground.ts) · [Local triangle tools](../spatial/README.md) · [Stage 1](../../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md)
 
 The [crossing site](site.ts) composes an existing seed-varying terraced reach, two closed dry bearing footprints and two real level [paving solids](../../../asset-packs/settlement/level-pavement.ts). It neither interprets director words nor chooses, commits or activates the bridge. The street and bridge layers have independent render and contact ownership.
 

@@ -11,11 +11,11 @@ import { parseDurableId, parseLocalId, parseSymbol } from "@scenurgy/contracts";
 import type { DurableId, Vec3 } from "@scenurgy/contracts";
 import type { LocalPose } from "@scenurgy/asset-sdk";
 import { expect, it } from "vitest";
-import { createUprightSweep } from "../../apps/client/capsule-sweep";
-import { createSolidRayQuery } from "../../apps/client/physical-ray";
-import type { SolidRayDomain } from "../../apps/client/physical-ray";
-import { activateSolidBody } from "../../apps/client/primitive-physics";
-import type { SolidBodyLease } from "../../apps/client/primitive-physics";
+import { createUprightSweep } from "../../apps/client/physics/capsule-sweep";
+import { createSolidRayQuery } from "../../apps/client/physics/physical-ray";
+import type { SolidRayDomain } from "../../apps/client/physics/physical-ray";
+import { activateSolidBody } from "../../apps/client/physics/primitive-physics";
+import type { SolidBodyLease } from "../../apps/client/physics/primitive-physics";
 
 it("distinguishes a clear doorway, an offset shoulder and an initially occupied closed panel", async () => {
   // A headless renderer is sufficient: every query and every body lives in the actual WASM world.

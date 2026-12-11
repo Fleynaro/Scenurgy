@@ -12,13 +12,13 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Scene } from "@babylonjs/core/scene";
 import { parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import { WorldJournal } from "@scenurgy/world";
-import { installRiverHouseRender } from "../../apps/client/river-house-render";
+import { installRiverHouseRender } from "../../apps/client/river-site/house/river-house-render";
 import {
   installedRiverHouseSite,
   restoreRiverHouseSite,
   riverHouseSiteDraft,
   riverHouseSiteGeneration,
-} from "../../apps/client/river-site-generation";
+} from "../../apps/client/river-site/river-site-generation";
 
 export type HouseReviewView =
   | "Site"

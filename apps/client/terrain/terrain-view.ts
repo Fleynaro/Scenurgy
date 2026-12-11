@@ -1,0 +1,558 @@
+import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
+import { Engine } from "@babylonjs/core/Engines/engine";
+import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
+import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
+import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Material } from "@babylonjs/core/Materials/material";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
+import { Scene } from "@babylonjs/core/scene";
+import { surfaceCellMetres } from "@scenurgy/contracts";
+import type { WorldSeed } from "@scenurgy/contracts";
+import { planSurfaceDemand } from "@scenurgy/generation";
+import type { Telemetry } from "@scenurgy/telemetry";
+import type { ComputePool } from "../compute/compute-pool";
+import { bindTerrainCameraInput } from "./rendering/terrain-camera-input";
+import { clampTerrainFocus, terrainWindowAt } from "./rendering/terrain-camera";
+import type { TerrainWindowX } from "./rendering/terrain-camera";
+import { terrainDomain } from "./generation/terrain-design";
+import { terrainWorkerSurvey } from "./generation/terrain-worker-survey";
+import { createTerrainRegion, terrainCurrent } from "./terrain-region";
+import { prepareUplandEcology } from "./generation/terrain-ecology";
+import { installTreeTile } from "./rendering/tree-lease";
+import type { TreeTileLease } from "./rendering/tree-lease";
+import { installWaterLayer } from "./rendering/terrain-water-view";
+import { registerTerrainContact } from "./physics/terrain-contact-profile";
+import {
+  enableTerrainPhysics,
+  installWindowContact,
+  sampleWindowContacts,
+} from "./physics/terrain-native-window";
+import { decodeTerrainTile, decodeTerrainContactBytes } from "./generation/terrain-work";
+import type { TerrainWork, ViewTile } from "./generation/terrain-work";
+
+/** Bound the orchestration wait even when the browser starts hiding frames. */
+function nextPaint(signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    signal.throwIfAborted();
+    const abort = () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(timer);
+      signal.removeEventListener("abort", abort);
+      reject(new Error("Terrain frame interrupted"));
+    };
+    const raf = requestAnimationFrame(() => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", abort);
+      resolve();
+    });
+    const timer = setTimeout(abort, 10000);
+    signal.addEventListener("abort", abort, { once: true });
+  });
+}
+
+/** Reject on cancellation or deadline even if a browser shader no longer signals completion. */
+function compile(mesh: Mesh, material: PBRMaterial, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    signal.throwIfAborted();
+    const release = () => {
+      clearTimeout(timeout);
+      signal.removeEventListener("abort", abort);
+    };
+    const abort = () => {
+      release();
+      reject(new Error("Terrain shader interrupted"));
+    };
+    const timeout = setTimeout(abort, 12000);
+    signal.addEventListener("abort", abort, { once: true });
+    material.forceCompilationAsync(mesh).then(
+      () => {
+        release();
+        resolve();
+      },
+      (error: unknown) => {
+        release();
+        reject(error instanceof Error ? error : new Error("Terrain shader compilation failed"));
+      },
+    );
+  });
+}
+
+/** Physical quantities stay in the worker buffers; these colors only visualize altitude/slope. */
+function installMesh(tile: ViewTile, scene: Scene, ground: PBRMaterial): Mesh {
+  const mesh = new Mesh("terrain:" + String(tile.cell.x) + ":" + String(tile.detail), scene);
+  try {
+    const g = new VertexData();
+    g.positions = tile.positions;
+    g.normals = tile.normals;
+    g.indices = tile.indices;
+    const colors = new Float32Array((tile.positions.length / 3) * 4);
+    for (let i = 0, v = 0; i < tile.positions.length; i += 3, v += 4) {
+      const h = tile.positions[i + 1] ?? 0,
+        up = tile.normals[i + 1] ?? 1;
+      const slope = Math.min(1, Math.max(0, (1 - up) * 3.5)),
+        height = Math.min(1, Math.max(0, (h + 12) / 28));
+      // Green lowlands, pale dry upper slopes and exposed stone: a continuous
+      // frame-space treatment so a change of grid resolution never paints a stripe.
+      colors[v] = 0.13 + height * 0.26 + slope * 0.12;
+      colors[v + 1] = 0.23 + height * 0.16 + slope * 0.025;
+      colors[v + 2] = 0.075 + height * 0.1 + slope * 0.125;
+      colors[v + 3] = 1;
+    }
+    g.colors = colors;
+    g.applyToMesh(mesh, false);
+    mesh.position.set(tile.cell.x * surfaceCellMetres, 0, tile.cell.z * surfaceCellMetres);
+    mesh.sideOrientation = Material.CounterClockWiseSideOrientation;
+    mesh.material = ground;
+    mesh.setEnabled(false);
+    return mesh;
+  } catch (err) {
+    mesh.dispose();
+    throw err;
+  }
+}
+
+/** Controls are supplied by the regular probe page. No renderer-specific fixture is spun up. */
+export interface TerrainControls {
+  readonly canvas: HTMLCanvasElement;
+  readonly status: HTMLElement;
+  readonly step: HTMLButtonElement;
+}
+
+/**
+ * Create one World-backed surface window. Visual readiness is independent from
+ * the optional local Havok bodies; neither flag is a navigable-area certificate.
+ * @param controls - Existing browser probe DOM owners.
+ * @param seed - Seed admitted by the host's new-World form.
+ * @param compute - One shared worker slot, owned and disposed by the page.
+ * @param telemetry - Common OpenTelemetry facade for worker and renderer spans.
+ * @param signal - Page lifetime; also fences an in-flight upload or window swap.
+ */
+export async function openTerrainWindow(
+  { canvas, status, step }: TerrainControls,
+  seed: WorldSeed,
+  compute: ComputePool,
+  telemetry: Telemetry,
+  signal: AbortSignal,
+) {
+  const root = telemetry.start("terrain.viewer.open"),
+    trace = telemetry.inject(root),
+    parent = telemetry.extract(trace);
+  let shut = () => {
+    /* setup may fail before Babylon allocates anything */
+  };
+  let result: "ok" | "error" = "error";
+  try {
+    // Admission, speculative tile reads, and F11 verification all precede GPU allocation.
+    // Releasing the page retires the attempt, even if a worker finishes after cancellation.
+    const { journal, authority: a } = await createTerrainRegion(
+      seed,
+      {
+        start: (n) => telemetry.observe(n, parent),
+      },
+      {
+        signal,
+        observe: (n) => telemetry.observe(n, parent),
+        survey: terrainWorkerSurvey(compute, seed, telemetry, trace),
+      },
+    );
+    signal.throwIfAborted();
+    const engine = new Engine(canvas, true, { preserveDrawingBuffer: true });
+    shut = () => {
+      engine.dispose();
+    };
+    const scene = new Scene(engine);
+    shut = () => {
+      scene.dispose();
+      engine.dispose();
+    };
+    scene.useRightHandedSystem = true;
+    scene.clearColor = new Color4(0.72, 0.81, 0.86, 1);
+    const camera = new ArcRotateCamera(
+      "relief-view",
+      -1.28,
+      0.9,
+      156,
+      new Vector3(0, 0, 32),
+      scene,
+    );
+    camera.minZ = 0.4;
+    camera.maxZ = 700;
+    camera.lowerRadiusLimit = 40;
+    camera.upperRadiusLimit = 240;
+    camera.lowerBetaLimit = 0.18;
+    camera.upperBetaLimit = 1.45;
+    // Orbit/zoom stay free. Translation is owned by the corridor controller
+    // so an unbounded default pointer-pan cannot bypass its admission policy.
+    camera.panningSensibility = 0;
+    camera.attachControl(canvas, true);
+    const sky = new HemisphericLight("sky", new Vector3(0, 1, 0), scene);
+    sky.intensity = 0.88;
+    const sun = new DirectionalLight("afternoon", new Vector3(0.63, -0.65, 0.32), scene);
+    sun.intensity = 1.5;
+    const finish = new PBRMaterial("upland", scene);
+    finish.albedoColor = Color3.White();
+    finish.roughness = 0.94;
+    finish.metallic = 0;
+    // One material is shared across the two optional closed pond meshes.
+    // No transparent full-cell underlay or speculative water is emitted.
+    const waterFinish = new PBRMaterial("upland-water", scene);
+    waterFinish.albedoColor = new Color3(0.027, 0.2, 0.28);
+    waterFinish.roughness = 0.19;
+    waterFinish.metallic = 0;
+    const waters: Mesh[] = [];
+    const forests: TreeTileLease[] = [];
+    let ecology: ReturnType<typeof prepareUplandEcology> | undefined;
+    const forestCounts = () => ({
+      treeInstances: forests.reduce((sum, l) => sum + l.instanceCount, 0),
+      treeDrawMeshes: forests.reduce((sum, l) => sum + l.drawMeshes, 0),
+      treeTriangles: forests.reduce((sum, l) => sum + l.triangles, 0),
+    });
+    const resize = new ResizeObserver(() => {
+      engine.resize();
+    });
+    resize.observe(canvas);
+    let active: Mesh[] = [],
+      disposed = false,
+      displayed: TerrainWindowX = -1,
+      busy = false,
+      presented = false,
+      triangles = 0,
+      gate = 0;
+    let wanted: TerrainWindowX = -1,
+      settled: TerrainWindowX | undefined,
+      flight: AbortController | undefined,
+      cameraX = 0,
+      completedWindows = 0;
+    const isDisposed = () => disposed;
+    const input = bindTerrainCameraInput(canvas, (d) => {
+      focus(cameraX + d);
+    });
+    const contacts: Awaited<ReturnType<typeof installWindowContact>>[] = [];
+    const register = registerTerrainContact(a);
+    const backend = enableTerrainPhysics(scene, () => !disposed && !signal.aborted);
+    let contactHits = 0;
+    const clearContacts = () => {
+      for (const lease of contacts.splice(0)) lease.dispose();
+      contactHits = 0;
+      status.dataset.collisionReady = "false";
+      status.dataset.residentBodies = "0";
+      status.dataset.contactRayHits = "0";
+    };
+    const mark = (text: string) => {
+      status.textContent = text;
+    };
+    const report = () => ({
+      residentTiles: active.length,
+      waterMeshes: waters.length,
+      ...forestCounts(),
+      waterTriangles: waters.reduce((n, m) => n + m.getTotalIndices() / 3, 0),
+      windowX: displayed,
+      triangles,
+      cameraX,
+      completedWindows,
+      logicalRevision: journal.head().revision,
+      recipe: a.pin,
+      visualReady: !disposed && presented && active.length === 2,
+      collisionReady: !disposed && !busy && contactHits === 2,
+      residentBodies: contacts.length,
+      contactRayHits: contactHits,
+    });
+    const dispose = () => {
+      if (disposed) return;
+      disposed = true;
+      gate++;
+      flight?.abort();
+      input.dispose();
+      step.removeEventListener("click", toggle);
+      signal.removeEventListener("abort", dispose);
+      step.disabled = true;
+      step.hidden = true;
+      resize.disconnect();
+      engine.stopRenderLoop();
+      clearContacts();
+      for (const m of active) m.dispose();
+      active = [];
+      for (const water of waters.splice(0)) water.dispose();
+      for (const forest of forests.splice(0)) forest.dispose();
+      status.dataset.treeInstances = "0";
+      status.dataset.treeDrawMeshes = "0";
+      status.dataset.treeTriangles = "0";
+      status.dataset.waterMeshes = "0";
+      status.dataset.waterTriangles = "0";
+      scene.dispose();
+      engine.dispose();
+      status.dataset.residentTiles = "0";
+      status.dataset.visualReady = "false";
+    };
+    shut = dispose;
+    signal.addEventListener("abort", dispose, { once: true });
+    /** The old window remains installed until both replacement meshes are checked and ready to draw. */
+    async function demand(x: TerrainWindowX, runSignal: AbortSignal) {
+      if (disposed || busy) return;
+      const ticket = ++gate,
+        span = telemetry.start("terrain.viewer.demand", { "scenurgy.terrain.window_x": x }, parent);
+      const ctx = telemetry.extract(telemetry.inject(span));
+      const staged: Mesh[] = [];
+      const stagedWater: Mesh[] = [];
+      const stagedForests: TreeTileLease[] = [];
+      let success = false;
+      busy = true;
+      presented = false;
+      step.disabled = true;
+      status.dataset.visualReady = "false";
+      status.dataset.collisionReady = "false";
+      mark("Preparing terrain window");
+      const current = () =>
+        !disposed &&
+        !runSignal.aborted &&
+        wanted === x &&
+        gate === ticket &&
+        terrainCurrent(journal, a);
+      try {
+        const list = planSurfaceDemand(
+          terrainDomain(),
+          [
+            { x, z: 0 },
+            { x: x + 1, z: 0 },
+          ],
+          0,
+          { maxInputs: 2, maxVisits: 2, maxCells: 2, observe: (n) => telemetry.observe(n, ctx) },
+        );
+        if (list.kind !== "Planned" || list.cells.length !== 2)
+          throw new Error("Terrain demand outside committed region");
+        let n = 0;
+        for (const c of list.cells) {
+          const input: TerrainWork = {
+            kind: "terrain.tile",
+            version: 1,
+            seed: a.seed,
+            catalog: a.catalog,
+            pin: a.pin,
+            cell: { x: c.x, z: c.z },
+            detail: c.x === x ? 16 : 8,
+            resource: "scenery-v1",
+            trace: telemetry.inject(span),
+          };
+          const tile = await compute.submit({
+            key: "terrain/" + String(c.x) + "/0/" + String(input.detail),
+            priority: 10,
+            input,
+            signal: runSignal,
+            reserveBytes: 512 * 1024,
+            decode: (v) => decodeTerrainTile(v, input),
+            observe: () => telemetry.observe("terrain.worker.dispatch", ctx),
+          });
+          if (!current()) throw new Error("Retired terrain projection");
+          // Install at most one small tile per browser frame. No mesh is
+          // marked visible just because its worker returned some buffers.
+          await nextPaint(runSignal);
+          if (!current()) throw new Error("Retired terrain upload");
+          const m = installMesh(tile, scene, finish);
+          staged.push(m);
+          if (!tile.lake) throw new Error("Missing terrain water diagnosis");
+          const water = installWaterLayer(scene, waterFinish, tile.cell, tile.lake);
+          if (water) stagedWater.push(water);
+          // Bind the host's independent expected owner and dry-preview mask;
+          // the worker cannot confer mechanical or World authority on a tree.
+          const projection = await (ecology ??= prepareUplandEcology(a, (name) =>
+            telemetry.observe(name, ctx),
+          ));
+          if (!current()) throw new Error("Retired terrain ecology");
+          if (projection)
+            stagedForests.push(
+              installTreeTile(scene, tile.forest, projection.expected(c), {
+                maxInstances: 20,
+                maxTriangles: 2560,
+                observe: (name) => telemetry.observe(name, ctx),
+              }),
+            );
+          else if (tile.forest !== null)
+            throw new Error("Unsupported ecology without an admitted mask");
+          n += m.getTotalIndices() / 3;
+        }
+        for (const m of staged) await compile(m, finish, runSignal);
+        for (const m of stagedWater) await compile(m, waterFinish, runSignal);
+        // Compilation starts while the new tree prototypes are still hidden;
+        // a deadline yields to the old window instead of advertising mere allocation.
+        const deadline = performance.now() + 12000;
+        while (stagedForests.some((lease) => !lease.isReady())) {
+          if (!current() || performance.now() >= deadline)
+            throw new Error("Terrain tree shader unavailable");
+          await nextPaint(runSignal);
+        }
+        if (!current()) throw new Error("Retired terrain activation");
+        // Old physical leases are invalid before publishing the replacement visual window.
+        clearContacts();
+        for (const m of staged) m.setEnabled(true);
+        for (const m of stagedWater) m.setEnabled(true);
+        for (const f of stagedForests) f.setEnabled(true);
+        for (const f of forests.splice(0)) f.dispose();
+        forests.push(...stagedForests.splice(0));
+        for (const m of waters.splice(0)) m.dispose();
+        waters.push(...stagedWater.splice(0));
+        for (const m of active) m.dispose();
+        active.splice(0, active.length, ...staged.splice(0));
+        displayed = x;
+        triangles = n;
+        scene.render();
+        await nextPaint(runSignal);
+        if (!current()) throw new Error("Retired terrain paint");
+        status.dataset.residentTiles = String(active.length);
+        status.dataset.triangles = String(n);
+        status.dataset.waterMeshes = String(waters.length);
+        status.dataset.waterTriangles = String(
+          waters.reduce((n, m) => n + m.getTotalIndices() / 3, 0),
+        );
+        span.setAttribute("scenurgy.terrain.water_meshes", waters.length);
+        const treeCounts = forestCounts();
+        status.dataset.treeInstances = String(treeCounts.treeInstances);
+        status.dataset.treeDrawMeshes = String(treeCounts.treeDrawMeshes);
+        status.dataset.treeTriangles = String(treeCounts.treeTriangles);
+        span.setAttribute("scenurgy.terrain.tree_instances", treeCounts.treeInstances);
+        status.dataset.windowX = String(x);
+        status.dataset.worldRevision = String(a.revision);
+        status.dataset.recipe = a.pin;
+        presented = true;
+        status.dataset.visualReady = "true";
+        mark("Terrain visible; preparing static contact");
+        // A missing WASM backend must not take down GPU rendering. Keep the
+        // collision flag false until both *current* leases pass independent rays.
+        if ((await backend) && current()) {
+          try {
+            for (const c of list.cells) {
+              await nextPaint(runSignal);
+              if (!current()) throw new Error("Retired terrain contact request");
+              const trusted = await register(c);
+              if (!current()) throw new Error("Retired terrain contact registration");
+              const input: TerrainWork = {
+                kind: "terrain.tile",
+                version: 1,
+                seed: a.seed,
+                catalog: a.catalog,
+                pin: a.pin,
+                cell: c,
+                detail: 8,
+                resource: "contact-v1",
+                trace: telemetry.inject(span),
+              };
+              const bytes = await compute.submit({
+                key: "terrain/contact/" + String(c.x),
+                priority: 10,
+                input,
+                signal: runSignal,
+                reserveBytes: 128 * 1024,
+                decode: (v) => decodeTerrainContactBytes(v, input),
+                observe: () => telemetry.observe("terrain.contact.resolve", ctx),
+              });
+              if (!current()) throw new Error("Retired terrain contact resource");
+              const lease = await installWindowContact(
+                scene,
+                c.x,
+                trusted,
+                bytes,
+                current,
+                telemetry.observe("terrain.contact.activate", ctx),
+              );
+              if (!current()) {
+                lease.dispose();
+                throw new Error("Retired terrain contact lease");
+              }
+              contacts.push(lease);
+            }
+            contactHits = sampleWindowContacts(scene, contacts);
+            if (contactHits !== 2) throw new Error("Incomplete native terrain contact");
+          } catch {
+            clearContacts();
+            if (current()) telemetry.log("warn", "terrain.viewer.contact-unavailable", span);
+          }
+        }
+        if (!current()) throw new Error("Retired terrain window");
+        status.dataset.collisionReady = String(contactHits === 2);
+        status.dataset.residentBodies = String(contacts.length);
+        status.dataset.contactRayHits = String(contactHits);
+        span.setAttribute("scenurgy.terrain.contact_bodies", contacts.length);
+        step.textContent = x === -1 ? "View eastern terrain" : "View western terrain";
+        step.hidden = false;
+        telemetry.log("debug", "terrain.viewer.window-ready", span);
+        span.setAttribute("scenurgy.terrain.resident_tiles", active.length);
+        span.setAttribute("scenurgy.terrain.triangles", n);
+        completedWindows++;
+        status.dataset.completedWindows = String(completedWindows);
+        success = true;
+        mark(contactHits === 2 ? "Terrain ready" : "Terrain visible; static contact unavailable");
+      } finally {
+        for (const m of staged) m.dispose();
+        for (const m of stagedWater) m.dispose();
+        for (const f of stagedForests) f.dispose();
+        busy = false;
+        step.disabled = disposed;
+        if (runSignal.aborted && !isDisposed()) {
+          // The next request may target the old window again, even after one of
+          // this attempt's native bodies had already been installed.
+          clearContacts();
+          status.dataset.visualReady = "false";
+        }
+        telemetry.finish(span, runSignal.aborted ? "cancelled" : success ? "ok" : "error");
+      }
+    }
+    /** Keep at most one in-flight transaction and one desired scalar. No input
+     * event appends jobs. A stale reply cannot activate: both the signal and
+     * the live desired window are checked around each async boundary. */
+    async function reconcile(): Promise<void> {
+      if (flight || disposed) return;
+      while (!isDisposed() && settled !== wanted) {
+        const x = wanted;
+        const ticket = new AbortController();
+        flight = ticket;
+        // An interrupted commit can already have replaced the displayed pair,
+        // so do not infer readiness from the pre-attempt resident X.
+        settled = undefined;
+        try {
+          await demand(x, ticket.signal);
+          if (!ticket.signal.aborted) settled = x;
+        } catch (error) {
+          if (!ticket.signal.aborted) throw error;
+        } finally {
+          flight = undefined;
+        }
+      }
+    }
+    function focus(metres: number): void {
+      if (disposed) return;
+      cameraX = clampTerrainFocus(metres);
+      camera.target.x = cameraX;
+      status.dataset.cameraX = cameraX.toFixed(2);
+      const next = terrainWindowAt(cameraX, wanted);
+      if (next !== wanted) {
+        wanted = next;
+        flight?.abort();
+      } else if (settled === wanted || flight) return;
+      void reconcile().catch(() => {
+        if (!disposed) mark("Terrain window unavailable");
+      });
+    }
+    function toggle() {
+      focus(wanted === -1 ? surfaceCellMetres : 0);
+    }
+    status.dataset.cameraX = "0.00";
+    step.addEventListener("click", toggle);
+    await reconcile();
+    signal.throwIfAborted();
+    engine.runRenderLoop(() => {
+      if (!disposed) {
+        input.frame(engine.getDeltaTime());
+        scene.render();
+      }
+    });
+    result = "ok";
+    return { dispose, snapshot: report };
+  } catch (error) {
+    shut();
+    throw error;
+  } finally {
+    telemetry.finish(root, signal.aborted ? "cancelled" : result);
+  }
+}

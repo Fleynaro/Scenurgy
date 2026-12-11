@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { clampTerrainFocus, terrainWindowAt } from "../../apps/client/terrain-camera";
-import type { TerrainWindowX } from "../../apps/client/terrain-camera";
+import { clampTerrainFocus, terrainWindowAt } from "../../apps/client/terrain/rendering/terrain-camera";
+import type { TerrainWindowX } from "../../apps/client/terrain/rendering/terrain-camera";
 
 describe("bounded terrain camera", () => {
   it("projects to legal window centres without wrapping or inventing a cell", () => {

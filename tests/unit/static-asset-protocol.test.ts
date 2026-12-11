@@ -4,7 +4,7 @@ import {
   decodeStaticAssetInput,
   decodeStaticAssetReply,
   staticAssetGeometryLimit,
-} from "../../apps/client/static-asset-protocol";
+} from "../../apps/client/assets/committed/static-asset-protocol";
 
 const digest = "a".repeat(64);
 const trace = "9".repeat(32);

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { decodeLakeLayer } from "../../apps/client/terrain-lake-layer";
+import { decodeLakeLayer } from "../../apps/client/terrain/rendering/terrain-lake-layer";
 
 /** Even correctly-shaped worker arrays can be stale, vertically sloped,
  * degenerate or assigned to an open neighboring basin. None reach the GPU. */

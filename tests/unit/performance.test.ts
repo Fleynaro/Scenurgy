@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { FrameWindow } from "../../apps/client/performance-probe";
+import { FrameWindow } from "../../apps/client/diagnostics/performance-probe";
 
 it("bounds retained timing samples without dropping the lifetime count", () => {
   const window = new FrameWindow(3);
