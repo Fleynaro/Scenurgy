@@ -9,7 +9,7 @@ import type { FloorCatalog } from "./catalog";
 import { resolveFurnishing } from "./demand";
 import { refuse } from "./placement";
 import type { WorldView } from "@scenurgy/world";
-import { floorInventory, floorOwner, identityDomains } from "./retained";
+import { floorInventory, floorOwner, floorRecordLimit, identityDomains } from "./retained";
 
 /** An independent host can narrow the eligible concrete outputs and the trial allowance.
  * Neither can be supplied in a World.Generate command. */
@@ -55,7 +55,7 @@ export function planFloorGoals(
     Object.keys(ir.shapes).length
   )
     return refuse("Unsupported");
-  const { objects } = floorInventory(view, edition);
+  const { objects, recordCount } = floorInventory(view, edition);
   if (objects.length > capacity) return refuse("BudgetExceeded");
   const readOnly = objects.length > 0 && ir.entities.every((role) => role.reuse !== "new");
   const declared = new Set(ir.entities.map((r) => r.id));
@@ -143,6 +143,13 @@ export function planFloorGoals(
     for (const domains of identityDomains(choices, effort)) {
       // The read-only logical session already considered all retained identities. A mixed
       // branch may still add a measured, explicitly required edge between retained bodies.
+      const fresh = domains.filter((rows) => !rows[0]?.retained).length;
+      // Cold readback must fit the same inventory after publication, including remote foreign
+      // bodies that do not overlap the floor and hence occupy no solver exclusion slots.
+      if (objects.length + fresh > capacity || recordCount + fresh > floorRecordLimit) {
+        failed("BudgetExceeded");
+        continue;
+      }
       if (branches.length >= 32) {
         failed("BudgetExceeded");
         break;

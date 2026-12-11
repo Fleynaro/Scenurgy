@@ -1,33 +1,75 @@
-import { parseDurableId, parseLocalId } from "@scenurgy/contracts";
-import type { LocalId } from "@scenurgy/contracts";
+import { ContractFault, parseDurableId, parseLocalId } from "@scenurgy/contracts";
+import type { DurableId, LocalId } from "@scenurgy/contracts";
 import type { WorldView } from "@scenurgy/world";
 import { occupiedAssetBounds } from "@scenurgy/world";
-import { capacity, support } from "./catalog";
+import { capacity, floorContext, support } from "./catalog";
 import type { FloorCatalog } from "./catalog";
 import type { Furnishing, FurnishingOffer } from "./demand";
 import type { FloorRect } from "@scenurgy/interior-pack";
+
+/** Maximum combined frame inventory the host can reconstruct at the next publication. */
+export const floorRecordLimit = 100;
+
+/** @param owner - Independently assigned World ID. @returns Its valid floor-local key
+ * when this installation could have assigned it. A similar prefix alone grants no access. */
+function floorKey(owner: DurableId) {
+  if (!owner.startsWith("layout:")) return;
+  try {
+    return parseLocalId(owner.slice("layout:".length), "");
+  } catch (error) {
+    if (!(error instanceof ContractFault)) throw error;
+    return;
+  }
+}
+
+/** @param bounds - Conservative XZ column, possibly a thin panel or distant foreign construction.
+ * @returns Its overlap with the finite floor. The placement API consumes positive rectangles.
+ * A plane or point inside the support therefore occupies a conservative 10 micrometre strip
+ * on either side of its coordinate, matching the reference probe's metre-scale tolerance. */
+function floorExclusion(bounds: FloorRect): FloorRect[] {
+  const span = (i: 0 | 1) => {
+    const lo = bounds.min[i],
+      hi = bounds.max[i];
+    const margin = lo === hi ? 0.00001 : 0;
+    return [Math.max(support.min[i], lo - margin), Math.min(support.max[i], hi + margin)] as const;
+  };
+  const [x0, x1] = span(0),
+    [z0, z1] = span(1);
+  return x0 < x1 && z0 < z1 ? [{ min: [x0, z0], max: [x1, z1] }] : [];
+}
 
 /** @param view - Exact immutable revision. @param edition - Installed types and operations.
  * @returns Every live installed piece and all other occupied columns in the floor frame.
  * Foreign bodies and durable reservations constrain placement without becoming selectable stock. */
 export function floorInventory(view: WorldView, edition: FloorCatalog) {
-  const records = view.occupancy(support.frame, 100);
-  const obstacles: FloorRect[] = records.reservations.map((record) => record.bounds);
+  const records = view.occupancy(support.frame, floorRecordLimit);
+  const obstacles: FloorRect[] = records.reservations.flatMap((record) =>
+    floorExclusion(record.bounds),
+  );
   const objects = records.assets.flatMap((binding) => {
     const entity = view.entity(binding.owner);
     const type = entity?.types[0];
     if (
       entity &&
       entity.types.length === 1 &&
-      entity.id.startsWith("layout:") &&
-      edition.stock.some((row) => row.type === type)
+      type &&
+      floorKey(entity.id) &&
+      edition.stock.some((row) => row.type === type) &&
+      binding.recipe.catalog === edition.metadata.lock &&
+      edition.metadata.packPin(binding.recipe.provider.split(":")[0] ?? "")?.digest ===
+        binding.recipe.packageDigest &&
+      edition.metadata
+        .providersForType(type, floorContext)
+        .some(
+          (provider) => provider.id === binding.recipe.provider && provider.outputs?.includes(type),
+        )
     )
       return [entity];
     const { min, max } = occupiedAssetBounds(binding);
-    obstacles.push({ min: [min[0], min[2]], max: [max[0], max[2]] });
+    obstacles.push(...floorExclusion({ min: [min[0], min[2]], max: [max[0], max[2]] }));
     return [];
   });
-  return { objects, obstacles };
+  return { objects, obstacles, recordCount: records.reservations.length + records.assets.length };
 }
 
 /** @param key - Request-local name preferred for historical compatibility. @param view - Historical

@@ -1,4 +1,5 @@
 import { canonicalHash } from "@scenurgy/contracts";
+import { WorldFault } from "@scenurgy/world";
 import { floorPolicy as p } from "@scenurgy/interior-pack";
 import type {
   CommandOutcome,
@@ -33,7 +34,14 @@ export function visibleFloor(
 ) {
   const none = { entities: [], relations: [], subjects: [] };
   if (head.catalog !== edition.metadata.lock) return none;
-  const objects = floorInventory(view, edition).objects.flatMap((entity) => {
+  let inventory: ReturnType<typeof floorInventory>;
+  try {
+    inventory = floorInventory(view, edition);
+  } catch (error) {
+    if (error instanceof WorldFault && error.code === "BudgetExceeded") return none;
+    throw error;
+  }
+  const objects = inventory.objects.flatMap((entity) => {
     const type = entity.types[0];
     return type ? [{ entity, type }] : [];
   });

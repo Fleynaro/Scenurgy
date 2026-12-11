@@ -86,3 +86,69 @@ export async function placeForeignBody(
     ),
   );
 }
+
+/** Fill a frame's retained-record budget using disjoint, independently authorized claims.
+ * @param journal - Root before the installation's command. @param continuity - Host grant.
+ * @param frame - Shared metre frame. @param count - Number of occupied records to seed outside
+ * the surveyed rooms and substrates, preserving all their actual placement space. */
+export async function placeRemoteClaims(
+  journal: WorldJournal,
+  continuity: DurableId,
+  frame: DurableId,
+  count: number,
+) {
+  const { world, timeline, catalog, revision } = journal.head();
+  const owner = (key: string) => parseDurableId(key, "");
+  const claimant = owner("holdout:leases"),
+    obligation = owner("holdout:reserved");
+  const claims = Array.from({ length: count }, (_, i) => ({
+    id: owner("holdout:lease." + String(i)),
+    owner: claimant,
+    obligation,
+    frame,
+    catalog,
+    witness: "a".repeat(64),
+    verifiedRevision: revision + 1,
+    bounds: { min: [1000 + 2 * i, 0] as const, max: [1001 + 2 * i, 1] as const },
+  }));
+  const attempt = journal.begin(
+    {
+      world,
+      timeline,
+      catalog,
+      commandId: owner("holdout:lease-survey"),
+      hash: await canonicalHash(claims),
+    },
+    {
+      world,
+      timeline,
+      continuity,
+      roles: [],
+      subjectGenesis: [],
+      destroyIds: [],
+      genesisTypes: ["fixture:holder"],
+      planarClaims: [
+        {
+          owner: claimant,
+          obligation,
+          frame,
+          bounds: { min: [1000, 0], max: [1000 + 2 * count, 1] },
+        },
+      ],
+    },
+  );
+  if (attempt.kind !== "Attempt") throw Error("Missing scoped reservation grant");
+  journal.commit(
+    await journal.prepare(
+      attempt.attempt,
+      {
+        bindings: {},
+        events: [
+          { kind: "Entity.Genesis", entity: { id: claimant, types: ["fixture:holder"] } },
+          ...claims.map((reservation) => ({ kind: "Reservation.Claim" as const, reservation })),
+        ],
+      },
+      ({ after }) => after.occupancy(frame, 100).reservations.length === count,
+    ),
+  );
+}

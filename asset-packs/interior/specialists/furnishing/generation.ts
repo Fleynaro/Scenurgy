@@ -256,9 +256,17 @@ export async function furnishingGeneration(
     async begin({ snapshot, signal }) {
       if (snapshot.head.parent) return refuse("IncompleteContext");
       const { objects } = floorInventory(snapshot.view, edition);
-      const retained = objects.length
-        ? await readFloor(journal, operations, signal, edition)
-        : undefined;
+      let retained: Retained;
+      try {
+        retained = objects.length
+          ? await readFloor(journal, operations, signal, edition)
+          : undefined;
+      } catch (error) {
+        // A legitimate relation can acquire an owner outside the installed floor. It supplies
+        // no contact or complete member proof. Worker errors and writer fences still propagate.
+        if (error instanceof FloorReadbackUnavailable) return refuse("IncompleteContext");
+        throw error;
+      }
       if (retained?.data.kind === "Unresolved") return retained.data;
       if (retained && !(await verifyUses(retained.roles, snapshot.view, edition)))
         return refuse("IncompleteContext");
@@ -386,6 +394,9 @@ export async function furnishingGeneration(
   return new GenerationCoordinator(protocol, journal, execution, options);
 }
 
+/** A live object or its scoped service graph lacks enough evidence for this installation. */
+class FloorReadbackUnavailable extends Error {}
+
 /**
  * @param journal - Recovered immutable root or child with exact prior publication.
  * @param operations - Same pinned reference measurement port. The planner is never called.
@@ -402,28 +413,15 @@ async function readFloor(
     { view, head } = journal.snapshot();
   if (head.catalog !== metadata.lock) throw Error("Uninstalled floor catalog");
   const { objects, obstacles } = floorInventory(view, edition);
-  if (!objects.length || objects.length > capacity) throw Error("Invalid retained floor size");
+  if (!objects.length || objects.length > capacity)
+    throw new FloorReadbackUnavailable("Invalid retained floor size");
   const bindings = new Map<Furnishing["role"], AssetBinding>();
   const roles = await Promise.all(
     objects.map(async (entity): Promise<Furnishing> => {
       const binding = view.asset(entity.id),
         type = parseSymbol(entity.types[0], "");
-      if (
-        !binding ||
-        binding.frame !== support.frame ||
-        entity.status !== "live" ||
-        entity.types.length !== 1 ||
-        !entity.id.startsWith("layout:") ||
-        !metadata
-          .providersForType(type, floorContext)
-          .some(
-            (provider) =>
-              provider.id === binding.recipe.provider && provider.outputs?.includes(type),
-          ) ||
-        metadata.packPin(binding.recipe.provider.split(":")[0] ?? "")?.digest !==
-          binding.recipe.packageDigest
-      )
-        throw Error("Invalid retained object");
+      // floorInventory checked the live owner, package pin, provider output and frame together.
+      if (!binding) throw new FloorReadbackUnavailable("Missing retained construction");
       const role = parseLocalId(entity.id.slice("layout:".length), "");
       const rows = view.relations(entity.id, p.assigned, "in", undefined, 2);
       const target = rows[0]?.from,
@@ -432,10 +430,11 @@ async function readFloor(
         rows.length > 1 ||
         (target &&
           (!station ||
+            !objects.some((object) => object.id === target) ||
             !metadata.isSubtype(type, edition.member) ||
             !metadata.isSubtype(view.entity(target)?.types[0] ?? "", edition.station)))
       )
-        throw Error("Invalid retained station");
+        throw new FloorReadbackUnavailable("Invalid retained station");
       const params = "parameters" in binding.recipe ? binding.recipe.parameters : undefined;
       // External providers may have no timber or style fields. Only project the
       // named choices this installation understands. The full recipe must match.
