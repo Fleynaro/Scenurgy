@@ -86,7 +86,7 @@ function validateInput(r: SiteRequest): string | undefined {
       !item.id ||
       item.id.length > 128 ||
       typeof item.form !== "string" ||
-      (item.form as string).length === 0 ||
+      item.form.length === 0 ||
       typeof item.entrance !== "boolean" ||
       !styleOK(item.style) ||
       !int(item.width, 1, 9) ||

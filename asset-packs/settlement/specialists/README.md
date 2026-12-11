@@ -7,3 +7,5 @@
 [Access](access/README.md) solves a separate bounded physical problem. It binds requirements to verified surfaces in the chosen passage frame. Its active and retained installations register by digest. The [compatibility reader](../compatibility/README.md) preserves historic publications outside new design selection.
 
 To change a demand, begin with the [declarations](../semantics/rules/README.md). To change physical evidence, update proposal, independent readback and the relevant installation version together. Run `npm exec vitest run -- site-composition access-extension access-goals`.
+
+[Circulation](circulation/README.md) owns measured connections between independently selected parts and their supports. Its survey and port contracts are shared by indoor level changes and outdoor passage work.

@@ -113,7 +113,6 @@ export async function restoreTerrainPortal(journal: WorldJournal, signal: AbortS
   if (
     !origin ||
     !binding ||
-    !saved ||
     !owner ||
     sectionAvailability(view, true) !== undefined ||
     binding.frame !== portalScope.frame ||
