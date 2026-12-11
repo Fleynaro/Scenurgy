@@ -1,8 +1,9 @@
 import { parseSymbol } from "@scenurgy/contracts";
 import type { Catalog, GenerationIR, Role } from "@scenurgy/contracts";
 
-/** A positive match binds one role or both ordered endpoints of a direct relation. */
+/** Positive obligation patterns cover the request scope, a typed role or a direct relation. */
 type ConstructiveMatch =
+  | { readonly kind: "scope"; readonly operation: string }
   | { readonly kind: "role"; readonly type: string; readonly operation?: string }
   | {
       readonly kind: "relation";
@@ -19,13 +20,13 @@ export interface ConstructiveSlot {
   /** Qualified slot name, independent of rule and effect identity. */
   readonly key: string;
   /** The identity that owns this slot in the admitted request scope. */
-  readonly owner: "owner" | "member";
+  readonly owner: "scope" | "owner" | "member";
   /** Minimum registered type of the required role. */
   readonly type: string;
   /** F03 policy for the new symbolic role when no authored assignment covers it. */
   readonly reuse: Role["reuse"];
-  /** An exact authored hard edge can already provide the intended typed role. */
-  readonly satisfiedBy?: { readonly operation: string; readonly ownerArgument: 0 | 1 };
+  /** A hard unary goal within the scope, or a directed edge at a specific owner, can cover the slot. */
+  readonly satisfiedBy?: { readonly operation: string; readonly ownerArgument?: 0 | 1 };
 }
 
 /** One ordinary unary/binary predicate with ordered role operands. */
@@ -37,9 +38,10 @@ export interface ConstructiveRequirement {
 /** Whether this effect is precisely the positive directed edge naming the slot. */
 export function assignsSlot(slot: ConstructiveSlot, out: ConstructiveRequirement): boolean {
   const via = slot.satisfiedBy;
+  if (via === undefined || out.operation !== via.operation) return false;
+  if (via.ownerArgument === undefined)
+    return slot.owner === "scope" && out.args.length === 1 && out.args[0] === "slot";
   return (
-    via !== undefined &&
-    out.operation === via.operation &&
     out.args.length === 2 &&
     out.args[via.ownerArgument] === slot.owner &&
     out.args[1 - via.ownerArgument] === "slot"
@@ -106,7 +108,9 @@ export function constructiveProgram(
       throw new RangeError("Invalid constructive catalog rule definition");
     ids.add(rule.id);
     const match = rule.match;
-    if (match.kind === "role") {
+    if (match.kind === "scope") {
+      operation(match.operation, 0, false);
+    } else if (match.kind === "role") {
       resolve(match.type, "type");
       if (match.operation !== undefined) operation(match.operation, 1, false);
     } else {
@@ -122,17 +126,28 @@ export function constructiveProgram(
       parseSymbol(slot.key, path);
       resolve(slot.type, "type");
       if (
-        !(match.kind === "relation" ? ["owner", "member"] : ["owner"]).includes(slot.owner) ||
+        !(
+          match.kind === "scope"
+            ? ["scope"]
+            : match.kind === "relation"
+              ? ["owner", "member"]
+              : ["owner"]
+        ).includes(slot.owner) ||
         !["new", "bind-compatible", "existing-only"].includes(slot.reuse)
       )
         throw new RangeError("Invalid constructive slot binding");
       const via = slot.satisfiedBy;
       if (via !== undefined) {
-        operation(via.operation, 2, true);
-        if (![0, 1].includes(via.ownerArgument) || !outputs.some((out) => assignsSlot(slot, out)))
-          throw new RangeError("Slot reuse must match its required directed edge");
+        const scoped = slot.owner === "scope";
+        operation(via.operation, scoped ? 1 : 2, !scoped);
+        const validOwner = scoped
+          ? via.ownerArgument === undefined
+          : via.ownerArgument !== undefined && [0, 1].includes(via.ownerArgument);
+        if (!validOwner || !outputs.some((out) => assignsSlot(slot, out)))
+          throw new RangeError("Slot reuse must match its required unary goal or directed edge");
       }
-      const prior = slots.get(slot.key);
+      const declaration = (slot.owner === "scope" ? "scope/" : "role/") + slot.key;
+      const prior = slots.get(declaration);
       if (
         prior !== undefined &&
         (prior.type !== slot.type ||
@@ -141,13 +156,14 @@ export function constructiveProgram(
           prior.satisfiedBy?.ownerArgument !== via?.ownerArgument)
       )
         throw new RangeError("Incompatible declarations for one constructive slot");
-      slots.set(slot.key, slot);
+      slots.set(declaration, slot);
     }
     for (const out of outputs) {
       visit();
       if (
         out.args.length < 1 ||
         out.args.length > 2 ||
+        (match.kind === "scope" && (out.args.length !== 1 || out.args[0] !== "slot")) ||
         out.args.some(
           (endpoint) =>
             endpoint !== "owner" &&

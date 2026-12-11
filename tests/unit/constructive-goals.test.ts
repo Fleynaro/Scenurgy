@@ -507,3 +507,184 @@ it("runs all derived predicates in a real logical session, with missing evidence
   expect(() => solve(closure, ir, true)).toThrow("does not cover");
   expect(journal.head().revision).toBe(0);
 });
+
+it("closes a nullary request from an empty role list, sharing one scoped slot without aliasing a role", async () => {
+  const scoped: ConstructiveRule = {
+    id: "spec:equipScope",
+    match: { kind: "scope", operation: "spec:work" },
+    slot: {
+      owner: "scope",
+      key: "spec:seatAt",
+      type: "spec:Surface",
+      reuse: "new",
+      satisfiedBy: { operation: "spec:equipped" },
+    },
+    require: [{ operation: "spec:equipped", args: ["slot"] }],
+  };
+  const second = { ...scoped, id: "spec:similarScope" };
+  const policy = [scoped, second, furnish];
+  const { catalog, admit } = await fixture(policy, [
+    {
+      kind: "operation",
+      id: "spec:work",
+      label: "Equip this scope",
+      signature: { args: [], result: B },
+    },
+  ]);
+  const ask = author.require("use", "spec:work");
+  const ir = await admit([], [ask]);
+  const fresh = { genesisTypes: ["spec:Desk", "spec:Bench"] };
+  const result = expanded(expandConstructiveGoals(ir, catalog, policy, fresh));
+  const surface = result.ir.entities.find((r) => r.type === "spec:Surface");
+  const seat = result.ir.entities.find((r) => r.type === "spec:Seat");
+  expect(result.ir.entities).toHaveLength(2);
+  expect(terms(result.ir)).toEqual(
+    expect.arrayContaining([
+      ["spec:work"],
+      ["spec:equipped", surface?.id],
+      ["spec:assigned", surface?.id, seat?.id],
+    ]),
+  );
+  expect(
+    result.provenance
+      .find((n) => n.kind === "role" && n.id === surface?.id)
+      ?.supports.map((s) => s.rule),
+  ).toEqual(["spec:equipScope", "spec:similarScope"]);
+  expect(expandConstructiveGoals(ir, catalog, policy, { genesisTypes: [] })).toMatchObject({
+    kind: "Unresolved",
+    reason: "GenesisDenied",
+  });
+  // The same slot key is legal for a scope and a real role. The type and unit of identity
+  // are independent, including when a director happens to choose the local ID "scope".
+  const named = await admit(
+    [{ ...root, id: "scope" }],
+    [ask, author.require("specific", "spec:equipped", author.ref("scope"))],
+  );
+  const covered = expanded(expandConstructiveGoals(named, catalog, policy, fresh));
+  expect(covered.ir.entities).toHaveLength(2);
+  expect(covered.provenance.find((n) => n.id === "use")?.authoredBindings).toEqual([
+    {
+      rule: scoped.id,
+      slot: "spec:seatAt",
+      role: "scope",
+      edge: { kind: "constraint", id: "specific" },
+    },
+    {
+      rule: second.id,
+      slot: "spec:seatAt",
+      role: "scope",
+      edge: { kind: "constraint", id: "specific" },
+    },
+  ]);
+  const multiple = await admit(
+    [
+      { ...root, id: "scope" },
+      { ...root, id: "elsewhere" },
+    ],
+    [
+      ask,
+      author.require("one", "spec:equipped", author.ref("scope")),
+      author.require("two", "spec:equipped", author.ref("elsewhere")),
+    ],
+  );
+  expect(
+    expanded(expandConstructiveGoals(multiple, catalog, [scoped], { genesisTypes: [] })).ir,
+  ).toBe(multiple);
+  const depends: ConstructiveRule = {
+    ...scoped,
+    require: [...(scoped.require ?? []), { operation: "spec:measured", args: ["slot"] }],
+  };
+  expect(expandConstructiveGoals(multiple, catalog, [depends], fresh)).toMatchObject({
+    kind: "Unresolved",
+    reason: "AmbiguousSlot",
+  });
+  const soft = await admit([], [{ ...ask, strength: "soft", tier: 1, weight: 1 }]);
+  expect(expanded(expandConstructiveGoals(soft, catalog, policy, fresh)).ir).toBe(soft);
+  for (const invalid of [
+    { ...scoped, match: { kind: "scope", operation: "spec:equipped" } },
+    { ...scoped, require: [{ operation: "spec:equipped", args: ["owner"] }] },
+    { ...scoped, slot: { ...scoped.slot, owner: "member" } },
+    {
+      ...scoped,
+      slot: { ...scoped.slot, satisfiedBy: { operation: "spec:assigned", ownerArgument: 0 } },
+    },
+  ])
+    expect(() =>
+      expandConstructiveGoals(ir, catalog, [invalid as ConstructiveRule], fresh),
+    ).toThrow();
+});
+
+it("uses guaranteed design and named-subject types in positive guards and authored slot coverage", async () => {
+  if (!furnish.slot) throw Error("Missing fixture slot");
+  const pinned: ConstructiveRule = {
+    ...furnish,
+    match: { kind: "role", type: "spec:Desk", operation: "spec:equipped" },
+    slot: { ...furnish.slot, type: "spec:Bench" },
+  };
+  const { catalog, admit } = await fixture(
+    [pinned],
+    [
+      {
+        kind: "design",
+        id: "spec:Plinth",
+        label: "An exact desk design",
+        design: { type: "spec:Desk", edition: "v1" },
+      },
+      {
+        kind: "design",
+        id: "spec:SeatModel",
+        label: "A bench design",
+        design: { type: "spec:Bench", edition: "v1" },
+      },
+      {
+        kind: "subject",
+        id: "spec:OnlyBench",
+        label: "The named bench",
+        subject: { design: "spec:SeatModel" },
+      },
+    ],
+  );
+  const place = { id: "place", type: "spec:Surface", design: "spec:Plinth" };
+  const covered = await admit(
+    [place, { id: "stock", type: "spec:Seat", subject: "spec:OnlyBench", reuse: "existing-only" }],
+    [eq("use"), assign("pair", "place", "stock")],
+  );
+  const result = expanded(
+    expandConstructiveGoals(covered, catalog, [pinned], { genesisTypes: [] }),
+  );
+  expect(result.ir).toBe(covered);
+  expect(
+    result.provenance.find((n) => n.id === "use")?.authoredBindings?.map((b) => b.role),
+  ).toEqual(["stock"]);
+  expect(
+    expandConstructiveGoals(await admit([place]), catalog, [pinned], { genesisTypes: [] }),
+  ).toMatchObject({ kind: "Unresolved", reason: "GenesisDenied" });
+});
+
+it("grounded aliases may restate an authored assignment without introducing a cyclic support or a false choice", async () => {
+  const paired: ConstructiveRule = {
+    ...furnish,
+    match: {
+      kind: "relation",
+      operation: "spec:clears",
+      ownerType: "spec:Surface",
+      memberType: "spec:Surface",
+    },
+    require: [...(furnish.require ?? []), { operation: "spec:assigned", args: ["member", "slot"] }],
+  };
+  const { catalog, admit } = await fixture([paired]);
+  const use = author.require("self", "spec:clears", author.ref("place"), author.ref("place"));
+  for (const names of [["a"], ["a", "b"]]) {
+    const ir = await admit(
+      [root, ...names.map((id) => ({ id, type: "spec:Bench" }))],
+      [use, ...names.map((n) => assign("edge" + n, "place", n))],
+    );
+    const result = expanded(expandConstructiveGoals(ir, catalog, [paired], { genesisTypes: [] }));
+    expect(result.ir).toBe(ir);
+    expect(
+      result.provenance
+        .filter((n) => n.id.startsWith("edge"))
+        .every((n) => n.supports.length === 0),
+    ).toBe(true);
+  }
+});

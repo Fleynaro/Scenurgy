@@ -3,7 +3,7 @@ import type { Catalog, Constraint, GenerationIR, LocalId, Role, Term } from "@sc
 import { observeLogical } from "../solving/instrumentation";
 import type { LogicalInstrumentation } from "../solving/instrumentation";
 import { fold } from "../solving/ties";
-import { assignsSlot, constructiveProgram } from "./constructive-program";
+import { constructiveProgram } from "./constructive-program";
 import type {
   ConstructiveEndpoint,
   ConstructiveRule,
@@ -28,7 +28,8 @@ export interface ConstructiveSupport {
 export interface AuthoredSlotBinding {
   readonly rule: string;
   readonly slot: string;
-  readonly owner: LocalId;
+  /** Omitted when the command scope owns the slot. */
+  readonly owner?: LocalId;
   readonly role: LocalId;
   readonly edge: GoalReference;
 }
@@ -109,7 +110,7 @@ function identity(term: Term): term is Extract<Term, { kind: "role" }> {
 /** One bounded immutable-root rebuild, with no World reads or writes. */
 class GoalAgenda {
   private readonly nodes: Goal[] = [];
-  private readonly roles = new Map<LocalId, Role>();
+  private readonly types = new Map<LocalId, string>();
   private readonly calls = new Map<string, Goal>();
   private readonly slots = new Map<string, Goal>();
   private readonly authoredEdges = new Map<string, Map<LocalId, Goal>>();
@@ -144,7 +145,14 @@ class GoalAgenda {
     for (const role of this.ir.entities) {
       this.visit();
       this.roleIds.add(role.id);
-      this.roles.set(role.id, role);
+      // Admission also resolves a named subject's exact design. Its registered type is
+      // guaranteed even when the director declared a broader interface for the role.
+      const design =
+        role.design === undefined
+          ? undefined
+          : this.catalog.resolve(role.design, "design", this.ir.context, "/constructive/design")
+              .design;
+      this.types.set(role.id, design?.type ?? role.type);
       this.node("role", role.id, [role.id], [role.id], "");
     }
     for (const constraint of this.ir.constraints) {
@@ -154,7 +162,6 @@ class GoalAgenda {
       if (
         constraint.strength !== "hard" ||
         expression.kind !== "call" ||
-        expression.args.length < 1 ||
         expression.args.length > 2 ||
         !expression.args.every(identity)
       ) {
@@ -171,7 +178,12 @@ class GoalAgenda {
       const goal = this.node("constraint", id, [id], args, expression.op);
       this.calls.set(key, goal);
       const [first, second] = args;
-      if (first !== undefined && second !== undefined) {
+      if (first !== undefined && second === undefined) {
+        const address = canonicalJson([expression.op]);
+        const row = this.authoredEdges.get(address) ?? new Map<LocalId, Goal>();
+        row.set(first, goal);
+        this.authoredEdges.set(address, row);
+      } else if (first !== undefined && second !== undefined) {
         // Index only admitted hard roots for named-slot reuse. Inferred edges cannot
         // authorize merging unrelated fresh offers by virtue of their iteration order.
         for (const [index, owner, member] of [
@@ -229,7 +241,7 @@ class GoalAgenda {
     this.visit();
     const key = canonicalJson([link.rule, link.source.ref, link.via?.ref ?? null]);
     if (target.supports.has(key)) return;
-    if (target === link.source) throw new Incomplete("UnsupportedCycle");
+    if (target === link.source || target === link.via) throw new Incomplete("UnsupportedCycle");
     if (target.used) {
       const pending = link.via ? [link.source, link.via] : [link.source];
       const seen = new Set<Goal>();
@@ -254,25 +266,32 @@ class GoalAgenda {
   /** Collect all candidate authored endpoints, preserving their pins and exact source edges.
    * Multiple independent roots can cover an existential without choosing which becomes a
    * preferred member. Further requirements on one selected endpoint require a real choice. */
-  private authoredSlots(owner: LocalId, slot: ConstructiveSlot): { role: LocalId; edge: Goal }[] {
+  private authoredSlots(
+    owner: LocalId | undefined,
+    slot: ConstructiveSlot,
+  ): { role: LocalId; edge: Goal }[] {
     const via = slot.satisfiedBy;
     const found: { role: LocalId; edge: Goal }[] = [];
     if (via === undefined) return found;
     const candidates = this.authoredEdges.get(
-      canonicalJson([via.operation, via.ownerArgument, owner]),
+      canonicalJson(
+        via.ownerArgument === undefined
+          ? [via.operation]
+          : [via.operation, via.ownerArgument, owner],
+      ),
     );
     for (const [member, edge] of candidates ?? []) {
       this.visit();
-      const role = this.roles.get(member);
-      if (role && this.catalog.isSubtype(role.type, slot.type)) found.push({ role: member, edge });
+      const type = this.types.get(member);
+      if (type && this.catalog.isSubtype(type, slot.type)) found.push({ role: member, edge });
     }
     return found;
   }
 
   /** A single symbolic slot per (owner, key) across all rule supports. Actual entities are
    * chosen later by the same F03 search and fresh scopes as any director-declared role. */
-  private slot(slot: ConstructiveSlot, owner: LocalId, link: SupportLink): Goal {
-    const key = canonicalJson([owner, slot.key]);
+  private slot(slot: ConstructiveSlot, owner: LocalId | undefined, link: SupportLink): Goal {
+    const key = canonicalJson([owner ?? null, slot.key]);
     let goal = this.slots.get(key);
     if (!goal) {
       for (
@@ -283,7 +302,7 @@ class GoalAgenda {
         this.visit();
         if (cursor.rule === link.rule) throw new Incomplete("UnsupportedCycle");
       }
-      if (this.roles.size >= this.maxRoles) throw new Incomplete("BudgetExceeded");
+      if (this.types.size >= this.maxRoles) throw new Incomplete("BudgetExceeded");
       let reuse = slot.reuse;
       if (reuse !== "existing-only") {
         let allowed = false;
@@ -301,7 +320,7 @@ class GoalAgenda {
       }
       const id = this.allocate(key, "role.", this.roleIds);
       const role = { id, type: slot.type, reuse };
-      this.roles.set(id, role);
+      this.types.set(id, slot.type);
       this.addedRoles.push(role);
       goal = this.node("role", id, [], [id], "", link);
       this.slots.set(key, goal);
@@ -336,20 +355,21 @@ class GoalAgenda {
 
   private fire(rule: ConstructiveRule, source: Goal): void {
     this.visit();
-    const [owner, member] = source.args;
-    const first = owner === undefined ? undefined : this.roles.get(owner);
-    if (first === undefined) throw new Error("Missing admitted constructive operand");
+    const bindings: Partial<Record<ConstructiveEndpoint, LocalId>> = {};
     const match = rule.match;
-    if (!this.catalog.isSubtype(first.type, match.kind === "role" ? match.type : match.ownerType))
-      return;
-    if (match.kind === "relation") {
-      const second = member === undefined ? undefined : this.roles.get(member);
-      if (!second || !this.catalog.isSubtype(second.type, match.memberType)) return;
+    if (match.kind !== "scope") {
+      const [owner, member] = source.args;
+      const first = owner && this.types.get(owner);
+      if (!owner || !first) throw new Error("Missing admitted constructive operand");
+      if (!this.catalog.isSubtype(first, match.kind === "role" ? match.type : match.ownerType))
+        return;
+      bindings.owner = owner;
+      if (match.kind === "relation") {
+        const second = member && this.types.get(member);
+        if (!member || !second || !this.catalog.isSubtype(second, match.memberType)) return;
+        bindings.member = member;
+      }
     }
-    const bindings: Partial<Record<ConstructiveEndpoint, LocalId>> = {
-      owner: first.id,
-      ...(member && { member }),
-    };
     const bound = (endpoint: ConstructiveEndpoint): LocalId => {
       const id = bindings[endpoint];
       if (id === undefined) throw new Error("Unbound constructive endpoint");
@@ -358,9 +378,9 @@ class GoalAgenda {
     const link: SupportLink = { rule: rule.id, source };
     const slot = rule.slot;
     const outputs = rule.require ?? [];
-    const ownerId = slot && bound(slot.owner);
-    const authored = slot && ownerId ? this.authoredSlots(ownerId, slot) : [];
-    if (slot && ownerId) {
+    const ownerId = slot && slot.owner !== "scope" ? bound(slot.owner) : undefined;
+    const authored = slot ? this.authoredSlots(ownerId, slot) : [];
+    if (slot) {
       if (authored.length === 0) {
         bindings.slot = this.slot(slot, ownerId, link).ref.id;
       } else {
@@ -368,7 +388,7 @@ class GoalAgenda {
           source.authoredBindings.push({
             rule: rule.id,
             slot: slot.key,
-            owner: ownerId,
+            ...(ownerId && { owner: ownerId }),
             role,
             edge: edge.ref,
           });
@@ -382,9 +402,23 @@ class GoalAgenda {
       // Each matching authored edge is independently verified. A bare existential
       // is covered by any of them. Do not assign additional constraints to all
       // candidates or guess one identity for an endpoint-specific requirement.
-      if (slot && authored.length && assignsSlot(slot, out)) continue;
       const usesAuthoredSlot = authored.length > 0 && out.args.includes("slot");
-      if (usesAuthoredSlot && authored.length !== 1) throw new Incomplete("AmbiguousSlot");
+      if (usesAuthoredSlot) {
+        // Lexical endpoints may alias the same role. Compare the grounded call,
+        // including direction, so its own authored source never becomes a proof of itself.
+        const covered = authored.every(({ role, edge }) => {
+          this.visit();
+          return (
+            edge.operation === out.operation &&
+            edge.args.length === out.args.length &&
+            out.args.every(
+              (endpoint, i) => edge.args[i] === (endpoint === "slot" ? role : bound(endpoint)),
+            )
+          );
+        });
+        if (covered) continue;
+        if (authored.length !== 1) throw new Incomplete("AmbiguousSlot");
+      }
       const selected = usesAuthoredSlot ? authored[0] : undefined;
       this.require(
         out.operation,
