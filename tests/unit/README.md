@@ -45,3 +45,5 @@ The [unit-policy regression](normalize.test.ts) compares complete admitted IR an
 [Commitment group cases](normalize.test.ts) verify JSON and typed canonical equality, hash changes under policy changes, rejection of repeated and unknown roots, preservation of unlisted requirements and exact host authorization. [Structural schema checks](wire-schema.test.ts) confirm the optional group shape and supported policies are visible to external consumers.
 
 [Coarse tree](coarse-tree.test.ts) reconstructs closed triangle topology, winding, normals, coverage and normalized bounds from the actual trunk and crown buffers.
+
+[Crossing deck tests](crossing-deck.test.ts) traverse indexed triangles in both real surface streams to measure open end portals, underside, footing seats and guard spacing. They corrupt one stream at a time and check equivalent triangulations, fixed memory bounds, placement precision and telemetry isolation.

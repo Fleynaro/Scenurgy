@@ -41,3 +41,5 @@ export type {
 export { verifyCottageShell } from "./cottage/verify";
 
 export * from "./hall-shell";
+
+export * from "./crossing-deck";
