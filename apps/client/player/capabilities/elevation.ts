@@ -61,6 +61,7 @@ export const elevation: PlayerCapability = {
       );
       return {
         journal: view.journal,
+        flight: view.flight,
         dispose: () => {
           try {
             view.dispose();

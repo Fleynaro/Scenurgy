@@ -1,0 +1,53 @@
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import type { PickingInfo } from "@babylonjs/core/Collisions/pickingInfo";
+import { sitePartAtFace, sitePose, siteType } from "@scenurgy/settlement-pack";
+import type { SiteBatch, SiteGeometry, SitePlan } from "@scenurgy/settlement-pack";
+import { inspectSurface, metricPosition } from "../inspection";
+import type { PlayerInspection } from "../inspection";
+import type { FlightPick } from "../flight";
+
+/** @param batches - Uploaded draws and their measured face intervals. @param geometry - Stock owner bounds.
+ * @param plan - Checked placement if the caller owns a committed site. @returns An on-demand picker that
+ * marks the entire placed object, or the actual surface run for landscape with no entity owner. */
+export function siteInspector(
+  batches: ReadonlyMap<AbstractMesh, SiteBatch>,
+  geometry: SiteGeometry,
+  plan?: SitePlan,
+) {
+  const bounds = new Map(geometry.owners.map((owner) => [owner.id, owner.bounds]));
+  const placements = new Map(plan?.placed.map((item) => [item.id, item]));
+  return (hit: PickingInfo): FlightPick<PlayerInspection> | null => {
+    const batch = hit.pickedMesh && batches.get(hit.pickedMesh);
+    const part = batch && sitePartAtFace(batch, hit.faceId);
+    if (!hit.pickedPoint || !part) return null;
+    const item = part.owner && placements.get(part.owner);
+    const fields = [
+      ...(part.owner ? [{ label: "Owner", value: part.owner }] : []),
+      { label: "Part", value: part.part },
+      { label: "Material", value: batch.material },
+    ];
+    if (item && plan) {
+      // The pack stores survey-corner metres. Rendering, including the inspector's hit point,
+      // is centred on the survey. Paired stock also carries a real subcell displacement.
+      const pose = sitePose(item, plan.cellSize),
+        half = (plan.size * plan.cellSize) / 2;
+      fields.push(
+        { label: "Type", value: siteType(item.form) },
+        { label: "Placement", value: metricPosition([pose.x - half, item.y, pose.z - half]) },
+        { label: "Cell", value: item.at.join(", ") },
+        { label: "Rotation", value: String(pose.turn * 90) + "°" },
+      );
+    }
+    const ownerBounds = part.owner && bounds.get(part.owner);
+    return {
+      value: inspectSurface(
+        hit.pickedPoint,
+        (part.owner ?? "Landscape") + " · " + part.part,
+        fields,
+      ),
+      ...(ownerBounds
+        ? { bounds: ownerBounds }
+        : { range: { firstIndex: part.firstFace * 3, indexCount: part.faceCount * 3 } }),
+    };
+  };
+}

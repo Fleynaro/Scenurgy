@@ -18,6 +18,8 @@ allocate Babylon materials or meshes, own scene/worker lifetime or generate geom
 
 [Static surface inspection](static-surfaces/README.md) uploads independently accepted, bounded finite SDK triangle surfaces to an owned Babylon orbit viewport. It supports both translated tile-local geometry and frame-local volumes without acquiring World authority or guessing at traversal.
 
+The [fly-through camera](flight/README.md) borrows an existing scene for free movement and inspection. Each renderer resolves a click against its own displayed bindings. The selected surface uses the actual triangle range or thin-instance transform, and leaving flight returns the previous camera and its controls.
+
 For committed asset views, [finish batching](finish-batches.ts) combines local position and normal streams in the compute worker before ownership transfer. Its grouping scope is one owner and one opaque finish. It leaves multi-finish geometry intact, shifts every triangle index and preserves the individual surface ranges for picking. An oversized replacement leaves the original streams intact. The [matrix of numerical cases](../../../tests/unit/finish-batches.test.ts) compares actual reached vertices and normals. The [furniture browser case](../../../tests/browser/furnishing.spec.ts) checks nine native object submeshes for a timber table and four upholstered seats, with over forty separately addressable visible parts. Shadow, backdrop and other passes are counted separately from this measure.
 
 ## Adaptive provider levels

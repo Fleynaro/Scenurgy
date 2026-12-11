@@ -1,6 +1,6 @@
 import { parseDurableId } from "@scenurgy/contracts";
 import type { DurableId, Vec3, QualifiedSymbol } from "@scenurgy/contracts";
-import type { GeometryBatch } from "@scenurgy/asset-sdk";
+import type { AssetConstruction, GeometryBatch } from "@scenurgy/asset-sdk";
 
 /** CPU-side render data only; an accepted collision mesh or World write grant is never inferred. */
 export interface StaticSurface {
@@ -8,7 +8,10 @@ export interface StaticSurface {
   readonly id: string;
   readonly frame: DurableId;
   /** SDK right-handed metres and outward counterclockwise triangle indices, without remeshing. */
-  readonly geometry: Pick<GeometryBatch, "positions" | "normals" | "indices">;
+  readonly geometry: Pick<GeometryBatch, "positions" | "normals" | "indices"> &
+    Partial<Pick<GeometryBatch, "surfaces">>;
+  /** Optional checked catalog bindings for the exact triangle partition supplied with the geometry. */
+  readonly construction?: Pick<AssetConstruction, "parts" | "slots">;
   /** Frame-space location of the geometry's local zero, in metres. Omit for frame-local vertices. */
   readonly originMetres?: Vec3;
   /** Explicit display-only matte RGB channels in [0, 1]. The default is a neutral inspection swatch. */

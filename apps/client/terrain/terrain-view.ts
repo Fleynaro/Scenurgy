@@ -15,6 +15,8 @@ import type { WorldJournal } from "@scenurgy/world";
 import { planSurfaceDemand } from "@scenurgy/generation";
 import type { Telemetry } from "@scenurgy/telemetry";
 import type { ComputePool } from "../compute/compute-pool";
+import { createFlightView } from "../rendering/flight";
+import { terrainInspector } from "./rendering/inspection";
 import { bindTerrainCameraInput } from "./rendering/terrain-camera-input";
 import { clampTerrainFocus, terrainWindowAt } from "./rendering/terrain-camera";
 import type { TerrainWindowX } from "./rendering/terrain-camera";
@@ -187,6 +189,7 @@ export async function openTerrainWindow(
       engine.dispose();
     };
     scene.useRightHandedSystem = true;
+    scene.skipPointerMovePicking = true;
     scene.clearColor = new Color4(0.72, 0.81, 0.86, 1);
     const camera = new ArcRotateCamera(
       "relief-view",
@@ -222,6 +225,18 @@ export async function openTerrainWindow(
     waterFinish.metallic = 0;
     const waters: Mesh[] = [];
     const forests: TreeTileLease[] = [];
+    const inspection = terrainInspector(forests),
+      domain = terrainDomain();
+    const freeCamera = createFlightView({
+      scene,
+      canvas,
+      span:
+        Math.max(domain.maxExclusive.x - domain.min.x, domain.maxExclusive.z - domain.min.z) *
+        surfaceCellMetres,
+      accepts: inspection.accepts,
+      resolve: inspection.resolve,
+      observe: (phase) => telemetry.observe(phase, parent),
+    });
     let ecology: ReturnType<typeof prepareUplandEcology> | undefined;
     const forestCounts = () => ({
       treeInstances: forests.reduce((sum, l) => sum + l.instanceCount, 0),
@@ -245,8 +260,22 @@ export async function openTerrainWindow(
       cameraX = 0,
       completedWindows = 0;
     const isDisposed = () => disposed;
-    const input = bindTerrainCameraInput(canvas, (d) => {
-      focus(cameraX + d);
+    const input = bindTerrainCameraInput(
+      canvas,
+      (d) => {
+        focus(cameraX + d);
+      },
+      () => scene.activeCamera === camera,
+    );
+    let orbitWindow: TerrainWindowX | undefined;
+    scene.onActiveCameraChanged.add(() => {
+      input.clear();
+      if (disposed) return;
+      if (scene.activeCamera !== camera) orbitWindow = wanted;
+      else if (orbitWindow !== undefined) {
+        requestWindow(orbitWindow);
+        orbitWindow = undefined;
+      }
     });
     const contacts: Awaited<ReturnType<typeof installWindowContact>>[] = [];
     const register = registerTerrainContact(a);
@@ -283,6 +312,7 @@ export async function openTerrainWindow(
       disposed = true;
       gate++;
       flight?.abort();
+      freeCamera.dispose();
       input.dispose();
       step.removeEventListener("click", toggle);
       signal.removeEventListener("abort", dispose);
@@ -370,9 +400,22 @@ export async function openTerrainWindow(
           if (!current()) throw new Error("Retired terrain upload");
           const m = installMesh(tile, scene, finish);
           staged.push(m);
+          inspection.layers.set(m, {
+            title: "Terrain surface",
+            cell: tile.cell,
+            material: finish.name,
+          });
           if (!tile.lake) throw new Error("Missing terrain water diagnosis");
           const water = installWaterLayer(scene, waterFinish, tile.cell, tile.lake);
-          if (water) stagedWater.push(water);
+          if (water) {
+            stagedWater.push(water);
+            inspection.layers.set(water, {
+              title: "Standing water",
+              cell: tile.cell,
+              material: waterFinish.name,
+              ...(tile.lake.kind === "WaterMesh" && { areaM2: tile.lake.areaM2 }),
+            });
+          }
           // Bind the host's independent expected owner and dry-preview mask;
           // the worker cannot confer mechanical or World authority on a tree.
           const projection = await (ecology ??= prepareUplandEcology(a, (name) =>
@@ -538,12 +581,9 @@ export async function openTerrainWindow(
         }
       }
     }
-    function focus(metres: number): void {
-      if (disposed) return;
-      cameraX = clampTerrainFocus(metres);
-      camera.target.x = cameraX;
-      status.dataset.cameraX = cameraX.toFixed(2);
-      const next = terrainWindowAt(cameraX, wanted);
+    /** @param next - Bounded residency demand from the active camera. Both modes share the
+     * same supersession fence and at most two resident tiles. */
+    function requestWindow(next: TerrainWindowX): void {
       if (next !== wanted) {
         wanted = next;
         flight?.abort();
@@ -551,6 +591,13 @@ export async function openTerrainWindow(
       void reconcile().catch(() => {
         if (!disposed) mark("Terrain window unavailable");
       });
+    }
+    function focus(metres: number): void {
+      if (disposed || scene.activeCamera !== camera) return;
+      cameraX = clampTerrainFocus(metres);
+      camera.target.x = cameraX;
+      status.dataset.cameraX = cameraX.toFixed(2);
+      requestWindow(terrainWindowAt(cameraX, wanted));
     }
     function toggle() {
       focus(wanted === -1 ? surfaceCellMetres : 0);
@@ -561,12 +608,15 @@ export async function openTerrainWindow(
     signal.throwIfAborted();
     engine.runRenderLoop(() => {
       if (!disposed) {
-        input.frame(engine.getDeltaTime());
+        if (freeCamera.active && scene.activeCamera) {
+          const next = terrainWindowAt(scene.activeCamera.position.x, wanted);
+          if (next !== wanted) requestWindow(next);
+        } else input.frame(engine.getDeltaTime());
         scene.render();
       }
     });
     result = "ok";
-    return { dispose, snapshot: report, journal };
+    return { dispose, snapshot: report, journal, flight: freeCamera };
   } catch (error) {
     shut();
     throw error;

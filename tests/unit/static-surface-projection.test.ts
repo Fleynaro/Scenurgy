@@ -1,5 +1,8 @@
 import { expect, it } from "vitest";
-import { parseDurableId, parseSymbol } from "@scenurgy/contracts";
+import { parseDurableId, parseLocalId, parseSymbol } from "@scenurgy/contracts";
+import { PickingInfo } from "@babylonjs/core/Collisions/pickingInfo";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { staticInspector } from "../../apps/client/rendering/static-surfaces/inspection";
 import { measureStaticSurfaces } from "../../apps/client/rendering/static-surfaces/projection";
 import type { StaticSurface } from "../../apps/client/rendering/static-surfaces/projection";
 
@@ -92,4 +95,51 @@ it("never hides a retained finish behind an inspection tint", () => {
   expect(() =>
     measureStaticSurfaces({ frame, surfaces: [{ ...applied, tint: [0, 0, 0] }] }),
   ).toThrow("Conflicting surface appearance");
+});
+
+it("reads different parts sharing a finish from the actual triangle and preserves the hit frame", () => {
+  const base = triangle("fixture:slab"),
+    appearance = parseSymbol("rock:neutralStone", "");
+  const construction = {
+    parts: ["ledge", "face"].map((id) => ({
+      id: parseLocalId(id, ""),
+      type: parseSymbol("rock:Surface", ""),
+      pose: { position: [0, 0, 0] as const, rotation: [0, 0, 0, 1] as const },
+    })),
+    slots: ["ledge", "face"].map((part) => ({
+      id: parseLocalId(part + ".stone", ""),
+      part: parseLocalId(part, ""),
+      appearance,
+      substance: parseSymbol("rock:stone", ""),
+      optical: { kind: "opaque" as const },
+    })),
+  };
+  const surface: StaticSurface = {
+    ...base,
+    appearance,
+    construction,
+    originMetres: [-7, 3, 9],
+    geometry: {
+      ...base.geometry,
+      indices: new Uint16Array([0, 1, 2, 0, 2, 1]),
+      surfaces: construction.slots.map((slot, i) => ({
+        slot: slot.id,
+        firstIndex: 3 * i,
+        indexCount: 3,
+      })),
+    },
+  };
+  const inspect = staticInspector(surface),
+    hit = new PickingInfo();
+  hit.faceId = 1;
+  hit.pickedPoint = new Vector3(-6.5, 3, 9.25);
+  const picked = inspect(hit);
+  expect(picked?.value).toMatchObject({ title: "fixture:slab · face", point: [-6.5, 3, 9.25] });
+  expect(picked?.range).toMatchObject({ firstIndex: 3, indexCount: 3 });
+  expect(picked?.value.fields).toContainEqual({ label: "Placement", value: "-7, 3, 9 m" });
+  expect(
+    staticInspector({ ...surface, appearance: parseSymbol("rock:other", "") })(hit),
+  ).toBeNull();
+  hit.faceId = 2;
+  expect(inspect(hit)).toBeNull();
 });

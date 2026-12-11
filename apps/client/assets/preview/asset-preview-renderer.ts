@@ -11,7 +11,7 @@ import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
 import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
-import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { RenderTargetTexture } from "@babylonjs/core/Materials/Textures/renderTargetTexture";
 import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -24,7 +24,10 @@ import type { LocalPose } from "@scenurgy/asset-sdk";
 import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
 import { framingRadius } from "./framing";
 import type { AssetPreviewReply } from "./asset-preview-protocol";
-import { surfaceAtFace } from "../../rendering/preview-surfaces";
+import { createFlightView } from "../../rendering/flight";
+import type { FlightView } from "../../rendering/flight";
+import type { PlayerInspection } from "../../rendering/inspection";
+import { inspectPreview, readPreviewHit } from "./inspection";
 import { makePreviewFinish } from "../../rendering/preview-finishes";
 
 /** Reproducible preview viewpoints in the chair's local frame. */
@@ -52,6 +55,7 @@ export interface PreviewHit {
 
 /** Owned renderer and actual geometrical part information for Studio. */
 export interface AssetPreviewRenderer {
+  readonly flight: FlightView<PlayerInspection>;
   /** @param view - Named canonical camera preset. @returns A paint barrier for the requested view. */
   setView(view: PreviewView): Promise<void>;
   /** @returns Actual scene resources, including shared finishes. */
@@ -104,6 +108,8 @@ export async function createAssetPreviewRenderer(
 /** Geometry from one independently validated source. Local keys are scoped to its owner. */
 export interface DisplayInstance {
   readonly owner?: DurableId;
+  /** Committed object type, independent of the per-triangle construction part type. */
+  readonly type?: QualifiedSymbol;
   readonly geometry: AssetPreviewReply;
   readonly placement?: LocalPose;
   /** Absent on Studio and other fixed reference captures. */
@@ -190,6 +196,7 @@ export async function createAssetGroupRenderer(
       engine.dispose();
     };
     scene.useRightHandedSystem = true;
+    scene.skipPointerMovePicking = true;
     scene.clearColor = new Color4(0.11, 0.13, 0.145, 1);
     // The isolated Studio camera retains its fixed reference framing.
     // A committed object is installed under its original checked transform.
@@ -285,6 +292,7 @@ export async function createAssetGroupRenderer(
       return finish;
     });
     let awaitingPaint = false;
+    const byOwner = new Map(instances.map((instance) => [instance.owner, instance]));
     const slots: DetailSlot<AssetPreviewReply>[] = [];
     for (const { geometry, placement, owner, detail } of instances) {
       const release = install(geometry, placement, owner);
@@ -303,7 +311,7 @@ export async function createAssetGroupRenderer(
         source: detail,
         level: 0,
         release,
-        densities: () => [pixelsPerMetre(camera, corners)],
+        densities: () => [pixelsPerMetre(scene.activeCamera ?? camera, corners)],
         upload: (data) => {
           const retire = install(data, placement, owner);
           // The last retained framebuffer still depicts the outgoing model.
@@ -355,77 +363,49 @@ export async function createAssetGroupRenderer(
       finishes: finishes.size,
       draws: [...bindings.keys()].reduce((n, mesh) => n + mesh.subMeshes.length, 0),
     });
+    const pickable = () =>
+      !disposed && !awaitingPaint && slots.every((slot) => slot.source.current());
     /**
-     * Intersect visible geometry with the active camera. The scene predicate
-     * excludes the artificial floor and any future unbound preview helpers.
-     * @param x - Horizontal CSS pixels in the canvas content box.
-     * @param y - Vertical CSS pixels in the canvas content box.
-     * @returns The semantic surface at the nearest hit, if present.
+     * @param x - Horizontal CSS pixels from the canvas content origin. @param y - Vertical CSS pixels.
+     * @returns The nearest attributed part. Both interaction modes read the same paint and binding fences.
      */
     function pick(x: number, y: number): PreviewHit | undefined {
-      if (disposed || awaitingPaint || slots.some((slot) => !slot.source.current()))
-        return undefined;
+      if (!pickable()) return undefined;
       const picking = telemetry.start("renderer.asset-preview.pick", {}, telemetry.extract(parent));
       let outcome: "ok" | "error" = "error";
       try {
-        // fastCheck=false orders coincident candidates by geometric distance
-        // rather than by mesh creation order. Babylon accounts for DPI.
-        const hit = scene.pick(x, y, (mesh) => bindings.has(mesh), false, camera);
+        const hit = readPreviewHit(
+          scene.pick(x, y, (mesh) => bindings.has(mesh), false, scene.activeCamera),
+          bindings,
+        );
+        picking.setAttribute("scenurgy.preview.pick.result", hit ? "hit" : "background");
+        if (hit) picking.setAttribute("scenurgy.asset.part", hit.value.part);
         outcome = "ok";
-        if (hit.pickedMesh === null || hit.pickedPoint === null) {
-          picking.setAttribute("scenurgy.preview.pick.result", "background");
-          return undefined;
-        }
-        const entry = bindings.get(hit.pickedMesh);
-        if (!entry) throw Error("Missing displayed owner");
-        const { surfaces: ranges, partIndex, owner } = entry;
-        const binding = surfaceAtFace(ranges, hit.faceId);
-        const part = binding === undefined ? undefined : partIndex.get(binding.part);
-        if (binding === undefined || part === undefined) {
-          outcome = "error";
-          throw new Error("Preview triangle lacks validated construction attribution");
-        }
-        // The submesh owns the actual material for this triangle even when
-        // its parent mesh uses a Babylon MultiMaterial. Read the real slot.
-        const attached = hit.pickedMesh.subMeshes[hit.subMeshId]?.getMaterial(false);
-        if (
-          !(attached instanceof PBRMaterial) ||
-          attached.metallic === null ||
-          attached.roughness === null
-        ) {
-          outcome = "error";
-          throw new Error("Picked mesh has no resolved metallic/roughness surface");
-        }
-        const ancestors: LocalId[] = [];
-        for (
-          let ancestor = part.parent;
-          ancestor !== undefined;
-          ancestor = partIndex.get(ancestor)?.parent
-        )
-          ancestors.push(ancestor);
-        picking.setAttribute("scenurgy.preview.pick.result", "hit");
-        picking.setAttribute("scenurgy.asset.part", part.id);
-        return {
-          ...(owner && { owner }),
-          part: binding.part,
-          slot: binding.slot,
-          appearance: binding.appearance,
-          type: part.type,
-          // Read the GPU-facing material, not the input palette; this also
-          // makes a slot-to-material binding mistake observable to Studio.
-          surface: {
-            linearAlbedo: [attached.albedoColor.r, attached.albedoColor.g, attached.albedoColor.b],
-            metallic: attached.metallic,
-            roughness: attached.roughness,
-          },
-          ancestors,
-          ports: part.ports,
-          point: [hit.pickedPoint.x, hit.pickedPoint.y, hit.pickedPoint.z],
-        };
+        return hit?.value;
       } finally {
         telemetry.finish(picking, outcome);
       }
     }
+    const flight = createFlightView<PlayerInspection>({
+      scene,
+      canvas,
+      span: scale,
+      accepts: (mesh) => bindings.has(mesh),
+      observe: (phase) => telemetry.observe(phase, telemetry.extract(parent)),
+      resolve: (native) => {
+        if (!pickable()) return null;
+        const hit = readPreviewHit(native, bindings);
+        if (!hit) return null;
+        const instance = byOwner.get(hit.value.owner);
+        return {
+          value: inspectPreview(hit.value, instance),
+          ...(instance?.owner ? { bounds: groupBounds([instance]) } : { range: hit.range }),
+        };
+      },
+    });
+    scene.onActiveCameraChanged.add(() => {
+      dirty = true;
+    });
     let mode: PreviewView = "Perspective";
     function resizeOrtho(): void {
       if (mode === "Perspective") return;
@@ -444,17 +424,21 @@ export async function createAssetGroupRenderer(
       camera.orthoLeft = (-frame * ratio) / 2;
       camera.orthoRight = (frame * ratio) / 2;
     }
+    let framedRadius = reviewRadius();
     resize = new ResizeObserver(() => {
       // Preserve the player's relative zoom if a layout change or device rotation
       // changes which axis is limiting. Orthographic views fit directly below.
-      const relativeZoom = camera.radius / reviewRadius();
+      const relativeZoom = camera.radius / framedRadius;
       engine.resize();
-      zoomRange();
-      if (group && mode === "Perspective") {
-        camera.radius = reviewRadius() * relativeZoom;
-        camera.maxZ = Math.max(camera.maxZ, camera.radius + scale * 2);
+      if (!flight.active) {
+        framedRadius = reviewRadius();
+        zoomRange();
+        if (group && mode === "Perspective") {
+          camera.radius = framedRadius * relativeZoom;
+          camera.maxZ = Math.max(camera.maxZ, camera.radius + scale * 2);
+        }
+        resizeOrtho();
       }
-      resizeOrtho();
       dirty = true;
     });
     resize.observe(canvas);
@@ -467,10 +451,12 @@ export async function createAssetGroupRenderer(
         { signal: listeners.signal, passive: true },
       );
     }
-    // The asset and its lights are static. A retained buffer makes camera,
-    // pointer and resize changes the only rendering demand in this view.
+    // Idle orbit retains its last buffer. Flight needs time-based movement and the LOD
+    // of the actually presented camera. Publish resource counters only when they change.
+    let previousCoarse = -1,
+      previousSettled: boolean | undefined;
     engine.runRenderLoop(() => {
-      if (!dirty) return;
+      if (!dirty && !flight.active) return;
       dirty = false;
       scene.render();
       awaitingPaint = false;
@@ -479,7 +465,12 @@ export async function createAssetGroupRenderer(
         // matrix, never a wheel delta or CSS approximation. An upload wakes one
         // additional paint before the UI may advertise a settled view.
         const settled = detail.painted();
-        onDetail?.(settled, slots.filter((s) => s.level > 0).length, report().triangles);
+        const coarse = slots.filter((s) => s.level > 0).length;
+        if (settled !== previousSettled || coarse !== previousCoarse) {
+          previousSettled = settled;
+          previousCoarse = coarse;
+          onDetail?.(settled, coarse, report().triangles);
+        }
       }
       for (const paint of paints) paint.resolve();
       paints.clear();
@@ -488,6 +479,7 @@ export async function createAssetGroupRenderer(
     span.setAttribute("scenurgy.asset.triangles", triangles);
     span.setAttribute("scenurgy.asset.surface_profiles", finishes.size);
     return {
+      flight,
       report,
       pick,
       setView: async (view) => {
@@ -520,6 +512,7 @@ export async function createAssetGroupRenderer(
       dispose: () => {
         if (disposed) return;
         disposed = true;
+        flight.dispose();
         listeners.abort();
         resize?.disconnect();
         camera.detachControl();

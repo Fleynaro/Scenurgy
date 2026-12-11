@@ -2,7 +2,11 @@ import { parseDurableId } from "@scenurgy/contracts";
 import type { Catalog, DurableId, GenerationAuthority, WorldSeed } from "@scenurgy/contracts";
 import type { Telemetry } from "@scenurgy/telemetry";
 import type { GroundViewpoint } from "../../world/checkpoint-slot";
+import type { FlightView } from "../../rendering/flight";
+import type { PlayerInspection } from "../../rendering/inspection";
 import type { WorldGenesis, WorldJournal } from "@scenurgy/world";
+
+export type { PlayerInspection } from "../../rendering/inspection";
 
 /** The host allocates an address before it accepts any editable request. This is a new-root
  * grant, not permission for Director JSON to pick its World, timeline or catalog. */
@@ -124,6 +128,8 @@ export interface PlayerControls {
   readonly step: HTMLButtonElement;
 }
 export interface PlayerView {
+  /** Optional free camera over the same rendered World, independent of its saveable observer. */
+  readonly flight?: FlightView<PlayerInspection>;
   /** @returns The active grounded observer bookmark at the save barrier, if applicable. */
   viewpoint?(): GroundViewpoint | undefined;
   readonly journal: WorldJournal;

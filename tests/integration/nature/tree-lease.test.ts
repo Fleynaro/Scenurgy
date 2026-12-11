@@ -75,10 +75,22 @@ it("applies exact site transforms and keeps touching cells disjoint with bounded
           5,
         );
         expect(lease.keyAt(index)).toBe(c.key);
+        // A picking index repeats in the neighboring bank and on the crown prototype. Resolve it
+        // through this particular native mesh and the actual uploaded frame origin.
+        expect(lease.inspect(m, 0, index)).toEqual({
+          key: c.key,
+          part: "trunk",
+          material: "bark",
+          cell: logical.owner,
+          position: [c.xM - owner.x * 64, c.heightMm / 1000, c.zM - owner.z * 64],
+        });
+        expect((lease === west ? next : west).inspect(m, 0, index)).toBeUndefined();
         keys.add(c.key);
       }
       expect(lease.triangles).toBe(lease.instanceCount * 128);
       expect(lease.drawMeshes).toBe(2);
+      expect(lease.inspect(m, m.getTotalIndices() / 3, 0)).toBeUndefined();
+      expect(lease.inspect(m, 0, lease.instanceCount)).toBeUndefined();
     }
     expect(keys.size).toBe(west.instanceCount + next.instanceCount);
     west.dispose();

@@ -188,7 +188,7 @@ export function siteNavigation(
             status.dataset.view = "walking";
             selected.value = "W/A/S/D to move. Drag to look.";
             canvas.focus({ preventScroll: true });
-          } else selected.value = "No verified walking position is available here.";
+          } else selected.value = "Walking did not start. You can try again from orbit.";
         })
         .catch(() => {
           if (signal.aborted || disposed) return;

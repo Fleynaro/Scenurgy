@@ -14,12 +14,17 @@ import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Scene } from "@babylonjs/core/scene";
 import type { Vec3 } from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
 import { frameLimitMetres, measureStaticSurfaces, neutral, vectorIn, zero } from "./projection";
 import type { StaticSurfaceReport, StaticSurfaceScene } from "./projection";
+import { createFlightView } from "../flight";
+import type { FlightPhase, FlightView } from "../flight";
+import type { PlayerInspection } from "../inspection";
+import { staticInspector } from "./inspection";
 export type { StaticSurface, StaticSurfaceReport, StaticSurfaceScene } from "./projection";
 
 /** Host-supplied optional vantage in the same frame and metres as the accepted geometry. */
@@ -40,10 +45,11 @@ export interface SurfaceViewOptions {
   readonly signal?: AbortSignal;
   /** @param phase - Aggregate host-parented diagnostic only. @returns Observation isolated from GPU ownership. */
   readonly observe?: (
-    phase: "renderer.static-surfaces.install",
+    phase: "renderer.static-surfaces.install" | FlightPhase,
   ) => Pick<OperationObservation, "finish">;
 }
 export interface StaticSurfaceView {
+  readonly flight: FlightView<PlayerInspection>;
   readonly report: () => StaticSurfaceReport;
   /** @param view - Explicit framed camera pose; changes only inspection, never geometry. */
   readonly setCamera: (view: SurfaceCamera) => void;
@@ -116,6 +122,7 @@ export async function openStaticSurfaceView(
     summary: StaticSurfaceReport | undefined;
   let releaseInteraction: (() => void) | undefined;
   let releaseLookup: (() => void) | undefined;
+  let flight: FlightView<PlayerInspection> | undefined;
   let interrupt: (error: Error) => void = () => {};
   const interrupted = new Promise<never>((_, reject) => {
     interrupt = reject;
@@ -127,6 +134,7 @@ export async function openStaticSurfaceView(
     closed = true;
     signal?.removeEventListener("abort", dispose);
     interrupt(new DOMException("Static surface view closed", "AbortError"));
+    flight?.dispose();
     releaseInteraction?.();
     releaseLookup?.();
     releaseLookup = undefined;
@@ -157,6 +165,7 @@ export async function openStaticSurfaceView(
     const viewport = new Scene(gpu);
     scene = viewport;
     viewport.useRightHandedSystem = true;
+    viewport.skipPointerMovePicking = true;
     viewport.clearColor = new Color4(0.49, 0.63, 0.72, 1);
     const orbit = new ArcRotateCamera(
       "static-surface-inspection",
@@ -205,7 +214,7 @@ export async function openStaticSurfaceView(
     light.parent = orbit;
     light.intensity = 0.28;
     const materials = new Map<string, Material>(),
-      ids = new Map<Mesh, string>();
+      ids = new Map<AbstractMesh, { id: string; inspect: ReturnType<typeof staticInspector> }>();
     releaseLookup = () => {
       ids.clear();
       materials.clear();
@@ -252,7 +261,7 @@ export async function openStaticSurfaceView(
       mesh.receiveShadows = true;
       shadows.addShadowCaster(mesh, false);
       mesh.freezeWorldMatrix();
-      ids.set(mesh, surface.id);
+      ids.set(mesh, { id: surface.id, inspect: staticInspector(surface) });
     }
     let orthoWidth: number | undefined;
     const size = (): void => {
@@ -319,8 +328,17 @@ export async function openStaticSurfaceView(
       interrupted,
     ]);
     signal?.throwIfAborted();
+    flight = createFlightView({
+      scene: viewport,
+      canvas,
+      span: extent,
+      accepts: (mesh) => ids.has(mesh),
+      resolve: (hit) => hit.pickedMesh && (ids.get(hit.pickedMesh)?.inspect(hit) ?? null),
+      ...(options.observe && { observe: options.observe }),
+    });
     installed = true;
     return {
+      flight,
       report: () => report,
       setCamera,
       dispose,
@@ -339,7 +357,7 @@ export async function openStaticSurfaceView(
           new Ray(Vector3.FromArray(origin), Vector3.FromArray(direction).normalize(), maxMetres),
         );
         if (!hit?.pickedPoint || !(hit.pickedMesh instanceof Mesh)) return undefined;
-        const id = ids.get(hit.pickedMesh);
+        const id = ids.get(hit.pickedMesh)?.id;
         if (id === undefined) return undefined;
         const { x, y, z } = hit.pickedPoint;
         return { id, point: [x, y, z], distanceMetres: hit.distance };

@@ -193,11 +193,21 @@ export function createGroundedView(
           status.textContent = active ? "Walking on checked ground." : "Inspecting the terrain.";
         }
         const toggle = (): void => {
+          if (scene.activeCamera !== camera && scene.activeCamera !== orbit) return;
           mode(!active);
         };
         step.addEventListener("click", toggle);
         mode(restored?.kind === "Placed");
+        // Free flight owns its own controls. Keep this bookmark at the grounded pose while
+        // the camera is borrowed, and release held keys and touch input on each handoff.
+        const handoff = scene.onActiveCameraChanged.add(() => {
+          input.clear();
+          previous = performance.now();
+          debt = 0;
+          pad.hidden = !active || scene.activeCamera !== camera;
+        });
         const update = scene.onBeforeRenderObservable.add(() => {
+          if (active && scene.activeCamera !== camera) return;
           if (!live() || !contacts.current().covered) {
             // A changed head, native membership or ownership invalidates the complete local domain.
             // Stop projecting walkability and discard the optional bookmark before accepting another input.
@@ -246,6 +256,7 @@ export function createGroundedView(
           }
         });
         unbind = () => {
+          scene.onActiveCameraChanged.remove(handoff);
           scene.onBeforeRenderObservable.remove(update);
           step.removeEventListener("click", toggle);
           sight?.dispose();

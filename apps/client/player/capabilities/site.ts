@@ -144,6 +144,7 @@ export const site: PlayerCapability = {
       const display = await openSiteView(canvas, geometry, {
         signal,
         plan,
+        observe,
         onPick: (part) => {
           navigation?.pick(part);
         },
@@ -183,7 +184,7 @@ export const site: PlayerCapability = {
       span.setAttribute("scenurgy.site.instances", plan.placed.length);
       telemetry.log("debug", "player.site.ready", span);
       ready = true;
-      return { journal, dispose };
+      return { journal, flight: display.flight, dispose };
     } finally {
       if (!ready) dispose();
       telemetry.finish(span, signal.aborted ? "cancelled" : ready ? "ok" : "error");

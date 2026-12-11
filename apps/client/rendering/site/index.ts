@@ -32,9 +32,14 @@ import { framingRadius } from "../../assets/preview/framing";
 import { StoneDetail } from "../stone-detail";
 import { mountSiteTraversal } from "./traversal";
 import { SiteSurfaceDetail } from "./surface-detail";
+import { createFlightView } from "../flight";
+import type { FlightObserver, FlightView } from "../flight";
+import type { PlayerInspection } from "../inspection";
+import { siteInspector } from "./inspection";
 
 export type SiteViewAngle = "perspective" | "front" | "right" | "back" | "left" | "top";
 export interface SiteView {
+  readonly flight: FlightView<PlayerInspection>;
   readonly stats: { readonly draws: number; readonly triangles: number };
   /** Activate independent native ground and camera contacts. */ enterWalk(): Promise<boolean>;
   /** Exit physical inspection and return the orbit camera lease. */ exitWalk(): void;
@@ -128,12 +133,14 @@ export async function openSiteView(
     readonly signal?: AbortSignal;
     readonly plan?: SitePlan;
     readonly onPick?: (hit: SitePartRange | null) => void;
+    readonly observe?: FlightObserver;
   } = {},
 ): Promise<SiteView> {
   const { signal, onPick } = options;
   signal?.throwIfAborted();
   const engine = new Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true }, false);
   let walk: ReturnType<typeof mountSiteTraversal> | undefined;
+  let flight: FlightView<PlayerInspection> | undefined;
   let scene: Scene | undefined,
     observer: ResizeObserver | undefined,
     disposed = false,
@@ -144,6 +151,7 @@ export async function openSiteView(
     observer?.disconnect();
     signal?.removeEventListener("abort", dispose);
     abortReady?.();
+    flight?.dispose();
     walk?.dispose();
     engine.stopRenderLoop();
     scene?.dispose();
@@ -252,7 +260,9 @@ export async function openSiteView(
     let current = geometry.bounds,
       angle: SiteViewAngle = "perspective",
       lastW = 0,
-      lastH = 0;
+      lastH = 0,
+      framedW = 0,
+      framedH = 0;
     const fit = () => {
       const { center, size } = envelope(current),
         aspect = engine.getRenderWidth() / Math.max(1, engine.getRenderHeight());
@@ -289,7 +299,13 @@ export async function openSiteView(
         lastW = canvas.clientWidth;
         lastH = canvas.clientHeight;
         engine.resize();
-        fit();
+        // The fullscreen canvas borrows this renderer. Preserve the user's orbit and pan
+        // when layout returns to its original size rather than silently resetting the view.
+        if (!flight?.active && (lastW !== framedW || lastH !== framedH)) {
+          framedW = lastW;
+          framedH = lastH;
+          fit();
+        }
       }
     };
     resize();
@@ -315,7 +331,7 @@ export async function openSiteView(
     };
     world.onPointerObservable.add((event) => {
       const hit = event.pickInfo;
-      onPick?.(hit ? picked(hit.pickedMesh, hit.faceId) : null);
+      if (!flight?.active) onPick?.(hit ? picked(hit.pickedMesh, hit.faceId) : null);
     }, PointerEventTypes.POINTERTAP);
     const ready = new Promise<never>((_, reject) => {
       abortReady = () => {
@@ -341,7 +357,16 @@ export async function openSiteView(
       if (!disposed) world.render();
     });
     if (options.plan) walk = mountSiteTraversal(world, geometry, options.plan, camera, canvas);
+    flight = createFlightView({
+      scene: world,
+      canvas,
+      span,
+      accepts: (mesh) => batches.has(mesh),
+      resolve: siteInspector(batches, geometry, options.plan),
+      ...(options.observe && { observe: options.observe }),
+    });
     return {
+      flight,
       stats: { draws: batches.size, triangles },
       dispose,
       pick,

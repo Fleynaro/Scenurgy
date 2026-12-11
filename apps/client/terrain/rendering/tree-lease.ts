@@ -2,16 +2,18 @@ import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Material } from "@babylonjs/core/Materials/material";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import "@babylonjs/core/Meshes/instancedMesh";
 import "@babylonjs/core/Meshes/thinInstanceMesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import type { Scene } from "@babylonjs/core/scene";
 import { isSurfaceCell, surfaceCellMetres, surfaceGridVersion } from "@scenurgy/contracts";
-import type { DurableId, SurfaceCell } from "@scenurgy/contracts";
+import type { DurableId, LocalId, SurfaceCell, Vec3 } from "@scenurgy/contracts";
 import { buildCoarseTreePrototype, vegetationVersion } from "@scenurgy/nature-pack";
 import type { VegetationCandidate, VegetationTile } from "@scenurgy/nature-pack";
 import type { GeometryBatch } from "@scenurgy/asset-sdk";
 import type { OperationObservation } from "@scenurgy/telemetry";
+import { surfaceAtFace } from "../../rendering/preview-surfaces";
 
 /** Host-owned pins. A worker cannot authorize its own changed frame, recipe, ground or owner. */
 export interface TreeTileExpectation {
@@ -41,6 +43,17 @@ export interface TreeTileLease {
   setEnabled(enabled: boolean): void;
   /** @param index - Babylon thin-instance index from either mesh. @returns Its original site key if live. */
   keyAt(index: number): string | undefined;
+  /** @param mesh - Native pick candidate. @returns Whether this lease owns its prototype. */
+  owns(mesh: AbstractMesh): boolean;
+  /** @param mesh - Picked prototype. @param face - Mesh-local triangle. @param index - Actual thin-instance index.
+   * @returns Visual feature identity, surface and rebased placement from the checked projection. */
+  inspect(
+    mesh: AbstractMesh,
+    face: number,
+    index: number,
+  ):
+    | { key: string; part: LocalId; material: LocalId; position: Vec3; cell: SurfaceCell }
+    | undefined;
   /** Idempotently release prototypes, two instance buffers and both material owners. */
   dispose(): void;
 }
@@ -174,7 +187,8 @@ export function installTreeTile(
   }
   const meshes: Mesh[] = [],
     materials: PBRMaterial[] = [],
-    keys: string[] = [];
+    prototypes = new Map<AbstractMesh, Pick<GeometryBatch, "id" | "surfaces">>();
+  let sites: readonly VegetationCandidate[] = [];
   let success = false,
     disposed = false,
     count = 0,
@@ -182,13 +196,15 @@ export function installTreeTile(
   const dispose = (): void => {
     if (disposed) return;
     disposed = true;
-    keys.length = 0;
+    sites = [];
+    prototypes.clear();
     for (const mesh of meshes.splice(0)) mesh.dispose();
     for (const material of materials.splice(0)) material.dispose();
   };
   try {
     const tile = decodeTreeTile(source, expected),
-      origin = options.originCell ?? { x: 0, z: 0 };
+      cell = tile.owner,
+      origin = options.originCell ? { ...options.originCell } : { x: 0, z: 0 };
     count = tile.candidates.length;
     triangles = count * 128;
     const maxInstances = options.maxInstances ?? 64,
@@ -221,6 +237,7 @@ export function installTreeTile(
         const name = ["tree", tile.owner.x, tile.owner.z, geometry.id].join(":");
         const mesh = new Mesh(name, scene);
         meshes.push(mesh);
+        prototypes.set(mesh, { id: geometry.id, surfaces: geometry.surfaces });
         mesh.setEnabled(false);
         const material = new PBRMaterial(name + ":finish", scene);
         materials.push(material);
@@ -253,7 +270,7 @@ export function installTreeTile(
       part(prototype.trunk, false);
       part(prototype.crown, true);
     }
-    for (const site of tile.candidates) keys.push(site.key);
+    sites = tile.candidates;
     success = true;
     return Object.freeze({
       instanceCount: count,
@@ -271,7 +288,20 @@ export function installTreeTile(
         if (!disposed) for (const mesh of meshes) mesh.setEnabled(enabled);
       },
       keyAt(i: number) {
-        return disposed || !Number.isInteger(i) ? undefined : keys[i];
+        return Number.isInteger(i) ? sites[i]?.key : undefined;
+      },
+      owns: (mesh: AbstractMesh) => prototypes.has(mesh),
+      inspect(mesh: AbstractMesh, face: number, index: number) {
+        const prototype = prototypes.get(mesh),
+          site = Number.isInteger(index) ? sites[index] : undefined;
+        const surface = prototype && surfaceAtFace(prototype.surfaces, face);
+        if (!site || !prototype || !surface) return undefined;
+        const position: Vec3 = [
+          site.xM - origin.x * surfaceCellMetres,
+          site.heightMm / 1000,
+          site.zM - origin.z * surfaceCellMetres,
+        ];
+        return { key: site.key, part: prototype.id, material: surface.slot, position, cell };
       },
       dispose,
     });

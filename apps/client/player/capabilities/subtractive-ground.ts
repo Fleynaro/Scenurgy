@@ -228,7 +228,13 @@ export const subtractiveGround: PlayerCapability = {
         {
           frame: portal.frame,
           surfaces: [
-            { id: portal.owner, frame: portal.frame, geometry: portal.mesh.geometry, appearance },
+            {
+              id: portal.owner,
+              frame: portal.frame,
+              geometry: portal.mesh.geometry,
+              construction: prepared.construction,
+              appearance,
+            },
           ],
         },
         {
@@ -270,6 +276,7 @@ export const subtractiveGround: PlayerCapability = {
         shown = true;
         return {
           journal,
+          flight: view.flight,
           viewpoint: walking.viewpoint,
           dispose() {
             sensor.dispose();

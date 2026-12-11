@@ -1,0 +1,301 @@
+import type { Camera } from "@babylonjs/core/Cameras/camera";
+import { TargetCamera } from "@babylonjs/core/Cameras/targetCamera";
+import type { PickingInfo } from "@babylonjs/core/Collisions/pickingInfo";
+import "@babylonjs/core/Culling/ray";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import type { Scene } from "@babylonjs/core/scene";
+import type { Vec3 } from "@scenurgy/contracts";
+import type { OperationObservation } from "@scenurgy/telemetry";
+import { bindFlightInput } from "./input";
+import type { FlightAction } from "./input";
+import { markFlightPick } from "./selection";
+import type { FlightPick } from "./selection";
+
+export type { FlightAction, FlightPick };
+
+/** Stable low-cardinality diagnostic names for explicit player actions. */
+export type FlightPhase = "renderer.flight.enter" | "renderer.flight.pick" | "renderer.flight.exit";
+/** Host-parented optional observation, independent of the lifetime of native objects. */
+export type FlightObserver = (phase: FlightPhase) => Pick<OperationObservation, "finish">;
+
+/** Control of a single free camera. Replaced and released sessions cannot affect later entries. */
+export interface FlightSession {
+  /** @returns Current eye in scene/frame metres, including after movement on the latest paint. */
+  position(): Vec3;
+  /** @param action - Movement or boost. @param down - Pressed or released on the movement pad. */
+  hold(action: FlightAction, down: boolean): void;
+  /** Return to the position and viewing direction recorded on entry. */
+  reset(): void;
+  /** Dismiss the current selection and its highlight. */
+  clearSelection(): void;
+  /** Release flight inputs and restore the originally active viewport camera and its controls. */
+  exit(): void;
+}
+
+/** Read-only inspection capability published by a live renderer once its scene is ready. */
+export interface FlightView<T> {
+  /** True while a flight session owns this viewport. */
+  readonly active: boolean;
+  /** @param onPick - Receives a resolved surface value or null on a miss or selection release.
+   * @returns A flight session borrowing the current scene and starting at its active camera. */
+  enter(onPick: (value: T | null) => void): FlightSession;
+  /** Retire the current selection when a renderer replaces displayed bindings. */
+  clearSelection(): void;
+  /** Release this capability and any active camera/input/selection resources. */
+  dispose(): void;
+}
+
+/** The renderer supplies only scale and its own mapping from native geometry to inspected data. */
+interface FlightOptions<T> {
+  /** Existing presentable scene and its single persistent engine. */
+  readonly scene: Scene;
+  /** Canvas owning the full-viewport framebuffer. */
+  readonly canvas: HTMLCanvasElement;
+  /** Positive measured scene extent in metres, used for travel speed and clipping. */
+  readonly span: number;
+  /** Optional renderer-parented diagnostics for handoffs and completed selections. */
+  readonly observe?: FlightObserver;
+  /** @param mesh - A visible, enabled mesh. @returns Whether it is current displayed content. */
+  readonly accepts: (mesh: AbstractMesh) => boolean;
+  /** @param hit - Closest native surface. @returns Live attribution, or null after invalidation. */
+  readonly resolve: (hit: PickingInfo) => FlightPick<T> | null;
+}
+
+/** Bare TargetCameras have no input manager at runtime. For a managed camera, pausing the
+ * manager directly preserves the original configuration and the orbit's inertial state.
+ * @param camera - The previously active camera. @returns Its exact input reattachment, if needed. */
+function pauseNativeInputs(camera: { readonly inputs?: Camera["inputs"] }): () => void {
+  const inputs = camera.inputs;
+  if (!inputs?.attachedToElement) return () => {};
+  const noPreventDefault = inputs.noPreventDefault;
+  inputs.detachElement();
+  return () => {
+    inputs.attachElement(noPreventDefault);
+  };
+}
+
+/** Bind a lazy presentation-only camera to the existing scene. Walking, streaming requests,
+ * simulation and World writes remain with the renderer and its host.
+ * @param options - Measured scale, attached viewport and projection-specific picking callbacks.
+ * @returns Reusable capability with one active camera and at most one highlight. */
+export function createFlightView<T>(options: FlightOptions<T>): FlightView<T> {
+  const { scene, canvas, span } = options;
+  if (!Number.isFinite(span) || span <= 0) throw new RangeError("Invalid flight extent");
+  let current: FlightSession | undefined;
+  let disposed = false;
+  const sceneEnd = scene.onDisposeObservable.addOnce(() => {
+    disposed = true;
+    current?.exit();
+  });
+
+  /** Camera ownership and picks complete even if a diagnostic exporter throws. Only player
+   * actions cross this boundary, so idle paints, movement and pointer drags emit no spans.
+   * @param phase - Stable operation. @param run - Synchronous renderer operation.
+   * @param reason - Bounded classification of its result. @returns The renderer result. */
+  function measured<R>(phase: FlightPhase, run: () => R, reason: (result: R) => string): R {
+    let observation: Pick<OperationObservation, "finish"> | undefined;
+    try {
+      observation = options.observe?.(phase);
+    } catch {
+      // A detached diagnostic host cannot veto an independently live scene.
+    }
+    if (!observation) return run();
+    let outcome: "ok" | "error" = "error",
+      classification = "Failed";
+    try {
+      const result = run();
+      classification = reason(result);
+      outcome = "ok";
+      return result;
+    } finally {
+      try {
+        observation.finish(outcome, classification);
+      } catch {
+        /* Camera work has already run. */
+      }
+    }
+  }
+
+  /** @param onPick - Listener bound to this entry only. @returns The new camera lease. */
+  function enter(onPick: (value: T | null) => void): FlightSession {
+    if (disposed || scene.isDisposed) throw new Error("Flight viewport released");
+    current?.exit();
+    const previous = scene.activeCamera;
+    if (!previous) throw new Error("Flight needs an active viewport camera");
+    previous.getViewMatrix(true);
+    const origin = previous.globalPosition.clone();
+    const direction = previous.getForwardRay().direction;
+    const entryYaw = Math.atan2(direction.x, direction.z);
+    const entryPitch = Math.atan2(direction.y, Math.hypot(direction.x, direction.z));
+    const camera = new TargetCamera("flight inspection", origin.clone(), scene, false);
+    camera.fov = previous.fov;
+    camera.fovMode = previous.fovMode;
+    camera.layerMask = previous.layerMask;
+    camera.minZ = Math.max(0.002, Math.min(previous.minZ, span * 0.0003, 0.06));
+    camera.maxZ = Math.max(previous.maxZ, span * 12);
+    const handedness = scene.useRightHandedSystem ? -1 : 1;
+    let yaw = entryYaw,
+      pitch = entryPitch,
+      exited = false;
+    camera.rotation.set(-pitch, yaw, 0);
+    const resumeInputs = pauseNativeInputs(previous);
+    scene.activeCamera = camera;
+    let marker: AbstractMesh | undefined;
+    let detachSource: (() => void) | undefined;
+
+    /** Source replacement also releases the selected value, including async LOD or tile retirement. */
+    function removeMarker(): void {
+      detachSource?.();
+      detachSource = undefined;
+      if (marker && !marker.isDisposed()) marker.dispose();
+      marker = undefined;
+    }
+
+    /** Release both sides of the selection once; a retired session owns no subsequent UI state. */
+    function clearSelection(): void {
+      if (!marker) return;
+      removeMarker();
+      onPick(null);
+    }
+
+    /** @param clientX - Screen-space CSS x. @param clientY - Screen-space CSS y. */
+    function pick(clientX: number, clientY: number): "Outside" | "Hit" | "Miss" {
+      const rect = canvas.getBoundingClientRect();
+      const u = (clientX - rect.left) / rect.width,
+        v = (clientY - rect.top) / rect.height;
+      if (!(u >= 0 && u < 1 && v >= 0 && v < 1)) return "Outside";
+      const engine = scene.getEngine();
+      // Babylon removes hardware scaling internally. Normalizing to the real drawing buffer
+      // also handles CSS resizing and renderers that independently cap their pixel budget.
+      const scaling = engine.getHardwareScalingLevel();
+      const hit = scene.pick(
+        u * engine.getRenderWidth() * scaling,
+        v * engine.getRenderHeight() * scaling,
+        (mesh) =>
+          mesh !== marker &&
+          mesh.isEnabled() &&
+          mesh.isVisible &&
+          mesh.visibility > 0 &&
+          (mesh.layerMask & camera.layerMask) !== 0 &&
+          options.accepts(mesh),
+        false,
+        camera,
+      );
+      const source = hit.pickedMesh;
+      const selected = hit.hit && source && hit.pickedPoint ? options.resolve(hit) : null;
+      removeMarker();
+      if (source && selected) {
+        marker = markFlightPick(hit, selected);
+        if (marker) {
+          const observer = source.onDisposeObservable.addOnce(clearSelection);
+          detachSource = () => source.onDisposeObservable.remove(observer);
+          onPick(selected.value);
+          return "Hit";
+        }
+      }
+      onPick(null);
+      return "Miss";
+    }
+
+    const input = bindFlightInput(
+      canvas,
+      (dx, dy) => {
+        yaw += handedness * dx * 0.004;
+        // Stay short of the vertical singularity so dragging across a pole cannot flip the right axis.
+        const limit = Math.PI / 2 - 0.001;
+        pitch = Math.max(-limit, Math.min(limit, pitch - dy * 0.004));
+        camera.rotation.set(-pitch, yaw, 0);
+      },
+      (x, y) => {
+        measured(
+          "renderer.flight.pick",
+          () => pick(x, y),
+          (result) => result,
+        );
+      },
+    );
+    const engine = scene.getEngine();
+    const velocity = Vector3.Zero();
+    const update = scene.onBeforeRenderObservable.add(() => {
+      const held = input.sample();
+      const forward = Number(held.has("forward")) - Number(held.has("back"));
+      const side = Number(held.has("right")) - Number(held.has("left"));
+      const lift = Number(held.has("up")) - Number(held.has("down"));
+      if (!(forward || side || lift)) return;
+      const sin = Math.sin(yaw),
+        cos = Math.cos(yaw),
+        horizontal = Math.cos(pitch);
+      // RH views face local -Z, LH views +Z. The horizontal right vector must follow the
+      // projection's screen X in both conventions. Vertical input always uses scene +Y.
+      velocity.set(
+        forward * sin * horizontal + side * handedness * cos,
+        forward * Math.sin(pitch) + lift,
+        forward * cos * horizontal - side * handedness * sin,
+      );
+      const seconds = Math.min(0.05, Math.max(0, engine.getDeltaTime() / 1000));
+      const distance = seconds * span * 0.35 * (held.has("boost") ? 4 : 1);
+      velocity.scaleInPlace(distance / Math.max(1, velocity.length()));
+      camera.position.addInPlace(velocity);
+    });
+    current = {
+      position: () => camera.position.asArray(),
+      hold: (action, down) => {
+        if (!exited) input.hold(action, down);
+      },
+      reset: () => {
+        if (exited) return;
+        input.clear();
+        yaw = entryYaw;
+        pitch = entryPitch;
+        camera.position.copyFrom(origin);
+        camera.rotation.set(-pitch, yaw, 0);
+      },
+      clearSelection,
+      exit: () => {
+        if (exited) return;
+        measured(
+          "renderer.flight.exit",
+          () => {
+            exited = true;
+            current = undefined;
+            input.dispose();
+            scene.onBeforeRenderObservable.remove(update);
+            const restore = !disposed && scene.activeCamera === camera && !previous.isDisposed();
+            if (restore) {
+              scene.activeCamera = previous;
+              resumeInputs();
+            } else if (scene.activeCamera === camera) {
+              // Disposing Babylon's active camera automatically activates the first remaining one.
+              // Revoke it explicitly on viewport closure so teardown cannot resurrect an old camera.
+              scene.activeCamera = null;
+            }
+            camera.dispose();
+            clearSelection();
+            return restore ? "Restored" : "Released";
+          },
+          (result) => result,
+        );
+      },
+    };
+    return current;
+  }
+  return {
+    get active() {
+      return current !== undefined;
+    },
+    enter: (onPick) =>
+      measured(
+        "renderer.flight.enter",
+        () => enter(onPick),
+        () => "Entered",
+      ),
+    clearSelection: () => current?.clearSelection(),
+    dispose: () => {
+      if (disposed) return;
+      disposed = true;
+      scene.onDisposeObservable.remove(sceneEnd);
+      current?.exit();
+    },
+  };
+}

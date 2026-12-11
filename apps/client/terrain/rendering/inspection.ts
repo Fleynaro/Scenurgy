@@ -1,0 +1,61 @@
+import type { PickingInfo } from "@babylonjs/core/Collisions/pickingInfo";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import type { SurfaceCell } from "@scenurgy/contracts";
+import type { FlightPick } from "../../rendering/flight";
+import { inspectSurface, metricPosition } from "../../rendering/inspection";
+import type { PlayerInspection } from "../../rendering/inspection";
+import { terrainOwner } from "../generation/terrain-design";
+import type { TreeTileLease } from "./tree-lease";
+
+interface TileLayer {
+  readonly title: string;
+  readonly cell: SurfaceCell;
+  readonly material: string;
+  readonly areaM2?: number;
+}
+
+/** @param forests - Only the two resident leases may answer instance lookups. @returns A renderer-local
+ * registry for uploaded terrain/water layers and an on-demand lookup of native triangle hits. */
+export function terrainInspector(forests: readonly TreeTileLease[]) {
+  const layers = new WeakMap<AbstractMesh, TileLayer>();
+  const cellText = (cell: SurfaceCell) => [cell.x, cell.z].join(", ");
+  return {
+    layers,
+    accepts: (mesh: AbstractMesh) =>
+      layers.has(mesh) || forests.some((forest) => forest.owns(mesh)),
+    resolve: (hit: PickingInfo): FlightPick<PlayerInspection> | null => {
+      const mesh = hit.pickedMesh,
+        point = hit.pickedPoint;
+      if (!mesh || !point) return null;
+      const layer = layers.get(mesh);
+      if (layer)
+        return {
+          value: inspectSurface(point, layer.title + " · cell " + cellText(layer.cell), [
+            { label: "Owner", value: terrainOwner },
+            { label: "Part", value: layer.title },
+            { label: "Cell", value: cellText(layer.cell) },
+            { label: "Material", value: layer.material },
+            { label: "Tile origin", value: metricPosition(mesh.position.asArray()) },
+            ...(layer.areaM2 === undefined
+              ? []
+              : [{ label: "Area", value: String(Number(layer.areaM2.toFixed(2))) + " m²" }]),
+          ]),
+        };
+      for (const forest of forests) {
+        const tree = forest.inspect(mesh, hit.faceId, hit.thinInstanceIndex);
+        if (tree)
+          return {
+            value: inspectSurface(point, "Tree · " + tree.part, [
+              { label: "Region", value: terrainOwner },
+              { label: "Feature", value: tree.key },
+              { label: "Part", value: tree.part },
+              { label: "Material", value: tree.material },
+              { label: "Cell", value: cellText(tree.cell) },
+              { label: "Placement", value: metricPosition(tree.position) },
+            ]),
+          };
+      }
+      return null;
+    },
+  };
+}

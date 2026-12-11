@@ -1,5 +1,10 @@
-/** Install canvas-local navigation; never capture shortcuts intended for the surrounding page. */
-export function bindTerrainCameraInput(canvas: HTMLCanvasElement, move: (metres: number) => void) {
+/** @param canvas - Focus-scoped terrain viewport. @param move - Relative orbit target motion in metres.
+ * @param enabled - Whether the terrain orbit currently owns navigation. @returns Input and teardown for this viewport. */
+export function bindTerrainCameraInput(
+  canvas: HTMLCanvasElement,
+  move: (metres: number) => void,
+  enabled = () => true,
+) {
   let west = false,
     east = false;
   const hint = document.querySelector<HTMLElement>("#terrain-camera-hint");
@@ -8,7 +13,7 @@ export function bindTerrainCameraInput(canvas: HTMLCanvasElement, move: (metres:
     east = false;
   };
   const key = (event: KeyboardEvent) => {
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (!enabled() || event.altKey || event.ctrlKey || event.metaKey) return;
     const left = event.code === "KeyA",
       right = event.code === "KeyD";
     if (!left && !right) return;
@@ -30,6 +35,7 @@ export function bindTerrainCameraInput(canvas: HTMLCanvasElement, move: (metres:
   canvas.addEventListener("blur", stop);
   window.addEventListener("blur", stop);
   return {
+    clear: stop,
     frame(milliseconds: number) {
       // A background tab resuming after several minutes must not teleport the view.
       if (west !== east) move((east ? 1 : -1) * Math.min(50, Math.max(0, milliseconds)) * 0.065);

@@ -73,8 +73,19 @@ export function mountSiteTraversal(
       orbit.attachControl(canvas, false);
     }
   };
+  // A free camera may borrow this canvas while the walker stays at its admitted pose.
+  // Revoke touch and held keys in both directions, including presses from before the handoff.
+  const handoff = scene.onActiveCameraChanged.add(() => {
+    // A complete flight can begin and end before the lazy native installer resolves. That
+    // superseded request must never take the orbit back from the returning user.
+    if (!active && scene.activeCamera !== orbit && scene.activeCamera !== camera) requested = false;
+    input?.clear();
+    if (pad) pad.hidden = !active || scene.activeCamera !== camera;
+    last = performance.now();
+    debt = 0;
+  });
   const update = scene.onBeforeRenderObservable.add(() => {
-    if (!active || !ground || !input) return;
+    if (!active || !ground || !input || scene.activeCamera !== camera) return;
     if (!live() || !ground.current().covered) {
       exit();
       return;
@@ -132,7 +143,10 @@ export function mountSiteTraversal(
       canvas.after(pad);
       input = bindWalkingInput(canvas, pad);
     }
-    if (!requested || !pad || !ground.current().covered) return false;
+    // Preparing the native coverage is asynchronous. A newer camera may own the display even
+    // though its user started walking from orbit. Retain the prepared contacts for another try.
+    if (!requested || !pad || !ground.current().covered || scene.activeCamera !== orbit)
+      return false;
     orbit.detachControl();
     scene.activeCamera = camera;
     project();
@@ -166,6 +180,7 @@ export function mountSiteTraversal(
       if (signal.aborted) return;
       exit();
       life.abort();
+      scene.onActiveCameraChanged.remove(handoff);
       scene.onBeforeRenderObservable.remove(update);
       input?.dispose();
       pad?.remove();

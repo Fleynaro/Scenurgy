@@ -225,6 +225,7 @@ export const furnishing: PlayerCapability = {
         );
         views.push({
           owner,
+          type,
           geometry: view.geometry,
           placement: view.binding.pose,
           detail: worldAssetDetail(journal, demand, view.binding, pool, telemetry, trace),
@@ -302,6 +303,7 @@ export const furnishing: PlayerCapability = {
       canvas.addEventListener(
         "click",
         (event) => {
+          if (renderer.flight.active) return;
           const rect = canvas.getBoundingClientRect();
           const hit = renderer.pick(
             event.clientX - rect.left - canvas.clientLeft,
@@ -354,7 +356,7 @@ export const furnishing: PlayerCapability = {
       span.setAttribute("scenurgy.floor.instances", roles.length);
       telemetry.log("debug", "player.furnishing.ready", span);
       ready = true;
-      return { journal, dispose };
+      return { journal, flight: renderer.flight, dispose };
     } finally {
       if (!ready) dispose();
       telemetry.finish(span, signal.aborted ? "cancelled" : ready ? "ok" : "error");

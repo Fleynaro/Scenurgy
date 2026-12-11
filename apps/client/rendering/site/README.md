@@ -6,6 +6,8 @@ The player uploads completed material batches through [openSiteView](index.ts). 
 
 Drag to orbit, scroll or pinch to zoom, and right-drag to pan. The canonical side and top views use orthographic projection. Object framing uses the extents of the emitted stock. Asset IDs, camera focus and row-strip order have independent lifetimes.
 
+In free flight the [inspection reader](inspection.ts) resolves each material-local face to its placed owner and outlines that owner's measured extent. A landscape pick highlights the selected surface range. Grid cells retain the survey's corner origin. Hit and placement coordinates use the centred, Y-up viewport frame, including the actual offset and rotation of paired stock.
+
 ## Walking and sight
 
 [Grounded exploration](traversal.ts) is a separate, on-demand player mode. Use **Walk on ground**, WASD or the four touch controls to move, and drag to look. **Inspect ahead** traces a bounded ray from the actual first-person eye. Returning to orbit clears held input and restores the inspection camera. Native allocation and receipt extraction have explicit lifetime fences; disposal releases controls, query capsule, bodies, shapes, camera and listeners.
