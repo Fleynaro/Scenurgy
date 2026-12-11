@@ -8,7 +8,7 @@ import type {
   SiteStyle,
   SketchItem,
 } from "@scenurgy/settlement-pack";
-import { itemLabels, layers, relations } from "./sketch";
+import { goalNames, itemLabels, layers, relations } from "./sketch";
 import { readSiteSketch } from "./read";
 
 /** @param command - Already admitted wire bytes from the local installation. Returns only
@@ -55,6 +55,14 @@ export function sketchCandidate(command: string): SiteSketch | undefined {
       items.set(entity.id, { id: entity.id, form });
     }
     for (const { op, args } of wire.constraints) {
+      if (op.startsWith("site:use.")) {
+        const use = goalNames.find((name) => "site:use." + name === op);
+        const id = reference(args[0]);
+        const item = items.get(id);
+        if (!use || !item) return undefined;
+        items.set(id, { ...item, uses: [...(item.uses ?? []), use] });
+        continue;
+      }
       const kind = (Object.keys(relations) as SketchLink["kind"][]).find(
         (key) => "site:" + key === op,
       );

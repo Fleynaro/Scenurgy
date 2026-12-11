@@ -297,3 +297,46 @@ test("site sketch generates a new arrangement, cycles its real camera and reopen
   await expect(reasons).toContainText("Served by");
   await expect(reasons).toContainText("Derived by require.work.rest (night-desk)");
 });
+
+test("site sketch preserves a named use across JSON and equips only the active table", async ({
+  page,
+}, info) => {
+  await page.goto("/world.html?type=site");
+  await page.getByRole("button", { name: "Start empty" }).click();
+  await page.getByLabel("Goal or object").selectOption("table");
+  await page.getByLabel("New object name").fill("study");
+  await page.getByLabel("Quantity").fill("2");
+  await page.getByRole("button", { name: "Add to sketch" }).click();
+  const selection = page.getByLabel("Selected object", { exact: true });
+  await selection.selectOption("study-2");
+  await page.getByText("Object settings", { exact: true }).click();
+  await page.getByText("Functional uses", { exact: true }).click();
+  const work = page.getByRole("checkbox", { name: "Request Work", exact: true });
+  await work.check();
+  await page.getByRole("button", { name: "Apply object settings" }).click();
+  await selection.selectOption("study-1");
+  await expect(work).not.toBeChecked();
+  await selection.selectOption("study-2");
+  await expect(work).toBeChecked();
+  await page.locator("#sketch").screenshot({ path: info.outputPath("site-use.png") });
+  await page.getByText("Director JSON", { exact: true }).click();
+  await page.getByRole("button", { name: "Build JSON draft" }).click();
+  const editor = page.getByLabel("World.Generate JSON");
+  await expect(editor).toBeEnabled();
+  const command = await editor.inputValue();
+  expect(JSON.parse(command)).toMatchObject({
+    constraints: expect.arrayContaining([
+      { id: "use.1.work", op: "site:use.work", args: [{ ref: "study-2" }] },
+    ]),
+  });
+  await editor.fill(command + " ");
+  await page.getByRole("button", { name: "Edit spatial sketch" }).click();
+  await selection.selectOption("study-2");
+  await page.getByText("Object settings", { exact: true }).click();
+  await page.getByText("Functional uses", { exact: true }).click();
+  await expect(work).toBeChecked();
+  await page.getByRole("button", { name: "Generate world", exact: true }).click();
+  await expect(page.getByRole("status", { name: "World status" })).toHaveText("3 objects ready", {
+    timeout: 45000,
+  });
+});

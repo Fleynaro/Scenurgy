@@ -1,7 +1,7 @@
 import { parseLocalId } from "@scenurgy/contracts";
-import type { SiteLink, SiteSketch, SketchItem } from "@scenurgy/settlement-pack";
+import type { SiteGoal, SiteLink, SiteSketch, SketchItem } from "@scenurgy/settlement-pack";
 import { button, choices, element, labeled, numberInput } from "./controls";
-import { addItems, forms, goals, itemLabels, relations } from "./sketch";
+import { addItems, forms, goalNames, goals, itemLabels, relations } from "./sketch";
 
 export interface EditPorts {
   readonly read: () => SiteSketch;
@@ -113,11 +113,31 @@ export function createObjects(
   custom.addEventListener("change", () => {
     styleInputs.hidden = !custom.checked;
   });
+  const usePanel = element("details");
+  const useFields = element("div", undefined, "site-fields");
+  const selectedUses = new Set<SiteGoal>();
+  const useBoxes = goalNames.map((goal) => {
+    const checkbox = element("input");
+    checkbox.type = "checkbox";
+    checkbox.addEventListener("change", () => {
+      if (checkbox.checked) selectedUses.add(goal);
+      else selectedUses.delete(goal);
+    });
+    useFields.append(labeled("Request " + goals[goal], checkbox));
+    return { goal, checkbox };
+  });
+  const useSummary = element("summary", "Functional uses");
+  usePanel.append(
+    useSummary,
+    element("p", "Choose which activities this object must support."),
+    useFields,
+  );
   const objectFields = element("div", undefined, "site-fields");
   objectFields.append(labeled("Object name", rename), labeled("Floors", floor));
   details.append(
     element("summary", "Object settings"),
     objectFields,
+    usePanel,
     labeled("Constrain the footprint to a rectangle", regionEnabled),
     bounds,
     labeled("Override world appearance", custom),
@@ -149,6 +169,7 @@ export function createObjects(
         const replacement: SketchItem = {
           id: name,
           form: current.form,
+          ...(selectedUses.size && { uses: [...selectedUses] }),
           ...(current.pin && { pin: current.pin }),
           ...(floor.value && { floors: floor.valueAsNumber }),
           ...(regionEnabled.checked && { region: [x0, z0, x1, z1] as const }),
@@ -241,6 +262,9 @@ export function createObjects(
     unpin.disabled = !current?.pin;
     details.hidden = !current;
     if (!current) return;
+    selectedUses.clear();
+    for (const use of current.uses ?? []) selectedUses.add(use);
+    for (const { goal, checkbox } of useBoxes) checkbox.checked = selectedUses.has(goal);
     rename.value = current.id;
     floor.value = current.floors === undefined ? "" : String(current.floors);
     bounds.hidden = !(regionEnabled.checked = Boolean(current.region));

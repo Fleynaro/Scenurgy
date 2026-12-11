@@ -26,6 +26,8 @@ export const goals = {
   explore: "Exploration",
   moor: "Mooring",
 } satisfies Record<SiteGoal, string>;
+/** The order of explicit uses in a draft is chosen by its author. This list defines only the UI vocabulary. */
+export const goalNames = Object.keys(goals) as SiteGoal[];
 export const forms = {
   house: "House",
   hall: "Hall",

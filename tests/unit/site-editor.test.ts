@@ -67,6 +67,23 @@ describe("site sketch authoring data", () => {
     expect(resizeSketch(blank, 10).size).toBe(10);
   });
 
+  it("keeps functional uses on their named object in author order, including incompatible requests", () => {
+    const draft = {
+      ...blank,
+      items: [
+        { id: "hut", form: "house" },
+        { id: "hall", form: "shelter", uses: ["gather", "shelter"] },
+        { id: "pebble", form: "rock", uses: ["work"] },
+      ],
+    };
+    expect(readSiteSketch(JSON.stringify(draft))).toEqual(draft);
+    for (const uses of [["bogus"], ["gather", "gather"], "work", Array(14).fill("rest")]) {
+      expect(() =>
+        readSiteSketch(JSON.stringify({ ...blank, items: [{ id: "a", form: "table", uses }] })),
+      ).toThrow();
+    }
+  });
+
   it("reads the same default under strict authoring-data budgets and rejects lost or injected obligations", () => {
     expect(readSiteSketch(JSON.stringify(initialSketch()))).toEqual(initialSketch());
     for (const patch of [

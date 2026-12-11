@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import type { GenerationDraft } from "@scenurgy/contracts";
 import { site } from "../../../apps/client/player/capabilities/site";
 import { initialSketch } from "../../../apps/client/player/site-editor/sketch";
 import type { SiteSketch } from "@scenurgy/settlement-pack";
@@ -67,4 +68,36 @@ it("reopens exact service bindings, pins and parcels after fractional grid conve
     expect(recovered.hash).toBe(original.hash);
     expect(JSON.parse(fields.get("sketch") ?? "{}")).toEqual(sketch);
   }
+});
+
+it("reviews and reopens multiple hard activities on existing roles without activating idle forms", async () => {
+  const root = "01234567-0000-4000-8000-000000000004";
+  const sketch: SiteSketch = {
+    ...initialSketch(),
+    samples: [],
+    links: [],
+    items: [
+      { id: "sheltered", form: "shelter", uses: ["gather", "shelter"] },
+      { id: "fixed", form: "rock", uses: ["work"] },
+      { id: "idle", form: "table" },
+    ],
+  };
+  const authored = await site.author("39", root, new Map([["sketch", JSON.stringify(sketch)]]));
+  const wire = JSON.parse(authored.command) as GenerationDraft;
+  expect(
+    wire.constraints.filter((c) => c.op.startsWith("site:use.")).map((c) => [c.id, c.op, c.args]),
+  ).toEqual([
+    ["use.0.gather", "site:use.gather", [{ ref: "sheltered" }]],
+    ["use.0.shelter", "site:use.shelter", [{ ref: "sheltered" }]],
+    ["use.1.work", "site:use.work", [{ ref: "fixed" }]],
+  ]);
+  const fields = await site.editFields?.recover(authored);
+  if (!fields) throw Error("Functional uses lost during recovery");
+  expect(JSON.parse(fields.get("sketch") ?? "{}")).toEqual(sketch);
+  expect((await site.author("39", root, fields)).hash).toBe(authored.hash);
+  const extra = await site.review(
+    authored,
+    authored.command.replace('"id":"use.1.work"', '"id":"custom-obligation"'),
+  );
+  expect(await site.editFields?.recover(extra)).toBeUndefined();
 });

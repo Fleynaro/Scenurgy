@@ -1,6 +1,6 @@
 import { ContractFault, decodeStrictJson, parseLocalId } from "@scenurgy/contracts";
 import type { Cell, SiteSketch, SiteStyle } from "@scenurgy/settlement-pack";
-import { itemLabels, layers, relations } from "./sketch";
+import { goalNames, goals, itemLabels, layers, relations } from "./sketch";
 
 /** @param path - Form-data location. @param message - Expected value contract. */
 function invalid(path: string, message: string): never {
@@ -111,7 +111,15 @@ export function readSiteSketch(raw: string): SiteSketch {
     }),
     items: list(root.items, 80, "/items").map((entry, i) => {
       const path = "/items/" + String(i),
-        row = object(entry, ["id", "form", "pin", "region", "floors", "style"], path);
+        row = object(entry, ["id", "form", "uses", "pin", "region", "floors", "style"], path);
+      const uses =
+        row.uses === undefined
+          ? []
+          : list(row.uses, goalNames.length, path + "/uses").map((use, index) =>
+              member(use, goals, path + "/uses/" + String(index)),
+            );
+      if (new Set(uses).size !== uses.length)
+        return invalid(path + "/uses", "Duplicate functional use");
       let region: readonly [number, number, number, number] | undefined;
       if (row.region !== undefined) {
         const values = list(row.region, 4, path + "/region");
@@ -128,6 +136,7 @@ export function readSiteSketch(raw: string): SiteSketch {
       return {
         id: parseLocalId(row.id, path + "/id"),
         form: member(row.form, itemLabels, path + "/form"),
+        ...(uses.length && { uses }),
         ...(row.pin !== undefined && { pin: cell(row.pin, path + "/pin") }),
         ...(region && { region }),
         ...(row.floors !== undefined && {
