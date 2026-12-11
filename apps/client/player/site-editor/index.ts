@@ -57,7 +57,9 @@ function createLandscape(ports: EditPorts) {
 }
 
 /** @param root - The currently mounted trusted compound field. This control emits only immutable
- * ordinary data. Unmounting the form releases its locally owned history, DOM and pointer target. */
+ * ordinary data. Unmounting the form releases its locally owned history, DOM and pointer target.
+ * @param initial - Registered default or a recovered sketch whose complete semantics were readmitted.
+ * @returns A detached snapshot of the current form value. */
 function mount(root: HTMLElement, initial: string): () => string {
   let state = readSiteSketch(initial),
     brush: Brush = "water";

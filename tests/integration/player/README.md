@@ -21,3 +21,5 @@ the native contact and browser rendering tests.
 
 `roles.test.ts` exercises scoped entity discovery, creation, renaming, removal,
 and atomic rejection of dangling references through the production gateway.
+
+[Spatial sketch recovery](site-sketch.test.ts) reconstructs fields under a rebound command identity and rechecks complete intent hashes. Advanced preconditions, named obligations and soft preferences outside the basic form stay in the exact Director draft.

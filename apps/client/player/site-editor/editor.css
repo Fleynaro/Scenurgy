@@ -343,6 +343,8 @@
 }
 .site-navigation {
   flex-basis: 100%;
+  min-width: 0;
+  max-width: 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -362,4 +364,39 @@
 }
 .site-editor [data-brush="region"] {
   --swatch: repeating-linear-gradient(45deg, #776544 0 2px, #e8ce99 2px 4px);
+}
+/* Intrinsic select sizing follows the longest role name. Allow every nesting level
+   to shrink so a legal long ID never changes the phone's layout viewport. */
+.site-navigation :is(label, select, output, details) {
+  min-width: 0;
+  max-width: 100%;
+}
+.site-navigation label {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.site-navigation select {
+  width: min(100%, 23rem);
+  min-height: 44px;
+  padding: 0.4rem;
+  color: inherit;
+  background: #1c2634;
+  font: inherit;
+  border: 1px solid #8194ad;
+  border-radius: 0.4rem;
+}
+.site-navigation details {
+  flex: 1 1 100%;
+}
+.site-navigation summary {
+  width: fit-content;
+  cursor: pointer;
+  min-height: 44px;
+  align-content: center;
+}
+.site-navigation details p {
+  margin: 0;
+  color: #b5c9be;
 }

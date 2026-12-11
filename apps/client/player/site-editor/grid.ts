@@ -297,5 +297,5 @@ export function createSiteGrid(ports: GridPorts) {
     cursor([index % size, Math.floor(index / size)]);
     applyCursor();
   });
-  return { panel, grid, refresh, refreshRegion, cancel };
+  return { panel, grid, refresh, cancel };
 }

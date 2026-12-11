@@ -41,10 +41,10 @@ describe("site sketch authoring data", () => {
         expect(path[0]).toEqual([9, 9]);
         expect(path.at(-1)).toEqual([x, z]);
         expect(new Set(path.map(cellKey)).size).toBe(path.length);
+        expect(lineCells([x, z], [9, 9])).toEqual([...path].reverse());
         for (const [i, p] of path.entries()) {
           const prior = path[i - 1] ?? p;
-          expect(Math.abs(p[0] - prior[0])).toBeLessThanOrEqual(1);
-          expect(Math.abs(p[1] - prior[1])).toBeLessThanOrEqual(1);
+          expect(Math.abs(p[0] - prior[0]) + Math.abs(p[1] - prior[1])).toBe(i === 0 ? 0 : 1);
         }
       }
   });

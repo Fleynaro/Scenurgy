@@ -94,7 +94,7 @@ test("site sketch turns painted overlaps, named pins and relationships into revi
 });
 
 test.describe("touch sketch", () => {
-  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
   test("site sketch paints on a phone and preserves an earlier draft after a rejected crop", async ({
     page,
   }, info) => {
@@ -113,10 +113,79 @@ test.describe("touch sketch", () => {
     await expect(width).toHaveValue("25");
     await expect(cell(page, 23, 4)).toHaveAccessibleName(/Forest 0.75/);
     expect(
-      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      ),
     ).toBe(true);
     await page.locator("#sketch").screenshot({ path: info.outputPath("site-composer-mobile.png") });
     expect(page.workers()).toHaveLength(0);
+  });
+  test("site sketch keeps long targets, two-finger zoom and walking usable on a narrow touch viewport", async ({
+    page,
+  }) => {
+    await page.goto("/world.html");
+    await page.getByLabel("World type").selectOption("site");
+    await page.getByRole("button", { name: "Start empty" }).tap();
+    const id = "long-survey-object-name-" + "west-watershed-".repeat(5) + "table";
+    await page.getByLabel("New object name").fill(id);
+    await page.getByLabel("Goal or object").selectOption("table");
+    await page.getByRole("button", { name: "Add to sketch" }).tap();
+    await page.getByRole("button", { name: "Generate world", exact: true }).tap();
+    const status = page.getByRole("status", { name: "World status" });
+    await expect(status).toHaveAttribute("data-visual-ready", "true", { timeout: 45000 });
+    await page.getByLabel("Camera target").selectOption(id);
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 780 });
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+        .toBe(width);
+    }
+    const canvas = page.locator("#viewport");
+    await canvas.scrollIntoViewIfNeeded();
+    const before = await canvas.screenshot();
+    const box = await canvas.boundingBox();
+    if (!box) throw Error("Missing rendered touch viewport");
+    const x = box.x + box.width / 2,
+      y = box.y + box.height / 2;
+    const points = (distance: number) => [
+      { x: x - distance, y, id: 1 },
+      { x: x + distance, y, id: 2 },
+    ];
+    const input = await page.context().newCDPSession(page);
+    try {
+      await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: points(25) });
+      for (const distance of [32, 39, 46, 53, 60, 67, 74]) {
+        await input.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: points(distance),
+        });
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) =>
+              requestAnimationFrame(() => {
+                resolve();
+              }),
+            ),
+        );
+      }
+      await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    } finally {
+      await input.detach();
+    }
+    // The camera changes the rendered pixels while the document keeps its original scale.
+    await expect
+      .poll(async () => Buffer.compare(before, await canvas.screenshot()) !== 0)
+      .toBe(true);
+    expect(await page.evaluate(() => window.visualViewport?.scale)).toBe(1);
+    await page.getByRole("button", { name: "Walk on ground" }).tap();
+    await expect(status).toHaveAttribute("data-view", "walking", { timeout: 15000 });
+    const forward = page.getByRole("button", { name: "Walk forward" });
+    const padButton = await forward.boundingBox();
+    expect(padButton?.height).toBeGreaterThanOrEqual(44);
+    await forward.tap();
+    await page.getByRole("button", { name: "Inspect ahead" }).tap();
+    await page.getByRole("button", { name: "Return to orbit" }).tap();
+    await expect(status).toHaveAttribute("data-view", "perspective");
   });
 });
 
@@ -147,6 +216,20 @@ test("site sketch generates a new arrangement, cycles its real camera and reopen
   await page
     .getByLabel("Generated site")
     .screenshot({ path: info.outputPath("composed-worksite.png") });
+  await page.getByLabel("Camera target").selectOption("night-desk");
+  await expect(status).toHaveAttribute("data-focus-target", "night-desk");
+  await expect(status).toHaveAttribute("data-view", "perspective");
+  const viewport = page.getByLabel("Generated site");
+  const box = await viewport.boundingBox();
+  if (!box) throw Error("Missing rendered site");
+  let hit = "";
+  for (const relativeY of [0.35, 0.4, 0.46, 0.52, 0.58, 0.66]) {
+    await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * relativeY);
+    hit = await page.getByLabel("Selected site part").innerText();
+    if (hit.includes("night-desk")) break;
+  }
+  expect(hit).toContain("night-desk");
+  await viewport.screenshot({ path: info.outputPath("focused-worktable.png") });
   await page.getByRole("button", { name: "Save checkpoint" }).click();
   await expect(page.getByRole("status", { name: "Checkpoint status" })).toContainText("saved", {
     ignoreCase: true,

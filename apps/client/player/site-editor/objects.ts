@@ -10,6 +10,8 @@ export interface EditPorts {
 }
 
 /** @param ports - Local sketch edits and access to the map's pin tool.
+ * @param placePin - Select the map pin tool for the current role.
+ * @param selectionChanged - Cancel outstanding gestures and refresh the selected footprint outline.
  * @returns The goal and relationship controls, currently selected role and redraw callback.
  * Names are user-owned identities, while concrete forms and abstract goals share this control. */
 export function createObjects(
@@ -223,7 +225,9 @@ export function createObjects(
 
   let desiredSelection: string | undefined;
   let previousItems: SiteSketch["items"] | undefined,
-    previousLinks: SiteSketch["links"] | undefined;
+    previousLinks: SiteSketch["links"] | undefined,
+    previousStyle: SiteSketch["style"] | undefined,
+    previousSize: number | undefined;
   /** Only changing an object's actual state repopulates its edit fields. Painting unrelated
    * cells or editing a relation preserves both focus and unfinished entries. */
   const showSelection = (): void => {
@@ -277,6 +281,11 @@ export function createObjects(
       }
       desiredSelection = undefined;
       previousItems = sketch.items;
+      showSelection();
+    }
+    if (sketch.size !== previousSize || sketch.style !== previousStyle) {
+      previousSize = sketch.size;
+      previousStyle = sketch.style;
       showSelection();
     }
     linkButton.disabled = sketch.items.length < 2;

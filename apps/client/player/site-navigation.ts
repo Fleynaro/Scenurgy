@@ -1,13 +1,19 @@
-import type { SitePartRange } from "@scenurgy/settlement-pack";
+import type { SitePartRange, SitePlan } from "@scenurgy/settlement-pack";
 import type { SiteView, SiteViewAngle } from "../rendering/site";
 import type { PlayerControls } from "./capabilities/contract";
 
 /** @param display - Live native view lease associated with one verified plan.
  * @param controls - Host-owned global status and camera button.
+ * @param plan - Exact retained plan whose role names correspond to the renderer’s measured bounds.
  * @param signal - Attempt lifetime. @returns Holder for picked geometry and idempotent teardown.
  * A camera change never mutates World. First-person mode becomes available only after
  * the retained plan supplies native contacts and the traversal adapter accepts its spawn. */
-export function siteNavigation(display: SiteView, controls: PlayerControls, signal: AbortSignal) {
+export function siteNavigation(
+  display: SiteView,
+  controls: PlayerControls,
+  plan: SitePlan,
+  signal: AbortSignal,
+) {
   const { status, step, canvas } = controls;
   const original = step.textContent;
   const panel = document.createElement("div");
@@ -24,7 +30,26 @@ export function siteNavigation(display: SiteView, controls: PlayerControls, sign
     inspect = action("Inspect ahead"),
     focus = action("Frame selected object");
   focus.hidden = inspect.hidden = true;
-  panel.append(walk, inspect, focus, selected);
+  const target = document.createElement("select");
+  target.setAttribute("aria-label", "Camera target");
+  target.add(new Option("Whole site", ""));
+  for (const item of plan.placed)
+    target.add(new Option(item.id + " · " + item.form + " (" + item.at.join(", ") + ")", item.id));
+  const targetLabel = document.createElement("label");
+  targetLabel.append("Camera target ", target);
+  const details = document.createElement("details"),
+    summary = document.createElement("summary"),
+    stats = document.createElement("p");
+  summary.textContent = "World details";
+  stats.textContent =
+    String(plan.size * plan.cellSize) +
+    " m square · " +
+    display.stats.triangles.toLocaleString() +
+    " triangles · " +
+    String(display.stats.draws) +
+    " draw batches";
+  details.append(summary, stats);
+  panel.append(walk, inspect, targetLabel, focus, selected, details);
   step.parentElement?.append(panel);
   let walking = false,
     busy = false,
@@ -37,6 +62,7 @@ export function siteNavigation(display: SiteView, controls: PlayerControls, sign
     step.hidden = false;
     step.disabled = busy || walking;
     step.textContent = "View " + next();
+    target.disabled = busy || walking;
     walk.disabled = busy;
     walk.textContent = walking ? "Return to orbit" : "Walk on ground";
     inspect.hidden = !walking;
@@ -60,10 +86,30 @@ export function siteNavigation(display: SiteView, controls: PlayerControls, sign
     },
     { signal },
   );
+  /** @param id - Existing placed role, or empty for the complete survey. The geometry
+   * lease decides whether a requested owner actually has renderable bounds. */
+  const frame = (id: string) => {
+    if (walking || busy) return;
+    if (!id) display.reset();
+    else if (!display.frame(id)) return;
+    target.value = id;
+    current = 0;
+    status.dataset.view = "perspective";
+    status.dataset.focusTarget = id;
+    refresh();
+  };
+  target.addEventListener(
+    "change",
+    () => {
+      frame(target.value);
+      pick(null);
+    },
+    { signal },
+  );
   focus.addEventListener(
     "click",
     () => {
-      if (owner) display.frame(owner);
+      if (owner) frame(owner);
     },
     { signal },
   );

@@ -55,3 +55,5 @@ The [unit-policy regression](normalize.test.ts) compares complete admitted IR an
 [Static surface projections](static-surface-projection.test.ts) validate actual render indices, frame translations and backing-store bounds before any GPU allocation.
 
 [Constructive goal closure](constructive-goals.test.ts) admits typed requests, derives bounded multistage role and relation requirements, checks exact authored reuse and independent supports, and runs the resulting constraints through a real logical session with absent, false and true evidence.
+
+[Site sketch operations](site-editor.test.ts) check explicit zero versus unknown samples, overlapping paint, reversible connected strokes, local identity and strict form decoding.

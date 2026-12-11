@@ -155,7 +155,7 @@ export const site: PlayerCapability = {
         signal.throwIfAborted();
       }
       view = display;
-      navigation = siteNavigation(display, { status, step, canvas }, signal);
+      navigation = siteNavigation(display, { status, step, canvas }, plan, signal);
       const head = journal.head();
       Object.assign(status.dataset, {
         worldId: head.world,

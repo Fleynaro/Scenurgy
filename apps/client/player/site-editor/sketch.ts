@@ -113,17 +113,25 @@ export function cellBounds(a: Cell, b: Cell): readonly [number, number, number, 
 }
 
 /** @param from - Previously observed cell. @param to - Next sampled pointer cell.
- * @returns All crossed cell centres between input samples in order, including both ends. */
+ * @returns A face-connected stroke between cell centres. Compare exact integer multiples of
+ * the next X/Z boundary times. When a line crosses a corner exactly, a canonical orientation
+ * chooses one cardinal neighbour so painting a diagonal path in reverse marks the same cells. */
 export function lineCells(from: Cell, to: Cell): Cell[] {
-  const [x, z] = from,
-    dx = to[0] - x,
-    dz = to[1] - z;
-  const count = Math.max(Math.abs(dx), Math.abs(dz));
-  if (!count) return [from];
-  return Array.from(
-    { length: count + 1 },
-    (_, i) => [x + Math.round((i * dx) / count), z + Math.round((i * dz) / count)] as const,
-  );
+  const reverse = from[0] > to[0] || (from[0] === to[0] && from[1] > to[1]);
+  const [a, b] = reverse ? [to, from] : [from, to];
+  let [x, z] = a;
+  const dx = b[0] - x,
+    dz = Math.abs(b[1] - z),
+    directionZ = Math.sign(b[1] - z);
+  const cells: Cell[] = [[x, z]];
+  while (x !== b[0] || z !== b[1]) {
+    const nextX = (2 * (x - a[0]) + 1) * dz,
+      nextZ = (2 * Math.abs(z - a[1]) + 1) * dx;
+    if (z === b[1] || (x !== b[0] && nextX <= nextZ)) x++;
+    else z += directionZ;
+    cells.push([x, z]);
+  }
+  return reverse ? cells.reverse() : cells;
 }
 
 /** @param sketch - Current authoring draft. @param cells - Exact touched coordinates.
