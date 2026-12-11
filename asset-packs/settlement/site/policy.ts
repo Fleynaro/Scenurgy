@@ -80,6 +80,14 @@ export const siteType = (id: string) => "site:" + id.slice(0, 1).toUpperCase() +
 export const siteBuilder = (form: string) => "site:build." + form;
 /** @param goal - The service a director needs in this scope. @returns Its nullary requirement. */
 export const siteNeed = (goal: string) => "site:provide." + goal;
+/** A required use narrows the declared role, including before constructive
+ * expansion. Reuse and concrete domain filtering must see the same obligation. */
+export const siteUses = freezeData(
+  ["surface", ...siteTypes].map((id) => ({
+    operation: "site:use." + id,
+    type: siteType(id),
+  })),
+);
 export const siteRoot = "site:Surface";
 export const supportRelation = "site:servedBy";
 const asRole = "slot";
@@ -97,6 +105,12 @@ const child = (parent: SiteGoal, dependency: SiteGoal) => ({
 });
 /** Positive scope and role implications. Service edges can already be supplied by an
  * authored pair. The physical checker decides whether the ordered pair is usable. */
+export const servicePairs = freezeData([
+  { parent: "work", dependency: "rest" },
+  { parent: "trade", dependency: "light" },
+  { parent: "gather", dependency: "rest" },
+  { parent: "landing", dependency: "light" },
+] as const);
 export const siteRules = freezeData([
   ...["surface", ...siteTypes].map((goal) => ({
     id: "site:supply." + goal,
@@ -110,10 +124,7 @@ export const siteRules = freezeData([
     },
     require: [{ operation: "site:use." + goal, args: [asRole] as const }],
   })),
-  child("work", "rest"),
-  child("trade", "light"),
-  child("gather", "rest"),
-  child("landing", "light"),
+  ...servicePairs.map(({ parent, dependency }) => child(parent, dependency)),
 ]);
 const number: OperandSchema = { kind: "number" },
   entity: OperandSchema = { kind: "entity" },

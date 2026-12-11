@@ -16,6 +16,7 @@ export type GoalExpansion = (
  * @param rules - Program pinned by that installation.
  * @param maxRoles - Maximum combined authored and inferred roles in this host.
  * @param maxWork - Cumulative logical visits for one delivery, including stale attempts.
+ * @param requiredInterfaces - Trusted unary requirements that refine role matching before expansion.
  * @returns A ticket-scoped expansion function. A replay never reuses another ticket's evidence.
  */
 export function goalPlanner(
@@ -23,6 +24,7 @@ export function goalPlanner(
   rules: readonly ConstructiveRule[],
   maxRoles: number,
   maxWork: number,
+  requiredInterfaces?: ReadonlyMap<string, string>,
 ) {
   const remaining = new WeakMap<object, number>();
   return (ticket: GenerationTicket, delivery: object): GoalExpansion =>
@@ -31,6 +33,7 @@ export function goalPlanner(
       const result = expandConstructiveGoals(ticket.ir, catalog, rules, {
         genesisTypes,
         maxRoles,
+        ...(requiredInterfaces && { requiredInterfaces }),
         maxWork: available,
       });
       remaining.set(delivery, available - result.work);

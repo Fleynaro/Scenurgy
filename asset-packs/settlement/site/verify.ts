@@ -246,6 +246,11 @@ function measure(r: SiteRequest, plan: SitePlan): boolean {
       t.y > r.relief + eps ||
       (t.water && t.y !== 0) ||
       ![t.vegetation, t.rock].every((v) => Number.isFinite(v) && v >= 0 && v <= 1) ||
+      // Both noise fields are convex combinations of unit values. Even at
+      // their maximum an unpainted station cannot exceed the admitted density
+      // or relief gain. Only an explicit channel sample overrides its own cap.
+      (t.vegetation > r.vegetation * 2.3 + eps && !painted.has("forest/" + String(i))) ||
+      (t.rock > r.relief / 9 + eps && !painted.has("rock/" + String(i))) ||
       ((t.water || t.road) && (t.vegetation !== 0 || t.rock !== 0)) ||
       (t.excluded && t.road)
     )

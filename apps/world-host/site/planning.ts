@@ -17,6 +17,7 @@ import {
   siteStock,
   siteType,
   siteTypes,
+  siteUses,
   supportRelation,
 } from "@scenurgy/settlement-pack";
 import type { Cell, SiteItem, SiteLink, SiteRequest, SiteStyle } from "@scenurgy/settlement-pack";
@@ -139,8 +140,9 @@ function prepare(ir: GenerationIR, catalog: Catalog) {
       if (!services.some((s) => s.from === from && s.to === to))
         services.push({ from, to, kind: "near", distance: 5 });
     }
-    if (op.startsWith("site:use.")) {
-      const type = siteType(op.slice("site:use.".length)),
+    const use = siteUses.find((u) => u.operation === op);
+    if (use) {
+      const type = use.type,
         ref = role(args[0]);
       const set = demanded.get(ref) ?? new Set<string>();
       set.add(type);

@@ -1,5 +1,5 @@
 import type { Cell, SiteItem, SiteLink, SitePlacement } from "./model";
-import { siteStock } from "./policy";
+import { servicePairs, siteStock } from "./policy";
 
 /** Paired use ports. The two projected forward envelopes sum to 0.74 m at
  * adult scale. Another 0.20 m between their edges allows the user to sit.
@@ -21,8 +21,30 @@ export const usePorts = [
  * @returns Coupled stations sharing an approach axis, or a classified refusal.
  * A physical use port cannot bind multiple independent users simultaneously. */
 export function pairStations(items: readonly SiteItem[], edges: readonly SiteLink[], step: number) {
-  const pending = new Map(items.map((i) => [i.id, i]));
+  // Rebuild all mates from trusted functional interfaces. A retained witness
+  // cannot suppress a missing joint or introduce a joint with no service edge.
+  const pending = new Map<string, SiteItem>();
+  for (const item of items) {
+    const copy = { ...item };
+    delete copy.joint;
+    pending.set(copy.id, copy);
+  }
   const capabilities = new Map(siteStock.map((s) => [s.form, s.services]));
+  for (const edge of edges) {
+    const a = pending.get(edge.from),
+      b = pending.get(edge.to);
+    if (
+      !a ||
+      !b ||
+      a === b ||
+      !servicePairs.some(
+        ({ parent, dependency }) =>
+          capabilities.get(a.form)?.includes(parent) &&
+          capabilities.get(b.form)?.includes(dependency),
+      )
+    )
+      return "RejectedAssignment" as const;
+  }
   const candidates = edges.flatMap((e) => {
     const a = pending.get(e.from),
       b = pending.get(e.to);

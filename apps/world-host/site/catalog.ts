@@ -17,6 +17,8 @@ import {
   siteNeed,
   siteRules,
   siteStock,
+  siteUses,
+  usePorts,
   siteSymbols,
   siteType,
   supportRelation,
@@ -34,7 +36,14 @@ export const siteFrame = parseDurableId("site:ground", "");
 async function install() {
   const namespace = "site",
     version =
-      "1.0.0-" + (await canonicalHash({ rules: siteRules, stock: siteStock, construction: 1 }));
+      "1.1.0-" +
+      (await canonicalHash({
+        rules: siteRules,
+        stock: siteStock,
+        uses: siteUses,
+        ports: usePorts,
+        construction: 2,
+      }));
   const manifest = { namespace, version, schemaVersion: 1, dependencies: [], symbols: siteSymbols };
   const pin = { namespace, version, digest: await canonicalHash(manifest) };
   const metadata = await loadCatalog([pin], {

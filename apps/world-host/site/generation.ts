@@ -14,6 +14,8 @@ import type {
 } from "@scenurgy/generation";
 import {
   siteBuilder,
+  pairStations,
+  siteUses,
   sitePose,
   siteRoot,
   siteRules,
@@ -149,13 +151,8 @@ export async function restoreSite(journal: WorldJournal) {
   const roots = view.byType(siteRoot, undefined, 2),
     root = roots[0],
     binding = root && view.asset(root.id);
-  if (
-    !root ||
-    !binding ||
-    roots.length !== 1 ||
-    head.revision !== 1 ||
-    head.catalog !== metadata.lock
-  )
+  if (head.catalog !== metadata.lock) throw Error("Unsupported site edition");
+  if (!root || !binding || roots.length !== 1 || head.revision !== 1)
     throw Error("Missing site root");
   const ground = parseLocalId(root.id.slice(5), "");
   const data = binding.recipe.construction as RecordData;
@@ -192,6 +189,18 @@ export async function restoreSite(journal: WorldJournal) {
       throw Error("Missing service witness");
     services.add(key);
   }
+  const fitted = pairStations(
+    data.request.items,
+    data.edges.map((e: RelationRecord) => ({
+      from: e.from.slice(5),
+      to: e.to.slice(5),
+      kind: "near" as const,
+      distance: 5,
+    })),
+    data.request.cellSize,
+  );
+  if (typeof fitted === "string" || canonicalJson(fitted) !== canonicalJson(data.request.items))
+    throw Error("Invalid service interface");
   const batch = journal.batches(undefined, 1)[0];
   if (!batch || batch.outcome.hash !== binding.recipe.dependencyFingerprint)
     throw Error("Site intent mismatch");
@@ -230,7 +239,13 @@ export async function siteGeneration(
       relations: [],
     },
   });
-  const expand = goalPlanner(metadata, siteRules, 81, 100000);
+  const expand = goalPlanner(
+    metadata,
+    siteRules,
+    81,
+    100000,
+    new Map(siteUses.map(({ operation, type }) => [operation, type])),
+  );
   const plans = new WeakMap<GenerationTicket, ReturnType<typeof projectSite>>(),
     trials = new WeakMap<Attempt, CheckedSite>(),
     spent = new WeakMap<object, number>();

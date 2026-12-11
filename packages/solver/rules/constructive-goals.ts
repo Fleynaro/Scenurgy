@@ -20,7 +20,7 @@ export interface GoalReference {
 export interface ConstructiveSupport {
   readonly rule: string;
   readonly source: GoalReference;
-  /** The authored directed edge that identified an already required role, when applicable. */
+  /** The authored assignment or interface requirement supporting this activation. */
   readonly via?: GoalReference;
 }
 
@@ -45,6 +45,9 @@ export interface GoalProvenance extends GoalReference {
 export interface ConstructiveOptions {
   /** Independently granted concrete types eligible for fresh role offers in this exact scope. */
   readonly genesisTypes: readonly string[];
+  /** Trusted unary hard roots that require an additional role interface. These
+   * refine matching and slot reuse only. Offer search must verify every root. */
+  readonly requiredInterfaces?: ReadonlyMap<string, string>;
   /** Maximum total role declarations, including authored roots, within the F03 ceiling of 128. */
   readonly maxRoles?: number;
   /** Cumulative indexing, matching, dependency traversal and output work. Default 100,000. */
@@ -111,6 +114,7 @@ function identity(term: Term): term is Extract<Term, { kind: "role" }> {
 class GoalAgenda {
   private readonly nodes: Goal[] = [];
   private readonly types = new Map<LocalId, string>();
+  private readonly additional = new Map<LocalId, Map<string, Goal>>();
   private readonly calls = new Map<string, Goal>();
   private readonly slots = new Map<string, Goal>();
   private readonly authoredEdges = new Map<string, Map<LocalId, Goal>>();
@@ -125,7 +129,21 @@ class GoalAgenda {
     private readonly catalog: Catalog,
     private readonly maxRoles: number,
     private readonly visit: () => void,
+    private readonly requiredInterfaces?: ReadonlyMap<string, string>,
   ) {}
+
+  /** @param role - Admitted operand. @param expected - Required catalog interface.
+   * @returns The declared type guard or its additional, explicitly required root.
+   * A merely eligible subtype must never trigger incidental provider capabilities. */
+  private matches(role: LocalId, expected: string): Goal | true | false {
+    const declared = this.types.get(role);
+    if (declared && this.catalog.isSubtype(declared, expected)) return true;
+    for (const [type, source] of this.additional.get(role) ?? []) {
+      this.visit();
+      if (this.catalog.isSubtype(type, expected)) return source;
+    }
+    return false;
+  }
 
   /** Reserve every root name before allocating any symbolic slot; duplicate authored predicates
    * retain each source ID even though downstream rules need to inspect the normalized goal once. */
@@ -179,6 +197,20 @@ class GoalAgenda {
       this.calls.set(key, goal);
       const [first, second] = args;
       if (first !== undefined && second === undefined) {
+        // Index all authored hard requirements before firing any rule. The same
+        // role may need several independent services without changing its identity.
+        const required = this.requiredInterfaces?.get(expression.op);
+        if (required !== undefined) {
+          const type = this.catalog.resolve(
+            parseSymbol(required, "/requiredInterfaces"),
+            "type",
+            this.ir.context,
+            "/requiredInterfaces",
+          ).id;
+          const row = this.additional.get(first) ?? new Map<string, Goal>();
+          if (!row.has(type)) row.set(type, goal);
+          this.additional.set(first, row);
+        }
         const address = canonicalJson([expression.op]);
         const row = this.authoredEdges.get(address) ?? new Map<LocalId, Goal>();
         row.set(first, goal);
@@ -282,8 +314,7 @@ class GoalAgenda {
     );
     for (const [member, edge] of candidates ?? []) {
       this.visit();
-      const type = this.types.get(member);
-      if (type && this.catalog.isSubtype(type, slot.type)) found.push({ role: member, edge });
+      if (this.matches(member, slot.type)) found.push({ role: member, edge });
     }
     return found;
   }
@@ -357,16 +388,18 @@ class GoalAgenda {
     this.visit();
     const bindings: Partial<Record<ConstructiveEndpoint, LocalId>> = {};
     const match = rule.match;
+    let supportingRoot: Goal | undefined;
     if (match.kind !== "scope") {
       const [owner, member] = source.args;
       const first = owner && this.types.get(owner);
       if (!owner || !first) throw new Error("Missing admitted constructive operand");
-      if (!this.catalog.isSubtype(first, match.kind === "role" ? match.type : match.ownerType))
-        return;
+      const applicable = this.matches(owner, match.kind === "role" ? match.type : match.ownerType);
+      if (!applicable) return;
+      if (applicable !== true && applicable !== source) supportingRoot = applicable;
       bindings.owner = owner;
       if (match.kind === "relation") {
         const second = member && this.types.get(member);
-        if (!member || !second || !this.catalog.isSubtype(second, match.memberType)) return;
+        if (!member || !second || !this.matches(member, match.memberType)) return;
         bindings.member = member;
       }
     }
@@ -375,7 +408,11 @@ class GoalAgenda {
       if (id === undefined) throw new Error("Unbound constructive endpoint");
       return id;
     };
-    const link: SupportLink = { rule: rule.id, source };
+    const link: SupportLink = {
+      rule: rule.id,
+      source,
+      ...(supportingRoot && { via: supportingRoot }),
+    };
     const slot = rule.slot;
     const outputs = rule.require ?? [];
     const ownerId = slot && slot.owner !== "scope" ? bound(slot.owner) : undefined;
@@ -543,10 +580,13 @@ export function expandConstructiveGoals(
       try {
         visit();
         const program = constructiveProgram(rules, ir, catalog, visit);
-        const data = new GoalAgenda(ir, catalog, Math.min(maxRoles, 128), visit).run(
-          program,
-          options.genesisTypes,
-        );
+        const data = new GoalAgenda(
+          ir,
+          catalog,
+          Math.min(maxRoles, 128),
+          visit,
+          options.requiredInterfaces,
+        ).run(program, options.genesisTypes);
         const result = freezeData({ kind: "Expanded" as const, ...data, work });
         prepared.set(result, { catalog, rules: new Set(rules.map((rule) => rule.id)) });
         return result;

@@ -554,3 +554,64 @@ it("fences cold recovery against a substituted receipt even when the two history
   const recovered = WorldJournal.recover(root, changed);
   await expect(restoreSite(recovered)).rejects.toThrow("intent mismatch");
 });
+
+it("expands a newly required service on the original role before matching scope slots", async () => {
+  const role = item("venue", "shelter");
+  const service = author.require("purpose", "site:use.gather", author.ref(role.id));
+  for (const extra of [[service], [service, author.require("entire", siteNeed("gather"))]]) {
+    const { plan, get } = await generate({ items: [role], extra });
+    expect(forms(plan)).toEqual(["bench", "hall"]);
+    expect(get("venue").form).toBe("hall");
+  }
+  const explicit = await generate({
+    items: [role, item("reserve", "seat")],
+    extra: [use("venue", "reserve"), service],
+  });
+  expect(forms(explicit.plan)).toEqual(["hall", "seat"]);
+  const without = await generate({ items: [role] });
+  expect(forms(without.plan)).toEqual(["house"]);
+});
+
+it("rejects a false service edge even when a separate generated role could fulfil the use", async () => {
+  for (const [from, to] of [
+    ["work", "rock"],
+    ["trade", "bench"],
+    ["lamp", "stall"],
+  ] as const) {
+    const { result, journal } = await submit({
+      items: [item("need", from), item("supply", to)],
+      links: [{ from: "need", to: "supply", kind: "servedBy" }],
+    });
+    expect(result.kind).toBe("Unresolved");
+    expect(journal.head().revision).toBe(0);
+  }
+});
+
+it("refuses a pre-joint catalog instead of silently upgrading its service evidence", async () => {
+  const legacy = new WorldJournal({
+    ...(await source()),
+    catalog: "aba229019d0b07cb14045cf54dcac168069420abdba4a935e3352c878e63563c",
+  });
+  await expect(siteGeneration(legacy)).rejects.toThrow("Unsupported site edition");
+});
+
+it("bounds background cover independently, while exact paint overrides its own channel", async () => {
+  for (const cover of [{ vegetation: 1 }, { rock: 1 }]) {
+    const { journal, result } = await submit({}, (request) => {
+      const out = solveSite(request);
+      if (out.kind !== "Witness") throw Error("Missing bare terrain");
+      return Promise.resolve({
+        ...out,
+        plan: {
+          ...out.plan,
+          tiles: out.plan.tiles.map((t, i) => (i === 0 ? { ...t, ...cover } : t)),
+        },
+      });
+    });
+    expect(result).toMatchObject({ kind: "Unresolved", reason: "RejectedAssignment" });
+    expect(journal.head().revision).toBe(0);
+  }
+  const { tile } = await generate({ samples: [sample([0, 0], "forest"), sample([1, 1], "rock")] });
+  expect(tile(0, 0)).toMatchObject({ vegetation: 1, rock: 0 });
+  expect(tile(1, 1)).toMatchObject({ vegetation: 0, rock: 1 });
+});
