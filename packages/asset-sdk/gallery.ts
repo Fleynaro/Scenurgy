@@ -58,6 +58,8 @@ export interface GalleryMesh {
   readonly metallic?: number;
   /** Strength of local metre-scale panel wear in the PBR inspector, from 0 to 1. */
   readonly weathering?: number;
+  /** Positive frequency multiplier for object-space wear. One keeps the original metre pitch. */
+  readonly weatheringScale?: number;
   /** Nonnegative self-light multiplier of linear base color, zero for ordinary stock. */
   readonly emission?: number;
   readonly opacity?: number;

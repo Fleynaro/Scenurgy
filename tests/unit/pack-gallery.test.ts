@@ -167,4 +167,52 @@ describe("isolated pack gallery", () => {
       expect(cruise).toBeCloseTo(Number(idle) * 4, 8);
     },
   );
+  it("keeps dish geometry, drive emission and surface wear independent on a custom YT-1300", async () => {
+    const ship = starWars.find((builder) => builder.id === "millennium-falcon");
+    const first = ship?.presets[0];
+    if (!ship || !first) throw Error("Missing Millennium Falcon preset");
+    const edited = {
+      ...first.values,
+      length: 31.43,
+      beam: 107,
+      panelDensity: 23,
+      livery: "graphite",
+      runningLights: false,
+      engineGlow: 0,
+      weathering: 0,
+      dish: "rectangular",
+      dishAngle: 42,
+      seed: 3177,
+      lod: "mid",
+    };
+    const unlit = await ship.build(checkedValues(ship, edited));
+    expect(unlit.facts).toMatchObject({ Provider: "star-wars:yt1300Freighter", LOD: 1 });
+    expect(measure(unlit).size[2]).toBeCloseTo(edited.length, 3);
+    const materials = new Set(unlit.meshes.map((m) => m.material));
+    expect(materials).toContain("star-wars:mf-graphite");
+    expect(materials).not.toContain("star-wars:mf-window");
+    expect(materials).not.toContain("star-wars:mf-signal");
+    const worn = await ship.build(checkedValues(ship, { ...edited, weathering: 47 }));
+    const powered = await ship.build(checkedValues(ship, { ...edited, engineGlow: 65 }));
+    // This digest excludes emission and weathering, but covers every index, vertex and paint ID.
+    const initial = visible(unlit);
+    for (const model of [unlit, worn, powered]) {
+      expect(visible(model)).toBe(initial);
+      const shell = model.meshes.find((m) => m.material === "star-wars:mf-shell");
+      const drive = model.meshes.find((m) => m.material === "star-wars:mf-core");
+      expect(shell).toMatchObject({ weathering: model === worn ? 0.47 : 0, weatheringScale: 16 });
+      if (model === powered) expect(drive?.emission).toBeGreaterThan(0);
+      else expect(drive?.emission).toBe(0);
+    }
+
+    /** @param model - Same hull, separate sensor edit. @returns Hash of all non-sensor surfaces. */
+    const fixed = (model: GalleryModel) =>
+      visible({ meshes: model.meshes.filter((m) => m.part !== "dish") });
+    for (const edit of [{ dish: "round" }, { dishAngle: 9 }]) {
+      const changed = await ship.build(checkedValues(ship, { ...edited, ...edit }));
+      expect(visible(changed)).not.toBe(initial);
+      expect(fixed(changed)).toBe(fixed(unlit));
+    }
+    expect(() => checkedValues(ship, { ...edited, dishAngle: 61 })).toThrow("Dish angle");
+  });
 });

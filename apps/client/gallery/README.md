@@ -4,11 +4,12 @@
 
 Choose **Model library** from the main menu or open `/models.html`. The [catalog](GalleryScreen.tsx) and [viewer](ModelViewer.tsx) share a session. For example, `/models.html?model=settlement%2Fsite-house` opens the house directly. A link identifies the builder. Save settings separately to reproduce edited values.
 
-The **Star Wars** pack filter contains three procedural capital ships.
+The **Star Wars** pack filter contains three procedural capital ships and a light freighter.
 
 - **Arclight cruiser** opens at `/models.html?model=star-wars%2Farclight-cruiser`. Its ten controls include hull length in metres, drive count, bay opening, paint scheme and level of detail. [Arclight builder](../../../asset-packs/star-wars/cruiser/README.md)
 - **Venator-class Star Destroyer** opens at `/models.html?model=star-wars%2Fvenator`. The **Republic fleet** preset shows the 1,137 m carrier with its hangar closed. Choose **Scarlet hull** for sparse plating and a bright red flight deck, or **Open hangar** to see the deck beneath the retracted cobalt doors. The controls also adjust the twin bridges, roundels and engine glow. [Venator builder](../../../asset-packs/star-wars/venator/README.md)
 - **Invisible Hand** opens at `/models.html?model=star-wars%2Finvisible-hand`. The standard 1,088 m Providence-class ship has blue teardrop markings and a hangar open to both flanks. Choose **Blockade stripes** for the blue and yellow scheme or **Graphite patrol** to see the ship with its side shutters closed and navigation lights off. [Invisible Hand builder](../../../asset-packs/star-wars/invisible-hand/README.md)
+- **Millennium Falcon** opens at `/models.html?model=star-wars%2Fmillennium-falcon`. Use **Blue refit** to see the rectangular dish or **Silent runner** for graphite markings and a dim drive. Adjust the tilt from the side, then switch to the top view to compare panel density and weathering. [YT-1300 builder](../../../asset-packs/star-wars/millennium-falcon/README.md)
 
 ## Browse and inspect
 

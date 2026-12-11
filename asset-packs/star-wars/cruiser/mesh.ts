@@ -31,6 +31,7 @@ interface Draw {
 export class Plating<
   P extends Pick<ArclightParameters, "length" | "beam"> = ArclightParameters,
   Extra extends string = never,
+  Owner extends string = Part,
 > {
   private readonly draws = new Map<Paint | Extra, Draw>();
   private readonly xScale: number;
@@ -40,7 +41,7 @@ export class Plating<
    * @param level - Selected representation only. @param side - Reflect the drawing across X=0 when negative.
    */
   public constructor(
-    private readonly part: Part,
+    private readonly part: Owner,
     public readonly params: P,
     public readonly level: number,
     private readonly side = 1,

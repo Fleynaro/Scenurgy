@@ -39,6 +39,11 @@ const invisibleHand = {
   file: "tests/integration/assets/invisible-hand.test.ts",
   seeds: [1729],
 } as const;
+const millenniumFalcon = {
+  provider: "millennium-falcon",
+  file: "tests/integration/assets/millennium-falcon.test.ts",
+  seeds: [1729],
+} as const;
 
 /** Test-side selection metadata. The production application never imports this list or branches on its IDs. */
 export const builderCases: readonly BuilderCase[] = [
@@ -174,6 +179,31 @@ export const builderCases: readonly BuilderCase[] = [
     title: "Invisible Hand variations",
     seeds: [1729, 911, 2603],
     probes: "Exercise dimensions, paint, navigation lights and seeded surface detail.",
+  },
+  {
+    ...millenniumFalcon,
+    name: "silhouette",
+    title: "Millennium Falcon silhouette",
+    probes: "Measure the circular hull, forked bow and offset cockpit on the indexed exterior.",
+  },
+  {
+    ...millenniumFalcon,
+    name: "machinery",
+    title: "Millennium Falcon machinery",
+    probes: "Inspect the freighter's mechanical wells, dorsal exhausts and sensor assembly.",
+  },
+  {
+    ...millenniumFalcon,
+    name: "construction",
+    title: "Millennium Falcon construction",
+    probes: "Check the LODs, part and material bindings, admission and resource limits.",
+  },
+  {
+    ...millenniumFalcon,
+    name: "variations",
+    title: "Millennium Falcon variations",
+    seeds: [1729, 911, 2603],
+    probes: "Exercise hull dimensions, sensor options, paint, lights and seeded panel variation.",
   },
 ];
 

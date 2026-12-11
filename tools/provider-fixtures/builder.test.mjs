@@ -48,6 +48,14 @@ test("qualified case IDs and provider-local names select exactly the same existi
     "invisible-hand/construction",
     "invisible-hand/variations",
   ]);
+  const falcon = selectBuilderCases(["--list", "--provider", "millennium-falcon"]);
+  assert.equal(falcon.kind, "list");
+  assert.deepEqual(falcon.cases.map(caseId), [
+    "millennium-falcon/silhouette",
+    "millennium-falcon/machinery",
+    "millennium-falcon/construction",
+    "millennium-falcon/variations",
+  ]);
   assert.equal(new Set(builderCases.map(caseId)).size, builderCases.length);
 });
 

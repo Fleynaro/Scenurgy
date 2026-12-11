@@ -4,18 +4,24 @@ import { arclightDesign, starKey } from "./cruiser/identity";
 import { symbols } from "./cruiser/materials";
 import { extraSymbols as providenceSymbols } from "./invisible-hand/materials";
 import { providenceDesign } from "./invisible-hand/parameters";
+import { extraSymbols as falconSymbols } from "./millennium-falcon/materials";
+import { falconDesign } from "./millennium-falcon/parameters";
 import { venatorDesign } from "./venator/parameters";
 import { extraSymbols as venatorSymbols } from "./venator/materials";
 
-/** Host-selected setting for the cruiser type, model family and its component vocabulary. */
+/** Shared setting for the pack's vessel classes, named subjects and component vocabulary. */
 export const starWarsSetting = starKey("galaxy");
 const settings = [starWarsSetting] as const;
 const cruiser = starKey("Cruiser");
+const freighter = starKey("Freighter");
 export const provider = starKey("arclightCruiser");
 export const venator = starKey("venatorCruiser");
 export const providence = starKey("providenceCruiser");
+export const falcon = starKey("yt1300Freighter");
 /** The named flagship has its own identity within the repeatable Providence class. */
 export const invisibleHand = starKey("invisible-hand");
+/** A second YT-1300 instance does not acquire this named subject by sharing its design. */
+export const millenniumFalcon = starKey("millennium-falcon");
 
 /** Retained Arclight-only manifest. Its digest identifies existing saves and prepared recipes. */
 export const starWarsManifest1_0 = {
@@ -58,8 +64,8 @@ export const starWarsManifest1_1 = {
   ] satisfies readonly SymbolDefinition[],
 } as const;
 
-/** Current edition adds a repeatable class and declares which class realizes the Invisible Hand. */
-export const starWarsManifest = {
+/** Retained edition with the Providence class and the named Invisible Hand. */
+export const starWarsManifest1_2 = {
   ...starWarsManifest1_1,
   version: "1.2.0",
   symbols: [
@@ -91,17 +97,52 @@ export const starWarsManifest = {
   ] satisfies readonly SymbolDefinition[],
 } as const;
 
+/** The light freighter adds a distinct output type. Cruiser searches must retain their original candidates. */
+export const starWarsManifest = {
+  ...starWarsManifest1_2,
+  version: "1.3.0",
+  symbols: [
+    ...starWarsManifest1_2.symbols,
+    { id: freighter, kind: "type", label: "Freighter", aliases: ["freighter"], settings },
+    {
+      id: falconDesign,
+      kind: "design",
+      label: "YT-1300 light freighter",
+      aliases: ["yt-1300", "YT-1300"],
+      design: { type: freighter, edition: "v1" },
+      settings,
+    },
+    {
+      id: millenniumFalcon,
+      kind: "subject",
+      label: "Millennium Falcon",
+      aliases: ["millennium-falcon", "Millennium Falcon"],
+      subject: { design: falconDesign },
+      settings,
+    },
+    { id: falcon, kind: "provider", label: "YT-1300 freighter", outputs: [freighter], settings },
+    ...falconSymbols.map((symbol) => ({ ...symbol, settings })),
+  ] satisfies readonly SymbolDefinition[],
+} as const;
+
 /** The player can read the manifest alongside unrelated settings. Load the
  * mesh code only when a worker actually links this exact artifact. */
 export default {
   current: {
     manifest: starWarsManifest,
     link: async (pin) => {
-      const { linkArclight, linkVenator, linkProvidence } = await import("./index");
-      return [linkArclight(pin), linkVenator(pin), linkProvidence(pin)];
+      const { linkArclight, linkVenator, linkProvidence, linkFalcon } = await import("./index");
+      return [linkArclight(pin), linkVenator(pin), linkProvidence(pin), linkFalcon(pin)];
     },
   },
   retained: [
+    {
+      manifest: starWarsManifest1_2,
+      link: async (pin) => {
+        const { linkArclight, linkVenator, linkProvidence } = await import("./index");
+        return [linkArclight(pin), linkVenator(pin), linkProvidence(pin)];
+      },
+    },
     {
       manifest: starWarsManifest1_1,
       link: async (pin) => {

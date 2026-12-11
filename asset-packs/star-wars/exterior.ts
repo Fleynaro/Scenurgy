@@ -14,7 +14,7 @@ import { ContractFault, deriveSeedDigest } from "@scenurgy/contracts";
 import type { QualifiedSymbol } from "@scenurgy/contracts";
 import type { Part } from "./cruiser/materials";
 
-/** Both classes share the same SDK envelope and assembly ownership. Only a
+/** Ship classes share the same SDK envelope and assembly ownership. Only a
  * design's own parameter codec may interpret its exact versioned assignments. */
 interface Edition<P extends object> {
   readonly provider: QualifiedSymbol;
@@ -54,25 +54,35 @@ export function decodeExterior<P extends object>(
     !("design" in record.parameters) ||
     record.parameters.design !== edition.design
   )
-    throw new ContractFault("InvalidAsset", edition.path + "/recipe", "Unsupported cruiser recipe");
+    throw new ContractFault(
+      "InvalidAsset",
+      edition.path + "/recipe",
+      "Unsupported exterior recipe",
+    );
   const parameters = edition.decode(record.parameters);
   if (Object.keys(record.parameters).length !== Object.keys(parameters).length)
     throw new ContractFault(
       "InvalidAsset",
       edition.path + "/parameters",
-      "Incomplete cruiser recipe",
+      "Incomplete exterior recipe",
     );
   return { ...record, parameters, variation: record.variation };
 }
 
 /** @param limits - The pinned geometry ceilings. @param budget - Current independent host lease. @param level - Requested representation.
- * @returns True when both passes for all seven assemblies and the entire output fit.
+ * @param assemblies - One draw job per semantic owner.
+ * @returns True when both passes and the entire output fit.
  */
-function fits(limits: Edition<object>["limits"], budget: ProviderBudget, level: number): boolean {
+function fits(
+  limits: Edition<object>["limits"],
+  budget: ProviderBudget,
+  level: number,
+  assemblies: number,
+): boolean {
   const limit = limits[level];
   return (
     limit !== undefined &&
-    budget.work >= 14 &&
+    budget.work >= 2 * assemblies &&
     budget.bytes >= limit.maxBytes &&
     budget.triangles >= limit.maxTriangles
   );
@@ -88,8 +98,10 @@ export async function prepareExterior<P extends object>(
   control: ProviderControl,
 ): Promise<ProviderResult<ExteriorRecipe<P>>> {
   control.signal.throwIfAborted();
-  if (!fits(edition.limits, input.budget, 0)) return { kind: "Unknown", reason: "BudgetExceeded" };
   const parameters = edition.decode(input.params);
+  const construction = edition.construction(parameters);
+  if (!fits(edition.limits, input.budget, 0, construction.parts.length))
+    return { kind: "Unknown", reason: "BudgetExceeded" };
   const digest = await deriveSeedDigest(input.seed, {
     feature: input.feature,
     providerVersion: edition.provider + "@1",
@@ -105,7 +117,7 @@ export async function prepareExterior<P extends object>(
     recipeVersion: 1,
     parameters,
     variation: Number.parseInt(digest.slice(0, 8), 16),
-    construction: edition.construction(parameters),
+    construction,
   });
   control.signal.throwIfAborted();
   return { kind: "Witness", value };
@@ -138,35 +150,57 @@ export function buildExterior<P extends object, M extends Writer<M>>(
   input: BuildRequest<ExteriorRecipe<P>>,
   control: ProviderControl,
 ): ProviderResult<BuiltAsset> {
+  const { hull, wing, covers, bridge, keel, engineBank } = surfaces;
+  return buildAssemblies(
+    edition,
+    writer,
+    [
+      ["hull", hull],
+      ["portWing", wing, -1],
+      ["starboardWing", wing],
+      ["hangar", covers],
+      ["bridge", bridge],
+      ["keel", keel],
+      ["engines", engineBank],
+    ],
+    input,
+    control,
+  );
+}
+
+type Job<M, K extends string> = readonly [
+  part: K,
+  draw: (m: M, variation: number, side: number) => void,
+  side?: number,
+];
+/** @param edition - Ship edition and budgets. @param writer - Local plating class.
+ * @param jobs - Ordered assembly owners. Each pass consumes one work unit per owner.
+ * @param input - Verified build request. @param control - Cancellation checked between bounded jobs.
+ * @returns Transferable geometry for the requested level or a classified resource stop.
+ */
+export function buildAssemblies<P extends object, M extends Writer<M>, K extends string>(
+  edition: Edition<P>,
+  writer: new (part: K, p: P, level: number, side: number) => M,
+  jobs: readonly Job<M, K>[],
+  input: BuildRequest<ExteriorRecipe<P>>,
+  control: ProviderControl,
+): ProviderResult<BuiltAsset> {
   control.signal.throwIfAborted();
   const { prepared, level, budget } = input;
-  const { hull, wing, covers, bridge, keel, engineBank } = surfaces;
   const { limits } = edition;
   if (!Number.isInteger(level) || !limits[level]) return { kind: "Unknown", reason: "Unsupported" };
-  if (!fits(limits, budget, level)) return { kind: "Unknown", reason: "BudgetExceeded" };
+  if (!fits(limits, budget, level, jobs.length))
+    return { kind: "Unknown", reason: "BudgetExceeded" };
   const geometry: GeometryBatch[] = [];
-  /** @param part - Pickable assembly. @param emit - Its drawing pass. @param side - Mirror the port sponson. */
-  function add(part: Part, emit: (m: M) => void, side = 1): void {
+  for (const [part, draw, side = 1] of jobs) {
     control.signal.throwIfAborted();
-    geometry.push(...new writer(part, prepared.parameters, level, side).build(emit));
+    const plates = new writer(part, prepared.parameters, level, side);
+    geometry.push(
+      ...plates.build((m) => {
+        draw(m, prepared.variation, side);
+      }),
+    );
   }
-  add("hull", hull);
-  add(
-    "portWing",
-    (m) => {
-      wing(m, prepared.variation);
-    },
-    -1,
-  );
-  add("starboardWing", (m) => {
-    wing(m, prepared.variation);
-  });
-  add("hangar", (m) => {
-    covers(m, prepared.variation);
-  });
-  add("bridge", bridge);
-  add("keel", keel);
-  add("engines", engineBank);
   return {
     kind: "Witness",
     value: { schemaVersion: 1, recipe: prepared.digest, level, geometry },

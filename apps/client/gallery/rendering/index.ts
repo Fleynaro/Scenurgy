@@ -124,6 +124,7 @@ export function createViewer(
       source.opacity ?? 1,
       source.emission ?? 0,
       source.weathering ?? 0,
+      source.weatheringScale ?? 1,
       marked,
     ].join("/");
     let result = finishes.get(key);
@@ -132,7 +133,7 @@ export function createViewer(
       result.albedoColor = Color3.FromArray(source.color).toLinearSpace();
       result.metallic = source.metallic ?? 0;
       if (source.weathering && source.weathering > 0)
-        new PanelPatina(result, Math.min(1, source.weathering));
+        new PanelPatina(result, Math.min(1, source.weathering), source.weatheringScale);
       result.roughness = source.roughness ?? 0.7;
       result.alpha = source.opacity ?? 1;
       // Thin open sheets are legitimate gallery geometry and can be inspected from underneath.

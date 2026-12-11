@@ -20,6 +20,7 @@ import {
   linkVenator,
   linkProvidence,
   linkArclight,
+  linkFalcon,
   starWarsManifest,
   starWarsSetting,
 } from "@scenurgy/star-wars-pack";
@@ -28,12 +29,14 @@ export const budget = { bytes: 8 * 1024 * 1024, triangles: 50000, work: 128 };
 /** @param result - Registry-validated provider result. @returns The requested witness, or a diagnostic for the fixture report. */
 export function witness<T>(result: ProviderResult<T>): T {
   if (result.kind !== "Witness")
-    throw Error("Expected cruiser witness, received " + JSON.stringify(result));
+    throw Error("Expected starship witness, received " + JSON.stringify(result));
   return result.value;
 }
 
 /** @param design - Installed ship to build. @returns A fresh scoped production registry and the same resource limits as the gallery worker. */
-export async function fixture(design: "arclight" | "venator" | "providence" = "arclight") {
+export async function fixture(
+  design: "arclight" | "venator" | "providence" | "falcon" = "arclight",
+) {
   const pin = {
     namespace: starWarsManifest.namespace,
     version: starWarsManifest.version,
@@ -45,12 +48,17 @@ export async function fixture(design: "arclight" | "venator" | "providence" = "a
   });
   const registry = new AssetRegistry(catalog, [
     linkArclight(pin),
+    linkFalcon(pin),
     linkVenator(pin),
     linkProvidence(pin),
   ]);
-  const operation = registry.open("cruiser", "star-wars:" + design + "Cruiser", {
-    setting: starWarsSetting,
-  });
+  const operation = registry.open(
+    design === "falcon" ? "freighter" : "cruiser",
+    design === "falcon" ? "star-wars:yt1300Freighter" : "star-wars:" + design + "Cruiser",
+    {
+      setting: starWarsSetting,
+    },
+  );
   const frame = parseDurableId("fixture:space", "");
   const token = {
     world: frame,

@@ -8,23 +8,29 @@ import type { UniformBuffer } from "@babylonjs/core/Materials/uniformBuffer";
  * zooming out, without generating a mesh for every flake or fastener.
  */
 export class PanelPatina extends MaterialPluginBase {
-  /** @param material - Scene-owned PBR finish. @param amount - Linear wear factor from the pack. */
+  /** @param material - Scene-owned PBR finish. @param amount - Linear wear factor from the pack.
+   * @param scale - Positive surface frequency relative to the original panel spacing. */
   public constructor(
     material: PBRMaterial,
     private readonly amount: number,
+    private readonly scale = 1,
   ) {
     super(material, "PanelPatina", 190, {}, true, true);
   }
-  /** @returns A single scalar on the PBR material, shared by all its draw batches. */
+  /** @returns Wear strength and spatial frequency on the PBR material, shared by all its draw batches. */
   public override getUniforms() {
     return {
-      ubo: [{ name: "panelWear", size: 1, type: "float" }],
-      fragment: "uniform float panelWear;",
+      ubo: [{ name: "panelWear", size: 2, type: "vec2" }],
+      fragment: "uniform vec2 panelWear;",
     };
   }
   /** @param shader - PBR material buffer. */
   public override bindForSubMesh(shader: UniformBuffer): void {
-    shader.updateFloat("panelWear", this.amount);
+    shader.updateFloat2(
+      "panelWear",
+      this.amount,
+      Number.isFinite(this.scale) && this.scale > 0 ? this.scale : 1,
+    );
   }
   /** @param stage - Selected shader stage. @returns Albedo-only modification before lighting. */
   public override getCustomCode(stage: string): Record<string, string> | null {
@@ -48,7 +54,7 @@ export class PanelPatina extends MaterialPluginBase {
     return fract((h.x+h.y)*h.z);
    }`,
       CUSTOM_FRAGMENT_UPDATE_ALBEDO: `
-    vec2 uvPanel=patinaPoint+vec2(3.8,6.9);
+    vec2 uvPanel=patinaPoint*panelWear.y+vec2(3.8,6.9);
     vec2 footprint=fwidth(uvPanel);
     float pixel=max(0.02,max(footprint.x,footprint.y));
     vec2 course=uvPanel/vec2(14.,18.);
@@ -64,7 +70,7 @@ export class PanelPatina extends MaterialPluginBase {
      +(.12*stain+.18*flake-.119)
      +.20*(1.-smoothstep(0.,.35,edge))+.08*tint;
     float farFade=1.-smoothstep(.6,4.,pixel);
-    surfaceAlbedo.rgb*=1.-panelWear*(.06+farFade*wearMask);
+    surfaceAlbedo.rgb*=1.-panelWear.x*(.06+farFade*wearMask);
    `,
     };
   }

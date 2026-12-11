@@ -2,21 +2,24 @@
 
 [First-party asset packs](../README.md) · [Setting content](../../docs/adr/0002-setting-content-and-first-generator.md)
 
-Three independent procedural capital ships produce `star-wars:Cruiser` within `star-wars:galaxy`. Each class owns its geometry and bindings. The shared exterior adapter handles versioned assignments, budgets and deterministic worker jobs. [Exterior adapter](exterior.ts) · [Manifest and retained editions](worker-assets.ts)
+Within `star-wars:galaxy` the pack provides three capital ships of type `star-wars:Cruiser` and a light freighter of type `star-wars:Freighter`. Each class owns its geometry and bindings. The shared exterior adapter handles versioned assignments, budgets and deterministic worker jobs. [Exterior adapter](exterior.ts) · [Manifest and retained editions](worker-assets.ts)
 
 | Gallery model                                     | Design pin                | Provider operation            | First edition |
 | ------------------------------------------------- | ------------------------- | ----------------------------- | ------------- |
 | [Arclight cruiser](cruiser/README.md)             | `star-wars:arclight-v1`   | `star-wars:arclightCruiser`   | 1.0.0         |
 | [Venator-class Star Destroyer](venator/README.md) | `star-wars:venator-v1`    | `star-wars:venatorCruiser`    | 1.1.0         |
 | [Invisible Hand](invisible-hand/README.md)        | `star-wars:providence-v1` | `star-wars:providenceCruiser` | 1.2.0         |
+| [Millennium Falcon](millennium-falcon/README.md)  | `star-wars:yt-1300-v1`    | `star-wars:yt1300Freighter`   | 1.3.0         |
 
-Version 1.2.0 links all three operations. An installation pinned to 1.1.0 links Arclight and Venator. Version 1.0.0 links Arclight alone. The catalog tests rebuild each earlier ship from a sealed recipe in a fresh registry and compare the original manifest, recipe and distant-LOD buffer digests. [Compatibility fixtures](../../tests/integration/assets/arclight-catalog.test.ts)
+Version 1.3.0 links all four operations. Version 1.2.0 links the three cruisers, 1.1.0 links Arclight and Venator, and 1.0.0 links Arclight alone. The catalog tests rebuild each earlier ship from a sealed recipe in a fresh registry and compare the original manifest, recipe and distant-LOD buffer digests. [Compatibility fixtures](../../tests/integration/assets/arclight-catalog.test.ts)
 
-The `providence` design alias identifies the repeatable carrier/destroyer class. Looking up `Invisible Hand` as a subject resolves `star-wars:invisible-hand` with that class as its design. Opening the model library previews the flagship locally. World identity and placement belong to the host.
+The `providence` and `yt-1300` design aliases identify repeatable classes. Looking up `Invisible Hand` or `Millennium Falcon` as a subject resolves `star-wars:invisible-hand` or `star-wars:millennium-falcon` with its corresponding design. The model library previews the exterior locally. The host owns World identity, placement and continuity.
 
-The [committed asset worker](../../apps/client/assets/committed/worker-asset-registry.ts) checks the installed manifest's version and digest before loading the [provider implementation](index.ts). The worker follows the common registration contract. Unrelated editions can read their own manifests without loading cruiser geometry. Given that registry, call `registry.open("cruiser", "star-wars:arclightCruiser", { setting: starWarsSetting })`. The [SDK operation](../../packages/asset-sdk/README.md) prepares a sealed recipe and rebuilds the requested geometry level from it. The provider generates local metre-space geometry directly from its parameters and seed. Changes to the model that affect an existing recipe need a new pack edition so retained worlds can select their original implementation.
+The [committed asset worker](../../apps/client/assets/committed/worker-asset-registry.ts) checks the installed manifest's version and digest before loading the [provider implementation](index.ts). The worker follows the common registration contract. Unrelated settings can read their own manifests without loading ship geometry. For example, call `registry.open("freighter", "star-wars:yt1300Freighter", { setting: starWarsSetting })` for a YT-1300. Opening the same operation as a cruiser fails. The [SDK operation](../../packages/asset-sdk/README.md) prepares a sealed recipe and rebuilds the requested geometry level from it. The provider generates local metre-space geometry directly from its parameters and seed. Changes to the model that affect an existing recipe need a new pack edition so retained worlds can select their original implementation.
 
 ## Model library
+
+Open `/models.html?model=star-wars%2Fmillennium-falcon` or choose **Model library → Star Wars → Millennium Falcon**. The 34.75 m freighter starts with worn paint and a round dish. **Blue refit** replaces the antenna with a rectangular one and reduces surface wear. **Silent runner** dims the drive and switches off navigation lights. Try adjusting the angle from the side and comparing wear at a fixed panel density. Run `npm run test:builder -- --provider millennium-falcon` for the four headless checks. [YT-1300 presets](millennium-falcon/gallery.ts)
 
 Open `/models.html?model=star-wars%2Finvisible-hand` or choose **Model library → Star Wars → Invisible Hand**. The flagship preset shows a 1,088 m hull with its lateral hangar open. **Blockade stripes** exposes half the bay between blue and yellow markings. **Graphite patrol** closes the doors and dims the drives. Run `npm run test:builder -- --provider invisible-hand` to exercise the geometry through the registry. [Providence presets](invisible-hand/gallery.ts)
 
