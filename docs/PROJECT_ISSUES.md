@@ -851,6 +851,8 @@ A second audit exposed named uses missing the derived slot, false service edges 
 
 [Live text review](../apps/world-host/director-translation/README.md#scoped-vocabulary-and-live-development-check) exposed a missed pedestrian capability and a scale mismatch between a function and a requested building. The installed pack now supplies operand definitions and derives implementation notes from its actual capability table. Both reviewer and model receive the information. A follow-up asked for clarification about the unavailable building. Explicit input review remains necessary. The UI and operator relay also share a bounded configurable deadline for slower interpretations.
 
+A full-width survey exposed repeated whole-grid scans for relationships with no known second endpoint. [Placement](../asset-packs/settlement/site/solve.ts) now intersects known neighbour bounds before enumerating stations and retains the exact pose checks. [Capacity regressions](../tests/integration/generation/site-variants.test.ts) recover forty separate work or trade requests and their forty inferred service providers at 48 × 48 without raising the search allowance. A forty-first independent pair exceeds the host role budget and leaves the journal empty. This improves finite search and makes no completeness guarantee.
+
 **History.** On 2026-12-11 the owner approved the goal-driven design and mandatory review. P20 advanced to IN_PROGRESS after the first measured production paths and regression tests landed. The Stage 1 gate remains open.
 
 ### P20-deps

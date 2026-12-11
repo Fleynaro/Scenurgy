@@ -454,3 +454,66 @@ describe("contradictions and unreachable transport across the same varied frames
     },
   );
 });
+
+describe.each([
+  { form: "trade", sourceType: "site:Stall", serviceTypes: ["site:Lamp"], ordinal: 1010 },
+  {
+    form: "work",
+    sourceType: "site:Table",
+    serviceTypes: ["site:Seat", "site:Bench"],
+    ordinal: 1011,
+  },
+] as const)(
+  "unpinned $form requests at the site role limit",
+  ({ form, sourceType, serviceTypes, ordinal }) => {
+    const items = Array.from({ length: 41 }, (_, i) => ({ id: "unit" + String(i), form }));
+    const sketch: SiteSketch = {
+      size: 48,
+      cellSize: 4.01,
+      relief: 6,
+      vegetation: 0.5,
+      rivers: 0,
+      lakes: 0,
+      style: { hue: 210, period: 0.16, richness: 0.57 },
+      items: items.slice(0, 40),
+      samples: [],
+      links: [],
+    };
+
+    it("recovers 40 distinct service bindings and 80 placed roles", async () => {
+      const { journal, root, result } = await submit(sketch, [], ordinal);
+      expect(result).toMatchObject({ kind: "Committed", outcome: { revision: 1 } });
+      const cold = WorldJournal.recover(root, structuredClone(journal.captureRootCheckpoint())),
+        { plan } = await restoreSite(cold),
+        view = cold.read();
+      expect(plan.placed).toHaveLength(80);
+      const suppliers = sketch.items.map((item) => {
+        const source = id(item.id),
+          edges = view.relations(source, supportRelation, "out", undefined, 2),
+          edge = edges[0];
+        expect(edges).toHaveLength(1);
+        if (!edge) throw Error("Missing service for " + item.id);
+        expect(view.relations(edge.to, supportRelation, "in", undefined, 2)).toEqual([edge]);
+        const primary = view.asset(source),
+          service = view.asset(edge.to);
+        if (!primary || !service) throw Error("Missing committed service endpoints for " + item.id);
+        expect(primary.recipe.outputType).toBe(sourceType);
+        expect(serviceTypes).toContain(service.recipe.outputType);
+        const [x, , z] = primary.pose.position,
+          [sx, , sz] = service.pose.position,
+          distance = Math.abs(x - sx) + Math.abs(z - sz);
+        if (form === "work") expect(distance).toBeCloseTo(0.94, 6);
+        else expect(distance).toBeLessThanOrEqual(5 * sketch.cellSize + 1e-6);
+        return edge.to;
+      });
+      expect(new Set(suppliers).size).toBe(40);
+    });
+
+    it("rejects a 41st request without publishing a partial site", async () => {
+      const { journal, result } = await submit({ ...sketch, items }, [], ordinal);
+      expect(result).toMatchObject({ kind: "Unresolved", reason: "BudgetExceeded" });
+      expect(journal.head().revision).toBe(0);
+      expect(journal.batches(undefined, 1)).toHaveLength(0);
+    });
+  },
+);

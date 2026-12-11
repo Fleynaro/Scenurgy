@@ -192,13 +192,38 @@ function assign(
   };
   const anchors = (item: SiteItem, prepare: boolean) => {
     const seed = itemKey(item.id, r.seed ^ Math.imul(trial, 120139)),
-      relative = links.get(item.id) ?? [];
+      incident = links.get(item.id) ?? [];
     const candidates: { at: Cell; rank: number }[] = [];
-    const [x0, z0, x1, z1] = item.region ?? [0, 0, size - 1, size - 1];
-    const lo = item.pin ?? [x0, z0],
-      hi = item.pin ?? [x1, z1];
-    for (let z = lo[1]; z <= hi[1]; z++)
-      for (let x = lo[0]; x <= hi[0]; x++) {
+    let [x0, z0, x1, z1] = item.region ?? [0, 0, size - 1, size - 1];
+    // Round outwards because a previously placed centre can be fractional.
+    // The final checks still enforce the exact metric and oriented footprint.
+    const intersect = ([x, z]: Cell, radius: number) => {
+      x0 = Math.max(x0, Math.floor(x - radius));
+      z0 = Math.max(z0, Math.floor(z - radius));
+      x1 = Math.min(x1, Math.ceil(x + radius));
+      z1 = Math.min(z1, Math.ceil(z + radius));
+    };
+    // Siblings are fixed for this entire enumeration. Unbound edges become
+    // measurable when visiting their second endpoint, including on backtrack.
+    budget.spend(incident.length);
+    const relative = incident.filter((link) => {
+      if (link.from === link.to) return true;
+      const other = position(link.from === item.id ? link.to : link.from);
+      if (!other) return false;
+      // Joint centres move with orientation. For a free centre the
+      // Manhattan ball always fits inside this box.
+      if (link.kind === "near" && !item.joint) intersect(other, link.distance);
+      return true;
+    });
+    // The offset is applied inside the pair of adjacent reservations.
+    // Constrain the raw lattice cells here and check the final poses in options.
+    if (item.joint) {
+      const peer = choices.get(item.joint.peer)?.placed.at ?? byId.get(item.joint.peer)?.pin;
+      if (peer) intersect(peer, 1);
+    }
+    if (item.pin) intersect(item.pin, 0);
+    for (let z = z0; z <= z1; z++)
+      for (let x = x0; x <= x1; x++) {
         budget.spend();
         const at: Cell = [x, z],
           idx = z * size + x;
