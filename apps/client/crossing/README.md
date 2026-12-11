@@ -19,6 +19,9 @@ the existing durable catalog and witness. Stronger measurements outside the cert
 envelope stay unknown instead of pruning other hypothetical bridges.
 
 [Tests](../../../tests/integration/crossing-generation.test.ts) exercise real JSON dispatch,
-hard constraints, old hall catalog compatibility and injected advisory error. The case is
+hard constraints, old hall catalog compatibility and injected advisory error.
+[Native clearance tests](../../../tests/integration/crossing-native.test.ts) sweep actual
+collision geometry from both banks. [Playwright](../../../tests/browser/crossing-review.spec.ts)
+captures meshes read back from a live Babylon scene. The case is
 not the complete T08 river-town, junction network, building placement or bridge closure
 during streaming/runtime.

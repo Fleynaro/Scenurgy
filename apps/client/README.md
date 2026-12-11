@@ -18,11 +18,13 @@ provide evidence, and the World writer rechecks the joined result before adding 
 Existing flat river files remain where they are in this slice; a future organization-only
 change should move them without changing semantics, content addresses or save/replay behavior.
 
-Both the cottage and hall composition roots explicitly wire a finite fixture catalog.
-They exercise the common language and coordinator but are not evidence of automatic
-selection of arbitrary compatible providers. A general composition step should exercise at
-least two different registered capability combinations through one entry point and reuse
-the same authority and evidence validation, without adding another scenario-name switch.
+The [hall](hall/README.md) and [river crossing](crossing/README.md) execute through the
+same [finite composition host](composition/README.md). The installed-entry registry uses the
+World's exact catalog pin, not a caller's scenario name, to select the active recipe. Both
+fixtures retain independently measured geometry, roles and evidence. This exercises two
+different capability combinations; it is not automatic search over arbitrary provider
+combinations in an occupied World. The older cottage adapter remains a finite fixture and
+keeps its original lock and witness.
 
 
 The [entry](main.ts) boots a reference scene and submits the [worker probe](worker-probe.ts) through the [shared compute owner](compute-browser.ts), using the public telemetry package. [Scene initialization](scene-probe.ts) owns the WebGL engine, camera, PBR swatches, Havok plugin and explicit body aggregates. Disposal stops the render loop and releases scene resources and the worker. The [task protocol](echo-protocol.ts) validates the echo payload in both directions. The [worker](compute.worker.ts) extracts the parent span and finishes each task separately.

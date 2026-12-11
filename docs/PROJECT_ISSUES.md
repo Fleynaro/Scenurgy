@@ -986,6 +986,8 @@ The [cottage in the compound river site](STAGE_1_IMPLEMENTATION_STATUS.md#cottag
 
 The [two-storey hall](STAGE_1_IMPLEMENTATION_STATUS.md#two-storey-hall-a-real-aperture-and-a-joined-route) adds an exact static vertical-route witness backed by both render and native collision geometry. The full river-town, mobility, linked residency and furniture commitments retain their separate acceptance gates.
 
+The [two-bank crossing](STAGE_1_IMPLEMENTATION_STATUS.md#two-bank-bridge-crossing-and-a-shared-finite-composition-host) measures actual deck and landing joins and exercises two installed fixture recipes through a shared transaction host. It does not close broad ambient occupancy, mixed-provider search or runtime crossing readiness.
+
 Exclusive planar claims now persist through the in-memory World writer and paired recovery. The feasible floor layout retains its original revision, catalog and witness address, and a conflicting claim cannot consume the reserved area. The general deferred-obligation lifetime and bridge-closure gates remain open.
 
 F04 now has an executable binding-scoped catalog effect replacement with immutable original rules. Hard aliases intersect, and a cold solve reproduces the result of rebuilding after a failed binding. Recursive closure and default defeat retain their open status.

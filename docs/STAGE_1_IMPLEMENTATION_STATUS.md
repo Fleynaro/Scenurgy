@@ -521,3 +521,41 @@ it never substitutes for the real aperture verified on the ordinary mesh.
 This slice is still **T08 in progress**. It does not complete the 12-building river-town
 acceptance case, its street/junction and bridge network, the furniture and full required room
 routes, the production authoring UI, or streamed and physical-device readiness.
+
+## Two-bank bridge crossing and a shared finite composition host
+
+The [crossing assembly](../apps/client/crossing/README.md) joins the actual two dry bank
+approaches across the reference terrace’s 8 m wetted reach with one 28 m deck. Its ordinary `World.Generate`
+request binds terrain, river, bridge, and two roles of the **same** street type.
+`settlement:joinedPath` constraints orient the two ends without depending on director role
+names; the river and deck relation refer to the same proved water. Route width and headroom
+are certified lower bounds. An unsupported larger request leaves the World unchanged.
+
+The [deck pack](../asset-packs/settlement/crossing-deck/README.md) emits render and native
+collision triangle streams with real open ends and side protection. The [site survey](../apps/client/crossing/site.ts)
+reuses the existing passive reach proof, verifies bearing terrain and avoids pretending that
+an extrapolated road centerline supplies ground. The [joined route check](../apps/client/crossing/route.ts)
+checks full support, the grade and seam elevations, rail clearance and the actual wetted
+geometry. A successful F11 transaction produces five entities, four relations and one
+reservation with a content witness, not a sample-based promise. Cold geometry must reproduce
+that exact dependency witness and the retained directed relations.
+
+An [independent native Havok test](../tests/integration/crossing-native.test.ts) uses six
+continuous capsule sweeps across the entire installed path (three lanes, both directions)
+and 705 vertical support checks. Artificially removing a metre of deck or closing an
+approach with a barrier causes an attributed obstruction or missing support.
+[Playwright](../tests/browser/crossing-review.spec.ts) uploads the same cold geometry and
+reads native mesh picks at both joins, along the corridor and on open water. The site
+overview and eye-level captures are review evidence, not a game controller.
+
+The crossing and the previously published hall now reuse the same [finite composition host](../apps/client/composition/README.md)
+and install both through one catalog-pinned registry without a scenario-name switch.
+[Semantic tests](../tests/integration/crossing-generation.test.ts) exercise both editions
+and ensure the original hall witness survives moving common code. This admits selected
+finite registered recipes, not unlimited search over all conceivable worlds. Reusable
+exact surface coverage and typed byte sealing also live outside the fixture directories.
+
+This is still a T08 feasibility slice: the streets here are two straight approach segments,
+not the complete 12-house settlement, junction network, bridge closure action, or a
+streamed player or vehicle controller. Its absolute bank datum is the existing reference
+terrace, not a claim that the full river-town scene at its separate specified elevation is complete.
