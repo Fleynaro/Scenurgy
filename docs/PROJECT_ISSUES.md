@@ -178,7 +178,7 @@ The inventory covers 13 semantic findings, eight narrative findings and 21 proje
 
 **Accepted fix:** Adopted: GenerationCoordinator owns shared typed variables, bounded iterative coupled solving, job dependencies and final joint verification. Specialists return witnesses, proven cuts under assumptions, exact rejected assignments or unknown; only sound evidence prunes.
 
-**Verification gate:** Interior/tunnel specialists agree on one portal; rejected branch jobs fenced; budget failure never becomes proof; final geometry verified.
+**Verification gate:** Interior/tunnel specialists agree on one portal; rejected branch jobs fenced; budget failure never becomes proof; final geometry verified. The [same-lock composition and context controls](adr/0003-demand-led-composition.md) additionally check that the jobs and their scoped inputs actually arise from the request, not a hardcoded whole-scene recipe. Sharing F11 dispatch between two pinned reference editions does not establish that property.
 
 **References:** [SEMANTIC_LAYER_PLAN — 82 coordinator and bidirectional specialist protocol f05](SEMANTIC_LAYER_PLAN.md#82-coordinator-and-bidirectional-specialist-protocol-f05); [IMPLEMENTATION_PLAN — 6 generation orchestration and solvers](IMPLEMENTATION_PLAN.md#6-generation-orchestration-and-solvers); [SEMANTIC_LAYER_STRESS_TESTS — case 05  secret cellar room envelope and coupled geometry](SEMANTIC_LAYER_STRESS_TESTS.md#case-05--secret-cellar-room-envelope-and-coupled-geometry).
 
@@ -897,6 +897,8 @@ On 2026-12-11, targeted Node 24.22.3 probes against [0b40706](https://github.com
 | [P19](#p19) | At a ±0.35 m limit, ±35 cm and ±350 mm failed. With a wider grant both normalized to 0.35000000000000003 m and hashed differently from 0.35 m. |
 
 Controls passed for completed-command redelivery, explicit stale revision and a genuinely excessive 351 mm bound. The remaining F06, P13 and P03 changes define required evidence for later tests.
+
+**Stage 1 composition review (2026-12-11).** At branch baseline `5d22d00` the finite layout host shares admission, roles and transaction verification, but each recipe supplies a fixed role set, request reader and relation edges. The specialist graph planner receives already-resolved producer keys. [ADR 0003](adr/0003-demand-led-composition.md) identifies the missing connection between existing rule, producer and scheduler contracts, adds same-lock positive/negative controls and preserves cold compatibility. This refines the existing [F03](#f03)–[F05](#f05), [P09](#p09) and [P10](#p10) gates; it does not close them or change [F02](#f02), [F07](#f07) or [F08](#f08).
 
 ## Change log
 

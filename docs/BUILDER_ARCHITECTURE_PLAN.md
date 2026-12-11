@@ -195,6 +195,8 @@ flowchart TD
 
 Use bounded graph expansion, depth/count/branch limits and explicit cost budgets (F07/F13). Schedule by imminent scene/route needs, critical path and cost; use stable decision order independent of worker completion. Reuse the existing job DAG/SCC treatment; do not build a separate workflow engine. A locally infeasible or unsupported operation is a typed result for N08 negotiation, not permission to weaken hard requirements.
 
+The input to the scheduler must itself be derived. Use [ADR 0003](adr/0003-demand-led-composition.md#from-intent-to-a-verified-plan): resolve requirements into candidate producer operations with typed ports and explicit scoped reads before compiling the job graph. A pack can supply an exact authored design or a genuinely different algorithm. A registry of whole-world recipes (even if all invoke the same coordinator) is not this protocol. The [same-lock discriminator](adr/0003-demand-led-composition.md#stage-1-discriminator-connect-two-places) separates the two.
+
 ## 6. Exterior integration: terrain, forest, rivers and cities
 
 ### 6.1 One shared regional context

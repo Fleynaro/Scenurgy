@@ -6,5 +6,6 @@ This directory records significant architectural decisions, context, rejected al
 
 - [ADR 0001 — Narrative execution and continuity](0001-narrative-execution-and-continuity.md): lifecycle, authority, recovery and bounded progression.
 - [ADR 0002 — Setting-specific content and first generator](0002-setting-content-and-first-generator.md): scoped catalogs, authored identity and M0–M3 delivery.
+- [ADR 0003 — Compose from requirements, not named scenes](0003-demand-led-composition.md): where rules, context, solving and geometry belong; one-lock controls and migration of finite editions.
 
 When adding an ADR, include date, status, authority, context, alternatives, consequences and verification, then link it from the relevant plan and this index. Implementation evidence remains in the [issue register](../PROJECT_ISSUES.md).

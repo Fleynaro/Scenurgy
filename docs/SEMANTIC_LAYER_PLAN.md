@@ -382,6 +382,8 @@ Conversely, a director may request a bartender in a suitable place without namin
 
 The director may supply a local declarative rule, for example all chairs in this room must face away from their associated tables. Rules can be scoped to a generation request, region, type, named entity or bounded selector. They use the same AST, validation and precedence policy as pack rules. Do not introduce a separate rule interpreter for director input.
 
+For Stage 1, use [ADR 0003](adr/0003-demand-led-composition.md#from-intent-to-a-verified-plan) at the boundary between rule expansion and scheduling: resolve each active obligation to eligible existing witnesses or authorized alternative producers under one catalog lock. A provider's output declaration makes it a candidate, not an implication, authority to create a role, or evidence that its result fits. The coordinator compiles jobs from the selected candidates and declared reads, not from a recognized list of request roles. New combinations of known rules must not require another scene handler.
+
 ## 6. Context, inheritance and overrides
 
 Context is the set of relevant facts, domains, defaults and preferences reachable through explicitly declared relationships and scope. It is not a fixed list of global float parameters. A region may define climate, language, civilization reference, gravity, economic context, building practices or resource availability. A parent object may define style or function.
@@ -411,6 +413,8 @@ Resolve authorized scoped overrides before compiling effective hard constraints.
 For defaults, use explicit scope and source priority, then specificity; equal-priority incompatible values must be diagnosed rather than depending on registration order. Recompute effective defaults when branches, scope or relevant facts change. Separate retractable assumptions from monotonic facts. Record all sources and suppressed defaults. Soft weights must have documented normalization and priority tiers; do not let many tiny preferences defeat an explicit higher-priority goal.
 
 If medieval is a contextual default, a locally requested futuristic chair can override it or combine styles. If the director explicitly requires all objects to have medieval technology and also requires an incompatible technology, report the conflict. A hard universal material constraint needs an explicit exception for a non-wooden special chair.
+
+In the [two-tavern counterexample](adr/0003-demand-led-composition.md#context-is-a-scoped-read-not-an-ambient-bag), `assignedTo(seat, table)` activates distance/access and a replaceable facing effect for that pair. A seat merely located in the hall does not acquire a table. Likewise service access is relative to the bound station, not all furniture in the tavern. Context lineage and the spatial witness are separate: the former explains why a rule applies; the latter must establish whether the resulting hard geometry holds.
 
 ## 7. Resolution algorithm
 
