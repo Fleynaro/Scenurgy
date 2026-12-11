@@ -7,6 +7,7 @@
 - [Shared generation and solver](generation/README.md): Cross-package catalog/rule, role binding, coordinator, capability dispatch, canonical evidence and publication fences.
 - [Two-storey hall](hall/README.md): Geometry proofs for apron, shell, stair and route; typed World generation, cold replay and independent native contact.
 - [Terrain, hydrology and vegetation](nature/README.md): Actual terrain tile windows, elevation and water surfaces, deterministic distribution and scenery correctness.
+- [Optical reference](perception/README.md): Bounded, ordered static surface queries, aperture and unknown coverage.
 - [Native physics queries](physics/README.md): Shared Havok construction and query fixtures.
 - [Release preflight](release/README.md): Candidate identity, suite-qualified assertion coverage and fail-closed external evidence checks.
 - [River site, cottage and parcels](settlement/README.md): Ground survey, frontage, paving, geometry readback and atomic river/named-cottage proofs.

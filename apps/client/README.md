@@ -15,6 +15,7 @@ launch, worker and presentation implementations live with their owners:
 | [assets](assets/README.md)                                | Studio preview jobs and committed asset reconstruction.                                  |
 | [rendering](rendering/README.md)                          | Shared Babylon presentation, surfaces, and material batching.                            |
 | [physics](physics/README.md)                              | Native collider activation and checked contact queries.                                  |
+| [perception](perception/README.md) | Stamped static optical surface queries; distinct from physical contact and actor recognition. |
 | [world](world/README.md)                                  | Cold checkpoint storage and authoritative asset readout.                                 |
 | [semantics](semantics/README.md)                          | Scoped semantic observations and bindings; authored rules live with their content packs. |
 | [spatial](spatial/README.md)                              | Pure geometry readback, physical specialists, and witness helpers.                       |
