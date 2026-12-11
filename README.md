@@ -34,6 +34,8 @@ Open **World details** after generation for a list of roles, chosen forms and se
 - **Through the rock** opens a measured passage. Choose **Walk on ground**, move with W/A/S/D or touch controls, and use **Look around** for a fresh observation. **Save checkpoint** remembers the position. **Continue** reopens the accepted World from local IndexedDB.
 - **One seat turned away** exercises an individual exception. **Upland traverse** opens a streaming two-tile surface window. The [fifteen examples](apps/client/player/examples/README.md) use the same editable format as custom preset files.
 
+Optional [free-text interpretation](apps/world-host/director-translation/README.md#configuring-the-host-transport) needs a configured model. After review, a [Russian request](apps/world-host/director-translation/reviewed-intent.webp) produced [two trading points sharing one lamp](apps/world-host/director-translation/reviewed-world.jpg).
+
 The reference probe remains at `/probe.html` and Studio at `/studio.html`. See the [release checklist](docs/STAGE_1_RELEASE_CHECKLIST.md#integrated-player-evidence) for the outstanding Stage 1 requirements.
 
 Optional local diagnostics: [OpenTelemetry and Grafana development stack](ops/observability/README.md). Network export is off by default.

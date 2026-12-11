@@ -849,6 +849,8 @@ The [finite floor fixture](STAGE_1_IMPLEMENTATION_STATUS.md#t05-measured-static-
 
 A second audit exposed named uses missing the derived slot, false service edges and reuse of an old contact witness. [The catalog change](../apps/world-host/site/README.md#service-truth-and-versioning) includes direct use interfaces in positive closure, verifies directed eligibility and versions the physical ports. Unpainted cover is bounded independently of any proposed worker sample. [Explicit regressions](../tests/integration/generation/site-composition.test.ts) include a missing prerequisite, wrong supplier, fabricated cover, the old catalog and receipt substitution. The physical light distribution, general provider registration in this installation and in-place migration of old site previews remain unimplemented.
 
+[Live text review](../apps/world-host/director-translation/README.md#scoped-vocabulary-and-live-development-check) exposed a missed pedestrian capability and a scale mismatch between a function and a requested building. The installed pack now supplies operand definitions and derives implementation notes from its actual capability table. Both reviewer and model receive the information. A follow-up asked for clarification about the unavailable building. Explicit input review remains necessary. The UI and operator relay also share a bounded configurable deadline for slower interpretations.
+
 **History.** On 2026-12-11 the owner approved the goal-driven design and mandatory review. P20 advanced to IN_PROGRESS after the first measured production paths and regression tests landed. The Stage 1 gate remains open.
 
 ### P20-deps
