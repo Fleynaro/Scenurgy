@@ -2,6 +2,8 @@
 
 [Browser client](../README.md) · [T08 Stage 1](../../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md#9-implementation-order)
 
+The default [installed dispatcher](../composition/installed.ts) returns `Unsupported` for this historical catalog. The [compatibility test](../../../tests/integration/crossing/crossing-generation.test.ts) supplies its exact catalog and coordinator explicitly. Ordinary goal-driven passage requests use [access-provider discovery](../composition/README.md#demand-led-access).
+
 The [reference design](design.ts) pins a 28 m bridge over the same bounded passive reach
 used by the terrace. The [survey](site.ts) ([site proof and limits](site-proof.md)) reads the actual indexed ground and wetted reach
 and materializes two flat street surfaces supported at both dry landings. The [settlement

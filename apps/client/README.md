@@ -6,22 +6,22 @@ Vite serves the [cold menu](index.html), the [player world](world.html), the [pr
 public routes. Document entries and workspace metadata stay at the client root. Their
 launch, worker and presentation implementations live with their owners:
 
-| Branch                                                    | What to look for                                                                         |
-| --------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| [player](player/README.md)                                | Seeded World launch and cold checkpoint continuation.                                    |
-| [ui](ui/README.md)                                        | Cold player menu, settings and DOM styles.                                               |
-| [diagnostics](diagnostics/README.md)                      | Browser smoke flows and the telemetry installation.                                      |
-| [compute](compute/README.md)                              | Worker owner, transport protocol and logical worker jobs.                                |
-| [assets](assets/README.md)                                | Studio preview jobs and committed asset reconstruction.                                  |
-| [rendering](rendering/README.md)                          | Shared Babylon presentation, surfaces, and material batching.                            |
-| [physics](physics/README.md)                              | Native collider activation and checked contact queries.                                  |
-| [perception](perception/README.md) | Stamped static optical surface queries; distinct from physical contact and actor recognition. |
-| [world](world/README.md)                                  | Cold checkpoint storage and authoritative asset readout.                                 |
-| [semantics](semantics/README.md)                          | Scoped semantic observations and bindings; authored rules live with their content packs. |
-| [spatial](spatial/README.md)                              | Pure geometry readback, physical specialists, and witness helpers.                       |
-| [composition](composition/README.md)                      | Installed editions, shared role solving, World commit and recovery.                      |
-| [terrain](terrain/README.md)                              | Upland terrain generation, rendering and narrow native surface window.                   |
-| [hall](hall/README.md) and [crossing](crossing/README.md) | Two-storey hall and bank-to-bank bridge compositions.                                    |
+| Branch                                                    | What to look for                                                                              |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| [player](player/README.md)                                | Seeded World launch and cold checkpoint continuation.                                         |
+| [ui](ui/README.md)                                        | Cold player menu, settings and DOM styles.                                                    |
+| [diagnostics](diagnostics/README.md)                      | Browser smoke flows and the telemetry installation.                                           |
+| [compute](compute/README.md)                              | Worker owner, transport protocol and logical worker jobs.                                     |
+| [assets](assets/README.md)                                | Studio preview jobs and committed asset reconstruction.                                       |
+| [rendering](rendering/README.md)                          | Shared Babylon presentation, surfaces, and material batching.                                 |
+| [physics](physics/README.md)                              | Native collider activation and checked contact queries.                                       |
+| [perception](perception/README.md)                        | Stamped static optical surface queries; distinct from physical contact and actor recognition. |
+| [world](world/README.md)                                  | Cold checkpoint storage and authoritative asset readout.                                      |
+| [semantics](semantics/README.md)                          | Scoped semantic observations and bindings; authored rules live with their content packs.      |
+| [spatial](spatial/README.md)                              | Pure geometry readback, physical specialists, and witness helpers.                            |
+| [composition](composition/README.md)                      | Installed editions, shared role solving, World commit and recovery.                           |
+| [terrain](terrain/README.md)                              | Upland terrain generation, rendering and narrow native surface window.                        |
+| [hall](hall/README.md) and [crossing](crossing/README.md) | Two-storey hall and bank-to-bank bridge compositions.                                         |
 
 ## Which layer owns what?
 
@@ -38,15 +38,6 @@ solver decides which offers could satisfy it. Surveyed support and actual doorwa
 provide evidence, and the World writer rechecks the joined result before adding the relation.
 The historical [parcel and cottage editions](../world-host/compatibility/river-site/README.md) live in the headless World host. Only their [preview projection](rendering/previews/README.md) stays in the browser.
 
-The [hall](hall/README.md) and [river crossing](crossing/README.md) execute through the
-same [finite composition host](composition/README.md). The installed-entry registry uses the
-World's exact catalog pin, not a caller's scenario name, to select the active recipe. Both
-fixtures retain independently measured geometry, roles and evidence. This exercises two
-different capability combinations; it is not automatic search over arbitrary provider
-combinations in an occupied World. The older cottage adapter remains a finite fixture and keeps its original lock and witness.
+The [hall](hall/README.md) and [river crossing](crossing/README.md) keep their measured geometry and historical witnesses on the [finite composition host](composition/README.md). The [compatibility regression](../../tests/integration/crossing/crossing-generation.test.ts) explicitly links their two exact catalogs. The default dispatcher returns `Unsupported` for those catalogs. The older cottage adapter likewise retains its original lock and witness.
 
-The [access composition](composition/README.md#demand-led-access) is the first same-catalog
-alternative: the semantic context determines which obligations apply, candidate spatial
-specialists provide actual support and clearance, and F11 reconstructs the accepted candidate
-before publishing. Fixture folders are compatibility entry points, not a model for adding
-another case to the rules engine.
+The [access installation](composition/README.md#demand-led-access) accepts one area and one straight, horizontal passage on the fresh reference survey. Pack rules derive its required capabilities from the observed scope. Registered providers supply alternatives under that catalog, and F11 rebuilds the selected geometry before publication. A compatible subtype or independently installed design can supply the passage. A hard design pin limits eligibility to that design.

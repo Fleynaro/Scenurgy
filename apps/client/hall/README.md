@@ -2,6 +2,8 @@
 
 [Browser client](../README.md) · [Stage 1 settlement and house gate](../../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md#9-implementation-order)
 
+The default [installed dispatcher](../composition/installed.ts) returns `Unsupported` for the historical hall lock. The [compatibility regression](../../../tests/integration/crossing/crossing-generation.test.ts) installs the exact published catalog and coordinator explicitly and verifies its original witness.
+
 This directory owns only the assembly of the fixed 16 × 14 m, two-storey T08 hall. Its
 [request gateway](generation.ts) admits `World.Generate` through the shared protocol and
 coordinator. The [design and scope](design.ts) install an independent catalog; existing upland

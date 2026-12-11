@@ -42,6 +42,9 @@ const boundedRefusal = (
   reason,
 });
 const unknownFact = () => unknown("NoScopedPassageEvidence");
+// The two internal hard checks cover joint identity and all scoped catalog rules.
+// Keep the solver's existing 64-check input envelope, including those two checks.
+const maxAccessHardRoots = 62;
 
 /** Same request shape for every terrain situation. The author declares identities and envelope,
  * never 'dry', 'bridge', or any provider. Hard catalog obligations apply without a local rule list. */
@@ -241,7 +244,13 @@ function evaluateAccess(
       catalogRules: programs,
       environment: (bound) => ({ ...accessEnvironment(roles, bound, true), shapes: ir.shapes }),
     },
-    { maxNodes: 32, maxChecks: 300, maxConstraints: 64, maxVariables: 2, maxValues: 16 },
+    {
+      maxNodes: 32,
+      maxChecks: 300,
+      maxConstraints: maxAccessHardRoots + 2,
+      maxVariables: 2,
+      maxValues: 16,
+    },
     512,
     observe ? { instrumentation: { start: (p) => observe(p) ?? { finish: () => {} } } } : {},
   );
@@ -306,6 +315,8 @@ export async function accessGeneration(
       const { ir } = ticket,
         roles = accessRoles(ir, metadata);
       if (!roles || !guard(ir.scope)) return boundedRefusal("Unsupported");
+      if (ir.constraints.filter((c) => c.strength === "hard").length > maxAccessHardRoots)
+        return boundedRefusal("BudgetExceeded");
       // No complete occupied-space inventory has been granted to this first family. Do not
       // silently read or consume protected facts outside the captured fresh survey.
       if (snapshot.head.revision !== 0 || snapshot.head.parent)
@@ -344,7 +355,13 @@ export async function accessGeneration(
         observe,
       );
       if (answer.kind !== "Witness")
-        return boundedRefusal(answer.kind === "Running" ? "BudgetExceeded" : "IncompleteContext");
+        return boundedRefusal(
+          answer.kind === "Running" ||
+            (answer.kind === "Unresolved" &&
+              answer.reasons.some((reason) => reason.includes("Budget")))
+            ? "BudgetExceeded"
+            : "IncompleteContext",
+        );
       const accepted = offers.find((o) => o.id === answer.assignment[roles.passage]);
       if (!accepted || answer.assignment[roles.area] !== area.id)
         return boundedRefusal("IncompleteContext");
@@ -437,6 +454,10 @@ export async function restoreAccess(
     saved.catalog !== catalog ||
     saved.frame !== accessScope.frame ||
     saved.verifiedRevision !== 1 ||
+    // Historical edges and reservations survive deletion. A current spatial projection
+    // requires both endpoints to remain live on the World root being rendered.
+    view.entity(area.id)?.status !== "live" ||
+    view.entity(saved.owner)?.status !== "live" ||
     !view
       .relations(area.id, accessPolicyIds.member, "out", undefined, 2)
       .some((e) => e.to === saved.owner)
