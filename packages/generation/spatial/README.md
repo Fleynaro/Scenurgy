@@ -10,3 +10,5 @@ Measures independent placement, closed exclusions and boundary samples. Owns reu
 to an existing semantic region property without expanding its shape or admitting a foreign
 frame. A specialist first proves the pad or envelope; a logical field predicate can then ask
 about that same region instead of a preferred anchor or an arbitrary bounding box.
+
+[Mesh witness sealing](mesh-witness.ts) is common to headless World publication and client adapters. It snapshots bounded, independently verified render and contact streams as typed little-endian SHA-256 digests including material and surface metadata. It does not choose a provider or prove topology; moving it here preserves existing persisted bytes.

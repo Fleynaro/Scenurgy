@@ -20,7 +20,7 @@ Callers interpret `Missing`, `Budget`, and invalid mesh evidence separately from
 The [hall adversarial tests](../../../tests/integration/hall/hall-route.test.ts) include wrong winding,
 nonintegral handoffs between faces, tangent caps and missing support. Run `npx vitest run tests/integration/hall/hall-route.test.ts`.
 
-[Mesh witness sealing](mesh-witness.ts) snapshots validated position, normal and index
+The [compatible client export](mesh-witness.ts) delegates to the [shared mesh witness](../../../packages/generation/spatial/mesh-witness.ts), which snapshots validated position, normal and index
 buffers as little-endian digests under an explicit capacity bound. Production material
 coordinates and part mappings remain part of the sealed layer. Both finite assemblers can
 reuse the encoder without sharing a fixture version, snapshot, or native collision handle.
