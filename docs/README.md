@@ -1,5 +1,9 @@
 # Scenurgy design documentation
 
+**Fundamental director freedom requirement (MANDATORY): The director may specify any characteristics of the future world at any level of abstraction, from global distributions to precise details of individual objects. Everything left unspecified is chosen autonomously by the engine within the given context, rules and constraints.**
+
+This governing principle applies to every plan. See [the engine requirements](IMPLEMENTATION_PLAN.md#0-fundamental-architectural-requirement--universality-flexibility-and-simplicity), [goal-driven acceptance](GOAL_DRIVEN_GENERATION_PLAN.md#acceptance-gates) and [Stage 1](STAGE_1_WORLD_GENERATOR_PLAN.md#1-release-contract).
+
 [Repository root](../README.md) · [Contributor requirements](../AGENTS.md)
 
 This directory owns the planned architecture, first implementation sequence, design decisions and verification specifications. It is not an API reference for implemented code. The engine plan governs cross-cutting invariants; the Stage 1 plan defines the first release's dependency order and acceptance, and subsystem documents refine contracts without silently overriding governing decisions.

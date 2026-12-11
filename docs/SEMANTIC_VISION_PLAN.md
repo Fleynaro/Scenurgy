@@ -6,6 +6,10 @@
 
 ## 1. Design decision
 
+**Fundamental director freedom requirement (MANDATORY): The director may specify any characteristics of the future world at any level of abstraction, from global distributions to precise details of individual objects. Everything left unspecified is chosen autonomously by the engine within the given context, rules and constraints.**
+
+A director may impose coarse visibility relationships (for example a landmark visible from a room) or exact observation targets and part constraints without specifying every occluder, ray or sample. Generation and builder policies choose the unspecified realization and provide scoped evidence where a visibility predicate is supported. Preserve actual geometry, incomplete coverage, observer-relative recognition and knowledge boundaries; an authored desire is not itself an observation or proof of visibility.
+
 Implement semantic geometric vision: the engine already knows its objects, meaningful surfaces, part identities and geometry. Measure which of those surfaces a particular observer can actually see; then derive only the descriptions the observer could recognize. Do not use screenshots or a vision LLM as the mandatory perception path. An optional image may supplement ambiguous observations.
 
 Use one pipeline: actual eyes/gaze → conservative spatial candidates → bounded multi-sample optical ray queries → detection → recognition and attention → filtered structured observation → director. Humans, creatures, robots, binoculars and camera sensors use the same pipeline with different registered sensor profiles. No object-specific vision algorithms, separate authoritative scene graph, global scans, autonomous NPC policy or second physics simulation.

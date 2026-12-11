@@ -7,6 +7,10 @@
 
 ## 1. Decision: prepared fracture, local damage and ordinary rigid bodies
 
+**Fundamental director freedom requirement (MANDATORY): The director may specify any characteristics of the future world at any level of abstraction, from global distributions to precise details of individual objects. Everything left unspecified is chosen autonomously by the engine within the given context, rules and constraints.**
+
+The director may constrain a global construction/damage-resistance policy, a particular object's initial condition or one precise semantic part; builders choose unspecified seams, support and fracture preparation under the applicable material and structural context. Do not require the director to enumerate every fragment or bond. This generation principle does not allow a rule to fabricate past damage or bypass the authorized runtime action and event lifecycle.
+
 Use a **graph of breakable connections between prepared pieces**. A builder knows how its object is constructed and can prepare plausible seams, geometry and support relationships. A shared mechanic selects and breaks connections, finds detached groups and updates the authoritative World. The physics adapter simulates those groups using ordinary rigid bodies. This is a local asset data structure, not a replacement for the semantic graph, a new global solver, or a separate ECS.
 
 Use three distinct notions:

@@ -7,6 +7,10 @@
 
 ## 1. Product direction and non-negotiable principles
 
+**Fundamental director freedom requirement (MANDATORY): The director may specify any characteristics of the future world at any level of abstraction, from global distributions to precise details of individual objects. Everything left unspecified is chosen autonomously by the engine within the given context, rules and constraints.**
+
+The visual editor, JSON and natural-language paths must expose the same sparse, multi-scale authoring model: global parameters, distributions, bounded groups, scoped defaults, named exceptions and precise pins. Do not require filling every form field, drawing every house, or choosing every asset. Provide an explicit automatic/unspecified state distinct from zero, forbidden and exact values; advanced constraints not representable by a simple widget must round-trip without loss. Translation must preserve high-level requirements rather than expanding them into a guessed complete scene inventory.
+
 Scenurgy is a director-driven, browser-first engine for generating believable worlds and presenting interactive stories. It is not a fixed RPG or a generic CMS. The interface must support a quiet cinematic, a fantasy adventure, a space battle, a modern thriller and future interactions without requiring a new GUI implementation for every setting.
 
 - **Two products, one foundation.** Player Client is a polished, restrained, immersive experience. Scenurgy Studio is a separate, neutral, professional developer/creator application. Share accessible widgets, design primitives, schemas, Babylon preview service and public contracts; never ship Studio's editor/debugging bundle to ordinary players.

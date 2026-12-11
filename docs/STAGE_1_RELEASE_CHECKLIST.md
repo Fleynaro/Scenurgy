@@ -14,6 +14,10 @@ At the audited revision, run Node **22.16.0**, `npm ci`, then `npm run dev`; ope
 
 ## Implementation and acceptance work
 
+**Fundamental director freedom requirement (MANDATORY): The director may specify any characteristics of the future world at any level of abstraction, from global distributions to precise details of individual objects. Everything left unspecified is chosen autonomously by the engine within the given context, rules and constraints.**
+
+**Unverified until demonstrated:** the mixed-abstraction autonomous-completion cases in [Stage 1](STAGE_1_WORLD_GENERATOR_PLAN.md#1-release-contract) and [GD01–GD06](GOAL_DRIVEN_GENERATION_PLAN.md#acceptance-gates) must pass through the actual production path. Existing placement, provider and preset evidence does not establish automatic count/density or mixed-scale composition. No gate is marked passed by this documentation update.
+
 All exit claims in this table are **open at this baseline**. Start the first-playable integration and establish device access early. Develop independent columns in parallel, but close the gates in the [normative dependency order](STAGE_1_WORLD_GENERATOR_PLAN.md#task-dependencies).
 
 | Workstream / task rows | Evidence to build on | What must pass through the real path |

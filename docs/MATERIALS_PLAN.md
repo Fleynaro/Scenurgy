@@ -6,6 +6,10 @@
 
 ## 1. Goals and boundaries
 
+**Fundamental director freedom requirement (MANDATORY): The director may specify any characteristics of the future world at any level of abstraction, from global distributions to precise details of individual objects. Everything left unspecified is chosen autonomously by the engine within the given context, rules and constraints.**
+
+A director can specify an overall palette/material distribution, a scoped design preference, one contrasting object, or the exact material of a single semantic part; any omitted slots are selected by context and reusable material rules. Do not require the director to assign every material or collapse distinct part overrides into a global palette. Hard substance/finish constraints and permitted exceptions retain their scope; unsupported physical or visual requirements are reported explicitly.
+
 A director can describe any supported object's substance, exposed surfaces, colors, patterns, finish, design relationships and intentional exceptions, at any relevant scope: planet, district, room, furniture set, object, component, individual surface or registered region. Examples: oak seats with blackened steel legs; matching brass fittings across a palace; an alien translucent ceramic; the same chair as another except for one blue leg; a ship with original manufacturer markings plus a later repaint.
 
 Materials and textures are independently discoverable asset providers, not hardcoded branches in every geometry builder. Use the same semantic IR, registered typed properties, rule engine, provider registry, coordinator, F11 publication and event pipeline. No additional general solver, fixed global material/style vector, custom shader language or per-genre inheritance engine. Unknown substances, nodes or unsupported parameters are discoverable capability gaps, not silently substituted labels. The director may ask for an extension; a trusted package author can implement it without modifying core. Arbitrary director-generated executable shader/JS code is not a supported input.

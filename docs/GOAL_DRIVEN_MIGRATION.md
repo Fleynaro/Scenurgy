@@ -2,6 +2,10 @@
 
 [Goal contract](GOAL_DRIVEN_GENERATION_PLAN.md) · [Blocking checkpoint](STAGE_1_WORLD_GENERATOR_PLAN.md#architecture-recovery-checkpoint--mandatory-before-more-content-integration) · [P20](PROJECT_ISSUES.md#p20) · [Player evidence](STAGE_1_IMPLEMENTATION_STATUS.md)
 
+**Fundamental director freedom requirement (MANDATORY): The director may specify any characteristics of the future world at any level of abstraction, from global distributions to precise details of individual objects. Everything left unspecified is chosen autonomously by the engine within the given context, rules and constraints.**
+
+**Outstanding P20 acceptance:** the [mixed-abstraction autonomous-completion cases](GOAL_DRIVEN_GENERATION_PLAN.md#acceptance-gates) are required before claiming architecture recovery. Existing existential single-role closure and placement of enumerated roles do not establish general bounded count/density, sparse/dense policy, nested context or aggregate-driven composition. This is a clarification of the governing contract, not implementation evidence.
+
 ## Reproduction and scope
 
 On 2026-12-11 the implementation branch was at [879e963](https://github.com/Fleynaro/Scenurgy/commit/879e9636fc332e261b2100915cd3bb927932b3f3). [Merge e97b2b0](https://github.com/Fleynaro/Scenurgy/commit/e97b2b0b652784d93239bb85276535ff8254f352) incorporates main at `5eb5408`. The following inventory describes the recovery through [e4038ad](https://github.com/Fleynaro/Scenurgy/commit/e4038ad4059d37bfe23d225b21005fd764365431). P20, T04 and T05g remain in progress.
