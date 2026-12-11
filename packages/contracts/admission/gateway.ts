@@ -299,6 +299,16 @@ class ExpressionDecoder {
           arg, canonicalUnit(expected.dimension), expected.dimension, source, { valuePath: source, token: this.numberSource(source) },
         ) };
       }
+      // An explicit unit-one quantity remains untyped in legacy scalar operations,
+      // just like a bare literal. At a concrete dimensionless operand it must normalize
+      // to exactly the same typed term as the bare shorthand, before the request is hashed.
+      if (
+        expected.kind === "number" &&
+        expected.dimension === "dimensionless" &&
+        term.kind === "quantity" &&
+        term.domain.dimension === undefined &&
+        term.value.unit === "1"
+      ) term = { ...term, domain: expected };
       if (expected.kind === "variable") {
         if (!expected.allowed.includes(term.domain.kind)) reject("Operand domain not allowed", source);
         const bound = variables.get(expected.name);

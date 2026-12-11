@@ -11,3 +11,7 @@ Ground survey, frontage, paving, geometry readback and atomic river/named-cottag
 [Building frontage controls](building-frontage-policy.test.ts) distinguish a parcel's
 assigned building and a building's assigned entrance from independently measured support
 and geometry. A coastal lodge and an inland workshop run the same policy/lock.
+
+[Painted placement](painted-placement.test.ts) uses one admitted scalar predicate and two
+different frames/roles with real geometric alternatives: moving paint changes the chosen
+pose, while a hard footprint requirement overrides a conflicting preference.

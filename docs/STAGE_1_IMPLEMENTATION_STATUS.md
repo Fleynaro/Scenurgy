@@ -71,6 +71,28 @@ tested under a separately installed catalog; the legacy public gateway does not 
 enable those rules or change its saved contracts. Multi-entrance, obstructed or sloped sites,
 and the rest of F05's general coupled worker orchestration remain open.
 
+## Painted fields guide measured placement
+
+A sparse, bounded cell-constant field already admitted by the normal schema now has an exact
+runtime read. Exact decimal cell ownership and positive-area rectangle coverage prevent a
+painted anchor, a local frame with matching coordinates, or an unpainted cell from standing
+in for known whole-footprint evidence. The dimensionless `spatial:fieldAtLeast` operation
+reuses ordinary hard and soft constraints. It does not assign the geometry or reserve space.
+
+The [painted placement integration](../tests/integration/settlement/painted-placement.test.ts)
+passes the same admitted semantic program real frontage alternatives for two different roles
+and physical frames. Moving paint selects a different pose; a hard painted restriction wins
+over a different preference. Missing coverage and mismatched frame do not satisfy the
+hard root. The side supplying geometry rechecks the exact chosen placement. Pack modules have
+no scenario-specific route, vegetation or building names, and the older frontage plan/readback
+keeps its published behavior.
+
+This is prepublication evidence through admission, logical search and specialist readback,
+not a Studio brush UI or a new durable painted World format. It does not close
+[SL02–SL10](SPATIAL_LAYOUT_PLAN.md#7-implementation-scope-and-regression-gates), solve
+arbitrary polygons or interpolate categorical hints. New installed public generation needs to
+retain the exact admitted field and chosen evidence at the F11 boundary before publishing.
+
 ## Original T01 bootstrap history
 
 T01 has started. The initial workspace pins direct dependencies and includes strict TypeScript, ESLint, Prettier, Vite, Vitest, fast-check and Playwright; a real Babylon/Havok smoke path, one worker echo with explicit W3C context, a test clock, an independent negative-control oracle and README presence/local link checks. These are code changes, not verified outcomes.

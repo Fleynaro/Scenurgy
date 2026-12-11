@@ -1,6 +1,6 @@
 # Scenurgy — Basic Declarative Spatial Layout
 
-**Status:** Initial V1 design and implementation requirements; not implemented or verified.
+**Status:** V1 design and implementation requirements. See the [bounded painted-field checkpoint](STAGE_1_IMPLEMENTATION_STATUS.md#painted-fields-guide-measured-placement) for a partial implementation, not release acceptance.
 **Parent:** [Engine architecture, §8](IMPLEMENTATION_PLAN.md#8-spatial-planning-semantic-fields-and-streaming).
 **Related:** [Semantic layer, §8](SEMANTIC_LAYER_PLAN.md#8-builders-and-spatial-solvers), [incremental commitments](SEMANTIC_LAYER_PLAN.md#11-incremental-world-generation-commitments-and-persistence), [project issues](PROJECT_ISSUES.md).
 
@@ -65,6 +65,15 @@ Rules and context supply semantics. A forest can contain a town, a bridge can cr
 Studio drawing is an optional authoring adapter: points, polylines, closed areas, simple brushes and references to semantic roles. Director JSON supplies the same normalized data. A polygon can constrain a forest-density field without requiring a permanent bitmap. Providers can rasterize locally at their chosen resolution, use spatial indexes or evaluate a field analytically. If a raster approximation cannot validate a hard boundary at the required precision, refine or verify against the canonical shape. A pixelated preview is not authoritative geometry.
 
 Store sparse shape records and bounded field data/sampler recipes; use an R-tree, BVH or equivalent for intersecting extents and a graph adjacency index for topology. Indexes are derived from World or a provisional session. No full-world grid, per-pixel entity, per-vertex event or mandatory uniform resolution.
+
+**Bounded scalar slice.** A cell-constant field uses half-open cell ownership for points.
+For a positive-area rectangular footprint, every positive-area overlap requires a sample,
+but touching the boundary of an adjacent cell is not occupation. The initial
+`spatial:fieldAtLeast` predicate tests the minimum across the complete projected footprint
+for dimensionless channels, not a point chosen by the placer. The same predicate can be
+declared hard (admissible placement) or soft (rank physically feasible alternatives);
+unknown/missing coverage cannot establish compliance. This does not make a sketch into an
+entity, enable categorical interpolation, or assume water, forest and habitation cannot overlap.
 
 ### 2.4 Evidence for hard spatial predicates
 
