@@ -171,3 +171,56 @@ it("discards a late witness when cancelled and refuses ambiguous alternative ide
     ),
   ).rejects.toThrow("Ambiguous provider alternative");
 });
+
+it("spreads ranked alternatives across early roles without repeats, holes or changing stable ties", async () => {
+  const choices = [2, 3, 5, 1, 2].map((n, i) =>
+    Array.from({ length: n }, (_, k) => ({ ...offer("role" + String(i), String(k)), cost: n - k })),
+  );
+  const seen: string[] = [];
+  const result = await searchProviderAlternatives(
+    choices,
+    60,
+    signal,
+    (rows) => {
+      seen.push(rows.map((r) => r.provider).join(""));
+      return Promise.resolve(rejected);
+    },
+    "spread",
+  );
+  expect(result).toEqual(rejected);
+  expect(seen[0]).toBe("12401");
+  expect(seen[1]?.[0]).toBe("0");
+  expect(new Set(seen).size).toBe(60);
+  const huge = Array.from({ length: 100 }, (_, i) =>
+    ["a", "b"].map((p) => offer("role" + String(i), p)),
+  );
+  const visits: string[] = [];
+  expect(
+    await searchProviderAlternatives(
+      huge,
+      2,
+      signal,
+      (rows) => {
+        visits.push(rows.map((r) => r.provider).join(""));
+        return Promise.resolve(rejected);
+      },
+      "spread",
+    ),
+  ).toEqual({ kind: "Unresolved", reason: "BudgetExceeded" });
+  expect(visits).toEqual(["a".repeat(100), "b".repeat(100)]);
+});
+it("rejects duplicated output keys even when a cheaper competitor sorts between them", async () => {
+  const rows = [
+    { ...offer("r", "a"), cost: 0 },
+    { ...offer("r", "b"), cost: 1 },
+    { ...offer("r", "a"), cost: 2 },
+  ];
+  await expect(
+    searchProviderAlternatives([rows], 3, signal, () => Promise.resolve(rejected)),
+  ).rejects.toThrow("Ambiguous");
+  await expect(
+    searchProviderAlternatives([[{ ...offer("r", "a"), cost: NaN }]], 1, signal, () =>
+      Promise.resolve(rejected),
+    ),
+  ).rejects.toThrow("Ambiguous");
+});

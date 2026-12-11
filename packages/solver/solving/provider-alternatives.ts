@@ -65,6 +65,8 @@ export function discoverProviderAlternatives(
 
 /** Role and exact operation/output identity determine traversal independently of caller row order. */
 interface RoleOffer {
+  /** Optional trusted cost. Lower costs are attempted first, identities break ties. */
+  readonly cost?: number;
   readonly role: string;
   readonly provider: string;
   readonly type: string;
@@ -92,6 +94,7 @@ const priority: Readonly<Record<FailureReason, number>> = {
  * @param domains - Complete bounded offer rows, one nonempty domain per distinct admitted role.
  * @param maxBranches - Cumulative number of joint callbacks allowed; zero performs no work.
  * @param signal - Lifetime of the pinned attempt, checked before and after every async callback.
+ * @param traversal - Spread varies earlier roles even when the suffix product exceeds the entire budget.
  * @param trial - Fresh specialist/semantic check with no publication or retained sibling state.
  * @returns First verified witness, or the highest-priority unresolved outcome across every
  * tried branch. Unvisited branches produce a budget stop. Staleness invalidates all siblings.
@@ -102,6 +105,7 @@ export async function searchProviderAlternatives<Row extends RoleOffer, Value>(
   maxBranches: number,
   signal: AbortSignal,
   trial: (rows: readonly Row[]) => Promise<ProviderTrial<Value>>,
+  traversal: "ordered" | "spread" = "ordered",
 ): Promise<ProviderTrial<Value>> {
   signal.throwIfAborted();
   if (!Number.isSafeInteger(maxBranches) || maxBranches < 0)
@@ -122,20 +126,28 @@ export async function searchProviderAlternatives<Row extends RoleOffer, Value>(
       for (const [index, row] of values.entries()) {
         const previous = values[index - 1];
         if (
+          (row.cost !== undefined && !Number.isFinite(row.cost)) ||
           row.role !== first.role ||
           (row.provider === previous?.provider && row.type === previous.type)
         )
           throw new RangeError("Ambiguous provider alternative");
       }
+      // Check identity before cost sorting. An adversarial duplicate may have a different cost.
+      values.sort((a, b) => (a.cost ?? 0) - (b.cost ?? 0));
       return { role: first.role, values, index: 0 };
     })
     .sort((a, b) => compare(a.role, b.role));
 
+  // Count advances that stop in the suffix modulo the current domain. Adding this offset
+  // rotates each column without repeating a tuple. From right to left the suffix
+  // is already known, so subtracting its offset recovers the original digit.
+  // Counters avoid ever constructing a product larger than a safe integer.
+  const offsets = choices.map(() => 0);
   let reason: FailureReason = "RejectedAssignment";
   for (let branch = 0; branch < maxBranches; branch++) {
     signal.throwIfAborted();
-    const assignment = choices.map(({ values, index }) => {
-      const row = values[index];
+    const assignment = choices.map(({ values, index }, column) => {
+      const row = values[(index + (offsets[column] ?? 0)) % values.length];
       if (!row) throw new RangeError("Invalid provider index");
       return row;
     });
@@ -149,6 +161,14 @@ export async function searchProviderAlternatives<Row extends RoleOffer, Value>(
     for (let i = choices.length - 1; i >= 0; i--) {
       const domain = choices[i];
       if (domain && ++domain.index < domain.values.length) {
+        if (traversal === "spread") {
+          // Digits at and beyond the carry position now have an empty suffix.
+          offsets.fill(0, i);
+          for (let earlier = 0; earlier < i; earlier++) {
+            const radix = choices[earlier]?.values.length ?? 1;
+            offsets[earlier] = ((offsets[earlier] ?? 0) + 1) % radix;
+          }
+        }
         advanced = true;
         break;
       }
