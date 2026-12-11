@@ -2,13 +2,23 @@ import {
   ContractFault,
   isSurfaceCell,
   parseLocalId,
+  parseDurableId,
   surfaceCellMetres,
   surfaceGridVersion,
 } from "@scenurgy/contracts";
 import type { DurableId, SurfaceCell } from "@scenurgy/contracts";
 import type { GeometryBatch } from "@scenurgy/asset-sdk";
 import type { OperationObservation } from "@scenurgy/telemetry";
-import type { ReliefSampler } from "./relief";
+
+/** Structural port for a pinned reference elevation source. Sources may be noise bands or an
+ * authored section, but must expose their actual worst-case per-sample cost in band equivalents.
+ * The source is only an input: published measurements must read the emitted reference faces. */
+export interface TerrainHeightSource {
+  readonly frame: DurableId;
+  readonly digest: string;
+  readonly bandCount: number;
+  heightMm(worldXMetres: number, worldZMetres: number): number;
+}
 
 /** All detail levels use the same one-metre edge tessellation and normal footprint. */
 export const terrainMeshVersion = "nature:surface-triangles/v1";
@@ -46,7 +56,7 @@ export interface TerrainTileOptions {
  */
 export class TerrainTileBuilder {
   /** @param sampler - Immutable frame-space height source; no global RNG or mutable World. */
-  public constructor(private readonly sampler: ReliefSampler) {}
+  public constructor(private readonly sampler: TerrainHeightSource) {}
 
   /** @param cell - Signed tile address in the prepared sampler frame.
    * @param detail - Interior subdivisions on each axis. Outer edges always have 64 segments.
@@ -88,7 +98,17 @@ export class TerrainTileBuilder {
         maxWork < 0
       )
         throw new RangeError("Invalid terrain materialization budget");
-      if (bytes > maxBytes || vertices * 5 * this.sampler.bandCount > maxWork)
+      // A custom height source is a trusted algorithm, not trusted numeric evidence. Refuse
+      // invalid work reports before allocating, and keep the original zero-band flat contract.
+      const bands = this.sampler.bandCount;
+      if (!Number.isSafeInteger(bands) || bands < 0 || !/^[a-f0-9]{64}$/u.test(this.sampler.digest))
+        throw new ContractFault(
+          "InvalidRequirement",
+          "/tile/source",
+          "Invalid pinned height source",
+        );
+      parseDurableId(this.sampler.frame, "/tile/frame");
+      if (bytes > maxBytes || vertices * 5 * bands > maxWork)
         throw new ContractFault(
           "BudgetExceeded",
           "/tile",
@@ -121,7 +141,7 @@ export class TerrainTileBuilder {
 
 /** Filled once per unique local metre vertex. Memory is O(emitted vertices), not O(World extent). */
 function emit(
-  sampler: ReliefSampler,
+  sampler: TerrainHeightSource,
   cell: SurfaceCell,
   detail: TerrainDetail,
   vertexCount: number,
@@ -136,6 +156,26 @@ function emit(
     step = W / detail;
   const lookup = new Map<number, number>();
   let cursor = 0;
+  let flat: number | undefined;
+  const read = (x: number, z: number): number => {
+    const sample = sampler.heightMm(x, z);
+    if (!Number.isSafeInteger(sample) || Math.abs(sample) > 4_000_000)
+      throw new ContractFault(
+        "InvalidRequirement",
+        "/tile/height",
+        "Invalid reference millimetres",
+      );
+    if (sampler.bandCount === 0) {
+      flat ??= sample;
+      if (sample !== flat)
+        throw new ContractFault(
+          "InvalidRequirement",
+          "/tile/source",
+          "Zero-cost source must be flat",
+        );
+    }
+    return sample;
+  };
   const vertex = (x: number, z: number): number => {
     const k = z * (W + 1) + x,
       existing = lookup.get(k);
@@ -144,11 +184,11 @@ function emit(
     lookup.set(k, index);
     const wx = originX + x,
       wz = originZ + z;
-    const h = sampler.heightMm(wx, wz);
+    const h = read(wx, wz);
     // Central differences in frame space need no neighboring tile to be resident.
     // The same global XYZ sample has the same shading normal at all interior LODs.
-    const dx = sampler.heightMm(wx + 1, wz) - sampler.heightMm(wx - 1, wz);
-    const dz = sampler.heightMm(wx, wz + 1) - sampler.heightMm(wx, wz - 1);
+    const dx = read(wx + 1, wz) - read(wx - 1, wz);
+    const dz = read(wx, wz + 1) - read(wx, wz - 1);
     const length = Math.hypot(dx, 2000, dz);
     const j = 3 * index;
     positions[j] = x;

@@ -14,6 +14,7 @@
     "@scenurgy/interior-pack": "0.1.0",
     "@scenurgy/meridian-pack": "0.1.0",
     "@scenurgy/nature-pack": "0.1.0",
+    "@scenurgy/settlement-pack": "0.1.0",
     "@scenurgy/solver": "0.1.0",
     "@scenurgy/telemetry": "0.1.0",
     "@scenurgy/world": "0.1.0"
