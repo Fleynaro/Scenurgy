@@ -1,3 +1,5 @@
+import { validatePreparedAsset } from "@scenurgy/asset-sdk";
+import type { DetailSource } from "../rendering/detail-stream";
 import { canonicalHash, canonicalJson, parseLocalId } from "@scenurgy/contracts";
 import type { DurableId, QualifiedSymbol } from "@scenurgy/contracts";
 import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
@@ -106,4 +108,68 @@ export async function materializeWorldAssetView(
   } finally {
     telemetry.finish(span, signal.aborted ? "cancelled" : status);
   }
+}
+
+/**
+ * @param journal - Authority owning the exact active binding.
+ * @param demand - Same validated manifest and provider as the initial display.
+ * @param binding - Already rendered stable recipe. Keep this instead of retaining mesh buffers.
+ * @param pool - Existing bounded worker transport shared with initial materialization.
+ * @param telemetry - Renderer diagnostics.
+ * @param parent - Parent launch trace.
+ * @returns A visual-only source. The intact inspection view needs every original part
+ * and interface, including those that may look too small to pick on a phone.
+ */
+export function worldAssetDetail(
+  journal: WorldJournal,
+  demand: WorldAssetViewDemand,
+  binding: AssetBinding,
+  pool: ComputePool,
+  telemetry: Telemetry,
+  parent: TraceCarrier,
+): DetailSource<AssetPreviewReply> {
+  const head = journal.head();
+  const levels = validatePreparedAsset(binding.recipe).construction.lods;
+  const reference = levels[0];
+  if (!reference || demand.level !== 0 || demand.owner !== binding.owner)
+    throw Error("Missing initial reference level");
+  // The trial must fit beside the active lease. Each owner already has a
+  // bounded reservation for its initial level. The group stages at most one
+  // additional transfer of previewByteLimit bytes and one corresponding mesh.
+  const eligible = levels.filter((level) => {
+    if (level.maxBytes > previewByteLimit || level.maxTriangles > 12000) return false;
+    const parts = new Set(level.exactParts),
+      ports = new Set(level.ports);
+    return (
+      reference.exactParts.every((part) => parts.has(part)) &&
+      reference.ports.every((port) => ports.has(port))
+    );
+  });
+  const current = () => {
+    const now = journal.head();
+    return (
+      now.timeline === head.timeline &&
+      now.writerEpoch === head.writerEpoch &&
+      now.revision === head.revision &&
+      journal.read().asset(demand.owner) === binding
+    );
+  };
+  return {
+    current,
+    levels: eligible,
+    async load(level, signal) {
+      if (!current() || !eligible.some((l) => l.level === level))
+        throw Error("Stale visual demand");
+      const result = await materializeWorldAssetView(
+        journal,
+        { ...demand, level },
+        pool,
+        telemetry,
+        signal,
+        parent,
+      );
+      if (!current() || result.binding !== binding) throw Error("Visual binding changed");
+      return result.geometry;
+    },
+  };
 }

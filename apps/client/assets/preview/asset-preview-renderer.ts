@@ -1,3 +1,8 @@
+import { displayInstaller } from "./display-lease";
+import type { PickBinding } from "./display-lease";
+import { streamDetail } from "../../rendering/detail-stream";
+import type { DetailSlot, DetailSource } from "../../rendering/detail-stream";
+import { pixelsPerMetre } from "../../rendering/camera-density";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Camera } from "@babylonjs/core/Cameras/camera";
 import "@babylonjs/core/Culling/ray";
@@ -7,23 +12,19 @@ import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
 import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
-import { Material } from "@babylonjs/core/Materials/material";
 import { RenderTargetTexture } from "@babylonjs/core/Materials/Textures/renderTargetTexture";
 import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
-import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateGround } from "@babylonjs/core/Meshes/Builders/groundBuilder";
-import { Mesh } from "@babylonjs/core/Meshes/mesh";
-import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
-import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Scene } from "@babylonjs/core/scene";
 import type { DurableId, LocalId, QualifiedSymbol, Vec3 } from "@scenurgy/contracts";
 import { applyPose } from "@scenurgy/asset-sdk";
 import type { LocalPose } from "@scenurgy/asset-sdk";
 import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
 import { framingRadius } from "./framing";
-import type { AssetPreviewReply, PreviewPart, PreviewSurface } from "./asset-preview-protocol";
-import { installPreviewSurfaces, surfaceAtFace } from "../../rendering/preview-surfaces";
+import type { AssetPreviewReply } from "./asset-preview-protocol";
+import { surfaceAtFace } from "../../rendering/preview-surfaces";
 import { makePreviewFinish } from "../../rendering/preview-finishes";
 
 /** Reproducible preview viewpoints in the chair's local frame. */
@@ -105,6 +106,8 @@ export interface DisplayInstance {
   readonly owner?: DurableId;
   readonly geometry: AssetPreviewReply;
   readonly placement?: LocalPose;
+  /** Absent on Studio and other fixed reference captures. */
+  readonly detail?: DetailSource<AssetPreviewReply>;
 }
 
 /** @param instances - Nonempty bounded set of already checked asset views.
@@ -132,7 +135,9 @@ function groupBounds(instances: readonly DisplayInstance[]) {
 /** Display a small group under one shared light rig, GPU context and immutable finish pool.
  * @param canvas - Single host-owned canvas. @param instances - Validated local meshes and poses.
  * @param telemetry - Client facade. @param signal - Abort barrier during WebGL install.
- * @param parent - Cross-worker generation trace. @returns Disposable, pickable group.
+ * @param parent - Cross-worker generation trace.
+ * @param onDetail - Optional live projected resource measurement after rendering.
+ * @returns Disposable, pickable group.
  */
 export async function createAssetGroupRenderer(
   canvas: HTMLCanvasElement,
@@ -140,6 +145,7 @@ export async function createAssetGroupRenderer(
   telemetry: Telemetry,
   signal: AbortSignal,
   parent: TraceCarrier,
+  onDetail?: (ready: boolean, coarse: number, triangles: number) => void,
 ): Promise<AssetPreviewRenderer> {
   const first = instances[0];
   if (!first || instances.length > 16) throw RangeError("Invalid displayed group size");
@@ -266,50 +272,78 @@ export async function createAssetGroupRenderer(
     const shadowMap = shadows.getShadowMap();
     if (shadowMap !== null) shadowMap.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
     const finishes = new Map<string, PBRMaterial>();
-    const bindings = new Map<
-      AbstractMesh,
-      {
-        surfaces: readonly PreviewSurface[];
-        owner: DurableId | undefined;
-        partIndex: ReadonlyMap<LocalId, PreviewPart>;
+    const bindings = new Map<AbstractMesh, PickBinding>();
+    const install = displayInstaller(scene, shadows, bindings, (appearance) => {
+      let finish = finishes.get(appearance);
+      if (!finish) {
+        finish = makePreviewFinish(appearance, scene);
+        finish.onError = (_effect, errors) => {
+          describeFailure(new Error(errors));
+        };
+        finishes.set(appearance, finish);
       }
-    >();
-    for (const { geometry: prepared, placement, owner } of instances) {
-      const root = placement && new TransformNode(owner ?? "asset-placement", scene);
-      if (placement && root) {
-        root.position.set(...placement.position);
-        root.rotationQuaternion = new Quaternion(...placement.rotation);
-      }
-      const partIndex = new Map(prepared.parts.map((part) => [part.id, part]));
-      for (const batch of prepared.meshes) {
-        const mesh = new Mesh(batch.id, scene);
-        if (root !== undefined) mesh.parent = root;
-        const vertex = new VertexData();
-        vertex.positions = batch.positions;
-        vertex.normals = batch.normals;
-        vertex.indices = batch.indices;
-        vertex.applyToMesh(mesh, false);
-        mesh.sideOrientation = Material.CounterClockWiseSideOrientation;
-        installPreviewSurfaces(mesh, batch.surfaces, (appearance) => {
-          let finish = finishes.get(appearance);
-          if (finish === undefined) {
-            finish = makePreviewFinish(appearance, scene);
-            finish.onError = (_effect, errors) => {
-              describeFailure(new Error(errors));
-            };
-            finishes.set(appearance, finish);
+      return finish;
+    });
+    let awaitingPaint = false;
+    const slots: DetailSlot<AssetPreviewReply>[] = [];
+    for (const { geometry, placement, owner, detail } of instances) {
+      const release = install(geometry, placement, owner);
+      if (!detail) continue;
+      // Use the reference envelope even at a coarser level, so changing
+      // tessellation cannot move a switching threshold.
+      const corners: Vector3[] = [];
+      const { min: a, max: b } = geometry.bounds;
+      for (const x of [a[0], b[0]])
+        for (const y of [a[1], b[1]])
+          for (const z of [a[2], b[2]]) {
+            const v: Vec3 = [x, y, z];
+            corners.push(new Vector3(...(placement ? applyPose(v, placement) : v)));
           }
-          return finish;
-        });
-        bindings.set(mesh, { surfaces: batch.surfaces, partIndex, owner });
-        mesh.receiveShadows = true;
-        shadows.addShadowCaster(mesh);
-      }
+      slots.push({
+        source: detail,
+        level: 0,
+        release,
+        densities: () => [pixelsPerMetre(camera, corners)],
+        upload: (data) => {
+          const retire = install(data, placement, owner);
+          // The last retained framebuffer still depicts the outgoing model.
+          // Do not allow a pick against the incoming mesh before its first paint.
+          awaitingPaint = true;
+          shadowMap?.resetRefreshCounter();
+          return retire;
+        },
+      });
     }
+    /** Restrict inspection zoom to a finite positive radius. Far clipping
+     * must still include the back of the group at the greatest distance. */
+    function zoomRange(): void {
+      if (!slots.length) return;
+      const radius = reviewRadius();
+      camera.lowerRadiusLimit = radius * 0.35;
+      camera.upperRadiusLimit = Math.max(55, radius * 5);
+      // A two-triangle review floor at a fixed 50 m extent exposes the
+      // backdrop corners on a wide distant shot. Scale it with the maximum
+      // camera footprint, leaving the committed object transforms unchanged.
+      const radiusLimit = camera.upperRadiusLimit;
+      camera.maxZ = Math.max(camera.maxZ, radiusLimit * 3);
+      ground.scaling.x = ground.scaling.z = Math.max(
+        1,
+        (6 * radiusLimit * Math.max(1, aspect())) / (50 * stageScale),
+      );
+    }
+    zoomRange();
     await Promise.race([scene.whenReadyAsync(), interrupted]);
     signal.throwIfAborted();
     let disposed = false;
     let dirty = true;
+    const detail = streamDetail(
+      slots,
+      () => {
+        dirty = true;
+      },
+      telemetry,
+      parent,
+    );
     const listeners = new AbortController();
     const paints = new Set<{
       readonly resolve: () => void;
@@ -317,7 +351,7 @@ export async function createAssetGroupRenderer(
     }>();
     const report = () => ({
       parts,
-      triangles,
+      triangles: [...bindings.keys()].reduce((sum, mesh) => sum + mesh.getTotalIndices() / 3, 0),
       finishes: finishes.size,
       draws: [...bindings.keys()].reduce((n, mesh) => n + mesh.subMeshes.length, 0),
     });
@@ -329,7 +363,8 @@ export async function createAssetGroupRenderer(
      * @returns The semantic surface at the nearest hit, if present.
      */
     function pick(x: number, y: number): PreviewHit | undefined {
-      if (disposed) return undefined;
+      if (disposed || awaitingPaint || slots.some((slot) => !slot.source.current()))
+        return undefined;
       const picking = telemetry.start("renderer.asset-preview.pick", {}, telemetry.extract(parent));
       let outcome: "ok" | "error" = "error";
       try {
@@ -414,6 +449,7 @@ export async function createAssetGroupRenderer(
       // changes which axis is limiting. Orthographic views fit directly below.
       const relativeZoom = camera.radius / reviewRadius();
       engine.resize();
+      zoomRange();
       if (group && mode === "Perspective") {
         camera.radius = reviewRadius() * relativeZoom;
         camera.maxZ = Math.max(camera.maxZ, camera.radius + scale * 2);
@@ -437,6 +473,14 @@ export async function createAssetGroupRenderer(
       if (!dirty) return;
       dirty = false;
       scene.render();
+      awaitingPaint = false;
+      if (slots.length) {
+        // Camera controls update inside render(). Evaluate the actual presented
+        // matrix, never a wheel delta or CSS approximation. An upload wakes one
+        // additional paint before the UI may advertise a settled view.
+        const settled = detail.painted();
+        onDetail?.(settled, slots.filter((s) => s.level > 0).length, report().triangles);
+      }
       for (const paint of paints) paint.resolve();
       paints.clear();
     });
@@ -483,6 +527,7 @@ export async function createAssetGroupRenderer(
         for (const paint of paints)
           paint.reject(new DOMException("Preview released", "AbortError"));
         paints.clear();
+        detail.dispose();
         shadows.dispose();
         scene.dispose();
         engine.dispose();

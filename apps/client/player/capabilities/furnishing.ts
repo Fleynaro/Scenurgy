@@ -157,13 +157,17 @@ export const furnishing: PlayerCapability = {
       pool.dispose();
     };
     try {
-      const [host, { runStaticAsset }, { planFloor }, { materializeWorldAssetView }] =
-        await Promise.all([
-          import("@scenurgy/world-host/furnishing"),
-          import("../../assets/committed/static-asset-client"),
-          import("../../assets/committed/floor-work"),
-          import("../../world/world-asset-view"),
-        ]);
+      const [
+        host,
+        { runStaticAsset },
+        { planFloor },
+        { materializeWorldAssetView, worldAssetDetail },
+      ] = await Promise.all([
+        import("@scenurgy/world-host/furnishing"),
+        import("../../assets/committed/static-asset-client"),
+        import("../../assets/committed/floor-work"),
+        import("../../world/world-asset-view"),
+      ]);
       const { manifests } = await host.installedFurnishing(),
         setting = host.floorContext.setting;
       let referenceBuilds = 0;
@@ -204,21 +208,39 @@ export const furnishing: PlayerCapability = {
       // At most one reference job and one transfer at a time, including on a one-worker host.
       // Every demand is checked against the authoritative binding again after transfer.
       for (const { owner, type } of roles) {
+        const demand = { owner, type, setting, manifests, level: 0 };
         const view = await materializeWorldAssetView(
           journal,
-          { owner, type, setting, manifests, level: 0 },
+          demand,
           pool,
           telemetry,
           signal,
           trace,
         );
-        views.push({ owner, geometry: view.geometry, placement: view.binding.pose });
+        views.push({
+          owner,
+          geometry: view.geometry,
+          placement: view.binding.pose,
+          detail: worldAssetDetail(journal, demand, view.binding, pool, telemetry, trace),
+        });
       }
       const witness = await canonicalHash(roles.map((r) => journal.read().asset(r.owner)));
       const { createAssetGroupRenderer, previewViews } = await import(
         "../../assets/preview/asset-preview-renderer"
       );
-      const renderer = await createAssetGroupRenderer(canvas, views, telemetry, signal, trace);
+      const renderer = await createAssetGroupRenderer(
+        canvas,
+        views,
+        telemetry,
+        signal,
+        trace,
+        (settled, coarse, triangles) => {
+          if (signal.aborted) return;
+          status.dataset.lodReady = String(settled);
+          status.dataset.coarsePieces = String(coarse);
+          status.dataset.triangles = String(triangles);
+        },
+      );
       release = renderer.dispose;
       signal.addEventListener("abort", renderer.dispose, { once: true });
       await renderer.setView("Perspective");

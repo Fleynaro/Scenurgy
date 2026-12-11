@@ -63,3 +63,5 @@ The [grounded input regression](walking-input.spec.ts) covers changing modifiers
 The [furniture fixture](furnishing.spec.ts) also asserts ten reference probes for five freshly placed objects and five for the same reopened floor. It checks actual render output and part picking after the fresh path omits the redundant recovery pass.
 
 [Player role editing](player-roles.spec.ts) adds stock, assigns a new role in the predicate editor, preserves the draft after a rejected removal and renders all six owners through the usual generation path.
+
+[Camera-distance switching](player-detail.spec.ts) sends real wheel events, waits for five settled distant and five settled close resources and compares the triangle counts of live Babylon meshes. It repeats the center pick after clearing the previous selection and verifies unchanged owner relations, recipe and World revision. Run `npm run test:browser -- --grep "wheel distance"`. Both projects capture near and far images and a JSON attachment. Triangle counts cover object meshes only. These measurements are independent of physical mobile frame timing.
