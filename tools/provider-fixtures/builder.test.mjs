@@ -106,6 +106,32 @@ test("qualified case IDs and provider-local names select exactly the same existi
     selectBuilderCases(["--case", "star-destroyer/hangar"]),
     selectBuilderCases(["--provider", "star-destroyer", "--case", "hangar"]),
   );
+  const cars = selectBuilderCases(["--list", "--provider", "modern-car"]);
+  assert.equal(cars.kind, "list");
+  assert.deepEqual(cars.cases.map(caseId), [
+    "modern-car/catalog",
+    "modern-car/contacts",
+    "modern-car/replay",
+    "modern-car/admission",
+    "modern-car/showroom-even",
+    "modern-car/matrix-17-even",
+    "modern-car/matrix-79-even",
+    "modern-car/matrix-193-even",
+    "modern-car/matrix-421-even",
+    "modern-car/showroom-odd",
+    "modern-car/matrix-17-odd",
+    "modern-car/matrix-79-odd",
+    "modern-car/matrix-193-odd",
+    "modern-car/matrix-421-odd",
+    "modern-car/windows",
+    "modern-car/wheels",
+    "modern-car/rims",
+  ]);
+  // One provider can use independent test files for the shell and running gear.
+  assert.deepEqual(selectBuilderCases(["--case", "modern-car/windows"]), {
+    kind: "run",
+    cases: [cars.cases[14]],
+  });
   assert.equal(new Set(builderCases.map(caseId)).size, builderCases.length);
 });
 

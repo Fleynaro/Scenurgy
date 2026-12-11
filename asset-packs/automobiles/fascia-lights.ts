@@ -1,13 +1,5 @@
 import type { Car, Paint } from "./mesh";
-import {
-  bevel,
-  contour,
-  crop,
-  endPanel,
-  fill,
-  rings,
-  socket,
-} from "./fascia-surface";
+import { bevel, contour, crop, endPanel, fill, rings, socket } from "./fascia-surface";
 import type { Panel } from "./fascia-surface";
 
 /** @param car - Resolved vehicle. @param id - Instance path under the lamp.
@@ -16,13 +8,7 @@ import type { Panel } from "./fascia-surface";
  * The chrome cup sinks behind the lens. Red tail optics use a dark centre.
  * Approximating a circle by N sides loses 1−cos(π/N) of its radius, about
  * 1% at 22 sides. Eight sides retain the tiny distant silhouette. */
-function projector(
-  car: Car,
-  id: string,
-  p: Panel,
-  rear: boolean,
-  large: boolean,
-): void {
+function projector(car: Car, id: string, p: Panel, rear: boolean, large: boolean): void {
   const light = rear ? "red" : "head";
   car.add(
     id,
@@ -70,13 +56,7 @@ function projector(
  * @param p - Lamp chart. @param rear - Select a red stop band or white DRL.
  * @param turn - Hook the outer end down and back to form a light pipe.
  * The paths share a common outside elbow and leave the inner lens readable. */
-function guide(
-  car: Car,
-  id: string,
-  p: Panel,
-  rear: boolean,
-  turn: boolean,
-): void {
+function guide(car: Car, id: string, p: Panel, rear: boolean, turn: boolean): void {
   const paint = rear ? "red" : "head";
   car.add(
     id + (rear ? ".stop" : ".running"),
@@ -90,13 +70,7 @@ function guide(
       fill(m, crop(p, 0.045, 0.947, y, 0.9), paint, 36, n);
       if (turn) {
         fill(m, crop(p, 0.853, 0.947, 0.13, y), paint, 36, 1, 2);
-        fill(
-          m,
-          crop(p, rear ? 0.22 : 0.59, 0.853, 0.13, 0.26),
-          paint,
-          36,
-          n / 2,
-        );
+        fill(m, crop(p, rear ? 0.22 : 0.59, 0.853, 0.13, 0.26), paint, 36, n / 2);
       }
     },
   );
@@ -132,10 +106,7 @@ function mask(car: Car, id: string, panel: Panel): void {
     (m) => {
       const n = m.level === 2 ? 4 : 8;
       const edge = bevel(m, panel, "black", 0, 25, 0.035, 0.082, n, 2);
-      const bed =
-        m.level === 0
-          ? bevel(m, edge, "reflector", 25, 19, 0.014, 0.043, n, 2)
-          : edge;
+      const bed = m.level === 0 ? bevel(m, edge, "reflector", 25, 19, 0.014, 0.043, n, 2) : edge;
       fill(m, bed, "lens", m.level === 0 ? 19 : 25, n, m.level === 2 ? 1 : 3);
     },
   );
@@ -236,13 +207,7 @@ function frontLamp(car: Car, side: number, inner: number): void {
       );
       projector(car, id + ".projector1", cell, false, false);
       if (lights === "split")
-        guide(
-          car,
-          id + ".projector1",
-          crop(panel, 0.07, 0.55, 0.022, 0.219),
-          false,
-          false,
-        );
+        guide(car, id + ".projector1", crop(panel, 0.07, 0.55, 0.022, 0.219), false, false);
     }
     signal(car, id, crop(panel, 0.1, 0.33, 0.115, 0.225), false);
   }
@@ -257,16 +222,8 @@ function tailLamp(car: Car, side: number): void {
   const id = side < 0 ? "rear.left" : "rear.right";
   const vertical = tailLights === "vertical",
     block = tailLights === "block";
-  const x0 = vertical
-    ? 0.74
-    : tailLights === "bar"
-      ? 0.335
-      : block
-        ? 0.554
-        : 0.455;
-  const h =
-    (vertical ? 0.192 : tailLights === "blade" ? 0.05 : 0.091) +
-    lightSize * 0.00055;
+  const x0 = vertical ? 0.74 : tailLights === "bar" ? 0.335 : block ? 0.554 : 0.455;
+  const h = (vertical ? 0.192 : tailLights === "blade" ? 0.05 : 0.091) + lightSize * 0.00055;
   const centre = vertical ? 0.653 : 0.754;
   const panel = contour(
     crop(base, x0, 0.956, centre - h, centre + h),
@@ -305,15 +262,9 @@ function tailLamp(car: Car, side: number): void {
     for (let i = 0; i < count; i++) {
       const b = 0.282 + (i * 0.628) / count;
       const cell = crop(panel, 0.09, 0.91, b, b + 0.515 / count);
-      car.add(
-        id + ".stop" + String(i + 1),
-        "StopLamp",
-        cell.at(0.5, 0.5, 36),
-        ["red"],
-        (m) => {
-          fill(m, cell, "red", 36, m.level === 2 ? 2 : 4);
-        },
-      );
+      car.add(id + ".stop" + String(i + 1), "StopLamp", cell.at(0.5, 0.5, 36), ["red"], (m) => {
+        fill(m, cell, "red", 36, m.level === 2 ? 2 : 4);
+      });
     }
     signal(car, id, crop(panel, 0.1, 0.9, 0.115, 0.234), true);
   } else {

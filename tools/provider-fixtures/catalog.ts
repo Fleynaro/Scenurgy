@@ -66,6 +66,12 @@ const munificent = {
   seeds: [1729],
 } as const;
 
+const automobile = {
+  provider: "modern-car",
+  file: "tests/integration/assets/automobile.test.ts",
+  seeds: [1729],
+} as const;
+
 /** Test-side selection metadata. The production application never imports this list or branches on its IDs. */
 export const builderCases: readonly BuilderCase[] = [
   ...(
@@ -367,6 +373,88 @@ export const builderCases: readonly BuilderCase[] = [
     title: "Star Destroyer budgets and cancellation",
     probes:
       "Reject an unsupported detail level, exhausted memory, triangle and work budgets, and canceled requests.",
+  },
+  {
+    ...automobile,
+    name: "catalog",
+    title:
+      "discovers a road car through the installed catalog and resolves its construction vocabulary",
+    probes:
+      "Verify scoped discovery in a new setting and the bundled worker, reject a foreign digest and resolve real part types, materials and supports.",
+  },
+  {
+    ...automobile,
+    name: "contacts",
+    title:
+      "matches parked tyre contacts and glass opacity to actual indexed geometry across three resolutions",
+    probes:
+      "Compose tyre support poses, measure the ground patches and wheelbase, inspect optical slots and compare all three triangle and byte counts.",
+  },
+  {
+    ...automobile,
+    name: "replay",
+    title: "replays the road car from detached recipe data and changes only the selected finish",
+    seeds: [1729, 911],
+    probes:
+      "Reopen serialized construction in a fresh registry, reject a changed recipe, hash real geometry and compare rendered paint bindings.",
+  },
+  {
+    ...automobile,
+    name: "admission",
+    title: "rejects invalid automobile pins and honors resource limits and cancellation",
+    probes:
+      "Refuse foreign designs, unknown controls, invalid dimensions, unsupported levels, exhausted per-level budgets and cancelled jobs.",
+  },
+  ...["even", "odd"].flatMap((batch, parity) => [
+    {
+      ...automobile,
+      name: "showroom-" + batch,
+      title: "materializes the " + batch + " car presets with independent editor values",
+      seeds: [
+        71026, 13082, 57134, 61687, 40921, 39357, 82477, 21537, 49752, 95264, 87519, 73110, 52061,
+        21049, 16014, 28379, 67385, 47513, 83675, 70429, 61821, 34813, 81755, 9843, 32752, 45119,
+        60294, 17832,
+      ].filter((_, i) => i % 2 === parity),
+      probes:
+        "Validate complete editor assignments and measure near geometry and glass opacity on alternating showroom entries.",
+    },
+    ...[17, 79, 193, 421].map((seed) => ({
+      ...automobile,
+      name: "matrix-" + String(seed) + "-" + batch,
+      title: "measures " + batch + " recombined road cars at seed " + String(seed),
+      seeds: [seed],
+      probes:
+        "Measure alternating rows of 25 non-preset assignments at rotating detail levels. Check road plane, roof height, bumper extents, type resolution and triangle limits.",
+    })),
+  ]),
+  {
+    ...automobile,
+    name: "windows",
+    file: "tests/integration/assets/automobile-cabin.test.ts",
+    seeds: [87],
+    title: "joins the roof, pillars and actual panes without gaps at every resolution",
+    probes:
+      "Pair every above-belt edge in opposite directions across material draws and measure the real attachment perimeter, height and glass coverage.",
+  },
+  {
+    ...automobile,
+    name: "wheels",
+    file: "tests/integration/assets/automobile-wheels.test.ts",
+    seeds: [71],
+    title:
+      "keeps four ground contacts, flange seats and axle identities across three wheel resolutions",
+    probes:
+      "Measure ground contact, tyre and rim extents, spoke counts, stable axle components and declining wheel costs at two extreme stances.",
+  },
+  {
+    ...automobile,
+    name: "rims",
+    file: "tests/integration/assets/automobile-wheels.test.ts",
+    seeds: [71],
+    title:
+      "resolves the hub, tyre, spokes and brake through real wheel apertures for six rim designs",
+    probes:
+      "Cast axle rays into the hub, rubber, spokes and exposed rotors. Compare the six actual spoke silhouettes and reject unsupported counts.",
   },
 ];
 
