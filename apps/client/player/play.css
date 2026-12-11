@@ -51,6 +51,7 @@ a {
 #text-tools {
   flex-basis: 100%;
 }
+#ready-examples summary,
 #director-tools summary,
 #preset-tools summary,
 #text-tools summary {
@@ -270,4 +271,36 @@ a {
 }
 #edited-source p {
   margin: 0 0 0.5rem;
+}
+
+#ready-examples {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+#example-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0.6rem;
+  margin-top: 0.5rem;
+}
+#example-choices button {
+  display: grid;
+  gap: 0.4rem;
+  text-align: left;
+  align-content: start;
+  padding: 0.9rem;
+  color: #e0ebf8;
+  background: #1a2b3c;
+  border: 1px solid #607b95;
+  border-radius: 0.6rem;
+}
+#example-choices button:hover,
+#example-choices button:focus-visible {
+  background: #28465d;
+  border-color: #9fd3ff;
+}
+#example-choices span {
+  font-weight: 400;
+  font-size: 0.9rem;
+  line-height: 1.35;
 }

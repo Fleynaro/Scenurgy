@@ -1,0 +1,33 @@
+import { expect, test } from "@playwright/test";
+
+/** Expectations are external to the portable inputs. All launches exercise the
+ * ordinary menu, current installed metadata and one independent host grant.
+ * A card does not start rendering until the player explicitly submits it. */
+for (const [title, seed, completion] of [
+  ["Two worktables", "41031", "7 pieces ready"],
+  ["One seat turned away", "41001", "5 pieces ready"],
+  ["Through the rock", "41027", "Terrain passage ready to explore."],
+  ["Upland traverse", "41018", "Terrain ready"],
+] as const) {
+  test("launch a shipped input — " + title, async ({ page }, info) => {
+    await page.goto("/world.html");
+    await page.getByText("Ready-made examples", { exact: true }).click();
+    if (seed === "41031")
+      await page.locator("#ready-examples").screenshot({ path: info.outputPath("library.png") });
+    await page.getByRole("button", { name: title, exact: true }).click();
+    const status = page.getByRole("status", { name: "World status" });
+    await expect(status).toContainText(title + " ready");
+    await expect(page.getByLabel("World seed")).toHaveValue(seed);
+    expect(page.workers()).toHaveLength(0);
+    await page.getByRole("button", { name: "Generate world", exact: true }).click();
+    await expect(status).toHaveText(completion, { timeout: 45000 });
+    await expect(status).toHaveAttribute("data-world-revision", "1");
+    await expect(status).toHaveAttribute("data-world-seed", seed);
+    const photo = await page
+      .locator("canvas:visible")
+      .screenshot({ path: info.outputPath("world.png") });
+    expect(photo.byteLength).toBeGreaterThan(4000);
+    await page.getByRole("button", { name: "Close world" }).click();
+    await expect.poll(() => page.workers().length).toBe(0);
+  });
+}

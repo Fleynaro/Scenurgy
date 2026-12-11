@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "28e5bc24bd7a6da4805508d3f022d279cf4588fbd95dddc31cb7bcab6b18cfce",
+  "setting": "layout:workshop",
+  "defaultSeed": "41031",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [
+          {
+            "ref": "east"
+          },
+          {
+            "ref": "alder"
+          }
+        ],
+        "id": "assign.alder",
+        "op": "layout:assigned"
+      },
+      {
+        "args": [
+          {
+            "ref": "west"
+          },
+          {
+            "ref": "birch"
+          }
+        ],
+        "id": "assign.birch",
+        "op": "layout:assigned"
+      },
+      {
+        "args": [
+          {
+            "ref": "east"
+          },
+          {
+            "ref": "cedar"
+          }
+        ],
+        "id": "assign.cedar",
+        "op": "layout:assigned"
+      },
+      {
+        "args": [
+          {
+            "ref": "west"
+          },
+          {
+            "ref": "maple"
+          }
+        ],
+        "id": "assign.maple",
+        "op": "layout:assigned"
+      },
+      {
+        "args": [
+          {
+            "ref": "east"
+          },
+          "walnut"
+        ],
+        "id": "wood.east",
+        "op": "layout:wood"
+      },
+      {
+        "args": [
+          {
+            "ref": "alder"
+          },
+          "walnut"
+        ],
+        "id": "wood.alder",
+        "op": "layout:wood"
+      },
+      {
+        "args": [
+          {
+            "ref": "cedar"
+          },
+          "walnut"
+        ],
+        "id": "wood.cedar",
+        "op": "layout:wood"
+      },
+      {
+        "args": [
+          {
+            "ref": "birch"
+          },
+          "upholstered"
+        ],
+        "id": "style.birch",
+        "op": "layout:style"
+      },
+      {
+        "args": [
+          {
+            "ref": "maple"
+          },
+          "upholstered"
+        ],
+        "id": "style.maple",
+        "op": "layout:style"
+      },
+      {
+        "args": [
+          {
+            "ref": "west"
+          },
+          "trestle"
+        ],
+        "id": "base",
+        "op": "layout:style"
+      },
+      {
+        "args": [
+          {
+            "ref": "west"
+          },
+          {
+            "ref": "maple"
+          }
+        ],
+        "id": "turn",
+        "op": "layout:facesAway"
+      }
+    ],
+    "entities": [
+      {
+        "id": "east",
+        "reuse": "new",
+        "type": "interior:Table"
+      },
+      {
+        "id": "west",
+        "reuse": "new",
+        "type": "interior:Table"
+      },
+      {
+        "id": "alder",
+        "reuse": "new",
+        "type": "interior:Chair"
+      },
+      {
+        "id": "birch",
+        "reuse": "new",
+        "type": "interior:Chair"
+      },
+      {
+        "id": "cedar",
+        "reuse": "new",
+        "type": "interior:Chair"
+      },
+      {
+        "id": "maple",
+        "reuse": "new",
+        "type": "interior:Chair"
+      },
+      {
+        "id": "spare",
+        "reuse": "new",
+        "type": "interior:Chair"
+      }
+    ],
+    "extent": {
+      "min": [
+        -4,
+        0,
+        -4
+      ],
+      "max": [
+        4,
+        3,
+        4
+      ],
+      "unit": "m"
+    },
+    "seed": "41031"
+  }
+}

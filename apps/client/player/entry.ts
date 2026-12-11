@@ -291,16 +291,19 @@ function wirePlayer(): void {
   );
   bindPresetFiles(
     readDraft,
-    (draft) => {
+    (draft, example) => {
       // Switching to the installed capability refreshes its form controls. The advanced
       // imported bytes remain the active draft until the user explicitly edits those fields.
       selector.value = draft.capability.id;
       selector.dispatchEvent(new Event("change"));
       seedField.value = draft.request.seed;
       seedField.setCustomValidity("");
-      installEditor(draft.capability, draft.request, draft.request.command);
-      status.textContent =
-        "Review the imported JSON before generating. Changing a form requirement starts a new draft.";
+      installEditor(draft.capability, draft.request, draft.request.command, !example);
+      const gallery = document.querySelector("#ready-examples");
+      if (gallery instanceof HTMLDetailsElement) gallery.open = false;
+      status.textContent = example
+        ? example.title + " ready. Generate the world or edit its requirements."
+        : "Review the imported JSON before generating. Changing a form requirement starts a new draft.";
     },
     () => ++editEpoch,
     (ticket) => !active && ticket === editEpoch,

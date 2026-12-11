@@ -11,9 +11,14 @@
   <body>
     <main>
       <header><a href="/">← Main menu</a><h1>Explore a world</h1>
-        <p>Development build · explore a streamed upland or walk through a generated terrain passage.</p>
+        <p>Explore streaming terrain, walk through rock or arrange furniture by its use.</p>
       </header>
       <form id="world-form">
+        <details id="ready-examples">
+          <summary>Ready-made examples</summary>
+          <div id="example-choices"></div>
+          <p role="status" aria-label="Example status" id="example-status"></p>
+        </details>
         <label for="world-seed">World seed</label>
         <input id="world-seed" name="seed" value="41017" inputmode="numeric" maxlength="39" required />
         <label for="world-capability">World type</label>

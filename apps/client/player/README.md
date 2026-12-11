@@ -26,3 +26,5 @@ Run `npm run test:browser -- --grep "player opens a terrain passage"` for actual
 The [reviewed return view](passage-return-view.png) looks back from under the 2 m roof toward the exterior of the alternate Z-directed route (seed 41027). The contrast between the roof, side walls, lit ground and sky makes the actual opening visible. The independently asserted native wall stop and cold recovery are separate evidence. Capture it again with the browser test above. This image records the inspected Chromium software render; it is not a mobile GPU baseline.
 
 While on foot, **Look around** [samples the current eye](perception/README.md) and reports visible surface descriptions in three directions. Moving or turning clears the observation. Saving records the observer viewpoint; transient perception reports and optical indexes are rebuilt on demand.
+
+**Ready-made examples** opens the [shipped portable inputs](examples/README.md). Select one to load its seed and intent, then edit or press **Generate world**. The gallery never dispatches a provider. Each entry is plain data in the same format as a custom download.

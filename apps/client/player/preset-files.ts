@@ -2,6 +2,8 @@ import type { OperationObservation, Telemetry } from "@scenurgy/telemetry";
 import { ContractFault, parseDurableId } from "@scenurgy/contracts";
 import { allocatePlayerDraft } from "./capabilities/contract";
 import type { EditablePlayerRequest } from "./capabilities/contract";
+import { examples } from "./examples/catalog";
+import type { PlayerExample } from "./examples/catalog";
 import { resolvePlayerCatalog } from "./capabilities/registry";
 
 /** @param readDraft - Validate current editable bytes, including any advanced Director fields.
@@ -11,7 +13,7 @@ import { resolvePlayerCatalog } from "./capabilities/registry";
  * @param canSave - False while a visible text clause still requires explicit review/transfer. */
 export function bindPresetFiles(
   readDraft: () => Promise<EditablePlayerRequest>,
-  install: (draft: EditablePlayerRequest) => void,
+  install: (draft: EditablePlayerRequest, example?: PlayerExample) => void,
   begin: () => number,
   current: (ticket: number) => boolean,
   canSave: () => boolean,
@@ -27,13 +29,15 @@ export function bindPresetFiles(
     throw Error("Missing preset controls");
   /** @param name - Fixed operation; never log file names, content or user seeds.
    * @param prepare - Pure asynchronous preparation. Its returned synchronous action may
-   * affect the DOM/download only after the final editor fence. Failures keep the prior draft. */
+   * affect the DOM/download only after the final editor fence. Failures keep the prior draft.
+   * @param output - Accessible feedback beside the originating control. */
   const run = async (
-    name: "player.preset.import" | "player.preset.export",
+    name: "player.preset.import" | "player.preset.export" | "player.preset.example",
     prepare: () => Promise<() => void>,
+    output: HTMLElement = status,
   ): Promise<void> => {
     const ticket = begin();
-    status.textContent = "";
+    output.textContent = "";
     let telemetry: Telemetry | undefined, span: OperationObservation | undefined;
     let outcome: "ok" | "cancelled" | "error" = "error";
     try {
@@ -60,7 +64,7 @@ export function bindPresetFiles(
       outcome = "ok";
     } catch (error) {
       if (current(ticket))
-        status.textContent =
+        output.textContent =
           error instanceof ContractFault
             ? "Preset rejected (" +
               error.code +
@@ -104,6 +108,49 @@ export function bindPresetFiles(
       };
     });
   });
+  /** @param bytes - Untrusted declarative input, packaged or supplied locally.
+   * @returns Newly authorized, fully admitted draft. No provider has run yet. */
+  const rebind = async (bytes: string): Promise<EditablePlayerRequest> => {
+    const codec = await import("@scenurgy/world-host/generation-presets");
+    const preset = codec.readGenerationPreset(bytes);
+    const suffix = crypto.randomUUID();
+    const context = allocatePlayerDraft(preset.seed, suffix);
+    // The file can name only a metadata digest. It never chooses a module, menu ID,
+    // frame, continuity, World address or command idempotency key.
+    const { capability } = await resolvePlayerCatalog(preset.lock, context);
+    const { metadata, authority } = await capability.admission(context);
+    const rebound = await preset.rebind(
+      metadata,
+      authority,
+      parseDurableId("player:generate-" + suffix, ""),
+    );
+    return { capability, request: { ...context, ...rebound } };
+  };
+  const choices = document.querySelector("#example-choices"),
+    feedback = document.querySelector("#example-status");
+  if (!(choices instanceof HTMLElement) || !(feedback instanceof HTMLElement))
+    throw Error("Missing example controls");
+  for (const example of examples) {
+    const button = document.createElement("button");
+    button.type = "button";
+    const title = document.createElement("strong"),
+      description = document.createElement("span");
+    title.textContent = example.title;
+    description.textContent = example.description;
+    button.setAttribute("aria-label", example.title);
+    button.append(title, description);
+    button.addEventListener("click", () => {
+      void run(
+        "player.preset.example",
+        async () => {
+          const draft = await rebind(example.source);
+          return () => { install(draft, example); };
+        },
+        feedback,
+      );
+    });
+    choices.append(button);
+  }
   file.addEventListener("change", () => {
     const selected = file.files?.item(0);
     file.value = "";
@@ -112,22 +159,11 @@ export function bindPresetFiles(
       const codec = await import("@scenurgy/world-host/generation-presets");
       if (selected.size > codec.maxPresetBytes)
         throw new ContractFault("BudgetExceeded", "", "Preset exceeds 64 KiB");
-      const preset = codec.readGenerationPreset(
+      const draft = await rebind(
         new TextDecoder("utf-8", { fatal: true }).decode(await selected.arrayBuffer()),
       );
-      const suffix = crypto.randomUUID();
-      const context = allocatePlayerDraft(preset.seed, suffix);
-      // The file can name only a metadata digest. It never chooses a module, menu ID,
-      // frame, continuity, World address or command idempotency key.
-      const { capability } = await resolvePlayerCatalog(preset.lock, context);
-      const { metadata, authority } = await capability.admission(context);
-      const rebound = await preset.rebind(
-        metadata,
-        authority,
-        parseDurableId("player:generate-" + suffix, ""),
-      );
       return () => {
-        install({ capability, request: { ...context, ...rebound } });
+        install(draft);
         status.textContent = "Preset loaded for review.";
       };
     });

@@ -53,3 +53,5 @@ The [player world test](player-world.spec.ts) also starts a non-default terrain 
 The [static optical batch proof](optical-worker.spec.ts) invokes the real shared module worker with two translucent panes and a shifted opaque square. Compare the independent attenuation/distance oracles, CPU reference parity, cold coverage, stale returned tick, eviction, cancellation and teardown in both module profiles. Run `npm run test:browser -- --grep "static optical batches"`.
 
 [Structured player requirements](player-requirements.spec.ts) selects actual request-local roles and renamed geometry, edits a length/unit pair without opening Director JSON, reads the operation schema, cancels a preference change and fences a stale Apply. Both profiles capture the real desktop and narrow editor and use ordinary generation.
+
+[Built-in examples](player-examples.spec.ts) opens each [shipped portable request](../../apps/client/player/examples/README.md) without an external translator. It checks the seed, initial World revision, submission barrier and teardown, then records the actual canvas. These are small runnable examples within three installed capabilities.
