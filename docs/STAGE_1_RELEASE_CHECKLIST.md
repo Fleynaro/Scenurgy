@@ -86,3 +86,9 @@ reconstructs bounded rooms and passages from the issued surfaces, not from an in
 plan graph. The six-room fixture checks the loop and mandatory passage, exercises each
 link in both directions with Havok and rejects an unlisted physical bypass. This is not
 a general dungeon builder, a World publication, vertically separated cave or P07 sign-off.
+
+The [native static-contact lease](../apps/client/physics/static-contacts/README.md)
+activates only the independently pinned physical stream and explicit coverage.
+It rejects using visual triangles as collision evidence. A recovered World supplies
+its retained binding for the native movement proof. Player viewport activation
+and input are still separate work; no physical-mobile timing was collected.

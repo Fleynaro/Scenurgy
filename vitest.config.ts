@@ -24,6 +24,7 @@ export default defineConfig({
         "apps/world-host/director-translation/*.ts",
         "apps/client/diagnostics/traversal-timing.ts",
         "apps/client/physics/traversal/*.ts",
+        "apps/client/physics/static-contacts/*.ts",
         "apps/client/rendering/static-surfaces/projection.ts",
         "tools/stage1/*.ts",
       ],
