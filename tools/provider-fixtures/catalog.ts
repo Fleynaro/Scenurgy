@@ -29,6 +29,11 @@ const arclight = {
   file: "tests/integration/assets/arclight.test.ts",
   seeds: [1729],
 } as const;
+const venator = {
+  provider: "venator",
+  file: "tests/integration/assets/venator.test.ts",
+  seeds: [1729],
+} as const;
 
 /** Test-side selection metadata. The production application never imports this list or branches on its IDs. */
 export const builderCases: readonly BuilderCase[] = [
@@ -111,6 +116,34 @@ export const builderCases: readonly BuilderCase[] = [
     title: "rejects invalid Arclight assignments and honors cancellation and each gallery budget",
     probes:
       "Out-of-range and foreign assignments, unsupported LOD, independently exhausted memory, triangle and work budgets, and aborted prepare/build calls.",
+  },
+  {
+    ...venator,
+    name: "silhouette",
+    title: "Venator silhouette",
+    probes:
+      "Measure hull sections, command towers and stern geometry on indexed triangles in the local metre frame.",
+  },
+  {
+    ...venator,
+    name: "hangar",
+    title: "Venator hangar",
+    probes:
+      "Probe the dorsal hangar with rays across door positions and compare the opening with its collision proxies.",
+  },
+  {
+    ...venator,
+    name: "construction",
+    title: "Venator construction",
+    probes: "Inspect real LODs, independent resource limits and rejection of invalid assignments.",
+  },
+  {
+    ...venator,
+    name: "variations",
+    title: "Venator variations",
+    seeds: [1729, 911, 2603],
+    probes:
+      "Compare seeded surface detail and independently varied dimensions, markings and lights on the same class.",
   },
 ];
 

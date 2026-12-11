@@ -1,0 +1,60 @@
+# Venator-class Star Destroyer
+
+[Star Wars pack](../README.md) · [Worker registration](../worker-assets.ts) · [Class builder](builder.ts) · [Gallery](gallery.ts) · [Asset SDK](../../../packages/asset-sdk/README.md)
+
+The Venator builder reconstructs a class of ships from three supplied views. The primary reference shows a weathered carrier from above and astern. The opposing bow view constrains the silhouette and the third view shows a cleaner ship with bright scarlet paint. The two appearances are separate presets. Only generated geometry and material parameters ship with this builder. The underside, interior of the open well and unseen side of the bridge are interpretations. Dimensions below describe the generated mesh.
+
+![Republic fleet, looking forward over the eight drive outlets and both bridge decks](venator.jpg)
+
+[View from the bow](bow.jpg) · [Clean scarlet variant](scarlet.jpg) · [Six elevations](views.jpg) · [LOD comparison](levels.jpg)
+
+## Inspect a ship
+
+Run `npm ci` and `npm run dev` under the repository's pinned Node version. Open `/models.html?model=star-wars%2Fvenator` or filter **Model library → Star Wars** and choose **Venator-class Star Destroyer**. Start with **Republic fleet**, switch to **Scarlet hull** to remove the insignia or try **Open hangar** and look directly down the length of the flight deck. Switch between detail levels to inspect the same silhouette.
+
+The host resolves the `venator` design alias within `star-wars:galaxy`. The [1.1.0 manifest](../worker-assets.ts) provides operation `star-wars:venatorCruiser` for `star-wars:Cruiser` and design `star-wars:venator-v1`. A verified host can open it with `registry.open("cruiser", "star-wars:venatorCruiser", { setting: starWarsSetting })`. The host still owns placement and scene commitment. Opening the gallery creates an isolated preview.
+
+## Parameters
+
+Pass a subset of the [class assignments](parameters.ts), for example `{"length":1021,"beam":94,"bayOpening":37,"livery":"graphite","runningLights":false}`. The optional design pin must match this edition. The worker rejects unknown fields, nulls, invalid enumerations, non-finite numbers and values outside their domains with `InvalidRequirement`.
+
+| Field | Domain | Default | Meaning |
+| --- | --- | --- | --- |
+| length | 850–1,450 m | 1,137 | Total length from the forward cutwater to the longest pair of exhaust lips. |
+| beam | 90–110% | 100 | Width relative to the reference drawing. Both the deck and its fittings scale together. |
+| bridgeHeight | 85–115% | 100 | Vertical stretch of the paired command decks about their common foundation. |
+| bayOpening | 0–100% | 0 | Retraction of both dorsal doors. The outside tenth of each track is the cassette at full travel. |
+| panelDensity | 0–100% | 85 | Proportion of seeded detail sites and amount of material wear. The structural plates remain present. |
+| engineGlow | 0–100% | 85 | Emissive intensity of drive cores and rings in the PBR viewer. Zero retains the underlying glass color. |
+| runningLights | boolean | true | Window, guide and navigation lighting, independent of drive intensity. |
+| livery | republic, scarlet, graphite, cobalt | republic | Identification bands and deck enamel. Scarlet uses three broad aft stripes per wing. Other schemes use five narrow ones. |
+| insignia | boolean | true | Pair of gold and red or alternate-color roundels on the foredeck. |
+
+The gallery also passes the integer variation seed (1–99,999) and detail level (near, mid, far) through the SDK. The [common adapter](../exterior.ts) derives a detail key from the World seed, feature path, operation edition and purpose. The two wings share independent addressable panel sites and opposite transforms. A retry preserves the key, parameters, catalog lock and dependency pins. Rebuilding an incomplete or foreign recipe fails explicitly.
+
+## Drawing and construction
+
+Coordinates are right-handed, with +Z forward and +Y up. Multiply the 1,000-unit drawing by length / 1,000 and scale X by beam / 100. The reference beam is 482 units. The ventral port reaches Y = −65. The twin island extremity is at Y = 44 + 131 × bridgeHeight / 100. Rendering quantizes positions to Float32. The attachment's nominal tolerance is one millimetre.
+
+1. [Section interpolation](loft.ts) sets the chine, rail and crown on 15 ordered frames. [Wing plating](wings.ts) follows the sloping surface through the stepped waist, recessed side hangars and broad swept fins. Every panel has an address independent of neighboring omissions. The [equipment skirts](fittings.ts) follow local rake rather than projecting a flat slab over the side.
+2. [Decks](decks.ts) close the wedge and cut the hangar into the actual hull. Two tapered covers run along the well. At a given station the clear half-width is the track width times 0.9 times the requested opening fraction. The [collision recipe](construction.ts) samples the same relation at each interval midpoint. A downward probe through a sufficiently wide gap reaches the floor.
+3. [Bridge](bridge.ts) builds the lower plinth, twin swept supports and two independent overhanging observation decks. [Drives](drives.ts) revolves stepped profiles for four main and four smaller outlets, with differing lengths, central taper, heat sinks, flanges and ribbed lips. These counts define the class.
+4. The [shared writer](../cruiser/mesh.ts) sizes each part and finish before writing positions, transformed normals and 16-bit indices into fresh transferable arrays. [Skin](skin.ts) merges related finishes on smaller representations. [Material bindings](materials.ts) distinguish alloys, opaque glazing and luminous elements. The [viewer](../../../apps/client/gallery/rendering/patina.ts) supplies object-space panel wear for selected finishes. A coarse thumbnail omits this shader.
+
+Seven pick identities survive all levels. The prepared shape has a kinematic compound box approximation and one downward-facing dock. Its fracture contract is rigid. It has no ground supports, walkable interior, simulated propulsion, animated doors or damage model. The opening is a generated pose. The geometric checks establish exterior placement and visibility only.
+
+## Cost and verification
+
+The [side-by-side comparison](levels.jpg) keeps the same camera at every level. The distant model retains additional transverse sections where the deck changes width sharply, so its plating cannot cover the recognition bars. The table reports **Republic fleet**, seed 1729, through the gallery provider. Bytes cover indexed geometry buffers. Draws count part and material batches before shadow and viewer passes.
+
+| LOD | Triangles | Vertices | Bytes | Batches | Triangle budget |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Near | 38,180 | 76,896 | 2,074,584 | 74 | 45,000 |
+| Medium | 11,368 | 23,152 | 623,856 | 42 | 14,500 |
+| Far | 3,774 | 7,740 | 208,404 | 24 | 4,000 |
+
+Time is linear in emitted panel sites, ribs and radial segments. Only one requested LOD is allocated. Each level reserves up to 78 bytes per triangle and fourteen bounded work units. Preparation needs the reference allowance. Build can return `Unknown/Unsupported` for a missing level or `Unknown/BudgetExceeded` under a tighter lease. Cancellation is checked across asynchronous digest work and between assemblies. SDK validation and the worker registry own tracing.
+
+- `npm run test:builder -- --provider venator` runs the [public registry probes](../../../tests/integration/assets/venator.test.ts). They measure single-prow sections, all eight exit discs, bridge separation, dimensions, door clearance and contact, visibility of all five stripes on the swept wing, seeded rebuilds, budgets and unsupported inputs.
+- `npx vitest run tests/integration/assets/arclight-catalog.test.ts tests/unit/pack-gallery.test.ts` checks alias scope, the retained Arclight recipe, manifest hashes and edited models.
+- `npm run test:browser -- venator.spec.ts` opens the card, checks the physical size, switches presets and saves seven native views under both Chromium profiles. The [six-view sheet](views.jpg) uses the Studio rig with grid hidden. The three oblique review images use the same Babylon geometry and lighting with a dark background, hidden floor and a closer camera. They are inspection evidence. No pixel-perfect baseline or physical mobile frame rate is asserted.

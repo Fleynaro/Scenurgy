@@ -13,6 +13,7 @@ import type { GalleryMesh, GalleryModel } from "@scenurgy/asset-sdk";
 import { framingRadius } from "../../assets/preview/framing";
 import { measureModel, reviewAzimuth, reviewElevation } from "./bounds";
 import type { ModelBounds } from "./bounds";
+import { PanelPatina } from "./patina";
 import { createStage } from "./stage";
 import type { GalleryLight } from "./stage";
 
@@ -122,6 +123,7 @@ export function createViewer(
       source.metallic ?? 0,
       source.opacity ?? 1,
       source.emission ?? 0,
+      source.weathering ?? 0,
       marked,
     ].join("/");
     let result = finishes.get(key);
@@ -129,6 +131,8 @@ export function createViewer(
       result = new PBRMaterial(source.material + (marked ? " selected" : ""), scene);
       result.albedoColor = Color3.FromArray(source.color).toLinearSpace();
       result.metallic = source.metallic ?? 0;
+      if (source.weathering && source.weathering > 0)
+        new PanelPatina(result, Math.min(1, source.weathering));
       result.roughness = source.roughness ?? 0.7;
       result.alpha = source.opacity ?? 1;
       // Thin open sheets are legitimate gallery geometry and can be inspected from underneath.

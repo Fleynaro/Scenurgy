@@ -13,7 +13,7 @@ export const up: Vec3 = [0, 1, 0],
   aft: Vec3 = [0, 0, -1];
 
 /** @param p - Resolved hull scale. @param v - Drawing point or extent. @returns Right-handed asset metres. */
-export function metres(p: ArclightParameters, v: Vec3): Vec3 {
+export function metres(p: Pick<ArclightParameters, "length" | "beam">, v: Vec3): Vec3 {
   const s = p.length / 1000;
   return [(s * v[0] * p.beam) / 100, s * v[1], s * v[2]];
 }
@@ -28,8 +28,11 @@ interface Draw {
 /** One half or one centreline assembly. Allocation follows a dry count, so a draw never
  * references unused capacity or the vertex buffers of a different material.
  */
-export class Plating {
-  private readonly draws = new Map<Paint, Draw>();
+export class Plating<
+  P extends Pick<ArclightParameters, "length" | "beam"> = ArclightParameters,
+  Extra extends string = never,
+> {
+  private readonly draws = new Map<Paint | Extra, Draw>();
   private readonly xScale: number;
   private readonly scale: number;
 
@@ -38,7 +41,7 @@ export class Plating {
    */
   public constructor(
     private readonly part: Part,
-    public readonly params: ArclightParameters,
+    public readonly params: P,
     public readonly level: number,
     private readonly side = 1,
   ) {
@@ -49,12 +52,12 @@ export class Plating {
   /** @param emit - Pure local loft evaluated twice, without shared random state.
    * @returns A compact, transferable draw per used slot with 16-bit indices.
    */
-  public build(emit: (plates: Plating) => void): GeometryBatch[] {
+  public build(emit: (plates: this) => void): GeometryBatch[] {
     emit(this);
     const result: GeometryBatch[] = [];
     for (const [paint, draw] of this.draws) {
       if (draw.floats > 65535 * 3)
-        throw new RangeError("Arclight draw exceeds 16-bit vertex budget");
+        throw new RangeError("Plating draw exceeds 16-bit vertex budget");
       const id = surfaceId(this.part, paint);
       draw.batch = {
         id,
@@ -70,19 +73,13 @@ export class Plating {
     emit(this);
     for (const draw of this.draws.values()) {
       if (draw.batch?.indices.length !== draw.count || draw.batch.positions.length !== draw.floats)
-        throw new Error("Arclight sizing and fabrication disagree");
+        throw new Error("Plating sizing and fabrication disagree");
     }
     return result;
   }
 
-  /** Write one convex facet. The diagonal cross product gives an area-weighted normal
-   * across both triangles of a gently twisted station strip. Apply anisotropic scale
-   * before normalisation and invert winding on the mirrored half only.
-   * @param paint - Surface role. @param exterior - A vector pointing out of the solid.
-   * @param a - First corner. @param b - Adjacent corner. @param c - Opposite corner.
-   * @param d - Last corner, omitted for a triangle.
-   */
-  public face(paint: Paint, exterior: Vec3, a: Vec3, b: Vec3, c: Vec3, d?: Vec3): void {
+  /** @param paint - Full-resolution finish. @returns The shared slot used by this detail level. */
+  protected finish(paint: Paint | Extra): Paint | Extra {
     // At fleet scale consolidate surface finishes per semantic owner before allocating.
     // This cuts both the draw count and the number of material switches on small screens.
     if (this.level === 2) {
@@ -92,6 +89,18 @@ export class Plating {
       if (paint === "ion") paint = "core";
       if (paint === "signal") paint = "window";
     }
+    return paint;
+  }
+
+  /** Write one convex facet. The diagonal cross product gives an area-weighted normal
+   * across both triangles of a gently twisted station strip. Apply anisotropic scale
+   * before normalisation and invert winding on the mirrored half only.
+   * @param paint - Surface role. @param exterior - A vector pointing out of the solid.
+   * @param a - First corner. @param b - Adjacent corner. @param c - Opposite corner.
+   * @param d - Last corner, omitted for a triangle.
+   */
+  public face(paint: Paint | Extra, exterior: Vec3, a: Vec3, b: Vec3, c: Vec3, d?: Vec3): void {
+    paint = this.finish(paint);
     let draw = this.draws.get(paint);
     if (!draw) {
       draw = { floats: 0, count: 0 };
@@ -143,7 +152,7 @@ export class Plating {
    * @param x0 - Left. @param x1 - Right. @param z0 - Aft. @param z1 - Forward. @param normal - Override the external skin direction for an inset floor.
    */
   public tile(
-    paint: Paint,
+    paint: Paint | Extra,
     y: number,
     x0: number,
     x1: number,
@@ -157,7 +166,7 @@ export class Plating {
   /** @param paint - Stock finish. @param min - Lower drawing corner. @param max - Upper drawing corner.
    * Six faces suit small projecting stock. Large surfaces use ruled lofts instead.
    */
-  public box(paint: Paint, min: Vec3, max: Vec3): void {
+  public box(paint: Paint | Extra, min: Vec3, max: Vec3): void {
     const [l, b, z] = min,
       [r, t, f] = max;
     const a: Vec3 = [l, b, z],

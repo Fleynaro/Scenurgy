@@ -3,14 +3,18 @@ import type { SymbolDefinition } from "@scenurgy/contracts";
 import { arclightDesign, starKey } from "./cruiser/identity";
 import { symbols } from "./cruiser/materials";
 
+import { venatorDesign } from "./venator/parameters";
+import { extraSymbols } from "./venator/materials";
+
 /** Host-selected setting for the cruiser type, model family and its component vocabulary. */
 export const starWarsSetting = starKey("galaxy");
 const settings = [starWarsSetting] as const;
 const cruiser = starKey("Cruiser");
 export const provider = starKey("arclightCruiser");
+export const venator = starKey("venatorCruiser");
 
-/** Versioned metadata used to discover the procedural family before constructing a provider. */
-export const starWarsManifest = {
+/** Retained Arclight-only manifest. Its digest identifies existing saves and prepared recipes. */
+export const starWarsManifest1_0 = {
   schemaVersion: 1,
   namespace: "star-wars",
   version: "1.0.0",
@@ -31,14 +35,42 @@ export const starWarsManifest = {
   ] satisfies readonly SymbolDefinition[],
 } as const;
 
+/** Both procedural classes produce the same setting-scoped type under separate design pins. */
+export const starWarsManifest = {
+  ...starWarsManifest1_0,
+  version: "1.1.0",
+  symbols: [
+    ...starWarsManifest1_0.symbols,
+    {
+      id: venatorDesign,
+      kind: "design",
+      label: "Venator-class Star Destroyer",
+      aliases: ["venator"],
+      design: { type: cruiser, edition: "v1" },
+      settings,
+    },
+    { id: venator, kind: "provider", label: "Venator cruiser", outputs: [cruiser], settings },
+    ...extraSymbols.map((symbol) => ({ ...symbol, settings })),
+  ] satisfies readonly SymbolDefinition[],
+} as const;
+
 /** The player can read the manifest alongside unrelated settings. Load the
  * mesh code only when a worker actually links this exact artifact. */
 export default {
   current: {
     manifest: starWarsManifest,
     link: async (pin) => {
-      const { linkArclight } = await import("./index");
-      return [linkArclight(pin)];
+      const { linkArclight, linkVenator } = await import("./index");
+      return [linkArclight(pin), linkVenator(pin)];
     },
   },
+  retained: [
+    {
+      manifest: starWarsManifest1_0,
+      link: async (pin) => {
+        const { linkArclight } = await import("./index");
+        return [linkArclight(pin)];
+      },
+    },
+  ],
 } satisfies AssetProviderPack;

@@ -8,6 +8,8 @@ The [gallery](../README.md) supplies isolated, right-handed metre geometry throu
 
 The [lighting stage](stage.ts) supplies a directional shadow, a hemisphere fill and an edge light. The workbench uses the supplied roughness, metallic factor, opacity and linear vertex RGBA. Both the card and the workbench add the optional material emission times linear base color, so window and engine surfaces stay visible on the unlit side. The value is part of the workbench material cache key. It adds no per-window lights. A PNG capture waits for mesh and shadow shaders before reading the rendered canvas. Input and asynchronous shader setup wake the renderer; when camera inertia settles it schedules no more animation frames. Closing the viewer detaches all input and resize observers and releases its WebGL context. Auto-orbit keeps producing frames until switched off or disposed.
 
+The optional [panel patina](patina.ts) adds local wear to painted materials in the Babylon inspector. A dominant-axis projection follows the local mesh and a derivative fade softens detail at distance. Swatches opt in using a `weathering` factor from zero to one. Omitted factors do not load this shader into the material. The material cache key includes strength. CPU cards retain base color, emission and geometry.
+
 ## Catalog turntables
 
 The [thumbnail projector](thumbnail.ts) runs in the gallery compute worker and needs no DOM, canvas or WebGL context. `createThumbnail(model)` prepares diffuse shading once and returns a frame function taking a rotation offset in radians and output width and height in pixels. Each result is an owned, unpremultiplied RGBA byte array. The worker handles sprite sheet encoding and cache policy.

@@ -81,7 +81,7 @@ const paints: Record<Part, readonly Paint[]> = {
 };
 
 /** @param part - Logical owner. @param paint - Stable surface role. @returns Slot key shared by CPU geometry and construction. */
-export const surfaceId = (part: Part, paint: Paint) => parseLocalId(part + "." + paint, "");
+export const surfaceId = (part: Part, paint: string) => parseLocalId(part + "." + paint, "");
 
 /** @param p - Resolved livery and power state. @returns Stable slots, including reduced details omitted at a distance. */
 export function surfaceSlots(p: ArclightParameters): SurfaceSlot[] {

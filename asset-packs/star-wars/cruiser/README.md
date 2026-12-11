@@ -1,6 +1,6 @@
 # Arclight cruiser
 
-[Star Wars pack](../README.md) · [Manifest and link](../index.ts) · [Gallery examples](gallery.ts) · [SDK lifecycle](../../../packages/asset-sdk/README.md) · [Setting contract](../../../docs/adr/0002-setting-content-and-first-generator.md)
+[Star Wars pack](../README.md) · [Manifest](../worker-assets.ts) · [Provider link](../index.ts) · [Shared exterior adapter](../exterior.ts) · [Gallery examples](gallery.ts) · [SDK lifecycle](../../../packages/asset-sdk/README.md) · [Setting contract](../../../docs/adr/0002-setting-content-and-first-generator.md)
 
 The Arclight is an original split-prow carrier with a recessed flight deck, a single raked command island and a variable bank of annular drives. The design is a repeatable class, with no unique character, named vessel, or imported geometry. It does not satisfy a request for a different ship class.
 

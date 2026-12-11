@@ -11,6 +11,8 @@ export interface GalleryFinish {
   /** Packed hexadecimal sRGB8, for example 0xbb8844. */ readonly rgb: number;
   /** Microfacet roughness from zero through one. */ readonly roughness: number;
   /** Metalness from zero through one, defaulting to zero. */ readonly metallic?: number;
+  /** Strength of local metre-scale panel wear in the PBR inspector, from 0 to 1. */
+  readonly weathering?: number;
   /** Nonnegative self-light multiplier of linear base color, zero for ordinary stock. */
   readonly emission?: number;
 }
@@ -90,6 +92,7 @@ export async function buildGalleryProvider(
           ] as const,
           roughness,
           metallic: metallic ?? 0,
+          ...(finish.weathering === undefined ? {} : { weathering: finish.weathering }),
           ...(finish.emission === undefined ? {} : { emission: finish.emission }),
           positions: batch.positions,
           normals: batch.normals,

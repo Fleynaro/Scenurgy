@@ -6,7 +6,7 @@
 
 ## Model library
 
-[Gallery types](gallery.ts) describe optional editor controls, examples and transferable geometry. The [provider adapter](gallery-provider.ts) at `@scenurgy/asset-sdk/gallery-provider` prepares and validates isolated previews for compatible providers. This helper is loaded separately from the main entry. The [client library](../../apps/client/gallery/README.md) owns discovery and the renderer. Gallery examples never register semantic capabilities. The optional final scope argument supplies the actual local job bounds for assets larger than the default workshop. A finish can specify a nonnegative `emission` multiplier for self-lit surfaces. Omitting it gives zero emission and keeps existing swatches unchanged.
+[Gallery types](gallery.ts) describe optional editor controls, examples and transferable geometry. The [provider adapter](gallery-provider.ts) at `@scenurgy/asset-sdk/gallery-provider` prepares and validates isolated previews for compatible providers. This helper is loaded separately from the main entry. The [client library](../../apps/client/gallery/README.md) owns discovery and the renderer. Gallery examples never register semantic capabilities. The optional final scope argument supplies the actual local job bounds for assets larger than the default workshop. A finish can specify a nonnegative `emission` multiplier for self-lit surfaces. Omitting it gives zero emission and keeps existing swatches unchanged. The optional `weathering` strength in [0, 1] controls [local wear](../../apps/client/gallery/rendering/patina.ts) in the Babylon inspector. This presentation setting leaves geometry and part identities intact.
 
 ## Lifecycle
 

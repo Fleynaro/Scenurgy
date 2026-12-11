@@ -11,6 +11,7 @@ Use the pinned Node version with `npm ci`. This test-side harness runs existing 
     npm run test:builder -- --provider table --case trestle-walnut
     npm run test:builder -- --case chair/transformed-support
     npm run test:builder -- --provider arclight
+    npm run test:builder -- --provider venator
     npm run test:builder
 
 Without a selector all **registered** cases run, not all engine tests. The [typed catalog](catalog.ts) identifies each by provider/case, stable seed(s), English oracle description and exact test file/title. These are handle names for reproducible tests, not spatial or semantic rules. `--list` does not start a worker. Unknown, ambiguous, duplicate or conflicting selectors never fall back to the full suite. The starter set includes:
@@ -29,6 +30,8 @@ The [CLI](builder.mjs) calls the [headless runner](builder.ts) once, with specif
 Run `npm run test:fixture-tools` for the [selection/accounting controls](builder.test.mjs). The local output is not the reviewed assertion manifest, an external authorization, a visual baseline, a physical-device result or a provider matrix for every installed pack. No core runtime or World state participates in this fixture selection.
 
 The [Arclight cruiser](../../tests/integration/assets/arclight.test.ts) registers four headless cases. Select one with `npm run test:builder -- --case arclight/hull-matrix`, or run all four with `--provider arclight`.
+
+The Venator contributes four more cases. `venator/silhouette` measures the hull and towers, `venator/hangar` probes the opening between the doors, `venator/construction` exercises the LODs and resource limits, and `venator/variations` changes the seed and exterior controls. Run one with `npm run test:builder -- --case venator/hangar`. [Venator geometry oracles](../../tests/integration/assets/venator.test.ts)
 
 | Case                   | Measurements                                                                                                                                                                                     |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

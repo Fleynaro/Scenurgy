@@ -4,7 +4,10 @@
 
 Choose **Model library** from the main menu or open `/models.html`. The [catalog](GalleryScreen.tsx) and [viewer](ModelViewer.tsx) share a session. For example, `/models.html?model=settlement%2Fsite-house` opens the house directly. A link identifies the builder. Save settings separately to reproduce edited values.
 
-The **Star Wars** pack filter lists the [Arclight cruiser](../../../asset-packs/star-wars/cruiser/README.md). Open `/models.html?model=star-wars%2Farclight-cruiser` for its ten controls, including hull length in metres, drive count, bay opening, paint scheme and level of detail.
+The **Star Wars** pack filter contains two procedural capital ships.
+
+- **Arclight cruiser** opens at `/models.html?model=star-wars%2Farclight-cruiser`. Its ten controls include hull length in metres, drive count, bay opening, paint scheme and level of detail. [Arclight builder](../../../asset-packs/star-wars/cruiser/README.md)
+- **Venator-class Star Destroyer** opens at `/models.html?model=star-wars%2Fvenator`. The **Republic fleet** preset shows the 1,137 m carrier with its hangar closed. Choose **Scarlet hull** for sparse plating and a bright red flight deck, or **Open hangar** to see the deck beneath the retracted cobalt doors. The controls also adjust the twin bridges, roundels and engine glow. [Venator builder](../../../asset-packs/star-wars/venator/README.md)
 
 ## Browse and inspect
 

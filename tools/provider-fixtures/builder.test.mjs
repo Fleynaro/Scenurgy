@@ -32,6 +32,14 @@ test("qualified case IDs and provider-local names select exactly the same existi
     "arclight/controls",
     "arclight/admission",
   ]);
+  const venator = selectBuilderCases(["--list", "--provider", "venator"]);
+  assert.equal(venator.kind, "list");
+  assert.deepEqual(venator.cases.map(caseId), [
+    "venator/silhouette",
+    "venator/hangar",
+    "venator/construction",
+    "venator/variations",
+  ]);
   assert.equal(new Set(builderCases.map(caseId)).size, builderCases.length);
 });
 

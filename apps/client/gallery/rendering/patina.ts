@@ -1,0 +1,71 @@
+import { MaterialPluginBase } from "@babylonjs/core/Materials/materialPluginBase";
+import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import type { UniformBuffer } from "@babylonjs/core/Materials/uniformBuffer";
+
+/** Object-space weathering for painted panels. A single dominant-axis projection
+ * keeps the same metre scale on walls and sloping decks. The material has no
+ * external image dependency. A derivative fade removes subpixel streaks when
+ * zooming out, without generating a mesh for every flake or fastener.
+ */
+export class PanelPatina extends MaterialPluginBase {
+  /** @param material - Scene-owned PBR finish. @param amount - Linear wear factor from the pack. */
+  public constructor(
+    material: PBRMaterial,
+    private readonly amount: number,
+  ) {
+    super(material, "PanelPatina", 190, {}, true, true);
+  }
+  /** @returns A single scalar on the PBR material, shared by all its draw batches. */
+  public override getUniforms() {
+    return {
+      ubo: [{ name: "panelWear", size: 1, type: "float" }],
+      fragment: "uniform float panelWear;",
+    };
+  }
+  /** @param shader - PBR material buffer. */
+  public override bindForSubMesh(shader: UniformBuffer): void {
+    shader.updateFloat("panelWear", this.amount);
+  }
+  /** @param stage - Selected shader stage. @returns Albedo-only modification before lighting. */
+  public override getCustomCode(stage: string): Record<string, string> | null {
+    const vary = "varying vec2 patinaPoint;";
+    if (stage === "vertex")
+      return {
+        CUSTOM_VERTEX_DEFINITIONS: vary,
+        CUSTOM_VERTEX_UPDATE_POSITION: `
+   vec3 planeAxis=abs(normal);
+   patinaPoint=planeAxis.y >= max(planeAxis.x,planeAxis.z) ? positionUpdated.xz :
+     (planeAxis.x > planeAxis.z ? positionUpdated.zy : positionUpdated.xy);`,
+      };
+    if (stage !== "fragment") return null;
+    return {
+      CUSTOM_FRAGMENT_DEFINITIONS:
+        vary +
+        `
+   float plateNoise(vec2 address) {
+    vec3 h = fract(address.xyx * vec3(.1031,.1030,.0973));
+    h += dot(h,h.yzx + 33.33);
+    return fract((h.x+h.y)*h.z);
+   }`,
+      CUSTOM_FRAGMENT_UPDATE_ALBEDO: `
+    vec2 uvPanel=patinaPoint+vec2(3.8,6.9);
+    vec2 footprint=fwidth(uvPanel);
+    float pixel=max(0.02,max(footprint.x,footprint.y));
+    vec2 course=uvPanel/vec2(14.,18.);
+    course.y+=floor(course.x)*0.373;
+    vec2 block=floor(course);
+    vec2 local=fract(course);
+    float tint=plateNoise(block);
+    vec2 edgeDist=min(local,1.-local)*vec2(14.,18.);
+    float edge=min(edgeDist.x,edgeDist.y);
+    float flake=plateNoise(floor(uvPanel*1.83));
+    float stain=plateNoise(floor(uvPanel*vec2(.73,.157)));
+    float wearMask=(1.-smoothstep(.24,1.65,edge))*(.08+.27*stain)
+     +(.12*stain+.18*flake-.119)
+     +.20*(1.-smoothstep(0.,.35,edge))+.08*tint;
+    float farFade=1.-smoothstep(.6,4.,pixel);
+    surfaceAlbedo.rgb*=1.-panelWear*(.06+farFade*wearMask);
+   `,
+    };
+  }
+}
