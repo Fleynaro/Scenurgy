@@ -1,0 +1,192 @@
+/** Geometry used by the static joined-route verifier. Coordinates in this module have *already*
+ * been read from the final indexed buffers. One integral tick is 0.5 mm. */
+export type Point = readonly [number, number, number];
+export type Axis = 0 | 1 | 2;
+export type MeshRefusal = "InvalidMesh" | "BudgetExceeded";
+
+export interface RouteMesh {
+  readonly positions: Float32Array;
+  readonly indices: Uint16Array | Uint32Array;
+}
+
+export interface Face {
+  readonly points: readonly [Point, Point, Point];
+  readonly min: Point;
+  readonly max: Point;
+  /** Unnormalized outward normal. The small local integer domain makes these products exact. */
+  readonly normal: Point;
+}
+
+export interface WalkBox {
+  /** Closed XZ footprint except for the upper X edge immediately before a rising step. */
+  readonly min: Point;
+  readonly max: Point;
+  readonly omitUpperX: boolean;
+}
+
+/** Bounds precede decoding/allocation, including buffers containing mostly unreferenced vertices. */
+export const meshLimits = {
+  vertices: 8192,
+  faces: 4096,
+  maxLocalTicks: 128000,
+  ticksPerMetre: 2000,
+} as const;
+
+/**
+ * Decode final Float32 geometry into a bounded exact lattice without rounding. An off-grid input
+ * is outside this physical reference edition, not a nearly correct stair we may snap into place.
+ * @param mesh - One independently indexed renderer or contact stream; no part labels required.
+ * @param origin - Requested world-space anchor in half-mm ticks, far from zero is allowed.
+ * @returns Validated triangles or a bounded refusal, never an empty surface on bad input.
+ */
+export function readFaces(
+  mesh: RouteMesh | undefined,
+  origin: Point,
+): readonly Face[] | MeshRefusal {
+  if (
+    !mesh ||
+    !(mesh.positions instanceof Float32Array) ||
+    !(mesh.indices instanceof Uint16Array || mesh.indices instanceof Uint32Array) ||
+    !(mesh.positions.buffer instanceof ArrayBuffer) ||
+    !(mesh.indices.buffer instanceof ArrayBuffer)
+  )
+    return "InvalidMesh";
+  const p = mesh.positions,
+    indices = mesh.indices;
+  if (p.length > meshLimits.vertices * 3 || indices.length > meshLimits.faces * 3)
+    return "BudgetExceeded";
+  if (!p.length || p.length % 3 || !indices.length || indices.length % 3) return "InvalidMesh";
+  const vertices: Point[] = [];
+  for (let k = 0; k < p.length; k += 3) {
+    const x = p[k],
+      y = p[k + 1],
+      z = p[k + 2];
+    if (x === undefined || y === undefined || z === undefined) return "InvalidMesh";
+    const v: Point = [
+      x * meshLimits.ticksPerMetre - origin[0],
+      y * meshLimits.ticksPerMetre - origin[1],
+      z * meshLimits.ticksPerMetre - origin[2],
+    ];
+    if (!v.every((n) => Number.isSafeInteger(n) && Math.abs(n) <= meshLimits.maxLocalTicks))
+      return "InvalidMesh";
+    vertices.push(v);
+  }
+  const faces: Face[] = [];
+  for (let k = 0; k < indices.length; k += 3) {
+    const i = indices[k],
+      j = indices[k + 1],
+      l = indices[k + 2];
+    if (i === undefined || j === undefined || l === undefined) return "InvalidMesh";
+    const a = vertices[i],
+      b = vertices[j],
+      c = vertices[l];
+    if (!a || !b || !c) return "InvalidMesh";
+    const x = b[0] - a[0],
+      y = b[1] - a[1],
+      z = b[2] - a[2],
+      u = c[0] - a[0],
+      v = c[1] - a[1],
+      w = c[2] - a[2];
+    const normal: Point = [y * w - z * v, z * u - x * w, x * v - y * u];
+    if (normal.every((n) => n === 0)) return "InvalidMesh";
+    faces.push({
+      points: [a, b, c],
+      normal,
+      min: [Math.min(a[0], b[0], c[0]), Math.min(a[1], b[1], c[1]), Math.min(a[2], b[2], c[2])],
+      max: [Math.max(a[0], b[0], c[0]), Math.max(a[1], b[1], c[1]), Math.max(a[2], b[2], c[2])],
+    });
+  }
+  return faces;
+}
+
+/** Homogeneous integer coordinates allow exact plane intersections, even off the input lattice. */
+type HPoint = readonly [bigint, bigint, bigint, bigint];
+
+function gcd(a: bigint, b: bigint): bigint {
+  let x = a < 0n ? -a : a,
+    y = b < 0n ? -b : b;
+  while (y) {
+    const t = x % y;
+    x = y;
+    y = t;
+  }
+  return x;
+}
+
+/** @param a - Previous clipped vertex. @param b - Current vertex.
+ * @param da - Signed plane numerator for a. @param db - Opposite-signed numerator for b.
+ * @returns Intersection in reduced homogeneous coordinates; no approximate "on plane" tolerance. */
+function crossing(a: HPoint, b: HPoint, da: bigint, db: bigint): HPoint {
+  if (da === 0n) return a;
+  if (db === 0n) return b;
+  const aw = db < 0n ? -db : db,
+    bw = da < 0n ? -da : da;
+  const x = aw * a[0] + bw * b[0],
+    y = aw * a[1] + bw * b[1],
+    z = aw * a[2] + bw * b[2],
+    w = aw * a[3] + bw * b[3];
+  const g = gcd(gcd(x, y), gcd(z, w));
+  return [x / g, y / g, z / g, w / g];
+}
+
+/** @param polygon - Convex portion of a triangle remaining after earlier planes.
+ * @param axis - Plane normal axis. @param offset - Local integral plane coordinate.
+ * @param keepAbove - Keep coordinates >= offset; otherwise <= offset.
+ * @returns The closed half-space intersection, including zero-thickness caps and tangent edges. */
+function clip(
+  polygon: readonly HPoint[],
+  axis: Axis,
+  offset: bigint,
+  keepAbove: boolean,
+): HPoint[] {
+  let a = polygon.at(-1);
+  if (!a) return [];
+  const out: HPoint[] = [];
+  let da = a[axis] - offset * a[3];
+  for (const b of polygon) {
+    const db = b[axis] - offset * b[3];
+    const ain = keepAbove ? da >= 0n : da <= 0n,
+      bin = keepAbove ? db >= 0n : db <= 0n;
+    if (ain !== bin) out.push(crossing(a, b, da, db));
+    if (bin) out.push(b);
+    a = b;
+    da = db;
+  }
+  return out;
+}
+
+/**
+ * Exact narrow phase for a triangle vs the route air volume. A centerline or AABB alone would
+ * miss a shoulder scrape or falsely reject a pitched roof whose projected corners straddle the box.
+ * @param face - Single indexed triangle, including arbitrarily oriented faces.
+ * @param box - A support-level walk prism in local ticks.
+ * @returns True for a real obstruction. Floor/head/side tangency is legal at the exact certified
+ * boundary; a cap anywhere inside the prism, even one with zero X thickness, is not.
+ */
+export function obstructs(face: Face, box: WalkBox): boolean {
+  if (
+    face.max[0] < box.min[0] ||
+    (box.omitUpperX ? face.min[0] >= box.max[0] : face.min[0] > box.max[0]) ||
+    face.max[1] <= box.min[1] ||
+    face.min[1] >= box.max[1] ||
+    face.max[2] <= box.min[2] ||
+    face.min[2] >= box.max[2]
+  )
+    return false;
+  let polygon: HPoint[] = face.points.map(([x, y, z]) => [BigInt(x), BigInt(y), BigInt(z), 1n]);
+  for (const axis of [0, 1, 2] as const) {
+    polygon = clip(polygon, axis, BigInt(box.min[axis]), true);
+    polygon = clip(polygon, axis, BigInt(box.max[axis]), false);
+    if (!polygon.length) return false;
+  }
+  // Within a convex closed intersection, a strict bound removes the whole polygon only when
+  // every vertex lies on its supporting plane. Otherwise the centroid satisfies all such bounds.
+  const notOn = (axis: Axis, v: number) => polygon.some((p) => p[axis] !== BigInt(v) * p[3]);
+  return (
+    notOn(1, box.min[1]) &&
+    notOn(1, box.max[1]) &&
+    notOn(2, box.min[2]) &&
+    notOn(2, box.max[2]) &&
+    (!box.omitUpperX || notOn(0, box.max[0]))
+  );
+}
