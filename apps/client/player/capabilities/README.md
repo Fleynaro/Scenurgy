@@ -1,0 +1,10 @@
+# Player capability bindings
+
+[Player](../README.md) · [semantic and geometric ownership](../../README.md#which-layer-owns-what)
+
+The [contract](contract.ts) separates form fields, raw admission, committed World state and the lifetime of its projection. The static [installation registry](registry.ts) resolves a saved root by its independently installed exact catalog. Cold discovery reads installed catalog metadata only, before loading the selected execution or rendering adapter. It does not load code named in a request, infer an installation from a seed, or route on a story, preset or individual layout.
+
+- [Streamed elevation](elevation.ts) uses the historical upland catalog and a bounded worker pool.
+- [Subtractive ground](subtractive-ground.ts) describes a directed path and two length requirements. [The headless host](../../../world-host/terrain-portals/README.md) owns semantic verification, physical placement and publication; the [renderer](../../rendering/static-surfaces/README.md) receives only reconstructed geometry in the retained frame. An orbit camera is not gameplay collision or a traversal proof.
+
+New layouts under the same vocabulary reuse the corresponding binding and public operations. Add a binding only for a different installed host/projection contract, not for a new director example.

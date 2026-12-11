@@ -1,17 +1,17 @@
 import { parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
 import type { WorldJournal } from "@scenurgy/world";
-import { terrainGenesis } from "../terrain/terrain-region";
+import { resolvePlayerCatalog } from "./capabilities/registry";
 import { CheckpointSlotConflict, RootCheckpointStore } from "../world/root-checkpoint-store";
-import type { CheckpointSlot } from "../world/root-checkpoint-store";
+import type { CheckpointSlotStamp } from "../world/root-checkpoint-store";
 
+// Preserve the v1 bookmark key: no copy, hidden migration, or new “latest” pointer.
 const slot = "player.terrain";
-/** Presentation keeps the original compare-and-swap pointer for the lifetime of the World. */
-type SlotBase = Pick<CheckpointSlot, "digest" | "generation">;
+/** Storage operations emit aggregate spans; caller-supplied data is not a metric label. */
 type Observe = (phase: string) => OperationObservation;
 
 /** @param observe - Optional realm-local instrumentation. @returns Observed slot token or empty. */
-export async function readPlayerTerrainSlot(observe?: Observe): Promise<SlotBase | null> {
+export async function readPlayerSlot(observe?: Observe): Promise<CheckpointSlotStamp | null> {
   const current = await new RootCheckpointStore(indexedDB, observe).readSlot(slot);
   return current === null ? null : { digest: current.digest, generation: current.generation };
 }
@@ -22,11 +22,11 @@ export async function readPlayerTerrainSlot(observe?: Observe): Promise<SlotBase
  * @param observe - Optional realm-local instrumentation.
  * @returns Durable token after transaction completion, or undefined on a competing tab.
  */
-export async function savePlayerTerrain(
+export async function savePlayerWorld(
   journal: WorldJournal,
-  expected: SlotBase | null,
+  expected: CheckpointSlotStamp | null,
   observe?: Observe,
-): Promise<SlotBase | undefined> {
+): Promise<CheckpointSlotStamp | undefined> {
   try {
     const saved = await new RootCheckpointStore(indexedDB, observe).saveSlot(
       slot,
@@ -44,7 +44,7 @@ export async function savePlayerTerrain(
  * @returns A cold continuation from the verified root, or undefined when nothing was saved.
  * The current installation supplies the genesis catalog. A final catalog/writer epoch
  * supplied by an archive does not establish its own initial authority. */
-export async function restorePlayerTerrain(observe?: Observe): Promise<WorldJournal | undefined> {
+export async function restorePlayerWorld(observe?: Observe) {
   const archive = new RootCheckpointStore(indexedDB, observe);
   const saved = await archive.readSlot(slot);
   if (saved === null) return undefined;
@@ -53,12 +53,17 @@ export async function restorePlayerTerrain(observe?: Observe): Promise<WorldJour
   );
   const identity = rootName?.[1];
   if (identity === undefined || saved.head.timeline !== "player:root-" + identity)
-    throw new Error("Checkpoint does not belong to a player terrain root");
-  const genesis = await terrainGenesis(parseWorldSeed(saved.head.seed), {
-    world: parseDurableId(saved.head.world, "/world"),
-    timeline: parseDurableId(saved.head.timeline, "/timeline"),
-  });
-  if (genesis.catalog !== saved.head.catalog) throw new Error("Saved terrain catalog unavailable");
+    throw new Error("Checkpoint does not belong to a player root");
+  const context = {
+    seed: parseWorldSeed(saved.head.seed),
+    identity: {
+      world: parseDurableId(saved.head.world, "/world"),
+      timeline: parseDurableId(saved.head.timeline, "/timeline"),
+    },
+  };
+  const { genesis, capability } = await resolvePlayerCatalog(saved.head.catalog, context);
   const continuation = parseDurableId("player:resume-" + crypto.randomUUID(), "");
-  return archive.restore(saved.digest, genesis, continuation);
+  // The archive checks both event and receipt prefixes before issuing this new writer.
+  // The projection receives a cold fork, never a second root writer with the old identity.
+  return { capability, journal: await archive.restore(saved.digest, genesis, continuation) };
 }

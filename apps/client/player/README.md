@@ -1,27 +1,12 @@
-# Player world entry
+# Player World entry
 
-[Browser client](../README.md) · [Terrain implementation](../terrain/README.md) ·
-[World storage](../world/README.md)
+[Browser client](../README.md) · [Capabilities](capabilities/README.md) · [Checkpoint storage](../world/README.md)
 
-[The player document](../world.html) is separate from the cold menu, fixture probe and Studio.
-The first supported player flow submits a seed to the actual upland World coordinator and then
-opens a movable terrain viewer. The viewer loads lazily and reports visual versus native
-contact readiness separately. The player can stop during startup or leave once resources are
-active; a retired attempt must not install buffers or write into the next view.
+From the cold menu choose **New world**, select **Upland terrain** or **Terrain passage**, enter a seed and requirements, then **Generate world**. Alternatively open **Director JSON** → **Build JSON draft**, edit the public request and **Generate from JSON**. Both routes admit the original request against the same host-owned World, seed, catalog and frame; reviewing data creates no World, worker or renderer.
 
-Save records the committed World into one explicit local slot. Continue verifies the archived
-root and replays its event and receipt prefixes as a fresh continuation timeline without a
-second generation call. Camera motion is presentation, not World state. This first entry does
-not write checkpoints from a fork or claim crash-safe automatic World persistence.
+- **Upland terrain** streams the existing bounded relief window. Edit minimum relief in metres, centimetres or millimetres, drag to orbit, scroll to zoom, or focus the canvas and hold A/D to move horizontally. Visible and native contact readiness are measured separately.
+- **Terrain passage** accepts a directed X/Z path in frame metres, clear width and headroom. Its installed host currently supports a cardinal path through a bounded 12 × 12 m surveyed section on a one-metre grid. The form defaults cross a valid transition. Another supported request runs from **(9, 2)** to **(9, 11)** with **2 m** width and headroom. A path against protected rock cannot silently move elsewhere. The renderer orbits the actually committed entrance; it neither creates the tunnel nor installs a player character or runtime contacts.
 
-This is bounded terrain exploration, not the full Stage 1 playable release, ten ready presets,
-or character traversal. The public menu/browser tests cover the actual launch path and
-rendered state rather than checking only a URL or a synthetic readiness flag.
+**Save checkpoint** (or **Replace checkpoint** for an occupied slot) is offered only after a visible World and an observed local save stamp. **Continue** from the main menu replays the saved event and receipt prefixes as a fresh child timeline. The installed catalog lock identifies the matching projection, not a saved executable provider name. Both installations use the original bookmark/UUID format, so older upland saves need no migration. Failed, cancelled, or merely previewed requests cannot replace this bookmark. Concurrent tab writes retain their compare-and-swap fence.
 
-The terrain form exposes the seed and a minimum relief in metres, centimetres or millimetres.
-Its **Director JSON** panel produces a full, editable World.Generate request for an isolated
-host-owned address. Review normalizes that draft without making terrain; the explicit
-Generate action submits the original JSON bytes through the same gateway and F11 path as
-the form. The user cannot silently switch the appointed World, seed or catalog. Neither this
-terrain authoring slice nor the JSON editor declares the ten release presets or the text
-adapter complete.
+The [launch lifecycle](entry.ts) owns cancellation and disposal; [form wiring](form.ts) renders installed requirements without scenario dispatch. Camera input makes no World writes. Continued forks cannot be re-saved as if they were new roots. These two capabilities are **not** all ten presets, a complete P07 underground labyrinth, character movement, or the Stage 1 release.

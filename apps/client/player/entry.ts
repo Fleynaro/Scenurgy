@@ -1,46 +1,49 @@
 import { ContractFault, parseWorldSeed } from "@scenurgy/contracts";
-import type { WorldSeed } from "@scenurgy/contracts";
-import type { ComputePool } from "../compute/compute-pool";
 import type { Telemetry } from "@scenurgy/telemetry";
-import type { openTerrainWindow, TerrainWindowSource } from "../terrain/terrain-view";
-import type { CheckpointSlot } from "../world/root-checkpoint-store";
-import type * as TerrainCheckpoint from "./terrain-checkpoint";
-import type { TerrainDraftContext, TerrainFormInput } from "./terrain-request";
+import type { CheckpointSlotStamp } from "../world/root-checkpoint-store";
+import type * as Checkpoint from "./checkpoint";
+import { bindCapabilityForm } from "./form";
+import type {
+  PlayerCapability,
+  PlayerDraftContext,
+  PlayerFields,
+  PlayerSource,
+  PlayerView,
+} from "./capabilities/contract";
 
-type ReadyTerrain = Awaited<ReturnType<typeof openTerrainWindow>>;
 type LaunchInput =
-  | { readonly kind: "form"; readonly inputs: TerrainFormInput }
-  | { readonly kind: "json"; readonly context: TerrainDraftContext; readonly text: string };
-type Intent = { readonly kind: "new"; readonly input: LaunchInput } | { readonly kind: "continue" };
+  | { readonly kind: "form"; readonly seed: string; readonly parameters: PlayerFields }
+  | { readonly kind: "json"; readonly context: PlayerDraftContext; readonly text: string };
+type Intent =
+  | { readonly kind: "new"; readonly capability: PlayerCapability; readonly input: LaunchInput }
+  | { readonly kind: "continue" };
 
 /** A retired attempt cannot update the current page, even if a WASM or storage promise
- * resolves after AbortController fired. Each attempt owns exactly one renderer and pool. */
+ * resolves after AbortController fired. Each attempt owns exactly one projection and any workers it requested. */
 interface Attempt {
   readonly signal: AbortController;
-  readonly intent: Intent;
-  pool?: ComputePool;
   telemetry?: Telemetry;
-  view?: ReadyTerrain;
-  storage?: typeof TerrainCheckpoint;
+  view?: PlayerView;
+  storage?: typeof Checkpoint;
   /** undefined means unavailable storage; null is an observed empty slot. */
-  base?: Pick<CheckpointSlot, "digest" | "generation"> | null;
+  base?: CheckpointSlotStamp | null;
   saving: boolean;
 }
 
-/** @param input - Detached form fields or original director bytes. @returns Shared admission result. */
-async function reviewNew(input: LaunchInput) {
-  const authoring = await import("./terrain-request");
+/** Review is pure admission. Neither the form nor Director JSON may import a renderer or
+ * start work before its host-appointed authority and raw wire bytes have been validated. */
+function reviewNew(capability: PlayerCapability, input: LaunchInput) {
   return input.kind === "form"
-    ? authoring.authorTerrainRequest(input.inputs, crypto.randomUUID())
-    : authoring.reviewTerrainRequest(input.context, input.text);
+    ? capability.author(input.seed, crypto.randomUUID(), input.parameters)
+    : capability.review(input.context, input.text);
 }
 
 /** Start at the normal player route, without the diagnostic probe or its fixed inputs. */
 function wirePlayer(): void {
   const form = document.querySelector("#world-form");
   const seedField = document.querySelector("#world-seed");
-  const relief = document.querySelector("#world-relief");
-  const unit = document.querySelector("#world-relief-unit");
+  const selector = document.querySelector("#world-capability");
+  const group = document.querySelector("#world-parameters");
   const jsonField = document.querySelector("#world-json");
   const buildJson = document.querySelector("#world-build-json");
   const generateJson = document.querySelector("#world-generate-json");
@@ -54,8 +57,8 @@ function wirePlayer(): void {
   if (
     !(form instanceof HTMLFormElement) ||
     !(seedField instanceof HTMLInputElement) ||
-    !(relief instanceof HTMLInputElement) ||
-    !(unit instanceof HTMLSelectElement) ||
+    !(selector instanceof HTMLSelectElement) ||
+    !(group instanceof HTMLElement) ||
     !(jsonField instanceof HTMLTextAreaElement) ||
     !(buildJson instanceof HTMLButtonElement) ||
     !(generateJson instanceof HTMLButtonElement) ||
@@ -71,14 +74,8 @@ function wirePlayer(): void {
 
   let active: Attempt | undefined;
   let editEpoch = 0;
-  let editorContext: TerrainDraftContext | undefined;
-
-  /** @returns Detached typed form data, captured before any async generation work begins. */
-  const fields = (): TerrainFormInput => ({
-    seed: seedField.value,
-    relief: relief.value,
-    unit: unit.value,
-  });
+  let editorContext: { capability: PlayerCapability; context: PlayerDraftContext } | undefined;
+  const authors = bindCapabilityForm(selector, group);
 
   /** A stale asynchronous review must not overwrite edits or reauthorize another root. */
   const retireEditor = (): void => {
@@ -97,7 +94,7 @@ function wirePlayer(): void {
     // paths test the same fence before installing or updating controls.
     state.signal.abort();
     state.view?.dispose();
-    state.pool?.dispose();
+    status.dataset.visualReady = "false";
     if (state.telemetry) void state.telemetry.shutdown();
     canvas.hidden = hint.hidden = step.hidden = save.hidden = stop.hidden = true;
     step.disabled = save.disabled = stop.disabled = true;
@@ -109,23 +106,26 @@ function wirePlayer(): void {
   const open = async (intent: Intent): Promise<void> => {
     if (active) return;
     editEpoch++;
-    const state: Attempt = { intent, signal: new AbortController(), saving: false };
+    const state: Attempt = { signal: new AbortController(), saving: false };
     active = state;
     const { signal } = state.signal;
     form.hidden = true;
-    delete status.dataset.requestHash;
+    // Do not let stale terrain contact/mesh diagnostics leak into a different projection.
+    for (const name of status.getAttributeNames())
+      if (name.startsWith("data-")) status.removeAttribute(name);
     stop.hidden = false;
     stop.disabled = false;
     stop.textContent = "Cancel generation";
     storageStatus.textContent = "";
-    status.textContent = intent.kind === "new" ? "Generating terrain…" : "Opening checkpoint…";
+    status.textContent = intent.kind === "new" ? "Generating world…" : "Opening checkpoint…";
     try {
       // Parse and admit new draft bytes before requesting renderer or worker modules.
       // Opening an absent/unreadable checkpoint likewise does not need either resource.
-      const reviewed = intent.kind === "new" ? await reviewNew(intent.input) : undefined;
+      const reviewed =
+        intent.kind === "new" ? await reviewNew(intent.capability, intent.input) : undefined;
       if (active !== state) return;
       const [storage, observe, settings] = await Promise.all([
-        import("./terrain-checkpoint"),
+        import("./checkpoint"),
         import("@scenurgy/telemetry"),
         import("../diagnostics/telemetry-config"),
       ]);
@@ -141,58 +141,47 @@ function wirePlayer(): void {
         return state.telemetry.observe(phase);
       };
 
-      let source: TerrainWindowSource, seed: WorldSeed;
+      let source: PlayerSource, capability: PlayerCapability;
       if (intent.kind === "continue") {
-        const prior = await storage.restorePlayerTerrain(instrument);
+        const prior = await storage.restorePlayerWorld(instrument);
         if (active !== state) return;
         if (!prior) {
           close(state, "No saved world yet. Generate a world first.");
           return;
         }
-        source = { kind: "restored", journal: prior };
-        seed = prior.head().seed;
+        source = { kind: "restored", journal: prior.journal };
+        capability = prior.capability;
         // Preview camera input does not write World state. This first slice restores a
         // historical root as a fork but does not publish new checkpoint format for forks.
         storageStatus.textContent =
-          "Checkpoint opened. Terrain exploration does not change the saved World.";
+          "Checkpoint opened. Exploration does not change the saved World.";
       } else {
         try {
-          state.base = await storage.readPlayerTerrainSlot(instrument);
+          state.base = await storage.readPlayerSlot(instrument);
         } catch {
           // Do not reinterpret failed storage as an empty slot: exploration still works,
           // but offering replacement without knowing the old handle would be unsafe.
           storageStatus.textContent = "Checkpoint storage is unavailable. You can still explore.";
         }
         if (active !== state) return;
-        if (!reviewed) throw Error("No admitted terrain request");
-        source = { kind: "fresh", identity: reviewed.identity, command: reviewed.command };
-        seed = reviewed.seed;
+        if (!reviewed) throw Error("No admitted World request");
+        capability = intent.capability;
+        source = { kind: "fresh", request: reviewed };
         status.dataset.requestHash = reviewed.hash;
         // The editor's fresh root was consumed by this attempt. A retry uses a newly
         // allocated root rather than creating another writer for a published identity.
         retireEditor();
       }
 
-      const [compute, terrain] = await Promise.all([
-        import("../compute/compute-browser"),
-        import("../terrain/terrain-view"),
-      ]);
-      if (active !== state) return;
-      state.pool = compute.createBrowserComputePool();
+      canvas.setAttribute("aria-label", capability.viewportLabel);
       canvas.hidden = false;
-      const view = await terrain.openTerrainWindow(
-        { canvas, status, step },
-        seed,
-        state.pool,
-        state.telemetry,
-        signal,
-        source,
-      );
+      const view = await capability.open(source, { canvas, status, step }, state.telemetry, signal);
       if (active !== state) {
         view.dispose();
         return;
       }
       state.view = view;
+      hint.textContent = capability.cameraHint;
       hint.hidden = false;
       stop.textContent = "Close world";
       // Save is offered only after a real visible World and a known local slot state.
@@ -210,7 +199,7 @@ function wirePlayer(): void {
           ? "Could not open the saved world."
           : error instanceof ContractFault
             ? "Request rejected at " + error.path + "."
-            : "Could not generate terrain with those requirements. The saved checkpoint was not changed.",
+            : "Could not generate world with those requirements. The saved checkpoint was not changed.",
       );
     }
   };
@@ -220,7 +209,11 @@ function wirePlayer(): void {
     seedField.setCustomValidity("");
     try {
       parseWorldSeed(seedField.value);
-      void open({ kind: "new", input: { kind: "form", inputs: fields() } });
+      void open({
+        kind: "new",
+        capability: authors.current(),
+        input: { kind: "form", seed: seedField.value, parameters: authors.values() },
+      });
     } catch {
       seedField.setCustomValidity("Use a nonnegative whole-number seed without leading zeros.");
       seedField.reportValidity();
@@ -230,18 +223,22 @@ function wirePlayer(): void {
     seedField.setCustomValidity("");
     retireEditor();
   });
-  relief.addEventListener("input", retireEditor);
-  unit.addEventListener("change", retireEditor);
+  selector.addEventListener("change", retireEditor);
+  group.addEventListener("input", retireEditor);
+  group.addEventListener("change", retireEditor);
   buildJson.addEventListener("click", () => {
     if (active || !form.reportValidity()) return;
     retireEditor();
     const ticket = editEpoch,
-      snapshot = fields();
-    void import("./terrain-request")
-      .then((authoring) => authoring.authorTerrainRequest(snapshot, crypto.randomUUID()))
+      capability = authors.current();
+    void capability
+      .author(seedField.value, crypto.randomUUID(), authors.values())
       .then((reviewed) => {
         if (active || ticket !== editEpoch) return;
-        editorContext = { seed: reviewed.seed, identity: reviewed.identity };
+        editorContext = {
+          capability,
+          context: { seed: reviewed.seed, identity: reviewed.identity },
+        };
         jsonField.value = reviewed.command;
         jsonField.disabled = false;
         generateJson.disabled = false;
@@ -253,14 +250,15 @@ function wirePlayer(): void {
         status.textContent =
           error instanceof ContractFault
             ? "Request rejected at " + error.path + "."
-            : "Check the seed and minimum relief.";
+            : "Check the seed and world requirements.";
       });
   });
   generateJson.addEventListener("click", () => {
     if (active || !editorContext) return;
     void open({
       kind: "new",
-      input: { kind: "json", context: editorContext, text: jsonField.value },
+      capability: editorContext.capability,
+      input: { kind: "json", context: editorContext.context, text: jsonField.value },
     });
   });
   stop.addEventListener("click", () => {
@@ -283,7 +281,7 @@ function wirePlayer(): void {
     save.disabled = true;
     storageStatus.textContent = "Saving checkpoint…";
     void state.storage
-      .savePlayerTerrain(journal, expected, (phase) => instrument.observe(phase))
+      .savePlayerWorld(journal, expected, (phase) => instrument.observe(phase))
       .then((stored) => {
         if (active !== state) return;
         if (stored === undefined) {

@@ -12,3 +12,5 @@ test lazy launch, editing, cancellation and cold checkpoint resume.
 a real World.Generate commit into the independent static-surface preflight. Reinterpreting
 the same vertices under a foreign local frame fails. This is the CPU handoff, distinct from
 the native contact and browser rendering tests.
+
+[Capability registry and passage authoring](capability-registry.test.ts) exercise alternate axes, raw/form receipt equivalence, exact-lock discovery, unchanged historical terrain roots and refusal of ambiguous or unauthorized input. The menu never dispatches a scenario by preset name.

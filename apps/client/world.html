@@ -11,16 +11,14 @@
   <body>
     <main>
       <header><a href="/">← Main menu</a><h1>Explore a world</h1>
-        <p>Development build · terrain exploration. Full Stage 1 content and character movement are not ready.</p>
+        <p>Development build · explore a streamed upland or inspect a World-generated terrain passage. Full Stage 1 content and walking are not ready.</p>
       </header>
       <form id="world-form">
         <label for="world-seed">World seed</label>
         <input id="world-seed" name="seed" value="41017" inputmode="numeric" maxlength="39" required />
-        <label for="world-relief">Minimum terrain relief</label>
-        <input id="world-relief" name="relief" value="0.001" inputmode="decimal" maxlength="16" required />
-        <select id="world-relief-unit" aria-label="Relief unit">
-          <option value="m">m</option><option value="cm">cm</option><option value="mm">mm</option>
-        </select>
+        <label for="world-capability">World type</label>
+        <select id="world-capability" aria-label="World type"></select>
+        <fieldset><legend>Requirements</legend><div id="world-parameters"></div></fieldset>
         <button id="world-create" type="submit">Generate world</button>
         <details id="director-tools">
           <summary>Director JSON</summary>
@@ -31,7 +29,7 @@
           <button id="world-generate-json" type="button" disabled>Generate from JSON</button>
         </details>
       </form>
-      <p id="status" role="status" aria-label="World status" aria-live="polite">Choose a seed to generate terrain.</p>
+      <p id="status" role="status" aria-label="World status" aria-live="polite">Choose a world type and seed.</p>
       <canvas id="viewport" aria-label="Generated terrain window" hidden></canvas>
       <p id="terrain-camera-hint" hidden>Focus the terrain and hold A or D to move the camera. Drag to orbit; scroll to zoom.</p>
       <div class="world-actions">
@@ -40,7 +38,7 @@
         <button id="world-stop" type="button" hidden disabled>Cancel generation</button>
       </div>
       <p id="storage-status" role="status" aria-label="Checkpoint status" aria-live="polite"></p>
-      <noscript>Enable JavaScript to run world generation and the terrain viewer.</noscript>
+      <noscript>Enable JavaScript to run world generation and the viewer.</noscript>
     </main>
     <script type="module" src="./player/entry.ts"></script>
   </body>

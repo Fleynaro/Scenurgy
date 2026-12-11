@@ -1,0 +1,100 @@
+import { parseDurableId } from "@scenurgy/contracts";
+import type { DurableId, WorldSeed } from "@scenurgy/contracts";
+import type { Telemetry } from "@scenurgy/telemetry";
+import type { WorldGenesis, WorldJournal } from "@scenurgy/world";
+
+/** The host allocates an address before it accepts any editable request. This is a new-root
+ * grant, not permission for Director JSON to pick its World, timeline or catalog. */
+export interface PlayerDraftContext {
+  readonly seed: WorldSeed;
+  readonly identity: { readonly world: DurableId; readonly timeline: DurableId };
+}
+export interface ReviewedPlayerRequest extends PlayerDraftContext {
+  /** Original wire bytes, including exact number tokens and duplicate-key checks. */
+  readonly command: string;
+  /** Semantic hash admitted by the installed public gateway. */
+  readonly hash: string;
+}
+
+/** @param seed - Accepted World seed. @param suffix - Unique opaque host-generated UUID.
+ * @returns New root namespace shared across all installed projection capabilities. */
+export function allocatePlayerDraft(seed: WorldSeed, suffix: string): PlayerDraftContext {
+  if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u.test(suffix))
+    throw Error("Invalid new World identity");
+  return {
+    seed,
+    identity: {
+      world: parseDurableId("player:world-" + suffix, ""),
+      timeline: parseDurableId("player:root-" + suffix, ""),
+    },
+  };
+}
+
+/** @param context - Validated host root address. @param installedCatalog - An independently
+ * resolved shipped lock, never the lock declared in a director command or archive header.
+ * @returns Revision-zero initial writer, identical to the existing upland root convention. */
+export function playerGenesis(context: PlayerDraftContext, installedCatalog: string): WorldGenesis {
+  return {
+    ...context.identity,
+    seed: context.seed,
+    catalog: installedCatalog,
+    writerEpoch: 1,
+    revision: 0,
+    nextSequence: 1,
+  };
+}
+
+/** Presentation declarations are bounded inputs, never capability or builder dispatch names
+ * accepted from a World. They describe the form, not the geometric solution. */
+export interface PlayerParameter {
+  readonly id: string;
+  readonly label: string;
+  readonly initial: string;
+  readonly choices?: readonly string[];
+}
+export type PlayerFields = ReadonlyMap<string, string>;
+export function requireField(fields: PlayerFields, name: string): string {
+  const value = fields.get(name);
+  if (value === undefined) throw Error("Missing player form requirement");
+  return value;
+}
+
+export type PlayerSource =
+  | { readonly kind: "fresh"; readonly request: ReviewedPlayerRequest }
+  | { readonly kind: "restored"; readonly journal: WorldJournal };
+
+export interface PlayerControls {
+  readonly status: HTMLElement;
+  readonly canvas: HTMLCanvasElement;
+  readonly step: HTMLButtonElement;
+}
+export interface PlayerView {
+  readonly journal: WorldJournal;
+  /** Idempotently release every worker, listener and GPU resource held by this view. */
+  dispose(): void;
+}
+
+/** A trusted installed **capability**, not one dispatch record per preset or story. Different
+ * paths, seeds and envelopes use the same host operation and the same presentation adapter. */
+export interface PlayerCapability {
+  readonly id: string;
+  readonly title: string;
+  readonly parameters: readonly PlayerParameter[];
+  readonly requirementsHint: string;
+  readonly cameraHint: string;
+  readonly viewportLabel: string;
+  /** Independent host genesis; never substitute the final head in the archive for this grant. */
+  genesis(context: PlayerDraftContext): Promise<WorldGenesis>;
+  /** Compile a form into public World.Generate JSON, then admit those bytes. No World created. */
+  author(seed: string, suffix: string, fields: PlayerFields): Promise<ReviewedPlayerRequest>;
+  /** Re-admit edited bytes against the independently retained context. */
+  review(context: PlayerDraftContext, command: string): Promise<ReviewedPlayerRequest>;
+  /** Separate admitted creation from a replayed, *already-existing* World. The latter exposes
+   * no command or root writer identity, so a projection cannot silently re-run generation. */
+  open(
+    source: PlayerSource,
+    controls: PlayerControls,
+    telemetry: Telemetry,
+    signal: AbortSignal,
+  ): Promise<PlayerView>;
+}

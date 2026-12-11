@@ -1,0 +1,179 @@
+import { canonicalJson, GenerationGateway, parseWorldSeed } from "@scenurgy/contracts";
+import type { Vec3 } from "@scenurgy/contracts";
+import type { WorldGenesis } from "@scenurgy/world";
+import { allocatePlayerDraft, playerGenesis, requireField } from "./contract";
+import type { PlayerCapability, PlayerDraftContext, PlayerFields } from "./contract";
+
+/** Only the installed host chooses this lock. The form selects envelope/path requirements;
+ * it cannot instruct a provider to excavate, insert an opening or trust a submitted mesh. */
+async function genesis(context: PlayerDraftContext): Promise<WorldGenesis> {
+  const { installedTerrainPortals } = await import("@scenurgy/world-host/terrain-portals/input");
+  const { catalog } = await installedTerrainPortals();
+  return playerGenesis(context, catalog);
+}
+async function review(context: PlayerDraftContext, command: string) {
+  const { installedTerrainPortals, terrainPortalInputAuthority } = await import(
+    "@scenurgy/world-host/terrain-portals/input"
+  );
+  const head = await genesis(context),
+    { metadata } = await installedTerrainPortals();
+  const gate = new GenerationGateway(metadata, terrainPortalInputAuthority(head));
+  const result = await gate.admit(command);
+  if (result.kind !== "Admitted") throw Error("Expected a World.Generate request");
+  return { ...context, command, hash: result.hash };
+}
+
+/** Bound form decimals before converting to binary64. At most three fractional digits
+ * and three integer digits make every emitted decimal token round-trip unambiguously.
+ * General Director JSON keeps the stricter gateway's original byte/precision policy. */
+function metres(fields: PlayerFields, id: string) {
+  const value = requireField(fields, id);
+  if (!/^-?(?:0|[1-9][0-9]{0,2})(?:\.[0-9]{1,3})?$/u.test(value))
+    throw Error("Enter finite frame metres with at most three decimal places");
+  return Number(value);
+}
+
+/** Translate checked paths to a view of the exterior approach; no preset coordinates,
+ * generated triangles or a "camera path" may substitute for a physical witness. */
+function approachCamera(
+  from: readonly [number, number],
+  to: readonly [number, number],
+  floorM: number,
+  widthM: number,
+  heightM: number,
+) {
+  const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+  if (!Number.isFinite(length) || length <= 0) throw Error("No directed approach");
+  const x = (to[0] - from[0]) / length,
+    z = (to[1] - from[1]) / length;
+  const target: Vec3 = [
+    from[0] + x * length * 0.55,
+    floorM + heightM * 0.42,
+    from[1] + z * length * 0.55,
+  ];
+  const eye: Vec3 = [
+    from[0] - x * widthM * 1.45 - z * widthM * 0.55,
+    floorM + heightM * 1.1,
+    from[1] - z * widthM * 1.45 + x * widthM * 0.55,
+  ];
+  return { eye, target };
+}
+
+export const subtractiveGround: PlayerCapability = {
+  id: "terrain-portal",
+  title: "Terrain passage",
+  requirementsHint:
+    "Choose a straight X or Z route from open ground into raised rock on the 12 × 12 m survey. The opening must fit the one-metre grid and cannot cut protected rock.",
+  cameraHint:
+    "Drag to orbit the checked passage; scroll or pinch to zoom. This view has no walking controls.",
+  viewportLabel: "Generated terrain passage",
+  parameters: [
+    { id: "portal-from-x", label: "Start X (m)", initial: "2" },
+    { id: "portal-from-z", label: "Start Z (m)", initial: "9.5" },
+    { id: "portal-to-x", label: "End X (m)", initial: "10" },
+    { id: "portal-to-z", label: "End Z (m)", initial: "9.5" },
+    { id: "portal-width", label: "Clear width (m)", initial: "3" },
+    { id: "portal-headroom", label: "Headroom (m)", initial: "3" },
+  ],
+  genesis,
+  review,
+  async author(seed, suffix, fields) {
+    const context = allocatePlayerDraft(parseWorldSeed(seed), suffix);
+    const { terrainPortalDraft } = await import("@scenurgy/world-host/terrain-portals/input");
+    const head = await genesis(context);
+    const draft = terrainPortalDraft(head, {
+      from: [metres(fields, "portal-from-x"), metres(fields, "portal-from-z")],
+      to: [metres(fields, "portal-to-x"), metres(fields, "portal-to-z")],
+      widthM: metres(fields, "portal-width"),
+      headroomM: metres(fields, "portal-headroom"),
+    });
+    return review(context, canonicalJson({ ...draft, seed: context.seed }));
+  },
+  async open(source, { canvas, status }, telemetry, signal) {
+    const span = telemetry.start("player.static-surface.open");
+    const parent = telemetry.extract(telemetry.inject(span));
+    const observe = (phase: string) => telemetry.observe(phase, parent);
+    let shown = false;
+    try {
+      const host = await import("@scenurgy/world-host/terrain-portals");
+      signal.throwIfAborted();
+      const journal = await (async () => {
+        if (source.kind === "restored") return source.journal;
+        const { WorldJournal } = await import("@scenurgy/world");
+        const writer = new WorldJournal(await genesis(source.request), {
+          instrumentation: { start: observe },
+        });
+        const coordinator = await host.terrainPortalGeneration(writer, { observe });
+        signal.throwIfAborted();
+        const result = await coordinator.handle(source.request.command, signal);
+        if (result.kind !== "Committed") {
+          // Keep the coordinator's bounded reason for diagnostics. A geometric refusal is
+          // not a transport failure; the uncommitted root is never returned or saved.
+          const reason = result.kind === "Unresolved" ? result.reason : result.kind;
+          span.setAttribute("scenurgy.generation.refusal", reason);
+          throw Error("Terrain passage was not committed: " + reason);
+        }
+        if (result.outcome.hash !== source.request.hash)
+          throw Error("The committed terrain passage did not match the reviewed request");
+        return writer;
+      })();
+      // Fresh and resumed roots consume the identical retained placement. GPU activation
+      // has no fresh World.Generate fallback when a recipe, frame, or geometry pin is stale.
+      const portal = await host.restoreTerrainPortal(journal, signal);
+      if (!portal) throw Error("Committed ground surface is not available");
+      const asset = journal.read().asset(portal.owner);
+      if (!asset) throw Error("Missing retained ground binding");
+      signal.throwIfAborted();
+      const { openStaticSurfaceView } = await import("../../rendering/static-surfaces");
+      signal.throwIfAborted();
+      const view = await openStaticSurfaceView(
+        canvas,
+        {
+          frame: portal.frame,
+          surfaces: [{ id: portal.owner, frame: portal.frame, geometry: portal.mesh.geometry }],
+        },
+        {
+          signal,
+          observe,
+          camera: approachCamera(
+            portal.placement.from,
+            portal.placement.to,
+            portal.metrics.floorMm / 1000,
+            portal.metrics.clearWidthMm / 1000,
+            portal.metrics.headroomMm / 1000,
+          ),
+        },
+      );
+      try {
+        signal.throwIfAborted();
+        const head = journal.head(),
+          measured = view.report();
+        // A successful first paint is *not* interactive character support. The checkpoint
+        // receipt, inherited owner/witness and index-derived triangles have distinct origins.
+        Object.assign(status.dataset, {
+          view: "static-surfaces",
+          worldId: head.world,
+          timeline: head.timeline,
+          worldRevision: String(head.revision),
+          worldSeed: head.seed,
+          worldSource: source.kind,
+          witness: portal.witness,
+          recipe: asset.recipe.digest,
+          triangles: String(measured.triangles),
+          visualReady: "true",
+          collisionReady: "false",
+        });
+        status.textContent = "Terrain passage visible. Drag to inspect.";
+        span.setAttribute("scenurgy.surface.triangles", measured.triangles);
+        telemetry.log("debug", "player.static-surface.ready", span);
+        shown = true;
+        return { journal, dispose: view.dispose };
+      } catch (error) {
+        view.dispose();
+        throw error;
+      }
+    } finally {
+      telemetry.finish(span, signal.aborted ? "cancelled" : shown ? "ok" : "error");
+    }
+  },
+};

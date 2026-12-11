@@ -2,17 +2,16 @@ import {
   canonicalJson,
   GenerationGateway,
   normalizeQuantity,
-  parseDurableId,
   parseWorldSeed,
 } from "@scenurgy/contracts";
-import type { WorldSeed } from "@scenurgy/contracts";
 import { installedTerrain } from "../terrain/generation/terrain-design";
 import {
   terrainGenerationDraft,
   terrainInputAuthority,
 } from "../terrain/generation/terrain-generation";
 import { terrainGenesis } from "../terrain/terrain-region";
-import type { TerrainRootIdentity } from "../terrain/terrain-region";
+import { allocatePlayerDraft } from "./capabilities/contract";
+import type { PlayerDraftContext, ReviewedPlayerRequest } from "./capabilities/contract";
 
 /** Checked form values, before interpretation by the ordinary generation gateway. */
 export interface TerrainFormInput {
@@ -21,33 +20,11 @@ export interface TerrainFormInput {
   readonly unit: string;
 }
 
-/** Host-chosen address is separate from the editable JSON. A request cannot authorize a
- * different World, timeline, seed, catalog or frame just by naming one in the editor. */
-export interface TerrainDraftContext {
-  readonly seed: WorldSeed;
-  readonly identity: TerrainRootIdentity;
-}
-
-export interface ReviewedTerrainRequest extends TerrainDraftContext {
-  /** Exact bytes submitted to the generation coordinator (never a lossy shape-only copy). */
-  readonly command: string;
-  /** Canonical semantic request hash shared by form, JSON and execution. */
-  readonly hash: string;
-}
-
-/** @param seed - Canonical host-selected seed. @param suffix - A unique identifier from the host.
- * @returns An isolated root and writer names for a fresh draft. */
-export function allocateTerrainDraft(seed: WorldSeed, suffix: string): TerrainDraftContext {
-  if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u.test(suffix))
-    throw new Error("Invalid new World identity");
-  return {
-    seed,
-    identity: {
-      world: parseDurableId("player:world-" + suffix, ""),
-      timeline: parseDurableId("player:root-" + suffix, ""),
-    },
-  };
-}
+/** Historical names retained for current form clients. Address allocation is common to
+ * all installations and preserves the earlier player root/checkpoint namespace exactly. */
+export type TerrainDraftContext = PlayerDraftContext;
+export type ReviewedTerrainRequest = ReviewedPlayerRequest;
+export const allocateTerrainDraft = allocatePlayerDraft;
 
 /** @param input - Form seed and minimum relief, in an ordinary declared length unit.
  * @param suffix - One newly allocated root name. @returns Exact command plus admitted hash. */
