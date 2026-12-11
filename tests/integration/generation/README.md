@@ -17,3 +17,5 @@ requirement and a soft preference to actual candidate footprint projections. Rea
 [Director text review](director-translation/README.md) proves scripted form parity against two actual World installations, scoped discovery, HTTP transport on loopback and stale/cancel behavior. It does not exercise an external language model.
 
 [Functional furnishing](furnishing.test.ts) checks the public multi-object transaction and actual joinery reference measurements, scoped exceptions, replay without replanning and forged spatial proposals.
+
+[Sparse town demand](interior-demand.test.ts) joins the [real provider fixture](detail-town.ts), bounded detail leases, a verified room reservation and cold World recovery. It counts actual materializations and measures CPU geometry bytes across 64 exterior shells, a selected room and its independently demanded underground destination.
