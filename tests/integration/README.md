@@ -57,3 +57,5 @@ The [view demand race fixture](asset-view.test.ts) uses the [shared real chair r
 [Terrain collision](terrain-physics.test.ts) checks the exact STC1 byte contract and injects malformed **correctly re-pinned** data, so a valid digest alone cannot pass. The actual Havok WASM backend must preserve a triangular hole, support a falling sphere, place both sides of a mixed-detail relief seam within the fixture's two-millimetre vertical tolerance, reject late installation and never turn missing coverage into a certified miss. The headless engine is used for rendering only; contacts and rays use native Havok shapes. Run `npx vitest run tests/integration/terrain-physics.test.ts` with the locked dependencies.
 
 [Vegetation distribution](vegetation-distribution.test.ts) checks negative/remote cells, explicit finalized-ground reads and two-tile raw-priority competition against independent fixed vectors.
+
+[Relief-backed vegetation ground](vegetation-ground.test.ts) compares actual emitted terrain vertices and normals with accepted anchors, and independently checks trunk-disc exclusion, tangency and bounded context.
