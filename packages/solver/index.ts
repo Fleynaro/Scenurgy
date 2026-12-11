@@ -24,3 +24,5 @@ export type { CatalogRuleProjection } from "./rules/catalog-overlay";
 export type { LogicalInstrumentation,LogicalObservation,LogicalOutcome,LogicalPhase } from "./solving/instrumentation";
 export { resolveDefaults } from "./rules/defaults";
 export type { DefaultCandidate,MandatoryValue,DefaultSelection,SuppressedDefault,DefaultConflict,DefaultResolution } from "./rules/defaults";
+export { spatialFieldAtLeast, fieldAtLeastOperation } from "./evaluation/spatial-field";
+export type { FieldAtLeastOptions } from "./evaluation/spatial-field";

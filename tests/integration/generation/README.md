@@ -7,3 +7,7 @@ Cross-package catalog/rule, role binding, coordinator, capability dispatch, cano
 **Representative test:** [generation-coordinator.test.ts](generation-coordinator.test.ts). Run the group from the repository root with `npm exec vitest run tests/integration/generation`.
 
 [Scoped relational rule composition](relational-rules/README.md) tests the same association-to-access requirements for different venue types, with independent evidence and bounded branch-local support.
+
+[Spatial field constraints](spatial-field.test.ts) apply one typed field predicate as a hard
+requirement and a soft preference to actual candidate footprint projections. Read the
+[evaluation contract](../../../packages/solver/evaluation/README.md) for supported shapes.
