@@ -8,6 +8,12 @@
 
 [Surveyed parcel siting](parcel.md) verifies a closed, ground-supported rectangle and its frontage port against a complete water/manual exclusion survey. The [parcel API](parcel-site.ts) measures full-footprint relief and exact Euclidean setback; a site is not yet a house or road.
 
+[Level paving](level-pavement.ts) materializes one already surveyed axis-aligned dry rectangle, not a route
+planner. The caller supplies signed integer millimetres in a local frame, the actual ground-contact level and positive thickness.
+A bounded, exactly representable placement yields a solid stone strip with six read-back faces in _both_ independent streams;
+unsupported or inexact dimensions return no geometry. It neither chooses terrain nor grants occupancy. See the
+[pavement corruption fixtures](../../tests/integration/level-pavement.test.ts).
+
 [Ground approach planning](ground-approach.ts) finds a shortest certified centreline on one finite cardinal lattice in one frame. The survey specifies millimetre stations, a shared interval, linear elevation along each edge and a pin including the protected-area snapshot. Centreline travel is equally priced by horizontal length; the first and final segment headings are hard. Actual rise and fall must fit the grade ceiling. Full-width square-capped segments must not even touch a protected rectangle. There is no smoothing, widening, excavation or hidden bridge.
 
 A known route wins over shorter speculative routes. A missing height only yields `Unknown` if an optimistic route exists but no fully known route does. Even an optimistic route need not be constructible. `NoGridRoute` rules out paths in this discrete graph, **not** continuous world-space routes or other modes. Search shares one expansion quota across both passes; all validation and temporary storage have independent hard bounds. One optional OpenTelemetry observation records the terminal classification and expansion count, never a span per station.
