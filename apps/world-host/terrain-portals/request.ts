@@ -1,5 +1,11 @@
 import { canonicalJson } from "@scenurgy/contracts";
-import type { GenerationDraft, GenerationIR, LocalId, Vec2 } from "@scenurgy/contracts";
+import type {
+  GenerationAuthority,
+  GenerationDraft,
+  GenerationIR,
+  LocalId,
+  Vec2,
+} from "@scenurgy/contracts";
 import type { WorldHead } from "@scenurgy/world";
 import { portalContext, portalIds, portalScope } from "./catalog";
 
@@ -14,6 +20,23 @@ export interface PortalDemand {
 export interface PortalIntent {
   readonly role: LocalId;
   readonly demand: PortalDemand;
+}
+
+/** @param head - Host-selected World address and installed catalog, never taken from a draft.
+ * @returns The exact input envelope shared by preview and execution. Admitting data in this
+ * envelope neither grants a write nor authorizes borrowing the timeline of an inherited asset. */
+export function terrainPortalInputAuthority(
+  head: Pick<WorldHead, "world" | "timeline" | "seed" | "catalog">,
+): GenerationAuthority {
+  return {
+    world: head.world,
+    timeline: head.timeline,
+    seed: head.seed,
+    catalogId: head.catalog,
+    context: portalContext,
+    scope: portalScope,
+    allowPartial: false,
+  };
 }
 
 /** @param head - Current target World and retained catalog. @param demand - Exterior→interior path

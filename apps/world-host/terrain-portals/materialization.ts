@@ -16,6 +16,13 @@ import { installedTerrainPortals, intentVersion, portalIds, portalScope } from "
 import { placePassage } from "./placement";
 import type { PortalDemand } from "./request";
 
+/** Read-only coordinates bound into the evidence digest. Recovery reconstructs only these
+ * fields from the original publication: it must never synthesize a writable ancestor head. */
+export type PortalEvidenceAddress = Pick<
+  WorldHead,
+  "world" | "timeline" | "catalog" | "revision" | "seed"
+>;
+
 const pose: LocalPose = freezeData({ position: [0, 0, 0], rotation: [0, 0, 0, 1] } as const);
 const root = parseLocalId("section", ""),
   provider = new SubtractiveVolumeBuilder();
@@ -56,7 +63,7 @@ function capture(input: VolumeSurface): VolumeSurface {
  * @param worker - Optional provisional materializer; the F11 writer and recovery never receive it.
  * @returns One supported concrete proposal and fully pinned durable recipe, or a bounded refusal. */
 export async function measurePortal(
-  head: WorldHead,
+  head: PortalEvidenceAddress,
   demand: PortalDemand,
   options: VolumeOptions,
   worker?: PortalMaterializer,

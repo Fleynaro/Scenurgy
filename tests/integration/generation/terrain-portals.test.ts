@@ -1,10 +1,17 @@
-import { canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
+import {
+  canonicalHash,
+  canonicalJson,
+  GenerationGateway,
+  parseDurableId,
+  parseWorldSeed,
+} from "@scenurgy/contracts";
 import type { GenerationDraft, Vec3 } from "@scenurgy/contracts";
 import { SubtractiveVolumeBuilder } from "@scenurgy/nature-pack";
 import { WorldJournal } from "@scenurgy/world";
 import {
   installedTerrainPortals,
   terrainPortalDraft,
+  terrainPortalInputAuthority,
   terrainPortalGeneration,
   restoreTerrainPortal,
   portalIds,
@@ -58,11 +65,18 @@ describe("World.Generate: a checked durable terrain opening", () => {
           },
         ],
       };
+      // GUI preview must use the exact same trusted address and catalog as the eventual writer,
+      // while remaining incapable of creating even a command receipt on its own.
+      const { metadata } = await installedTerrainPortals();
+      const preview = new GenerationGateway(metadata, terrainPortalInputAuthority(genesis));
+      const reviewed = await preview.admit(canonicalJson(renamed));
+      if (reviewed.kind !== "Admitted") throw Error("Expected a canonical generation preview");
+      expect(journal.head().commandCursor).toBe(0);
       const coordinator = await terrainPortalGeneration(journal);
       const result = await coordinator.handle(canonicalJson(renamed), signal);
       expect(result).toMatchObject({
         kind: "Committed",
-        outcome: { revision: 1, bindings: { mine: portalIds.owner } },
+        outcome: { revision: 1, hash: reviewed.hash, bindings: { mine: portalIds.owner } },
       });
       const prefix = publishedPrefix(journal);
       expect(prefix.batches[0]?.events.map((e) => e.kind)).toEqual([
@@ -70,9 +84,20 @@ describe("World.Generate: a checked durable terrain opening", () => {
         "Reservation.Claim",
         "Asset.Bind",
       ]);
+      // The player opens a NEW writer after loading opaque root data. Rematerialize the actual
+      // triangles from this continuation, not from the still-available root's request or mesh.
       const cold = WorldJournal.recover(genesis, prefix),
-        actual = await restoreTerrainPortal(cold, signal);
+        fork = cold.fork(parseDurableId("test:resumed", "")),
+        actual = await restoreTerrainPortal(fork, signal);
       if (!actual) throw Error("No recovered portal from paired durable history");
+      expect(actual.provenance).toEqual({
+        world: genesis.world,
+        timeline: genesis.timeline,
+        revision: 1,
+        firstSequence: 1,
+        commandCursor: 1,
+        commandId: renamed.commandId,
+      });
       expect(actual.placement).toEqual(demand);
       expect(actual.actualPath).toEqual({ kind: "path", vertices: [demand.from, demand.to] });
       expect(actual.passage.axis).toBe(axis);
@@ -111,11 +136,156 @@ describe("World.Generate: a checked durable terrain opening", () => {
             expect(interior.position[1]).toBeCloseTo(floor + demand.headroomM, 4);
         },
       );
+      const unchanged = publishedPrefix(fork);
+      const child = await terrainPortalGeneration(fork);
+      // Neither a copied parent command nor a correctly addressed, fresh ID can authorize a
+      // write under this read-only family on the child. Historical receipts stay with the parent.
+      for (const command of [renamed, terrainPortalDraft(fork.head(), demand, "rock:new")])
+        await expect(child.handle(command, signal)).rejects.toMatchObject({ code: "Unauthorized" });
+      expect(publishedPrefix(fork)).toEqual(unchanged);
       const retry = await terrainPortalGeneration(cold);
       expect(await retry.handle(renamed, signal)).toMatchObject({ kind: "GenerationFinalized" });
       expect(publishedPrefix(cold)).toEqual(prefix);
     },
   );
+  it("uses the original receipt and event coordinates through successive forks, not the immediate parent", async () => {
+    const { genesis, journal } = await fresh();
+    const head = journal.head(),
+      commandId = parseDurableId("test:discard", "");
+    const discarded = {
+      world: head.world,
+      timeline: head.timeline,
+      catalog: head.catalog,
+      commandId,
+      hash: await canonicalHash({ discarded: commandId }),
+    };
+    // A legitimate terminal cancellation consumes cursor one but no geometry/revision. The
+    // original catalog/command receipt cannot be found by assuming revision === receipt cursor.
+    const claim = journal.begin(discarded, {
+      world: head.world,
+      timeline: head.timeline,
+      continuity: portalIds.continuity,
+      roles: [],
+      genesisTypes: [],
+      subjectGenesis: [],
+      destroyIds: [],
+    });
+    expect(claim.kind).toBe("Attempt");
+    journal.cancelCommand(discarded, { ...discarded, writerEpoch: head.writerEpoch });
+    const draft = terrainPortalDraft(head, west, "test:publish");
+    expect(await (await terrainPortalGeneration(journal)).handle(draft, signal)).toMatchObject({
+      kind: "Committed",
+    });
+    const root = WorldJournal.recover(genesis, journal.captureRootCheckpoint());
+    const first = root.fork(parseDurableId("test:first", ""));
+    const nested = first.fork(parseDurableId("test:next", ""));
+    expect(
+      nested.inheritedReceipt(first.head().timeline, parseDurableId(draft.commandId, "")),
+    ).toBeUndefined();
+    // Drop the nested writer too: recover its exact remote parent reference and empty local tail.
+    const reopened = WorldJournal.recoverFork(first, {
+      head: nested.head(),
+      batches: [],
+      receipts: [],
+    });
+    expect(await restoreTerrainPortal(reopened, signal)).toMatchObject({
+      witness: root.read().reservation(portalIds.claim)?.witness,
+      provenance: {
+        timeline: genesis.timeline,
+        revision: 1,
+        commandCursor: 2,
+        commandId: draft.commandId,
+      },
+    });
+    expect(reopened.head().commandCursor).toBe(2);
+  });
+
+  it("rejects a plausible cross-world or cross-timeline archive and a reordered publication with the same live projection", async () => {
+    const { genesis, journal } = await fresh();
+    const draft = terrainPortalDraft(journal.head(), west);
+    await (await terrainPortalGeneration(journal)).handle(draft, signal);
+    const prefix = journal.captureRootCheckpoint();
+    const grafts = [
+      { world: genesis.world, timeline: parseDurableId("test:other-timeline", "") },
+      { world: parseDurableId("test:other-world", ""), timeline: genesis.timeline },
+    ];
+    for (const address of grafts) {
+      // The containers and receipt/batch pair agree; generic World recovery alone cannot
+      // detect a material certificate from the old address. The physical witness must refuse.
+      const graft = WorldJournal.recover(
+        { ...genesis, ...address },
+        {
+          head: { ...prefix.head, ...address },
+          receipts: prefix.receipts.map((r) => ({ ...r, ...address })),
+          batches: prefix.batches.map((b) => ({ ...b, ...address })),
+        },
+      );
+      const fork = graft.fork(parseDurableId("test:reader", ""));
+      expect(fork.read().entity(portalIds.owner)?.status).toBe("live");
+      expect(await restoreTerrainPortal(fork, signal)).toBeUndefined();
+    }
+    // The pure World reducer allows an owner and its binding/claim to appear in any order
+    // in a single batch; this installation only vouches for its exact F11 transaction.
+    const reordered = WorldJournal.recover(genesis, {
+      ...prefix,
+      batches: prefix.batches.map((b) => ({ ...b, events: [...b.events].reverse() })),
+    });
+    expect(reordered.read().reservation(portalIds.claim)).toEqual(
+      journal.read().reservation(portalIds.claim),
+    );
+    expect(await restoreTerrainPortal(reordered, signal)).toBeUndefined();
+  });
+
+  it("does not release a stale mesh or turn retained recipe data on a tombstone into live geometry", async () => {
+    const { genesis, journal } = await fresh();
+    const draft = terrainPortalDraft(journal.head(), south);
+    await (await terrainPortalGeneration(journal)).handle(draft, signal);
+    const original = WorldJournal.recover(genesis, journal.captureRootCheckpoint());
+    const child = original.fork(parseDurableId("test:changes", ""));
+    const stale = restoreTerrainPortal(child, signal);
+    child.acquireWriter(); // The hash/rebuild yields; a lease that started earlier no longer owns the result.
+    expect(await stale).toBeUndefined();
+    expect((await restoreTerrainPortal(child, signal))?.placement).toEqual(south);
+    // An independently authorized World lifecycle command, NOT the portal adapter, can destroy
+    // the owner; its historical recipe and immutable reservation still exist on the projection.
+    const { world, timeline, catalog } = child.head();
+    const deletion = {
+      world,
+      timeline,
+      catalog,
+      commandId: parseDurableId("test:remove", ""),
+      hash: await canonicalHash({ deleted: portalIds.owner }),
+    };
+    const open = child.begin(deletion, {
+      world,
+      timeline,
+      continuity: portalIds.continuity,
+      genesisTypes: [],
+      subjectGenesis: [],
+      destroyIds: [portalIds.owner],
+      roles: [],
+    });
+    if (open.kind !== "Attempt") throw Error("No new lifecycle command");
+    const before = child.head().revision;
+    child.commit(
+      await child.prepare(
+        open.attempt,
+        {
+          events: [{ kind: "Entity.Destroy", entity: portalIds.owner }],
+          bindings: {},
+        },
+        (check) =>
+          check.head.revision === before &&
+          check.before.entity(portalIds.owner)?.status === "live" &&
+          check.after.entity(portalIds.owner)?.status === "destroyed",
+      ),
+    );
+    expect(child.read().asset(portalIds.owner)).toBeDefined();
+    expect(child.read().reservation(portalIds.claim)).toBeDefined();
+    expect(await restoreTerrainPortal(child, signal)).toBeUndefined();
+    // A child tombstone must not suppress the still-live parent's independent read.
+    expect((await restoreTerrainPortal(original, signal))?.placement).toEqual(south);
+  });
   it("keeps a protected or physically capped excavation from becoming an authoritative fact", async () => {
     const { journal } = await fresh(),
       before = publishedPrefix(journal),
