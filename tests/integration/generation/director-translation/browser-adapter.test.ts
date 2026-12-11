@@ -88,3 +88,17 @@ describe("ordinary player translation boundary", () => {
     }
   });
 });
+
+it("uses only explicit bounded server timeouts and keeps the old default without one", async () => {
+  const probe = async (limit?: string) => {
+    const headers = new Headers({ "x-scenurgy-translation": "1" });
+    if (limit !== undefined) headers.set("x-scenurgy-translation-timeout-ms", limit);
+    return browserTranslationTransport(new AbortController().signal, (_url, init) => {
+      expect(init?.method).toBe("HEAD");
+      return Promise.resolve(new Response(null, { status: 204, headers }));
+    });
+  };
+  expect((await probe())?.timeoutMs).toBe(15000);
+  expect((await probe("60000"))?.timeoutMs).toBe(60000);
+  await expect(probe("60001")).rejects.toThrow(RangeError);
+});

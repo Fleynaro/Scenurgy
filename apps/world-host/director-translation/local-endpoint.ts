@@ -1,7 +1,7 @@
 import { Buffer } from "node:buffer";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { ContractFault } from "@scenurgy/contracts";
-import { translationPath } from "./browser";
+import { timeoutHeader, translationPath, translationTimeout } from "./browser";
 import { configuredTranslationTransport } from "./host";
 import { fields, readWire, wireLimits } from "./proposal";
 import type { TranslationTransport } from "./session";
@@ -17,9 +17,11 @@ function isLocal(request: IncomingMessage): boolean {
 }
 
 /** @param transport - Explicit operator installation or scripted loopback test.
+ * @param limit - Optional trusted operator limit. A caller cannot change it in a POST.
  * @returns Local development middleware. Only one interpretation runs at a time and at most
  * six start per minute. Each owns a bounded upload, deadline and upstream cancellation. */
-export function localTranslationEndpoint(transport?: TranslationTransport) {
+export function localTranslationEndpoint(transport?: TranslationTransport, limit?: string) {
+  const timeoutMs = translationTimeout(limit);
   let busy = false;
   const starts: number[] = [];
   return async (request: IncomingMessage, response: ServerResponse, next: () => void) => {
@@ -44,6 +46,7 @@ export function localTranslationEndpoint(transport?: TranslationTransport) {
     }
     if (request.method === "HEAD") {
       response.setHeader("x-scenurgy-translation", "1");
+      response.setHeader(timeoutHeader, String(timeoutMs));
       finish(204);
       return;
     }
@@ -81,7 +84,7 @@ export function localTranslationEndpoint(transport?: TranslationTransport) {
     const timer = setTimeout(() => {
       stop.abort();
       request.destroy();
-    }, 15_000);
+    }, timeoutMs);
     try {
       const result = await translateLocal(request, transport, stop.signal);
       response.setHeader("content-type", "application/json");
@@ -125,10 +128,13 @@ async function translateLocal(
  * player and form available when an optional model cannot be configured. */
 export function configuredLocalEndpoint(warn: (message: string) => void) {
   try {
-    return localTranslationEndpoint(configuredTranslationTransport());
+    return localTranslationEndpoint(
+      configuredTranslationTransport(),
+      process.env.SCENURGY_TRANSLATOR_TIMEOUT_MS,
+    );
   } catch {
     warn(
-      "Player translation disabled: check the server translator URL, model and optional bearer.",
+      "Player translation disabled: check the server translator URL, model, timeout and optional bearer.",
     );
     return localTranslationEndpoint();
   }

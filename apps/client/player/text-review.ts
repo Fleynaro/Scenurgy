@@ -108,8 +108,9 @@ export function bindTextReview(
     }
     const state: ReviewAttempt = { cancel: new AbortController() };
     active = state;
-    const deadline = AbortSignal.timeout(15_000);
-    const signal = AbortSignal.any([state.cancel.signal, deadline]);
+    const started = performance.now();
+    let deadline = AbortSignal.timeout(15_000);
+    let signal = AbortSignal.any([state.cancel.signal, deadline]);
     start.disabled = true;
     cancel.hidden = false;
     status.textContent = "Interpreting requirements…";
@@ -127,6 +128,17 @@ export function bindTextReview(
       signal.throwIfAborted();
       const transport = await client.browserTranslationTransport(signal);
       signal.throwIfAborted();
+      // A slow or unconfigured probe remains bounded by the original deadline.
+      // Once the host advertises its policy, count time already spent preparing
+      // the draft. A longer inference never gets a second full time allowance.
+      const remaining = (transport?.timeoutMs ?? 15_000) - (performance.now() - started);
+      if (remaining <= 0) {
+        status.textContent = explanation({ kind: "timeout" }, text);
+        return;
+      }
+      const timeoutMs = Math.ceil(remaining);
+      deadline = AbortSignal.timeout(timeoutMs);
+      signal = AbortSignal.any([state.cancel.signal, deadline]);
       const diagnostic = new observe.Telemetry(
         "scenurgy.player",
         import.meta.env.DEV,
@@ -134,6 +146,7 @@ export function bindTextReview(
       );
       telemetry = diagnostic;
       const session = new host.TranslationSession(grant.metadata, grant.authority, transport, {
+        timeoutMs,
         observe: (name) => diagnostic.observe(name),
       });
       state.session = session;

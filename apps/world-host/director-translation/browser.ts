@@ -6,6 +6,17 @@ import type { IntentReview, TranslationTransport } from "./session";
 
 /** One same-origin path with no caller-selectable provider, model or bearer. */
 export const translationPath = "/api/director/translate";
+export const timeoutHeader = "x-scenurgy-translation-timeout-ms";
+
+/** @param raw - Optional decimal deadline in milliseconds from the operator or
+ * the explicitly enabled same-origin relay. Reject malformed or excessive limits
+ * before sending prompt bytes. An older host keeps its 15 second budget. */
+export function translationTimeout(raw?: string | null): number {
+  if (raw == null) return 15_000;
+  if (!/^[1-9][0-9]{0,4}$/u.test(raw) || Number(raw) > 60_000)
+    throw RangeError("Translation deadline must be 1 to 60000 milliseconds");
+  return Number(raw);
+}
 
 /** @param signal - Editor lifetime, including the capability probe.
  * @param send - Host HTTP client, injectable for bounded response fault tests.
@@ -14,7 +25,7 @@ export const translationPath = "/api/director/translate";
 export async function browserTranslationTransport(
   signal: AbortSignal,
   send: typeof fetch = fetch,
-): Promise<TranslationTransport | undefined> {
+): Promise<(TranslationTransport & { readonly timeoutMs: number }) | undefined> {
   const options = {
     credentials: "omit",
     redirect: "error",
@@ -25,6 +36,7 @@ export async function browserTranslationTransport(
   if (enabled.status !== 204 || enabled.headers.get("x-scenurgy-translation") !== "1")
     return undefined;
   return {
+    timeoutMs: translationTimeout(enabled.headers.get(timeoutHeader)),
     async translate(input, requestSignal) {
       const response = await send(translationPath, {
         ...options,

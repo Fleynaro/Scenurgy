@@ -4,12 +4,14 @@ import { localTranslationEndpoint } from "../../../../apps/world-host/director-t
 import type { TranslationTransport } from "@scenurgy/world-host/director-translation";
 
 /** @param transport - Scripted backend. @param verify - Assertions through real local HTTP.
+ * @param limit - Optional host-side millisecond deadline.
  * @returns Completion after the ephemeral listener and any remaining sockets are closed. */
 async function withEndpoint(
   transport: TranslationTransport,
   verify: (url: string, origin: string) => Promise<void>,
+  limit?: string,
 ) {
-  const handle = localTranslationEndpoint(transport);
+  const handle = localTranslationEndpoint(transport, limit);
   const server = createServer((req, res) => {
     void handle(req, res, () => {
       res.writeHead(404);
@@ -49,6 +51,7 @@ describe("local translation relay", () => {
     await withEndpoint(backend, async (url, origin) => {
       const head = await fetch(url, { method: "HEAD" });
       expect(head.status).toBe(204);
+      expect(head.headers.get("x-scenurgy-translation-timeout-ms")).toBe("15000");
       expect(head.headers.get("x-scenurgy-translation")).toBe("1");
       expect((await fetch(url)).status).toBe(405);
       for (const headers of [
@@ -118,4 +121,19 @@ describe("local translation relay", () => {
       expect((await fetch(url, { ...req, body: "invalid" })).status).toBe(422);
     });
   });
+});
+
+it("advertises a bounded operator-selected deadline without invoking a backend", async () => {
+  const translate = vi.fn(() => Promise.resolve("{}"));
+  await withEndpoint(
+    { translate },
+    async (url) => {
+      const head = await fetch(url, { method: "HEAD" });
+      expect(head.headers.get("x-scenurgy-translation-timeout-ms")).toBe("45000");
+      expect(translate).not.toHaveBeenCalled();
+    },
+    "45000",
+  );
+  for (const limit of ["", "0", "-1", "1.5", "60001", "NaN", "1e4"])
+    expect(() => localTranslationEndpoint({ translate }, limit)).toThrow(RangeError);
 });
