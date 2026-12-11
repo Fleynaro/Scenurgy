@@ -1,7 +1,6 @@
 import { canonicalHash } from "@scenurgy/contracts";
 import type { WorldSeed } from "@scenurgy/contracts";
-import { buildRiverReach, verifyRiverReach } from "@scenurgy/nature-pack";
-import type { RiverReachRequest, RiverReachMesh, TerrainTile } from "@scenurgy/nature-pack";
+import type { RiverReachMesh, TerrainTile } from "@scenurgy/nature-pack";
 import {
   planParcelSite,
   verifyParcelSite,
@@ -19,7 +18,7 @@ import type { OperationObservation } from "@scenurgy/telemetry";
 import {
   buildRiverSiteGround,
   measureRiverSiteGround,
-  siteGroundProfile,
+  surveyTerracedReach,
 } from "./river-site-ground";
 import { riverSiteOffers as offers, installedRiverSite } from "./river-site-design";
 import type { SitePair } from "./river-site-design";
@@ -102,43 +101,20 @@ export async function constructRiverSite(
   observe?: SiteObserver,
 ): Promise<SiteBuild> {
   signal.throwIfAborted();
-  const diagnostics = observe ? { observe } : {},
-    p = siteGroundProfile;
+  const diagnostics = observe ? { observe } : {};
   const { tile, bank, sourceMm, outletMm } = await buildRiverSiteGround(seed, diagnostics);
   signal.throwIfAborted();
   const ground = measureRiverSiteGround(tile);
   if (!ground) return { kind: "IncompleteContext" };
-  const request: RiverReachRequest = {
-    profile: {
-      frame: bank.frame,
-      sourceDigest: bank.samplerDigest,
-      complete: true,
-      sourceMm,
-      outletMm,
-      minGradePermille: p.waterDropMmPerMetre,
-      maxGradePermille: p.waterDropMmPerMetre,
-      stations: [
-        {
-          xMm: p.centerX * 1000,
-          zMm: p.startZ * 1000,
-          window: { minMm: sourceMm, maxMm: sourceMm },
-        },
-        { xMm: p.centerX * 1000, zMm: p.endZ * 1000, window: { minMm: outletMm, maxMm: outletMm } },
-      ],
-    },
-    halfWidthMm: p.halfWidth * 1000,
-    bankMarginMm: p.collarWidth * 1000,
-    minCenterDepthMm: offers.requiredDepthMm,
-  };
-  const waterLimits = { maxBankTriangles: 2048, maxStations: 2, ...diagnostics };
-  const reach = buildRiverReach(bank, request, waterLimits);
+  const reach = surveyTerracedReach(
+    { bank, sourceMm, outletMm },
+    offers.requiredDepthMm,
+    verify,
+    diagnostics,
+  );
   if (reach.kind !== "Witness") return failure(reach);
-  const proof = verify ? verifyRiverReach(bank, request, reach.mesh, waterLimits) : reach;
-  if (proof.kind !== "Verified" && proof.kind !== "Witness") return failure(proof);
-  // Only verified bounds of this very reach become the no-go shape used by BOTH parcel and road.
-  // Read ownership requires a virgin World (guarded in the coordinator). A later occupied region
-  // cannot be surveyed by merely declaring these to be its complete World reservations.
-  const wet = proof.footprint,
+  // Only the footprint read from this water mesh can exclude parcel or route construction.
+  const { wet, request } = reach,
     installed = await installedRiverSite();
   const sourceDigest = await canonicalHash({
     ground: bank.samplerDigest,

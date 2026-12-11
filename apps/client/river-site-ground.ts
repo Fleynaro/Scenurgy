@@ -6,9 +6,16 @@ import {
   surfaceGridVersion,
 } from "@scenurgy/contracts";
 import type { WorldSeed } from "@scenurgy/contracts";
-import { TerrainTileBuilder, terrainMeshVersion } from "@scenurgy/nature-pack";
+import {
+  buildRiverReach,
+  verifyRiverReach,
+  TerrainTileBuilder,
+  terrainMeshVersion,
+} from "@scenurgy/nature-pack";
 import type {
   LakeBank,
+  RiverReachOptions,
+  RiverReachRequest,
   TerrainHeightSource,
   TerrainTile,
   TerrainTileOptions,
@@ -93,6 +100,51 @@ export async function buildRiverSiteGround(seed: WorldSeed, tileOptions: Terrain
     indices: tile.geometry.indices,
   };
   return { bank, tile, sourceMm: level(p.startZ), outletMm: level(p.endZ) };
+}
+
+/** Materialize the passive channel of this installed terrace without choosing a parcel, bridge or
+ * semantic graph. The same bank/profile/budgets are used by every composition, and returning the
+ * exact request preserves existing edition fingerprints in saved cottage and parcel Worlds.
+ * @param ground - The actual terrain and immutable source/outlet elevations from this terrain edition.
+ * @param minCenterDepthMm - Required depth over the complete longitudinal channel centreline.
+ * @param verify - Independently read back the emitted water triangles; never consult renderer state.
+ * @param diagnostics - Optional bounded hydrology observation, not a replacement for a physical check.
+ * @returns Owned water geometry, the measured wet exclusion and exact request, or a local refusal. */
+export function surveyTerracedReach(
+  ground: Pick<Awaited<ReturnType<typeof buildRiverSiteGround>>, "bank" | "sourceMm" | "outletMm">,
+  minCenterDepthMm: number,
+  verify: boolean,
+  diagnostics: Pick<RiverReachOptions, "observe"> = {},
+) {
+  const { bank, sourceMm, outletMm } = ground;
+  const request: RiverReachRequest = {
+    profile: {
+      frame: bank.frame,
+      sourceDigest: bank.samplerDigest,
+      complete: true,
+      sourceMm,
+      outletMm,
+      minGradePermille: p.waterDropMmPerMetre,
+      maxGradePermille: p.waterDropMmPerMetre,
+      stations: [
+        {
+          xMm: p.centerX * 1000,
+          zMm: p.startZ * 1000,
+          window: { minMm: sourceMm, maxMm: sourceMm },
+        },
+        { xMm: p.centerX * 1000, zMm: p.endZ * 1000, window: { minMm: outletMm, maxMm: outletMm } },
+      ],
+    },
+    halfWidthMm: p.halfWidth * 1000,
+    bankMarginMm: p.collarWidth * 1000,
+    minCenterDepthMm: minCenterDepthMm,
+  };
+  const limits = { maxBankTriangles: 2048, maxStations: 2, ...diagnostics };
+  const reach = buildRiverReach(bank, request, limits);
+  if (reach.kind !== "Witness") return reach;
+  const proof = verify ? verifyRiverReach(bank, request, reach.mesh, limits) : reach;
+  if (proof.kind !== "Verified" && proof.kind !== "Witness") return proof;
+  return { kind: "Witness", mesh: reach.mesh, wet: proof.footprint, request } as const;
 }
 
 /** Exact closed interior crop. Do not certify the subdivided outer cells as a plain height grid. */
