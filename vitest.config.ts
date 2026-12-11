@@ -31,6 +31,7 @@ export default defineConfig({
         "apps/client/physics/traversal/*.ts",
         "apps/client/physics/static-contacts/*.ts",
         "apps/client/rendering/static-surfaces/projection.ts",
+        "apps/client/rendering/finish-batches.ts",
         "tools/stage1/*.ts",
       ],
       reporter: ["text", "json-summary", "html"],

@@ -40,10 +40,17 @@ export async function executeAssetView(
     );
     if (built.kind !== "Witness")
       throw new RangeError("Committed asset representation unavailable: " + built.kind);
-    const projection = projectPreview(prepared, built.value, span.spanContext().traceId);
+    const projection = projectPreview(
+      prepared,
+      built.value,
+      span.spanContext().traceId,
+      previewByteLimit,
+    );
     const requestHash = await canonicalHash(input);
     signal.throwIfAborted();
     span.setAttribute("scenurgy.asset.triangles", projection.output.triangles);
+    span.setAttribute("scenurgy.asset.source_meshes", built.value.geometry.length);
+    span.setAttribute("scenurgy.asset.upload_meshes", projection.output.meshes.length);
     telemetry.log("debug", "worker.asset.view.ready", span);
     outcome = "ok";
     return {

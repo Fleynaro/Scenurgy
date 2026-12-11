@@ -58,6 +58,8 @@ export interface AssetPreviewRenderer {
     readonly parts: number;
     readonly triangles: number;
     readonly finishes: number;
+    /** Native material submeshes, excluding ground and additional passes. */
+    readonly draws: number;
   };
   /**
    * @param x - Horizontal CSS pixels from the canvas content origin.
@@ -149,7 +151,11 @@ export async function createAssetGroupRenderer(
   )
     throw RangeError("Every grouped asset needs its own committed owner and pose");
   const triangles = instances.reduce((n, i) => n + i.geometry.triangles, 0);
-  const parts = instances.reduce((n, i) => n + i.geometry.meshes.length, 0);
+  // Count visible semantic parts per owner, independently of GPU grouping.
+  const parts = instances.reduce(
+    (n, i) => n + new Set(i.geometry.meshes.flatMap((m) => m.surfaces.map((r) => r.part))).size,
+    0,
+  );
   if (group && (triangles > 192000 || parts > 256))
     throw RangeError("Displayed group exceeds upload budget");
   const span = telemetry.start("renderer.asset-preview.install", {}, telemetry.extract(parent));
@@ -311,6 +317,7 @@ export async function createAssetGroupRenderer(
       parts,
       triangles,
       finishes: finishes.size,
+      draws: [...bindings.keys()].reduce((n, mesh) => n + mesh.subMeshes.length, 0),
     });
     /**
      * Intersect visible geometry with the active camera. The scene predicate

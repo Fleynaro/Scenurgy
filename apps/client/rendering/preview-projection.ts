@@ -1,3 +1,4 @@
+import { packPreviewFinishes } from "./finish-batches";
 import type { BuiltAsset, PreparedAsset } from "@scenurgy/asset-sdk";
 import type { LocalId } from "@scenurgy/contracts";
 import type { AssetPreviewReply, PreviewMesh } from "../assets/preview/asset-preview-protocol";
@@ -9,12 +10,14 @@ import type { AssetPreviewReply, PreviewMesh } from "../assets/preview/asset-pre
  * @param prepared - Matched and verified recipe for this materialization.
  * @param built - CPU-owned checked geometry emitted by the provider.
  * @param traceId - Explicit transmission parent shared by both realms.
+ * @param packingLimit - Optional worker-side byte allowance for batching a committed projection.
  * @returns Ownership transfer list and bounded renderer data.
  */
 export function projectPreview(
   prepared: PreparedAsset,
   built: BuiltAsset,
   traceId: string,
+  packingLimit?: number,
 ): { readonly output: AssetPreviewReply; readonly transfer: ArrayBuffer[] } {
   const construction = prepared.construction;
   const slots = new Map(construction.slots.map((slot) => [slot.id, slot]));
@@ -32,16 +35,12 @@ export function projectPreview(
   }));
   const backing = new Set<ArrayBuffer>();
   let triangles = 0;
-  const meshes = built.geometry.map((batch): PreviewMesh => {
+  const raw = built.geometry.map((batch): PreviewMesh => {
     const surfaces = batch.surfaces.map((range) => {
       const slot = slots.get(range.slot);
       if (slot === undefined) throw new Error("Checked geometry cites an unavailable surface slot");
       return { ...range, part: slot.part, appearance: slot.appearance };
     });
-    for (const chunk of [batch.positions, batch.normals, batch.indices]) {
-      if (!(chunk.buffer instanceof ArrayBuffer)) throw new Error("Preview geometry is not owned");
-      backing.add(chunk.buffer);
-    }
     triangles += batch.indices.length / 3;
     return {
       id: batch.id,
@@ -51,6 +50,14 @@ export function projectPreview(
       indices: batch.indices,
     };
   });
+  const meshes = packingLimit === undefined ? raw : packPreviewFinishes(raw, packingLimit);
+  // Never transfer discarded worker allocations. Shared views use one transfer entry.
+  for (const batch of meshes) {
+    for (const chunk of [batch.positions, batch.normals, batch.indices]) {
+      if (!(chunk.buffer instanceof ArrayBuffer)) throw new Error("Preview geometry is not owned");
+      backing.add(chunk.buffer);
+    }
+  }
   return {
     output: {
       kind: "asset.preview.result",

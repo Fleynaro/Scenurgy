@@ -212,6 +212,8 @@ export const furnishing: PlayerCapability = {
         recipe: witness,
         triangles: String(report.triangles),
         pieces: String(roles.length),
+        draws: String(report.draws),
+        visibleParts: String(report.parts),
       });
       const summary = String(roles.length) + " pieces ready";
       status.textContent = summary;

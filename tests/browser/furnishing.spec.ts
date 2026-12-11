@@ -22,6 +22,10 @@ test("places a scoped furniture exception, inspects the group and resumes its ex
     root = await status.getAttribute("data-world-id");
   if (!recipe || !root) throw Error("Missing retained group identity");
   expect(page.workers()).toHaveLength(1);
+  // Upholstery and timber need distinct native draws. The seat frame itself
+  // has many named parts, none of which should force its own draw submission.
+  await expect(status).toHaveAttribute("data-draws", "9");
+  expect(Number(await status.getAttribute("data-visible-parts"))).toBeGreaterThan(40);
   for (const name of ["Perspective", "Front", "Back", "Left", "Right"]) {
     if (name !== "Perspective") await page.getByRole("button", { name: "View " + name }).click();
     await expect(status).toHaveAttribute("data-view", name);

@@ -7,9 +7,8 @@ import type { PreviewSurface } from "../assets/preview/asset-preview-protocol";
 
 /**
  * Install an independently checked partition on one existing GPU geometry.
- * Single-surface meshes keep Babylon's fast global submesh. Distinct surface
- * ranges remain distinct even if they share appearance; semantic slots may
- * belong to different parts. Shared PBR handles remain owned by the scene.
+ * Single-finish meshes keep Babylon's global submesh. The renderer resolves
+ * semantic slots through the original face ranges independently of native draws. Shared PBR handles remain owned by the scene.
  * @param mesh - Mesh with the actual transferred indices already installed.
  * @param surfaces - Validated, nonempty triangle partition, in index order.
  * @param resolve - Cached scene-local material lookup, with no World authority.
@@ -21,7 +20,7 @@ export function installPreviewSurfaces(
 ): void {
   const first = surfaces[0];
   if (first === undefined) throw new RangeError("Cannot render an unbound surface");
-  if (surfaces.length === 1) {
+  if (surfaces.every((s) => s.appearance === first.appearance)) {
     mesh.material = resolve(first.appearance);
     return;
   }
