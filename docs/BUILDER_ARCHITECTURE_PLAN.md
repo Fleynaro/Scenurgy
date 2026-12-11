@@ -7,6 +7,10 @@
 
 ## 1. Goal and governing decisions
 
+**Fundamental director freedom requirement (MANDATORY): The director may specify any characteristics of the future world at any level of abstraction, from global distributions to precise details of individual objects. Everything left unspecified is chosen autonomously by the engine within the given context, rules and constraints.**
+
+Providers must accept the scoped typed subproblem at the granularity actually required, from an aggregate distribution or regional layout to a single part. They supply parameter choices, bounded candidate layouts, measured capacity, prerequisites and feedback; the shared semantic solver owns composition and decides which obligations require objects. A settlement or interior cannot require the director to enumerate routine buildings or furniture. A specialist algorithm may autonomously propose parcels or repeated geometry, but it must not invent unrelated requirements, override authored pins, or hardwire one scene composition. Preserve local exceptions and the distinction between zero demand and unspecified detail.
+
 Generate arbitrary expressible locations and objects from independent, reusable asset packs without losing context, topology, physical feasibility, style coherence or deterministic streaming. A medieval town, futuristic multilayer city, cave, furnished room, forest, spacecraft and a city inside a moving spacecraft must use the same orchestration contracts. The director asks for meaning, constraints, capabilities and desired outcomes, not a hard-coded sequence of builder calls. Initial content coverage can be narrow; the architecture must not impose a fixed genre, spatial hierarchy, grid resolution or mandatory planet.
 
 - Keep one semantic IR (Entity, Constraint, Rule), one GenerationCoordinator, one authoritative World and the existing asset registry. This document refines their contracts rather than creating another rule engine, scheduler, template system or scene database.

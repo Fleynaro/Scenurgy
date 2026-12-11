@@ -29,6 +29,10 @@
 
 ## 1. Architecture principles
 
+**Fundamental director freedom requirement (MANDATORY): The director may specify any characteristics of the future world at any level of abstraction, from global distributions to precise details of individual objects. Everything left unspecified is chosen autonomously by the engine within the given context, rules and constraints.**
+
+Entity identity, typed properties, relations, semantic parts and scoped collections must permit sparse requests at arbitrary scales. No fixed containment depth or compulsory parent chain: an isolated room or a world with coarse regional distributions and a pinned chair part must use the same model. Provisional collection membership and count can remain symbolic until resolved; do not confuse unknown membership with empty membership or materialization with existence. Preserve explicit identities, committed state and mutation authority when the engine completes the remaining choices.
+
 Use a hybrid architecture: open semantic types and a typed relationship graph for meaning and constraints, component composition for state, ECS-style systems for active simulation where justified, capability/mechanic contracts for behavior, and independent spatial and presentation subsystems.
 
 **Types describe what an entity is. Components describe what state it has. Capabilities describe what it or its parts can do or support. Mechanics implement those capabilities. Relations describe how it participates in the world.**

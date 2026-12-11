@@ -7,6 +7,10 @@
 
 ## 1. Principles and scope
 
+**Fundamental director freedom requirement (MANDATORY): The director may specify any characteristics of the future world at any level of abstraction, from global distributions to precise details of individual objects. Everything left unspecified is chosen autonomously by the engine within the given context, rules and constraints.**
+
+Test autonomous completion at multiple abstraction levels independently of asset placement. A manually expanded input list, a translator that guesses every ordinary object, a fixture-specific generator or a successful screenshot alone is not evidence that the engine can infer the required composition. Assert that sparse intent is respected, unspecified details are chosen by reusable rules, and exact constraints are not lost.
+
 A procedural generator is not correct merely because it compiles, returns a mesh, or matches yesterday's image. Scenurgy must produce believable, physically and semantically usable assets and worlds across a broad input space without sacrificing responsiveness. Test three independent dimensions: (1) contractual correctness, (2) regression stability for equivalent inputs, (3) visual plausibility and intended appearance. A new beautiful design may differ substantially from an old design; a visually identical chair with an invalid sit anchor is broken. Passing one dimension cannot waive another.
 
 - Test production providers and public entry points, not a parallel mock generator. Reuse one test harness, fixture schema, probe library and artifact format across packs; no custom test framework per object.
@@ -217,6 +221,15 @@ Artifacts for each run:
 Generate a self-contained local HTML index and a compact Markdown summary linking files; no dashboard service required. JSON contains case IDs, status (passed/failed/review-required/not-applicable/not-run), expected and actual values, diagnostic IDs, artifact paths, exact reproduce command and stable witness coordinates. Record reviewed image digests and actual findings, not just a checkbox. Review is bound to captured candidate hashes, so a later code change invalidates stale review. Upload failure artifacts and changed visual evidence in CI even if test execution fails; keep bounded retention, compress reports and retain useful selected goldens. Agents can immediately reopen local files without needing CI or downloading artifacts.
 
 ### Mandatory goal-driven / anti-specialization test protocol
+
+**Mandatory mixed-abstraction regression matrix (shared production path).**
+
+Use the same production pipeline and installed rules/providers for all of these acceptance cases, without a scene recognizer, prompt expansion into a hand-authored list of ordinary objects, or new core case per combination:
+
+- An isolated field with exactly two houses, no coordinates for either, and no additional buildings allowed. Preserve the exact count and demonstrate automatic placement and terrain completion without inventing a settlement.
+- The same scope with a bounded high housing density or a count range, not a list of houses. Derive the required multiplicity and feasible placement from the registered metric and context. A density value must have defined units/denominator; do not substitute a fixed count for every scope.
+- A settlement with an authored river and a few pinned landmarks, a regional style/default, and a deliberately different named building or part. Infer ordinary buildings, parcels, appropriate infrastructure and demanded contents from applicable rules and aggregate requirements, preserve pins and scoped exceptions, and check the final counts, density, containment, and connectivity as applicable. Include a smaller room-scale case using the same semantic mechanisms.
+- A negative control with incompatible hard marks or impossible capacity, and a missing-provider control. Neither may silently weaken requirements, create forbidden content, or report a completed witness. Vary seeds, scope sizes, role names and order; independently inspect the generated state and actual geometry, not just the expanded input.
 
 Run [GD01–GD06](GOAL_DRIVEN_GENERATION_PLAN.md#acceptance-gates) on the real public generation path using actual catalog registration, rule expansion, provider selection, geometry and independent readback. Add metamorphic tests that alter role count, names, order, nesting, explicit versus inferred goals, compatible implementations and context under the same applicable installed lock. For independent-pack tests compare two properly pinned catalogs, without changing core or peer code. Assert semantic relationships and feasibility rather than identical meshes for non-equivalent inputs. Use fixed seeds and bounded counters; verify that an alternative is considered after specialist rejection, a hard explicit implementation cannot be substituted, missing capability remains unknown/unsupported, and rule-derived obligations are not treated as physical evidence. Every relevant agent report contains the [main-plan anti-specialization self-review](IMPLEMENTATION_PLAN.md#mandatory-anti-specialization-review--how-to-detect-architectural-drift) and actual results. A fixture replay or screenshot alone cannot pass these gates.
 

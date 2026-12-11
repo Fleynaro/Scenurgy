@@ -6,6 +6,10 @@
 
 ## 1. Goal and limits
 
+**Fundamental director freedom requirement (MANDATORY): The director may specify any characteristics of the future world at any level of abstraction, from global distributions to precise details of individual objects. Everything left unspecified is chosen autonomously by the engine within the given context, rules and constraints.**
+
+Spatial authoring must be sparse and multi-scale: an approximate region, a population or coverage constraint, a density field, a road guide and one exact building pin may coexist in the same request. Determine unprovided object counts, footprints, topology and positions through applicable scoped semantic rules and specialist algorithms. A polygon or blank grid cell does not itself request occupation. Explicit exclusion, exact counts, unmarked samples and density targets have distinct meanings. No compulsory city/building hierarchy or per-object placement is required.
+
 Allow the director, Studio, rules and asset-pack planners to describe the spatial arrangement of any kind of location at the level of detail they need: terrain, settlements, rivers, forests, buildings, rooms, caves, dungeons, stations or moving vehicle interiors. The director may specify only semantic relationships, sketch the rough location, fix a particular feature precisely, or combine all three. Unspecified detail is delegated to providers. A city sketch must not require drawing its houses, nor a room sketch its furniture.
 
 **One requirement format, different specialized algorithms.** Add spatial value types and registered spatial predicates to the existing typed semantic IR (Entity, Constraint, Rule), not a second rule language, universal geometry solver or separate authoritative world. Use vector shapes for sparse intent, fields for distributed properties and graphs for connectivity. Grid cells, planning scopes and streaming chunks are independent concepts. No fixed planet/city/building hierarchy.
