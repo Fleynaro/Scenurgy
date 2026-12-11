@@ -1,5 +1,5 @@
 import type { Cell, SiteRequest } from "./model";
-import type { SiteBudget } from "./lattice";
+import { address, directions, type SiteBudget } from "./lattice";
 import { requiresCover, type Paint } from "./terrain";
 
 interface Interval {
@@ -26,7 +26,10 @@ export function stationDomains(
   paint: readonly Paint[],
   budget: SiteBudget,
 ): ReadonlyMap<string, Rect> | undefined {
-  const spans = new Map<string, { axes: [Interval, Interval]; slack: number }>();
+  const spans = new Map<
+    string,
+    { axes: [Interval, Interval, Interval, Interval]; slack: number }
+  >();
   for (const item of request.items) {
     budget.spend();
     const [x, z, u, v] = item.region ?? [0, 0, request.size - 1, request.size - 1];
@@ -49,8 +52,18 @@ export function stationDomains(
       lo: Math.max(lo + radius, pin ?? lo) - slack,
       hi: Math.min(hi - radius, pin ?? hi) + slack,
     });
+    const col = interval(x, u, item.pin?.[0]),
+      row = interval(z, v, item.pin?.[1]);
+    // |dx| + |dz| = max(|dx + dz|, |dx - dz|). Propagating both diagonals
+    // detects disjoint diamonds even when X and Z separately overlap. Continuous
+    // bounds include inset uncertainty and remain conservative for rotations.
     spans.set(item.id, {
-      axes: [interval(x, u, item.pin?.[0]), interval(z, v, item.pin?.[1])],
+      axes: [
+        col,
+        row,
+        { lo: col.lo + row.lo, hi: col.hi + row.hi },
+        { lo: col.lo - row.hi, hi: col.hi - row.lo },
+      ],
       slack,
     });
   }
@@ -62,7 +75,7 @@ export function stationDomains(
     if (!a || !b) return;
     if (link.kind === "near") {
       // Manhattan proximity implies a symmetric limit on both projections.
-      for (const axis of [0, 1] as const) {
+      for (const axis of [0, 1, 2, 3] as const) {
         edges.push({ source: a[axis], target: b[axis], step: -link.distance });
         edges.push({ source: b[axis], target: a[axis], step: -link.distance });
       }
@@ -78,7 +91,7 @@ export function stationDomains(
   // A simple path adds at most one rounded step per role at survey-coordinate scale.
   // Allow both interval endpoints that error before pruning; the final pose check
   // only needs the local roundoff of the two centres it actually measures.
-  const eps = 2 * Number.EPSILON * (request.size + 1) * (spans.size + 1);
+  const eps = 4 * Number.EPSILON * (request.size + 1) * (spans.size + 1);
   for (let pass = 0; pass < spans.size && edges.length; pass++) {
     let changed = false;
     for (const { source, target, step } of edges) {
@@ -107,5 +120,72 @@ export function stationDomains(
     if (x > u || z > v) return;
     result.set(id, [x, z, u, v]);
   }
-  return result;
+  return canConnect(request, paint, result, budget) ? result : undefined;
+}
+
+/** A centre, its connected footprint, entrance and every route to another entrance
+ * must belong to one connected component after removing immutable obstacles. Water,
+ * road absences and unknown heights remain possible here. Only later can a bridge,
+ * a port or a slope decide their eligibility. This relaxation can reject a sealed
+ * partition before generating any geometry, even if both end positions are free.
+ * @param request - Jointly selected providers and directed connection requirements.
+ * @param paint - Immutable author marks. @param bounds - Conservative centre regions.
+ * @param budget - Work charged even for branches rejected by the flood fill.
+ * @returns Whether all route endpoints can still share a component with their peers. */
+function canConnect(
+  request: SiteRequest,
+  paint: readonly Paint[],
+  bounds: ReadonlyMap<string, Rect>,
+  budget: SiteBudget,
+): boolean {
+  const links = request.links.filter((link) => link.kind === "connect");
+  if (!links.length) return true;
+  budget.spend(paint.length);
+  const open = paint.map((p) => !p.exclude && !requiresCover(p));
+  if (open.every(Boolean)) return true;
+  const size = request.size;
+  const labels = new Uint16Array(open.length);
+  let label = 0;
+  for (let start = 0; start < open.length; start++) {
+    if (!open[start] || labels[start]) continue;
+    const queue = [start];
+    labels[start] = ++label;
+    for (let at = 0; at < queue.length; at++) {
+      const i = queue[at] ?? 0;
+      budget.spend(directions.length);
+      for (const [dx, dz] of directions) {
+        const j = address((i % size) + dx, Math.floor(i / size) + dz, size);
+        if (!open[j] || labels[j]) continue;
+        labels[j] = label;
+        queue.push(j);
+      }
+    }
+  }
+  const participants = new Set(links.flatMap((l) => [l.from, l.to]));
+  const options = new Map<string, Set<number>>();
+  for (const item of request.items) {
+    if (!participants.has(item.id)) continue;
+    const range = bounds.get(item.id);
+    if (!range) return false;
+    const [x, z, u, v] = range;
+    const pool = new Set<number>();
+    const permitted = item.allowedCells && new Set(item.allowedCells);
+    budget.spend((u - x + 1) * (v - z + 1) + (permitted?.size ?? 0));
+    for (let b = z; b <= v; b++)
+      for (let a = x; a <= u; a++) {
+        const i = b * size + a;
+        const component = labels[i];
+        if (component && (!permitted || permitted.has(i))) pool.add(component);
+      }
+    if (!pool.size) return false;
+    options.set(item.id, pool);
+  }
+  for (const { from, to } of links) {
+    const left = options.get(from),
+      right = options.get(to);
+    if (!left || !right) return false;
+    budget.spend(left.size);
+    if (![...left].some((n) => right.has(n))) return false;
+  }
+  return true;
 }

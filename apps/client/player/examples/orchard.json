@@ -1,0 +1,186 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "ec8e4e5ecc1826b42cb877d268f0cb365a2378331ca9448b97ef4054ca4957af",
+  "setting": "site:setting",
+  "defaultSeed": "50204",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [],
+        "id": "ground",
+        "op": "site:provide.surface"
+      },
+      {
+        "args": [4],
+        "id": "spacing",
+        "op": "site:resolution"
+      },
+      {
+        "args": [0, 0, 0, 0],
+        "id": "land",
+        "op": "site:land"
+      },
+      {
+        "args": [0.2, 0.58, 28],
+        "id": "style",
+        "op": "site:palette"
+      },
+      {
+        "args": [
+          {
+            "shape": "exclude"
+          }
+        ],
+        "id": "field.exclude",
+        "op": "site:paint"
+      },
+      {
+        "args": [
+          {
+            "ref": "pump"
+          },
+          {
+            "shape": "pin0"
+          }
+        ],
+        "id": "pin0",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "orchard"
+          },
+          60,
+          85
+        ],
+        "id": "density.1",
+        "op": "site:density"
+      },
+      {
+        "args": [
+          {
+            "ref": "orchard"
+          },
+          {
+            "ref": "landmark"
+          }
+        ],
+        "id": "include.1.0",
+        "op": "site:include"
+      },
+      {
+        "args": [
+          {
+            "ref": "orchard"
+          },
+          {
+            "shape": "area1"
+          }
+        ],
+        "id": "area1",
+        "op": "site:inside"
+      },
+      {
+        "args": [
+          {
+            "ref": "landmark"
+          },
+          {
+            "shape": "pin2"
+          }
+        ],
+        "id": "pin2",
+        "op": "site:at"
+      }
+    ],
+    "entities": [
+      {
+        "id": "pump",
+        "reuse": "new",
+        "type": "site:WaterSource"
+      },
+      {
+        "id": "orchard",
+        "reuse": "new",
+        "type": "site:Tree"
+      },
+      {
+        "id": "landmark",
+        "reuse": "new",
+        "type": "site:Tree"
+      }
+    ],
+    "shapes": {
+      "area1": {
+        "kind": "volume",
+        "max": [84, 256, 84],
+        "min": [16, -64, 16]
+      },
+      "exclude": {
+        "bounds": [0, 0, 25, 25],
+        "cellSize": 4,
+        "channel": "site:paint.exclude",
+        "interpolation": "cellConstant",
+        "kind": "field",
+        "origin": [0, 0],
+        "samples": [
+          [11, 0, 1],
+          [12, 0, 1],
+          [13, 0, 1],
+          [11, 1, 1],
+          [12, 1, 1],
+          [13, 1, 1],
+          [11, 2, 1],
+          [12, 2, 1],
+          [13, 2, 1],
+          [11, 3, 1],
+          [12, 3, 1],
+          [13, 3, 1],
+          [11, 4, 1],
+          [12, 4, 1],
+          [13, 4, 1],
+          [11, 5, 1],
+          [12, 5, 1],
+          [13, 5, 1],
+          [11, 6, 1],
+          [12, 6, 1],
+          [13, 6, 1],
+          [11, 7, 1],
+          [12, 7, 1],
+          [13, 7, 1],
+          [11, 8, 1],
+          [12, 8, 1],
+          [13, 8, 1],
+          [11, 9, 1],
+          [12, 9, 1],
+          [13, 9, 1],
+          [11, 10, 1],
+          [12, 10, 1],
+          [13, 10, 1]
+        ],
+        "unit": "1"
+      },
+      "pin0": {
+        "kind": "point",
+        "position": [50, 0, 50]
+      },
+      "pin2": {
+        "kind": "point",
+        "position": [26, 0, 38]
+      }
+    },
+    "extent": {
+      "min": [0, -64, 0],
+      "max": [100, 256, 100],
+      "unit": "m"
+    },
+    "seed": "50204"
+  }
+}

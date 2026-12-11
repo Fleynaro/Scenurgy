@@ -71,13 +71,18 @@ function crossing(a: GroundSample, b: GroundSample): GroundSample {
 }
 /** The true side section goes through the same zero field as the water surface.
  * @param a - Edge start. @param b - Endpoint. @returns Closed exterior profile from a to b. */
-export function shoreEdge(a: GroundSample, b: GroundSample): readonly GroundSample[] {
-  if (a.field * b.field > 0) return [a, b];
-  const out: GroundSample[] = [a];
+export function shoreEdge(
+  a: GroundSample,
+  b: GroundSample,
+  bed?: (point: SitePoint) => SitePoint,
+  mixed = false,
+): readonly GroundSample[] {
+  if (a.field * b.field > 0 && !bed && !mixed) return [a, b];
+  const clampBed = (v: GroundSample) => (bed ? { ...v, pos: bed(v.pos) } : v);
+  const out: GroundSample[] = [clampBed(a)];
   let previous = a;
-  for (let i = 1; i <= 3; i++) {
-    const u = i / 3,
-      p = exposed(lerp(a, b, u, smooth(u)));
+  for (const u of mixed || a.field * b.field < 0 ? [1 / 3, 0.5, 2 / 3, 1] : [0.5, 1]) {
+    const p = clampBed(exposed(lerp(a, b, u, smooth(u))));
     if (p.field * previous.field < 0) out.push(crossing(previous, p));
     out.push(p);
     previous = p;
@@ -124,40 +129,46 @@ function triangle(s: Stock, nodes: readonly GroundSample[]): void {
     );
   }
 }
-/** Refine only cells intersecting water. A smooth bilinear sign field rounds corners and
- * preserves prescribed centre classifications, including a one-station-wide channel.
+/** Refine quads intersecting water or bounded transport cuts. A smooth bilinear sign
+ * field rounds shores while preserving the classification at each declared station.
  * @param s - Global frame. @param a - Upper-left corner. @param b - Lower-left.
- * @param c - Lower-right. @param d - Upper-right. */
+ * @param c - Lower-right. @param d - Upper-right. @param bed - Optional cut beneath walking surfaces. */
 export function terrainQuad(
   s: Stock,
   a: GroundSample,
   b: GroundSample,
   c: GroundSample,
   d: GroundSample,
+  bed?: (point: SitePoint) => SitePoint,
 ): void {
-  if ([b, c, d].every((p) => p.field === a.field)) {
+  const uniform = [b, c, d].every((p) => p.field === a.field);
+  if (uniform && !bed) {
     triangle(s, [a, b, c]);
     triangle(s, [a, c, d]);
     return;
   }
-  const at = (i: number, j: number) => {
-    const u = i / 3,
-      v = j / 3,
-      f = smooth(u);
+  // A road cut can change at the boundary between two station tiles, halfway
+  // across this quad. Split there before capping; neighbouring faces share
+  // their section coordinates, including mixed shorelines and untouched banks.
+  const cuts = uniform ? [0, 0.5, 1] : [0, 1 / 3, 0.5, 2 / 3, 1];
+  const at = (u: number, v: number) => {
+    const f = smooth(u);
     const q = lerp(lerp(a, d, u, f), lerp(b, c, u, f), v, smooth(v));
     const y =
       u <= v
         ? a.pos[1] * (1 - v) + b.pos[1] * (v - u) + c.pos[1] * u
         : a.pos[1] * (1 - u) + c.pos[1] * v + d.pos[1] * (u - v);
-    return exposed({ ...q, pos: [q.pos[0], y, q.pos[2]] });
+    const sample = exposed({ ...q, pos: [q.pos[0], y, q.pos[2]] });
+    return bed ? { ...sample, pos: bed(sample.pos) } : sample;
   };
-  const grid = Array.from({ length: 16 }, (_, i) => at(i % 4, Math.floor(i / 4)));
-  for (let i = 0; i < 3; i++)
-    for (let j = 0; j < 3; j++) {
-      const k = j * 4 + i,
+  const grid = cuts.flatMap((v) => cuts.map((u) => at(u, v)));
+  const count = cuts.length;
+  for (let i = 0; i < count - 1; i++)
+    for (let j = 0; j < count - 1; j++) {
+      const k = j * count + i,
         A = grid[k],
-        B = grid[k + 4],
-        C = grid[k + 5],
+        B = grid[k + count],
+        C = grid[k + count + 1],
         D = grid[k + 1];
       if (A && B && C && D) {
         triangle(s, [A, B, C]);

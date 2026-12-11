@@ -33,7 +33,7 @@ export const site: PlayerCapability = {
   title: "World composer",
   viewportLabel: "Generated site",
   promptHint:
-    "Landscapes, settlements, buildings, routes, functional goals, outdoor objects and terrain painting. For a graph or polygon, explicit course, or a scope-level existential goal request catalog.",
+    "Landscapes, buildings, services, paths, named rivers, lakes, forests, clearings, proximity, groups and densities. Use sketch features and item terrain for relative location. Request catalog for graphs, polygons or explicit courses.",
   requirementsHint: "Choose the goals, landscape and spatial relationships for this world.",
   cameraHint:
     "Drag to orbit, scroll or pinch to zoom, and select a part to inspect it. Choose Walk on ground to explore on foot.",
@@ -165,6 +165,7 @@ export const site: PlayerCapability = {
         signal,
         decisions,
         edges,
+        request,
       );
       const head = journal.head();
       Object.assign(status.dataset, {

@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "ec8e4e5ecc1826b42cb877d268f0cb365a2378331ca9448b97ef4054ca4957af",
+  "setting": "site:setting",
+  "defaultSeed": "50209",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [],
+        "id": "ground",
+        "op": "site:provide.surface"
+      },
+      {
+        "args": [4],
+        "id": "spacing",
+        "op": "site:resolution"
+      },
+      {
+        "args": [9, 0.28, 0, 0],
+        "id": "land",
+        "op": "site:land"
+      },
+      {
+        "args": [0.79, 0.58, 206],
+        "id": "style",
+        "op": "site:palette"
+      },
+      {
+        "args": [
+          {
+            "ref": "quarter"
+          },
+          14,
+          20
+        ],
+        "id": "density.0",
+        "op": "site:density"
+      },
+      {
+        "args": [
+          {
+            "ref": "quarter"
+          },
+          {
+            "shape": "area0"
+          }
+        ],
+        "id": "area0",
+        "op": "site:inside"
+      },
+      {
+        "args": [
+          {
+            "ref": "quarter"
+          },
+          3
+        ],
+        "id": "floors0",
+        "op": "site:floors"
+      },
+      {
+        "args": [
+          {
+            "ref": "needle"
+          },
+          {
+            "shape": "pin1"
+          }
+        ],
+        "id": "pin1",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "needle"
+          },
+          10
+        ],
+        "id": "floors1",
+        "op": "site:floors"
+      },
+      {
+        "args": [
+          {
+            "ref": "needle"
+          },
+          1,
+          0.58,
+          24
+        ],
+        "id": "style1",
+        "op": "site:finish"
+      }
+    ],
+    "entities": [
+      {
+        "id": "quarter",
+        "reuse": "new",
+        "type": "site:Shelter"
+      },
+      {
+        "id": "needle",
+        "reuse": "new",
+        "type": "site:Tower"
+      }
+    ],
+    "shapes": {
+      "area0": {
+        "kind": "volume",
+        "max": [104, 256, 92],
+        "min": [8, -64, 8]
+      },
+      "pin1": {
+        "kind": "point",
+        "position": [58, 0, 58]
+      }
+    },
+    "extent": {
+      "min": [0, -64, 0],
+      "max": [112, 256, 112],
+      "unit": "m"
+    },
+    "seed": "50209"
+  }
+}

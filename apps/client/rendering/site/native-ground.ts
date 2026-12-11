@@ -16,9 +16,9 @@ import type { SiteSurfaces } from "./physical-surfaces";
 
 export const siteWalker = Object.freeze({
   radius: sitePedestrian.radius,
-  height: 1.72,
-  stepMetres: 0.105,
-  maxGrade: 0.58,
+  height: sitePedestrian.height,
+  stepMetres: sitePedestrian.stepMetres,
+  maxGrade: sitePedestrian.maxGrade,
   skinMetres: sitePedestrian.skinMetres,
   groundSearchMetres: 0.43,
   endpointError: 1e-5,

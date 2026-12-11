@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "ec8e4e5ecc1826b42cb877d268f0cb365a2378331ca9448b97ef4054ca4957af",
+  "setting": "site:setting",
+  "defaultSeed": "50201",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [],
+        "id": "ground",
+        "op": "site:provide.surface"
+      },
+      {
+        "args": [3],
+        "id": "spacing",
+        "op": "site:resolution"
+      },
+      {
+        "args": [0, 0, 0, 0],
+        "id": "land",
+        "op": "site:land"
+      },
+      {
+        "args": [0.2, 0.58, 28],
+        "id": "style",
+        "op": "site:palette"
+      },
+      {
+        "args": ["shelter", 2],
+        "id": "limit.0",
+        "op": "site:limit"
+      },
+      {
+        "args": [
+          {
+            "ref": "homes"
+          },
+          2,
+          2
+        ],
+        "id": "count.0",
+        "op": "site:count"
+      }
+    ],
+    "entities": [
+      {
+        "id": "homes",
+        "reuse": "new",
+        "type": "site:House"
+      }
+    ],
+    "shapes": {},
+    "extent": {
+      "min": [0, -64, 0],
+      "max": [48, 256, 48],
+      "unit": "m"
+    },
+    "seed": "50201"
+  }
+}

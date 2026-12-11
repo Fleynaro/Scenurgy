@@ -1,3 +1,4 @@
+import { siteFeatureKinds } from "./model";
 import type { Cell, SiteRequest, SiteStyle } from "./model";
 
 /** A single quota covers terrain variants, placement branches and wavefronts. */
@@ -134,6 +135,7 @@ function validateInput(r: SiteRequest): string | undefined {
       return "Invalid surveyed footprint mask";
     ids.add(item.id);
   }
+  if (!validSelections(r, ids)) return "Invalid terrain selection or population";
   for (const s of r.samples)
     if (
       !point(s.at) ||
@@ -238,4 +240,100 @@ export function latticePath(
     });
   }
   return undefined;
+}
+
+/** @param r - Validated survey size and quantities.
+ * @param ids - Unique stock owners. @returns Whether all references are local,
+ * finite and bounded, including cold reads of retained construction data. */
+function validSelections(r: SiteRequest, ids: ReadonlySet<string>) {
+  const fs = r.features ?? [],
+    ls = r.featureLinks ?? [],
+    groups = r.populations ?? [];
+  const list = (value: unknown): boolean => Array.isArray(value);
+  if (
+    !list(fs) ||
+    fs.length > 16 ||
+    !list(ls) ||
+    ls.length > 512 ||
+    !list(groups) ||
+    groups.length > 80
+  )
+    return false;
+  const names = new Set(fs.map((f) => f.id));
+  const bound = (n: number) => Number.isInteger(n) && n >= 0 && n <= 96;
+  if (
+    names.size !== fs.length ||
+    fs.filter((f) => f.kind === "river").length > r.rivers ||
+    fs.filter((f) => f.kind === "lake").length > r.lakes
+  )
+    return false;
+  for (const f of fs) {
+    if (
+      typeof f.id !== "string" ||
+      !f.id ||
+      f.id.length > 128 ||
+      !siteFeatureKinds.includes(f.kind)
+    )
+      return false;
+    if (
+      f.area !== undefined &&
+      (f.kind === "river" ||
+        f.kind === "lake" ||
+        !Number.isInteger(f.area) ||
+        f.area < 1 ||
+        f.area > r.size * r.size)
+    )
+      return false;
+    if (
+      f.near &&
+      (f.near.feature === f.id || !names.has(f.near.feature) || !bound(f.near.distance))
+    )
+      return false;
+  }
+  const assigned = new Set<string>(),
+    variables = new Set<string>();
+  for (const g of groups) {
+    if (
+      !list(g.ids) ||
+      !list(g.members) ||
+      !g.role ||
+      variables.has(g.role) ||
+      !Number.isInteger(g.min) ||
+      !Number.isInteger(g.max) ||
+      g.min < 1 ||
+      g.max > 80 ||
+      g.ids.length < g.min ||
+      g.ids.length > g.max ||
+      g.members.length > g.ids.length ||
+      new Set(g.members).size !== g.members.length ||
+      !g.members.every((id) => g.ids.includes(id))
+    )
+      return false;
+    if (g.occupied) {
+      const [lower, upper] = g.occupied;
+      if (
+        !Number.isInteger(lower) ||
+        !Number.isInteger(upper) ||
+        lower < 0 ||
+        upper > r.size * r.size
+      )
+        return false;
+      const cells = r.items
+        .filter((i) => g.ids.includes(i.id))
+        .reduce((n, i) => n + i.width * i.depth, 0);
+      if (cells < lower || cells > upper) return false;
+    }
+    variables.add(g.role);
+    for (const id of g.ids) {
+      if (!ids.has(id) || assigned.has(id)) return false;
+      assigned.add(id);
+    }
+  }
+  return ls.every(
+    (l) =>
+      ids.has(l.role) &&
+      names.has(l.feature) &&
+      bound(l.distance) &&
+      (["near", "apart"].includes(l.kind) || (l.kind === "inside" && l.distance === 0)),
+  );
 }

@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "ec8e4e5ecc1826b42cb877d268f0cb365a2378331ca9448b97ef4054ca4957af",
+  "setting": "site:setting",
+  "defaultSeed": "50205",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [],
+        "id": "ground",
+        "op": "site:provide.surface"
+      },
+      {
+        "args": [3],
+        "id": "spacing",
+        "op": "site:resolution"
+      },
+      {
+        "args": [0, 0.41, 0, 0],
+        "id": "land",
+        "op": "site:land"
+      },
+      {
+        "args": [0.87, 0.58, 190],
+        "id": "style",
+        "op": "site:palette"
+      },
+      {
+        "args": ["canal", "river"],
+        "id": "feature.0",
+        "op": "site:feature"
+      },
+      {
+        "args": [
+          {
+            "ref": "bankLights"
+          },
+          6,
+          9
+        ],
+        "id": "count.0",
+        "op": "site:count"
+      },
+      {
+        "args": [
+          {
+            "ref": "bankLights"
+          },
+          "canal",
+          1
+        ],
+        "id": "coverage.0.0",
+        "op": "site:by"
+      },
+      {
+        "args": [
+          {
+            "ref": "sentinel"
+          },
+          {
+            "shape": "pin1"
+          }
+        ],
+        "id": "pin1",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "sentinel"
+          },
+          0.05,
+          0.98,
+          32
+        ],
+        "id": "style1",
+        "op": "site:finish"
+      }
+    ],
+    "entities": [
+      {
+        "id": "bankLights",
+        "reuse": "new",
+        "type": "site:Light"
+      },
+      {
+        "id": "sentinel",
+        "reuse": "new",
+        "type": "site:Lamp"
+      }
+    ],
+    "shapes": {
+      "pin1": {
+        "kind": "point",
+        "position": [10.5, 0, 10.5]
+      }
+    },
+    "extent": {
+      "min": [0, -64, 0],
+      "max": [66, 256, 66],
+      "unit": "m"
+    },
+    "seed": "50205"
+  }
+}

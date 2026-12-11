@@ -15,48 +15,67 @@ export interface SiteStock {
   readonly floors: number;
   readonly water: boolean;
   readonly entrance: boolean;
+  /** Operating this service requires an accessible station even on an open object. */
+  readonly useApproach: boolean;
 }
 
-/** @returns One independent implementation contract. Width and depth reserve all projections. */
+/** @param form - Physical recipe. @param services - Supplied interfaces.
+ * @param properties - Intrinsic support, openings, operational access and stock dimensions.
+ * @returns The pack offer; a passive object reserves no approach by default. */
 function stock(
   form: SiteForm,
   services: readonly SiteGoal[],
-  width = 1,
-  depth = 1,
-  maxFloors = 1,
-  floors = 1,
+  properties: Partial<Omit<SiteStock, "form" | "services">> = {},
 ): SiteStock {
   return {
     form,
     services,
-    width,
-    depth,
-    maxFloors,
-    floors,
-    water: form === "boat",
-    entrance: true,
+    width: 1,
+    depth: 1,
+    maxFloors: 1,
+    floors: 1,
+    water: false,
+    entrance: false,
+    useApproach: false,
+    ...properties,
   };
 }
 export const siteStock = freezeData([
-  stock("house", ["shelter"], 3, 3, 3),
-  stock("hall", ["shelter", "gather"], 5, 3, 4, 2),
-  stock("tower", ["shelter"], 3, 3, 12, 5),
-  stock("tent", ["shelter"]),
-  stock("stall", ["trade"]),
-  stock("pad", ["landing"], 5, 5),
+  stock("house", ["shelter"], { width: 3, depth: 3, maxFloors: 3, entrance: true }),
+  stock("hall", ["shelter", "gather"], {
+    width: 5,
+    depth: 3,
+    maxFloors: 4,
+    floors: 2,
+    entrance: true,
+  }),
+  stock("tower", ["shelter"], { width: 3, depth: 3, maxFloors: 12, floors: 5, entrance: true }),
+  stock("tent", ["shelter"], { entrance: true }),
+  stock("stall", ["trade"], { useApproach: true }),
+  stock("pad", ["landing"], { width: 5, depth: 5, useApproach: true }),
   stock("tree", ["shade"]),
   stock("lamp", ["light"]),
-  stock("bench", ["rest"]),
-  stock("well", ["waterSource"]),
+  stock("bench", ["rest"], { useApproach: true }),
+  stock("well", ["waterSource"], { useApproach: true }),
   stock("rock", []),
-  stock("boat", ["moor"]),
-  stock("table", ["work"]),
-  stock("seat", ["rest"]),
-  stock("bed", ["sleep"]),
-  stock("shelf", ["storage"]),
-  stock("room", ["shelter"], 3, 3),
-  stock("cave", ["explore"], 3, 3),
+  stock("boat", ["moor"], { water: true, useApproach: true }),
+  stock("table", ["work"], { useApproach: true }),
+  stock("seat", ["rest"], { useApproach: true }),
+  stock("bed", ["sleep"], { useApproach: true }),
+  stock("shelf", ["storage"], { useApproach: true }),
+  stock("room", ["shelter"], { width: 3, depth: 3, entrance: true }),
+  stock("cave", ["explore"], { width: 3, depth: 3, entrance: true }),
 ]);
+/** @param offer - Registered support and port contract. @param requested - Declared role type.
+ * @param uses - Additional required interfaces. @returns Whether this realization consumes
+ * an approach by itself. An explicit transport link can also require one on any endpoint. */
+export function siteApproach(offer: SiteStock, requested: string, uses: Iterable<string>): boolean {
+  const active = new Set([requested, ...uses]);
+  return (
+    offer.entrance ||
+    (offer.useApproach && offer.services.some((goal) => active.has(siteType(goal))))
+  );
+}
 export const siteLayers: readonly SiteLayer[] = Object.freeze([
   "water",
   "forest",
@@ -98,7 +117,7 @@ const child = (parent: SiteGoal, dependency: SiteGoal) => ({
     owner: "owner" as const,
     key: "site:service." + dependency,
     type: siteType(dependency),
-    reuse: "new" as const,
+    reuse: "bind-compatible" as const,
     satisfiedBy: { operation: supportRelation, ownerArgument: 0 as const },
   },
   require: [{ operation: supportRelation, args: ["owner", asRole] as const }],
@@ -128,6 +147,7 @@ export const siteRules = freezeData([
 ]);
 const number: OperandSchema = { kind: "number" },
   entity: OperandSchema = { kind: "entity" },
+  text: OperandSchema = { kind: "text" },
   geometry: OperandSchema = { kind: "geometry" };
 const op = (id: string, label: string, ...args: OperandSchema[]): SymbolDefinition => ({
   id,
@@ -168,6 +188,17 @@ export const siteSymbols: readonly SymbolDefinition[] = freezeData([
     op(siteNeed(goal), "Provide " + goal),
     op("site:use." + goal, "Require " + goal, entity),
   ]),
+  op("site:limit", "Cap every implementation of a form or capability", text, number),
+  op("site:coverage", "Occupied parcel fraction, inclusive min and max", entity, number, number),
+  op("site:count", "Population, inclusive min and max", entity, number, number),
+  op("site:density", "Population per hectare, inclusive min and max", entity, number, number),
+  op("site:include", "Count named member in population", entity, entity),
+  op("site:feature", "Named terrain feature", text, text),
+  op("site:area", "Exact dry feature cell count", text, number),
+  op("site:featureNear", "Distance between named features at most N cells", text, text, number),
+  op("site:by", "Footprint within N steps of named terrain", entity, text, number),
+  op("site:away", "Footprint at least N steps from named terrain", entity, text, number),
+  op("site:within", "Entire footprint on named terrain", entity, text),
   op("site:resolution", "Metres per cell", number),
   op(
     "site:land",
@@ -213,6 +244,16 @@ export const siteUsage: Readonly<Record<string, string>> = freezeData({
       return [siteType(goal), siteNeed(goal), "site:use." + goal].map((id) => [id, note]);
     }),
   ),
+  "site:limit":
+    "Arguments are a stock name or goal such as shelter, and a maximum including inferred stock. Zero prohibits that class of stock.",
+  "site:coverage":
+    "Lower and upper fraction (0..1) of parcel cells for this population’s foundations. Use a range for flexibility.",
+  "site:count":
+    "One role stands for a group. Give inclusive positive integer bounds. All ordinary constraints apply to every member. Use site:include(group,member) for a named compatible exception counted towards the total.",
+  "site:density":
+    "Lower and upper instances per hectare measured on the parcel before exclusions. Requires at least one member. Intersects site:count.",
+  "site:feature":
+    "Arguments are a fresh name and river, lake, clearing, forest or rock. Named waters are additional to anonymous site:land counts. Use site:area only on dry patches. Feature references use that name as literal text, distances in Manhattan cell steps.",
   "site:setting":
     "Fresh site. New roles use reuse=new. Use functional roles for activities with supporting services. Concrete forms alone supply idle objects. To activate an activity on a specified form, also request the matching site:use operation. All supported additions are hard requirements. Coordinates X increase east, Z south. A cell is indexed from zero.",
   "site:at":

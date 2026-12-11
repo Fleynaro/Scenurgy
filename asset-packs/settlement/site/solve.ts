@@ -1,4 +1,8 @@
+import { prepareFeatures } from "./features";
 import { centreRoundoff, siteCentre } from "./contact";
+import { stockSpill } from "./footprint";
+import { stockExtents } from "./geometry/stock";
+import type { SiteBounds } from "./geometry/stream";
 import { stationDomains } from "./domains";
 import { address, directions, itemKey, noise, siteIssue, SiteBudget } from "./lattice";
 import type {
@@ -53,12 +57,18 @@ function relation(link: SiteLink, a: Cell, b: Cell): boolean {
 function assign(
   r: SiteRequest,
   terrain: Terrain,
-  paint: readonly Paint[],
+  input: readonly Paint[],
   trial: number,
   budget: SiteBudget,
   domains: NonNullable<ReturnType<typeof stationDomains>>,
   until: number,
+  extents: ReadonlyMap<string, SiteBounds>,
 ): SitePlan | undefined {
+  const selections = r.features?.length
+    ? prepareFeatures(r, terrain, input, trial, budget, extents)
+    : undefined;
+  if (r.features?.length && !selections) return;
+  const paint = selections?.paint ?? input;
   const { size } = r,
     count = size * size,
     occupied = new Int16Array(count),
@@ -125,11 +135,11 @@ function assign(
         return;
     }
     const port =
-      item.entrance || connected.has(item.id)
+      item.entrance || item.joint || connected.has(item.id)
         ? address(x + dx * (hx + 1), z + dz * (hz + 1), size)
         : -1;
     if (
-      (item.entrance || connected.has(item.id)) &&
+      (item.entrance || item.joint || connected.has(item.id)) &&
       (port < 0 ||
         !looksClear(port) ||
         occupied[port] ||
@@ -201,6 +211,19 @@ function assign(
       pocket = [...body, back];
     }
     const placed = { ...item, at, turn, y };
+    const measured = extents.get(item.id);
+    if (!measured) return;
+    const shared: number[] = [];
+    const spill = stockSpill(placed, measured, r.cellSize, size, mask, port, shared);
+    if (!spill) return;
+    for (const i of spill) {
+      budget.spend();
+      if (!looksClear(i) || occupied[i] || access[i] || (paint[i]?.road ?? 0) > 0) return;
+      body.push(i);
+    }
+    // Coverage predicates apply after the oriented physical reservation is known.
+    if (selections && !selections.fits(item.id, shared.length ? [...body, ...shared] : body))
+      return;
     if (item.joint) {
       const centre = siteCentre(placed, r.cellSize);
       for (const link of links.get(item.id) ?? []) {
@@ -328,6 +351,7 @@ function assign(
       tiles,
       placed,
       ...(preparedWater.length ? { preparedWater } : {}),
+      ...(selections?.patches.length && { patches: selections.patches }),
       rivers: terrain.rivers,
       lakes: terrain.lakes,
     };
@@ -350,7 +374,9 @@ function assign(
       return (
         ((item.pin ? 0.00001 : (xx - x + 1) * (zz - z + 1)) *
           (item.support === "water" ? 0.1 : 1)) /
-        (item.width * item.depth * (1 + bound * 4))
+        (item.width *
+          item.depth *
+          (1 + bound * 4 + (selections?.byRole.get(item.id)?.length ?? 0) * 12))
       );
     };
     let next: SiteItem | undefined,
@@ -365,10 +391,16 @@ function assign(
       }
     if (!next) return;
     const key = itemKey(next.id, r.seed ^ trial),
-      needsPort = next.entrance || connected.has(next.id);
+      needsPort = next.entrance || next.joint || connected.has(next.id);
+    const bounds = extents.get(next.id);
+    const projectsOutside =
+      bounds &&
+      (Math.max(-bounds.min[0], bounds.max[0]) > (next.width * r.cellSize) / 2 ||
+        Math.max(-bounds.min[2], bounds.max[2]) > (next.depth * r.cellSize) / 2);
     // Without a directional frontage the other sides of a square yield the same footprint.
     for (const prepare of next.support === "water" ? [false, true] : [false]) {
-      const turnCount = needsPort || prepare ? 4 : next.width === next.depth ? 1 : 2;
+      const turnCount =
+        needsPort || prepare || projectsOutside ? 4 : next.width === next.depth ? 1 : 2;
       for (const { at } of anchors(next, prepare)) {
         const phase = Math.floor(noise(key ^ (at[1] * size + at[0])) * 4);
         for (let ord = 0; ord < turnCount; ord++) {
@@ -423,11 +455,20 @@ export function solveSite(
       return {
         kind: "Unresolved",
         reason: "RejectedAssignment",
-        detail: "Contradictory spatial bounds or pinned support",
+        detail: "Contradictory spatial bounds, route components or pinned support",
       };
+    const extents = new Map<string, SiteBounds>();
+    for (const item of request.items) {
+      const bounds = stockExtents(item, request.cellSize, request.seed, () => {
+        budget.spend();
+      });
+      if (!bounds)
+        return { kind: "Unresolved", reason: "Unsupported", detail: "Missing stock geometry" };
+      extents.set(item.id, bounds);
+    }
     const trials = 6;
     for (let trial = 0; trial < trials; trial++) {
-      const terrain = makeTerrain(request, paint, trial, budget);
+      const terrain = makeTerrain(request, paint, trial, budget, extents);
       if (!terrain) continue;
       const plan = assign(
         request,
@@ -437,6 +478,7 @@ export function solveSite(
         budget,
         domains,
         Math.ceil((max * (trial + 1)) / trials),
+        extents,
       );
       if (plan) return { kind: "Witness", plan: structuredClone(plan), work: budget.used };
     }

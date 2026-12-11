@@ -1,0 +1,138 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "ec8e4e5ecc1826b42cb877d268f0cb365a2378331ca9448b97ef4054ca4957af",
+  "setting": "site:setting",
+  "defaultSeed": "50208",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [],
+        "id": "ground",
+        "op": "site:provide.surface"
+      },
+      {
+        "args": [3],
+        "id": "spacing",
+        "op": "site:resolution"
+      },
+      {
+        "args": [0, 0.43, 0, 0],
+        "id": "land",
+        "op": "site:land"
+      },
+      {
+        "args": [0.2, 0.58, 28],
+        "id": "style",
+        "op": "site:palette"
+      },
+      {
+        "args": [
+          {
+            "ref": "spring"
+          },
+          {
+            "shape": "pin0"
+          }
+        ],
+        "id": "pin0",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "booths"
+          },
+          3,
+          5
+        ],
+        "id": "count.1",
+        "op": "site:count"
+      },
+      {
+        "args": [
+          {
+            "ref": "homes"
+          },
+          0.06,
+          0.13
+        ],
+        "id": "coverage.2",
+        "op": "site:coverage"
+      },
+      {
+        "args": [
+          {
+            "ref": "booths"
+          },
+          {
+            "ref": "spring"
+          },
+          5
+        ],
+        "id": "link0",
+        "op": "site:near"
+      },
+      {
+        "args": [
+          {
+            "ref": "booths"
+          },
+          {
+            "ref": "spring"
+          },
+          1
+        ],
+        "id": "link1",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "homes"
+          },
+          {
+            "ref": "spring"
+          },
+          7
+        ],
+        "id": "link2",
+        "op": "site:apart"
+      }
+    ],
+    "entities": [
+      {
+        "id": "spring",
+        "reuse": "new",
+        "type": "site:WaterSource"
+      },
+      {
+        "id": "booths",
+        "reuse": "new",
+        "type": "site:Trade"
+      },
+      {
+        "id": "homes",
+        "reuse": "new",
+        "type": "site:House"
+      }
+    ],
+    "shapes": {
+      "pin0": {
+        "kind": "point",
+        "position": [34.5, 0, 34.5]
+      }
+    },
+    "extent": {
+      "min": [0, -64, 0],
+      "max": [69, 256, 69],
+      "unit": "m"
+    },
+    "seed": "50208"
+  }
+}

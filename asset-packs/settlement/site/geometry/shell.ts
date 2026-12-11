@@ -1,4 +1,4 @@
-import type { SitePlacement } from "../model";
+import type { SiteItem } from "../model";
 import { beam, column, slab, turned } from "./solids";
 import { type Palette } from "./palette";
 import { mix, noise, type SiteMaterial, type Stock, type SitePoint } from "./stream";
@@ -15,7 +15,7 @@ function facade(
   floor: number,
   door: boolean,
   p: Palette,
-  item: SitePlacement,
+  item: SiteItem,
   seed: number,
 ): void {
   const vintage = item.style.period < 0.36,
@@ -307,8 +307,13 @@ function pitchedRoof(
         );
       }
     }
-    for (const z of [-d / 2, d / 2])
-      beam(s, "bargeboard", "wood", p.wood, at(0, z, t), at(1, z, t), t * 1.18);
+    // d measures the finished roof including the two verge boards. Their outer
+    // faces align with the roof edge even on the smallest pitched shell.
+    const vergeWidth = t * 1.18;
+    for (const sign of [-1, 1]) {
+      const z = (sign * (d - vergeWidth)) / 2;
+      beam(s, "bargeboard", "wood", p.wood, at(0, z, t), at(1, z, t), vergeWidth);
+    }
     beam(s, "eave", "wood", p.wood, at(1, -d / 2, t * 0.4), at(1, d / 2, t * 0.4), t * 1.4);
   }
   beam(
@@ -328,7 +333,7 @@ function pitchedRoof(
  * @param p - Finishes. @param seed - Independent stock key. */
 export function buildShell(
   s: Stock,
-  item: SitePlacement,
+  item: SiteItem,
   width: number,
   depth: number,
   p: Palette,

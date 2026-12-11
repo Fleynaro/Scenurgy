@@ -271,37 +271,36 @@ const samples = [
 ] as const;
 
 /** Advertise the same installed forms and floor capacities as site construction. */
-export const stockGallery: readonly GalleryBuilder[] = siteStock.map(
-  ({ form, floors, maxFloors }) => {
-    const card = cards[form];
-    const fields: GalleryField[] = card.controls.map((key) => controls[key]);
-    if (maxFloors > 1)
-      fields.push({
-        key: "floors",
-        label: "Storeys",
-        kind: "range",
-        min: 1,
-        max: maxFloors,
-        step: 1,
-      });
-    return {
-      id: "site-" + form,
-      name: card.name,
-      category: card.category,
-      description: card.description,
-      tags: ["site stock", form],
-      fields,
-      presets: card.examples.map(([name, description, overrides], index) => {
-        const sample = samples[index === 0 ? 0 : 1];
-        const values: Record<string, string | number | boolean> = {};
-        for (const key of card.controls) values[key] = overrides?.[key] ?? sample[key];
-        if (maxFloors > 1) values.floors = Math.min(floors + index, maxFloors);
-        return { name, description, values };
-      }),
-      async build(values: GalleryValues) {
-        const { previewStock } = await import("./gallery-stock");
-        return previewStock(form, ...card.dimensions, values);
-      },
-    };
-  },
-);
+export const stockGallery: readonly GalleryBuilder[] = siteStock.map((offer) => {
+  const { form, floors, maxFloors } = offer;
+  const card = cards[form];
+  const fields: GalleryField[] = card.controls.map((key) => controls[key]);
+  if (maxFloors > 1)
+    fields.push({
+      key: "floors",
+      label: "Storeys",
+      kind: "range",
+      min: 1,
+      max: maxFloors,
+      step: 1,
+    });
+  return {
+    id: "site-" + form,
+    name: card.name,
+    category: card.category,
+    description: card.description,
+    tags: ["site stock", form],
+    fields,
+    presets: card.examples.map(([name, description, overrides], index) => {
+      const sample = samples[index === 0 ? 0 : 1];
+      const values: Record<string, string | number | boolean> = {};
+      for (const key of card.controls) values[key] = overrides?.[key] ?? sample[key];
+      if (maxFloors > 1) values.floors = Math.min(floors + index, maxFloors);
+      return { name, description, values };
+    }),
+    async build(values: GalleryValues) {
+      const { previewStock } = await import("./gallery-stock");
+      return previewStock(offer, ...card.dimensions, values);
+    },
+  };
+});

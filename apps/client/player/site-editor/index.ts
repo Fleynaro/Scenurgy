@@ -1,3 +1,4 @@
+import { createComposition } from "./composition";
 import type { Cell, SiteSketch } from "@scenurgy/settlement-pack";
 import type { PlayerParameter } from "../capabilities/contract";
 import { button, element, labeled, numberInput } from "./controls";
@@ -74,7 +75,7 @@ function mount(root: HTMLElement, initial: string): () => string {
     changed("Edit undone.");
   });
   const clear = button("Start empty", () => {
-    edit((s) => ({ ...s, samples: [], items: [], links: [] }));
+    edit((s) => ({ ...s, samples: [], items: [], links: [], features: [], limits: [] }));
   });
   const tools = element("div", undefined, "site-actions");
   tools.append(undo, clear);
@@ -151,9 +152,11 @@ function mount(root: HTMLElement, initial: string): () => string {
       setBrush("pin");
     },
     () => {
+      composition.refresh();
       grid.cancel();
     },
   );
+  const composition = createComposition({ read, edit }, objects.selected);
   const landscape = createLandscape({ read, edit });
   const grid = createSiteGrid({
     read,
@@ -202,11 +205,16 @@ function mount(root: HTMLElement, initial: string): () => string {
   });
   left.append(brushLabel, palette, grid.panel);
   columns.append(left, objects.panel);
-  root.append(heading, hint, columns, landscape.panel, status);
+  root.append(heading, hint, columns, landscape.panel, composition.panel, status);
 
   const refresh = (): void => {
     undo.disabled = !history.length;
-    clear.disabled = !state.items.length && !state.samples.length && !state.links.length;
+    clear.disabled =
+      !state.limits?.length &&
+      !state.features?.length &&
+      !state.items.length &&
+      !state.samples.length &&
+      !state.links.length;
     meta.textContent =
       String(state.size) +
       " × " +
@@ -215,6 +223,7 @@ function mount(root: HTMLElement, initial: string): () => string {
       String(state.size * state.cellSize) +
       " m square";
     objects.refresh();
+    composition.refresh();
     landscape.refresh();
     grid.refresh();
   };

@@ -1,4 +1,4 @@
-import type { SitePlacement } from "../model";
+import type { SiteItem } from "../model";
 import type { Palette } from "./palette";
 import { beam, column, slab, turned } from "./solids";
 import { mix, noise, type Stock, type SitePoint } from "./stream";
@@ -65,7 +65,7 @@ function awning(
  * @param p - Palette. @param seed - Stable merchandise/display variation. */
 export function shelter(
   placement: Stock,
-  item: SitePlacement,
+  item: SiteItem,
   width: number,
   depth: number,
   p: Palette,

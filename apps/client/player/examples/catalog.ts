@@ -1,3 +1,13 @@
+import roofs from "./roofs.json?raw";
+import current from "./current.json?raw";
+import cove from "./cove.json?raw";
+import orchard from "./orchard.json?raw";
+import lanterns from "./lanterns.json?raw";
+import school from "./school.json?raw";
+import garden from "./garden.json?raw";
+import market from "./market.json?raw";
+import ridge from "./ridge.json?raw";
+import port from "./port.json?raw";
 import makers from "./makers.json?raw";
 import coppice from "./coppice.json?raw";
 import divide from "./divide.json?raw";
@@ -32,40 +42,119 @@ export interface PlayerExample {
  * input until its dependencies are available. No fallback maps to a different pack. */
 export const examples: readonly PlayerExample[] = [
   {
+    id: "roofs",
+    title: "Two roofs",
+    description:
+      "Exactly two houses in open country. No pins, no other buildings. Find where they settled.",
+    version: 1,
+    source: roofs,
+  },
+  {
+    id: "current",
+    title: "Beside the current",
+    description: "One house in an unmarked woodland glade, right on the bank of a winding river.",
+    version: 1,
+    source: current,
+  },
+  {
+    id: "cove",
+    title: "Sheltered cove",
+    description:
+      "A mooring on a lake and two to five places to stay within two cells of its shore.",
+    version: 1,
+    source: cove,
+  },
+  {
+    id: "orchard",
+    title: "Orchard court",
+    description:
+      "One marked tree counts toward the orchard density. A central well and a reserved strip constrain the rest.",
+    version: 1,
+    source: orchard,
+  },
+  {
+    id: "lanterns",
+    title: "The last lantern",
+    description:
+      "Cool lights line a river. A single warm, traditional lamp marks an exact spot inland.",
+    version: 1,
+    source: lanterns,
+  },
+  {
+    id: "school",
+    title: "Field school",
+    description:
+      "Three to five outdoor workstations share a forest clearing. The supply shelf has a fixed address.",
+    version: 1,
+    source: school,
+  },
+  {
+    id: "garden",
+    title: "Rock garden",
+    description:
+      "Rest beside a 26-cell outcrop and stay at least three steps from a grove of trees.",
+    version: 1,
+    source: garden,
+  },
+  {
+    id: "market",
+    title: "Market day",
+    description:
+      "Market stalls need paths to one well. Keep the homes farther out among the trees.",
+    version: 1,
+    source: market,
+  },
+  {
+    id: "ridge",
+    title: "Ridge district",
+    description:
+      "A three-storey district with a density target surrounds a single ten-storey landmark.",
+    version: 1,
+    source: ridge,
+  },
+  {
+    id: "port",
+    title: "A forest port",
+    description:
+      "Moor a small fleet on the lake. Link lakeside storage and a riverside market to a meeting hall.",
+    version: 1,
+    source: port,
+  },
+  {
     id: "makers",
     title: "A place to make things",
     description:
       "With no objects specified, find somewhere to work and rest, with storage and a source of light.",
-    version: 4,
+    version: 5,
     source: makers,
   },
   {
     id: "coppice",
     title: "The woodland crossing",
     description: "A secluded cabin, a footpath over water and an old well in a clearing.",
-    version: 4,
+    version: 5,
     source: coppice,
   },
   {
     id: "divide",
     title: "High country",
-    description: "Follow the watershed between a lake, a river and a rocky ridge.",
-    version: 4,
+    description: "Explore a highland camp within two cells of a lake, a river and a rocky ridge.",
+    version: 5,
     source: divide,
   },
   {
     id: "commons",
     title: "Market commons",
-    description: "Stalls share a public square with homes, lamps, a gathering place and a well.",
-    version: 4,
+    description: "A group of seven shelters and three stalls need paths to a single well.",
+    version: 5,
     source: commons,
   },
   {
     id: "quays",
     title: "City on two banks",
     description:
-      "Twelve buildings, a river, busy quays and a connected route to an outlying lodge.",
-    version: 4,
+      "Eleven houses share one district and need paths to a hall. A lodge stands across the river.",
+    version: 5,
     source: quays,
   },
   {
@@ -73,14 +162,14 @@ export const examples: readonly PlayerExample[] = [
     title: "House on the hill",
     description:
       "Explore a two-storey hall, its approach, garden seats and a detached guest house.",
-    version: 4,
+    version: 5,
     source: estate,
   },
   {
     id: "hollows",
     title: "Three hollows",
     description: "Find a loop of paths between three rock entrances with a nearby field camp.",
-    version: 4,
+    version: 5,
     source: hollows,
   },
   {
@@ -88,22 +177,22 @@ export const examples: readonly PlayerExample[] = [
     title: "Glass and greenery",
     description:
       "A modern district with a protected park, a public hall and a cluster of high-rises.",
-    version: 4,
+    version: 5,
     source: terraces,
   },
   {
     id: "station",
     title: "Orbital relay",
     description:
-      "Build a landing site beside a research habitat with contrasting lighting in a stony landscape.",
-    version: 4,
+      "A landing pad and work area share a technical outpost with a signal lamp and eight boulders.",
+    version: 5,
     source: station,
   },
   {
     id: "boundary",
     title: "The far bank",
     description: "Two outposts, a winding crossing, a reserve for future use and scattered woods.",
-    version: 4,
+    version: 5,
     source: boundary,
   },
   {

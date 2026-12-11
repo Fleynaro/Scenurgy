@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildSiteGeometry,
+  stockExtents,
   sitePartAtFace,
   siteStock,
   siteSurfaceBehavior,
@@ -146,6 +147,56 @@ describe("measured site stock geometry", () => {
           ).toBeLessThanOrEqual(halfZ + 0.0001);
         }
   });
+  it.each(siteStock)(
+    "contains the transferred $form vertices at both scale limits, all quarter turns and off-centre origins",
+    (stock) => {
+      for (const step of [1, 10])
+        for (const turn of [0, 1, 2, 3] as const) {
+          const template = isolated(stock.form, turn % 3, step),
+            base = template.placed[0];
+          if (!base) throw Error("Missing test role");
+          const piece = { ...base, turn, at: [4, 3] as const };
+          const plan = { ...template, placed: [piece] };
+          const extent = stockExtents(piece, step, plan.seed);
+          if (!extent) throw Error("Missing preparation");
+          const low = [Infinity, Infinity, Infinity],
+            high = [-Infinity, -Infinity, -Infinity];
+          for (const detail of ["near", "far"] as const) {
+            const actual = buildSiteGeometry(plan, detail);
+            for (const batch of actual.batches)
+              for (const range of batch.parts) {
+                if (range.owner !== piece.id) continue;
+                for (
+                  let j = 3 * range.firstFace;
+                  j < 3 * (range.firstFace + range.faceCount);
+                  j++
+                ) {
+                  const vertex = point(batch, batch.indices[j] ?? -1);
+                  const x = vertex[0] - step,
+                    z = vertex[2];
+                  // Express the transferred world vertex in the independently reconstructed
+                  // local frame; neither the reported owner bounds nor the planner transform are used.
+                  const local = [
+                    [x, vertex[1], z],
+                    [-z, vertex[1], x],
+                    [-x, vertex[1], -z],
+                    [z, vertex[1], -x],
+                  ][turn];
+                  if (!local) throw Error("Invalid orientation");
+                  for (const axis of [0, 1, 2] as const) {
+                    low[axis] = Math.min(low[axis] ?? Infinity, local[axis] ?? NaN);
+                    high[axis] = Math.max(high[axis] ?? -Infinity, local[axis] ?? NaN);
+                  }
+                }
+              }
+          }
+          for (const axis of [0, 1, 2] as const) {
+            expect(low[axis], stock.form).toBeCloseTo(extent.min[axis], 4);
+            expect(high[axis], stock.form).toBeCloseTo(extent.max[axis], 4);
+          }
+        }
+    },
+  );
   it("changes roof construction with the scoped period and drops work at far detail", () => {
     const old = isolated("house", 0, 4),
       modern = isolated("house", 1, 4);

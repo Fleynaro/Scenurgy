@@ -9,3 +9,5 @@
 [Local development endpoint](local-endpoint.test.ts) serves real loopback HTTP with a scripted transport. It checks the body-free probe, exact origin and media type, byte bounds, refused authority fields, concurrency limit, upstream cancellation and slot recovery after a disconnected caller.
 
 [Fresh world prompts](world-prompt.test.ts) compare admitted requests with the manual authoring path across installed types, including exact numeric input, a full catalog follow-up and a painted site with more expanded samples than raw wire entries. [Local host integration](vite-host.test.ts) creates temporary operator settings and sends Chat Completions requests to an ephemeral responder through real Vite dev and preview servers. It checks credential isolation and the upstream request format. No vendor connection is needed.
+
+[World prompt regressions](world-prompt.test.ts) also distinguish an exact two-house requirement from a density interval. They require the compact site form to disclose named features and all aggregate measures, and the second-stage catalog to expose their corresponding operations. Hourly traffic analysis is a negative control.

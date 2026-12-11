@@ -1,4 +1,4 @@
-import type { SitePlacement } from "../model";
+import type { SiteItem } from "../model";
 import type { Palette } from "./palette";
 import { beam, column, slab, turned } from "./solids";
 import { mix, type Stock } from "./stream";
@@ -77,7 +77,7 @@ function deck(
  * @param depth - Surveyed depth. @param p - Material family. */
 export function furniture(
   s: Stock,
-  item: SitePlacement,
+  item: SiteItem,
   width: number,
   depth: number,
   p: Palette,

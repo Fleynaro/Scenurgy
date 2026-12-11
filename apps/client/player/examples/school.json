@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "ec8e4e5ecc1826b42cb877d268f0cb365a2378331ca9448b97ef4054ca4957af",
+  "setting": "site:setting",
+  "defaultSeed": "50206",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [],
+        "id": "ground",
+        "op": "site:provide.surface"
+      },
+      {
+        "args": [1.6],
+        "id": "spacing",
+        "op": "site:resolution"
+      },
+      {
+        "args": [0, 0.65, 0, 0],
+        "id": "land",
+        "op": "site:land"
+      },
+      {
+        "args": [0.2, 0.58, 28],
+        "id": "style",
+        "op": "site:palette"
+      },
+      {
+        "args": ["yard", "clearing"],
+        "id": "feature.0",
+        "op": "site:feature"
+      },
+      {
+        "args": ["yard", 62],
+        "id": "feature.0.area",
+        "op": "site:area"
+      },
+      {
+        "args": [
+          {
+            "ref": "class"
+          },
+          3,
+          5
+        ],
+        "id": "count.0",
+        "op": "site:count"
+      },
+      {
+        "args": [
+          {
+            "ref": "class"
+          },
+          "yard"
+        ],
+        "id": "coverage.0.0",
+        "op": "site:within"
+      },
+      {
+        "args": [
+          {
+            "ref": "books"
+          },
+          {
+            "shape": "pin1"
+          }
+        ],
+        "id": "pin1",
+        "op": "site:at"
+      }
+    ],
+    "entities": [
+      {
+        "id": "class",
+        "reuse": "new",
+        "type": "site:Work"
+      },
+      {
+        "id": "books",
+        "reuse": "new",
+        "type": "site:Storage"
+      }
+    ],
+    "shapes": {
+      "pin1": {
+        "kind": "point",
+        "position": [12, 0, 15.200000000000001]
+      }
+    },
+    "extent": {
+      "min": [0, -64, 0],
+      "max": [27.200000000000003, 256, 27.200000000000003],
+      "unit": "m"
+    },
+    "seed": "50206"
+  }
+}

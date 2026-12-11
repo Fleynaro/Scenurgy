@@ -1,0 +1,165 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "ec8e4e5ecc1826b42cb877d268f0cb365a2378331ca9448b97ef4054ca4957af",
+  "setting": "site:setting",
+  "defaultSeed": "50210",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [],
+        "id": "ground",
+        "op": "site:provide.surface"
+      },
+      {
+        "args": [4],
+        "id": "spacing",
+        "op": "site:resolution"
+      },
+      {
+        "args": [2, 0.55, 0, 0],
+        "id": "land",
+        "op": "site:land"
+      },
+      {
+        "args": [0.2, 0.58, 28],
+        "id": "style",
+        "op": "site:palette"
+      },
+      {
+        "args": ["inlet", "lake"],
+        "id": "feature.0",
+        "op": "site:feature"
+      },
+      {
+        "args": ["flow", "river"],
+        "id": "feature.1",
+        "op": "site:feature"
+      },
+      {
+        "args": [
+          {
+            "ref": "fleet"
+          },
+          2,
+          4
+        ],
+        "id": "count.0",
+        "op": "site:count"
+      },
+      {
+        "args": [
+          {
+            "ref": "fleet"
+          },
+          "inlet"
+        ],
+        "id": "coverage.0.0",
+        "op": "site:within"
+      },
+      {
+        "args": [
+          {
+            "ref": "store"
+          },
+          "inlet",
+          2
+        ],
+        "id": "coverage.1.0",
+        "op": "site:by"
+      },
+      {
+        "args": [
+          {
+            "ref": "counter"
+          },
+          "flow",
+          2
+        ],
+        "id": "coverage.2.0",
+        "op": "site:by"
+      },
+      {
+        "args": [
+          {
+            "ref": "parliament"
+          },
+          "flow",
+          3
+        ],
+        "id": "coverage.3.0",
+        "op": "site:away"
+      },
+      {
+        "args": [
+          {
+            "ref": "parliament"
+          },
+          2
+        ],
+        "id": "floors3",
+        "op": "site:floors"
+      },
+      {
+        "args": [
+          {
+            "ref": "store"
+          },
+          {
+            "ref": "parliament"
+          },
+          1
+        ],
+        "id": "link0",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "counter"
+          },
+          {
+            "ref": "parliament"
+          },
+          1
+        ],
+        "id": "link1",
+        "op": "site:connect"
+      }
+    ],
+    "entities": [
+      {
+        "id": "fleet",
+        "reuse": "new",
+        "type": "site:Moor"
+      },
+      {
+        "id": "store",
+        "reuse": "new",
+        "type": "site:Storage"
+      },
+      {
+        "id": "counter",
+        "reuse": "new",
+        "type": "site:Trade"
+      },
+      {
+        "id": "parliament",
+        "reuse": "new",
+        "type": "site:Gather"
+      }
+    ],
+    "shapes": {},
+    "extent": {
+      "min": [0, -64, 0],
+      "max": [124, 256, 124],
+      "unit": "m"
+    },
+    "seed": "50210"
+  }
+}

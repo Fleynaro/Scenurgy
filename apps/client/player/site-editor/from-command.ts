@@ -2,6 +2,7 @@ import { decodeStrictJson } from "@scenurgy/contracts";
 import { siteType } from "@scenurgy/settlement-pack";
 import type { GenerationDraft, OperandDraft, ShapeDraft } from "@scenurgy/contracts";
 import type {
+  SiteFeature,
   SketchLink,
   SiteSample,
   SiteSketch,
@@ -45,6 +46,17 @@ export function sketchCandidate(command: string): SiteSketch | undefined {
         throw Error("Off-grid coordinate");
       return index;
     };
+    const limits: NonNullable<SiteSketch["limits"]>[number][] = [];
+    const features = new Map<string, SiteFeature>();
+    const text = (arg: OperandDraft | undefined) => {
+      if (typeof arg !== "string") throw Error("Expected terrain name");
+      return arg;
+    };
+    for (const { op, args } of wire.constraints)
+      if (op === "site:feature") {
+        const id = text(args[0]);
+        features.set(id, { id, kind: text(args[1]) as SiteFeature["kind"] });
+      }
     const samples: SiteSample[] = [],
       links: SketchLink[] = [],
       items = new Map<string, SketchItem>();
@@ -55,6 +67,57 @@ export function sketchCandidate(command: string): SiteSketch | undefined {
       items.set(entity.id, { id: entity.id, form });
     }
     for (const { op, args } of wire.constraints) {
+      if (op === "site:limit") {
+        limits.push({ form: text(args[0]) as SketchItem["form"], max: scalar(args[1]) });
+        continue;
+      }
+      if (op === "site:area" || op === "site:featureNear") {
+        const f = features.get(text(args[0]));
+        if (!f) return;
+        features.set(
+          f.id,
+          op === "site:area"
+            ? { ...f, area: scalar(args[1]) }
+            : { ...f, near: { feature: text(args[1]), distance: scalar(args[2]) } },
+        );
+        continue;
+      }
+      if (
+        [
+          "site:count",
+          "site:coverage",
+          "site:density",
+          "site:include",
+          "site:by",
+          "site:away",
+          "site:within",
+        ].includes(op)
+      ) {
+        const id = reference(args[0]),
+          item = items.get(id);
+        if (!item) return;
+        if (op === "site:count")
+          items.set(id, { ...item, amount: [scalar(args[1]), scalar(args[2])] });
+        else if (op === "site:coverage")
+          items.set(id, { ...item, coverage: [scalar(args[1]), scalar(args[2])] });
+        else if (op === "site:density")
+          items.set(id, { ...item, density: [scalar(args[1]), scalar(args[2])] });
+        else if (op === "site:include")
+          items.set(id, { ...item, include: [...(item.include ?? []), reference(args[1])] });
+        else
+          items.set(id, {
+            ...item,
+            terrain: [
+              ...(item.terrain ?? []),
+              {
+                kind: op === "site:by" ? "near" : op === "site:away" ? "apart" : "inside",
+                feature: text(args[1]),
+                distance: op === "site:within" ? 0 : scalar(args[2]),
+              },
+            ],
+          });
+        continue;
+      }
       if (op.startsWith("site:use.")) {
         const use = goalNames.find((name) => "site:use." + name === op);
         const id = reference(args[0]);
@@ -112,6 +175,8 @@ export function sketchCandidate(command: string): SiteSketch | undefined {
       vegetation: scalar(land[1]),
       rivers: scalar(land[2]),
       lakes: scalar(land[3]),
+      ...(limits.length && { limits }),
+      ...(features.size && { features: [...features.values()] }),
       samples,
       items: [...items.values()],
       links,
