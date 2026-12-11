@@ -1,0 +1,69 @@
+import { it, expect } from "vitest";
+import { canonicalJson, author, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
+import {
+  siteAuthority,
+  siteDraft,
+  siteGeneration,
+  installedSite,
+  restoreSite,
+} from "@scenurgy/world-host/site";
+import { siteNeed } from "@scenurgy/settlement-pack";
+import { TranslationSession } from "@scenurgy/world-host/director-translation";
+import { WorldJournal } from "@scenurgy/world";
+import { proposal } from "./fixtures";
+
+/** Exercise the complete discovery payload and source-span review without a live LLM or network. */
+it("admits a reviewed functional addition to a site while retaining painted director requirements", async () => {
+  const { metadata } = await installedSite();
+  const root = {
+    world: parseDurableId("fresh:survey", ""),
+    timeline: parseDurableId("fresh:root", ""),
+    seed: parseWorldSeed(5),
+    catalog: metadata.lock,
+    writerEpoch: 1,
+    nextSequence: 1,
+    revision: 0,
+  };
+  const base = siteDraft(root, {
+    size: 12,
+    cellSize: 3,
+    style: { period: 0.1, hue: 189, richness: 0.7 },
+    relief: 2,
+    vegetation: 0.2,
+    lakes: 0,
+    rivers: 0,
+    items: [{ id: "beacon", form: "light", pin: [3, 4] }],
+    links: [],
+    samples: [{ at: [7, 6], layer: "water", value: 1 }],
+  });
+  const journal = new WorldJournal(root);
+  const text = "Нужно место для работы";
+  let offered = false;
+  const session = new TranslationSession(metadata, siteAuthority(root), {
+    translate: (wire) => {
+      offered = JSON.stringify(wire).includes(siteNeed("work"));
+      return Promise.resolve(
+        proposal([
+          {
+            target: "constraints",
+            value: author.require("activity", siteNeed("work")),
+            source: { start: 0, end: text.length },
+          },
+        ]),
+      );
+    },
+  });
+  const result = await session.review(text, canonicalJson(base));
+  expect(result).toMatchObject({ kind: "review" });
+  expect(offered).toBe(true);
+  if (result.kind !== "review") throw Error("Missing reviewed intent");
+  expect(journal.head().revision).toBe(0);
+  const endpoint = await siteGeneration(journal);
+  expect(await endpoint.handle(result.command, new AbortController().signal)).toMatchObject({
+    kind: "Committed",
+  });
+  const { plan } = await restoreSite(journal);
+  expect(plan.tiles[6 * 12 + 7]?.water).toBe(true);
+  expect(plan.placed.find((p) => p.id === "beacon")?.at).toEqual([3, 4]);
+  expect(plan.placed.map((p) => p.form).sort()).toEqual(["bench", "lamp", "table"]);
+});

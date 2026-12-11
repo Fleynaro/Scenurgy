@@ -17,3 +17,5 @@ different frames/roles with real geometric alternatives: moving paint changes th
 pose, while a hard footprint requirement overrides a conflicting preference.
 
 [Detail frontier](detail-frontier.test.ts) passes actual checked paving, cottage and terrain opening geometry through the public residency handoff. A rejected width holds the exterior support. A pending opening holds an actual Havok capsule at the exterior coverage boundary. An incompatible request supersedes the delayed load. Once a new request verifies the join, the same capsule pose advances in fixed increments into the cottage or rock opening over both retained contact meshes. The exterior lease is released after the capsule clears the seam.
+
+[Site geometry](site-spatial.test.ts) checks supported spans, quarter-turns, whole-cell masks, lakes, flowing channels, fixed heights and route backtracking, including 120 deterministic seed/scale/shape variants and altered evidence.

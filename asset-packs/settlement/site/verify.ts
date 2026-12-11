@@ -1,0 +1,354 @@
+import type { Cell, SiteItem, SitePlan, SiteRequest, SiteStyle } from "./model";
+import { siteBridgeLiftM, siteRoadGrade } from "./model";
+import { siteIssue } from "./lattice";
+
+/** Equality of copied semantic inputs is separate from measured location and support.
+ * @param a - Admitted role. @param b - Published role. @returns Matching contract metadata. */
+function sameRole(a: SiteItem, b: SiteItem): boolean {
+  const vector = (x: readonly number[] | undefined, y: readonly number[] | undefined) =>
+    x === undefined
+      ? y === undefined
+      : y !== undefined && x.length === y.length && x.every((v, i) => v === y[i]);
+  return (
+    a.id === b.id &&
+    a.form === b.form &&
+    a.width === b.width &&
+    a.depth === b.depth &&
+    a.floors === b.floors &&
+    a.entrance === b.entrance &&
+    a.support === b.support &&
+    sameStyle(a.style, b.style) &&
+    vector(a.pin, b.pin) &&
+    vector(a.region, b.region) &&
+    vector(a.allowedCells, b.allowedCells)
+  );
+}
+/** @param a - Admitted finish. @param b - Proposed finish. @returns Exact normalized values. */
+function sameStyle(a: SiteStyle, b: SiteStyle): boolean {
+  return a.period === b.period && a.richness === b.richness && a.hue === b.hue;
+}
+
+/** Rebuild all occupied cells, fronts, landings and connected components from the proposal.
+ * This checker never repeats candidate selection or asks the planner to certify its own output.
+ * It verifies a cell-scale geometric plan; mesh, collision, lifecycle and publication have their
+ * own independent checks downstream.
+ * @param r - Original bounded semantic subproblem and hard observations.
+ * @param plan - Candidate/wire plan. @returns False for any malformed or unproven obligation. */
+export function verifySite(r: SiteRequest, plan: SitePlan): boolean {
+  try {
+    return measure(r, plan);
+  } catch {
+    // Receipt readback can encounter absent nested records before a numeric probe is possible.
+    return false;
+  }
+}
+
+/** @param r - Admitted roots. @param plan - Candidate cell and stock records.
+ * @returns True only after metadata, field, support, hydrographic and transport probes pass. */
+function measure(r: SiteRequest, plan: SitePlan): boolean {
+  if (
+    siteIssue(r) ||
+    r.size !== plan.size ||
+    r.seed !== plan.seed ||
+    r.cellSize !== plan.cellSize ||
+    !sameStyle(r.style, plan.style)
+  )
+    return false;
+  const n = r.size,
+    area = n * n,
+    eps = 1e-7;
+  const list = (v: unknown): boolean => Array.isArray(v);
+  if (
+    plan.tiles.length !== area ||
+    plan.placed.length !== r.items.length ||
+    !list(plan.rivers) ||
+    plan.rivers.length !== r.rivers ||
+    !list(plan.lakes) ||
+    plan.lakes.length !== r.lakes
+  )
+    return false;
+  const inGrid = (c: readonly number[]) =>
+    list(c) &&
+    c.length === 2 &&
+    [c[0] ?? NaN, c[1] ?? NaN].every((v) => Number.isInteger(v) && v >= 0 && v < n);
+  const idx = (c: Cell) => c[1] * n + c[0];
+  const adjacent = (i: number, j: number) =>
+    Math.abs((i % n) - (j % n)) + Math.abs(Math.floor(i / n) - Math.floor(j / n)) === 1;
+  const neighbours = (i: number) =>
+    [i - n, i + 1, i + n, i - 1].filter((j) => j >= 0 && j < area && adjacent(i, j));
+  const wet = new Uint8Array(area),
+    stream = new Set<number>(),
+    basin = new Set<number>(),
+    demands = new Set<number>();
+  for (const river of plan.rivers) {
+    if (!list(river) || river.length < n || river.length > area || river.some((c) => !inGrid(c)))
+      return false;
+    const first = river[0],
+      last = river.at(-1);
+    if (
+      !first ||
+      !last ||
+      (Math.abs(first[0] - last[0]) !== n - 1 && Math.abs(first[1] - last[1]) !== n - 1)
+    )
+      return false;
+    let previous = -1;
+    for (const c of river) {
+      const i = idx(c);
+      if (stream.has(i) || (previous >= 0 && !adjacent(previous, i))) return false;
+      previous = i;
+      stream.add(i);
+      wet[i] = 1;
+    }
+  }
+  for (const lake of plan.lakes) {
+    if (!list(lake) || lake.length < 4 || lake.length > area || lake.some((c) => !inGrid(c)))
+      return false;
+    const members = new Set(lake.map(idx)),
+      start = idx(lake[0] ?? [0, 0]);
+    if (
+      members.size !== lake.length ||
+      !lake.some(
+        ([x, z]) =>
+          x + 1 < n &&
+          z + 1 < n &&
+          [
+            [x + 1, z],
+            [x, z + 1],
+            [x + 1, z + 1],
+          ].every(([a, b]) => members.has((b ?? 0) * n + (a ?? 0))),
+      )
+    )
+      return false;
+    const reached = new Set([start]),
+      queue = [start];
+    for (let k = 0; k < queue.length; k++) {
+      const i = queue[k] ?? 0;
+      if (basin.has(i)) return false;
+      basin.add(i);
+      wet[i] = 1;
+      for (const j of neighbours(i))
+        if (members.has(j) && !reached.has(j)) {
+          reached.add(j);
+          queue.push(j);
+        }
+    }
+    if (reached.size !== members.size) return false;
+  }
+  const reserved = new Uint8Array(area),
+    painted = new Map<string, number>();
+  for (const s of r.samples) {
+    const i = idx(s.at),
+      t = plan.tiles[i],
+      positive = s.value > 0;
+    if (!t) return false;
+    const key = s.layer + "/" + String(i),
+      previous = painted.get(key);
+    if (previous !== undefined && previous !== s.value) return false;
+    painted.set(key, s.value);
+    switch (s.layer) {
+      case "water":
+        if (t.water !== positive) return false;
+        if (positive) wet[i] = 1;
+        break;
+      case "road":
+        if (t.road !== positive) return false;
+        if (positive) demands.add(i);
+        break;
+      case "exclude":
+        if (t.excluded !== positive) return false;
+        if (positive) reserved[i] = 1;
+        break;
+      case "clear":
+        if (positive && (t.vegetation !== 0 || t.rock !== 0)) return false;
+        break;
+      case "height":
+        if (Math.abs(t.y - s.value * r.relief) > eps) return false;
+        break;
+      case "forest":
+        if (t.vegetation !== s.value) return false;
+        break;
+      case "rock":
+        if (t.rock !== s.value) return false;
+        break;
+    }
+  }
+  const supportedSpan = (i: number, dx: number, dz: number) => {
+    const x = i % n,
+      z = Math.floor(i / n);
+    // Each direction must reach a real dry walking station along one contiguous wet deck.
+    return [-1, 1].every((sign) => {
+      for (let k = 1; k < n; k++) {
+        const a = x + dx * k * sign,
+          b = z + dz * k * sign;
+        if (a < 0 || a >= n || b < 0 || b >= n) return false;
+        const t = plan.tiles[b * n + a];
+        if (!t?.road) return false;
+        if (!t.water) return true;
+        if (!t.bridge) return false;
+      }
+      return false;
+    });
+  };
+  for (let i = 0; i < area; i++) {
+    const t = plan.tiles[i];
+    if (
+      !t ||
+      typeof t.road !== "boolean" ||
+      t.water !== !!wet[i] ||
+      t.excluded !== !!reserved[i] ||
+      t.bridge !== (t.road && t.water) ||
+      !Number.isFinite(t.y) ||
+      t.y < 0 ||
+      t.y > r.relief + eps ||
+      (t.water && t.y !== 0) ||
+      ![t.vegetation, t.rock].every((v) => Number.isFinite(v) && v >= 0 && v <= 1) ||
+      ((t.water || t.road) && (t.vegetation !== 0 || t.rock !== 0)) ||
+      (t.excluded && t.road)
+    )
+      return false;
+    if (t.bridge && !supportedSpan(i, 1, 0) && !supportedSpan(i, 0, 1)) return false;
+    if (t.road)
+      for (const j of neighbours(i)) {
+        const v = plan.tiles[j];
+        if (
+          v?.road &&
+          Math.abs(
+            v.y + (v.bridge ? siteBridgeLiftM : 0) - (t.y + (t.bridge ? siteBridgeLiftM : 0)),
+          ) >
+            siteRoadGrade * r.cellSize + eps
+        )
+          return false;
+      }
+  }
+  const requested = new Map(r.items.map((item) => [item.id, item])),
+    seen = new Map<string, Cell>(),
+    occupied = new Uint8Array(area),
+    mouths = new Map<string, number>(),
+    access = new Set<number>(),
+    connected = new Set(r.links.filter((l) => l.kind === "connect").flatMap((l) => [l.from, l.to]));
+  for (const p of plan.placed) {
+    const item = requested.get(p.id);
+    if (
+      !item ||
+      seen.has(p.id) ||
+      !sameRole(item, p) ||
+      !inGrid(p.at) ||
+      !Number.isInteger(p.turn) ||
+      p.turn < 0 ||
+      p.turn > 3 ||
+      !Number.isFinite(p.y)
+    )
+      return false;
+    const [x, z] = p.at;
+    if (item.pin && (item.pin[0] !== x || item.pin[1] !== z)) return false;
+    seen.set(p.id, p.at);
+    // Intersect a rotated local rectangle against the mask using transformed local *cells*.
+    // This deliberately uses a different construction to the solver's axis-aligned ranges.
+    const [x0, z0, x1, z1] = item.region ?? [0, 0, n - 1, n - 1],
+      mask = item.allowedCells ? new Set(item.allowedCells) : undefined;
+    const transform = (u: number, v: number): Cell => {
+      switch (p.turn) {
+        case 0:
+          return [x + u, z + v];
+        case 1:
+          return [x + v, z - u];
+        case 2:
+          return [x - u, z - v];
+        case 3:
+          return [x - v, z + u];
+      }
+    };
+    const halfX = (p.width - 1) / 2,
+      halfZ = (p.depth - 1) / 2;
+    for (let v = -halfZ; v <= halfZ; v++)
+      for (let u = -halfX; u <= halfX; u++) {
+        const c = transform(u, v),
+          i = idx(c),
+          t = plan.tiles[i];
+        if (
+          !inGrid(c) ||
+          c[0] < x0 ||
+          c[1] < z0 ||
+          c[0] > x1 ||
+          c[1] > z1 ||
+          (mask && !mask.has(i)) ||
+          !t ||
+          occupied[i] ||
+          t.road ||
+          t.excluded ||
+          t.vegetation !== 0 ||
+          t.rock !== 0 ||
+          t.water !== (p.support === "water") ||
+          Math.abs(t.y - p.y) > eps
+        )
+          return false;
+        occupied[i] = 1;
+      }
+    if (p.entrance || connected.has(p.id)) {
+      const front = transform(0, halfZ + 1),
+        i = idx(front),
+        t = plan.tiles[i];
+      if (
+        !inGrid(front) ||
+        !t ||
+        t.excluded ||
+        t.water ||
+        t.vegetation !== 0 ||
+        t.rock !== 0 ||
+        Math.abs(t.y - p.y) > eps
+      )
+        return false;
+      mouths.set(p.id, i);
+      access.add(i);
+      if (connected.has(p.id)) {
+        if (!t.road) return false;
+        demands.add(i);
+      }
+    }
+  }
+  if ([...access].some((i) => occupied[i])) return false;
+  // Evidence for connectivity is ownership of the same component in the actual walkable
+  // field. A path's claimed reachability or a list of drawn segments has no authority here.
+  const component = new Int32Array(area).fill(-1);
+  for (const start of demands) {
+    if (component[start] !== -1) continue;
+    const queue = [start];
+    component[start] = start;
+    for (let k = 0; k < queue.length; k++)
+      for (const j of neighbours(queue[k] ?? 0)) {
+        if (component[j] === -1 && plan.tiles[j]?.road) {
+          component[j] = start;
+          queue.push(j);
+        }
+      }
+  }
+  if (plan.tiles.some((t, i) => t.road && component[i] === -1)) return false;
+  for (const link of r.links) {
+    const a = seen.get(link.from),
+      b = seen.get(link.to);
+    if (!a || !b) return false;
+    const dx = b[0] - a[0],
+      dz = b[1] - a[1],
+      d = Math.abs(dx) + Math.abs(dz);
+    switch (link.kind) {
+      case "near":
+        if (d > link.distance) return false;
+        break;
+      case "apart":
+        if (d < link.distance) return false;
+        break;
+      case "west":
+        if (dx < Math.max(1, link.distance)) return false;
+        break;
+      case "north":
+        if (dz < Math.max(1, link.distance)) return false;
+        break;
+      case "connect": {
+        const s = mouths.get(link.from),
+          t = mouths.get(link.to);
+        if (s === undefined || t === undefined || component[s] !== component[t]) return false;
+      }
+    }
+  }
+  return true;
+}

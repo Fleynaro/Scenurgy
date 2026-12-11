@@ -1,0 +1,147 @@
+import type { RequestShape, Vec2 } from "@scenurgy/contracts";
+import { siteLayers } from "@scenurgy/settlement-pack";
+import type { Cell, SiteLayer, SiteSample } from "@scenurgy/settlement-pack";
+import type { GenerationUnresolved } from "@scenurgy/generation";
+
+/** A missing interpretation must survive projection as an explicit refusal. */
+export class ProjectionFault extends Error {
+  constructor(readonly reason: GenerationUnresolved["reason"]) {
+    super(reason);
+  }
+}
+/** @param condition - Required evidence. @param reason - Why this branch cannot provide it. */
+export function ensure(
+  condition: unknown,
+  reason: GenerationUnresolved["reason"] = "Unsupported",
+): asserts condition {
+  if (!condition) throw new ProjectionFault(reason);
+}
+
+/** Shared cell grid. Unknown cells are left free. Multiple requirements are intersected.
+ * Work includes overwritten samples and rejected polygon tests, independently of output size. */
+export class Survey {
+  readonly samples = new Map<string, SiteSample>();
+  private work = 2_000_000;
+  constructor(
+    readonly size: number,
+    readonly step: number,
+  ) {
+    ensure(Number.isInteger(size) && size >= 5 && size <= 48 && step >= 1 && step <= 10);
+  }
+  /** @param units - Primitive cell or polygon-edge visits. */
+  private charge(units = 1) {
+    this.work -= units;
+    ensure(this.work >= 0, "BudgetExceeded");
+  }
+  /** @param v - Cell coordinate. @returns A legal cell index, without silent pin snapping. */
+  private index(v: number) {
+    ensure(Number.isInteger(v) && v >= 0 && v < this.size, "RejectedAssignment");
+    return v;
+  }
+  /** @param shape - Exact horizontal centre on the survey datum. @returns Grid anchor. */
+  pin(shape: RequestShape): Cell {
+    ensure(shape.kind === "point" && shape.position[1] === 0);
+    return [
+      this.index(shape.position[0] / this.step - 0.5),
+      this.index(shape.position[2] / this.step - 0.5),
+    ];
+  }
+  /** @param x - Column. @param z - Row. @param layer - Sample channel. @param value - Normalized strength. */
+  private paint(x: number, z: number, layer: SiteLayer, value: number) {
+    this.charge();
+    const key = layer + "/" + String(x) + "/" + String(z),
+      old = this.samples.get(key);
+    ensure(!old || old.value === value, "RejectedAssignment");
+    this.samples.set(key, { at: [this.index(x), this.index(z)], layer, value });
+  }
+  /** @param shape - Aligned cell-constant field. Coarse cells constrain every child.
+   * Off-grid or fractional subdivisions have no unambiguous exact representation here. */
+  field(shape: RequestShape) {
+    ensure(shape.kind === "field" && shape.unit === "1");
+    const layer = siteLayers.find((k) => "site:paint." + k === shape.channel);
+    const ratio = shape.cellSize / this.step;
+    ensure(layer && Number.isInteger(ratio) && ratio >= 1 && ratio <= this.size);
+    for (const [x, z, v] of shape.samples) {
+      const left = shape.origin[0] / this.step + x * ratio,
+        top = shape.origin[1] / this.step + z * ratio;
+      for (let i = 0; i < ratio; i++)
+        for (let j = 0; j < ratio; j++) this.paint(left + i, top + j, layer, v);
+    }
+  }
+  /** @param path - Centreline vertices in metres. @param name - Hard coverage layer.
+   * Traverse each cell boundary in segment order. Corner ties add one cardinal bridge,
+   * chosen by the coordinate order so that reversing the line gives identical coverage. */
+  course(path: RequestShape, name: string) {
+    ensure(
+      path.kind === "path" &&
+        (name === "water" || name === "road" || name === "clear" || name === "exclude"),
+    );
+    for (let i = 1; i < path.vertices.length; i++) {
+      const a = path.vertices[i - 1],
+        b = path.vertices[i];
+      ensure(a && b);
+      const [p, q] = a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]) ? [a, b] : [b, a];
+      const col = (v: number) => this.index(Math.floor(v / this.step));
+      let x = col(p[0]),
+        z = col(p[1]);
+      const tx = col(q[0]),
+        tz = col(q[1]),
+        dx = q[0] - p[0],
+        dz = Math.abs(q[1] - p[1]),
+        dir = Math.sign(q[1] - p[1]);
+      this.paint(x, z, name, 1);
+      while (x !== tx || z !== tz) {
+        const nextX = (x + 1) * this.step - p[0],
+          nextZ = Math.abs((dir < 0 ? z : z + 1) * this.step - p[1]);
+        if (z === tz || (x !== tx && nextX * dz <= nextZ * dx)) x++;
+        else z += dir;
+        this.paint(x, z, name, 1);
+      }
+    }
+  }
+  /** @param shape - A polygon selects cell centres by parity. Boundary centres count inside.
+   * The placement specialist checks the entire rotated footprint against this mask.
+   * @returns Bounded row-major cell addresses. */
+  region(shape: RequestShape): number[] {
+    ensure(shape.kind === "region" || shape.kind === "volume");
+    if (shape.kind === "volume") ensure(shape.min[1] === -64 && shape.max[1] === 256);
+    const inside = (x: number, z: number, vertices: readonly Vec2[]) => {
+      let hit = false,
+        prev = vertices.at(-1);
+      ensure(prev);
+      for (const next of vertices) {
+        this.charge();
+        const [a, b] = prev,
+          [c, d] = next,
+          cross = (x - a) * (d - b) - (z - b) * (c - a);
+        if (
+          cross === 0 &&
+          x >= Math.min(a, c) &&
+          x <= Math.max(a, c) &&
+          z >= Math.min(b, d) &&
+          z <= Math.max(b, d)
+        )
+          return true;
+        if (b > z !== d > z && cross < 0 === d > b) hit = !hit;
+        prev = next;
+      }
+      return hit;
+    };
+    const result: number[] = [];
+    for (let i = 0; i < this.size * this.size; i++) {
+      this.charge();
+      const x = (i % this.size) * this.step,
+        z = Math.floor(i / this.size) * this.step;
+      if (
+        shape.kind === "volume"
+          ? x >= shape.min[0] &&
+            z >= shape.min[2] &&
+            x + this.step <= shape.max[0] &&
+            z + this.step <= shape.max[2]
+          : inside(x + this.step / 2, z + this.step / 2, shape.vertices)
+      )
+        result.push(i);
+    }
+    return result;
+  }
+}

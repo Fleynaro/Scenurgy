@@ -1,0 +1,120 @@
+/** Deterministic cell coordinates (column, row) increasing along +X, +Z from the
+ * minimum corner of the survey. The first cell is [0,0]. */
+export type Cell = readonly [number, number];
+
+/** A normalized mix. 0 is traditional timber, 0.5 contemporary and 1 advanced.
+ * Richness controls finish quality independently from architectural form. */
+export interface SiteStyle {
+  readonly period: number;
+  readonly richness: number;
+  readonly hue: number;
+}
+
+/** Registered shape families. Each supports parameter variation and independent use. */
+export type SiteForm =
+  | "house"
+  | "hall"
+  | "tower"
+  | "stall"
+  | "well"
+  | "bench"
+  | "lamp"
+  | "pad"
+  | "tree"
+  | "rock"
+  | "table"
+  | "seat"
+  | "bed"
+  | "shelf"
+  | "room"
+  | "cave"
+  | "tent"
+  | "boat";
+export type SiteLayer = "water" | "forest" | "rock" | "road" | "exclude" | "height" | "clear";
+/** Per-cell data. Exclusion prevents stock or roads. Height and vegetation strengths
+ * are fractions. Water and road on the same cell require a supported crossing. */
+export interface SiteSample {
+  readonly at: Cell;
+  readonly layer: SiteLayer;
+  readonly value: number;
+}
+/** Resolved provider contract. Dimensions include all external geometry in cells. */
+export interface SiteItem {
+  readonly id: string;
+  readonly form: SiteForm;
+  readonly width: number;
+  readonly depth: number;
+  readonly floors: number;
+  readonly style: SiteStyle;
+  readonly pin?: Cell;
+  readonly region?: readonly [number, number, number, number];
+  /** Optional surveyed footprint mask, row-major indices. Every occupied cell must belong. */
+  readonly allowedCells?: readonly number[];
+  readonly support: "land" | "water";
+  readonly entrance: boolean;
+}
+/** Distance in grid steps. Connect requires a continuous walkable path between access points. */
+export interface SiteLink {
+  readonly from: string;
+  readonly to: string;
+  readonly kind: "near" | "apart" | "connect" | "west" | "north";
+  readonly distance: number;
+}
+/** Resolved, bounded spatial subproblem. A plan carries no renderer or World handles. */
+export interface SiteRequest {
+  readonly size: number;
+  readonly cellSize: number;
+  readonly seed: number;
+  readonly style: SiteStyle;
+  readonly relief: number;
+  readonly vegetation: number;
+  readonly rivers: number;
+  readonly lakes: number;
+  readonly samples: readonly SiteSample[];
+  readonly items: readonly SiteItem[];
+  readonly links: readonly SiteLink[];
+}
+/** Centre of a footprint of odd dimensions and direction of its outward +Z.
+ * Quarter turns rotate +Z to +X, -Z, -X. */
+export interface SitePlacement extends SiteItem {
+  readonly at: Cell;
+  readonly turn: 0 | 1 | 2 | 3;
+  readonly y: number;
+}
+/** Full coverage at index z*size+x. Heights are metres above the datum. */
+export interface SiteTile {
+  readonly y: number;
+  readonly water: boolean;
+  readonly road: boolean;
+  readonly bridge: boolean;
+  readonly vegetation: number;
+  readonly rock: number;
+  readonly excluded: boolean;
+}
+export interface SitePlan {
+  readonly size: number;
+  readonly cellSize: number;
+  readonly seed: number;
+  readonly style: SiteStyle;
+  readonly tiles: readonly SiteTile[];
+  readonly placed: readonly SitePlacement[];
+  readonly rivers: readonly (readonly Cell[])[];
+  readonly lakes: readonly (readonly Cell[])[];
+}
+export type SiteResult =
+  | { readonly kind: "Witness"; readonly plan: SitePlan; readonly work: number }
+  | {
+      readonly kind: "Unresolved";
+      readonly reason:
+        | "BudgetExceeded"
+        | "RejectedAssignment"
+        | "IncompleteContext"
+        | "Unsupported"
+        | "SearchExhausted";
+      readonly detail: string;
+    };
+
+/** Walking surface above wet-tile datum in metres. Dry stations use their exact terrain height. */
+export const siteBridgeLiftM = 0.12;
+/** Maximum rise in metres per horizontal metre between adjacent road station centres. */
+export const siteRoadGrade = 0.4;

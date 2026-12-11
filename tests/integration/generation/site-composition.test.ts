@@ -1,0 +1,450 @@
+import { expect, it, describe } from "vitest";
+import { author, canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
+import type { GenerationDraft, ShapeDraft, ConstraintDraft } from "@scenurgy/contracts";
+import {
+  siteNeed,
+  siteType,
+  solveSite,
+  supportRelation,
+  verifySite,
+} from "@scenurgy/settlement-pack";
+import type {
+  SiteSketch,
+  SiteLink,
+  SitePlan,
+  SiteSample,
+  SketchItem,
+  Cell,
+} from "@scenurgy/settlement-pack";
+import { installedSite, siteDraft, siteGeneration, restoreSite } from "@scenurgy/world-host/site";
+import type { SiteOperation } from "@scenurgy/world-host/site";
+import { WorldJournal } from "@scenurgy/world";
+
+const style = { period: 0.16, hue: 32, richness: 0.38 },
+  modern = { period: 0.95, hue: 201, richness: 0.87 };
+const abort = new AbortController().signal;
+const item = (id: string, form: SketchItem["form"], pin?: Cell): SketchItem => ({
+  id,
+  form,
+  ...(pin && { pin }),
+});
+const link = (from: string, kind: SiteLink["kind"], to: string, distance = 1): SiteLink => ({
+  from,
+  to,
+  kind,
+  distance,
+});
+const sample = (at: Cell, layer: SiteSample["layer"], value = 1): SiteSample => ({
+  at,
+  layer,
+  value,
+});
+const run = Array.from({ length: 20 }, (_, i) => i);
+const river = run.map((z) => sample([10, z], "water"));
+const source = async (seed: string | number = 49203) => ({
+  world: parseDurableId("director:survey", ""),
+  timeline: parseDurableId("director:root", ""),
+  seed: parseWorldSeed(seed),
+  catalog: (await installedSite()).metadata.lock,
+  writerEpoch: 1,
+  nextSequence: 1,
+  revision: 0,
+});
+type Inputs = Partial<SiteSketch> & {
+  extra?: readonly ConstraintDraft[];
+  shapes?: Readonly<Record<string, ShapeDraft>>;
+  rules?: GenerationDraft["rules"];
+  seed?: number | string;
+};
+async function submit(input: Inputs, operation?: SiteOperation) {
+  const root = await source(input.seed);
+  const journal = new WorldJournal(root);
+  const base = siteDraft(root, {
+    size: 20,
+    cellSize: 4,
+    style,
+    items: [],
+    samples: [],
+    links: [],
+    relief: 0,
+    rivers: 0,
+    lakes: 0,
+    vegetation: 0,
+    ...input,
+  });
+  const draft: GenerationDraft = {
+    ...base,
+    constraints: [...base.constraints, ...(input.extra ?? [])],
+    shapes: { ...base.shapes, ...input.shapes },
+    ...(input.rules && { rules: input.rules }),
+  };
+  const host = await siteGeneration(journal, operation);
+  const result = await host.handle(canonicalJson(draft), abort);
+  return { root, journal, result, draft, host };
+}
+/** Every example reopens the paired event/receipt prefix in another writer. */
+async function generate(input: Inputs) {
+  const { root, journal, result } = await submit(input);
+  expect(result).toMatchObject({ kind: "Committed", outcome: { revision: 1 } });
+  const replay = WorldJournal.recover(root, structuredClone(journal.captureRootCheckpoint()));
+  const { request, plan } = await restoreSite(replay);
+  expect(verifySite(request, plan)).toBe(true);
+  const get = (id: string) => {
+    const placed = plan.placed.find((i) => i.id === id);
+    if (!placed) throw Error("Missing " + id);
+    return placed;
+  };
+  const dist = (a: string, b: string) =>
+    Math.abs(get(a).at[0] - get(b).at[0]) + Math.abs(get(a).at[1] - get(b).at[1]);
+  const tile = (x: number, z: number) => plan.tiles[z * plan.size + x];
+  return { plan, request, get, dist, tile };
+}
+function forms(p: SitePlan) {
+  return p.placed.map((s) => s.form).sort();
+}
+const use = (a: string, b: string) =>
+  author.require("serve." + a, supportRelation, author.ref(a), author.ref(b));
+const course = (name: string, layer: string) =>
+  author.require("line." + name, "site:course", author.shape(name), layer);
+
+describe("Director requirements through production admission, goal closure and replay", () => {
+  it("01 supplies functions without any authored roles", async () => {
+    const { plan } = await generate({
+      extra: [
+        author.require("tools", siteNeed("work")),
+        author.require("water", siteNeed("waterSource")),
+      ],
+    });
+    expect(forms(plan)).toEqual(["bench", "table", "well"]);
+  });
+  it("02 selects a compatible shelter in the only allowed cell", async () => {
+    const { get } = await generate({ items: [{ ...item("a", "shelter"), region: [4, 8, 4, 8] }] });
+    expect(get("a")).toMatchObject({ form: "tent", at: [4, 8] });
+  });
+  it("03 connects the two banks without moving either public centre", async () => {
+    const { get, plan } = await generate({
+      items: [item("west", "gather", [4, 9]), item("east", "trade", [16, 8])],
+      samples: river,
+      links: [link("west", "connect", "east")],
+    });
+    expect(get("west").at).toEqual([4, 9]);
+    expect(get("east").at).toEqual([16, 8]);
+    expect(plan.tiles.some((t) => t.bridge)).toBe(true);
+  });
+  it("04 discovers a light for an unnamed landing use", async () => {
+    const { plan, dist } = await generate({ extra: [author.require("open", siteNeed("landing"))] });
+    expect(forms(plan)).toEqual(["lamp", "pad"]);
+    expect(dist(plan.placed[0]?.id ?? "", plan.placed[1]?.id ?? "")).toBeLessThanOrEqual(5);
+  });
+  it("05 makes a clearing along a bent forest path", async () => {
+    const { tile, plan } = await generate({
+      vegetation: 0.82,
+      samples: [sample([7, 7], "clear")],
+      extra: [course("track", "road")],
+      shapes: {
+        track: {
+          kind: "path",
+          vertices: [
+            [2, 2],
+            [30, 30],
+            [62, 30],
+          ],
+        },
+      },
+    });
+    expect(tile(7, 7)).toMatchObject({ road: true, vegetation: 0 });
+    expect(tile(15, 7)?.road).toBe(true);
+    expect(plan.tiles.some((t) => t.vegetation > 0)).toBe(true);
+  });
+  it("06 imposes height and a directional separation on an abstract shelter", async () => {
+    const { get } = await generate({
+      items: [{ ...item("watch", "shelter"), floors: 7 }, item("pump", "well")],
+      links: [link("watch", "north", "pump", 6)],
+    });
+    expect(get("watch").floors).toBe(7);
+    expect(get("pump").at[1] - get("watch").at[1]).toBeGreaterThanOrEqual(6);
+  });
+  it("07 changes the workplace style without changing the neighbourhood", async () => {
+    const { get } = await generate({
+      items: [{ ...item("tools", "work"), style: modern }, item("inn", "house")],
+    });
+    expect(get("tools").style).toEqual(modern);
+    expect(get("inn").style).toEqual(style);
+  });
+  it("08 respects independently bounded parcels", async () => {
+    const { get } = await generate({
+      items: [
+        { ...item("a", "shelter"), region: [0, 0, 5, 5] },
+        { ...item("b", "work"), region: [11, 11, 19, 19] },
+      ],
+    });
+    expect(get("a").at[0]).toBeLessThanOrEqual(4);
+    expect(get("b").at[0]).toBeGreaterThanOrEqual(11);
+  });
+  it("09 places a vessel on its exact wet pin", async () => {
+    const { get, tile } = await generate({
+      samples: river,
+      items: [item("dock", "moor", [10, 8])],
+    });
+    expect(get("dock")).toMatchObject({ at: [10, 8], support: "water" });
+    expect(tile(10, 8)?.water).toBe(true);
+  });
+  it("10 solves two opposing distance inequalities", async () => {
+    const { dist } = await generate({
+      items: [item("bed", "sleep"), item("tools", "storage"), item("vendor", "trade")],
+      links: [link("bed", "apart", "vendor", 9), link("tools", "near", "bed", 2)],
+    });
+    expect(dist("bed", "vendor")).toBeGreaterThanOrEqual(9);
+    expect(dist("bed", "tools")).toBeLessThanOrEqual(2);
+  });
+  it("11 realizes graph edges around excluded ground", async () => {
+    const { plan, request } = await generate({
+      items: [item("a", "well", [3, 8]), item("b", "lamp", [15, 8]), item("c", "bench", [12, 12])],
+      samples: run.slice(2, 12).map((z) => sample([8, z], "exclude")),
+      shapes: {
+        route: {
+          kind: "graph",
+          nodes: ["a", "b", "c"],
+          directed: false,
+          edges: [
+            { id: "one", from: "a", to: "b" },
+            { id: "two", from: "b", to: "c" },
+          ],
+        },
+      },
+      extra: [author.require("stops", "site:network", author.shape("route"))],
+    });
+    expect(request.links).toHaveLength(2);
+    expect(plan.tiles.some((t) => t.excluded && t.road)).toBe(false);
+    expect(plan.tiles.some((t) => t.road)).toBe(true);
+  });
+  it("12 projects coarse survey cells onto the finer surface", async () => {
+    const { tile } = await generate({
+      relief: 12,
+      samples: [sample([0, 0], "height", 0), sample([6, 6], "rock", 1)],
+      extra: [author.require("high", "site:paint", author.shape("ridge"))],
+      shapes: {
+        ridge: {
+          kind: "field",
+          channel: "site:paint.height",
+          unit: "1",
+          origin: [0, 0],
+          cellSize: 12,
+          bounds: [0, 0, 6, 6],
+          interpolation: "cellConstant",
+          samples: [[2, 2, 1]],
+        },
+      },
+    });
+    for (let z = 6; z < 9; z++) for (let x = 6; x < 9; x++) expect(tile(x, z)?.y).toBe(12);
+    expect(tile(6, 6)?.rock).toBe(1);
+    expect(tile(0, 0)?.y).toBe(0);
+  });
+  it("13 shares a supplied light across two independent slots", async () => {
+    const { plan, dist } = await generate({
+      items: [item("a", "trade", [5, 7]), item("b", "trade", [9, 7]), item("light", "lamp")],
+      extra: [use("a", "light"), use("b", "light")],
+    });
+    expect(forms(plan)).toEqual(["lamp", "stall", "stall"]);
+    expect(Math.max(dist("a", "light"), dist("b", "light"))).toBeLessThanOrEqual(5);
+  });
+  it("14 constrains the complete footprint to a triangular reserve", async () => {
+    const { get } = await generate({
+      items: [item("lodge", "house")],
+      extra: [author.require("parcel", "site:inside", author.ref("lodge"), author.shape("border"))],
+      shapes: {
+        border: {
+          kind: "region",
+          vertices: [
+            [0, 0],
+            [48, 0],
+            [0, 48],
+          ],
+        },
+      },
+    });
+    const [x, z] = get("lodge").at;
+    expect(x + z + 3).toBeLessThanOrEqual(12);
+  });
+});
+describe("independent recombinations", () => {
+  it("15 groups exploration and supplies in wooded hills with a natural lake", async () => {
+    const { plan, dist } = await generate({
+      items: [item("mouth", "explore"), item("supplies", "storage")],
+      relief: 9,
+      vegetation: 0.65,
+      lakes: 1,
+      links: [link("mouth", "near", "supplies", 5)],
+    });
+    expect(plan.lakes).toHaveLength(1);
+    expect(dist("mouth", "supplies")).toBeLessThanOrEqual(5);
+    expect(plan.tiles.some((t) => t.vegetation > 0)).toBe(true);
+  });
+  it("16 orders three distinct services around an anchored mooring", async () => {
+    const { get } = await generate({
+      items: [item("beacon", "light"), item("dock", "moor", [10, 7]), item("rest", "rest")],
+      samples: river,
+      links: [link("beacon", "west", "dock", 2), link("dock", "west", "rest", 3)],
+    });
+    expect(get("beacon").at[0]).toBeLessThanOrEqual(8);
+    expect(get("rest").at[0]).toBeGreaterThanOrEqual(13);
+  });
+  it("17 applies a typed local finish to the inferred users of a work surface", async () => {
+    const { plan, get } = await generate({
+      items: [item("reading", "work")],
+      rules: [
+        {
+          id: "local:contrast",
+          match: {
+            type: siteType("rest"),
+            as: "visitor",
+            within: { ref: "reading" },
+            via: supportRelation,
+          },
+          derive: [
+            author.require(
+              "colour",
+              "site:finish",
+              author.variable("visitor"),
+              modern.period,
+              modern.richness,
+              modern.hue,
+            ),
+          ],
+        },
+      ],
+    });
+    expect(plan.placed.find((i) => i.id !== "reading")?.style).toEqual(modern);
+    expect(get("reading").style).toEqual(style);
+  });
+  it("18 crosses a winding centreline between shelters with unequal heights and finishes", async () => {
+    const { get, plan } = await generate({
+      items: [
+        item("hut", "shelter", [3, 9]),
+        { ...item("high", "shelter", [16, 12]), floors: 8, style: modern },
+      ],
+      extra: [course("bend", "water")],
+      shapes: {
+        bend: {
+          kind: "path",
+          vertices: [
+            [38, 2],
+            [45, 32],
+            [31, 55],
+            [37, 78],
+          ],
+        },
+      },
+      links: [link("hut", "connect", "high")],
+    });
+    expect(plan.tiles.some((t) => t.bridge)).toBe(true);
+    expect(get("high")).toMatchObject({ floors: 8, style: modern });
+    expect(get("hut").style).toEqual(style);
+  });
+  it("19 reserves a garden next to a protected rectangle and a clear strip", async () => {
+    const { dist, tile, get } = await generate({
+      vegetation: 0.7,
+      items: [{ ...item("shade", "shade"), region: [5, 7, 8, 9] }, item("seat", "rest")],
+      samples: [
+        ...run.map((x) => sample([x, 3], "clear")),
+        ...run.slice(9, 14).flatMap((x) => run.slice(5, 13).map((z) => sample([x, z], "exclude"))),
+      ],
+      links: [link("shade", "near", "seat", 2)],
+    });
+    expect(dist("shade", "seat")).toBeLessThanOrEqual(2);
+    for (const x of run) expect(tile(x, 3)?.vegetation).toBe(0);
+    expect(tile(...get("seat").at)?.excluded).toBe(false);
+  });
+  it("20 combines implicit seating and an explicit expedition entrance", async () => {
+    const { plan, get, dist } = await generate({
+      items: [
+        item("entry", "explore", [6, 7]),
+        item("roof", "shelter"),
+        item("sleep", "sleep"),
+        item("tools", "work"),
+        item("beacon", "light"),
+      ],
+      links: [
+        link("entry", "near", "beacon", 5),
+        link("entry", "near", "roof", 8),
+        link("sleep", "near", "roof", 6),
+        link("tools", "near", "sleep", 4),
+      ],
+    });
+    expect(plan.placed).toHaveLength(6);
+    expect(get("entry").at).toEqual([6, 7]);
+    expect(dist("entry", "beacon")).toBeLessThanOrEqual(5);
+  });
+});
+describe("anti-memorization controls", () => {
+  it("changes names, input order, seed, spacing and pins without altering obligations", async () => {
+    for (const [n, seed] of ["1", "7654321", "340282366920938463463374607431768211455"].entries()) {
+      const a = "any" + String(n),
+        b = "other" + String(n),
+        items = [item(a, "work", [4 + n, 4]), item(b, "trade", [12 + n, 10])];
+      const { get, plan } = await generate({
+        seed,
+        cellSize: 1.5 + n,
+        items: n === 1 ? items.reverse() : items,
+        links: [link(a, "connect", b)],
+        samples: river,
+      });
+      expect(get(a).at).toEqual([4 + n, 4]);
+      expect(get(b).at).toEqual([12 + n, 10]);
+      expect(forms(plan)).toEqual(["bench", "lamp", "stall", "table"]);
+    }
+  });
+  it("tries another registered construction after a rejected physical alternative", async () => {
+    const attempts: string[] = [];
+    const { journal, result } = await submit(
+      { items: [item("object", "shelter", [6, 7])] },
+      (r) => {
+        attempts.push(r.items[0]?.form ?? "");
+        return Promise.resolve(
+          r.items[0]?.width === 1
+            ? solveSite(r)
+            : { kind: "Unresolved", reason: "RejectedAssignment", detail: "Unavailable footprint" },
+        );
+      },
+    );
+    expect(result.kind).toBe("Committed");
+    expect(attempts.length).toBeGreaterThan(1);
+    expect((await restoreSite(journal)).plan.placed[0]?.form).toBe("tent");
+  });
+  it("does not commit conflicting pins, a dry boat, impossible floors or a weakened line", async () => {
+    for (const input of [
+      { items: [item("a", "lamp", [6, 6]), item("b", "seat", [6, 6])] },
+      { items: [item("c", "moor", [4, 6])], samples: [sample([4, 6], "water", 0)] },
+      { items: [{ ...item("d", "shelter"), floors: 14 }] },
+      {
+        samples: [sample([2, 2], "water", 0)],
+        shapes: {
+          line: {
+            kind: "path",
+            vertices: [
+              [10, 2],
+              [10, 22],
+            ],
+          },
+        },
+        extra: [course("line", "water")],
+      },
+    ] satisfies Inputs[]) {
+      const { result, journal } = await submit(input);
+      expect(result.kind).toBe("Unresolved");
+      expect(journal.head().revision).toBe(0);
+    }
+  });
+  it("rejects a worker witness which moves a named pin and publishes nothing", async () => {
+    const { journal, result } = await submit({ items: [item("a", "bench", [4, 5])] }, (request) => {
+      const out = solveSite(request);
+      if (out.kind !== "Witness") throw Error("Missing control witness");
+      return Promise.resolve({
+        ...out,
+        plan: { ...out.plan, placed: out.plan.placed.map((p) => ({ ...p, at: [7, 7] as Cell })) },
+      });
+    });
+    expect(result).toMatchObject({ kind: "Unresolved", reason: "RejectedAssignment" });
+    expect(journal.head().revision).toBe(0);
+  });
+});

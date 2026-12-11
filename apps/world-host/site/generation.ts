@@ -1,0 +1,326 @@
+import {
+  canonicalJson,
+  deriveSeedDigest,
+  freezeData,
+  parseLocalId,
+  parseSymbol,
+} from "@scenurgy/contracts";
+import { hashAssetRecipe } from "@scenurgy/asset-sdk";
+import { GenerationCoordinator } from "@scenurgy/generation";
+import type {
+  GenerationCoordinatorOptions,
+  GenerationExecution,
+  GenerationUnresolved,
+} from "@scenurgy/generation";
+import {
+  siteBuilder,
+  siteRoot,
+  siteRules,
+  siteStock,
+  siteType,
+  solveSite,
+  supportRelation,
+  verifySite,
+} from "@scenurgy/settlement-pack";
+import type { SitePlan, SitePlacement, SiteRequest, SiteResult } from "@scenurgy/settlement-pack";
+import { searchProviderAlternatives } from "@scenurgy/solver";
+import type { ProviderTrial } from "@scenurgy/solver";
+import { WorldProtocol } from "@scenurgy/world";
+import type {
+  AssetBinding,
+  Attempt,
+  GenerationTicket,
+  Proposal,
+  RelationRecord,
+  WorldJournal,
+  WorldView,
+} from "@scenurgy/world";
+import { goalPlanner } from "../planning/goals";
+import { installedSite, siteAuthority, siteContext, siteFrame } from "./catalog";
+import { concreteTypes, owner, projectSite } from "./planning";
+import type { Offer } from "./planning";
+import { ProjectionFault } from "./survey";
+
+/** A worker can propose one bounded layout. It never supplies a grant, receipt or binding. */
+export type SiteOperation = (request: SiteRequest, signal: AbortSignal) => Promise<SiteResult>;
+interface RecordData {
+  readonly request: SiteRequest;
+  readonly plan: SitePlan;
+  readonly edges: readonly RelationRecord[];
+}
+interface CheckedSite extends RecordData {
+  readonly proposal: Proposal;
+  readonly assets: readonly AssetBinding[];
+}
+/** Use exact quarter turns. Avoid tiny nonzero cos(pi/2) differences across replay hosts. */
+const rotations = [
+  [0, 0, 0, 1],
+  [0, Math.SQRT1_2, 0, Math.SQRT1_2],
+  [0, 1, 0, 0],
+  [0, -Math.SQRT1_2, 0, Math.SQRT1_2],
+] as const;
+/** @param role - Ground or stock owner. @param data - Checked shared terrain and footprint witness.
+ * @param fingerprint - Intent dependency. @param piece - Omitted only for the terrain owner.
+ * @returns A durable recipe with no worker objects, transient geometry or camera state. */
+async function bind(
+  role: string,
+  data: RecordData,
+  fingerprint: string,
+  piece?: SitePlacement,
+): Promise<AssetBinding> {
+  const { metadata, pin } = await installedSite();
+  const form = piece?.form ?? "surface",
+    step = data.plan.cellSize;
+  const raw = {
+    provider: parseSymbol(siteBuilder(form), ""),
+    outputType: parseSymbol(siteType(form), ""),
+    catalog: metadata.lock,
+    packageDigest: pin.digest,
+    recipeVersion: 1,
+    dependencyFingerprint: fingerprint,
+    construction: piece ? { form, style: piece.style, floors: piece.floors, cellSize: step } : data,
+  };
+  return {
+    schemaVersion: 1,
+    frame: siteFrame,
+    owner: owner(role),
+    recipe: { ...raw, digest: await hashAssetRecipe(raw) },
+    pose: piece
+      ? {
+          position: [(piece.at[0] + 0.5) * step, piece.y, (piece.at[1] + 0.5) * step],
+          rotation: rotations[piece.turn],
+        }
+      : { position: [0, 0, 0], rotation: rotations[0] },
+  };
+}
+/** @param ground - Scope role. @param data - Independently checked plan. @param fingerprint - Command hash.
+ * @returns One detached event batch irrespective of how many proposals were rejected. */
+async function prepareBatch(
+  ground: string,
+  data: RecordData,
+  fingerprint: string,
+): Promise<CheckedSite> {
+  const assets = await Promise.all([
+    bind(ground, data, fingerprint),
+    ...data.plan.placed.map((piece) => bind(piece.id, data, fingerprint, piece)),
+  ]);
+  const proposal: Proposal = {
+    bindings: Object.fromEntries(assets.map((b) => [b.owner.slice(5), b.owner])),
+    events: [
+      ...assets.map((b) => ({
+        kind: "Entity.Genesis" as const,
+        entity: { id: b.owner, types: [b.recipe.outputType ?? ""] },
+      })),
+      ...data.edges.map((edge) => ({ kind: "Relation.Add" as const, edge })),
+      ...assets.map((binding) => ({ kind: "Asset.Bind" as const, binding })),
+    ],
+  };
+  return freezeData({ ...data, proposal, assets });
+}
+/** @param view - Joined writer state or recovered checkpoint. @param trial - Exact expected records.
+ * @returns Whether each concrete identity, pose, recipe and relationship can be read back. */
+function matches(view: WorldView, trial: CheckedSite) {
+  if (!verifySite(trial.request, trial.plan)) return false;
+  const expected = new Set(trial.edges.map((e) => canonicalJson(e)));
+  for (const binding of trial.assets) {
+    const entity = view.entity(binding.owner),
+      actual = view.asset(binding.owner);
+    if (
+      !actual ||
+      entity?.status !== "live" ||
+      entity.types.length !== 1 ||
+      entity.types[0] !== binding.recipe.outputType ||
+      canonicalJson(binding) !== canonicalJson(actual)
+    )
+      return false;
+    for (const edge of view.relations(binding.owner, supportRelation, "out", undefined, 82))
+      if (!expected.delete(canonicalJson(edge))) return false;
+  }
+  return expected.size === 0;
+}
+/** @param journal - Integrity-checked command/event history. @returns Checked original construction.
+ * Cold recovery validates the same stock, cells and joins without invoking a placement search. */
+export async function restoreSite(journal: WorldJournal) {
+  const { metadata } = await installedSite(),
+    { view, head } = journal.snapshot();
+  const roots = view.byType(siteRoot, undefined, 2),
+    root = roots[0],
+    binding = root && view.asset(root.id);
+  if (
+    !root ||
+    !binding ||
+    roots.length !== 1 ||
+    head.revision !== 1 ||
+    head.catalog !== metadata.lock
+  )
+    throw Error("Missing site root");
+  const ground = parseLocalId(root.id.slice(5), "");
+  const data = binding.recipe.construction as RecordData;
+  if (
+    !Array.isArray(data.edges) ||
+    data.edges.length > 6400 ||
+    !verifySite(data.request, data.plan)
+  )
+    throw Error("Invalid site survey");
+  for (const item of data.request.items) {
+    parseLocalId(item.id, "");
+    const stock = siteStock.find((s) => s.form === item.form);
+    if (
+      !stock ||
+      stock.width !== item.width ||
+      stock.depth !== item.depth ||
+      item.floors > stock.maxFloors ||
+      stock.entrance !== item.entrance ||
+      stock.water !== (item.support === "water")
+    )
+      throw Error("Invalid site construction");
+  }
+  for (const edge of data.edges as readonly RelationRecord[]) {
+    if (
+      edge.relation !== supportRelation ||
+      !data.request.links.some(
+        (l) =>
+          l.kind === "near" &&
+          l.distance <= 5 &&
+          owner(l.from) === edge.from &&
+          owner(l.to) === edge.to,
+      )
+    )
+      throw Error("Missing service witness");
+  }
+  const checked = await prepareBatch(ground, data, binding.recipe.dependencyFingerprint);
+  if (
+    !matches(view, checked) ||
+    journal.read() !== view ||
+    journal.head().writerEpoch !== head.writerEpoch
+  )
+    throw Error("Site readback failed");
+  return { request: data.request, plan: data.plan };
+}
+/** @param journal - Fenced empty root, shared with other World protocols.
+ * @param operation - Disposable placement port. The browser uses the compute pool.
+ * @param options - Trace observation and normal coordinator limits.
+ * @returns The installed World.Generate endpoint. Every branch must pass the same verification. */
+export async function siteGeneration(
+  journal: WorldJournal,
+  operation: SiteOperation = (r, signal) => Promise.resolve(solveSite(r, { signal })),
+  options: GenerationCoordinatorOptions = {},
+) {
+  const { metadata, pin } = await installedSite(),
+    head = journal.head();
+  if (head.catalog !== metadata.lock) throw Error("Unsupported site edition");
+  const protocol = new WorldProtocol(journal, metadata, {
+    generation: siteAuthority(head),
+    canGenerate: !head.parent,
+    read: {
+      world: head.world,
+      timeline: head.timeline,
+      ...siteContext,
+      entities: [],
+      subjects: [],
+      relations: [],
+    },
+  });
+  const expand = goalPlanner(metadata, siteRules, 81, 100000);
+  const plans = new WeakMap<GenerationTicket, ReturnType<typeof projectSite>>(),
+    trials = new WeakMap<Attempt, CheckedSite>(),
+    spent = new WeakMap<object, number>();
+  const execution: GenerationExecution = {
+    authorize(ticket, _snapshot, delivery) {
+      const expansion = expand(ticket, delivery)(concreteTypes);
+      const plan = expansion.kind === "Expanded" ? projectSite(expansion.ir, metadata) : expansion;
+      plans.set(ticket, plan);
+      const offers = plan.kind === "Ready" ? plan.domains.flat() : [];
+      return {
+        world: head.world,
+        timeline: head.timeline,
+        continuity: siteContext.continuity,
+        genesisTypes: [...new Set(offers.map((o) => o.type))],
+        roles: (expansion.kind === "Expanded" ? expansion.ir : ticket.ir).entities.map((e) => e.id),
+        subjectGenesis: [],
+        destroyIds: [],
+        relationWrites: plan.kind === "Ready" ? plan.edges : [],
+        assetBindings: offers.map((o) => ({
+          owner: owner(o.role),
+          frame: siteFrame,
+          provider: o.provider,
+          packageDigest: o.packageDigest,
+        })),
+      };
+    },
+    async solve({ ticket, attempt, snapshot, delivery, signal, observe }) {
+      const plan = plans.get(ticket);
+      if (!plan || snapshot.head.revision !== 0 || snapshot.head.parent)
+        return { kind: "Unresolved", reason: "IncompleteContext" };
+      if (plan.kind === "Unresolved") return plan;
+      const key = delivery ?? attempt,
+        span = observe?.("generation.site.solve");
+      let reason: GenerationUnresolved["reason"] | undefined;
+      try {
+        const seed = parseInt(
+          (
+            await deriveSeedDigest(ticket.ir.effectiveSeed, {
+              feature: siteFrame,
+              providerVersion: pin.version,
+              purpose: "land-and-placement",
+              candidate: "0",
+            })
+          ).slice(0, 8),
+          16,
+        );
+        const check = async (rows: readonly Offer[]): Promise<ProviderTrial<CheckedSite>> => {
+          spent.set(key, (spent.get(key) ?? 0) + 1);
+          try {
+            const request = plan.request(rows, seed);
+            const result = await operation(request, signal);
+            signal.throwIfAborted();
+            if (result.kind === "Unresolved") return { kind: "Unresolved", reason: result.reason };
+            const layout = freezeData(result.plan);
+            if (!verifySite(request, layout))
+              return { kind: "Unresolved", reason: "RejectedAssignment" };
+            const value = await prepareBatch(
+              plan.ground,
+              { request, plan: layout, edges: plan.edges },
+              ticket.intent.hash,
+            );
+            return { kind: "Witness", value };
+          } catch (error) {
+            if (error instanceof ProjectionFault)
+              return { kind: "Unresolved", reason: error.reason };
+            throw error;
+          }
+        };
+        const selected = await searchProviderAlternatives(
+          plan.domains,
+          32 - (spent.get(key) ?? 0),
+          signal,
+          check,
+          "spread",
+        );
+        if (selected.kind === "Unresolved") {
+          reason = selected.reason;
+          return selected;
+        }
+        trials.set(attempt, selected.value);
+        return { kind: "Candidate", proposal: selected.value.proposal };
+      } finally {
+        span?.finish(signal.aborted ? "cancelled" : reason ? "error" : "ok", reason ?? "Measured", {
+          "scenurgy.site.roles": plan.domains.length,
+          "scenurgy.site.trials": spent.get(key) ?? 0,
+        });
+      }
+    },
+    verify: ({ before, after, proposal, resultingCatalog }, { attempt, snapshot, signal }) => {
+      const trial = trials.get(attempt);
+      signal.throwIfAborted();
+      return Promise.resolve(
+        !!trial &&
+          snapshot.view === before &&
+          resultingCatalog === metadata.lock &&
+          canonicalJson(trial.proposal) === canonicalJson(proposal) &&
+          matches(after, trial),
+      );
+    },
+  };
+  return new GenerationCoordinator(protocol, journal, execution, options);
+}

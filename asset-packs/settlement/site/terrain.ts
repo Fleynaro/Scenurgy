@@ -1,0 +1,307 @@
+import type { Cell, SiteLayer, SiteRequest, SiteTile } from "./model";
+import { address, cell, directions, latticePath, noise, type SiteBudget } from "./lattice";
+
+/** Painted controls remain separate from generated guesses throughout backtracking. */
+export type Paint = Partial<Record<SiteLayer, number>>;
+export type Tile = { -readonly [K in keyof SiteTile]: SiteTile[K] };
+export interface Terrain {
+  tiles: Tile[];
+  rivers: Cell[][];
+  lakes: Cell[][];
+}
+
+/** @param r - Bounded survey. @returns Immutable per-cell constraints or a direct conflict. */
+export function readPaint(r: SiteRequest): Paint[] | string {
+  const paint: Paint[] = Array.from({ length: r.size * r.size }, () => ({}));
+  for (const {
+    at: [x, z],
+    layer,
+    value,
+  } of r.samples) {
+    const p = paint[z * r.size + x];
+    if (!p) return "Paint outside survey";
+    if (p[layer] !== undefined && p[layer] !== value)
+      return "Contradictory samples on the same layer";
+    p[layer] = value;
+  }
+  for (const p of paint) {
+    const density = (p.forest ?? 0) > 0 || (p.rock ?? 0) > 0;
+    if (density && ((p.clear ?? 0) > 0 || (p.water ?? 0) > 0 || (p.road ?? 0) > 0))
+      return "Occupied vegetation or rock paint conflicts with clear, wet or road coverage";
+    if ((p.water ?? 0) > 0 && (p.height ?? 0) * r.relief > 0)
+      return "Painted water and painted elevation disagree";
+    if ((p.road ?? 0) > 0 && (p.exclude ?? 0) > 0)
+      return "A painted reservation forbids the painted route";
+  }
+  return paint;
+}
+
+/** Smooth value noise sampled in local cells; seed lanes separate rock, forest and relief.
+ * @param x - Continuous column. @param z - Continuous row. @param scale - Correlation length in cells.
+ * @param seed - Field stream. @returns Continuous normalized value. */
+function field(x: number, z: number, scale: number, seed: number): number {
+  const a = Math.floor(x / scale),
+    b = Math.floor(z / scale),
+    fx = x / scale - a,
+    fz = z / scale - b;
+  const u = fx * fx * (3 - 2 * fx),
+    v = fz * fz * (3 - 2 * fz);
+  const h = (i: number, j: number) => noise(seed ^ Math.imul(i, 73856093) ^ Math.imul(j, 19349663));
+  return (
+    (1 - v) * (h(a, b) * (1 - u) + h(a + 1, b) * u) +
+    v * (h(a, b + 1) * (1 - u) + h(a + 1, b + 1) * u)
+  );
+}
+
+/** Find a flowing D4 centreline across two opposing boundaries. The soft sinuous guide can
+ * detour around any hard dry cell. An iteration can change its orientation and phase.
+ * @param size - Survey side. @param seed - Terrain variant. @param ordinal - Flow identity.
+ * @param count - Number of streams. @param dry - Certified forbidden water cells.
+ * @param prior - Previously owned stream stations. @param budget - Shared work.
+ * @returns A new non-overlapping channel or an unresolved variant. */
+function channel(
+  size: number,
+  seed: number,
+  ordinal: number,
+  count: number,
+  dry: Uint8Array,
+  prior: Uint8Array,
+  budget: SiteBudget,
+): number[] | undefined {
+  const across = noise(seed ^ 998) < 0.5,
+    phase = noise(seed + ordinal * 907) * 2 * Math.PI,
+    anchor = (size * (ordinal + 1)) / (count + 1) - 0.5;
+  const along = (i: number) => (across ? i % size : Math.floor(i / size));
+  const cross = (i: number) => (across ? Math.floor(i / size) : i % size);
+  const guide = (u: number) =>
+    Math.max(
+      1,
+      Math.min(
+        size - 2,
+        anchor +
+          (Math.sin(phase + (u / size) * Math.PI * 2.4) * size * 0.11) / (1 + count * 0.25) +
+          Math.sin(phase * 2 + (u / size) * Math.PI * 4) * size * 0.037,
+      ),
+    );
+  const sources: number[] = [];
+  for (let v = 1; v < size - 1; v++) {
+    const i = across ? v * size : v;
+    if (!dry[i] && !prior[i]) sources.push(i);
+  }
+  // Starting at the preferred inlet prevents a free multi-source boundary from suppressing
+  // the upper meander. Blocked inlets can still use another boundary station.
+  sources.sort((a, b) => Math.abs(cross(a) - guide(0)) - Math.abs(cross(b) - guide(0)) || a - b);
+  for (const start of sources) {
+    const route = latticePath(
+      size,
+      [start],
+      (i) => along(i) === size - 1,
+      (i, visit) => {
+        const [x, z] = cell(i, size);
+        for (const [dx, dz] of directions) {
+          const j = address(x + dx, z + dz, size);
+          if (j < 0 || dry[j] || prior[j] || along(j) === 0) continue;
+          const d = cross(j) - guide(along(j));
+          visit(j, 1 + Math.min(size * size, d * d) * 0.65);
+        }
+      },
+      budget,
+    );
+    if (route) return route;
+  }
+  return undefined;
+}
+
+/** Grow an irregular, connected impoundment around a wet nucleus with at least one 2×2
+ * patch. The frontier cannot jump over dry barriers or overlap a different basin.
+ * @param size - Survey side. @param seed - Per-basin stream. @param centers - Preferred wet anchors.
+ * @param targetArea - Number of wet cells sought. @param dry - Forbidden water cells.
+ * @param taken - Previous basin membership. @param budget - Cumulative work. @returns Wet patch.
+ */
+function basin(
+  size: number,
+  seed: number,
+  centers: readonly number[],
+  targetArea: number,
+  dry: Uint8Array,
+  taken: Uint8Array,
+  budget: SiteBudget,
+): number[] | undefined {
+  const candidates = Array.from({ length: size * size }, (_, i) => i).sort(
+    (a, b) => noise(seed ^ a) - noise(seed ^ b),
+  );
+  for (const center of [...centers, ...candidates]) {
+    budget.spend();
+    const [cx, cz] = cell(center, size),
+      x = Math.min(size - 2, cx),
+      z = Math.min(size - 2, cz);
+    const first = [z * size + x, z * size + x + 1, (z + 1) * size + x, (z + 1) * size + x + 1];
+    if (first.some((i) => dry[i] || taken[i])) continue;
+    const seen = new Set<number>(first),
+      wet: number[] = [...first],
+      frontier: number[] = [];
+    const ratio = 0.72 + noise(seed) * 0.62;
+    const score = (i: number) => {
+      const [a, b] = cell(i, size);
+      return (a - cx) ** 2 * ratio + (b - cz) ** 2 / ratio + field(a, b, 3.3, seed) * 7;
+    };
+    const expand = (i: number) => {
+      const [a, b] = cell(i, size);
+      for (const [dx, dz] of directions) {
+        const j = address(a + dx, b + dz, size);
+        if (j >= 0 && !dry[j] && !taken[j] && !seen.has(j)) {
+          seen.add(j);
+          frontier.push(j);
+        }
+      }
+    };
+    first.forEach(expand);
+    while (wet.length < targetArea && frontier.length) {
+      budget.spend(frontier.length);
+      let k = 0,
+        best = Infinity;
+      for (let j = 0; j < frontier.length; j++) {
+        const s = score(frontier[j] ?? 0);
+        if (s < best) {
+          k = j;
+          best = s;
+        }
+      }
+      const [next] = frontier.splice(k, 1);
+      if (next === undefined) break;
+      wet.push(next);
+      expand(next);
+    }
+    return wet;
+  }
+  return undefined;
+}
+
+/** @param r - Resolved terrain quantities and bound stock. @param paint - Authoritative per-cell data.
+ * @param trial - Deterministic alternative index. @param budget - Shared charge.
+ * @returns Owned height, density and wet coverage plus independently readable topology. */
+export function makeTerrain(
+  r: SiteRequest,
+  paint: readonly Paint[],
+  trial: number,
+  budget: SiteBudget,
+): Terrain | undefined {
+  const { size } = r,
+    count = size * size,
+    seed = (r.seed ^ Math.imul(trial, 2654435761)) >>> 0;
+  budget.spend(count);
+  const dry = new Uint8Array(count),
+    wet = new Uint8Array(count),
+    streams = new Uint8Array(count),
+    basins = new Uint8Array(count);
+  const ports: number[] = [];
+  for (let i = 0; i < count; i++) {
+    const p = paint[i] ?? {};
+    if (p.water === 0 || (p.height ?? 0) * r.relief > 0 || (p.forest ?? 0) > 0 || (p.rock ?? 0) > 0)
+      dry[i] = 1;
+    if ((p.water ?? 0) > 0) wet[i] = 1;
+  }
+  // Every quarter-turn contains this inscribed square. A narrow rectangular pin retains its
+  // alternative orientations instead of permanently clearing its original orientation's corners.
+  for (const item of [...r.items].sort((a, b) => (a.id < b.id ? -1 : 1))) {
+    if (!item.pin) continue;
+    const [x, z] = item.pin;
+    if (item.support === "water") {
+      ports.push(z * size + x);
+      continue;
+    }
+    const half = (Math.min(item.width, item.depth) - 1) / 2;
+    for (let dz = -half; dz <= half; dz++)
+      for (let dx = -half; dx <= half; dx++) {
+        const i = address(x + dx, z + dz, size);
+        if (i >= 0) dry[i] = 1;
+      }
+  }
+  const rivers: Cell[][] = [],
+    lakes: Cell[][] = [];
+  for (let k = 0; k < r.rivers; k++) {
+    const path = channel(size, seed, k, r.rivers, dry, streams, budget);
+    if (!path) return;
+    path.forEach((i) => {
+      streams[i] = 1;
+      wet[i] = 1;
+    });
+    rivers.push(path.map((i) => cell(i, size)));
+  }
+  const waterStockArea = r.items
+    .filter((i) => i.support === "water")
+    .reduce((sum, i) => sum + i.width * i.depth, 0);
+  for (let k = 0; k < r.lakes; k++) {
+    const area = Math.min(
+      Math.floor(count * 0.24),
+      Math.max(5, Math.round(count * (0.035 + noise(seed + k) * 0.026)), waterStockArea * 2),
+    );
+    const patch = basin(
+      size,
+      seed ^ ((k + 1) * 21871),
+      ports.filter((i) => !wet[i]),
+      area,
+      dry,
+      basins,
+      budget,
+    );
+    if (!patch) return;
+    patch.forEach((i) => {
+      basins[i] = 1;
+      wet[i] = 1;
+    });
+    lakes.push(patch.map((i) => cell(i, size)));
+  }
+  // A four-neighbour distance transform gently lowers the shore where the survey is unpainted.
+  const coast = new Int16Array(count).fill(size * 2),
+    queue: number[] = [];
+  for (let i = 0; i < count; i++)
+    if (wet[i]) {
+      coast[i] = 0;
+      queue.push(i);
+    }
+  for (let q = 0; q < queue.length; q++) {
+    const i = queue[q] ?? 0,
+      [x, z] = cell(i, size),
+      d = (coast[i] ?? 0) + 1;
+    for (const [dx, dz] of directions) {
+      const j = address(x + dx, z + dz, size);
+      if (j >= 0 && d < (coast[j] ?? 0)) {
+        coast[j] = d;
+        queue.push(j);
+      }
+    }
+  }
+  const tiles: Tile[] = [];
+  for (let i = 0; i < count; i++) {
+    const [x, z] = cell(i, size),
+      p = paint[i] ?? {},
+      water = !!wet[i],
+      clear = water || (p.clear ?? 0) > 0;
+    const n =
+      field(x, z, Math.max(3, size * 0.24), seed ^ 1771) * 0.72 +
+      field(x, z, Math.max(2, size * 0.105), seed ^ 911) * 0.28;
+    const y =
+      p.height === undefined
+        ? Math.min(r.relief * n * n, (coast[i] ?? 0) * r.cellSize * 0.31)
+        : r.relief * p.height;
+    const canopy =
+      field(x, z, Math.max(2, size * 0.17), seed ^ 379) * 0.82 +
+      field(x, z, 2.15, seed ^ 7601) * 0.18;
+    const crags = field(x, z, 3.62, seed ^ 1987) * 0.68 + n * 0.32;
+    tiles.push({
+      y: water ? 0 : y,
+      water,
+      road: false,
+      bridge: false,
+      excluded: (p.exclude ?? 0) > 0,
+      vegetation: clear
+        ? 0
+        : (p.forest ?? Math.max(0, Math.min(1, (canopy - 1 + r.vegetation) * 2.3))),
+      rock: clear
+        ? 0
+        : (p.rock ?? Math.max(0, Math.min(1, (crags - 0.64) * 3.3)) * Math.min(1, r.relief / 9)),
+    });
+  }
+  return { tiles, rivers, lakes };
+}

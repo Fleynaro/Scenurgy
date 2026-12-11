@@ -26,3 +26,5 @@ entry; no host work starts solely because a consumer imports a module.
 [Generation input editing](request-editor/README.md) preserves lexical requirement values and supports portable, offline custom presets that bind to a fresh host-issued root on import.
 
 [Shared goal planning](planning/README.md) applies catalog rules and cumulative delivery limits to both access and furnishing before allocating physical jobs.
+
+[Site composition](site/README.md) translates a painted sketch or public intent into bounded constructive goals, chooses stock, verifies the proposed survey and binds a replayable World.

@@ -1,0 +1,322 @@
+import { canonicalJson, freezeData, parseDurableId } from "@scenurgy/contracts";
+import type { Catalog, Constraint, GenerationIR, LocalId, Term } from "@scenurgy/contracts";
+import type { GenerationUnresolved } from "@scenurgy/generation";
+import {
+  discoverProviderAlternatives,
+  expandLocalRules,
+  ExpressionEvaluator,
+  unknown,
+} from "@scenurgy/solver";
+import type { ProviderAlternative } from "@scenurgy/solver";
+import {
+  siteBuilder,
+  siteNeed,
+  siteRelations,
+  siteRoot,
+  siteStock,
+  siteType,
+  siteTypes,
+  supportRelation,
+} from "@scenurgy/settlement-pack";
+import type { Cell, SiteItem, SiteLink, SiteRequest, SiteStyle } from "@scenurgy/settlement-pack";
+import { ensure, ProjectionFault, Survey } from "./survey";
+
+export const concreteTypes = [siteRoot, ...siteStock.map((s) => siteType(s.form))];
+/** @param role - Opaque command role, unique on the empty root. @returns Durable owner. */
+export function owner(role: string) {
+  return parseDurableId("site:" + role, "");
+}
+export interface Offer extends ProviderAlternative {
+  readonly role: LocalId;
+  readonly item?: SiteItem;
+  readonly cost: number;
+}
+interface Demand {
+  pin?: Cell;
+  floors?: number;
+  style?: SiteStyle;
+  allowed?: number[];
+}
+/** @param term - A hard, ground operand. @returns Numeric value in the declared domain. */
+function number(term: Term | undefined) {
+  ensure(term?.kind === "literal" && typeof term.value === "number");
+  return term.value;
+}
+/** @param term - Bound endpoint. @returns Request-local identity without property access. */
+function role(term: Term | undefined) {
+  ensure(term?.kind === "role" && !term.path.length);
+  return term.ref;
+}
+/** @param terms - Normalized style controls. @returns Exact mix, also checked on physical readback. */
+function style(terms: readonly Term[]): SiteStyle {
+  return { period: number(terms[0]), richness: number(terms[1]), hue: number(terms[2]) };
+}
+/** @param previous - Earlier requirement. @param next - Independent hard requirement.
+ * @returns Intersection of two singleton value domains. Input order confers no priority. */
+function agree<T>(previous: T | undefined, next: T): T {
+  ensure(
+    previous === undefined || canonicalJson(previous) === canonicalJson(next),
+    "RejectedAssignment",
+  );
+  return next;
+}
+function call(c: Constraint) {
+  ensure(c.strength === "hard" && c.expression.kind === "call");
+  return c.expression;
+}
+/** Ground local effects only against the complete positive service graph of this fresh batch.
+ * @param ir - Constructive closure, including inferred supports. @param catalog - Installed types.
+ * @param types - Candidate-specific concrete types. @param services - Exact provisional edges.
+ * @returns Positive ground calls. Missing guards or new edge effects would require another stratum. */
+function localEffects(
+  ir: GenerationIR,
+  catalog: Catalog,
+  types: ReadonlyMap<string, string>,
+  services: readonly SiteLink[],
+) {
+  if (!ir.rules.length) return [];
+  const result = expandLocalRules(
+    ir.rules,
+    {
+      roles: Object.fromEntries(ir.entities.map((e) => [e.id, e.id])),
+      shapes: ir.shapes,
+      read: () => unknown("NoCommittedProperties"),
+      members: (id, via, type) => ({
+        complete: via === supportRelation,
+        members: services
+          .filter((s) => s.from === id && catalog.isSubtype(types.get(s.to) ?? "", type))
+          .map((s) => s.to),
+      }),
+    },
+    new ExpressionEvaluator(new Map()),
+    [],
+    { maxRules: 128, maxMatches: 1024, maxEffects: 2048 },
+  );
+  ensure(result.kind === "Expanded", "BudgetExceeded");
+  ensure(result.pending.length === 0, "IncompleteContext");
+  return result.supports.map(({ bindings, constraint }) => {
+    const c = call(constraint);
+    ensure(
+      [
+        "site:finish",
+        "site:floors",
+        "site:at",
+        "site:inside",
+        ...siteRelations.map((k) => "site:" + k),
+      ].includes(c.op),
+    );
+    return {
+      ...c,
+      args: c.args.map((term): Term => {
+        if (term.kind !== "variable") return term;
+        const ref = ir.entities.find((e) => e.id === bindings[term.binding])?.id;
+        ensure(ref);
+        return { kind: "role", domain: term.domain, path: term.path, owners: term.owners, ref };
+      }),
+    };
+  });
+}
+/** @param ir - Expanded admitted requirements. @param catalog - Authenticated installation.
+ * @returns Finite domains and one exact survey projection. Local effects are reevaluated per branch. */
+function prepare(ir: GenerationIR, catalog: Catalog) {
+  ensure(!ir.overrides.length && !ir.commit.groups?.length && !ir.commit.allowPartial);
+  const roots = ir.entities.filter((e) => e.type === siteRoot);
+  const ground = roots[0];
+  ensure(ground && roots.length === 1);
+  const roles = new Set(ir.entities.filter((e) => e !== ground).map((e) => e.id));
+  const calls = ir.constraints.map(call);
+  const services: SiteLink[] = [];
+  const demanded = new Map<string, Set<string>>();
+  let spacing: number | undefined;
+  for (const { op, args } of calls) {
+    if (op === "site:resolution") spacing = agree(spacing, number(args[0]));
+    if (op === supportRelation) {
+      const from = role(args[0]),
+        to = role(args[1]);
+      ensure(from !== to && roles.has(from) && roles.has(to));
+      if (!services.some((s) => s.from === from && s.to === to))
+        services.push({ from, to, kind: "near", distance: 5 });
+    }
+    if (op.startsWith("site:use.")) {
+      const type = siteType(op.slice("site:use.".length)),
+        ref = role(args[0]);
+      const set = demanded.get(ref) ?? new Set<string>();
+      set.add(type);
+      demanded.set(ref, set);
+    }
+  }
+  const edges = services.map((s) => ({
+    from: owner(s.from),
+    to: owner(s.to),
+    relation: supportRelation,
+  }));
+  const step = spacing ?? 4,
+    { min, max } = ir.scope;
+  ensure(min[0] === 0 && min[1] === -64 && min[2] === 0 && max[0] === max[2] && max[1] === 256);
+  const survey = new Survey(max[0] / step, step);
+  const links: SiteLink[] = [...services];
+  const demands = new Map<string, Demand>();
+  let palette: SiteStyle | undefined,
+    land: Pick<SiteRequest, "relief" | "vegetation" | "rivers" | "lakes"> | undefined;
+  const shape = (term: Term | undefined) => {
+    ensure(term?.kind === "shape");
+    const value = ir.shapes[term.shape];
+    ensure(value);
+    return value;
+  };
+  const apply = (
+    { op, args }: ReturnType<typeof call>,
+    map: Map<string, Demand>,
+    relations: SiteLink[],
+  ) => {
+    const kind = siteRelations.find((k) => "site:" + k === op);
+    if (kind) {
+      const from = role(args[0]),
+        to = role(args[1]),
+        distance = number(args[2]);
+      ensure(
+        roles.has(from) && roles.has(to) && distance >= 0 && (kind !== "connect" || distance === 1),
+      );
+      relations.push({ kind, from, to, distance });
+      return;
+    }
+    const id = role(args[0]);
+    ensure(roles.has(id));
+    const obj = map.get(id) ?? {};
+    if (op === "site:finish") obj.style = agree(obj.style, style(args.slice(1)));
+    else if (op === "site:floors") obj.floors = agree(obj.floors, number(args[1]));
+    else if (op === "site:at") obj.pin = agree(obj.pin, survey.pin(shape(args[1])));
+    else if (op === "site:inside") {
+      const cells = survey.region(shape(args[1]));
+      if (obj.allowed) {
+        const set = new Set(cells);
+        obj.allowed = obj.allowed.filter((i) => set.has(i));
+      } else obj.allowed = cells;
+      ensure(obj.allowed.length, "RejectedAssignment");
+    } else throw new ProjectionFault("Unsupported");
+    map.set(id, obj);
+  };
+  for (const c of calls) {
+    const { op, args } = c;
+    if (op === supportRelation || op === "site:resolution" || op.startsWith("site:use.")) continue;
+    const goal = ["surface", ...siteTypes].find((k) => siteNeed(k) === op);
+    if (goal) {
+      ensure([...demanded.values()].some((set) => set.has(siteType(goal))));
+      continue;
+    }
+    if (op === "site:land")
+      land = agree(land, {
+        relief: number(args[0]),
+        vegetation: number(args[1]),
+        rivers: number(args[2]),
+        lakes: number(args[3]),
+      });
+    else if (op === "site:palette") palette = agree(palette, style(args));
+    else if (op === "site:paint") survey.field(shape(args[0]));
+    else if (op === "site:course") {
+      const layer = args[1];
+      ensure(layer?.kind === "literal" && typeof layer.value === "string");
+      survey.course(shape(args[0]), layer.value);
+    } else if (op === "site:network") {
+      const graph = shape(args[0]);
+      ensure(graph.kind === "graph" && !graph.directed && graph.nodes.every((n) => roles.has(n)));
+      for (const { from, to } of graph.edges)
+        links.push({ from, to, kind: "connect", distance: 1 });
+    } else apply(c, demands, links);
+  }
+  const base = {
+    size: survey.size,
+    cellSize: survey.step,
+    style: palette ?? { period: 0.25, richness: 0.5, hue: 32 },
+    ...(land ?? { relief: 0, vegetation: 0, rivers: 0, lakes: 0 }),
+    samples: [...survey.samples.values()],
+  };
+  const refine = (item: SiteItem, d?: Demand): SiteItem => ({
+    ...item,
+    ...(d?.pin && { pin: d.pin }),
+    ...(d?.allowed && { allowedCells: d.allowed }),
+    style: d?.style ?? item.style,
+    floors: d?.floors ?? item.floors,
+  });
+  const domains = ir.entities.map((e) => {
+    ensure(!e.design && !e.subject && !e.worldRef && e.reuse !== "existing-only");
+    const offers = discoverProviderAlternatives(catalog, ir.context, e.type, 64);
+    if (typeof offers === "string") throw new ProjectionFault(offers);
+    const rows: Offer[] = [];
+    for (const offer of offers) {
+      if (![...(demanded.get(e.id) ?? [])].every((t) => catalog.isSubtype(offer.type, t))) continue;
+      if (e === ground) {
+        rows.push({ ...offer, role: e.id, cost: 0 });
+        continue;
+      }
+      const stock = siteStock.find(
+        (s) => siteBuilder(s.form) === offer.provider && siteType(s.form) === offer.type,
+      );
+      ensure(stock);
+      const item = refine(
+        {
+          form: stock.form,
+          id: e.id,
+          width: stock.width,
+          depth: stock.depth,
+          style: base.style,
+          floors: stock.floors,
+          support: stock.water ? "water" : "land",
+          entrance: stock.entrance,
+        },
+        demands.get(e.id),
+      );
+      if (!Number.isInteger(item.floors) || item.floors < 1 || item.floors > stock.maxFloors)
+        continue;
+      if (item.allowedCells && item.width * item.depth > item.allowedCells.length) continue;
+      // Prefer the pack's installed defaults only after intersecting all hard requirements.
+      rows.push({ ...offer, role: e.id, item, cost: siteStock.indexOf(stock) });
+    }
+    ensure(rows.length, "RejectedAssignment");
+    return rows;
+  });
+  return {
+    kind: "Ready" as const,
+    edges,
+    domains,
+    ground: ground.id,
+    request(rows: readonly Offer[], seed: number): SiteRequest {
+      const map = new Map([...demands.entries()].map(([id, v]) => [id, { ...v }]));
+      const routes = [...links];
+      for (const effect of localEffects(
+        ir,
+        catalog,
+        new Map(rows.map((r) => [r.role, r.type])),
+        services,
+      ))
+        apply(effect, map, routes);
+      const items = rows.flatMap((row) => {
+        if (!row.item) return [];
+        const item = refine(row.item, map.get(row.role)),
+          stock = siteStock.find((s) => s.form === item.form);
+        ensure(
+          stock &&
+            Number.isInteger(item.floors) &&
+            item.floors >= 1 &&
+            item.floors <= stock.maxFloors,
+          "RejectedAssignment",
+        );
+        return [item];
+      });
+      return freezeData({ ...base, seed, items, links: routes });
+    },
+  };
+}
+/** @param ir - Original roots plus supported constructive implications. @param catalog - Installed catalog.
+ * @returns Either a complete prepared problem or an explicit inability to establish it. */
+export function projectSite(
+  ir: GenerationIR,
+  catalog: Catalog,
+): ReturnType<typeof prepare> | GenerationUnresolved {
+  try {
+    return prepare(ir, catalog);
+  } catch (error) {
+    if (error instanceof ProjectionFault) return { kind: "Unresolved", reason: error.reason };
+    throw error;
+  }
+}

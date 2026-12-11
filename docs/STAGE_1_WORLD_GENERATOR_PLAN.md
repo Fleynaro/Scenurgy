@@ -619,6 +619,8 @@ Use Vitest unit and integration suites with a deterministic task clock, seeded g
 
 ### Mandatory goal-driven production discriminators
 
+Treat the [twenty director requests](tests/GENERATION_GENERALIZATION.md) as an overfitting check, as one would with a neural network. Reserve unseen combinations before implementation. Verify each through ordinary admission, independent spatial readback, publication and restore. Require variations and negative controls. Passing a fixed list cannot substitute for GD01–GD06, the named release worlds or physical-device evidence.
+
 Run the following cases through the ordinary `World.Generate` path. They make [GD01–GD06](GOAL_DRIVEN_GENERATION_PLAN.md#acceptance-gates) concrete for this stage. Fixture constraints and known constructive witnesses are data; neither the production solver nor provider selection may import the fixture or recognize its topology. Use one compatible installed catalog and coordinator for variations; the independent extension case intentionally creates a new lock through the same registry. Use actual static geometry and independent readback, not a simulated proof returned by the planner. These are small targeted checks, not a new suite of preset generators.
 
 | Checkpoint | Request variants and required proof |

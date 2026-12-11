@@ -1,0 +1,233 @@
+import { itemKey } from "../lattice";
+/** World metres, in right-handed X/Y-up/Z space. */
+export type SitePoint = readonly [number, number, number];
+/** The same physical finish may carry many vertex tints in one native draw. */
+export type SiteMaterial =
+  | "earth"
+  | "stone"
+  | "wood"
+  | "roof"
+  | "leaf"
+  | "cloth"
+  | "metal"
+  | "glass"
+  | "water"
+  | "light";
+export type SiteDetail = "near" | "far";
+/** All colours used by stock recipes are sRGB integer swatches. */
+export type Swatch = number;
+
+/** Half-open run in the final draw stream, after material batching. Landscape
+ * has no semantic entity owner. Its actual surface remains independently pickable. */
+export interface SitePartRange {
+  readonly owner: string | null;
+  readonly part: string;
+  readonly firstFace: number;
+  readonly faceCount: number;
+}
+export interface SiteBatch {
+  readonly material: SiteMaterial;
+  readonly positions: Float32Array;
+  readonly normals: Float32Array;
+  readonly colors: Float32Array;
+  readonly indices: Uint16Array | Uint32Array;
+  readonly parts: readonly SitePartRange[];
+}
+export interface SiteBounds {
+  readonly min: SitePoint;
+  readonly max: SitePoint;
+}
+export interface SiteGeometry {
+  readonly batches: readonly SiteBatch[];
+  readonly bounds: SiteBounds;
+  readonly owners: readonly { readonly id: string; readonly bounds: SiteBounds }[];
+  readonly detail: SiteDetail;
+  readonly coverage: {
+    readonly size: number;
+    readonly cellSize: number;
+    readonly firstRow: number;
+    readonly endRow: number;
+  };
+}
+
+type MutablePoint = [number, number, number];
+class Extent implements SiteBounds {
+  readonly min: MutablePoint = [Infinity, Infinity, Infinity];
+  readonly max: MutablePoint = [-Infinity, -Infinity, -Infinity];
+  /** Include one actual emitted vertex. @param p - World point, in metres. */
+  add(p: SitePoint): void {
+    for (const i of [0, 1, 2] as const) {
+      if (p[i] < this.min[i]) this.min[i] = p[i];
+      if (p[i] > this.max[i]) this.max[i] = p[i];
+    }
+  }
+}
+interface Stream {
+  xyz: number[];
+  normals: number[];
+  colors: number[];
+  indices: number[];
+  parts: { owner: string | null; part: string; firstFace: number; faceCount: number }[];
+}
+const linear = Array.from({ length: 256 }, (_, v) => {
+  const s = v / 255;
+  return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+});
+
+/** Interpolate swatches in encoded colour space. @param a - At zero. @param b - At one.
+ * @param t - Fraction. @returns Packed sRGB. */
+export function mix(a: Swatch, b: Swatch, t: number): Swatch {
+  const k = Math.min(1, Math.max(0, t));
+  const ch = (n: number) => Math.round(((a >> n) & 255) * (1 - k) + ((b >> n) & 255) * k);
+  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+}
+
+/** A keyed numerical variation within an already seeded recipe. @param seed - World or part key.
+ * @param x - Integer coordinate or element index. @param z - Independent ordinal. @returns [0,1). */
+export function noise(seed: number, x: number, z: number): number {
+  let h = Math.imul(seed ^ Math.imul(x, 0x27d4eb2d) ^ Math.imul(z, 0x165667b1), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+/** @param id - Stable provider instance identity. @param seed - Site variation.
+ * @returns Independent subseed unaffected by insertion order of neighbouring assets. */
+export function stockSeed(id: string, seed: number): number {
+  return itemKey(id, seed) >>> 0;
+}
+
+/** Build bounded, transferable draw streams in a worker. No engine classes are retained. */
+export class SiteMesh {
+  private readonly streams = new Map<SiteMaterial, Stream>();
+  private readonly whole = new Extent();
+  private readonly owned = new Map<string, Extent>();
+  constructor(readonly detail: SiteDetail) {}
+  /** Emit one planar convex polygon using outward CCW winding. A per-vertex normal is
+   * intentionally flat so edges and roof facets retain their profiles at review distance.
+   * @param owner - Semantic instance or null for surveyed landscape. @param part - Stable feature.
+   * @param material - Shared PBR recipe. @param tint - Base sRGB swatch.
+   * @param points - World-space loop. Triangles use a local fan. */
+  face(
+    owner: string | null,
+    part: string,
+    material: SiteMaterial,
+    tint: Swatch,
+    points: readonly SitePoint[],
+  ): void {
+    const [a, b, c] = points;
+    if (!a || !b || !c) throw new Error("A surface needs three vertices");
+    const ux = b[0] - a[0],
+      uy = b[1] - a[1],
+      uz = b[2] - a[2],
+      vx = c[0] - a[0],
+      vy = c[1] - a[1],
+      vz = c[2] - a[2];
+    const nx = uy * vz - uz * vy,
+      ny = uz * vx - ux * vz,
+      nz = ux * vy - uy * vx,
+      len = Math.hypot(nx, ny, nz);
+    if (!(len > 1e-9)) throw new Error("Degenerate site surface " + part);
+    let s = this.streams.get(material);
+    if (!s) {
+      s = { xyz: [], normals: [], colors: [], indices: [], parts: [] };
+      this.streams.set(material, s);
+    }
+    let extent = owner === null ? undefined : this.owned.get(owner);
+    if (owner !== null && !extent) {
+      extent = new Extent();
+      this.owned.set(owner, extent);
+    }
+    const red = linear[(tint >>> 16) & 255] ?? 0,
+      green = linear[(tint >>> 8) & 255] ?? 0,
+      blue = linear[tint & 255] ?? 0;
+    const base = s.xyz.length / 3,
+      first = s.indices.length / 3;
+    for (const p of points) {
+      s.xyz.push(...p);
+      s.normals.push(nx / len, ny / len, nz / len);
+      s.colors.push(red, green, blue, 1);
+      this.whole.add(p);
+      extent?.add(p);
+    }
+    for (let i = 2; i < points.length; i++) s.indices.push(base, base + i - 1, base + i);
+    const last = s.parts.at(-1);
+    if (last && last.owner === owner && last.part === part) last.faceCount += points.length - 2;
+    else s.parts.push({ owner, part, firstFace: first, faceCount: points.length - 2 });
+  }
+  /** @returns Independent transferable buffers and extents derived from these exact vertices. */
+  finish(coverage: SiteGeometry["coverage"]): SiteGeometry {
+    return {
+      coverage,
+      detail: this.detail,
+      bounds: { min: this.whole.min, max: this.whole.max },
+      owners: [...this.owned].map(([id, { min, max }]) => ({ id, bounds: { min, max } })),
+      batches: [...this.streams].map(([material, s]) => ({
+        material,
+        positions: Float32Array.from(s.xyz),
+        normals: Float32Array.from(s.normals),
+        colors: Float32Array.from(s.colors),
+        indices:
+          s.xyz.length / 3 > 65535 ? Uint32Array.from(s.indices) : Uint16Array.from(s.indices),
+        parts: s.parts,
+      })),
+    };
+  }
+}
+
+/** One local frame for a piece of stock. +Z faces its verified approach. */
+export class Stock {
+  readonly cos: number;
+  readonly sin: number;
+  constructor(
+    readonly mesh: SiteMesh,
+    readonly owner: string | null,
+    readonly origin: SitePoint,
+    readonly yaw = 0,
+  ) {
+    this.cos = Math.cos(yaw);
+    this.sin = Math.sin(yaw);
+  }
+  /** @param p - Local point. @returns World-space coordinates after rotation, then translation. */
+  point(p: SitePoint): SitePoint {
+    return [
+      this.origin[0] + p[0] * this.cos + p[2] * this.sin,
+      this.origin[1] + p[1],
+      this.origin[2] - p[0] * this.sin + p[2] * this.cos,
+    ];
+  }
+  /** @param p - Local origin. @param yaw - Relative yaw. @returns Child piece with the same owner. */
+  child(p: SitePoint, yaw = 0): Stock {
+    return new Stock(this.mesh, this.owner, this.point(p), this.yaw + yaw);
+  }
+  /** @param part - Persistent construction surface. @param mat - Shared finish.
+   * @param color - sRGB paint. @param p - CCW local corners. */
+  face(part: string, mat: SiteMaterial, color: Swatch, ...p: SitePoint[]): void {
+    this.mesh.face(
+      this.owner,
+      part,
+      mat,
+      color,
+      p.map((v) => this.point(v)),
+    );
+  }
+  /** @returns Whether fine construction details belong in this representation. */
+  get fine(): boolean {
+    return this.mesh.detail === "near";
+  }
+}
+
+/** Locate a picked triangle in a batched draw without changing its identity.
+ * @param batch - Owning draw. @param face - Native zero-based triangle index. @returns Construction part, if covered. */
+export function sitePartAtFace(batch: SiteBatch, face: number): SitePartRange | undefined {
+  if (!Number.isInteger(face) || face < 0 || face >= batch.indices.length / 3) return undefined;
+  let lo = 0,
+    hi = batch.parts.length;
+  while (lo < hi) {
+    const m = (lo + hi) >>> 1,
+      r = batch.parts[m];
+    if (!r) return undefined;
+    if (face < r.firstFace) hi = m;
+    else if (face >= r.firstFace + r.faceCount) lo = m + 1;
+    else return r;
+  }
+  return undefined;
+}

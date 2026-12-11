@@ -48,6 +48,8 @@ Universality does not mean bypassing physical feasibility, committed world facts
 
 ### Mandatory anti-specialization review — how to detect architectural drift
 
+Use the neural-network overfitting analogy during design review. A generator can memorize stories through content tables and fixed layouts even when it has no learned weights. For each capability identify an invariant, record [independent recombinations](tests/GENERATION_GENERALIZATION.md), and measure the outcome after changing identities, location, scale, style and adjacent requirements. Keep the challenge corpus outside production dependencies.
+
 **Before writing code and before declaring a task done, every implementing agent MUST perform this review. A failed review blocks completion, even if the original preset and all existing tests pass.** Apply it to semantic rules, catalog entries, providers, orchestration, runtime mechanics and integration wiring.
 
 | Ask yourself | Warning sign / required response |

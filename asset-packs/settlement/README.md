@@ -33,3 +33,5 @@ The [gable cottage builder](cottage/README.md) constructs a pinned single-storey
 [Two-storey hall shell](hall-shell/README.md) builds and independently checks two levels, a cut-through stairwell, a west entrance and a separate ground-level storage bay in both render and contact geometry. It supplies the structure, not a stair or a traversal receipt.
 
 [Straight crossing deck](crossing-deck/README.md) builds the timber deck, guardrails, bracing and masonry end seats of one 28 m level crossing. Its verifier measures both actual surface streams; a separate site survey and a route witness must establish that this bridge reaches two suitable banks.
+
+[Surveyed site construction](site/README.md) couples terrain, permitted stock placement, frontage, reservations and transport over one bounded cell survey.

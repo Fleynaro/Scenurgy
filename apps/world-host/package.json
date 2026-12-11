@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./site": "./site/index.ts",
+    "./site/input": "./site/catalog.ts",
     "./planning": "./planning/goals.ts",
     "./legacy-river-site": "./compatibility/river-site/river-site-generation.ts",
     "./reference-terrace": "./reference-surveys/terraced-reach.ts",

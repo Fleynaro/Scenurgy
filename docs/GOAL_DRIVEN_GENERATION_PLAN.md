@@ -4,6 +4,8 @@
 
 ## Purpose and minimal model
 
+Apply the [generalization protocol](tests/GENERATION_GENERALIZATION.md) to prevent neural-network-style overfitting. Keep examples and held-out requests independent from installed policy. Demand evidence for a new combination and its impossible neighbour. A failed prediction should identify a missing primitive, capability or feasibility condition, with the next challenge chosen independently of its repair.
+
 The director specifies what should be true; the engine discovers ways to make it true. A goal is an unsatisfied instance of an existing typed constraint or existential obligation in the provisional generation session. It is not a fourth fundamental semantic entity, a new public DSL, an imperative command, an LLM prompt or an authoritative World fact. Keep Entity, Constraint and Rule, the existing catalog, solver, coordinator and SDK. Existing public requests normalize to the same IR; extend its versioned schema only where bounded existential effects or typed capability/prerequisite declarations are not already expressible.
 
 | Item | Meaning |
