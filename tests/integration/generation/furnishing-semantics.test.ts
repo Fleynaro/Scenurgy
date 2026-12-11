@@ -150,3 +150,92 @@ it("rejects real excess height, leaves no journal evidence and changes the lock 
   expect((await readingRoom(1.1)).edition.metadata.lock).not.toBe(edition.metadata.lock);
   expect((await readingRoom(0.09, "2")).edition.metadata.lock).not.toBe(edition.metadata.lock);
 });
+
+it("links independent typed policies through exact pins before ordinary floor planning", async () => {
+  const { pin } = await installedFurnishing();
+  const attempts: string[] = [];
+  const vocabulary: GenerationPack = {
+    id: "vocabulary",
+    semantics() {
+      attempts.push("vocabulary");
+      return Promise.resolve([
+        {
+          namespace: "folio",
+          pack: "Manuscripts",
+          source,
+          version: "1.0.0",
+          dependencies: [pin],
+          types: [
+            {
+              kind: "type",
+              id: "folio:WritingSurface",
+              label: "Surface suitable for writing",
+              parents: [p.surface],
+            },
+          ],
+          rules: [],
+          predicates: [],
+        },
+      ]);
+    },
+  };
+  const reading: GenerationPack = {
+    id: "annotation",
+    requires: ["vocabulary"],
+    async semantics(_, dependencies) {
+      attempts.push("annotation");
+      const table = entity("desk", p.surface);
+      const layout = (await installedFurnishing()).metadata.packPin("layout");
+      const terms = dependencies.get("vocabulary")?.[0];
+      if (!layout || !terms) throw Error("Required semantic edition was not linked");
+      return [
+        {
+          namespace: "annotation",
+          pack: "Annotation",
+          source,
+          version: "1.0.0",
+          dependencies: [terms, layout],
+          predicates: [],
+          rules: [
+            defineRule({
+              id: "annotation:station",
+              name: "Provide seated annotation",
+              description: "Each work surface in the annotation area must support a seated reader.",
+              source,
+              match: table,
+              then: [require("use", p.seatedUse, table)],
+            }),
+          ],
+        },
+      ];
+    },
+  };
+  const registry = installGenerationPacks([reading, vocabulary]);
+  expect(attempts).toEqual([]);
+  const links = await registry.semantics(floorContext.setting);
+  expect(attempts).toEqual(["vocabulary", "annotation"]);
+  const edition = await installPlayerFloor([], links);
+  expect(edition.metadata.isSubtype("folio:WritingSurface", p.surface)).toBe(true);
+  const { journal, operations, base } = await floorFixture(edition);
+  const generation = await furnishingGeneration(journal, operations, { edition });
+  expect(
+    await generation.handle(
+      { ...base, entities: [{ id: "library", type: p.surface, reuse: "new" }] },
+      stop,
+    ),
+  ).toMatchObject({ kind: "Committed" });
+  expect(await restoreFurnishing(journal, operations, stop, edition)).toHaveLength(2);
+  const reverse = installGenerationPacks([vocabulary, reading]);
+  expect(
+    (await installPlayerFloor([], await reverse.semantics(floorContext.setting))).metadata.lock,
+  ).toEqual(edition.metadata.lock);
+});
+
+it("rejects cyclic, absent and repeated module edges before loading any code", () => {
+  const a = { id: "a", requires: ["b"] };
+  expect(() => installGenerationPacks([a])).toThrow(/Missing generation dependency/);
+  expect(() => installGenerationPacks([a, { id: "b", requires: ["a"] }])).toThrow(/Cyclic/);
+  expect(() => installGenerationPacks([{ id: "a", requires: ["b", "b"] }, { id: "b" }])).toThrow(
+    /Repeated/,
+  );
+});

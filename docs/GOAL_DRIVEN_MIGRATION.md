@@ -6,6 +6,10 @@
 
 **P20 remains in progress.** The site installation now combines bounded population, terrain, service and individual detail under one command. The [acceptance gates](GOAL_DRIVEN_GENERATION_PLAN.md#acceptance-gates) still require occupied and nested composition, independent extension across families and wider release evidence.
 
+## Recovery from ec971b2 · 2026-12-12
+
+Audited the restored branch through `73f3751`. The [pack registry](../packages/generation/planning/installation.ts) linked lazy handles but did not resolve module prerequisites. It now checks the graph before callbacks, exposes predecessor pins per setting and accepts abstract type declarations. [Integration](../tests/integration/generation/furnishing-semantics.test.ts) combines an annotation policy with the installed service and seat rules, varies discovery order and refuses invalid dependencies. A missing provider remains a separate capability gap. This change alone does not couple spatial searches, lift occupied-world restrictions or retire the compatibility readers.
+
 ## Rule and specialist refactor · 2026-12-12
 
 A goal is an outstanding requirement in the current proposal. The same authoring API can demand a new role, restrict an existing one and define a preference. Expansion works from positive typed requirements. Measured predicates are checked against an actual candidate. A successful match alone gives no authority to create an entity.

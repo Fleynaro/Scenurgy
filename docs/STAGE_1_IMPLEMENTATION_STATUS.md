@@ -4,6 +4,10 @@
 
 [Rule and specialist refactor](GOAL_DRIVEN_MIGRATION.md#rule-and-specialist-refactor--2026-12-12) maps the eleven implementation decisions to source, production paths, checks and remaining installation limits.
 
+## Recovery validation · 2026-12-12
+
+[Generation pack dependencies](GOAL_DRIVEN_MIGRATION.md#recovery-from-ec971b2--2026-12-12) passed 15 local tests in `pack-composition` and `furnishing-semantics` on Node 22.16.0. The checks cover module order, refusal before loading, type hierarchy, measured rejection, effective rules and cold reconstruction. This is incremental P20 evidence.
+
 ## Playable checkpoint · 2026-12-12
 
 **Release status is pending.** Choose **World composer** on the main menu, or **New world → Ready-made examples** for the [twenty-five portable inputs](../apps/client/player/examples/README.md). The four installed player capabilities cover streaming terrain, a measured passage, furniture layouts and site generation. A retained furniture edition can still read the old inputs. The full P01–P10 release compositions remain open.

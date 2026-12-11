@@ -47,6 +47,8 @@ export interface SemanticContribution {
   readonly pack: string;
   /** Declaration module for new operations. Rules retain their own module paths. */
   readonly source: string;
+  /** Abstract interfaces with optional parent types. These do not register concrete providers. */
+  readonly types?: readonly SymbolDefinition[];
   /** SDK output, including the inert bodies behind the public rule symbols. */
   readonly rules: readonly (DemandProgram | ObservationProgram)[];
   /** Trusted code keyed by the exact published signatures. */
@@ -74,7 +76,9 @@ export async function prepareSemantics(contribution: SemanticContribution, setti
       throw RangeError("Invalid measured predicate " + symbol.id);
     return Object.freeze({ symbol: freezeData(structuredClone(symbol)), version, evaluate });
   });
-  const symbols = [...rules.map((r) => r.symbol), ...predicates.map((p) => p.symbol)];
+  const types = freezeData(structuredClone(contribution.types ?? []));
+  if (types.some((t) => t.kind !== "type")) throw RangeError("Expected abstract type definitions");
+  const symbols = [...types, ...rules.map((r) => r.symbol), ...predicates.map((p) => p.symbol)];
   if (
     symbols.some((symbol) => !symbol.id.startsWith(namespace + ":")) ||
     rules.some(
