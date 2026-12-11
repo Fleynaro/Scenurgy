@@ -11,3 +11,5 @@
 A known route wins over shorter speculative routes. A missing height only yields `Unknown` if an optimistic route exists but no fully known route does. Even an optimistic route need not be constructible. `NoGridRoute` rules out paths in this discrete graph, **not** continuous world-space routes or other modes. Search shares one expansion quota across both passes; all validation and temporary storage have independent hard bounds. One optional OpenTelemetry observation records the terminal classification and expansion count, never a span per station.
 
 This is an early T08 feasibility kernel, not a registered road builder. It does not join separate vertical levels, plan junctions or bridges, certify cross-slope/physical support, mutate reservations, materialize a road, or imply character traversal readiness.
+
+The [gable cottage builder](cottage/README.md) constructs a pinned single-storey shell with real open door and window volumes. Its checker reads the final render and collision solids independently; outdoor support and native body activation are separate responsibilities.

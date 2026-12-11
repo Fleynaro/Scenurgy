@@ -25,3 +25,14 @@ export type {
   ParcelSiteRequest,
   ParcelSiteResult,
 } from "./parcel-site";
+export { GableCottageBuilder, buildCottageShell } from "./cottage/builder";
+export { cottageShellVersion, cottageShellProfile } from "./cottage/profile";
+export type {
+  CottageShell,
+  CottageContactMesh,
+  CottageRenderPart,
+  CottageShellRequest,
+  CottageShellOptions,
+  CottageShellVerification,
+} from "./cottage/profile";
+export { verifyCottageShell } from "./cottage/verify";
