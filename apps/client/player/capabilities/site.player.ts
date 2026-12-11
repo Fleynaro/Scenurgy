@@ -1,3 +1,4 @@
+import { bundledSite } from "../../composition/site-installation";
 import { installation } from "../../composition/installed-packs";
 import { siteModule } from "@scenurgy/settlement-pack/manifest";
 import { canonicalJson, GenerationGateway, parseWorldSeed } from "@scenurgy/contracts";
@@ -11,15 +12,12 @@ import { siteSketchParameter } from "../site-editor";
 
 /** @param context - Host-selected new World address, never inferred from uploaded JSON. */
 async function genesis(context: PlayerDraftContext) {
-  const { installedSite } = await import("@scenurgy/settlement-pack/specialists/input");
-  return playerGenesis(context, (await installedSite()).metadata.lock);
+  return playerGenesis(context, (await bundledSite()).metadata.lock);
 }
 /** @param context - Independently retained lock and root grant for every input mode. */
 async function admission(context: PlayerDraftContext) {
-  const { installedSite, siteAuthority } = await import(
-    "@scenurgy/settlement-pack/specialists/input"
-  );
-  const { metadata, usage } = await installedSite();
+  const { siteAuthority } = await import("@scenurgy/settlement-pack/specialists/input");
+  const { metadata, usage } = await bundledSite();
   return { metadata, usage, authority: siteAuthority(playerGenesis(context, metadata.lock)) };
 }
 /** @param context - Host grant. @param command - Exact submitted bytes. @returns Admitted
@@ -97,11 +95,12 @@ export const site: PlayerCapability = {
       pool?.dispose();
     };
     try {
-      const [host, compute, worker, { WorldJournal }] = await Promise.all([
+      const [host, compute, worker, { WorldJournal }, kit] = await Promise.all([
         installation.resolve(siteModule),
         import("../../compute/compute-browser"),
         import("../../compute/site"),
         import("@scenurgy/world"),
+        bundledSite(),
       ]);
       signal.throwIfAborted();
       const owner = compute.createBrowserComputePool();
@@ -130,6 +129,7 @@ export const site: PlayerCapability = {
           },
           {
             observe,
+            installation: kit,
             ...(reportDecision && { trace: reportDecision }),
             ...(collect && { inspect: collect }),
           },
@@ -156,6 +156,7 @@ export const site: PlayerCapability = {
       const { request, plan, decisions, edges } = await host.restoreSite(
         journal,
         evidence ? undefined : collect,
+        kit,
       );
       signal.throwIfAborted();
       if (evidence && inspect) {
@@ -170,6 +171,7 @@ export const site: PlayerCapability = {
       const display = await openSiteView(canvas, geometry, {
         signal,
         plan,
+        stock: kit.stock,
         observe,
         onPick: (part) => {
           navigation?.pick(part);

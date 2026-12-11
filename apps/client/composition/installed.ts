@@ -3,6 +3,7 @@ import type {
   InstalledLayoutCapability,
   InstalledLayoutRegistryOptions,
 } from "@scenurgy/generation";
+import { bundledSite } from "./site-installation";
 import { installation } from "./installed-packs";
 
 /**
@@ -17,5 +18,16 @@ export async function installedWorldGeneration(
   additions: readonly InstalledLayoutCapability[] = [],
 ) {
   const links = additions.map(({ catalog, open }) => ({ catalog, open }));
-  return new InstalledLayoutRegistry([...(await installation.layouts()), ...links], options);
+  const [layouts, site] = await Promise.all([installation.layouts(), bundledSite()]);
+  // The standard installation is already registered by the settlement manifest. Only a
+  // deployment with independent site packages needs the additional content-addressed host.
+  if (!layouts.some((layout) => layout.catalog === site.metadata.lock)) {
+    const { siteGeneration } = await import("@scenurgy/settlement-pack/specialists");
+    layouts.push({
+      catalog: site.metadata.lock,
+      open: (journal, tracing) =>
+        siteGeneration(journal, undefined, { ...tracing, installation: site }),
+    });
+  }
+  return new InstalledLayoutRegistry([...layouts, ...links], options);
 }

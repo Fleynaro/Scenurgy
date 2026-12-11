@@ -29,3 +29,5 @@ tests for unproved role associations, optimistic worker values and failed public
 ## Demand-led access
 
 The browser links exact installed editions. The [settlement access specialist](../../../asset-packs/settlement/specialists/access/README.md) owns its scoped observations, solver projection, provider evidence, proposal and restoration. See [physical verification](../../../asset-packs/settlement/specialists/access/geometry/README.md) for dry support, free spans and exact coverage.
+
+A package can contribute a [site provider installation](../../../asset-packs/settlement/specialists/site/README.md#independent-stock-installations) by exporting a `SiteProviderPack` as the default export of its root `site-stock.ts`. The [bundle resolver](site-installation.ts) links the same build inputs in the rendering and computation realms. The worker checks the content-addressed catalog lock on every job, and an unknown lock cannot select a loader.

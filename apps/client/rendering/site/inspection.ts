@@ -1,7 +1,12 @@
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { PickingInfo } from "@babylonjs/core/Collisions/pickingInfo";
-import { sitePartAtFace, sitePose, siteType } from "@scenurgy/settlement-pack";
-import type { SiteBatch, SiteGeometry, SitePlan } from "@scenurgy/settlement-pack";
+import { sitePartAtFace, sitePose, defaultSiteStock } from "@scenurgy/settlement-pack";
+import type {
+  SiteBatch,
+  SiteGeometry,
+  SitePlan,
+  SiteStockRegistry,
+} from "@scenurgy/settlement-pack";
 import { inspectSurface, metricPosition } from "../inspection";
 import type { PlayerInspection } from "../inspection";
 import type { FlightPick } from "../flight";
@@ -13,6 +18,7 @@ export function siteInspector(
   batches: ReadonlyMap<AbstractMesh, SiteBatch>,
   geometry: SiteGeometry,
   plan?: SitePlan,
+  stock: SiteStockRegistry = defaultSiteStock,
 ) {
   const bounds = new Map(geometry.owners.map((owner) => [owner.id, owner.bounds]));
   const placements = new Map(plan?.placed.map((item) => [item.id, item]));
@@ -31,8 +37,9 @@ export function siteInspector(
       // is centred on the survey. Paired stock also carries a real subcell displacement.
       const pose = sitePose(item, plan.cellSize),
         half = (plan.size * plan.cellSize) / 2;
+      const type = stock.form(item.form)?.type;
+      if (type) fields.push({ label: "Type", value: type });
       fields.push(
-        { label: "Type", value: siteType(item.form) },
         { label: "Placement", value: metricPosition([pose.x - half, item.y, pose.z - half]) },
         { label: "Cell", value: item.at.join(", ") },
         { label: "Rotation", value: String(pose.turn * 90) + "°" },

@@ -1,3 +1,4 @@
+import { bundledSite } from "../../composition/site-installation";
 import { record, type SiteJob } from "./wire";
 import { canonicalJson } from "@scenurgy/contracts";
 import type {
@@ -28,7 +29,10 @@ async function dispatch<T>(
   let status: "ok" | "error" = "error";
   try {
     signal.throwIfAborted();
-    const packet = new TextEncoder().encode(canonicalJson(input)).buffer,
+    const kit = await bundledSite();
+    const packet = new TextEncoder().encode(
+        canonicalJson({ ...input, catalog: kit.metadata.lock }),
+      ).buffer,
       hash = await packetHash(packet),
       child = telemetry.inject(span);
     const job: SiteJob = { kind: "site.work", version: 1, trace: child, hash, packet };

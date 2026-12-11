@@ -90,6 +90,11 @@ describe("site compute transport", () => {
       request: { ...request, items: [{ ...request.items[0], form: "missing" }] },
     });
     await expect(executeSiteWork(unknown.job, unknown.t, signal)).rejects.toThrow("packet");
+    const wrongEdition = await packet({ op: "plan", request, catalog: "0".repeat(64) });
+    await expect(executeSiteWork(wrongEdition.job, wrongEdition.t, signal)).rejects.toThrow(
+      "edition",
+    );
+    wrongEdition.t.finish(wrongEdition.span, "ok");
     const result = solveSite(request);
     if (result.kind !== "Witness") throw Error("Missing stock");
     const c = await packet({

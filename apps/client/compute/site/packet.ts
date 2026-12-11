@@ -7,7 +7,6 @@ import type {
   SiteRequest,
   SiteResult,
 } from "@scenurgy/settlement-pack";
-import { siteStock } from "@scenurgy/settlement-pack";
 import { record } from "./wire";
 /** The input and retained reply fit a single shared-pool admission (8 MiB). */
 export const siteOutputBytes = 5 * 1024 * 1024;
@@ -27,18 +26,16 @@ const finite = (v: unknown): v is number => typeof v === "number" && Number.isFi
 const vec = (v: unknown, n: number): boolean =>
   Array.isArray(v) && v.length === n && v.every(finite);
 const style = (v: unknown) => record(v) && finite(v.period) && finite(v.richness) && finite(v.hue);
-const stocks = new Set<string>(siteStock.map((row) => row.form));
 const array = (v: unknown, max: number): v is unknown[] => Array.isArray(v) && v.length <= max;
 const integer = (v: unknown, low: number, high: number): v is number =>
   finite(v) && Number.isSafeInteger(v) && v >= low && v <= high;
 const text = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 512;
-/** @param v - Role in a bounded packet. @returns Whether its vocabulary has a stock implementation. */
+/** @param v - Role in a bounded packet. @returns Whether the bounded wire fields have the required shape; trusted linkage is realm-local. */
 function item(v: unknown): v is SiteItem {
   return (
     record(v) &&
     text(v.id) &&
-    typeof v.form === "string" &&
-    stocks.has(v.form) &&
+    text(v.form) &&
     finite(v.width) &&
     finite(v.depth) &&
     finite(v.floors) &&

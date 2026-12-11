@@ -24,6 +24,7 @@ import type {
   SiteBounds,
   SiteGeometry,
   SitePlan,
+  SiteStockRegistry,
   SiteMaterial,
   SitePartRange,
   SitePoint,
@@ -133,6 +134,7 @@ export async function openSiteView(
   options: {
     readonly signal?: AbortSignal;
     readonly plan?: SitePlan;
+    readonly stock?: SiteStockRegistry;
     readonly onPick?: (hit: SitePartRange | null) => void;
     readonly observe?: FlightObserver;
   } = {},
@@ -363,7 +365,7 @@ export async function openSiteView(
       canvas,
       span,
       accepts: (mesh) => batches.has(mesh),
-      resolve: siteInspector(batches, geometry, options.plan),
+      resolve: siteInspector(batches, geometry, options.plan, options.stock),
       ...(options.observe && { observe: options.observe }),
     });
     return {
