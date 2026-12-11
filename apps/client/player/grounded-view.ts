@@ -130,6 +130,9 @@ export function createGroundedView(
             : Math.atan2(world.forward[1], world.forward[0]);
         let pitch = restored?.kind === "Placed" && saved ? saved.pitch : 0;
         const camera = new TargetCamera("grounded-observer", Vector3.Zero(), scene);
+        // Use the synthetic eye's vertical 60° angle on a portrait display as
+        // well. Aspect ratio controls the horizontal field without cropping height.
+        camera.fov = Math.PI / 3;
         camera.minZ = 0.04;
         camera.maxZ = orbit.maxZ;
         const pad = document.createElement("div");
@@ -163,6 +166,7 @@ export function createGroundedView(
           bookmark = { witness: world.witness, frame: pose.frame, centre, yaw, pitch };
           status.dataset.walkCentre = centre.join(",");
           status.dataset.walkYaw = String(yaw);
+          status.dataset.walkPitch = String(pitch);
         };
         /** @param on - Enter first person only with a live domain. Orbit always remains available. */
         function mode(on: boolean): void {

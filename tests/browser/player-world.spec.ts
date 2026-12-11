@@ -281,7 +281,16 @@ test("the player opens a terrain passage and cold-continues its checked geometry
   expect(start[2]).toBeCloseTo(2.5);
   await page.keyboard.down("w");
   try {
-    await expect.poll(async () => (await centre(status))[2], { timeout: 18000 }).toBeGreaterThan(6);
+    // A one-second assertion backoff can walk three extra metres on a fast
+    // renderer, leaving the saved eye almost touching the wall. Observe each
+    // paint while the key is held, then release it through real browser input.
+    await page.waitForFunction(
+      () =>
+        Number(document.querySelector<HTMLElement>("#status")?.dataset.walkCentre?.split(",")[2]) >
+        6,
+      undefined,
+      { polling: "raf", timeout: 18000 },
+    );
   } finally {
     await page.keyboard.up("w");
   }
@@ -312,6 +321,12 @@ test("the player opens a terrain passage and cold-continues its checked geometry
     .toBeGreaterThan(0.999);
   // Save under the roof. A fresh page must recover this pose and obtain native support again.
   const saved = await centre(status);
+  // A late key release should fail as a movement issue, never pass as a
+  // photograph of the unlit rear wall. Allow two bounded catch-up frames.
+  expect(saved[2]).toBeGreaterThan(6);
+  expect(saved[2]).toBeLessThan(7);
+  const yaw = Number(await status.getAttribute("data-walk-yaw"));
+  const pitch = Number(await status.getAttribute("data-walk-pitch"));
   await page.getByRole("button", { name: "Save checkpoint" }).click();
   await expect(page.getByRole("status", { name: "Checkpoint status" })).toHaveText(
     "Checkpoint saved.",
@@ -361,6 +376,8 @@ test("the player opens a terrain passage and cold-continues its checked geometry
   expect(recovered[0]).toBeCloseTo(Number(saved[0]), 4);
   expect(recovered[1]).toBeCloseTo(Number(saved[1]), 4);
   expect(recovered[2]).toBeCloseTo(Number(saved[2]), 4);
+  expect(Number(await restored.getAttribute("data-walk-yaw"))).toBeCloseTo(yaw, 4);
+  expect(Number(await restored.getAttribute("data-walk-pitch"))).toBeCloseTo(pitch, 4);
   await checkPlayerFrame(
     cold,
     cold.getByLabel("Generated terrain passage"),
