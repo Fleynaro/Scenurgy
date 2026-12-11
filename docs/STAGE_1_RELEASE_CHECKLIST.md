@@ -42,3 +42,8 @@ nonzero while acceptance is open. It does not record test, visual or physical-de
 The first [static optical query](../apps/client/perception/README.md) evaluates independently
 validated construction triangles and ordered transmission. It does not make photographs or mesh
 IDs into actor knowledge, and it leaves the worker, perception protocol and joined fixture open.
+
+The first [subtractive volume](../asset-packs/nature/volumetric/README.md) contributes a real
+terrain opening and independently verified collider. Native capsule sweeps distinguish the
+open and sealed mouth, and the browser review inspects actual mesh surfaces. The underground
+topology, end-to-end route and release fixture still need integration.
