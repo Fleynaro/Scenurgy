@@ -46,6 +46,21 @@ test("creates, explores and cold-continues a saved player world", async ({
   await page.getByRole("button", { name: "Close world" }).click();
   await expect.poll(() => page.workers().length).toBe(0);
 
+  // A separate editing attempt cannot damage the existing save, even if Director JSON
+  // requests a foreign World right before the normal Continue flow.
+  await page.getByText("Director JSON", { exact: true }).click();
+  await page.getByRole("button", { name: "Build JSON draft" }).click();
+  await expect(status).toHaveText("Draft ready to review. No World has been generated.");
+  const editor = page.getByLabel("World.Generate JSON");
+  const foreign = (await editor.inputValue()).replace(
+    /"world":"[^"]+"/u,
+    '"world":"other:foreign"',
+  );
+  await editor.fill(foreign);
+  await page.getByRole("button", { name: "Generate from JSON" }).click();
+  await expect(status).toHaveText("Request rejected at /world.");
+  expect(page.workers()).toHaveLength(0);
+
   const cold = await context.newPage();
   await cold.goto("/");
   await cold.getByRole("link", { name: "Continue" }).click();
