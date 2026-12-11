@@ -30,6 +30,10 @@ export default defineConfig({
     // the page while the preview owns its worker and canvas.
     include: [
       "@babylonjs/core/Cameras/camera",
+      // The isolated tree review is loaded outside the client HTML scan. Discovering
+      // its target camera mid-frame would replace the optimized module graph while
+      // Babylon is importing shaders for the still-disabled thin-instance meshes.
+      "@babylonjs/core/Cameras/targetCamera",
       "@babylonjs/core/Culling/ray",
       "@babylonjs/core/Materials/material",
       "@babylonjs/core/Materials/materialPluginBase",
