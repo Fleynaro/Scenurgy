@@ -9,10 +9,11 @@ import {
   CheckpointSlotConflict,
   currentStamp,
   isCheckpointDigest,
+  readGroundViewpoint,
   slotKey,
   slotStamp,
 } from "./checkpoint-slot";
-import type { CheckpointSlot, CheckpointSlotStamp } from "./checkpoint-slot";
+import type { CheckpointSlot, CheckpointSlotStamp, GroundViewpoint } from "./checkpoint-slot";
 export { CheckpointSlotConflict } from "./checkpoint-slot";
 export type { CheckpointSlot, CheckpointSlotStamp } from "./checkpoint-slot";
 
@@ -73,6 +74,7 @@ export class RootCheckpointStore {
    * @param expected - Stamp seen on opening this slot, or null to create. Do not refresh a stale
    * tab's expectation automatically: that would defeat the user's lost-update protection.
    * @param journal - Quiescent root at the host's external simulation barrier.
+   * @param viewpoint - Optional local camera bookmark copied at the same save barrier.
    * @returns The new slot generation and immutable snapshot only when *both* records commit.
    * @throws CheckpointSlotConflict when another writer changed this slot, including A→B→A.
    */
@@ -80,9 +82,11 @@ export class RootCheckpointStore {
     slot: string,
     expected: CheckpointSlotStamp | null,
     journal: WorldJournal,
+    viewpoint?: GroundViewpoint,
   ): Promise<CheckpointSlot> {
     return this.measured("world.checkpoint.slot.save", async () => {
       // Snapshot every mutable host input before the first await; no hashing or replay inside IDB.
+      const camera = readGroundViewpoint(viewpoint);
       const key = slotKey(slot),
         prior = expected === null ? null : slotStamp(expected);
       const record = { format, checkpoint: journal.captureRootCheckpoint() };
@@ -95,9 +99,14 @@ export class RootCheckpointStore {
             // The archive and pointer are in one object store and one strict transaction. A
             // quota abort after either request cannot leave a dangling pointer or orphan artifact.
             rows.put(record, digest);
-            rows.put(next, key);
+            rows.put({ ...next, ...(camera && { viewpoint: camera }) }, key);
             stage(
-              Object.freeze({ generation: next.generation, digest, head: record.checkpoint.head }),
+              Object.freeze({
+                generation: next.generation,
+                digest,
+                ...(camera && { viewpoint: camera }),
+                head: record.checkpoint.head,
+              }),
             );
           } catch (error) {
             stop(error);
@@ -116,7 +125,7 @@ export class RootCheckpointStore {
   public readSlot(slot: string): Promise<CheckpointSlot | null> {
     return this.measured("world.checkpoint.slot.read", async () => {
       const key = slotKey(slot);
-      const stamp = await this.transaction<CheckpointSlotStamp | null>(
+      const stamp = await this.transaction<Omit<CheckpointSlot, "head"> | null>(
         "readonly",
         (rows, stage, stop) => {
           const cursor = rows.openCursor(key);

@@ -149,7 +149,11 @@ function wirePlayer(): void {
           close(state, "No saved world yet. Generate a world first.");
           return;
         }
-        source = { kind: "restored", journal: prior.journal };
+        source = {
+          kind: "restored",
+          journal: prior.journal,
+          ...(prior.viewpoint && { viewpoint: prior.viewpoint }),
+        };
         capability = prior.capability;
         // Preview camera input does not write World state. This first slice restores a
         // historical root as a fork but does not publish new checkpoint format for forks.
@@ -281,7 +285,12 @@ function wirePlayer(): void {
     save.disabled = true;
     storageStatus.textContent = "Saving checkpoint…";
     void state.storage
-      .savePlayerWorld(journal, expected, (phase) => instrument.observe(phase))
+      .savePlayerWorld(
+        journal,
+        expected,
+        (phase) => instrument.observe(phase),
+        state.view.viewpoint?.(),
+      )
       .then((stored) => {
         if (active !== state) return;
         if (stored === undefined) {

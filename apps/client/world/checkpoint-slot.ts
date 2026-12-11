@@ -1,4 +1,5 @@
 import { parseDurableId, parseLocalId, parseWorldSeed } from "@scenurgy/contracts";
+import type { DurableId, Vec3 } from "@scenurgy/contracts";
 import type { WorldHead } from "@scenurgy/world";
 
 /** This prefix is an IndexedDB *array* key. It can never alias the old string SHA-256 keys. */
@@ -11,9 +12,51 @@ export interface CheckpointSlotStamp {
   readonly digest: string;
 }
 
+/** Optional presentation bookmark for a grounded observer. This is never a native pose grant. */
+export interface GroundViewpoint {
+  /** Digest of the recovered mechanical/visual witness. */ readonly witness: string;
+  /** Right-handed local metric frame. */ readonly frame: DurableId;
+  /** Accepted upright capsule centre in metres. */ readonly centre: Vec3;
+  /** Heading around +Y and elevation above horizontal, in radians. */ readonly yaw: number;
+  readonly pitch: number;
+}
+
+/** @param raw - Untrusted optional bookmark beside an immutable root.
+ * @returns A detached bounded viewpoint or undefined for legacy, malformed or absent metadata.
+ * A lost camera preference must never hide an otherwise recoverable World. */
+export function readGroundViewpoint(raw: unknown): GroundViewpoint | undefined {
+  if (
+    !fields(raw) ||
+    !isCheckpointDigest(raw.witness) ||
+    !Array.isArray(raw.centre) ||
+    raw.centre.length !== 3 ||
+    !raw.centre.every((v: unknown) => typeof v === "number" && Number.isFinite(v)) ||
+    typeof raw.yaw !== "number" ||
+    !Number.isFinite(raw.yaw) ||
+    Math.abs(raw.yaw) > Math.PI ||
+    typeof raw.pitch !== "number" ||
+    !Number.isFinite(raw.pitch) ||
+    Math.abs(raw.pitch) > Math.PI / 2
+  )
+    return;
+  try {
+    const centre: Vec3 = [Number(raw.centre[0]), Number(raw.centre[1]), Number(raw.centre[2])];
+    return Object.freeze({
+      witness: raw.witness,
+      frame: parseDurableId(raw.frame, "/checkpoint/viewpoint/frame"),
+      centre: Object.freeze(centre),
+      yaw: raw.yaw,
+      pitch: raw.pitch,
+    });
+  } catch {
+    return undefined;
+  }
+}
+
 /** Header is read from the digest-checked immutable archive, never trusted from the slot index. */
 export interface CheckpointSlot extends CheckpointSlotStamp {
   readonly head: WorldHead;
+  readonly viewpoint?: GroundViewpoint;
 }
 
 /** The user can explicitly reload the current bookmark, inspect it, and retry; never overwrite implicitly. */
@@ -53,12 +96,15 @@ export function slotStamp(value: unknown): CheckpointSlotStamp {
 }
 
 /** @param cursor - Result of an exact-key cursor. @returns Null only for genuinely absent rows, never for corrupt stored values. */
-export function currentStamp(cursor: IDBCursorWithValue | null): CheckpointSlotStamp | null {
+export function currentStamp(
+  cursor: IDBCursorWithValue | null,
+): Omit<CheckpointSlot, "head"> | null {
   if (cursor === null) return null;
   const value: unknown = cursor.value;
   if (!fields(value) || value.format !== slotFormat)
     throw new Error("Invalid checkpoint slot record");
-  return slotStamp(value);
+  const viewpoint = readGroundViewpoint(value.viewpoint);
+  return { ...slotStamp(value), ...(viewpoint && { viewpoint }) };
 }
 
 /** @param current - Actual row inside the serializing readwrite IDB transaction.

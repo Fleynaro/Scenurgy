@@ -1,6 +1,7 @@
 import { parseDurableId } from "@scenurgy/contracts";
 import type { DurableId, WorldSeed } from "@scenurgy/contracts";
 import type { Telemetry } from "@scenurgy/telemetry";
+import type { GroundViewpoint } from "../../world/checkpoint-slot";
 import type { WorldGenesis, WorldJournal } from "@scenurgy/world";
 
 /** The host allocates an address before it accepts any editable request. This is a new-root
@@ -61,7 +62,11 @@ export function requireField(fields: PlayerFields, name: string): string {
 
 export type PlayerSource =
   | { readonly kind: "fresh"; readonly request: ReviewedPlayerRequest }
-  | { readonly kind: "restored"; readonly journal: WorldJournal };
+  | {
+      readonly kind: "restored";
+      readonly journal: WorldJournal;
+      readonly viewpoint?: GroundViewpoint;
+    };
 
 export interface PlayerControls {
   readonly status: HTMLElement;
@@ -69,6 +74,8 @@ export interface PlayerControls {
   readonly step: HTMLButtonElement;
 }
 export interface PlayerView {
+  /** @returns The active grounded observer bookmark at the save barrier, if applicable. */
+  viewpoint?(): GroundViewpoint | undefined;
   readonly journal: WorldJournal;
   /** Idempotently release every worker, listener and GPU resource held by this view. */
   dispose(): void;

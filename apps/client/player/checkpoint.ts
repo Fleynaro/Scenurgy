@@ -1,5 +1,6 @@
 import { parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
+import type { GroundViewpoint } from "../world/checkpoint-slot";
 import type { WorldJournal } from "@scenurgy/world";
 import { resolvePlayerCatalog } from "./capabilities/registry";
 import { CheckpointSlotConflict, RootCheckpointStore } from "../world/root-checkpoint-store";
@@ -20,18 +21,21 @@ export async function readPlayerSlot(observe?: Observe): Promise<CheckpointSlotS
  * @param journal - Authoritative root after successful World.Generate.
  * @param expected - Slot observed before launching this root, not freshly re-read just before save.
  * @param observe - Optional realm-local instrumentation.
+ * @param viewpoint - Optional local camera bookmark captured with this save.
  * @returns Durable token after transaction completion, or undefined on a competing tab.
  */
 export async function savePlayerWorld(
   journal: WorldJournal,
   expected: CheckpointSlotStamp | null,
   observe?: Observe,
+  viewpoint?: GroundViewpoint,
 ): Promise<CheckpointSlotStamp | undefined> {
   try {
     const saved = await new RootCheckpointStore(indexedDB, observe).saveSlot(
       slot,
       expected,
       journal,
+      viewpoint,
     );
     return { digest: saved.digest, generation: saved.generation };
   } catch (error) {
@@ -65,5 +69,9 @@ export async function restorePlayerWorld(observe?: Observe) {
   const continuation = parseDurableId("player:resume-" + crypto.randomUUID(), "");
   // The archive checks both event and receipt prefixes before issuing this new writer.
   // The projection receives a cold fork, never a second root writer with the old identity.
-  return { capability, journal: await archive.restore(saved.digest, genesis, continuation) };
+  return {
+    capability,
+    viewpoint: saved.viewpoint,
+    journal: await archive.restore(saved.digest, genesis, continuation),
+  };
 }
