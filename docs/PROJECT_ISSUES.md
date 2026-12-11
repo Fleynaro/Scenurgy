@@ -32,13 +32,13 @@
 | Status | Count |
 | --- | ---: |
 | OPEN | 22 |
-| DESIGN_ACCEPTED | 17 |
+| DESIGN_ACCEPTED | 18 |
 | IN_PROGRESS / IMPLEMENTED | 0 |
 | VERIFIED | 1 |
 | DEFERRED / REOPENED / DUPLICATE | 0 |
-| **Total** | **40** |
+| **Total** | **41** |
 
-The inventory covers 13 semantic findings, eight narrative findings and 19 project-wide issues. [P19](#p19) tracks equivalent metric inputs that disagree on bounds or identity. P18 tracks the shared collision/physics foundation. P17 tracks false release results from missing or mismatched test evidence. P16 tracks per-surface material truth and resource isolation. P15 tracks presentation isolation. P13/P14 track fracture and optical consistency. P11 tracks live obligation invalidation and P12 covers setting-scoped authored identity. P01 has documentation-only verification. Runtime gates still require executable evidence.
+The inventory covers 13 semantic findings, eight narrative findings and 20 project-wide issues. [P20](#p20) tracks scenario-specific generation bypassing goal composition. [P19](#p19) tracks equivalent metric inputs that disagree on bounds or identity. P18 tracks the shared collision/physics foundation. P17 tracks false release results from missing or mismatched test evidence. P16 tracks per-surface material truth and resource isolation. P15 tracks presentation isolation. P13/P14 track fracture and optical consistency. P11 tracks live obligation invalidation and P12 covers setting-scoped authored identity. P01 has documentation-only verification. Runtime gates still require executable evidence.
 
 | ID | Problem | Subsystems | Severity | Status |
 | --- | --- | --- | --- | --- |
@@ -82,6 +82,7 @@ The inventory covers 13 semantic findings, eight narrative findings and 19 proje
 | [P17](#p17) | Release checks may accept missing evidence or rewrite visual references | Testing / CI / Stage 1 release | High (proposed) | OPEN |
 | [P18](#p18) | Missing or inconsistent collider/body recipes and physics readiness | Asset SDK / Physics / Streaming / Testing | High (proposed) | OPEN |
 | [P19](#p19) | Equivalent units change admission and command identity | Contracts / Spatial / GUI / Persistence | High (proposed) | OPEN |
+| [P20](#p20) | Scenario-specific paths bypass general goal composition | Semantic / Generation / Asset SDK | Critical for Stage 1 (proposed) | DESIGN_ACCEPTED |
 
 ## Semantic-generation findings
 
@@ -869,7 +870,26 @@ On 2026-12-11, targeted Node 24.22.3 probes against [0b40706](https://github.com
 
 Controls passed for completed-command redelivery, explicit stale revision and a genuinely excessive 351 mm bound. The remaining F06, P13 and P03 changes define required evidence for later tests.
 
+### P20
+
+**Scenario-specific generation paths bypass general goal composition**
+
+- **Subsystems:** Semantic / Solver / Generation / Asset SDK / Stage 1
+- **Severity:** Critical for Stage 1 (proposed assessment)
+- **Status:** `DESIGN_ACCEPTED`
+- **Implementation / verification evidence:** Pending. The 2026-12-11 branch review identified finite request recognizers in `apps/client/hall/requirements.ts`, `apps/client/crossing/requirements.ts`, `apps/world-host/compatibility/river-site/river-site-requirements.ts` and `apps/world-host/furnishing/demand.ts` on `stage-1/world-generator`. They are evidence of bounded slices, not proof that all generation paths have this defect.
+
+**Problem:** A generic IR and rule kernel can coexist with scene-specific composition paths that reject novel combinations, demand predeclared roles, and use semantics primarily to check preselected geometry. This causes combinatorial growth and blocks arbitrary compatible compositions.
+
+**Accepted design:** [Goal-driven generation](GOAL_DRIVEN_GENERATION_PLAN.md) and the [main-plan self-review](IMPLEMENTATION_PLAN.md#mandatory-anti-specialization-review--how-to-detect-architectural-drift). Reuse F03/F04/F05/F06 and related F01/F07/F08/F13 rather than replace them. Add bounded existential goal closure, indexed satisfier alternatives, common production coordinator and specialist feedback. Migrate or isolate finite reference adapters; do not count them as production coverage.
+
+**Verification gate:** GD01–GD06, T05g and Stage 1 release checks; actual production tests, independent geometric evidence and agent self-review required.
+
+**History:** 2026-12-11 — owner approved goal-driven generation and mandatory anti-specialization review; implementation/verification remain pending.
+
 ## Change log
+
+- 2026-12-11 — Added P20 and adopted goal-driven generation / anti-specialization requirements; no implementation or verification status claimed.
 
 | Date | Change | Evidence |
 | --- | --- | --- |

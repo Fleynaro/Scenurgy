@@ -382,6 +382,14 @@ Conversely, a director may request a bartender in a suitable place without namin
 
 The director may supply a local declarative rule, for example all chairs in this room must face away from their associated tables. Rules can be scoped to a generation request, region, type, named entity or bounded selector. They use the same AST, validation and precedence policy as pack rules. Do not introduce a separate rule interpreter for director input.
 
+### 5.5 Goal-driven resolution is mandatory
+
+Follow [Goal-driven generation](GOAL_DRIVEN_GENERATION_PLAN.md) and the [main plan's anti-specialization review](IMPLEMENTATION_PLAN.md#mandatory-anti-specialization-review--how-to-detect-architectural-drift). A goal is a supported unsatisfied instance of an existing typed constraint (including bounded existence), not a new entity kind, imperative action or World fact. Rules emit requirements; indexed satisfier declarations advertise effect signatures and scoped prerequisites; the solver unifies candidates and explores AND prerequisites / OR alternatives. Explicit concrete and named-identity constraints remain mandatory. A forward rule is not automatically invertible.
+
+Normalize newly derived roles through F03 identity/reuse/authority and capacity policy. Bind rule formals against the active scoped branch including provisional roles, not only the original director entity list. Use canonical obligation/slot keys, independent supports, bounded worklist closure, deduplication and branch rebuild (F04). A hard relation requirement may enable positive matches without asserting physical truth. A selected default or a provider's claim cannot prove itself. Cycles without productive progress, unsupported policy, open scope and budget exhaustion produce classified unknowns, not invented facts or contradictions. Respect F06 evidence and F10 temporal boundaries.
+
+The solver must actively request candidate offers and specialist evidence before final selection, then re-expand and replan as prerequisites or measurements change. Do not restrict the public pipeline to exact scene compositions, manually pre-expanded roles or one provider per type. Local specialized finite algorithms may decline unsupported inputs but cannot define the global language. GD01–GD06 are required in addition to the existing semantic gates.
+
 ## 6. Context, inheritance and overrides
 
 Context is the set of relevant facts, domains, defaults and preferences reachable through explicitly declared relationships and scope. It is not a fixed list of global float parameters. A region may define climate, language, civilization reference, gravity, economic context, building practices or resource availability. A parent object may define style or function.
