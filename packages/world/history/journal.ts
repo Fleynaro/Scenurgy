@@ -298,6 +298,14 @@ export class WorldJournal {
       throw new WorldFault("CommandConflict","Command ID belongs to parent history");
   }
 
+  /** @param revision - Resulting semantic revision of a retained publication.
+   * @returns Its original immutable batch, including on a fork. Receipt-only commands do not
+   * create revisions, so use the receipt index independently when identifying one of those. */
+  public batchAtRevision(revision:number):EventBatch|undefined {
+    if(!Number.isSafeInteger(revision)||revision<0)throw new WorldFault("InvalidProposal","Invalid batch revision");
+    return this.state.revisions.get(sequenceKey(revision));
+  }
+
   /** @param after - Exclusive first-sequence cursor. @param limit - Bounded batch count. @returns Immutable batch page. */
   public batches(after:number|undefined,limit:number):readonly EventBatch[] {
     if(!Number.isSafeInteger(limit)||limit<1||limit>100)throw new WorldFault("BudgetExceeded","Invalid journal page size");

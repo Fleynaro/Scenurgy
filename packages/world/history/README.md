@@ -7,3 +7,5 @@ Owns exact-revision transaction publication, deduplicated receipts, replay and p
 **Start here:** [journal.ts](journal.ts). The parent guide links the public contracts and the relevant tests; external callers should use the package’s existing exports.
 
 A trusted host can pre-authorize up to 32 complete alternatives on the same World, timeline and continuity. [Preparation](journal.ts) checks the exact role set and all writes against a single immutable grant before the independent verifier runs. The worker cannot choose an index, mix rights, nest choices or change the delivery fence. Only the winning proposal enters history. See the [transaction tests](../../../tests/integration/world/transactions.test.ts).
+
+`batchAtRevision` retrieves the exact event batch that produced a known logical revision in a live, replayed or inherited prefix. A specialist can remeasure a stored witness at the original timeline and prior revision without scanning unrelated commands. Receipt-only success and cancellation advance only the receipt cursor.

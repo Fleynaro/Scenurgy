@@ -1,3 +1,4 @@
+import { applyPose, validatePreparedAsset } from "@scenurgy/asset-sdk";
 import type { AssetRecipeRecord, LocalPose } from "@scenurgy/asset-sdk";
 import type { DurableId } from "@scenurgy/contracts";
 
@@ -25,4 +26,19 @@ export interface AssetBindingGrant {
   readonly provider: AssetRecipeRecord["provider"];
   /** Exact installed package for the authorized operation. */
   readonly packageDigest: string;
+}
+
+/** @param binding - Immutable initial construction and rigid asset-to-frame pose.
+ * @returns Conservative metre-space extrema in the named frame. A tilted asset's local Y axis
+ * can contribute to both horizontal extents, so all eight corners participate in this transform. */
+export function occupiedAssetBounds(binding: AssetBinding) {
+  const { min, max } = validatePreparedAsset(binding.recipe).construction.bounds;
+  const corners = [min[0], max[0]].flatMap((x) =>
+    [min[1], max[1]].flatMap((y) => [min[2], max[2]].map((z) => applyPose([x, y, z], binding.pose))),
+  );
+  const range = (i: 0 | 1 | 2) => corners.map((point) => point[i]);
+  return {
+    min: [Math.min(...range(0)), Math.min(...range(1)), Math.min(...range(2))] as const,
+    max: [Math.max(...range(0)), Math.max(...range(1)), Math.max(...range(2))] as const,
+  };
 }

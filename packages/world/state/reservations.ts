@@ -33,6 +33,8 @@ export interface PlanarReservationGrant {
 
 /** One immutable indexed record, with validated coordinates converted once. */
 interface Interval {
+  /** Same immutable record as the identity index, retained for bounded frame inspection. */
+  readonly reservation: PlanarReservation;
   /** Exact lattice coordinates used for conflict checks only. */ readonly ticks: PlanarTicks;
 }
 
@@ -75,6 +77,15 @@ export class ReservationIndex {
     return this.ids.get(id);
   }
 
+  /** @param frame - Authorized coordinate frame. @param limit - Remaining inventory budget.
+   * @returns Every exclusive claim in this frame, including claims surviving owner destruction.
+   * A single lookahead row prevents a partial survey from being treated as available space. */
+  public inFrame(frame: DurableId, limit: number): readonly PlanarReservation[] {
+    const rows = this.planes.get(frame)?.intervals.page("", undefined, limit + 1) ?? [];
+    if (rows.length > limit) throw new WorldFault("BudgetExceeded", "Reservation survey exceeds budget");
+    return Object.freeze(rows.map(([, interval]) => interval.reservation));
+  }
+
   /**
    * Compare a joined batch against existing resources and earlier records in
    * that same batch. Failure discards all new index roots.
@@ -115,7 +126,7 @@ export class ReservationIndex {
         }),
       });
       planes = planes.set(frame, {
-        intervals: intervals.set(orderedX(BigInt(ticks.x0)) + "\0" + id, { ticks }),
+        intervals: intervals.set(orderedX(BigInt(ticks.x0)) + "\0" + id, { ticks, reservation: stored }),
         widest: plane !== undefined && plane.widest > width ? plane.widest : width,
       });
       ids = ids.set(id, stored);

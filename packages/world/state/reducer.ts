@@ -21,18 +21,33 @@ export class WorldView {
    * @param incoming - Reverse relation edges. @param closed - Logical membership witnesses.
    * @param reservations - Immutable planar resources promised in this projection.
    * @param assets - Exact original construction bound by logical owner.
+   * @param placed - Live bindings indexed by frame and owner for bounded construction surveys.
    */
   private constructor(private readonly entities:PersistentIndex<EntityRecord>,private readonly subjects:PersistentIndex<DurableId>,
     private readonly types:PersistentIndex<DurableId>,private readonly outgoing:PersistentIndex<RelationRecord>,private readonly incoming:PersistentIndex<RelationRecord>,private readonly closed:PersistentIndex<ScopeEvidence>,
-    private readonly reservations:ReservationIndex,private readonly assets:PersistentIndex<AssetBinding>) { Object.freeze(this); }
+    private readonly reservations:ReservationIndex,private readonly assets:PersistentIndex<AssetBinding>,private readonly placed:PersistentIndex<AssetBinding>) { Object.freeze(this); }
   /** @returns Empty logical projection. */
-  public static empty():WorldView { return new WorldView(PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),ReservationIndex.empty(),PersistentIndex.empty()); }
+  public static empty():WorldView { return new WorldView(PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),ReservationIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty()); }
   /** @param id - Stable entity ID. @returns Committed record, including tombstone, or unknown. */
   public entity(id:DurableId):EntityRecord|undefined { return this.entities.get(id); }
   /** @param id - Exact authorized claim identity. @returns Immutable historical witness and protected footprint, or undefined. */
   public reservation(id:DurableId):PlanarReservation|undefined { return this.reservations.get(id); }
   /** @param owner - Logical entity identity. @returns Historical initial asset binding if assigned, including for tombstones. */
   public asset(owner:DurableId):AssetBinding|undefined { return this.assets.get(owner); }
+  /** @param frame - Coordinate frame granted to the calling specialist. @param limit - Maximum
+   * combined number of retained constructions and claims. @returns A complete immutable survey
+   * of this frame at this revision. Logical-only owners occupy no documented volume. Destruction
+   * removes the body's initial placement from the live survey while preserving its historical asset
+   * and any independent exclusive reservation. No public query authority is inferred from this read. */
+  public occupancy(frame:DurableId,limit:number) {
+    if(!Number.isSafeInteger(limit)||limit<1||limit>100)throw new WorldFault("BudgetExceeded","Invalid occupancy budget");
+    const rows=this.placed.page(frame+"\0",undefined,limit+1);
+    if(rows.length>limit)throw new WorldFault("BudgetExceeded","Asset survey exceeds budget");
+    return Object.freeze({
+      assets:Object.freeze(rows.map(([,binding])=>binding)),
+      reservations:this.reservations.inFrame(frame,limit-rows.length),
+    });
+  }
   /** @param key - Continuity/subject pair. @returns Persistent identity or unknown. */
   public subject(key:SubjectKey):DurableId|undefined { return this.subjects.get(subjectKey(key)); }
   /**
@@ -83,7 +98,7 @@ export class WorldView {
    * @param events - Validated immutable event data. @returns New logical view.
    */
   public reduce(events:readonly WorldEvent[]):WorldView {
-    let entities=this.entities,subjects=this.subjects,types=this.types,outgoing=this.outgoing,incoming=this.incoming,closed=this.closed,assets=this.assets;
+    let entities=this.entities,subjects=this.subjects,types=this.types,outgoing=this.outgoing,incoming=this.incoming,closed=this.closed,assets=this.assets,placed=this.placed;
     const claims:PlanarReservation[]=[];
     const bindings:AssetBinding[]=[];
     for(const event of events) {
@@ -103,6 +118,8 @@ export class WorldView {
         if(previous===undefined||previous.status==="destroyed") throw new WorldFault("InvalidProposal","Destroy requires a live entity");
         // Subject and type bindings remain, preserving historical identity.
         entities=entities.set(event.entity,Object.freeze({...previous,status:"destroyed"}));
+        const binding=assets.get(event.entity);
+        if(binding)placed=placed.delete(binding.frame+"\0"+binding.owner);
       } else if(event.kind==="Scope.Close") {
         if(entities.get(event.evidence.scope.owner)?.status!=="live")throw new WorldFault("InvalidProposal","Closure requires live scope owner");
         const evidence=Object.freeze({...event.evidence,scope:Object.freeze({...event.evidence.scope})});
@@ -143,7 +160,8 @@ export class WorldView {
       if(entities.get(binding.owner)?.status!=="live"||assets.get(binding.owner)!==undefined)
         throw new WorldFault("InvalidProposal","Initial asset binding requires an unbound live owner");
       assets=assets.set(binding.owner,binding);
+      placed=placed.set(binding.frame+"\0"+binding.owner,binding);
     }
-    return new WorldView(entities,subjects,types,outgoing,incoming,closed,this.reservations.add(claims),assets);
+    return new WorldView(entities,subjects,types,outgoing,incoming,closed,this.reservations.add(claims),assets,placed);
   }
 }

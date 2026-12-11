@@ -16,6 +16,8 @@ export interface WorldHistory {
   readonly byCommand: PersistentIndex<CommandReceipt>;
   /** Nonempty domain batches by first event sequence. */
   readonly batches: PersistentIndex<EventBatch>;
+  /** One nonempty domain batch per resulting revision, including inherited verified history. */
+  readonly revisions: PersistentIndex<EventBatch>;
   /** All versioned terminal records by command cursor. */
   readonly receipts: PersistentIndex<CommandReceipt>;
   /** Locks that were active in this prefix and may appear on late cancellations. */
@@ -77,6 +79,7 @@ export function emptyHistory(head: WorldHead): WorldHistory {
     view: WorldView.empty(),
     byCommand: PersistentIndex.empty(),
     batches: PersistentIndex.empty(),
+    revisions: PersistentIndex.empty(),
     receipts: PersistentIndex.empty(),
     catalogHistory: PersistentIndex.empty<true>().set(head.catalog, true),
   };
@@ -105,6 +108,7 @@ export function appendHistory(
       batch === undefined
         ? current.batches
         : current.batches.set(sequenceKey(batch.firstSequence), batch),
+    revisions: batch === undefined ? current.revisions : current.revisions.set(sequenceKey(batch.revision), batch),
     receipts: current.receipts.set(sequenceKey(receipt.cursor), receipt),
     catalogHistory: current.head.catalog === head.catalog
       ? current.catalogHistory

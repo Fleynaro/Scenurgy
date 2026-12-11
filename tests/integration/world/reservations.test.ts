@@ -129,6 +129,13 @@ it("publishes a checked layout with its owner and protects the reserved footprin
   journal.commit(prepared);
   expect(verifier).toHaveBeenCalledOnce();
   expect(journal.head().revision).toBe(1);
+  expect(previous.occupancy(frame, 1)).toEqual({ assets: [], reservations: [] });
+  expect(journal.read().occupancy(frame, 3).reservations.map((claim) => claim.id).sort())
+    .toEqual(reservations.map((claim) => claim.id).sort());
+  expect(() => journal.read().occupancy(frame, 2)).toThrow("Reservation survey exceeds budget");
+  expect(journal.read().occupancy(id("other:plane"), 1).reservations).toEqual([]);
+  expect(journal.batchAtRevision(0)).toBeUndefined();
+  expect(journal.batchAtRevision(1)).toBe(journal.batches(undefined, 1)[0]);
   expect(journal.read().reservation(id("reservation:east"))).toMatchObject({
     owner,
     obligation,

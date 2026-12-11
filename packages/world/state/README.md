@@ -5,3 +5,5 @@
 Defines the event model, pure reducer, checked proposal representation and planar reservations. It does not own persisted browser archives or execute a generator.
 
 **Start here:** [reducer.ts](reducer.ts). The parent guide links the public contracts and the relevant tests; external callers should use the package’s existing exports.
+
+A trusted specialist can request the complete live asset and exclusive reservation inventory of its granted frame with `WorldView.occupancy`. The combined row limit fails closed on overflow. Older immutable snapshots retain their own inventory. Asset bounds transform all eight construction corners through the saved pose. A destroyed body keeps its historical binding while its exclusive claims remain protected.
