@@ -13,7 +13,7 @@ const encoder = new TextEncoder();
  * @param bytes - Canonical UTF-8 bytes to incorporate.
  * @returns Updated accumulator modulo 2^32.
  */
-function fold(state: number, bytes: Uint8Array): number {
+export function fold(state: number, bytes: Uint8Array): number {
   for (const byte of bytes) state = Math.imul(state ^ byte, 0x01000193);
   return state >>> 0;
 }

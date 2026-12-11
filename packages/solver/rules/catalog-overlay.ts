@@ -14,6 +14,8 @@ import { ProgramRoleBinder } from "./program-roles";
 import { selectPredicateDefault } from "./predicate-default";
 import type { CatalogDefaultAssumption, SelectedDefault } from "./predicate-default";
 import type { ProgramRole } from "./program-roles";
+import { coveredConstructiveRules } from "./constructive-goals";
+import type { ExpandedConstructiveGoals } from "./constructive-goals";
 
 /** Trusted programs selected from the active setting at the exact loaded lock. */
 export interface CatalogRuleProjection {
@@ -23,6 +25,8 @@ export interface CatalogRuleProjection {
   readonly complete: boolean;
   /** Qualified rule IDs and immutable expression programs grounded by the normal rule engine. */
   readonly programs: readonly LocalRule[];
+  /** Exact verified constructive closure whose added obligations are present in this logical session. */
+  readonly constructive?: ExpandedConstructiveGoals;
   /** Optional declared role schema of the admitted pack IR. Each referenced formal ranges over typed identities in the current request assignment. */
   readonly programRoles?: readonly ProgramRole[];
   /** Opt in to trial and proven defeat of one registered predicate default in the bounded assignment scope. */
@@ -151,10 +155,18 @@ export class ScopedCatalogOverlay {
     }
     // Metadata discovers missing programs even when the director sent no
     // override. Dropping an unseen hard or invariant effect would be unsound.
+    const constructive =
+      projection?.constructive === undefined
+        ? undefined
+        : coveredConstructiveRules(projection.constructive, ir, catalog);
+    if (constructive && [...constructive].some((id) => this.binders.has(id)))
+      throw new RangeError("Duplicate constructive and ordinary catalog rule program");
     this.complete =
       !missingOverride &&
       (projection?.complete ?? true) &&
-      catalog.rulesForScope(ir.context).every((rule) => this.binders.has(rule.id));
+      catalog
+        .rulesForScope(ir.context)
+        .every((rule) => this.binders.has(rule.id) || constructive?.has(rule.id));
   }
 
   /** @returns Number of comparisons charged to this attempt. */

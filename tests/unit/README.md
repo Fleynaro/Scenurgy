@@ -53,3 +53,5 @@ The [unit-policy regression](normalize.test.ts) compares complete admitted IR an
 [Capability offer preparation](capability-offers.test.ts) exercises multiple independent realizations of one operation, exact and exhausted bounds, cancellation, provider refusal, and ambiguous offer IDs. Finite scope closure and independent F11 verification are different responsibilities.
 
 [Static surface projections](static-surface-projection.test.ts) validate actual render indices, frame translations and backing-store bounds before any GPU allocation.
+
+[Constructive goal closure](constructive-goals.test.ts) admits typed requests, derives bounded multistage role and relation requirements, checks exact authored reuse and independent supports, and runs the resulting constraints through a real logical session with absent, false and true evidence.

@@ -1,3 +1,5 @@
+export { discoverProviderAlternatives, searchProviderAlternatives } from "./solving/provider-alternatives";
+export type { ProviderAlternative, ProviderTrial } from "./solving/provider-alternatives";
 export { booleanDomain,integerDomain,finiteDomain } from "./evaluation/domain";
 export type { Scalar,Assignment,FiniteDomain } from "./evaluation/domain";
 export { FiniteSearch } from "./solving/search";
@@ -27,3 +29,6 @@ export { resolveDefaults } from "./rules/defaults";
 export type { DefaultCandidate,MandatoryValue,DefaultSelection,SuppressedDefault,DefaultConflict,DefaultResolution } from "./rules/defaults";
 export { spatialFieldAtLeast, fieldAtLeastOperation } from "./evaluation/spatial-field";
 export type { FieldAtLeastOptions } from "./evaluation/spatial-field";
+export { expandConstructiveGoals } from "./rules/constructive-goals";
+export type { AuthoredSlotBinding, ConstructiveExpansion, ConstructiveFailure, ConstructiveOptions, ExpandedConstructiveGoals, GoalProvenance, GoalReference, ConstructiveSupport } from "./rules/constructive-goals";
+export type { ConstructiveEndpoint, ConstructiveRequirement, ConstructiveRule, ConstructiveSlot } from "./rules/constructive-program";

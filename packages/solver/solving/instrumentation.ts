@@ -1,6 +1,6 @@
 /** Stable span names shared with the host telemetry facade. */
 export type LogicalPhase = "solver.logical.prepare" | "solver.logical.slice" | "solver.logical.cancel" |
-  "solver.roles.capture" | "solver.roles.open";
+  "solver.roles.capture" | "solver.roles.open" | "solver.goals.expand";
 
 /** Classifies completion of a bounded solver operation without exporting its inputs. */
 export type LogicalOutcome =

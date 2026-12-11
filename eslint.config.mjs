@@ -7,11 +7,53 @@ export default tseslint.config(
   {
     files: ["**/*.ts"],
     extends: [js.configs.recommended, ...tseslint.configs.strictTypeChecked],
-    languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
     rules: {
       "@typescript-eslint/consistent-type-imports": "error",
       "@typescript-eslint/no-non-null-assertion": "error",
-      "no-restricted-imports": ["error", { patterns: ["**/asset-packs/**", "**/packages/*/internal/**"] }],
+      "no-restricted-imports": [
+        "error",
+        { patterns: ["**/asset-packs/**", "**/packages/*/internal/**"] },
+      ],
+    },
+  },
+  {
+    files: ["packages/{contracts,solver,generation}/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            "**/asset-packs/**",
+            "**/packages/*/internal/**",
+            "**/apps/**",
+            "@scenurgy/*-pack",
+            "@scenurgy/*-pack/**",
+            "@babylonjs/**",
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["asset-packs/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            "**/asset-packs/**",
+            "**/packages/*/internal/**",
+            "**/apps/**",
+            "**/tests/**",
+            "@scenurgy/world-host",
+            "@scenurgy/world-host/**",
+            "@scenurgy/client/**",
+          ],
+        },
+      ],
     },
   },
 );

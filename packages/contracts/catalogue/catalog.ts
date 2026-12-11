@@ -316,12 +316,30 @@ export class Catalog {
    * @returns Scoped discovery metadata. Loading and code availability are separate checks.
    */
   public providersForType(type:string,scope:CatalogScope):readonly SymbolDefinition[] {
-    const wanted=this.resolve(type,"type",scope,"/type").id;
-    return Object.freeze(this.providers.filter(provider=>this.eligible(provider,scope)&&
-      provider.outputs?.some(output=>{
-        const definition=this.symbols.get(output);
-        return definition!==undefined&&this.eligible(definition,scope)&&this.isSubtype(output,wanted);
-      })===true));
+    const providers = new Set<SymbolDefinition>();
+    for (const row of this.providerOutputsForType(type, scope)) providers.add(row.provider);
+    return Object.freeze([...providers]);
+  }
+
+  /**
+   * Enumerate exact registered outputs of eligible providers. One provider can advertise
+   * several types, including an unrelated or inactive one; neither may become a candidate
+   * simply because another output of that provider matches.
+   * @param type - Admitted requirement or eligible type alias.
+   * @param scope - Host-selected active setting of the pinned catalog.
+   * @yields Compatible provider/output pairs in canonical provider then output order. A caller
+   * can stop at its row budget without allocating a Cartesian product or loading any code.
+   */
+  public *providerOutputsForType(type: string, scope: CatalogScope) {
+    const required = this.resolve(type, "type", scope, "/type").id;
+    for (const provider of this.providers) {
+      if (!this.eligible(provider, scope)) continue;
+      for (const output of provider.outputs ?? []) {
+        const definition = this.symbols.get(output);
+        if (definition && this.eligible(definition, scope) && this.isSubtype(output, required))
+          yield { provider, type: output } as const;
+      }
+    }
   }
 
   /**
