@@ -39,3 +39,5 @@ export { checkBounds as validateAssetBounds, checkPose as validateLocalPose } fr
 export { decodeAssetRecipeRecord, hashAssetRecipe, sealAssetRecipe } from "./recipe";
 export { linkAssetProvider } from "./link";
 export type { AssetOperation, InstalledProvider, ProviderLink } from "./link";
+export { encodeTerrainContact, decodeTerrainContact } from "./terrain-contact";
+export type { TerrainContactLimits } from "./terrain-contact";
