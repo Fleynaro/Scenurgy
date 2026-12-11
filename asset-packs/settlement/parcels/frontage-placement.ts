@@ -43,14 +43,20 @@ export interface FrontagePlacementRequest {
   readonly insetsMm: readonly number[];
 }
 
-export interface FrontagePlacementOptions {
+type SinglePlacementPhase =
+  | "settlement.placement.frontage.plan"
+  | "settlement.placement.frontage.verify";
+type EnumerationPhase = "settlement.placement.frontage.enumerate";
+
+/** Common host envelope. Existing planner/verifier observers do not have to handle the new phase. */
+export interface FrontagePlacementOptions<
+  Phase extends SinglePlacementPhase | EnumerationPhase = SinglePlacementPhase,
+> {
   /** Upper bounds on attempted placements and touched terrain cells across the entire invocation. */
   readonly maxTrials?: number;
   readonly maxCells?: number;
   readonly signal?: AbortSignal;
-  readonly observe?: (
-    phase: "settlement.placement.frontage.plan" | "settlement.placement.frontage.verify",
-  ) => Pick<OperationObservation, "finish">;
+  readonly observe?: (phase: Phase) => Pick<OperationObservation, "finish">;
 }
 
 type Refusal =
@@ -67,6 +73,16 @@ type Refusal =
 export type FrontagePlacementResult =
   | Refusal
   | { readonly kind: "Placed"; readonly placement: FrontagePlacement };
+
+/** Finite, geometric alternatives only. A completed empty domain is limited to this profile,
+ * request and pinned grid; it says nothing about other profiles, algorithms or the wider World. */
+export type FrontagePlacementEnumeration = {
+  /** Physically supported candidates in unique increasing inset order, each with its own geometry. */
+  readonly placements: readonly FrontagePlacement[];
+} & (
+  | { readonly complete: true; readonly outcome: { readonly kind: "Enumerated" } }
+  | { readonly complete: false; readonly outcome: Refusal }
+);
 
 const hard = { domain: 256, stations: 256, cells: 1_048_576 };
 const mm = (n: number): boolean => Number.isSafeInteger(n) && Math.abs(n) <= 2_147_483_647;
@@ -183,13 +199,20 @@ const witnessBounds = {
   maxArrayItems: 12,
   maxObjectFields: 12,
 };
-type Mode = { kind: "plan" } | { kind: "verify"; candidate: unknown };
+type Mode = { kind: "plan" } | { kind: "verify"; candidate: unknown } | { kind: "enumerate" };
+
+/** Internal traversal state. For a single-selection operation, no refusal also means its first witness was found. */
+interface ScanResult {
+  readonly placements: readonly FrontagePlacement[];
+  readonly refusal: Refusal | undefined;
+}
 
 /** @param grid - Scoped ground with independently attested topology. @param r - Accepted frame,
  * port and shell profile. @param mode - Fresh finite search, or readback of an already selected
  * assignment. @param cap - Attempt-wide trial allowance. @param work - Shared cell counter.
- * @param counters - Stable aggregate instrumentation only. @returns Earliest verified permitted
- * inset, verified exact candidate, or a refusal whose scope is only this finite projection. */
+ * @param counters - Stable aggregate instrumentation only. @param placements - Private output
+ * buffer for this call; only append fully measured geometry. @returns A classified stop or
+ * undefined after the requested traversal (first, exact, or exhaustive) finished normally. */
 function solve(
   grid: FrontageSupportGrid,
   r: FrontagePlacementRequest,
@@ -197,7 +220,8 @@ function solve(
   cap: number,
   work: CellAllowance,
   counters: { trials: number },
-): FrontagePlacementResult {
+  placements: FrontagePlacement[],
+): Refusal | undefined {
   if (work.signal?.aborted) return aborted;
   if (
     r.frame !== grid.frame ||
@@ -284,20 +308,27 @@ function solve(
     }
     if (offered !== undefined && canonicalJson(placement, witnessBounds) !== offered)
       return different;
-    return { kind: "Placed", placement };
+    placements.push(placement);
+    // Only enumeration may look past a proven pose. The existing planner still stops at its
+    // first witness and the verifier never searches outside its single, already-pinned inset.
+    if (mode.kind !== "enumerate") return undefined;
   }
-  return uncertain ?? { kind: "Rejected", reason: "NoAdmittedInset" };
+  // A failed conservative support probe is unknown even if other rows have known witnesses.
+  // An exhaustive scan with no positives and no unknowns is a closed *local* domain.
+  return uncertain;
 }
 
 /** @param grid - Scoped read, never World. @param r - Trusted typed hard bounds.
- * @param mode - Whether to search or verify. @param opts - Shared cancellation/budgets and optional
- * trace hook. @returns The same geometric result even if trace start or export fails. */
-function observed(
+ * @param mode - First, exact, or exhaustive traversal. @param opts - Shared work envelope and optional
+ * trace hook. @param phase - Fixed low-cardinality operation name. @returns Independently measured
+ * poses and any refusal, unaffected by the diagnostics sink. */
+function observed<Phase extends SinglePlacementPhase | EnumerationPhase>(
   grid: FrontageSupportGrid,
   r: FrontagePlacementRequest,
   mode: Mode,
-  opts: FrontagePlacementOptions,
-): FrontagePlacementResult {
+  opts: FrontagePlacementOptions<Phase>,
+  phase: Phase,
+): ScanResult {
   const trials = opts.maxTrials ?? hard.domain,
     cells = opts.maxCells ?? hard.cells;
   if (![trials, cells].every((n) => Number.isSafeInteger(n) && n >= 0))
@@ -310,29 +341,80 @@ function observed(
   const counters = { trials: 0 };
   let span: Pick<OperationObservation, "finish"> | undefined;
   try {
-    span = opts.observe?.(
-      mode.kind === "plan"
-        ? "settlement.placement.frontage.plan"
-        : "settlement.placement.frontage.verify",
-    );
+    span = opts.observe?.(phase);
   } catch {
     /* Observability does not grant geometry authority. */
   }
-  let result: FrontagePlacementResult | undefined;
+  let result: ScanResult | undefined;
   try {
-    result = solve(grid, r, mode, Math.min(trials, hard.domain), work, counters);
+    const placements: FrontagePlacement[] = [];
+    let refusal = solve(grid, r, mode, Math.min(trials, hard.domain), work, counters, placements);
+    if (mode.kind === "enumerate" && (refusal?.kind === "Cancelled" || opts.signal?.aborted)) {
+      // The final sample may itself trigger cancellation, after the last in-loop check. Fence the
+      // entire attempt, never leak an earlier prefix from a retired branch to the logical solver.
+      placements.length = 0;
+      refusal = aborted;
+    }
+    if (mode.kind !== "enumerate" && refusal === undefined && placements.length === 0)
+      refusal = { kind: "Rejected", reason: "NoAdmittedInset" };
+    result = { placements, refusal };
     return result;
   } finally {
     try {
       span?.finish(
-        result === undefined ? "error" : result.kind === "Cancelled" ? "cancelled" : "ok",
-        result?.kind === "Placed" ? "Placed" : (result?.reason ?? "Failed"),
-        { "scenurgy.frontage.trials": counters.trials, "scenurgy.frontage.cells": work.visited },
+        result === undefined ? "error" : result.refusal?.kind === "Cancelled" ? "cancelled" : "ok",
+        result === undefined
+          ? "Failed"
+          : (result.refusal?.reason ?? (mode.kind === "enumerate" ? "Enumerated" : "Placed")),
+        {
+          "scenurgy.frontage.trials": counters.trials,
+          "scenurgy.frontage.cells": work.visited,
+          // Preserve the historical planner/readback telemetry; aggregate only in the new operation.
+          ...(mode.kind === "enumerate"
+            ? { "scenurgy.frontage.placements": result?.placements.length ?? 0 }
+            : {}),
+        },
       );
     } catch {
       /* An unavailable collector cannot remove or invent a solution. */
     }
   }
+}
+
+/** @param result - Completion of a first-witness or exact-witness traversal.
+ * @returns The unchanged single-result contract; neither API reports a list or samples a second pose. */
+function singlePlacement(result: ScanResult): FrontagePlacementResult {
+  if (result.refusal !== undefined) return result.refusal;
+  const placement = result.placements[0];
+  if (placement === undefined) throw new Error("Missing verified frontage placement");
+  return { kind: "Placed", placement };
+}
+
+/** Enumerate every independently supported alternative within one finite host-assigned domain.
+ * An unavailable terrain cell is not a negative fact, and a later real witness is still useful.
+ * This provider never reads semantic fields, selects policy, chooses a ranking or commits a pose.
+ * @param grid - Authorized ground evidence at one frame and terrain digest.
+ * @param request - Pinned frontage, physical profile, and all permitted inset values in millimetres.
+ * @param options - One shared trial/cell budget, cancellation fence and optional aggregate observation.
+ * @returns Verified poses in increasing unique inset order. A refusal or limit leaves the domain
+ * open; cancellation discards even retained witnesses. Completeness is scoped to the supplied inputs.
+ */
+export function enumerateFrontagePlacements(
+  grid: FrontageSupportGrid,
+  request: FrontagePlacementRequest,
+  options: FrontagePlacementOptions<EnumerationPhase> = {},
+): FrontagePlacementEnumeration {
+  const { placements, refusal } = observed(
+    grid,
+    request,
+    { kind: "enumerate" },
+    options,
+    "settlement.placement.frontage.enumerate",
+  );
+  const rows = Object.freeze(placements);
+  return refusal === undefined
+    ? { complete: true, outcome: { kind: "Enumerated" }, placements: rows }
+    : { complete: false, outcome: refusal, placements: rows };
 }
 
 /** Propose the minimum feasible inset in the authorized finite domain; never emit World writes.
@@ -344,7 +426,9 @@ export function planFrontagePlacement(
   request: FrontagePlacementRequest,
   options: FrontagePlacementOptions = {},
 ): FrontagePlacementResult {
-  return observed(grid, request, { kind: "plan" }, options);
+  return singlePlacement(
+    observed(grid, request, { kind: "plan" }, options, "settlement.placement.frontage.plan"),
+  );
 }
 
 /** @param grid - Fresh readback of the same immutable physical scope. @param request - Authoritative
@@ -357,5 +441,13 @@ export function verifyFrontagePlacement(
   candidate: unknown,
   options: FrontagePlacementOptions = {},
 ): FrontagePlacementResult {
-  return observed(grid, request, { kind: "verify", candidate }, options);
+  return singlePlacement(
+    observed(
+      grid,
+      request,
+      { kind: "verify", candidate },
+      options,
+      "settlement.placement.frontage.verify",
+    ),
+  );
 }

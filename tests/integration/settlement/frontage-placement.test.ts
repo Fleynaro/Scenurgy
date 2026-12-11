@@ -1,6 +1,8 @@
+import { createHash } from "node:crypto";
 import { parseDurableId } from "@scenurgy/contracts";
 import { describe, expect, it, vi } from "vitest";
 import {
+  enumerateFrontagePlacements,
   parcelApproachVersion,
   planFrontagePlacement,
   verifyFrontagePlacement,
@@ -248,5 +250,157 @@ describe("framed, support-driven geometric placement", () => {
         },
       }),
     ).toEqual(planFrontagePlacement(ground, request));
+  });
+});
+
+describe("finite frontage alternatives without semantic ranking", () => {
+  it("enumerates all and only supported insets once, independent of duplicates and source ordering", () => {
+    const { ground, request } = yard();
+    const permitted = [1500, 250, 500, 1500, 500];
+    const select = (insetsMm: readonly number[]) =>
+      enumerateFrontagePlacements(ground, { ...request, insetsMm });
+    const found = select(permitted);
+    expect(found.complete).toBe(true);
+    expect(found.outcome).toEqual({ kind: "Enumerated" });
+    // At 250 mm the eave protrudes beyond the authorized parcel, while both other
+    // roof and connector footprints fit. A first-successful search would lose the far alternative.
+    expect(found.placements.map((p) => [p.insetMm, p.threshold.xMm])).toEqual([
+      [500, 4500],
+      [1500, 5500],
+    ]);
+    expect(select([...permitted].reverse())).toEqual(found);
+    for (const placement of found.placements) {
+      expect(verifyFrontagePlacement(ground, request, placement)).toEqual({
+        kind: "Placed",
+        placement,
+      });
+    }
+    const rotated = platform();
+    const set = enumerateFrontagePlacements(rotated.ground, {
+      ...rotated.request,
+      insetsMm: [1500, 6010, 300],
+    });
+    expect(set.complete).toBe(true);
+    // Same public entry, different cardinal normal and translated negative-X frame.
+    expect(set.placements.map((p) => [p.insetMm, p.threshold.zMm])).toEqual([
+      [300, 10700],
+      [1500, 9500],
+    ]);
+  });
+
+  it("preserves historical plan and exact readback bytes, including a non-minimal valid request", () => {
+    const { ground, request } = yard();
+    // SHA-256 of JSON.stringify from unmodified 0d5a8fd, measured before implementation.
+    // This detects a change to connector topology, coordinates, pins, or key ordering.
+    const bytes = (value: unknown) =>
+      createHash("sha256").update(JSON.stringify(value)).digest("hex");
+    const minimum = planFrontagePlacement(ground, request),
+      high = planFrontagePlacement(ground, { ...request, insetsMm: [1500] });
+    expect(bytes(minimum)).toBe("148169098cfec9953ca311987083023c8f7e95583b6f8ec7a8b13c2175d3f63b");
+    if (high.kind !== "Placed") throw Error("Historical far pose must be available");
+    // Fresh readback must verify 1,500 even when the full domain also permits 500.
+    expect(bytes(verifyFrontagePlacement(ground, request, high.placement))).toBe(
+      "602f2608b180c48f45849b718f56ef93f7b9ce1b6aee7783102a0e71a598471f",
+    );
+  });
+
+  it("keeps measured positives on either side of unknown support without closing the domain", () => {
+    const { ground, request } = yard();
+    // These two lateral vertices are respectively unique to the near/far pad. Neither
+    // lies in the shared road or narrow connectors, so an independent pose can still be certified.
+    for (const [cornerX, kept] of [
+      [4, 1500],
+      [8, 500],
+    ] as const) {
+      const changed = {
+        ...ground,
+        heightsMm: ground.heightsMm.map((v, i) => (i === 4 * 14 + cornerX ? 0 : v)),
+      };
+      const found = enumerateFrontagePlacements(changed, request);
+      expect(found.complete).toBe(false);
+      expect(found.outcome).toEqual({ kind: "Unknown", reason: "LevelSupport" });
+      expect(found.placements.map((p) => p.insetMm)).toEqual([kept]);
+    }
+    // On pristine support no geometry fits [250], and zero alternatives is not a claim
+    // that another domain or a different physical algorithm could never realize the request.
+    expect(enumerateFrontagePlacements(ground, { ...request, insetsMm: [250] })).toEqual({
+      complete: true,
+      outcome: { kind: "Enumerated" },
+      placements: [],
+    });
+    for (const partial of [
+      enumerateFrontagePlacements({ ...ground, surface: "unverified" }, request),
+      enumerateFrontagePlacements(ground, { ...request, terrainDigest: "a".repeat(64) }),
+      enumerateFrontagePlacements(ground, { ...request, insetsMm: [0] }),
+    ]) {
+      expect(partial.complete).toBe(false);
+      expect(partial.placements).toEqual([]);
+    }
+  });
+
+  it("charges a single ingress and one shared trial/cell allowance, never treating a prefix as complete", () => {
+    const { ground, request } = yard();
+    const finish = vi.fn(),
+      observe = vi.fn(() => ({ finish }));
+    // Independent positive-area cell counts: common road 4*2=8, near connector/pad 1*2+3*4=14,
+    // far connector/pad 2*2+3*4=16. Duplicates and an excluded eave do not incur another readback.
+    const target = { ...request, insetsMm: [500, 1500, 250, 500] };
+    const exact = enumerateFrontagePlacements(ground, target, {
+      maxTrials: 3,
+      maxCells: 38,
+      observe,
+    });
+    expect(exact.complete).toBe(true);
+    expect(exact.placements.map((p) => p.insetMm)).toEqual([500, 1500]);
+    expect(observe).toHaveBeenCalledExactlyOnceWith("settlement.placement.frontage.enumerate");
+    expect(finish).toHaveBeenCalledExactlyOnceWith("ok", "Enumerated", {
+      "scenurgy.frontage.trials": 3,
+      "scenurgy.frontage.cells": 38,
+      "scenurgy.frontage.placements": 2,
+    });
+    for (const [opts, reason] of [
+      [{ maxTrials: 2 }, "Trials"],
+      [{ maxCells: 37 }, "Cells"],
+    ] as const) {
+      const partial = enumerateFrontagePlacements(ground, target, opts);
+      expect(partial.complete).toBe(false);
+      expect(partial.outcome).toEqual({ kind: "BudgetExceeded", reason });
+      expect(partial.placements.map((p) => p.insetMm)).toEqual([500]);
+    }
+    const unplugged = () => ({
+      finish: () => {
+        throw Error("No exporter");
+      },
+    });
+    expect(enumerateFrontagePlacements(ground, target, { observe: unplugged })).toEqual(exact);
+  });
+
+  it("discards an earlier positive when the final height read retires the attempt", () => {
+    const { ground, request } = yard();
+    const abort = new AbortController(),
+      finish = vi.fn();
+    const heights = [...ground.heightsMm];
+    // Corner (8,8) belongs only to the last positive-area cell of the far pad. Cancellation on
+    // that read leaves no following cell/trial to observe it; the return fence must still win.
+    const read = vi.fn(() => {
+      abort.abort();
+      return 125;
+    });
+    Object.defineProperty(heights, 8 * 14 + 8, { get: read });
+    const found = enumerateFrontagePlacements({ ...ground, heightsMm: heights }, request, {
+      signal: abort.signal,
+      observe: () => ({ finish }),
+    });
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(found).toEqual({
+      complete: false,
+      outcome: { kind: "Cancelled", reason: "Aborted" },
+      placements: [],
+    });
+    expect(finish).toHaveBeenCalledWith("cancelled", "Aborted", {
+      "scenurgy.frontage.trials": 3,
+      "scenurgy.frontage.cells": 38,
+      "scenurgy.frontage.placements": 0,
+    });
   });
 });
