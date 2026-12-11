@@ -14,7 +14,7 @@ export async function discoverTerms(
 ) {
   const symbols: SymbolDefinition[] = [];
   let cursor: string | undefined;
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 8; i++) {
     signal.throwIfAborted();
     const found = await gateway.admit({
       schemaVersion: 1,
@@ -29,11 +29,12 @@ export async function discoverTerms(
       found.page.setting !== coordinates.setting
     )
       throw new ContractFault("PackageUnavailable", "/catalog", "Discovery lock changed");
-    symbols.push(...found.page.symbols);
+    // Providers are selected by the host. They cannot be referenced in prompt edits.
+    symbols.push(...found.page.symbols.filter((symbol) => symbol.kind !== "provider"));
     cursor = found.page.next;
     if (!cursor) break;
   }
-  if (cursor)
+  if (cursor || symbols.length > 128)
     throw new ContractFault(
       "BudgetExceeded",
       "/catalog",

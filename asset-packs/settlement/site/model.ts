@@ -38,7 +38,8 @@ export interface SiteSample {
   readonly layer: SiteLayer;
   readonly value: number;
 }
-/** Resolved provider contract. Dimensions include all external geometry in cells. */
+/** Resolved provider contract. Odd dimensions describe the foundation reservation.
+ * All additional physical projections are measured from the selected recipe. */
 export interface SiteItem {
   readonly id: string;
   readonly form: SiteForm;
@@ -73,6 +74,12 @@ export interface SiteRequest {
   readonly rivers: number;
   readonly lakes: number;
   readonly samples: readonly SiteSample[];
+  /** Named rivers/lakes own the leading entries in their respective measured arrays. */
+  readonly features?: readonly SiteFeature[];
+  readonly featureLinks?: readonly (FeatureConstraint & { readonly role: string })[];
+  readonly populations?: readonly SitePopulation[];
+  /** Upper bounds include incidental offers and inferred service roles. */
+  readonly typeLimits?: readonly { readonly type: string; readonly max: number }[];
   readonly items: readonly SiteItem[];
   readonly links: readonly SiteLink[];
 }
@@ -103,6 +110,8 @@ export interface SitePlan {
   /** A water-supported role may need a constructed wet footprint with one backing
    * water station. Natural streams, basins and painted wet cells are owned separately. */
   readonly preparedWater?: readonly string[];
+  /** Row-major membership of dry connected patches keyed by feature ID. */
+  readonly patches?: readonly { readonly id: string; readonly cells: readonly number[] }[];
   readonly rivers: readonly (readonly Cell[])[];
   readonly lakes: readonly (readonly Cell[])[];
 }
@@ -124,6 +133,9 @@ export type SiteResult =
  * can traverse the narrowest supported survey without grazing the rail. */
 export const sitePedestrian = Object.freeze({
   radius: 0.28,
+  height: 1.72,
+  stepMetres: 0.105,
+  maxGrade: 0.58,
   skinMetres: 0.022,
   lateralMarginM: 0.035,
 });
@@ -132,5 +144,30 @@ export const sitePedestrian = Object.freeze({
 export const siteBridgeLiftM = 0.12;
 /** Distance in metres from a dry terrain station to the path running surface. */
 export const sitePathLiftM = 0.045;
-/** Maximum rise in metres per horizontal metre between adjacent road station centres. */
-export const siteRoadGrade = 0.4;
+
+/** Named terrain selections reference certified survey cells, without creating a
+ * fictitious stock object or identifying a river by all water in the world. */
+export const siteFeatureKinds = ["river", "lake", "clearing", "forest", "rock"] as const;
+export interface SiteFeature {
+  readonly id: string;
+  readonly kind: (typeof siteFeatureKinds)[number];
+  /** Exact connected dry patch area in cells. Omission lets the terrain choose. */
+  readonly area?: number;
+  /** Optional upper bound on distance to another named coverage. */
+  readonly near?: { readonly feature: string; readonly distance: number };
+}
+export interface FeatureConstraint {
+  readonly feature: string;
+  /** Minimum footprint-to-coverage distance for near/apart. Inside requires all cells. */
+  readonly kind: "near" | "apart" | "inside";
+  readonly distance: number;
+}
+export interface SitePopulation {
+  readonly role: string;
+  readonly min: number;
+  readonly max: number;
+  /** Bounds on the sum of non-overlapping foundation areas, in survey cells. */
+  readonly occupied?: readonly [number, number];
+  readonly members: readonly string[];
+  readonly ids: readonly string[];
+}

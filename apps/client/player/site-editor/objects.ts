@@ -9,6 +9,34 @@ export interface EditPorts {
   readonly edit: (operation: (sketch: SiteSketch) => SiteSketch) => void;
 }
 
+/** Update the selected object and every reference to its name in a single editor change. */
+export function editSketchObject(
+  sketch: SiteSketch,
+  id: string,
+  replacement?: SketchItem,
+): SiteSketch {
+  const items: SketchItem[] = [];
+  for (const item of sketch.items) {
+    if (item.id === id) {
+      if (replacement) items.push(replacement);
+    } else if (item.include?.includes(id)) {
+      const { include, ...group } = item;
+      const members = replacement
+        ? include.map((member) => (member === id ? replacement.id : member))
+        : include.filter((member) => member !== id);
+      items.push(members.length ? { ...group, include: members } : group);
+    } else items.push(item);
+  }
+  const links = replacement
+    ? sketch.links.map((link) => ({
+        ...link,
+        from: link.from === id ? replacement.id : link.from,
+        to: link.to === id ? replacement.id : link.to,
+      }))
+    : sketch.links.filter((link) => link.from !== id && link.to !== id);
+  return { ...sketch, items, links };
+}
+
 /** @param ports - Local sketch edits and access to the map's pin tool.
  * @param placePin - Select the map pin tool for the current role.
  * @param selectionChanged - Cancel outstanding gestures and refresh the selected footprint outline.
@@ -35,13 +63,7 @@ export function createObjects(
     }));
   });
   const remove = button("Remove object", () => {
-    ports.edit((sketch) => ({
-      ...sketch,
-      items: sketch.items.filter((item) => item.id !== selected.value),
-      links: sketch.links.filter(
-        (link) => link.from !== selected.value && link.to !== selected.value,
-      ),
-    }));
+    ports.edit((sketch) => editSketchObject(sketch, selected.value));
   });
   const actions = element("div", undefined, "site-actions");
   actions.append(pin, unpin, remove);
@@ -169,6 +191,11 @@ export function createObjects(
         const replacement: SketchItem = {
           id: name,
           form: current.form,
+          ...(current.terrain && { terrain: current.terrain }),
+          ...(current.amount && { amount: current.amount }),
+          ...(current.coverage && { coverage: current.coverage }),
+          ...(current.density && { density: current.density }),
+          ...(current.include && { include: current.include }),
           ...(selectedUses.size && { uses: [...selectedUses] }),
           ...(current.pin && { pin: current.pin }),
           ...(floor.value && { floors: floor.valueAsNumber }),
@@ -182,15 +209,7 @@ export function createObjects(
           }),
         };
         desiredSelection = name;
-        return {
-          ...sketch,
-          items: sketch.items.map((i) => (i === current ? replacement : i)),
-          links: sketch.links.map((link) => ({
-            ...link,
-            from: link.from === current.id ? name : link.from,
-            to: link.to === current.id ? name : link.to,
-          })),
-        };
+        return editSketchObject(sketch, current.id, replacement);
       });
     }),
   );

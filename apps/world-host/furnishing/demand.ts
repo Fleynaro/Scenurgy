@@ -26,6 +26,8 @@ export interface Furnishing {
   /** A member may have one assigned station. Absence means unassigned, never nearest. */
   readonly station?: LocalId;
   readonly reversed: boolean;
+  /** Independently authorized exception for the directed assignment at this catalog lock. */
+  readonly authorizedAway?: boolean;
   /** Mandatory root excluding the customary orientation for this exact pair. Absent on cold physical readback. */
   readonly hardAway?: Constraint;
 }
@@ -65,7 +67,7 @@ export function resolveFurnishing(
   // The admitted request and closure already passed host budget and scope checks.
   // Only the resulting physical edges and parameter choices need projection here.
   // The logical session independently evaluates every trigger, including scoped roots.
-  const triggers = new Set<string>(edition.goals.map((rule) => rule.match.operation));
+  const placementInputs = new Set<string>([p.assigned, p.toward, p.away, p.wood, p.style]);
   const roles = new Map(ir.entities.map((role) => [role.id, role.type]));
   const surfaceRoles = new Set<LocalId>();
   const stations = new Map<LocalId, LocalId>(),
@@ -77,8 +79,8 @@ export function resolveFurnishing(
   const direct: Constraint[] = [];
   for (const constraint of ir.constraints) {
     const expr = constraint.expression;
-    if (constraint.strength !== "hard" || expr.kind !== "call") return;
-    if (triggers.has(expr.op)) continue;
+    if (constraint.strength !== "hard") return;
+    if (expr.kind !== "call" || !placementInputs.has(expr.op)) continue;
     const target = ref(expr.args[0]),
       value = expr.args[1];
     if (!target || !roles.has(target)) return;
@@ -102,7 +104,9 @@ export function resolveFurnishing(
       // sorts before its assignment. Facing alone must never create a station.
       if (prior && (prior.station !== target || prior.away !== away)) return;
       facing.set(member, { station: target, root: constraint, away });
-    } else direct.push(constraint);
+    } else if (expr.op === p.wood || expr.op === p.style) direct.push(constraint);
+    // Other registered predicates constrain the joined witness in bindFloor. They
+    // are never decoded as constructor parameters or silently removed from the IR.
   }
   // Close the provisional assignment relation first. A group requirement may
   // appear before any of the edges that determine its membership.
@@ -156,6 +160,7 @@ export function resolveFurnishing(
           params: {},
           ...(station && { station }),
           reversed: reversed.has(role.id),
+          ...(reversed.has(role.id) && { authorizedAway: true }),
           ...(direction?.away && { hardAway: direction.root }),
         },
       ];

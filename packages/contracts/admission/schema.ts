@@ -51,6 +51,8 @@ export interface OperationSignature {
   readonly args: readonly OperandSchema[];
   /** Static result category. */
   readonly result: OperandSchema;
+  /** Pinned three-valued boolean semantics; only conjunction entails each operand. */
+  readonly connective?: "and" | "or" | "not";
   /** Explicit direct membership metadata for relation operands. */
   readonly relation?: RelationSchema;
   /** Binder semantics for quantification over a bounded collection. */

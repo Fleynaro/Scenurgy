@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "Scenurgy.GenerationPreset",
-  "catalogLock": "4b544f55d8c5aee97f1f1dd353f26f2dd2414969f3cf5e671d942be02432d06b",
+  "catalogLock": "ec8e4e5ecc1826b42cb877d268f0cb365a2378331ca9448b97ef4054ca4957af",
   "setting": "site:setting",
   "defaultSeed": "50110",
   "intent": {

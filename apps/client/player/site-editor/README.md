@@ -36,3 +36,56 @@ This [Playwright capture](../../../../tests/browser/site-editor.spec.ts) shows t
 Start empty, choose Table, enter a quantity of two and add the pair. Select the second table. In **Object settings → Functional uses**, check **Request Work** and apply the settings. The [browser test](../../../../tests/browser/site-editor.spec.ts) round-trips this requirement through Director JSON, then generates three owners. The second table acquires a seat. The first stays idle. Selecting **Work** in the original functional goal list delegates both the implementation and the additional support to the planner.
 
 ![Request Work on the second of two tables in World composer](functional-uses.png)
+
+## Mixed detail in a single request
+
+Open **Terrain features & groups** to name natural features, set a range on the selected object, count specific individuals within it, add distance or containment requirements, or cap a type across the site. **World details** shows the chosen counts, membership, terrain areas and service edges after generation. The same fields are available to the translator.
+
+For example, this is a complete `sketch` value. A forest covers the background. Both the course and the glade are free to move. One house must fit entirely inside the glade and have a river cell immediately beside it. No actor has to supply a polyline or position.
+
+```json
+{
+  "vegetation": 0.72,
+  "features": [
+    { "id": "bend", "kind": "river" },
+    { "id": "green", "kind": "clearing", "near": { "feature": "bend" } }
+  ],
+  "items": [
+    {
+      "id": "home",
+      "form": "house",
+      "terrain": [
+        { "kind": "inside", "feature": "green" },
+        { "kind": "near", "feature": "bend" }
+      ]
+    }
+  ]
+}
+```
+
+![Editor after a prompt review with a named course and a two-member housing group](features.png)
+
+A request for a separate clearing and a house near a river only needs the second item predicate. Omit the patch's own `near` to leave its position free. A named river or lake adds one course or basin. The numeric `rivers` and `lakes` count extra anonymous features. Up to 16 named features fit in one survey, subject to three rivers and three lakes total. Dry `forest`, `rock` and `clearing` support an optional exact `area` in cells. Forest marks density. Use a tree population for a count of individual trees.
+
+A second independent example asks for two to four useful work surfaces, including a table in a particular place. Each needs an available rest point. Only one table needs the warm finish. No additional table is implied by naming it.
+
+```json
+{
+  "items": [
+    { "id": "stations", "form": "work", "amount": [2, 4], "include": ["solo"] },
+    { "id": "solo", "form": "table", "pin": [9, 10], "style": { "hue": 32 } }
+  ],
+  "limits": [{ "form": "light", "max": 0 }]
+}
+```
+
+| Field                  | What is measured                                                                                                                                                            |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `amount: [min, max]`   | Inclusive whole-group count, from 1 to 80. Equal bounds require an exact count.                                                                                             |
+| `density: [min, max]`  | Group members per hectare of the declared region or entire survey. A 20 × 20 site with 5 m cells is one hectare.                                                            |
+| `coverage: [min, max]` | Fraction of the parcel occupied by this group's non-overlapping foundations, from 0 to 1.                                                                                   |
+| `include`              | Names of compatible individual roles counted once within this group. Give them their own pins, styles or roles.                                                             |
+| `limits`               | Site-wide maxima across concrete suppliers of each form or function, including helpers. A maximum of zero prohibits them.                                                   |
+| `terrain`              | For `near` and `apart`, an upper or lower bound on minimum four-neighbour distance in cells, default 1. For `inside`, every occupied cell must belong to the named feature. |
+
+The measures intersect. Narrowing one cannot erase another. Every group member inherits its hard predicates. Use the site palette for a replaceable default. A finish required on the whole group also applies to named members. Links across two populations require every pair. Numeric `count` remains a convenience for separately addressable numbered copies. Prefer a single group if members are interchangeable. See [ten editable examples](../examples/mixed-intent.md) and the [control implementation](composition.ts).

@@ -1,6 +1,9 @@
+import { verifyFeatures } from "./features";
+import { stockSpill } from "./footprint";
+import { stockExtents } from "./geometry/stock";
 import { centreRoundoff, checkStations, siteCentre } from "./contact";
 import type { Cell, SiteItem, SitePlan, SiteRequest, SiteStyle } from "./model";
-import { siteBridgeLiftM, siteRoadGrade } from "./model";
+import { roadRise, roadSurface } from "./road-profile";
 import { siteIssue } from "./lattice";
 
 /** Equality of copied semantic inputs is separate from measured location and support.
@@ -233,6 +236,16 @@ function measure(r: SiteRequest, plan: SitePlan): boolean {
       return false;
     });
   };
+  // Named patches constrain the local density just like hard cover paint.
+  // Only an admitted patch of that channel can exceed the background noise gain.
+  // Feature verification below independently checks membership, area and final cover.
+  const cover = new Map<number, string>();
+  if ((plan.patches?.length ?? 0) > (r.features?.length ?? 0)) return false;
+  for (const patch of plan.patches ?? []) {
+    const f = r.features?.find((v) => v.id === patch.id);
+    if (!f || !Array.isArray(patch.cells) || patch.cells.length > area) return false;
+    for (const i of patch.cells as readonly number[]) cover.set(i, f.kind);
+  }
   for (let i = 0; i < area; i++) {
     const t = plan.tiles[i];
     const forest = painted.get("forest/" + String(i)),
@@ -257,9 +270,11 @@ function measure(r: SiteRequest, plan: SitePlan): boolean {
       // their maximum unpainted stations stay within the density and relief gains.
       (t.vegetation > r.vegetation * 2.3 + eps &&
         forest === undefined &&
+        cover.get(i) !== "forest" &&
         !(coverOnBareGround && t.rock === 0)) ||
       (t.rock > r.relief / 9 + eps &&
         rock === undefined &&
+        cover.get(i) !== "rock" &&
         !(coverOnBareGround && t.vegetation === 0)) ||
       ((t.water || t.road) && (t.vegetation !== 0 || t.rock !== 0)) ||
       (t.excluded && t.road)
@@ -271,14 +286,13 @@ function measure(r: SiteRequest, plan: SitePlan): boolean {
         const v = plan.tiles[j];
         if (
           v?.road &&
-          Math.abs(
-            v.y + (v.bridge ? siteBridgeLiftM : 0) - (t.y + (t.bridge ? siteBridgeLiftM : 0)),
-          ) >
-            siteRoadGrade * r.cellSize + eps
+          Math.abs(roadSurface(v.y, v.bridge) - roadSurface(t.y, t.bridge)) >
+            roadRise(r.cellSize, v.bridge, t.bridge) + eps
         )
           return false;
       }
   }
+  const overhangs = new Map<string, readonly number[]>();
   const requested = new Map(r.items.map((item) => [item.id, item])),
     seen = new Map<string, Cell>(),
     occupied = new Uint8Array(area),
@@ -354,9 +368,30 @@ function measure(r: SiteRequest, plan: SitePlan): boolean {
         }
         occupied[i] = 1;
       }
-    if (p.entrance || connected.has(p.id)) {
-      const front = transform(0, halfZ + 1),
-        i = idx(front),
+    const needsPort = p.entrance || p.joint || connected.has(p.id);
+    const front = transform(0, halfZ + 1);
+    const bounds = stockExtents(item, r.cellSize, r.seed);
+    if (!bounds) return false;
+    const shared: number[] = [];
+    const spill = stockSpill(
+      p,
+      bounds,
+      r.cellSize,
+      n,
+      mask,
+      needsPort && inGrid(front) ? idx(front) : -1,
+      shared,
+    );
+    if (!spill) return false;
+    if (spill.length || shared.length) overhangs.set(p.id, [...spill, ...shared]);
+    for (const i of spill) {
+      const t = plan.tiles[i];
+      if (!t || t.excluded || t.road || t.rock !== 0 || t.vegetation !== 0 || occupied[i])
+        return false;
+      occupied[i] = 1;
+    }
+    if (needsPort) {
+      const i = idx(front),
         t = plan.tiles[i];
       if (
         !inGrid(front) ||
@@ -421,5 +456,5 @@ function measure(r: SiteRequest, plan: SitePlan): boolean {
       }
     }
   }
-  return true;
+  return verifyFeatures(r, plan, overhangs);
 }

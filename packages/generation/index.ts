@@ -18,6 +18,7 @@ export type {
   PlacementEvidence,
   StaticPlacement,
   StaticPlacementOptions,
+  SurfaceSample,
 } from "./spatial/static-placement";
 export { GenerationCoordinator } from "./execution/coordinator";
 export type {

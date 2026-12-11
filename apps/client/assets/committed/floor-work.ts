@@ -2,7 +2,13 @@ import { canonicalHash, canonicalJson, decodeStrictJson, parseLocalId } from "@s
 import type { LocalId, Vec2 } from "@scenurgy/contracts";
 import { validateLocalPose } from "@scenurgy/asset-sdk";
 import type { LocalPose } from "@scenurgy/asset-sdk";
-import type { FloorLayout, FloorRect, FloorResult, FloorItem } from "@scenurgy/interior-pack";
+import type {
+  FloorLayout,
+  FloorRect,
+  FloorResult,
+  FloorItem,
+  FloorUsePort,
+} from "@scenurgy/interior-pack";
 import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
 import { isWorkerTrace } from "../../compute/compute-protocol";
 import type { ComputePool } from "../../compute/compute-pool";
@@ -48,13 +54,41 @@ function area(raw: unknown): FloorRect {
   }
   return { min: pair(fields.min), max: pair(fields.max) };
 }
+/** @param value - Exact numeric part or owner pose. @returns Validated rigid transform. */
+function localPose(value: unknown): LocalPose {
+  const pose = logicalFields(value, ["position", "rotation"]);
+  const q = pose.rotation;
+  if (!Array.isArray(q) || q.length !== 4) throw RangeError("Invalid placement rotation");
+  const checked = {
+    position: workerVec3(pose.position),
+    rotation: [metric(q[0]), metric(q[1]), metric(q[2]), metric(q[3])] as const,
+  };
+  validateLocalPose(checked, "/pose");
+  return checked;
+}
+
+/** @param value - Bounded offers for a single functional endpoint. @returns Asset-local contact frames. */
+function readPorts(value: unknown): FloorUsePort[] {
+  if (!Array.isArray(value) || value.length > 128) throw RangeError("Invalid floor port count");
+  return value.map((raw) => {
+    const port = logicalFields(raw, ["part", "pose"], ["patch"]);
+    const patch = port.patch === undefined ? undefined : logicalFields(port.patch, ["min", "max"]);
+    return {
+      part: parseLocalId(port.part, "/ports/part"),
+      pose: localPose(port.pose),
+      ...(patch && { patch: { min: workerVec3(patch.min), max: workerVec3(patch.max) } }),
+    };
+  });
+}
+
 /** @param raw - Detached construction envelope and optional functional owner.
  * @returns Decoded numeric inputs. The pack owns ranges and geometric constraints. */
 function item(raw: unknown): FloorItem {
-  const row = logicalFields(raw, ["key", "bounds"], ["use"]);
+  const row = logicalFields(raw, ["key", "bounds"], ["use", "ports"]);
   const box = logicalFields(row.bounds, ["min", "max"]);
   const base = {
     key: parseLocalId(row.key, ""),
+    ...(row.ports === undefined ? {} : { ports: readPorts(row.ports) }),
     bounds: { min: workerVec3(box.min), max: workerVec3(box.max) },
   };
   if (row.use === undefined) return base;
@@ -137,22 +171,10 @@ export function readFloorResult(
   const poses = new Map<LocalId, LocalPose>();
   for (const row of result.poses as readonly unknown[]) {
     if (!Array.isArray(row) || row.length !== 2) throw RangeError("Malformed floor row");
-    const key = parseLocalId(row[0], ""),
-      pose = logicalFields(row[1], ["position", "rotation"]);
-    const q = pose.rotation;
-    if (
-      !Array.isArray(q) ||
-      q.length !== 4 ||
-      poses.has(key) ||
-      !plan.items.some((v) => v.key === key)
-    )
+    const key = parseLocalId(row[0], "");
+    if (poses.has(key) || !plan.items.some((item) => item.key === key))
       throw RangeError("Unexpected floor pose");
-    const value: LocalPose = {
-      position: workerVec3(pose.position),
-      rotation: [metric(q[0]), metric(q[1]), metric(q[2]), metric(q[3])],
-    };
-    validateLocalPose(value, "/pose");
-    poses.set(key, value);
+    poses.set(key, localPose(row[1]));
   }
   return { kind: "Proposed", poses };
 }

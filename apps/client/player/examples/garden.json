@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "ec8e4e5ecc1826b42cb877d268f0cb365a2378331ca9448b97ef4054ca4957af",
+  "setting": "site:setting",
+  "defaultSeed": "50207",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [],
+        "id": "ground",
+        "op": "site:provide.surface"
+      },
+      {
+        "args": [2],
+        "id": "spacing",
+        "op": "site:resolution"
+      },
+      {
+        "args": [0, 0, 0, 0],
+        "id": "land",
+        "op": "site:land"
+      },
+      {
+        "args": [0.66, 0.58, 123],
+        "id": "style",
+        "op": "site:palette"
+      },
+      {
+        "args": ["outcrop", "rock"],
+        "id": "feature.0",
+        "op": "site:feature"
+      },
+      {
+        "args": ["outcrop", 26],
+        "id": "feature.0.area",
+        "op": "site:area"
+      },
+      {
+        "args": ["canopy", "forest"],
+        "id": "feature.1",
+        "op": "site:feature"
+      },
+      {
+        "args": ["canopy", 41],
+        "id": "feature.1.area",
+        "op": "site:area"
+      },
+      {
+        "args": [
+          {
+            "ref": "visitors"
+          },
+          3,
+          6
+        ],
+        "id": "count.0",
+        "op": "site:count"
+      },
+      {
+        "args": [
+          {
+            "ref": "visitors"
+          },
+          "outcrop",
+          2
+        ],
+        "id": "coverage.0.0",
+        "op": "site:by"
+      },
+      {
+        "args": [
+          {
+            "ref": "visitors"
+          },
+          "canopy",
+          3
+        ],
+        "id": "coverage.0.1",
+        "op": "site:away"
+      }
+    ],
+    "entities": [
+      {
+        "id": "visitors",
+        "reuse": "new",
+        "type": "site:Rest"
+      }
+    ],
+    "shapes": {},
+    "extent": {
+      "min": [0, -64, 0],
+      "max": [36, 256, 36],
+      "unit": "m"
+    },
+    "seed": "50207"
+  }
+}

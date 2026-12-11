@@ -25,6 +25,13 @@ export function gridRatio(value: number) {
   return Math.abs(value - n) <= 4 * Number.EPSILON * Math.max(1, Math.abs(n)) ? n : value;
 }
 
+/** Shared geometric work and frozen-shape cache for one delivery. */
+export interface ProjectionBudget {
+  /** Debit across inventories, service graphs and stale writer retries. */
+  remaining: number;
+  /** A candidate reuses the identical frozen shape only at the same spacing. */
+  readonly regions: WeakMap<RequestShape, { size: number; step: number; cells: number[] }>;
+}
 /** Shared cell grid. Unknown cells are left free. Multiple requirements are intersected.
  * Work includes overwritten samples and rejected polygon tests, independently of output size. */
 export class Survey {
@@ -33,11 +40,16 @@ export class Survey {
   constructor(
     readonly size: number,
     readonly step: number,
+    private readonly shared?: ProjectionBudget,
   ) {
     ensure(Number.isInteger(size) && size >= 5 && size <= 48 && step >= 1 && step <= 10);
   }
   /** @param units - Primitive cell or polygon-edge visits. */
   private charge(units = 1) {
+    if (this.shared) {
+      this.shared.remaining -= units;
+      ensure(this.shared.remaining >= 0, "BudgetExceeded");
+    }
     this.work -= units;
     ensure(this.work >= 0, "BudgetExceeded");
   }
@@ -129,6 +141,8 @@ export class Survey {
    * @returns Bounded row-major cell addresses. */
   region(shape: RequestShape): number[] {
     ensure(shape.kind === "region");
+    const cached = this.shared?.regions.get(shape);
+    if (cached?.size === this.size && cached.step === this.step) return cached.cells;
     const inside = (x: number, z: number, vertices: readonly Vec2[]) => {
       let hit = false,
         prev = vertices.at(-1);
@@ -158,6 +172,7 @@ export class Survey {
         z = Math.floor(i / this.size) * this.step;
       if (inside(x + this.step / 2, z + this.step / 2, shape.vertices)) result.push(i);
     }
+    this.shared?.regions.set(shape, { size: this.size, step: this.step, cells: result });
     return result;
   }
 }

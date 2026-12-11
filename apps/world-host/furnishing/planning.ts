@@ -1,5 +1,8 @@
 import type { GenerationIR } from "@scenurgy/contracts";
-import type { GoalExpansion } from "../planning/goals";
+import type { GenerationUnresolved } from "@scenurgy/generation";
+import { strongerTrialFailure } from "@scenurgy/solver";
+import type { ExpandedConstructiveGoals } from "@scenurgy/solver";
+import type { FurnishingPlan } from "./demand";
 import { capacity, support } from "./catalog";
 import type { FloorCatalog } from "./catalog";
 import { resolveFurnishing } from "./demand";
@@ -12,6 +15,12 @@ export interface FloorLimits {
   readonly genesisTypes?: readonly string[];
   /** Maximum joint physical assignments per delivery, including failed branches. */
   readonly maxBranches?: number;
+}
+
+/** Every authorizable branch carries its own identities, directed assignments and verified closure. */
+export interface FloorBranch {
+  readonly constructive: ExpandedConstructiveGoals;
+  readonly domains: FurnishingPlan["domains"];
 }
 
 /** Compile once at the grant boundary. Keep the original ticket for identity and retries.
@@ -27,7 +36,10 @@ export function planFloorGoals(
   edition: FloorCatalog,
   allowed: readonly string[],
   occupied: boolean,
-  expand: GoalExpansion,
+  expand: (types: readonly string[]) => {
+    readonly alternatives: readonly ExpandedConstructiveGoals[];
+    readonly reason?: GenerationUnresolved["reason"];
+  },
 ) {
   const { metadata } = edition;
   if (ir.entities.length > capacity) return refuse("BudgetExceeded");
@@ -49,22 +61,31 @@ export function planFloorGoals(
 
   // Expansion never confers authority. The same allowlist independently filters
   // every concrete offer, including direct roles with no constructive supports.
-  const constructive = expand(existing ? [] : allowed);
-  if (constructive.kind === "Unresolved") return constructive;
-  if (!constructive.ir.entities.length) return refuse("Unsupported");
-  if (existing) return { kind: "Reuse" as const, constructive };
-  // The empty floor has no existing candidates. A bind-compatible slot
-  // narrowed to existing-only by a denied grant cannot silently become new.
+  const expanded = expand(existing ? [] : allowed);
   const declared = new Set(ir.entities.map((r) => r.id));
-  if (
-    constructive.ir.entities.some(
-      (role) => !declared.has(role.id) && role.reuse === "existing-only",
-    )
-  )
-    return refuse("GenesisDenied");
-  const found = resolveFurnishing(constructive.ir, metadata, edition);
-  if (!found || typeof found === "string") return refuse(found ?? "Unsupported");
-  const domains = found.domains.map((rows) => rows.filter((r) => allowed.includes(r.type)));
-  if (domains.some((rows) => !rows.length)) return refuse("GenesisDenied");
-  return { kind: "Fresh" as const, domains, constructive };
+  const branches: FloorBranch[] = [];
+  let reason = expanded.reason;
+  for (const constructive of expanded.alternatives) {
+    const fresh = (): FurnishingPlan | GenerationUnresolved => {
+      if (!constructive.ir.entities.length) return refuse("Unsupported");
+      if (existing) return { domains: [] };
+      // The empty survey cannot invent a retained owner to satisfy a denied fresh grant.
+      if (
+        constructive.ir.entities.some(
+          (role) => !declared.has(role.id) && role.reuse === "existing-only",
+        )
+      )
+        return refuse("GenesisDenied");
+      const found = resolveFurnishing(constructive.ir, metadata, edition);
+      if (!found || typeof found === "string") return refuse(found ?? "Unsupported");
+      const domains = found.domains.map((rows) => rows.filter((row) => allowed.includes(row.type)));
+      return domains.some((rows) => !rows.length) ? refuse("GenesisDenied") : { domains };
+    };
+    const plan = fresh();
+    if ("domains" in plan) branches.push({ constructive, domains: plan.domains });
+    else reason = strongerTrialFailure(reason ?? "RejectedAssignment", plan.reason);
+  }
+  return branches.length
+    ? { kind: "Planned" as const, existing, branches, reason }
+    : refuse(reason ?? "Unsupported");
 }

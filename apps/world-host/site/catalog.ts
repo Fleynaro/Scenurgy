@@ -38,14 +38,14 @@ export const siteFrame = parseDurableId("site:ground", "");
 async function install() {
   const namespace = "site",
     version =
-      "1.3.0-" +
+      "1.4.0-" +
       (await canonicalHash({
         rules: siteRules,
         stock: siteStock,
         uses: siteUses,
         ports: usePorts,
         pedestrian: sitePedestrian,
-        construction: 3,
+        construction: 4,
       }));
   const manifest = { namespace, version, schemaVersion: 1, dependencies: [], symbols: siteSymbols };
   const pin = { namespace, version, digest: await canonicalHash(manifest) };
@@ -111,9 +111,50 @@ export function siteDraft(head: WorldGenesis, sketch: SiteSketch): GenerationDra
     };
     constraints.push(author.require("field." + layer, "site:paint", author.shape(layer)));
   }
+  for (const [i, l] of (sketch.limits ?? []).entries())
+    constraints.push(author.require("limit." + String(i), "site:limit", l.form, l.max));
+  for (const [index, f] of (sketch.features ?? []).entries()) {
+    const id = "feature." + String(index);
+    constraints.push(author.require(id, "site:feature", f.id, f.kind));
+    if (f.area !== undefined)
+      constraints.push(author.require(id + ".area", "site:area", f.id, f.area));
+    if (f.near)
+      constraints.push(
+        author.require(id + ".near", "site:featureNear", f.id, f.near.feature, f.near.distance),
+      );
+  }
   for (const [index, item] of items.entries()) {
     const role = author.ref(item.id),
       suffix = String(index);
+    if (item.amount)
+      constraints.push(author.require("count." + suffix, "site:count", role, ...item.amount));
+    if (item.coverage)
+      constraints.push(
+        author.require("coverage." + suffix, "site:coverage", role, ...item.coverage),
+      );
+    if (item.density)
+      constraints.push(author.require("density." + suffix, "site:density", role, ...item.density));
+    for (const [i, member] of (item.include ?? []).entries())
+      constraints.push(
+        author.require(
+          "include." + suffix + "." + String(i),
+          "site:include",
+          role,
+          author.ref(member),
+        ),
+      );
+    for (const [i, l] of (item.terrain ?? []).entries()) {
+      const op = l.kind === "near" ? "site:by" : l.kind === "apart" ? "site:away" : "site:within";
+      constraints.push(
+        author.require(
+          "coverage." + suffix + "." + String(i),
+          op,
+          role,
+          l.feature,
+          ...(l.kind === "inside" ? [] : [l.distance]),
+        ),
+      );
+    }
     for (const goal of item.uses ?? [])
       constraints.push(author.require("use." + suffix + "." + goal, "site:use." + goal, role));
     if (item.pin) {

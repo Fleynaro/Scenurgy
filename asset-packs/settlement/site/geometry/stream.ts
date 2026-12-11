@@ -58,7 +58,7 @@ export interface SiteGeometry {
 }
 
 type MutablePoint = [number, number, number];
-class Extent implements SiteBounds {
+export class Extent implements SiteBounds {
   readonly min: MutablePoint = [Infinity, Infinity, Infinity];
   readonly max: MutablePoint = [-Infinity, -Infinity, -Infinity];
   /** Include one actual emitted vertex. @param p - World point, in metres. */
@@ -230,7 +230,7 @@ export class Stock {
   readonly cos: number;
   readonly sin: number;
   constructor(
-    readonly mesh: SiteMesh,
+    readonly mesh: Pick<SiteMesh, "face" | "detail">,
     readonly owner: string | null,
     readonly origin: SitePoint,
     readonly yaw = 0,

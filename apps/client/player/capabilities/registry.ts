@@ -1,4 +1,4 @@
-import { furnishing, retainedFurnishing } from "./furnishing";
+import { furnishing, retainedFloorRecipients } from "./furnishing";
 import { elevation } from "./elevation";
 import { subtractiveGround } from "./subtractive-ground";
 import { site } from "./site";
@@ -20,11 +20,12 @@ export const playerCapabilities: readonly PlayerCapability[] = Object.freeze([
 export async function resolvePlayerCatalog(
   lock: string,
   context: PlayerDraftContext,
-  installed: readonly PlayerCapability[] = [...playerCapabilities, retainedFurnishing],
+  installed?: readonly PlayerCapability[],
 ) {
+  const recipients = installed ?? [...playerCapabilities, ...(await retainedFloorRecipients())];
   const matches = (
     await Promise.all(
-      installed.map(async (capability) => ({
+      recipients.map(async (capability) => ({
         capability,
         genesis: await capability.genesis(context),
       })),

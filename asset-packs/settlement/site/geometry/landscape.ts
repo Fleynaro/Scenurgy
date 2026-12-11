@@ -1,10 +1,6 @@
-import {
-  siteBridgeLiftM,
-  sitePathLiftM,
-  sitePedestrian,
-  type SitePlan,
-  type SiteTile,
-} from "../model";
+import { sitePathLiftM, type SitePlan, type SiteTile } from "../model";
+import { roadBed } from "./roadbed";
+import { roadSection, roadSurface } from "../road-profile";
 import { beam, slab } from "./solids";
 import type { Stock } from "./stream";
 import { mix, noise, type SitePoint } from "./stream";
@@ -62,9 +58,15 @@ export function land(s: Stock, p: SitePlan, begin: number, end: number): void {
         c = sample(x1, z1, p),
         d = sample(x1, z0, p);
       const seed = (noise(p.seed, x, z) * 0x7fffffff) | 0;
-      terrainQuad(s, a, b, c, d);
+      const bed = roadBed(p, x, z);
+      terrainQuad(s, a, b, c, d, bed);
       const edge = (u: GroundSample, v: GroundSample) => {
-        const points = shoreEdge(u, v);
+        const points = shoreEdge(
+          u,
+          v,
+          bed,
+          [b, c, d].some((p) => p.field !== a.field),
+        );
         for (let i = 1; i < points.length; i++) {
           const prev = points[i - 1],
             next = points[i];
@@ -156,19 +158,12 @@ function road(
   frontages: ReadonlySet<string>,
 ): void {
   const cs = p.cellSize,
-    post = Math.min(0.13, cs * 0.035),
-    railOffset = 0.98,
-    // Station pitch controls the visual proportion only above the walking
-    // envelope. Include both the rail inset and its solid post thickness.
-    // The dry hub stays small enough to leave the full ramp run at the shore.
-    clearance = sitePedestrian.radius + sitePedestrian.skinMetres + sitePedestrian.lateralMarginM,
-    pathHalf = cs * 0.247,
-    deckHalf = Math.max(pathHalf, (clearance + post / 2) / railOffset),
+    { post, railOffset, pathHalf, deckHalf } = roadSection(cs),
     half = tile.bridge ? deckHalf : pathHalf,
     deck = p.style.period > 0.6 ? "metal" : "wood";
   const dirt = mix(0xc2aa7a, 0xb6aa8d, noise(p.seed, x, z) * 0.22),
     paved = p.style.period > 0.39;
-  const y = tile.bridge ? siteBridgeLiftM : tile.y + sitePathLiftM,
+  const y = roadSurface(tile.y, tile.bridge),
     ground = s.child([metres(x, p), 0, metres(z, p)]);
   const mat = tile.bridge ? deck : paved ? "stone" : "earth",
     tint = tile.bridge ? (deck === "wood" ? 0x98734f : 0x80918c) : paved ? 0x8f9387 : dirt;
@@ -185,37 +180,15 @@ function road(
       half * 0.23,
     );
   else {
-    // At a station where several slopes meet, casting twice through the shared
-    // centre vertex can hit two normals. The resulting capsule lifts differ.
-    // Keep a small coplanar landing there, then follow the eight terrain rays
-    // out to the rim. The landing fits within the surfacing thickness.
-    const rim = (
-      [
-        [-1, -1],
-        [-1, 0],
-        [-1, 1],
-        [0, 1],
-        [1, 1],
-        [1, 0],
-        [1, -1],
-        [0, -1],
-      ] as const
-    ).map(
-      ([u, v]): SitePoint => [
-        u * half,
-        elevation(p, x + (u * half) / cs, z + (v * half) / cs) + sitePathLiftM,
-        v * half,
-      ],
+    ground.face(
+      "path",
+      mat,
+      tint,
+      [-half, y, -half],
+      [-half, y, half],
+      [half, y, half],
+      [half, y, -half],
     );
-    const landing = Math.min(sitePathLiftM / 2, half / 10) / half;
-    const inside = ([u, , v]: SitePoint): SitePoint => [u * landing, y, v * landing];
-    for (let i = 0; i < rim.length; i++) {
-      const a = rim[i],
-        b = rim[(i + 1) % rim.length];
-      if (!a || !b) continue;
-      ground.face("path", mat, tint, [0, y, 0], inside(a), inside(b));
-      ground.face("path", mat, tint, inside(a), a, b, inside(b));
-    }
   }
   const dirs = (
     [
@@ -241,26 +214,17 @@ function road(
       n = p.tiles[nz * p.size + nx];
     if (!n) continue;
     const arm = ground.child([0, 0, 0], Math.atan2(dx, dz)),
-      start = tile.bridge ? half * 0.52 : half,
+      start = half,
       stop = cs * 0.5;
-    // The surveyed bridge is level up to the wet cell edge. Dry arms meet that deck.
+    const peerHalf = n.bridge ? deckHalf : pathHalf;
+    const reach = cs - half - peerHalf;
+    const peerY = n.road ? roadSurface(n.y, n.bridge) : tile.y + sitePathLiftM;
+    // Both arms interpolate on the same rim-to-rim plane and meet exactly at
+    // the shared boundary. The cross-section also widens continuously to the deck.
     const strip = (left: number, right: number, c: number, part: string, offset = 0) => {
       const vertex = (u: number, v: number): SitePoint => {
-        const height =
-          elevation(p, x + (dz * u + dx * v) / cs, z + (-dx * u + dz * v) / cs) + sitePathLiftM;
-        const r = (v - start) / (stop - start);
-        // Flare the approach sideways to meet the full deck width without
-        // moving its dry endpoint uphill or shortening the transition.
-        const across = !tile.bridge && n.bridge ? u * (1 + r * (deckHalf / half - 1)) : u;
-        return [
-          across,
-          (tile.bridge
-            ? siteBridgeLiftM
-            : n.bridge
-              ? height * (1 - r) + siteBridgeLiftM * r
-              : height) + offset,
-          v,
-        ];
+        const r = (v - start) / reach;
+        return [u * (1 + r * (peerHalf / half - 1)), y + (peerY - y) * r + offset, v];
       };
       const lane = (u: number, v: number) => {
         arm.face(
@@ -278,18 +242,18 @@ function road(
         lane(0, right);
       } else lane(left, right);
     };
-    strip(-half, half, tint, tile.bridge ? "bridge-deck" : "path", 0.002);
+    strip(-half, half, tint, tile.bridge ? "bridge-deck" : "path");
     if (tile.bridge) {
       const pitch = Math.min(0.37, cs * 0.15),
         boards = Math.max(2, Math.ceil((stop - start) / pitch));
-      for (let i = 0; i < boards; i++) {
+      for (let i = 0; i < boards && n.bridge; i++) {
         const t = start + ((i + 0.5) * (stop - start)) / boards;
         slab(
           arm,
           "deck-plank",
           deck,
           mix(tint, 0xdec59c, (i % 3) * 0.055),
-          [0, y - 0.075, t],
+          [0, y - 0.083, t],
           half * 2.13,
           0.082,
           ((stop - start) / boards) * 0.95,

@@ -1,5 +1,12 @@
 import { ContractFault, decodeStrictJson, parseLocalId } from "@scenurgy/contracts";
-import type { Cell, SiteSketch, SiteStyle } from "@scenurgy/settlement-pack";
+import { siteFeatureKinds } from "@scenurgy/settlement-pack";
+import type {
+  Cell,
+  SiteSketch,
+  SiteStyle,
+  SiteFeature,
+  FeatureConstraint,
+} from "@scenurgy/settlement-pack";
 import { goalNames, goals, itemLabels, layers, relations } from "./sketch";
 
 /** @param path - Form-data location. @param message - Expected value contract. */
@@ -75,6 +82,8 @@ export function readSiteSketch(raw: string): SiteSketch {
       "samples",
       "items",
       "links",
+      "features",
+      "limits",
     ],
     "",
   );
@@ -85,7 +94,76 @@ export function readSiteSketch(raw: string): SiteSketch {
     if (pair.length !== 2) return invalid(path, "Expected an X/Z grid coordinate");
     return [coordinate(pair[0], path + "/0"), coordinate(pair[1], path + "/1")];
   };
+  const features: SiteFeature[] =
+    root.features === undefined
+      ? []
+      : list(root.features, 16, "/features").map((entry, i) => {
+          const path = "/features/" + String(i),
+            row = object(entry, ["id", "kind", "area", "near"], path);
+          const kind = siteFeatureKinds.find((k) => k === row.kind);
+          if (!kind) return invalid(path, "Unknown feature kind");
+          if ((kind === "river" || kind === "lake") && row.area !== undefined)
+            return invalid(path, "Area applies to dry patches");
+          const near =
+            row.near === undefined
+              ? undefined
+              : object(row.near, ["feature", "distance"], path + "/near");
+          return {
+            id: parseLocalId(row.id, path + "/id"),
+            kind,
+            ...(row.area !== undefined && {
+              area: number(row.area, 1, size * size, path + "/area", true),
+            }),
+            ...(near && {
+              near: {
+                feature: parseLocalId(near.feature, path + "/near/feature"),
+                distance: number(
+                  near.distance === undefined ? 1 : near.distance,
+                  0,
+                  96,
+                  path + "/near/distance",
+                  true,
+                ),
+              },
+            }),
+          };
+        });
+  const names = new Set(features.map((f) => f.id));
+  if (
+    names.size !== features.length ||
+    features.some((f) => f.near && (!names.has(f.near.feature) || f.near.feature === f.id))
+  )
+    return invalid("/features", "Check feature names and references");
+  for (const kind of ["river", "lake"] as const)
+    if (
+      features.filter((f) => f.kind === kind).length +
+        number(root[kind + "s"], 0, 3, "/" + kind + "s", true) >
+      3
+    )
+      return invalid("/features", "At most three natural features of each water kind");
+  const limits =
+    root.limits === undefined
+      ? []
+      : list(root.limits, 64, "/limits").map((e) => {
+          const row = object(e, ["form", "max"], "/limits");
+          return {
+            form: member(row.form, itemLabels, "/limits/form"),
+            max: number(row.max, 0, 80, "/limits/max", true),
+          };
+        });
+  const range = (
+    value: unknown,
+    path: string,
+    density = false,
+    ceiling = density ? 10000 : 80,
+  ): readonly [number, number] => {
+    const pair = list(value, 2, path);
+    const lo = number(pair[0], density ? 0 : 1, ceiling, path, !density);
+    return [lo, number(pair[1], lo, ceiling, path, !density)];
+  };
   return {
+    ...(limits.length && { limits }),
+    ...(features.length && { features }),
     size,
     cellSize: number(root.cellSize, 1, 10, "/cellSize"),
     style: style(root.style, "/style"),
@@ -111,7 +189,24 @@ export function readSiteSketch(raw: string): SiteSketch {
     }),
     items: list(root.items, 80, "/items").map((entry, i) => {
       const path = "/items/" + String(i),
-        row = object(entry, ["id", "form", "uses", "pin", "region", "floors", "style"], path);
+        row = object(
+          entry,
+          [
+            "id",
+            "form",
+            "uses",
+            "pin",
+            "region",
+            "floors",
+            "style",
+            "amount",
+            "density",
+            "coverage",
+            "include",
+            "terrain",
+          ],
+          path,
+        );
       const uses =
         row.uses === undefined
           ? []
@@ -133,8 +228,50 @@ export function readSiteSketch(raw: string): SiteSketch {
         if (region[0] > region[2] || region[1] > region[3])
           return invalid(path + "/region", "Expected ordered grid bounds");
       }
+      const terrain: FeatureConstraint[] =
+        row.terrain === undefined
+          ? []
+          : list(row.terrain, 32, path + "/terrain").map((entry) => {
+              const rel = object(entry, ["feature", "kind", "distance"], path + "/terrain");
+              const feature = parseLocalId(rel.feature, path + "/terrain/feature"),
+                kind = rel.kind;
+              if (
+                !names.has(feature) ||
+                !(kind === "near" || kind === "apart" || kind === "inside")
+              )
+                return invalid(path + "/terrain", "Unknown terrain relation or feature");
+              return {
+                kind,
+                feature,
+                distance: number(
+                  rel.distance === undefined ? (kind === "inside" ? 0 : 1) : rel.distance,
+                  0,
+                  kind === "inside" ? 0 : 96,
+                  path + "/terrain/distance",
+                  true,
+                ),
+              };
+            });
+      if (
+        row.include !== undefined &&
+        row.amount === undefined &&
+        row.density === undefined &&
+        row.coverage === undefined
+      )
+        return invalid(path, "Only populations can include named roles");
       return {
         id: parseLocalId(row.id, path + "/id"),
+        ...(row.amount !== undefined && { amount: range(row.amount, path + "/amount") }),
+        ...(row.coverage !== undefined && {
+          coverage: range(row.coverage, path + "/coverage", true, 1),
+        }),
+        ...(row.density !== undefined && { density: range(row.density, path + "/density", true) }),
+        ...(row.include !== undefined && {
+          include: list(row.include, 80, path + "/include").map((id) =>
+            parseLocalId(id, path + "/include"),
+          ),
+        }),
+        ...(terrain.length && { terrain }),
         form: member(row.form, itemLabels, path + "/form"),
         ...(uses.length && { uses }),
         ...(row.pin !== undefined && { pin: cell(row.pin, path + "/pin") }),

@@ -21,6 +21,7 @@ import type {
 import { installedSite, siteDraft, siteGeneration, restoreSite } from "@scenurgy/world-host/site";
 import type { SiteOperation } from "@scenurgy/world-host/site";
 import { WorldJournal } from "@scenurgy/world";
+import type { RelationRecord } from "@scenurgy/world";
 
 const style = { period: 0.16, hue: 32, richness: 0.38 },
   modern = { period: 0.95, hue: 201, richness: 0.87 };
@@ -89,7 +90,7 @@ async function generate(input: Inputs) {
   const { root, journal, result } = await submit(input);
   expect(result).toMatchObject({ kind: "Committed", outcome: { revision: 1 } });
   const replay = WorldJournal.recover(root, structuredClone(journal.captureRootCheckpoint()));
-  const { request, plan, decisions } = await restoreSite(replay);
+  const { request, plan, decisions, edges } = await restoreSite(replay);
   expect(verifySite(request, plan)).toBe(true);
   const get = (id: string) => {
     const placed = plan.placed.find((i) => i.id === id);
@@ -99,7 +100,8 @@ async function generate(input: Inputs) {
   const dist = (a: string, b: string) =>
     Math.abs(get(a).at[0] - get(b).at[0]) + Math.abs(get(a).at[1] - get(b).at[1]);
   const tile = (x: number, z: number) => plan.tiles[z * plan.size + x];
-  return { plan, request, get, dist, tile, decisions };
+  const serviceEdges: readonly RelationRecord[] = edges;
+  return { plan, request, get, dist, tile, decisions, edges: serviceEdges };
 }
 function forms(p: SitePlan) {
   return p.placed.map((s) => s.form).sort();
@@ -723,8 +725,8 @@ describe("declared coverage of whole-site uses", () => {
     }
   });
 
-  it("honours an explicit witness ahead of type matches and keeps owner slots separate", async () => {
-    const { plan, decisions } = await generate({
+  it("honours an explicit scope witness while a separate consumer can reuse an eligible light", async () => {
+    const { plan, decisions, edges } = await generate({
       items: [item("a", "lamp"), item("b", "light"), item("c", "trade")],
       extra: [
         author.require("requested", siteNeed("light")),
@@ -733,7 +735,10 @@ describe("declared coverage of whole-site uses", () => {
     });
     expect(decisions.find((d) => d.id === "a")?.uses).toEqual([]);
     expect(decisions.find((d) => d.id === "b")?.uses).toEqual(["site:Light"]);
-    expect(forms(plan)).toEqual(["lamp", "lamp", "lamp", "stall"]);
+    expect(forms(plan)).toEqual(["lamp", "lamp", "stall"]);
+    expect(edges).toHaveLength(1);
+    expect(edges[0]).toMatchObject({ from: "site:c", relation: supportRelation });
+    expect(["site:a", "site:b"]).toContain(edges[0]?.to);
   });
 
   it("can admit a named terrain root while retaining the scope's ground requirement", async () => {
@@ -821,23 +826,153 @@ describe("activity requirements and inactive forms", () => {
     }
   });
 
-  it("avoids equipping every idle surface and preserves an unrelated bench", async () => {
+  it("equips one eligible surface and reuses the independently named compatible bench", async () => {
     const bare = [item("a", "table"), item("b", "table"), item("spare", "bench")];
     const ask = author.require("activity", siteNeed("work"));
-    const { journal, result } = await submit({ items: bare, extra: [ask] });
-    expect(result).toMatchObject({ kind: "Unresolved", reason: "Unsupported" });
-    expect(journal.head().revision).toBe(0);
+    const existential = await generate({ items: bare, extra: [ask] });
+    expect(existential.edges).toHaveLength(1);
+    expect(existential.edges[0]?.to).toBe("site:spare");
+    expect(
+      [existential.get("a"), existential.get("b")].filter((piece) => piece.joint),
+    ).toHaveLength(1);
+    expect(forms(existential.plan)).toEqual(["bench", "table", "table"]);
     const chosen = await generate({
       items: bare,
       extra: [ask, author.require("purpose", "site:use.work", author.ref("b"))],
     });
     expect(chosen.get("a").joint).toBeUndefined();
-    expect(chosen.get("spare").joint).toBeUndefined();
-    expect(chosen.get("b").joint).toBeDefined();
-    expect(forms(chosen.plan)).toEqual(["bench", "bench", "table", "table"]);
+    expect(chosen.get("spare").joint?.peer).toBe("b");
+    expect(chosen.get("b").joint?.peer).toBe("spare");
+    expect(forms(chosen.plan)).toEqual(["bench", "table", "table"]);
     const mixed = await generate({ items: [...bare, item("active", "work")], extra: [ask] });
-    expect(mixed.get("active").joint).toBeDefined();
-    for (const name of ["a", "b", "spare"]) expect(mixed.get(name).joint).toBeUndefined();
-    expect(mixed.plan.placed).toHaveLength(5);
+    expect(mixed.get("active").joint?.peer).toBe("spare");
+    for (const name of ["a", "b"]) expect(mixed.get(name).joint).toBeUndefined();
+    expect(mixed.plan.placed).toHaveLength(4);
+  });
+});
+
+describe("directed service guards on the chosen branch", () => {
+  const reach = author.ref("desk"),
+    partner = author.variable("user");
+  const match = {
+    type: siteType("rest"),
+    as: "user",
+    within: { ref: "desk" },
+    via: supportRelation,
+  };
+  const colour = author.require(
+    "tone",
+    "site:finish",
+    partner,
+    modern.period,
+    modern.richness,
+    modern.hue,
+  );
+  for (const reversed of [false, true]) {
+    it("reads ordered relation membership with reversed = " + String(reversed), async () => {
+      const guard = { op: supportRelation, args: reversed ? [partner, reach] : [reach, partner] };
+      const { plan, get, edges } = await generate({
+        items: [item("desk", "work")],
+        rules: [
+          {
+            id: "local:conditional",
+            match,
+            guard,
+            derive: [colour, author.require("use", "site:use.rest", partner)],
+          },
+        ],
+      });
+      const seat = plan.placed.find((piece) => piece.id !== "desk");
+      expect(get("desk").style).toEqual(style);
+      expect(seat?.style).toEqual(reversed ? style : modern);
+      expect(edges).toEqual([
+        { from: "site:desk", relation: supportRelation, to: "site:" + String(seat?.id) },
+      ]);
+      expect(seat?.joint?.peer).toBe("desk");
+    });
+  }
+  it("leaves an unmeasured spatial guard unresolved without publishing the membership as evidence", async () => {
+    let placements = 0;
+    const { journal, result } = await submit(
+      {
+        items: [item("desk", "work")],
+        rules: [
+          {
+            id: "local:needsMeasurement",
+            match,
+            guard: { op: "site:near", args: [reach, partner, 3] },
+            derive: [colour],
+          },
+        ],
+      },
+      (request, signal) => {
+        placements++;
+        return Promise.resolve(solveSite(request, { signal }));
+      },
+    );
+    expect(result).toMatchObject({ kind: "Unresolved", reason: "IncompleteContext" });
+    expect(placements).toBe(0);
+    expect(journal.head().revision).toBe(0);
+  });
+});
+
+describe("existential owner and member choices under exact physical pins", () => {
+  it.each([
+    ["aClosed", "zOpen", 49203, false],
+    ["zClosed", "aOpen", 60491, true],
+  ] as const)(
+    "selects the usable owner when the blocked owner is %s",
+    async (blocked, open, seed, reverse) => {
+      const items = [
+        item(blocked, "table", [0, 0]),
+        item(open, "table", [7, 7]),
+        item("reservedSeat", "bench", [7, 8]),
+      ];
+      const sketch = {
+        items: reverse ? items.reverse() : items,
+        seed,
+        cellSize: 1,
+        samples: [sample([1, 0], "exclude"), sample([0, 1], "exclude")],
+      };
+      const demand = author.require("workAnywhere", siteNeed("work"));
+      const { plan, get, edges } = await generate({ ...sketch, extra: [demand] });
+      expect(forms(plan)).toEqual(["bench", "table", "table"]);
+      expect(get(blocked)).toMatchObject({ at: [0, 0] });
+      expect(get(blocked).joint).toBeUndefined();
+      expect(get(open)).toMatchObject({ at: [7, 7], joint: { peer: "reservedSeat" } });
+      expect(get("reservedSeat")).toMatchObject({ at: [7, 8], joint: { peer: open } });
+      expect(edges).toEqual([
+        { from: "site:" + open, relation: supportRelation, to: "site:reservedSeat" },
+      ]);
+      const fixed = await submit({
+        ...sketch,
+        extra: [demand, author.require("onlyBlocked", "site:use.work", author.ref(blocked))],
+      });
+      expect(fixed.result.kind).toBe("Unresolved");
+      expect(fixed.journal.head().revision).toBe(0);
+    },
+  );
+  it("keeps a reserved partner at its owner and assigns the other work surface a reachable free partner", async () => {
+    const { get, edges, plan } = await generate({
+      cellSize: 1,
+      seed: 38102,
+      items: [
+        item("second", "work", [13, 8]),
+        item("secondSeat", "seat", [13, 9]),
+        item("first", "work", [5, 6]),
+        item("firstSeat", "bench", [5, 7]),
+      ],
+      extra: [use("first", "firstSeat")],
+    });
+    expect(plan.placed).toHaveLength(4);
+    for (const id of ["first", "second"]) {
+      expect(get(id).joint?.peer).toBe(id + "Seat");
+      expect(get(id + "Seat").joint?.peer).toBe(id);
+      expect(edges).toContainEqual({
+        from: "site:" + id,
+        relation: supportRelation,
+        to: "site:" + id + "Seat",
+      });
+    }
   });
 });

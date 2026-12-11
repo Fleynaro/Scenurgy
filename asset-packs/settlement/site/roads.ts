@@ -2,7 +2,8 @@ import type { SiteRequest } from "./model";
 import { address, cell, directions, latticePath, type SiteBudget } from "./lattice";
 import { requiresCover, type Paint, type Tile } from "./terrain";
 
-import { siteBridgeLiftM as bridgeLift, siteRoadGrade as roadGrade } from "./model";
+import { siteBridgeLiftM, sitePathLiftM } from "./model";
+import { roadRise } from "./road-profile";
 
 /** Grade the entire connected road graph, including every incidental at-grade junction.
  * Upper/lower distance envelopes preserve exact fixed elevations and share one work quota.
@@ -13,16 +14,19 @@ function grade(r: SiteRequest, tiles: Tile[], locked: Float64Array, budget: Site
   const active: number[] = [],
     floor = new Float64Array(tiles.length),
     height = new Float64Array(tiles.length);
-  const step = r.cellSize * roadGrade;
+  // Dry locks are ground elevations; subtracting the common dry lift places
+  // wet and dry stations in a single walking-height frame for propagation.
+  const wetLock = siteBridgeLiftM - sitePathLiftM;
+  const rises = [roadRise(r.cellSize, false, false), roadRise(r.cellSize, false, true), 0];
   for (let i = 0; i < tiles.length; i++) {
     const t = tiles[i];
     if (!t?.road) continue;
     active.push(i);
-    if (t.water) locked[i] = bridgeLift;
-    const fixed = locked[i];
+    const fixed = t.water ? wetLock : locked[i];
     floor[i] = fixed === undefined || Number.isNaN(fixed) ? 0 : fixed;
   }
-  // Monotone propagation terminates on a finite graph with a strictly positive edge length.
+  // Wet hubs have equal fixed heights. Dry edges carry positive bounds, and each
+  // monotone update strictly improves the propagated value.
   // Ring storage bounds queued data even when many locks improve one distant neighbourhood.
   const spread = (values: Float64Array, downhill: boolean) => {
     const capacity = tiles.length,
@@ -38,11 +42,12 @@ function grade(r: SiteRequest, tiles: Tile[], locked: Float64Array, budget: Site
       budget.spend();
       const i = queue[read++ % capacity] ?? 0;
       pending[i] = 0;
-      const [x, z] = cell(i, r.size),
-        next = (values[i] ?? 0) + (downhill ? step : -step);
+      const [x, z] = cell(i, r.size);
       for (const [dx, dz] of directions) {
         const j = address(x + dx, z + dz, r.size),
           old = values[j];
+        const step = rises[Number(!!tiles[i]?.water) + Number(!!tiles[j]?.water)] ?? 0,
+          next = (values[i] ?? 0) + (downhill ? step : -step);
         if (
           !tiles[j]?.road ||
           old === undefined ||
@@ -59,8 +64,8 @@ function grade(r: SiteRequest, tiles: Tile[], locked: Float64Array, budget: Site
   };
   spread(floor, false);
   for (const i of active) {
-    const fixed = locked[i] ?? NaN,
-      t = tiles[i],
+    const t = tiles[i],
+      fixed = t?.water ? wetLock : (locked[i] ?? NaN),
       minimum = floor[i] ?? 0;
     if (!t || (!Number.isNaN(fixed) && fixed + 1e-7 < minimum)) return false;
     height[i] = Number.isNaN(fixed) ? Math.max(minimum, t.y) : fixed;
@@ -101,26 +106,47 @@ export function routeSite(
       !requiresCover(p)
     );
   };
+  const added: number[] = [];
   const lay = (i: number) => {
     const t = tiles[i];
-    if (t) {
+    if (t && !t.road) {
+      added.push(i);
       t.road = true;
       t.bridge = t.water;
-      t.vegetation = 0;
-      t.rock = 0;
     }
+  };
+  // Only newly laid stations belong to this choice. A shared span survives
+  // undoing a later candidate, and cover is cleared only after final grading.
+  const undo = (mark: number) => {
+    while (added.length > mark) {
+      const t = tiles[added.pop() ?? -1];
+      if (t) {
+        t.road = false;
+        t.bridge = false;
+      }
+    }
+  };
+  const shoreRise = roadRise(r.cellSize, false, true);
+  const dryRise = roadRise(r.cellSize, false, false);
+  const shoreFits = (i: number) => {
+    const datum = locked[i] ?? NaN;
+    return (
+      Number.isNaN(datum) || Math.abs(datum + sitePathLiftM - siteBridgeLiftM) <= shoreRise + 1e-8
+    );
   };
   const bearing = (wet: number, dx: number, dz: number) => {
     const [x, z] = cell(wet, size);
     for (let k = 1; k < size; k++) {
+      budget.spend();
       const j = address(x + dx * k, z + dz * k, size);
       if (!allows(j)) return -1;
       if (!tiles[j]?.water) return j;
     }
     return -1;
   };
-  // A painted crossing has no incoming heading. Try both axes and select the shortest pair
-  // of real dry bearings; endpoint land heights participate in the final profile check.
+  // Stable length ordering is only a preference. A later grade or connection
+  // can rule out the shorter span even when its two endpoints are locally feasible.
+  const wetPaint: { at: number; choices: number[][] }[] = [];
   for (let i = 0; i < tiles.length; i++) {
     if ((paint[i]?.road ?? 0) <= 0) continue;
     if (!allows(i)) return false;
@@ -128,21 +154,20 @@ export function routeSite(
       lay(i);
       continue;
     }
-    let best: number[] | undefined;
+    const choices: number[][] = [];
     for (const [dx, dz] of [
       [1, 0],
       [0, 1],
     ] as const) {
       const a = bearing(i, -dx, -dz),
         b = bearing(i, dx, dz);
-      if (a < 0 || b < 0) continue;
-      const step = dx || size,
-        path: number[] = [];
-      for (let j = a; j <= b; j += step) path.push(j);
-      if (!best || path.length < best.length) best = path;
+      if (a < 0 || b < 0 || !shoreFits(a) || !shoreFits(b)) continue;
+      const path: number[] = [];
+      for (let j = a; j <= b; j += dx || size) path.push(j);
+      choices.push(path);
     }
-    if (!best) return false;
-    best.forEach(lay);
+    if (!choices.length) return false;
+    wetPaint.push({ at: i, choices: choices.sort((a, b) => a.length - b.length) });
   }
   const connections = r.links
     .filter((l) => l.kind === "connect")
@@ -152,46 +177,72 @@ export function routeSite(
         (a[0] ?? "").localeCompare(b[0] ?? "", "en") ||
         (a[1] ?? "").localeCompare(b[1] ?? "", "en"),
     );
-  for (const pair of connections) {
-    const from = ports.get(pair[0] ?? ""),
-      to = ports.get(pair[1] ?? "");
-    if (
-      from === undefined ||
-      to === undefined ||
-      !allows(from) ||
-      !allows(to) ||
-      tiles[from]?.water ||
-      tiles[to]?.water
-    )
-      return false;
-    const path = latticePath(
-      size,
-      [from],
-      (i) => i === to,
-      (i, visit) => {
-        const [x, z] = cell(i, size);
-        for (const [dx, dz] of directions) {
-          const j = address(x + dx, z + dz, size);
-          if (!allows(j)) continue;
-          const t = tiles[j];
-          if (!t) continue;
-          if (t.water) {
-            const end = bearing(j, dx, dz);
-            if (end < 0) continue;
-            const length = Math.abs(end - i) / (dz === 0 ? 1 : size);
-            // Existing decks are cheaper to share. Every intervening wet station is still checked.
-            visit(end, length * (t.bridge ? 0.65 : 2.1));
-          } else {
-            const base = tiles[i]?.y ?? 0,
-              slope = Math.abs(t.y - base) / r.cellSize;
-            visit(j, (t.road ? 0.48 : 1) + slope * 0.6 + t.rock * 0.35 + t.vegetation * 0.18);
+  const connect = () => {
+    for (const pair of connections) {
+      const from = ports.get(pair[0] ?? ""),
+        to = ports.get(pair[1] ?? "");
+      if (
+        from === undefined ||
+        to === undefined ||
+        !allows(from) ||
+        !allows(to) ||
+        tiles[from]?.water ||
+        tiles[to]?.water
+      )
+        return false;
+      const path = latticePath(
+        size,
+        [from],
+        (i) => i === to,
+        (i, visit) => {
+          const [x, z] = cell(i, size);
+          for (const [dx, dz] of directions) {
+            const j = address(x + dx, z + dz, size);
+            if (!allows(j)) continue;
+            const t = tiles[j];
+            if (!t) continue;
+            if (t.water) {
+              const end = bearing(j, dx, dz);
+              if (end < 0 || !shoreFits(i) || !shoreFits(end)) continue;
+              const length = Math.abs(end - i) / (dz === 0 ? 1 : size);
+              // Existing decks are cheaper to share. Every intervening wet station is still checked.
+              visit(end, length * (t.bridge ? 0.65 : 2.1));
+            } else {
+              const rise = Math.abs((locked[i] ?? NaN) - (locked[j] ?? NaN));
+              if (rise > dryRise + 1e-8) continue;
+              const base = tiles[i]?.y ?? 0,
+                slope = Math.abs(t.y - base) / r.cellSize;
+              visit(j, (t.road ? 0.48 : 1) + slope * 0.6 + t.rock * 0.35 + t.vegetation * 0.18);
+            }
           }
-        }
-      },
-      budget,
-    );
-    if (!path) return false;
-    path.forEach(lay);
+        },
+        budget,
+      );
+      if (!path) return false;
+      path.forEach(lay);
+    }
+    return grade(r, tiles, locked, budget);
+  };
+  const choose = (index: number): boolean => {
+    while (index < wetPaint.length && tiles[wetPaint[index]?.at ?? -1]?.bridge) index++;
+    const paint = wetPaint[index];
+    if (!paint) return connect();
+    for (const span of paint.choices) {
+      budget.spend(span.length);
+      const mark = added.length;
+      span.forEach(lay);
+      if (choose(index + 1)) return true;
+      undo(mark);
+    }
+    return false;
+  };
+  if (!choose(0)) return false;
+  for (const i of added) {
+    const t = tiles[i];
+    if (t) {
+      t.vegetation = 0;
+      t.rock = 0;
+    }
   }
-  return grade(r, tiles, locked, budget);
+  return true;
 }

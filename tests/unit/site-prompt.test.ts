@@ -14,6 +14,8 @@ import {
   siteDraft,
   siteGeneration,
 } from "@scenurgy/world-host/site";
+import { site } from "../../apps/client/player/capabilities/site";
+import { editSketchObject } from "../../apps/client/player/site-editor/objects";
 import { sitePromptField } from "../../apps/client/player/site-editor/prompt";
 import { readSiteSketch } from "../../apps/client/player/site-editor/read";
 import { initialSketch, layers, relations } from "../../apps/client/player/site-editor/sketch";
@@ -40,7 +42,7 @@ async function submit(field: unknown, seed: string) {
   const journal = new WorldJournal(root);
   const host = await siteGeneration(journal);
   const result = await host.handle(command, new AbortController().signal);
-  return { journal, result, hash: admission.hash };
+  return { journal, result, hash: admission.hash, command, root };
 }
 
 describe("world composer prompt field", () => {
@@ -218,6 +220,92 @@ describe("world composer prompt field", () => {
       { items: [{ form: "rock", uses: ["x".repeat(1024 * 1024 + 1)] }] },
     ])
       expect(() => encode(field)).toThrow();
+  });
+
+  it("renames group members and link endpoints together, then releases the last named member", () => {
+    const sketch = read({
+      items: [
+        { id: "lights", form: "light", amount: [1, 2], include: ["signed"] },
+        { id: "signed", form: "lamp", region: [2, 3, 9, 9], style: { hue: 211 } },
+        { id: "marker", form: "rock" },
+      ],
+      links: [
+        { kind: "near", from: "marker", to: "signed", distance: 9 },
+        { kind: "west", from: "signed", to: "marker" },
+      ],
+    });
+    const member = sketch.items.find((i) => i.id === "signed");
+    if (!member) throw Error("Missing named member");
+    const renamed = editSketchObject(sketch, "signed", { ...member, id: "lantern" });
+    expect(readSiteSketch(JSON.stringify(renamed))).toEqual(renamed);
+    expect(renamed.items[0]?.include).toEqual(["lantern"]);
+    expect(renamed.items[1]).toEqual({ ...member, id: "lantern" });
+    expect(renamed.links.map((l) => [l.from, l.to])).toEqual([
+      ["marker", "lantern"],
+      ["lantern", "marker"],
+    ]);
+    const dropped = editSketchObject(renamed, "lantern");
+    expect(dropped.links).toEqual([]);
+    expect(dropped.items[0]).toEqual({ id: "lights", form: "light", amount: [1, 2] });
+    const group = dropped.items[0];
+    if (!group) throw Error("Missing group");
+    const { amount, ...ordinary } = group;
+    expect(amount).toEqual([1, 2]);
+    expect(readSiteSketch(JSON.stringify({ ...dropped, items: [ordinary] })).items).toEqual([
+      ordinary,
+    ]);
+  });
+
+  it("round-trips group constraints, then restores a named member with its own footprint and finish", async () => {
+    const field = {
+      size: 17,
+      cellSize: 2.75,
+      limits: [{ form: "lamp", max: 2 }],
+      features: [{ id: "glade", kind: "clearing", area: 3 }],
+      items: [
+        {
+          id: "lights",
+          form: "light",
+          amount: [2, 2],
+          include: ["signed"],
+          region: [2, 2, 12, 12],
+        },
+        { id: "signed", form: "lamp", pin: [7, 7], region: [5, 5, 9, 9], style: { hue: 211 } },
+      ],
+    };
+    const { result, journal, root, command, hash } = await submit(field, "623");
+    const fields = await site.editFields?.recover({
+      command,
+      hash,
+      seed: root.seed,
+      identity: { world: root.world, timeline: root.timeline },
+    });
+    const value = fields?.get("sketch");
+    if (!value) throw Error("Missing editable sketch");
+    const candidate = readSiteSketch(value);
+    expect(candidate).toEqual(read(field));
+    expect(canonicalJson(siteDraft(root, candidate))).toBe(command);
+    expect(result).toMatchObject({ kind: "Committed" });
+    const cold = WorldJournal.recover(root, {
+      head: journal.head(),
+      batches: journal.batches(undefined, 100),
+      receipts: journal.commandReceipts(undefined, 100),
+    });
+    const { plan, request } = await restoreSite(cold);
+    expect(verifySite(request, plan)).toBe(true);
+    expect(plan.placed).toHaveLength(2);
+    expect(plan.placed.find((p) => p.id === "signed")).toMatchObject({
+      form: "lamp",
+      at: [7, 7],
+      region: [5, 5, 9, 9],
+      style: { hue: 211 },
+    });
+    expect(plan.placed.find((p) => p.id !== "signed")).toMatchObject({
+      region: [2, 2, 12, 12],
+      style: read({}).style,
+    });
+    expect(request.features).toEqual(field.features);
+    expect(request.populations).toMatchObject([{ role: "lights", min: 2, max: 2 }]);
   });
 
   it("admits the empty Director baseline and commits only a flat surface", async () => {

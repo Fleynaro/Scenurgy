@@ -7,3 +7,5 @@ The [manifest and public link](index.ts) define a second original setting. The u
 ## Model gallery
 
 [Tidemark](courier/gallery.ts) offers postal and harbor lacquer at both shipped model levels. Each selection imports the hash-verified GLB through the pack provider. The [gallery entry point](gallery.ts) keeps these examples local to the viewer.
+
+[Worker registrations](worker-assets.ts) pair the exact supported manifest editions with local executable providers for static verification and committed mesh reconstruction. See the [SDK installation contract](../../packages/asset-sdk/README.md).

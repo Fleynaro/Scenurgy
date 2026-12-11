@@ -23,3 +23,5 @@ a wrong sample dimension, unsupported footprints, cancellation and budget exhaus
 unknown. Hard predicates consume this result through the ordinary evaluator; soft predicates
 use the same measurement in the normal tiered objective. The adapter cannot turn a field input
 into a measured property of generated geometry or a permission to publish.
+
+The shared `directRelation` evaluator reads complete directed relations in a provisional branch. The host resolves candidate or role keys to the same endpoint identities used by its collection matches. Known reversed or missing edges evaluate false. An unknown endpoint stays unknown. Both the floor and site adapters use it for local rule guards.

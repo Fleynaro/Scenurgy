@@ -1,12 +1,10 @@
+import { projectFeatures } from "./features";
+import type { SitePopulation } from "@scenurgy/settlement-pack";
 import { canonicalJson, freezeData, parseDurableId } from "@scenurgy/contracts";
-import type { Catalog, Constraint, GenerationIR, LocalId, Term } from "@scenurgy/contracts";
+import type { Catalog, LocalId, Term } from "@scenurgy/contracts";
 import type { GenerationUnresolved } from "@scenurgy/generation";
-import {
-  discoverProviderAlternatives,
-  expandLocalRules,
-  ExpressionEvaluator,
-  unknown,
-} from "@scenurgy/solver";
+import { discoverProviderAlternatives } from "@scenurgy/solver";
+import { call, localEffects } from "./local-rules";
 import { explainSite } from "./decisions";
 import type { ExpandedConstructiveGoals, ProviderAlternative } from "@scenurgy/solver";
 import {
@@ -16,13 +14,14 @@ import {
   siteRelations,
   siteRoot,
   siteStock,
+  siteApproach,
   siteType,
   siteTypes,
   siteUses,
   supportRelation,
 } from "@scenurgy/settlement-pack";
 import type { Cell, SiteItem, SiteLink, SiteRequest, SiteStyle } from "@scenurgy/settlement-pack";
-import { ensure, gridRatio, ProjectionFault, Survey } from "./survey";
+import { ensure, gridRatio, ProjectionFault, Survey, type ProjectionBudget } from "./survey";
 
 export const concreteTypes = [siteRoot, ...siteStock.map((s) => siteType(s.form))];
 /** @param role - Opaque command role, unique on the empty root. @returns Durable owner. */
@@ -64,65 +63,16 @@ function agree<T>(previous: T | undefined, next: T): T {
   );
   return next;
 }
-function call(c: Constraint) {
-  ensure(c.strength === "hard" && c.expression.kind === "call");
-  return c.expression;
-}
-/** Ground local effects only against the complete positive service graph of this fresh batch.
- * @param ir - Constructive closure, including inferred supports. @param catalog - Installed types.
- * @param types - Candidate-specific concrete types. @param services - Exact provisional edges.
- * @returns Positive ground calls. Missing guards or new edge effects would require another stratum. */
-function localEffects(
-  ir: GenerationIR,
-  catalog: Catalog,
-  types: ReadonlyMap<string, string>,
-  services: readonly SiteLink[],
-) {
-  if (!ir.rules.length) return [];
-  const result = expandLocalRules(
-    ir.rules,
-    {
-      roles: Object.fromEntries(ir.entities.map((e) => [e.id, e.id])),
-      shapes: ir.shapes,
-      read: () => unknown("NoCommittedProperties"),
-      members: (id, via, type) => ({
-        complete: via === supportRelation,
-        members: services
-          .filter((s) => s.from === id && catalog.isSubtype(types.get(s.to) ?? "", type))
-          .map((s) => s.to),
-      }),
-    },
-    new ExpressionEvaluator(new Map()),
-    [],
-    { maxRules: 128, maxMatches: 1024, maxEffects: 2048 },
-  );
-  ensure(result.kind === "Expanded", "BudgetExceeded");
-  ensure(result.pending.length === 0, "IncompleteContext");
-  return result.supports.map(({ bindings, constraint }) => {
-    const c = call(constraint);
-    ensure(
-      [
-        "site:finish",
-        "site:floors",
-        "site:at",
-        "site:inside",
-        ...siteRelations.map((k) => "site:" + k),
-      ].includes(c.op),
-    );
-    return {
-      ...c,
-      args: c.args.map((term): Term => {
-        if (term.kind !== "variable") return term;
-        const ref = ir.entities.find((e) => e.id === bindings[term.binding])?.id;
-        ensure(ref);
-        return { kind: "role", domain: term.domain, path: term.path, owners: term.owners, ref };
-      }),
-    };
-  });
-}
-/** @param ir - Expanded admitted requirements. @param catalog - Authenticated installation.
+/** @param expanded - Expanded admitted requirements. @param catalog - Authenticated installation.
+ * @param populations - Membership and area bounds selected for this logical branch.
+ * @param budget - Shared remaining geometry work across alternatives.
  * @returns Finite domains and one exact survey projection. Local effects are reevaluated per branch. */
-function prepare(expanded: ExpandedConstructiveGoals, catalog: Catalog) {
+function prepare(
+  expanded: ExpandedConstructiveGoals,
+  catalog: Catalog,
+  populations: readonly SitePopulation[],
+  budget?: ProjectionBudget,
+) {
   const { ir } = expanded;
   ensure(!ir.overrides.length && !ir.commit.groups?.length && !ir.commit.allowPartial);
   const roots = ir.entities.filter((e) => e.type === siteRoot);
@@ -130,8 +80,10 @@ function prepare(expanded: ExpandedConstructiveGoals, catalog: Catalog) {
   ensure(ground && roots.length === 1);
   const roles = new Set(ir.entities.filter((e) => e !== ground).map((e) => e.id));
   const calls = ir.constraints.map(call);
+  const { consumed, features, links: featureLinks } = projectFeatures(calls, roles);
   const services: SiteLink[] = [];
   const demanded = new Map<string, Set<string>>();
+  const limits: { type: string; max: number }[] = [];
   let spacing: number | undefined;
   for (const { op, args } of calls) {
     if (op === "site:resolution") spacing = agree(spacing, number(args[0]));
@@ -159,7 +111,7 @@ function prepare(expanded: ExpandedConstructiveGoals, catalog: Catalog) {
   const step = spacing ?? 4,
     { min, max } = ir.scope;
   ensure(min[0] === 0 && min[1] === -64 && min[2] === 0 && max[0] === max[2] && max[1] === 256);
-  const survey = new Survey(gridRatio(max[0] / step), step);
+  const survey = new Survey(gridRatio(max[0] / step), step, budget);
   const links: SiteLink[] = [...services];
   const demands = new Map<string, Demand>();
   let palette: SiteStyle | undefined,
@@ -207,7 +159,21 @@ function prepare(expanded: ExpandedConstructiveGoals, catalog: Catalog) {
     map.set(id, obj);
   };
   for (const c of calls) {
+    if (consumed.has(c)) continue;
     const { op, args } = c;
+    if (op === "site:limit") {
+      const key = args[0],
+        max = number(args[1]);
+      ensure(
+        key?.kind === "literal" &&
+          typeof key.value === "string" &&
+          Number.isSafeInteger(max) &&
+          max >= 0,
+      );
+      ensure([...siteTypes, ...siteStock.map((s) => s.form)].some((form) => form === key.value));
+      limits.push({ type: siteType(key.value), max });
+      continue;
+    }
     if (op === supportRelation || op === "site:resolution" || op.startsWith("site:use.")) continue;
     const goal = ["surface", ...siteTypes].find((k) => siteNeed(k) === op);
     if (goal) {
@@ -234,11 +200,19 @@ function prepare(expanded: ExpandedConstructiveGoals, catalog: Catalog) {
         links.push({ from, to, kind: "connect", distance: 1 });
     } else apply(c, demands, links);
   }
+  if (land) ensure([land.rivers, land.lakes].every((n) => Number.isInteger(n) && n >= 0));
   const base = {
     size: survey.size,
     cellSize: survey.step,
     style: palette ?? { period: 0.25, richness: 0.5, hue: 32 },
-    ...(land ?? { relief: 0, vegetation: 0, rivers: 0, lakes: 0 }),
+    relief: land?.relief ?? 0,
+    vegetation: land?.vegetation ?? 0,
+    rivers: (land?.rivers ?? 0) + features.filter((f) => f.kind === "river").length,
+    lakes: (land?.lakes ?? 0) + features.filter((f) => f.kind === "lake").length,
+    ...(features.length && { features }),
+    ...(featureLinks.length && { featureLinks }),
+    ...(populations.length && { populations }),
+    ...(limits.length && { typeLimits: limits }),
     samples: [...survey.samples.values()],
   };
   const refine = (item: SiteItem, d?: Demand): SiteItem => ({
@@ -255,6 +229,7 @@ function prepare(expanded: ExpandedConstructiveGoals, catalog: Catalog) {
     if (typeof offers === "string") throw new ProjectionFault(offers);
     const rows: Offer[] = [];
     for (const offer of offers) {
+      if (limits.some((l) => l.max === 0 && catalog.isSubtype(offer.type, l.type))) continue;
       if (![...(demanded.get(e.id) ?? [])].every((t) => catalog.isSubtype(offer.type, t))) continue;
       if (e === ground) {
         rows.push({ ...offer, role: e.id, cost: 0 });
@@ -273,7 +248,7 @@ function prepare(expanded: ExpandedConstructiveGoals, catalog: Catalog) {
           style: base.style,
           floors: stock.floors,
           support: stock.water ? "water" : "land",
-          entrance: stock.entrance,
+          entrance: siteApproach(stock, e.type, demanded.get(e.id) ?? []),
         },
         demands.get(e.id),
       );
@@ -325,6 +300,17 @@ function prepare(expanded: ExpandedConstructiveGoals, catalog: Catalog) {
         );
         return [item];
       });
+      for (const bound of limits)
+        ensure(
+          rows.filter((r) => r.item && catalog.isSubtype(r.type, bound.type)).length <= bound.max,
+          "RejectedAssignment",
+        );
+      const area = new Map(items.map((i) => [i.id, i.width * i.depth]));
+      for (const g of populations)
+        if (g.occupied) {
+          const cells = g.ids.reduce((n, id) => n + (area.get(id) ?? 0), 0);
+          ensure(cells >= g.occupied[0] && cells <= g.occupied[1], "RejectedAssignment");
+        }
       const fitted = pairStations(items, services, step);
       if (typeof fitted === "string") throw new ProjectionFault(fitted);
       return freezeData({
@@ -337,13 +323,17 @@ function prepare(expanded: ExpandedConstructiveGoals, catalog: Catalog) {
   };
 }
 /** @param expanded - Original roots plus supported constructive implications. @param catalog - Installed catalog.
+ * @param populations - Counted identities including pinned named members.
+ * @param budget - Shared parcel work across logical alternatives.
  * @returns Either a complete prepared problem or an explicit inability to establish it. */
 export function projectSite(
   expanded: ExpandedConstructiveGoals,
   catalog: Catalog,
+  populations: readonly SitePopulation[] = [],
+  budget?: ProjectionBudget,
 ): ReturnType<typeof prepare> | GenerationUnresolved {
   try {
-    return prepare(expanded, catalog);
+    return prepare(expanded, catalog, populations, budget);
   } catch (error) {
     if (error instanceof ProjectionFault) return { kind: "Unresolved", reason: error.reason };
     throw error;

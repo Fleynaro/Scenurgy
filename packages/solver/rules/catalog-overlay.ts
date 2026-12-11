@@ -2,6 +2,7 @@ import { canonicalJson, parseSymbol } from "@scenurgy/contracts";
 import type {
   Catalog,
   Constraint,
+  DurableId,
   GenerationIR,
   LocalRule,
   RuleOverride,
@@ -17,6 +18,16 @@ import type { ProgramRole } from "./program-roles";
 import { coveredConstructiveRules } from "./constructive-goals";
 import type { ExpandedConstructiveGoals } from "./constructive-goals";
 
+/** Verified at this World revision for exactly one directed collection match in the catalog lock. */
+interface RetainedDefault {
+  readonly rule: string;
+  readonly effect: string;
+  readonly owner: DurableId;
+  readonly member: DurableId;
+  /** Hard predicate in the registered program's formal and lexical namespaces. */
+  readonly replacement: Constraint;
+}
+
 /** Trusted programs selected from the active setting at the exact loaded lock. */
 export interface CatalogRuleProjection {
   /** Catalog that supplied these compiled programs. */
@@ -31,6 +42,8 @@ export interface CatalogRuleProjection {
   readonly programRoles?: readonly ProgramRole[];
   /** Opt in to trial and proven defeat of one registered predicate default in the bounded assignment scope. */
   readonly defaultAssumption?: CatalogDefaultAssumption;
+  /** Committed exceptions supplied by an independently verified authority projection. */
+  readonly retainedDefaults?: readonly RetainedDefault[];
   /** Selected hard effects whose directed entity pairs may activate later positive rule matches. */
   readonly relationTriggers?: readonly CatalogRelationTrigger[];
 }
@@ -41,6 +54,8 @@ export interface EffectiveRuleSupport {
   readonly constraint: Constraint;
   /** Independent replacement source IDs, empty for the original effect. */
   readonly sources: readonly string[];
+  /** A retained replacement is expressed in its original registered scope. */
+  readonly programScope?: true;
 }
 
 /** Prepared replacement index. Candidates hold no mutable state across branches. */
@@ -71,6 +86,8 @@ export class ScopedCatalogOverlay {
   /** Validated default; unrelated defaults retain their original unresolved policy. */
   public readonly defaultAssumption: SelectedDefault | undefined;
   private readonly binders = new Map<string, string>();
+  private readonly retained = new Map<string, Constraint>();
+  private readonly collectionOwners = new Map<string, string>();
   private readonly overrides = new Map<string, IndexedOverride[]>();
   /** Cumulative comparisons, including branches that were later rejected. */
   private comparisons = 0;
@@ -114,6 +131,24 @@ export class ScopedCatalogOverlay {
         known.add(key);
       }
       this.binders.set(qualified, program.binding);
+      if (program.collection.ownerKind === "role")
+        this.collectionOwners.set(qualified, program.collection.owner);
+    }
+    const retained = projection?.retainedDefaults ?? [];
+    if (retained.length > 1024) throw RangeError("Unbounded retained replacements");
+    for (const entry of retained) {
+      const definition = catalog.resolve(entry.rule, "rule", ir.context, "/retainedDefaults");
+      const effect = definition.effects?.find((e) => e.id === entry.effect);
+      const key = canonicalJson([entry.rule, entry.effect, entry.owner, entry.member]);
+      if (
+        !this.collectionOwners.has(entry.rule) ||
+        !effect?.replaceable ||
+        effect.strength !== "default" ||
+        entry.replacement.strength !== "hard" ||
+        this.retained.has(key)
+      )
+        throw RangeError("Invalid retained replacement");
+      this.retained.set(key, entry.replacement);
     }
     this.rules = structuredClone(registered);
     this.defaultAssumption = selectPredicateDefault(
@@ -180,31 +215,45 @@ export class ScopedCatalogOverlay {
    * sources. Distinct replacements intersect as independent obligations.
    * @param support - Original support carrying the current lexical binding.
    * @param assignment - Complete branch-local role binding table.
+   * @param formal - Current registered program bindings, distinct from request-local names.
    * @returns Original or effective predicates. Undefined indicates insufficient budget to ground exceptions.
    */
   public apply(
     support: RuleSupport,
     assignment: Assignment,
+    formal: Assignment = assignment,
   ): readonly EffectiveRuleSupport[] | undefined {
     const entries = this.overrides.get(effectKey(support.rule, support.effect));
     const binder = this.binders.get(support.rule);
-    if (entries === undefined || binder === undefined)
-      return [{ constraint: support.constraint, sources: [] }];
-    if (entries.length > this.maxComparisons - this.comparisons) return undefined;
-    this.comparisons += entries.length;
+    if (!binder) throw new Error("Missing registered rule binder");
+    const owner = this.collectionOwners.get(support.rule);
     const member = support.bindings[binder];
     if (member === undefined) throw new Error("Missing scoped rule match target");
+    const durableOwner = owner && formal[owner];
+    const checkedPair = durableOwner !== undefined && this.retained.size > 0;
+    const cost = (entries?.length ?? 0) + Number(checkedPair);
+    if (cost > this.maxComparisons - this.comparisons) return undefined;
+    this.comparisons += cost;
+    const retained = checkedPair
+      ? this.retained.get(canonicalJson([support.rule, support.effect, durableOwner, member]))
+      : undefined;
+    if (!retained && !entries) return [{ constraint: support.constraint, sources: [] }];
     const effective = new Map<
       string,
       { readonly constraint: Constraint; readonly sources: string[] }
     >();
-    for (const { directive, predicate } of entries) {
+    for (const { directive, predicate } of entries ?? []) {
       if (assignment[directive.selector.role] !== member) continue;
       const existing = effective.get(predicate);
       if (existing === undefined)
         effective.set(predicate, { constraint: directive.replacement, sources: [directive.id] });
       else existing.sources.push(directive.id);
     }
+    if (retained)
+      return [
+        ...effective.values(),
+        { constraint: retained, sources: [retained.id], programScope: true },
+      ];
     return effective.size === 0
       ? [{ constraint: support.constraint, sources: [] }]
       : [...effective.values()];

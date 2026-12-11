@@ -20,18 +20,20 @@ import {
   siteRoot,
   siteRules,
   siteStock,
+  siteApproach,
   siteType,
   solveSite,
   supportRelation,
   verifySite,
 } from "@scenurgy/settlement-pack";
 import type { SitePlan, SitePlacement, SiteRequest, SiteResult } from "@scenurgy/settlement-pack";
-import { searchProviderAlternatives } from "@scenurgy/solver";
+import { strongerTrialFailure, searchProviderAlternatives } from "@scenurgy/solver";
 import type { ProviderTrial } from "@scenurgy/solver";
 import { WorldProtocol } from "@scenurgy/world";
 import type {
   AssetBinding,
   Attempt,
+  MutationGrant,
   GenerationTicket,
   Proposal,
   RelationRecord,
@@ -40,11 +42,12 @@ import type {
 } from "@scenurgy/world";
 import { checkSiteDecisions } from "./decisions";
 import type { SiteDecision } from "./decisions";
-import { goalPlanner } from "../planning/goals";
+import { sitePopulations } from "./populations";
+import { goalAlternativesPlanner } from "../planning/goals";
 import { installedSite, siteAuthority, siteContext, siteFrame } from "./catalog";
 import { concreteTypes, owner, projectSite } from "./planning";
 import type { Offer } from "./planning";
-import { ProjectionFault } from "./survey";
+import { ProjectionFault, type ProjectionBudget } from "./survey";
 
 /** A worker can propose one bounded layout. It never supplies a grant, receipt or binding. */
 export type SiteOperation = (request: SiteRequest, signal: AbortSignal) => Promise<SiteResult>;
@@ -148,7 +151,7 @@ function matches(view: WorldView, trial: CheckedSite) {
 }
 /** @param journal - Integrity-checked command/event history. @returns Checked original construction.
  * Cold recovery validates the same stock, cells and joins without invoking a placement search. */
-export async function restoreSite(journal: WorldJournal) {
+export async function restoreSite(journal: WorldJournal): Promise<RecordData> {
   const { metadata } = await installedSite(),
     { view, head } = journal.snapshot();
   const roots = view.byType(siteRoot, undefined, 2),
@@ -166,15 +169,18 @@ export async function restoreSite(journal: WorldJournal) {
     !checkSiteDecisions(metadata, data.request, data.decisions, data.edges)
   )
     throw Error("Invalid site survey");
+  const decisions = new Map(data.decisions.map((d) => [d.id, d]));
   for (const item of data.request.items) {
     parseLocalId(item.id, "");
-    const stock = siteStock.find((s) => s.form === item.form);
+    const stock = siteStock.find((s) => s.form === item.form),
+      decision = decisions.get(item.id);
     if (
       !stock ||
       stock.width !== item.width ||
       stock.depth !== item.depth ||
       item.floors > stock.maxFloors ||
-      stock.entrance !== item.entrance ||
+      !decision ||
+      siteApproach(stock, decision.requested, decision.uses) !== item.entrance ||
       stock.water !== (item.support === "water")
     )
       throw Error("Invalid site construction");
@@ -243,41 +249,92 @@ export async function siteGeneration(
       relations: [],
     },
   });
-  const expand = goalPlanner(metadata, siteRules, 81, 100000, {
+  const expand = goalAlternativesPlanner(metadata, siteRules, 81, 100000, {
     requiredInterfaces: new Map(siteUses.map(({ operation, type }) => [operation, type])),
     coverDeclaredInterfaces: true,
   });
-  const plans = new WeakMap<GenerationTicket, ReturnType<typeof projectSite>>(),
+  type Plan = Extract<ReturnType<typeof projectSite>, { kind: "Ready" }>;
+  type Reason = GenerationUnresolved["reason"];
+  const resources = new WeakMap<object, { grounding: number; survey: ProjectionBudget }>();
+  const plans = new WeakMap<GenerationTicket, { choices: Plan[]; reason?: Reason }>(),
     trials = new WeakMap<Attempt, CheckedSite>(),
     spent = new WeakMap<object, number>();
+  // A collision rejects one assignment only. Preserve uncertainty about omitted
+  // branches and missing observations when no candidate has a verified witness.
+  const stronger = (a: Reason | undefined, b: Reason) =>
+    strongerTrialFailure(a ?? "RejectedAssignment", b);
+  const grant = (plan?: Plan): MutationGrant => {
+    const offers = plan?.domains.flat() ?? [];
+    return {
+      world: head.world,
+      timeline: head.timeline,
+      continuity: siteContext.continuity,
+      genesisTypes: [...new Set(offers.map((o) => o.type))],
+      roles: [...new Set(offers.map((o) => o.role))],
+      subjectGenesis: [],
+      destroyIds: [],
+      relationWrites: plan?.edges ?? [],
+      assetBindings: offers.map((o) => ({
+        owner: owner(o.role),
+        frame: siteFrame,
+        provider: o.provider,
+        packageDigest: o.packageDigest,
+      })),
+    };
+  };
   const execution: GenerationExecution = {
     authorize(ticket, _snapshot, delivery) {
-      const expansion = expand(ticket, delivery)(concreteTypes);
-      const plan = expansion.kind === "Expanded" ? projectSite(expansion, metadata) : expansion;
-      plans.set(ticket, plan);
-      const offers = plan.kind === "Ready" ? plan.domains.flat() : [];
+      const choices: Plan[] = [];
+      let reason: Reason | undefined;
+      let examined = 0;
+      try {
+        const cost = resources.get(delivery) ?? {
+          grounding: 100000,
+          survey: { remaining: 2000000, regions: new WeakMap() },
+        };
+        resources.set(delivery, cost);
+        const debit = (units: number) => {
+          cost.grounding -= units;
+          if (cost.grounding < 0) throw new ProjectionFault("BudgetExceeded");
+        };
+        for (const inventory of sitePopulations(ticket.ir, metadata, cost.survey, debit)) {
+          if (examined >= 32) {
+            reason = stronger(reason, "BudgetExceeded");
+            break;
+          }
+          // Reserve room for different counts when a population also has many
+          // potential service assignments. Both axes share the same delivery budget.
+          const varying = inventory.groups.some((g) => g.min !== g.max);
+          const batch = expand(
+            inventory.ir,
+            delivery,
+            concreteTypes,
+            Math.min(32 - examined, varying ? 4 : 32),
+          );
+          examined += Math.max(1, batch.attempts);
+          if (batch.reason) reason = stronger(reason, batch.reason);
+          for (const expansion of batch.alternatives) {
+            const plan = projectSite(expansion, metadata, inventory.groups, cost.survey);
+            if (plan.kind === "Ready") choices.push(plan);
+            else reason = stronger(reason, plan.reason);
+          }
+        }
+      } catch (error) {
+        if (!(error instanceof ProjectionFault)) throw error;
+        reason = stronger(reason, error.reason);
+      }
+      plans.set(ticket, { choices, ...(reason && { reason }) });
       return {
-        world: head.world,
-        timeline: head.timeline,
-        continuity: siteContext.continuity,
-        genesisTypes: [...new Set(offers.map((o) => o.type))],
-        roles: (expansion.kind === "Expanded" ? expansion.ir : ticket.ir).entities.map((e) => e.id),
-        subjectGenesis: [],
-        destroyIds: [],
-        relationWrites: plan.kind === "Ready" ? plan.edges : [],
-        assetBindings: offers.map((o) => ({
-          owner: owner(o.role),
-          frame: siteFrame,
-          provider: o.provider,
-          packageDigest: o.packageDigest,
-        })),
+        ...grant(choices[0]),
+        ...(choices.length > 1 && { alternatives: choices.slice(1).map(grant) }),
       };
     },
     async solve({ ticket, attempt, snapshot, delivery, signal, observe }) {
-      const plan = plans.get(ticket);
-      if (!plan || snapshot.head.revision !== 0 || snapshot.head.parent)
+      const prepared = plans.get(ticket);
+      if (!prepared || snapshot.head.revision !== 0 || snapshot.head.parent)
         return { kind: "Unresolved", reason: "IncompleteContext" };
-      if (plan.kind === "Unresolved") return plan;
+      if (!prepared.choices.length)
+        return { kind: "Unresolved", reason: prepared.reason ?? "BudgetExceeded" };
       const key = delivery ?? attempt,
         span = observe?.("generation.site.solve");
       let reason: GenerationUnresolved["reason"] | undefined;
@@ -293,44 +350,51 @@ export async function siteGeneration(
           ).slice(0, 8),
           16,
         );
-        const check = async (rows: readonly Offer[]): Promise<ProviderTrial<CheckedSite>> => {
-          spent.set(key, (spent.get(key) ?? 0) + 1);
-          try {
-            const request = plan.request(rows, seed);
-            const result = await operation(request, signal);
-            signal.throwIfAborted();
-            if (result.kind === "Unresolved") return { kind: "Unresolved", reason: result.reason };
-            const layout = freezeData(result.plan);
-            if (!verifySite(request, layout))
-              return { kind: "Unresolved", reason: "RejectedAssignment" };
-            const value = await prepareBatch(
-              plan.ground,
-              { request, plan: layout, edges: plan.edges, decisions: plan.decisions },
-              ticket.intent.hash,
-            );
-            return { kind: "Witness", value };
-          } catch (error) {
-            if (error instanceof ProjectionFault)
-              return { kind: "Unresolved", reason: error.reason };
-            throw error;
+        let pending = prepared.reason;
+        for (const [index, plan] of prepared.choices.entries()) {
+          const check = async (rows: readonly Offer[]): Promise<ProviderTrial<CheckedSite>> => {
+            spent.set(key, (spent.get(key) ?? 0) + 1);
+            try {
+              const request = plan.request(rows, seed);
+              const result = await operation(request, signal);
+              signal.throwIfAborted();
+              if (result.kind === "Unresolved")
+                return { kind: "Unresolved", reason: result.reason };
+              const layout = freezeData(result.plan);
+              if (!verifySite(request, layout))
+                return { kind: "Unresolved", reason: "RejectedAssignment" };
+              const value = await prepareBatch(
+                plan.ground,
+                { request, plan: layout, edges: plan.edges, decisions: plan.decisions },
+                ticket.intent.hash,
+              );
+              return { kind: "Witness", value };
+            } catch (error) {
+              if (error instanceof ProjectionFault)
+                return { kind: "Unresolved", reason: error.reason };
+              throw error;
+            }
+          };
+          const selected = await searchProviderAlternatives(
+            plan.domains,
+            Math.ceil((32 - (spent.get(key) ?? 0)) / (prepared.choices.length - index)),
+            signal,
+            check,
+            "spread",
+          );
+          if (selected.kind === "Unresolved") {
+            pending = stronger(pending, selected.reason);
+            continue;
           }
-        };
-        const selected = await searchProviderAlternatives(
-          plan.domains,
-          32 - (spent.get(key) ?? 0),
-          signal,
-          check,
-          "spread",
-        );
-        if (selected.kind === "Unresolved") {
-          reason = selected.reason;
-          return selected;
+          trials.set(attempt, selected.value);
+          return { kind: "Candidate", proposal: selected.value.proposal };
         }
-        trials.set(attempt, selected.value);
-        return { kind: "Candidate", proposal: selected.value.proposal };
+        reason = pending ?? "SearchExhausted";
+        return { kind: "Unresolved", reason };
       } finally {
         span?.finish(signal.aborted ? "cancelled" : reason ? "error" : "ok", reason ?? "Measured", {
-          "scenurgy.site.roles": plan.domains.length,
+          "scenurgy.site.roles": trials.get(attempt)?.request.items.length ?? 0,
+          "scenurgy.site.inventories": prepared.choices.length,
           "scenurgy.site.trials": spent.get(key) ?? 0,
         });
       }

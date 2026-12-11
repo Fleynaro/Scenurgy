@@ -1,6 +1,12 @@
 import type { Catalog } from "@scenurgy/contracts";
-import type { ExpandedConstructiveGoals } from "@scenurgy/solver";
-import { siteRoot, siteRules, siteType, siteUses } from "@scenurgy/settlement-pack";
+import type { ConstructiveSupport, ExpandedConstructiveGoals } from "@scenurgy/solver";
+import {
+  siteRoot,
+  siteRules,
+  siteType,
+  siteUses,
+  supportRelation,
+} from "@scenurgy/settlement-pack";
 import type { SiteRequest } from "@scenurgy/settlement-pack";
 import type { RelationRecord } from "@scenurgy/world";
 
@@ -14,6 +20,7 @@ export interface SiteDecision {
     readonly rule: string;
     readonly source: string;
     readonly via?: string;
+    readonly also?: readonly string[];
   }[];
 }
 
@@ -28,6 +35,22 @@ export function explainSite(
   const sources = new Map(
     expanded.provenance.filter((n) => n.kind === "role").map((n) => [n.id, n]),
   );
+  // A declared role can also be chosen as a service peer. Its existence is a
+  // root; the separately inferred directed edge carries the reason for its use.
+  const constraints = new Map(
+    expanded.provenance.filter((n) => n.kind === "constraint").map((n) => [n.id, n]),
+  );
+  const assignments = new Map<string, ConstructiveSupport[]>();
+  for (const { id, expression } of expanded.ir.constraints) {
+    if (expression.kind !== "call" || expression.op !== supportRelation) continue;
+    const peer = expression.args[1];
+    if (peer?.kind !== "role" || !sources.get(peer.ref)?.roots.length) continue;
+    const proofs = constraints.get(id)?.supports;
+    if (!proofs?.length) continue;
+    const collected = assignments.get(peer.ref) ?? [];
+    collected.push(...proofs);
+    assignments.set(peer.ref, collected);
+  }
   return expanded.ir.entities
     .filter((e) => e.type !== siteRoot)
     .map(({ id, type }): SiteDecision => {
@@ -37,10 +60,11 @@ export function explainSite(
         id,
         requested: type,
         uses: [...(uses.get(id) ?? [])].sort(),
-        supports: node.supports.map((s) => ({
+        supports: [...node.supports, ...(assignments.get(id) ?? [])].map((s) => ({
           rule: s.rule,
           source: s.source.id,
           ...(s.via && { via: s.via.id }),
+          ...(s.also && { also: s.also.map((reference) => reference.id) }),
         })),
       };
     });
@@ -60,6 +84,13 @@ export function checkSiteDecisions(
 ): boolean {
   if (!Array.isArray(decisions) || decisions.length !== request.items.length) return false;
   const providers = new Map(request.items.map((p) => [p.id, siteType(p.form)]));
+  for (const bound of request.typeLimits ?? [])
+    if (
+      !Number.isSafeInteger(bound.max) ||
+      bound.max < 0 ||
+      [...providers.values()].filter((t) => catalog.isSubtype(t, bound.type)).length > bound.max
+    )
+      return false;
   const owners = new Set<string>();
   const members = new Map<string, Set<string>>();
   for (const edge of edges) {
@@ -79,7 +110,7 @@ export function checkSiteDecisions(
       !Array.isArray(d.uses) ||
       !Array.isArray(d.supports) ||
       d.uses.length > siteUses.length ||
-      d.supports.length > siteRules.length ||
+      d.supports.length > siteRules.length * (1 + edges.length) ||
       !catalog.isSubtype(output, d.requested)
     )
       return false;
@@ -93,9 +124,11 @@ export function checkSiteDecisions(
       const rule = siteRules.find((rule) => rule.id === evidence.rule);
       if (
         !rule ||
-        rule.slot.type !== d.requested ||
+        !catalog.isSubtype(output, rule.slot.type) ||
         typeof evidence.source !== "string" ||
         (evidence.via !== undefined && typeof evidence.via !== "string") ||
+        (evidence.also !== undefined &&
+          (!Array.isArray(evidence.also) || evidence.also.some((id) => typeof id !== "string"))) ||
         (rule.match.kind === "role" && !members.get(evidence.source)?.has(d.id))
       )
         return false;

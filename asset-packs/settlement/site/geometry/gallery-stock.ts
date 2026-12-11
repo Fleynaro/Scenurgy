@@ -1,16 +1,22 @@
 import type { GalleryValues } from "@scenurgy/asset-sdk";
-import type { SiteForm, SitePlacement } from "../model";
+import type { SitePlacement } from "../model";
+import type { SiteStock } from "../policy";
 import { buildSiteStock } from "./index";
 import { siteGalleryModel } from "./gallery-model";
 import { SiteMesh, Stock, stockSeed } from "./stream";
 
 /** Materialize exactly one selected form in its own origin-centred frame. The footprint is the
  * same local metre reservation consumed by the production survey builder. */
-export function previewStock(form: SiteForm, width: number, depth: number, values: GalleryValues) {
+export function previewStock(
+  offer: SiteStock,
+  width: number,
+  depth: number,
+  values: GalleryValues,
+) {
   const scale = Number(values.scale) / 100;
   const item: SitePlacement = {
-    id: form,
-    form,
+    id: offer.form,
+    form: offer.form,
     width: 1,
     depth: 1,
     floors: Number(values.floors ?? 1),
@@ -19,8 +25,8 @@ export function previewStock(form: SiteForm, width: number, depth: number, value
       richness: Number(values.richness ?? 0.45),
       hue: Number(values.hue ?? 24),
     },
-    support: form === "boat" ? "water" : "land",
-    entrance: true,
+    support: offer.water ? "water" : "land",
+    entrance: offer.entrance,
     at: [0, 0],
     turn: 0,
     y: 0,

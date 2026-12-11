@@ -1,0 +1,86 @@
+import { parseLocalId } from "@scenurgy/contracts";
+import type { Constraint, Term } from "@scenurgy/contracts";
+import { siteFeatureKinds } from "@scenurgy/settlement-pack";
+import type { FeatureConstraint, SiteFeature } from "@scenurgy/settlement-pack";
+import { ensure } from "./survey";
+
+/** @param term - A feature name or kind. @returns A checked local vocabulary key.
+ * Literal names are scoped to one survey and confer no World write authority. */
+function name(term?: Term): string {
+  ensure(term?.kind === "literal" && typeof term.value === "string");
+  try {
+    return parseLocalId(term.value, "");
+  } catch {
+    ensure(false);
+  }
+}
+/** @param term - Whole grid measure. @returns Nonnegative cells before shape checks. */
+function measure(term?: Term) {
+  ensure(
+    term?.kind === "literal" &&
+      typeof term.value === "number" &&
+      Number.isInteger(term.value) &&
+      term.value >= 0,
+  );
+  return term.value;
+}
+
+/** @param calls - Ground hard calls after constructive closure.
+ * @param roles - Candidate stock identities, excluding the surface.
+ * @returns Named features and their bounds in the same survey as unnamed coverage.
+ * References are resolved after declarations, independently of constraint ordering. */
+export function projectFeatures(
+  calls: readonly Extract<Constraint["expression"], { kind: "call" }>[],
+  roles: ReadonlySet<string>,
+) {
+  const declared = new Map<string, SiteFeature>();
+  const links: (FeatureConstraint & { role: string })[] = [];
+  const consumed = new Set<(typeof calls)[number]>();
+  for (const call of calls) {
+    if (call.op !== "site:feature") continue;
+    const id = name(call.args[0]),
+      key = name(call.args[1]),
+      kind = siteFeatureKinds.find((k) => k === key);
+    ensure(kind);
+    ensure(!declared.has(id) || declared.get(id)?.kind === kind, "RejectedAssignment");
+    declared.set(id, { id, kind });
+    consumed.add(call);
+  }
+  ensure(declared.size <= 16, "BudgetExceeded");
+  for (const call of calls) {
+    const { op, args } = call;
+    if (op === "site:area" || op === "site:featureNear") {
+      const id = name(args[0]),
+        f = declared.get(id);
+      ensure(f);
+      if (op === "site:area") {
+        const area = measure(args[1]);
+        ensure(f.kind !== "river" && f.kind !== "lake" && area > 0);
+        ensure(f.area === undefined || area === f.area, "RejectedAssignment");
+        declared.set(id, { ...f, area });
+      } else {
+        const feature = name(args[1]),
+          distance = measure(args[2]);
+        ensure(id !== feature && declared.has(feature) && (!f.near || f.near.feature === feature));
+        declared.set(id, {
+          ...f,
+          near: { feature, distance: Math.min(distance, f.near?.distance ?? distance) },
+        });
+      }
+    } else if (op === "site:by" || op === "site:away" || op === "site:within") {
+      const t = args[0],
+        feature = name(args[1]);
+      ensure(t?.kind === "role" && !t.path.length && roles.has(t.ref) && declared.has(feature));
+      const kind = op === "site:by" ? "near" : op === "site:away" ? "apart" : "inside";
+      links.push({
+        role: t.ref,
+        feature,
+        kind,
+        distance: kind === "inside" ? 0 : measure(args[2]),
+      });
+    } else continue;
+    consumed.add(call);
+  }
+  const features = [...declared.values()].sort((a, b) => (a.id < b.id ? -1 : 1));
+  return { consumed, features, links };
+}

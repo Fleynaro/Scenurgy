@@ -53,3 +53,27 @@ it("keeps an independently pinned same-version manifest discoverable without lin
     "Provider code is unavailable at its pinned manifest",
   );
 });
+
+it("loads an asynchronous registration only after a digest match and fences cancellation during loading", async () => {
+  const foreign = await install(true);
+  const current = await install();
+  const controller = new AbortController();
+  let calls = 0;
+  const delayed = {
+    current: {
+      manifest: starWarsManifest,
+      link: async () => {
+        calls++;
+        await Promise.resolve();
+        controller.abort(new Error("Expired lease"));
+        return [];
+      },
+    },
+  };
+  await linkWorkerAssetRegistry(foreign.catalog, controller.signal, [delayed]);
+  expect(calls).toBe(0);
+  await expect(
+    linkWorkerAssetRegistry(current.catalog, controller.signal, [delayed]),
+  ).rejects.toThrow("Expired lease");
+  expect(calls).toBe(1);
+});

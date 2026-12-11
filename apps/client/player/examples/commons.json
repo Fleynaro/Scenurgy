@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "Scenurgy.GenerationPreset",
-  "catalogLock": "4b544f55d8c5aee97f1f1dd353f26f2dd2414969f3cf5e671d942be02432d06b",
+  "catalogLock": "ec8e4e5ecc1826b42cb877d268f0cb365a2378331ca9448b97ef4054ca4957af",
   "setting": "site:setting",
   "defaultSeed": "50104",
   "intent": {
@@ -146,58 +146,6 @@
       {
         "args": [
           {
-            "ref": "lot2"
-          },
-          {
-            "ref": "pump"
-          },
-          1
-        ],
-        "id": "link4",
-        "op": "site:connect"
-      },
-      {
-        "args": [
-          {
-            "ref": "lot3"
-          },
-          {
-            "ref": "pump"
-          },
-          1
-        ],
-        "id": "link5",
-        "op": "site:connect"
-      },
-      {
-        "args": [
-          {
-            "ref": "lot4"
-          },
-          {
-            "ref": "pump"
-          },
-          1
-        ],
-        "id": "link6",
-        "op": "site:connect"
-      },
-      {
-        "args": [
-          {
-            "ref": "lot5"
-          },
-          {
-            "ref": "pump"
-          },
-          1
-        ],
-        "id": "link7",
-        "op": "site:connect"
-      },
-      {
-        "args": [
-          {
             "ref": "seat"
           },
           {
@@ -207,6 +155,30 @@
         ],
         "id": "link8",
         "op": "site:near"
+      },
+      {
+        "op": "site:connect",
+        "id": "homePaths",
+        "args": [
+          {
+            "ref": "housing"
+          },
+          {
+            "ref": "pump"
+          },
+          1
+        ]
+      },
+      {
+        "id": "quantity",
+        "op": "site:count",
+        "args": [
+          {
+            "ref": "housing"
+          },
+          7,
+          7
+        ]
       }
     ],
     "entities": [
@@ -241,37 +213,7 @@
         "type": "site:Rest"
       },
       {
-        "id": "lot0",
-        "reuse": "new",
-        "type": "site:Shelter"
-      },
-      {
-        "id": "lot1",
-        "reuse": "new",
-        "type": "site:Shelter"
-      },
-      {
-        "id": "lot2",
-        "reuse": "new",
-        "type": "site:Shelter"
-      },
-      {
-        "id": "lot3",
-        "reuse": "new",
-        "type": "site:Shelter"
-      },
-      {
-        "id": "lot4",
-        "reuse": "new",
-        "type": "site:Shelter"
-      },
-      {
-        "id": "lot5",
-        "reuse": "new",
-        "type": "site:Shelter"
-      },
-      {
-        "id": "lot6",
+        "id": "housing",
         "reuse": "new",
         "type": "site:Shelter"
       }

@@ -9,3 +9,5 @@ Atlas is an original setting for the first generator's authored-content fixtures
 ## Model gallery
 
 [Kestrel](courier/gallery.ts) offers survey and rescue liveries at both shipped model levels. Each selection imports the hash-verified GLB through the pack provider. The [gallery entry point](gallery.ts) keeps these examples local to the viewer.
+
+[Worker registrations](worker-assets.ts) pair the exact supported manifest editions with local executable providers for static verification and committed mesh reconstruction. See the [SDK installation contract](../../packages/asset-sdk/README.md).

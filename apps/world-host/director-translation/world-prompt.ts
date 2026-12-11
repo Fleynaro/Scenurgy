@@ -11,7 +11,7 @@ const groundRules = [
 
 const formGuide = [
   'Choose ONE installed world type. Return {"kind":"form","type":"<forms key>","values":{"<field key>":value},"assumptions":[]}. Include every required compound object. Other fields may use the shown defaults. Use exact option values and decimal numbers.',
-  'If a single form cannot capture a requirement (ranges, distributions, multiple groups, an operation beyond the form, paths, graph, soft weights, named rules or exceptions), ask for that type’s full Director vocabulary with {"kind":"catalog","type":"<forms key>"}. Use the form directly whenever sufficient. Never merge installations.',
+  'Only if a requirement exceeds the advertised form (e.g. graphs, soft weights or local rules), ask for that type’s full Director vocabulary with {"kind":"catalog","type":"<forms key>"}. Use the form directly whenever sufficient. Never merge installations.',
 ].join(" ");
 
 /** @param node - One public wire fragment. @returns A compact recursive type notation. The

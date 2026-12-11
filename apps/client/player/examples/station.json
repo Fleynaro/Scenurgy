@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "Scenurgy.GenerationPreset",
-  "catalogLock": "4b544f55d8c5aee97f1f1dd353f26f2dd2414969f3cf5e671d942be02432d06b",
+  "catalogLock": "ec8e4e5ecc1826b42cb877d268f0cb365a2378331ca9448b97ef4054ca4957af",
   "setting": "site:setting",
   "defaultSeed": "50109",
   "intent": {
@@ -44,7 +44,11 @@
         "op": "site:at"
       },
       {
-        "args": [{ "ref": "habitat" }],
+        "args": [
+          {
+            "ref": "habitat"
+          }
+        ],
         "id": "use.1.gather",
         "op": "site:use.gather"
       },
@@ -145,6 +149,17 @@
         ],
         "id": "link3",
         "op": "site:near"
+      },
+      {
+        "id": "quantity",
+        "op": "site:count",
+        "args": [
+          {
+            "ref": "stones"
+          },
+          8,
+          8
+        ]
       }
     ],
     "entities": [
@@ -174,42 +189,7 @@
         "type": "site:Lamp"
       },
       {
-        "id": "boulder0",
-        "reuse": "new",
-        "type": "site:Rock"
-      },
-      {
-        "id": "boulder1",
-        "reuse": "new",
-        "type": "site:Rock"
-      },
-      {
-        "id": "boulder2",
-        "reuse": "new",
-        "type": "site:Rock"
-      },
-      {
-        "id": "boulder3",
-        "reuse": "new",
-        "type": "site:Rock"
-      },
-      {
-        "id": "boulder4",
-        "reuse": "new",
-        "type": "site:Rock"
-      },
-      {
-        "id": "boulder5",
-        "reuse": "new",
-        "type": "site:Rock"
-      },
-      {
-        "id": "boulder6",
-        "reuse": "new",
-        "type": "site:Rock"
-      },
-      {
-        "id": "boulder7",
+        "id": "stones",
         "reuse": "new",
         "type": "site:Rock"
       }

@@ -61,3 +61,7 @@ The [unit-policy regression](normalize.test.ts) compares complete admitted IR an
 [Site sketch operations](site-editor.test.ts) check explicit zero versus unknown samples, overlapping paint, reversible connected strokes, local identity and strict form decoding.
 
 [Site prompt tests](site-prompt.test.ts) expand counts, services, styles and painted regions through the existing composer reader, then check valid and reversed dependencies. [Model prompt tests](model-prompt.test.ts) exercise scoped parameter descriptions, whole-patch validation and error responses. Run `npx vitest run tests/unit/site-prompt.test.ts tests/unit/model-prompt.test.ts` without a provider key.
+
+[Constructive closure cases](constructive-goals.test.ts) compare direct, inferred and nested positive uses on false, missing and true measurements. They also check both endpoint premises, independent proof removal, finite slot alternatives, exact work boundaries and existing-only grants.
+
+[Population grounding](role-populations.test.ts) tests mixed-radix count traversal at the 4,096-fact boundary, exact external work accounting, empty populations, identity preservation and invalid resource limits.

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "Scenurgy.GenerationPreset",
-  "catalogLock": "4b544f55d8c5aee97f1f1dd353f26f2dd2414969f3cf5e671d942be02432d06b",
+  "catalogLock": "ec8e4e5ecc1826b42cb877d268f0cb365a2378331ca9448b97ef4054ca4957af",
   "setting": "site:setting",
   "defaultSeed": "50103",
   "intent": {
@@ -22,7 +22,7 @@
         "op": "site:resolution"
       },
       {
-        "args": [32, 0.27, 1, 1],
+        "args": [32, 0.27, 1, 0],
         "id": "land",
         "op": "site:land"
       },
@@ -65,6 +65,22 @@
         ],
         "id": "link1",
         "op": "site:near"
+      },
+      {
+        "id": "summitLake",
+        "op": "site:feature",
+        "args": ["tarn", "lake"]
+      },
+      {
+        "id": "campShore",
+        "op": "site:by",
+        "args": [
+          {
+            "ref": "camp"
+          },
+          "tarn",
+          2
+        ]
       }
     ],
     "entities": [

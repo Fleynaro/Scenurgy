@@ -88,6 +88,12 @@ const priority: Readonly<Record<FailureReason, number>> = {
   Stale: 6,
 };
 
+/** @param previous - Most informative unresolved result so far. @param next - Feedback from a sibling.
+ * @returns The same classification across nested identity and provider searches. */
+export function strongerTrialFailure(previous: FailureReason, next: FailureReason): FailureReason {
+  return priority[next] > priority[previous] ? next : previous;
+}
+
 /**
  * Try complete alternatives lazily because geometric constraints can couple several roles.
  * Unlike synchronous logical checks, the specialist may yield for real worker measurements.
@@ -154,7 +160,7 @@ export async function searchProviderAlternatives<Row extends RoleOffer, Value>(
     const result = await trial(assignment);
     signal.throwIfAborted();
     if (result.kind === "Witness" || result.reason === "Stale") return result;
-    if (priority[result.reason] > priority[reason]) reason = result.reason;
+    reason = strongerTrialFailure(reason, result.reason);
     // Increment as a mixed-radix counter. No product allocation or number-of-combinations
     // multiplication is necessary, even when the logical product exceeds MAX_SAFE_INTEGER.
     let advanced = false;

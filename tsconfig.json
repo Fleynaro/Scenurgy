@@ -20,6 +20,7 @@
   "include": [
     "apps/**/*.ts",
     "apps/**/*.tsx",
+    "asset-packs/*/worker-assets.ts",
     "packages/**/*.ts",
     "tests/**/*.ts",
     "tools/**/*.ts",

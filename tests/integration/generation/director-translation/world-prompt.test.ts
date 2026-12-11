@@ -272,11 +272,11 @@ it("keeps the wire-array limit on model output while displaying a larger admitte
   expect(plan.placed.map((p) => p.form).sort()).toEqual(["house", "house", "house", "well"]);
 });
 
-it("leaves sparse housing placement free and reports unsupported density instead of inventing a count", async () => {
+it("leaves sparse housing free and preserves density through typed translation and measured placement", async () => {
   const sparse = await run(
     "site",
     "selected",
-    [form("site", { sketch: { items: [{ form: "house", count: 2 }] } })],
+    [form("site", { sketch: { items: [{ form: "house", amount: [2, 2] }] } })],
     [],
     "Только два дома в поле.",
   );
@@ -295,20 +295,67 @@ it("leaves sparse housing placement free and reports unsupported density instead
   ]);
 
   const inputs: string[] = [];
+  const district = await run(
+    "site",
+    "selected",
+    [
+      form("site", {
+        sketch: { size: 20, cellSize: 5, items: [{ form: "house", density: [12, 18] }] },
+      }),
+    ],
+    inputs,
+    "Район с плотностью от 12 до 18 домов на гектар.",
+  );
+  if (district.kind !== "offer") throw Error("Missing density proposal");
+  expect(district.intent).toContain("site:density");
+  expect(district.intent).not.toContain("site:count");
+  for (const word of [
+    "features[]",
+    "river",
+    "coverage",
+    "density",
+    "limits",
+    "include",
+    "terrain[]",
+  ])
+    expect(inputs[0]).toContain(word);
+  const area = new WorldJournal(await district.capability.genesis(district.request));
+  const site = await siteGeneration(area);
+  expect((await site.handle(district.request.command, new AbortController().signal)).kind).toBe(
+    "Committed",
+  );
+  const houses = (await restoreSite(area)).plan.placed;
+  expect(houses.length).toBeGreaterThanOrEqual(12);
+  expect(houses.length).toBeLessThanOrEqual(18);
+  expect(houses.every((h) => h.form === "house")).toBe(true);
+});
+
+it("exposes aggregate and terrain operations even on a genuine unsupported follow-up", async () => {
+  const inputs: string[] = [];
   const result = await run(
     "site",
     "selected",
     [
       { kind: "catalog", type: "site" },
-      { kind: "unsupported", message: "Нет требования плотности домов на гектар." },
+      { kind: "unsupported", message: "Нет расчёта автомобильного трафика по часам." },
     ],
     inputs,
-    "Район с плотностью от 12 до 18 домов на гектар.",
+    "Район с расчётом автомобильного трафика по часам.",
   );
   expect(result).toMatchObject({ kind: "diagnosis", reason: "unsupported" });
   expect(inputs).toHaveLength(2);
   for (const input of inputs) {
     expect(worldMessages(input)[0]?.content).toContain("Preserve ranges, densities");
-    expect(input).toContain("12 до 18");
+    expect(input).toContain("по часам");
   }
+  for (const op of [
+    "site:feature",
+    "site:by",
+    "site:within",
+    "site:coverage",
+    "site:limit",
+    "site:density",
+    "site:count",
+  ])
+    expect(inputs[1]).toContain(op);
 });

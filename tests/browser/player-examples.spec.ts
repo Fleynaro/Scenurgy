@@ -4,6 +4,16 @@ import { expect, test } from "@playwright/test";
  * ordinary menu, current installed metadata and one independent host grant.
  * A card does not start rendering until the player explicitly submits it. */
 for (const [title, seed, completion] of [
+  ["Two roofs", "50201", "2 objects ready"],
+  ["Beside the current", "50202", "1 object ready"],
+  ["Sheltered cove", "50203", "4 objects ready"],
+  ["Orchard court", "50204", "31 objects ready"],
+  ["The last lantern", "50205", "8 objects ready"],
+  ["Field school", "50206", "11 objects ready"],
+  ["Rock garden", "50207", "6 objects ready"],
+  ["Market day", "50208", "14 objects ready"],
+  ["Ridge district", "50209", "17 objects ready"],
+  ["A forest port", "50210", "8 objects ready"],
   ["A place to make things", "50101", "4 objects ready"],
   ["The woodland crossing", "50102", "5 objects ready"],
   ["High country", "50103", "3 objects ready"],
@@ -12,7 +22,7 @@ for (const [title, seed, completion] of [
   ["House on the hill", "50106", "7 objects ready"],
   ["Three hollows", "50107", "7 objects ready"],
   ["Glass and greenery", "50108", "12 objects ready"],
-  ["Orbital relay", "50109", "16 objects ready"],
+  ["Orbital relay", "50109", "15 objects ready"],
   ["The far bank", "50110", "7 objects ready"],
   ["A seated workspace", "41047", "2 pieces ready"],
   ["Two worktables", "41031", "7 pieces ready"],

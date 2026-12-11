@@ -10,6 +10,12 @@ import type {
   SketchItem,
 } from "@scenurgy/settlement-pack";
 
+/** @param count - Measured area or grid distance in whole cells.
+ * @returns Human-readable units shared by proposal, editor and retained evidence. */
+export function cellMeasure(count: number) {
+  return String(count) + (count === 1 ? " cell" : " cells");
+}
+
 /** Labels describe the requested service. Implementations and derived stock belong to the host. */
 export const goals = {
   shelter: "Shelter",

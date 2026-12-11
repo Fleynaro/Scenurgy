@@ -1,4 +1,6 @@
-import { siteBridgeLiftM, siteRoadGrade, sitePathLiftM } from "./model";
+import { protectContacts, contactAnchors, type PreparedExtents } from "./anchors";
+import { siteBridgeLiftM, sitePathLiftM } from "./model";
+import { roadRise } from "./road-profile";
 import type { Cell, SiteLayer, SiteRequest, SiteTile } from "./model";
 import { address, cell, directions, latticePath, noise, type SiteBudget } from "./lattice";
 
@@ -65,6 +67,7 @@ function field(x: number, z: number, scale: number, seed: number): number {
  * detour around any hard dry cell. An iteration can change its orientation and phase.
  * @param size - Survey side. @param seed - Terrain variant. @param ordinal - Flow identity.
  * @param count - Number of streams. @param dry - Certified forbidden water cells.
+ * @param anchors - Candidate contacts with pinned stock, ordered along the flow below.
  * @param prior - Previously owned stream stations. @param budget - Shared work.
  * @returns A new non-overlapping channel or an unresolved variant. */
 function channel(
@@ -74,6 +77,7 @@ function channel(
   count: number,
   dry: Uint8Array,
   prior: Uint8Array,
+  anchors: number[],
   budget: SiteBudget,
 ): number[] | undefined {
   const across = noise(seed ^ 998) < 0.5,
@@ -99,23 +103,43 @@ function channel(
   // Starting at the preferred inlet prevents a free multi-source boundary from suppressing
   // the upper meander. Blocked inlets can still use another boundary station.
   sources.sort((a, b) => Math.abs(cross(a) - guide(0)) - Math.abs(cross(b) - guide(0)) || a - b);
-  for (const start of sources) {
-    const route = latticePath(
-      size,
-      [start],
-      (i) => along(i) === size - 1,
-      (i, visit) => {
-        const [x, z] = cell(i, size);
-        for (const [dx, dz] of directions) {
-          const j = address(x + dx, z + dz, size);
-          if (j < 0 || dry[j] || prior[j] || along(j) === 0) continue;
-          const d = cross(j) - guide(along(j));
-          visit(j, 1 + Math.min(size * size, d * d) * 0.65);
-        }
-      },
-      budget,
-    );
-    if (route) return route;
+  // Thread the flow through contacts in axial order. A shortcut to the far
+  // boundary cannot count as a witness if it skipped a pinned neighbour.
+  const stops = anchors.sort((a, b) => along(a) - along(b) || cross(a) - cross(b));
+  const inlet = stops[0];
+  for (const start of inlet !== undefined && along(inlet) === 0 ? [inlet] : sources) {
+    const path = [start],
+      used = new Set(path);
+    let complete = true;
+    for (const target of [...stops, undefined]) {
+      if (target !== undefined && used.has(target)) continue;
+      const last = path.at(-1) ?? start;
+      const route = latticePath(
+        size,
+        [last],
+        (i) => (target === undefined ? along(i) === size - 1 : i === target),
+        (i, visit) => {
+          const [x, z] = cell(i, size);
+          for (const [dx, dz] of directions) {
+            const j = address(x + dx, z + dz, size);
+            if (j < 0 || dry[j] || prior[j] || used.has(j) || (along(j) === 0 && j !== target))
+              continue;
+            const d = cross(j) - guide(along(j));
+            visit(j, 1 + Math.min(size * size, d * d) * 0.65);
+          }
+        },
+        budget,
+      );
+      if (!route) {
+        complete = false;
+        break;
+      }
+      for (const i of route.slice(1)) {
+        used.add(i);
+        path.push(i);
+      }
+    }
+    if (complete) return path;
   }
   return undefined;
 }
@@ -208,6 +232,7 @@ export function makeTerrain(
   paint: readonly Paint[],
   trial: number,
   budget: SiteBudget,
+  extents?: PreparedExtents,
 ): Terrain | undefined {
   const { size } = r,
     count = size * size,
@@ -265,10 +290,20 @@ export function makeTerrain(
         if (i >= 0) dry[i] = 1;
       }
   }
+  protectContacts(
+    r,
+    trial,
+    (i) => {
+      dry[i] = 1;
+    },
+    extents,
+  );
   const rivers: Cell[][] = [],
     lakes: Cell[][] = [];
   for (let k = 0; k < r.rivers; k++) {
-    const path = channel(size, seed, k, r.rivers, dry, streams, budget);
+    const name = r.features?.filter((f) => f.kind === "river")[k]?.id;
+    const anchors = contactAnchors(r, name, trial, (i) => !dry[i] && !streams[i], budget);
+    const path = channel(size, seed, k, r.rivers, dry, streams, anchors, budget);
     if (!path) return;
     path.forEach((i) => {
       streams[i] = 1;
@@ -287,7 +322,16 @@ export function makeTerrain(
     const patch = basin(
       size,
       seed ^ ((k + 1) * 21871),
-      ports.filter((i) => !wet[i]),
+      [
+        ...contactAnchors(
+          r,
+          r.features?.filter((f) => f.kind === "lake")[k]?.id,
+          trial,
+          (i) => !dry[i] && !basins[i],
+          budget,
+        ),
+        ...ports.filter((i) => !wet[i]),
+      ],
       area,
       dry,
       basins,
@@ -322,14 +366,13 @@ export function makeTerrain(
     }
   }
   // Leave space for the deck approach on either bank. A dry bearing
-  // has only half a cell to meet the water edge. Allow the generated
-  // shore to rise by half the station grade per step inland. Explicit
+  // and a level hub leave a shorter rim-to-rim run. Let free heights
+  // rise by half that admissible step per inland station. Explicit
   // elevation samples remain exact even when they make a route infeasible.
+  const inlandRise = roadRise(r.cellSize, false, false);
   const shoreCeiling = (i: number) =>
     hasShore
-      ? siteBridgeLiftM -
-        sitePathLiftM +
-        Math.max(0, (coast[i] ?? 0) - 1) * r.cellSize * (siteRoadGrade / 2)
+      ? siteBridgeLiftM - sitePathLiftM + Math.max(0, (coast[i] ?? 0) - 1) * (inlandRise / 2)
       : Infinity;
   const tiles: Tile[] = [];
   for (let i = 0; i < count; i++) {

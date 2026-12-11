@@ -201,9 +201,20 @@ describe("physical and optical realization of the complete committed site", () =
     { direction: "south", cellSize: 1, relief: 4 },
     { direction: "east", cellSize: 1.27, relief: 4 },
     { direction: "east", cellSize: 2.5, relief: 4 },
+    ...[0, 0.075, 0.15, 0.24, 0.32, 0.4, 0.48, 0.5].map((bank, i) => ({
+      direction: i % 2 ? "south" : "east",
+      cellSize: 1,
+      relief: 1,
+      bank,
+      feasible: bank <= 0.15,
+    })),
+    { direction: "south", cellSize: 3, relief: 1, bank: 0.4, feasible: true },
+    { direction: "east", cellSize: 1, relief: 4, bank: 0, sideRidge: true, feasible: true },
   ])(
-    "walks the committed $direction connection at $cellSize m per cell with $relief m of relief",
-    async ({ direction, cellSize, relief }) => {
+    "checks the $direction connection at $cellSize m per cell, relief $relief, bank $bank",
+    async (variation) => {
+      const { direction, cellSize, relief } = variation;
+      const bank = "bank" in variation ? variation.bank : undefined;
       const orient = (along: number, across: number): Cell =>
         direction === "east" ? [along, across] : [across, along];
       const samples: SiteSample[] = [];
@@ -212,6 +223,13 @@ describe("physical and optical realization of the complete committed site", () =
           const at = orient(along, across);
           if (along >= 4 && along <= 6) samples.push({ at, layer: "water", value: 1 });
           if (across !== 5 || along < 2 || along > 8) samples.push({ at, layer: "road", value: 0 });
+          if (bank !== undefined && (along < 4 || along > 6))
+            samples.push({
+              at,
+              layer: "height",
+              value:
+                "sideRidge" in variation && (along === 3 || along === 7) && across === 6 ? 1 : bank,
+            });
         }
       const root = {
         world: parseDurableId("director:crossing", ""),
@@ -240,7 +258,14 @@ describe("physical and optical realization of the complete committed site", () =
         ],
         links: [{ from: "start", to: "end", kind: "connect", distance: 1 }],
       });
-      expect(await host.handle(canonicalJson(draft), life.signal)).toMatchObject({
+      const outcome = await host.handle(canonicalJson(draft), life.signal);
+      if ("feasible" in variation && !variation.feasible) {
+        expect(outcome.kind).toBe("Unresolved");
+        expect(journal.head().revision).toBe(0);
+        expect(journal.batches(undefined, 1)).toEqual([]);
+        return;
+      }
+      expect(outcome).toMatchObject({
         kind: "Committed",
         outcome: { revision: 1 },
       });
@@ -253,7 +278,7 @@ describe("physical and optical realization of the complete committed site", () =
       const ground = await installSiteGround(scene, plan, surfaces, life.signal);
       try {
         if (!ground) throw Error("No active span contacts");
-        const [sx, sz] = orient(-3 * cellSize, 0),
+        const [sx, sz] = orient(-3 * cellSize, bank === undefined ? 0 : 0.019),
           forward = orient(1, 0);
         const start = plan.placed.find((p) => p.id === "start");
         if (!start) throw Error("Missing bound origin");
@@ -272,6 +297,13 @@ describe("physical and optical realization of the complete committed site", () =
         expect(Math.abs(centre[direction === "east" ? 0 : 2] - 3 * cellSize)).toBeLessThan(
           siteWalker.stepMetres,
         );
+        // Reverse from the actual arrival pose, including each slope/level seam.
+        for (let i = 0; i < ticks; i++) {
+          ground.advance();
+          expect(
+            ground.controller.step(ground.current(), [-forward[0], -forward[1]]),
+          ).toMatchObject({ kind: "Moved" });
+        }
         const [wx, wz] = orient(0, -2 * cellSize);
         expect(ground.controller.reset(ground.current(), [wx, 1.1, wz])).toMatchObject({
           kind: "Blocked",

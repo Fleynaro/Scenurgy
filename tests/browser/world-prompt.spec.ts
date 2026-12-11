@@ -138,3 +138,58 @@ test("bounded Director escalation preserves the seed, permits editing and discar
   expect(calls).toHaveLength(3);
   expect(page.workers()).toHaveLength(0);
 });
+
+test("a reviewed woodland prompt keeps a named river through editing, launch and inspection", async ({
+  page,
+}, info) => {
+  const calls: string[] = [];
+  await page.route(endpoint, async (route) => {
+    if (route.request().method() === "POST") calls.push(route.request().postData() ?? "");
+    await answer(route, {
+      kind: "form",
+      type: "site",
+      values: {
+        sketch: {
+          size: 21,
+          vegetation: 0.78,
+          features: [
+            { id: "stream", kind: "river" },
+            { id: "meadow", kind: "clearing" },
+          ],
+          items: [{ form: "house", id: "lodge", terrain: [{ kind: "near", feature: "stream" }] }],
+        },
+      },
+      assumptions: [],
+    });
+  });
+  const ui = await start(page);
+  await ui.text.fill("Лес, река, поляна. У реки дом.");
+  await ui.review.click();
+  await expect(ui.proposed).toContainText("1 river", { timeout: 15000 });
+  await expect(ui.proposed).toContainText("meadow");
+  await expect(ui.proposed).toContainText("near stream");
+  expect(calls).toHaveLength(1);
+  expect(calls[0]).toContain("features[]");
+  await page.getByRole("button", { name: "Use in editor" }).click();
+  await page.getByText("Terrain features & groups", { exact: true }).click();
+  const list = page.getByRole("list", { name: "Composition constraints" });
+  await expect(list).toContainText("lodge · near stream · 1 cell");
+  await expect(page.getByLabel("Named member", { exact: true })).toBeDisabled();
+  await page.getByLabel("Maximum", { exact: true }).fill("2");
+  await page.getByRole("button", { name: "Set group range" }).click();
+  await expect(list).toContainText("amount 2–2");
+  await page
+    .locator(".site-landscape")
+    .last()
+    .screenshot({ path: info.outputPath("features.png") });
+  await page.getByRole("button", { name: "Generate world", exact: true }).click();
+  await expect(page.getByRole("status", { name: "World status" })).toHaveText("2 objects ready", {
+    timeout: 45000,
+  });
+  await page.getByText("World details", { exact: true }).click();
+  const details = page.getByLabel("Generation decisions");
+  await expect(details).toContainText("lodge · 2 of 2");
+  await expect(details).toContainText("stream · river");
+  await expect(details).toContainText("meadow · clearing");
+  expect(calls).toHaveLength(1);
+});

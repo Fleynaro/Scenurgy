@@ -16,23 +16,31 @@ The [reviewed two-station view](workshop.png) comes from the production browser 
 
 ## Editable site worlds
 
-[World composer](../site-editor/README.md) adds ten independent portable inputs. Each uses the same [site installation](../../../world-host/site/README.md). The menu can recover a sketch when its round trip preserves every admitted requirement. Inputs with additional goals stay available through the structured editor and Director JSON.
+[World composer](../site-editor/README.md) provides twenty independent portable inputs. Each uses the same [site installation](../../../world-host/site/README.md). The menu can recover a sketch when its round trip preserves every admitted requirement. Inputs with additional goals stay available through the structured editor and Director JSON.
 
-| Input | What to inspect |
-| --- | --- |
-| [A place to make things](makers.json) | Three functional requests with no declared stock. Inspect the additional seat. |
-| [The woodland crossing](coppice.json) | Authored water, a cabin, a well and a bridge selected by routing. |
-| [High country](divide.json) | Relief, lake, stream, painted stone, exploration and a shelter. |
-| [Market commons](commons.json) | Relationships between a meeting place, vendors, water and homes. |
-| [City on two banks](quays.json) | Twelve urban buildings, a separate lodge, mooring, bounded plots and water crossing. |
-| [House on the hill](estate.json) | A hall, detached accommodation and a single contrasting finish. |
-| [Three hollows](hollows.json) | A cycle of exterior paths connecting three cave entrances. |
-| [Glass and greenery](terraces.json) | Tall buildings of different heights around a protected grove. |
-| [Orbital relay](station.json) | A futuristic landing platform, technical buildings and an accent light. |
-| [The far bank](boundary.json) | An exclusion, two settlements and a long route within a 180 m survey. |
+| Input                                 | What to inspect                                                                      |
+| ------------------------------------- | ------------------------------------------------------------------------------------ |
+| [A place to make things](makers.json) | Three functional requests with no declared stock. Inspect the additional seat.       |
+| [The woodland crossing](coppice.json) | Authored water, a cabin, a well and a bridge selected by routing.                    |
+| [High country](divide.json)           | Relief, lake, stream, painted stone, exploration and a shelter.                      |
+| [Market commons](commons.json)        | Relationships between a meeting place, vendors, water and homes.                     |
+| [City on two banks](quays.json)       | Twelve urban buildings, a separate lodge, mooring, bounded plots and water crossing. |
+| [House on the hill](estate.json)      | A hall, detached accommodation and a single contrasting finish.                      |
+| [Three hollows](hollows.json)         | A cycle of exterior paths connecting three cave entrances.                           |
+| [Glass and greenery](terraces.json)   | Tall buildings of different heights around a protected grove.                        |
+| [Orbital relay](station.json)         | A futuristic landing platform, technical buildings and an accent light.              |
+| [The far bank](boundary.json)         | An exclusion, two settlements and a long route within a 180 m survey.                |
 
 The [browser tests](../../../../tests/browser/player-examples.spec.ts) use the ordinary menu and retain a view of each world. The release plan has further requirements for interiors, hydrology, authored ships and the 100 km frontier.
 
 ![All ten site inputs rendered in the production player](sites.jpg)
 
-Edition 4 uses the 1.3 site catalog. The three hall requests retain their exact form and now explicitly require gathering there. All ten examples keep their original default seeds. The historical gallery below shows edition 3 and can differ in terrain and placement from a fresh run. These are reduced Chromium canvas captures for the ten site inputs in the order listed above. The caption gives the catalog title and seed. Run `npm run test:browser -- player-examples.spec.ts --project chromium-production` and inspect the corresponding `world.png` attachments. Check the [grid editor](../site-editor/composer.png) and [three period variants](../../../../asset-packs/settlement/site/geometry/stock-styles.webp) separately. These views document the implementation checkpoint and do not grant visual release approval.
+The original ten inputs now use edition 5 with site 1.4. Edition 4 used the 1.3 site catalog. The three hall requests retain their exact form and now explicitly require gathering there. All ten examples keep their original default seeds. The historical gallery above shows edition 3 and can differ in terrain and placement from a fresh run. These are reduced Chromium canvas captures for the ten site inputs in the order listed above. The caption gives the catalog title and seed. Run `npm run test:browser -- player-examples.spec.ts --project chromium-production` and inspect the corresponding `world.png` attachments. Check the [grid editor](../site-editor/composer.png) and [three period variants](../../../../asset-packs/settlement/site/geometry/stock-styles.webp) separately. These views document the implementation checkpoint and do not grant visual release approval.
+
+## Ten mixed-scale inputs
+
+The first ten cards in the 25-card menu are new edition 1 [mixed-scale requests](mixed-intent.md). The table links each portable file, in the same order as the contact sheet below. The ten earlier site examples keep their original seeds. High country refers to a named lake. Market commons links one group of seven to the well. City on two banks applies the same parcel and route requirements to eleven houses. Orbital relay requests a population of eight rocks and can reuse its declared light. The remaining five examples belong to other installations.
+
+![Production Chromium captures of the ten mixed-scale worlds in menu order](mixed-sites.jpg)
+
+Read left to right, top to bottom. These are actual canvases from seeds 50201 through 50210. For exact distances, group membership and directed services inspect the retained evidence through **World details**. A small render cannot certify them. A saved site from the older 1.3 catalog needs its matching application version. Importing a preset with an old lock does not migrate its geometry.

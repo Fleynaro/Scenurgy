@@ -92,7 +92,7 @@ export function evaluateRuleBranch(
       for (const support of expansion.supports) {
         const effective =
           origin === "catalog"
-            ? catalog.apply(support, assignment)
+            ? catalog.apply(support, assignment, instance.roles)
             : [{ constraint: support.constraint, sources: [] }];
         if (effective === undefined) {
           // An unchecked exception must not fall back to its original effect.
@@ -117,7 +117,7 @@ export function evaluateRuleBranch(
           // formal name must never capture a director's explicit role reference.
           const value = evaluator.evaluateBound(
             active.constraint.expression,
-            active.sources.length === 0 ? instance : env,
+            active.sources.length === 0 || active.programScope ? instance : env,
             lexical,
           );
           if (trial) {

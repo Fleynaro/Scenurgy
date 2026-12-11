@@ -576,3 +576,22 @@ describe("goal-directed survey geometry", () => {
     expect(signatures.size).toBeGreaterThan(90);
   });
 });
+
+it("rejects disconnected parcels before building geometry and preserves a one-cell gate", () => {
+  const samples = Array.from({ length: base.size }, (_, z) => sample("exclude", 7, z));
+  const input: SiteRequest = {
+    ...base,
+    relief: 0,
+    samples,
+    items: [stock("visitor", { region: [1, 3, 5, 10] }), stock("host", { region: [9, 6, 12, 12] })],
+    links: [{ kind: "connect", from: "host", to: "visitor", distance: 1 }],
+  };
+  expect(solveSite(input, { maxWork: 2000 })).toMatchObject({
+    kind: "Unresolved",
+    reason: "RejectedAssignment",
+  });
+  const opened = witness({ ...input, samples: samples.filter((s) => s.at[1] !== 7) });
+  expect(opened.tiles[7 * base.size + 7]?.road).toBe(true);
+  const separated = witness({ ...input, links: [] });
+  expect(separated.placed).toHaveLength(2);
+});

@@ -233,6 +233,7 @@ export class Catalog {
             args: Object.freeze(signature.args.map((domain) => freezeOperand(domain, source + "/signature/args"))),
             result: freezeOperand(signature.result, source + "/signature/result"),
             ...(signature.relation === undefined ? {} : { relation: Object.freeze({ ...signature.relation }) }),
+            ...(signature.connective === undefined ? {} : { connective: signature.connective }),
             ...(signature.binder === undefined ? {} : { binder: signature.binder }),
           }) }),
           ...(definition.design === undefined ? {} : { design: Object.freeze({ ...definition.design }) }),
@@ -254,6 +255,12 @@ export class Catalog {
     // of installation order. Reject type cycles rather than recursing forever.
     for (const symbol of symbols) {
       const signature = symbol.signature;
+      if (signature?.connective !== undefined && (
+        !["and", "or", "not"].includes(signature.connective) || signature.args.length < 1 ||
+        (signature.connective === "not" && signature.args.length !== 1) ||
+        signature.args.some((arg) => arg.kind !== "boolean") || signature.result.kind !== "boolean" ||
+        signature.binder !== undefined || signature.relation !== undefined
+      )) invalid("Invalid boolean connective signature", "/symbols/" + symbol.id + "/signature");
       if (signature?.binder !== undefined) {
         if (!["forall", "exists"].includes(signature.binder) || signature.args.length !== 2 || signature.args[0]?.kind !== "collection" || signature.args[1]?.kind !== "boolean" || signature.result.kind !== "boolean" || signature.relation !== undefined) invalid("Invalid quantifier signature", "/symbols/" + symbol.id + "/signature");
       }

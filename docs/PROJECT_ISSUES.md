@@ -31,9 +31,9 @@
 
 | Status | Count |
 | --- | ---: |
-| OPEN | 25 |
+| OPEN | 21 |
 | DESIGN_ACCEPTED | 17 |
-| IN_PROGRESS / IMPLEMENTED | 2 |
+| IN_PROGRESS / IMPLEMENTED | 6 |
 | VERIFIED | 2 |
 | DEFERRED / REOPENED / DUPLICATE | 0 |
 | **Total** | **46** |
@@ -42,7 +42,7 @@ The inventory covers 13 semantic findings, eight narrative findings and 25 proje
 
 | ID | Problem | Subsystems | Severity | Status |
 | --- | --- | --- | --- | --- |
-| [F01](#f01) | Semantic realization and capability truth | Semantic / Asset SDK | High | OPEN |
+| [F01](#f01) | Semantic realization and capability truth | Semantic / Asset SDK | High | IN_PROGRESS |
 | [F02](#f02) | Context lifetime and moving entities | Semantic / World | High | OPEN |
 | [F03](#f03) | Existential binding, reuse and identity | Semantic / World | Critical | DESIGN_ACCEPTED |
 | [F04](#f04) | Reversible rule derivation and defaults | Semantic / Solver | Critical | DESIGN_ACCEPTED |
@@ -85,9 +85,9 @@ The inventory covers 13 semantic findings, eight narrative findings and 25 proje
 | [P20](#p20) | Scenario-specific paths bypass general goal composition | Semantic / Generation / Asset SDK | Critical for Stage 1 (proposed) | IN_PROGRESS |
 | [P20-deps](#p20-deps) | Locked runtime and verification dependencies have reported advisories | Dependencies / Observability / Testing | High (proposed) | OPEN |
 | [P21](#p21) | Explicit null can silently select chair defaults | Interior pack / Provider input contracts | Medium | VERIFIED |
-| [P22](#p22) | Generated geometry exceeds verified site boundaries | Settlement / Spatial / Asset SDK | High (proposed) | OPEN |
-| [P23](#p23) | Equivalent hard goals can activate different mandatory checks | Semantic / Solver | High (proposed) | OPEN |
-| [P24](#p24) | Multiple valid facing exceptions prevent read-only reuse | Furnishing / Solver / World | High (proposed) | OPEN |
+| [P22](#p22) | Generated geometry exceeds verified site boundaries | Settlement / Spatial / Asset SDK | High (proposed) | IMPLEMENTED |
+| [P23](#p23) | Equivalent hard goals can activate different mandatory checks | Semantic / Solver | High (proposed) | IMPLEMENTED |
+| [P24](#p24) | Multiple valid facing exceptions prevent read-only reuse | Furnishing / Solver / World | High (proposed) | IMPLEMENTED |
 
 ## Semantic-generation findings
 
@@ -95,12 +95,12 @@ The inventory covers 13 semantic findings, eight narrative findings and 25 proje
 
 **Semantic realization and capability truth**
 
-**2026-12-11 · Measured counterexample.** [R3](../reviews/2026-12-11-goal-driven-generation.md#r3) records a separately installed 2.20 m worktop accepted for seated use with a 0.46 m chair. Include a relative-height and reach check on transformed functional ports in the verification gate. F01 remains OPEN.
+**2026-12-11 · Measured counterexample.** [R3](../reviews/2026-12-11-goal-driven-generation.md#r3) records a separately installed 2.20 m worktop accepted for seated use with a 0.46 m chair. Include a relative-height and reach check on transformed functional ports in the verification gate. F01 was OPEN at review time.
 
 - **Subsystems:** Semantic / Asset SDK
 - **Severity:** High
-- **Status:** `OPEN`
-- **Implementation / verification evidence:** None recorded.
+- **Status:** `IN_PROGRESS`
+- **2026-12-12 · OPEN → IN_PROGRESS.** [Seated-use verification](https://github.com/Fleynaro/Scenurgy/commit/c9690d3936b79d8af53992baf1637091577449ab) now checks declared contact locations against transformed geometry and the active reach profile. [Adversarial suppliers](../tests/integration/generation/furnishing-evidence.test.ts) cover excessive rise, missing contact surfaces and feasible alternatives. General capability truth for all active uses and dynamic interactions remains open.
 
 **Problem:** A provider may echo a requested style or capability without realizing it in geometry or mechanics. Subjective appearance has no universal verifier.
 
@@ -848,6 +848,7 @@ The [finite floor fixture](STAGE_1_IMPLEMENTATION_STATUS.md#t05-measured-static-
 - **Subsystems:** Semantic / Solver / Generation / Asset SDK / Stage 1
 - **Severity:** Critical for Stage 1 (proposed assessment)
 - **Status:** `IN_PROGRESS`
+- **2026-12-12 · IN_PROGRESS.** The [mixed-scale checkpoint](GOAL_DRIVEN_MIGRATION.md#mixed-scale-checkpoint) adds bounded populations, named terrain, service alternatives and physically checked contacts. R7 still prevents additive generation in an occupied site. R11 has a trusted floor pack installation path. Arbitrary site stock extension, mixed occupied scopes and dynamic prerequisites across spatial hosts are still outside the current policy.
 - **Initial evidence.** The 2026-12-11 branch review identified finite request recognizers in `apps/client/hall/requirements.ts`, `apps/client/crossing/requirements.ts`, `apps/world-host/compatibility/river-site/river-site-requirements.ts` and `apps/world-host/furnishing/demand.ts` on `stage-1/world-generator`. They are evidence of bounded slices, not proof that all generation paths have this defect.
 
 **Problem:** A generic IR and rule kernel can coexist with scene-specific composition paths that reject novel combinations, demand predeclared roles, and use semantics primarily to check preselected geometry. This causes combinatorial growth and blocks arbitrary compatible compositions.
@@ -912,31 +913,34 @@ An independent mixed-use survey exposed numeric rejection of exact cell distance
 
 **Generated geometry exceeds verified site boundaries**
 
-- **Status** OPEN · **Severity** High (proposed) · **Subsystems** Settlement, Spatial, Asset SDK
+- **Status** IMPLEMENTED · **Severity** High (proposed) · **Subsystems** Settlement, Spatial, Asset SDK
 - **Evidence** [R1](../reviews/2026-12-11-goal-driven-generation.md#r1) reproduces a lamp reaching 9.1396 m across a 9 m hard boundary after commitment and cold recovery. The 1 m grid also exposes house and hall overhangs.
 - **Proposed repair** Verify transformed physical extents for each candidate before publication. Keep [F01](#f01) capability claims tied to achieved geometry.
 - **Verification gate** Compare independent per-owner vertices with hard volumes and survey edges across supported scales, rotations, styles and both detail levels. A mandatory pin must survive or the candidate must be refused.
-- **History** Opened 2026-12-11 from measured stock output. No fix verified.
+- **History** Opened 2026-12-11 from measured stock output. No fix verified at intake.
+- **2026-12-12 · OPEN → IMPLEMENTED.** [Measured reservations](https://github.com/Fleynaro/Scenurgy/commit/b0555cdad67bc6852dd96c6451fc412441e1f46a) enforce the projected envelope of both mesh levels before commitment and on cold verification. [Tests](../tests/integration/settlement/site-reservations.test.ts) inspect per-owner vertices over scales and turns. The overhang of a pinned body also steers the applicable terrain patches. Conservative rectangular envelopes can reject a tight irregular silhouette.
 
 ### P23
 
 **Equivalent hard goals can activate different mandatory checks**
 
-- **Status** OPEN · **Severity** High (proposed) · **Subsystems** Semantic, Solver
+- **Status** IMPLEMENTED · **Severity** High (proposed) · **Subsystems** Semantic, Solver
 - **Evidence** [R2](../reviews/2026-12-11-goal-driven-generation.md#r2) reproduces a logical witness with a missing downstream measurement for a derived marker. Repeating that marker as a root correctly refutes the same candidate. A separate conjunction probe also loses activation.
 - **Proposed repair** Propagate guaranteed interfaces to a bounded fixed point. Normalize only trusted positive entailments. Preserve all rule supports as required by [F04](#f04).
 - **Verification gate** Compare direct, derived and conjunctive forms against false, unknown and true evidence, reordered triggers and independently removed supports. Assert the same mandatory checks on every equivalent input.
 - **History** Opened 2026-12-11 with an independent catalog and actual logical sessions. No invalid World publication demonstrated for this issue.
+- **2026-12-12 · OPEN → IMPLEMENTED.** [Positive closure](https://github.com/Fleynaro/Scenurgy/commit/da1d7bdc0740a4c5353958145abd622d76c27017) propagates guaranteed interfaces and records separate supports for both directed endpoints. [Regressions](../tests/unit/constructive-goals.test.ts) exercise true, false and missing evidence. Nontrivial constructive disjunctions remain unsupported.
 
 ### P24
 
 **Multiple valid facing exceptions prevent read-only reuse**
 
-- **Status** OPEN · **Severity** High (proposed) · **Subsystems** Furnishing, Solver, World
+- **Status** IMPLEMENTED · **Severity** High (proposed) · **Subsystems** Furnishing, Solver, World
 - **Evidence** [R4](../reviews/2026-12-11-goal-driven-generation.md#r4) reproduces an existing-only request for one table returning IncompleteContext after two chairs were explicitly turned away. Live and recovered journals preserve the poses.
 - **Proposed repair** Rebind authorized directed exceptions at the committed revision under [F03](#f03) and [F04](#f04). Keep unrelated defaults and access checks active.
 - **Verification gate** Exercise one and two exceptions plus an ordinary third seat under renamed roles. Verify exact identities, unchanged poses and receipt-only revision stability on both live and recovered journals.
-- **History** Opened 2026-12-11 on the stock furnishing path. No fix verified.
+- **History** Opened 2026-12-11 on the stock furnishing path. No fix verified at intake.
+- **2026-12-12 · OPEN → IMPLEMENTED.** [Scoped orientation evidence](https://github.com/Fleynaro/Scenurgy/commit/c9690d3936b79d8af53992baf1637091577449ab) preserves authorized reversals by pair and rule. [Cold read-only regressions](../tests/integration/generation/furnishing-evidence.test.ts) cover two reversed users plus a third ordinary seat, renamed roles and a contradictory direction. Legacy membership alone cannot establish the earlier authority.
 
 ## Cross-cutting risk coverage
 
@@ -989,6 +993,7 @@ Controls passed for completed-command redelivery, explicit stale revision and a 
 
 ## Change log
 
+- 2026-12-12 — F01 moved from OPEN to IN_PROGRESS. P22, P23 and P24 moved from OPEN to IMPLEMENTED with [production-path regressions](GOAL_DRIVEN_MIGRATION.md#mixed-scale-checkpoint). P20 remains IN_PROGRESS. OPEN 21, DESIGN_ACCEPTED 17, IN_PROGRESS 3, IMPLEMENTED 3, VERIFIED 2, total 46.
 - 2026-12-11 — Registered [P22](#p22), [P23](#p23) and [P24](#p24) as OPEN following the [goal-driven review](../reviews/2026-12-11-goal-driven-generation.md). Added evidence to F01 and P20 without changing their statuses. OPEN 25, DESIGN_ACCEPTED 17, IN_PROGRESS 2, VERIFIED 2, total 46.
 - 2026-12-11 — P20 advanced from DESIGN_ACCEPTED to IN_PROGRESS. [Recovery evidence](GOAL_DRIVEN_MIGRATION.md) includes the new empty-role request, independent provider substitutions, lifetime checks and outstanding migration gates. The count remains 43.
 
@@ -1106,7 +1111,7 @@ The [Studio chair review](STAGE_1_IMPLEMENTATION_STATUS.md#t05-real-chair-previe
 
 **Resolved · launch during preset admission.** Opening a file with the current seed and immediately submitting could create the previous world while its replacement was loading. The [player](../apps/client/player/entry.ts) now fences launches for the active file or example read. Later edits supersede that read, and an older completion cannot enable a newer draft. The [browser regression](../tests/browser/player-presets.spec.ts) holds the file read across a submit and a subsequent edit.
 
-The [current evidence](STAGE_1_IMPLEMENTATION_STATUS.md#playable-checkpoint--2026-12-11) extends F03, F04, F05 and F11. A registered program can bind by type to roles named differently in each request and chain direct obligations. The construction projection uses the same local rule grounder for known assigned members. Independent reference checks still control publication. Existing-only requests remeasure stock with no placement, mutation or new revision. Competing or incompletely searched default losses stay unresolved. Wider creation, mixed reuse and occupied edits remain open.
+The [current evidence](STAGE_1_IMPLEMENTATION_STATUS.md#playable-checkpoint--2026-12-12) extends F03, F04, F05 and F11. A registered program can bind by type to roles named differently in each request and chain direct obligations. The construction projection uses the same local rule grounder for known assigned members. Independent reference checks still control publication. Existing-only requests remeasure stock with no placement, mutation or new revision. Competing or incompletely searched default losses stay unresolved. Wider creation, mixed reuse and occupied edits remain open.
 
 For P16, one scoped hard construction rule now covers all assigned members of one station. The two-station fixture changes the selected group without moving the obligation to the spare. The renderer groups native geometry by finish and resolves picks by retained triangle identity. Slot-specific repaint, deliberate leg-level contrast and independent visual approval remain open.
 

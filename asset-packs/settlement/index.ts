@@ -76,6 +76,9 @@ export {
 export type { BuildingFrontageRoles, BuildingFrontageRoots } from "./semantics/building-frontage";
 export type {
   Cell,
+  SiteFeature,
+  FeatureConstraint,
+  SitePopulation,
   SiteStyle,
   SiteForm,
   SiteLayer,
@@ -88,10 +91,11 @@ export type {
   SitePlan,
   SiteResult,
 } from "./site/model";
-export { sitePedestrian } from "./site/model";
+export { siteFeatureKinds, sitePedestrian } from "./site/model";
 export type { SiteSketch, SiteGoal, SketchItem, SketchLink } from "./site/sketch";
 export {
   siteStock,
+  siteApproach,
   siteUses,
   siteUsage,
   siteLayers,
@@ -107,6 +111,7 @@ export {
 } from "./site/policy";
 export type { SiteStock } from "./site/policy";
 export { solveSite } from "./site/solve";
+export { stockExtents } from "./site/geometry/stock";
 export { verifySite } from "./site/verify";
 export { siteIssue } from "./site/lattice";
 export { buildSiteGeometry, sitePartAtFace, siteSurfaceBehavior } from "./site/geometry/index";

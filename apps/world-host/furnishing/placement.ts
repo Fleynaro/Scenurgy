@@ -7,8 +7,18 @@ import type {
 } from "@scenurgy/asset-sdk";
 import { canonicalHash, canonicalJson, deriveSeedDigest, parseLocalId } from "@scenurgy/contracts";
 import type { GenerationIR, LocalId, QualifiedSymbol } from "@scenurgy/contracts";
-import type { FloorEvidence, PlacementEvidence, GenerationUnresolved } from "@scenurgy/generation";
-import { floorPolicy as p, verifyFloorLayout } from "@scenurgy/interior-pack";
+import type {
+  FloorEvidence,
+  PlacementEvidence,
+  GenerationUnresolved,
+  SurfaceSample,
+} from "@scenurgy/generation";
+import {
+  floorPolicy as p,
+  floorUsePorts,
+  seatedUseSamples,
+  verifyFloorLayout,
+} from "@scenurgy/interior-pack";
 import type {
   FloorItem,
   FloorLayout,
@@ -26,7 +36,11 @@ export interface StockJob {
   readonly operation: ProviderInput<ProviderData>;
   /** Exact committed preparation for cold reference measurement. Never re-solve its parameters. */
   readonly retained?: AssetRecipeRecord;
-  readonly placement: { readonly floor: FloorEvidence; readonly pose: LocalPose };
+  readonly placement: {
+    readonly floor: FloorEvidence;
+    readonly pose: LocalPose;
+    readonly samples?: readonly SurfaceSample[];
+  };
 }
 /** Authority grants one independent static reference probe per pose. The spatial
  * planner cannot certify its own proposals, grant identity or return a ready view. */
@@ -65,12 +79,16 @@ export const refuse = (reason: GenerationUnresolved["reason"]): GenerationUnreso
 });
 
 /** @param role - Resolved semantic use. @param recipe - Independent current construction record.
+ * @param station - At least one directed user needs this station’s work interface.
  * @returns Planning envelope for the exact bound object, not a size guessed from its type. */
-function itemFor(role: Furnishing, recipe: AssetRecipeRecord): FloorItem {
+function itemFor(role: Furnishing, recipe: AssetRecipeRecord, station: boolean): FloorItem {
   const { construction } = validatePreparedAsset(recipe);
   return {
     key: role.role,
     bounds: construction.bounds,
+    ...(role.station || station
+      ? { ports: floorUsePorts(construction, role.station ? "seat" : "work") }
+      : {}),
     ...(role.station && {
       use: {
         station: role.station,
@@ -97,6 +115,7 @@ async function layout(
     purpose: "orientation",
     candidate: "first",
   });
+  const stations = new Set(roles.map((role) => role.station));
   return {
     floor: floorRect(scope),
     height: support.height,
@@ -105,7 +124,7 @@ async function layout(
     items: roles.map((role) => {
       const binding = bindings.get(role.role);
       if (!binding) throw Error("Missing retained construction");
-      return itemFor(role, binding.recipe);
+      return itemFor(role, binding.recipe, stations.has(role.role));
     }),
   };
 }
@@ -187,14 +206,14 @@ export async function measureFloor(
   ]);
   /** @param role - Pinned type and exact operation. @param pose - Pose in the authorized floor frame.
    * @returns Prepared recipe and actual transformed triangle evidence, or classified lack of support. */
-  const run = async (role: Furnishing, pose: LocalPose) => {
+  const run = async (role: Furnishing, pose: LocalPose, samples?: readonly SurfaceSample[]) => {
     signal.throwIfAborted();
     const saved = retained?.get(role.role);
     const job: StockJob = {
       ...(saved && { retained: saved.recipe }),
       type: role.type,
       provider: role.provider,
-      placement: { pose, floor: support },
+      placement: { pose, floor: support, ...(samples && { samples }) },
       operation: {
         frame: support.frame,
         scope: { min: roomScope.min, max: roomScope.max },
@@ -226,6 +245,7 @@ export async function measureFloor(
     );
     const contacts = new Set(result.placement.contacts);
     if (
+      (samples && result.placement.sampled?.length !== samples.length) ||
       !ports.length ||
       contacts.size !== ports.length ||
       ports.some((s) => !contacts.has(s.id)) ||
@@ -242,7 +262,12 @@ export async function measureFloor(
       pose,
       recipe,
     };
-    return { kind: "Measured" as const, binding, measured: result.placement.bounds };
+    return {
+      kind: "Measured" as const,
+      binding,
+      measured: result.placement.bounds,
+      sampled: result.placement.sampled,
+    };
   };
   const originals = new Map(retained);
   if (!retained) {
@@ -255,27 +280,86 @@ export async function measureFloor(
     }
   }
   const plan = await layout(head, roles, originals, scope);
+  const items = new Map(plan.items.map((item) => [item.key, item]));
+  // Cardinal placement never changes port elevation. Refuse a height conflict before
+  // asking the lattice to spend thousands of horizontal trials on an impossible fit.
+  const level = (item: FloorItem) => ({
+    ports: item.ports ?? [],
+    pose: { position: [0, plan.height - item.bounds.min[1], 0], rotation: [0, 0, 0, 1] } as const,
+  });
+  for (const item of plan.items) {
+    if (!item.use) continue;
+    const station = items.get(item.use.station);
+    if (!station) return refuse("IncompleteContext");
+    const fit = seatedUseSamples(level(station), level(item), false);
+    if (typeof fit === "string") return refuse(fit);
+  }
   const result: FloorResult = retained
     ? { kind: "Proposed", poses: new Map([...retained].map(([id, b]) => [id, b.pose])) }
     : await operations.propose(structuredClone(plan), signal);
   if (result.kind !== "Proposed") return refuse(result.reason);
   if (result.poses.size !== roles.length) return refuse("IncompleteContext");
+  const placed = (id: LocalId) => {
+    const ports = items.get(id)?.ports,
+      pose = result.poses.get(id);
+    return ports && pose ? { ports, pose } : undefined;
+  };
+  const requests = new Map<LocalId, SurfaceSample[]>();
+  const uses: {
+    seat: LocalId;
+    station: LocalId;
+    incomplete: boolean;
+    alternatives: readonly (readonly [number, number])[];
+  }[] = [];
+  const sample = (key: LocalId, point: SurfaceSample) => {
+    const rows = requests.get(key) ?? [];
+    requests.set(key, rows);
+    return rows.push(point) - 1;
+  };
+  for (const role of roles) {
+    const target = role.station;
+    if (!target) continue;
+    const member = placed(role.role),
+      station = placed(target);
+    if (!member || !station) return refuse("IncompleteContext");
+    const possible = seatedUseSamples(station, member);
+    if (typeof possible === "string") return refuse(possible);
+    uses.push({
+      seat: role.role,
+      station: target,
+      incomplete: possible.incomplete,
+      alternatives: possible.candidates.map(
+        ({ seat, top }) => [sample(role.role, seat), sample(target, top)] as const,
+      ),
+    });
+  }
+  if ([...requests.values()].some((rows) => rows.length > 128)) return refuse("BudgetExceeded");
+  const observations = new Map<LocalId, readonly boolean[]>();
   const observed = new Map<LocalId, FloorMeasurement>(),
     bindings = new Map<LocalId, AssetBinding>();
   for (const role of roles) {
     const pose = result.poses.get(role.role),
       original = originals.get(role.role);
     if (!pose || !original) return refuse("IncompleteContext");
-    const checked = await run(role, pose);
+    const checked = await run(role, pose, requests.get(role.role));
     if (checked.kind === "Unresolved") return checked;
     if (canonicalJson({ ...original, pose }) !== canonicalJson(checked.binding))
       return refuse("RejectedAssignment");
     // A fit of the planning rectangle still needs a real vertical and
     // horizontal witness. A probe at the stock origin is never this witness.
     if (!withinBounds(checked.measured, scope)) return refuse("RejectedAssignment");
+    if (checked.sampled) observations.set(role.role, checked.sampled);
     observed.set(role.role, { pose, measured: checked.measured });
     bindings.set(role.role, checked.binding);
   }
+  const failed = uses.filter(
+    ({ seat, station, alternatives }) =>
+      !alternatives.some(([s, t]) => observations.get(seat)?.[s] && observations.get(station)?.[t]),
+  );
+  if (failed.length)
+    return refuse(
+      failed.every((use) => use.incomplete) ? "IncompleteContext" : "RejectedAssignment",
+    );
   return verifyFloorLayout(plan, observed)
     ? { kind: "Measured", plan, observed, bindings }
     : refuse("RejectedAssignment");
