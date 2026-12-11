@@ -12,14 +12,30 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
-import { PhysicsAggregate } from "@babylonjs/core/Physics/v2/physicsAggregate";
-import { PhysicsShapeType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
+import { parseLocalId, parseSymbol } from "@scenurgy/contracts";
+import type { BodyRecipe, LocalPose, PrimitiveShape } from "@scenurgy/asset-sdk";
+import { activateSolidBody } from "./primitive-physics";
+import type { PhysicalConstruction, SolidBodyLease } from "./primitive-physics";
 import { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin";
 import "@babylonjs/core/Physics/v2/physicsEngineComponent";
 import HavokPhysics from "@babylonjs/havok";
 import type { Telemetry } from "@scenurgy/telemetry";
 import { FrameWindow, LongTaskCounter } from "./performance-probe";
 import type { FrameSnapshot, LongTaskSnapshot } from "./performance-probe";
+
+/** Reference data follows the same physical ABI as a generated asset.
+ * @param shape - Independent analytic geometry, not inferred from the render mesh.
+ * @param body - Explicit mass and motion policy.
+ */
+function referenceBody(shape: PrimitiveShape, body: BodyRecipe): PhysicalConstruction {
+  const id = parseLocalId("surface", "");
+  const pose: LocalPose = { position: [0, 0, 0], rotation: [0, 0, 0, 1] };
+  return {
+    parts: [{ id, type: parseSymbol("fixture:surface", ""), pose }],
+    body,
+    colliders: [{ id: parseLocalId("volume", ""), part: id, response: "solid", shape, pose }],
+  };
+}
 
 /** On-demand reference workload evidence, not a mobile performance certification. */
 export interface SceneSnapshot {
@@ -57,6 +73,7 @@ export async function createSceneProbe(canvas: HTMLCanvasElement, telemetry: Tel
   let outcome: "ok" | "error" = "error";
   let longTasks: LongTaskCounter | undefined;
   let shadows: ShadowGenerator | undefined;
+  const leases: SolidBodyLease[] = [];
   try {
     engine = new Engine(canvas, true, { preserveDrawingBuffer: true });
     scene = new Scene(engine);
@@ -89,7 +106,11 @@ export async function createSceneProbe(canvas: HTMLCanvasElement, telemetry: Tel
     ground.material = groundMaterial;
     ground.receiveShadows = true;
     // Explicit shapes prove the rendering mesh is not implicitly a collider.
-    const groundBody = new PhysicsAggregate(ground, PhysicsShapeType.BOX, { mass: 0 }, scene);
+    leases.push(activateSolidBody(
+      ground,
+      referenceBody({ kind: "box", size: [12, 0.2, 12] }, { kind: "static" }),
+      2, telemetry.observe("physics.activate", telemetry.extract(telemetry.inject(span))),
+    ));
     const sphere = CreateSphere("reference-sphere", { diameter: 1.4, segments: 32 }, scene);
     sphere.position.y = 2;
     const material = new PBRMaterial("reference-copper", scene);
@@ -105,7 +126,11 @@ export async function createSceneProbe(canvas: HTMLCanvasElement, telemetry: Tel
     shadow.bias = 0.0005;
     shadow.normalBias = 0.02;
     shadow.setDarkness(0.1);
-    const sphereBody = new PhysicsAggregate(sphere, PhysicsShapeType.SPHERE, { mass: 1, restitution: 0 }, scene);
+    leases.push(activateSolidBody(
+      sphere,
+      referenceBody({ kind: "sphere", radius: 0.7 }, { kind: "dynamic", mass: 1, centre: [0, 0, 0] }),
+      2, telemetry.observe("physics.activate", telemetry.extract(telemetry.inject(span))),
+    ));
 
     const ownedEngine = engine;
     const ownedScene = scene;
@@ -129,8 +154,7 @@ export async function createSceneProbe(canvas: HTMLCanvasElement, telemetry: Tel
         tasks.dispose();
         ownedEngine.stopRenderLoop();
         shadow.dispose();
-        sphereBody.dispose();
-        groundBody.dispose();
+        for (const lease of leases) lease.dispose();
         ownedScene.dispose();
         ownedEngine.dispose();
       },
@@ -139,6 +163,7 @@ export async function createSceneProbe(canvas: HTMLCanvasElement, telemetry: Tel
     // Initialization can fail after allocating WebGL or a physics plugin.
     longTasks?.dispose();
     shadows?.dispose();
+    for (const lease of leases) lease.dispose();
     scene?.dispose();
     engine?.dispose();
     throw error;
