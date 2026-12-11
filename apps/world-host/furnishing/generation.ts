@@ -73,7 +73,9 @@ export async function furnishingGeneration(
   >();
   const execution: GenerationExecution = {
     authorize: ({ ir }) => {
-      const roles = resolveFurnishing(ir, metadata) ?? [];
+      const resolved = resolveFurnishing(ir, metadata);
+      // Invalid or uncertain work cannot acquire relation/asset write grants.
+      const roles = typeof resolved === "string" ? [] : (resolved ?? []);
       return {
         world: head.world,
         timeline: head.timeline,
@@ -98,6 +100,7 @@ export async function furnishingGeneration(
       const existing =
         ir.entities.length > 0 && ir.entities.every((r) => r.reuse === "existing-only");
       const fresh = existing ? undefined : resolveFurnishing(ir, metadata);
+      if (typeof fresh === "string") return refuse(fresh);
       if (!existing && !fresh) return refuse("Unsupported");
       if (snapshot.head.parent || snapshot.head.revision !== (existing ? 1 : 0))
         return refuse("IncompleteContext");
@@ -164,6 +167,7 @@ export async function furnishingGeneration(
       } finally {
         span?.finish(signal.aborted ? "cancelled" : outcome ? "ok" : "error", outcome, {
           "scenurgy.floor.roles": count,
+          "scenurgy.floor.local_rules": ir.rules.length,
         });
       }
     },

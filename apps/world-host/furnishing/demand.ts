@@ -11,6 +11,7 @@ import type {
 } from "@scenurgy/contracts";
 import { floorPolicy as p } from "@scenurgy/interior-pack";
 import { capacity, floorContext, roomScope } from "./catalog";
+import { stockParameters } from "./parameters";
 
 /** One fresh object, its selected operation and explicit material/shape constraints. */
 export interface Furnishing {
@@ -38,11 +39,15 @@ function ref(value: Term | undefined) {
 export function resolveFurnishing(
   ir: GenerationIR,
   metadata: Catalog,
-): readonly Furnishing[] | undefined {
+):
+  | readonly Furnishing[]
+  | "RejectedAssignment"
+  | "IncompleteContext"
+  | "BudgetExceeded"
+  | undefined {
   if (
     !ir.entities.length ||
     ir.entities.length > capacity ||
-    ir.rules.length ||
     ir.commit.groups?.length ||
     ir.commit.allowPartial ||
     Object.keys(ir.shapes).length ||
@@ -56,10 +61,7 @@ export function resolveFurnishing(
     LocalId,
     { readonly station: LocalId; readonly root: Constraint; readonly away: boolean }
   >();
-  const choices = new Map<LocalId, Record<string, string>>();
-  const parameters: ReadonlyMap<string, Readonly<Record<string, readonly string[]>>> = new Map(
-    Object.entries(p.parameters),
-  );
+  const direct: Constraint[] = [];
   for (const constraint of ir.constraints) {
     const expr = constraint.expression;
     if (constraint.strength !== "hard" || expr.kind !== "call" || expr.args.length !== 2) return;
@@ -85,22 +87,12 @@ export function resolveFurnishing(
       // sorts before its assignment. Facing alone must never create a station.
       if (prior && (prior.station !== target || prior.away !== away)) return;
       facing.set(member, { station: target, root: constraint, away });
-    } else {
-      const field = expr.op === p.wood ? "wood" : expr.op === p.style ? "style" : undefined;
-      const range = parameters.get(roles.get(target) ?? "");
-      if (
-        !field ||
-        value.kind !== "literal" ||
-        typeof value.value !== "string" ||
-        !range?.[field]?.includes(value.value)
-      )
-        return;
-      const chosen = choices.get(target) ?? {};
-      if (chosen[field] !== undefined && chosen[field] !== value.value) return;
-      chosen[field] = value.value;
-      choices.set(target, chosen);
-    }
+    } else direct.push(constraint);
   }
+  // Close the provisional assignment relation first. A group requirement may
+  // appear before any of the edges that determine its membership.
+  const choices = stockParameters(ir, stations, direct);
+  if (!choices || typeof choices === "string") return choices;
   for (const [member, requirement] of facing) {
     if (stations.get(member) !== requirement.station) return;
     if (requirement.away) reversed.add(member);
@@ -123,14 +115,7 @@ export function resolveFurnishing(
   }
   const result: Furnishing[] = [];
   for (const role of ir.entities) {
-    if (
-      role.reuse !== "new" ||
-      role.worldRef ||
-      role.design ||
-      role.subject ||
-      !parameters.has(role.type)
-    )
-      return;
+    if (role.reuse !== "new" || role.worldRef || role.design || role.subject) return;
     const offers = metadata.providersForType(role.type, floorContext);
     const selected = offers[0];
     // The current installation has one linked algorithm per physical output. Never take

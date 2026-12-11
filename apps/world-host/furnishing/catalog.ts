@@ -44,6 +44,8 @@ export function floorAuthority(head: WorldGenesis): GenerationAuthority {
     context: floorContext,
     scope: roomScope,
     allowPartial: false,
+    // Local requirements may narrow fresh stock. They cannot authorize any World writes.
+    allowLocalRules: true,
     replaceableEffects: [{ rule: p.useRule, effect: "orientation" }],
   };
 }
@@ -114,7 +116,7 @@ export function emptyFloorDraft(head: WorldGenesis): GenerationDraft {
  * @param head - Host-selected World with the installed metadata. @returns Trusted rule projection. */
 export async function floorPrograms(head: WorldGenesis) {
   const { metadata } = await installedFurnishing();
-  const auth = { ...floorAuthority(head), allowLocalRules: true };
+  const auth = floorAuthority(head);
   const admitted = await new GenerationGateway(metadata, auth).admitDraft({
     ...emptyFloorDraft(head),
     entities: [{ id: "station", type: p.station, reuse: "new" }],

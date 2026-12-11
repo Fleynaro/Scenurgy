@@ -328,3 +328,94 @@ it("rebinds a different director vocabulary to measured existing uses without re
   expect(journal.head().commandCursor).toBe(snapshot.head.commandCursor + 1);
   expect(journal.read()).toBe(snapshot.view);
 });
+
+/** A single local rule covers a set whose membership the caller can change without
+ * rewriting the program. The binder is local to the rule and does not name an entity. */
+const family = (owner: string, value: string) => ({
+  id: "local:coordinated",
+  match: { within: { ref: owner }, via: p.assigned, type: p.member, as: "item" },
+  derive: [
+    author.require("finish", p.wood, author.variable("item"), value),
+    author.require("shape", p.style, author.variable("item"), "upholstered"),
+  ],
+});
+
+it.each([false, true])(
+  "selects a construction set by functional membership, swapped = %s",
+  async (swap) => {
+    const { base, journal, operations } = await fixture();
+    const owner = swap ? "cabinet" : "writing";
+    const sibling = swap ? "writing" : "cabinet";
+    const entities = [
+      role("cabinet", p.station),
+      role("writing", p.station),
+      ...["one", "two", "three", "spare"].map((name) => role(name, p.member)),
+    ];
+    const selected = swap ? ["three"] : ["one", "two"];
+    // Bind each member to the same station in both runs. Changing the rule's owner,
+    // rather than the placement or role names, must change exactly which stock is built.
+    const draft: GenerationDraft = {
+      ...base,
+      entities: swap ? entities.reverse() : entities,
+      constraints: [
+        link("writing", "two"),
+        link("cabinet", "three"),
+        link("writing", "one"),
+        author.require("untouched", p.wood, author.ref(sibling), "oak"),
+        author.require("isolated", p.wood, author.ref("spare"), "oak"),
+      ],
+      rules: [family(owner, "walnut")],
+    };
+    const host = await furnishingGeneration(journal, operations);
+    expect(await host.handle(draft, signal)).toMatchObject({ kind: "Committed" });
+    const restored = await restoreFurnishing(journal, operations, signal);
+    // Inspect actual committed construction parameters read back from the World.
+    // The spare has no incoming assignment, even if physically near this table.
+    for (const name of selected) {
+      const row = restored.find((r) => r.role === name);
+      expect(row?.station).toBe(owner);
+      expect(row?.params).toMatchObject({ wood: "walnut", style: "upholstered" });
+    }
+    for (const row of restored.filter((r) => r.role === "spare" || r.station === sibling)) {
+      expect(row.params).toMatchObject({ wood: "oak", style: "ladder" });
+    }
+  },
+);
+
+it("refuses incompatible local stock requirements and foreign membership without publishing or probing", async () => {
+  const { base, journal, operations } = await fixture();
+  const host = await furnishingGeneration(journal, {
+    ...operations,
+    measure: () => {
+      throw Error("Unexpected stock work before parameters agreed");
+    },
+  });
+  const rule = family("writing", "walnut");
+  const draft: GenerationDraft = {
+    ...base,
+    entities: [role("writing", p.station), role("one", p.member)],
+    constraints: [
+      link("writing", "one"),
+      author.require("isolated", p.wood, author.ref("one"), "oak"),
+    ],
+    rules: [rule],
+  };
+  expect(await host.handle(draft, signal)).toMatchObject({
+    kind: "Unresolved",
+    reason: "RejectedAssignment",
+  });
+  // A required access relationship cannot substitute for a surveyed design group.
+  // An unsupported effect remains unsupported even when no members are assigned.
+  for (const [suffix, other] of [
+    ["access", { ...rule, match: { ...rule.match, via: p.needs } }],
+    ["stock", family("writing", "marble")],
+  ] as const) {
+    const query = { ...draft, commandId: "test:" + suffix, constraints: [], rules: [other] };
+    expect(await host.handle(query, signal)).toMatchObject({
+      kind: "Unresolved",
+      reason: "Unsupported",
+    });
+  }
+  expect(journal.head().revision).toBe(0);
+  expect(journal.batches(undefined, 1)).toEqual([]);
+});

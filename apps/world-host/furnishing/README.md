@@ -20,3 +20,19 @@ Use `npm exec vitest run tests/integration/generation/furnishing.test.ts`. A bou
 An occupied root with certified direct scopes accepts a second ordinary World.Generate request using only `existing-only` roles, with optional exact World references. The [same solver](semantics.ts) filters the independently remeasured stock by type, assignment, appearance and other supported predicates. For example, bind a walnut seat and its own table under unrelated local names. F11 verifies the selected identities against the unchanged view. Success appends a command receipt with no event batch or new revision. The planner receives no placement job. A conflicting existing reference cannot move an owner or add an assignment. A missing reference probe, uncertified legacy scope, mixed creation and reuse, or unsupported authoring mode cannot publish a speculative success. The single-revision survey does not certify an unrelated later occupancy edit.
 
 A director may directly require `layout:faces(station, member)` or `layout:facesAway(station, member)` for an explicitly assigned pair. The two signed alignment tests are mutually exclusive on that exact pair. A mandatory away root therefore excludes the customary toward effect for that member before placement; the resulting scoped overlay still evaluates the mandatory root and all service/clearance invariants. A pose sample alone cannot certify default defeat. The [facing integration](../../../tests/integration/generation/furnishing-facing.test.ts) measures actual committed forward vectors, preserves a sibling's customary orientation, refuses conflicting or misdirected roots and repeats the check after cold recovery.
+
+## Construction choices for a functional group
+
+A fresh request can require one or more construction parameters for **all** declared members assigned to a specific station. The [parameter projection](parameters.ts) passes the complete provisional direct assignment graph to the shared [local rule grounder](../../../packages/solver/rules/rules.ts). The lexical binding can have any admitted name. For example, include this object in the request's `rules` array when `east` is a declared table.
+
+```json
+{
+  "id": "local:matching",
+  "match": { "within": { "ref": "east" }, "via": "layout:assigned", "type": "interior:Chair", "as": "user" },
+  "derive": [
+    { "id": "finish", "op": "layout:wood", "args": [{ "var": "user" }, "walnut"] }
+  ]
+}
+```
+
+Only `layout:wood` and `layout:style` on the bound member are supported here. A second owner in the same room may have a different rule. Exact requirements intersect with each other and with direct material choices. An explicit oak requirement on a member of this walnut set produces `RejectedAssignment` before a probe runs. An unsupported operation, guard or derived membership cannot broaden authority. A group with no users produces no stock. Work exhaustion remains distinct from rejection. The original rule stays in the admitted IR and is independently checked against the prepared recipes during the trial and F11 verification. Telemetry counts local rules without storing their text. Generation never executes user code. The [integration cases](../../../tests/integration/generation/furnishing.test.ts) swap the owner, reverse declarations, reload stock and check rejection without World writes. This fresh-only subset leaves defaults, slot-specific exceptions and occupied-floor edits open.
