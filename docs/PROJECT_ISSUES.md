@@ -32,8 +32,8 @@
 | Status | Count |
 | --- | ---: |
 | OPEN | 22 |
-| DESIGN_ACCEPTED | 18 |
-| IN_PROGRESS / IMPLEMENTED | 1 |
+| DESIGN_ACCEPTED | 17 |
+| IN_PROGRESS / IMPLEMENTED | 2 |
 | VERIFIED | 2 |
 | DEFERRED / REOPENED / DUPLICATE | 0 |
 | **Total** | **43** |
@@ -82,7 +82,7 @@ The inventory covers 13 semantic findings, eight narrative findings and 22 proje
 | [P17](#p17) | Release checks may accept missing evidence or rewrite visual references | Testing / CI / Stage 1 release | High (proposed) | OPEN |
 | [P18](#p18) | Missing or inconsistent collider/body recipes and physics readiness | Asset SDK / Physics / Streaming / Testing | High (proposed) | OPEN |
 | [P19](#p19) | Equivalent units change admission and command identity | Contracts / Spatial / GUI / Persistence | High (proposed) | IN_PROGRESS |
-| [P20](#p20) | Scenario-specific paths bypass general goal composition | Semantic / Generation / Asset SDK | Critical for Stage 1 (proposed) | DESIGN_ACCEPTED |
+| [P20](#p20) | Scenario-specific paths bypass general goal composition | Semantic / Generation / Asset SDK | Critical for Stage 1 (proposed) | IN_PROGRESS |
 | [P20-deps](#p20-deps) | Locked runtime and verification dependencies have reported advisories | Dependencies / Observability / Testing | High (proposed) | OPEN |
 | [P21](#p21) | Explicit null can silently select chair defaults | Interior pack / Provider input contracts | Medium | VERIFIED |
 
@@ -834,8 +834,8 @@ The [finite floor fixture](STAGE_1_IMPLEMENTATION_STATUS.md#t05-measured-static-
 
 - **Subsystems:** Semantic / Solver / Generation / Asset SDK / Stage 1
 - **Severity:** Critical for Stage 1 (proposed assessment)
-- **Status:** `DESIGN_ACCEPTED`
-- **Implementation / verification evidence:** Pending. The 2026-12-11 branch review identified finite request recognizers in `apps/client/hall/requirements.ts`, `apps/client/crossing/requirements.ts`, `apps/world-host/compatibility/river-site/river-site-requirements.ts` and `apps/world-host/furnishing/demand.ts` on `stage-1/world-generator`. They are evidence of bounded slices, not proof that all generation paths have this defect.
+- **Status:** `IN_PROGRESS`
+- **Initial evidence.** The 2026-12-11 branch review identified finite request recognizers in `apps/client/hall/requirements.ts`, `apps/client/crossing/requirements.ts`, `apps/world-host/compatibility/river-site/river-site-requirements.ts` and `apps/world-host/furnishing/demand.ts` on `stage-1/world-generator`. They are evidence of bounded slices, not proof that all generation paths have this defect.
 
 **Problem:** A generic IR and rule kernel can coexist with scene-specific composition paths that reject novel combinations, demand predeclared roles, and use semantics primarily to check preselected geometry. This causes combinatorial growth and blocks arbitrary compatible compositions.
 
@@ -843,7 +843,9 @@ The [finite floor fixture](STAGE_1_IMPLEMENTATION_STATUS.md#t05-measured-static-
 
 **Verification gate:** GD01–GD06, T05g and Stage 1 release checks; actual production tests, independent geometric evidence and agent self-review required.
 
-**History:** 2026-12-11 — owner approved goal-driven generation and mandatory anti-specialization review; implementation/verification remain pending.
+**Implementation evidence.** The [migration inventory and review](GOAL_DRIVEN_MIGRATION.md) tracks the public entry points, limits and exit tests. [Typed alternatives](https://github.com/Fleynaro/Scenurgy/commit/dac73ac559adc9bf661c045614162272405aa005) and [scope goals](https://github.com/Fleynaro/Scenurgy/commit/59f863d050ecfd30a9d66540b03626bd930978ec) feed the [furnishing path](https://github.com/Fleynaro/Scenurgy/commit/346ae4c1003e26310fb72fcd91e1c16451caba54). A single scoped goal yields both physical roles. Tests verify the directed use, a measured failure followed by a successful alternative, an incompatible pin and no publication on exhaustion. [Access discovery](https://github.com/Fleynaro/Scenurgy/commit/d997bc85941c7d93c24734098cefd8e219e74363) and [recovery checks](https://github.com/Fleynaro/Scenurgy/commit/46198b5c197a6ee6e5a66302e1ead63811e9d1b6) cover a new passage provider and retired endpoints. Cross-family search, mixed occupied edits, nested contexts and migration of the finite readers still require evidence.
+
+**History.** On 2026-12-11 the owner approved the goal-driven design and mandatory review. P20 advanced to IN_PROGRESS after the first measured production paths and regression tests landed. The Stage 1 gate remains open.
 
 ### P20-deps
 
@@ -855,7 +857,7 @@ The [finite floor fixture](STAGE_1_IMPLEMENTATION_STATUS.md#t05-measured-static-
 - **Evidence:** On 2026-12-11, `npm audit --json` reported 28 affected package entries for the current lock, including three high and three critical entries in development dependencies. `npm audit --omit=dev --json` reported ten moderate entries in the OpenTelemetry dependency chain. Counts include upstream dependencies affected by the same advisory.
 - **Proposed fix:** Review direct dependency upgrades together with their compatible peer and transitive versions. Confirm applicability and preserve pinned browser, build and telemetry protocols during upgrades.
 - **Verification gate:** Record both audit results against the updated lock and execute `npm run verify:foundation` with the reviewed versions and browser.
-- **History:** First registered as P19 on the implementation branch. The merge preserves the canonical main-branch ID P19 for metric normalization and makes this entry P20.
+- **History:** First registered as P19 on the implementation branch. The merge preserves the canonical main-branch ID P19 for metric normalization and initially moved this entry to P20. The later goal-driven merge preserves that history under P20-deps.
 
 ### P21
 
@@ -919,6 +921,8 @@ Controls passed for completed-command redelivery, explicit stale revision and a 
 **Stage 1 composition review (2026-12-11).** At branch baseline `5d22d00` the finite layout host shares admission, roles and transaction verification, but each recipe supplies a fixed role set, request reader and relation edges. The specialist graph planner receives already-resolved producer keys. [ADR 0003](adr/0003-demand-led-composition.md) identifies the missing connection between existing rule, producer and scheduler contracts, adds same-lock positive/negative controls and preserves cold compatibility. This refines the existing [F03](#f03)–[F05](#f05), [P09](#p09) and [P10](#p10) gates; it does not close them or change [F02](#f02), [F07](#f07) or [F08](#f08).
 
 ## Change log
+
+- 2026-12-11 — P20 advanced from DESIGN_ACCEPTED to IN_PROGRESS. [Recovery evidence](GOAL_DRIVEN_MIGRATION.md) includes the new empty-role request, independent provider substitutions, lifetime checks and outstanding migration gates. The count remains 43.
 
 - 2026-12-11 — Merged both P20 records. The main-branch generation issue keeps P20. The independent Stage 1 dependency finding retains its historical identifier with the suffix P20-deps. Both histories and outstanding gates remain active.
 

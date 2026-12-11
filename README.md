@@ -25,9 +25,10 @@ Generated output (dist, coverage, test-results, playwright-report, node_modules)
 
 Open `http://127.0.0.1:5173/` and choose **New world → Ready-made examples**. Select an input, optionally change the seed and requirements, then press **Generate world**.
 
+- **A seated workspace** starts with [one area goal and no object declarations](apps/client/player/examples/seated-workspace.json). The [generator](docs/GOAL_DRIVEN_MIGRATION.md) finds a surface and compatible seating and checks the approach.
 - **Two worktables** demonstrates [scoped construction rules](apps/world-host/furnishing/README.md#construction-choices-for-a-functional-group). Select either table to inspect its assigned seats. The spare belongs to neither group.
 - **Through the rock** opens a measured passage. Choose **Walk on ground**, move with W/A/S/D or touch controls, and use **Look around** for a fresh observation. **Save checkpoint** remembers the position. **Continue** reopens the accepted World from local IndexedDB.
-- **One seat turned away** exercises an individual exception. **Upland traverse** opens a streaming two-tile surface window. The [four examples](apps/client/player/examples/README.md) use the same editable format as custom preset files.
+- **One seat turned away** exercises an individual exception. **Upland traverse** opens a streaming two-tile surface window. The [five examples](apps/client/player/examples/README.md) use the same editable format as custom preset files.
 
 The reference probe remains at `/probe.html` and Studio at `/studio.html`. See the [release checklist](docs/STAGE_1_RELEASE_CHECKLIST.md#integrated-player-evidence) for the outstanding Stage 1 requirements.
 

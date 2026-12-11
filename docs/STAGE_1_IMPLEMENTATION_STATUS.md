@@ -4,7 +4,11 @@
 
 ## Playable checkpoint · 2026-12-11
 
-**Release status is pending.** From [New world](../apps/client/player/README.md) open **Ready-made examples**, choose one of [four portable inputs](../apps/client/player/examples/README.md) and press **Generate world**. The terrain window streams a bounded surface. The measured passage supports walking, on-demand observation and recovery under the roof. The two object layouts support orbit inspection, picking and direct assignment queries. They exercise three installations. The ten full P01–P10 compositions remain open.
+**Release status is pending.** From [New world](../apps/client/player/README.md) open **Ready-made examples**, choose one of [five portable inputs](../apps/client/player/examples/README.md) and press **Generate world**. The terrain window streams a bounded surface. The measured passage supports walking, on-demand observation and recovery under the roof. The three object layouts support orbit inspection, picking and direct assignment queries. The three player capabilities include a retained historical furniture edition for old inputs. The ten full P01–P10 compositions remain open.
+
+### Goal-driven recovery
+
+Open **A seated workspace** to request a functional use without specifying any objects. The [portable input](../apps/client/player/examples/seated-workspace.json) declares no roles. The engine derives a work surface, compatible seating, the exact assignment and its access and clearance checks. [The migration inventory](GOAL_DRIVEN_MIGRATION.md) maps each current generation path to implementation, evidence and remaining limits. P20 and T05g are still open. In particular, the default dispatcher excludes the finite hall and crossing readers, and access and furnishing still have separate planning policies.
 
 ### Rules, geometry and readback
 

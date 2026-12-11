@@ -1,6 +1,6 @@
 # Scenurgy — Goal-driven generation and compositional resolution
 
-**Status:** Owner-approved architectural direction, 2026-12-11. Implementation and verification pending. This refines, not replaces, [Engine Plan](IMPLEMENTATION_PLAN.md), [Semantic Layer](SEMANTIC_LAYER_PLAN.md), [Catalog](SEMANTIC_CATALOG_PLAN.md), [Builder Architecture](BUILDER_ARCHITECTURE_PLAN.md), [Spatial Layout](SPATIAL_LAYOUT_PLAN.md) and [Stage 1](STAGE_1_WORLD_GENERATOR_PLAN.md). Track P20 in [Project Issues](PROJECT_ISSUES.md). Existing authority, evidence, deterministic streaming, performance and temporal invariants remain normative.
+**Status:** Owner-approved architectural direction, 2026-12-11. The [Stage 1 migration](GOAL_DRIVEN_MIGRATION.md) is in progress. Full GD01–GD06 verification is pending. This contract refines the [Engine Plan](IMPLEMENTATION_PLAN.md), [Semantic Layer](SEMANTIC_LAYER_PLAN.md), [Catalog](SEMANTIC_CATALOG_PLAN.md), [Builder Architecture](BUILDER_ARCHITECTURE_PLAN.md), [Spatial Layout](SPATIAL_LAYOUT_PLAN.md) and [Stage 1](STAGE_1_WORLD_GENERATOR_PLAN.md). Track P20 in [Project Issues](PROJECT_ISSUES.md). Existing authority, evidence, deterministic streaming, performance and temporal invariants remain normative.
 
 ## Purpose and minimal model
 
