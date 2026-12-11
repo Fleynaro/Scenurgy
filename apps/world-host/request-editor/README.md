@@ -9,3 +9,9 @@ The [preset codec](preset.ts) exports version 1 of `Scenurgy.GenerationPreset` u
 On import, look up the exact local installation against the digest, allocate a fresh root and command ID, then call the record’s `rebind` with independent catalog and generation authority. The shared gateway validates actual scope and symbols in the new frame. A missing installation, extra identity/transport field, malformed or duplicate JSON, incompatible seed, unauthorized extent or unknown term fails before any writer is allocated. See [player integration tests](../../../tests/integration/player/README.md).
 
 The [requirement editor](requirements.ts) opens an admitted draft without a writer. It discovers eligible predicate operations through bounded, cursor-fenced public catalog pages and exports their actual call grammars. The [operand adapter](operands.ts) derives selector candidates from request-local roles and typed shapes. Numeric widgets use the unit registry and keep original decimal tokens. Exact advanced expressions survive a round trip, and unrelated rows, commitments and scope remain unchanged. Adding or replacing a row strictly parses each operand before joining it, then re-admits the complete candidate. Admission says nothing about downstream geometric feasibility. The operation observes the shared telemetry facade without recording input.
+
+Role edits use the admitted frame and its setting-scoped type discovery. New
+roles request fresh entities. Renaming and removing roles re-admits the complete
+envelope with the original grant. Any dangling reference rejects the edit,
+including references outside ordinary constraint rows. Reassign references
+explicitly before removing or renaming their target.

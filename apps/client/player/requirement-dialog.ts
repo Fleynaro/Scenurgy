@@ -2,6 +2,7 @@ import { ContractFault } from "@scenurgy/contracts";
 import type { Telemetry } from "@scenurgy/telemetry";
 import type { RequirementEditor } from "@scenurgy/world-host/requirement-editor";
 import type { EditablePlayerRequest } from "./capabilities/contract";
+import { bindRoleControls } from "./role-controls";
 import { renderOperand } from "./requirement-operands";
 
 /** One dialog owns one metadata snapshot and one telemetry lifetime, with no World writer. */
@@ -44,6 +45,9 @@ export function bindRequirementDialog(
     if (!(el instanceof type)) throw Error("Missing requirement control " + id);
     return el;
   }
+  const section = element("edit-section", HTMLSelectElement),
+    roleFields = element("role-fields", HTMLElement),
+    predicateFields = element("predicate-fields", HTMLElement);
   const body = element("requirements-body", HTMLElement),
     close = element("requirements-close", HTMLButtonElement),
     row = element("requirement-row", HTMLSelectElement),
@@ -88,6 +92,15 @@ export function bindRequirementDialog(
           ?.focus();
     }
   };
+  const updateSection = (): void => {
+    const roles = section.value === "roles";
+    roleFields.hidden = !roles;
+    predicateFields.hidden = roles;
+    apply.textContent = roles ? "Apply role change" : "Apply requirement";
+    apply.disabled = !active?.editor || (roles ? !roleControls.ready() : !op.value);
+  };
+  const roleControls = bindRoleControls(() => active?.editor, updateSection, failure);
+  section.addEventListener("change", updateSection);
   const renderArgs = (): void => {
     const state = active;
     args.replaceChildren();
@@ -149,6 +162,8 @@ export function bindRequirementDialog(
   const open = async (): Promise<void> => {
     retire();
     dialog.showModal();
+    section.value = "requirements";
+    updateSection();
     if (!available()) {
       status.textContent =
         "Apply the interpretation or close text input before editing other requirements.";
@@ -191,6 +206,7 @@ export function bindRequirementDialog(
       await loadPage(state);
       if (active !== state) return;
       selectRow();
+      roleControls.open();
       body.hidden = false;
       row.focus();
     } catch (error) {
@@ -206,16 +222,19 @@ export function bindRequirementDialog(
       const mode = strength.value;
       if (mode !== "hard" && mode !== "default" && mode !== "soft")
         throw Error("Invalid strength choice");
-      const result = await state.editor.apply({
-        ...(row.value ? { replace: row.value } : {}),
-        id: id.value,
-        op: op.value,
-        args: state.readers.map((read) => read()),
-        priority:
-          mode === "soft"
-            ? { strength: mode, tier: tier.value, weight: weight.value }
-            : { strength: mode },
-      });
+      const result =
+        section.value === "roles"
+          ? await state.editor.applyRole(roleControls.change())
+          : await state.editor.apply({
+              ...(row.value ? { replace: row.value } : {}),
+              id: id.value,
+              op: op.value,
+              args: state.readers.map((read) => read()),
+              priority:
+                mode === "soft"
+                  ? { strength: mode, tier: tier.value, weight: weight.value }
+                  : { strength: mode },
+            });
       if (active !== state || state.edits !== version) return;
       const draft = state.draft;
       retire();
@@ -231,7 +250,7 @@ export function bindRequirementDialog(
     if (active?.editor) {
       active.edits++;
       status.textContent = "";
-      apply.disabled = !op.value;
+      updateSection();
     }
   };
   dialog.addEventListener("input", edited);

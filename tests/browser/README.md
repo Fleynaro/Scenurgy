@@ -61,3 +61,5 @@ The passage walk test watches the live movement sample on each animation frame w
 The [grounded input regression](walking-input.spec.ts) covers changing modifiers before releasing a movement key, cancelled touch gestures and loss of pointer capture. A tap contributes one step. Completing a held input cannot enqueue a trailing synthetic click.
 
 The [furniture fixture](furnishing.spec.ts) also asserts ten reference probes for five freshly placed objects and five for the same reopened floor. It checks actual render output and part picking after the fresh path omits the redundant recovery pass.
+
+[Player role editing](player-roles.spec.ts) adds stock, assigns a new role in the predicate editor, preserves the draft after a rejected removal and renders all six owners through the usual generation path.

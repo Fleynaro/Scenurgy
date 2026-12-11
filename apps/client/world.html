@@ -71,6 +71,24 @@
       <dialog id="requirements-dialog" aria-labelledby="requirements-heading">
         <h2 id="requirements-heading">Structured requirements</h2>
         <div id="requirements-body" hidden>
+          <label for="edit-section">Edit</label>
+          <select id="edit-section"><option value="requirements">Requirements</option><option value="roles">Entity roles</option></select>
+          <div id="role-fields" hidden>
+            <label for="role-action">Role action</label>
+            <select id="role-action"><option value="add">Add a new role</option><option value="rename">Rename a role</option><option value="remove">Remove a role</option></select>
+            <div id="role-existing"><label for="role-selected">Current role</label><select id="role-selected"></select></div>
+            <div id="role-name"><label for="role-id">New role ID</label><input id="role-id" maxlength="128" /></div>
+            <div id="role-vocabulary">
+              <label for="role-type">Entity type</label><select id="role-type"></select>
+              <details><summary>Find entity types</summary>
+                <label for="role-search">Search types</label><input id="role-search" maxlength="256" />
+                <button type="button" id="role-find">Search types</button>
+                <button type="button" id="role-next" hidden>Next type page</button>
+              </details>
+            </div>
+            <p>Reassign references before renaming or removing a role they use.</p>
+          </div>
+          <div id="predicate-fields">
           <div class="requirement-identity">
           <label>Requirement <select id="requirement-row"></select></label>
           <label>Requirement ID <input id="requirement-id" maxlength="128" /></label>
@@ -91,6 +109,7 @@
             <label>Weight <input id="requirement-weight" inputmode="decimal" maxlength="96" value="1" /></label>
           </div>
           <details><summary>Operation JSON schema</summary><p id="requirement-lock"></p><pre id="requirement-schema"></pre></details>
+        </div>
         </div>
         <footer>
         <p id="requirement-status" role="status" aria-label="Requirement editor status"></p>

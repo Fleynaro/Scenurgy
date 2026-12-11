@@ -285,7 +285,7 @@ function wirePlayer(): void {
     (draft) => {
       installEditor(draft.capability, draft.request, draft.request.command, false);
       status.textContent =
-        "Requirement applied to the current draft. Ready to generate or edit again.";
+        "Changes applied to the current draft. Ready to generate or edit again.";
     },
     () => !formGenerate.disabled,
   );

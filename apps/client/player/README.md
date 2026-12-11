@@ -28,3 +28,9 @@ The [reviewed return view](passage-return-view.png) looks back from under the 2 
 While on foot, **Look around** [samples the current eye](perception/README.md) and reports visible surface descriptions in three directions. Moving or turning clears the observation. Saving records the observer viewpoint; transient perception reports and optical indexes are rebuilt on demand.
 
 **Ready-made examples** opens the [shipped portable inputs](examples/README.md). Select one to load its seed and intent, then edit or press **Generate world**. The gallery never dispatches a provider. Each entry is plain data in the same format as a custom download.
+
+In **Edit structured requirements → Entity roles**, add stock by its local ID
+and installed type, or select an existing role to rename or remove. Apply the
+change to make new roles available as predicate operands. A referenced role
+must have its references reassigned before renaming or removing it. Rejected
+edits leave the current draft available.

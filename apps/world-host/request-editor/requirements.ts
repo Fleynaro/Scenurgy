@@ -6,6 +6,7 @@ import {
 } from "@scenurgy/contracts";
 import type { Catalog, GenerationAuthority, SymbolDefinition } from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
+import { roleEditor } from "./roles";
 import { referenceOptions, operandInput } from "./operands";
 import { fields, readWire, reject, wireLimits, writeMembers } from "./wire";
 
@@ -74,6 +75,7 @@ export async function openRequirementEditor(
     }),
   );
   return {
+    ...roleEditor(wire, gate, catalog, scope, catalogId),
     rows,
     /** @param search - Label/alias/ID filter. @param cursor - Cursor from the same query.
      * @returns One bounded catalog page. Empty filtered pages can still have a continuation. */
