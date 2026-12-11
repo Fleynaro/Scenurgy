@@ -6,7 +6,6 @@ import {
   parseWorldSeed,
 } from "@scenurgy/contracts";
 import type { ConstraintDraft, GenerationDraft } from "@scenurgy/contracts";
-import type { WorldJournal } from "@scenurgy/world";
 import type { FloorOperations } from "@scenurgy/world-host/furnishing";
 import type { DisplayInstance } from "../../assets/preview/asset-preview-renderer";
 import { allocatePlayerDraft, playerGenesis, requireField } from "./contract";
@@ -156,15 +155,16 @@ export const furnishing: PlayerCapability = {
           runStaticAsset(pool, { ...job, manifests, setting }, telemetry, stop, trace),
         propose: (plan, stop) => planFloor(pool, plan, telemetry, trace, stop),
       };
-      let journal: WorldJournal;
       signal.throwIfAborted();
-      if (source.kind === "restored") journal = source.journal;
-      else {
-        const { WorldJournal } = await import("@scenurgy/world");
-        journal = new WorldJournal(await genesis(source.request), {
-          instrumentation: { start: observe },
-        });
-        const gateway = await host.furnishingGeneration(journal, operations, { observe });
+      const { WorldJournal } = await import("@scenurgy/world");
+      const journal =
+        source.kind === "restored"
+          ? source.journal
+          : new WorldJournal(await genesis(source.request), {
+              instrumentation: { start: observe },
+            });
+      const gateway = await host.furnishingGeneration(journal, operations, { observe });
+      if (source.kind === "fresh") {
         const result = await gateway.handle(source.request.command, signal);
         if (result.kind !== "Committed" || result.outcome.hash !== source.request.hash) {
           span.setAttribute(
@@ -244,6 +244,7 @@ export const furnishing: PlayerCapability = {
         },
         { signal },
       );
+      let selection = 0;
       canvas.addEventListener(
         "click",
         (event) => {
@@ -252,7 +253,47 @@ export const furnishing: PlayerCapability = {
             event.clientX - rect.left - canvas.clientLeft,
             event.clientY - rect.top - canvas.clientTop,
           );
-          status.textContent = hit ? [hit.owner, hit.part, hit.appearance].join(" · ") : summary;
+          const ticket = ++selection;
+          const selected = hit?.owner && roles.find((r) => r.owner === hit.owner);
+          if (!hit || !selected) {
+            status.textContent = summary;
+            return;
+          }
+          const title = [hit.owner, hit.part, hit.appearance].join(" · ");
+          status.textContent = title;
+          // A triangle identifies a selected owner. Only the authorized
+          // logical query can tell us whether it has assigned neighbours.
+          const scope = host.useScope(selected);
+          void gateway
+            .handle(
+              {
+                schemaVersion: 1,
+                op: "World.Query",
+                world: head.world,
+                timeline: head.timeline,
+                catalog: head.catalog,
+                revision: head.revision,
+                selector: { kind: "members", ...scope },
+              },
+              signal,
+            )
+            .then((reply) => {
+              if (signal.aborted || ticket !== selection || reply.kind !== "Query") return;
+              const list = reply.entities.map((r) => r.id).join(", ");
+              const complete = reply.completeness.kind === "closed" && !reply.next;
+              // Old saves may lack an exact closure. Never infer "none" from a
+              // missing certificate, even when a page happens to be empty.
+              status.textContent =
+                title +
+                " · " +
+                (scope.direction === "out" ? "Assigned seats" : "Station") +
+                " – " +
+                (complete ? list || "none" : "unconfirmed");
+            })
+            .catch(() => {
+              if (!signal.aborted && ticket === selection)
+                status.textContent = title + " · Assignment unavailable";
+            });
         },
         { signal },
       );

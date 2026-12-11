@@ -28,6 +28,7 @@ export {
   capacity,
 } from "./catalog";
 export type { StockJob, FloorOperations } from "./placement";
+export { useScope } from "./membership";
 
 /**
  * @param journal - Exact target writer. Only an empty root has a surveyed floor here.

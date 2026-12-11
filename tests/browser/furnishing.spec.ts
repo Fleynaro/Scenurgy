@@ -66,7 +66,9 @@ test("places a scoped furniture exception, inspects the group and resumes its ex
   // Identically named parts exist under four owners. A rendered hit still has
   // to resolve the actual owner and the visible finish, never a scene-wide slot.
   await canvas.click();
-  await expect(status).toHaveText(/^layout:.+ · .+ · interior:.+/u);
+  const assignment =
+    /layout:worktop · .+ · interior:.+ · Assigned seats – layout:seat1, layout:seat2, layout:seat3, layout:seat4$/u;
+  await expect(status).toHaveText(assignment);
   await page.getByRole("button", { name: "Save checkpoint" }).click();
   await expect(page.getByRole("status", { name: "Checkpoint status" })).toHaveText(
     "Checkpoint saved.",
@@ -85,5 +87,9 @@ test("places a scoped furniture exception, inspects the group and resumes its ex
   await cold
     .getByLabel("Generated furniture layout")
     .screenshot({ path: info.outputPath("mobile.png") });
+  // The continued timeline has no creation grant. Its local read policy
+  // still permits inspection of the exact retained assignment certificate.
+  await cold.getByLabel("Generated furniture layout").click();
+  await expect(saved).toHaveText(assignment);
   await cold.close();
 });
