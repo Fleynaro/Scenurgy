@@ -41,6 +41,18 @@ async function boot(): Promise<void> {
     if ((rawSeed !== null && !/^[0-9]+$/.test(rawSeed)) || !Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) {
       throw new RangeError("Invalid fixture seed");
     }
+    if(params.get("terrain")==="1"){
+      const step=document.querySelector("#terrain-step");
+      if(!(step instanceof HTMLButtonElement))throw new Error("Missing terrain demand control");
+      button.disabled=false;
+      const [{openTerrainWindow},{parseWorldSeed}]=await Promise.all([import("./terrain-view"),import("@scenurgy/contracts")]);
+      if(isClosed())return;
+      canvas.setAttribute("aria-label","Generated terrain window");status.setAttribute("aria-label","Terrain status");
+      probe=await openTerrainWindow({canvas,status,step},parseWorldSeed(seed),compute,telemetry,lifecycle.signal);
+      if(isClosed()){probe.dispose();return;}
+      measure.addEventListener("click",()=>{diagnostics.textContent=JSON.stringify(probe?.snapshot());});
+      measure.disabled=false;return;
+    }
     const echo = await runWorkerProbe(compute, telemetry, seed, lifecycle.signal);
     if (isClosed()) return;
     if(params.get("logical")==="1") {
