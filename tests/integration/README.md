@@ -59,3 +59,5 @@ The [view demand race fixture](asset-view.test.ts) uses the [shared real chair r
 [Vegetation distribution](vegetation-distribution.test.ts) checks negative/remote cells, explicit finalized-ground reads and two-tile raw-priority competition against independent fixed vectors.
 
 [Relief-backed vegetation ground](vegetation-ground.test.ts) compares actual emitted terrain vertices and normals with accepted anchors, and independently checks trunk-disc exclusion, tangency and bounded context.
+
+[Upright capsule sweeps](capsule-sweep.test.ts) run against the pinned Havok WASM. A one-metre doorway passes a centred actor, catches its offset shoulder even when a ray fits, and becomes blocked when a real panel is installed. The fixture measures the independently predicted contact fraction and verifies overlap-at-start, insufficient envelope coverage, stale epochs, missing ownership and disposal.

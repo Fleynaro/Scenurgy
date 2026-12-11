@@ -51,6 +51,8 @@ test("real browser initializes PBR, Havok and traced worker; captures and dispos
   // diagnostic origin. An image or a correct-looking ball is not this oracle.
   const sample: unknown = JSON.parse((await diagnostics.textContent()) ?? "{}");
   expect(sample).toMatchObject({ supportRay: { kind: "Hit", granularity: "body", owner: "fixture:floor" } });
+  // This horizontal actor clears the floor; a settled sphere must obstruct the swept volume.
+  expect(sample).toMatchObject({ solidSweep: { kind: "Blocked", initial: false, owner: "fixture:sphere" } });
   if (typeof sample !== "object" || sample === null || !("supportRay" in sample) ||
       typeof sample.supportRay !== "object" || sample.supportRay === null || !("distance" in sample.supportRay)) {
     throw Error("Missing physical ray evidence");

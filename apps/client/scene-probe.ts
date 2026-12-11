@@ -14,6 +14,8 @@ import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { parseDurableId, parseLocalId, parseSymbol } from "@scenurgy/contracts";
 import type { BodyRecipe, LocalPose, PrimitiveShape } from "@scenurgy/asset-sdk";
+import { createUprightSweep } from "./capsule-sweep";
+import type { CapsuleSweepResult } from "./capsule-sweep";
 import { createSolidRayQuery } from "./physical-ray";
 import type { SolidRayResult } from "./physical-ray";
 import { activateSolidBody } from "./primitive-physics";
@@ -54,6 +56,8 @@ export interface SceneSnapshot {
   readonly sphereY: number;
   /** Physical surface crossing measured on demand; not a camera or semantic pick. */
   readonly supportRay: SolidRayResult;
+  /** Horizontal upright-body clearance sample in this isolated physical frame. */
+  readonly solidSweep: CapsuleSweepResult;
 }
 
 /** A live renderer probe; owning client must dispose it exactly once. */
@@ -79,6 +83,7 @@ export async function createSceneProbe(canvas: HTMLCanvasElement, telemetry: Tel
   let longTasks: LongTaskCounter | undefined;
   let shadows: ShadowGenerator | undefined;
   const leases: SolidBodyLease[] = [];
+  let sweepLease: ReturnType<typeof createUprightSweep> | undefined;
   try {
     engine = new Engine(canvas, true, { preserveDrawingBuffer: true });
     scene = new Scene(engine);
@@ -157,9 +162,12 @@ export async function createSceneProbe(canvas: HTMLCanvasElement, telemetry: Tel
     // streamed World the same certificate must come from physical residency.
     let tick = 0;
     const tickObserver = ownedScene.onAfterPhysicsObservable.add(() => { tick += 1; });
-    const ray = createSolidRayQuery(ownedScene, () => ({
-      frame, epoch: 1, tick, covered: bounds, owners,
-    }), 8, 1e-5);
+    const currentDomain = () => ({ frame, epoch: 1, tick, covered: bounds, owners });
+    const ray = createSolidRayQuery(ownedScene, currentDomain, 8, 1e-5);
+    const sweep = createUprightSweep(ownedScene, currentDomain, {
+      radius: 0.2, height: 1, maxDistance: 8, endpointError: 1e-5,
+    });
+    sweepLease = sweep;
     await ownedScene.whenReadyAsync();
     const frames = new FrameWindow();
     const tasks = new LongTaskCounter();
@@ -173,7 +181,10 @@ export async function createSceneProbe(canvas: HTMLCanvasElement, telemetry: Tel
     return {
       snapshot: () => ({ frames: frames.snapshot(), longTasks: tasks.snapshot(), meshes: ownedScene.meshes.length,
         materials: ownedScene.materials.length, sphereY: sphere.position.y,
-        supportRay: ray({ frame, epoch: 1, tick, from: [2, 3, 2], to: [2, -0.8, 2] }) }),
+        supportRay: ray({ frame, epoch: 1, tick, from: [2, 3, 2], to: [2, -0.8, 2] }),
+        // The short actor clears the floor but intersects the settled sphere.
+        solidSweep: sweep.check({ frame, epoch: 1, tick, from: [-2, 0.8, 0], to: [2, 0.8, 0] },
+          telemetry.observe("physics.sweep")) }),
       dispose: () => {
         if (disposed) return;
         disposed = true;
@@ -181,6 +192,7 @@ export async function createSceneProbe(canvas: HTMLCanvasElement, telemetry: Tel
         ownedScene.onAfterPhysicsObservable.remove(tickObserver);
         tasks.dispose();
         ownedEngine.stopRenderLoop();
+        sweep.dispose();
         shadow.dispose();
         for (const lease of leases) lease.dispose();
         ownedScene.dispose();
@@ -190,6 +202,7 @@ export async function createSceneProbe(canvas: HTMLCanvasElement, telemetry: Tel
   } catch (error) {
     // Initialization can fail after allocating WebGL or a physics plugin.
     longTasks?.dispose();
+    sweepLease?.dispose();
     shadows?.dispose();
     for (const lease of leases) lease.dispose();
     scene?.dispose();
