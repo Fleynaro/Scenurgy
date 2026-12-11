@@ -85,15 +85,15 @@ test("walking input releases modified keys and discards only uncompleted pointer
 
     // Force capture loss while the finger is still down. The subsequent native pointerup
     // must never resurrect the incomplete gesture; move first to commit pending capture.
-    await forward.evaluate((button) =>
+    await forward.evaluate((button) => {
       button.addEventListener(
         "gotpointercapture",
         (event) => {
           button.releasePointerCapture((event as PointerEvent).pointerId);
         },
         { once: true },
-      ),
-    );
+      );
+    });
     await touch("touchStart");
     await cdp.send("Input.dispatchTouchEvent", {
       type: "touchMove",
