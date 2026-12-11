@@ -106,6 +106,44 @@ test("site sketch turns painted overlaps, named pins and relationships into revi
   await expect(input).toBeDisabled();
 });
 
+test("site sketch keeps the exact edited requirements after a refused launch and retries on a fresh root", async ({
+  page,
+}) => {
+  await page.goto("/world.html?type=site");
+  await page.getByRole("button", { name: "Start empty" }).click();
+  await page.getByText("Director JSON", { exact: true }).click();
+  await page.getByRole("button", { name: "Build JSON draft" }).click();
+  const editor = page.getByLabel("World.Generate JSON");
+  await expect(editor).toBeEnabled();
+  const conflict = '{"id":"second-land","op":"site:land","args":[4,0.180000000000000001,0,0]}';
+  const edited = (await editor.inputValue())
+    .replace('"constraints":[', '"constraints":[' + conflict + ",")
+    .replace('"world":', '"wor\\u006cd" : ')
+    .replace('"schemaVersion":1', '"expectedRevision":0, "schemaVersion":1');
+  await editor.fill(edited);
+  await page.getByRole("button", { name: "Generate from JSON" }).click();
+  const status = page.getByRole("status", { name: "World status" });
+  await expect(status).toContainText("RejectedAssignment", { timeout: 30000 });
+  await expect(editor).toBeVisible();
+  await expect(editor).toBeEnabled();
+  const retry = await editor.inputValue();
+  type Envelope = { world: string; timeline: string; commandId: string };
+  const from = JSON.parse(edited) as Envelope,
+    to = JSON.parse(retry) as Envelope;
+  let expected = edited;
+  for (const field of ["world", "timeline", "commandId"] as const) {
+    expect(to[field]).not.toBe(from[field]);
+    expected = expected.replace(JSON.stringify(from[field]), JSON.stringify(to[field]));
+  }
+  expect(retry).toBe(expected);
+  await editor.fill(retry.replace(conflict + ",", ""));
+  await page.getByRole("button", { name: "Generate world", exact: true }).click();
+  await expect(status).toHaveText("0 objects ready", { timeout: 45000 });
+  await expect(status).toHaveAttribute("data-world-id", to.world);
+  await expect(status).toHaveAttribute("data-timeline", to.timeline);
+  await expect(status).toHaveAttribute("data-world-revision", "1");
+});
+
 test.describe("touch sketch", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
   test("site sketch paints on a phone and preserves an earlier draft after a rejected crop", async ({

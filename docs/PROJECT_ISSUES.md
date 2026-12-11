@@ -857,6 +857,8 @@ A [hard field audit](../tests/integration/settlement/site-spatial.test.ts) caugh
 
 A one-metre grid admitted a [connected path](../tests/integration/settlement/site-exploration.test.ts) that blocked the upright capsule at the first railing. Larger rail separation also needed a full-length approach, space on the shore, grading at the entrance and a stable standing normal at road junctions. [Site 1.2](../asset-packs/settlement/site/geometry/README.md) carries the shared pedestrian envelope. The cold native tests cover two axes, multiple spacings, relief and the refusal on open water. Proving traversability under all hard height combinations and movement profiles remains open.
 
+A refused generation consumed the edited draft before displaying the planning fault. The [player](../apps/client/player/README.md) now restores admitted JSON for correction when the view never opens. Only the three fresh address tokens change. The [browser regression](../tests/browser/site-editor.spec.ts) verifies the exact remaining bytes, a contradiction, correction and successful generation under the new identity. This applies across ordinary player capabilities.
+
 **History.** On 2026-12-11 the owner approved the goal-driven design and mandatory review. P20 advanced to IN_PROGRESS after the first measured production paths and regression tests landed. The Stage 1 gate remains open.
 
 ### P20-deps

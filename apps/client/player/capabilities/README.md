@@ -8,6 +8,8 @@ The [contract](contract.ts) separates form fields, raw admission, committed Worl
 - [Streamed elevation](elevation.ts) uses the historical upland catalog and a bounded worker pool.
 - [Subtractive ground](subtractive-ground.ts) describes a directed path and two length requirements. [The headless host](../../../world-host/terrain-portals/README.md) owns semantic verification, physical placement and publication; the [renderer](../../rendering/static-surfaces/README.md) receives only reconstructed geometry in the retained frame. For this closed generation prefix the host separately grants the complete surveyed local collision set to [grounded exploration](../grounded-view.ts). That controller revalidates support on creation or continued checkpoints.
 
+The host allocates a fresh address for an admitted Director command when its launch ends without a view. The contract renews only the top-level address tokens and grants no prior approval to the new draft. The player owns this temporary copy and releases it when a view opens.
+
 New layouts under the same vocabulary reuse the corresponding binding and public operations. Add a binding only for a different installed host/projection contract, not for a new director example.
 
 [Floor arrangements](furnishing.ts) author a variable number of use relations plus optional per-role construction and facing choices. The [host](../../../world-host/furnishing/README.md) owns admission, planning and recovery. Reference stock, placement proposals and render buffers share one persistent compute worker. A confirmed visual installation grants picking and orbit controls. Native walkability is a separate demand.

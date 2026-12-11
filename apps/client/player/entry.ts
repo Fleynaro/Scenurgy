@@ -6,7 +6,7 @@ import { bindRequirementDialog } from "./requirement-dialog";
 import { bindPresetFiles } from "./preset-files";
 import { bindTextReview } from "./text-review";
 import { bindCapabilityForm } from "./form";
-import { PlayerPlanningFault } from "./capabilities/contract";
+import { PlayerPlanningFault, renewPlayerDraft } from "./capabilities/contract";
 import type {
   EditablePlayerRequest,
   PlayerCapability,
@@ -32,6 +32,8 @@ interface Attempt {
   storage?: typeof Checkpoint;
   /** undefined means unavailable storage; null is an observed empty slot. */
   base?: CheckpointSlotStamp | null;
+  /** Admitted Director input to return for editing if the launch never opens its view. */
+  retry?: EditablePlayerRequest;
   saving: boolean;
 }
 
@@ -129,7 +131,15 @@ function wirePlayer(): void {
     canvas.hidden = hint.hidden = step.hidden = save.hidden = stop.hidden = true;
     step.disabled = save.disabled = stop.disabled = true;
     form.hidden = false;
-    if (message !== undefined) status.textContent = message;
+    const retry = state.retry;
+    if (retry) {
+      delete state.retry;
+      delete status.dataset.requestHash;
+      const draft = renewPlayerDraft(retry.request);
+      installEditor(retry.capability, draft.context, draft.command);
+    }
+    if (message !== undefined)
+      status.textContent = message + (retry ? " Your requirements are open in Director JSON." : "");
   };
 
   /** @param intent - Explicit create/continue choice. No background terrain startup occurs. */
@@ -206,6 +216,7 @@ function wirePlayer(): void {
         status.dataset.requestHash = reviewed.hash;
         // The editor's fresh root was consumed by this attempt. A retry uses a newly
         // allocated root rather than creating another writer for a published identity.
+        if (intent.input.kind === "json") state.retry = { capability, request: reviewed };
         retireEditor();
       }
 
@@ -217,6 +228,7 @@ function wirePlayer(): void {
         return;
       }
       state.view = view;
+      delete state.retry;
       hint.textContent = capability.cameraHint;
       hint.hidden = false;
       stop.textContent = "Close world";
@@ -254,7 +266,7 @@ function wirePlayer(): void {
     return { capability, request };
   };
   /** @param capability - Independently selected installation. @param context - Freshly granted root.
-   * @param command - Admitted source bytes kept verbatim until the next explicit edit.
+   * @param command - Editable source bytes kept verbatim and readmitted on each use.
    * @param showJson - Explicit JSON handoff versus a structured edit ready for ordinary generation. */
   const installEditor = (
     capability: PlayerCapability,
@@ -431,7 +443,7 @@ function wirePlayer(): void {
       state,
       state.view ? "World closed. You can generate another seed." : "World generation cancelled.",
     );
-    seedField.focus();
+    if (!editorContext) seedField.focus();
   });
   save.addEventListener("click", () => {
     const state = active;
