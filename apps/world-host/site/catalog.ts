@@ -18,6 +18,7 @@ import {
   siteRules,
   siteStock,
   siteUses,
+  siteUsage,
   usePorts,
   siteSymbols,
   siteType,
@@ -49,7 +50,7 @@ async function install() {
   const metadata = await loadCatalog([pin], {
     read: () => Promise.resolve(new TextEncoder().encode(canonicalJson(manifest))),
   });
-  return { metadata, pin };
+  return { metadata, pin, usage: siteUsage };
 }
 let edition: ReturnType<typeof install> | undefined;
 /** @returns The one trusted installation across form, reviewed text, JSON, examples and restore. */

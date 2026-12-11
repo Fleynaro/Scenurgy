@@ -118,9 +118,11 @@ export interface PlayerCapability {
   author(seed: string, suffix: string, fields: PlayerFields): Promise<ReviewedPlayerRequest>;
   /** @param context - Independently allocated root. @returns Scoped metadata and the identical
    * admission grant used by form, edited JSON and translation. No World writer is allocated. */
-  admission(
-    context: PlayerDraftContext,
-  ): Promise<{ metadata: Catalog; authority: GenerationAuthority }>;
+  admission(context: PlayerDraftContext): Promise<{
+    metadata: Catalog;
+    authority: GenerationAuthority;
+    usage?: Readonly<Record<string, string>>;
+  }>;
   /** Re-admit edited bytes against the independently retained context. */
   review(context: PlayerDraftContext, command: string): Promise<ReviewedPlayerRequest>;
   /** Separate admitted creation from a replayed, *already-existing* World. The latter exposes

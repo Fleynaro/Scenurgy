@@ -10,6 +10,7 @@ const instructions = [
   "Use only eligible symbols and the supplied shared JSON schema: no World identities, credentials, code, tools or dispatch.",
   "Return only a JSON object. A proposal is {kind:'proposal',edits:[{target:'entities'|'constraints'|'shapes',value:<single ordinary wire item>,source:{start,end}}],assumptions:[<short editable text>]} (use JSON double quotes).",
   "An edit targeting shapes also requires name. Positions are half-open UTF-16 offsets in the exact prompt. Every non-whitespace character must be accounted for, spans may overlap; constraints use the normal hard/soft syntax.",
+  "Respect the requested physical scale, enclosure and containment. Check proposed roles against installed implementations. If only a different kind of object can supply a related function, report the gap or ask for clarification. Do not treat a change in physical kind as an assumption.",
   "Existing draft terms cannot be removed or overwritten. Do not discard an unsupported clause, silently weaken hard intent or guess consequential ambiguity.",
   "When a full additive proposal is not possible, return {kind:'clarification'|'unsupported'|'contradiction',message:<plain text>,source:{start,end}} instead. Do not return any partial draft.",
 ].join(" ");

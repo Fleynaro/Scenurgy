@@ -196,3 +196,45 @@ export const siteSymbols: readonly SymbolDefinition[] = freezeData([
     fieldChannel: { dimension: "dimensionless" as const, min: 0, max: 1 },
   })),
 ]);
+
+/** Authoring definitions supplement short UI labels for the text interpreter.
+ * They describe the meaning of individual operands and units. There is no
+ * scene recipe here. Admitted IR and independent checks still decide validity. */
+export const siteUsage: Readonly<Record<string, string>> = freezeData({
+  ...Object.fromEntries(
+    siteTypes.flatMap((goal) => {
+      const offers = siteStock
+        .filter((s) => s.services.includes(goal))
+        .map((s) => s.form + " (" + String(s.width) + "×" + String(s.depth) + " cells)");
+      const note =
+        "Installed implementations: " +
+        offers.join(", ") +
+        ". The footprint reserves placement space. It does not add an enclosure or contents.";
+      return [siteType(goal), siteNeed(goal), "site:use." + goal].map((id) => [id, note]);
+    }),
+  ),
+  "site:setting":
+    "Fresh site. New roles use reuse=new. Prefer functional types for unspecified implementations. All supported additions are hard requirements. Coordinates X increase east, Z south. A cell is indexed from zero.",
+  "site:at":
+    "Pin the role's horizontal centre to a point in metres at Y=0. Cell (x,z) has centre [(x+0.5)*metresPerCell,0,(z+0.5)*metresPerCell].",
+  "site:inside":
+    "The complete footprint must fit an inclusive cell range. A volume in metres extends from the first lower cell edge to the last upper edge, with Y from -64 to 256. A polygon constrains occupied cell centres.",
+  "site:connect":
+    "Require a continuous walkable pedestrian path between the two roles' access points. The third argument is the connection flag 1. Route search can provide bridges. Applies to foot traffic and does not assert vehicle access.",
+  "site:network":
+    "Undirected graph over role IDs. Every edge requires a pedestrian path between its endpoints.",
+  "site:west":
+    "First centre west of second by at least the third argument in cell steps (minimum one). Reverse endpoints to express east.",
+  "site:north":
+    "First centre north of second by at least the third argument in cell steps (minimum one). Reverse endpoints to express south.",
+  "site:near": "Maximum Manhattan distance between centres in cell steps.",
+  "site:apart": "Minimum Manhattan distance between centres in cell steps.",
+  "site:finish":
+    "Object-specific period and richness from 0 to 1, hue in degrees from 0 to 360. Higher period means more advanced technology.",
+  "site:paint":
+    "Cell-constant field with the named channel. A zero explicitly excludes the property. Omitted stations remain unconstrained.",
+  "site:servedBy":
+    "Directed from service consumer to provider. A declared assignment fills that owner's compatible slot. Supported pairs (consumer, provider) are " +
+    servicePairs.map((p) => p.parent + " / " + p.dependency).join(", ") +
+    ". Without an explicit assignment, prerequisites are inferred.",
+});

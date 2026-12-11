@@ -76,8 +76,14 @@ function operandTitle(
 
 /** @param candidate - Session-admitted review. @param catalog - Its independently installed metadata.
  * @param scope - Same eligible setting as admission. @returns Human-readable terms and exact wire
- * values at each source pointer, including decimals that cannot round-trip through binary64. */
-export function reviewItems(candidate: IntentReview, catalog: Catalog, scope: CatalogScope) {
+ * values at each source pointer, including decimals that cannot round-trip through binary64.
+ * @param usage - Optional trusted authoring notes, keyed by the exact resolved identity. */
+export function reviewItems(
+  candidate: IntentReview,
+  catalog: Catalog,
+  scope: CatalogScope,
+  usage?: Readonly<Record<string, string>>,
+) {
   const wire = readWire(candidate.command);
   return candidate.sources.map((source) => {
     const [, collection, key] = source.path.split("/");
@@ -119,6 +125,19 @@ export function reviewItems(candidate: IntentReview, catalog: Catalog, scope: Ca
       label = "Shape";
       title = key + " (" + record.kind + ")";
     } else throw Error("Review pointer does not identify an admitted addition");
-    return { ...source, label, title, value: wire.encode(value, source.path) };
+    const id =
+      collection === "entities" && typeof record.type === "string"
+        ? catalog.resolve(record.type, "type", scope, source.path).id
+        : collection === "constraints" && typeof record.op === "string"
+          ? catalog.resolve(record.op, "operation", scope, source.path).id
+          : undefined;
+    const note = id && usage && Object.hasOwn(usage, id) ? usage[id] : undefined;
+    return {
+      ...source,
+      label,
+      title,
+      value: wire.encode(value, source.path),
+      ...(note && { note }),
+    };
   });
 }

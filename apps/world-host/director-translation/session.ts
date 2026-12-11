@@ -42,6 +42,9 @@ export type TranslationResult =
   | { readonly kind: UnavailableReason }
   | { readonly kind: "rejected"; readonly code: FaultCode; readonly path: string };
 export interface ReviewOptions {
+  /** Optional pack-owned operand and unit notes. Only already discovered
+   * symbols can acquire a note. Descriptions grant no executable capability. */
+  readonly usage?: Readonly<Record<string, string>>;
   /** Host-owned elapsed wall time, including discovery, HTTP, decoding and re-admission. */
   readonly timeoutMs?: number;
   /** Best-effort operation spans, e.g. (name) => telemetry.observe(name); no user data. */
@@ -217,7 +220,12 @@ export class TranslationSession {
       setting: this.coordinates.setting,
       lock: this.catalog.lock,
       draft: editableIntent(local),
-      symbols,
+      symbols: symbols.map((symbol) => {
+        const notes = this.options.usage;
+        return notes && Object.hasOwn(notes, symbol.id)
+          ? { ...symbol, usage: notes[symbol.id] }
+          : symbol;
+      }),
       schema: exportDirectorSchema(),
     });
     signal.throwIfAborted();

@@ -147,6 +147,7 @@ export function bindTextReview(
       telemetry = diagnostic;
       const session = new host.TranslationSession(grant.metadata, grant.authority, transport, {
         timeoutMs,
+        ...(grant.usage && { usage: grant.usage }),
         observe: (name) => diagnostic.observe(name),
       });
       state.session = session;
@@ -161,7 +162,12 @@ export function bindTextReview(
         return;
       }
       if (!session.isCurrent(result)) return;
-      for (const item of client.reviewItems(result, grant.metadata, grant.authority.context)) {
+      for (const item of client.reviewItems(
+        result,
+        grant.metadata,
+        grant.authority.context,
+        grant.usage,
+      )) {
         const li = document.createElement("li"),
           title = document.createElement("strong"),
           quote = document.createElement("div"),
@@ -173,7 +179,13 @@ export function bindTextReview(
         pointer.textContent = "Inspect " + item.path;
         code.textContent = item.value;
         inspect.append(pointer, code);
-        li.append(title, quote, inspect);
+        li.append(title, quote);
+        if (item.note) {
+          const note = document.createElement("p");
+          note.textContent = item.note;
+          li.append(note);
+        }
+        li.append(inspect);
         items.append(li);
       }
       for (const note of result.assumptions.length ? result.assumptions : ["None stated."]) {

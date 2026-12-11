@@ -92,6 +92,7 @@ export type { SiteSketch, SiteGoal, SketchItem, SketchLink } from "./site/sketch
 export {
   siteStock,
   siteUses,
+  siteUsage,
   siteLayers,
   siteRelations,
   siteTypes,

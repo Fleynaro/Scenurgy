@@ -14,8 +14,8 @@ async function genesis(context: PlayerDraftContext) {
 /** @param context - Independently retained lock and root grant for every input mode. */
 async function admission(context: PlayerDraftContext) {
   const { installedSite, siteAuthority } = await import("@scenurgy/world-host/site/input");
-  const { metadata } = await installedSite();
-  return { metadata, authority: siteAuthority(playerGenesis(context, metadata.lock)) };
+  const { metadata, usage } = await installedSite();
+  return { metadata, usage, authority: siteAuthority(playerGenesis(context, metadata.lock)) };
 }
 /** @param context - Host grant. @param command - Exact submitted bytes. @returns Admitted
  * creation command. A similarly shaped query, different lock or foreign root fails here. */

@@ -8,13 +8,14 @@ import {
   restoreSite,
 } from "@scenurgy/world-host/site";
 import { siteNeed } from "@scenurgy/settlement-pack";
+import { reviewItems } from "@scenurgy/world-host/director-translation/browser";
 import { TranslationSession } from "@scenurgy/world-host/director-translation";
 import { WorldJournal } from "@scenurgy/world";
 import { proposal } from "./fixtures";
 
 /** Exercise the complete discovery payload and source-span review without a live LLM or network. */
 it("admits a reviewed functional addition to a site while retaining painted director requirements", async () => {
-  const { metadata } = await installedSite();
+  const { metadata, usage } = await installedSite();
   const root = {
     world: parseDurableId("fresh:survey", ""),
     timeline: parseDurableId("fresh:root", ""),
@@ -39,24 +40,36 @@ it("admits a reviewed functional addition to a site while retaining painted dire
   const journal = new WorldJournal(root);
   const text = "Нужно место для работы";
   let offered = false;
-  const session = new TranslationSession(metadata, siteAuthority(root), {
-    translate: (wire) => {
-      offered = JSON.stringify(wire).includes(siteNeed("work"));
-      return Promise.resolve(
-        proposal([
-          {
-            target: "constraints",
-            value: author.require("activity", siteNeed("work")),
-            source: { start: 0, end: text.length },
-          },
-        ]),
-      );
+  const session = new TranslationSession(
+    metadata,
+    siteAuthority(root),
+    {
+      translate: (wire) => {
+        offered =
+          wire.includes(siteNeed("work")) &&
+          wire.includes("walkable pedestrian path") &&
+          wire.includes("Manhattan distance") &&
+          wire.includes("shelf (1×1 cells)") &&
+          !wire.includes("outside visibility");
+        return Promise.resolve(
+          proposal([
+            {
+              target: "constraints",
+              value: author.require("activity", siteNeed("work")),
+              source: { start: 0, end: text.length },
+            },
+          ]),
+        );
+      },
     },
-  });
+    { usage: { ...usage, "unknown:operator": "outside visibility" } },
+  );
   const result = await session.review(text, canonicalJson(base));
   expect(result).toMatchObject({ kind: "review" });
   expect(offered).toBe(true);
   if (result.kind !== "review") throw Error("Missing reviewed intent");
+  const review = reviewItems(result, metadata, siteAuthority(root).context, usage);
+  expect(review[0]?.note).toContain("table (1×1 cells)");
   expect(journal.head().revision).toBe(0);
   const endpoint = await siteGeneration(journal);
   expect(await endpoint.handle(result.command, new AbortController().signal)).toMatchObject({
