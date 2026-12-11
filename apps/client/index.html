@@ -31,12 +31,15 @@
           <h1 id="heading">Imagine a world.<br />Shape its story.</h1>
           <p class="description">Scenurgy is a procedural world and cinematic engine. The first release is under construction.</p>
           <nav class="menu" aria-label="Main menu">
+            <!-- This is a plain document link. The cold shell never imports the
+                 terrain renderer or asks the browser to prefetch the demo. -->
+            <a class="action primary" href="/probe.html?terrain=1">Explore terrain demo <span aria-hidden="true">→</span></a>
             <button type="button" disabled aria-describedby="pending">New world <span>Not available</span></button>
             <button type="button" disabled aria-describedby="pending">Continue <span>Not available</span></button>
             <button id="settings-open" type="button">Settings <span aria-hidden="true">↗</span></button>
-            <a class="action primary" href="/probe.html">Run engine preview <span aria-hidden="true">→</span></a>
+            <a class="action" href="/probe.html">Run engine preview <span aria-hidden="true">→</span></a>
           </nav>
-          <p id="pending" class="hint">World generation and save restoration will appear when their real engine contracts are implemented.</p>
+          <p id="pending" class="hint">The terrain demo is a development preview. Creating and continuing a full world are not available yet.</p>
         </div>
       </section>
       <footer class="footer"><span>Foundation preview available</span><span>Procedural vector interface · No runtime image assets</span></footer>

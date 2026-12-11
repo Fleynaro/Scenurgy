@@ -22,7 +22,7 @@ test("cold menu stays renderer-free and restores keyboard focus after settings",
   await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced");
   // Cold menu must not fetch Babylon, Havok, worker or Studio code even on a
   // production build; otherwise the first-paint separation is illusory.
-  expect(requested.filter((url) => /babylonjs|havok|scene-probe|echo\.worker|studio\/main/i.test(url))).toEqual([]);
+  expect(requested.filter((url) => /babylonjs|havok|scene-probe|(?:echo|compute)\.worker|\/terrain[-.][^/]*\.(?:ts|js)|terrain=1|studio\/main/i.test(url))).toEqual([]);
   await page.setViewportSize({ width: 360, height: 800 });
   await expect(page.getByRole("link", { name: /Run engine preview/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
@@ -37,6 +37,42 @@ test("cold menu stays renderer-free and restores keyboard focus after settings",
   if (preview === null) throw new Error("Missing preview action");
   expect(preview.y + preview.height).toBeLessThanOrEqual(800);
   await page.screenshot({ path: testInfo.outputPath("shell-desktop.png"), fullPage: true });
+});
+
+// These checks cover the handoff, not terrain rendering, which has its own
+// browser fixture. Disabling script here proves that no shell logic, WebGL
+// context or worker is needed just to discover and enter the demo.
+test.describe("native terrain demo link", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("is keyboard reachable and fits narrow and desktop menus", async ({ page }) => {
+    await page.goto("/");
+    const menu = page.getByRole("navigation", { name: "Main menu" });
+    const demo = menu.getByRole("link", { name: "Explore terrain demo" });
+    await expect(demo).toHaveAttribute("href", "/probe.html?terrain=1");
+    for (const width of [240, 360, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      // Body scrollWidth alone can miss text clipped inside the decorative
+      // hero. Check the actual control and its content, not just the viewport.
+      const bounds = await demo.boundingBox();
+      if (bounds === null) throw new Error("Missing terrain demo control");
+      expect(bounds.x).toBeGreaterThanOrEqual(0);
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+      expect(bounds.y + bounds.height).toBeLessThanOrEqual(800);
+      expect(bounds.height).toBeGreaterThanOrEqual(44);
+      expect(await demo.evaluate((link) => link.scrollWidth <= link.clientWidth)).toBe(true);
+    }
+    await expect(menu.getByRole("button", { name: /New world/ })).toBeDisabled();
+    await expect(menu.getByRole("button", { name: /Continue/ })).toBeDisabled();
+    // Start in ordinary document tab order, rather than forcing focus on
+    // the target: a link buried behind an unreachable control would fail.
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "Scenurgy home" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(demo).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/probe\.html\?terrain=1$/u);
+  });
 });
 
 test("separate Studio lazily starts and releases one real isolated preview", async ({ page }, testInfo) => {
