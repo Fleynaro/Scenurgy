@@ -72,46 +72,6 @@
       {
         "args": [
           {
-            "ref": "alder"
-          },
-          "walnut"
-        ],
-        "id": "wood.alder",
-        "op": "layout:wood"
-      },
-      {
-        "args": [
-          {
-            "ref": "cedar"
-          },
-          "walnut"
-        ],
-        "id": "wood.cedar",
-        "op": "layout:wood"
-      },
-      {
-        "args": [
-          {
-            "ref": "birch"
-          },
-          "upholstered"
-        ],
-        "id": "style.birch",
-        "op": "layout:style"
-      },
-      {
-        "args": [
-          {
-            "ref": "maple"
-          },
-          "upholstered"
-        ],
-        "id": "style.maple",
-        "op": "layout:style"
-      },
-      {
-        "args": [
-          {
             "ref": "west"
           },
           "trestle"
@@ -182,6 +142,54 @@
       ],
       "unit": "m"
     },
-    "seed": "41031"
+    "seed": "41031",
+    "rules": [
+      {
+        "id": "local:group.east",
+        "match": {
+          "within": {
+            "ref": "east"
+          },
+          "via": "layout:assigned",
+          "type": "interior:Chair",
+          "as": "seat"
+        },
+        "derive": [
+          {
+            "id": "wood",
+            "op": "layout:wood",
+            "args": [
+              {
+                "var": "seat"
+              },
+              "walnut"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "local:group.west",
+        "match": {
+          "within": {
+            "ref": "west"
+          },
+          "via": "layout:assigned",
+          "type": "interior:Chair",
+          "as": "seat"
+        },
+        "derive": [
+          {
+            "id": "style",
+            "op": "layout:style",
+            "args": [
+              {
+                "var": "seat"
+              },
+              "upholstered"
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

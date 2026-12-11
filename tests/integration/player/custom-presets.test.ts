@@ -5,6 +5,7 @@ import {
 } from "@scenurgy/world-host/generation-presets";
 import { describe, expect, it } from "vitest";
 import { allocatePlayerDraft } from "../../../apps/client/player/capabilities/contract";
+import { furnishing } from "../../../apps/client/player/capabilities/furnishing";
 import { elevation } from "../../../apps/client/player/capabilities/elevation";
 import { subtractiveGround } from "../../../apps/client/player/capabilities/subtractive-ground";
 
@@ -13,7 +14,7 @@ const other = "ffffffff-2000-4000-8000-000000000002";
 const command = parseDurableId("test:fresh-preset", "");
 
 describe("portable player generation preset", () => {
-  it.each([elevation, subtractiveGround])(
+  it.each([elevation, subtractiveGround, furnishing])(
     "preserves $title intent, including omitted assertions, under a new root and command",
     async (capability) => {
       const seed = "340282366920938463463374607431768211455";
@@ -52,6 +53,31 @@ describe("portable player generation preset", () => {
       expect(await exportGenerationPreset(loaded.command, grant.metadata, grant.authority)).toBe(
         file,
       );
+    },
+  );
+
+  it.each(["Match set", "walnut"])(
+    "authors one rule for all assigned users with finish %s",
+    async (accent) => {
+      const values = new Map(furnishing.parameters.map((p) => [p.id, p.initial]));
+      values.set("accent", accent);
+      // The number of style obligations in the wire stays constant, even when
+      // the admitted assignment set grows. Only an explicit timber exception
+      // needs singleton finish requirements in this first local-rule subset.
+      for (const size of [1, 4, 6]) {
+        values.set("seat-count", String(size));
+        const request = await furnishing.author("41010", root, values);
+        const { metadata, authority } = await furnishing.admission(request);
+        const accepted = await new GenerationGateway(metadata, authority).admit(request.command);
+        if (accepted.kind !== "Admitted") throw Error("Expected generation");
+        const { rules, constraints } = accepted.ir;
+        expect(rules).toHaveLength(1);
+        expect(rules[0]?.collection).toMatchObject({ owner: "worktop", via: "layout:assigned" });
+        expect(rules[0]?.derive).toHaveLength(accent === "Match set" ? 2 : 1);
+        expect(constraints.filter((c) => c.id.startsWith("finish."))).toHaveLength(
+          accent === "Match set" ? 0 : size,
+        );
+      }
     },
   );
 

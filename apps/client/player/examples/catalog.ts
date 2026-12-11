@@ -22,7 +22,7 @@ export interface PlayerExample {
 export const examples: readonly PlayerExample[] = [
   {
     id: "workshop",
-    version: 1,
+    version: 2,
     title: "Two worktables",
     description:
       "Two assigned pairs of seats and one spare. Select either table to inspect its own group.",

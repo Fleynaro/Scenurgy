@@ -144,7 +144,9 @@ export function bindPresetFiles(
         "player.preset.example",
         async () => {
           const draft = await rebind(example.source);
-          return () => { install(draft, example); };
+          return () => {
+            install(draft, example);
+          };
         },
         feedback,
       );

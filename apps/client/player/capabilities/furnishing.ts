@@ -53,14 +53,23 @@ async function formDraft(
     author.require("base", p.style, station, requireField(fields, "base-style")),
   ];
   const accent = requireField(fields, "accent");
+  // A uniform construction is a requirement on the assignment group, so an
+  // editor can attach another member without copying one clause per seat.
+  const user = author.variable("user");
+  const derive: ConstraintDraft[] = [
+    author.require("construction", p.style, user, requireField(fields, "seat-style")),
+  ];
+  const matched = accent === "Match set";
+  if (matched) derive.push(author.require("finish", p.wood, user, timber));
   for (const name of seats) {
     const seat = author.ref(name);
-    const wood = name === seats[0] && accent !== "Match set" ? accent : timber;
-    constraints.push(
-      author.require("assigned." + name, p.assigned, station, seat),
-      author.require("finish." + name, p.wood, seat, wood),
-      author.require("style." + name, p.style, seat, requireField(fields, "seat-style")),
-    );
+    constraints.push(author.require("assigned." + name, p.assigned, station, seat));
+    // An explicit exception must live outside a hard universal requirement.
+    // Keep the original per-member contracts when the user selects an accent.
+    if (!matched)
+      constraints.push(
+        author.require("finish." + name, p.wood, seat, name === seats[0] ? accent : timber),
+      );
   }
   const exception = requireField(fields, "orientation") === "Face away";
   return {
@@ -70,6 +79,13 @@ async function formDraft(
       ...seats.map((id) => ({ id, type: p.member, reuse: "new" as const })),
     ],
     constraints,
+    rules: [
+      {
+        id: "local:construction",
+        match: { type: p.member, as: "user", within: { ref: "worktop" }, via: p.assigned },
+        derive,
+      },
+    ],
     ...(exception && {
       overrides: [
         {
