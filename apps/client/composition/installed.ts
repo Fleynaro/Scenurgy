@@ -2,6 +2,7 @@ import { InstalledLayoutRegistry } from "@scenurgy/generation";
 import type { InstalledLayoutRegistryOptions } from "@scenurgy/generation";
 import { crossingGeneration, installedCrossing } from "../crossing/generation";
 import { hallGeneration, installedHall } from "../hall/generation";
+import { accessGeneration, installedAccess } from "./access-world";
 
 /**
  * Trusted application links for the finite editions served by this entry. Installations resolve
@@ -16,6 +17,7 @@ export async function installedWorldGeneration(options: InstalledLayoutRegistryO
   const links = [
     { installed: installedHall, open: hallGeneration },
     { installed: installedCrossing, open: crossingGeneration },
+    { installed: installedAccess, open: accessGeneration },
   ] as const;
   return new InstalledLayoutRegistry(
     await Promise.all(
