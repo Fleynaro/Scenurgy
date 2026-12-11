@@ -104,11 +104,11 @@ export async function prepareBatch(
   ground: string,
   data: SiteRecord,
   fingerprint: string,
-  previous?: Pick<CheckedSite, "assets" | "edges">,
+  previous?: Pick<CheckedSite, "assets" | keyof SiteRecord>,
   delta?: SiteDelta,
 ): Promise<CheckedSite> {
-  const retained = new Set(previous?.assets.map((binding) => binding.owner));
-  const fresh = data.plan.placed.filter((p) => !retained.has(owner(p.id)));
+  const existingOwners = new Set(previous?.assets.map((binding) => binding.owner));
+  const fresh = data.plan.placed.filter((p) => !existingOwners.has(owner(p.id)));
   const added = await Promise.all([
     ...(previous ? [] : [bind(installation, ground, data, fingerprint)]),
     ...fresh.map((piece, index) =>
@@ -126,7 +126,21 @@ export async function prepareBatch(
   const edges = data.edges.filter((e) => !priorEdges.has(canonicalJson(e)));
   // All-new commands retain the established recipe layout. On extension, one newly
   // bound body carries the joined witness; earlier entity/asset events remain immutable.
-  if (previous && !fresh.length && edges.length) throw new ProjectionFault("Unsupported");
+  let retained = data;
+  if (previous && !fresh.length) {
+    // An ordinary directed relation is already a durable fact with exact endpoints. Static
+    // checks over immovable bodies remain true, but a new population/ceiling is a promise
+    // about future additions and cannot be reconstructed from a relationship or read receipt.
+    const restrictions = (r: SiteRequest) => [
+      r.typeLimits ?? [],
+      r.populations ?? [],
+      r.features ?? [],
+    ];
+    if (canonicalJson(restrictions(data.request)) !== canonicalJson(restrictions(previous.request)))
+      throw new ProjectionFault("Unsupported");
+    retained = recordServiceFacts(previous, edges);
+    validateRecord(retained, installation);
+  }
   const proposal: Proposal = {
     bindings: delta?.bindings ?? Object.fromEntries(assets.map((b) => [b.owner.slice(5), b.owner])),
     events: [
@@ -144,13 +158,14 @@ export async function prepareBatch(
       ...added.map((binding) => ({ kind: "Asset.Bind" as const, binding })),
     ],
   };
-  return freezeData({ ...data, proposal, assets });
+  return freezeData({ ...retained, proposal, assets });
 }
 /** @param view - Joined writer state or recovered checkpoint. @param trial - Exact expected records.
  * @returns Whether each concrete identity, pose, recipe and relationship can be read back. */
 export function matches(view: WorldView, trial: CheckedSite, installation: SiteInstallation) {
   if (!verifySite(trial.request, trial.plan, installation.stock)) return false;
   const expected = new Set(trial.edges.map((e) => canonicalJson(e)));
+  const incoming = new Set(expected);
   for (const binding of trial.assets) {
     const entity = view.entity(binding.owner),
       actual = view.asset(binding.owner);
@@ -164,8 +179,10 @@ export function matches(view: WorldView, trial: CheckedSite, installation: SiteI
       return false;
     for (const edge of view.relations(binding.owner, supportRelation, "out", undefined, 82))
       if (!expected.delete(canonicalJson(edge))) return false;
+    for (const edge of view.relations(binding.owner, supportRelation, "in", undefined, 82))
+      if (!incoming.delete(canonicalJson(edge))) return false;
   }
-  return expected.size === 0;
+  return expected.size === 0 && incoming.size === 0;
 }
 /** @param journal - Integrity-checked command/event history.
  * @param inspect - Optional read-only observer of the surviving decisions and actual bindings.
@@ -184,8 +201,7 @@ export async function restoreSite(
   let checked: CheckedSite | undefined;
   for (const entry of survey.entries) {
     const batch = journal.batchAtRevision(entry.revision);
-    if (!batch || batch.outcome.hash !== entry.binding.recipe.dependencyFingerprint)
-      throw Error("Site intent mismatch");
+    if (!batch || batch.outcome.hash !== entry.fingerprint) throw Error("Site intent mismatch");
     validateRecord(entry.data, kit);
     const prior = checked;
     if (
@@ -243,7 +259,7 @@ export interface SiteDelta {
 interface SiteEntry {
   readonly revision: number;
   readonly data: SiteRecord;
-  readonly binding: AssetBinding;
+  readonly fingerprint: string;
   readonly delta?: SiteDelta;
 }
 /** @param view - One exact World revision. @returns Indexed records in publication order.
@@ -257,14 +273,43 @@ export function siteHistory(view: WorldView, journal: WorldJournal) {
   if (!surface || surface.frame !== siteFrame) return;
   const occupancy = view.occupancy(siteFrame, 100);
   const entries: SiteEntry[] = [
-    { revision: 1, data: surface.recipe.construction as SiteRecord, binding: surface },
+    {
+      revision: 1,
+      data: surface.recipe.construction as SiteRecord,
+      fingerprint: surface.recipe.dependencyFingerprint,
+    },
   ];
   const batches = journal.batches(undefined, 100);
   if (batches.at(-1)?.revision !== journal.head().revision)
     throw new ProjectionFault("BudgetExceeded");
   // Historical carriers remain authoritative even if their physical owner was destroyed.
   // A scan of live occupancy alone would silently rewind the site to an earlier survey.
-  for (const batch of batches)
+  for (const batch of batches) {
+    const previous = entries.at(-1);
+    if (!previous) throw Error("Missing preceding site witness");
+    if (
+      batch.revision !== 1 &&
+      batch.events.length &&
+      batch.events.every((e) => e.kind === "Relation.Add" && e.edge.relation === supportRelation)
+    ) {
+      const facts = batch.events.flatMap((e) => (e.kind === "Relation.Add" ? [e.edge] : []));
+      const locals = new Set(previous.data.plan.placed.map((piece) => owner(piece.id)));
+      if (!facts.some((e) => locals.has(e.from) || locals.has(e.to))) continue;
+      const data = recordServiceFacts(previous.data, facts);
+      // No occupied body has moved and this batch creates no body. The original
+      // relation events themselves are the audit trail; no extra entity owns them.
+      entries.push({
+        revision: batch.revision,
+        data,
+        fingerprint: batch.outcome.hash,
+        delta: {
+          revision: batch.revision,
+          bindings: batch.outcome.bindings,
+          blocked: [],
+        },
+      });
+      continue;
+    }
     for (const event of batch.events) {
       if (event.kind !== "Asset.Bind" || event.binding.frame !== siteFrame) continue;
       const binding = event.binding;
@@ -272,23 +317,60 @@ export function siteHistory(view: WorldView, journal: WorldJournal) {
         | { siteAddition?: SiteDelta & { record: SiteRecord } }
         | undefined;
       const addition = construction?.siteAddition;
-      if (addition) {
-        const { record, ...delta } = addition;
-        if (
-          !Number.isSafeInteger(delta.revision) ||
-          delta.revision <= 1 ||
-          delta.revision !== batch.revision ||
-          !Array.isArray(delta.blocked)
-        )
-          throw Error("Invalid site continuation");
-        entries.push({ revision: delta.revision, data: record, binding, delta });
-      }
+      if (!addition) continue;
+      const { record, ...delta } = addition;
+      if (
+        !Number.isSafeInteger(delta.revision) ||
+        delta.revision <= 1 ||
+        delta.revision !== batch.revision ||
+        !Array.isArray(delta.blocked)
+      )
+        throw Error("Invalid site continuation");
+      entries.push({
+        revision: delta.revision,
+        data: record,
+        fingerprint: binding.recipe.dependencyFingerprint,
+        delta,
+      });
     }
+  }
   entries.sort((a, b) => a.revision - b.revision);
   const latest = entries.at(-1);
   if (!latest || new Set(entries.map((e) => e.revision)).size !== entries.length)
     throw Error("Ambiguous site history");
   return { ground: parseLocalId(root.id.slice(5), ""), entries, data: latest.data, occupancy };
+}
+/** @param before - Independently established poses and provider choices. @param facts - Newly
+ * published service edges. @returns A survey reconstructed solely from physical records and
+ * the durable relation endpoints. A service requires its host-defined five-cell reach whether
+ * its consumer is new or already committed. Concrete joints/capacity are rechecked by the reader. */
+function recordServiceFacts(before: SiteRecord, facts: readonly RelationRecord[]): SiteRecord {
+  const members = new Set(before.request.items.map((p) => owner(p.id)));
+  const edges = [...before.edges],
+    known = new Set(edges.map((e) => canonicalJson(e)));
+  const links = [...before.request.links];
+  for (const edge of facts) {
+    const key = canonicalJson(edge);
+    if (
+      edge.relation !== supportRelation ||
+      !members.has(edge.from) ||
+      !members.has(edge.to) ||
+      known.has(key)
+    )
+      throw new ProjectionFault("RejectedAssignment");
+    known.add(key);
+    edges.push(edge);
+    const from = edge.from.slice(5),
+      to = edge.to.slice(5);
+    if (!links.some((l) => l.kind === "near" && l.from === from && l.to === to && l.distance <= 5))
+      links.push({ kind: "near", from, to, distance: 5 });
+  }
+  return {
+    request: { ...before.request, links },
+    plan: before.plan,
+    decisions: before.decisions,
+    edges,
+  };
 }
 /** @param data - One retained complete survey. @param kit - Independently pinned evidence.
  * Validate actual geometry, finite role coverage, durable type membership and service interfaces. */

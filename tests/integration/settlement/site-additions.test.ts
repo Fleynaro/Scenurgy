@@ -216,3 +216,85 @@ it("detects worker movement of an earlier World owner before publishing an addit
   expect(journal.batches(undefined, 100)).toEqual(before.batches);
   expect(journal.head().revision).toBe(1);
 });
+
+it.each([33, 679])(
+  "commits only a service relation between unchanged owners and restores its measured reach, seed %i",
+  async (seed) => {
+    const kit = await installedSite(),
+      root = {
+        world: parseDurableId("pure:site", ""),
+        timeline: parseDurableId("pure:path", ""),
+        revision: 0,
+        nextSequence: 1,
+        writerEpoch: 1,
+        seed: parseWorldSeed(seed),
+        catalog: kit.metadata.lock,
+      };
+    const journal = new WorldJournal(root),
+      host = await siteGeneration(journal);
+    const first = siteDraft(root, {
+      size: 12,
+      cellSize: 2,
+      style,
+      relief: 0,
+      vegetation: 0,
+      rivers: 0,
+      lakes: 0,
+      items: [
+        { id: "resident", form: "stall", pin: [2, 4] },
+        { id: "lamp", form: "lamp", pin: [5, 4] },
+        { id: "far", form: "lamp", pin: [10, 9] },
+      ],
+      links: [],
+      samples: [],
+    });
+    expect((await host.handle(canonicalJson(first), stop)).kind).toBe("Committed");
+    const saved = journal.captureRootCheckpoint(),
+      prior = await restoreSite(journal);
+    const ground = journal.read().byType("site:Surface", undefined, 2)[0];
+    if (!ground) throw Error("Missing observed survey");
+    const connect = (to: string): GenerationDraft => ({
+      ...first,
+      commandId: "pure:connect",
+      entities: [
+        { id: "terrain", type: "site:Surface", reuse: "existing-only", worldRef: ground.id },
+        { id: "booth", type: "site:Stall", reuse: "existing-only", worldRef: "site:resident" },
+        { id: "source", type: "site:Lamp", reuse: "existing-only", worldRef: to },
+      ],
+      constraints: [
+        author.require("supply", "site:servedBy", author.ref("booth"), author.ref("source")),
+      ],
+    });
+    const invalid = WorldJournal.recover(root, structuredClone(saved));
+    expect(
+      (await (await siteGeneration(invalid)).handle(canonicalJson(connect("site:far")), stop)).kind,
+    ).toBe("Unresolved");
+    expect(invalid.batches(undefined, 5)).toEqual(saved.batches);
+    const result = await host.handle(canonicalJson(connect("site:lamp")), stop);
+    if (result.kind !== "Committed") throw Error(canonicalJson(result));
+    expect(journal.batchAtRevision(2)?.events).toEqual([
+      {
+        kind: "Relation.Add",
+        edge: { from: "site:resident", relation: "site:servedBy", to: "site:lamp" },
+      },
+    ]);
+    const cold = WorldJournal.recover(root, journal.captureRootCheckpoint()),
+      joined = await restoreSite(cold);
+    expect(joined.plan).toEqual(prior.plan);
+    expect(joined.edges).toEqual([
+      { from: "site:resident", relation: "site:servedBy", to: "site:lamp" },
+    ]);
+    expect(joined.request.links).toContainEqual({
+      kind: "near",
+      from: "resident",
+      to: "lamp",
+      distance: 5,
+    });
+    expect(cold.read().occupancy(siteFrame, 100).assets).toEqual(
+      journal.read().occupancy(siteFrame, 100).assets,
+    );
+    expect(
+      (await (await siteGeneration(cold)).handle(canonicalJson(connect("site:lamp")), stop)).kind,
+    ).toBe("GenerationFinalized");
+  },
+);

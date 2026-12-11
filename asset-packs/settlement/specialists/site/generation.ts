@@ -239,7 +239,7 @@ export async function siteGeneration(
           ids?.site.ground ?? plan.ground,
           { ...joined, plan: layout },
           ticket.intent.hash,
-          ids && { assets: ids.site.assets, edges: ids.site.record.edges },
+          ids && { ...ids.site.record, assets: ids.site.assets },
           ids && {
             revision: snapshot.head.revision + 1,
             bindings: ids.bindings,
