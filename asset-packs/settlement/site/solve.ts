@@ -7,6 +7,12 @@ import {
   searchPlacements,
 } from "@scenurgy/spatial-solver";
 import { negotiateSite } from "./negotiation";
+import {
+  lockObservedPaint,
+  observedTerrain,
+  preservesSite,
+  type SiteObservation,
+} from "./occupied";
 import { prepareFeatures } from "./features";
 import { centreRoundoff, siteCentre } from "./contact";
 import { stockSpill } from "./footprint";
@@ -81,9 +87,20 @@ function assign(
   until: number,
   extents: ReadonlyMap<string, SiteBounds>,
   registry: SiteStockRegistry,
+  observation?: SiteObservation,
 ): SitePlan | undefined {
+  const retained = new Map(observation?.plan.placed.map((piece) => [piece.id, piece]));
+  const blocked = new Set(observation?.blocked);
   const selections = r.features?.length
-    ? prepareFeatures(r, terrain, input, trial, budget, extents)
+    ? prepareFeatures(
+        r,
+        terrain,
+        input,
+        trial,
+        budget,
+        extents,
+        observation && (observation.plan.patches ?? []),
+      )
     : undefined;
   if (r.features?.length && !selections) return;
   const paint = selections?.paint ?? input;
@@ -111,12 +128,21 @@ function assign(
   }
   for (let i = 0; i < count; i++) {
     const h = paint[i]?.height;
-    if (h !== undefined) locks[i] = h * r.relief;
+    const fixed = observation?.plan.tiles[i]?.y;
+    if (fixed !== undefined) locks[i] = fixed;
+    else if (h !== undefined) locks[i] = h * r.relief;
   }
   const looksClear = (i: number) => {
     const p = paint[i],
       t = terrain.tiles[i];
-    return p && t && !t.excluded && !requiresCover(p);
+    return (
+      p &&
+      t &&
+      !t.excluded &&
+      !blocked.has(i) &&
+      !requiresCover(p) &&
+      (!observation || (t.vegetation === 0 && t.rock === 0))
+    );
   };
   const wet = (i: number): boolean => !!terrain.tiles[i]?.water || !!wetUse[i];
   // Permission to generate terrain at an unpainted station does not override a hard dry
@@ -331,7 +357,7 @@ function assign(
     const tiles = terrain.tiles.map((t) => ({ ...t })),
       ports = new Map<string, number>(),
       placed: SitePlacement[] = [],
-      preparedWater: string[] = [];
+      preparedWater: string[] = [...(observation?.plan.preparedWater ?? [])];
     for (let i = 0; i < count; i++) {
       const t = tiles[i];
       if (t && wetUse[i]) {
@@ -372,11 +398,15 @@ function assign(
       rivers: terrain.rivers,
       lakes: terrain.lakes,
     };
-    return verifySite(r, plan, registry) ? plan : undefined;
+    return verifySite(r, plan, registry) &&
+      (!observation || preservesSite(r, plan, observation, registry))
+      ? plan
+      : undefined;
   };
   const select = () => {
     // Pins, small regions, scarce habitats and relatives already bound reduce the next domain.
     const weight = (item: SiteItem) => {
+      if (retained.has(item.id)) return -1;
       // A placed mate fixes both the adjacent cell and the opposite facing.
       // Test that single possibility before branching on unrelated stations.
       // A blocked approach then backtracks to the choice that imposed it.
@@ -407,6 +437,13 @@ function assign(
     return next;
   };
   function* candidates(next: SiteItem) {
+    const fixed = retained.get(next.id);
+    if (fixed) {
+      // Reinsert the exact observed transform before considering any free assignment.
+      // A pinned existing stock item may have an asymmetric overhang or a subcell mate.
+      yield options(next, fixed.at, fixed.turn, false);
+      return;
+    }
     const key = itemKey(next.id, r.seed ^ trial),
       needsPort = next.entrance || next.joint || connected.has(next.id);
     const bounds = extents.get(next.id);
@@ -468,6 +505,7 @@ export function solveSite(
     signal?: AbortSignal;
     maxWork?: number;
     stock?: SiteStockRegistry;
+    observation?: SiteObservation;
     trace?: Parameters<typeof negotiateSite>[7];
   } = {},
 ): SiteResult {
@@ -483,6 +521,19 @@ export function solveSite(
     const paint = readPaint(request);
     if (typeof paint === "string")
       return { kind: "Unresolved", reason: "RejectedAssignment", detail: paint };
+    const observed = options.observation;
+    if (
+      observed &&
+      (observed.plan.seed !== request.seed ||
+        observed.plan.size !== request.size ||
+        observed.plan.cellSize !== request.cellSize ||
+        !lockObservedPaint(paint, observed.plan))
+    )
+      return {
+        kind: "Unresolved",
+        reason: "RejectedAssignment",
+        detail: "Retained survey differs from the requested field",
+      };
     const domains = stationDomains(request, paint, budget);
     if (!domains)
       return {
@@ -511,11 +562,16 @@ export function solveSite(
       request,
       budget,
       max,
-      (trial) => makeTerrain(request, paint, trial, budget, extents),
+      (trial) =>
+        observed
+          ? observedTerrain(observed.plan)
+          : makeTerrain(request, paint, trial, budget, extents),
       (field, trial, until) =>
-        assign(request, field, paint, trial, budget, domains, until, extents, registry),
-      (plan) => verifySite(request, plan, registry),
-      6,
+        assign(request, field, paint, trial, budget, domains, until, extents, registry, observed),
+      (plan) =>
+        verifySite(request, plan, registry) &&
+        (!observed || preservesSite(request, plan, observed, registry)),
+      observed ? 1 : 6,
       options.trace,
     );
   } catch (error) {

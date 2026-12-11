@@ -161,6 +161,7 @@ export function prepareFeatures(
   trial: number,
   budget: SpatialBudget,
   extents?: PreparedExtents,
+  retained?: SitePlan["patches"],
 ) {
   const names = waterways(r, land),
     maps = new Map<string, Uint16Array>();
@@ -175,6 +176,17 @@ export function prepareFeatures(
     taken = new Uint8Array(paint.length);
   const patches: { id: string; cells: number[] }[] = [];
   const remaining = (r.features ?? []).filter((f) => !water(f));
+  // A named patch in an occupied World is an observed connected coverage. Growing
+  // it again could silently erase yesterday's forest when placing today's house.
+  if (retained) {
+    for (const f of remaining) {
+      const prior = retained.find((p) => p.id === f.id);
+      if (!prior) return;
+      names.set(prior.id, prior.cells);
+      patches.push({ id: prior.id, cells: [...prior.cells] });
+    }
+    remaining.length = 0;
+  }
   while (remaining.length) {
     const index = remaining.findIndex((f) => !f.near || names.has(f.near.feature));
     const f = remaining.splice(Math.max(0, index), 1)[0];
