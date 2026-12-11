@@ -86,3 +86,13 @@ On 2026-12-12 isolated GPT-6.2 Astra agents received the literal messages produc
 - A requirement for a blue roof only triggered a catalog follow-up and then an unsupported result. The installed whole-object palette cannot guarantee an isolated roof finish. A cupboard request was also declined. A shelf is a different physical object.
 
 These results establish usable representations and a few observed translations. They cannot predict the behavior of a specific configured endpoint or guarantee the fidelity of every future prompt.
+
+### Optional extension detail
+
+The player lists editable extension labels by namespace only when the active edition
+adds public vocabulary. A form reply can request one catalog with an optional nonempty
+`packs` array. The host retains the stock vocabulary and includes the selected public
+extensions with their rule explanations. Omitting the selection still requests the
+complete catalog. The selection has no effect on execution, admission or the lock.
+Unknown names, stale installations and incomplete or oversized discovery fail explicitly.
+No implementation path, evaluator or provider identifier is part of the overview.

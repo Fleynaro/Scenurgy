@@ -239,3 +239,45 @@ it("rejects cyclic, absent and repeated module edges before loading any code", (
     /Repeated/,
   );
 });
+
+it("offers scoped policy details without source paths, hidden providers or stock-lock drift", async () => {
+  const { edition, registry, base, genesis } = await readingRoom(1.35);
+  const { promptExtensions } = await import(
+    "../../../apps/client/player/capabilities/prompt-extensions"
+  );
+  const { GenerationGateway } = await import("@scenurgy/contracts");
+  const { floorAuthority } = await import("@scenurgy/interior-pack/specialists");
+  const { discoverTerms } = await import("../../../apps/world-host/director-translation/discovery");
+  const { metadata } = edition;
+  const index = await promptExtensions(metadata, base.metadata, floorContext.setting);
+  expect(index?.packs.reading).toContain("Within vertical clearance");
+  expect(await promptExtensions(metadata, metadata, floorContext.setting)).toBeUndefined();
+  const guide = mergeRuleGuides(
+    await inspectInstalledRules(metadata, floorContext.setting, registry),
+  );
+  const gateway = new GenerationGateway(metadata, floorAuthority(genesis));
+  const detail = (packs: string[]) =>
+    discoverTerms(
+      gateway,
+      metadata,
+      {
+        catalog: metadata.lock,
+        setting: floorContext.setting,
+      },
+      stop,
+      undefined,
+      guide,
+      { stock: base.metadata, packs },
+    );
+  const terms = await detail(["reading"]);
+  expect(terms).toContainEqual(
+    expect.objectContaining({
+      id: "reading:fits",
+      description: "Check the actual seat against the clearance.",
+    }),
+  );
+  expect(terms.some((term) => term.id === p.equip)).toBe(true);
+  expect(terms.some((term) => term.kind === "provider")).toBe(false);
+  expect(JSON.stringify(terms)).not.toContain(source);
+  await expect(detail(["unknown"])).rejects.toMatchObject({ code: "UnknownVocabulary" });
+});

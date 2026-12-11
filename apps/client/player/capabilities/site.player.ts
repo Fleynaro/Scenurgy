@@ -35,6 +35,14 @@ export const site: PlayerCapability = {
   id: "site",
   title: "World composer",
   viewportLabel: "Generated site",
+  async promptExtensions() {
+    const [active, { installedSite, siteContext }, { promptExtensions }] = await Promise.all([
+      bundledSite(),
+      import("@scenurgy/settlement-pack/specialists/input"),
+      import("./prompt-extensions"),
+    ]);
+    return promptExtensions(active.metadata, (await installedSite()).metadata, siteContext.setting);
+  },
   promptHint:
     "Landscapes, buildings, services, paths, named rivers, lakes, forests, clearings, proximity, groups and densities. Use sketch features and item terrain for relative location. Request catalog for graphs, polygons or explicit courses.",
   requirementsHint: "Choose the goals, landscape and spatial relationships for this world.",

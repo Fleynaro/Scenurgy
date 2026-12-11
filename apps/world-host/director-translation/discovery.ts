@@ -6,6 +6,7 @@ import type { Catalog, GenerationGateway, SymbolDefinition } from "@scenurgy/con
  * @param catalog - Independently retained lock. @param coordinates - Host-selected context.
  * @param signal - Shared request lifetime. @param notes - Descriptions for eligible symbols only.
  * @param guide - Inert metadata for this installation, never a vocabulary grant.
+ * @param selection - Explicit extension subset. Only narrows a verified active lock.
  * @returns Complete vocabulary or an explicit discovery failure before contacting a provider. */
 export async function discoverTerms(
   gateway: GenerationGateway,
@@ -14,8 +15,11 @@ export async function discoverTerms(
   signal: AbortSignal,
   notes?: Readonly<Record<string, string>>,
   guide?: RuleGuide,
+  selection?: { stock: Catalog; packs: readonly string[] },
 ) {
   const symbols: SymbolDefinition[] = [];
+  const requested = new Set(selection?.packs);
+  const remaining = new Set(requested);
   let cursor: string | undefined;
   for (let i = 0; i < 8; i++) {
     signal.throwIfAborted();
@@ -23,7 +27,7 @@ export async function discoverTerms(
       schemaVersion: 1,
       op: "Catalog.Discover",
       ...coordinates,
-      limit: 32,
+      limit: selection ? 100 : 32,
       ...(cursor ? { cursor } : {}),
     });
     if (
@@ -33,7 +37,15 @@ export async function discoverTerms(
     )
       throw new ContractFault("PackageUnavailable", "/catalog", "Discovery lock changed");
     // Providers are selected by the host. They cannot be referenced in prompt edits.
-    symbols.push(...found.page.symbols.filter((symbol) => symbol.kind !== "provider"));
+    for (const symbol of found.page.symbols) {
+      if (symbol.kind === "provider") continue;
+      const owner = symbol.id.slice(0, symbol.id.indexOf(":"));
+      if (selection && !selection.stock.packPin(owner)) {
+        if (!requested.has(owner)) continue;
+        if (symbol.kind !== "setting") remaining.delete(owner);
+      }
+      symbols.push(symbol);
+    }
     cursor = found.page.next;
     if (!cursor) break;
   }
@@ -43,6 +55,7 @@ export async function discoverTerms(
       "/catalog",
       "Incomplete discovery; narrow the installation",
     );
+  if (remaining.size) throw new ContractFault("UnknownVocabulary", "/packs", "Unknown extension");
   // The typed guide can link to operations outside a particular setting. Only IDs that
   // survived this discovery can enter the prompt. Do not serialize source paths, formal
   // bindings, solver IR or provider information through a descriptive side channel.
@@ -57,6 +70,7 @@ export async function discoverTerms(
     return {
       ...symbol,
       label: rule.name,
+      ...(requested.has(symbol.id.split(":")[0] ?? "") && { description: rule.description }),
       ...(usage && { usage }),
       policy: [
         triggers,

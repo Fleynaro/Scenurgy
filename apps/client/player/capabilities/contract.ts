@@ -171,6 +171,15 @@ export interface PlayerCapability {
   readonly requirementsHint: string;
   /** Installed task scope and limits that cannot be inferred from basic controls alone. */
   readonly promptHint?: string;
+  /** Optional pack overview. The stock lock never leaves the host. */
+  promptExtensions?(): Promise<
+    | {
+        stock: Catalog;
+        lock: string;
+        packs: Readonly<Record<string, readonly string[]>>;
+      }
+    | undefined
+  >;
   readonly cameraHint: string;
   readonly viewportLabel: string;
   /** Optionally recover ordinary fields from a reviewed advanced draft. Return undefined when

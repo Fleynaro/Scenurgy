@@ -118,6 +118,15 @@ export const furnishing: PlayerCapability = {
   id: "furnishing",
   title: "Furniture layout",
   viewportLabel: "Generated furniture layout",
+  async promptExtensions() {
+    const [{ playerFloorEdition }, { floorContext }, { promptExtensions }] = await Promise.all([
+      import("./floor-installation"),
+      installation.resolve(furnishingModule),
+      import("./prompt-extensions"),
+    ]);
+    const [active, stock] = await Promise.all([playerFloorEdition(), playerFloorEdition("stock")]);
+    return promptExtensions(active.metadata, stock.metadata, floorContext.setting);
+  },
   promptHint:
     "One table with 1–6 seats on an 8 m square floor. Use accent=Match set for uniform timber. For several tables, independent pieces, or a functional goal without a named table, request catalog. Up to eight roles including inferred ones.",
   requirementsHint:

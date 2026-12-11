@@ -44,7 +44,9 @@ async function describe(capability: PlayerCapability) {
       ] as const;
     }),
   );
+  const extensions = await capability.promptExtensions?.();
   const form = {
+    ...(extensions && { extensions: extensions.packs }),
     title: capability.title,
     hint: capability.promptHint ?? capability.requirementsHint,
     fields: Object.fromEntries<unknown>(descriptors),
@@ -86,7 +88,7 @@ async function describe(capability: PlayerCapability) {
     }
     return summary;
   }
-  return { capability, form, encode, summarize };
+  return { capability, form, encode, summarize, extensions };
 }
 
 /** @param prompt - One explicit description, sent only to the installed host.
@@ -136,6 +138,7 @@ export async function promptWorld(
     };
   };
   let type = selected.id;
+  let packs: readonly string[] | undefined;
   if (scope !== "director") {
     const forms = Object.fromEntries(
       installed.map(({ capability, form }) => [capability.id, form]),
@@ -144,6 +147,7 @@ export async function promptWorld(
     if (answer.kind === "diagnosis") return answer;
     if (answer.kind === "intent") throw Error("Unexpected Director reply");
     type = answer.type;
+    if (answer.kind === "catalog") packs = answer.packs;
     if (answer.kind === "form") {
       const { capability, encode } = lookup(type);
       const values = encode(answer.values);
@@ -153,14 +157,28 @@ export async function promptWorld(
   }
   // Hard ceiling of one schema follow-up, on the same deadline. No model-selected URL,
   // new installation, non-local lookup, dynamic tool execution or recursive delegation.
-  const { capability, encode } = lookup(type);
+  const { capability, encode, extensions } = lookup(type);
+  if (packs && (!extensions || packs.some((id) => !Object.hasOwn(extensions.packs, id))))
+    throw new ContractFault("UnknownVocabulary", "/packs", "Unknown extension");
   discovering?.();
   const sample = await capability.author(seedValue, suffix, encode());
   const grant = await capability.admission(sample);
   const { installedRuleGuide } = await import("../composition/rule-catalog");
   const ruleGuide = await installedRuleGuide(grant.metadata, grant.authority.context.setting);
   signal.throwIfAborted();
-  const input = await directorRequest(prompt, sample.command, { ...grant, ruleGuide }, signal);
+  if (extensions && extensions.lock !== grant.metadata.lock)
+    throw new ContractFault("PackageUnavailable", "/catalog", "Extension lock changed");
+  const selection = packs && extensions ? { stock: extensions.stock, packs } : undefined;
+  const input = await directorRequest(
+    prompt,
+    sample.command,
+    {
+      ...grant,
+      ruleGuide,
+      ...(selection && { selection }),
+    },
+    signal,
+  );
   const answer = parseWorldAnswer(await query(input), sample.command);
   if (answer.kind === "diagnosis") return answer;
   if (answer.kind !== "intent") throw Error("Expected Director intent");

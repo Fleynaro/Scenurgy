@@ -368,3 +368,13 @@ it("exposes aggregate and terrain operations even on a genuine unsupported follo
   ])
     expect(inputs[1]).toContain(op);
 });
+
+it("rejects unadvertised, empty or duplicate extensions before the second provider call", async () => {
+  for (const packs of [["unknown"], [], ["policy", "policy"], [false], "policy"]) {
+    const inputs: string[] = [];
+    await expect(
+      run("site", "selected", [{ kind: "catalog", type: "site", packs }], inputs),
+    ).rejects.toBeInstanceOf(ContractFault);
+    expect(inputs).toHaveLength(1);
+  }
+});

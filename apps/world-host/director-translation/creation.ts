@@ -45,6 +45,7 @@ export async function directorRequest(
     authority: GenerationAuthority;
     usage?: Readonly<Record<string, string>>;
     ruleGuide?: RuleGuide;
+    selection?: { stock: Catalog; packs: readonly string[] };
   },
   signal: AbortSignal,
 ) {
@@ -60,6 +61,7 @@ export async function directorRequest(
     signal,
     usage,
     grant.ruleGuide,
+    grant.selection,
   );
   return boundedPayload({
     kind: "director",
@@ -139,8 +141,17 @@ export function parseWorldAnswer(text: string, example?: string) {
     return { kind: "diagnosis", reason: kind, message: root.message } as const;
   }
   if (example === undefined && kind === "catalog" && typeof root.type === "string") {
-    fields(root, "", ["kind", "type"]);
-    return { kind, type: root.type } as const;
+    fields(root, "", ["kind", "type", ...(Object.hasOwn(root, "packs") ? ["packs"] : [])]);
+    const requested = root.packs;
+    if (requested === undefined) return { kind, type: root.type, packs: undefined } as const;
+    if (
+      !Array.isArray(requested) ||
+      !requested.length ||
+      !requested.every((id: unknown): id is string => typeof id === "string" && !!id) ||
+      new Set(requested).size !== requested.length
+    )
+      return reject("Invalid extension selection", "/packs");
+    return { kind, type: root.type, packs: requested } as const;
   }
   if (!Array.isArray(root.assumptions) || root.assumptions.length > 8)
     return reject("Invalid assumptions", "/assumptions");
