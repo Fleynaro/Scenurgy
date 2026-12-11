@@ -136,7 +136,18 @@ export async function prepareBatch(
       r.populations ?? [],
       r.features ?? [],
     ];
-    if (canonicalJson(restrictions(data.request)) !== canonicalJson(restrictions(previous.request)))
+    const oldActivities = new Map(
+      previous.decisions.map((d) => [d.id, new Set([d.requested, ...d.uses])]),
+    );
+    // A concrete owner can satisfy a new activity today. Future service requirements,
+    // however, must still see that it was activated. A receipt contains no activity data.
+    // For ordinary geometric observations, independently check the original plan: even
+    // if a worker found a different path, an already walkable surveyed route is sufficient.
+    if (
+      canonicalJson(restrictions(data.request)) !== canonicalJson(restrictions(previous.request)) ||
+      data.decisions.some((d) => d.uses.some((use) => !oldActivities.get(d.id)?.has(use))) ||
+      !verifySite(data.request, previous.plan, installation.stock)
+    )
       throw new ProjectionFault("Unsupported");
     retained = recordServiceFacts(previous, edges);
     validateRecord(retained, installation);

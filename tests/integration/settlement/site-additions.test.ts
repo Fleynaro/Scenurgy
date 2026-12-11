@@ -270,7 +270,45 @@ it.each([33, 679])(
       (await (await siteGeneration(invalid)).handle(canonicalJson(connect("site:far")), stop)).kind,
     ).toBe("Unresolved");
     expect(invalid.batches(undefined, 5)).toEqual(saved.batches);
-    const result = await host.handle(canonicalJson(connect("site:lamp")), stop);
+    const pair = connect("site:lamp");
+    // A pure observation can reuse both owners even when it adds no durable relationship.
+    // The verified receipt binds both aliases. Activating a new use or constructing a path
+    // would need additional retained data, so neither may be reported as an observed fact.
+    const observed = WorldJournal.recover(root, structuredClone(saved));
+    const observe = {
+      ...pair,
+      commandId: "pure:observe",
+      constraints: [
+        author.require("reach", "site:near", author.ref("booth"), author.ref("source"), 5),
+      ],
+    };
+    const receipt = await (await siteGeneration(observed)).handle(canonicalJson(observe), stop);
+    expect(receipt.kind).toBe("Committed");
+    if (receipt.kind !== "Committed") throw Error(canonicalJson(receipt));
+    expect(receipt.outcome.bindings).toMatchObject({ booth: "site:resident", source: "site:lamp" });
+    expect(observed.batches(undefined, 5)).toEqual(saved.batches);
+    for (const [constraint, reason] of [
+      [author.require("activate", "site:use.light", author.ref("source")), "Unsupported"],
+      [
+        author.require("path", "site:connect", author.ref("booth"), author.ref("source"), 1),
+        "SearchExhausted",
+      ],
+    ] as const) {
+      const fork = WorldJournal.recover(root, structuredClone(saved));
+      const response = await (
+        await siteGeneration(fork)
+      ).handle(
+        canonicalJson({
+          ...pair,
+          commandId: "pure:change",
+          constraints: [...pair.constraints, constraint],
+        }),
+        stop,
+      );
+      expect(response).toMatchObject({ kind: "Unresolved", reason });
+      expect(fork.batches(undefined, 5)).toEqual(saved.batches);
+    }
+    const result = await host.handle(canonicalJson(pair), stop);
     if (result.kind !== "Committed") throw Error(canonicalJson(result));
     expect(journal.batchAtRevision(2)?.events).toEqual([
       {
