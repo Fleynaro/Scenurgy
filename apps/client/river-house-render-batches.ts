@@ -80,9 +80,11 @@ export function pavement(
  * permutation carries its inverse for picking. A cottage with 27 solids still has only FOUR shell
  * material draws, independent of how often adjacent construction parts alternate between finishes.
  * @param batch - Accepted render batch in authoritative part order; no externally granted authority.
+ * @param rangeLimit - Bounded admission profile (128 cottage ranges, or up to 256 for a two-storey
+ * hall with individual window piers and stairwell guard pieces). Does not change triangle limits.
  * @returns Fresh palette-ordered Uint16 indices, exact picked->original triangle ids, four or fewer draws.
  */
-export function packHouseSurfaces(batch: GeometryBatch) {
+export function packHouseSurfaces(batch: GeometryBatch, rangeLimit = 128) {
   type Slot = "stone" | "timber" | "plaster" | "slate";
   const bySlot = new Map<Slot, SurfaceRange[]>();
   const count = batch.indices.length;
@@ -92,7 +94,10 @@ export function packHouseSurfaces(batch: GeometryBatch) {
     count % 3 ||
     count > 3 * 16_384 ||
     !batch.surfaces.length ||
-    batch.surfaces.length > 128
+    !Number.isSafeInteger(rangeLimit) ||
+    rangeLimit < 1 ||
+    rangeLimit > 256 ||
+    batch.surfaces.length > rangeLimit
   )
     throw new RangeError("Invalid or oversized house review partition");
   let read = 0;

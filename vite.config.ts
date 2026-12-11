@@ -13,12 +13,16 @@ const otlpProxy = {
 export default defineConfig({
   root: fileURLToPath(new URL("./apps/client", import.meta.url)),
   build: {
-    target: "es2022", outDir: "../../dist/client", emptyOutDir: true,
-    rollupOptions: { input: {
-      player: fileURLToPath(new URL("./apps/client/index.html", import.meta.url)),
-      probe: fileURLToPath(new URL("./apps/client/probe.html", import.meta.url)),
-      studio: fileURLToPath(new URL("./apps/client/studio.html", import.meta.url)),
-    } },
+    target: "es2022",
+    outDir: "../../dist/client",
+    emptyOutDir: true,
+    rollupOptions: {
+      input: {
+        player: fileURLToPath(new URL("./apps/client/index.html", import.meta.url)),
+        probe: fileURLToPath(new URL("./apps/client/probe.html", import.meta.url)),
+        studio: fileURLToPath(new URL("./apps/client/studio.html", import.meta.url)),
+      },
+    },
   },
   worker: { format: "es" },
   // Havok locates its adjacent WASM via import.meta.url. Vite dev prebundling
@@ -35,6 +39,10 @@ export default defineConfig({
       // Babylon is importing shaders for the still-disabled thin-instance meshes.
       "@babylonjs/core/Cameras/targetCamera",
       "@babylonjs/core/Culling/ray",
+      // The isolated hall assessment imports these before compiling PBR shaders. Discovering
+      // them mid-render can split the shader registry across old and new optimization hashes.
+      "@babylonjs/core/Lights/pointLight",
+      "@babylonjs/core/Maths/math.plane",
       "@babylonjs/core/Materials/material",
       "@babylonjs/core/Materials/materialPluginBase",
       "@babylonjs/core/Materials/Textures/renderTargetTexture",
