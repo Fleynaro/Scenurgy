@@ -34,6 +34,12 @@ export interface PreviewHit {
   /** Registered type of the hit part. */ readonly type: QualifiedSymbol;
   /** Exact surface slot used by the visible batch. */ readonly slot: LocalId;
   /** Selected finish on that slot. */ readonly appearance: QualifiedSymbol;
+  /** Actual bound Babylon factors before light, exposure and monitor encoding. */
+  readonly surface: {
+    readonly linearAlbedo: Vec3;
+    readonly metallic: number;
+    readonly roughness: number;
+  };
   /** Ancestors ordered from the immediate parent towards the root. */ readonly ancestors: readonly LocalId[];
   /** Ports of the hit part, independent of geometry level. */ readonly ports: readonly LocalId[];
   /** Actual triangle intersection in the viewport's parent frame, in metres. */ readonly point: Vec3;
@@ -161,10 +167,7 @@ export async function createAssetPreviewRenderer(
     );
     ground.position.y = -0.001;
     ground.receiveShadows = true;
-    const groundMaterial = new PBRMaterial("studio-floor", scene);
-    groundMaterial.albedoColor = new Color3(0.23, 0.235, 0.24);
-    groundMaterial.metallic = 0;
-    groundMaterial.roughness = 0.93;
+    const groundMaterial = makePreviewFinish("studio:floor", scene);
     groundMaterial.onError = (_effect, errors) => {
       describeFailure(new Error(errors));
     };
@@ -242,6 +245,15 @@ export async function createAssetPreviewRenderer(
           outcome = "error";
           throw new Error("Preview triangle lacks validated construction attribution");
         }
+        const attached = hit.pickedMesh.material;
+        if (
+          !(attached instanceof PBRMaterial) ||
+          attached.metallic === null ||
+          attached.roughness === null
+        ) {
+          outcome = "error";
+          throw new Error("Picked mesh has no resolved metallic/roughness surface");
+        }
         const ancestors: LocalId[] = [];
         for (
           let ancestor = part.parent;
@@ -254,6 +266,13 @@ export async function createAssetPreviewRenderer(
         return {
           ...binding,
           type: part.type,
+          // Read the GPU-facing material, not the input palette; this also
+          // makes a slot-to-material binding mistake observable to Studio.
+          surface: {
+            linearAlbedo: [attached.albedoColor.r, attached.albedoColor.g, attached.albedoColor.b],
+            metallic: attached.metallic,
+            roughness: attached.roughness,
+          },
           ancestors,
           ports: part.ports,
           point: [hit.pickedPoint.x, hit.pickedPoint.y, hit.pickedPoint.z],
@@ -302,6 +321,7 @@ export async function createAssetPreviewRenderer(
     });
     status = "ok";
     span.setAttribute("scenurgy.asset.triangles", prepared.triangles);
+    span.setAttribute("scenurgy.asset.surface_profiles", finishes.size);
     return {
       report,
       pick,

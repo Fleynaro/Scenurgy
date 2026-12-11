@@ -1,6 +1,8 @@
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { MaterialPluginBase } from "@babylonjs/core/Materials/materialPluginBase";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { createSurfacePalette } from "@scenurgy/asset-runtime";
+import type { SurfaceProfile } from "@scenurgy/asset-runtime";
 import type { Scene } from "@babylonjs/core/scene";
 
 /** Resolved preview finish values; renderer owns the actual PBR material. */
@@ -26,6 +28,30 @@ const finishes: Readonly<Record<string, PreviewFinish>> = Object.freeze({
   "atlas:glass": { srgb: "#34666c", roughness: 0.2, metallic: 0.38 },
   "atlas:emitter": { srgb: "#409e9e", roughness: 0.32, metallic: 0.29, emission: "#39a4a2" },
 });
+
+// Studio and a recovered World use the same recipe symbols and adapter. The
+// stage floor, unlike the pack swatches, already specifies scene-linear RGB.
+const palette = createSurfacePalette([
+  ...Object.entries(finishes).map(
+    ([appearance, finish]): SurfaceProfile => ({
+      appearance,
+      version: 1,
+      albedo: { space: "srgb8", hex: finish.srgb },
+      metallic: finish.metallic ?? 0,
+      roughness: finish.roughness,
+      ...(finish.emission === undefined
+        ? {}
+        : { emission: { space: "srgb8", hex: finish.emission } }),
+    }),
+  ),
+  {
+    appearance: "studio:floor",
+    version: 1,
+    albedo: { space: "linear", rgb: [0.23, 0.235, 0.24] },
+    metallic: 0,
+    roughness: 0.93,
+  },
+]);
 
 /**
  * Vary albedo on the stable local construction axes. The preview asset stays
@@ -87,14 +113,15 @@ class PreviewFinishDetail extends MaterialPluginBase {
  * @returns Shared-on-demand material for every part with this finish.
  */
 export function makePreviewFinish(appearance: string, scene: Scene): PBRMaterial {
-  const finish = finishes[appearance];
-  if (finish === undefined) throw new RangeError("Preview appearance has no renderer binding");
+  const surface = palette(appearance);
   const material = new PBRMaterial(appearance, scene);
-  material.albedoColor = Color3.FromHexString(finish.srgb).toLinearSpace();
-  material.metallic = finish.metallic ?? 0;
-  material.roughness = finish.roughness;
-  if (finish.emission !== undefined)
-    material.emissiveColor = Color3.FromHexString(finish.emission).toLinearSpace();
-  if (finish.detail !== undefined) new PreviewFinishDetail(material, finish.detail);
+  // Color3 is a linear factor at this boundary. Calling toLinearSpace again
+  // would darken an already-linear input and also corrupt the floor swatch.
+  material.albedoColor = new Color3(...surface.albedo);
+  material.emissiveColor = new Color3(...surface.emission);
+  material.metallic = surface.metallic;
+  material.roughness = surface.roughness;
+  const detail = finishes[appearance]?.detail;
+  if (detail !== undefined) new PreviewFinishDetail(material, detail);
   return material;
 }

@@ -27,6 +27,16 @@ async function checkSeatPick(page: Page, padded: boolean): Promise<unknown> {
     slot: part + ".finish",
     type: padded ? "interior:Cushion" : "interior:Seat",
     appearance: padded ? "interior:saddleLeather" : "interior:oakOil",
+    // Published reference numbers are independent of the runtime's transfer
+    // helper. Read back Babylon's bound factors on the actual hit triangle.
+    surface: {
+      linearAlbedo: (padded
+        ? [0.2961382708, 0.0578054302, 0.019382361]
+        : [0.4125426135, 0.1714411007, 0.0578054302]
+      ).map((value) => expect.closeTo(value, 6)),
+      metallic: 0,
+      roughness: padded ? 0.61 : 0.44,
+    },
     ancestors: padded ? ["seat"] : [],
     ports: ["sit"],
     point: [expect.closeTo(0, 2), expect.closeTo(0.44, 1), expect.closeTo(0.24, 1)],

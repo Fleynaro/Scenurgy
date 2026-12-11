@@ -2,3 +2,5 @@ export { AssetRegistry, NoProvider } from "./registry";
 export type { ProviderOffer } from "./registry";
 export { importStaticGlb } from "./static-glb";
 export type { StaticGlbDesign, StaticGlbOptions } from "./static-glb";
+export { createSurfacePalette } from "./surface-palette";
+export type { LinearRgb, ResolvedSurface, SurfaceColor, SurfaceProfile } from "./surface-palette";

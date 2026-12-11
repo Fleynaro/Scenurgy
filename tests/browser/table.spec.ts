@@ -24,6 +24,16 @@ async function topHit(page: Page, wood: "oak" | "walnut"): Promise<unknown> {
     type: "interior:Tabletop",
     slot: "top.finish",
     appearance: "interior:" + wood + "Oil",
+    // Same named oak as the independent chair provider; the actual bound
+    // Babylon values must agree even though the recipe and part IDs differ.
+    surface: {
+      linearAlbedo: (wood === "oak"
+        ? [0.4125426135, 0.1714411007, 0.0578054302]
+        : [0.1620293756, 0.0595112382, 0.0273208916]
+      ).map((value) => expect.closeTo(value, 6)),
+      roughness: wood === "oak" ? 0.44 : 0.46,
+      metallic: 0,
+    },
     ports: ["place", "topLoad"],
     ancestors: [],
   });
