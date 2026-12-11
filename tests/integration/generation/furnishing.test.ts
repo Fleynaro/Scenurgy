@@ -419,3 +419,43 @@ it("refuses incompatible local stock requirements and foreign membership without
   expect(journal.head().revision).toBe(0);
   expect(journal.batches(undefined, 1)).toEqual([]);
 });
+
+it("checks the actual delivered stock even if both reference passes agree on the same wrong timber", async () => {
+  const { base, journal, operations } = await fixture();
+  const before = journal.snapshot();
+  let changed = 0;
+  const host = await furnishingGeneration(journal, {
+    ...operations,
+    measure: (job, stop) => {
+      if (job.type !== p.member) return operations.measure(job, stop);
+      expect(job.operation.params).toMatchObject({ wood: "walnut", style: "upholstered" });
+      changed++;
+      // Simulate a consistently misconfigured builder. Both passes return
+      // legitimate recipes, real supported geometry and exactly matching
+      // parameters. Merely comparing them to each other would accept the lie.
+      return operations.measure(
+        {
+          ...job,
+          operation: { ...job.operation, params: { wood: "oak", style: "upholstered" } },
+        },
+        stop,
+      );
+    },
+  });
+  const intent: GenerationDraft = {
+    ...base,
+    entities: [role("desk", p.station), role("visitor", p.member)],
+    constraints: [link("desk", "visitor")],
+    rules: [family("desk", "walnut")],
+  };
+  // There is no individual wood root on the visitor. The unmodified local
+  // rule must run against actual measured stock and reject the assignment.
+  expect(await host.handle(intent, signal)).toMatchObject({
+    kind: "Unresolved",
+    reason: "RejectedAssignment",
+  });
+  expect(changed).toBe(2);
+  expect(journal.read()).toBe(before.view);
+  expect(journal.head()).toEqual(before.head);
+  expect(journal.batches(undefined, 1)).toEqual([]);
+});
