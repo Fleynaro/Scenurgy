@@ -41,3 +41,9 @@ Each line is a director intent. Names are for human review only. The [integratio
 | 20 | Set up a small expedition camp with shelter, a sleeping place, a work area and a light near a cave. | Independent goals, inferred seating, an exact entrance and a distance bound coexist. |
 
 These probes concern the bounded construction interfaces in the installed pack. Do not count them as sign-off for the ten release worlds, the natural-language provider, streaming, physics, destruction or device measurements. Track unmet requirements in the [release checklist](../STAGE_1_RELEASE_CHECKLIST.md).
+
+## A subsequent independent challenge
+
+After the initial twenty, [125 further combinations](../../tests/integration/generation/site-variants.test.ts) cross five primary requirements, five secondary requirements and five landscape conditions. Role names, insertion order, terrain, placement and fractional sampling vary. The oracle checks the recovered owner and its indexed vertices, support edges, route continuity, dry bridge bearings and exact paint. Ten conflicting controls require an unchanged journal. Keep this suite as regression data for future versions. A new evaluation should vary the mechanism and conditions again.
+
+The [service audit](../../tests/integration/generation/site-composition.test.ts) also compares a gathering request with a shelter narrowed by a required gathering use. Both must bind one gathering place and a serving seat. An additional scope goal can reuse that named gathering use. Removing the use removes the derived seating. A rock cannot satisfy a work surface's seated-use assignment. This exposed a missed rule when type refinement happened after closure. The repair indexes all admitted hard unary uses before any matching or slot reuse. Provider eligibility is still checked separately.

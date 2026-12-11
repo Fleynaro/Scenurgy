@@ -32,3 +32,7 @@ The [reviewed two-station view](workshop.png) comes from the production browser 
 | [The far bank](boundary.json) | An exclusion, two settlements and a long route within a 180 m survey. |
 
 The [browser tests](../../../../tests/browser/player-examples.spec.ts) use the ordinary menu and retain a view of each world. The release plan has further requirements for interiors, hydrology, authored ships and the 100 km frontier.
+
+![All ten site inputs rendered in the production player](sites.jpg)
+
+These are reduced Chromium canvas captures for the ten site inputs in the order listed above. The caption gives the catalog title and seed. Run `npm run test:browser -- player-examples.spec.ts --project chromium-production` and inspect the corresponding `world.png` attachments. Check the [grid editor](../site-editor/composer.png) and [three period variants](../../../../asset-packs/settlement/site/geometry/stock-styles.webp) separately. These views document the implementation checkpoint and do not grant visual release approval.

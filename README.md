@@ -1,6 +1,6 @@
 # Scenurgy
 
-Scenurgy is a browser-first TypeScript/Babylon.js engine for procedural worlds and director-driven interactive cinematics. The player streams bounded terrain, walks through a measured opening and inspects sets of procedurally assembled furniture. Each installation supports saving and cold continuation. Full Stage 1 gameplay and release acceptance remain under development.
+Scenurgy is a browser-first TypeScript/Babylon.js engine for procedural worlds and director-driven interactive cinematics. The player can compose a site from functional goals and painted cells, stream a bounded terrain window, walk through a measured opening and inspect sets of procedurally assembled furniture. Each installation supports saving and cold continuation. Full Stage 1 gameplay and release acceptance remain under development.
 
 Start with [the governing plan](docs/IMPLEMENTATION_PLAN.md), [Stage 1 implementation order](docs/STAGE_1_WORLD_GENERATOR_PLAN.md#9-implementation-order), [AGENTS.md](AGENTS.md), and the [documentation index](docs/README.md).
 
@@ -25,10 +25,14 @@ Generated output (dist, coverage, test-results, playwright-report, node_modules)
 
 Open `http://127.0.0.1:5173/` and choose **New world → Ready-made examples**. Select an input, optionally change the seed and requirements, then press **Generate world**.
 
+- **World composer** in the main menu opens the [grid editor](apps/client/player/site-editor/README.md) directly. Paint terrain, pin key locations, add goals and spatial relations, then generate. Select **Camera target** to examine a small part, or **Walk on ground** and **Inspect ahead** for a first-person check. Try [The woodland crossing](apps/client/player/examples/coppice.json) or [Market commons](apps/client/player/examples/commons.json).
+
+Open **World details** after generation for a list of roles, chosen forms and service providers. See the [editable survey](apps/client/player/site-editor/composer.png) and [ten generated views](apps/client/player/examples/sites.jpg).
+
 - **A seated workspace** starts with [one area goal and no object declarations](apps/client/player/examples/seated-workspace.json). The [generator](docs/GOAL_DRIVEN_MIGRATION.md) finds a surface and compatible seating and checks the approach.
 - **Two worktables** demonstrates [scoped construction rules](apps/world-host/furnishing/README.md#construction-choices-for-a-functional-group). Select either table to inspect its assigned seats. The spare belongs to neither group.
 - **Through the rock** opens a measured passage. Choose **Walk on ground**, move with W/A/S/D or touch controls, and use **Look around** for a fresh observation. **Save checkpoint** remembers the position. **Continue** reopens the accepted World from local IndexedDB.
-- **One seat turned away** exercises an individual exception. **Upland traverse** opens a streaming two-tile surface window. The [five examples](apps/client/player/examples/README.md) use the same editable format as custom preset files.
+- **One seat turned away** exercises an individual exception. **Upland traverse** opens a streaming two-tile surface window. The [fifteen examples](apps/client/player/examples/README.md) use the same editable format as custom preset files.
 
 The reference probe remains at `/probe.html` and Studio at `/studio.html`. See the [release checklist](docs/STAGE_1_RELEASE_CHECKLIST.md#integrated-player-evidence) for the outstanding Stage 1 requirements.
 

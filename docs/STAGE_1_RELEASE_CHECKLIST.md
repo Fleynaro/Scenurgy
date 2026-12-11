@@ -97,10 +97,12 @@ and input are still separate work; no physical-mobile timing was collected.
 
 ## Integrated player evidence
 
-The [current checkpoint](STAGE_1_IMPLEMENTATION_STATUS.md#playable-checkpoint--2026-12-11) records three player capabilities and [five portable examples](../apps/client/player/examples/README.md). From the [main menu](../README.md#development), start the two-station example and select each visible table. Then open the passage, walk under the roof, inspect the view, save, close the document and continue. These actions use the public generation, inspection and checkpoint paths.
+The [current checkpoint](STAGE_1_IMPLEMENTATION_STATUS.md#playable-checkpoint--2026-12-11) records four player capabilities and [fifteen portable examples](../apps/client/player/examples/README.md). From the [main menu](../README.md#development), start the two-station example and select each visible table. Then open the passage, walk under the roof, inspect the view, save, close the document and continue. These actions use the public generation, inspection and checkpoint paths.
 
 | Area | Reproduction | What is covered |
 | --- | --- | --- |
+| Site generation and recovery | `npm exec -- vitest run tests/integration/generation/site-composition.test.ts tests/integration/settlement/site-spatial.test.ts tests/integration/settlement/site-exploration.test.ts` | Twenty [director intents](tests/GENERATION_GENERALIZATION.md), negative controls, wet support, real capsule contacts and direct optical probes. |
+| World composer | `npm run test:browser -- site-editor player-examples` | Touch and keyboard painting, role pins, review, portable inputs, native movement, camera framing and cold recovery. |
 | Logical composition and projection | `npm exec -- vitest run tests/integration/generation/relational-rules tests/integration/generation/furnishing.test.ts tests/integration/generation/furnishing-facing.test.ts tests/unit/finite-search.test.ts` | Typed formal binding, rule chaining, explicit group construction, exhaustive finite default probes, direct membership, rejected alternatives and unchanged existing-only reuse. |
 | Frontier, physics and cold demand | `npm exec -- vitest run tests/integration/generation/interior-demand.test.ts tests/integration/settlement/detail-frontier.test.ts` | Counted shell/detail builds, cancellation, held coverage and the source-to-destination native capsule crossing. |
 | Player | `npm run test:browser -- player- furnishing walking-input optical-worker` | Both browser projects, including touch controls, saved viewpoint, independently refreshed sight, request review, actual worker output, presentation and disposal. See [browser evidence](../tests/browser/README.md). |

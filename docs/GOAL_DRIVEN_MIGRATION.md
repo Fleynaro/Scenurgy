@@ -20,6 +20,12 @@ The [access installation](../apps/client/composition/README.md#request-a-connect
 
 With the same catalog and the same root goal, [the public tests](../tests/integration/generation/access-goals.test.ts) produce paving on dry terrain and a supported span over water. The tests restore collision and visible geometry from the journal. An explicit area or a full directed assignment can already cover the corresponding slot. A pinned dry-only design over water leaves the journal empty. [An independent provider](../tests/integration/generation/access-extension.test.ts) satisfies a 32 m crossing without authored child roles. The original access catalog remains available under its exact digest. This feature is available through the generation API. The player passage example continues to exercise the separate terrain portal.
 
+## Composed surveys
+
+The [site host](../apps/world-host/site/README.md) applies the same positive goal closure to several domain interfaces under one digest-checked catalog. Providers are ranked only after hard bounds have been intersected. A mixed-radix traversal spreads early trials across the product, including when the product exceeds the integer range. [Independent tests](../tests/unit/provider-alternatives.test.ts) enumerate an unequal 60-tuple product and exercise 100 binary decisions under a two-trial cap. An untried combination stays unknown.
+
+The [held-out probes](tests/GENERATION_GENERALIZATION.md) change role identities, styles, placements, graphs, samples and provider eligibility. A generic contact port ties the two participating service interfaces to physical reach. Fixed roles and shared ports cannot acquire a weaker obligation by skipping that check. The [older specialist inventory](#inventory-of-generation-paths) remains relevant to historical locks. Separate catalogs, measured interior integration and full GD01–GD06 evidence remain open.
+
 ## Inventory of generation paths
 
 The shared [gateway](../packages/contracts/admission/gateway.ts) admits the original IR. The [coordinator](../packages/generation/execution/coordinator.ts) acquires fresh grants per attempt, runs the selected execution policy and sends joined verification to the [journal](../packages/world/history/journal.ts). The [installation registry](../packages/generation/execution/installed-layouts.ts) resolves the recipient's trusted catalog lock. Access and furnishing share the goal expansion stage. Each lock still selects one spatial execution policy. Different capabilities in the registry do not yet share a single cross-domain search.
@@ -43,6 +49,10 @@ The shared [gateway](../packages/contracts/admission/gateway.ts) admits the orig
 - **GD06.** [ESLint](../eslint.config.mjs) checks import boundaries for the kernel and packs. The two scoped constructive rules belong to the interior pack. The kernel knows the arity, type guard, slot and evidence contract. It contains no workstation or example dispatch. The release audit still requires all ten production compositions, cross-family prerequisite feedback, browser and device evidence on the final release candidate.
 
 ## Verification by revision
+
+At [4000fd7](https://github.com/Fleynaro/Scenurgy/commit/4000fd7ef900b038c06b359dd74efb10bc40ef93), 901 Vitest checks passed in 170 files on Node 22.16.0, including the [125 new combinations and ten negative controls](../tests/integration/generation/site-variants.test.ts). Aggregate configured coverage reached 97.23% lines and 86.81% branches. The [ten labelled captures](../apps/client/player/examples/sites.jpg) came from the 1.1 production player after the [service validation change](https://github.com/Fleynaro/Scenurgy/commit/358ceb62ae5495db36decf3a7027f89deb5290d6), before adding the expandable explanation. The [grid](../apps/client/player/site-editor/composer.png) is the initial editor in development. Both used the local gamepad workaround described below. These captures have no standing as device or approved baseline evidence.
+
+At [5712287](https://github.com/Fleynaro/Scenurgy/commit/571228787e277993220a23318663103cf41ed149), the [unmodified Foundation job](https://github.com/Fleynaro/Scenurgy/actions/runs/48809466105) passed 747 Vitest and 116 Playwright checks. That job predates service coupling, the construction edition change and the extra challenge cohort.
 
 At [e4038ad](https://github.com/Fleynaro/Scenurgy/commit/e4038ad4059d37bfe23d225b21005fd764365431), all 701 Vitest tests in 161 files passed locally, with 97.21% line and 86.71% branch coverage. The build, ESLint and documentation checks passed. After sharing the planner, both browser profiles repeated the scoped furnishing and workspace launch checks successfully with the local gamepad workaround described below.
 
