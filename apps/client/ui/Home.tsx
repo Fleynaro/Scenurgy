@@ -7,6 +7,13 @@ import type { Appearance } from "./shell";
 
 const destinations = [
   {
+    id: "models",
+    title: "Model library",
+    description: "Browse builders, spin models and edit their parameters.",
+    icon: "cube",
+    href: "/models.html",
+  },
+  {
     id: "terrain",
     title: "Explore terrain demo",
     description: "Survey a mountain landscape shaped by a single seed.",
@@ -24,7 +31,7 @@ const destinations = [
     id: "preview",
     title: "Run engine preview",
     description: "Inspect a live scene with physics and materials.",
-    icon: "cube",
+    icon: "sliders",
     href: "/probe.html",
   },
 ] as const;

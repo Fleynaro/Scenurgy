@@ -39,6 +39,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         player: fileURLToPath(new URL("./apps/client/index.html", import.meta.url)),
+        models: fileURLToPath(new URL("./apps/client/models.html", import.meta.url)),
         world: fileURLToPath(new URL("./apps/client/world.html", import.meta.url)),
         probe: fileURLToPath(new URL("./apps/client/probe.html", import.meta.url)),
         studio: fileURLToPath(new URL("./apps/client/studio.html", import.meta.url)),
@@ -58,6 +59,15 @@ export default defineConfig({
       "react/jsx-runtime",
       "react/jsx-dev-runtime",
       "react-dom/client",
+      // The isolated viewer is loaded only after selecting a card.
+      "@babylonjs/core/Cameras/arcRotateCamera",
+      "@babylonjs/core/Engines/engine",
+      "@babylonjs/core/Lights/directionalLight",
+      "@babylonjs/core/Lights/hemisphericLight",
+      "@babylonjs/core/Materials/PBR/pbrMaterial",
+      "@babylonjs/core/Maths/math.color",
+      "@babylonjs/core/Maths/math.vector",
+      "@babylonjs/core/scene",
       "@babylonjs/core/Cameras/camera",
       // The isolated tree review is loaded outside the client HTML scan. Discovering
       // its target camera mid-frame would replace the optimized module graph while

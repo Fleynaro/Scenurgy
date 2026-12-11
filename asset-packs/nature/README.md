@@ -12,3 +12,9 @@ The [vegetation distribution kernel](vegetation/README.md) proposes bounded, own
 The [coarse evergreen](tree/README.md) supplies bounded trunk and crown geometry for accepted decorative sites.
 
 [Subtractive rock volumes and terrain openings](volumetric/README.md) share a single bounded exterior/interior material boundary, independently welded contact mesh and measured cardinal passage. This is a physical capability, not a cave preset or global terrain modifier.
+
+## Model gallery
+
+[Local terrain for model previews](gallery/README.md)
+
+[Relief tiles](terrain/gallery.ts), [evergreens](tree/gallery.ts), [subtractive rock](volumetric/gallery.ts), [lake surfaces](hydrology/gallery-lake.ts), [river reaches](hydrology/gallery-river.ts) and [vegetation distribution](vegetation/gallery.ts) use their respective pack builders. Water examples display the same indexed bank supplied to the solver. Scatter examples instantiate the tree prototype at the accepted sites. The tree prototype has one authored level of detail. The [gallery entry point](gallery.ts) keeps these examples local to the viewer.

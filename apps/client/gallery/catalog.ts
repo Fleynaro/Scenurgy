@@ -1,0 +1,205 @@
+import { measureModel } from "./rendering/bounds";
+import type { GalleryBuilder, GalleryValues, GalleryModel } from "@scenurgy/asset-sdk";
+
+/** Metadata only. Provider closures never cross the worker boundary. */
+export type Card = Omit<GalleryBuilder, "build"> & { readonly pack: string; readonly key: string };
+export interface Catalog {
+  readonly items: readonly Card[];
+  readonly warnings: readonly string[];
+}
+type Loader = () => Promise<{ default: readonly GalleryBuilder[] }>;
+
+/** @param item - Installed control schema.
+ * @param source - Untrusted JSON, local storage, or an edited draft.
+ * @returns A complete, bounded set in schema order, suitable for comparing two drafts. */
+export function checkedValues(
+  item: Pick<GalleryBuilder, "fields">,
+  source: unknown,
+): GalleryValues {
+  if (
+    typeof source !== "object" ||
+    !source ||
+    Array.isArray(source) ||
+    Object.keys(source).length !== item.fields.length
+  )
+    throw Error("Expected one value per parameter.");
+  const values: Record<string, string | number | boolean> = {};
+  for (const field of item.fields) {
+    const key = field.key;
+    if (!Object.hasOwn(source, key)) throw Error("Missing parameter " + field.label);
+    const v: unknown = Reflect.get(source, key);
+    if (
+      field.kind === "select" &&
+      typeof v === "string" &&
+      field.options.some((o) => o.value === v)
+    )
+      values[key] = v;
+    else if (field.kind === "toggle" && typeof v === "boolean") values[key] = v;
+    else if (
+      field.kind === "range" &&
+      typeof v === "number" &&
+      Number.isFinite(v) &&
+      v >= field.min &&
+      v <= field.max &&
+      field.step > 0
+    ) {
+      const steps = (v - field.min) / field.step;
+      if (Math.abs(steps - Math.round(steps)) > 1e-5)
+        throw Error("Invalid step for " + field.label);
+      values[key] = v;
+    } else throw Error("Invalid value for " + field.label);
+  }
+  return values;
+}
+
+/** @param packs - Trusted, build-time module discovery, never a URL or importer from a user.
+ * @returns The private callable lookup and a cloneable catalog. A broken pack cannot erase the others. */
+export async function discover(packs: Readonly<Record<string, Loader>>) {
+  const builders = new Map<string, GalleryBuilder>();
+  const items: Card[] = [],
+    warnings: string[] = [];
+  const entries = Object.entries(packs).sort(([a], [b]) => a.localeCompare(b));
+  const results = await Promise.allSettled(entries.map(([, load]) => load()));
+  results.forEach((result, i) => {
+    const pack = entries[i]?.[0].split("/").at(-2) ?? "";
+    if (
+      result.status === "rejected" ||
+      !Array.isArray(result.value.default) ||
+      !result.value.default.length
+    ) {
+      warnings.push("Could not load pack " + pack);
+      return;
+    }
+    const available: readonly GalleryBuilder[] = result.value.default;
+    for (const builder of available) {
+      const key = pack + "/" + builder.id;
+      try {
+        if (
+          !/^[a-z0-9-]+\/[a-z0-9-]+$/u.test(key) ||
+          builders.has(key) ||
+          !builder.name ||
+          !builder.description ||
+          !builder.presets.length ||
+          !builder.category ||
+          typeof builder.build !== "function"
+        )
+          throw Error("Incomplete or duplicate builder");
+        const names = new Set<string>();
+        for (const field of builder.fields) {
+          if (names.has(field.key) || !field.key || field.key === "__proto__")
+            throw Error("Invalid field name");
+          names.add(field.key);
+        }
+        for (const preset of builder.presets) {
+          if (!preset.name || !preset.description) throw Error("Incomplete example");
+          checkedValues(builder, preset.values);
+        }
+        const { id, name, description, category, fields, presets, tags, heavy } = builder;
+        items.push({
+          key,
+          pack,
+          id,
+          name,
+          description,
+          category,
+          fields,
+          presets,
+          tags,
+          heavy: !!heavy,
+          featured: !!builder.featured,
+        });
+        builders.set(key, builder);
+      } catch (error) {
+        warnings.push(key + " · " + (error instanceof Error ? error.message : "Unavailable"));
+      }
+    }
+  });
+  return { builders, catalog: { items, warnings } };
+}
+
+export interface Summary {
+  readonly vertices: number;
+  readonly triangles: number;
+  readonly size: readonly number[];
+  readonly bytes: number;
+}
+
+/** @param model - Output in right-handed metres. @returns Counts and measured extents.
+ * Reject bad streams before either the rasterizer or GPU touches an unchecked index. */
+export function measure(model: GalleryModel): Summary {
+  let vertices = 0,
+    triangles = 0,
+    bytes = 0;
+  if (!model.meshes.length || model.meshes.length > 4096) throw Error("Invalid part count.");
+  for (const mesh of model.meshes) {
+    const { positions: p, normals: n, indices: t, colors: c } = mesh;
+    const count = p.length / 3;
+    vertices += count;
+    triangles += t.length / 3;
+    bytes += p.byteLength + t.byteLength + (n?.byteLength ?? 0) + (c?.byteLength ?? 0);
+    if (
+      bytes > 64 * 1024 * 1024 ||
+      !count ||
+      !Number.isInteger(count) ||
+      !t.length ||
+      t.length % 3 ||
+      (n && n.length !== p.length) ||
+      (c && c.length !== count * 4) ||
+      n?.some((x) => !Number.isFinite(x)) ||
+      c?.some((x) => !Number.isFinite(x))
+    )
+      throw Error("Invalid or oversized vertex stream.");
+    for (const index of t) if (index >= count) throw Error("Triangle outside vertex stream.");
+    if (p.some((value) => !Number.isFinite(value))) throw Error("Non-finite position.");
+  }
+  const { size } = measureModel(model);
+  if (!size.some((x) => x > 0)) throw Error("Empty model bounds.");
+  return { vertices, triangles, bytes, size };
+}
+
+/** @param items - Installed builders. @returns A varied front page with the next light object
+ * from each pack before repeating a pack. No object or pack names participate in ranking. */
+export function curated(items: readonly Card[]): Card[] {
+  const order = new Map<string, number>();
+  return items
+    .map((item) => {
+      const group = item.pack + String(!!item.heavy);
+      const rank = order.get(group) ?? 0;
+      order.set(group, rank + 1);
+      return { item, rank };
+    })
+    .sort(
+      (a, b) =>
+        Number(!!a.item.heavy) - Number(!!b.item.heavy) ||
+        a.rank - b.rank ||
+        Number(!!b.item.featured) - Number(!!a.item.featured) ||
+        b.item.fields.length - a.item.fields.length,
+    )
+    .map(({ item }) => item);
+}
+
+/** @param item - One builder. @param query - Every space-separated token can match a different field.
+ * @returns Whether the local descriptor or its examples mention the requested words. */
+export function matches(item: Card, query: string): boolean {
+  const text = [
+    item.name,
+    item.description,
+    item.key,
+    item.category,
+    ...item.tags,
+    ...item.presets.flatMap((p) => [p.name, p.description]),
+    ...item.fields.flatMap((f) => [
+      f.label,
+      f.help,
+      f.group,
+      ...(f.kind === "select" ? f.options.map((o) => o.label) : []),
+    ]),
+  ]
+    .join(" ")
+    .toLowerCase();
+  return query
+    .toLowerCase()
+    .trim()
+    .split(/\s+/u)
+    .every((token) => text.includes(token));
+}

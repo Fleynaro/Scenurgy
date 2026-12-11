@@ -41,3 +41,11 @@ export { linkAssetProvider } from "./link";
 export type { AssetOperation, InstalledProvider, ProviderLink } from "./link";
 export { encodeTerrainContact, decodeTerrainContact } from "./terrain-contact";
 export type { TerrainContactLimits } from "./terrain-contact";
+export type {
+  GalleryValues,
+  GalleryField,
+  GalleryPreset,
+  GalleryBuilder,
+  GalleryMesh,
+  GalleryModel,
+} from "./gallery";

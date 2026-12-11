@@ -25,6 +25,7 @@ Generated output (dist, coverage, test-results, playwright-report, node_modules)
 
 Open `http://127.0.0.1:5173/` and choose **New world → Ready-made examples**. Select an input, optionally change the seed and requirements, then press **Generate world**.
 
+- Choose **Model library** for the [builder catalog and inspector](apps/client/gallery/README.md). Spin a card, open a model, edit an example and inspect its individual parts.
 - Choose **Free flight** above a generated view or in **Explore terrain demo**. Drag to look, use **WASD** to fly, **Q / E** to descend or climb and **Shift** to accelerate. Click an object to see its [inspector](apps/client/player/flight-city.png). **Esc** returns to the previous camera. [Touch controls and recovery](apps/client/player/README.md#free-flight-and-selection).
 
 - **World composer** in the main menu opens the [grid editor](apps/client/player/site-editor/README.md) directly. Paint terrain, pin key locations, add goals and spatial relations, then generate. Select **Camera target** to examine a small part, or **Walk on ground** and **Inspect ahead** for a first-person check. Try [The woodland crossing](apps/client/player/examples/coppice.json) or [Market commons](apps/client/player/examples/commons.json).

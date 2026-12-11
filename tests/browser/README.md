@@ -2,6 +2,8 @@
 
 [Tests](../README.md) · [Client](../../apps/client/README.md)
 
+[Model library](model-library.spec.ts) checks deferred loading, card rotation, manual previews, draft and preset changes, part picking, settings files and return navigation in desktop and narrow layouts. Run `npm run test:browser -- model-library.spec.ts shell.spec.ts`. Compare against the reviewed [catalog](../../apps/client/gallery/library.png) and [workbench](../../apps/client/gallery/workbench.png).
+
 [Free flight](free-flight.spec.ts) checks same-document navigation, cancellation, worker ownership, fullscreen and browser exit, windowed fallback, actual surface ownership and camera handoff. It also exercises a touch viewport. Run `npm run test:browser -- free-flight.spec.ts shell.spec.ts`. Inspect the menu, form, selected surfaces and touch captures at the configured scale. [Reviewed menu](../../apps/client/ui/menu.png) · [Reviewed selection](../../apps/client/player/flight-inspector.png).
 
 [Foundation test](foundation.spec.ts) runs real Chromium against the Vite server and captures the canvas after explicit readiness, then requests resource disposal. Run npx playwright install chromium and npm run test:browser. Review the resulting PNG; no golden has been accepted. This desktop reference does not substitute for a physical mobile device.

@@ -1,0 +1,17 @@
+import terrain from "./terrain/gallery";
+import evergreen from "./tree/gallery";
+import volume from "./volumetric/gallery";
+import lake from "./hydrology/gallery-lake";
+import river from "./hydrology/gallery-river";
+import vegetation from "./vegetation/gallery";
+import type { GalleryBuilder } from "@scenurgy/asset-sdk";
+
+/** Viewer discovery entry point. Runtime manifests do not import these examples. */
+export default [
+  evergreen,
+  terrain,
+  volume,
+  lake,
+  river,
+  vegetation,
+] satisfies readonly GalleryBuilder[];

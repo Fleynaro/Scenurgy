@@ -279,6 +279,8 @@ Jobs / Diagnostics / Events / Captures (collapsible, virtualized)
 
 ### 8.2 Builder Lab workflow (critical for agents)
 
+The [model library](../apps/client/gallery/README.md) implements pack discovery, example editing, card rotation and isolated geometry inspection. The [Studio fixtures](../apps/studio/README.md) remain separate. Preview controls and examples have no authority over a live World.
+
 1. Select provider and pinned version; show its actual typed parameter schema, supported quality and seed. Use schema descriptions/units/dependency conditions, grouped basic/advanced parameters, valid range sliders/numeric inputs, enums, vector/style editors, seed randomize/copy. Do not hardcode separate forms for every builder. For high-level profiles and low-level overrides respect schema mutual exclusion and context; preview resolved values and actual provenance, not a second semantic engine. No automatic generate on every keystroke; validate locally, debounce optional preview, explicit Generate, cancel stale jobs.
 2. Resolve/generate through SDK/harness, show lifecycle and errors. Distinguish isolated asset preview, proposed plan and committed world. A preview does not write World. Inspect actual semantic geometry, material swatches and real model. Toggle one overlay at a time by default; use a legend, clickable part IDs, details and bounded data.
 3. Compare seeded variation cases using the existing Testing Plan Q02/Q03 independent oracles and four orthographic sides plus perspective. Reuse its camera/framing/lighting profiles, artifact metadata and reporting. A grid of captured images is not four simultaneous live render loops. Show expected vs actual parameter, recipe hash, geometry counts, semantic IDs and oracle failures.

@@ -1,0 +1,452 @@
+import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
+import { Camera } from "@babylonjs/core/Cameras/camera";
+import "@babylonjs/core/Culling/ray";
+import { Engine } from "@babylonjs/core/Engines/engine";
+import { Material } from "@babylonjs/core/Materials/material";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
+import { Scene } from "@babylonjs/core/scene";
+import type { GalleryMesh, GalleryModel } from "@scenurgy/asset-sdk";
+import { framingRadius } from "../../assets/preview/framing";
+import { measureModel, reviewAzimuth, reviewElevation } from "./bounds";
+import type { ModelBounds } from "./bounds";
+import { createStage } from "./stage";
+import type { GalleryLight } from "./stage";
+
+/** Named orientation in a right-handed Y-up asset frame. Side views use orthographic projection. */
+export type CameraView = "perspective" | "front" | "back" | "left" | "right" | "top" | "bottom";
+
+/** Independent inspection controls. All are local to the currently open viewer. */
+export interface ViewOptions {
+  /** Stage lighting rig. */ readonly light: GalleryLight;
+  /** Show metric floor subdivisions when above the floor. */ readonly grid: boolean;
+  /** Draw model triangles as edges. */ readonly wireframe: boolean;
+  /** Orbit around the current target using elapsed time. */ readonly rotate: boolean;
+  /** Show only meshes with the selected part identity. */ readonly isolate: boolean;
+  /** Light power multiplier with one as the authored value. */ readonly intensity: number;
+}
+
+/** One scene/context reused across parameter edits, picks and camera changes. */
+export interface Viewer {
+  /** @param model - Complete worker projection. @param fit - Reset to fitted perspective when true. */
+  setModel(model: GalleryModel, fit: boolean): void;
+  /** @param options - Complete desired inspection state. */
+  setOptions(options: ViewOptions): void;
+  /** @param view - Reset framing and target to this named orientation. */
+  camera(view: CameraView): void;
+  /** @param index - Selected draw in the current model, or null to clear. */
+  select(index: number | null): void;
+  /** @returns PNG of the current painted canvas, including lighting, camera and inspection options. */
+  capture(): Promise<Blob>;
+  /** Release controls, observers, pending animation, scene and WebGL ownership. */
+  dispose(): void;
+}
+
+const orientations: Record<CameraView, readonly [number, number]> = {
+  perspective: [reviewAzimuth, Math.PI / 2 - 0.31],
+  front: [Math.PI / 2, Math.PI / 2],
+  back: [-Math.PI / 2, Math.PI / 2],
+  left: [Math.PI, Math.PI / 2],
+  right: [0, Math.PI / 2],
+  top: [Math.PI / 2, 0.001],
+  bottom: [Math.PI / 2, Math.PI - 0.001],
+};
+
+/** @param canvas - Measured, connected inspection canvas. @param onPick - Receives source mesh index, or null on background.
+ * @returns A synchronous controller. GPU compilation completes before the first ready paint or screenshot.
+ */
+export function createViewer(
+  canvas: HTMLCanvasElement,
+  onPick: (index: number | null) => void,
+): Viewer {
+  const engine = new Engine(canvas, true, {
+    preserveDrawingBuffer: true,
+    stencil: true,
+    loseContextOnDispose: true,
+  });
+  engine.setHardwareScalingLevel(1 / Math.min(1.7, window.devicePixelRatio || 1));
+  const scene = new Scene(engine);
+  scene.useRightHandedSystem = true;
+  scene.skipPointerMovePicking = true;
+  scene.skipPointerDownPicking = true;
+  scene.skipPointerUpPicking = true;
+  const camera = new ArcRotateCamera(
+    "Model inspection",
+    ...orientations.perspective,
+    4,
+    Vector3.Zero(),
+    scene,
+  );
+  camera.lowerBetaLimit = 0.001;
+  camera.upperBetaLimit = Math.PI - 0.001;
+  camera.fov = 0.58;
+  camera.inertia = 0.67;
+  camera.panningInertia = 0.65;
+  camera.wheelDeltaPercentage = 0.012;
+  camera.pinchDeltaPercentage = 0.009;
+  camera.attachControl(canvas, false);
+  const stage = createStage(scene);
+  const listeners = new AbortController();
+  let items: { source: GalleryMesh; mesh: Mesh }[] = [];
+  const finishes = new Map<string, PBRMaterial>();
+  let box: ModelBounds = { center: [0, 0, 0], size: [1, 1, 1], span: 1 };
+  let selected: number | null = null,
+    view: CameraView = "perspective";
+  let options: ViewOptions = {
+    light: "studio",
+    grid: true,
+    wireframe: false,
+    rotate: false,
+    isolate: false,
+    intensity: 1,
+  };
+  let alive = true,
+    frame = 0,
+    last = 0,
+    awaitingShaders = true,
+    pristine = true;
+  let orthoRatio = Math.tan(camera.fov / 2);
+  const aspect = () => Math.max(1, engine.getRenderWidth()) / Math.max(1, engine.getRenderHeight());
+  const selectedPart = () => (selected === null ? undefined : items[selected]?.source.part);
+
+  /** @param source - Authored appearance including sRGB base and linear vertex modulation.
+   * @param marked - Highlight all draws belonging to a selected part. @returns A shared scene-local PBR material.
+   */
+  function material(source: GalleryMesh, marked: boolean): PBRMaterial {
+    const key = [
+      ...source.color,
+      source.roughness ?? 0.7,
+      source.metallic ?? 0,
+      source.opacity ?? 1,
+      marked,
+    ].join("/");
+    let result = finishes.get(key);
+    if (!result) {
+      result = new PBRMaterial(source.material + (marked ? " selected" : ""), scene);
+      result.albedoColor = Color3.FromArray(source.color).toLinearSpace();
+      result.metallic = source.metallic ?? 0;
+      result.roughness = source.roughness ?? 0.7;
+      result.alpha = source.opacity ?? 1;
+      // Thin open sheets are legitimate gallery geometry and can be inspected from underneath.
+      result.backFaceCulling = false;
+      result.twoSidedLighting = true;
+      result.wireframe = options.wireframe;
+      if (marked) result.emissiveColor = new Color3(0.23, 0.12, 0.025);
+      finishes.set(key, result);
+    }
+    return result;
+  }
+
+  /** Update the orthographic frustum after Babylon consumes wheel, drag and pinch input. */
+  function ortho(): void {
+    if (camera.mode !== Camera.ORTHOGRAPHIC_CAMERA) return;
+    const half = camera.radius * orthoRatio;
+    camera.orthoTop = half;
+    camera.orthoBottom = -half;
+    camera.orthoLeft = -half * aspect();
+    camera.orthoRight = half * aspect();
+  }
+  scene.onBeforeRenderObservable.add(() => {
+    ortho();
+    stage.visibility(camera.position.y, options.grid);
+  });
+
+  /** @param now - Monotonic RAF time. Draw during interaction or shader setup and stop scheduling when settled. */
+  function paint(now: number): void {
+    frame = 0;
+    if (!alive) return;
+    if (options.rotate && last) {
+      camera.alpha += Math.min(now - last, 80) * 0.00026;
+      pristine = false;
+    }
+    last = now;
+    engine.beginFrame();
+    scene.render();
+    engine.endFrame();
+    if (awaitingShaders) {
+      awaitingShaders = !scene.isReady(true);
+      canvas.dataset.ready = String(!awaitingShaders && items.length > 0);
+    }
+    if (
+      awaitingShaders ||
+      options.rotate ||
+      camera.inertialAlphaOffset ||
+      camera.inertialBetaOffset ||
+      camera.inertialRadiusOffset ||
+      camera.inertialPanningX ||
+      camera.inertialPanningY
+    ) {
+      wake();
+    } else last = 0;
+  }
+  /** Coalesce input and state changes; a settled canvas retains its last framebuffer. */
+  function wake(): void {
+    if (alive && !frame) frame = requestAnimationFrame(paint);
+  }
+  /** Schedule a real paint after a shader-affecting state transition. */
+  function dirty(): void {
+    awaitingShaders = true;
+    canvas.dataset.ready = "false";
+    wake();
+  }
+
+  /** @param next - Named orientation. Recenter and fit the visible selection or entire model. */
+  function frameView(next: CameraView): void {
+    view = next;
+    const part = selectedPart();
+    const focus =
+      options.isolate && part !== undefined
+        ? measureModel({ meshes: items.filter((i) => i.source.part === part).map((i) => i.source) })
+        : box;
+    const [alpha, presetBeta] = orientations[next];
+    const beta = next === "perspective" ? Math.PI / 2 - reviewElevation(focus.size) : presetBeta;
+    camera.setTarget(Vector3.FromArray(focus.center));
+    camera.alpha = alpha;
+    camera.beta = beta;
+    camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
+    camera.inertialPanningX = camera.inertialPanningY = 0;
+    camera.mode = next === "perspective" ? Camera.PERSPECTIVE_CAMERA : Camera.ORTHOGRAPHIC_CAMERA;
+    const [x, y, z] = focus.size;
+    const vertical = next === "top" || next === "bottom" ? z : y;
+    const horizontal = next === "left" || next === "right" ? z : x;
+    // Fit inside the unobscured centre. On compact stages the top light switches and
+    // bottom orbit toolbar occupy a larger fraction of the same canvas. Keep the
+    // horizontal aperture independent for wide buildings and landscape models.
+    const verticalFraction = canvas.clientWidth < 560 || canvas.clientHeight < 520 ? 0.59 : 0.66;
+    const frameAspect = (aspect() * 0.88) / verticalFraction;
+    if (next === "perspective") {
+      const safeFov = 2 * Math.atan((Math.tan(camera.fov / 2) * verticalFraction) / 0.88);
+      camera.radius = framingRadius(focus.size, alpha, beta, safeFov, frameAspect);
+    } else {
+      const half =
+        Math.max(vertical, horizontal / frameAspect, focus.span * 0.01) / (2 * verticalFraction);
+      // In an end-on view the depth may dwarf both visible extents. Keep the eye
+      // outside the solid while fitting its projected size independently of distance.
+      camera.radius = Math.max(Math.hypot(...focus.size) * 0.66, half / Math.tan(camera.fov / 2));
+      orthoRatio = half / camera.radius;
+    }
+    camera.radius = Math.max(camera.radius, focus.span * 0.01);
+    camera.lowerRadiusLimit = focus.span * 0.015;
+    camera.upperRadiusLimit = Math.max(camera.radius * 12, box.span * 18);
+    camera.minZ = Math.max(0.000001, focus.span * 0.0008);
+    camera.maxZ = camera.upperRadiusLimit + box.span * 85;
+    camera.panningSensibility = 950 / Math.max(camera.radius, 0.0001);
+    ortho();
+    pristine = true;
+    dirty();
+  }
+
+  /** Apply selection, same-part visibility and real native material wireframe. */
+  function present(): void {
+    const part = selectedPart();
+    for (const { source, mesh } of items) {
+      mesh.setEnabled(!options.isolate || part === undefined || source.part === part);
+      mesh.material = material(source, source.part === part);
+    }
+    stage.shadows.getShadowMap()?.resetRefreshCounter();
+    dirty();
+  }
+  /** Release only the installed projection; scene and camera survive a parameter rebuild. */
+  function clearModel(): void {
+    for (const { mesh } of items) {
+      stage.shadows.removeShadowCaster(mesh);
+      mesh.dispose();
+    }
+    items = [];
+    for (const finish of finishes.values()) finish.dispose();
+    finishes.clear();
+  }
+  engine.onContextRestoredObservable.add(dirty);
+  const resize = new ResizeObserver(() => {
+    engine.resize();
+    if (pristine && items.length) frameView(view);
+    else {
+      ortho();
+      wake();
+    }
+  });
+  resize.observe(canvas);
+
+  let press: { id: number; x: number; y: number } | undefined;
+  const signal = listeners.signal;
+  canvas.addEventListener(
+    "pointerdown",
+    (e) => {
+      press =
+        e.isPrimary && e.button === 0 ? { id: e.pointerId, x: e.clientX, y: e.clientY } : undefined;
+      wake();
+    },
+    { signal },
+  );
+  canvas.addEventListener(
+    "pointermove",
+    (e) => {
+      if (!e.buttons && !press) return;
+      if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 4) press = undefined;
+      pristine = false;
+      wake();
+    },
+    { signal },
+  );
+  canvas.addEventListener(
+    "pointerup",
+    (e) => {
+      if (press?.id === e.pointerId && Math.hypot(e.clientX - press.x, e.clientY - press.y) <= 4) {
+        const rect = canvas.getBoundingClientRect();
+        const hit = scene.pick(
+          e.clientX - rect.left,
+          e.clientY - rect.top,
+          (m) => m.isEnabled() && m.isPickable,
+        );
+        const index = hit.pickedMesh ? items.findIndex((i) => i.mesh === hit.pickedMesh) : -1;
+        onPick(index >= 0 ? index : null);
+      }
+      press = undefined;
+      wake();
+    },
+    { signal },
+  );
+  canvas.addEventListener(
+    "pointercancel",
+    () => {
+      press = undefined;
+      wake();
+    },
+    { signal },
+  );
+  for (const event of ["wheel", "keydown", "keyup"] as const)
+    canvas.addEventListener(
+      event,
+      () => {
+        pristine = false;
+        wake();
+      },
+      { signal, passive: true },
+    );
+  canvas.addEventListener(
+    "contextmenu",
+    (event) => {
+      event.preventDefault();
+    },
+    { signal },
+  );
+  stage.light(options.light, options.intensity);
+  return {
+    setModel(model, fit) {
+      const measured = measureModel(model);
+      const previousBox = box,
+        wasIsolated = options.isolate && selected !== null;
+      clearModel();
+      selected = null;
+      box = measured;
+      try {
+        for (const source of model.meshes) {
+          const mesh = new Mesh(source.part, scene);
+          items.push({ source, mesh });
+          const data = new VertexData();
+          data.positions = source.positions;
+          data.indices = source.indices;
+          if (source.normals) data.normals = source.normals;
+          else {
+            data.normals = new Float32Array(source.positions.length);
+            VertexData.ComputeNormals(source.positions, source.indices, data.normals, {
+              useRightHandedSystem: true,
+            });
+          }
+          if (source.colors) {
+            data.colors = source.colors;
+            mesh.hasVertexAlpha = source.colors.some((alpha, i) => i % 4 === 3 && alpha < 0.999);
+          }
+          data.applyToMesh(mesh);
+          mesh.sideOrientation = Material.CounterClockWiseSideOrientation;
+          mesh.receiveShadows = true;
+          stage.shadows.addShadowCaster(mesh);
+        }
+        stage.frame(box);
+        stage.light(options.light, options.intensity);
+        if (fit) frameView("perspective");
+        else if (pristine || wasIsolated) frameView(view);
+        else {
+          // Preserve the user's orbit, normalized zoom and pan when an edited model
+          // moves or changes scale. The old metre radius may sit inside the new hull.
+          const ratio = box.span / previousBox.span;
+          const target = camera.target.subtract(Vector3.FromArray(previousBox.center)).scale(ratio);
+          camera.target.copyFrom(target.addInPlace(Vector3.FromArray(box.center)));
+          camera.radius *= ratio;
+          camera.minZ *= ratio;
+          camera.maxZ *= ratio;
+          if (camera.lowerRadiusLimit !== null) camera.lowerRadiusLimit *= ratio;
+          if (camera.upperRadiusLimit !== null) camera.upperRadiusLimit *= ratio;
+          camera.panningSensibility /= ratio;
+          ortho();
+        }
+        present();
+      } catch (error) {
+        clearModel();
+        throw error;
+      }
+    },
+    setOptions(next) {
+      const before = options;
+      options = { ...next };
+      if (next.light !== before.light || next.intensity !== before.intensity)
+        stage.light(next.light, next.intensity);
+      if (next.wireframe !== before.wireframe)
+        for (const finish of finishes.values()) finish.wireframe = next.wireframe;
+      if (next.isolate !== before.isolate) {
+        present();
+        if (selected !== null) frameView(view);
+      }
+      dirty();
+    },
+    camera: frameView,
+    select(index) {
+      const next = index !== null && items[index] ? index : null;
+      if (selected === next) return;
+      selected = next;
+      present();
+      if (options.isolate) frameView(view);
+    },
+    async capture() {
+      if (!alive) throw new Error("Viewer disposed");
+      // isReady includes the shadow pass. Disposal also resolves the listener, so a
+      // closing dialog cannot strand a capture awaiting shader compilation.
+      await new Promise<void>((resolve, reject) => {
+        const disposed = () => {
+          reject(new DOMException("Viewer disposed", "AbortError"));
+        };
+        signal.addEventListener("abort", disposed, { once: true });
+        scene.executeWhenReady(() => {
+          signal.removeEventListener("abort", disposed);
+          resolve();
+        }, true);
+      });
+      signal.throwIfAborted();
+      engine.beginFrame();
+      scene.render();
+      engine.endFrame();
+      return new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob((blob) => {
+          if (blob) resolve(blob);
+          else reject(new Error("PNG capture failed"));
+        }, "image/png");
+      });
+    },
+    dispose() {
+      if (!alive) return;
+      alive = false;
+      listeners.abort();
+      resize.disconnect();
+      cancelAnimationFrame(frame);
+      camera.detachControl();
+      clearModel();
+      stage.shadows.dispose();
+      scene.dispose();
+      engine.dispose();
+      delete canvas.dataset.ready;
+    },
+  };
+}

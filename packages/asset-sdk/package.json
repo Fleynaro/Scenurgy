@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./index.ts"
+    ".": "./index.ts",
+    "./gallery-provider": "./gallery-provider.ts"
   },
   "dependencies": {
     "@scenurgy/contracts": "0.1.0",

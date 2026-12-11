@@ -1,0 +1,21 @@
+# Model gallery rendering
+
+The [gallery](../README.md) supplies isolated, right-handed metre geometry through the [asset SDK](../../../../packages/asset-sdk/gallery.ts). Catalog cards and the full model workbench share the initial azimuth, elevation, material colors and indexed model geometry. A renamed part or a new provider requires no projection-specific registration. The renderer owns presentation and never makes a World change. The [engine architecture](../../../../docs/IMPLEMENTATION_PLAN.md) defines that boundary.
+
+## Workbench
+
+[createViewer](index.ts) owns one Babylon engine, scene, orbit camera, lights and disposable model resources. The UI replaces geometry on this controller as inputs change. `setModel(model, true)` fits the indexed bounds in perspective. The initial fit reserves 17% of the stage height above and below the model for controls, increasing to 20.5% for compact stages. Side, top and bottom presets frame the current visible selection orthographically. Drag orbits, the wheel and pinch zoom, and secondary drag or two-finger movement pans. Picking resolves a native mesh intersection to its original draw index. Selection and isolation use the part ID across material splits. Grid spacing adapts to scale, and the floor disappears when the camera passes below it.
+
+The [lighting stage](stage.ts) supplies a directional shadow, a hemisphere fill and an edge light. The workbench uses the supplied roughness, metallic factor, opacity and linear vertex RGBA. A PNG capture waits for mesh and shadow shaders before reading the rendered canvas. Input and asynchronous shader setup wake the renderer; when camera inertia settles it schedules no more animation frames. Closing the viewer detaches all input and resize observers and releases its WebGL context. Auto-orbit keeps producing frames until switched off or disposed.
+
+## Catalog turntables
+
+The [thumbnail projector](thumbnail.ts) runs in the gallery compute worker and needs no DOM, canvas or WebGL context. `createThumbnail(model)` prepares diffuse shading once and returns a frame function taking a rotation offset in radians and output width and height in pixels. Each result is an owned, unpremultiplied RGBA byte array. The worker handles sprite sheet encoding and cache policy.
+
+The orthographic Y-axis orbit uses the swept bounds of referenced vertices so tall, offset and asymmetric models stay in frame. A depth buffer resolves opaque faces; translucent triangles blend far-to-near by centroid. The soft contact ellipse is a stage aid. The card presents the original colors and silhouettes, with approximate light and transparency. The native viewer adds specular materials and a full shadow pass. Intersecting translucent surfaces may show order artifacts in card images.
+
+## Verification
+
+Run `npx vitest run tests/unit/gallery-render.test.ts` to exercise [bounds, translation, wrapping, framing and vertex alpha/color](../../../../tests/unit/gallery-render.test.ts). The viewer exposes `canvas[data-ready="true"]` after current material and shadow variants have painted, for deterministic browser captures. Use the Gallery screen for native interaction, picking, lighting and underside inspection.
+
+The [camera contact sheet](camera-review.jpg) shows the first interior table preset in all seven orientations and the first evergreen preset in perspective. Reproduce with Studio lighting at intensity 1 and the grid enabled. Each source frame was captured at 630 × 460 CSS pixels after the ready paint.

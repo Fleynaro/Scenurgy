@@ -1,0 +1,128 @@
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { GalleryBuilder, GalleryModel } from "@scenurgy/asset-sdk";
+import { checkedValues, measure } from "../../apps/client/gallery/catalog";
+import atlas from "@scenurgy/atlas-pack/gallery";
+import base from "@scenurgy/base-pack/gallery";
+import interior from "@scenurgy/interior-pack/gallery";
+import meridian from "@scenurgy/meridian-pack/gallery";
+import nature from "@scenurgy/nature-pack/gallery";
+
+const builders: readonly GalleryBuilder[] = [
+  ...atlas,
+  ...base,
+  ...interior,
+  ...meridian,
+  ...nature,
+];
+
+/** @param model - Production output. @returns A digest of visible geometry, part and finish (excluding descriptive metadata). */
+function visible(model: GalleryModel): string {
+  const digest = createHash("sha256");
+  for (const mesh of model.meshes) {
+    digest.update(JSON.stringify([mesh.part, mesh.material, mesh.color]));
+    digest.update(
+      new Uint8Array(mesh.positions.buffer, mesh.positions.byteOffset, mesh.positions.byteLength),
+    );
+    digest.update(
+      new Uint8Array(mesh.indices.buffer, mesh.indices.byteOffset, mesh.indices.byteLength),
+    );
+  }
+  return digest.digest("hex");
+}
+
+beforeAll(() => {
+  // Node fetch does not serve local GLBs. Production pack loaders still validate source length and digest.
+  const sources = new Map<string, URL>();
+  for (const [pack, model] of [
+    ["atlas", "kestrel"],
+    ["meridian", "tidemark"],
+  ] as const)
+    for (const level of ["near", "far"]) {
+      const name = `${model}-${level}.glb`;
+      sources.set(name, new URL(`../../asset-packs/${pack}/courier/${name}`, import.meta.url));
+    }
+  vi.stubGlobal("fetch", async (url: URL) => {
+    const file = sources.get(url.pathname.split("/").at(-1) ?? "");
+    if (!file) throw new Error("Unexpected gallery dependency " + String(url));
+    return new Response(new Uint8Array(await readFile(file)));
+  });
+});
+afterAll(() => vi.unstubAllGlobals());
+
+describe("isolated pack gallery", () => {
+  it.each(builders)("builds reproducible, visibly distinct examples for $id", async (builder) => {
+    expect(builder.presets.length).toBeGreaterThanOrEqual(2);
+    const seen = new Set<string>();
+    for (const preset of builder.presets) {
+      expect(preset.description.length).toBeGreaterThan(8);
+      const params = checkedValues(builder, preset.values);
+      const model = await builder.build(params);
+      expect(measure(model).triangles).toBeGreaterThan(0);
+      for (const mesh of model.meshes) {
+        expect(mesh.part).toBeTruthy();
+        expect(mesh.material).toBeTruthy();
+        expect(mesh.color.every((c) => c >= 0 && c <= 1)).toBe(true);
+      }
+      const actual = visible(model);
+      seen.add(actual);
+      const buffers = new Set(
+        model.meshes.flatMap((m) => [
+          m.positions.buffer,
+          m.indices.buffer,
+          ...(m.normals ? [m.normals.buffer] : []),
+        ]),
+      );
+      structuredClone(model, { transfer: [...buffers] });
+      expect(visible(await builder.build(params))).toBe(actual);
+    }
+    expect(seen.size).toBe(builder.presets.length);
+  });
+  it.each(builders)(
+    "builds new assignments at both control boundaries for $id",
+    async (builder) => {
+      // Exercise every field, including dimensions which cannot be recovered by comparing two presets.
+      for (const upper of [false, true]) {
+        const edited: Record<string, string | number | boolean> = {};
+        for (const field of builder.fields) {
+          if (field.kind === "range") edited[field.key] = upper ? field.max : field.min;
+          else if (field.kind === "toggle") edited[field.key] = upper;
+          else {
+            const selected = field.options.at(upper ? -1 : 0);
+            if (!selected) throw Error("Empty gallery option domain");
+            edited[field.key] = selected.value;
+          }
+        }
+        const model = await builder.build(checkedValues(builder, edited));
+        expect(measure(model).triangles).toBeGreaterThan(0);
+      }
+    },
+  );
+  it.each([...atlas, ...meridian])(
+    "keeps the authored hull fixed across a paint change for $id",
+    async (builder) => {
+      const first = builder.presets[0],
+        next = builder.presets[1];
+      if (!first || !next) throw Error("Missing livery");
+      const a = await builder.build(first.values),
+        b = await builder.build({ ...next.values, lod: first.values.lod });
+      expect(a.meshes.map((m) => m.part)).toEqual(b.meshes.map((m) => m.part));
+      expect(a.meshes.map((m) => m.positions)).toEqual(b.meshes.map((m) => m.positions));
+      expect(a.meshes.map((m) => m.material)).not.toEqual(b.meshes.map((m) => m.material));
+      expect(measure(await builder.build({ ...first.values, lod: "far" })).triangles).toBeLessThan(
+        measure(a).triangles,
+      );
+    },
+  );
+  it("measures a modified chair outside the examples and rejects an invalid width", async () => {
+    const chair = interior[0],
+      first = chair?.presets[0];
+    if (!chair || !first) throw Error("Missing chair");
+    const values = { ...first.values, width: 0.584, wood: "walnut", lod: "far" };
+    const model = await chair.build(checkedValues(chair, values));
+    expect(measure(model).size[0]).toBeCloseTo(0.584, 5);
+    expect(model.meshes.some((m) => m.material === "interior:walnutOil")).toBe(true);
+    expect(() => checkedValues(chair, { ...values, width: 9 })).toThrow();
+  });
+});

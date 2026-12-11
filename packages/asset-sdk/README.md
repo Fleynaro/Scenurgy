@@ -4,6 +4,10 @@
 
 `@scenurgy/asset-sdk` defines the versioned TypeScript boundary between trusted asset packs, the generation coordinator and runtime adapters. The SDK owns descriptor contracts and verification of construction references, geometry and resource budgets. It depends on public contracts and a structural telemetry port. It has no World mutation, playback, provider registration or Babylon dependency. Packs must export focused implementations of the [provider interface](provider.ts) through a separately validated registration.
 
+## Model library
+
+[Gallery types](gallery.ts) describe optional editor controls, examples and transferable geometry. The [provider adapter](gallery-provider.ts) at `@scenurgy/asset-sdk/gallery-provider` prepares and validates isolated previews for compatible providers. This helper is loaded separately from the main entry. The [client library](../../apps/client/gallery/README.md) owns discovery and the renderer. Gallery examples never register semantic capabilities.
+
 ## Lifecycle
 
 1. The coordinator supplies an immutable `ProviderInput` with independently resolved context, selected parameter values, exact dependency fingerprint, World seed and a separate writer/job fence. Missing context stays incomplete. A provider calls only local helpers and returns declarative dependencies when it needs another operation.

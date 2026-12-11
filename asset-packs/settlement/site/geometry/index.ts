@@ -77,6 +77,19 @@ const stock: Readonly<Record<SiteForm, Shape>> = {
     boat(s, w, d, p, item.style.period);
   },
 };
+/** Emit one selected physical form into a stock frame shared by surveys and isolated previews.
+ * @param frame - Oriented construction frame in metres. @param item - Resolved stock inputs.
+ * @param width - Reserved local X extent in metres. @param depth - Reserved local Z extent in metres.
+ * @param seed - Instance-specific construction seed. */
+export function buildSiteStock(
+  frame: Stock,
+  item: SitePlacement,
+  width: number,
+  depth: number,
+  seed: number,
+): void {
+  stock[item.form](frame, item, width, depth, sitePalette(item.style, seed), seed);
+}
 /** Build a closed, checked survey or a half-open strip of it. Separate strips share edge
  * coordinates and emit each stock instance exactly once, according to its centre station.
  * @param plan - Independently verified placement and terrain, in signed world metres.
@@ -119,14 +132,7 @@ export function buildSiteGeometry(
         [pose.x - centre, item.y, pose.z - centre],
         (pose.turn * Math.PI) / 2,
       );
-    stock[item.form](
-      frame,
-      item,
-      item.width * plan.cellSize,
-      item.depth * plan.cellSize,
-      sitePalette(item.style, seed),
-      seed,
-    );
+    buildSiteStock(frame, item, item.width * plan.cellSize, item.depth * plan.cellSize, seed);
   }
   return mesh.finish({ size: plan.size, cellSize: plan.cellSize, firstRow: begin, endRow: end });
 }

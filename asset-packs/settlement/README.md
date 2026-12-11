@@ -35,3 +35,9 @@ The [gable cottage builder](cottage/README.md) constructs a pinned single-storey
 [Straight crossing deck](crossing-deck/README.md) builds the timber deck, guardrails, bracing and masonry end seats of one 28 m level crossing. Its verifier measures both actual surface streams; a separate site survey and a route witness must establish that this bridge reaches two suitable banks.
 
 [Surveyed site construction](site/README.md) couples terrain, permitted stock placement, frontage, reservations and transport over one bounded cell survey.
+
+## Builder gallery
+
+The pack's [optional viewer module](gallery.ts) exposes 18 individual [site stock forms](site/geometry/gallery.ts), the [surveyed site](site/gallery.ts), [pavement](infrastructure/gallery.ts) and four fixed construction editions. Open a stock entry to rebuild its footprint, fabrication period, finish, seed or detail where the selected form supports them. A site preset runs the bounded terrain and placement solver before constructing the survey. Its inputs and examples belong to the viewer.
+
+The [cottage](cottage/gallery.ts), [hall](hall-shell/gallery.ts), [stair](hall-stair/gallery.ts) and [crossing](crossing-deck/gallery.ts) entries can show the complete edition, one material group or its welded contact mesh. Site previews retain the original metre coordinates, part attribution and linear vertex colours. The [gallery tests](../../tests/unit/settlement-gallery.test.ts) construct every example and compare emitted stock facets with the production survey output.

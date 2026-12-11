@@ -6,6 +6,12 @@
 
 **Release status is pending.** Choose **World composer** on the main menu, or **New world → Ready-made examples** for the [fifteen portable inputs](../apps/client/player/examples/README.md). The four installed player capabilities cover streaming terrain, a measured passage, furniture layouts and site generation. A retained furniture edition can still read the old inputs. The full P01–P10 release compositions remain open.
 
+### Model library
+
+The [catalog](../apps/client/gallery/README.md) exposes 35 renderable entries and 75 named examples across all six installed packs. The [grid](../apps/client/gallery/library.png) uses worker-generated views. The [workbench](../apps/client/gallery/workbench.png) opens one isolated Babylon scene. Local production Chromium review covered two examples and picking for each entry. The [browser suite](../tests/browser/model-library.spec.ts) checks lazy loading, card rotation, filtering, settings validation and model inspection. Physical-device timing and release acceptance remain open.
+
+**What if? review.** A procedural chair, a surveyed site and a pinned courier use the same inspector contract. [Discovery tests](../tests/unit/model-library.test.ts) add an independent pack with an overlapping local ID and exercise invalid values, duplicate definitions and a failed import. Only the pack adapter knows how to emit its geometry. Examples live beside the builders. They never enter semantic planning or World state. The gallery supplies no new placement rules or evidence toward the P20 recovery gates.
+
 ### Navigation and free flight
 
 The [player menu](../apps/client/ui/menu.png), generation workspace, terrain demo and diagnostics share a React document. The [read-only inspector](../apps/client/player/README.md#free-flight-and-selection) runs over the existing Babylon canvas. [Browser checks](../tests/browser/free-flight.spec.ts) exercise route retirement, fullscreen, flight from a walking view, real surface selection, misses and touch input. Development and production use the same route handling.

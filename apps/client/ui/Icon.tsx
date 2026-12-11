@@ -1,5 +1,17 @@
 /** Trusted vector paths in a common 24-unit coordinate space. */
 const paths = {
+  search: "M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5",
+  star: "m12 3 2.8 5.7 6.3 1-4.55 4.4 1.05 6.25-5.6-2.96-5.6 2.96 1.05-6.25L2.9 9.7l6.3-1Z",
+  spin: "M3 12a9 5 0 1 1 2.5 3.4M3 17v-5h5M12 3v4m0 10v4",
+  grid: "M3 4h18v16H3zM9 4v16m6-16v16M3 9h18M3 15h18",
+  camera: "M3 7h4l2-3h6l2 3h4v13H3ZM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0",
+  expand: "M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5",
+  wire: "m12 2 9 5v10l-9 5-9-5V7ZM3 7l18 10m0-10L3 17m9 5V2",
+  sun: "M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0",
+  download: "M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5",
+  upload: "M12 15V3m-5 5 5-5 5 5M4 15v5h16v-5",
+  redo: "M20 10a8 8 0 1 0-1 7M20 4v6h-6",
+  layers: "M2 7l10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5",
   back: "M20 12H4m7-7-7 7 7 7",
   arrow: "M4 12h16m-7-7 7 7-7 7",
   seed: "M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2ZM7 7h.1M17 7h.1M12 12h.1M7 17h.1M17 17h.1",

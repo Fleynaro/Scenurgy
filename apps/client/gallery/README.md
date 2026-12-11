@@ -1,0 +1,30 @@
+# Model library
+
+[Browser client](../README.md) · [Studio](../../studio/README.md) · [GUI plan](../../../docs/GUI_PLAN.md) · [Asset packs](../../../asset-packs/README.md) · [Rendering](rendering/README.md)
+
+Choose **Model library** from the main menu or open `/models.html`. The [catalog](GalleryScreen.tsx) and [viewer](ModelViewer.tsx) share a session. For example, `/models.html?model=settlement%2Fsite-house` opens the house directly. A link identifies the builder. Save settings separately to reproduce edited values.
+
+## Browse and inspect
+
+- Press **/** to search names, descriptions, tags, identifiers, presets and controls. Every word must match somewhere. Combine category, pack, preview mode and favorites. Favorites use browser storage when available.
+- Move horizontally over a [card](Thumbnail.tsx), swipe, or focus the link and use the arrow keys. The model turns around its vertical axis. Heavy previews wait for an explicit request. Opening the model directly also works.
+- Drag to orbit, scroll or pinch to zoom and right-drag to pan. Use the view menu to check the top, underside and four sides. **F** fits the model, **R** toggles rotation, **W** toggles wireframe and **G** toggles the grid. Try the four lights at different intensities and save a PNG from the camera button.
+- Choose an example under [Parameters](Parameters.tsx). Adjust a slider or enter an exact value. Undo, redo, reset and randomize operate on the draft. Use **Regenerate** for manual builds. Expensive builders start with live updates off. Settings files contain a version, builder key and complete values. Loading validates those values against the current schema.
+- Click a part or search for it under [Inspect](Details.tsx). Isolate its geometry, inspect material data and compare overall dimensions and triangle counts. Fixed assemblies expose their authored components and inspection surfaces. The inspector moves below the viewport on phones.
+- Use **Models** to return to the same filters and scroll position. **Esc** first exits fullscreen. Outside form controls it also returns to the grid from a windowed view.
+
+[Catalog capture](library.png) · [House workbench](workbench.png) · [Camera views](rendering/camera-review.jpg)
+
+## Add a builder
+
+1. Place a [GalleryBuilder](../../../packages/asset-sdk/gallery.ts) beside the builder, including its field schema, complete named examples with descriptions and a local geometry function. The first example supplies the card. See the [joinery chair](../../../asset-packs/interior/chair/gallery.ts).
+2. Export the descriptors as the default array in `asset-packs/<pack>/gallery.ts`, following the [interior entry](../../../asset-packs/interior/gallery.ts). Mark expensive entries `heavy`. Use fresh typed arrays for every build because the worker transfers their buffers. Include stable part and material identities.
+3. Rebuild for deployment. Vite discovers installed modules at build time. The [worker](gallery.worker.ts) imports them on opening the library and keeps executable code on its side of the [message boundary](jobs.ts). The [catalog](catalog.ts) checks identities and examples and reports rejected entries. Only trusted local code participates. Imported JSON cannot install a pack or invoke arbitrary modules.
+
+Examples belong solely to this tool. They supply no semantic defaults, provider registrations, World commands or save-game data. Geometry comes from the pack. Layout-only algorithms without a renderable projection need a pack adapter before the library can display them.
+
+## Runtime and checks
+
+[GallerySession](session.ts) schedules one job at a time. Visible cards request 384 × 240 posters. Interaction requests a sheet of 24 views at 288 × 180 each. Moving across an existing sheet only shifts its background. Card lighting is approximate. A compressed least-recently-used cache holds up to 64 entries and 12 MiB per visit. Offscreen slots release object URLs. Only the open workbench owns a Babylon scene. Returning to the grid releases it. Leaving the library retires the worker. Diagnostic spans cover catalog discovery, images and builds.
+
+Run `npx vitest run tests/unit/*gallery*.test.ts tests/unit/model-library.test.ts` for the pack matrix, contract failures, cache and projection checks. Run `npm run test:browser -- model-library.spec.ts shell.spec.ts` for the [interaction tests](../../../tests/browser/model-library.spec.ts) and [menu lifecycle](../../../tests/browser/shell.spec.ts). Inspect captures after the viewer reports a painted frame. Desktop Chromium with a touch viewport covers layout and input only. Physical phone performance remains unverified.

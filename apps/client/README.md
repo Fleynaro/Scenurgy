@@ -2,15 +2,16 @@
 
 [Applications](../README.md) · [Stage 1](../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md) · [Runtime and fixture notes](runtime-notes.md)
 
-The [React application](ui/Application.tsx) handles in-tab player navigation and browser history. The menu, generation workspace, terrain demo and diagnostic preview share one document. Each route owns its resources until it unmounts. [Free flight](player/README.md#free-flight-and-selection) is a camera change within a route. Studio remains a separate entry.
+The [React application](ui/Application.tsx) handles in-tab player navigation and browser history. The menu, model library, generation workspace, terrain demo and diagnostic preview share one document. Each route owns its resources until it unmounts. [Free flight](player/README.md#free-flight-and-selection) is a camera change within a route. Studio remains a separate entry.
 
-Vite serves the [cold menu](index.html), the [player world](world.html), the [probe](probe.html), and [Studio](studio.html) at their
+Vite serves the [cold menu](index.html), the [player world](world.html), the [probe](probe.html), the [model library](models.html), and [Studio](studio.html) at their
 public routes. Document entries and workspace metadata stay at the client root. Their
 launch, worker and presentation implementations live with their owners:
 
 | Branch                                                    | What to look for                                                                              |
 | --------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | [player](player/README.md)                                | Seeded World launch and cold checkpoint continuation.                                         |
+| [gallery](gallery/README.md)                              | Pack discovery, card previews and the isolated model viewer.                                  |
 | [ui](ui/README.md)                                        | Cold player menu, settings and DOM styles.                                                    |
 | [diagnostics](diagnostics/README.md)                      | Browser smoke flows and the telemetry installation.                                           |
 | [compute](compute/README.md)                              | Worker owner, transport protocol and logical worker jobs.                                     |

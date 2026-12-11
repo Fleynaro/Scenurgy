@@ -2,6 +2,8 @@
 
 [Tests](../README.md) · [Harness](../../packages/test-harness/README.md)
 
+[Gallery discovery](model-library.test.ts) checks independent pack loads, schemas, invalid inputs and memory bounds. [Pack examples](pack-gallery.test.ts) and [settlement examples](settlement-gallery.test.ts) exercise the builder projections. [Rendering cases](gallery-render.test.ts) check geometry framing and the thumbnail projector. Run `npx vitest run tests/unit/*gallery*.test.ts tests/unit/model-library.test.ts`.
+
 [Harness cases](harness.test.ts) check malformed input, boundary seeds, a deliberate oracle mismatch and clock monotonicity. Run npm run test:unit; no browser is required.
 
 [Performance cases](performance.test.ts) check ring wraparound, percentiles and monotonic timing without relying on wall-clock sleeps.

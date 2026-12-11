@@ -780,6 +780,8 @@ The inventory covers 13 semantic findings, eight narrative findings and 22 proje
 
 **2026-12-11 · Limited player evidence.** The [player route and flight checks](../tests/browser/free-flight.spec.ts) cover a retired launch, one World revision and worker across camera changes, same-document navigation and exit to the original view. Preloading lazy Babylon dependencies prevents Vite from restarting the document on first use. [Camera tests](../tests/unit/flight-view.test.ts) exercise handoff and teardown. These checks do not establish journal hash equivalence under third-party themes, disclosure policy or actor authority.
 
+**2026-12-11 · Model library evidence.** The [isolated gallery](../apps/client/gallery/README.md) accepts installed preview modules and schema-checked control values. [Browser tests](../tests/browser/model-library.spec.ts) cover deferred worker and scene ownership, settings rejection and returning to the catalog. [Contract tests](../tests/unit/model-library.test.ts) exercise independent pack failure and invalid geometry. P15 remains OPEN for privileged operations, journal equivalence, disclosure and actor authority.
+
 <a id="p16"></a>
 ### P16 — Surface material semantics, design cohesion and resource isolation
 

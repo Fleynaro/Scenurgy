@@ -1,0 +1,256 @@
+import type { GalleryMesh, GalleryModel } from "@scenurgy/asset-sdk";
+import { measureModel, reviewAzimuth, reviewElevation } from "./bounds";
+
+/** Camera-space position and three lit, display-space color components per projected vertex. */
+const stride = 6;
+
+/** Read a packed worker stream. The admitted topology fixes slot bounds, and a malformed
+ * frame fails explicitly rather than choosing an unrelated vertex.
+ * @param data - Immutable numeric source. @param offset - Zero-based component index.
+ * @returns The component, throwing for missing data.
+ */
+function component(data: ArrayLike<number>, offset: number): number {
+  const value = data[offset];
+  if (value === undefined) throw new RangeError("Missing gallery geometry component");
+  return value;
+}
+
+/** @param value - Linear radiance. @returns Clipped sRGB channel in byte units. */
+function encode(value: number): number {
+  return (
+    255 *
+    (value <= 0.0031308 ? 12.92 * value : 1.055 * Math.pow(Math.min(value, 1), 1 / 2.4) - 0.055)
+  );
+}
+
+/** @param value - Authored sRGB fraction. @returns Corresponding scene-linear albedo. */
+function linear(value: number): number {
+  return value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
+}
+
+/** @param mesh - One indexed draw in the original part frame.
+ * @returns Vertex normals; meshes without authored normals use area-weighted outward CCW normals.
+ */
+function normalsFor(mesh: GalleryMesh): Float32Array {
+  if (mesh.normals) return mesh.normals;
+  const normals = new Float32Array(mesh.positions.length),
+    p = mesh.positions;
+  for (let i = 0; i < mesh.indices.length; i += 3) {
+    const a = component(mesh.indices, i) * 3,
+      b = component(mesh.indices, i + 1) * 3,
+      c = component(mesh.indices, i + 2) * 3;
+    const ux = component(p, b) - component(p, a),
+      uy = component(p, b + 1) - component(p, a + 1),
+      uz = component(p, b + 2) - component(p, a + 2);
+    const vx = component(p, c) - component(p, a),
+      vy = component(p, c + 1) - component(p, a + 1),
+      vz = component(p, c + 2) - component(p, a + 2);
+    const nx = uy * vz - uz * vy,
+      ny = uz * vx - ux * vz,
+      nz = ux * vy - uy * vx;
+    for (const k of [a, b, c]) {
+      normals[k] = component(normals, k) + nx;
+      normals[k + 1] = component(normals, k + 1) + ny;
+      normals[k + 2] = component(normals, k + 2) + nz;
+    }
+  }
+  return normals;
+}
+
+/** Projected data remain local to a single preparation and are reused across all card angles. */
+interface Draw {
+  readonly mesh: GalleryMesh;
+  readonly vertices: Float32Array;
+  readonly alpha: number;
+}
+
+/** @param mesh - Authored material and topology. @returns Cached diffuse lighting per vertex.
+ * Key and soft sky lights stay fixed in object space as the camera circles it.
+ */
+function prepare(mesh: GalleryMesh): Draw {
+  const normals = normalsFor(mesh),
+    base = mesh.color.map(linear);
+  const vertices = new Float32Array((mesh.positions.length / 3) * stride);
+  for (let i = 0; i < normals.length / 3; i++) {
+    const x = component(normals, i * 3),
+      y = component(normals, i * 3 + 1),
+      z = component(normals, i * 3 + 2);
+    const length = Math.hypot(x, y, z) || 1;
+    const key = Math.max(0, (-0.32 * x + 0.77 * y + 0.55 * z) / length);
+    const fill = Math.max(0, (0.75 * x + 0.48 * y - 0.45 * z) / length);
+    const light = 0.34 + (0.17 * (y / length + 1)) / 2 + 0.87 * key + 0.3 * fill;
+    for (let channel = 0; channel < 3; channel++) {
+      vertices[i * stride + 3 + channel] = encode(
+        component(base, channel) * (mesh.colors?.[i * 4 + channel] ?? 1) * light,
+      );
+    }
+  }
+  return { mesh, vertices, alpha: mesh.opacity ?? 1 };
+}
+
+/** Target for one transparent, orthographic card. Larger depth is nearer to the camera. */
+interface Frame {
+  width: number;
+  height: number;
+  rgba: Uint8ClampedArray<ArrayBuffer>;
+  depth: Float32Array;
+}
+
+/** @param frame - Owned RGBA and depth buffers.
+ * @param draw - Projected vertices and actual material.
+ * @param face - Offset into the original index buffer.
+ * Rasterize at pixel centers with interpolated colors, real depth testing and source-over transparency.
+ */
+function triangle(frame: Frame, draw: Draw, face: number): void {
+  const { vertices: v, mesh } = draw,
+    { width, height, rgba, depth } = frame;
+  const ia = component(mesh.indices, face),
+    ib = component(mesh.indices, face + 1),
+    ic = component(mesh.indices, face + 2);
+  const a = ia * stride,
+    b = ib * stride,
+    c = ic * stride;
+  const ax = component(v, a),
+    ay = component(v, a + 1),
+    bx = component(v, b),
+    by = component(v, b + 1),
+    cx = component(v, c),
+    cy = component(v, c + 1);
+  const dx1 = bx - ax,
+    dy1 = by - ay,
+    dx2 = cx - ax,
+    dy2 = cy - ay,
+    area = dx1 * dy2 - dy1 * dx2;
+  if (Math.abs(area) < 1e-7) return;
+  const x0 = Math.max(0, Math.ceil(Math.min(ax, bx, cx) - 0.5)),
+    x1 = Math.min(width - 1, Math.floor(Math.max(ax, bx, cx) - 0.5));
+  const y0 = Math.max(0, Math.ceil(Math.min(ay, by, cy) - 0.5)),
+    y1 = Math.min(height - 1, Math.floor(Math.max(ay, by, cy) - 0.5));
+  const du = dy2 / area,
+    dv = -dy1 / area;
+  const aa = draw.alpha * (mesh.colors?.[ia * 4 + 3] ?? 1),
+    ab = draw.alpha * (mesh.colors?.[ib * 4 + 3] ?? 1),
+    ac = draw.alpha * (mesh.colors?.[ic * 4 + 3] ?? 1);
+  for (let y = y0; y <= y1; y++) {
+    let u = ((x0 + 0.5 - ax) * dy2 - (y + 0.5 - ay) * dx2) / area,
+      w = (dx1 * (y + 0.5 - ay) - dy1 * (x0 + 0.5 - ax)) / area;
+    for (let x = x0; x <= x1; x++, u += du, w += dv) {
+      const t = 1 - u - w;
+      if (Math.min(t, u, w) < -1e-6) continue;
+      const pixel = y * width + x,
+        offset = pixel * 4,
+        z = t * component(v, a + 2) + u * component(v, b + 2) + w * component(v, c + 2);
+      if (z <= component(depth, pixel)) continue;
+      const opacity = Math.min(1, Math.max(0, t * aa + u * ab + w * ac));
+      if (opacity <= 0) continue;
+      if (opacity >= 0.999) depth[pixel] = z;
+      const behind = ((1 - opacity) * component(rgba, offset + 3)) / 255,
+        combined = opacity + behind;
+      for (let j = 0; j < 3; j++) {
+        const color =
+          t * component(v, a + 3 + j) + u * component(v, b + 3 + j) + w * component(v, c + 3 + j);
+        rgba[offset + j] = (color * opacity + component(rgba, offset + j) * behind) / combined;
+      }
+      rgba[offset + 3] = 255 * combined;
+    }
+  }
+}
+
+/** @param model - Immutable worker-owned geometry. The closure borrows the arrays until the sheet is complete.
+ * @returns A synchronous frame renderer. Angle is azimuth offset in radians; dimensions are pixels
+ * (1–1024 per axis). Every call returns new tightly packed, unpremultiplied RGBA bytes for transfer.
+ */
+export function createThumbnail(
+  model: GalleryModel,
+): (angle: number, width: number, height: number) => Uint8ClampedArray<ArrayBuffer> {
+  const { center, size, span } = measureModel(model);
+  const elevation = reviewElevation(size),
+    sky = Math.sin(elevation),
+    horizon = Math.cos(elevation);
+  const draws = model.meshes.map(prepare);
+  // A single fit across all azimuths prevents breathing as the mouse scrubs. Tight swept
+  // bounds from actual vertices avoid wasting the corners of a box around a tapered crown.
+  let radius = 0,
+    top = -Infinity,
+    bottom = Infinity;
+  for (const { mesh } of draws)
+    for (const i of mesh.indices) {
+      const p = mesh.positions,
+        r = Math.hypot(component(p, i * 3) - center[0], component(p, i * 3 + 2) - center[2]),
+        h = component(p, i * 3 + 1) - center[1];
+      radius = Math.max(radius, r);
+      top = Math.max(top, h * horizon + r * sky);
+      bottom = Math.min(bottom, h * horizon - r * sky);
+    }
+  return (angle, width, height) => {
+    if (
+      !Number.isFinite(angle) ||
+      ![width, height].every((n) => Number.isInteger(n) && n > 0 && n <= 1024)
+    )
+      throw new RangeError("Invalid turntable frame");
+    const frame: Frame = {
+      width,
+      height,
+      rgba: new Uint8ClampedArray(width * height * 4),
+      depth: new Float32Array(width * height).fill(-Infinity),
+    };
+    const sin = Math.sin(reviewAzimuth + angle),
+      cos = Math.cos(reviewAzimuth + angle);
+    const scale = Math.min(
+      (0.89 * width) / Math.max(2 * radius, span * 0.001),
+      (0.86 * height) / Math.max(top - bottom, span * 0.001),
+    );
+    const ox = width / 2,
+      oy = height * 0.495 + ((top + bottom) / 2) * scale;
+    // An elliptical contact falloff keeps the transparent card legible over either theme.
+    const footY = oy + ((size[1] * horizon) / 2) * scale,
+      rx = Math.max(2, scale * Math.hypot(size[0] * sin, size[2] * cos) * 0.57),
+      ry = Math.max(1.4, sky * scale * Math.hypot(size[0] * cos, size[2] * sin) * 0.47);
+    for (let y = Math.max(0, Math.floor(footY - ry)); y < Math.min(height, footY + ry); y++) {
+      for (let x = Math.max(0, Math.floor(ox - rx)); x < Math.min(width, ox + rx); x++) {
+        const d = ((x - ox) / rx) ** 2 + ((y - footY) / ry) ** 2;
+        if (d < 1) frame.rgba[(y * width + x) * 4 + 3] = 48 * (1 - d) ** 2;
+      }
+    }
+    const translucent: { draw: Draw; face: number; depth: number }[] = [];
+    for (const draw of draws) {
+      const { mesh, vertices: v } = draw;
+      for (let i = 0; i < mesh.positions.length / 3; i++) {
+        const x = component(mesh.positions, 3 * i) - center[0],
+          y = component(mesh.positions, 3 * i + 1) - center[1],
+          z = component(mesh.positions, 3 * i + 2) - center[2];
+        const radial = x * cos + z * sin,
+          k = i * stride;
+        v[k] = ox + (x * sin - z * cos) * scale;
+        v[k + 1] = oy - (y * horizon - radial * sky) * scale;
+        v[k + 2] = radial * horizon + y * sky;
+      }
+      for (let face = 0; face < mesh.indices.length; face += 3) {
+        const a = component(mesh.indices, face),
+          b = component(mesh.indices, face + 1),
+          c = component(mesh.indices, face + 2);
+        if (
+          draw.alpha < 0.999 ||
+          (mesh.colors &&
+            Math.min(
+              component(mesh.colors, a * 4 + 3),
+              component(mesh.colors, b * 4 + 3),
+              component(mesh.colors, c * 4 + 3),
+            ) < 0.999)
+        ) {
+          translucent.push({
+            draw,
+            face,
+            depth:
+              component(v, a * stride + 2) +
+              component(v, b * stride + 2) +
+              component(v, c * stride + 2),
+          });
+        } else triangle(frame, draw, face);
+      }
+    }
+    translucent.sort((a, b) => a.depth - b.depth);
+    for (const { draw, face } of translucent) triangle(frame, draw, face);
+    return frame.rgba;
+  };
+}

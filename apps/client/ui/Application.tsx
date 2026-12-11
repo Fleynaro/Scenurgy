@@ -7,6 +7,7 @@ import "./shell.css";
 
 // These routes also have HTML entries for bookmarks and static hosting. Keep both the
 // generator registry and diagnostic worker imports out of the initial menu graph.
+const GalleryScreen = lazy(() => import("../gallery/GalleryScreen"));
 const WorldScreen = lazy(() => import("../player/WorldScreen"));
 const ProbeScreen = lazy(() => import("../diagnostics/ProbeScreen"));
 
@@ -21,7 +22,8 @@ function Application() {
   const [route, setRoute] = useState(currentRoute);
   const path = route.split("?")[0];
   const player = path === "/world.html",
-    probe = path === "/probe.html";
+    probe = path === "/probe.html",
+    gallery = path === "/models.html";
 
   useLayoutEffect(() => {
     const followHistory = () => {
@@ -34,13 +36,15 @@ function Application() {
   }, []);
 
   useLayoutEffect(() => {
-    document.title = player
-      ? "Scenurgy | Explore a world"
-      : probe
-        ? "Scenurgy | Foundation probe"
-        : "Scenurgy";
-    window.scrollTo(0, 0);
-  }, [route, player, probe]);
+    document.title = gallery
+      ? "Scenurgy | Model library"
+      : player
+        ? "Scenurgy | Explore a world"
+        : probe
+          ? "Scenurgy | Foundation probe"
+          : "Scenurgy";
+    if (!gallery) window.scrollTo(0, 0);
+  }, [route, player, probe, gallery]);
 
   /** @param event - Only intercept ordinary in-tab links belonging to this shell.
    * Native downloads, fragments, new tabs and other software keep browser handling. */
@@ -63,7 +67,7 @@ function Application() {
       anchor.hasAttribute("download") ||
       anchor.origin !== location.origin ||
       anchor.hash ||
-      !["/", "/index.html", "/world.html", "/probe.html"].includes(anchor.pathname)
+      !["/", "/index.html", "/world.html", "/probe.html", "/models.html"].includes(anchor.pathname)
     )
       return;
     event.preventDefault();
@@ -75,14 +79,22 @@ function Application() {
   return (
     <div onClick={follow}>
       <Suspense
-        key={route}
+        key={gallery ? path : route}
         fallback={
           <main className="route-loading" role="status">
             Opening workspace…
           </main>
         }
       >
-        {player ? <WorldScreen /> : probe ? <ProbeScreen /> : <Home />}
+        {gallery ? (
+          <GalleryScreen route={route} />
+        ) : player ? (
+          <WorldScreen />
+        ) : probe ? (
+          <ProbeScreen />
+        ) : (
+          <Home />
+        )}
       </Suspense>
     </div>
   );

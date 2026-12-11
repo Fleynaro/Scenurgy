@@ -318,7 +318,7 @@ body {
 }
 .home-cards {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: clamp(10px, 1.35vw, 19px);
 }
 .home-card {
@@ -332,6 +332,10 @@ body {
   transition:
     border-color 150ms,
     background 150ms;
+}
+.home-card-models {
+  --card-ink: #d2c6ed;
+  --card-well: #353346;
 }
 .home-card-composer {
   --card-ink: #b1d3da;
@@ -511,6 +515,7 @@ body {
     font-size: clamp(2.85rem, 5.8vw, 3.45rem);
   }
   .home-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
   .home-card {
