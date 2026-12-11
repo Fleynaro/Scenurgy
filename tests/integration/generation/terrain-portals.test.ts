@@ -18,6 +18,8 @@ import {
 } from "@scenurgy/nature-pack/portals";
 import type { PortalDemand } from "@scenurgy/nature-pack/portals";
 import { describe, expect, it } from "vitest";
+import { installedWorldGeneration } from "../../../apps/client/composition/installed";
+import { placeRemoteClaims } from "./occupied-fixture";
 import { withNativeContacts } from "../physics/native-contact-chamber";
 import { publishedPrefix, staticPublicationCases } from "./publication-fence-fixture";
 
@@ -445,3 +447,35 @@ describe("World.Generate: a checked durable terrain opening", () => {
     roles: 1,
   });
 });
+
+it.each([98, 99])(
+  "reserves both portal records before publishing into a frame with %i prior claims",
+  async (count) => {
+    const { genesis, journal } = await fresh();
+    const draft = terrainPortalDraft(journal.head(), west);
+    await placeRemoteClaims(
+      journal,
+      portalIds.continuity,
+      parseDurableId(draft.scope.frame, ""),
+      count,
+    );
+    const before = journal.snapshot();
+    const host = await installedWorldGeneration();
+    const result = await host.handle(journal, draft, signal);
+    if (count === 99) {
+      expect(result).toMatchObject({ kind: "Unresolved", reason: "BudgetExceeded" });
+      expect(journal.snapshot()).toEqual(before);
+    } else {
+      expect(result).toMatchObject({ kind: "Committed", outcome: { revision: 2 } });
+      const cold = WorldJournal.recover(genesis, journal.captureRootCheckpoint());
+      expect(await restoreTerrainPortal(cold, signal)).toMatchObject({
+        owner: portalIds.owner,
+        revision: 2,
+      });
+      expect(
+        cold.read().occupancy(parseDurableId(draft.scope.frame, ""), 100).reservations,
+      ).toHaveLength(99);
+    }
+  },
+  30000,
+);

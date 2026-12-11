@@ -24,7 +24,10 @@ export const portalFootprint = {
  * substrate column and has no grant to remove or rewrite another owner's construction.
  */
 export function sectionAvailability(view: WorldView, retained: boolean) {
-  const survey = surveyColumns(view, portalScope.frame, 100);
+  // A fresh section binds a construction and an independent exclusive claim. Leave capacity
+  // for both so the committed frame remains completely surveyable on its very first cold read.
+  const frameLimit = 100;
+  const survey = surveyColumns(view, portalScope.frame, retained ? frameLimit : frameLimit - 2);
   if (survey.kind === "BudgetExceeded") return survey.kind;
   const blocked = survey.columns.some(
     ({ owner, claim, bounds }) =>
