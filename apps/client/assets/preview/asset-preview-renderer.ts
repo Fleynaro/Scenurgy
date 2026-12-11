@@ -17,11 +17,12 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Scene } from "@babylonjs/core/scene";
-import type { LocalId, QualifiedSymbol, Vec3 } from "@scenurgy/contracts";
+import type { DurableId, LocalId, QualifiedSymbol, Vec3 } from "@scenurgy/contracts";
 import { applyPose } from "@scenurgy/asset-sdk";
 import type { LocalPose } from "@scenurgy/asset-sdk";
 import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
-import type { AssetPreviewReply, PreviewSurface } from "./asset-preview-protocol";
+import { framingRadius } from "./framing";
+import type { AssetPreviewReply, PreviewPart, PreviewSurface } from "./asset-preview-protocol";
 import { installPreviewSurfaces, surfaceAtFace } from "../../rendering/preview-surfaces";
 import { makePreviewFinish } from "../../rendering/preview-finishes";
 
@@ -31,6 +32,8 @@ export type PreviewView = (typeof previewViews)[number];
 
 /** Attribution of a triangle hit in the isolated preview. */
 export interface PreviewHit {
+  /** Present for committed groups. Two copies may share every local part ID. */
+  readonly owner?: DurableId;
   /** Stable construction part under the pointer. */ readonly part: LocalId;
   /** Registered type of the hit part. */ readonly type: QualifiedSymbol;
   /** Exact surface slot used by the visible batch. */ readonly slot: LocalId;
@@ -86,6 +89,69 @@ export async function createAssetPreviewRenderer(
   parent: TraceCarrier,
   placement?: LocalPose,
 ): Promise<AssetPreviewRenderer> {
+  return createAssetGroupRenderer(
+    canvas,
+    [{ geometry: prepared, ...(placement && { placement }) }],
+    telemetry,
+    signal,
+    parent,
+  );
+}
+
+/** Geometry from one independently validated source. Local keys are scoped to its owner. */
+export interface DisplayInstance {
+  readonly owner?: DurableId;
+  readonly geometry: AssetPreviewReply;
+  readonly placement?: LocalPose;
+}
+
+/** @param instances - Nonempty bounded set of already checked asset views.
+ * @returns Bounds of the union in one parent frame. Transforming only minimum and
+ * maximum fails for rotations with mixed signs, so project all eight corners. */
+function groupBounds(instances: readonly DisplayInstance[]) {
+  const min: [number, number, number] = [Infinity, Infinity, Infinity];
+  const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
+  for (const { geometry, placement } of instances) {
+    const a = geometry.bounds.min,
+      b = geometry.bounds.max;
+    for (const x of [a[0], b[0]])
+      for (const y of [a[1], b[1]])
+        for (const z of [a[2], b[2]]) {
+          const v = placement ? applyPose([x, y, z], placement) : ([x, y, z] as const);
+          for (const axis of [0, 1, 2] as const) {
+            min[axis] = Math.min(min[axis], v[axis]);
+            max[axis] = Math.max(max[axis], v[axis]);
+          }
+        }
+  }
+  return { min, max };
+}
+
+/** Display a small group under one shared light rig, GPU context and immutable finish pool.
+ * @param canvas - Single host-owned canvas. @param instances - Validated local meshes and poses.
+ * @param telemetry - Client facade. @param signal - Abort barrier during WebGL install.
+ * @param parent - Cross-worker generation trace. @returns Disposable, pickable group.
+ */
+export async function createAssetGroupRenderer(
+  canvas: HTMLCanvasElement,
+  instances: readonly DisplayInstance[],
+  telemetry: Telemetry,
+  signal: AbortSignal,
+  parent: TraceCarrier,
+): Promise<AssetPreviewRenderer> {
+  const first = instances[0];
+  if (!first || instances.length > 16) throw RangeError("Invalid displayed group size");
+  const group = instances.length > 1;
+  if (
+    group &&
+    (instances.some((i) => !i.owner || !i.placement) ||
+      new Set(instances.map((i) => i.owner)).size !== instances.length)
+  )
+    throw RangeError("Every grouped asset needs its own committed owner and pose");
+  const triangles = instances.reduce((n, i) => n + i.geometry.triangles, 0);
+  const parts = instances.reduce((n, i) => n + i.geometry.meshes.length, 0);
+  if (group && (triangles > 192000 || parts > 256))
+    throw RangeError("Displayed group exceeds upload budget");
   const span = telemetry.start("renderer.asset-preview.install", {}, telemetry.extract(parent));
   let releasePartial = () => {
     /* The engine may fail before allocating a scene. */
@@ -115,35 +181,41 @@ export async function createAssetPreviewRenderer(
     scene.clearColor = new Color4(0.11, 0.13, 0.145, 1);
     // The isolated Studio camera retains its fixed reference framing.
     // A committed object is installed under its original checked transform.
-    const localCenter: Vec3 = [0, (prepared.bounds.max[1] + prepared.bounds.min[1]) / 2, 0];
-    const center = new Vector3(
-      ...(placement === undefined ? localCenter : applyPose(localCenter, placement)),
-    );
-    const root = placement === undefined ? undefined : new TransformNode("asset-placement", scene);
-    if (placement !== undefined && root !== undefined) {
-      root.position.set(...placement.position);
-      root.rotationQuaternion = new Quaternion(...placement.rotation);
-    }
-    const { min, max } = prepared.bounds;
+    const { min, max } = group ? groupBounds(instances) : first.geometry.bounds;
+    const localCenter: Vec3 = [0, (max[1] + min[1]) / 2, 0];
+    const center = group
+      ? new Vector3((min[0] + max[0]) / 2, localCenter[1], (min[2] + max[2]) / 2)
+      : new Vector3(
+          ...(first.placement === undefined
+            ? localCenter
+            : applyPose(localCenter, first.placement)),
+        );
     const width = max[0] - min[0],
       height = max[1] - min[1],
       length = max[2] - min[2];
     const scale = Math.max(width, height, length);
-    const elongated = placement === undefined && length >= 2 * Math.max(width, height);
+    const elongated =
+      !group && first.placement === undefined && length >= 2 * Math.max(width, height);
     /** @returns Width divided by height in the current render buffer. */
-    const aspect = () => engine.getRenderWidth() / Math.max(engine.getRenderHeight(), 1);
+    const aspect = () =>
+      Math.max(engine.getRenderWidth(), 1) / Math.max(engine.getRenderHeight(), 1);
+    const reviewAngle = group ? Math.PI / 3.15 : Math.PI / 2.7;
+    const azimuth = Math.PI / 3,
+      fov = 0.58;
     /** @returns Canonical radius in metres, with room for the longest projected diagonal. */
-    const reviewRadius = () => scale * (elongated ? Math.max(1.82, 1.37 / aspect()) : 2.55);
-    const reviewAngle = Math.PI / 2.7;
+    const reviewRadius = () =>
+      group
+        ? framingRadius([width, height, length], azimuth, reviewAngle, fov, aspect())
+        : scale * (elongated ? Math.max(1.82, 1.37 / aspect()) : 2.55);
     const camera = new ArcRotateCamera(
       "asset-review",
-      Math.PI / 3,
+      azimuth,
       reviewAngle,
       reviewRadius(),
       center,
       scene,
     );
-    camera.fov = 0.58;
+    camera.fov = fov;
     // Keep the same furniture clipping budget while allowing authored
     // assets whose camera distance already exceeds twenty metres.
     camera.minZ = Math.max(0.02, scale * 0.002);
@@ -155,6 +227,10 @@ export async function createAssetPreviewRenderer(
     key.position = new Vector3(2 * stageScale, 4 * stageScale, 3 * stageScale);
     key.intensity = 2.35;
     key.shadowFrustumSize = 2.8 * stageScale;
+    if (group) {
+      key.position.addInPlace(center);
+      key.shadowFrustumSize = Math.hypot(width, length, height) * 1.16;
+    }
     key.shadowMinZ = 0.1;
     key.shadowMaxZ = 12 * stageScale;
     const fill = new HemisphericLight("studio-fill", new Vector3(0, 1, 0), scene);
@@ -182,31 +258,45 @@ export async function createAssetPreviewRenderer(
     const shadowMap = shadows.getShadowMap();
     if (shadowMap !== null) shadowMap.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
     const finishes = new Map<string, PBRMaterial>();
-    const bindings = new Map<AbstractMesh, readonly PreviewSurface[]>();
-    const partIndex = new Map(prepared.parts.map((part) => [part.id, part]));
-    for (const batch of prepared.meshes) {
-      const mesh = new Mesh(batch.id, scene);
-      if (root !== undefined) mesh.parent = root;
-      const vertex = new VertexData();
-      vertex.positions = batch.positions;
-      vertex.normals = batch.normals;
-      vertex.indices = batch.indices;
-      vertex.applyToMesh(mesh, false);
-      mesh.sideOrientation = Material.CounterClockWiseSideOrientation;
-      installPreviewSurfaces(mesh, batch.surfaces, (appearance) => {
-        let finish = finishes.get(appearance);
-        if (finish === undefined) {
-          finish = makePreviewFinish(appearance, scene);
-          finish.onError = (_effect, errors) => {
-            describeFailure(new Error(errors));
-          };
-          finishes.set(appearance, finish);
-        }
-        return finish;
-      });
-      bindings.set(mesh, batch.surfaces);
-      mesh.receiveShadows = true;
-      shadows.addShadowCaster(mesh);
+    const bindings = new Map<
+      AbstractMesh,
+      {
+        surfaces: readonly PreviewSurface[];
+        owner: DurableId | undefined;
+        partIndex: ReadonlyMap<LocalId, PreviewPart>;
+      }
+    >();
+    for (const { geometry: prepared, placement, owner } of instances) {
+      const root = placement && new TransformNode(owner ?? "asset-placement", scene);
+      if (placement && root) {
+        root.position.set(...placement.position);
+        root.rotationQuaternion = new Quaternion(...placement.rotation);
+      }
+      const partIndex = new Map(prepared.parts.map((part) => [part.id, part]));
+      for (const batch of prepared.meshes) {
+        const mesh = new Mesh(batch.id, scene);
+        if (root !== undefined) mesh.parent = root;
+        const vertex = new VertexData();
+        vertex.positions = batch.positions;
+        vertex.normals = batch.normals;
+        vertex.indices = batch.indices;
+        vertex.applyToMesh(mesh, false);
+        mesh.sideOrientation = Material.CounterClockWiseSideOrientation;
+        installPreviewSurfaces(mesh, batch.surfaces, (appearance) => {
+          let finish = finishes.get(appearance);
+          if (finish === undefined) {
+            finish = makePreviewFinish(appearance, scene);
+            finish.onError = (_effect, errors) => {
+              describeFailure(new Error(errors));
+            };
+            finishes.set(appearance, finish);
+          }
+          return finish;
+        });
+        bindings.set(mesh, { surfaces: batch.surfaces, partIndex, owner });
+        mesh.receiveShadows = true;
+        shadows.addShadowCaster(mesh);
+      }
     }
     await Promise.race([scene.whenReadyAsync(), interrupted]);
     signal.throwIfAborted();
@@ -218,8 +308,8 @@ export async function createAssetPreviewRenderer(
       readonly reject: (error: Error) => void;
     }>();
     const report = () => ({
-      parts: prepared.meshes.length,
-      triangles: prepared.triangles,
+      parts,
+      triangles,
       finishes: finishes.size,
     });
     /**
@@ -242,8 +332,10 @@ export async function createAssetPreviewRenderer(
           picking.setAttribute("scenurgy.preview.pick.result", "background");
           return undefined;
         }
-        const ranges = bindings.get(hit.pickedMesh);
-        const binding = ranges === undefined ? undefined : surfaceAtFace(ranges, hit.faceId);
+        const entry = bindings.get(hit.pickedMesh);
+        if (!entry) throw Error("Missing displayed owner");
+        const { surfaces: ranges, partIndex, owner } = entry;
+        const binding = surfaceAtFace(ranges, hit.faceId);
         const part = binding === undefined ? undefined : partIndex.get(binding.part);
         if (binding === undefined || part === undefined) {
           outcome = "error";
@@ -270,6 +362,7 @@ export async function createAssetPreviewRenderer(
         picking.setAttribute("scenurgy.preview.pick.result", "hit");
         picking.setAttribute("scenurgy.asset.part", part.id);
         return {
+          ...(owner && { owner }),
           part: binding.part,
           slot: binding.slot,
           appearance: binding.appearance,
@@ -297,14 +390,25 @@ export async function createAssetPreviewRenderer(
       // End-on views of long assets project their width, while side views
       // project their length. Fit the projected extents with a margin so
       // the canonical captures can show details at both orientations.
-      const frame = elongated ? Math.max(height, horizontal / ratio) * 1.38 : scale * 1.24;
+      const frame = group
+        ? Math.max(height, horizontal / ratio) * 1.36
+        : elongated
+          ? Math.max(height, horizontal / ratio) * 1.38
+          : scale * 1.24;
       camera.orthoTop = frame / 2;
       camera.orthoBottom = -frame / 2;
       camera.orthoLeft = (-frame * ratio) / 2;
       camera.orthoRight = (frame * ratio) / 2;
     }
     resize = new ResizeObserver(() => {
+      // Preserve the player's relative zoom if a layout change or device rotation
+      // changes which axis is limiting. Orthographic views fit directly below.
+      const relativeZoom = camera.radius / reviewRadius();
       engine.resize();
+      if (group && mode === "Perspective") {
+        camera.radius = reviewRadius() * relativeZoom;
+        camera.maxZ = Math.max(camera.maxZ, camera.radius + scale * 2);
+      }
       resizeOrtho();
       dirty = true;
     });
@@ -328,7 +432,7 @@ export async function createAssetPreviewRenderer(
       paints.clear();
     });
     status = "ok";
-    span.setAttribute("scenurgy.asset.triangles", prepared.triangles);
+    span.setAttribute("scenurgy.asset.triangles", triangles);
     span.setAttribute("scenurgy.asset.surface_profiles", finishes.size);
     return {
       report,
@@ -337,7 +441,7 @@ export async function createAssetPreviewRenderer(
         if (disposed) throw new Error("Preview scene released");
         mode = view;
         const angle = {
-          Perspective: Math.PI / 3,
+          Perspective: azimuth,
           Front: Math.PI / 2,
           Back: -Math.PI / 2,
           Left: Math.PI,

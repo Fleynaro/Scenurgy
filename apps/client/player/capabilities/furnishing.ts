@@ -1,0 +1,266 @@
+import {
+  author,
+  canonicalHash,
+  canonicalJson,
+  GenerationGateway,
+  parseWorldSeed,
+} from "@scenurgy/contracts";
+import type { ConstraintDraft, GenerationDraft } from "@scenurgy/contracts";
+import type { WorldJournal } from "@scenurgy/world";
+import type { FloorOperations } from "@scenurgy/world-host/furnishing";
+import type { DisplayInstance } from "../../assets/preview/asset-preview-renderer";
+import { allocatePlayerDraft, playerGenesis, requireField } from "./contract";
+import type { PlayerCapability, PlayerDraftContext, PlayerFields } from "./contract";
+
+/** @param context - Host-issued root identity. @returns Exact linked installation for all input methods. */
+async function genesis(context: PlayerDraftContext) {
+  const { installedFurnishing } = await import("@scenurgy/world-host/furnishing");
+  return playerGenesis(context, (await installedFurnishing()).metadata.lock);
+}
+/** @param context - Independent host context. @returns Read-only review authority. */
+async function admission(context: PlayerDraftContext) {
+  const { installedFurnishing, floorAuthority } = await import("@scenurgy/world-host/furnishing");
+  return {
+    metadata: (await installedFurnishing()).metadata,
+    authority: floorAuthority(await genesis(context)),
+  };
+}
+/** @param context - Retained grant. @param command - Exact editable wire bytes. @returns Admitted identity and hash. */
+async function review(context: PlayerDraftContext, command: string) {
+  const { metadata, authority } = await admission(context);
+  const result = await new GenerationGateway(metadata, authority).admit(command);
+  if (result.kind !== "Admitted") throw Error("Expected a generation command");
+  return { ...context, command, hash: result.hash };
+}
+
+/** Preset data for the simple form. JSON may request multiple stations, unassigned
+ * objects and individual materials, without installing another capability.
+ * @param context - Newly allocated root. @param fields - Snapshot of the visible selections.
+ * @returns Ordinary authored requirements. No geometry or placement math runs here. */
+async function formDraft(
+  context: PlayerDraftContext,
+  fields: PlayerFields,
+): Promise<GenerationDraft> {
+  const { emptyFloorDraft } = await import("@scenurgy/world-host/furnishing");
+  const { floorPolicy: p } = await import("@scenurgy/interior-pack");
+  const base = emptyFloorDraft(await genesis(context));
+  const count = requireField(fields, "seat-count"),
+    timber = requireField(fields, "wood");
+  if (!/^[1-6]$/u.test(count)) throw RangeError("Unsupported seat count");
+  const seats = Array.from({ length: Number(count) }, (_, i) => "seat" + String(i + 1));
+  const station = author.ref("worktop");
+  const constraints: ConstraintDraft[] = [
+    author.require("topFinish", p.wood, station, timber),
+    author.require("base", p.style, station, requireField(fields, "base-style")),
+  ];
+  const accent = requireField(fields, "accent");
+  for (const name of seats) {
+    const seat = author.ref(name);
+    const wood = name === seats[0] && accent !== "Match set" ? accent : timber;
+    constraints.push(
+      author.require("assigned." + name, p.assigned, station, seat),
+      author.require("finish." + name, p.wood, seat, wood),
+      author.require("style." + name, p.style, seat, requireField(fields, "seat-style")),
+    );
+  }
+  const exception = requireField(fields, "orientation") === "Face away";
+  return {
+    ...base,
+    entities: [
+      { id: "worktop", type: p.station, reuse: "new" },
+      ...seats.map((id) => ({ id, type: p.member, reuse: "new" as const })),
+    ],
+    constraints,
+    ...(exception && {
+      overrides: [
+        {
+          id: "firstOrientation",
+          rule: p.useRule,
+          effect: "orientation",
+          selector: { ref: "seat1" },
+          replacement: author.require("reverse", p.away, station, author.ref("seat1")),
+        },
+      ],
+    }),
+  };
+}
+
+/** One installation for every supported indoor stock arrangement. */
+export const furnishing: PlayerCapability = {
+  id: "furnishing",
+  title: "Furniture layout",
+  viewportLabel: "Generated furniture layout",
+  requirementsHint:
+    "Place seats around a table on an 8 × 8 m floor. Change the first seat independently, or edit the assignments in Director JSON.",
+  cameraHint:
+    "Drag to orbit. Scroll or pinch to zoom. Select a piece to inspect its material and owner.",
+  parameters: [
+    { id: "seat-count", label: "Seats", initial: "4", choices: ["1", "2", "3", "4", "5", "6"] },
+    { id: "base-style", label: "Table base", initial: "trestle", choices: ["trestle", "apron"] },
+    {
+      id: "seat-style",
+      label: "Chair construction",
+      initial: "ladder",
+      choices: ["ladder", "upholstered"],
+    },
+    { id: "wood", label: "Timber", initial: "oak", choices: ["oak", "walnut"] },
+    {
+      id: "accent",
+      label: "First chair timber",
+      initial: "walnut",
+      choices: ["Match set", "walnut", "oak"],
+    },
+    {
+      id: "orientation",
+      label: "First chair direction",
+      initial: "Face table",
+      choices: ["Face table", "Face away"],
+    },
+  ],
+  genesis,
+  admission,
+  review,
+  async author(seed, suffix, fields) {
+    const context = allocatePlayerDraft(parseWorldSeed(seed), suffix);
+    return review(context, canonicalJson(await formDraft(context, fields)));
+  },
+  async open(source, { canvas, step, status }, telemetry, signal) {
+    const span = telemetry.start("player.furnishing.open"),
+      trace = telemetry.inject(span);
+    const parent = telemetry.extract(trace);
+    const observe = (phase: string) => telemetry.observe(phase, parent);
+    const { createBrowserComputePool } = await import("../../compute/compute-browser");
+    const pool = createBrowserComputePool();
+    let ready = false;
+    const original = step.textContent;
+    let release: (() => void) | undefined;
+    const dispose = () => {
+      release?.();
+      release = undefined;
+      step.hidden = step.disabled = true;
+      step.textContent = original;
+      pool.dispose();
+    };
+    try {
+      const [host, { runStaticAsset }, { planFloor }, { materializeWorldAssetView }] =
+        await Promise.all([
+          import("@scenurgy/world-host/furnishing"),
+          import("../../assets/committed/static-asset-client"),
+          import("../../assets/committed/floor-work"),
+          import("../../world/world-asset-view"),
+        ]);
+      const { manifests } = await host.installedFurnishing(),
+        setting = host.floorContext.setting;
+      const operations: FloorOperations = {
+        measure: (job, stop) =>
+          runStaticAsset(pool, { ...job, manifests, setting }, telemetry, stop, trace),
+        propose: (plan, stop) => planFloor(pool, plan, telemetry, trace, stop),
+      };
+      let journal: WorldJournal;
+      signal.throwIfAborted();
+      if (source.kind === "restored") journal = source.journal;
+      else {
+        const { WorldJournal } = await import("@scenurgy/world");
+        journal = new WorldJournal(await genesis(source.request), {
+          instrumentation: { start: observe },
+        });
+        const gateway = await host.furnishingGeneration(journal, operations, { observe });
+        const result = await gateway.handle(source.request.command, signal);
+        if (result.kind !== "Committed" || result.outcome.hash !== source.request.hash) {
+          span.setAttribute(
+            "scenurgy.floor.refusal",
+            result.kind === "Unresolved" ? result.reason : result.kind,
+          );
+          throw Error("Floor was not published");
+        }
+      }
+      const roles = await host.restoreFurnishing(journal, operations, signal);
+      const views: DisplayInstance[] = [];
+      // At most one reference job and one transfer at a time, including on a one-worker host.
+      // Every demand is checked against the authoritative binding again after transfer.
+      for (const { owner, type } of roles) {
+        const view = await materializeWorldAssetView(
+          journal,
+          { owner, type, setting, manifests, level: 0 },
+          pool,
+          telemetry,
+          signal,
+          trace,
+        );
+        views.push({ owner, geometry: view.geometry, placement: view.binding.pose });
+      }
+      const witness = await canonicalHash(roles.map((r) => journal.read().asset(r.owner)));
+      const { createAssetGroupRenderer, previewViews } = await import(
+        "../../assets/preview/asset-preview-renderer"
+      );
+      const renderer = await createAssetGroupRenderer(canvas, views, telemetry, signal, trace);
+      release = renderer.dispose;
+      signal.addEventListener("abort", renderer.dispose, { once: true });
+      await renderer.setView("Perspective");
+      signal.throwIfAborted();
+      const head = journal.head(),
+        report = renderer.report();
+      Object.assign(status.dataset, {
+        worldId: head.world,
+        worldRevision: String(head.revision),
+        worldSeed: head.seed,
+        timeline: head.timeline,
+        worldSource: source.kind,
+        view: "Perspective",
+        visualReady: "true",
+        collisionReady: "false",
+        recipe: witness,
+        triangles: String(report.triangles),
+        pieces: String(roles.length),
+      });
+      const summary = String(roles.length) + " pieces ready";
+      status.textContent = summary;
+      let index = 0;
+      const update = () => {
+        step.textContent = "View " + String(previewViews[(index + 1) % previewViews.length]);
+      };
+      update();
+      step.disabled = step.hidden = false;
+      step.addEventListener(
+        "click",
+        () => {
+          const view = previewViews[(index + 1) % previewViews.length];
+          if (!view || step.disabled) return;
+          step.disabled = true;
+          void renderer
+            .setView(view)
+            .then(() => {
+              if (signal.aborted) return;
+              index = (index + 1) % previewViews.length;
+              update();
+              status.dataset.view = view;
+              step.disabled = false;
+            })
+            .catch((error: unknown) => {
+              if (!signal.aborted) console.error(error);
+            });
+        },
+        { signal },
+      );
+      canvas.addEventListener(
+        "click",
+        (event) => {
+          const rect = canvas.getBoundingClientRect();
+          const hit = renderer.pick(
+            event.clientX - rect.left - canvas.clientLeft,
+            event.clientY - rect.top - canvas.clientTop,
+          );
+          status.textContent = hit ? [hit.owner, hit.part, hit.appearance].join(" · ") : summary;
+        },
+        { signal },
+      );
+      span.setAttribute("scenurgy.floor.instances", roles.length);
+      telemetry.log("debug", "player.furnishing.ready", span);
+      ready = true;
+      return { journal, dispose };
+    } finally {
+      if (!ready) dispose();
+      telemetry.finish(span, signal.aborted ? "cancelled" : ready ? "ok" : "error");
+    }
+  },
+};

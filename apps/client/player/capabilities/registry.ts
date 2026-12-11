@@ -1,3 +1,4 @@
+import { furnishing } from "./furnishing";
 import { elevation } from "./elevation";
 import { subtractiveGround } from "./subtractive-ground";
 import type { PlayerCapability, PlayerDraftContext } from "./contract";
@@ -7,6 +8,7 @@ import type { PlayerCapability, PlayerDraftContext } from "./contract";
 export const playerCapabilities: readonly PlayerCapability[] = Object.freeze([
   elevation,
   subtractiveGround,
+  furnishing,
 ]);
 
 /** @param lock - Final lock from a hash-checked bookmark, used for discovery only.
