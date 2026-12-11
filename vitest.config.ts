@@ -20,6 +20,8 @@ export default defineConfig({
         "asset-packs/nature/hydrology/*.ts",
         "asset-packs/nature/volumetric/*.ts",
         "apps/client/perception/*.ts",
+        "apps/world-host/terrain-portals/*.ts",
+        "apps/client/rendering/static-surfaces/projection.ts",
         "tools/stage1/*.ts",
       ],
       reporter: ["text", "json-summary", "html"],
