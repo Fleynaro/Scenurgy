@@ -13,7 +13,6 @@ import {
 } from "../../apps/client/crossing/generation";
 import {
   hallDraft,
-  hallGeneration,
   installedHall,
   restoreHall,
 } from "../../apps/client/hall/generation";
