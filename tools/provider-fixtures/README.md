@@ -15,6 +15,7 @@ Use the pinned Node version with `npm ci`. This test-side harness runs existing 
     npm run test:builder -- --provider invisible-hand
     npm run test:builder -- --provider millennium-falcon
     npm run test:builder -- --provider death-star
+    npm run test:builder -- --provider laat
     npm run test:builder
 
 Without a selector all **registered** cases run, not all engine tests. The [typed catalog](catalog.ts) identifies each by provider/case, stable seed(s), English oracle description and exact test file/title. These are handle names for reproducible tests, not spatial or semantic rules. `--list` does not start a worker. Unknown, ambiguous, duplicate or conflicting selectors never fall back to the full suite. The starter set includes:
@@ -41,6 +42,8 @@ The Invisible Hand contributes `invisible-hand/silhouette`, `invisible-hand/hang
 The [Millennium Falcon fixtures](../../tests/integration/assets/millennium-falcon.test.ts) use `millennium-falcon/silhouette`, `millennium-falcon/machinery`, `millennium-falcon/construction` and `millennium-falcon/variations`. Run `npm run test:builder -- --case millennium-falcon/variations` for the three seeds. The [browser fixture](../../tests/browser/millennium-falcon.spec.ts) captures the editable freighter separately from the headless runner.
 
 Run `npm run test:builder -- --provider death-star` for [the station probes](../../tests/integration/assets/death-star.test.ts). The five cases cover scale, progressive construction, dish travel, assignment admission and deterministic replay.
+
+The Republic Gunship LAAT/i contributes eight cases. `laat/silhouette` measures the visible canopies, dorsal nacelles, wing slope and flank pods. `laat/troop-bay` compares rays through the rendered doors with their declared colliders at three openings. Four matrix cases each measure 25 assignments, one case per livery (`laat/matrix-crimson`, `laat/matrix-cobalt`, `laat/matrix-ochre`, `laat/matrix-graphite`). `laat/controls` covers cold replay, paint, lighting and a rotated boarding deck. `laat/admission` checks invalid requests, canceled work and the independent resource limits. [LAAT/i geometry probes](../../tests/integration/assets/laat.test.ts)
 
 | Case                   | Measurements                                                                                                                                                                                     |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

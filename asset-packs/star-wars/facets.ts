@@ -68,7 +68,8 @@ export class Facets<P, Color extends string> {
    * @param paint - Surface role. @param exterior - A vector pointing out of the solid.
    * @param a - First corner. @param b - Adjacent corner. @param c - Opposite corner.
    * @param d - Last corner, omitted for a triangle.
-   * @param radial - Smooth a concentric skin using its scaled position normal.
+   * @param smooth - True for a concentric skin. Offset or non-spherical arcs supply
+   * an outward normal in drawing coordinates. Only the write pass evaluates it.
    */
   public face(
     paint: Color,
@@ -77,7 +78,7 @@ export class Facets<P, Color extends string> {
     b: Vec3,
     c: Vec3,
     d?: Vec3,
-    radial = false,
+    smooth: boolean | ((v: Vec3) => Vec3) = false,
   ): void {
     paint = this.finish(paint);
     let draw = this.draws.get(paint);
@@ -111,12 +112,15 @@ export class Facets<P, Color extends string> {
       positions[offset] = v[0] * this.side * this.xScale;
       positions[offset + 1] = v[1] * this.scale;
       positions[offset + 2] = v[2] * this.scale;
-      if (radial) {
-        const vx = (v[0] * this.side * this.scale) / this.xScale;
-        const inv = 1 / Math.hypot(vx, v[1], v[2]);
-        normals[offset] = vx * inv;
-        normals[offset + 1] = v[1] * inv;
-        normals[offset + 2] = v[2] * inv;
+      if (smooth) {
+        // Normals transform by the inverse transpose. Reflection and beam
+        // stretch affect the transverse component before renormalization.
+        const n = smooth === true ? v : smooth(v);
+        const dx = (n[0] * this.side * this.scale) / this.xScale;
+        const inv = 1 / Math.hypot(dx, n[1], n[2]);
+        normals[offset] = dx * inv;
+        normals[offset + 1] = n[1] * inv;
+        normals[offset + 2] = n[2] * inv;
       } else {
         normals[offset] = x * factor * this.side;
         normals[offset + 1] = ny * factor;

@@ -16,6 +16,8 @@ import {
   deathStarDesign,
   falconDesign,
   invisibleHand,
+  laatDesign,
+  laatProvider,
   millenniumFalcon,
   providenceDesign,
   starWarsManifest,
@@ -23,6 +25,7 @@ import {
   starWarsManifest1_1,
   starWarsManifest1_2,
   starWarsManifest1_3,
+  starWarsManifest1_4,
   starWarsSetting,
   venatorDesign,
 } from "@scenurgy/star-wars-pack";
@@ -115,7 +118,6 @@ it("discovers all three cruiser designs and the named Invisible Hand within thei
 
 it("links the YT-1300 freighter separately from the Falcon subject and cruiser class", async () => {
   const { catalog, registry } = await install(atlasManifest, starWarsManifest);
-  expect(catalog.packPin("star-wars")?.version).toBe("1.4.0");
   expect(millenniumFalcon).toBe("star-wars:millennium-falcon");
   expect(falconDesign).toBe("star-wars:yt-1300-v1");
   expect(registry.discover("freighter", scope)).toMatchObject([
@@ -201,15 +203,45 @@ it("resolves the Death Star as a named station independently of ship and Atlas o
   expect(() => registry.open(type, station, outside)).toThrow();
 });
 
+it("discovers the LAAT/i design and opens its gunship operation in the Star Wars setting", async () => {
+  const { catalog, registry } = await install(starWarsManifest, atlasManifest);
+  expect(catalog.packPin("star-wars")?.version).toBe("1.5.0");
+  for (const alias of ["laat/i", "LAAT/i", "Republic Gunship LAAT/i"]) {
+    expect(catalog.resolve(alias, "design", scope, "")).toMatchObject({
+      id: laatDesign,
+      design: { type: "star-wars:Gunship", edition: "v1" },
+    });
+  }
+  expect(registry.discover("gunship", scope)).toMatchObject([
+    { availability: "Linked", symbol: { id: laatProvider, outputs: ["star-wars:Gunship"] } },
+  ]);
+  expect(typeof registry.open("gunship", laatProvider, scope).prepare).toBe("function");
+  expect(() => registry.open("cruiser", laatProvider, scope)).toThrow(NoProvider);
+  expect(() => registry.open("gunship", arclight, scope)).toThrow(NoProvider);
+  expect(() => registry.open("freighter", laatProvider, scope)).toThrow(NoProvider);
+  expect(() => registry.open("gunship", falcon, scope)).toThrow(NoProvider);
+  expect(() => registry.open("battle station", laatProvider, scope)).toThrow(NoProvider);
+  expect(() => registry.open("gunship", station, scope)).toThrow(NoProvider);
+  expect(() => catalog.resolve(laatDesign, "subject", scope, "")).toThrow();
+  expect(() => catalog.resolve(laatDesign, "design", { setting: atlasSetting }, "")).toThrow();
+  expect(() =>
+    registry.open("star-wars:Gunship", laatProvider, { setting: atlasSetting }),
+  ).toThrow();
+});
+
 it.each([
   { manifest: starWarsManifest1_0, type: "cruiser", ids: [arclight] },
   { manifest: starWarsManifest1_1, type: "cruiser", ids: [arclight, venator] },
   { manifest: starWarsManifest1_2, type: "cruiser", ids: cruisers },
   { manifest: starWarsManifest1_3, type: "cruiser", ids: cruisers },
   { manifest: starWarsManifest1_3, type: "freighter", ids: [falcon] },
+  { manifest: starWarsManifest1_4, type: "battle station", ids: [station] },
+  { manifest: starWarsManifest1_4, type: "cruiser", ids: cruisers },
+  { manifest: starWarsManifest1_4, type: "freighter", ids: [falcon] },
   { manifest: starWarsManifest, type: "battle station", ids: [station] },
   { manifest: starWarsManifest, type: "cruiser", ids: cruisers },
   { manifest: starWarsManifest, type: "freighter", ids: [falcon] },
+  { manifest: starWarsManifest, type: "gunship", ids: [laatProvider] },
 ])(
   "leaves a foreign $type digest for version $manifest.version discoverable and unlinked",
   async ({ manifest, type, ids }) => {
@@ -234,11 +266,12 @@ it.each([
 const arclightGeometry = "720b3ff8afd621cfed848e894edf5ea252c9413c12fc14c084411f7aead1e726";
 const venatorGeometry = "da8bc41db80887338a0e8850361df6d1c7d449af4f45783f192e1e803a683af5";
 const providenceGeometry = "a84fe574589066cd0b5f0a643521b9bf017c3d6c70511429e17c2564723b871a";
+const falconGeometry = "d8f344f83228c074892c92dd69c80f0d8732e15f896d163c80e7626c03ac9af7";
 const retained = [
   {
     manifest: starWarsManifest1_0,
     digest: "78c14938d801da0a3639242bea6022daf3ad8c77af9552c997584ce35e62985a",
-    ships: [
+    assets: [
       {
         id: arclight,
         type: "cruiser",
@@ -250,7 +283,7 @@ const retained = [
   {
     manifest: starWarsManifest1_1,
     digest: "f5e83d4d8803ffb104c7a7a9ad4e429a315007a2fd17c0e6264c7daa109a73d5",
-    ships: [
+    assets: [
       {
         id: arclight,
         type: "cruiser",
@@ -268,7 +301,7 @@ const retained = [
   {
     manifest: starWarsManifest1_2,
     digest: "5e1ca85385f9d81da416d9645759cc3acdffb5c8f25bbbcce92bf22c5cf68003",
-    ships: [
+    assets: [
       {
         id: arclight,
         type: "cruiser",
@@ -292,7 +325,7 @@ const retained = [
   {
     manifest: starWarsManifest1_3,
     digest: "6308c88f44406a0edc78d6261309da0d81c261422d9930426dd5ee06f77edaf7",
-    ships: [
+    assets: [
       {
         id: arclight,
         type: "cruiser",
@@ -315,7 +348,43 @@ const retained = [
         id: falcon,
         type: "freighter",
         recipe: "7029ebc3a878a70bd509953a73916e4c4e005f3d25d0b3c4ab2e9b3b8010fd5e",
-        geometry: "d8f344f83228c074892c92dd69c80f0d8732e15f896d163c80e7626c03ac9af7",
+        geometry: falconGeometry,
+      },
+    ],
+  },
+  {
+    manifest: starWarsManifest1_4,
+    digest: "e4768d7e50f4a000b67f5f67c08fdc1ab7d3aa2e1568847a1db931cb40101bcd",
+    assets: [
+      {
+        id: arclight,
+        type: "cruiser",
+        recipe: "0fae61a35affebb9113fc6da3a3ad5144b95d077dcfbf4d68710c3866b2ddb6b",
+        geometry: arclightGeometry,
+      },
+      {
+        id: providence,
+        type: "cruiser",
+        recipe: "12da407cecbe1ccde6ee9b86a872751e1fa0b1af9040bf2141e7273adce1ccbe",
+        geometry: providenceGeometry,
+      },
+      {
+        id: venator,
+        type: "cruiser",
+        recipe: "2769a34672af43c4ba4e8554bf18a293c693c13e0968bcfd1e5a8feeb3764ea9",
+        geometry: venatorGeometry,
+      },
+      {
+        id: falcon,
+        type: "freighter",
+        recipe: "eda28f3ed1d87f86dd3b6b5b5a126b70c468b1fefca005da93b3dd5aaa210d10",
+        geometry: falconGeometry,
+      },
+      {
+        id: station,
+        type: "battle station",
+        recipe: "44ee9ed9aafc57ad26e28805223d79c0dc65db4a077d938d908bfc41c5d3c4fa",
+        geometry: "0f677e65e99ce7ea39836c1d53c49f5fcc41cc19dfc461285a26c7f58e79d6c8",
       },
     ],
   },
@@ -323,59 +392,64 @@ const retained = [
 
 it.each(retained)(
   "reopens exact $manifest.version recipes and reproduces their LOD 2 buffers",
-  async ({ manifest, digest, ships }) => {
+  async ({ manifest, digest, assets }) => {
     const { catalog, registry } = await install(manifest);
     expect(catalog.packPin("star-wars")?.digest).toBe(digest);
-    for (const type of new Set(ships.map((ship) => ship.type)))
+    for (const type of new Set(assets.map((asset) => asset.type)))
       expect(registry.discover(type, scope)).toMatchObject(
-        ships
-          .filter((ship) => ship.type === type)
+        assets
+          .filter((asset) => asset.type === type)
           .map(({ id }) => ({ availability: "Linked", symbol: { id } })),
       );
     for (const [alias, id] of [
       ["venator", venator],
       ["providence", providence],
     ] as const)
-      if (!ships.some((ship) => ship.id === id)) {
+      if (!assets.some((asset) => asset.id === id)) {
         expect(() => catalog.resolve(alias, "design", scope, "")).toThrow();
         expect(() => registry.open("cruiser", id, scope)).toThrow();
       }
-    if (ships.some((ship) => ship.id === providence))
+    if (assets.some((asset) => asset.id === providence))
       expect(catalog.resolve(invisibleHand, "subject", scope, "").subject?.design).toBe(
         providenceDesign,
       );
     else expect(() => catalog.resolve(invisibleHand, "subject", scope, "")).toThrow();
-    if (ships.some((ship) => ship.id === falcon))
-      expect(catalog.resolve(millenniumFalcon, "subject", scope, "").subject?.design).toBe(
-        falconDesign,
-      );
-    else {
-      expect(() => catalog.resolve(millenniumFalcon, "subject", scope, "")).toThrow();
-      expect(() => catalog.resolve(falconDesign, "design", scope, "")).toThrow();
-      expect(() => registry.discover("freighter", scope)).toThrow();
-      expect(() => registry.open("freighter", falcon, scope)).toThrow();
+    for (const [provider, subject, design, type] of [
+      [falcon, millenniumFalcon, falconDesign, "freighter"],
+      [station, deathStar, deathStarDesign, "battle station"],
+    ] as const) {
+      if (assets.some((asset) => asset.id === provider)) {
+        expect(catalog.resolve(subject, "subject", scope, "").subject?.design).toBe(design);
+        expect(catalog.resolve(design, "design", scope, "").design?.type).toBe(
+          catalog.resolve(type, "type", scope, "").id,
+        );
+      } else {
+        expect(() => catalog.resolve(subject, "subject", scope, "")).toThrow();
+        expect(() => catalog.resolve(design, "design", scope, "")).toThrow();
+        expect(() => registry.discover(type, scope)).toThrow();
+        expect(() => registry.open(type, provider, scope)).toThrow();
+      }
     }
-    expect(() => catalog.resolve(deathStar, "subject", scope, "")).toThrow();
-    expect(() => catalog.resolve(deathStarDesign, "design", scope, "")).toThrow();
-    expect(() => registry.discover("battle station", scope)).toThrow();
-    expect(() => registry.open("battle station", station, scope)).toThrow();
+    expect(() => catalog.resolve(laatDesign, "design", scope, "")).toThrow();
+    expect(() => registry.discover("gunship", scope)).toThrow();
+    expect(() => registry.open("gunship", laatProvider, scope)).toThrow();
     const { input, control } = await shipRequest(catalog.lock);
     const { token, budget } = input;
     const restored = (await install(manifest)).registry;
     const current = (await install(starWarsManifest)).registry;
-    for (const ship of ships) {
-      const prepared = await registry.open(ship.type, ship.id, scope).prepare(input, control);
+    for (const asset of assets) {
+      const prepared = await registry.open(asset.type, asset.id, scope).prepare(input, control);
       if (prepared.kind !== "Witness") throw Error("Legacy preparation failed");
-      expect(prepared.value.digest).toBe(ship.recipe);
+      expect(prepared.value.digest).toBe(asset.recipe);
 
-      // Unchanged ship geometry does not authorize the current pack to consume an older recipe.
+      // Each saved recipe names its original pack even when a later edition shares its geometry.
       const request = { prepared: structuredClone(prepared.value), level: 2, token, budget };
       await expect(
-        current.open(ship.type, ship.id, scope).build(request, control),
+        current.open(asset.type, asset.id, scope).build(request, control),
       ).rejects.toMatchObject({
         code: "PackageUnavailable",
       });
-      const built = await restored.open(ship.type, ship.id, scope).build(request, control);
+      const built = await restored.open(asset.type, asset.id, scope).build(request, control);
       if (built.kind !== "Witness") throw Error("Legacy rematerialization failed");
       const hash = createHash("sha256");
       for (const batch of built.value.geometry) {
@@ -383,7 +457,7 @@ it.each(retained)(
         for (const stream of [batch.positions, batch.normals, batch.indices])
           hash.update(new Uint8Array(stream.buffer, stream.byteOffset, stream.byteLength));
       }
-      expect(hash.digest("hex")).toBe(ship.geometry);
+      expect(hash.digest("hex")).toBe(asset.geometry);
     }
   },
 );

@@ -65,6 +65,18 @@ test("qualified case IDs and provider-local names select exactly the same existi
     "death-star/admission",
     "death-star/replay",
   ]);
+  const laat = selectBuilderCases(["--list", "--provider", "laat"]);
+  assert.equal(laat.kind, "list");
+  assert.deepEqual(laat.cases.map(caseId), [
+    "laat/silhouette",
+    "laat/troop-bay",
+    "laat/matrix-crimson",
+    "laat/matrix-cobalt",
+    "laat/matrix-ochre",
+    "laat/matrix-graphite",
+    "laat/controls",
+    "laat/admission",
+  ]);
   assert.equal(new Set(builderCases.map(caseId)).size, builderCases.length);
 });
 

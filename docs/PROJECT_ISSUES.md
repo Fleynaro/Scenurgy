@@ -734,6 +734,8 @@ Edition 1.3.0 introduces a distinct freighter type and the [Millennium Falcon](.
 
 The [Death Star](../asset-packs/star-wars/death-star/README.md) adds a separate battle station type in edition 1.4.0. The [registry probes](../tests/integration/assets/arclight-catalog.test.ts) reject cross-type selection and retain the 1.3.0 ship recipes and buffers. The [station fixtures](../tests/integration/assets/death-star.test.ts) check dish travel on complete and incomplete shells. This extends the pack evidence without changing P12 status.
 
+Edition 1.5.0 places the repeatable LAAT/i design under the setting’s `star-wars:Gunship` type. The registry rejects a cruiser request pinned to its operation. A fresh worker can restore the 1.4.0 battle station, the 1.3.0 freighter and the three earlier cruiser designs from their retained editions. [LAAT/i builder](../asset-packs/star-wars/laat/README.md) · [Catalog and restore fixtures](../tests/integration/assets/arclight-catalog.test.ts)
+
 The [Arclight catalog cases](../tests/integration/assets/arclight-catalog.test.ts) load the procedural cruiser alongside Atlas. The Star Wars scope resolves its design alias and linked operation. The Atlas scope rejects the same qualified design, and a separately hashed manifest with the original version and operation IDs remains discoverable with its executable entry unlinked.
 
 **Problem.** A generic freighter can score highly for “Millennium Falcon” despite using the wrong hull. Importing another setting can enable its rules in a Star Wars scene. Repeated requests in different chunks can create copies of the same named individual, while treating an entire Venator class as a singleton prevents a fleet.

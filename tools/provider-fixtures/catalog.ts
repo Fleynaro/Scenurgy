@@ -49,6 +49,11 @@ const deathStar = {
   file: "tests/integration/assets/death-star.test.ts",
   seeds: [1729],
 } as const;
+const laat = {
+  provider: "laat",
+  file: "tests/integration/assets/laat.test.ts",
+  seeds: [1729],
+} as const;
 
 /** Test-side selection metadata. The production application never imports this list or branches on its IDs. */
 export const builderCases: readonly BuilderCase[] = [
@@ -246,6 +251,45 @@ export const builderCases: readonly BuilderCase[] = [
     seeds: [1729, 911],
     probes:
       "Rebuild sealed recipes in a fresh registry, reject altered recipes and compare seeded geometry and light bindings.",
+  },
+  {
+    ...laat,
+    name: "silhouette",
+    title: "measures the LAAT/i paired canopies, nacelles, sloping wings and separate flank pods",
+    probes:
+      "Check both visible canopy lenses, mirrored nacelle ends, wing slope, paired nose tips and optional flank pods at every LOD.",
+  },
+  {
+    ...laat,
+    name: "troop-bay",
+    title: "measures LAAT/i troop bay clearance and boarding surfaces throughout the door travel",
+    probes:
+      "Cast rays through the complete render geometry and the independent solid proxies on both flanks. Measure the cabin boarding surface.",
+  },
+  ...["crimson", "cobalt", "ochre", "graphite"].map((livery) => ({
+    ...laat,
+    name: "matrix-" + livery,
+    title: "measures 25 " + livery + " LAAT/i assignments",
+    seeds: [1729, 911, 2603],
+    probes:
+      "Measure indexed dimensions, equipment options, lighting, owners and triangle counts across a quarter of the 100-assignment matrix.",
+  })),
+  {
+    ...laat,
+    name: "controls",
+    title:
+      "retains LAAT/i geometry and owners across material changes, cold replay and a signed placement",
+    seeds: [1729, 911],
+    probes:
+      "Replay a saved podless recipe, change paint and lighting, and test an ochre gunship's rotated and translated boarding deck against its indexed triangles.",
+  },
+  {
+    ...laat,
+    name: "admission",
+    title:
+      "bounds all LAAT/i LODs and rejects invalid assignments, forged recipes and canceled work",
+    probes:
+      "Check geometry costs at all three LODs, input and recipe rejection, unsupported levels, independent budgets and cancellation.",
   },
 ];
 

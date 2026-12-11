@@ -167,6 +167,39 @@ describe("isolated pack gallery", () => {
     expect(() => checkedValues(station, { ...edited, dishHeight: 101 })).toThrow();
     expect(() => checkedValues(station, { ...edited, incompleteness: -1 })).toThrow();
   });
+  it("adjusts LAAT/i armour wear while preserving its clear blister glazing and navigation lights", async () => {
+    const gunship = starWars.find((builder) => builder.id === "laat-gunship");
+    const first = gunship?.presets[0];
+    if (!gunship || !first) throw Error("Missing LAAT/i gallery preset");
+    const edited = {
+      ...first.values,
+      length: 19.37,
+      wingspan: 111,
+      doorOpening: 43,
+      livery: "graphite",
+      seed: 62583,
+      lod: "mid",
+    };
+    const shapes = new Set<string>();
+    for (const weathering of [0, 86]) {
+      const model = await gunship.build(checkedValues(gunship, { ...edited, weathering }));
+      expect(model.facts).toMatchObject({ Provider: "star-wars:laatGunship", LOD: 1 });
+      expect(measure(model).size[2]).toBeCloseTo(edited.length, 3);
+      const coat = model.meshes.find((m) => m.material === "star-wars:laat-graphite");
+      expect(coat?.weathering).toBe(weathering / 100);
+      expect(coat?.weatheringScale).toBeCloseTo(14 / 1.19, 6);
+      const blister = model.meshes.find(
+        (m) => m.part === "pods" && m.material === "star-wars:laat-clear",
+      );
+      expect(blister?.opacity).toBeCloseTo(0.17, 6);
+      expect(blister?.weathering ?? 0).toBe(0);
+      const lights = model.meshes.filter((m) => (m.emission ?? 0) > 0);
+      expect(lights.length).toBeGreaterThan(0);
+      expect(lights.every((m) => (m.weathering ?? 0) === 0)).toBe(true);
+      shapes.add(visible(model));
+    }
+    expect(shapes.size).toBe(1);
+  });
   it.each([
     { id: "venator", provider: "star-wars:venatorCruiser", paint: "star-wars:vnt-" },
     { id: "invisible-hand", provider: "star-wars:providenceCruiser", paint: "star-wars:ih-" },

@@ -9,6 +9,8 @@ import { DeathStarBuilder, decodeDeathStarRecipe } from "./death-star/builder";
 import { decodeDeathStarParameters, deathStarDesign } from "./death-star/parameters";
 import { HandBuilder, decodeHandRecipe } from "./invisible-hand/builder";
 import { decodeHandParameters, providenceDesign } from "./invisible-hand/parameters";
+import { LaatBuilder, decodeLaatRecipe } from "./laat/builder";
+import { decodeLaatParameters, laatDesign, laatProvider } from "./laat/parameters";
 import { FalconBuilder, decodeFalconRecipe } from "./millennium-falcon/builder";
 import { decodeFalconParameters, falconDesign } from "./millennium-falcon/parameters";
 import { VenatorBuilder, decodeVenatorRecipe } from "./venator/builder";
@@ -23,6 +25,7 @@ export {
   starWarsManifest1_1,
   starWarsManifest1_2,
   starWarsManifest1_3,
+  starWarsManifest1_4,
 } from "./worker-assets";
 
 /** @param pin - Host-verified edition of this pack. @returns Its worker-local, codec-checked cruiser operation. */
@@ -80,6 +83,17 @@ export function linkDeathStar(pin: PackPin): InstalledProvider {
   });
 }
 
+/** @param pin - Host-verified pack edition. @returns The worker's transport operation and recipe codecs. */
+export function linkLaat(pin: PackPin): InstalledProvider {
+  return linkAssetProvider({
+    pin,
+    id: laatProvider,
+    params: decodeLaatParameters,
+    prepared: decodeLaatRecipe,
+    create: () => new LaatBuilder(pin.digest),
+  });
+}
+
 export { ArclightBuilder, arclightDesign, decodeArclightParameters, decodeArclightRecipe, starKey };
 export type { ArclightRecipe } from "./cruiser/builder";
 export type { ArclightParameters } from "./cruiser/parameters";
@@ -99,3 +113,7 @@ export { DeathStarBuilder, deathStarDesign, decodeDeathStarParameters, decodeDea
 export { defaults as deathStarDefaults } from "./death-star/parameters";
 export type { DeathStarRecipe } from "./death-star/builder";
 export type { DeathStarParameters } from "./death-star/parameters";
+export { LaatBuilder, laatDesign, laatProvider, decodeLaatParameters, decodeLaatRecipe };
+export { defaults as laatDefaults } from "./laat/parameters";
+export type { LaatRecipe } from "./laat/builder";
+export type { LaatParameters } from "./laat/parameters";

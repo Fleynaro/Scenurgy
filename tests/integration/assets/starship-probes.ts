@@ -21,6 +21,7 @@ import {
   linkProvidence,
   linkArclight,
   linkFalcon,
+  linkLaat,
   starWarsManifest,
   starWarsSetting,
 } from "@scenurgy/star-wars-pack";
@@ -35,7 +36,7 @@ export function witness<T>(result: ProviderResult<T>): T {
 
 /** @param design - Installed ship to build. @returns A fresh scoped production registry and the same resource limits as the gallery worker. */
 export async function fixture(
-  design: "arclight" | "venator" | "providence" | "falcon" = "arclight",
+  design: "arclight" | "venator" | "providence" | "falcon" | "laat" = "arclight",
 ) {
   const pin = {
     namespace: starWarsManifest.namespace,
@@ -51,14 +52,17 @@ export async function fixture(
     linkFalcon(pin),
     linkVenator(pin),
     linkProvidence(pin),
+    linkLaat(pin),
   ]);
-  const operation = registry.open(
-    design === "falcon" ? "freighter" : "cruiser",
-    design === "falcon" ? "star-wars:yt1300Freighter" : "star-wars:" + design + "Cruiser",
-    {
-      setting: starWarsSetting,
-    },
-  );
+  const operations = {
+    arclight: ["cruiser", "star-wars:arclightCruiser"],
+    venator: ["cruiser", "star-wars:venatorCruiser"],
+    providence: ["cruiser", "star-wars:providenceCruiser"],
+    falcon: ["freighter", "star-wars:yt1300Freighter"],
+    laat: ["star-wars:Gunship", "star-wars:laatGunship"],
+  } as const;
+  const [output, provider] = operations[design];
+  const operation = registry.open(output, provider, { setting: starWarsSetting });
   const frame = parseDurableId("fixture:space", "");
   const token = {
     world: frame,
@@ -189,7 +193,8 @@ export function dorsalHit(surfaces: readonly Draw[], x: number, z: number) {
 
 /** @param surfaces - Actual material ranges of the ship. @param x - First transverse coordinate.
  * @param z - Second transverse coordinate. @param axis - Ray axis (YZ for 0, XZ for 1, XY for 2).
- * @param side - Start at positive or negative infinity.
+ * @param side - Direction toward the ray origin, positive or negative.
+ * @param origin - Optional start coordinate on the ray axis for an interior probe.
  * @returns Nearest intersection along the chosen ray, including occupied interiors.
  */
 export function axisHit(
@@ -198,6 +203,7 @@ export function axisHit(
   z: number,
   axis: 0 | 1 | 2,
   side: 1 | -1,
+  origin?: number,
 ) {
   const horizontal = axis === 0 ? 1 : 0,
     vertical = axis === 2 ? 1 : 2;
@@ -216,6 +222,7 @@ export function axisHit(
       v = (bx * (z - az) - bz * (x - ax)) / det;
     if (u < 0 || v < 0 || u + v > 1) return;
     const height = ay + u * ((p[b + axis] ?? NaN) - ay) + v * ((p[c + axis] ?? NaN) - ay);
+    if (origin !== undefined && (height - origin) * side > 0) return;
     if (!hit || height * side > hit.height * side)
       hit = { height, part: draw.part, appearance: draw.appearance };
   });

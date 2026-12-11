@@ -2,6 +2,7 @@ import type { GalleryBuilder } from "@scenurgy/asset-sdk";
 import arclight from "./cruiser/gallery";
 import deathStar from "./death-star/gallery";
 import invisibleHand from "./invisible-hand/gallery";
+import laat from "./laat/gallery";
 import millenniumFalcon from "./millennium-falcon/gallery";
 import venator from "./venator/gallery";
 
@@ -12,4 +13,5 @@ export default [
   invisibleHand,
   millenniumFalcon,
   deathStar,
+  laat,
 ] satisfies readonly GalleryBuilder[];

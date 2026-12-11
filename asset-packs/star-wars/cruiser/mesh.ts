@@ -27,9 +27,10 @@ export class Plating<
 > extends Facets<P, Paint | Extra> {
   /** @param part - Stable picked assembly. @param params - Drawing dimensions.
    * @param level - Selected representation only. @param side - Reflect the drawing across X=0 when negative.
+   * @param referenceLength - Physical length of the full drawing in metres. Cruiser drafts use 1000 units.
    */
-  public constructor(part: Owner, params: P, level: number, side = 1) {
-    const scale = params.length / 1000;
+  public constructor(part: Owner, params: P, level: number, side = 1, referenceLength = 1000) {
+    const scale = params.length / referenceLength;
     super(part, params, level, scale, (scale * params.beam) / 100, side);
   }
 

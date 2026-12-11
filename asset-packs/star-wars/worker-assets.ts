@@ -6,6 +6,8 @@ import { extraSymbols as deathStarSymbols } from "./death-star/materials";
 import { deathStarDesign } from "./death-star/parameters";
 import { extraSymbols as providenceSymbols } from "./invisible-hand/materials";
 import { providenceDesign } from "./invisible-hand/parameters";
+import { extraSymbols as laatSymbols } from "./laat/materials";
+import { laatDesign, laatProvider } from "./laat/parameters";
 import { extraSymbols as falconSymbols } from "./millennium-falcon/materials";
 import { falconDesign } from "./millennium-falcon/parameters";
 import { venatorDesign } from "./venator/parameters";
@@ -15,6 +17,7 @@ import { extraSymbols as venatorSymbols } from "./venator/materials";
 export const starWarsSetting = starKey("galaxy");
 const settings = [starWarsSetting] as const;
 const cruiser = starKey("Cruiser");
+const gunship = starKey("Gunship");
 const freighter = starKey("Freighter");
 const battleStation = starKey("BattleStation");
 export const provider = starKey("arclightCruiser");
@@ -133,7 +136,7 @@ export const starWarsManifest1_3 = {
 } as const;
 
 /** The station is a separate output type. A ship request must never offer it as a substitute. */
-export const starWarsManifest = {
+export const starWarsManifest1_4 = {
   ...starWarsManifest1_3,
   version: "1.4.0",
   symbols: [
@@ -172,25 +175,66 @@ export const starWarsManifest = {
   ] satisfies readonly SymbolDefinition[],
 } as const;
 
+/** This edition adds the independently discoverable gunship type and the repeatable LAAT/i design. */
+export const starWarsManifest = {
+  ...starWarsManifest1_4,
+  version: "1.5.0",
+  symbols: [
+    ...starWarsManifest1_4.symbols,
+    { id: gunship, kind: "type", label: "Gunship", aliases: ["gunship"], settings },
+    {
+      id: laatDesign,
+      kind: "design",
+      label: "Republic Gunship LAAT/i",
+      aliases: ["laat/i", "LAAT/i", "Republic Gunship LAAT/i"],
+      design: { type: gunship, edition: "v1" },
+      settings,
+    },
+    {
+      id: laatProvider,
+      kind: "provider",
+      label: "Republic Gunship LAAT/i",
+      outputs: [gunship],
+      settings,
+    },
+    ...laatSymbols.map((symbol) => ({ ...symbol, settings })),
+  ] satisfies readonly SymbolDefinition[],
+} as const;
+
 /** The player can read the manifest alongside unrelated settings. Load the
  * mesh code only when a worker actually links this exact artifact. */
 export default {
   current: {
     manifest: starWarsManifest,
     link: async (pin) => {
-      const { linkArclight, linkVenator, linkProvidence, linkFalcon, linkDeathStar } = await import(
-        "./index"
-      );
+      const { linkArclight, linkVenator, linkProvidence, linkFalcon, linkDeathStar, linkLaat } =
+        await import("./index");
       return [
         linkArclight(pin),
         linkVenator(pin),
         linkProvidence(pin),
         linkFalcon(pin),
         linkDeathStar(pin),
+        linkLaat(pin),
       ];
     },
   },
   retained: [
+    {
+      manifest: starWarsManifest1_4,
+      link: async (pin) => {
+        const { linkArclight, linkVenator, linkProvidence, linkFalcon, linkDeathStar } =
+          await import("./index");
+        return [
+          linkArclight(pin),
+          linkVenator(pin),
+          linkProvidence(pin),
+          linkFalcon(pin),
+          linkDeathStar(pin),
+        ];
+      },
+    },
+
     {
       manifest: starWarsManifest1_3,
       link: async (pin) => {

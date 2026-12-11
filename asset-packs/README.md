@@ -8,7 +8,7 @@ These workspaces own reusable procedural content and authored resources. Engine 
 
 The [Meridian pack](meridian/README.md) supplies a second, independently pinned civilian courier with its own setting-scoped alias.
 
-The [Star Wars pack](star-wars/README.md) supplies three configurable capital ships of type `star-wars:Cruiser`. [Arclight](star-wars/cruiser/README.md) has a split prow, [Venator](star-wars/venator/README.md) has twin bridges, and the Providence-class [Invisible Hand](star-wars/invisible-hand/README.md) has a lateral hangar beneath a tall command spire. The [Millennium Falcon](star-wars/millennium-falcon/README.md) uses the YT-1300 design of type `star-wars:Freighter`. All four ships serve both the model library and the runtime registry.
+The [Star Wars pack](star-wars/README.md) supplies three configurable capital ships of type `star-wars:Cruiser`. [Arclight](star-wars/cruiser/README.md) has a split prow, [Venator](star-wars/venator/README.md) has twin bridges, and the Providence-class [Invisible Hand](star-wars/invisible-hand/README.md) has a lateral hangar beneath a tall command spire. The [Millennium Falcon](star-wars/millennium-falcon/README.md) uses the YT-1300 design of type `star-wars:Freighter`. The [LAAT/i](star-wars/laat/README.md) supplies a configurable troop transport of type `star-wars:Gunship`. All five ships serve both the model library and the runtime registry.
 
 The [Death Star](star-wars/death-star/README.md) adds a separate `star-wars:BattleStation` type to the same setting. Its two sliders vary the construction front and the dish position independently.
 
