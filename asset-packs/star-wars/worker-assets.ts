@@ -2,6 +2,8 @@ import type { AssetProviderPack } from "@scenurgy/asset-sdk";
 import type { SymbolDefinition } from "@scenurgy/contracts";
 import { arclightDesign, starKey } from "./cruiser/identity";
 import { symbols } from "./cruiser/materials";
+import { extraSymbols as deathStarSymbols } from "./death-star/materials";
+import { deathStarDesign } from "./death-star/parameters";
 import { extraSymbols as providenceSymbols } from "./invisible-hand/materials";
 import { providenceDesign } from "./invisible-hand/parameters";
 import { extraSymbols as falconSymbols } from "./millennium-falcon/materials";
@@ -9,19 +11,24 @@ import { falconDesign } from "./millennium-falcon/parameters";
 import { venatorDesign } from "./venator/parameters";
 import { extraSymbols as venatorSymbols } from "./venator/materials";
 
-/** Shared setting for the pack's vessel classes, named subjects and component vocabulary. */
+/** Shared setting for the pack's designs, named subjects and component vocabulary. */
 export const starWarsSetting = starKey("galaxy");
 const settings = [starWarsSetting] as const;
 const cruiser = starKey("Cruiser");
 const freighter = starKey("Freighter");
+const battleStation = starKey("BattleStation");
 export const provider = starKey("arclightCruiser");
 export const venator = starKey("venatorCruiser");
 export const providence = starKey("providenceCruiser");
 export const falcon = starKey("yt1300Freighter");
+export const deathStarStation = starKey("deathStarStation");
 /** The named flagship has its own identity within the repeatable Providence class. */
 export const invisibleHand = starKey("invisible-hand");
 /** A second YT-1300 instance does not acquire this named subject by sharing its design. */
 export const millenniumFalcon = starKey("millennium-falcon");
+
+/** The host binds this station's subject independently of its visual design. */
+export const deathStar = starKey("death-star");
 
 /** Retained Arclight-only manifest. Its digest identifies existing saves and prepared recipes. */
 export const starWarsManifest1_0 = {
@@ -98,7 +105,7 @@ export const starWarsManifest1_2 = {
 } as const;
 
 /** The light freighter adds a distinct output type. Cruiser searches must retain their original candidates. */
-export const starWarsManifest = {
+export const starWarsManifest1_3 = {
   ...starWarsManifest1_2,
   version: "1.3.0",
   symbols: [
@@ -125,17 +132,72 @@ export const starWarsManifest = {
   ] satisfies readonly SymbolDefinition[],
 } as const;
 
+/** The station is a separate output type. A ship request must never offer it as a substitute. */
+export const starWarsManifest = {
+  ...starWarsManifest1_3,
+  version: "1.4.0",
+  symbols: [
+    ...starWarsManifest1_3.symbols,
+    {
+      id: battleStation,
+      kind: "type",
+      label: "Battle station",
+      aliases: ["battle station"],
+      settings,
+    },
+    {
+      id: deathStarDesign,
+      kind: "design",
+      label: "Death Star battle station",
+      aliases: ["death-star-station"],
+      design: { type: battleStation, edition: "v1" },
+      settings,
+    },
+    {
+      id: deathStar,
+      kind: "subject",
+      label: "Death Star",
+      aliases: ["death-star", "Death Star"],
+      subject: { design: deathStarDesign },
+      settings,
+    },
+    {
+      id: deathStarStation,
+      kind: "provider",
+      label: "Death Star exterior",
+      outputs: [battleStation],
+      settings,
+    },
+    ...deathStarSymbols.map((symbol) => ({ ...symbol, settings })),
+  ] satisfies readonly SymbolDefinition[],
+} as const;
+
 /** The player can read the manifest alongside unrelated settings. Load the
  * mesh code only when a worker actually links this exact artifact. */
 export default {
   current: {
     manifest: starWarsManifest,
     link: async (pin) => {
-      const { linkArclight, linkVenator, linkProvidence, linkFalcon } = await import("./index");
-      return [linkArclight(pin), linkVenator(pin), linkProvidence(pin), linkFalcon(pin)];
+      const { linkArclight, linkVenator, linkProvidence, linkFalcon, linkDeathStar } = await import(
+        "./index"
+      );
+      return [
+        linkArclight(pin),
+        linkVenator(pin),
+        linkProvidence(pin),
+        linkFalcon(pin),
+        linkDeathStar(pin),
+      ];
     },
   },
   retained: [
+    {
+      manifest: starWarsManifest1_3,
+      link: async (pin) => {
+        const { linkArclight, linkVenator, linkProvidence, linkFalcon } = await import("./index");
+        return [linkArclight(pin), linkVenator(pin), linkProvidence(pin), linkFalcon(pin)];
+      },
+    },
     {
       manifest: starWarsManifest1_2,
       link: async (pin) => {

@@ -56,6 +56,15 @@ test("qualified case IDs and provider-local names select exactly the same existi
     "millennium-falcon/construction",
     "millennium-falcon/variations",
   ]);
+  const station = selectBuilderCases(["--list", "--provider", "death-star"]);
+  assert.equal(station.kind, "list");
+  assert.deepEqual(station.cases.map(caseId), [
+    "death-star/scale",
+    "death-star/construction",
+    "death-star/dish",
+    "death-star/admission",
+    "death-star/replay",
+  ]);
   assert.equal(new Set(builderCases.map(caseId)).size, builderCases.length);
 });
 

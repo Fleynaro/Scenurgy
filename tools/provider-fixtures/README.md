@@ -14,6 +14,7 @@ Use the pinned Node version with `npm ci`. This test-side harness runs existing 
     npm run test:builder -- --provider venator
     npm run test:builder -- --provider invisible-hand
     npm run test:builder -- --provider millennium-falcon
+    npm run test:builder -- --provider death-star
     npm run test:builder
 
 Without a selector all **registered** cases run, not all engine tests. The [typed catalog](catalog.ts) identifies each by provider/case, stable seed(s), English oracle description and exact test file/title. These are handle names for reproducible tests, not spatial or semantic rules. `--list` does not start a worker. Unknown, ambiguous, duplicate or conflicting selectors never fall back to the full suite. The starter set includes:
@@ -38,6 +39,8 @@ The Venator contributes four more cases. `venator/silhouette` measures the hull 
 The Invisible Hand contributes `invisible-hand/silhouette`, `invisible-hand/hangar`, `invisible-hand/construction` and `invisible-hand/variations`. The hangar case probes the opening through both flanks as the shutters retract. Run it with `npm run test:builder -- --case invisible-hand/hangar`. [Providence geometry oracles](../../tests/integration/assets/invisible-hand.test.ts)
 
 The [Millennium Falcon fixtures](../../tests/integration/assets/millennium-falcon.test.ts) use `millennium-falcon/silhouette`, `millennium-falcon/machinery`, `millennium-falcon/construction` and `millennium-falcon/variations`. Run `npm run test:builder -- --case millennium-falcon/variations` for the three seeds. The [browser fixture](../../tests/browser/millennium-falcon.spec.ts) captures the editable freighter separately from the headless runner.
+
+Run `npm run test:builder -- --provider death-star` for [the station probes](../../tests/integration/assets/death-star.test.ts). The five cases cover scale, progressive construction, dish travel, assignment admission and deterministic replay.
 
 | Case                   | Measurements                                                                                                                                                                                     |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

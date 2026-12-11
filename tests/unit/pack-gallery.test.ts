@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { GalleryBuilder, GalleryModel } from "@scenurgy/asset-sdk";
-import { checkedValues, measure } from "../../apps/client/gallery/catalog";
+import { checkedValues, discover, measure } from "../../apps/client/gallery/catalog";
 import atlas from "@scenurgy/atlas-pack/gallery";
 import base from "@scenurgy/base-pack/gallery";
 import interior from "@scenurgy/interior-pack/gallery";
@@ -19,10 +19,13 @@ const builders: readonly GalleryBuilder[] = [
   ...starWars,
 ];
 
-/** @param model - Production output. @returns A digest of visible geometry, part and finish (excluding descriptive metadata). */
-function visible(model: GalleryModel): string {
+/** @param model - Production output. @param part - Optional owner to inspect in isolation.
+ * @returns A digest of visible geometry, part and finish (excluding descriptive metadata).
+ */
+function visible(model: GalleryModel, part?: string): string {
   const digest = createHash("sha256");
   for (const mesh of model.meshes) {
+    if (part !== undefined && mesh.part !== part) continue;
     digest.update(JSON.stringify([mesh.part, mesh.material, mesh.color]));
     digest.update(
       new Uint8Array(mesh.positions.buffer, mesh.positions.byteOffset, mesh.positions.byteLength),
@@ -126,6 +129,43 @@ describe("isolated pack gallery", () => {
     expect(measure(model).size[0]).toBeCloseTo(0.584, 5);
     expect(model.meshes.some((m) => m.material === "interior:walnutOil")).toBe(true);
     expect(() => checkedValues(chair, { ...values, width: 9 })).toThrow();
+  });
+  it("discovers the Death Star and combines independent cut and dish edits on a resized station", async () => {
+    const { builders: installed, catalog } = await discover({
+      "/asset-packs/star-wars/gallery.ts": () => import("@scenurgy/star-wars-pack/gallery"),
+    });
+    expect(catalog.warnings).toEqual([]);
+    const station = installed.get("star-wars/death-star");
+    if (!station) throw Error("Missing Death Star preview");
+    expect(station.name).toBe("Death Star");
+    expect(station.presets).toHaveLength(3);
+    expect(station.presets[0]?.values).toMatchObject({
+      diameter: 160000,
+      incompleteness: 0,
+      dishHeight: 0,
+    });
+    const edited = {
+      diameter: 137500,
+      incompleteness: 42,
+      dishHeight: 37,
+      runningLights: false,
+      seed: 7311,
+      lod: "mid",
+    };
+    const model = await station.build(checkedValues(station, edited));
+    expect(model.facts).toMatchObject({ Provider: "star-wars:deathStarStation", LOD: 1 });
+    // The exposed flank and raised dish leave the polar diameter unchanged.
+    expect(measure(model).size[1]).toBeCloseTo(edited.diameter, 1);
+    expect(model.meshes.some((m) => m.material === "star-wars:station-glass")).toBe(true);
+    expect(model.meshes.some((m) => m.part === "framework")).toBe(true);
+    const complete = await station.build(checkedValues(station, { ...edited, incompleteness: 0 }));
+    expect(complete.meshes.some((m) => m.part === "framework")).toBe(false);
+    expect(visible(complete, "dish")).toBe(visible(model, "dish"));
+    const seated = await station.build(checkedValues(station, { ...edited, dishHeight: 0 }));
+    expect(visible(seated, "dish")).not.toBe(visible(model, "dish"));
+    expect(visible(seated, "hull")).toBe(visible(model, "hull"));
+    expect(() => checkedValues(station, { ...edited, dishHeight: 101 })).toThrow();
+    expect(() => checkedValues(station, { ...edited, incompleteness: -1 })).toThrow();
   });
   it.each([
     { id: "venator", provider: "star-wars:venatorCruiser", paint: "star-wars:vnt-" },

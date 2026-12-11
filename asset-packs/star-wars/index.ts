@@ -3,8 +3,10 @@ import type { InstalledProvider } from "@scenurgy/asset-sdk";
 import type { PackPin } from "@scenurgy/contracts";
 import { ArclightBuilder, decodeArclightRecipe } from "./cruiser/builder";
 import { arclightDesign, starKey } from "./cruiser/identity";
-import { falcon, provider, providence, venator } from "./worker-assets";
+import { deathStarStation, falcon, provider, providence, venator } from "./worker-assets";
 import { decodeArclightParameters } from "./cruiser/parameters";
+import { DeathStarBuilder, decodeDeathStarRecipe } from "./death-star/builder";
+import { decodeDeathStarParameters, deathStarDesign } from "./death-star/parameters";
 import { HandBuilder, decodeHandRecipe } from "./invisible-hand/builder";
 import { decodeHandParameters, providenceDesign } from "./invisible-hand/parameters";
 import { FalconBuilder, decodeFalconRecipe } from "./millennium-falcon/builder";
@@ -12,6 +14,7 @@ import { decodeFalconParameters, falconDesign } from "./millennium-falcon/parame
 import { VenatorBuilder, decodeVenatorRecipe } from "./venator/builder";
 import { decodeVenatorParameters, venatorDesign } from "./venator/parameters";
 export {
+  deathStar,
   invisibleHand,
   millenniumFalcon,
   starWarsSetting,
@@ -19,6 +22,7 @@ export {
   starWarsManifest1_0,
   starWarsManifest1_1,
   starWarsManifest1_2,
+  starWarsManifest1_3,
 } from "./worker-assets";
 
 /** @param pin - Host-verified edition of this pack. @returns Its worker-local, codec-checked cruiser operation. */
@@ -65,6 +69,17 @@ export function linkFalcon(pin: PackPin): InstalledProvider {
   });
 }
 
+/** @param pin - Host-verified catalog pin. @returns The station operation and its versioned codecs. */
+export function linkDeathStar(pin: PackPin): InstalledProvider {
+  return linkAssetProvider({
+    pin,
+    id: deathStarStation,
+    params: decodeDeathStarParameters,
+    prepared: decodeDeathStarRecipe,
+    create: () => new DeathStarBuilder(pin.digest),
+  });
+}
+
 export { ArclightBuilder, arclightDesign, decodeArclightParameters, decodeArclightRecipe, starKey };
 export type { ArclightRecipe } from "./cruiser/builder";
 export type { ArclightParameters } from "./cruiser/parameters";
@@ -80,3 +95,7 @@ export { FalconBuilder, falconDesign, decodeFalconParameters, decodeFalconRecipe
 export { defaults as falconDefaults } from "./millennium-falcon/parameters";
 export type { FalconRecipe } from "./millennium-falcon/builder";
 export type { FalconParameters } from "./millennium-falcon/parameters";
+export { DeathStarBuilder, deathStarDesign, decodeDeathStarParameters, decodeDeathStarRecipe };
+export { defaults as deathStarDefaults } from "./death-star/parameters";
+export type { DeathStarRecipe } from "./death-star/builder";
+export type { DeathStarParameters } from "./death-star/parameters";

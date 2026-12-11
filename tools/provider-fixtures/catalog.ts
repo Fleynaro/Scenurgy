@@ -44,6 +44,11 @@ const millenniumFalcon = {
   file: "tests/integration/assets/millennium-falcon.test.ts",
   seeds: [1729],
 } as const;
+const deathStar = {
+  provider: "death-star",
+  file: "tests/integration/assets/death-star.test.ts",
+  seeds: [1729],
+} as const;
 
 /** Test-side selection metadata. The production application never imports this list or branches on its IDs. */
 export const builderCases: readonly BuilderCase[] = [
@@ -204,6 +209,43 @@ export const builderCases: readonly BuilderCase[] = [
     title: "Millennium Falcon variations",
     seeds: [1729, 911, 2603],
     probes: "Exercise hull dimensions, sensor options, paint, lights and seeded panel variation.",
+  },
+  {
+    ...deathStar,
+    name: "scale",
+    title: "Death Star scale and detail levels",
+    seeds: [1729, 911, 2603],
+    probes:
+      "Check 101 control assignments and measure the polar span, equatorial trench, part coverage and buffer costs at three scales and all LODs.",
+  },
+  {
+    ...deathStar,
+    name: "construction",
+    title: "Death Star progressive construction",
+    probes:
+      "Trace both flanks through indexed armour and exposed framework as the unfinished region grows.",
+  },
+  {
+    ...deathStar,
+    name: "dish",
+    title: "Death Star dish travel",
+    probes:
+      "Measure the concave dish and its axial travel on the complete and unfinished station at every LOD.",
+  },
+  {
+    ...deathStar,
+    name: "admission",
+    title: "Death Star admission and resource limits",
+    probes:
+      "Reject malformed assignments, a foreign design, unsupported LODs, cancelled jobs and exhausted resource budgets.",
+  },
+  {
+    ...deathStar,
+    name: "replay",
+    title: "Death Star sealed replay and lighting",
+    seeds: [1729, 911],
+    probes:
+      "Rebuild sealed recipes in a fresh registry, reject altered recipes and compare seeded geometry and light bindings.",
   },
 ];
 

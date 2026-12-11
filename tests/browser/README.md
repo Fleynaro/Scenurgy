@@ -12,6 +12,8 @@ The **Invisible Hand** test opens the flagship card, checks the linked Providenc
 
 The [Millennium Falcon test](millennium-falcon.spec.ts) measures the 34.75 m YT-1300, checks the linked freighter provider and saves seven `classic-*.png` views. It then checks the two sensor profiles and their angles, verifies that the new presets change the image and measures the triangle reduction at far detail. Compare `blue-perspective.png` and `graphite-back.png` with the corresponding standard views. Run `npm run test:browser -- millennium-falcon.spec.ts`.
 
+The [Death Star fixture](death-star.spec.ts) opens the station card and exports seven views each of the complete and unfinished hull, two raised-dish profiles and a combined configuration at three detail levels. Run `npm run test:browser -- death-star.spec.ts`.
+
 [Free flight](free-flight.spec.ts) checks same-document navigation, cancellation, worker ownership, fullscreen and browser exit, windowed fallback, actual surface ownership and camera handoff. It also exercises a touch viewport. Run `npm run test:browser -- free-flight.spec.ts shell.spec.ts`. Inspect the menu, form, selected surfaces and touch captures at the configured scale. [Reviewed menu](../../apps/client/ui/menu.png) · [Reviewed selection](../../apps/client/player/flight-inspector.png).
 
 [Foundation test](foundation.spec.ts) runs real Chromium against the Vite server and captures the canvas after explicit readiness, then requests resource disposal. Run npx playwright install chromium and npm run test:browser. Review the resulting PNG; no golden has been accepted. This desktop reference does not substitute for a physical mobile device.
