@@ -4,6 +4,7 @@ import type { GenerationSnapshot, GenerationUnresolved } from "@scenurgy/generat
 import { floorPolicy as p, verifyFloorLayout } from "@scenurgy/interior-pack";
 import { known, unknown, LogicalSession } from "@scenurgy/solver";
 import type { CatalogRuleProjection, OperationEvaluator } from "@scenurgy/solver";
+import { facingContext } from "./demand";
 import type { Furnishing } from "./demand";
 import { refuse } from "./placement";
 import type { Installation } from "./placement";
@@ -111,7 +112,8 @@ export function bindFloor(
             .map((r) => ({ id: r.owner, types: [r.type] })),
     };
   });
-  const session = new LogicalSession(ir, snapshot.head, snapshot.view, metadata, scopes, {
+  const context = existing ? ir : facingContext(ir, roles);
+  const session = new LogicalSession(context, snapshot.head, snapshot.view, metadata, scopes, {
     catalogRules: programs,
     operations,
     environment: (bindings) => ({
@@ -131,6 +133,9 @@ export function bindFloor(
   if (!allClear || outcome.kind === "Refuted") return refuse("RejectedAssignment");
   if (outcome.kind !== "Witness")
     return refuse(outcome.kind === "Running" ? "BudgetExceeded" : "IncompleteContext");
+  // An existing survey covers all admissible poses of its immutable owners.
+  // One fresh pose does not prove default defeat over untried alternatives.
+  if (!existing && outcome.defaultDefeat !== undefined) return refuse("IncompleteContext");
   const pairs: [string, DurableId][] = [];
   for (const entity of ir.entities) {
     const selected = roles.find((row) => row.owner === outcome.assignment[entity.id]);
