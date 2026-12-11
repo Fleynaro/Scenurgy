@@ -12,7 +12,7 @@ export type ProgramRole = Pick<Role, "id" | "type">;
  * @param term - The immutable, admitted expression subtree.
  * @param used - Receives each referenced formal name once, in traversal order.
  */
-function collectRoles(term: Term, used: Set<string>): void {
+export function collectRoles(term: Term, used: Set<string>): void {
   switch (term.kind) {
     case "role":
       used.add(term.ref);

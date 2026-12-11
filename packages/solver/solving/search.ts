@@ -1,5 +1,6 @@
 import { parseLocalId } from "@scenurgy/contracts";
 import { propagateFinite } from "./propagate";
+import { CommonDefaultFailures } from "../rules/predicate-default";
 import type { DefaultDefeat } from "../rules/predicate-default";
 import type { DomainRelation } from "./propagate";
 import { finiteDomain } from "../evaluation/domain";
@@ -9,7 +10,12 @@ import type { ObjectiveScore,PreferenceMeasurement } from "./objective";
 
 /** Only sound refutations exclude a branch. Unsupported or budgeted checks remain unresolved. */
 export type Check =
-  | {readonly kind:"satisfied";readonly defaultFailure?:DefaultDefeat}
+  | {
+      readonly kind:"satisfied";
+      /** Existing single-failure shorthand for a complete leaf. */ readonly defaultFailure?:DefaultDefeat;
+      /** All proved-false groundings on this fully checked candidate. Mutually exclusive with the shorthand. */
+      readonly defaultFailures?:readonly DefaultDefeat[];
+    }
   | {readonly kind:"refuted";readonly reason:string;readonly source?:string}
   | {readonly kind:"unknown";readonly reason:string};
 
@@ -65,8 +71,8 @@ interface Frame {
   checked:boolean;
   /** Unknown checks inherited from ancestors; discarded if this branch is refuted. */
   unknown:readonly {readonly id:string;readonly reason:string}[];
-  /** A failed retractable predicate at a complete leaf. Never a hard refutation. */
-  defaultFailure?:DefaultDefeat;
+  /** Exact false retractable predicates at a complete leaf; none refute mandatory feasibility. */
+  defaultFailures?:readonly DefaultDefeat[];
   choice?:FiniteDomain;
 }
 
@@ -93,6 +99,8 @@ export class FiniteSearch {
   /** Separate incumbents ensure soft preferences cannot defeat an active assumption. */
   private readonly preferred: CandidateRanking;
   private readonly fallbacks: CandidateRanking;
+  /** Shrinking identity intersection; no unbounded archive of rejected assignments. */
+  private readonly failures = new CommonDefaultFailures();
   /** Only complete role coverage and decided hard evidence can prove default defeat. */
   private feasibilityOpen = false;
   private propagationVisits=0;
@@ -173,7 +181,7 @@ export class FiniteSearch {
   /** @param reason - Stable classification. @returns Terminal unresolved or a verified best-found witness. */
   private unresolved(reason:string):SearchResult {
     this.reasons.add(reason);
-    if (this.fallbacks.best !== undefined && this.preferred.best === undefined)
+    if (this.failures.observed && this.preferred.best === undefined)
       this.reasons.add("DefaultDefeatUnproven");
     if (this.preferred.best !== undefined) return this.witness(this.preferred);
     this.terminal=Object.freeze({kind:"Unresolved",reasons:this.diagnosticReasons(),stats:this.stats()});
@@ -210,12 +218,14 @@ export class FiniteSearch {
       // A trusted check can cancel synchronously. Do not consume more checks
       // or turn the returned evidence into a terminal result after that point.
       if(this.isCancelled(signal))return "cancelled";
-      if (verdict.kind === "satisfied" && verdict.defaultFailure !== undefined) {
-        // A conditional fallback must include every dependency. An internal
-        // adapter that supplies several interacting failures needs a richer policy.
-        if (frame.depth !== this.domains.length || frame.defaultFailure !== undefined)
+      if (verdict.kind === "satisfied" && (verdict.defaultFailure !== undefined || verdict.defaultFailures !== undefined)) {
+        // All failures must refer to this complete assignment. Multiple independent
+        // policy adapters still require an explicit composition contract.
+        const failures = verdict.defaultFailures ?? (verdict.defaultFailure === undefined ? [] : [verdict.defaultFailure]);
+        if (failures.length === 0 || (verdict.defaultFailures !== undefined && verdict.defaultFailure !== undefined) ||
+            frame.depth !== this.domains.length || frame.defaultFailures !== undefined)
           throw new RangeError("Ambiguous finite default assumption");
-        frame.defaultFailure = verdict.defaultFailure;
+        frame.defaultFailures = failures;
       }
       if(verdict.kind==="refuted"){this.proofs.add(verdict.source??c.id);return "refuted";}
       if(verdict.kind==="unknown"){frame.unknown=[...frame.unknown,{id:c.id,reason:verdict.reason}];}
@@ -233,6 +243,7 @@ export class FiniteSearch {
     this.stack.length=0;
     this.preferred.clear();
     this.fallbacks.clear();
+    this.failures.clear();
     this.reasons.clear();
     this.unknownCauses.clear();
     this.proofs.clear();
@@ -290,8 +301,9 @@ export class FiniteSearch {
       const frame=this.stack.at(-1);
       if(frame===undefined){
         if (this.preferred.best !== undefined) return this.witness(this.preferred);
-        if (this.fallbacks.best !== undefined) {
+        if (this.failures.observed) {
           if (this.feasibilityOpen) return this.unresolved("DefaultDefeatUnproven");
+          if (!this.failures.proves(this.fallbacks.best?.failure)) return this.unresolved("InteractingDefaultAssumptions");
           return this.witness(this.fallbacks);
         }
         if(this.reasons.size!==0)return this.unresolved("SearchIncomplete");
@@ -319,11 +331,13 @@ export class FiniteSearch {
         if(inspected==="budget")return this.unresolved("CheckBudget");
         if(frame.depth===this.domains.length){
           if(frame.unknown.length===0){
-            if (frame.defaultFailure !== undefined) {
+            if (frame.defaultFailures !== undefined) {
               // No mandatory check is unknown at this leaf. Retain a reversible
               // fallback, and keep searching for a witness with every default intact.
-              if (this.preferred.best === undefined)
-                this.fallbacks.consider(frame.assignment, frame.defaultFailure);
+              if (this.preferred.best === undefined) {
+                const isolated = this.failures.record(frame.defaultFailures);
+                if (isolated !== undefined) this.fallbacks.consider(frame.assignment, isolated);
+              }
               if (this.isCancelled(signal)) return this.cancel();
               this.stack.pop();
               continue;

@@ -131,14 +131,50 @@ it("preserves mandatory evidence, scoped exceptions, and the previous unopted po
   });
 });
 
-it("keeps jointly true defaults but declines to choose a loser among interacting groundings", async () => {
+it("defeats just the always-unreachable seat while preserving the other station's grounded default", async () => {
   const siblings = await fixture({
     ...trial,
     surfaces: [scene.safe],
     additional: [{ role: "another", type: "kit:Table", id: scene.unsafe }],
   });
   const result = siblings.session.step(100);
-  if (result.kind !== "Unresolved")
-    throw new Error("Interacting assumptions need an explicit precedence policy");
-  expect(result.reasons).toContain("CheckReason:InteractingDefaultAssumptions");
+  expect(result).toMatchObject({
+    kind: "Witness",
+    defaultDefeat: {
+      rule: "kit:access",
+      effect: "reach",
+      roles: { surface: scene.unsafe },
+      bindings: { item: scene.chairA },
+    },
+  });
+  expect(siblings.measured).toEqual([
+    [scene.unsafe, scene.chairA],
+    [scene.safe, scene.chairB],
+  ]);
+});
+
+it("holds an exception over changed unrelated bindings but never borrows its identity from another venue", async () => {
+  // Both venues host the shared surface. Each branch's inventory binds a different seat:
+  // the measured, reachable alternative must displace the first false default.
+  const different = await fixture({
+    ...trial,
+    venues: [scene.library, scene.tavern],
+    surfaces: [scene.shared],
+  });
+  expect(different.session.step(100)).toMatchObject({
+    kind: "Witness",
+    assignment: { venue: scene.tavern },
+  });
+  // The request-relative (non-formal) pack reads only the surface and member in
+  // this effect. An unrelated admissible assignment cannot redefine the same loss.
+  const projected = await fixture({
+    customary: true,
+    tryDefault: true,
+    venues: [scene.tavern],
+    surfaces: [scene.unsafe],
+    additional: [{ role: "unrelated", type: "kit:Seat", id: scene.spare }],
+  });
+  const witness = projected.session.step(100);
+  if (witness.kind !== "Witness") throw Error("Expected an exhausted mandatory model");
+  expect(witness.defaultDefeat?.roles).toEqual({ surface: scene.unsafe });
 });

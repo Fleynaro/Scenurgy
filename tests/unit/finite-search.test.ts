@@ -246,3 +246,52 @@ it("discards retained default counterexamples at a node budget or cancellation b
   expect(cancelled.cancel().kind).toBe("Cancelled");
   expect(cancelled.step(20).kind).toBe("Cancelled");
 });
+
+it("intersects exact grounded failures across all hard-feasible offers, retaining only isolated witnesses", () => {
+  // Each of three bits identifies a *grounded* rule instance. Enumerate all
+  // 8³ distributions over three assignments and compare with the direct mathematical
+  // oracle: full success, or common singleton loss in a witness that keeps the rest.
+  const failure = (index: number) => ({
+    rule: "kit:usual",
+    effect: "position",
+    roles: { station: "unit:" + String(index) },
+    bindings: { member: "seat:shared" },
+  });
+  for (let code = 0; code < 512; code++) {
+    const masks = [code % 8, Math.floor(code / 8) % 8, Math.floor(code / 64)];
+    const finite = new FiniteSearch(
+      [finiteDomain({ id: "offer", values: [0, 1, 2], complete: true })],
+      [
+        {
+          id: "trial",
+          reads: ["offer"],
+          check: ({ offer }) => {
+            const mask = typeof offer === "number" ? masks[offer] : undefined;
+            if (mask === undefined) throw new Error("Incomplete oracle assignment");
+            const defaultFailures = [0, 1, 2].filter((i) => (mask & (1 << i)) !== 0).map(failure);
+            return defaultFailures.length === 0
+              ? { kind: "satisfied" }
+              : { kind: "satisfied", defaultFailures };
+          },
+        },
+      ],
+    );
+    const result = finish(finite, 1);
+    if (masks.includes(0)) {
+      expect(result.kind).toBe("Witness");
+      expect(result).not.toHaveProperty("defaultDefeat");
+      continue;
+    }
+    const common = masks.reduce((a, b) => a & b, 7);
+    const isolated = [0, 1, 2].find((i) => common === 1 << i && masks.includes(1 << i));
+    if (isolated === undefined) {
+      if (result.kind !== "Unresolved") throw new Error("No individually forced repair exists");
+      expect(result.reasons).toContain("InteractingDefaultAssumptions");
+    } else {
+      expect(result).toMatchObject({ kind: "Witness", defaultDefeat: failure(isolated) });
+      if (result.kind !== "Witness" || typeof result.assignment.offer !== "number")
+        throw Error("No observed fallback");
+      expect(masks[result.assignment.offer]).toBe(1 << isolated);
+    }
+  }
+});

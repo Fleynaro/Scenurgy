@@ -12,7 +12,7 @@ import { RelationRuleProgram } from "./relation-program";
 import type { CatalogRelationTrigger } from "./relation-program";
 import { ProgramRoleBinder } from "./program-roles";
 import { selectPredicateDefault } from "./predicate-default";
-import type { CatalogDefaultAssumption } from "./predicate-default";
+import type { CatalogDefaultAssumption, SelectedDefault } from "./predicate-default";
 import type { ProgramRole } from "./program-roles";
 
 /** Trusted programs selected from the active setting at the exact loaded lock. */
@@ -65,7 +65,7 @@ export class ScopedCatalogOverlay {
   /** Optional binder for pack-local role names; request overlays always use request names. */
   public readonly programRoles: ProgramRoleBinder | undefined;
   /** Validated default; unrelated defaults retain their original unresolved policy. */
-  public readonly defaultAssumption: CatalogDefaultAssumption | undefined;
+  public readonly defaultAssumption: SelectedDefault | undefined;
   private readonly binders = new Map<string, string>();
   private readonly overrides = new Map<string, IndexedOverride[]>();
   /** Cumulative comparisons, including branches that were later rejected. */

@@ -62,8 +62,7 @@ export function evaluateRuleBranch(
 ): RuleCheck {
   let incomplete = false;
   let nonhard = false;
-  let activeDefaults = 0;
-  let rejection: DefaultDefeat | undefined;
+  const rejections: DefaultDefeat[] = [];
   let overrideExhausted = false;
   let replaced = 0;
   // The flat program retains its existing batch behavior. A relation program is
@@ -124,9 +123,11 @@ export function evaluateRuleBranch(
           if (trial) {
             // False is a counterexample to this assumption only. The branch's
             // mandatory checks still run, and a sibling may satisfy the default.
-            activeDefaults++;
             if (value.kind !== "known" || typeof value.value !== "boolean") incomplete = true;
-            else if (!value.value) rejection = rejectedDefault(support, instance.roles);
+            else if (!value.value)
+              rejections.push(
+                rejectedDefault(support, instance.roles, catalog.defaultAssumption.reads),
+              );
             continue;
           }
           if (value.kind !== "known" || typeof value.value !== "boolean") {
@@ -155,15 +156,13 @@ export function evaluateRuleBranch(
   if (overrideExhausted) return { check: { kind: "unknown", reason: "OverrideBudget" }, replaced };
   if (nonhard) return { check: { kind: "unknown", reason: "PolicyIntegrationPending" }, replaced };
   if (incomplete) return { check: { kind: "unknown", reason: "ConditionalRule" }, replaced };
-  // Multiple active defaults may be kept together. Defeating one among several
-  // requires an explicit precedence policy: a count or iteration order cannot decide it.
-  if (rejection !== undefined && activeDefaults !== 1)
-    return { check: { kind: "unknown", reason: "InteractingDefaultAssumptions" }, replaced };
+  // A false observation is local to this assignment. Only the finite search
+  // can certify a common loss across the entire closed feasible domain.
   return {
     check:
-      rejection === undefined
+      rejections.length === 0
         ? { kind: "satisfied" }
-        : { kind: "satisfied", defaultFailure: rejection },
+        : { kind: "satisfied", defaultFailures: rejections },
     replaced,
   };
 }
