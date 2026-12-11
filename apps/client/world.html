@@ -41,6 +41,14 @@
             </div>
           </section>
         </details>
+        <details id="preset-tools">
+          <summary>Custom presets</summary>
+          <p>Save this seed and its requirements as a file, or open a preset to review it in a new world.</p>
+          <button id="preset-download" type="button">Download custom preset</button>
+          <label for="preset-file">Open preset file</label>
+          <input id="preset-file" type="file" accept=".json,application/json" />
+          <p id="preset-status" role="status" aria-label="Preset status"></p>
+        </details>
         <details id="director-tools">
           <summary>Director JSON</summary>
           <p>Build a request for the current seed and review or edit its requirements before generation.</p>

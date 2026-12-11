@@ -26,6 +26,7 @@ export default defineConfig({
         "apps/world-host/terrain-portals/*.ts",
         "apps/world-host/furnishing/*.ts",
         "apps/world-host/director-translation/*.ts",
+        "apps/world-host/request-editor/*.ts",
         "apps/client/diagnostics/traversal-timing.ts",
         "apps/client/physics/traversal/*.ts",
         "apps/client/physics/static-contacts/*.ts",

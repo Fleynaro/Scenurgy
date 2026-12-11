@@ -22,3 +22,5 @@ entry; no host work starts solely because a consumer imports a module.
 [Director translation review](director-translation/README.md) is an optional, writer-free interpretation service: it discovers pinned metadata and returns a human-reviewable ordinary intent. Its credential-bearing transport is a separate Node-only export.
 
 [Furnishing](furnishing/README.md) combines functional assignment rules, pinned provider operations, measured floor contact and independent joint clearance for one surveyed indoor frame.
+
+[Generation input editing](request-editor/README.md) preserves lexical requirement values and supports portable, offline custom presets that bind to a fresh host-issued root on import.

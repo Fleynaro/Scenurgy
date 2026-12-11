@@ -14,3 +14,5 @@ the same vertices under a foreign local frame fails. This is the CPU handoff, di
 the native contact and browser rendering tests.
 
 [Capability registry and passage authoring](capability-registry.test.ts) exercise alternate axes, raw/form receipt equivalence, exact-lock discovery, unchanged historical terrain roots and refusal of ambiguous or unauthorized input. The menu never dispatches a scenario by preset name.
+
+[Portable preset tests](custom-presets.test.ts) round-trip two different installations without a browser, disk, model or World writer. They check fresh IDs, precise decimal tokens, a 128-bit seed, omitted and explicit seed/revision assertions, malformed files and independent catalog/scope authority.

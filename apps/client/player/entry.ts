@@ -2,6 +2,8 @@ import { ContractFault, parseWorldSeed } from "@scenurgy/contracts";
 import type { Telemetry } from "@scenurgy/telemetry";
 import type { CheckpointSlotStamp } from "../world/root-checkpoint-store";
 import type * as Checkpoint from "./checkpoint";
+import { bindPresetFiles } from "./preset-files";
+import type { EditablePlayerRequest } from "./preset-files";
 import { bindTextReview } from "./text-review";
 import { bindCapabilityForm } from "./form";
 import type {
@@ -214,17 +216,36 @@ function wirePlayer(): void {
     }
   };
 
+  /** Snapshot the one current editable request before preparing any detached result. */
+  const readDraft = async (): Promise<EditablePlayerRequest> => {
+    if (active || (!editorContext && !form.reportValidity())) throw Error("Invalid active form");
+    const capability = editorContext?.capability ?? authors.current();
+    // An explicitly edited JSON draft remains the base for additive translation. A new
+    // form context always comes from this capability and never from parsed editor fields.
+    const request = editorContext
+      ? await capability.review(editorContext.context, jsonField.value)
+      : await capability.author(seedField.value, crypto.randomUUID(), authors.values());
+    return { capability, request };
+  };
+  /** @param capability - Independently selected installation. @param context - Freshly granted root.
+   * @param command - Admitted source bytes kept verbatim until the next explicit edit. */
+  const installEditor = (
+    capability: PlayerCapability,
+    context: PlayerDraftContext,
+    command: string,
+  ): void => {
+    retireEditor();
+    editorContext = { capability, context };
+    jsonField.value = command;
+    jsonField.disabled = generateJson.disabled = false;
+    const details = jsonField.closest("details");
+    if (details) details.open = true;
+    const text = document.querySelector("#text-tools");
+    if (text instanceof HTMLDetailsElement) text.open = false;
+    jsonField.focus();
+  };
   const invalidateText = bindTextReview(
-    async () => {
-      if (active || !form.reportValidity()) throw Error("Invalid active form");
-      const capability = authors.current();
-      // An explicitly edited JSON draft remains the base for additive translation. A new
-      // form context always comes from this capability and never from parsed editor fields.
-      const request = editorContext
-        ? await capability.review(editorContext.context, jsonField.value)
-        : await capability.author(seedField.value, crypto.randomUUID(), authors.values());
-      return { capability, request };
-    },
+    readDraft,
     ({ capability, request }, command) => {
       void open({
         kind: "new",
@@ -233,16 +254,30 @@ function wirePlayer(): void {
       });
     },
     ({ capability, request }, command) => {
-      retireEditor();
-      editorContext = { capability, context: request };
-      jsonField.value = command;
-      jsonField.disabled = generateJson.disabled = false;
-      const details = jsonField.closest("details");
-      if (details) details.open = true;
-      jsonField.focus();
+      installEditor(capability, request, command);
       status.textContent = "Edit the interpreted request before generating.";
     },
   );
+  bindPresetFiles(
+    readDraft,
+    (draft) => {
+      // Switching to the installed capability refreshes its form controls. The advanced
+      // imported bytes remain the active draft until the user explicitly edits those fields.
+      selector.value = draft.capability.id;
+      selector.dispatchEvent(new Event("change"));
+      seedField.value = draft.request.seed;
+      seedField.setCustomValidity("");
+      installEditor(draft.capability, draft.request, draft.request.command);
+      status.textContent =
+        "Review the imported JSON before generating. Changing a form requirement starts a new draft.";
+    },
+    () => ++editEpoch,
+    (ticket) => !active && ticket === editEpoch,
+    () => !formGenerate.disabled,
+  );
+  form.addEventListener("input", () => {
+    editEpoch++;
+  });
   jsonField.addEventListener("input", invalidateText);
   form.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -250,6 +285,14 @@ function wirePlayer(): void {
     seedField.setCustomValidity("");
     try {
       parseWorldSeed(seedField.value);
+      if (editorContext) {
+        void open({
+          kind: "new",
+          capability: editorContext.capability,
+          input: { kind: "json", context: editorContext.context, text: jsonField.value },
+        });
+        return;
+      }
       void open({
         kind: "new",
         capability: authors.current(),
@@ -354,6 +397,7 @@ function wirePlayer(): void {
   });
   window.addEventListener("pagehide", () => {
     invalidateText();
+    editEpoch++;
     if (active) close(active);
   });
   window.addEventListener("pageshow", (event) => {

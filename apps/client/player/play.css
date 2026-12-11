@@ -47,10 +47,12 @@ a {
   width: 8rem;
 }
 #director-tools,
+#preset-tools,
 #text-tools {
   flex-basis: 100%;
 }
 #director-tools summary,
+#preset-tools summary,
 #text-tools summary {
   cursor: pointer;
   width: fit-content;
@@ -58,6 +60,7 @@ a {
   align-content: center;
 }
 #director-tools label,
+#preset-tools label,
 #text-tools label {
   display: block;
   margin-top: 0.7rem;
@@ -146,4 +149,17 @@ a {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+#preset-tools {
+  min-width: 0;
+}
+#preset-file {
+  display: block;
+  min-height: 44px;
+  max-width: 100%;
+  padding-block: 0.5rem;
+}
+#preset-status {
+  overflow-wrap: anywhere;
 }

@@ -452,6 +452,10 @@ export class GenerationGateway {
     const unit = text(scope.unit, "/scope/unit");
     if (unitDimension(unit, "/scope/unit") !== "length") reject("Scope requires a length unit", "/scope/unit");
     const { min, max } = authorizedScopeBounds(scope.min, scope.max, unit, this.authority.scope, numberSource);
+    // A portable seed re-enters this same gateway as form/Director JSON. A fractional
+    // numeric lexeme must not gain an integer identity by rounding during JSON.parse.
+    if (typeof value.seed === "number" && exactDecimal(numberSource("/seed") ?? String(value.seed), "/seed").exponent < 0)
+      reject("World seed must be an exact integer", "/seed");
     const seed = value.seed === undefined ? undefined : parseWorldSeed(value.seed);
     if (seed !== undefined && seed !== this.authority.seed) reject("Seed does not match World", "/seed");
     const entities = uniqueById(array(value.entities, "/entities").map((entry, index) => this.decodeRole(entry, "/entities/" + String(index))), "/entities");
