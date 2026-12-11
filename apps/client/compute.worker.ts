@@ -2,6 +2,7 @@ import { Telemetry } from "@scenurgy/telemetry";
 import { telemetryOptions } from "./telemetry-config";
 import { isEchoRequest, probeSeedDigest } from "./echo-protocol";
 import type { EchoReply } from "./echo-protocol";
+import { isTerrainWork } from "./terrain-work";
 import { isComputeCommand } from "./compute-protocol";
 import type { ComputeReply } from "./compute-protocol";
 import { isLogicalWork } from "./logic-protocol";
@@ -60,6 +61,9 @@ async function handle(id: number, input: unknown, controller: AbortController): 
       // persistent compute realm receives a task that needs it.
       const { executeLogicalWork } = await import("./logic-worker");
       output = await executeLogicalWork(input, telemetry, controller.signal);
+    } else if (isTerrainWork(input)) {
+      const { runTerrainWork } = await import("./terrain-work");
+      ({ output, transfer } = await runTerrainWork(input, telemetry, controller.signal));
     } else if (isAssetPreviewWork(input)) {
       const { executeAssetPreview } = await import("./asset-preview-worker");
       ({ output, transfer } = await executeAssetPreview(input, telemetry, controller.signal));

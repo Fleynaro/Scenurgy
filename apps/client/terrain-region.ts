@@ -1,0 +1,115 @@
+import { canonicalHash, parseDurableId } from "@scenurgy/contracts";
+import type { WorldSeed } from "@scenurgy/contracts";
+import { ReliefSampler } from "@scenurgy/nature-pack";
+import { WorldJournal } from "@scenurgy/world";
+import type { CommandInstrumentation } from "@scenurgy/world";
+import { installedTerrain, terrainDesign, terrainOwner, terrainRecipe } from "./terrain-design";
+
+/** Only these detached scalars cross the worker boundary, never the journal or a live view. */
+export interface TerrainAuthority {
+  readonly seed: WorldSeed;
+  readonly catalog: string;
+  readonly pin: string;
+  readonly world: string;
+  readonly timeline: string;
+  readonly writerEpoch: number;
+  readonly revision: number;
+}
+/** Resolve the actual live region on the authoritative head. No index fact or render buffer grants new creation. */
+export async function readTerrainRegion(journal: WorldJournal): Promise<TerrainAuthority> {
+  const head = journal.head(),
+    owner = journal.read().entity(terrainOwner);
+  if (
+    owner?.status !== "live" ||
+    owner.design !== terrainDesign ||
+    !owner.types.includes("nature:Terrain") ||
+    (await installedTerrain()).catalog !== head.catalog
+  )
+    throw new Error("Unavailable committed terrain region");
+  const sampler = await ReliefSampler.prepare(terrainRecipe(head.seed));
+  return {
+    seed: head.seed,
+    catalog: head.catalog,
+    pin: sampler.digest,
+    world: head.world,
+    timeline: head.timeline,
+    writerEpoch: head.writerEpoch,
+    revision: head.revision,
+  };
+}
+/** Test all authoritative dimensions affecting this prefix on delivery; receipt-only advances do not move the World. */
+export function terrainCurrent(journal: WorldJournal, a: TerrainAuthority): boolean {
+  const h = journal.head(),
+    owner = journal.read().entity(terrainOwner);
+  return (
+    h.world === a.world &&
+    h.timeline === a.timeline &&
+    h.writerEpoch === a.writerEpoch &&
+    h.revision === a.revision &&
+    h.catalog === a.catalog &&
+    h.seed === a.seed &&
+    owner?.status === "live" &&
+    owner.design === terrainDesign
+  );
+}
+/**
+ * Bootstrap one logical region through the ordinary World writer and replay its actual
+ * event and command prefixes. Cells and all GPU resources remain disposable projections.
+ * @param seed - Accepted new-World seed, shared by every tile in this region.
+ * @param instrumentation - Optional bounded writer diagnostics with an external parent.
+ */
+export async function createTerrainRegion(
+  seed: WorldSeed,
+  instrumentation?: CommandInstrumentation,
+) {
+  const { catalog } = await installedTerrain();
+  const world = parseDurableId("terrain:world", ""),
+    timeline = parseDurableId("terrain:timeline", "");
+  const genesis = { world, timeline, writerEpoch: 1, seed, catalog, revision: 0, nextSequence: 1 };
+  const options = instrumentation === undefined ? {} : { instrumentation };
+  const writer = new WorldJournal(genesis, options);
+  const begin = writer.begin(
+    {
+      world,
+      timeline,
+      catalog,
+      commandId: parseDurableId("terrain:admit", ""),
+      hash: await canonicalHash([seed, catalog, terrainDesign, terrainOwner]),
+    },
+    {
+      world,
+      timeline,
+      continuity: parseDurableId("terrain:continuity", ""),
+      genesisTypes: ["nature:Terrain"],
+      subjectGenesis: [],
+      destroyIds: [],
+      roles: ["region"],
+    },
+  );
+  if (begin.kind !== "Attempt") throw new Error("Terrain genesis already consumed");
+  const prepared = await writer.prepare(
+    begin.attempt,
+    {
+      events: [
+        {
+          kind: "Entity.Genesis",
+          entity: { id: terrainOwner, types: ["nature:Terrain"], design: terrainDesign },
+        },
+      ],
+      bindings: { region: terrainOwner },
+    },
+    ({ after, resultingCatalog }) =>
+      resultingCatalog === catalog && after.entity(terrainOwner)?.design === terrainDesign,
+  );
+  writer.commit(prepared);
+  // Reconstruction consumes the committed design and seed. Do not re-run the genesis command.
+  const restored = WorldJournal.recover(
+    genesis,
+    structuredClone({
+      head: writer.head(),
+      batches: writer.batches(undefined, 2),
+      receipts: writer.commandReceipts(undefined, 2),
+    }),
+  );
+  return { journal: restored, authority: await readTerrainRegion(restored) };
+}
