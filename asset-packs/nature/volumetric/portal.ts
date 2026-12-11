@@ -1,5 +1,4 @@
-import type { GeometryBatch } from "@scenurgy/asset-sdk";
-import { cellIndex, denied, observed, readField, subtractiveVolumeVersion } from "./contract";
+import { cellIndex, denied, observed } from "./contract";
 import type {
   PortalVerification,
   SubtractiveVolume,
@@ -7,7 +6,7 @@ import type {
   VolumeOptions,
   VolumeSurface,
 } from "./contract";
-import { readVolume } from "./readback";
+import { readBoundaries } from "./boundary";
 import type { DecodedVolume } from "./readback";
 
 /** @param q - Grant and expected frame. @param p - Exact required rectilinear walk sweep.
@@ -103,50 +102,10 @@ export function verifyTerrainPortal(
   options: VolumeOptions = {},
 ): PortalVerification {
   return observed(options, "nature.volume.verify_portal", () => {
-    const field = readField(q, options);
-    if (field.kind !== "Field") return field;
-    if (
-      !candidate ||
-      candidate.frame !== q.frame ||
-      candidate.version !== subtractiveVolumeVersion ||
-      candidate.sourcePin !== q.sourcePin
-    )
-      return denied("Rejected", "Provenance");
-    const g = candidate.geometry,
-      c = candidate.collision;
-    if (!renderBindings(g)) return denied("Rejected", "RenderBoundary");
-    if (!c) return denied("Rejected", "ContactBoundary");
-    const rendered = readVolume(q, g, field, g.normals);
-    if (typeof rendered === "string")
-      return denied(
-        rendered === "Budget" ? "BudgetExceeded" : "Rejected",
-        rendered === "Budget" ? "Budget" : "RenderBoundary",
-      );
-    options.signal?.throwIfAborted();
-    const solid = readVolume(q, c, field);
-    if (typeof solid === "string")
-      return denied(
-        solid === "Budget" ? "BudgetExceeded" : "Rejected",
-        solid === "Budget" ? "Budget" : "ContactBoundary",
-      );
+    const solid = readBoundaries(q, candidate, options);
+    if (solid.kind !== "Decoded") return solid;
     // Both oriented solids already had to match the same immutable V1 cell grant. All topology and
     // route conclusions below are read from reconstructed geometry, not from recipe bounds or IDs.
     return measure(q, passage, solid);
   });
-}
-/** @param g - Possibly absent detached material stream. @returns Whether one stable rock slot and
- * physical triplanar mapping cover every triangle; coordinates and winding are separately decoded. */
-function renderBindings(g: Partial<GeometryBatch> | undefined): g is GeometryBatch {
-  const s = g?.surfaces?.[0];
-  return Boolean(
-    g &&
-      g.id === "rock-boundary" &&
-      g.normals instanceof Float32Array &&
-      g.mapping?.kind === "triplanar" &&
-      g.mapping.metresPerUnit === 1 &&
-      g.surfaces?.length === 1 &&
-      s?.slot === "rock" &&
-      s.firstIndex === 0 &&
-      s.indexCount === g.indices?.length,
-  );
 }

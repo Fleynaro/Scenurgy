@@ -7,3 +7,5 @@ Actual terrain tile windows, elevation and water surfaces, deterministic distrib
 **Representative test:** [terrain-world.test.ts](terrain-world.test.ts). Run the group from the repository root with `npm exec vitest run tests/integration/nature`.
 
 [Subtractive rock / portal probes](terrain-portal.test.ts) read one finite 3-D field with actual Havok contacts. The [shared granted fixture](volume-fixture.ts) varies gate axis/direction; a sealed alternative blocks the same continuous capsule path. A stacked void retains a measured slab and an alternate opening can remain usable without carving a protected wall.
+
+[Room and passage tests](chamber-network.test.ts) verify the actual six-room topology and mandatory waypoint, sweep native Havok through every recovered link, and retain adversarial hidden-bypass, duplicate-portal and exact-width cases. No fixture tells the verifier which rooms are adjacent.

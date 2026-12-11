@@ -89,14 +89,21 @@ export interface PortalMetrics {
   readonly boundaryFaces: number;
 }
 export type PortalVerification = VolumeRefusal | PortalMetrics;
-export interface VolumeOptions {
+export type VolumeOperation =
+  | "nature.volume.build"
+  | "nature.volume.verify_portal"
+  | "nature.volume.verify_network";
+/** Existing build/portal callbacks retain their original accepted operation set. A new verifier
+ * opts into its own label instead of broadening the argument previously required of old callers. */
+export interface VolumeOptions<
+  Name extends VolumeOperation = "nature.volume.build" | "nature.volume.verify_portal",
+> {
   /** A lower face budget may be requested; the installed ceiling cannot be raised. */
   readonly maxFaces?: number;
   readonly signal?: AbortSignal;
-  readonly observe?: (
-    name: "nature.volume.build" | "nature.volume.verify_portal",
-  ) => Pick<OperationObservation, "finish">;
+  readonly observe?: (name: Name) => Pick<OperationObservation, "finish">;
 }
+export type VolumeWork = Pick<VolumeOptions, "maxFaces" | "signal">;
 export type Axis = 0 | 1 | 2;
 export const axes = [0, 1, 2] as const;
 export const uv = [
@@ -123,7 +130,7 @@ export interface Field {
 /** @param q - Granted complete bounded volume. @param options - Caller work ceiling.
  * @returns One solid/air bit per cell after a protected union subtraction, never partial geometry.
  * Bounds and cost limits precede any buffer allocation. Overlapping requested voids commute. */
-export function readField(q: SubtractiveVolume, options: VolumeOptions): Field | VolumeRefusal {
+export function readField(q: SubtractiveVolume, options: VolumeWork): Field | VolumeRefusal {
   options.signal?.throwIfAborted();
   try {
     parseDurableId(q.frame, "/volume/frame");
@@ -195,11 +202,16 @@ function validBox(b: VoxelBox | undefined, n: Vec3): boolean {
 }
 /** @param options - Optional operation-scoped observation and cancellation. @param name - Stable phase.
  * @param run - Synchronous bounded computation. @returns Original result even if the exporter fails. */
-export function observed<T extends VolumeBuild | PortalVerification>(
-  options: VolumeOptions,
-  name: "nature.volume.build" | "nature.volume.verify_portal",
-  run: () => T,
-): T {
+export function observed<
+  T extends {
+    readonly kind: VolumeBuild["kind"] | "Verified";
+    readonly boundaryFaces?: number;
+    readonly cycleRank?: number;
+    readonly reason?: string;
+    readonly graph?: { readonly nodes: readonly unknown[]; readonly edges: readonly unknown[] };
+  },
+  Name extends VolumeOperation,
+>(options: VolumeOptions<Name>, name: Name, run: () => T): T {
   options.signal?.throwIfAborted();
   let span: Pick<OperationObservation, "finish"> | undefined, result: T | undefined;
   try {
@@ -219,8 +231,23 @@ export function observed<T extends VolumeBuild | PortalVerification>(
           : result?.kind === "Built" || result?.kind === "Verified"
             ? "ok"
             : "error",
-        options.signal?.aborted ? "Cancelled" : result?.kind,
-        result?.kind === "Verified" ? { "scenurgy.volume.faces": result.boundaryFaces } : {},
+        options.signal?.aborted
+          ? "Cancelled"
+          : name === "nature.volume.verify_network"
+            ? (result?.reason ?? result?.kind)
+            : result?.kind,
+        result?.kind === "Verified" && result.boundaryFaces !== undefined
+          ? {
+              "scenurgy.volume.faces": result.boundaryFaces,
+              ...(result.graph && result.cycleRank !== undefined
+                ? {
+                    "scenurgy.network.chambers": result.graph.nodes.length,
+                    "scenurgy.network.passages": result.graph.edges.length,
+                    "scenurgy.network.cycles": result.cycleRank,
+                  }
+                : {}),
+            }
+          : {},
       );
     } catch {
       /* No exporter dependency. */

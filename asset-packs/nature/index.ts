@@ -74,3 +74,12 @@ export type {
   PortalVerification,
   VoxelBox,
 } from "./volumetric/contract";
+export { verifyChamberNetwork } from "./volumetric/topology/verify";
+export type {
+  ChamberFootprint,
+  ChamberRelation,
+  ChamberNetworkQuery,
+  ChamberNetworkResult,
+  ChamberNetworkWitness,
+  ChamberRoute,
+} from "./volumetric/topology/contract";

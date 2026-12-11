@@ -18,7 +18,7 @@ export default defineConfig({
         "asset-packs/interior/chair/*.ts",
         "asset-packs/nature/terrain/*.ts",
         "asset-packs/nature/hydrology/*.ts",
-        "asset-packs/nature/volumetric/*.ts",
+        "asset-packs/nature/volumetric/**/*.ts",
         "apps/client/perception/*.ts",
         "apps/world-host/terrain-portals/*.ts",
         "apps/world-host/director-translation/*.ts",
