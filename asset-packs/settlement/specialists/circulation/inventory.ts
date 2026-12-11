@@ -150,7 +150,7 @@ export async function measureInventory(
     const at = offer.fixed;
     if (!at) return;
     const physical = offer.link.measure(at, offer.size, survey, signal);
-    if (!physical || !fits(data.demand, physical, at, survey)) return;
+    if (!physical || !fits(data.demand, physical, at, survey, signal, offer)) return;
     const p = { offer, at, physical };
     const rebuilt = await bindPart(
       kit,

@@ -2,6 +2,7 @@ import { negotiateSpecialists } from "@scenurgy/generation";
 import type { SpecialistMethod } from "@scenurgy/generation";
 import { searchPlacements } from "@scenurgy/spatial-solver";
 import type { LocalId } from "@scenurgy/contracts";
+import { measurePassageSurface } from "../access/geometry/passage-surface";
 import { identity } from "./binding";
 import { neighbors, overlap, type MeasuredInventory } from "./inventory";
 import { joinPorts, measuredJoin } from "./joins";
@@ -127,7 +128,58 @@ export function fits(
   p: PartReadback,
   at: PartPose,
   survey: ConstructionSurvey,
+  signal: AbortSignal,
+  offer: Offer,
 ): boolean {
+  if (p.frame !== survey.grid.frame) return false;
+  const interfaces = offer.link.interfaces;
+  if (
+    (interfaces.includes("circulation:Run") && !p.run) ||
+    (interfaces.includes("circulation:Parcel") && !p.parcel) ||
+    (interfaces.includes("circulation:Shelter") && (!p.pose || !p.aperture || !p.mesh)) ||
+    (interfaces.includes("circulation:Ascent") && !p.mesh)
+  )
+    return false;
+  const run = p.run;
+  if (run) {
+    // Independently inspect both actual triangle streams, mapped supports, water and headroom.
+    // An external supplier's declaration and its optimistic boolean cannot certify its strip.
+    const proof = run.proof;
+    if (
+      !p.mesh ||
+      !proof ||
+      run.end - run.start !== offer.size.length ||
+      run.width !== offer.size.width ||
+      run.start !== at.x ||
+      run.z !== at.z ||
+      run.width !== proof.clearWidthMm ||
+      p.floor !== proof.floorMm ||
+      proof.startXmm !== run.start ||
+      proof.endXmm !== run.end ||
+      proof.centerZmm !== run.z ||
+      proof.footprint.minXmm !== p.footprint.minXmm ||
+      proof.footprint.maxXmm !== p.footprint.maxXmm ||
+      proof.footprint.minZmm !== p.footprint.minZmm ||
+      proof.footprint.maxZmm !== p.footprint.maxZmm ||
+      proof.minYmm !== p.bottom ||
+      proof.maxYmm !== p.top
+    )
+      return false;
+    const actual = measurePassageSurface(
+      {
+        frame: p.frame,
+        startXmm: run.start,
+        endXmm: run.end,
+        centerZmm: run.z,
+        minWidthMm: run.width,
+      },
+      survey.access,
+      proof,
+      p.mesh,
+      signal,
+    );
+    if (typeof actual !== "object" || actual.crossesWater !== run.crossesWater) return false;
+  }
   const b = p.footprint,
     { min, max } = d.bounds;
   if (
@@ -209,7 +261,7 @@ function construct(
           : refusals("SearchExhausted");
       },
       verify: (value) =>
-        value.kind === "Part" && fits(demand, value.placed.physical, at, survey)
+        value.kind === "Part" && fits(demand, value.placed.physical, at, survey, signal, offer)
           ? true
           : refusals("RejectedAssignment"),
     });

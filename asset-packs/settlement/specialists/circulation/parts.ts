@@ -1,5 +1,6 @@
 import type { DurableId } from "@scenurgy/contracts";
 import type { ContactRenderLayers } from "@scenurgy/generation";
+import type { AccessProof } from "../access/geometry";
 import type { ProtectedRect } from "../../infrastructure/ground-approach";
 import type { HallShellRequest } from "../../hall-shell";
 import type { ParcelSite } from "../../parcels/parcel-site";
@@ -32,6 +33,7 @@ export interface PartReadback {
   readonly aperture?: { readonly width: number; readonly height: number; readonly reach: number };
   readonly pose?: HallShellRequest;
   readonly run?: {
+    readonly proof?: AccessProof;
     readonly start: number;
     readonly end: number;
     readonly z: number;

@@ -1,3 +1,6 @@
+import { ruleGuide } from "@scenurgy/rule-sdk";
+import { circulationRules, circulationSetting } from "./semantics/rules/circulation.rules";
+import { installedCirculation } from "./specialists/circulation/catalog";
 import { parseLocalId } from "@scenurgy/contracts";
 import type { Catalog } from "@scenurgy/contracts";
 import type { RuleInspection, RuleTemplate, RuleReference } from "@scenurgy/generation/planning";
@@ -55,6 +58,16 @@ export async function inspect(
   metadata: Catalog,
   setting: string,
 ): Promise<RuleInspection | undefined> {
+  if (setting === circulationSetting) {
+    const { pin } = await installedCirculation();
+    if (metadata.packPin(pin.namespace)?.digest !== pin.digest) return;
+    return {
+      pack: "Settlement",
+      sources: { circulation: "asset-packs/settlement/semantics/rules/circulation.rules.ts" },
+      constructive: circulationRules.map((r) => r.constructive),
+      guide: ruleGuide(circulationRules),
+    };
+  }
   if (setting !== siteContext.setting) return undefined;
   const { pin } = await installedSite();
   if (metadata.packPin(pin.namespace)?.digest !== pin.digest) return undefined;

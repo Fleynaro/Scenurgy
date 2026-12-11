@@ -14,6 +14,7 @@ import {
   q,
 } from "../../semantics/rules/circulation.rules";
 import { referenceBounds, siteGroundProfile } from "../../reference-surveys/terraced-reach";
+import { captureLinks, checkSupplier, type CirculationSupplier } from "./suppliers";
 import { constructionParts } from "./stock";
 import { joinPorts, walker } from "./joins";
 import { hallRouteProfile } from "./storey-route";
@@ -44,26 +45,28 @@ export const circulationContext = freezeData({
 export const circulationScope = freezeData({ ...referenceBounds, max: [64, 32, 64] as const });
 /** The exact implementation edition is hashed together with physical and semantic declarations.
  * A restored mesh must use this catalog, its registered provider and the accepted pose. */
-export async function installCirculation(parts: readonly PartProvider[] = constructionParts) {
+export async function installCirculation(
+  parts: readonly PartProvider[] = constructionParts,
+  suppliers: readonly CirculationSupplier[] = [],
+) {
+  const links = captureLinks(parts);
+  // Snapshot caller-owned bytes and declarations before awaiting the first digest; an extension
+  // cannot change a previously checked version or swap suppliers while installation is suspended.
   if (
-    parts.length === 0 ||
-    parts.length > 64 ||
-    new Set(parts.map((p) => p.id)).size !== parts.length
+    suppliers.length > 63 ||
+    suppliers.some((p) => p.bytes.byteLength > 1048576) ||
+    suppliers.reduce((n, p) => n + p.bytes.byteLength, 0) > 8388608 ||
+    links.length + suppliers.reduce((n, p) => n + p.links.length, 0) > 64
   )
-    throw RangeError("Invalid circulation provider list");
-  const links = parts
-    .map((p) =>
-      Object.freeze({
-        ...p,
-        size: Object.freeze({ ...p.size }),
-        interfaces: Object.freeze([...p.interfaces]),
-        ...(p.parameters && { parameters: Object.freeze([...p.parameters]) }),
-      }),
-    )
-    .sort((a, b) => (a.id < b.id ? -1 : 1));
+    throw RangeError("Circulation installation budget");
+  const additions = suppliers.map((p) => ({
+    pin: Object.freeze({ ...p.pin }),
+    bytes: p.bytes.slice(),
+    links: captureLinks(p.links),
+  }));
   const symbols: SymbolDefinition[] = [
     { id: circulationSetting, kind: "setting", label: "Construction on a surveyed terrain cell" },
-    ...["Shelter", "Run", "Parcel", "Ascent"].map((t) => ({
+    ...[...new Set(circulationUses.map((u) => u.type))].map((t) => ({
       id: q(t),
       label: t,
       kind: "type" as const,
@@ -145,8 +148,14 @@ export async function installCirculation(parts: readonly PartProvider[] = constr
   };
   const pin = { namespace: manifest.namespace, version, digest: await canonicalHash(manifest) };
   const bytes = new TextEncoder().encode(canonicalJson(manifest));
-  const metadata = await loadCatalog([pin], { read: () => Promise.resolve(bytes) });
-  return { metadata, pin, links };
+  const artifacts = [{ pin, bytes }, ...additions];
+  const metadata = await loadCatalog(
+    artifacts.map((a) => a.pin),
+    { read: (p) => Promise.resolve(artifacts.find((a) => a.pin.digest === p.digest)?.bytes) },
+  );
+  for (const supplier of additions) await checkSupplier(supplier, metadata, circulationSetting);
+  const joined = Object.freeze([...links, ...additions.flatMap((p) => p.links)]);
+  return { metadata, pin, links: joined };
 }
 let installed: ReturnType<typeof installCirculation> | undefined;
 export const installedCirculation = () => (installed ??= installCirculation());

@@ -176,6 +176,7 @@ function run(span: boolean): PartProvider {
         frame: built.proof.frame,
         floor: built.proof.floorMm,
         run: {
+          proof: built.proof,
           start: passage.startXmm,
           end: passage.endXmm,
           z: at.z,
