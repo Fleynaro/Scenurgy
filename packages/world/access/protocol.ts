@@ -18,6 +18,12 @@ export interface ProtocolAuthority {
 export interface WorldProtocolOptions {
   /** Host-verified immutable metadata, keyed by exact historical lock. */
   readonly historicalCatalogs?: ReadonlyMap<string,Catalog>;
+  /** Optional trusted read policy for objects created after this protocol was opened.
+   * @param snapshot - Same immutable revision queried before any asynchronous work.
+   * @returns Replacement visibility lists only. The caller cannot alter World, setting,
+   * continuity, timeline or any generation authority by submitting a selector. */
+  readonly readVisibility?: (snapshot:ReturnType<WorldJournal["snapshot"]>) =>
+    Pick<ReadGrant,"entities"|"relations"|"subjects">;
 }
 
 /** Admission is not a generated-world receipt. T04/T05 will consume this immutable ticket. */
@@ -46,6 +52,7 @@ export class WorldProtocol {
   private readonly authority:ProtocolAuthority;
   private readonly gateway:GenerationGateway;
   private readonly queries:WorldQuery;
+  private readonly visibility:WorldProtocolOptions["readVisibility"];
   /** Detached index so an asynchronous admission sees a stable set of pins. */
   private readonly historicalCatalogs:ReadonlyMap<string,Catalog>;
 
@@ -61,6 +68,7 @@ export class WorldProtocol {
     this.authority=freezeWorldData(structuredClone(authority));
     this.gateway=new GenerationGateway(catalog,this.authority.generation,instrumentation);
     this.queries=new WorldQuery(journal,catalog,this.authority.read);
+    this.visibility=options.readVisibility;
     this.historicalCatalogs=new Map(options.historicalCatalogs);
   }
 
@@ -101,7 +109,15 @@ export class WorldProtocol {
   public async handle(input:unknown):Promise<ProtocolResult> {
     const raw=typeof input==="string"?decodeStrictJson(input):decodeStrictJson(canonicalJson(input));
     if(typeof raw!=="object"||raw===null||!("op" in raw))throw new WorldFault("InvalidProposal","Missing public operation");
-    if(raw.op==="World.Query")return this.queries.query(raw);
+    if(raw.op==="World.Query") {
+      if(!this.visibility)return this.queries.query(raw);
+      // Derive visibility from the host's snapshot, never from the requested IDs.
+      // A reentrant writer must not lend the previous grant to a different head.
+      const snapshot=this.journal.snapshot();
+      const {entities,relations,subjects}=this.visibility(snapshot);
+      if(snapshot.head!==this.journal.head())throw new WorldFault("StaleRevision","Read policy changed its source");
+      return new WorldQuery(this.journal,this.catalog,{...this.authority.read,entities,relations,subjects}).query(raw);
+    }
     const gateway=raw.op==="World.Generate"?this.generationGateway(raw):this.gateway;
     // Dispatch needs only the operation discriminator. For raw JSON the
     // gateway must still see the original numeric lexemes before comparing

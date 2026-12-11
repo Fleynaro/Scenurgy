@@ -94,9 +94,64 @@ it("publishes two stations, their own assignments, a reversed member and a spare
     overrides: [reverse("west", "first")],
   };
   const host = await furnishingGeneration(journal, operations);
+  const query = (owner: string, direction: "in" | "out", revision = 1) => ({
+    schemaVersion: 1,
+    op: "World.Query",
+    world: genesis.world,
+    timeline: genesis.timeline,
+    catalog: genesis.catalog,
+    revision,
+    selector: { kind: "members", owner: "layout:" + owner, relation: p.assigned, direction },
+  });
+  // Discovery grants vocabulary only. Before publication there is no scope
+  // in which a caller can learn even the presence of these draft names.
+  expect(
+    await host.handle(
+      {
+        schemaVersion: 1,
+        op: "Catalog.Discover",
+        catalog: genesis.catalog,
+        setting: floorContext.setting,
+        kind: "operation",
+        limit: 10,
+      },
+      signal,
+    ),
+  ).toMatchObject({ kind: "Discovery" });
+  await expect(host.handle(query("west", "out", 0), signal)).rejects.toMatchObject({
+    code: "Unauthorized",
+  });
   const reply = await host.handle(canonicalJson(draft), signal);
   expect(reply).toMatchObject({ kind: "Committed", outcome: { revision: 1 } });
   expect(await host.handle(draft, signal)).toMatchObject({ kind: "GenerationFinalized" });
+  const checkpoint = journal.head();
+  // The same host now admits exactly the direct edges certified at the
+  // writer barrier, not all chairs in the same frame. A reverse read on an
+  // unassigned user is a proven empty scope, not a failure or uncertainty.
+  const west = await host.handle(query("west", "out"), signal);
+  expect(west).toMatchObject({
+    kind: "Query",
+    entities: [{ id: "layout:first" }],
+    completeness: { kind: "closed" },
+  });
+  expect(await host.handle(query("second", "in"), signal)).toMatchObject({
+    entities: [{ id: "layout:east" }],
+    completeness: { kind: "closed" },
+  });
+  expect(await host.handle(query("spare", "in"), signal)).toMatchObject({
+    entities: [],
+    completeness: { kind: "closed" },
+  });
+  await expect(host.handle(query("west", "in"), signal)).rejects.toMatchObject({
+    code: "Unauthorized",
+  });
+  await expect(host.handle(query("missing", "out"), signal)).rejects.toMatchObject({
+    code: "Unauthorized",
+  });
+  await expect(host.handle(query("first", "in", 0), signal)).rejects.toMatchObject({
+    code: "StaleRevision",
+  });
+  expect(journal.head()).toBe(checkpoint);
   const cold = WorldJournal.recover(
     genesis,
     structuredClone({
@@ -105,6 +160,8 @@ it("publishes two stations, their own assignments, a reversed member and a spare
       receipts: journal.commandReceipts(undefined, 10),
     }),
   );
+  const reader = await furnishingGeneration(cold, operations);
+  expect(await reader.handle(query("west", "out"), signal)).toEqual(west);
   const roles = await restoreFurnishing(
     cold,
     {

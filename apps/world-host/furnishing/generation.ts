@@ -17,6 +17,7 @@ import { resolveFurnishing } from "./demand";
 import type { Furnishing } from "./demand";
 import { measureFloor, refuse } from "./placement";
 import type { FloorOperations, Installation } from "./placement";
+import { certifyUses, useScope, verifyUses, visibleFloor } from "./membership";
 import { assignments, satisfiesFloor } from "./semantics";
 export {
   emptyFloorDraft,
@@ -42,18 +43,24 @@ export async function furnishingGeneration(
     head = journal.head();
   if (metadata.lock !== head.catalog) throw Error("Wrong installed floor catalog");
   const programs = await floorPrograms(head);
-  const protocol = new WorldProtocol(journal, metadata, {
-    generation: floorAuthority(head),
-    canGenerate: !head.parent,
-    read: {
-      world: head.world,
-      timeline: head.timeline,
-      ...floorContext,
-      entities: [],
-      subjects: [],
-      relations: [],
+  const protocol = new WorldProtocol(
+    journal,
+    metadata,
+    {
+      generation: floorAuthority(head),
+      canGenerate: !head.parent,
+      read: {
+        world: head.world,
+        timeline: head.timeline,
+        ...floorContext,
+        entities: [],
+        subjects: [],
+        relations: [],
+      },
     },
-  });
+    undefined,
+    { readVisibility: visibleFloor },
+  );
   const trials = new WeakMap<Attempt, Installation>();
   const execution: GenerationExecution = {
     authorize: ({ ir }) => {
@@ -67,6 +74,7 @@ export async function furnishingGeneration(
         destroyIds: [],
         roles: ir.entities.map((r) => r.id),
         relationWrites: assignments(roles),
+        closeScopes: roles.map(useScope),
         assetBindings: roles.map((r) => ({
           owner: r.owner,
           frame: support.frame,
@@ -90,6 +98,8 @@ export async function furnishingGeneration(
           outcome = "RejectedAssignment";
           return refuse("RejectedAssignment");
         }
+        const uses = await certifyUses(roles, metadata.lock);
+        signal.throwIfAborted();
         trials.set(attempt, data);
         return {
           kind: "Candidate",
@@ -105,6 +115,8 @@ export async function furnishingGeneration(
                 kind: "Asset.Bind" as const,
                 binding,
               })),
+              // Closing before the edge writes would immediately invalidate the scope.
+              ...uses.map((evidence) => ({ kind: "Scope.Close" as const, evidence })),
             ],
           },
         };
@@ -114,7 +126,7 @@ export async function furnishingGeneration(
         });
       }
     },
-    verify: (
+    verify: async (
       { before, after, proposal, resultingCatalog },
       { snapshot, attempt, ticket, signal },
     ) => {
@@ -125,7 +137,7 @@ export async function furnishingGeneration(
       // Consult the writer's joined post-state. A successful worker or an unchanged
       // binding count cannot justify a new edge between a different pair.
       const edges = assignments(roles);
-      if (proposal.events.length !== roles.length * 2 + edges.length) return false;
+      if (proposal.events.length !== roles.length * 3 + edges.length) return false;
       for (const r of roles) {
         const entity = after.entity(r.owner),
           bound = after.asset(r.owner);
@@ -138,10 +150,9 @@ export async function furnishingGeneration(
           canonicalJson(bound) !== canonicalJson(data.bindings.get(r.role))
         )
           return false;
-        const actual = after.relations(r.owner, p.assigned, "in", undefined, 2);
-        const expected = edges.filter((e) => e.to === r.owner);
-        if (canonicalJson(actual) !== canonicalJson(expected)) return false;
       }
+      if (!(await verifyUses(roles, after, metadata.lock))) return false;
+      signal.throwIfAborted();
       return satisfiesFloor(ticket.ir, metadata, programs, snapshot, roles, data, signal);
     },
   };
