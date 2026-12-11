@@ -60,8 +60,9 @@ accepts directed paths and dimensional requirements through World.Generate. Unde
 lock, different positions and axes publish independently measured render/contact geometry;
 cold replay retains the measured placement and rejects disagreement at F11. Its result
 fits the [shared static surface projection](../apps/client/rendering/static-surfaces/README.md)
-without scenario-specific renderer inputs. This is not an underground player preset or the
-full dungeon topology, occupancy, route and streaming gates.
+without scenario-specific renderer inputs. The same retained witness now drives the
+[ordinary player menu and cold Continue](STAGE_1_IMPLEMENTATION_STATUS.md#terrain-passage-from-the-player-menu).
+This is not the full underground preset, physical walking, underground streaming, or final art.
 
 The [foreground timing recorder](../apps/client/diagnostics/README.md) measures one
 predeclared route without double-counting overlapping readiness holds. It rejects skipped

@@ -114,6 +114,29 @@ This starts the player portion of T10u but does not close it. The three required
 ten presets, runtime movement/recovery, joined T10a, and physical G24 remain gates in the
 [release checklist](STAGE_1_RELEASE_CHECKLIST.md).
 
+## Terrain passage from the player menu
+
+**New world → Terrain passage** sends the same bounded declarative requirements as the
+headless installation: a directed path, minimum clear width and headroom in its admitted
+frame. The selected installed editor and presentation are keyed by an exact catalog lock,
+not by a particular scene name. The ordinary World.Generate editor, writer and first-view
+fences still apply. The renderer consumes the exact retained still geometry; it does not
+build a cave or publish World facts.
+
+Saved roots share the existing local slot without replacing an earlier good save on a
+rejected attempt. **Continue** opens a separated child timeline and validates the original
+World evidence before materializing its view. The derived fork does not grant the old
+writer's authority. The browser witnesses are linked from the
+[player test documentation](../tests/browser/README.md).
+
+This is one finite authored terrain-passage scope, not the full six-room P07 preset or
+multilevel natural cave. Orbiting a rendered view is not physical player traversal,
+demand-led underground streaming, or mobile acceptance.
+
+In the reviewed development and built browser captures, the approach sees a distinct
+opening, shaded inner wall, and continuous floor. This neutral 12 m survey does not
+represent final terrain, materials, landmarks or art quality.
+
 ## Original T01 bootstrap history
 
 T01 has started. The initial workspace pins direct dependencies and includes strict TypeScript, ESLint, Prettier, Vite, Vitest, fast-check and Playwright; a real Babylon/Havok smoke path, one worker echo with explicit W3C context, a test clock, an independent negative-control oracle and README presence/local link checks. These are code changes, not verified outcomes.
