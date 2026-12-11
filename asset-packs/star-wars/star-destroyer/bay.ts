@@ -75,6 +75,43 @@ function shutter(m: ImperialMesh, side: number) {
   }
 }
 
+/** @param m - Interior lining pass. @param side - Sign of X.
+ * The view along the keel exposes the end bulkheads behind the floodlights.
+ * A recessed cargo panel and horizontal lintels on each end give that wall
+ * depth. Stop clear of the highest edge of the door sweep at the fore end.
+ */
+function bulkheads(m: ImperialMesh, side: number) {
+  m.use("bay");
+  for (const z of [hangar.aft, hangar.fore]) {
+    const inward = z === hangar.aft ? 1 : -1;
+    const centre = side * 35;
+    m.block("steel", [centre, -9, z + inward], [70, 48, 2]);
+    m.block("dark", [side * 16, -14, z + 2.6 * inward], [32, 32, 1.4]);
+    if (m.level === 2) continue;
+    // Four slim service ledges frame a darker central opening.
+    for (const y of [-28, -18, -6, 6])
+      m.block(y === 6 ? "plate" : "slate", [side * 51, y, z + inward * 3], [38, 3, 4]);
+    m.block("ash", [side * 32, -11, z + 4 * inward], [3, 39, 6]);
+    if (m.level === 1) continue;
+    for (let j = 0; j < 5; j++) {
+      const y = -27 + 5.6 * j;
+      m.block("steel", [side * 15.6, y, z + inward * 3.5], [30, 3.7, 1.4]);
+    }
+    // Tapered corner brackets close the void between the wall and side rail.
+    const x = side * 73,
+      tip = side * 48,
+      q = z + inward * 6;
+    m.face(
+      "pearl",
+      down,
+      [tip, -30, q],
+      [x, -32, q],
+      [x, -32, q + inward * 21],
+      [tip, -30, q + inward * 5],
+    );
+  }
+}
+
 /** @param m - Bay job. @param seed - Stable addresses for crane housings and conduits.
  * The reference shows a deep, dark roof between two rows of white light banks.
  * Keep a clear central shaft so an upward ray can reach the ceiling.
@@ -87,6 +124,7 @@ export function bay(m: ImperialMesh, seed: number) {
   const step = (b - a) / n;
   for (const side of [-1, 1]) {
     shutter(m, side);
+    bulkheads(m, side);
     const gantry = side < 0 ? "portGantry" : "starboardGantry",
       lamps = side < 0 ? "portLamps" : "starboardLamps";
     m.use(gantry);
@@ -99,6 +137,12 @@ export function bay(m: ImperialMesh, seed: number) {
       m.use(gantry);
       m.block("steel", [side * (w - 5), 0, z], [10, 39, step * 0.26]);
       m.block("pearl", [side * (w - 10), -26, z], [21, 9, step * 0.72]);
+      if (m.level === 0) {
+        // A thin inner lip and a notched backplate catch light beside the
+        // white lens, clear of both the swept doors and the axial berth.
+        m.block("slate", [side * 54, -26, z], [3, 12, step * 0.56]);
+        m.block("ash", [side * 64, -30, z], [18, 2, step * 0.55]);
+      }
       m.use(lamps);
       m.block("window", [side * (w - 12), -31, z], [14, 2.4, step * 0.42]);
       if (m.level === 2) continue;
@@ -107,13 +151,25 @@ export function bay(m: ImperialMesh, seed: number) {
       // Crossbeams sit below the ceiling and stop at the lamp carriers.
       m.block("slate", [side * 31, h - 4, z - step * 0.45], [62, 8, 2]);
       for (let k = 0; k < (m.level === 0 ? 5 : 2); k++) {
+        // Break up the checkerboard by moving each rack within its lane.
+        // Width stays under the 11 m pitch. The central 2 m stays clear
+        // at all scales, including the cross-section through the dock port.
         const r = sample(seed, 3100000 + i * 24 + k);
+        const offset = sample(seed, 3100010 + i * 24 + k);
+        const span = step * (0.21 + 0.57 * r);
         m.block(
-          r < 0.6 ? "steel" : "dark",
-          [side * (6 + 11 * k), h - 5, z],
-          [8, 10 + 9 * r, step * (0.31 + 0.5 * r)],
+          offset < 0.13 ? "ash" : r < 0.6 ? "steel" : "dark",
+          [side * (6 + 11 * k), h - 5, z + (step - span) * (offset - 0.5) * 0.78],
+          [4 + 6 * offset, 10 + 9 * r, span],
         );
       }
+    }
+    if (m.level < 2) {
+      // The raised central service spine is interrupted around the dock.
+      // Two full-length conduits frame its outer edges.
+      m.use("bayRoof");
+      for (const x of [13, 44]) m.block("slate", [side * x, 6, (a + b) / 2], [2, 5, b - a]);
+      for (const z of [a + 62, b - 62]) m.block("plate", [side * 4, 5, z], [8, 6, 119]);
     }
     m.use("forwardBay");
     m.block("slate", [side * 26, -16, 363], [10, 14, 114]);

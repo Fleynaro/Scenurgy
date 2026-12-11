@@ -48,7 +48,7 @@ export const defaults = {
 function reject(key: string): never {
   throw new ContractFault(
     "InvalidRequirement",
-    "/star-destroyer/" + key,
+    "/star-destroyer/" + key.replaceAll("~", "~0").replaceAll("/", "~1"),
     "Unsupported Imperial Star Destroyer assignment",
   );
 }
@@ -59,6 +59,10 @@ function reject(key: string): never {
  */
 export function decodeImperialParameters(input: unknown): ImperialParameters {
   if (typeof input !== "object" || input === null || Array.isArray(input)) reject("");
+  // Direct previews must reject class instances just as the serialized worker does.
+  // An object with an exotic prototype can otherwise look like an empty assignment.
+  const prototype: unknown = Object.getPrototypeOf(input);
+  if (prototype !== null && prototype !== Object.prototype) reject("");
   for (const key of Object.keys(input))
     if (key !== "design" && !Object.hasOwn(defaults, key)) reject(key);
   if (Object.hasOwn(input, "design") && Reflect.get(input, "design") !== imperialDesign)

@@ -19,6 +19,12 @@ import {
   munificentDesign,
   munificentProvider,
 } from "./munificent/parameters";
+import { ImperialBuilder, decodeImperialRecipe } from "./star-destroyer/builder";
+import {
+  decodeImperialParameters,
+  imperialDesign,
+  imperialProvider,
+} from "./star-destroyer/parameters";
 import { VenatorBuilder, decodeVenatorRecipe } from "./venator/builder";
 import { decodeVenatorParameters, venatorDesign } from "./venator/parameters";
 export {
@@ -33,6 +39,7 @@ export {
   starWarsManifest1_3,
   starWarsManifest1_4,
   starWarsManifest1_5,
+  starWarsManifest1_6,
 } from "./worker-assets";
 
 /** @param pin - Host-verified edition of this pack. @returns Its worker-local, codec-checked cruiser operation. */
@@ -116,6 +123,19 @@ export function linkMunificent(pin: PackPin): InstalledProvider {
   });
 }
 
+/** @param pin - Verified pack edition containing the Imperial class.
+ * @returns A worker-local cruiser operation with matching assignment and saved recipe codecs.
+ */
+export function linkImperial(pin: PackPin): InstalledProvider {
+  return linkAssetProvider({
+    pin,
+    id: imperialProvider,
+    params: decodeImperialParameters,
+    prepared: decodeImperialRecipe,
+    create: () => new ImperialBuilder(pin.digest),
+  });
+}
+
 export { ArclightBuilder, arclightDesign, decodeArclightParameters, decodeArclightRecipe, starKey };
 export type { ArclightRecipe } from "./cruiser/builder";
 export type { ArclightParameters } from "./cruiser/parameters";
@@ -149,3 +169,13 @@ export {
 export { defaults as munificentDefaults } from "./munificent/parameters";
 export type { MunificentRecipe } from "./munificent/builder";
 export type { MunificentParameters } from "./munificent/parameters";
+export {
+  ImperialBuilder,
+  imperialDesign,
+  imperialProvider,
+  decodeImperialParameters,
+  decodeImperialRecipe,
+};
+export { defaults as imperialDefaults } from "./star-destroyer/parameters";
+export type { ImperialRecipe } from "./star-destroyer/builder";
+export type { ImperialParameters } from "./star-destroyer/parameters";

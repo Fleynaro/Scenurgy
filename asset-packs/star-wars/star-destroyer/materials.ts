@@ -126,27 +126,76 @@ export const extraSymbols: readonly SymbolDefinition[] = [
   ),
 ];
 
+/** @param c - Construction component, with a stable identity and type.
+ * @returns The union of surface roles used by all levels and seeds of this
+ * component. Preparing a full palette for every lens would store hundreds
+ * of impossible material assignments in every save. Include plate and steel
+ * on fittings whose pearl and slate accents merge at coarse levels.
+ */
+function roles(c: Component): readonly Paint[] {
+  const cast: readonly Paint[] = ["ash", "dark", "slate", "steel"];
+  const trim: readonly Paint[] = ["plate", "pearl", "ash", "slate", "steel"];
+  switch (c.type) {
+    case "MainHousing":
+    case "AuxiliaryHousing":
+    case "EngineBulkhead":
+      return cast;
+    case "NozzleBell":
+      return c.id.startsWith("drive.")
+        ? [...cast, "pearl", "plate", "ion", "rim"]
+        : [...cast, "pearl", "plate"];
+    case "DriveThroat":
+      return c.id.startsWith("drive.") ? ["core", "ion"] : ["dark", "pearl", "plate", "void"];
+    case "BridgeViewport":
+    case "DockLighting":
+      return ["window"];
+    case "PortlightBank":
+      return ["red", "window"];
+    case "ServiceTrench":
+      return ["dark"];
+    case "TrenchFlange":
+      return ["plate", "slate", "steel"];
+    case "KeelSpine":
+    case "DorsalArmour":
+      return ["plate", "pearl", "ash"];
+    case "AccessPanels":
+    case "VentralArmour":
+      return [...trim, "chalk"];
+    case "HangarCeiling":
+      return [...cast, "void", "plate"];
+    case "ShuttleRecess":
+      return ["dark", "slate", "steel", "void", "window"];
+    case "VentralHangar":
+    case "HangarShutter":
+      return [...trim, "dark"];
+    case "BridgeWing":
+    case "CommandBlock":
+    case "LowerTerrace":
+    case "MiddleTerrace":
+    case "UpperTerrace":
+      return [...trim, "dark", "window"];
+    default:
+      return trim;
+  }
+}
+
 /** @param p - Admitted light controls. @returns Bindings independent of LOD and seed.
  * A lamp is a backed lens. Switching off its light changes only its appearance.
- * Limit the palette of the many repeated housings to their applicable coatings.
  */
 export function slots(p: ImperialParameters): SurfaceSlot[] {
-  return components.flatMap(({ id }) =>
-    coats.flatMap((key): SurfaceSlot[] => {
+  return components.flatMap((component) =>
+    roles(component).map((key): SurfaceSlot => {
+      const { id } = component;
       const drive = key === "core" || key === "ion" || key === "rim";
       const lamp = key === "window" || key === "red";
-      if (drive && !id.startsWith("drive.")) return [];
-      if (lamp && (id.includes(".") || id === "bulb")) return [];
       const off = drive ? !p.engineGlow : lamp && !p.runningLights;
-      return [
-        {
-          id: parseLocalId(id + "." + key, ""),
-          part: parseLocalId(id, ""),
-          substance: starKey(lamp || drive ? "lens" : "alloy"),
-          appearance: pigment(off ? "dark" : key),
-          optical: { kind: "opaque" },
-        },
-      ];
+      return {
+        id: parseLocalId(id + "." + key, ""),
+        part: parseLocalId(id, ""),
+        substance: starKey(lamp || drive ? "lens" : "alloy"),
+        appearance: pigment(off ? "dark" : key),
+        optical: { kind: "opaque" },
+      };
     }),
   );
 }

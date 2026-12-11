@@ -54,6 +54,11 @@ const laat = {
   file: "tests/integration/assets/laat.test.ts",
   seeds: [1729],
 } as const;
+const starDestroyer = {
+  provider: "star-destroyer",
+  file: "tests/integration/assets/star-destroyer.test.ts",
+  seeds: [1729],
+} as const;
 
 const munificent = {
   provider: "munificent",
@@ -325,6 +330,43 @@ export const builderCases: readonly BuilderCase[] = [
     seeds: [1729, 911, 2603],
     probes:
       "Vary dimensions, markings, lights and seeded panelling. Measure the resulting silhouette and check invalid assignments.",
+  },
+  {
+    ...starDestroyer,
+    name: "hull",
+    title: "Star Destroyer hull and detail levels",
+    seeds: [1729, 911, 2603],
+    probes:
+      "Measure the wedge and its surface bindings on indexed hull geometry and compare costs across the three detail levels.",
+  },
+  {
+    ...starDestroyer,
+    name: "hangar",
+    title: "Star Destroyer hangar travel and contacts",
+    probes:
+      "Probe the ventral opening as the hangar doors move and compare visible clearance with the collision geometry.",
+  },
+  {
+    ...starDestroyer,
+    name: "bridge",
+    title: "Star Destroyer bridge and seven drives",
+    probes:
+      "Locate the command tower and distinguish the three main outlets and four smaller drives on the stern.",
+  },
+  {
+    ...starDestroyer,
+    name: "replay",
+    title: "Star Destroyer sealed replay and lighting",
+    seeds: [1729, 911],
+    probes:
+      "Reopen a sealed recipe, reject a tampered recipe and check the engine and running light circuits.",
+  },
+  {
+    ...starDestroyer,
+    name: "admission",
+    title: "Star Destroyer budgets and cancellation",
+    probes:
+      "Reject an unsupported detail level, exhausted memory, triangle and work budgets, and canceled requests.",
   },
 ];
 

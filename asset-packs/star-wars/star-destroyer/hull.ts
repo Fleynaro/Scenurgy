@@ -83,8 +83,7 @@ function quadrant(m: ImperialMesh, side: number, face: number, seed: number) {
             p(x(0.98, stop), stop, 0.22),
             p(x(0.02, stop), stop, 0.22),
           );
-        }
-        if (r(2) > 0.46 && m.level === 0) {
+        } else if (m.level === 0) {
           m.face(
             "ash",
             normal,
@@ -98,10 +97,10 @@ function quadrant(m: ImperialMesh, side: number, face: number, seed: number) {
         if (face > 0) m.use(panels);
         // Each site gets its own random stream. Panel omissions can never
         // advance the sequence of another deck or move an aperture.
-        // Each of the 552 eligible near sites can spend at most 14 triangles
-        // (five two-triangle covers and one four-triangle raised rim). Keeping
+        // Each of the 552 eligible near sites can spend at most 12 triangles
+        // (four two-triangle covers and one four-triangle raised rim). Keeping
         // this bound local avoids cutting off the last side of a dense hull.
-        const count = m.level === 0 ? 3 + Math.floor(3 * r(4)) : 1;
+        const count = m.level === 0 ? 3 + Math.floor(2 * r(4)) : 1;
         const raised = Math.floor(r(40) * count);
         for (let n = 0; n < count; n++) {
           const q = 5 + n * 6;
@@ -189,9 +188,11 @@ function belt(m: ImperialMesh, side: number, seed: number) {
   }
   // Segment count falls by roughly half per LOD. The large frames span
   // the whole recess while the little blocks nest between the two lips.
-  const bays = m.level === 0 ? 82 : m.level === 1 ? 41 : 18;
+  // Use an even count so one frame in each pair carries a lighter load
+  // of protruding boxes. Continue framing right up to the narrow bow cap.
+  const bays = m.level === 0 ? 84 : m.level === 1 ? 42 : 18;
   for (let i = 0; i < bays; i++) {
-    const pitch = 1468 / bays,
+    const pitch = (nose - stern) / bays,
       z = stern + i * pitch;
     const r = (k: number) => sample(seed, 2000000 + (side < 0 ? 10000 : 0) + i * 64 + k);
     m.use(ribs);
@@ -201,6 +202,9 @@ function belt(m: ImperialMesh, side: number, seed: number) {
       // A rib has real depth and casts a shadow under the upper flange.
       m.face("steel", bow, point(b, lo, d), point(b, hi, d), point(b, hi, 10), point(b, lo, 10));
       m.face("steel", aft, point(a, lo, d), point(a, hi, d), point(a, hi, 10), point(a, lo, 10));
+      // A full-height frame meets the inner faces of both flanges.
+      // Leaving off its two hidden end caps removes coplanar surfaces.
+      if (lo === -10 && hi === 10) return;
       for (const y of [lo, hi])
         m.face(
           "slate",
@@ -213,7 +217,8 @@ function belt(m: ImperialMesh, side: number, seed: number) {
     };
     block(i % 4 === 0 ? "pearl" : "slate", z, z + pitch * 0.13, -10, 10, i % 4 === 0 ? 1 : 4);
     if (m.level < 2) {
-      for (let j = 0; j < (m.level === 0 ? 3 : 1); j++) {
+      const racks = m.level === 0 ? 2 + (i % 2) : 1;
+      for (let j = 0; j < racks; j++) {
         const a = z + pitch * (0.16 + 0.31 * r(j)),
           y = -9 + j * 6;
         block(

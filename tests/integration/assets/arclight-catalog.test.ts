@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
 import { NoProvider } from "@scenurgy/asset-runtime";
-import type { AssetConstruction } from "@scenurgy/asset-sdk";
+import type { AssetConstruction, ProviderData } from "@scenurgy/asset-sdk";
 import { atlasManifest, atlasSetting } from "@scenurgy/atlas-pack";
 import {
   canonicalHash,
@@ -16,8 +16,11 @@ import {
   arclightDesign,
   deathStar,
   deathStarDesign,
+  decodeImperialParameters,
   decodeMunificentParameters,
   falconDesign,
+  imperialDesign,
+  imperialProvider,
   invisibleHand,
   laatDesign,
   laatProvider,
@@ -32,6 +35,7 @@ import {
   starWarsManifest1_3,
   starWarsManifest1_4,
   starWarsManifest1_5,
+  starWarsManifest1_6,
   starWarsSetting,
   venatorDesign,
 } from "@scenurgy/star-wars-pack";
@@ -87,7 +91,8 @@ const scope = { setting: starWarsSetting };
 const arclight = "star-wars:arclightCruiser";
 const providence = "star-wars:providenceCruiser";
 const venator = "star-wars:venatorCruiser";
-const cruisers = [arclight, providence, venator] as const;
+const earlierCruisers = [arclight, providence, venator] as const;
+const cruisers = [arclight, imperialProvider, providence, venator] as const;
 const station = "star-wars:deathStarStation";
 const falcon = "star-wars:yt1300Freighter";
 const munificent = "star-wars:munificentFrigate";
@@ -109,7 +114,7 @@ function checkConstructionSymbols(catalog: Catalog, construction: AssetConstruct
   return bindings;
 }
 
-it("discovers all three cruiser designs and the named Invisible Hand within their setting", async () => {
+it("discovers four cruiser designs and the named Invisible Hand within their setting", async () => {
   const { catalog, registry } = await install(starWarsManifest, atlasManifest);
   expect(registry.discover("cruiser", scope)).toMatchObject(
     cruisers.map((id) => ({
@@ -119,6 +124,7 @@ it("discovers all three cruiser designs and the named Invisible Hand within thei
   );
   for (const [alias, design, operation] of [
     ["arclight", arclightDesign, arclight],
+    ["imperial", imperialDesign, imperialProvider],
     ["providence", providenceDesign, providence],
     ["venator", venatorDesign, venator],
   ] as const) {
@@ -139,6 +145,100 @@ it("discovers all three cruiser designs and the named Invisible Hand within thei
   expect(() => catalog.resolve(invisibleHand, "design", scope, "")).toThrow();
   expect(() => catalog.resolve(providenceDesign, "subject", scope, "")).toThrow();
   expect(() => catalog.resolve(invisibleHand, "subject", { setting: atlasSetting }, "")).toThrow();
+});
+
+it("binds the Imperial class to the cruiser operation and rejects a Venator pin", async () => {
+  const { catalog, registry } = await install(atlasManifest, starWarsManifest);
+  expect(catalog.packPin("star-wars")?.version).toBe("1.7.0");
+  expect(imperialDesign).toBe("star-wars:imperial-v1");
+  expect(imperialProvider).toBe("star-wars:imperialCruiser");
+  for (const name of ["Imperial Star Destroyer", "imperial-star-destroyer", imperialDesign]) {
+    expect(catalog.resolve(name, "design", scope, "")).toMatchObject({
+      id: imperialDesign,
+      design: { type: "star-wars:Cruiser", edition: "v1" },
+    });
+    expect(() => catalog.resolve(name, "subject", scope, "")).toThrow();
+  }
+  for (const type of ["freighter", "gunship", "battle station", "frigate"])
+    expect(() => registry.open(type, imperialProvider, scope)).toThrow(NoProvider);
+  const { input, control } = await shipRequest(catalog.lock);
+  const operation = registry.open("cruiser", imperialProvider, scope);
+  await expect(
+    operation.prepare({ ...input, params: { design: venatorDesign } }, control),
+  ).rejects.toMatchObject({ code: "InvalidRequirement" });
+  await expect(
+    registry
+      .open("cruiser", venator, scope)
+      .prepare({ ...input, params: { design: imperialDesign } }, control),
+  ).rejects.toMatchObject({ code: "InvalidRequirement" });
+
+  // Independent fleet member with sparse pins. Both zero and false must survive defaulting.
+  const params = { length: 1379, hangarOpen: 0, engineGlow: false };
+  const prepared = await operation.prepare(
+    { ...input, params, feature: "convoy/flagship", seed: parseWorldSeed(35278) },
+    control,
+  );
+  if (prepared.kind !== "Witness") throw Error("Imperial cruiser preparation failed");
+  expect(prepared.value).toMatchObject({
+    provider: imperialProvider,
+    parameters: { ...params, design: imperialDesign, panelDensity: 85, runningLights: true },
+  });
+  expect(checkConstructionSymbols(catalog, prepared.value.construction)).toContain(
+    "star-wars:ventralDock",
+  );
+});
+
+it("accepts discrete Imperial settings and refuses malformed pins before construction", async () => {
+  const { catalog, registry } = await install(starWarsManifest);
+  const { input, control } = await shipRequest(catalog.lock);
+  const operation = registry.open("cruiser", imperialProvider, scope);
+  // Cover each whole metre. A stride of 37 is coprime to the 101 percentage
+  // values, so density visits every setting in a different order from door travel.
+  // Switch periods of two and five give all four light states in ten lengths.
+  for (let length = 800; length <= 2400; length++) {
+    const params = {
+      length,
+      hangarOpen: length % 101,
+      panelDensity: (length * 37) % 101,
+      engineGlow: length % 2 === 0,
+      runningLights: length % 5 === 0,
+    };
+    expect(decodeImperialParameters(params)).toEqual({ ...params, design: imperialDesign });
+  }
+  expect(() => decodeImperialParameters(new Date(0))).toThrow(ContractFault);
+  // A slash in one unknown field must still address exactly one JSON Pointer segment.
+  try {
+    decodeImperialParameters({ "x/~": 1 });
+    throw new Error("Accepted an unknown Imperial parameter");
+  } catch (error) {
+    expect(error).toBeInstanceOf(ContractFault);
+    expect(error).toMatchObject({ path: "/star-destroyer/x~1~0" });
+  }
+  // A missing field has a default, but an explicit undefined cannot travel in a saved recipe.
+  expect(() => decodeImperialParameters({ hangarOpen: undefined })).toThrow(ContractFault);
+  const invalid: ProviderData[] = [
+    null,
+    [],
+    "imperial",
+    { design: null },
+    { length: 799 },
+    { length: 2401 },
+    { length: 1600.5 },
+    { length: "1600" },
+    { hangarOpen: -1 },
+    { hangarOpen: 101 },
+    { hangarOpen: 12.5 },
+    { panelDensity: -1 },
+    { panelDensity: 101 },
+    { panelDensity: 0.25 },
+    { engineGlow: 100 },
+    { runningLights: null },
+    { bayOpening: 50 },
+  ];
+  for (const params of invalid)
+    await expect(operation.prepare({ ...input, params }, control)).rejects.toMatchObject({
+      code: "InvalidRequirement",
+    });
 });
 
 it("links the YT-1300 freighter separately from the Falcon subject and cruiser class", async () => {
@@ -249,7 +349,7 @@ it("discovers the LAAT/i design and opens its gunship operation in the Star Wars
 
 it("offers a repeatable Munificent class only for frigates in the Star Wars setting", async () => {
   const { catalog, registry } = await install(starWarsManifest, atlasManifest);
-  expect(catalog.packPin("star-wars")?.version).toBe("1.6.0");
+  expect(catalog.packPin("star-wars")?.version).toBe("1.7.0");
   const type = "star-wars:Frigate";
   expect(catalog.resolve("frigate", "type", scope, "").id).toBe(type);
   expect(munificentDesign).toBe("star-wars:munificent-v1");
@@ -272,6 +372,7 @@ it("offers a repeatable Munificent class only for frigates in the Star Wars sett
   // constraint must hold in both directions, independent of the display name.
   for (const [other, operation] of [
     ["cruiser", venator],
+    ["cruiser", imperialProvider],
     ["freighter", falcon],
     ["battle station", station],
     ["gunship", laatProvider],
@@ -349,16 +450,21 @@ it("preserves a sparse frigate assignment and resolves its actual construction s
 it.each([
   { manifest: starWarsManifest1_0, type: "cruiser", ids: [arclight] },
   { manifest: starWarsManifest1_1, type: "cruiser", ids: [arclight, venator] },
-  { manifest: starWarsManifest1_2, type: "cruiser", ids: cruisers },
-  { manifest: starWarsManifest1_3, type: "cruiser", ids: cruisers },
+  { manifest: starWarsManifest1_2, type: "cruiser", ids: earlierCruisers },
+  { manifest: starWarsManifest1_3, type: "cruiser", ids: earlierCruisers },
   { manifest: starWarsManifest1_3, type: "freighter", ids: [falcon] },
   { manifest: starWarsManifest1_4, type: "battle station", ids: [station] },
-  { manifest: starWarsManifest1_4, type: "cruiser", ids: cruisers },
+  { manifest: starWarsManifest1_4, type: "cruiser", ids: earlierCruisers },
   { manifest: starWarsManifest1_4, type: "freighter", ids: [falcon] },
   { manifest: starWarsManifest1_5, type: "battle station", ids: [station] },
-  { manifest: starWarsManifest1_5, type: "cruiser", ids: cruisers },
+  { manifest: starWarsManifest1_5, type: "cruiser", ids: earlierCruisers },
   { manifest: starWarsManifest1_5, type: "freighter", ids: [falcon] },
   { manifest: starWarsManifest1_5, type: "gunship", ids: [laatProvider] },
+  { manifest: starWarsManifest1_6, type: "frigate", ids: [munificent] },
+  { manifest: starWarsManifest1_6, type: "battle station", ids: [station] },
+  { manifest: starWarsManifest1_6, type: "cruiser", ids: earlierCruisers },
+  { manifest: starWarsManifest1_6, type: "freighter", ids: [falcon] },
+  { manifest: starWarsManifest1_6, type: "gunship", ids: [laatProvider] },
   { manifest: starWarsManifest, type: "frigate", ids: [munificent] },
   { manifest: starWarsManifest, type: "battle station", ids: [station] },
   { manifest: starWarsManifest, type: "cruiser", ids: cruisers },
@@ -390,6 +496,7 @@ const venatorGeometry = "da8bc41db80887338a0e8850361df6d1c7d449af4f45783f192e1e8
 const providenceGeometry = "a84fe574589066cd0b5f0a643521b9bf017c3d6c70511429e17c2564723b871a";
 const falconGeometry = "d8f344f83228c074892c92dd69c80f0d8732e15f896d163c80e7626c03ac9af7";
 const stationGeometry = "0f677e65e99ce7ea39836c1d53c49f5fcc41cc19dfc461285a26c7f58e79d6c8";
+const laatGeometry = "4727419bcc7702355fcb8cf5b027c209a533319a0c290fc0a1152744699f0cc3";
 const retained = [
   {
     manifest: starWarsManifest1_0,
@@ -551,7 +658,57 @@ const retained = [
         id: laatProvider,
         type: "gunship",
         recipe: "b3884d9802071b0f6bd01bba2f0ac470a9867cb9c8ccb0efd140a8f66ad94abe",
-        geometry: "4727419bcc7702355fcb8cf5b027c209a533319a0c290fc0a1152744699f0cc3",
+        geometry: laatGeometry,
+      },
+    ],
+  },
+  {
+    // Captured with the released 70257c1 catalog. Even unchanged meshes need
+    // separate recipe hashes because every recipe carries its installation lock.
+    manifest: starWarsManifest1_6,
+    digest: "39689fecc09a7bafb69d1b6b504fe159342c5e86e2c8d205c216756e14e0972b",
+    assets: [
+      {
+        id: arclight,
+        type: "cruiser",
+        recipe: "6940862a293fcf5300ce0918ee0462fcf7a12dc95b1f28593bcf25be2833202b",
+        geometry: arclightGeometry,
+      },
+      {
+        id: providence,
+        type: "cruiser",
+        recipe: "2b8d33303b8a5e5bb467eb1a59e17cef7013ecf28d45b2431db70d0729317f56",
+        geometry: providenceGeometry,
+      },
+      {
+        id: venator,
+        type: "cruiser",
+        recipe: "dc69428823bfe590dc80f084144c61618971d26c16bdd594db3c6b5b1b98ac9e",
+        geometry: venatorGeometry,
+      },
+      {
+        id: falcon,
+        type: "freighter",
+        recipe: "aca442a7da03d96942f89dc33f8299f94159f703bb8877e8bfc2d72ea0b0e8c0",
+        geometry: falconGeometry,
+      },
+      {
+        id: station,
+        type: "battle station",
+        recipe: "42571e0897a80ad7e7d076c3fc5bdb8b092989cc62908852f9a8f17fc678fbd1",
+        geometry: stationGeometry,
+      },
+      {
+        id: laatProvider,
+        type: "gunship",
+        recipe: "436d26b318458b98e8fc0dd6cce56aec9e348873362d768ce22d43f47ae805da",
+        geometry: laatGeometry,
+      },
+      {
+        id: munificent,
+        type: "frigate",
+        recipe: "2475382ab956d5968e73e01547dab01f983fa0f25c9f9efed3a6854914569287",
+        geometry: "1a2c41978eb12ce7f556b6a480b24d66231ae5b425296d7af5c41ec1358930a1",
       },
     ],
   },
@@ -603,6 +760,8 @@ it.each(retained)(
       }
       expect(() => catalog.resolve(design, "subject", scope, "")).toThrow();
     }
+    expect(() => catalog.resolve(imperialDesign, "design", scope, "")).toThrow();
+    expect(() => registry.open("cruiser", imperialProvider, scope)).toThrow();
     const restored = (await install(manifest)).registry;
     const current = (await install(starWarsManifest)).registry;
     for (const asset of assets) {

@@ -22,6 +22,7 @@ import {
   linkArclight,
   linkFalcon,
   linkMunificent,
+  linkImperial,
   linkLaat,
   starWarsManifest,
   starWarsSetting,
@@ -37,7 +38,14 @@ export function witness<T>(result: ProviderResult<T>): T {
 
 /** @param design - Installed ship to build. @returns A fresh scoped production registry and the same resource limits as the gallery worker. */
 export async function fixture(
-  design: "arclight" | "venator" | "providence" | "falcon" | "laat" | "munificent" = "arclight",
+  design:
+    | "arclight"
+    | "venator"
+    | "providence"
+    | "falcon"
+    | "laat"
+    | "munificent"
+    | "imperial" = "arclight",
 ) {
   const pin = {
     namespace: starWarsManifest.namespace,
@@ -55,6 +63,7 @@ export async function fixture(
     linkVenator(pin),
     linkProvidence(pin),
     linkLaat(pin),
+    linkImperial(pin),
   ]);
   const operations = {
     arclight: ["cruiser", "star-wars:arclightCruiser"],
@@ -63,6 +72,7 @@ export async function fixture(
     falcon: ["freighter", "star-wars:yt1300Freighter"],
     laat: ["star-wars:Gunship", "star-wars:laatGunship"],
     munificent: ["frigate", "star-wars:munificentFrigate"],
+    imperial: ["cruiser", "star-wars:imperialCruiser"],
   } as const;
   const [output, provider] = operations[design];
   const operation = registry.open(output, provider, { setting: starWarsSetting });

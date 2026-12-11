@@ -1,5 +1,6 @@
 import type { AssetProviderPack } from "@scenurgy/asset-sdk";
-import type { SymbolDefinition } from "@scenurgy/contracts";
+import type { PackPin, SymbolDefinition } from "@scenurgy/contracts";
+import type * as Providers from "./index";
 import { arclightDesign, starKey } from "./cruiser/identity";
 import { symbols } from "./cruiser/materials";
 import { extraSymbols as deathStarSymbols } from "./death-star/materials";
@@ -12,6 +13,8 @@ import { extraSymbols as falconSymbols } from "./millennium-falcon/materials";
 import { falconDesign } from "./millennium-falcon/parameters";
 import { extraSymbols as munificentSymbols } from "./munificent/materials";
 import { munificentDesign, munificentProvider } from "./munificent/parameters";
+import { extraSymbols as imperialSymbols } from "./star-destroyer/materials";
+import { imperialDesign, imperialProvider } from "./star-destroyer/parameters";
 import { venatorDesign } from "./venator/parameters";
 import { extraSymbols as venatorSymbols } from "./venator/materials";
 
@@ -209,7 +212,7 @@ export const starWarsManifest1_5 = {
  * A Munificent identifies a repeatable design, so this edition introduces no
  * named subject. The host can bind independent instances of the same class.
  */
-export const starWarsManifest = {
+export const starWarsManifest1_6 = {
   ...starWarsManifest1_5,
   version: "1.6.0",
   symbols: [
@@ -234,33 +237,64 @@ export const starWarsManifest = {
   ] satisfies readonly SymbolDefinition[],
 } as const;
 
+/** Imperial and Venator are separate repeatable designs of the same cruiser type.
+ * Keep the aliases specific because both classes are Star Destroyers.
+ */
+export const starWarsManifest = {
+  ...starWarsManifest1_6,
+  version: "1.7.0",
+  symbols: [
+    ...starWarsManifest1_6.symbols,
+    {
+      id: imperialDesign,
+      kind: "design",
+      label: "Imperial Star Destroyer",
+      aliases: ["imperial", "imperial-star-destroyer", "Imperial Star Destroyer"],
+      design: { type: cruiser, edition: "v1" },
+      settings,
+    },
+    {
+      id: imperialProvider,
+      kind: "provider",
+      label: "Imperial Star Destroyer",
+      outputs: [cruiser],
+      settings,
+    },
+    ...imperialSymbols.map((symbol) => ({ ...symbol, settings })),
+  ] satisfies readonly SymbolDefinition[],
+} as const;
+
+/** @param pin - Exact installation approved by the worker, including its manifest digest.
+ * @param pack - Trusted module loaded only after the pin matches.
+ * @returns The seven operations shared by editions 1.6 and 1.7, sealed to the selected edition.
+ */
+function operations1_6(pin: PackPin, pack: typeof Providers) {
+  return [
+    pack.linkArclight(pin),
+    pack.linkVenator(pin),
+    pack.linkProvidence(pin),
+    pack.linkFalcon(pin),
+    pack.linkDeathStar(pin),
+    pack.linkLaat(pin),
+    pack.linkMunificent(pin),
+  ];
+}
+
 /** The player can read the manifest alongside unrelated settings. Load the
  * mesh code only when a worker actually links this exact artifact. */
 export default {
   current: {
     manifest: starWarsManifest,
     link: async (pin) => {
-      const {
-        linkArclight,
-        linkVenator,
-        linkProvidence,
-        linkFalcon,
-        linkDeathStar,
-        linkLaat,
-        linkMunificent,
-      } = await import("./index");
-      return [
-        linkArclight(pin),
-        linkVenator(pin),
-        linkProvidence(pin),
-        linkFalcon(pin),
-        linkDeathStar(pin),
-        linkLaat(pin),
-        linkMunificent(pin),
-      ];
+      const pack = await import("./index");
+      return [...operations1_6(pin, pack), pack.linkImperial(pin)];
     },
   },
   retained: [
+    {
+      manifest: starWarsManifest1_6,
+      link: async (pin) => operations1_6(pin, await import("./index")),
+    },
     {
       manifest: starWarsManifest1_5,
       link: async (pin) => {

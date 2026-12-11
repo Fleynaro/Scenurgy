@@ -91,12 +91,29 @@ test("qualified case IDs and provider-local names select exactly the same existi
     kind: "run",
     cases: [frigate.cases[1]],
   });
+  const imperial = selectBuilderCases(["--list", "--provider", "star-destroyer"]);
+  assert.equal(imperial.kind, "list");
+  assert.deepEqual(imperial.cases.map(caseId), [
+    "star-destroyer/hull",
+    "star-destroyer/hangar",
+    "star-destroyer/bridge",
+    "star-destroyer/replay",
+    "star-destroyer/admission",
+  ]);
+  // The Venator and Imperial class both have hangars with different geometry.
+  // Selecting a ship must resolve exactly its own executable probe.
+  assert.deepEqual(
+    selectBuilderCases(["--case", "star-destroyer/hangar"]),
+    selectBuilderCases(["--provider", "star-destroyer", "--case", "hangar"]),
+  );
   assert.equal(new Set(builderCases.map(caseId)).size, builderCases.length);
 });
 
 test("rejects unsupported or empty selections and duplicate sources rather than silently running everything", () => {
   for (const args of [
     ["--case", "missing"],
+    ["--case", "hangar"],
+    ["--provider", "venator", "--case", "star-destroyer/hangar"],
     ["--provider", "table", "--case", chair.name],
     ["--provider", "*"],
     ["--case", "../spec.ts"],
