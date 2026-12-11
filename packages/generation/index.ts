@@ -51,3 +51,5 @@ export type {
   SurfaceDemandResult,
   SurfaceRead,
 } from "./surface-demand";
+export { prepareSurfaceFace, tileFaceSamples } from "./surface-boundary";
+export type { FaceSample, SurfaceCrossing, SurfaceFaceSnapshot } from "./surface-boundary";

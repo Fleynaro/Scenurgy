@@ -3,6 +3,8 @@ import type { OperationObservation } from "@scenurgy/telemetry";
 
 /** Zero-origin, right-handed, XZ, 64 m and half-open. Changing these rules requires a new key. */
 export const surfaceGridVersion = "surface-xz-64m/v1";
+/** Width of a v1 cell in metres; used by both ownership and border sampling. */
+export const surfaceCellMetres = 64;
 
 /** Signed cell indices, never metres. A cell has meaning only in one frame and grid version. */
 export interface SurfaceCell {
@@ -53,6 +55,11 @@ const maxCell = 2 ** 31 - 1;
 const validIndex = (n: number, upper = maxCell): boolean =>
   Number.isInteger(n) && n >= minCell && n <= upper;
 
+/** @returns Whether both coordinates belong to the versioned signed lattice. */
+export function isSurfaceCell(cell: SurfaceCell): boolean {
+  return validIndex(cell.x) && validIndex(cell.z);
+}
+
 /**
  * Resolve the unique owner of one continuous point in a particular local frame.
  * Division by a power of two is exact for normal binary64 results. A negative
@@ -62,7 +69,7 @@ const validIndex = (n: number, upper = maxCell): boolean =>
  */
 export function surfaceOwner(point: Vec2): SurfaceCell {
   const axis = (metres: number): number => {
-    const quotient = metres / 64;
+    const quotient = metres / surfaceCellMetres;
     const index = quotient === 0 ? (metres < 0 ? -1 : 0) : Math.floor(quotient);
     if (!validIndex(index)) throw new RangeError("Coordinate outside the surface grid");
     return index;
