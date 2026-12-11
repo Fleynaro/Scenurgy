@@ -76,3 +76,5 @@ export type { ContactRenderLayers } from "./spatial/mesh-witness";
 export { DetailResidency } from "./spatial/detail/residency";
 export type { DetailHost, DetailLease, DetailPriority, DetailResource } from "./spatial/detail/residency";
 export type { DetailLimits, DetailRef, DetailUnit, DemandRefusal } from "./spatial/detail/demand";
+export { DetailFrontier } from "./spatial/detail/frontier";
+export type { FrontierRead, FrontierResult } from "./spatial/detail/frontier";

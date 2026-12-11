@@ -15,3 +15,5 @@ and geometry. A coastal lodge and an inland workshop run the same policy/lock.
 [Painted placement](painted-placement.test.ts) uses one admitted scalar predicate and two
 different frames/roles with real geometric alternatives: moving paint changes the chosen
 pose, while a hard footprint requirement overrides a conflicting preference.
+
+[Detail frontier](detail-frontier.test.ts) passes actual checked paving, cottage and terrain opening geometry through the public residency handoff. A rejected width holds the exterior support. A verified shared boundary moves the owned resource lease; native actor traversal is a separate physics test.

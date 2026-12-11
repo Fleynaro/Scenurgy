@@ -31,8 +31,12 @@ export interface DetailHost<T> {
 
 /** One consumer, including its owned prerequisite references. Release when leaving its safe scope. */
 export interface DetailLease<T> {
+  /** Number of independently addressed units in the admitted closure, including prerequisites. */
+  readonly units: number;
   /** Ready only after every requested unit and dependency is independently ready. */
   readonly ready: Promise<"Ready" | "Failed" | "Released">;
+  /** @returns Whether the entire lease is still held and its resources are resident at this instant. */
+  isReady(): boolean;
   /** @param ref - Exact requested unit or retained prerequisite. @returns Borrowed value while resident and still held by this lease. */
   read(ref: DetailRef): T | undefined;
   /** Drop only this consumer's demand; releasing twice is safe. */
@@ -72,6 +76,8 @@ interface Demand<T> {
 export class DetailResidency<T> {
   private readonly active = new Map<DurableId, Entry<T>>();
   private readonly demands = new Set<Demand<T>>();
+  /** Prevent an equal-looking lease from a different World/timeline entering a handoff. */
+  private readonly issued = new WeakSet<DetailLease<T>>();
   private running = 0;
   private units = 0;
   private charged = 0;
@@ -186,21 +192,29 @@ export class DetailResidency<T> {
     }
     this.demands.add(demand);
     this.schedule();
-    return {
-      kind: "Leased",
-      lease: {
-        ready,
-        read: (ref) => {
-          const entry = demand.entries.get(ref.id);
-          return entry?.state === "resident" && entry.unit.recipe === ref.recipe
-            ? entry.resource?.value
-            : undefined;
-        },
-        release: () => {
-          this.release(demand);
-        },
+    const lease: DetailLease<T> = {
+      units: demand.entries.size,
+      ready,
+      isReady: () =>
+        this.demands.has(demand) &&
+        [...demand.entries.values()].every((entry) => entry.state === "resident"),
+      read: (ref) => {
+        const entry = demand.entries.get(ref.id);
+        return entry?.state === "resident" && entry.unit.recipe === ref.recipe
+          ? entry.resource?.value
+          : undefined;
+      },
+      release: () => {
+        this.release(demand);
       },
     };
+    this.issued.add(lease);
+    return { kind: "Leased", lease };
+  }
+
+  /** @param lease - Candidate support lease. @returns Whether this scope issued the handle (including after release). */
+  public owns(lease: DetailLease<T>): boolean {
+    return this.issued.has(lease);
   }
 
   /**
