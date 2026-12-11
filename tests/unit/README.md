@@ -49,3 +49,5 @@ The [unit-policy regression](normalize.test.ts) compares complete admitted IR an
 [Crossing deck tests](crossing-deck.test.ts) traverse indexed triangles in both real surface streams to measure open end portals, underside, footing seats and guard spacing. They corrupt one stream at a time and check equivalent triangulations, fixed memory bounds, placement precision and telemetry isolation.
 
 [Finite layout candidate assembly](finite-layout-proposal.test.ts) checks shared fresh identities, conflicting declarations, event ordering, count ceilings and ownership of detached data. It tests provisional World deltas, not physical feasibility.
+
+[Capability offer preparation](capability-offers.test.ts) exercises multiple independent realizations of one operation, exact and exhausted bounds, cancellation, provider refusal, and ambiguous offer IDs. Finite scope closure and independent F11 verification are different responsibilities.

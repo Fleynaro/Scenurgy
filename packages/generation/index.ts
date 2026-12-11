@@ -1,3 +1,12 @@
+export { prepareCapabilityOffers } from "./specialists/capability-offers";
+export type {
+  CapabilityOffer,
+  CapabilityOfferIssue,
+  CapabilityOfferRequest,
+  CapabilityProvider,
+  CapabilityReply,
+  PreparedCapabilityOffers,
+} from "./specialists/capability-offers";
 export { planSpecialists } from "./specialists/specialist-graph";
 export { closeCommitment } from "./commitments/commitment";
 export { verifyExclusiveLayout } from "./spatial/exclusive-layout";
