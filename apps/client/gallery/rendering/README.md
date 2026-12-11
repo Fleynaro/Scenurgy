@@ -21,3 +21,5 @@ The orthographic Y-axis orbit uses the swept bounds of referenced vertices so ta
 Run `npx vitest run tests/unit/gallery-render.test.ts` to exercise [bounds, translation, wrapping, framing and vertex alpha/color](../../../../tests/unit/gallery-render.test.ts). The viewer exposes `canvas[data-ready="true"]` after current material and shadow variants have painted, for deterministic browser captures. Use the Gallery screen for native interaction, picking, lighting and underside inspection.
 
 The [camera contact sheet](camera-review.jpg) shows the first interior table preset in all seven orientations and the first evergreen preset in perspective. Reproduce with Studio lighting at intensity 1 and the grid enabled. Each source frame was captured at 630 × 460 CSS pixels after the ready paint.
+
+[Clear finish](clear-finish.ts) adds an optional pair of analytic strip lights in reflected view space for polished materials. The shader adds linear radiance before tone mapping. It has no texture, geometry or extra draw pass. The cache key includes the finish strength. Cards and material slots keep the underlying finish and optical behaviour.

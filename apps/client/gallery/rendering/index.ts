@@ -13,6 +13,7 @@ import type { GalleryMesh, GalleryModel } from "@scenurgy/asset-sdk";
 import { framingRadius } from "../../assets/preview/framing";
 import { measureModel, reviewAzimuth, reviewElevation } from "./bounds";
 import type { ModelBounds } from "./bounds";
+import { ClearFinish } from "./clear-finish";
 import { PanelPatina } from "./patina";
 import { createStage } from "./stage";
 import type { GalleryLight } from "./stage";
@@ -123,6 +124,7 @@ export function createViewer(
       source.metallic ?? 0,
       source.opacity ?? 1,
       source.emission ?? 0,
+      source.clearFinish ?? 0,
       source.weathering ?? 0,
       source.weatheringScale ?? 1,
       marked,
@@ -132,6 +134,8 @@ export function createViewer(
       result = new PBRMaterial(source.material + (marked ? " selected" : ""), scene);
       result.albedoColor = Color3.FromArray(source.color).toLinearSpace();
       result.metallic = source.metallic ?? 0;
+      if (source.clearFinish && source.clearFinish > 0)
+        new ClearFinish(result, Math.min(1, source.clearFinish));
       if (source.weathering && source.weathering > 0)
         new PanelPatina(result, Math.min(1, source.weathering), source.weatheringScale);
       result.roughness = source.roughness ?? 0.7;

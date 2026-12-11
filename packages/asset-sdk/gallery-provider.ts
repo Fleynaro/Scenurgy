@@ -14,6 +14,8 @@ export interface GalleryFinish {
   /** Metalness from zero through one, defaulting to zero. */ readonly metallic?: number;
   /** Strength of local metre-scale panel wear in the PBR inspector, from 0 to 1. */
   readonly weathering?: number;
+  /** Optional reflected studio light on polished surfaces from 0 to 1. */
+  readonly clearFinish?: number;
   /** Raster coverage from zero to one, independent of semantic light transmission. */
   readonly opacity?: number;
   /** Positive frequency multiplier for object-space wear. One keeps the original metre pitch. */
@@ -156,6 +158,7 @@ export async function buildGalleryProvider(
       roughness,
       metallic: metallic ?? 0,
       ...(finish.opacity === undefined ? {} : { opacity: finish.opacity }),
+      ...(finish.clearFinish === undefined ? {} : { clearFinish: finish.clearFinish }),
       ...(finish.weathering === undefined ? {} : { weathering: finish.weathering }),
       ...(finish.weatheringScale === undefined ? {} : { weatheringScale: finish.weatheringScale }),
       ...(finish.emission === undefined ? {} : { emission: finish.emission }),

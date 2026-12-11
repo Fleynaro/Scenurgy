@@ -50,8 +50,18 @@ export function palette(p: CarParameters): Record<string, GalleryFinish> {
       matte: [0.75, 0.04],
     } as const
   )[p.finish];
-  const coat = (rgb: number) => ({ rgb, roughness, metallic });
-  const metal = (rgb: number, polish = 0.27) => ({ rgb, roughness: polish, metallic: 0.68 });
+  const coat = (rgb: number) => ({
+    rgb,
+    roughness,
+    metallic,
+    clearFinish: { gloss: 1, metallic: 0.83, satin: 0.29, matte: 0 }[p.finish],
+  });
+  const metal = (rgb: number, polish = 0.27) => ({
+    rgb,
+    roughness: polish,
+    metallic: 0.68,
+    clearFinish: 0.72,
+  });
   const poly = (rgb: number, rough = 0.57) => ({ rgb, roughness: rough });
   const head = { daylight: 0xf6fcff, ice: 0xb1eaff, halogen: 0xffdda4, amber: 0xffae39 }[
     p.temperature
@@ -94,7 +104,13 @@ export function palette(p: CarParameters): Record<string, GalleryFinish> {
     rim: metal(rim, 0.29),
     disc: metal(0x898c8f, 0.46),
     brake: coat(p.caliperColor),
-    glass: { rgb: 0x294158, metallic: 0.18, roughness: 0.15, opacity: 1 - transmission(p) },
+    glass: {
+      rgb: 0x294158,
+      metallic: 0.18,
+      roughness: 0.15,
+      clearFinish: 1,
+      opacity: 1 - transmission(p),
+    },
     seat: poly(
       { charcoal: 0x3b3b40, tan: 0xb47843, ivory: 0xe7d8bb, red: 0x9e2a27 }[p.interior],
       0.71,
