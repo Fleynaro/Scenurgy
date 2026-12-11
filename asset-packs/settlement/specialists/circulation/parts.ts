@@ -1,0 +1,103 @@
+import type { DurableId } from "@scenurgy/contracts";
+import type { ContactRenderLayers } from "@scenurgy/generation";
+import type { ProtectedRect } from "../../infrastructure/ground-approach";
+import type { HallShellRequest } from "../../hall-shell";
+import type { ParcelSite } from "../../parcels/parcel-site";
+import type { ConstructionSurvey, SurveyObserver } from "./survey";
+
+/** Coordinates and lengths are frame millimetres. An anchor is a west entry face or
+ * provider-defined mounting datum. No input contains a scene name, role name or World handle. */
+export interface PartPose {
+  readonly x: number;
+  readonly z: number;
+  /** A flight may use the separately measured floor of an assigned enclosure. */
+  readonly mounted?: boolean;
+}
+/** A run length applies only to a run; plot depth and width are the assigned dry envelope. */
+export interface PartSize {
+  readonly length: number;
+  readonly width: number;
+}
+/** Connection points are local offsets from the part's anchor. Solving a connection means
+ * the corresponding offsets of the two independently chosen supplies agree after translation. */
+export type Port = "arrival" | "departure" | "mount" | "well" | "plot" | "foundation";
+export type Ports = Readonly<Partial<Record<Port, number>>>;
+export interface PartReadback {
+  readonly frame: DurableId;
+  readonly footprint: ProtectedRect;
+  readonly bottom: number;
+  readonly top: number;
+  readonly floor: number;
+  readonly mesh?: ContactRenderLayers & { readonly frame: DurableId };
+  readonly aperture?: { readonly width: number; readonly height: number; readonly reach: number };
+  readonly pose?: HallShellRequest;
+  readonly run?: {
+    readonly start: number;
+    readonly end: number;
+    readonly z: number;
+    readonly width: number;
+    readonly crossesWater: boolean;
+  };
+  readonly parcel?: ParcelSite;
+}
+/** Provider geometry is separate from semantic associations. Registering another compatible
+ * supply changes its catalog pin and offering, leaving search and relation checks untouched. */
+export interface PartProvider {
+  readonly id: string;
+  readonly type: string;
+  readonly label: string;
+  readonly version: string;
+  readonly interfaces: readonly string[];
+  /** Intrinsic dimensions in mm, or a default for independently parameterized surfaces. */
+  readonly size: PartSize;
+  /** Physically variable dimensions; rigid prefab lengths and widths remain pinned. */
+  readonly parameters?: readonly (keyof PartSize)[];
+  /** The lowest-cost physically acceptable form may serve an abstract goal. */
+  readonly cost: number;
+  readonly ports: (size: PartSize) => Ports;
+  /** Conservative lower bound on horizontal extent, used only to skip out-of-scope proposals. */
+  readonly envelope: (at: PartPose, size: PartSize) => ProtectedRect;
+  /** Build and independently measure one proposal using the current terrain and both streams. */
+  readonly measure: (
+    at: PartPose,
+    size: PartSize,
+    survey: ConstructionSurvey,
+    signal: AbortSignal,
+    observe?: SurveyObserver,
+  ) => PartReadback | undefined;
+}
+
+/** @param at - West edge and centre-line coordinates in frame mm. @param length - X extent.
+ * @param width - Full Z extent. @returns Positive axis-aligned footprint without a world origin offset. */
+export const stripAt = (at: PartPose, length: number, width: number): ProtectedRect => ({
+  minXmm: at.x,
+  maxXmm: at.x + length,
+  minZmm: at.z - width / 2,
+  maxZmm: at.z + width / 2,
+});
+
+/** @param mesh - Independently verified finite render and contact streams in frame metres.
+ * @returns Their union bounds in millimetres, including roof overhangs and submerged footings. */
+export function measuredEnvelope(mesh: ContactRenderLayers) {
+  let minXmm = Infinity,
+    minZmm = Infinity,
+    maxXmm = -Infinity,
+    maxZmm = -Infinity,
+    bottom = Infinity,
+    top = -Infinity;
+  for (const surface of [mesh.geometry, mesh.collision])
+    for (const i of surface.indices) {
+      const x = surface.positions[3 * i],
+        y = surface.positions[3 * i + 1],
+        z = surface.positions[3 * i + 2];
+      if (x === undefined || y === undefined || z === undefined)
+        throw Error("Unverified part index");
+      minXmm = Math.min(minXmm, 1000 * x);
+      maxXmm = Math.max(maxXmm, 1000 * x);
+      minZmm = Math.min(minZmm, 1000 * z);
+      maxZmm = Math.max(maxZmm, 1000 * z);
+      bottom = Math.min(bottom, 1000 * y);
+      top = Math.max(top, 1000 * y);
+    }
+  return { footprint: { minXmm, maxXmm, minZmm, maxZmm }, bottom, top };
+}

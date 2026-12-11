@@ -151,10 +151,12 @@ function crown(s: Segment): number {
  * @returns A bounded refusal for the first missing/obstructed section, otherwise no failure. */
 function walk(
   faces: Readonly<Record<Source, readonly Face[]>>,
+  includeExterior: boolean,
   stream: Stream,
   signal: AbortSignal | undefined,
 ): Extract<HallRouteResult, { kind: "Rejected" }> | undefined {
   for (const [segment, s] of corridor().entries()) {
+    if (!includeExterior && s.owner === "exterior") continue;
     signal?.throwIfAborted();
     const floor: FacePatch = {
       normal: 1,
@@ -223,8 +225,9 @@ function walk(
  * @returns Measured exact elevations/goings and certified width/headroom lower bounds, or refusal.
  * Route length is the reference centreline's horizontal-plus-vertical length, not a path of
  * physical simulation steps. There is no assertion of dynamic or resident character readiness. */
-export function verifyHallRoute(
-  input: HallRouteInput | undefined,
+function measureRoute(
+  input: (Omit<HallRouteInput, "exterior"> & { readonly exterior?: HallRouteLayer }) | undefined,
+  includeExterior: boolean,
   signal?: AbortSignal,
   observe?: Observe,
 ): HallRouteResult {
@@ -249,10 +252,11 @@ export function verifyHallRoute(
     const origin: Point = [2 * anchor.westMm, 2 * anchor.floorMm, 2 * anchor.centerZmm];
     const { shell, stair, exterior } = input;
     const sharesFrame = (layer: HallRouteLayer | undefined) => layer?.frame === anchor.frame;
-    if (![shell, stair, exterior].every(sharesFrame)) return result;
+    if (![shell, stair].every(sharesFrame) || (includeExterior && !sharesFrame(exterior)))
+      return result;
     for (const stream of ["geometry", "collision"] as const) {
       signal?.throwIfAborted();
-      const ground = readFaces(exterior[stream], origin);
+      const ground = exterior ? readFaces(exterior[stream], origin) : [];
       if (typeof ground === "string")
         return (result = { kind: "Rejected", reason: ground, stream });
       const building = readFaces(shell[stream], origin);
@@ -260,7 +264,12 @@ export function verifyHallRoute(
         return (result = { kind: "Rejected", reason: building, stream });
       const steps = readFaces(stair[stream], origin);
       if (typeof steps === "string") return (result = { kind: "Rejected", reason: steps, stream });
-      const refusal = walk({ exterior: ground, shell: building, stair: steps }, stream, signal);
+      const refusal = walk(
+        { exterior: ground, shell: building, stair: steps },
+        includeExterior,
+        stream,
+        signal,
+      );
       if (refusal) return (result = refusal);
     }
     signal?.throwIfAborted();
@@ -273,7 +282,7 @@ export function verifyHallRoute(
       levelRiseM: stairsTop / unit,
       clearWidthM: (2 * p.halfWidth) / unit,
       headroomM: p.height / unit,
-      routeLengthM: (p.finishX - p.startX - p.stairZ + stairsTop) / unit,
+      routeLengthM: (p.finishX - (includeExterior ? p.startX : 0) - p.stairZ + stairsTop) / unit,
     });
   } finally {
     try {
@@ -285,4 +294,29 @@ export function verifyHallRoute(
       /* An unavailable exporter must not alter a valid route or an abort. */
     }
   }
+}
+
+/** Check the historical outside-to-upper-floor promise, which includes the whole apron.
+ * @param input - The three submitted owners and shared frame. @param signal - Cancellation.
+ * @param observe - Optional diagnostics. @returns Certified static route or classified refusal. */
+export function verifyHallRoute(
+  input: HallRouteInput | undefined,
+  signal?: AbortSignal,
+  observe?: Observe,
+): HallRouteResult {
+  return measureRoute(input, true, signal, observe);
+}
+
+/** A shell and flight can provide an internal level change without acquiring exterior land.
+ * The first supported section begins on the inside face of the threshold. A separately
+ * requested exterior arrival must prove its own support and seam on the same datum.
+ * @param input - The enclosure and candidate flight in a shared metric frame.
+ * @param signal - Cooperative cancellation. @param observe - Optional aggregate diagnostics.
+ * @returns The independently measured threshold-to-upper-deck route on both mesh streams. */
+export function verifyInteriorAscent(
+  input: Omit<HallRouteInput, "exterior">,
+  signal?: AbortSignal,
+  observe?: Observe,
+): HallRouteResult {
+  return measureRoute(input, false, signal, observe);
 }
