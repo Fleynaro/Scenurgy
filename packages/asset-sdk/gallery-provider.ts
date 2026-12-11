@@ -1,7 +1,8 @@
 import { canonicalHash, parseDurableId, parseLocalId, parseWorldSeed } from "@scenurgy/contracts";
 import type { PackPin } from "@scenurgy/contracts";
-import type { GalleryModel } from "./gallery";
-import type { AssetBounds } from "./construction";
+import type { GalleryMesh, GalleryModel } from "./gallery";
+import type { AssetBounds, SurfaceSlot } from "./construction";
+import type { GeometryBatch, SurfaceRange } from "./geometry";
 import type { InstalledProvider } from "./link";
 import type { ProviderData } from "./provider";
 import { validateBuiltAsset } from "./validation";
@@ -19,6 +20,52 @@ export interface GalleryFinish {
   readonly weatheringScale?: number;
   /** Nonnegative self-light multiplier of linear base color, zero for ordinary stock. */
   readonly emission?: number;
+}
+
+/**
+ * Find the most specific inspector group shared by all triangles in a draw.
+ * Part names and batch names are opaque IDs. Only the validated hierarchy
+ * defines ancestry, and parents need not precede their children in the recipe.
+ *
+ * @param ranges - Ordered, nonempty index partition with exact construction owners.
+ * @param parents - Validated acyclic child-to-parent relations for this recipe.
+ * @returns The nearest shared part, or undefined for components in separate trees.
+ */
+function commonPart(
+  ranges: NonNullable<GalleryMesh["surfaces"]>,
+  parents: ReadonlyMap<string, string | undefined>,
+): string | undefined {
+  const first = ranges[0]?.part;
+  if (first === undefined || ranges.every((range) => range.part === first)) return first;
+
+  // Every possible common ancestor lies on the first owner's path to its root.
+  // Index zero is the owner itself. The highest index reached by any other
+  // branch is the lowest ancestor that contains all the requested parts.
+  const path: string[] = [];
+  const joins = new Map<string, number>();
+  for (let id: string | undefined = first; id !== undefined; id = parents.get(id)) {
+    joins.set(id, path.length);
+    path.push(id);
+  }
+  let shared = 0;
+  const branch: string[] = [];
+  for (const { part } of ranges) {
+    let current = part;
+    let index = joins.get(current);
+    while (index === undefined) {
+      branch.push(current);
+      const parent = parents.get(current);
+      if (parent === undefined) return undefined;
+      current = parent;
+      index = joins.get(current);
+    }
+    // Repeated features often occupy many nonadjacent runs. Remember where
+    // their branch joins the first path so each ancestor is visited once.
+    for (const id of branch) joins.set(id, index);
+    branch.length = 0;
+    shared = Math.max(shared, index);
+  }
+  return path[shared];
 }
 
 /** Open a real provider for an isolated display request. No World, semantic registration or activation.
@@ -79,35 +126,75 @@ export async function buildGalleryProvider(
   });
   const construction = prepared.value.construction;
   const slots = new Map(construction.slots.map((slot) => [slot.id, slot]));
+  let parents: ReadonlyMap<string, string | undefined> | undefined;
+
+  /** @param range - Validated index partition. @returns Its exact part and finish binding. */
+  function binding(range: SurfaceRange): SurfaceSlot {
+    const slot = slots.get(range.slot);
+    if (!slot) throw new Error(`Missing gallery slot ${range.slot}`);
+    return slot;
+  }
+
+  /**
+   * @param batch - Original validated buffers in asset coordinates.
+   * @param slot - Source of the shared finish or the one selected range's finish.
+   * @param indices - Whole buffer or a zero-copy view of one differently painted interval.
+   * @returns One drawable mesh. The caller retains the individual owners for merged draws.
+   */
+  function draw(
+    batch: GeometryBatch,
+    slot: SurfaceSlot,
+    indices: GeometryBatch["indices"],
+  ): GalleryMesh {
+    const finish = finishes[slot.appearance];
+    if (!finish) throw new Error(`Missing gallery finish for slot ${slot.id}`);
+    const { rgb, roughness, metallic } = finish;
+    return {
+      part: slot.part,
+      material: slot.appearance,
+      color: [((rgb >>> 16) & 255) / 255, ((rgb >>> 8) & 255) / 255, (rgb & 255) / 255],
+      roughness,
+      metallic: metallic ?? 0,
+      ...(finish.opacity === undefined ? {} : { opacity: finish.opacity }),
+      ...(finish.weathering === undefined ? {} : { weathering: finish.weathering }),
+      ...(finish.weatheringScale === undefined ? {} : { weatheringScale: finish.weatheringScale }),
+      ...(finish.emission === undefined ? {} : { emission: finish.emission }),
+      positions: batch.positions,
+      normals: batch.normals,
+      indices,
+    };
+  }
+
   return {
-    meshes: built.value.geometry.flatMap((batch) =>
-      batch.surfaces.map((range) => {
-        const slot = slots.get(range.slot);
-        const finish = slot && finishes[slot.appearance];
-        if (!slot || !finish) throw new Error(`Missing gallery finish for slot ${range.slot}`);
-        const { rgb, roughness, metallic } = finish;
-        return {
-          part: slot.part,
-          material: slot.appearance,
-          color: [
-            ((rgb >>> 16) & 255) / 255,
-            ((rgb >>> 8) & 255) / 255,
-            (rgb & 255) / 255,
-          ] as const,
-          roughness,
-          metallic: metallic ?? 0,
-          ...(finish.opacity === undefined ? {} : { opacity: finish.opacity }),
-          ...(finish.weathering === undefined ? {} : { weathering: finish.weathering }),
-          ...(finish.weatheringScale === undefined
-            ? {}
-            : { weatheringScale: finish.weatheringScale }),
-          ...(finish.emission === undefined ? {} : { emission: finish.emission }),
-          positions: batch.positions,
-          normals: batch.normals,
-          indices: batch.indices.subarray(range.firstIndex, range.firstIndex + range.indexCount),
-        };
-      }),
-    ),
+    meshes: built.value.geometry.flatMap((batch) => {
+      const first = batch.surfaces[0];
+      if (first && batch.surfaces.length > 1) {
+        const head = binding(first);
+        // Geometry validation proved these ranges cover every index exactly once.
+        // When all slots share an appearance we can upload the batch verbatim,
+        // avoiding one copy of its entire vertex buffer per semantic feature.
+        if (batch.surfaces.every((range) => binding(range).appearance === head.appearance)) {
+          parents ??= new Map(construction.parts.map((part) => [part.id, part.parent]));
+          const surfaces = batch.surfaces.map((range) => ({ ...range, part: binding(range).part }));
+          return [
+            {
+              ...draw(batch, head, batch.indices),
+              part: commonPart(surfaces, parents) ?? batch.id,
+              surfaces,
+            },
+          ];
+        }
+      }
+      // Preserve the original view for single-slot batches and the exact
+      // boundaries of mixed appearances, even if their current RGBs coincide.
+      return batch.surfaces.map((range) =>
+        draw(
+          batch,
+          binding(range),
+          batch.indices.subarray(range.firstIndex, range.firstIndex + range.indexCount),
+        ),
+      );
+    }),
     facts: {
       Provider: provider.id,
       LOD: level,

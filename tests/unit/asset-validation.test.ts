@@ -2,6 +2,7 @@ import { expect, it, vi } from "vitest";
 import { parseLocalId, parseSymbol } from "@scenurgy/contracts";
 import { validateBuiltAsset, validatePreparedAsset } from "@scenurgy/asset-sdk";
 import type { BuiltAsset, GeometryBatch, PreparedAsset } from "@scenurgy/asset-sdk";
+import { buildGalleryProvider } from "@scenurgy/asset-sdk/gallery-provider";
 
 /** @param value - Fixture key. @returns Valid part, port, piece or slot ID. */
 const key = (value: string) => parseLocalId(value, "");
@@ -112,6 +113,109 @@ function fixture(): {
     batch,
   };
 }
+
+it("draws a shared finish once and retains each indexed owner across alternating triangles", async () => {
+  const { prepared, built, batch } = fixture();
+  const { parts, slots, lods } = prepared.construction;
+  const [foot, joint] = parts,
+    [finish, cap] = slots,
+    level = lods[0];
+  if (!foot || !joint || !finish || !cap || !level) throw Error("Incomplete construction fixture");
+
+  // Four triangles meet at the centre of a square. The two opposite pairs
+  // belong to different components, so a pick cannot use the first run alone.
+  const mesh: GeometryBatch = {
+    ...batch,
+    positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 1, 0.5, 0, 0.5]),
+    normals: new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]),
+    indices: new Uint16Array([0, 2, 4, 2, 3, 4, 3, 1, 4, 1, 0, 4]),
+    mapping: { kind: "triplanar", metresPerUnit: 1 },
+    surfaces: [finish.id, cap.id, finish.id, cap.id].map((slot, face) => ({
+      slot,
+      firstIndex: 3 * face,
+      indexCount: 3,
+    })),
+  };
+  const body = { ...joint, id: key("body") };
+  const sibling = { ...joint, id: key("sibling") };
+  const swatch = { rgb: 0x414141, roughness: 0.5 };
+
+  /**
+   * @param grouping - How the second slot relates to the first in the hierarchy.
+   * @param appearance - Exact finish pin. Two different pins deliberately use equal RGBs.
+   * @param source - Alternating four-face mesh or the original single triangle.
+   * @returns The public gallery adapter's projection of validated fixture geometry.
+   */
+  const preview = (
+    grouping: "siblings" | "same" | "roots",
+    appearance = finish.appearance,
+    source = mesh,
+  ) => {
+    const recipe: PreparedAsset = {
+      ...prepared,
+      construction: {
+        ...prepared.construction,
+        parts: [
+          foot,
+          grouping === "roots" ? sibling : { ...sibling, parent: joint.id },
+          { ...joint, parent: body.id },
+          body,
+        ],
+        slots: [finish, { ...cap, part: grouping === "same" ? foot.id : sibling.id, appearance }],
+        fracture: { kind: "none", reason: symbol("rigid") },
+        lods: [{ ...level, maxBytes: 256, maxTriangles: 4 }],
+      },
+    };
+    return buildGalleryProvider(
+      { namespace: "fixture", version: "1.0.0" },
+      (pin) => ({
+        id: recipe.provider,
+        pin,
+        open: () => ({
+          prepare: () => Promise.resolve({ kind: "Witness", value: recipe }),
+          build: () =>
+            Promise.resolve({ kind: "Witness", value: { ...built, geometry: [source] } }),
+        }),
+      }),
+      {},
+      0,
+      1729,
+      { [finish.appearance]: swatch, [cap.appearance]: swatch },
+    );
+  };
+
+  const merged = await preview("siblings");
+  expect(merged.meshes).toHaveLength(1);
+  const draw = merged.meshes[0];
+  expect(draw?.part).toBe(joint.id);
+  expect(draw?.indices).toBe(mesh.indices);
+  expect(draw?.positions).toBe(mesh.positions);
+  expect(draw?.surfaces).toEqual(
+    mesh.surfaces.map((range, i) => ({
+      ...range,
+      part: i % 2 === 0 ? foot.id : sibling.id,
+    })),
+  );
+  expect((await preview("same")).meshes[0]?.part).toBe(foot.id);
+  expect((await preview("roots")).meshes[0]?.part).toBe(mesh.id);
+
+  const single = await preview("siblings", finish.appearance, batch);
+  expect(single.meshes).toHaveLength(1);
+  expect(single.meshes[0]?.part).toBe(foot.id);
+  expect(single.meshes[0]?.indices.buffer).toBe(batch.indices.buffer);
+  expect(single.meshes[0]?.indices).toEqual(batch.indices);
+  expect(single.meshes[0]?.surfaces).toBeUndefined();
+
+  const mixed = await preview("siblings", cap.appearance);
+  expect(mixed.meshes).toHaveLength(4);
+  for (const [i, item] of mixed.meshes.entries()) {
+    expect(item.material).toBe(i % 2 === 0 ? finish.appearance : cap.appearance);
+    expect(item.part).toBe(i % 2 === 0 ? foot.id : sibling.id);
+    expect(item.indices.buffer).toBe(mesh.indices.buffer);
+    expect(item.indices).toEqual(mesh.indices.subarray(i * 3, i * 3 + 3));
+    expect(item.surfaces).toBeUndefined();
+  }
+});
 
 it("checks actual buffer counts, semantic coverage and the pinned prepared envelope", () => {
   const { prepared, built, batch } = fixture();

@@ -1,3 +1,5 @@
+import type { SurfaceRange } from "./geometry";
+
 /** Plain editor inputs. Strings are option IDs. Seeds are bounded integers. */
 export type GalleryValues = Readonly<Record<string, string | number | boolean>>;
 interface Field {
@@ -43,9 +45,15 @@ export interface GalleryBuilder {
   /** @param values - Complete validated controls. @returns Local geometry, never a World write. */
   build(values: GalleryValues): GalleryModel | Promise<GalleryModel>;
 }
-/** Right-handed XYZ metres, Y up, CCW. Each draw exposes the actual part and finish. */
+/** Right-handed XYZ metres, Y up, CCW. One draw uses a single finish. */
 export interface GalleryMesh {
+  /** Inspector group. A shared draw uses the nearest common ancestor or the batch ID across roots. */
   readonly part: string;
+  /** Exact per-range owners when a draw combines several construction slots.
+   * Offsets index this mesh's index stream. A triangle pick at face i uses
+   * the range containing 3*i, even when adjacent parts have identical paint.
+   */
+  readonly surfaces?: readonly (SurfaceRange & { readonly part: string })[];
   readonly material: string;
   /** sRGB components in [0,1]. */
   readonly color: readonly [number, number, number];
