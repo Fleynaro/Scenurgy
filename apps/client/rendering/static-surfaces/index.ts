@@ -1,3 +1,4 @@
+import { makePreviewFinish } from "../preview-finishes";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Camera } from "@babylonjs/core/Cameras/camera";
 import { Ray } from "@babylonjs/core/Culling/ray";
@@ -203,7 +204,7 @@ export async function openStaticSurfaceView(
     const light = new PointLight("inspection-camera-fill", Vector3.Zero(), viewport);
     light.parent = orbit;
     light.intensity = 0.28;
-    const materials = new Map<string, StandardMaterial>(),
+    const materials = new Map<string, Material>(),
       ids = new Map<Mesh, string>();
     releaseLookup = () => {
       ids.clear();
@@ -211,12 +212,19 @@ export async function openStaticSurfaceView(
     };
     for (const surface of input.surfaces) {
       const tint = surface.tint ?? neutral,
-        key = tint.join(",");
+        key = surface.appearance ?? tint.join(",");
       let material = materials.get(key);
       if (!material) {
-        material = new StandardMaterial("inspection-finish-" + String(materials.size), viewport);
-        material.diffuseColor = new Color3(...tint);
-        material.specularColor = Color3.Black();
+        if (surface.appearance) material = makePreviewFinish(surface.appearance, viewport);
+        else {
+          const swatch = new StandardMaterial(
+            "inspection-finish-" + String(materials.size),
+            viewport,
+          );
+          swatch.diffuseColor = new Color3(...tint);
+          swatch.specularColor = Color3.Black();
+          material = swatch;
+        }
         material.onError = (_effect, message) => {
           interrupt(new Error(message));
         };

@@ -1,3 +1,4 @@
+import { StoneDetail } from "./stone-detail";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { MaterialPluginBase } from "@babylonjs/core/Materials/materialPluginBase";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
@@ -12,11 +13,13 @@ interface PreviewFinish {
   /** Metalness of the exact preview treatment. */ readonly metallic?: number;
   /** Optional authored sRGB emission, converted once for the shader. */ readonly emission?: string;
   /** Small procedural modulation bound to the asset-space surface. */ readonly detail?:
+    | "stone"
     | "wood"
     | "leather";
 }
 
 const finishes: Readonly<Record<string, PreviewFinish>> = Object.freeze({
+  "rock:neutralStone": { srgb: "#bcb0a1", roughness: 0.87, detail: "stone" },
   "interior:oakOil": { srgb: "#ac7344", roughness: 0.44, detail: "wood" },
   "interior:walnutOil": { srgb: "#70452e", roughness: 0.46, detail: "wood" },
   "interior:saddleLeather": { srgb: "#944426", roughness: 0.61, detail: "leather" },
@@ -66,7 +69,7 @@ class PreviewFinishDetail extends MaterialPluginBase {
   /** @param material - Main renderer owns this material. @param detail - Fixed trusted shader variant. */
   public constructor(
     material: PBRMaterial,
-    private readonly detail: NonNullable<PreviewFinish["detail"]>,
+    private readonly detail: "wood" | "leather",
   ) {
     super(material, "ScenurgyPreviewFinish", 100, {}, true, true, true);
   }
@@ -134,6 +137,7 @@ export function makePreviewFinish(appearance: string, scene: Scene): PBRMaterial
   material.metallic = surface.metallic;
   material.roughness = surface.roughness;
   const detail = finishes[appearance]?.detail;
-  if (detail !== undefined) new PreviewFinishDetail(material, detail);
+  if (detail === "stone") new StoneDetail(material);
+  else if (detail !== undefined) new PreviewFinishDetail(material, detail);
   return material;
 }

@@ -1,5 +1,5 @@
 import { parseDurableId } from "@scenurgy/contracts";
-import type { DurableId, Vec3 } from "@scenurgy/contracts";
+import type { DurableId, Vec3, QualifiedSymbol } from "@scenurgy/contracts";
 import type { GeometryBatch } from "@scenurgy/asset-sdk";
 
 /** CPU-side render data only; an accepted collision mesh or World write grant is never inferred. */
@@ -13,6 +13,8 @@ export interface StaticSurface {
   readonly originMetres?: Vec3;
   /** Explicit display-only matte RGB channels in [0, 1]. The default is a neutral inspection swatch. */
   readonly tint?: Vec3;
+  /** Exact single-finish binding from a checked asset. Never combine it with a review tint. */
+  readonly appearance?: QualifiedSymbol;
 }
 
 /** Single bounded frame supplied by a host that has already checked construction and World acceptance. */
@@ -78,6 +80,8 @@ export function measureStaticSurfaces(input: StaticSurfaceScene): StaticSurfaceR
     )
       throw new RangeError("Invalid framed surface identity");
     ids.add(surface.id);
+    if (surface.appearance !== undefined && surface.tint !== undefined)
+      throw new RangeError("Conflicting surface appearance");
     if (!vectorIn(origin, -frameLimitMetres, frameLimitMetres) || !vectorIn(tint, 0, 1))
       throw new RangeError("Invalid surface transform or tint");
     const { positions, normals, indices } = surface.geometry;

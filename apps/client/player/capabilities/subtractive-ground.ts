@@ -156,6 +156,13 @@ export const subtractiveGround: PlayerCapability = {
         import("@scenurgy/asset-sdk"),
       ]);
       signal.throwIfAborted();
+      // This host commits one continuous surface. A new multi-finish provider
+      // must preserve its triangle partition, never paint it with the first slot.
+      const prepared = validatePreparedAsset(asset.recipe);
+      const appearances = new Set(prepared.construction.slots.map((slot) => slot.appearance));
+      const appearance = prepared.construction.slots[0]?.appearance;
+      if (!appearance || appearances.size !== 1)
+        throw Error("Expected a single bound ground finish");
       const sensor = createPlayerSensor(
         {
           stamp: {
@@ -171,7 +178,7 @@ export const subtractiveGround: PlayerCapability = {
             {
               id: portal.owner,
               pose: asset.pose,
-              prepared: validatePreparedAsset(asset.recipe),
+              prepared,
               thinSheets: [],
               built: {
                 schemaVersion: 1,
@@ -220,7 +227,9 @@ export const subtractiveGround: PlayerCapability = {
         canvas,
         {
           frame: portal.frame,
-          surfaces: [{ id: portal.owner, frame: portal.frame, geometry: portal.mesh.geometry }],
+          surfaces: [
+            { id: portal.owner, frame: portal.frame, geometry: portal.mesh.geometry, appearance },
+          ],
         },
         {
           signal,

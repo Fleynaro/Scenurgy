@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { parseDurableId } from "@scenurgy/contracts";
+import { parseDurableId, parseSymbol } from "@scenurgy/contracts";
 import { measureStaticSurfaces } from "../../apps/client/rendering/static-surfaces/projection";
 import type { StaticSurface } from "../../apps/client/rendering/static-surfaces/projection";
 
@@ -78,4 +78,18 @@ it("bounds incoming declarations and retained backing allocations before scannin
       surfaces: Array.from({ length: 33 }, (_, i) => triangle(String(i))),
     }),
   ).toThrow("count");
+});
+
+it("never hides a retained finish behind an inspection tint", () => {
+  const geometry = triangle("terrain"),
+    appearance = parseSymbol("rock:neutralStone", "");
+  const applied = { ...geometry, appearance };
+  // Changing the optical finish has no authority to alter a collider, pose or
+  // visible triangle. Combining the two display contracts is ambiguous.
+  expect(measureStaticSurfaces({ frame, surfaces: [applied] })).toEqual(
+    measureStaticSurfaces({ frame, surfaces: [geometry] }),
+  );
+  expect(() =>
+    measureStaticSurfaces({ frame, surfaces: [{ ...applied, tint: [0, 0, 0] }] }),
+  ).toThrow("Conflicting surface appearance");
 });
