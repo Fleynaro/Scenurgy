@@ -11,8 +11,11 @@ import {
 import type { PackPin } from "@scenurgy/contracts";
 import {
   arclightDesign,
+  invisibleHand,
+  providenceDesign,
   starWarsManifest,
   starWarsManifest1_0,
+  starWarsManifest1_1,
   starWarsSetting,
   venatorDesign,
 } from "@scenurgy/star-wars-pack";
@@ -33,9 +36,12 @@ async function install(...packs: readonly Pick<PackPin, "namespace" | "version">
 }
 
 const scope = { setting: starWarsSetting };
-const operations = ["star-wars:arclightCruiser", "star-wars:venatorCruiser"] as const;
+const arclight = "star-wars:arclightCruiser";
+const providence = "star-wars:providenceCruiser";
+const venator = "star-wars:venatorCruiser";
+const operations = [arclight, providence, venator] as const;
 
-it("discovers both cruiser designs and operations only within the installed Star Wars setting", async () => {
+it("discovers all three cruiser designs and the named Invisible Hand within their setting", async () => {
   const { catalog, registry } = await install(starWarsManifest, atlasManifest);
   expect(registry.discover("cruiser", scope)).toMatchObject(
     operations.map((id) => ({
@@ -44,8 +50,9 @@ it("discovers both cruiser designs and operations only within the installed Star
     })),
   );
   for (const [alias, design, operation] of [
-    ["arclight", arclightDesign, operations[0]],
-    ["venator", venatorDesign, operations[1]],
+    ["arclight", arclightDesign, arclight],
+    ["providence", providenceDesign, providence],
+    ["venator", venatorDesign, venator],
   ] as const) {
     expect(catalog.resolve(alias, "design", scope, "")).toMatchObject({
       id: design,
@@ -57,19 +64,29 @@ it("discovers both cruiser designs and operations only within the installed Star
       registry.open("star-wars:Cruiser", operation, { setting: atlasSetting }),
     ).toThrow();
   }
+  expect(catalog.resolve("Invisible Hand", "subject", scope, "")).toMatchObject({
+    id: invisibleHand,
+    subject: { design: providenceDesign },
+  });
+  expect(() => catalog.resolve(invisibleHand, "design", scope, "")).toThrow();
+  expect(() => catalog.resolve(providenceDesign, "subject", scope, "")).toThrow();
+  expect(() => catalog.resolve(invisibleHand, "subject", { setting: atlasSetting }, "")).toThrow();
 });
 
-it.each([starWarsManifest1_0, starWarsManifest])(
-  "leaves a foreign digest for version $version discoverable and unlinked",
-  async (original) => {
+it.each([
+  { manifest: starWarsManifest1_0, ids: [arclight] },
+  { manifest: starWarsManifest1_1, ids: [arclight, venator] },
+  { manifest: starWarsManifest, ids: operations },
+])(
+  "leaves a foreign digest for version $manifest.version discoverable and unlinked",
+  async ({ manifest, ids }) => {
     const alternate = {
-      ...original,
-      symbols: original.symbols.map((s) =>
+      ...manifest,
+      symbols: manifest.symbols.map((s) =>
         s.id === starWarsSetting ? { ...s, label: "Another edition" } : s,
       ),
     };
     const { registry } = await install(alternate);
-    const ids = original === starWarsManifest1_0 ? [operations[0]] : operations;
     expect(registry.discover("cruiser", scope)).toMatchObject(
       ids.map((id) => ({ availability: "Unlinked", symbol: { id } })),
     );
@@ -80,70 +97,99 @@ it.each([starWarsManifest1_0, starWarsManifest])(
   },
 );
 
-it("reopens a retained Arclight v1 recipe and reproduces its original surface ranges and geometry", async () => {
-  // Digests were captured from the released 1.0.0 implementation with this input and only that pack installed.
-  const { catalog, registry } = await install(starWarsManifest1_0);
-  expect(catalog.packPin("star-wars")?.digest).toBe(
-    "78c14938d801da0a3639242bea6022daf3ad8c77af9552c997584ce35e62985a",
-  );
-  expect(registry.discover("cruiser", scope)).toMatchObject([
-    { availability: "Linked", symbol: { id: operations[0] } },
-  ]);
-  expect(() => catalog.resolve("venator", "design", scope, "")).toThrow();
-  expect(() => registry.open("cruiser", operations[1], scope)).toThrow();
-  const operation = registry.open("cruiser", operations[0], scope);
-  const frame = parseDurableId("fixture:space", "");
-  const token = {
-    world: frame,
-    timeline: frame,
-    session: frame,
-    revision: 0,
-    writerEpoch: 1,
-    branch: parseLocalId("root", ""),
-    job: parseLocalId("cruiser", ""),
-  };
-  const budget = { bytes: 8 * 1024 * 1024, triangles: 50000, work: 128 };
-  const control = { signal: new AbortController().signal };
-  const prepared = await operation.prepare(
-    {
+// Each digest was measured from the released edition with only that pack installed.
+const arclightGeometry = "720b3ff8afd621cfed848e894edf5ea252c9413c12fc14c084411f7aead1e726";
+const retained = [
+  {
+    manifest: starWarsManifest1_0,
+    digest: "78c14938d801da0a3639242bea6022daf3ad8c77af9552c997584ce35e62985a",
+    ships: [
+      {
+        id: arclight,
+        recipe: "9aef69d68ba61b7310b67be8187912239299a5058ff2f3c471e2ea283e3e214b",
+        geometry: arclightGeometry,
+      },
+    ],
+  },
+  {
+    manifest: starWarsManifest1_1,
+    digest: "f5e83d4d8803ffb104c7a7a9ad4e429a315007a2fd17c0e6264c7daa109a73d5",
+    ships: [
+      {
+        id: arclight,
+        recipe: "bb55210f94146ca37402d97e543be9991a5a02e5ff9289078e9eaf1248035bbb",
+        geometry: arclightGeometry,
+      },
+      {
+        id: venator,
+        recipe: "bcd2a406914e5a35ce3ec9a25c00d5b83ae053fcf32ecd4bfcda1c5135c368aa",
+        geometry: "da8bc41db80887338a0e8850361df6d1c7d449af4f45783f192e1e803a683af5",
+      },
+    ],
+  },
+] as const;
+
+it.each(retained)(
+  "reopens exact $manifest.version recipes and reproduces their LOD 2 buffers",
+  async ({ manifest, digest, ships }) => {
+    const { catalog, registry } = await install(manifest);
+    expect(catalog.packPin("star-wars")?.digest).toBe(digest);
+    expect(registry.discover("cruiser", scope)).toMatchObject(
+      ships.map(({ id }) => ({ availability: "Linked", symbol: { id } })),
+    );
+    for (const [alias, id] of [
+      ["venator", venator],
+      ["providence", providence],
+    ] as const)
+      if (!ships.some((ship) => ship.id === id)) {
+        expect(() => catalog.resolve(alias, "design", scope, "")).toThrow();
+        expect(() => registry.open("cruiser", id, scope)).toThrow();
+      }
+    expect(() => catalog.resolve(invisibleHand, "subject", scope, "")).toThrow();
+    const frame = parseDurableId("fixture:space", "");
+    const token = {
+      world: frame,
+      timeline: frame,
+      session: frame,
+      revision: 0,
+      writerEpoch: 1,
+      branch: parseLocalId("root", ""),
+      job: parseLocalId("cruiser", ""),
+    };
+    const budget = { bytes: 8 * 1024 * 1024, triangles: 50000, work: 128 };
+    const control = { signal: new AbortController().signal };
+    const input = {
       frame,
       catalog: catalog.lock,
       params: {},
       seed: parseWorldSeed(1729),
       feature: "fleet/escort",
-      scope: { min: [-1600, -1600, -1600], max: [1600, 1600, 1600] },
+      scope: { min: [-1600, -1600, -1600], max: [1600, 1600, 1600] } as const,
       reads: [],
       dependencyFingerprint: await canonicalHash([]),
       token,
       budget,
-    },
-    control,
-  );
-  if (prepared.kind !== "Witness") throw Error("Legacy preparation failed");
-  expect(prepared.value.digest).toBe(
-    "9aef69d68ba61b7310b67be8187912239299a5058ff2f3c471e2ea283e3e214b",
-  );
+    };
+    const restored = (await install(manifest)).registry;
+    for (const ship of ships) {
+      const prepared = await registry.open("cruiser", ship.id, scope).prepare(input, control);
+      if (prepared.kind !== "Witness") throw Error("Legacy preparation failed");
+      expect(prepared.value.digest).toBe(ship.recipe);
 
-  const restored = (await install(starWarsManifest1_0)).registry.open(
-    "cruiser",
-    operations[0],
-    scope,
-  );
-  const built = await restored.build(
-    { prepared: structuredClone(prepared.value), level: 2, token, budget },
-    control,
-  );
-  if (built.kind !== "Witness") throw Error("Legacy rematerialization failed");
-  const digest = createHash("sha256");
-  for (const batch of built.value.geometry) {
-    digest.update(canonicalJson(batch.surfaces));
-    for (const stream of [batch.positions, batch.normals, batch.indices])
-      digest.update(new Uint8Array(stream.buffer, stream.byteOffset, stream.byteLength));
-  }
-  expect(digest.digest("hex")).toBe(
-    "720b3ff8afd621cfed848e894edf5ea252c9413c12fc14c084411f7aead1e726",
-  );
-});
+      const built = await restored
+        .open("cruiser", ship.id, scope)
+        .build({ prepared: structuredClone(prepared.value), level: 2, token, budget }, control);
+      if (built.kind !== "Witness") throw Error("Legacy rematerialization failed");
+      const hash = createHash("sha256");
+      for (const batch of built.value.geometry) {
+        hash.update(canonicalJson(batch.surfaces));
+        for (const stream of [batch.positions, batch.normals, batch.indices])
+          hash.update(new Uint8Array(stream.buffer, stream.byteOffset, stream.byteLength));
+      }
+      expect(hash.digest("hex")).toBe(ship.geometry);
+    }
+  },
+);
 
 it("loads an asynchronous registration only after a digest match and fences cancellation during loading", async () => {
   const alternate = {

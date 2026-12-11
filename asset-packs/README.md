@@ -8,7 +8,7 @@ These workspaces own reusable procedural content and authored resources. Engine 
 
 The [Meridian pack](meridian/README.md) supplies a second, independently pinned civilian courier with its own setting-scoped alias.
 
-The Star Wars pack supplies two configurable capital ships. The original Arclight cruiser and the twin-bridge Venator-class Star Destroyer each have a repeatable design and a dedicated procedural builder. Both produce the setting’s `star-wars:Cruiser` type. The model library uses the same providers as the runtime registry. [Star Wars pack](star-wars/README.md) · [Arclight builder](star-wars/cruiser/README.md) · [Venator builder](star-wars/venator/README.md)
+The Star Wars pack supplies three configurable capital ships. Arclight has a split prow, Venator has twin bridges, and the Providence-class Invisible Hand has a tall command spire above a hull pierced by a lateral hangar. Each provider produces the setting’s `star-wars:Cruiser` type and serves both the model library and the runtime registry. [Star Wars pack](star-wars/README.md) · [Arclight builder](star-wars/cruiser/README.md) · [Venator builder](star-wars/venator/README.md) · [Invisible Hand builder](star-wars/invisible-hand/README.md)
 
 The [nature pack](nature/README.md) owns deterministic environment construction. Its first terrain kernel samples frame-space relief independently of chunk completion order.
 

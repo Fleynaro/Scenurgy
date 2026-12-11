@@ -1,12 +1,5 @@
-import type { SurfaceSlot } from "@scenurgy/asset-sdk";
 import type { GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
-import { parseLocalId } from "@scenurgy/contracts";
-import type { SymbolDefinition } from "@scenurgy/contracts";
-import { starKey } from "../cruiser/identity";
-import { parts, surfaceId } from "../cruiser/materials";
-import type { Part } from "../cruiser/materials";
-import type { VenatorParameters } from "./parameters";
-import type { Paint } from "./skin";
+import { hullFinishes } from "../finishes";
 
 /** Different adjacent plates reflect the same studio light with slightly different
  * roughness. Most of the contrast should come from recesses and ribs, not checkerboarding.
@@ -35,80 +28,4 @@ const lacquer = {
   cobalt: [0x214e82, 0x2f679a],
 } as const;
 
-/** Separate names preserve the appearance locks of earlier ships in the same pack. */
-const prefix = (id: string) => starKey("vnt-" + id);
-const swatches: Record<string, GalleryFinish> = { ...paintwork };
-for (const [name, [base, faded]] of Object.entries(lacquer)) {
-  swatches[name] = { rgb: base, roughness: 0.58, metallic: 0.14 };
-  swatches[name + "-faded"] = { rgb: faded, roughness: 0.7, metallic: 0.1 };
-}
-export const extraSymbols: readonly SymbolDefinition[] = Object.keys(swatches).map((name) => ({
-  id: prefix(name),
-  kind: "value",
-  label: name,
-}));
-
-/** @param engineGlow - Percentage of the maximum luminous exit power.
- * @param density - Detail amount also controls wear on non-luminous metal.
- * @returns PBR swatches local to a preview, with independent navigation and engine circuits.
- */
-export function finishes(
-  engineGlow: number,
-  density = 85,
-): Readonly<Record<string, GalleryFinish>> {
-  return Object.fromEntries(
-    Object.entries(swatches).map(([name, value]) => [
-      prefix(name),
-      name === "core" || name === "ion"
-        ? { ...value, emission: ((value.emission ?? 0) * engineGlow) / 100 }
-        : value.emission || name === "glass"
-          ? value
-          : { ...value, weathering: 0.12 + density * 0.0086 },
-    ]),
-  );
-}
-
-/** @param p - Complete recipe. @returns Stable cross-LOD part and finish bindings.
- * A surface role that becomes invisible on a closed door or a distant deck
- * keeps its identity in the prepared asset for the next rebuild.
- */
-export function slots(p: VenatorParameters): SurfaceSlot[] {
-  const roles: Paint[] = [
-    "shell",
-    "ash",
-    "pale",
-    "dusk",
-    "slate",
-    "ceramic",
-    "steel",
-    "trench",
-    "carbon",
-    "stripe",
-    "faded",
-    "gold",
-    "window",
-    "signal",
-    "core",
-    "ion",
-  ];
-  return (Object.keys(parts) as Part[]).flatMap((part) =>
-    roles.map((role): SurfaceSlot => {
-      const light = role === "window" || role === "signal";
-      const pigment =
-        role === "stripe"
-          ? p.livery
-          : role === "faded"
-            ? p.livery + "-faded"
-            : light && !p.runningLights
-              ? "glass"
-              : role;
-      return {
-        id: surfaceId(part, role),
-        part: parseLocalId(part, ""),
-        substance: starKey(light || role === "core" || role === "ion" ? "lens" : "alloy"),
-        appearance: prefix(pigment),
-        optical: { kind: "opaque" },
-      };
-    }),
-  );
-}
+export const { extraSymbols, finishes, slots } = hullFinishes("vnt-", paintwork, lacquer);

@@ -127,38 +127,44 @@ describe("isolated pack gallery", () => {
     expect(model.meshes.some((m) => m.material === "interior:walnutOil")).toBe(true);
     expect(() => checkedValues(chair, { ...values, width: 9 })).toThrow();
   });
-  it("varies Venator engine emission independently of navigation lights on an edited hull", async () => {
-    const venator = starWars.find((builder) => builder.id === "venator");
-    const first = venator?.presets[0];
-    if (!venator || !first) throw Error("Missing Venator preset");
-    const edited = {
-      ...first.values,
-      length: 1021,
-      beam: 94,
-      bridgeHeight: 110,
-      bayOpening: 37,
-      panelDensity: 25,
-      livery: "graphite",
-      runningLights: false,
-      seed: 3177,
-      lod: "mid",
-    };
-    const samples = [];
-    for (const engineGlow of [0, 15, 60]) {
-      const model = await venator.build(checkedValues(venator, { ...edited, engineGlow }));
-      expect(model.facts?.Provider).toBe("star-wars:venatorCruiser");
-      expect(Math.max(...measure(model).size)).toBeCloseTo(edited.length, 2);
-      const materials = new Set(model.meshes.map((mesh) => mesh.material));
-      expect(materials).toContain("star-wars:vnt-graphite");
-      expect(materials).toContain("star-wars:vnt-glass");
-      expect(materials).not.toContain("star-wars:vnt-window");
-      const outlet = model.meshes.find((mesh) => mesh.material === "star-wars:vnt-ion");
-      if (!outlet || outlet.emission === undefined) throw Error("Missing engine outlet swatch");
-      samples.push(outlet.emission);
-    }
-    const [off, idle, cruise] = samples;
-    expect(off).toBe(0);
-    expect(idle).toBeGreaterThan(0);
-    expect(cruise).toBeCloseTo(Number(idle) * 4, 8);
-  });
+  it.each([
+    { id: "venator", provider: "star-wars:venatorCruiser", paint: "star-wars:vnt-" },
+    { id: "invisible-hand", provider: "star-wars:providenceCruiser", paint: "star-wars:ih-" },
+  ])(
+    "varies $id engine emission independently of navigation lights on an edited hull",
+    async ({ id, provider, paint }) => {
+      const ship = starWars.find((builder) => builder.id === id);
+      const first = ship?.presets[0];
+      if (!ship || !first) throw Error("Missing ship preset: " + id);
+      const edited = {
+        ...first.values,
+        length: 1021,
+        beam: 94,
+        bridgeHeight: 110,
+        bayOpening: 37,
+        panelDensity: 25,
+        livery: "graphite",
+        runningLights: false,
+        seed: 3177,
+        lod: "mid",
+      };
+      const samples = [];
+      for (const engineGlow of [0, 15, 60]) {
+        const model = await ship.build(checkedValues(ship, { ...edited, engineGlow }));
+        expect(model.facts?.Provider).toBe(provider);
+        expect(Math.max(...measure(model).size)).toBeCloseTo(edited.length, 2);
+        const materials = new Set(model.meshes.map((mesh) => mesh.material));
+        expect(materials).toContain(paint + "graphite");
+        expect(materials).toContain(paint + "glass");
+        expect(materials).not.toContain(paint + "window");
+        const outlet = model.meshes.find((mesh) => mesh.material === paint + "ion");
+        if (!outlet || outlet.emission === undefined) throw Error("Missing engine outlet swatch");
+        samples.push(outlet.emission);
+      }
+      const [off, idle, cruise] = samples;
+      expect(off).toBe(0);
+      expect(idle).toBeGreaterThan(0);
+      expect(cruise).toBeCloseTo(Number(idle) * 4, 8);
+    },
+  );
 });

@@ -34,6 +34,11 @@ const venator = {
   file: "tests/integration/assets/venator.test.ts",
   seeds: [1729],
 } as const;
+const invisibleHand = {
+  provider: "invisible-hand",
+  file: "tests/integration/assets/invisible-hand.test.ts",
+  seeds: [1729],
+} as const;
 
 /** Test-side selection metadata. The production application never imports this list or branches on its IDs. */
 export const builderCases: readonly BuilderCase[] = [
@@ -144,6 +149,31 @@ export const builderCases: readonly BuilderCase[] = [
     seeds: [1729, 911, 2603],
     probes:
       "Compare seeded surface detail and independently varied dimensions, markings and lights on the same class.",
+  },
+  {
+    ...invisibleHand,
+    name: "silhouette",
+    title: "Invisible Hand silhouette",
+    probes: "Measure the rounded prow, aft command spire and stern outlets on indexed geometry.",
+  },
+  {
+    ...invisibleHand,
+    name: "hangar",
+    title: "Invisible Hand hangar",
+    probes: "Check the passage through both sides of the hull as the lateral shutters retract.",
+  },
+  {
+    ...invisibleHand,
+    name: "construction",
+    title: "Invisible Hand construction",
+    probes: "Inspect the production LODs, their semantic bindings and independent resource limits.",
+  },
+  {
+    ...invisibleHand,
+    name: "variations",
+    title: "Invisible Hand variations",
+    seeds: [1729, 911, 2603],
+    probes: "Exercise dimensions, paint, navigation lights and seeded surface detail.",
   },
 ];
 

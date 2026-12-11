@@ -40,6 +40,14 @@ test("qualified case IDs and provider-local names select exactly the same existi
     "venator/construction",
     "venator/variations",
   ]);
+  const hand = selectBuilderCases(["--list", "--provider", "invisible-hand"]);
+  assert.equal(hand.kind, "list");
+  assert.deepEqual(hand.cases.map(caseId), [
+    "invisible-hand/silhouette",
+    "invisible-hand/hangar",
+    "invisible-hand/construction",
+    "invisible-hand/variations",
+  ]);
   assert.equal(new Set(builderCases.map(caseId)).size, builderCases.length);
 });
 

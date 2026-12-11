@@ -18,6 +18,7 @@ import {
 } from "@scenurgy/contracts";
 import {
   linkVenator,
+  linkProvidence,
   linkArclight,
   starWarsManifest,
   starWarsSetting,
@@ -32,7 +33,7 @@ export function witness<T>(result: ProviderResult<T>): T {
 }
 
 /** @param design - Installed ship to build. @returns A fresh scoped production registry and the same resource limits as the gallery worker. */
-export async function fixture(design: "arclight" | "venator" = "arclight") {
+export async function fixture(design: "arclight" | "venator" | "providence" = "arclight") {
   const pin = {
     namespace: starWarsManifest.namespace,
     version: starWarsManifest.version,
@@ -42,7 +43,11 @@ export async function fixture(design: "arclight" | "venator" = "arclight") {
   const catalog = await loadCatalog([pin], {
     read: (requested) => Promise.resolve(requested.digest === pin.digest ? bytes : undefined),
   });
-  const registry = new AssetRegistry(catalog, [linkArclight(pin), linkVenator(pin)]);
+  const registry = new AssetRegistry(catalog, [
+    linkArclight(pin),
+    linkVenator(pin),
+    linkProvidence(pin),
+  ]);
   const operation = registry.open("cruiser", "star-wars:" + design + "Cruiser", {
     setting: starWarsSetting,
   });
@@ -171,22 +176,40 @@ export function section(surfaces: readonly Draw[], z: number): [number, number][
  * @param x - Lateral ray coordinate. @param z - Longitudinal station.
  * @returns First surface under a ray from above the craft, or undefined in open space. */
 export function dorsalHit(surfaces: readonly Draw[], x: number, z: number) {
-  let hit: { height: number; part: string } | undefined;
+  return axisHit(surfaces, x, z, 1, 1);
+}
+
+/** @param surfaces - Actual material ranges of the ship. @param x - First transverse coordinate.
+ * @param z - Second transverse coordinate. @param axis - Ray axis (YZ for 0, XZ for 1, XY for 2).
+ * @param side - Start at positive or negative infinity.
+ * @returns Nearest intersection along the chosen ray, including occupied interiors.
+ */
+export function axisHit(
+  surfaces: readonly Draw[],
+  x: number,
+  z: number,
+  axis: 0 | 1 | 2,
+  side: 1 | -1,
+) {
+  const horizontal = axis === 0 ? 1 : 0,
+    vertical = axis === 2 ? 1 : 2;
+  let hit: { height: number; part: string; appearance: string } | undefined;
   visitTriangles(surfaces, (p, a, b, c, draw) => {
-    const ax = p[a] ?? NaN,
-      az = p[a + 2] ?? NaN,
-      ay = p[a + 1] ?? NaN;
-    const bx = (p[b] ?? NaN) - ax,
-      bz = (p[b + 2] ?? NaN) - az;
-    const cx = (p[c] ?? NaN) - ax,
-      cz = (p[c + 2] ?? NaN) - az;
+    const ax = p[a + horizontal] ?? NaN,
+      az = p[a + vertical] ?? NaN,
+      ay = p[a + axis] ?? NaN;
+    const bx = (p[b + horizontal] ?? NaN) - ax,
+      bz = (p[b + vertical] ?? NaN) - az;
+    const cx = (p[c + horizontal] ?? NaN) - ax,
+      cz = (p[c + vertical] ?? NaN) - az;
     const det = bx * cz - bz * cx;
     if (Math.abs(det) < 1e-10) return;
     const u = ((x - ax) * cz - (z - az) * cx) / det,
       v = (bx * (z - az) - bz * (x - ax)) / det;
     if (u < 0 || v < 0 || u + v > 1) return;
-    const height = ay + u * ((p[b + 1] ?? NaN) - ay) + v * ((p[c + 1] ?? NaN) - ay);
-    if (!hit || height > hit.height) hit = { height, part: draw.part };
+    const height = ay + u * ((p[b + axis] ?? NaN) - ay) + v * ((p[c + axis] ?? NaN) - ay);
+    if (!hit || height * side > hit.height * side)
+      hit = { height, part: draw.part, appearance: draw.appearance };
   });
   return hit;
 }

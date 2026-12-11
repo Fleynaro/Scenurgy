@@ -14,4 +14,6 @@ The [Arclight cruiser tests](arclight.test.ts) open the installed pack through t
 
 The [Venator probes](venator.test.ts) share [indexed geometry measurements](starship-probes.ts) with Arclight. They check the paired towers, eight engine faces, deck openings, support geometry and resource budget in the [second cruiser family](../../../asset-packs/star-wars/venator/README.md). Run `npm run test:builder -- --provider venator`.
 
-The [Star Wars registry test](arclight-catalog.test.ts) loads both cruisers alongside a second setting and checks that the worker links its executable operation only under the reviewed manifest digest. A delayed registration must never run for a different digest or return a registry after its lease is cancelled.
+The Providence fixtures measure the flagship silhouette, lateral hangar, construction and variations. Run `npm run test:builder -- --provider invisible-hand`. [Invisible Hand probes](invisible-hand.test.ts) · [Builder](../../../asset-packs/star-wars/invisible-hand/README.md)
+
+The worker registry test loads all three cruisers alongside a second setting and checks the Providence class and named Invisible Hand subject. A foreign digest leaves each operation unlinked. Every ship from versions 1.0.0 and 1.1.0 retains its original recipe and measured far-LOD buffer digest. The delayed-registration test checks cancellation during linking. [Star Wars catalog fixtures](arclight-catalog.test.ts)
