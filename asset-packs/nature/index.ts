@@ -2,3 +2,12 @@ export { ReliefSampler, reliefVersion } from "./terrain/relief";
 export type { ReliefBand, ReliefRecipe } from "./terrain/relief";
 export { TerrainTileBuilder, terrainEdgeProfile, terrainMeshVersion } from "./terrain/tile";
 export type { TerrainTile, TerrainTileOptions, TerrainSide, TerrainDetail } from "./terrain/tile";
+export { DrainageField, drainageVersion } from "./hydrology/drainage";
+export type {
+  DrainageSurface,
+  DrainageGrid,
+  DrainageOutlet,
+  DrainageOptions,
+  DrainageResult,
+  DrainageSample,
+} from "./hydrology/drainage";

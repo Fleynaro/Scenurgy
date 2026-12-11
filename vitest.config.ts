@@ -17,6 +17,7 @@ export default defineConfig({
         "asset-packs/base/geometry/*.ts",
         "asset-packs/interior/chair/*.ts",
         "asset-packs/nature/terrain/*.ts",
+        "asset-packs/nature/hydrology/*.ts",
       ],
       reporter: ["text", "json-summary", "html"],
       thresholds: { lines: 85, functions: 85, branches: 75, statements: 85 },
