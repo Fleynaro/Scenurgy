@@ -10,6 +10,8 @@ import type { Assignment } from "../evaluation/domain";
 import type { RuleSupport } from "./rules";
 import { RelationRuleProgram } from "./relation-program";
 import type { CatalogRelationTrigger } from "./relation-program";
+import { ProgramRoleBinder } from "./program-roles";
+import type { ProgramRole } from "./program-roles";
 
 /** Trusted programs selected from the active setting at the exact loaded lock. */
 export interface CatalogRuleProjection {
@@ -19,6 +21,8 @@ export interface CatalogRuleProjection {
   readonly complete: boolean;
   /** Qualified rule IDs and immutable expression programs grounded by the normal rule engine. */
   readonly programs: readonly LocalRule[];
+  /** Optional declared role schema of the admitted pack IR. Each referenced formal ranges over typed identities in the current request assignment. */
+  readonly programRoles?: readonly ProgramRole[];
   /** Selected hard effects whose directed entity pairs may activate later positive rule matches. */
   readonly relationTriggers?: readonly CatalogRelationTrigger[];
 }
@@ -54,6 +58,8 @@ export class ScopedCatalogOverlay {
   public readonly complete: boolean;
   /** Optional prevalidated positive relation program; no persistent per-branch state. */
   public readonly relations: RelationRuleProgram | undefined;
+  /** Optional binder for pack-local role names; request overlays always use request names. */
+  public readonly programRoles: ProgramRoleBinder | undefined;
   private readonly binders = new Map<string, string>();
   private readonly overrides = new Map<string, IndexedOverride[]>();
   /** Cumulative comparisons, including branches that were later rejected. */
@@ -64,12 +70,14 @@ export class ScopedCatalogOverlay {
    * @param catalog - Pinned immutable metadata used to validate executable rule data.
    * @param projection - Bounded trusted projection for the same lock and setting.
    * @param maxComparisons - Hard budget for scoped replacement checks across the session.
+   * @param maxProgramRoleVisits - Cumulative bound on abstract role matching and instantiation.
    */
   public constructor(
     ir: GenerationIR,
     catalog: Catalog,
     projection: CatalogRuleProjection | undefined,
     private readonly maxComparisons: number,
+    maxProgramRoleVisits: number,
   ) {
     if (!Number.isSafeInteger(maxComparisons) || maxComparisons < 0)
       throw new RangeError("Invalid override budget");
@@ -98,11 +106,21 @@ export class ScopedCatalogOverlay {
       this.binders.set(qualified, program.binding);
     }
     this.rules = structuredClone(registered);
-    const triggers = projection?.relationTriggers;
-    this.relations =
-      triggers === undefined || triggers.length === 0
+    this.programRoles =
+      projection?.programRoles === undefined
         ? undefined
-        : new RelationRuleProgram(catalog, ir, this.rules, triggers);
+        : new ProgramRoleBinder(
+            projection.programRoles,
+            this.rules,
+            catalog,
+            ir,
+            maxProgramRoleVisits,
+          );
+    const triggers = projection?.relationTriggers ?? [];
+    this.relations =
+      this.programRoles === undefined && triggers.length === 0
+        ? undefined
+        : new RelationRuleProgram(catalog, ir, this.rules, triggers, this.programRoles?.types);
 
     // The admitted IR already checked explicit replacement permission. If
     // a pack program is unavailable, its exception cannot produce evidence.

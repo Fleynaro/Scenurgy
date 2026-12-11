@@ -74,16 +74,19 @@ export class RelationRuleProgram {
    * @param ir - Role types and context for these already compiled programs.
    * @param rules - Detached immutable programs whose metadata matches the lock.
    * @param triggers - Host-owned positive effects; director rules or overrides cannot publish.
+   * @param programRoles - Optional pack-local formal types used to admit the compiled rule operands.
    */
   public constructor(
     public readonly catalog: Catalog,
     ir: GenerationIR,
     rules: readonly LocalRule[],
     triggers: readonly CatalogRelationTrigger[],
+    programRoles?: ReadonlyMap<string, string>,
   ) {
     if (triggers.length > 1024) throw new RangeError("Catalog relation trigger budget exceeded");
     const programs = new Map(rules.map((rule) => [rule.id, rule]));
-    const roles = new Map<string, string>(ir.entities.map((role) => [role.id, role.type]));
+    const roles =
+      programRoles ?? new Map<string, string>(ir.entities.map((role) => [role.id, role.type]));
     const releases = new Map<string, Set<string>>();
     for (const trigger of triggers) {
       const rule = programs.get(trigger.rule);

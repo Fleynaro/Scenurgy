@@ -1,6 +1,10 @@
 import type { Catalog, GenerationIR } from "@scenurgy/contracts";
 import { ExpressionEvaluator } from "../evaluation/evaluate";
-import type { EvaluationEnvironment, OperationEvaluator, EvidenceValue } from "../evaluation/evaluate";
+import type {
+  EvaluationEnvironment,
+  OperationEvaluator,
+  EvidenceValue,
+} from "../evaluation/evaluate";
 import { enumerateRoles } from "../roles/roles";
 import type { RoleEvaluationHead, RoleReadView, RoleScope, RoleCandidates } from "../roles/roles";
 import { LocalRuleGrounder } from "../rules/rules";
@@ -37,6 +41,8 @@ export interface LogicalSessionOptions {
   readonly ruleLimits?: RuleExpansionLimits;
   /** Cumulative grounded comparisons between matched effects and scoped overrides. */
   readonly maxOverrideChecks?: number;
+  /** Cumulative formal type checks and binding tuples for registered pack programs. */
+  readonly maxProgramRoleVisits?: number;
   /** Optional OpenTelemetry adapter, independent of the logical result. */
   readonly instrumentation?: LogicalInstrumentation;
 }
@@ -113,6 +119,7 @@ export class LogicalSession {
           catalog,
           port.catalogRules,
           options.maxOverrideChecks ?? 20000,
+          options.maxProgramRoleVisits ?? 100000,
         );
         const overlayWork = { replaced: 0 };
         const all = ir.entities.map((r) => r.id);
@@ -178,6 +185,7 @@ export class LogicalSession {
                 environment(assignment),
                 evaluator,
                 ruleGrounder,
+                candidates,
               );
               overlayWork.replaced += result.replaced;
               return result.check;
@@ -311,6 +319,7 @@ export class LogicalSession {
             "scenurgy.solver.rule_effects": ruleWork.effects,
             "scenurgy.solver.relation_join_visits": ruleWork.relationVisits,
             "scenurgy.solver.overridden_effects": this.overlayWork.replaced,
+            "scenurgy.solver.program_role_visits": this.overlay.programRoles?.work() ?? 0,
             "scenurgy.solver.override_checks": this.overlay.work(),
           },
         };

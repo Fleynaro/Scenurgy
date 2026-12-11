@@ -4,6 +4,7 @@ import type { Assignment } from "../evaluation/domain";
 import type { EvaluationEnvironment, ExpressionEvaluator } from "../evaluation/evaluate";
 import type { LocalRuleGrounder } from "./rules";
 import { RuleRelationBranch } from "./relation-matches";
+import type { RoleCandidates } from "../roles/roles";
 import type { Check } from "../solving/search";
 
 /** Hard feasibility and bounded diagnostic work performed in one branch. */
@@ -45,6 +46,7 @@ function* groups(
  * @param env - Fixed read environment in the joined provisional state.
  * @param evaluator - Shared cumulative expression evaluator.
  * @param grounder - Shared cumulative rule budget and fresh branch-local grounder.
+ * @param candidates - Candidate records used to match registered pack role types.
  * @returns Typed feasibility check and replacement accounting.
  */
 export function evaluateRuleBranch(
@@ -54,6 +56,7 @@ export function evaluateRuleBranch(
   env: EvaluationEnvironment,
   evaluator: ExpressionEvaluator,
   grounder: LocalRuleGrounder,
+  candidates: RoleCandidates,
 ): RuleCheck {
   let incomplete = false;
   let nonhard = false;
@@ -69,48 +72,64 @@ export function evaluateRuleBranch(
     // share one budget but each has its own rule and effect identities.
     const first = rules[0];
     if (first === undefined) continue;
-    const expansion =
-      branch === undefined ? grounder.expand(rules, env, evaluator) : branch.expand(first, origin);
-    if (expansion.kind !== "Expanded")
-      return { check: { kind: "unknown", reason: expansion.reason }, replaced };
-    if (expansion.pending.length !== 0) incomplete = true;
-    for (const support of expansion.supports) {
-      const effective =
-        origin === "catalog"
-          ? catalog.apply(support, assignment)
-          : [{ constraint: support.constraint, sources: [] }];
-      if (effective === undefined) {
-        // An unchecked exception must not fall back to its original effect.
-        // Other retained requirements remain available for sound checks.
-        overrideExhausted = true;
-        continue;
-      }
-      const lexical = new Map(Object.entries(support.bindings));
-      for (const active of effective) {
-        replaced += active.sources.length;
-        if (active.constraint.strength !== "hard") {
-          nonhard = true;
+    const instances =
+      origin === "catalog" && catalog.programRoles !== undefined
+        ? catalog.programRoles.instances(first, env, candidates)
+        : [env];
+    for (const instance of instances) {
+      if (instance === undefined)
+        return { check: { kind: "unknown", reason: "ProgramRoleBudget" }, replaced };
+      const expansion =
+        branch === undefined
+          ? grounder.expand(rules, env, evaluator)
+          : branch.expand(first, origin, instance);
+      if (expansion.kind !== "Expanded")
+        return { check: { kind: "unknown", reason: expansion.reason }, replaced };
+      if (expansion.pending.length !== 0) incomplete = true;
+      for (const support of expansion.supports) {
+        const effective =
+          origin === "catalog"
+            ? catalog.apply(support, assignment)
+            : [{ constraint: support.constraint, sources: [] }];
+        if (effective === undefined) {
+          // An unchecked exception must not fall back to its original effect.
+          // Other retained requirements remain available for sound checks.
+          overrideExhausted = true;
           continue;
         }
-        const value = evaluator.evaluateBound(active.constraint.expression, env, lexical);
-        if (value.kind !== "known" || typeof value.value !== "boolean") {
-          incomplete = true;
-          continue;
-        }
-        if (!value.value) {
-          const effect =
-            (origin === "catalog" ? "catalog/" : "") + support.rule + "/" + support.effect;
-          const local =
-            active.sources.length === 0 ? effect : effect + "@" + active.sources.join("+");
-          // One antecedent is enough to explain this implication. Keep the full
-          // DAG on the immutable support; don't flatten arbitrary trees into a
-          // diagnostic string (or leak subject IDs to aggregate telemetry).
-          const parent = support.antecedents?.[0]?.support;
-          const source =
-            parent === undefined
-              ? local
-              : local + " <- catalog/" + parent.rule + "/" + parent.effect;
-          return { check: { kind: "refuted", reason: "PredicateFalse", source }, replaced };
+        const lexical = new Map(Object.entries(support.bindings));
+        for (const active of effective) {
+          replaced += active.sources.length;
+          if (active.constraint.strength !== "hard") {
+            nonhard = true;
+            continue;
+          }
+          // A replacement is admitted in the request namespace. A colliding
+          // formal name must never capture a director's explicit role reference.
+          const value = evaluator.evaluateBound(
+            active.constraint.expression,
+            active.sources.length === 0 ? instance : env,
+            lexical,
+          );
+          if (value.kind !== "known" || typeof value.value !== "boolean") {
+            incomplete = true;
+            continue;
+          }
+          if (!value.value) {
+            const effect =
+              (origin === "catalog" ? "catalog/" : "") + support.rule + "/" + support.effect;
+            const local =
+              active.sources.length === 0 ? effect : effect + "@" + active.sources.join("+");
+            // One antecedent is enough to explain this implication. Keep the full
+            // DAG on the immutable support; don't flatten arbitrary trees into a
+            // diagnostic string (or leak subject IDs to aggregate telemetry).
+            const parent = support.antecedents?.[0]?.support;
+            const source =
+              parent === undefined
+                ? local
+                : local + " <- catalog/" + parent.rule + "/" + parent.effect;
+            return { check: { kind: "refuted", reason: "PredicateFalse", source }, replaced };
+          }
         }
       }
     }

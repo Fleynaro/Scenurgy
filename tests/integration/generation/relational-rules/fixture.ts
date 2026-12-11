@@ -5,7 +5,12 @@ import {
   parseDurableId,
   parseWorldSeed,
 } from "@scenurgy/contracts";
-import type { GenerationDraft, LocalRuleDraft, SymbolDefinition } from "@scenurgy/contracts";
+import type {
+  GenerationDraft,
+  LocalRuleDraft,
+  RuleOverrideDraft,
+  SymbolDefinition,
+} from "@scenurgy/contracts";
 import { equality, known, LogicalSession, unknown } from "@scenurgy/solver";
 import type {
   CatalogRelationTrigger,
@@ -102,7 +107,12 @@ const symbols: readonly SymbolDefinition[] = [
     label: "Common use interface",
     effects: [hard("obligation")],
   },
-  { id: "kit:access", kind: "rule", label: "Measured reach constraint", effects: [hard("reach")] },
+  {
+    id: "kit:access",
+    kind: "rule",
+    label: "Measured reach constraint",
+    effects: [{ id: "reach", strength: "hard", replaceable: true }],
+  },
 ];
 
 /** These are normal authoring ASTs, not callbacks evaluated by a tavern-specific solver. */
@@ -167,6 +177,20 @@ const positions: ReadonlyMap<string, number> = new Map([
 
 /** Test controls exercise evidence gaps, unsupported paths and actual backtracking. */
 interface Options {
+  /** Request role spellings; the catalog is always admitted with its original formal names. */
+  readonly names?: { readonly venue: string; readonly surface: string };
+  /** Extra declared identities permit sibling and alias cases without recompiling the rules. */
+  readonly additional?: readonly {
+    readonly role: string;
+    readonly type: string;
+    readonly id: string;
+  }[];
+  /** Install a typed formal schema, including structural negative controls. */
+  readonly formals?: "abstract" | "missing" | "duplicate";
+  /** Pack's declared type for its formal surface. Request may declare a broader type. */
+  readonly formalSurfaceType?: string;
+  /** Admitted director replacements use request-local names. */
+  readonly overrides?: readonly RuleOverrideDraft[];
   readonly venue?: string;
   readonly venues?: readonly string[];
   readonly baseAssociation?: boolean;
@@ -223,6 +247,7 @@ export async function fixture(options: Options = {}) {
     seed,
     catalogId: catalog.lock,
     allowLocalRules: true,
+    replaceableEffects: [{ rule: "kit:access", effect: "reach" }],
     allowPartial: false,
     scope: { frame: id("frame:one"), min: [0, 0, 0], max: [4, 4, 4] } as const,
     context: { setting: "kit:setting", continuity: id("story:one") },
@@ -249,8 +274,36 @@ export async function fixture(options: Options = {}) {
     if (result.kind !== "Admitted") throw new Error("Fixture was not admitted");
     return result.ir;
   };
-  const ir = await compile({ ...draft, rules: options.local ?? [] });
-  const pack = await compile({ ...draft, rules: options.program ?? rules });
+  const names = options.names ?? { venue: "venue", surface: "surface" };
+  const ir = await compile({
+    ...draft,
+    entities: [
+      { id: names.surface, type: "kit:Surface", reuse: "new" },
+      ...(options.additional ?? []).map((x) => ({
+        id: x.role,
+        type: x.type,
+        reuse: "new" as const,
+      })),
+      { id: names.venue, type: "kit:Place", reuse: "new" },
+    ],
+    constraints: [
+      author.require(
+        "venueHostsSurface",
+        "kit:hosts",
+        author.ref(names.venue),
+        author.ref(names.surface),
+      ),
+    ],
+    rules: options.local ?? [],
+    overrides: options.overrides ?? [],
+  });
+  const pack = await compile({
+    ...draft,
+    entities: draft.entities.map((role) =>
+      role.id === "surface" ? { ...role, type: options.formalSurfaceType ?? role.type } : role,
+    ),
+    rules: options.program ?? rules,
+  });
   // Reverse program and trigger order to prove that the calibrated schedule, not
   // authoring order, makes the semantic chain work.
   const programs = [...pack.rules].reverse().map((rule) => ({
@@ -303,6 +356,16 @@ export async function fixture(options: Options = {}) {
       catalog: catalog.lock,
       complete: true,
       programs,
+      ...(options.formals === undefined
+        ? {}
+        : {
+            programRoles:
+              options.formals === "missing"
+                ? []
+                : options.formals === "duplicate"
+                  ? [...pack.entities, ...pack.entities]
+                  : pack.entities,
+          }),
       relationTriggers: [...(options.triggers ?? triggers)].reverse(),
     },
     operations,
@@ -336,19 +399,20 @@ export async function fixture(options: Options = {}) {
   });
   const scopes = [
     fresh(
-      "venue",
+      names.venue,
       contexts.map((venue) => ({
         id: venue,
         type: venue === scene.library ? "kit:Library" : "kit:Tavern",
       })),
     ),
     fresh(
-      "surface",
+      names.surface,
       (options.surfaces ?? [scene.safe]).map((station) => ({
         id: station,
         type: station === scene.desk ? "kit:Desk" : "kit:Table",
       })),
     ),
+    ...(options.additional ?? []).map((extra) => fresh(extra.role, [extra])),
   ];
   const session = new LogicalSession(
     ir,

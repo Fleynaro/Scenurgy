@@ -177,9 +177,22 @@ it("rejects dependency cycles, unsafe publication signatures, and missing or dup
   await expect(fixture({ program: cyclic })).rejects.toThrow("Cyclic catalog relation triggers");
   // A typed binary boolean spatial operator isn't automatically a direct
   // semantic relation, even when its effect is hard and invariant.
-  await expect(fixture({ triggers: [{ rule: "kit:access", effect: "reach" }] })).rejects.toThrow(
-    "positive direct relation",
+  const computed = packRules().map((rule) =>
+    rule.id === "local:interface"
+      ? {
+          ...rule,
+          derive: [
+            author.require(
+              "obligation",
+              "kit:same",
+              author.ref("surface"),
+              author.variable("item"),
+            ),
+          ],
+        }
+      : rule,
   );
+  await expect(fixture({ program: computed })).rejects.toThrow("positive direct relation");
   const valid = { rule: "kit:assign", effect: "pair" };
   await expect(fixture({ triggers: [valid, valid] })).rejects.toThrow(
     "Duplicate catalog relation trigger",

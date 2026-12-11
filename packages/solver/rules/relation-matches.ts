@@ -1,3 +1,4 @@
+import { canonicalJson } from "@scenurgy/contracts";
 import type { LocalRule } from "@scenurgy/contracts";
 import type { EvaluationEnvironment, ExpressionEvaluator } from "../evaluation/evaluate";
 import type { RelationEndpoint, RelationRuleProgram } from "./relation-program";
@@ -41,13 +42,14 @@ export class RuleRelationBranch {
   /**
    * @param rule - One already admitted program at its scheduled stratum.
    * @param origin - Only catalog programs explicitly whitelisted at this lock may publish.
+   * @param env - Pack formals for this tuple, or the original request environment.
    * @returns Grounded obligations and provenance for this positive match, or a classified budget stop.
    */
-  public expand(rule: LocalRule, origin: "catalog" | "request"): RuleExpansion {
+  public expand(rule: LocalRule, origin: "catalog" | "request", env = this.env): RuleExpansion {
     const { collection } = rule;
     const owner =
-      collection.ownerKind === "role" && Object.hasOwn(this.env.roles, collection.owner)
-        ? this.env.roles[collection.owner]
+      collection.ownerKind === "role" && Object.hasOwn(env.roles, collection.owner)
+        ? env.roles[collection.owner]
         : undefined;
     const bucket = owner === undefined ? undefined : this.rows.get(collection.via)?.get(owner);
     let match: PositiveRuleMatch | undefined;
@@ -96,13 +98,19 @@ export class RuleRelationBranch {
     }
     // The separate match parameter is deliberate: derived rows must never leak
     // into a guard, a negative predicate or a purported physical evidence check.
-    const expansion = this.grounder.expand([rule], this.env, this.evaluator, [], match);
+    const expansion = this.grounder.expand(
+      [rule],
+      env,
+      this.evaluator,
+      env === this.env ? [] : [canonicalJson(env.roles)],
+      match,
+    );
     if (origin !== "catalog" || expansion.kind !== "Expanded") return expansion;
     for (const support of expansion.supports) {
       const output = this.program.publication(support.rule, support.effect);
       if (output === undefined) continue;
-      const from = this.identity(output.owner, support);
-      const to = this.identity(output.member, support);
+      const from = this.identity(output.owner, support, env);
+      const to = this.identity(output.member, support, env);
       // The compiler checked both lexical scopes, and the grounder ran on a
       // complete assignment. Do not invent an identity on a malformed host call.
       if (from === undefined || to === undefined)
@@ -128,9 +136,14 @@ export class RuleRelationBranch {
   /**
    * @param ref - Bare, statically validated role or lexical member.
    * @param support - Current immutable grounded effect.
+   * @param env - Source tuple for the current pack invocation.
    * @returns Exact identity without traversing an ambient parent/owner hierarchy.
    */
-  private identity(ref: RelationEndpoint, support: RuleSupport): string | undefined {
-    return ref.kind === "role" ? this.env.roles[ref.ref] : support.bindings[ref.binding];
+  private identity(
+    ref: RelationEndpoint,
+    support: RuleSupport,
+    env: EvaluationEnvironment,
+  ): string | undefined {
+    return ref.kind === "role" ? env.roles[ref.ref] : support.bindings[ref.binding];
   }
 }
