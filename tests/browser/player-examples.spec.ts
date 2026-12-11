@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
  * ordinary menu, current installed metadata and one independent host grant.
  * A card does not start rendering until the player explicitly submits it. */
 for (const [title, seed, completion] of [
+  ["A seated workspace", "41047", "2 pieces ready"],
   ["Two worktables", "41031", "7 pieces ready"],
   ["One seat turned away", "41001", "5 pieces ready"],
   ["Through the rock", "41027", "Terrain passage ready to explore."],

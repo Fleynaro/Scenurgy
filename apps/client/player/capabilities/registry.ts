@@ -1,4 +1,4 @@
-import { furnishing } from "./furnishing";
+import { furnishing, retainedFurnishing } from "./furnishing";
 import { elevation } from "./elevation";
 import { subtractiveGround } from "./subtractive-ground";
 import type { PlayerCapability, PlayerDraftContext } from "./contract";
@@ -18,7 +18,7 @@ export const playerCapabilities: readonly PlayerCapability[] = Object.freeze([
 export async function resolvePlayerCatalog(
   lock: string,
   context: PlayerDraftContext,
-  installed = playerCapabilities,
+  installed: readonly PlayerCapability[] = [...playerCapabilities, retainedFurnishing],
 ) {
   const matches = (
     await Promise.all(

@@ -19,9 +19,9 @@ launch, worker and presentation implementations live with their owners:
 | [world](world/README.md)                                  | Cold checkpoint storage and authoritative asset readout.                                      |
 | [semantics](semantics/README.md)                          | Scoped semantic observations and bindings; authored rules live with their content packs.      |
 | [spatial](spatial/README.md)                              | Pure geometry readback, physical specialists, and witness helpers.                            |
-| [composition](composition/README.md)                      | Installed editions, shared role solving, World commit and recovery.                           |
+| [composition](composition/README.md)                      | Access-provider discovery, shared role solving, World commit and recovery.                    |
 | [terrain](terrain/README.md)                              | Upland terrain generation, rendering and narrow native surface window.                        |
-| [hall](hall/README.md) and [crossing](crossing/README.md) | Two-storey hall and bank-to-bank bridge compositions.                                         |
+| [hall](hall/README.md) and [crossing](crossing/README.md) | Exact-lock compatibility examples for the two-storey hall and bank-to-bank bridge.            |
 
 ## Which layer owns what?
 

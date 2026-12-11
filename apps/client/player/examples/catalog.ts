@@ -1,3 +1,4 @@
+import workspace from "./seated-workspace.json?raw";
 import joinery from "./joinery.json?raw";
 import workshop from "./workshop.json?raw";
 import passage from "./passage.json?raw";
@@ -27,6 +28,14 @@ export const examples: readonly PlayerExample[] = [
     description:
       "Two assigned pairs of seats and one spare. Select either table to inspect its own group.",
     source: workshop,
+  },
+  {
+    id: "seated-workspace",
+    version: 1,
+    title: "A seated workspace",
+    description:
+      "Ask for a place to work sitting down. The generator finds the pieces and checks the space.",
+    source: workspace,
   },
   {
     id: "joinery",

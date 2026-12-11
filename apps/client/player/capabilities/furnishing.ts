@@ -11,22 +11,25 @@ import type { DisplayInstance } from "../../assets/preview/asset-preview-rendere
 import { allocatePlayerDraft, playerGenesis, requireField } from "./contract";
 import type { PlayerCapability, PlayerDraftContext, PlayerFields } from "./contract";
 
-/** @param context - Host-issued root identity. @returns Exact linked installation for all input methods. */
-async function genesis(context: PlayerDraftContext) {
+/** @param historical - Retained metadata for an imported preset or checkpoint.
+ * @param context - Host-issued root identity. @returns Exact linked installation for all input methods. */
+async function genesis(context: PlayerDraftContext, historical = false) {
   const { installedFurnishing } = await import("@scenurgy/world-host/furnishing");
-  return playerGenesis(context, (await installedFurnishing()).metadata.lock);
+  return playerGenesis(context, (await installedFurnishing(historical)).metadata.lock);
 }
-/** @param context - Independent host context. @returns Read-only review authority. */
-async function admission(context: PlayerDraftContext) {
+/** @param historical - Use the retained edition only for its exact previously issued lock.
+ * @param context - Independent host context. @returns Read-only review authority. */
+async function admission(context: PlayerDraftContext, historical = false) {
   const { installedFurnishing, floorAuthority } = await import("@scenurgy/world-host/furnishing");
   return {
-    metadata: (await installedFurnishing()).metadata,
-    authority: floorAuthority(await genesis(context)),
+    metadata: (await installedFurnishing(historical)).metadata,
+    authority: floorAuthority(await genesis(context, historical)),
   };
 }
-/** @param context - Retained grant. @param command - Exact editable wire bytes. @returns Admitted identity and hash. */
-async function review(context: PlayerDraftContext, command: string) {
-  const { metadata, authority } = await admission(context);
+/** @param historical - Preserve the reviewed lock on later edits.
+ * @param context - Retained grant. @param command - Exact editable wire bytes. @returns Admitted identity and hash. */
+async function review(context: PlayerDraftContext, command: string, historical = false) {
+  const { metadata, authority } = await admission(context, historical);
   const result = await new GenerationGateway(metadata, authority).admit(command);
   if (result.kind !== "Admitted") throw Error("Expected a generation command");
   return { ...context, command, hash: result.hash };
@@ -132,9 +135,9 @@ export const furnishing: PlayerCapability = {
       choices: ["Face table", "Face away"],
     },
   ],
-  genesis,
-  admission,
-  review,
+  genesis: (context) => genesis(context),
+  admission: (context) => admission(context),
+  review: (context, command) => review(context, command),
   async author(seed, suffix, fields) {
     const context = allocatePlayerDraft(parseWorldSeed(seed), suffix);
     return review(context, canonicalJson(await formDraft(context, fields)));
@@ -168,7 +171,10 @@ export const furnishing: PlayerCapability = {
         import("../../assets/committed/floor-work"),
         import("../../world/world-asset-view"),
       ]);
-      const { manifests } = await host.installedFurnishing(),
+      const root =
+        source.kind === "fresh" ? await this.genesis(source.request) : source.journal.head();
+      const edition = await host.forFloorLock(root.catalog);
+      const { manifests } = edition,
         setting = host.floorContext.setting;
       let referenceBuilds = 0;
       const operations: FloorOperations = {
@@ -183,7 +189,7 @@ export const furnishing: PlayerCapability = {
       const journal =
         source.kind === "restored"
           ? source.journal
-          : new WorldJournal(await genesis(source.request), {
+          : new WorldJournal(await this.genesis(source.request), {
               instrumentation: { start: observe },
             });
       const gateway = await host.furnishingGeneration(journal, operations, { observe });
@@ -311,7 +317,7 @@ export const furnishing: PlayerCapability = {
           status.textContent = title;
           // A triangle identifies a selected owner. Only the authorized
           // logical query can tell us whether it has assigned neighbours.
-          const scope = host.useScope(selected);
+          const scope = host.useScope(selected, edition);
           void gateway
             .handle(
               {
@@ -353,5 +359,23 @@ export const furnishing: PlayerCapability = {
       if (!ready) dispose();
       telemetry.finish(span, signal.aborted ? "cancelled" : ready ? "ok" : "error");
     }
+  },
+};
+
+/** Historical editions participate only in pinned imports and recovery. Their
+ * presence must not add a second furniture menu or upgrade the command hash. */
+export const retainedFurnishing: PlayerCapability = {
+  ...furnishing,
+  genesis: (context) => genesis(context, true),
+  admission: (context) => admission(context, true),
+  review: (context, command) => review(context, command, true),
+  async author(seed, suffix, fields) {
+    const context = allocatePlayerDraft(parseWorldSeed(seed), suffix);
+    const draft = await formDraft(context, fields);
+    return review(
+      context,
+      canonicalJson({ ...draft, catalog: (await genesis(context, true)).catalog }),
+      true,
+    );
   },
 };
