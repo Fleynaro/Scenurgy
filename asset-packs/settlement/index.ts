@@ -47,3 +47,5 @@ export { verifyCottageShell } from "./cottage/verify";
 export * from "./hall-shell";
 
 export * from "./crossing-deck";
+
+export { accessPolicyIds, accessPolicySymbols, accessPrograms } from "./semantics/access-policy";

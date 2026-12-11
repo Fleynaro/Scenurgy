@@ -2,6 +2,8 @@
 
 ## Module map
 
+- [Semantic vocabulary and rules](semantics/README.md): Defines what access obligations follow from typed membership and observations; neither searches for nor constructs a physical solution.
+
 - [Shared prism geometry](geometry/README.md): Provides the exact lower-level prism emitter, surfaced streams and independent closed-topology readback shared by several settlement builders. No one named fixture owns or changes its rules.
 - [Transport building kernels](infrastructure/README.md): Builds or plans surveyed straight ground approaches and level paving. This scope does not supply a full street network, driver or town layout.
 - [Parcel and frontage evidence](parcels/README.md): Checks a surveyed closed ground footprint, setback and actual access interface while preserving explicit obstacles. Publication and ownership belong to World composition.
