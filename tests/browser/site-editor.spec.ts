@@ -5,6 +5,16 @@ import type { Page } from "@playwright/test";
 const cell = (page: Page, x: number, z: number) =>
   page.getByRole("gridcell", { name: new RegExp("^Cell " + String(x) + ", " + String(z) + " ·") });
 
+/** @param page - Player document with a reviewed Director draft. */
+async function reopenSketch(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Edit spatial sketch" }).click();
+  // Readmission replaces the original controls asynchronously. Wait for the
+  // published sketch before reading or selecting anything in that new tree.
+  await expect(page.getByRole("status", { name: "World status" })).toHaveText(
+    "Spatial sketch opened with the reviewed requirements.",
+  );
+}
+
 test("site sketch turns painted overlaps, named pins and relationships into reviewed public JSON", async ({
   page,
 }, info) => {
@@ -94,7 +104,7 @@ test("site sketch turns painted overlaps, named pins and relationships into revi
   });
   expect(page.workers()).toHaveLength(0);
   await input.fill((await input.inputValue()) + " ");
-  await page.getByRole("button", { name: "Edit spatial sketch" }).click();
+  await reopenSketch(page);
   await expect(cell(page, 5, 5)).toHaveAccessibleName(/Pin harbour/);
   await expect(cell(page, 4, 4)).toHaveAccessibleName(/Water 1.*Road 1/);
   await page.getByRole("button", { name: "Build JSON draft" }).click();
@@ -330,11 +340,16 @@ test("site sketch preserves a named use across JSON and equips only the active t
     ]),
   });
   await editor.fill(command + " ");
-  await page.getByRole("button", { name: "Edit spatial sketch" }).click();
+  await reopenSketch(page);
   await selection.selectOption("study-2");
   await page.getByText("Object settings", { exact: true }).click();
   await page.getByText("Functional uses", { exact: true }).click();
+  const objectName = page.getByLabel("Object name", { exact: true });
+  await expect(objectName).toHaveValue("study-2");
   await expect(work).toBeChecked();
+  await selection.selectOption("study-1");
+  await expect(objectName).toHaveValue("study-1");
+  await expect(work).not.toBeChecked();
   await page.getByRole("button", { name: "Generate world", exact: true }).click();
   await expect(page.getByRole("status", { name: "World status" })).toHaveText("3 objects ready", {
     timeout: 45000,
