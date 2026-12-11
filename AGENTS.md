@@ -8,6 +8,8 @@ These instructions apply to the entire repository, including maintained asset pa
 - [TESTING_PLAN.md](docs/TESTING_PLAN.md): executable testing, independent geometry/semantic probes, provider fixture matrices, agent visual review, baseline policy, coverage, reproducibility and Q01–Q05; mandatory from Stage 1.
 - [Visual reference gallery](docs/images/README.md): expected visual qualities and inspection targets; review before implementing or accepting generation providers. External references are not runtime assets or test evidence.
 - [MATERIALS_PLAN.md](docs/MATERIALS_PLAN.md): reusable PBR/material providers, stable part/slot bindings, substance versus appearance, design sets and exceptions, Babylon graph validation, resource budgets and MAT01–MAT08.
+- [GOAL_DRIVEN_GENERATION_PLAN.md](docs/GOAL_DRIVEN_GENERATION_PLAN.md): mandatory goal-driven resolution, abstraction boundaries and GD01–GD06 acceptance gates.
+- [STAGE_1_WORLD_GENERATOR_PLAN.md](docs/STAGE_1_WORLD_GENERATOR_PLAN.md): current implementation sequence, including the blocking architecture recovery checkpoint for P20.
 - [SEMANTIC_LAYER_PLAN.md](docs/SEMANTIC_LAYER_PLAN.md): normative semantic and generation contracts.
 - [WORLD_ENTITY_ECS_PLAN.md](docs/WORLD_ENTITY_ECS_PLAN.md): companion design for entity identity, semantic types, component composition, capability/mechanic contracts and ECS; validate proposed API and storage choices before freezing.
 - [BUILDER_ARCHITECTURE_PLAN.md](docs/BUILDER_ARCHITECTURE_PLAN.md): focused provider roles, composition, versioned interfaces, bounded context/dependencies, batching, caching, and B01–B15 verification gates, including authored setting content.
@@ -40,6 +42,38 @@ These instructions apply to the entire repository, including maintained asset pa
 - Separate truth, director intentions, attributed knowledge/belief and player disclosure. Time-scoped genesis/refinement must respect complete history and causal provenance. Offscreen outcomes require authorized checked mechanics, never automatic generation rule effects (N03).
 - Fence exclusive control-channel handoffs and choice contexts by epoch, check authority at effect time and use deterministic tick ordering and explicit disconnect policy (N04). Persist director decisions/outbox before dispatch, reconcile command outcomes and match checkpoints with client timeline/cursor; never regenerate a committed decision as a retry (N05).
 - Bound narrative repair and distinguish capability gaps, contradictions, exhaustion, stale results and runtime failure. Only the director may authorize revised hard requirements; no infinite re-prompt loop or fake readiness (N08).
+
+## Fundamental rule — goal-driven composition, not special cases (MANDATORY)
+
+**Always seek the smallest reusable mechanism that covers the widest meaningful family of cases. Complexity must emerge from composing knowledge, goals, constraints and capabilities, not from multiplying special-case rules, classes, handlers or builders.** This is an owner-approved architecture invariant, not a style preference. Read the [main plan's mandatory anti-specialization review](docs/IMPLEMENTATION_PLAN.md#mandatory-anti-specialization-review--how-to-detect-architectural-drift) and [goal-driven contract](docs/GOAL_DRIVEN_GENERATION_PLAN.md) before modifying generation, semantics, catalog, providers, integration or mechanics.
+
+- Express what must be achieved, not a predetermined implementation, unless the director explicitly requires that implementation. Rules should target abstract types, capabilities and scoped relations; their derived goals/roles must be eligible to trigger subsequent rules. For example, a functioning staffed tavern needs a service worker; service work requires a compatible workstation; seated work requires usable seating, support and access. Reuse these rules in other venues and settings. Do not write a separate chair-placement rule for every tavern, office, restaurant or spacecraft. Respect context, explicit constraints, identity, capacity, creation authority and evidence.
+- The semantic solver owns what is needed, candidate discovery, existential role expansion, alternatives, constraints and backtracking. The common coordinator derives specialist jobs from those goals and integrates their feedback. Geometry builders own how to realize a bounded typed subproblem and report measured evidence or classified failure. Do not make a builder, UI, translator, preset or compatibility adapter secretly decide the entire scene.
+- Do not add a production request recognizer keyed by preset, concrete scene type, exact role count/order/names, fixed bounds or a hand-enumerated combination of otherwise composable capabilities. Do not move the same hardcoding into a manifest or fixture helper. Adding an eligible compatible provider should require registration, not changes to the semantic kernel or unrelated providers/rules.
+- Legitimate domain knowledge, concrete authored designs and distinct mathematical algorithms are allowed. Keep them scoped and document the reason for intrinsic restrictions. Do not replace simple code with speculative frameworks, unnecessary layers, giant generic builders or unbounded inference merely to appear abstract. Preserve deterministic work budgets, physical correctness, committed facts and trust boundaries. Unsupported requests remain explicit; never fabricate success.
+
+### Mandatory "What if?" self-review
+
+Perform this review **before implementation, whenever a narrow fix suggests a new branch, and before each relevant commit/task completion**. Inspect the actual code and call path, not only the proposed design.
+
+| Ask | Required response if the answer exposes a special case |
+| --- | --- |
+| What if the number, order, names, size, era, nesting or context of objects changes? | Generalize to scoped typed matches, cardinality, parameters and reusable composition rather than another scene branch. |
+| What if an unrelated concrete object or new pack supplies the same capability? | Match the minimum semantic interface and discover compatible providers through the registry; preserve explicit concrete pins. |
+| What if the director specifies only the goal, without child objects or builder IDs? | Derive bounded supported roles and prerequisites in the common solver, not a caller-side recipe. |
+| What if the first geometric solution fails, or a new derived requirement appears? | Feed evidence/prerequisites back into the same bounded search and try eligible alternatives. |
+| Can one rule cover ten or a thousand variants? Can existing rules compose instead of a new rule? | Reuse or extract the smallest meaningful abstraction; do not duplicate logic with different names, styles or types. |
+| Is the restriction intrinsic to the algorithm or just inherited from a fixture? | Document genuine limits; remove arbitrary scene-wide assumptions. |
+| Would a new unseen combination pass without modifying production code? | Add production-path substitution/composition tests rather than a fixture-specific patch. |
+| Is the abstraction actually simpler and bounded? | Reject speculative layers, redundant systems and uncontrolled combinatorial search. |
+
+In every relevant change report, include a concise **What if? review**: abstract problem/goal, reused mechanisms, ownership boundary, at least two materially different applications and a negative counterexample, what changes when a compatible provider is installed, any new concrete branches/restrictions and their justification, actual tests and remaining limitations. Test novel combinations and independent geometric witnesses where relevant; record applicable [GD01–GD06](docs/GOAL_DRIVEN_GENERATION_PLAN.md#acceptance-gates) evidence. For an incremental task, report pending gates honestly rather than requiring unrelated future content.
+
+**A failed abstraction review blocks completion even if the original example and every existing test pass.** Fix the common mechanism instead of adding another exception. If a necessary general capability is missing, implement the smallest shared contract or record the blocker in the issue register; never claim general support from a finite demo.
+
+### Active Stage 1 recovery
+
+Before continuing scene/content integration in `stage-1/world-generator`, reconcile the current governing documentation and follow the [blocking architecture recovery checkpoint](docs/STAGE_1_WORLD_GENERATOR_PLAN.md#architecture-recovery-checkpoint--mandatory-before-more-content-integration) for P20. Reopen T04/T05 as necessary, pass T05g before further dependent integration, and migrate finite furnishing/hall/crossing/river-site paths to the common pipeline. Preserve working geometric algorithms and tests. Isolated reference adapters do not count as general production coverage. Do not treat an older branch-local plan as permission to bypass this requirement.
 
 ## TypeScript and code quality
 
@@ -104,4 +138,4 @@ Read the [Stage 1 preset, input and starter catalog contract](docs/STAGE_1_WORLD
 
 ## Definition of done
 
-A change is complete when its behavior, strict typing, meaningful documentation, diagnostic instrumentation, tests, visual evidence where applicable, resource cleanup and compatibility consequences are addressed. Update the central issue register and related documentation as applicable. Run relevant checks available in the environment. Report failures, limitations, unverified assumptions and decisions that require owner review. Do not claim an implementation or test run that did not occur.
+A change is complete only after the applicable mandatory goal-driven/anti-specialization review and evidence above pass, and its behavior, strict typing, meaningful documentation, diagnostic instrumentation, tests, visual evidence where applicable, resource cleanup and compatibility consequences are addressed. Update the central issue register and related documentation as applicable. Run relevant checks available in the environment. Report failures, limitations, unverified assumptions and decisions that require owner review. Do not claim an implementation or test run that did not occur.
