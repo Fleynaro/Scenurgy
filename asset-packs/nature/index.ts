@@ -13,3 +13,14 @@ export type {
 } from "./hydrology/drainage";
 export { traceSpillLake } from "./hydrology/lake";
 export type { LakeWitness, LakeResult, LakeOptions } from "./hydrology/lake";
+export { VegetationDistribution } from "./vegetation/distribution";
+export { VegetationContextMissing, vegetationVersion } from "./vegetation/contract";
+export type {
+  MissingVegetationRead,
+  VegetationRecipe,
+  VegetationGround,
+  VegetationGroundSample,
+  VegetationOptions,
+  VegetationCandidate,
+  VegetationTile,
+} from "./vegetation/contract";
