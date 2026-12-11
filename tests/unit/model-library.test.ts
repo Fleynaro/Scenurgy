@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import type { GalleryBuilder, GalleryMesh } from "@scenurgy/asset-sdk";
+import { Parameters, readHexColor } from "../../apps/client/gallery/Parameters";
 import {
   checkedValues,
   curated,
@@ -36,6 +39,71 @@ const load =
   () =>
     Promise.resolve({ default: entries });
 describe("builder browser", () => {
+  it("keeps RGB bytes exact in the editor, settings and worker schema", () => {
+    const field = {
+      key: "glaze",
+      label: "Glaze",
+      kind: "range",
+      display: "color",
+      min: 0,
+      max: 0xffffff,
+      step: 1,
+    } as const;
+    for (const [text, rgb] of [
+      ["#000000", 0],
+      ["  00aB01 ", 0x00ab01],
+      ["#FFFFFF", 0xffffff],
+    ] as const) {
+      const draft = checkedValues({ fields: [field] }, { glaze: readHexColor(text) });
+      expect(draft.glaze).toBe(rgb);
+    }
+    for (const text of ["", "#123", "#ff12zz", "0x00aabb", "#12345678", "123456!"]) {
+      expect(readHexColor(text)).toBeUndefined();
+    }
+    expect(() => checkedValues({ fields: [field] }, { glaze: "#123456" })).toThrow();
+    // Exercise the actual markup with an unrelated pack and control name.
+    // A narrower domain keeps its slider even with an invalid display hint.
+    const render = (count: number, max: number) => {
+      const toggles = Array.from({ length: count }, (_, i) => ({
+        kind: "toggle" as const,
+        key: "toggle" + String(i),
+        label: "Option " + String(i),
+        group: "Set " + String(i),
+      }));
+      const fields = [{ ...field, max }, ...toggles];
+      const values = checkedValues(
+        { fields },
+        {
+          glaze: 0xab01,
+          ...Object.fromEntries(toggles.map((f) => [f.key, false])),
+        },
+      );
+      return renderToStaticMarkup(
+        createElement(Parameters, {
+          item: {
+            ...sample,
+            key: "craft/saucer",
+            pack: "craft",
+            fields,
+            presets: [{ name: "Azure", description: "Blue glaze", values }],
+          },
+          values,
+          onInput: () => {},
+          apply: () => {},
+        }),
+      );
+    };
+    const full = render(6, 0xffffff);
+    expect(full).toContain('type="color"');
+    expect(full).toContain('value="#00ab01"');
+    expect(full).toContain('aria-label="Glaze hex"');
+    expect(full).toContain('value="#00AB01"');
+    expect(full).toContain("All groups");
+    const small = render(5, 0xffff);
+    expect(small).not.toContain("Parameter group");
+    expect(small).not.toContain('type="color"');
+    expect(small).toContain('type="range"');
+  });
   it("accepts a new pack with overlapping local IDs and isolates failed imports and definitions", async () => {
     const { catalog, builders } = await discover({
       "../craft/gallery.ts": load(

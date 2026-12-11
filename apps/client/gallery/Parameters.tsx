@@ -1,9 +1,19 @@
 import { useState } from "react";
+import type { KeyboardEvent } from "react";
 import type { GalleryField, GalleryValues } from "@scenurgy/asset-sdk";
 import { Icon } from "../ui/Icon";
 import type { Card } from "./catalog";
 
 type Change = (value: string | number | boolean) => void;
+
+/** @param text - User-entered sRGB bytes, with an optional leading hash.
+ * @returns A packed integer or undefined while the input is incomplete.
+ * Check the entire string before parsing. parseInt accepts valid prefixes
+ * of malformed colours and would silently apply a different shade. */
+export function readHexColor(text: string): number | undefined {
+  const hex = text.trim();
+  return /^#?[0-9a-f]{6}$/iu.test(hex) ? Number.parseInt(hex.slice(-6), 16) : undefined;
+}
 
 /** @param props - A bounded field paired with a precise editor. Unfinished numeric strings
  * remain local until blur or Return, so typing a decimal never submits a partial model. */
@@ -17,14 +27,73 @@ function RangeField({
   readonly change: Change;
 }) {
   const [edit, type] = useState<string>();
+  // A display hint cannot widen the pack's admitted domain. Use the ordinary
+  // numeric control if a pack requests colour on a constrained range.
+  const color =
+    field.display === "color" && field.min === 0 && field.max === 0xffffff && field.step === 1;
+  /** @param e - Keyboard action from either precise input. Let blur own
+   * committing so pressing Enter cannot apply a value twice. */
+  function editKey(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Enter") e.currentTarget.blur();
+    if (e.key === "Escape") {
+      e.stopPropagation();
+      type(undefined);
+    }
+  }
+  /** Apply only a complete value. A discarded edit reveals the accepted draft. */
   function commit() {
     const input = edit?.trim();
-    if (input && Number.isFinite(Number(input))) {
+    if (color && input) {
+      const rgb = readHexColor(input);
+      if (rgb !== undefined) change(rgb);
+    } else if (input && Number.isFinite(Number(input))) {
       const step = Math.round((Number(input) - field.min) / field.step);
       const result = Number((field.min + step * field.step).toPrecision(13));
       change(Math.min(field.max, Math.max(field.min, result)));
     }
     type(undefined);
+  }
+  if (color) {
+    // HTML colour wells use six lowercase digits, including leading zeros.
+    // Both inputs project the same numeric value for undo and preset changes.
+    const hex = "#" + value.toString(16).padStart(6, "0");
+    const invalid = edit !== undefined && readHexColor(edit) === undefined;
+    const hint = "color-hint-" + field.key;
+    return (
+      <div className="parameter-color" title={field.help}>
+        <label htmlFor={"color-" + field.key}>{field.label}</label>
+        <input
+          type="color"
+          id={"color-" + field.key}
+          value={hex}
+          onChange={(e) => {
+            type(undefined);
+            const rgb = readHexColor(e.currentTarget.value);
+            if (rgb !== undefined) change(rgb);
+          }}
+        />
+        <input
+          type="text"
+          aria-label={field.label + " hex"}
+          aria-invalid={invalid}
+          aria-describedby={invalid || field.help ? hint : undefined}
+          spellCheck={false}
+          autoComplete="off"
+          placeholder="#RRGGBB"
+          value={edit ?? hex.toUpperCase()}
+          onChange={(e) => {
+            type(e.currentTarget.value);
+          }}
+          onBlur={commit}
+          onKeyDown={editKey}
+        />
+        {(invalid || field.help) && (
+          <small id={hint}>
+            {invalid ? "Use six hex digits, for example #38A9FC." : field.help}
+          </small>
+        )}
+      </div>
+    );
   }
   const constraints = { min: field.min, max: field.max, step: field.step };
   return (
@@ -40,13 +109,7 @@ function RangeField({
             type(e.target.value);
           }}
           onBlur={commit}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") e.currentTarget.blur();
-            if (e.key === "Escape") {
-              e.stopPropagation();
-              type(undefined);
-            }
-          }}
+          onKeyDown={editKey}
         />
         {field.unit && <span>{field.unit}</span>}
       </div>
@@ -78,6 +141,12 @@ export function Parameters({
   /** A typed decimal can invalidate pending interpretation before it commits on blur. */
   readonly onInput: () => void;
 }) {
+  // A presentation-only filter sits outside the input revision boundary.
+  // Switching groups must neither retire a pending prompt nor lose fields
+  // from the complete draft sent to the worker, history and saved settings.
+  const [group, filter] = useState("");
+  const groups = Array.from(new Set(item.fields.flatMap((f) => (f.group ? [f.group] : []))));
+  const visible = group ? item.fields.filter((f) => f.group === group) : item.fields;
   const index = item.presets.findIndex((p) =>
     item.fields.every((f) => p.values[f.key] === values[f.key]),
   );
@@ -105,15 +174,37 @@ export function Parameters({
           {preset?.description ?? "Custom settings. Choose a preset to restore all its values."}
         </p>
       </div>
+      {/* Six sections justify an extra control. Small schemas retain their original layout. */}
+      {groups.length >= 6 && (
+        <label className="parameter-groups">
+          Group
+          <select
+            aria-label="Parameter group"
+            value={group}
+            onChange={(e) => {
+              filter(e.currentTarget.value);
+            }}
+          >
+            <option value="">All groups</option>
+            {groups.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <div className="parameter-controls" onInput={onInput}>
-        {item.fields.map((field, i) => {
+        {visible.map((field, i) => {
           const value = values[field.key];
           const change: Change = (v) => {
             apply({ ...values, [field.key]: v });
           };
           return (
             <div className="parameter-field" key={field.key}>
-              {field.group && field.group !== item.fields[i - 1]?.group && <h3>{field.group}</h3>}
+              {!group && field.group && field.group !== visible[i - 1]?.group && (
+                <h3>{field.group}</h3>
+              )}
               {field.kind === "range" ? (
                 <RangeField field={field} value={Number(value)} change={change} />
               ) : field.kind === "toggle" ? (

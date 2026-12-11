@@ -16,6 +16,9 @@ export type GalleryField = Field &
         readonly max: number;
         readonly step: number;
         readonly unit?: string;
+        /** Optional editor for packed sRGB8. The range must be 0 through
+         * 0xffffff in unit steps. Presets and saved values remain numbers. */
+        readonly display?: "color";
       }
     | {
         readonly kind: "select";

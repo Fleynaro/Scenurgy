@@ -321,6 +321,42 @@
   display: grid;
   gap: 18px;
 }
+.parameter-groups,
+.parameter-color {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.parameter-groups {
+  margin-bottom: 18px;
+}
+.parameter-color {
+  grid-template-columns: minmax(0, 1fr) 48px 6.5rem;
+  overflow-wrap: anywhere;
+}
+.parameter-color input[type="color"],
+.parameter-color input[type="text"] {
+  width: 100%;
+  min-height: 44px;
+  background: var(--surface);
+  border-color: #495a5d;
+  padding: 4px;
+}
+.parameter-color input[type="color"] {
+  cursor: pointer;
+}
+.parameter-color input[type="text"] {
+  font-family: var(--mono);
+  text-align: center;
+}
+.parameter-color small {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.parameter-color input[aria-invalid="true"] + small {
+  color: #ffd398;
+}
 .parameter-controls h3,
 .model-details h3 {
   margin: 3px 0 12px;

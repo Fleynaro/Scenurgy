@@ -21,6 +21,8 @@ The **Star Wars** pack filter contains four cruisers, a light freighter, a Repub
 - Move horizontally over a [card](Thumbnail.tsx), swipe, or focus the link and use the arrow keys. The model turns around its vertical axis. Heavy previews wait for an explicit request. Opening the model directly also works.
 - Drag to orbit, scroll or pinch to zoom and right-drag to pan. Use the view menu to check the top, underside and four sides. **F** fits the model, **R** toggles rotation, **W** toggles wireframe and **G** toggles the grid. Try the four lights at different intensities and save a PNG from the camera button.
 - Choose an example under [Parameters](Parameters.tsx). Adjust a slider or enter an exact value. Undo, redo, reset and randomize operate on the draft. Use **Regenerate** for manual builds. Expensive builders start with live updates off. Settings files contain a version, builder key and complete values. Loading validates those values against the current schema.
+- Builders with six or more named groups show **Group**. Choose a section to narrow the list, then **All groups** to see every field again. The filter leaves the full draft, saved settings and current preset unchanged.
+- For a colour, click the swatch or type six hexadecimal digits such as `#00A7FF`. Press **Enter** or leave the field to apply a complete value. **Esc** discards an edit. Incomplete or invalid entries revert to the previous colour when you leave the field.
 - Click a part or search for it under [Inspect](Details.tsx). Isolate its geometry, inspect material data and compare overall dimensions and triangle counts. Fixed assemblies expose their authored components and inspection surfaces. A shared draw, such as the five illuminated cores of the frigate, selects an assembly in the viewer. The [provider adapter](../../../packages/asset-sdk/README.md) retains the individual surface owners. The inspector moves below the viewport on phones.
 - Use **Models** to return to the same filters and scroll position. **Esc** first exits fullscreen. Outside form controls it also returns to the grid from a windowed view.
 
@@ -41,6 +43,8 @@ The translator returns a partial parameter patch or a brief clarification or uns
 3. Rebuild for deployment. Vite discovers installed modules at build time. The [worker](gallery.worker.ts) imports them on opening the library and keeps executable code on its side of the [message boundary](jobs.ts). The [catalog](catalog.ts) checks identities and examples and reports rejected entries. Only trusted local code participates. Imported JSON cannot install a pack or invoke arbitrary modules.
 
 Examples belong solely to this tool. They supply no semantic defaults, provider registrations, World commands or save-game data. Geometry comes from the pack. Layout-only algorithms without a renderable projection need a pack adapter before the library can display them.
+
+For packed sRGB colours, set `display: "color"` on a [numeric range](../../../packages/asset-sdk/gallery.ts) with `min: 0`, `max: 0xffffff` and `step: 1`. Presets, prompts and saved values use the same integer, with red in the high byte and blue in the low byte. Other numeric domains retain the slider to respect their bounds and step.
 
 ## Runtime and checks
 
