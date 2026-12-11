@@ -31,14 +31,14 @@
 
 | Status | Count |
 | --- | ---: |
-| OPEN | 22 |
+| OPEN | 25 |
 | DESIGN_ACCEPTED | 17 |
 | IN_PROGRESS / IMPLEMENTED | 2 |
 | VERIFIED | 2 |
 | DEFERRED / REOPENED / DUPLICATE | 0 |
-| **Total** | **43** |
+| **Total** | **46** |
 
-The inventory covers 13 semantic findings, eight narrative findings and 22 project-wide issues. [P20](#p20) tracks scenario-specific generation bypassing goal composition. [P21](#p21) covers explicit null at the first provider's assignment boundary. [P20-deps](#p20-deps) tracks dependency audit findings. [P19](#p19) tracks equivalent metric inputs that disagree on bounds or identity. P18 tracks the shared collision/physics foundation. P17 tracks false release results from missing or mismatched test evidence. P16 tracks per-surface material truth and resource isolation. P15 tracks presentation isolation. P13/P14 track fracture and optical consistency. P11 tracks live obligation invalidation and P12 covers setting-scoped authored identity. P01 has documentation-only verification. Runtime gates still require executable evidence.
+The inventory covers 13 semantic findings, eight narrative findings and 25 project-wide issues. [P22](#p22), [P23](#p23) and [P24](#p24) track failures in physical bounds, rule activation and reuse after orientation exceptions. [P20](#p20) tracks scenario-specific generation bypassing goal composition. [P21](#p21) covers explicit null at the first provider's assignment boundary. [P20-deps](#p20-deps) tracks dependency audit findings. [P19](#p19) tracks equivalent metric inputs that disagree on bounds or identity. P18 tracks the shared collision/physics foundation. P17 tracks false release results from missing or mismatched test evidence. P16 tracks per-surface material truth and resource isolation. P15 tracks presentation isolation. P13/P14 track fracture and optical consistency. P11 tracks live obligation invalidation and P12 covers setting-scoped authored identity. P01 has documentation-only verification. Runtime gates still require executable evidence.
 
 | ID | Problem | Subsystems | Severity | Status |
 | --- | --- | --- | --- | --- |
@@ -85,12 +85,17 @@ The inventory covers 13 semantic findings, eight narrative findings and 22 proje
 | [P20](#p20) | Scenario-specific paths bypass general goal composition | Semantic / Generation / Asset SDK | Critical for Stage 1 (proposed) | IN_PROGRESS |
 | [P20-deps](#p20-deps) | Locked runtime and verification dependencies have reported advisories | Dependencies / Observability / Testing | High (proposed) | OPEN |
 | [P21](#p21) | Explicit null can silently select chair defaults | Interior pack / Provider input contracts | Medium | VERIFIED |
+| [P22](#p22) | Generated geometry exceeds verified site boundaries | Settlement / Spatial / Asset SDK | High (proposed) | OPEN |
+| [P23](#p23) | Equivalent hard goals can activate different mandatory checks | Semantic / Solver | High (proposed) | OPEN |
+| [P24](#p24) | Multiple valid facing exceptions prevent read-only reuse | Furnishing / Solver / World | High (proposed) | OPEN |
 
 ## Semantic-generation findings
 
 ### F01
 
 **Semantic realization and capability truth**
+
+**2026-12-11 · Measured counterexample.** [R3](../reviews/2026-12-11-goal-driven-generation.md#r3) records a separately installed 2.20 m worktop accepted for seated use with a 0.46 m chair. Include a relative-height and reach check on transformed functional ports in the verification gate. F01 remains OPEN.
 
 - **Subsystems:** Semantic / Asset SDK
 - **Severity:** High
@@ -871,6 +876,8 @@ An independently authored cycle of directional requirements exhausted the geomet
 
 An independent mixed-use survey exposed numeric rejection of exact cell distances after subcell adjustment. The [physical metric](../asset-packs/settlement/site/contact.ts) bounds binary roundoff only for non-integral projections. The same audit exposed solid terrain piercing a mattress despite a valid centre height. Each land footprint now grades the adjacent terrain vertices too. [Triangle probes](../tests/integration/settlement/site-exploration.test.ts) inspect the actual surface and mattress after a cold restore. Forced height conflicts prevent publication.
 
+**2026-12-11 · Adversarial review.** [R5–R7](../reviews/2026-12-11-goal-driven-generation.md#r5) identify fresh projection limits, a missed feasible binding and the occupied-world boundary under [F03](#f03) and [F13](#f13). [R8–R9](../reviews/2026-12-11-goal-driven-generation.md#r8) reproduce the pinned-height traversal gap on Havok and a lost bridge bearing under [F05](#f05). [R10–R11](../reviews/2026-12-11-goal-driven-generation.md#r10) trace an implicit entrance and the difference between pack discovery and executable linkage. Retain these cases for GD01–GD06. P20 remains IN_PROGRESS.
+
 **History.** On 2026-12-11 the owner approved the goal-driven design and mandatory review. P20 advanced to IN_PROGRESS after the first measured production paths and regression tests landed. The Stage 1 gate remains open.
 
 ### P20-deps
@@ -896,6 +903,36 @@ An independent mixed-use survey exposed numeric rejection of exact cell distance
 - **Implemented fix:** Apply a default only when the corresponding property is absent. Validate every supplied assignment with the normal domain checker.
 - **Verification gate:** The [real registry integration test](../tests/integration/assets/chair.test.ts) checks unchanged omitted defaults and an explicit null for a scalar, construction family and finish. Each explicit null fails at its original path. The focused chair suite passed all five cases.
 - **History:** Found and verified on 2026-12-11 during T05. Full public assignment and form parity remain under G01/GP02.
+
+### P22
+
+**Generated geometry exceeds verified site boundaries**
+
+- **Status** OPEN · **Severity** High (proposed) · **Subsystems** Settlement, Spatial, Asset SDK
+- **Evidence** [R1](../reviews/2026-12-11-goal-driven-generation.md#r1) reproduces a lamp reaching 9.1396 m across a 9 m hard boundary after commitment and cold recovery. The 1 m grid also exposes house and hall overhangs.
+- **Proposed repair** Verify transformed physical extents for each candidate before publication. Keep [F01](#f01) capability claims tied to achieved geometry.
+- **Verification gate** Compare independent per-owner vertices with hard volumes and survey edges across supported scales, rotations, styles and both detail levels. A mandatory pin must survive or the candidate must be refused.
+- **History** Opened 2026-12-11 from measured stock output. No fix verified.
+
+### P23
+
+**Equivalent hard goals can activate different mandatory checks**
+
+- **Status** OPEN · **Severity** High (proposed) · **Subsystems** Semantic, Solver
+- **Evidence** [R2](../reviews/2026-12-11-goal-driven-generation.md#r2) reproduces a logical witness with a missing downstream measurement for a derived marker. Repeating that marker as a root correctly refutes the same candidate. A separate conjunction probe also loses activation.
+- **Proposed repair** Propagate guaranteed interfaces to a bounded fixed point. Normalize only trusted positive entailments. Preserve all rule supports as required by [F04](#f04).
+- **Verification gate** Compare direct, derived and conjunctive forms against false, unknown and true evidence, reordered triggers and independently removed supports. Assert the same mandatory checks on every equivalent input.
+- **History** Opened 2026-12-11 with an independent catalog and actual logical sessions. No invalid World publication demonstrated for this issue.
+
+### P24
+
+**Multiple valid facing exceptions prevent read-only reuse**
+
+- **Status** OPEN · **Severity** High (proposed) · **Subsystems** Furnishing, Solver, World
+- **Evidence** [R4](../reviews/2026-12-11-goal-driven-generation.md#r4) reproduces an existing-only request for one table returning IncompleteContext after two chairs were explicitly turned away. Live and recovered journals preserve the poses.
+- **Proposed repair** Rebind authorized directed exceptions at the committed revision under [F03](#f03) and [F04](#f04). Keep unrelated defaults and access checks active.
+- **Verification gate** Exercise one and two exceptions plus an ordinary third seat under renamed roles. Verify exact identities, unchanged poses and receipt-only revision stability on both live and recovered journals.
+- **History** Opened 2026-12-11 on the stock furnishing path. No fix verified.
 
 ## Cross-cutting risk coverage
 
@@ -948,6 +985,7 @@ Controls passed for completed-command redelivery, explicit stale revision and a 
 
 ## Change log
 
+- 2026-12-11 — Registered [P22](#p22), [P23](#p23) and [P24](#p24) as OPEN following the [goal-driven review](../reviews/2026-12-11-goal-driven-generation.md). Added evidence to F01 and P20 without changing their statuses. OPEN 25, DESIGN_ACCEPTED 17, IN_PROGRESS 2, VERIFIED 2, total 46.
 - 2026-12-11 — P20 advanced from DESIGN_ACCEPTED to IN_PROGRESS. [Recovery evidence](GOAL_DRIVEN_MIGRATION.md) includes the new empty-role request, independent provider substitutions, lifetime checks and outstanding migration gates. The count remains 43.
 
 - 2026-12-11 — Merged both P20 records. The main-branch generation issue keeps P20. The independent Stage 1 dependency finding retains its historical identifier with the suffix P20-deps. Both histories and outstanding gates remain active.
