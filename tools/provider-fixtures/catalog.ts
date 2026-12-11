@@ -1,0 +1,124 @@
+/** One stable headless case in the current authoring harness. No path or expression is supplied by the caller. */
+export interface BuilderCase {
+  /** Local ID within the provider, stable even when an English test title changes. */
+  readonly name: string;
+  /** Public operation ID in the production registry. */
+  readonly provider: string;
+  /** Local test file which opens the actual provider and inspects its outputs. */
+  readonly file: string;
+  /** Exact executable title; a rename without updating this catalog must fail, not skip. */
+  readonly title: string;
+  /** Fixed World seeds in the underlying fixture, not runtime randomness. */
+  readonly seeds: readonly number[];
+  /** Human-readable scope of the independent oracle. Never a replacement for executing it. */
+  readonly probes: string;
+}
+
+const chair = {
+  provider: "chair",
+  file: "tests/integration/assets/chair.test.ts",
+  seeds: [1729],
+} as const;
+const table = {
+  provider: "table",
+  file: "tests/integration/assets/table.test.ts",
+  seeds: [1729],
+} as const;
+
+/** Test-side selection metadata. The production application never imports this list or branches on its IDs. */
+export const builderCases: readonly BuilderCase[] = [
+  ...(
+    [
+      ["ladder", "oak"],
+      ["upholstered", "walnut"],
+    ] as const
+  ).map(([style, wood]) => ({
+    ...chair,
+    name: style + "-" + wood,
+    title: `materializes '${style}'/'${wood}' stock, preserves its contacts and checks emitted construction joins`,
+    probes:
+      "Emitted stock extents, floor contact, convex joint overlap and near/far triangles and surface slots.",
+  })),
+  {
+    ...chair,
+    name: "transformed-support",
+    title: "checks transformed floor support on the emitted triangles of the actual chair",
+    probes:
+      "Rotated/translated bounds and contacts, missing context, forged foot contact, cancellation and bounded work.",
+  },
+  ...(
+    [
+      ["apron", "oak"],
+      ["trestle", "walnut"],
+    ] as const
+  ).map(([style, wood]) => ({
+    ...table,
+    name: style + "-" + wood,
+    title: `builds '${style}' joinery with a real flat tabletop and clear long-side approach`,
+    probes:
+      "Indexed tabletop ray/triangle intersections, knee clearance, foot support and part-to-slot preservation.",
+  })),
+  {
+    ...table,
+    name: "thin-long-boundary",
+    seeds: [1729, 1730],
+    title:
+      "keeps the thinnest long tabletop usable and preserves seed-independent assignment and bounds",
+    probes:
+      "Extreme valid dimensions and load contract, repeated seeds, out-of-domain width and insufficient work.",
+  },
+];
+
+/** @param fixture Trusted test catalog entry. @returns Unique, replayable public ID. */
+export function caseId(fixture: BuilderCase): string {
+  return fixture.provider + "/" + fixture.name;
+}
+
+/** @param args Literal user arguments. @param cases Closed trusted registry. @returns Either a nonempty bounded selection or a diagnostic; never widens a miss to all cases. */
+export function selectBuilderCases(
+  args: readonly string[],
+  cases: readonly BuilderCase[] = builderCases,
+):
+  | { readonly kind: "run" | "list"; readonly cases: readonly BuilderCase[] }
+  | { readonly kind: "invalid"; readonly diagnostic: string } {
+  const invalid = (diagnostic: string) => ({ kind: "invalid" as const, diagnostic });
+  const identity = new Set(cases.map(caseId));
+  const probes = new Set(cases.map((c) => c.file + "\u0000" + c.title));
+  if (
+    cases.length < 1 ||
+    cases.length > 64 ||
+    identity.size !== cases.length ||
+    probes.size !== cases.length
+  )
+    return invalid("Fixture catalog exceeds its limit or has missing/duplicate case identities.");
+  if (args.length > 5) return invalid("Use only --list, --provider ID and --case ID.");
+  let provider: string | undefined,
+    name: string | undefined,
+    list = false;
+  for (let index = 0; index < args.length; index++) {
+    const flag = args[index];
+    if (flag === "--list" && !list) {
+      list = true;
+      continue;
+    }
+    const value = args[index + 1];
+    if (
+      typeof value !== "string" ||
+      !/^[a-z][a-z0-9-]{0,47}(?:\/[a-z][a-z0-9-]{0,47})?$/.test(value)
+    )
+      return invalid("Expected a literal published provider or case ID. Use --list.");
+    if (flag === "--provider" && provider === undefined) provider = value;
+    else if (flag === "--case" && name === undefined) name = value;
+    else return invalid("Unknown or repeated option. Use --list, --provider ID and --case ID.");
+    index++;
+  }
+  const selected = cases.filter(
+    (c) =>
+      (provider === undefined || provider === c.provider) &&
+      (name === undefined || name === caseId(c) || name === c.name),
+  );
+  if (selected.length === 0) return invalid("No such case in that provider. Use --list.");
+  if (name !== undefined && selected.length !== 1)
+    return invalid("Ambiguous case; use provider/case or --provider.");
+  return { kind: list ? "list" : "run", cases: selected };
+}

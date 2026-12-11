@@ -1,0 +1,81 @@
+// Test the selectors and the verifier itself without invoking a renderer, downloading packs, or
+// replacing the actual geometry cases. The real child process is exercised by npm run test:builder.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { resolve } from "node:path";
+import { builderCases, caseId, selectBuilderCases } from "./catalog.ts";
+import { readBuilderVerdicts } from "./builder.ts";
+
+const [chair] = builderCases;
+const root = process.cwd();
+const row = { fullName: chair.title, status: "passed", failureMessages: [] };
+const name = resolve(root, chair.file);
+const read = (assertions, file = name, status = "passed", success = true) =>
+  readBuilderVerdicts(root, [chair], {
+    success,
+    testResults: [{ name: file, status, assertionResults: assertions }],
+  });
+
+test("qualified case IDs and provider-local names select exactly the same existing oracle", () => {
+  assert.deepEqual(
+    selectBuilderCases(["--case", "table/trestle-walnut"]),
+    selectBuilderCases(["--provider", "table", "--case", "trestle-walnut"]),
+  );
+  const list = selectBuilderCases(["--list", "--provider", "chair"]);
+  assert.equal(list.kind, "list");
+  assert.equal(list.cases.length, 3);
+  assert.equal(new Set(builderCases.map(caseId)).size, builderCases.length);
+});
+
+test("rejects unsupported or empty selections and duplicate sources rather than silently running everything", () => {
+  for (const args of [
+    ["--case", "missing"],
+    ["--provider", "table", "--case", chair.name],
+    ["--provider", "*"],
+    ["--case", "../spec.ts"],
+    ["--case"],
+    ["--list", "--list"],
+    ["--update-snapshots"],
+  ]) {
+    assert.equal(selectBuilderCases(args).kind, "invalid", String(args));
+  }
+  assert.equal(selectBuilderCases([], []).kind, "invalid");
+  assert.equal(selectBuilderCases([], [chair, chair]).kind, "invalid");
+  // Two display IDs that both map to the same test must not produce two independent passes.
+  assert.equal(selectBuilderCases([], [chair, { ...chair, name: "alias" }]).kind, "invalid");
+});
+
+test("counts the exact executed title once, and no similarly named or skipped test", () => {
+  assert.equal(read([row, { fullName: "filtered sibling", status: "skipped" }]).passed, true);
+  for (const assertions of [
+    [],
+    [{ ...row, fullName: row.fullName + " renamed" }],
+    [row, row],
+    [{ ...row, status: "pending" }],
+    [row, { ...row, fullName: "unexpected executed sibling" }],
+  ]) {
+    assert.equal(read(assertions).passed, false);
+  }
+  assert.equal(read([row], resolve(root, "other.test.ts")).passed, false);
+  assert.equal(read([row], name, "failed").passed, false);
+  assert.equal(read([row], name, "passed", false).passed, false);
+  assert.equal(
+    readBuilderVerdicts(root, [chair], { success: true, testResults: [] }).cases[0]?.status,
+    "not-run",
+  );
+});
+
+test("preserves a failed independent oracle diagnostic and refuses malformed output", () => {
+  const failure = read([
+    { ...row, status: "failed", failureMessages: ["leg misses actual floor"] },
+  ]);
+  assert.equal(failure.passed, false);
+  assert.equal(failure.cases[0]?.status, "failed");
+  assert.equal(failure.cases[0]?.diagnostic, "leg misses actual floor");
+  for (const malformed of [
+    null,
+    {},
+    { success: true, testResults: [{ name, assertionResults: null }] },
+  ])
+    assert.equal(readBuilderVerdicts(root, [chair], malformed).passed, false);
+});

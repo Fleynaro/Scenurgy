@@ -11,3 +11,5 @@
 [Kestrel authoring](write-courier-glb.ts) writes the fixed reference and coarse GLB files for the [Atlas courier](../asset-packs/atlas/courier/README.md). The checked-in artifacts are part of the pack. Under Node 22.16 run `node --experimental-strip-types tools/write-courier-glb.ts --check` to compare both against their source without rewriting them. Run the command without `--check` only when updating the original model and reviewing new artifact pins.
 
 [Stage 1 release preflight](stage1/README.md) inspects a candidate assertion manifest and returns the exact blockers, keeping local foundation results separate from authorized release evidence. Run `npm run verify:stage1`.
+
+[Provider fixture commands](provider-fixtures/README.md) select a real builder/case and check independent headless geometry and counterexamples with exact execution accounting.
