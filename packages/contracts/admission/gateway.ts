@@ -332,7 +332,10 @@ class ExpressionDecoder {
     if (strength === "soft") {
       const tier = finite(item.tier, path + "/tier");
       const weight = finite(item.weight, path + "/weight");
-      if (!Number.isSafeInteger(tier) || tier < 0 || weight <= 0) reject("Invalid preference priority", path);
+      if (!Number.isSafeInteger(tier) || tier < 0 ||
+          exactDecimal(this.numberSource(path + "/tier") ?? String(tier), path + "/tier").exponent < 0)
+        reject("Preference tier must be an exact nonnegative integer", path + "/tier");
+      if (weight <= 0) reject("Preference weight must be positive", path + "/weight");
       return { id, strength, tier, weight, expression } satisfies Constraint;
     }
     if (item.tier !== undefined || item.weight !== undefined) reject("Only soft constraints have ranking weights", path);

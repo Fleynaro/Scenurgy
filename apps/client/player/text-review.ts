@@ -5,15 +5,8 @@ import type {
   TranslationResult,
   TranslationSession,
 } from "@scenurgy/world-host/director-translation";
-import type { PlayerCapability, ReviewedPlayerRequest } from "./capabilities/contract";
+import type { EditablePlayerRequest } from "./capabilities/contract";
 
-/** The editor and form retain the original host context independently of all model output. */
-interface Draft {
-  /** Installed adapter selected by the form independently of model data. */
-  readonly capability: PlayerCapability;
-  /** Exact source bytes and host-owned seed/root granted to the editor. */
-  readonly request: ReviewedPlayerRequest;
-}
 /** UI lifetime includes lazy loading and availability discovery before the host session starts. */
 interface ReviewAttempt {
   /** Aborts availability discovery and any upstream request on edits or teardown. */
@@ -21,7 +14,7 @@ interface ReviewAttempt {
   /** Installed only after lazy loading and independent grant resolution. */
   session?: TranslationSession;
   /** Owned exclusively by the current edit until explicit handoff or generation. */
-  offer?: { readonly draft: Draft; readonly candidate: IntentReview };
+  offer?: { readonly draft: EditablePlayerRequest; readonly candidate: IntentReview };
 }
 
 /** @param result - A typed host refusal. @param prompt - Original text for exact source quoting.
@@ -63,9 +56,9 @@ function explanation(result: Exclude<TranslationResult, IntentReview>, prompt: s
  * @param edit - Transfer reviewed bytes into the ordinary editable Director draft.
  * @returns Synchronous invalidation for form edits, source changes, navigation and teardown. */
 export function bindTextReview(
-  readDraft: () => Promise<Draft>,
-  generate: (draft: Draft, command: string) => void,
-  edit: (draft: Draft, command: string) => void,
+  readDraft: () => Promise<EditablePlayerRequest>,
+  generate: (draft: EditablePlayerRequest, command: string) => void,
+  edit: (draft: EditablePlayerRequest, command: string) => void,
 ): () => void {
   const prompt = document.querySelector("#intent-prompt"),
     start = document.querySelector("#intent-review"),

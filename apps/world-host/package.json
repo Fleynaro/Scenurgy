@@ -8,6 +8,7 @@
     "./reference-terrace": "./reference-surveys/terraced-reach.ts",
     "./terrain-portals": "./terrain-portals/generation.ts",
     "./terrain-portals/input": "./terrain-portals/request.ts",
+    "./requirement-editor": "./request-editor/requirements.ts",
     "./generation-presets": "./request-editor/preset.ts",
     "./director-translation": "./director-translation/session.ts",
     "./director-translation/browser": "./director-translation/browser.ts",

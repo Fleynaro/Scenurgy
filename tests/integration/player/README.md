@@ -16,3 +16,5 @@ the native contact and browser rendering tests.
 [Capability registry and passage authoring](capability-registry.test.ts) exercise alternate axes, raw/form receipt equivalence, exact-lock discovery, unchanged historical terrain roots and refusal of ambiguous or unauthorized input. The menu never dispatches a scenario by preset name.
 
 [Portable preset tests](custom-presets.test.ts) round-trip two different installations without a browser, disk, model or World writer. They check fresh IDs, precise decimal tokens, a 128-bit seed, omitted and explicit seed/revision assertions, malformed files and independent catalog/scope authority.
+
+[Schema-driven requirements](requirement-editor.test.ts) compares edited surface and passage constraints with independently authored form hashes, checks scoped catalog pagination and a renamed installation, and rejects bad operand fragments, dimensions and preference priorities.

@@ -1,16 +1,8 @@
 import type { OperationObservation, Telemetry } from "@scenurgy/telemetry";
 import { ContractFault, parseDurableId } from "@scenurgy/contracts";
 import { allocatePlayerDraft } from "./capabilities/contract";
-import type { PlayerCapability, ReviewedPlayerRequest } from "./capabilities/contract";
+import type { EditablePlayerRequest } from "./capabilities/contract";
 import { resolvePlayerCatalog } from "./capabilities/registry";
-
-/** An admitted draft and the independently installed adapter responsible for it. */
-export interface EditablePlayerRequest {
-  /** Host installation used to obtain the independent grant. */
-  readonly capability: PlayerCapability;
-  /** Source command and its checked root. */
-  readonly request: ReviewedPlayerRequest;
-}
 
 /** @param readDraft - Validate current editable bytes, including any advanced Director fields.
  * @param install - Replace the visible editor only after successful readmission to a fresh root.

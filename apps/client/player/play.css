@@ -168,3 +168,106 @@ a {
   grid-column: 1 / -1;
   margin: 0.25rem 0;
 }
+
+#requirements-dialog {
+  width: min(46rem, calc(100% - 2rem));
+  max-height: 88dvh;
+  background: #17212d;
+  color: #eef3f8;
+  border: 1px solid #8194ad;
+  border-radius: 0.6rem;
+  padding: 1rem 1.25rem;
+}
+#requirements-dialog::backdrop {
+  background: rgb(0 0 0 / 65%);
+}
+#requirements-dialog h2 {
+  margin: 0;
+}
+#requirements-dialog label {
+  display: grid;
+  gap: 0.15rem;
+  margin-block: 0.4rem;
+}
+#requirements-dialog select,
+#requirements-dialog input,
+#requirements-dialog textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.35rem 0.55rem;
+  font: inherit;
+  color: inherit;
+  background: #202d3b;
+  border: 1px solid #8194ad;
+  border-radius: 0.35rem;
+}
+#requirements-dialog fieldset {
+  min-width: 0;
+  border: 1px solid #566777;
+  margin: 0.7rem 0;
+}
+#requirements-dialog summary {
+  cursor: pointer;
+  padding-block: 0.6rem;
+}
+#requirements-dialog pre {
+  max-height: 14rem;
+  overflow: auto;
+}
+#requirements-dialog button {
+  margin: 0;
+}
+#requirement-operands,
+#requirement-priority {
+  display: grid;
+  gap: 0.25rem 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+}
+#requirement-status {
+  overflow-wrap: anywhere;
+}
+
+#requirement-lock {
+  overflow-wrap: anywhere;
+}
+
+#requirements-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+#requirements-heading {
+  padding: 0.8rem 1rem;
+}
+#requirements-body {
+  overflow-y: auto;
+  overflow-x: hidden;
+  min-height: 0;
+  padding: 0 1rem 0.5rem;
+}
+#requirements-dialog footer {
+  flex-shrink: 0;
+  border-top: 1px solid #566777;
+  padding: 0.65rem 1rem;
+}
+#requirement-status {
+  margin: 0 0 0.5rem;
+}
+#requirement-status:empty {
+  margin: 0;
+}
+.requirement-identity {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0 0.75rem;
+}
+
+#edited-source {
+  flex-basis: 100%;
+  border-inline-start: 3px solid #74c4ff;
+  padding: 0.2rem 0.8rem;
+}
+#edited-source p {
+  margin: 0 0 0.5rem;
+}

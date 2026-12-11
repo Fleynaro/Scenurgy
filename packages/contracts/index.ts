@@ -11,7 +11,7 @@ export type { WorldSeed, SeedKey } from "./values/seed";
 export { decodeStrictJson } from "./admission/wire";
 export { parseSymbol, parseLocalId, parseDurableId } from "./values/identity";
 export type { QualifiedSymbol, LocalId, DurableId } from "./values/identity";
-export { normalizeLengthTicks, normalizeQuantity } from "./values/units";
+export { normalizeLengthTicks, normalizeQuantity, quantityUnits } from "./values/units";
 export type { Dimension, Quantity } from "./values/units";
 export { Catalog } from "./catalogue/catalog";
 export type { SymbolKind, SymbolDefinition, RuleEffectSchema, DesignSchema, SubjectSchema, CatalogPack, PackPin, CatalogScope, DiscoveryQuery, DiscoveryPage } from "./catalogue/catalog";

@@ -42,6 +42,16 @@ const units: ReadonlyMap<string, UnitDefinition> = new Map([
   ["1", { dimension: "dimensionless", power: 0, canonical: "1" }],
 ]);
 
+/** @param dimension - Registered physical dimension from an admitted operand signature.
+ * @returns A detached list of legal spellings, canonical first, for structured authoring controls. */
+export function quantityUnits(dimension: Dimension): readonly string[] {
+  const canonical = canonicalUnit(dimension);
+  const spellings = [canonical];
+  for (const [unit, definition] of units)
+    if (unit !== canonical && definition.dimension === dimension) spellings.push(unit);
+  return spellings;
+}
+
 /** @param unit - Explicit unit. @param path - Source pointer. @returns Registered dimension. */
 export function unitDimension(unit: unknown, path: string): Dimension {
   const definition = typeof unit === "string" ? units.get(unit) : undefined;

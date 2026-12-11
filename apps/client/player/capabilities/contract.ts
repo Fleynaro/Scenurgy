@@ -17,6 +17,14 @@ export interface ReviewedPlayerRequest extends PlayerDraftContext {
   readonly hash: string;
 }
 
+/** An admitted draft and the independently installed adapter responsible for it. */
+export interface EditablePlayerRequest {
+  /** Host installation used to obtain the independent grant. */
+  readonly capability: PlayerCapability;
+  /** Source command and its checked root. */
+  readonly request: ReviewedPlayerRequest;
+}
+
 /** @param seed - Accepted World seed. @param suffix - Unique opaque host-generated UUID.
  * @returns New root namespace shared across all installed projection capabilities. */
 export function allocatePlayerDraft(seed: WorldSeed, suffix: string): PlayerDraftContext {

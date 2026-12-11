@@ -2,11 +2,12 @@ import { ContractFault, parseWorldSeed } from "@scenurgy/contracts";
 import type { Telemetry } from "@scenurgy/telemetry";
 import type { CheckpointSlotStamp } from "../world/root-checkpoint-store";
 import type * as Checkpoint from "./checkpoint";
+import { bindRequirementDialog } from "./requirement-dialog";
 import { bindPresetFiles } from "./preset-files";
-import type { EditablePlayerRequest } from "./preset-files";
 import { bindTextReview } from "./text-review";
 import { bindCapabilityForm } from "./form";
 import type {
+  EditablePlayerRequest,
   PlayerCapability,
   PlayerDraftContext,
   PlayerFields,
@@ -46,6 +47,9 @@ function wirePlayer(): void {
   const form = document.querySelector("#world-form");
   const formGenerate = document.querySelector("#world-create");
   const seedField = document.querySelector("#world-seed");
+  const basic = document.querySelector("#basic-requirements");
+  const edited = document.querySelector("#edited-source");
+  const useBasic = document.querySelector("#use-basic");
   const selector = document.querySelector("#world-capability");
   const group = document.querySelector("#world-parameters");
   const jsonField = document.querySelector("#world-json");
@@ -62,6 +66,9 @@ function wirePlayer(): void {
     !(form instanceof HTMLFormElement) ||
     !(formGenerate instanceof HTMLButtonElement) ||
     !(seedField instanceof HTMLInputElement) ||
+    !(basic instanceof HTMLFieldSetElement) ||
+    !(edited instanceof HTMLElement) ||
+    !(useBasic instanceof HTMLButtonElement) ||
     !(selector instanceof HTMLSelectElement) ||
     !(group instanceof HTMLElement) ||
     !(jsonField instanceof HTMLTextAreaElement) ||
@@ -82,11 +89,21 @@ function wirePlayer(): void {
   let editorContext: { capability: PlayerCapability; context: PlayerDraftContext } | undefined;
   const authors = bindCapabilityForm(selector, group);
 
+  /** @param advanced - A live edited draft can express obligations absent from the basic fields.
+   * Show its authoritative source, rather than displaying stale defaults as current requirements. */
+  const showEditedSource = (advanced: boolean): void => {
+    basic.hidden = basic.disabled = advanced;
+    edited.hidden = !advanced;
+    buildJson.disabled = advanced;
+  };
+
   /** A stale asynchronous review must not overwrite edits or reauthorize another root. */
   const retireEditor = (): void => {
     editEpoch++;
     invalidateText();
+    invalidateRequirements();
     editorContext = undefined;
+    showEditedSource(false);
     jsonField.disabled = true;
     generateJson.disabled = true;
     jsonField.value = "";
@@ -112,6 +129,7 @@ function wirePlayer(): void {
   /** @param intent - Explicit create/continue choice. No background terrain startup occurs. */
   const open = async (intent: Intent): Promise<void> => {
     if (active) return;
+    invalidateRequirements();
     invalidateText();
     editEpoch++;
     const state: Attempt = { signal: new AbortController(), saving: false };
@@ -228,21 +246,25 @@ function wirePlayer(): void {
     return { capability, request };
   };
   /** @param capability - Independently selected installation. @param context - Freshly granted root.
-   * @param command - Admitted source bytes kept verbatim until the next explicit edit. */
+   * @param command - Admitted source bytes kept verbatim until the next explicit edit.
+   * @param showJson - Explicit JSON handoff versus a structured edit ready for ordinary generation. */
   const installEditor = (
     capability: PlayerCapability,
     context: PlayerDraftContext,
     command: string,
+    showJson = true,
   ): void => {
     retireEditor();
     editorContext = { capability, context };
+    showEditedSource(true);
     jsonField.value = command;
     jsonField.disabled = generateJson.disabled = false;
     const details = jsonField.closest("details");
-    if (details) details.open = true;
+    if (details && showJson) details.open = true;
     const text = document.querySelector("#text-tools");
     if (text instanceof HTMLDetailsElement) text.open = false;
-    jsonField.focus();
+    if (showJson) jsonField.focus();
+    else formGenerate.focus();
   };
   const invalidateText = bindTextReview(
     readDraft,
@@ -257,6 +279,15 @@ function wirePlayer(): void {
       installEditor(capability, request, command);
       status.textContent = "Edit the interpreted request before generating.";
     },
+  );
+  const invalidateRequirements = bindRequirementDialog(
+    readDraft,
+    (draft) => {
+      installEditor(draft.capability, draft.request, draft.request.command, false);
+      status.textContent =
+        "Requirement applied to the current draft. Ready to generate or edit again.";
+    },
+    () => !formGenerate.disabled,
   );
   bindPresetFiles(
     readDraft,
@@ -276,9 +307,18 @@ function wirePlayer(): void {
     () => !formGenerate.disabled,
   );
   form.addEventListener("input", () => {
+    invalidateRequirements();
     editEpoch++;
   });
-  jsonField.addEventListener("input", invalidateText);
+  jsonField.addEventListener("input", () => {
+    invalidateText();
+    if (editorContext) showEditedSource(true);
+  });
+  useBasic.addEventListener("click", () => {
+    retireEditor();
+    status.textContent = "Basic form values restored.";
+    basic.querySelector<HTMLElement>("input, select")?.focus();
+  });
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     if (formGenerate.disabled) return;
@@ -396,6 +436,7 @@ function wirePlayer(): void {
       });
   });
   window.addEventListener("pagehide", () => {
+    invalidateRequirements();
     invalidateText();
     editEpoch++;
     if (active) close(active);
