@@ -1,4 +1,4 @@
-import { emitPrismBuffers, prismCounts } from "../prism-mesh";
+import { emitPrismBuffers, prismCounts } from "../geometry/prism-mesh";
 import { checkCrossingAnchor, crossingDeckProfile, crossingDeckVersion } from "./profile";
 import type { CrossingDeck, CrossingDeckOptions, CrossingDeckRequest } from "./profile";
 

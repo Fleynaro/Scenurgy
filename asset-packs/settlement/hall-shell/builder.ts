@@ -1,4 +1,4 @@
-import { emitPrismBuffers, prismCounts } from "../prism-mesh";
+import { emitPrismBuffers, prismCounts } from "../geometry/prism-mesh";
 import { checkHallAnchor, hallShellProfile, hallShellVersion } from "./profile";
 import type { HallShell, HallShellOptions, HallShellRequest } from "./profile";
 

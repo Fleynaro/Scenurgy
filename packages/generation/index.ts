@@ -1,14 +1,14 @@
-export { planSpecialists } from "./specialist-graph";
-export { closeCommitment } from "./commitment";
-export { verifyExclusiveLayout } from "./exclusive-layout";
-export { measureStaticPlacement } from "./static-placement";
+export { planSpecialists } from "./specialists/specialist-graph";
+export { closeCommitment } from "./commitments/commitment";
+export { verifyExclusiveLayout } from "./spatial/exclusive-layout";
+export { measureStaticPlacement } from "./spatial/static-placement";
 export type {
   FloorEvidence,
   PlacementEvidence,
   StaticPlacement,
   StaticPlacementOptions,
-} from "./static-placement";
-export { GenerationCoordinator } from "./coordinator";
+} from "./spatial/static-placement";
+export { GenerationCoordinator } from "./execution/coordinator";
 export type {
   GenerationAttemptContext,
   GenerationCoordinatorOptions,
@@ -17,7 +17,7 @@ export type {
   GenerationResult,
   GenerationSnapshot,
   GenerationUnresolved,
-} from "./coordinator";
+} from "./execution/coordinator";
 export type {
   AreaPlacement,
   AreaRequirement,
@@ -25,7 +25,7 @@ export type {
   ExclusiveLayoutOptions,
   ExclusiveLayoutResult,
   ExclusiveLayoutScope,
-} from "./exclusive-layout";
+} from "./spatial/exclusive-layout";
 export type { PlanarBounds } from "@scenurgy/contracts";
 export type {
   CommitmentClosure,
@@ -35,25 +35,25 @@ export type {
   CommitmentNode,
   CommitmentOptions,
   PendingCommitment,
-} from "./commitment";
+} from "./commitments/commitment";
 export type {
   SpecialistJob,
   SpecialistGroup,
   SpecialistGraphLimits,
   SpecialistGraphOptions,
   SpecialistGraphResult,
-} from "./specialist-graph";
-export { planSurfaceDemand, surfaceGridVersion, surfaceOwner } from "./surface-demand";
+} from "./specialists/specialist-graph";
+export { planSurfaceDemand, surfaceGridVersion, surfaceOwner } from "./spatial/surface-demand";
 export type {
   SurfaceCell,
   SurfaceCellDomain,
   SurfaceDemandOptions,
   SurfaceDemandResult,
   SurfaceRead,
-} from "./surface-demand";
-export { prepareSurfaceFace, tileFaceSamples } from "./surface-boundary";
-export type { FaceSample, SurfaceCrossing, SurfaceFaceSnapshot } from "./surface-boundary";
-export { InstalledLayoutRegistry } from "./installed-layouts";
-export type { InstalledLayoutCapability, InstalledLayoutRegistryOptions } from "./installed-layouts";
-export { buildFiniteLayoutProposal } from "./finite-layout-proposal";
-export type { FiniteLayoutAssignment } from "./finite-layout-proposal";
+} from "./spatial/surface-demand";
+export { prepareSurfaceFace, tileFaceSamples } from "./spatial/surface-boundary";
+export type { FaceSample, SurfaceCrossing, SurfaceFaceSnapshot } from "./spatial/surface-boundary";
+export { InstalledLayoutRegistry } from "./execution/installed-layouts";
+export type { InstalledLayoutCapability, InstalledLayoutRegistryOptions } from "./execution/installed-layouts";
+export { buildFiniteLayoutProposal } from "./execution/finite-layout-proposal";
+export type { FiniteLayoutAssignment } from "./execution/finite-layout-proposal";

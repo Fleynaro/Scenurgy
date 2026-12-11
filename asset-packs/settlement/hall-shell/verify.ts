@@ -6,8 +6,8 @@ import {
   hallStairwell as hole,
 } from "./profile";
 import type { HallShellOptions, HallShellRequest, HallShellVerification } from "./profile";
-import { prismRecord, readPrismStream } from "../prism-stream";
-import type { SolidReadback } from "../prism-readback";
+import { prismRecord, readPrismStream } from "../geometry/prism-stream";
+import type { SolidReadback } from "../geometry/prism-readback";
 
 /** Bounds here enclose a completely reconstructed closed prism, not an unchecked worker box. */
 interface Bounds {

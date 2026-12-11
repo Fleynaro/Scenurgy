@@ -1,4 +1,4 @@
-import { emitPrismBuffers, prismCounts } from "../prism-mesh";
+import { emitPrismBuffers, prismCounts } from "../geometry/prism-mesh";
 import type { CottageShell, CottageShellOptions, CottageShellRequest } from "./profile";
 import { checkAnchor, cottageShellProfile, cottageShellVersion } from "./profile";
 

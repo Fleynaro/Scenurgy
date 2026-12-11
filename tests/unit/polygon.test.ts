@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { decodeShape } from "../../packages/contracts/shape";
-import { GeometryBudget } from "../../packages/contracts/polygon";
+import { decodeShape } from "../../packages/contracts/spatial/shape";
+import { GeometryBudget } from "../../packages/contracts/spatial/polygon";
 
 it("accepts concave simple regions, preserves winding and validates exact small and large coordinates", () => {
   const vertices = [[0,0],[3,0],[3,3],[1,1],[0,3]];

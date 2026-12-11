@@ -1,7 +1,7 @@
 import { ContractFault, freezeData, parseDurableId } from "@scenurgy/contracts";
 import type { DurableId } from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
-import type { ArchitecturalPrism, PrismBuffers, PrismPose } from "../prism-mesh";
+import type { ArchitecturalPrism, PrismBuffers, PrismPose } from "../geometry/prism-mesh";
 
 export const hallShellVersion = "settlement:two-storey-hall/v1";
 /** Physical dimensions are authored in mm on a 62.5 mm lattice. The CPU/upload boundary is metres. */

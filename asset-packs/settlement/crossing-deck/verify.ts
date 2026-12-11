@@ -1,5 +1,5 @@
-import { prismRecord, readPrismStream } from "../prism-stream";
-import type { SolidReadback } from "../prism-readback";
+import { prismRecord, readPrismStream } from "../geometry/prism-stream";
+import type { SolidReadback } from "../geometry/prism-readback";
 import { crossingCounts } from "./builder";
 import { checkCrossingAnchor, crossingDeckProfile, crossingDeckVersion } from "./profile";
 import type {

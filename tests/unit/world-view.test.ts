@@ -1,7 +1,7 @@
 import { expect,it } from "vitest";
 import { parseDurableId } from "@scenurgy/contracts";
 import { WorldView } from "@scenurgy/world";
-import { PersistentIndex } from "../../packages/world/index-tree";
+import { PersistentIndex } from "../../packages/world/access/index-tree";
 
 const id=(value:string)=>parseDurableId(value,"");
 

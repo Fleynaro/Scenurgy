@@ -1,18 +1,18 @@
 export * from "./hall-stair";
-export { parcelApproachVersion, planParcelApproach, verifyParcelApproach } from "./parcel-approach";
+export { parcelApproachVersion, planParcelApproach, verifyParcelApproach } from "./parcels/parcel-approach";
 export type {
   ParcelApproachGeometry,
   ParcelApproachLimits,
   ParcelApproachRequest,
   ParcelApproachResult,
-} from "./parcel-approach";
+} from "./parcels/parcel-approach";
 export {
   levelPavementVersion,
   materializeLevelPavement,
   verifyLevelPavement,
-} from "./level-pavement";
-export type { LevelPavementRequest, LevelPavement } from "./level-pavement";
-export { planGroundApproach } from "./ground-approach";
+} from "./infrastructure/level-pavement";
+export type { LevelPavementRequest, LevelPavement } from "./infrastructure/level-pavement";
+export { planGroundApproach } from "./infrastructure/ground-approach";
 export type {
   ApproachCell,
   GroundApproach,
@@ -23,15 +23,15 @@ export type {
   GridHeading,
   ProtectedRect,
   SurveyedStation,
-} from "./ground-approach";
-export { parcelSiteVersion, planParcelSite, verifyParcelSite } from "./parcel-site";
+} from "./infrastructure/ground-approach";
+export { parcelSiteVersion, planParcelSite, verifyParcelSite } from "./parcels/parcel-site";
 export type {
   ParcelGroundSurvey,
   ParcelSite,
   ParcelSiteLimits,
   ParcelSiteRequest,
   ParcelSiteResult,
-} from "./parcel-site";
+} from "./parcels/parcel-site";
 export { GableCottageBuilder, buildCottageShell } from "./cottage/builder";
 export { cottageShellVersion, cottageShellProfile } from "./cottage/profile";
 export type {

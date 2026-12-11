@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { Catalog, exportDirectorSchema, exportOperationSchema } from "@scenurgy/contracts";
 import type { CatalogPack, JsonSchema } from "@scenurgy/contracts";
-import { wireRecord } from "../../packages/contracts/wire-schema";
+import { wireRecord } from "../../packages/contracts/admission/wire-schema";
 
 it("exports a detached self-contained structural schema and shares record keys with runtime validation", () => {
   const schema = exportDirectorSchema();

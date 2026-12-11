@@ -1,7 +1,7 @@
 import { ContractFault, freezeData, parseDurableId } from "@scenurgy/contracts";
 import type { DurableId } from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
-import type { ArchitecturalPrism, PrismBuffers, PrismPose } from "../prism-mesh";
+import type { ArchitecturalPrism, PrismBuffers, PrismPose } from "../geometry/prism-mesh";
 
 /** Identifies the geometry algorithm, dimensions, material slots and placement policy together. */
 export const crossingDeckVersion = "settlement:straight-crossing-deck/v1";

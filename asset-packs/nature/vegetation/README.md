@@ -1,6 +1,6 @@
 # Bounded vegetation distribution
 
-[Nature pack](../README.md) · [Forest contract](../../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md#forests-authored-objects-and-independent-output-checks) · [Sparse grid](../../../packages/contracts/surface-grid.ts)
+[Nature pack](../README.md) · [Forest contract](../../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md#forests-authored-objects-and-independent-output-checks) · [Sparse grid](../../../packages/contracts/spatial/surface-grid.ts)
 
 [VegetationDistribution](distribution.ts) is a pure worker-local proposal kernel. Prepare a [recipe](contract.ts) with the stored seed, coordinate frame, distribution feature key, integer-mm trunk radius range, minimum centre spacing and maximum centre slope (rise/run in parts per thousand). Pass a **finalized**, immutable ground projection to `distribute(owner, ground)`. That projection supplies 0–64 attempts per source cell, supported centre height in mm and slope, and explicit eligibility for the entire closed trunk disc (water, reserved footprints, road clearance). An unavailable read raises `VegetationContextMissing` with its address: an unloaded adjacent chunk is **not** dry or empty. The supplied SHA-256 pin must cover even negative spatial reads; this kernel cannot certify an untrusted adapter or a stale World revision.
 

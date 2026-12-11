@@ -1,7 +1,7 @@
 import { cottageCounts } from "./builder";
 import type { CottageShellOptions, CottageShellRequest, CottageShellVerification } from "./profile";
 import { checkAnchor, cottageShellProfile, cottageShellVersion } from "./profile";
-import { prismRecord as record, readPrismStream } from "../prism-stream";
+import { prismRecord as record, readPrismStream } from "../geometry/prism-stream";
 import type { SolidReadback } from "./readback";
 
 interface Aperture {
