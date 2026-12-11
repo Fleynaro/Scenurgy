@@ -857,6 +857,8 @@ The [finite floor fixture](STAGE_1_IMPLEMENTATION_STATUS.md#t05-measured-static-
 
 ### P20
 
+**2026-12-12 · Occupied world checkpoint.** [Implementation and validation](GOAL_DRIVEN_MIGRATION.md#occupied-generation-and-policy-feedback) supersede the initial R7 and R11 inventory for floor, site, relief, portal and access commands. Additional domain verification and release evidence remain open. The historical checkpoints below record what was available at their respective commits.
+
 **2026-12-12 · Joint search.** [The recovery inventory](GOAL_DRIVEN_MIGRATION.md#physical-feedback-and-installed-stock) covers the shared search, production terrain coupling, third-party site recipes and occupied portal handling. Remaining gates include independent operation feedback, mixed additions and production circulation. No status transition.
 
 **2026-12-12 · Pack dependency checkpoint.** [Module linking and type declarations](GOAL_DRIVEN_MIGRATION.md#recovery-from-ec971b2--2026-12-12) now precede policy evaluation. Cross-domain physical feedback and occupied generation still require production evidence. P20 stays IN_PROGRESS.

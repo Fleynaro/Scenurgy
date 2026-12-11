@@ -10,6 +10,14 @@
 
 Audited the restored branch through `73f3751`. The [pack registry](../packages/generation/planning/installation.ts) linked lazy handles but did not resolve module prerequisites. It now checks the graph before callbacks, exposes predecessor pins per setting and accepts abstract type declarations. [Integration](../tests/integration/generation/furnishing-semantics.test.ts) combines an annotation policy with the installed service and seat rules, varies discovery order and refuses invalid dependencies. A missing provider remains a separate capability gap. This change alone does not couple spatial searches, lift occupied-world restrictions or retire the compatibility readers.
 
+### Occupied generation and policy feedback
+
+The branch now carries revision-bound occupancy queries, mixed floor owners in `9f5a08c`, remeasured ground in `2b16f84`, live access in `3e01a26` and [site additions](../asset-packs/settlement/specialists/site/additions.ts) in `fce799e`. The [circulation host](../asset-packs/settlement/specialists/circulation/README.md) exposes independently composable measured providers in `6a5efcc`. The old hall, crossing and river-site readers remain compatibility oracles. Test their absence from production dispatch separately from their historical geometry.
+
+[Local membership](../packages/solver/rules/constructive-goals.ts) can now trigger further positive requirements under lexical guards. Check the [survey extension tests](../tests/integration/generation/site-assessments.test.ts) for two independent specialist modules, missing evidence and downstream rejection driving a different placement. [Prompt discovery](../apps/world-host/director-translation/README.md) offers optional, scoped descriptions with one follow-up and an immutable host lock.
+
+Outstanding at this checkpoint are direct site SDK linking beyond physical suppliers, retained circulation, edge-only occupied site commands and full release evidence. Historical blockers farther down describe their own snapshots.
+
 ### Physical feedback and installed stock
 
 [Worker negotiation](../packages/generation/specialists/negotiation.ts) in `72096e6` takes independent keyed producers, dynamic reads, alternative costs, remaining resource units and a joint checker. The [site worker](../asset-packs/settlement/site/negotiation.ts) couples terrain, water, frontage and stock placement to actual route acceptance. Earlier choices can change on downstream failure. [Spatial probes](../tests/integration/settlement/site-spatial.test.ts) include a positive bridge and an independently blocked road. No catalog name enters the common search. This still requires a compatible projection and independent verifier for each additional domain.

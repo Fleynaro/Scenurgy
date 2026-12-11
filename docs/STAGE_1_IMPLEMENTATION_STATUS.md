@@ -10,6 +10,8 @@
 
 [Physical feedback](GOAL_DRIVEN_MIGRATION.md#physical-feedback-and-installed-stock) passed 19 graph, scheduler and negotiation tests, with 160 exhaustive comparisons. A further 30 tests covered survey planning, independent custom stock and worker transport. An early negative fixture marked a mandatory road over water and correctly produced a crossing. The corrected input explicitly forbids road coverage on the cut. The geometric oracle checks 120 survey variants.
 
+[Incremental generation](GOAL_DRIVEN_MIGRATION.md#occupied-generation-and-policy-feedback) passed targeted floor, circulation, portal, survey and access checks. The new extension tests compare three survey seeds with the same host input, reverse module loading and reject a missing reading without publication. The local prompt and linked-policy run passed 38 checks including the loopback API, secret isolation, subset selection and refusal before a second provider call. TypeScript and targeted ESLint passed. No live model credentials were required.
+
 ## Playable checkpoint · 2026-12-12
 
 **Release status is pending.** Choose **World composer** on the main menu, or **New world → Ready-made examples** for the [twenty-five portable inputs](../apps/client/player/examples/README.md). The four installed player capabilities cover streaming terrain, a measured passage, furniture layouts and site generation. A retained furniture edition can still read the old inputs. The full P01–P10 release compositions remain open.
