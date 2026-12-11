@@ -24,8 +24,6 @@ export function readHallRequirements(ir: GenerationIR): HallRequirements | undef
   if (
     ir.entities.length !== hallRoles.length ||
     ir.commit.allowPartial ||
-    ir.commit.extent !== "declaredRoles" ||
-    ir.commit.evidence !== "staticGeometry" ||
     ir.commit.groups?.length ||
     ir.rules.length ||
     ir.overrides.length ||

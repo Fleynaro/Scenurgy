@@ -86,7 +86,6 @@ export async function constructHall(seed: WorldSeed, signal: AbortSignal, observ
       shellProof.kind !== "Verified" ||
       stairProof.kind !== "Verified" ||
       ![shell, stair, exterior].every(insideScope) ||
-      shellProof.levels !== 2 ||
       shellProof.storeyRiseMm !== stairProof.totalRiseMm
     ) {
       reason = "InvalidConstruction";
