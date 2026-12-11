@@ -12,8 +12,10 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
-import { parseLocalId, parseSymbol } from "@scenurgy/contracts";
+import { parseDurableId, parseLocalId, parseSymbol } from "@scenurgy/contracts";
 import type { BodyRecipe, LocalPose, PrimitiveShape } from "@scenurgy/asset-sdk";
+import { createSolidRayQuery } from "./physical-ray";
+import type { SolidRayResult } from "./physical-ray";
 import { activateSolidBody } from "./primitive-physics";
 import type { PhysicalConstruction, SolidBodyLease } from "./primitive-physics";
 import { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin";
@@ -49,6 +51,8 @@ export interface SceneSnapshot {
   readonly materials: number;
   /** Dynamic sphere center in meters, measured from the simulated mesh. */
   readonly sphereY: number;
+  /** Physical surface crossing measured on demand; not a camera or semantic pick. */
+  readonly supportRay: SolidRayResult;
 }
 
 /** A live renderer probe; owning client must dispose it exactly once. */
@@ -134,6 +138,21 @@ export async function createSceneProbe(canvas: HTMLCanvasElement, telemetry: Tel
 
     const ownedEngine = engine;
     const ownedScene = scene;
+    const frame = parseDurableId("fixture:physics", "");
+    const bounds = { min: [-6, -1, -6], max: [6, 5, 6] } as const;
+    const floorBody = ground.physicsBody, ballBody = sphere.physicsBody;
+    if (!floorBody || !ballBody) throw Error("Incomplete physics probe");
+    const owners = new Map([
+      [floorBody, parseDurableId("fixture:floor", "")],
+      [ballBody, parseDurableId("fixture:sphere", "")],
+    ]);
+    // This isolated scene contains exactly two fully installed bodies. In a
+    // streamed World the same certificate must come from physical residency.
+    let tick = 0;
+    const tickObserver = ownedScene.onAfterPhysicsObservable.add(() => { tick += 1; });
+    const ray = createSolidRayQuery(ownedScene, () => ({
+      frame, epoch: 1, tick, covered: bounds, owners,
+    }), 8, 1e-5);
     await ownedScene.whenReadyAsync();
     const frames = new FrameWindow();
     const tasks = new LongTaskCounter();
@@ -146,11 +165,13 @@ export async function createSceneProbe(canvas: HTMLCanvasElement, telemetry: Tel
     telemetry.log("info", "renderer.physics-ready", span);
     return {
       snapshot: () => ({ frames: frames.snapshot(), longTasks: tasks.snapshot(), meshes: ownedScene.meshes.length,
-        materials: ownedScene.materials.length, sphereY: sphere.position.y }),
+        materials: ownedScene.materials.length, sphereY: sphere.position.y,
+        supportRay: ray({ frame, epoch: 1, tick, from: [2, 3, 2], to: [2, -0.8, 2] }) }),
       dispose: () => {
         if (disposed) return;
         disposed = true;
         observer.disconnect();
+        ownedScene.onAfterPhysicsObservable.remove(tickObserver);
         tasks.dispose();
         ownedEngine.stopRenderLoop();
         shadow.dispose();

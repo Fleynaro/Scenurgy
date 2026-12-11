@@ -8,7 +8,9 @@ import { Scene } from "@babylonjs/core/scene";
 import HavokPhysics from "@babylonjs/havok";
 import { expect, it } from "vitest";
 import { activateSolidBody } from "../../apps/client/primitive-physics";
-import { parseLocalId, parseSymbol } from "@scenurgy/contracts";
+import { createSolidRayQuery } from "../../apps/client/physical-ray";
+import type { SolidRayDomain } from "../../apps/client/physical-ray";
+import { parseDurableId, parseLocalId, parseSymbol } from "@scenurgy/contracts";
 import type { LocalPose } from "@scenurgy/asset-sdk";
 import type { PhysicalConstruction, SolidBodyLease } from "../../apps/client/primitive-physics";
 import { chairFixture } from "./chair-fixture";
@@ -54,8 +56,50 @@ it("activates the authentic chair as one translated compound, preserves knee cle
     expect(seat.hasHit).toBe(true);
     expect(seat.hitPointWorld.y).toBeCloseTo(1.5, 3);
     expect(seat.hitNormalWorld.y).toBeCloseTo(1, 3);
+    const physicalBody = node.physicsBody;
+    if (!physicalBody) throw Error("Expected installed chair");
+    const frame = parseDurableId("fixture:room", ""),
+      owner = parseDurableId("fixture:chair", "");
+    const stamp = { frame, epoch: 2, tick: 4 };
+    const bounds = { min: [2, 0, 1], max: [4, 3, 3] } as const;
+    const owners = new Map([[physicalBody, owner]]);
+    let domain: SolidRayDomain = { ...stamp, covered: bounds, owners };
+    const ray = createSolidRayQuery(scene, () => domain, 4, 1e-5);
+    const towardSeat = { ...stamp, from: [3, 3, 2], to: [3, 0, 2] } as const;
+    const contact = ray(towardSeat);
+    expect(contact).toMatchObject({ kind: "Hit", granularity: "body", owner, stamp });
+    if (contact.kind !== "Hit") throw Error("Expected physical seat");
+    expect(contact.distance).toBeCloseTo(1.5, 3);
+    expect(contact.position[1]).toBeCloseTo(1.5, 3);
+    expect(contact.normal[1]).toBeCloseTo(1, 3);
+    // The identical empty ray only establishes a miss in a completely covered
+    // segment. The caller may NOT reinterpret a stale or stripped result as empty.
+    const empty = { ...stamp, from: [2, 2, 1], to: [2, 0, 1] } as const;
+    expect(ray(empty)).toEqual({ kind: "Miss", stamp });
+    expect(ray({ ...empty, to: [2, -0.1, 1] })).toEqual({ kind: "Incomplete", reason: "coverage" });
+    domain = { ...domain, epoch: 3 };
+    expect(ray(empty)).toEqual({ kind: "Incomplete", reason: "stale" });
+    domain = { ...domain, ...stamp, covered: undefined };
+    expect(ray(empty)).toEqual({ kind: "Incomplete", reason: "coverage" });
+    domain = { ...domain, covered: bounds, owners: new Map() };
+    expect(ray(towardSeat)).toEqual({ kind: "Incomplete", reason: "attribution" });
+    expect(() => ray({ ...empty, to: [2, -4, 1] })).toThrow(/limit/);
+    expect(() => ray({ ...empty, to: empty.from })).toThrow(/Empty/);
+    // Around 2 metres, two distinct decimal endpoints can collapse onto the
+    // same binary32 number. A degenerate backend call would be a false miss.
+    expect(ray({ ...empty, to: [2 + 1e-12, 2, 1] })).toEqual({
+      kind: "Incomplete",
+      reason: "precision",
+    });
     const throughKnees = physics.raycast(new Vector3(3, 1.15, 1), new Vector3(3, 1.15, 3));
     expect(throughKnees.hasHit).toBe(false);
+    // A short nonzero ray at a large origin may shift sideways by a metre
+    // when converted to native floats. Do not claim an exact hit or miss.
+    domain = { ...domain, covered: { min: [0, 0, 0], max: [1e9, 4, 4] } };
+    expect(ray({ ...empty, from: [1e8 + 1, 2, 1], to: [1e8 + 1, 1, 1] })).toEqual({
+      kind: "Incomplete",
+      reason: "precision",
+    });
     // A second lease may not displace the first owner's native shape. After
     // release, the same ray sees empty space and an install may be retried.
     expect(() => activateSolidBody(node, construction, 128)).toThrow(/unowned/);

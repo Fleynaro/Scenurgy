@@ -47,6 +47,15 @@ test("real browser initializes PBR, Havok and traced worker; captures and dispos
     return typeof raw === "object" && raw !== null && "sphereY" in raw &&
       typeof raw.sphereY === "number" && Math.abs(raw.sphereY - 0.7) < 0.08;
   }, { timeout: 20_000 }).toBe(true);
+  // The occupied floor top is analytically at y=0, three metres from the
+  // diagnostic origin. An image or a correct-looking ball is not this oracle.
+  const sample: unknown = JSON.parse((await diagnostics.textContent()) ?? "{}");
+  expect(sample).toMatchObject({ supportRay: { kind: "Hit", granularity: "body", owner: "fixture:floor" } });
+  if (typeof sample !== "object" || sample === null || !("supportRay" in sample) ||
+      typeof sample.supportRay !== "object" || sample.supportRay === null || !("distance" in sample.supportRay)) {
+    throw Error("Missing physical ray evidence");
+  }
+  expect(sample.supportRay.distance).toBeCloseTo(3, 3);
   const performancePath = testInfo.outputPath("performance.json");
   await writeFile(performancePath, (await diagnostics.textContent()) ?? "");
   await testInfo.attach("performance", { path: performancePath, contentType: "application/json" });
