@@ -67,39 +67,44 @@ export function localEffects(
   // Includes effects that recheck a type guarantee and therefore add no spatial call.
   // The coordinator retains this array only if this exact provider assignment commits.
   matched?.push(...result.supports);
-  return result.supports.flatMap(({ bindings, constraint, rule }) => {
+  return result.supports.flatMap(({ bindings, constraint }) => {
     const c = call(constraint);
     const declared = siteUses.find((use) => use.operation === c.op);
-    if (declared) {
-      // Repeating a type guarantee on the matched member is a real check on the
-      // chosen provider. A genuinely new functional demand would have to re-enter
-      // constructive search before it could authorize fresh roles.
+    if (
+      declared ||
+      siteRules.some(({ match }) => match.kind === "scope" && match.operation === c.op)
+    ) {
+      // The logical agenda may have opened new supplier slots before grants were
+      // captured. A newly observed match cannot manufacture a fresh role here.
       const term = c.args[0];
-      const match = ir.rules.find((candidate) => candidate.id === rule);
-      ensure(
-        match &&
-          term?.kind === "variable" &&
-          !term.path.length &&
-          term.binding === match.binding &&
-          catalog.isSubtype(match.collection.type, declared.type),
+      const id =
+        term?.kind === "variable" && !term.path.length
+          ? bindings[term.binding]
+          : term?.kind === "role" && !term.path.length
+            ? term.ref
+            : undefined;
+      const derived = ir.constraints.some(
+        ({ strength, expression }) =>
+          strength === "hard" &&
+          expression.kind === "call" &&
+          expression.op === c.op &&
+          (declared
+            ? expression.args[0]?.kind === "role" && expression.args[0].ref === id
+            : expression.args.length === 0),
       );
-      const id = bindings[term.binding];
-      if (
-        siteRules.some(
-          ({ match: trigger }) => trigger.kind === "role" && trigger.requestedBy === c.op,
-        )
-      )
-        ensure(
-          ir.entities.some((role) => role.id === id && role.type === declared.type) ||
-            ir.constraints.some(
-              ({ expression }) =>
-                expression.kind === "call" &&
-                expression.op === c.op &&
-                expression.args[0]?.kind === "role" &&
-                expression.args[0].ref === id,
-            ),
-        );
-      const type = types.get(id ?? "");
+      if (!declared) {
+        ensure(derived);
+        return [];
+      }
+      ensure(id);
+      const type = types.get(id);
+      // A concrete-only match is safe for an inert interface check. An active
+      // service must already have gone through slot expansion and authorization.
+      const implicit = ir.entities.some((role) => role.id === id && role.type === declared.type);
+      const demandsSupplier = siteRules.some(
+        ({ match }) => match.kind === "role" && match.requestedBy === c.op,
+      );
+      ensure(derived || implicit || !demandsSupplier);
       ensure(type && catalog.isSubtype(type, declared.type), "RejectedAssignment");
       return [];
     }

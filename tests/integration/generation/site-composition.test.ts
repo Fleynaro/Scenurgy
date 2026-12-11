@@ -18,7 +18,12 @@ import type {
   SketchItem,
   Cell,
 } from "@scenurgy/settlement-pack";
-import { installedSite, siteDraft, siteGeneration, restoreSite } from "@scenurgy/settlement-pack/specialists";
+import {
+  installedSite,
+  siteDraft,
+  siteGeneration,
+  restoreSite,
+} from "@scenurgy/settlement-pack/specialists";
 import type { SiteOperation } from "@scenurgy/settlement-pack/specialists";
 import type { GenerationEvidence } from "@scenurgy/generation/planning";
 import { WorldJournal } from "@scenurgy/world";
@@ -1131,5 +1136,52 @@ describe("existential owner and member choices under exact physical pins", () =>
         to: "site:" + id + "Seat",
       });
     }
+  });
+});
+
+describe("conditional re-entry into the common goal agenda", () => {
+  const active = (reverse = false): NonNullable<GenerationDraft["rules"]>[number] => {
+    const light = author.variable("signal"),
+      market = author.ref("vendor");
+    return {
+      id: "local:evening",
+      match: {
+        type: siteType("light"),
+        as: "signal",
+        within: { ref: "vendor" },
+        via: supportRelation,
+      },
+      guard: { op: supportRelation, args: reverse ? [light, market] : [market, light] },
+      derive: [
+        author.require("open", "site:use.work", author.ref("counter")),
+        author.require("cover", siteNeed("shelter")),
+      ],
+    };
+  };
+  const items = [item("vendor", "trade"), item("counter", "table")];
+  it.each([45, 731, 1281])(
+    "derives another activity, its contact and an independent scope goal at seed %i",
+    async (seed) => {
+      const { plan, get, edges } = await generate({ seed, items, rules: [active()] });
+      expect(plan.placed).toHaveLength(5);
+      expect(get("counter").joint?.peer).toBeDefined();
+      expect(edges).toHaveLength(2);
+      expect(
+        plan.placed.some((piece) => ["house", "hall", "tent", "tower"].includes(piece.form)),
+      ).toBe(true);
+      const idle = await generate({ seed, items: items.slice().reverse(), rules: [active(true)] });
+      expect(idle.plan.placed).toHaveLength(3);
+      expect(idle.get("counter").joint).toBeUndefined();
+    },
+  );
+  it("retains a hard prohibition on the newly activated service and writes nothing", async () => {
+    const { journal, result } = await submit({
+      items,
+      rules: [active()],
+      extra: [author.require("ban", "site:limit", "rest", 0)],
+    });
+    expect(result.kind).toBe("Unresolved");
+    expect(journal.head().revision).toBe(0);
+    expect(journal.batches(undefined, 2)).toEqual([]);
   });
 });

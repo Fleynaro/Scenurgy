@@ -72,6 +72,9 @@ export interface ConstructiveOptions {
   /** Opt in only when declared membership also entails the corresponding unary
    * interface marker. Higher-level activities and binary assignments need their own roots. */
   readonly coverDeclaredInterfaces?: boolean;
+  /** Direct membership operations for which positive edges are mandatory in the final
+   * witness. Only these joins may trigger local constructive implications before measurement. */
+  readonly positiveMemberships?: ReadonlySet<string>;
   /** Maximum total role declarations, including authored roots, within the F03 ceiling of 128. */
   readonly maxRoles?: number;
   /** Cumulative indexing, matching, dependency traversal and output work. Default 100,000. */
@@ -159,6 +162,8 @@ class GoalAgenda {
   private readonly additional = new Map<LocalId, Map<Goal, string>>();
   private readonly affected = new Map<LocalId, Set<Goal>>();
   private readonly pending = new Set<Goal>();
+  /** Matches suspended on a second positive premise. Missing membership is never negation. */
+  private readonly awaiting = new Map<string, Set<Goal>>();
   private readonly calls = new Map<string, Goal>();
   private readonly slots = new Map<string, Goal>();
   /** A symbolic choice stays fixed while late type proofs revisit existing positive matches. */
@@ -182,6 +187,7 @@ class GoalAgenda {
     private readonly visit: () => void,
     private readonly requiredInterfaces?: ReadonlyMap<string, string>,
     private readonly coverDeclaredInterfaces = false,
+    private readonly positiveMemberships?: ReadonlySet<string>,
     private readonly choose?: (key: string, count: number) => number,
   ) {}
 
@@ -203,6 +209,11 @@ class GoalAgenda {
    * Authored slot permissions are indexed separately and never granted here. */
   private indexCall(key: string, goal: Goal): void {
     this.calls.set(key, goal);
+    for (const dependent of this.awaiting.get(key) ?? []) {
+      this.visit();
+      this.pending.add(dependent);
+    }
+    this.awaiting.delete(key);
     const [role, member] = goal.args;
     if (member !== undefined) {
       this.participants.add(canonicalJson([goal.operation, 0, role]));
@@ -572,6 +583,75 @@ class GoalAgenda {
     this.support(goal, link);
   }
 
+  /**
+   * Local positive implications can feed the same existential agenda as pack rules.
+   * A mandatory direct edge is a premise of the proposed solution only. Host verification
+   * must replay the local rule against concrete endpoints and independently prove the edge.
+   * @param source - An authored or inferred membership on the current branch.
+   */
+  private localRequirements(source: Goal): void {
+    const [owner, member] = source.args;
+    if (!owner || !member || !source.operation || !this.positiveMemberships?.has(source.operation))
+      return;
+    for (const rule of this.ir.rules) {
+      this.visit();
+      const scope = rule.collection;
+      if (scope.ownerKind !== "role" || scope.owner !== owner || scope.via !== source.operation)
+        continue;
+      const types = this.matches(member, scope.type);
+      if (!types.length) continue;
+      // Never turn property reads, approximate comparisons, disjunction or a measured
+      // condition into a symbolic assumption. They still go to the ordinary evaluator.
+      const endpoints = (term: Term) => {
+        if (term.kind !== "call" || term.connective || term.args.length > 2) return;
+        const args: LocalId[] = [];
+        for (const operand of term.args) {
+          this.visit();
+          if (identity(operand)) args.push(operand.ref);
+          else if (
+            operand.kind === "variable" &&
+            operand.binding === rule.binding &&
+            !operand.path.length
+          )
+            args.push(member);
+          else return;
+        }
+        return args;
+      };
+      let guard: Goal | undefined;
+      if (rule.guard) {
+        const args = endpoints(rule.guard);
+        if (!args || rule.guard.kind !== "call" || !this.positiveMemberships.has(rule.guard.op))
+          continue;
+        const key = canonicalJson([rule.guard.op, args]);
+        guard = this.calls.get(key);
+        if (!guard) {
+          const row = this.awaiting.get(key) ?? new Set<Goal>();
+          row.add(source);
+          this.awaiting.set(key, row);
+          continue;
+        }
+      }
+      for (const effect of rule.derive) {
+        this.visit();
+        const term = effect.expression;
+        if (
+          effect.strength !== "hard" ||
+          term.kind !== "call" ||
+          !(this.activations.has(term.op) || this.requiredInterfaces?.has(term.op))
+        )
+          continue;
+        const args = endpoints(term);
+        if (!args) continue;
+        for (const type of types) {
+          this.visit();
+          const premises = [guard, type].filter((p): p is Goal => p !== undefined);
+          this.require(term.op, args, this.link(rule.id, source, premises));
+        }
+      }
+    }
+  }
+
   private fire(rule: PreparedRule, trigger: Goal): void {
     let source = trigger;
     this.visit();
@@ -858,6 +938,7 @@ class GoalAgenda {
       for (const node of this.pending) {
         this.pending.delete(node);
         this.visit();
+        this.localRequirements(node);
         for (const rule of program.get(node.operation ?? "") ?? []) {
           this.visit();
           if (rule.slot) existential.add(node);
@@ -1018,6 +1099,7 @@ export function expandConstructiveBranch(
           visit,
           options.requiredInterfaces,
           options.coverDeclaredInterfaces,
+          options.positiveMemberships,
           choose,
         );
         const data = agenda.run(program, options.genesisTypes);

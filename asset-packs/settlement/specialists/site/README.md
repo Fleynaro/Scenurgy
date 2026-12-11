@@ -53,3 +53,5 @@ Each inventory goes through [constructive closure](../../../../packages/generati
 The [local guard evaluator](local-rules.ts) sees the selected directed service graph and concrete types. It declines missing observations. Newly created roles from arbitrary local effects would require another planning pass. [Public integration tests](../../../../tests/integration/generation/site-populations.test.ts) exercise density, exact pins, fallback counts, incompatible demands, hostile workers, cold recovery and two watercourses. The 1.4 reader requires the new catalog. Keep a 1.3 application for existing 1.3 checkpoints.
 
 See the [parent module](../README.md) for the installation and responsibility boundaries.
+
+A positive local membership guard can require another use or an additional scope goal. The [shared agenda](../../../../packages/solver/rules/README.md#local-requirements-feeding-a-pack) opens all corresponding slots before authorization. [Local evaluation](local-rules.ts) rechecks the concrete matches and refuses any active service that lacks an authorized implication. A missing measurement still leaves the command unresolved.

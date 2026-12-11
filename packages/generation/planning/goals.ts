@@ -29,7 +29,10 @@ export function goalPlanner(
   rules: readonly ConstructiveRule[],
   maxRoles: number,
   maxWork: number,
-  interfaces: Pick<ConstructiveOptions, "requiredInterfaces" | "coverDeclaredInterfaces"> = {},
+  interfaces: Pick<
+    ConstructiveOptions,
+    "requiredInterfaces" | "coverDeclaredInterfaces" | "positiveMemberships"
+  > = {},
 ) {
   const remaining = new WeakMap<object, number>();
   return (ticket: GenerationTicket, delivery: object): GoalExpansion =>
@@ -64,7 +67,10 @@ export function goalAlternativesPlanner(
   rules: readonly ConstructiveRule[],
   maxRoles: number,
   maxWork: number,
-  interfaces: Pick<ConstructiveOptions, "requiredInterfaces" | "coverDeclaredInterfaces"> = {},
+  interfaces: Pick<
+    ConstructiveOptions,
+    "requiredInterfaces" | "coverDeclaredInterfaces" | "positiveMemberships"
+  > = {},
 ) {
   const remaining = new WeakMap<object, number>();
   return (

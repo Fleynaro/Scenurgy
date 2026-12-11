@@ -282,6 +282,7 @@ export async function siteGeneration(
   const expand = goalAlternativesPlanner(metadata, siteRules, 81, 100000, {
     requiredInterfaces: new Map(siteUses.map(({ operation, type }) => [operation, type])),
     coverDeclaredInterfaces: true,
+    positiveMemberships: new Set([supportRelation]),
   });
   type Plan = Extract<ReturnType<typeof projectSite>, { kind: "Ready" }>;
   type Trial = CheckedSite & {
