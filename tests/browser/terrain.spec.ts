@@ -14,6 +14,7 @@ test("renders and releases adjacent World terrain at mixed resolution", async ({
   const pin = await status.getAttribute("data-recipe");
   expect(pin).toMatch(/^[a-f0-9]{64}$/);
   const viewport = page.getByLabel("Generated terrain window");
+  const westTrees = Number(await status.getAttribute("data-tree-instances"));
   for (const x of [-1, 0] as const) {
     if (x === 0) await page.getByRole("button", { name: "View eastern terrain" }).click();
     await expect(status).toHaveAttribute("data-window-x", String(x));
@@ -26,6 +27,13 @@ test("renders and releases adjacent World terrain at mixed resolution", async ({
     // reports installed index counts; counts are not estimated from camera distance.
     await expect(status).toHaveAttribute("data-triangles", "1232");
     expect(await status.getAttribute("data-recipe")).toBe(pin);
+    const trees = Number(await status.getAttribute("data-tree-instances"));
+    expect(trees).toBeGreaterThan(0);
+    expect(trees).toBeLessThanOrEqual(40);
+    // Two shared prototypes per nonempty cell; count work drawn across
+    // accepted instances rather than reporting prototype geometry alone.
+    expect(Number(await status.getAttribute("data-tree-triangles"))).toBe(128 * trees);
+    expect(Number(await status.getAttribute("data-tree-draw-meshes"))).toBeLessThanOrEqual(4);
     if (x === 0) {
       // This seed actually drains into a closed pond in the right tile.
       // Read uploaded triangle counts; a full-cell blue material is not water.
@@ -40,6 +48,7 @@ test("renders and releases adjacent World terrain at mixed resolution", async ({
   }
   await page.getByRole("button", { name: "View western terrain" }).click();
   await expect(status).toHaveAttribute("data-window-x", "-1");
+  await expect(status).toHaveAttribute("data-tree-instances", String(westTrees));
   await expect(status).toHaveAttribute("data-resident-tiles", "2");
   await page.getByRole("button", { name: "Release probe resources" }).click();
   await expect(status).toHaveText("Resources released");
@@ -47,6 +56,8 @@ test("renders and releases adjacent World terrain at mixed resolution", async ({
   await expect(status).toHaveAttribute("data-resident-bodies", "0");
   await expect(status).toHaveAttribute("data-collision-ready", "false");
   await expect(status).toHaveAttribute("data-water-meshes", "0");
+  await expect(status).toHaveAttribute("data-tree-instances", "0");
+  await expect(status).toHaveAttribute("data-tree-draw-meshes", "0");
   await expect.poll(() => page.workers().length).toBe(0);
 });
 

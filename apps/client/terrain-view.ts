@@ -19,6 +19,9 @@ import { clampTerrainFocus, terrainWindowAt } from "./terrain-camera";
 import type { TerrainWindowX } from "./terrain-camera";
 import { terrainDomain } from "./terrain-design";
 import { createTerrainRegion, terrainCurrent } from "./terrain-region";
+import { prepareUplandEcology } from "./terrain-ecology";
+import { installTreeTile } from "./tree-lease";
+import type { TreeTileLease } from "./tree-lease";
 import { installWaterLayer } from "./terrain-water-view";
 import { registerTerrainContact } from "./terrain-contact-profile";
 import {
@@ -189,6 +192,13 @@ export async function openTerrainWindow(
     waterFinish.roughness = 0.19;
     waterFinish.metallic = 0;
     const waters: Mesh[] = [];
+    const forests: TreeTileLease[] = [];
+    let ecology: ReturnType<typeof prepareUplandEcology> | undefined;
+    const forestCounts = () => ({
+      treeInstances: forests.reduce((sum, l) => sum + l.instanceCount, 0),
+      treeDrawMeshes: forests.reduce((sum, l) => sum + l.drawMeshes, 0),
+      treeTriangles: forests.reduce((sum, l) => sum + l.triangles, 0),
+    });
     const resize = new ResizeObserver(() => {
       engine.resize();
     });
@@ -226,6 +236,7 @@ export async function openTerrainWindow(
     const report = () => ({
       residentTiles: active.length,
       waterMeshes: waters.length,
+      ...forestCounts(),
       waterTriangles: waters.reduce((n, m) => n + m.getTotalIndices() / 3, 0),
       windowX: displayed,
       triangles,
@@ -254,6 +265,10 @@ export async function openTerrainWindow(
       for (const m of active) m.dispose();
       active = [];
       for (const water of waters.splice(0)) water.dispose();
+      for (const forest of forests.splice(0)) forest.dispose();
+      status.dataset.treeInstances = "0";
+      status.dataset.treeDrawMeshes = "0";
+      status.dataset.treeTriangles = "0";
       status.dataset.waterMeshes = "0";
       status.dataset.waterTriangles = "0";
       scene.dispose();
@@ -271,6 +286,7 @@ export async function openTerrainWindow(
       const ctx = telemetry.extract(telemetry.inject(span));
       const staged: Mesh[] = [];
       const stagedWater: Mesh[] = [];
+      const stagedForests: TreeTileLease[] = [];
       let success = false;
       busy = true;
       presented = false;
@@ -328,15 +344,42 @@ export async function openTerrainWindow(
           if (!tile.lake) throw new Error("Missing terrain water diagnosis");
           const water = installWaterLayer(scene, waterFinish, tile.cell, tile.lake);
           if (water) stagedWater.push(water);
+          // Bind the host's independent expected owner and dry-preview mask;
+          // the worker cannot confer mechanical or World authority on a tree.
+          const projection = await (ecology ??= prepareUplandEcology(a, (name) =>
+            telemetry.observe(name, ctx),
+          ));
+          if (!current()) throw new Error("Retired terrain ecology");
+          if (projection)
+            stagedForests.push(
+              installTreeTile(scene, tile.forest, projection.expected(c), {
+                maxInstances: 20,
+                maxTriangles: 2560,
+                observe: (name) => telemetry.observe(name, ctx),
+              }),
+            );
+          else if (tile.forest !== null)
+            throw new Error("Unsupported ecology without an admitted mask");
           n += m.getTotalIndices() / 3;
         }
         for (const m of staged) await compile(m, finish, runSignal);
         for (const m of stagedWater) await compile(m, waterFinish, runSignal);
+        // Compilation starts while the new tree prototypes are still hidden;
+        // a deadline yields to the old window instead of advertising mere allocation.
+        const deadline = performance.now() + 12000;
+        while (stagedForests.some((lease) => !lease.isReady())) {
+          if (!current() || performance.now() >= deadline)
+            throw new Error("Terrain tree shader unavailable");
+          await nextPaint(runSignal);
+        }
         if (!current()) throw new Error("Retired terrain activation");
         // Old physical leases are invalid before publishing the replacement visual window.
         clearContacts();
         for (const m of staged) m.setEnabled(true);
         for (const m of stagedWater) m.setEnabled(true);
+        for (const f of stagedForests) f.setEnabled(true);
+        for (const f of forests.splice(0)) f.dispose();
+        forests.push(...stagedForests.splice(0));
         for (const m of waters.splice(0)) m.dispose();
         waters.push(...stagedWater.splice(0));
         for (const m of active) m.dispose();
@@ -353,6 +396,11 @@ export async function openTerrainWindow(
           waters.reduce((n, m) => n + m.getTotalIndices() / 3, 0),
         );
         span.setAttribute("scenurgy.terrain.water_meshes", waters.length);
+        const treeCounts = forestCounts();
+        status.dataset.treeInstances = String(treeCounts.treeInstances);
+        status.dataset.treeDrawMeshes = String(treeCounts.treeDrawMeshes);
+        status.dataset.treeTriangles = String(treeCounts.treeTriangles);
+        span.setAttribute("scenurgy.terrain.tree_instances", treeCounts.treeInstances);
         status.dataset.windowX = String(x);
         status.dataset.worldRevision = String(a.revision);
         status.dataset.recipe = a.pin;
@@ -427,6 +475,7 @@ export async function openTerrainWindow(
       } finally {
         for (const m of staged) m.dispose();
         for (const m of stagedWater) m.dispose();
+        for (const f of stagedForests) f.dispose();
         busy = false;
         step.disabled = disposed;
         if (runSignal.aborted && !isDisposed()) {

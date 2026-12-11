@@ -23,6 +23,8 @@ export interface ViewTile {
   readonly cell: SurfaceCell;
   readonly detail: ViewDetail;
   readonly lake?: LakeLayer;
+  /** Detached candidate transport, decoded by the renderer against independently prepared pins. */
+  readonly forest?: unknown;
   readonly positions: Float32Array;
   readonly normals: Float32Array;
   readonly indices: Uint16Array;
@@ -125,9 +127,22 @@ export async function runTerrainWork(
       if (!(a.buffer instanceof ArrayBuffer)) throw new Error("Non-transferable lake output");
       transfer.push(a.buffer);
     }
+  let forest: unknown;
+  if (input.resource === "scenery-v1") {
+    const { prepareUplandEcology } = await import("./terrain-ecology");
+    const projection = await prepareUplandEcology(input, (n) =>
+      telemetry.observe(n, telemetry.extract(input.trace)),
+    );
+    signal.throwIfAborted();
+    forest =
+      projection?.build(input.cell, {
+        observe: (n) => telemetry.observe(n, telemetry.extract(input.trace)),
+      }) ?? null;
+  }
   signal.throwIfAborted();
   return {
     output: {
+      ...(forest === undefined ? {} : { forest }),
       ...(lake === undefined ? {} : { lake }),
       kind: "terrain.result",
       version: 1,
@@ -190,7 +205,9 @@ export function decodeTerrainTile(v: unknown, request: TerrainWork): ViewTile {
   }
   for (const k of i) if (k >= vertices) throw new Error("Invalid terrain triangle");
   const layers =
-    request.resource === "scenery-v1" ? { lake: decodeLakeLayer(v.lake, request.cell) } : {};
+    request.resource === "scenery-v1"
+      ? { lake: decodeLakeLayer(v.lake, request.cell), forest: v.forest }
+      : {};
   return {
     ...layers,
     cell: { ...v.cell },
