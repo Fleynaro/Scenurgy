@@ -243,3 +243,70 @@ it("refuses competing owners, a misdirected override and colliding but individua
   expect(journal.head().revision).toBe(0);
   expect(journal.read().byType(p.member, undefined, 10)).toHaveLength(0);
 });
+
+it("rebinds a different director vocabulary to measured existing uses without replanning or rewriting the floor", async () => {
+  const { journal, operations, base } = await fixture();
+  const create = await furnishingGeneration(journal, operations);
+  const result = await create.handle(
+    {
+      ...base,
+      entities: [
+        role("west", p.station),
+        role("east", p.station),
+        role("a", p.member),
+        role("b", p.member),
+      ],
+      constraints: [
+        link("west", "a"),
+        link("east", "b"),
+        author.require("color", p.wood, author.ref("b"), "walnut"),
+      ],
+    },
+    signal,
+  );
+  expect(result.kind).toBe("Committed");
+  const snapshot = journal.snapshot();
+  const host = await furnishingGeneration(journal, {
+    ...operations,
+    propose() {
+      throw Error("Retained roles must not trigger planning");
+    },
+  });
+  const request = {
+    ...base,
+    commandId: "test:reuse",
+    expectedRevision: 1,
+    entities: [
+      { id: "desk", type: p.station, reuse: "existing-only" },
+      { id: "chosen", type: p.member, reuse: "existing-only" },
+    ],
+    constraints: [
+      link("desk", "chosen"),
+      author.require("tone", p.wood, author.ref("chosen"), "walnut"),
+    ],
+  };
+  // Looking for the dark user also determines which station we want. No
+  // literal original role name or nearest-spatial-neighbour hint is supplied.
+  const receipt = await host.handle(request, signal);
+  expect(receipt).toMatchObject({
+    kind: "Committed",
+    outcome: { revision: 1, bindings: { desk: "layout:east", chosen: "layout:b" } },
+  });
+  expect(journal.read()).toBe(snapshot.view);
+  expect(journal.head().commandCursor).toBe(snapshot.head.commandCursor + 1);
+  expect(journal.batches(undefined, 10)).toHaveLength(1);
+  expect(await host.handle(request, signal)).toMatchObject({ kind: "GenerationFinalized" });
+  // A pinned incompatible table must not move an existing seat or overwrite
+  // the old relation. Only the successful command above gets a new receipt.
+  const conflict = {
+    ...request,
+    commandId: "test:conflict",
+    entities: [
+      { id: "desk", type: p.station, reuse: "existing-only", worldRef: "layout:west" },
+      { id: "chosen", type: p.member, reuse: "existing-only" },
+    ],
+  };
+  expect(await host.handle(conflict, signal)).toMatchObject({ kind: "Unresolved" });
+  expect(journal.head().commandCursor).toBe(snapshot.head.commandCursor + 1);
+  expect(journal.read()).toBe(snapshot.view);
+});

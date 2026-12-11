@@ -3,7 +3,7 @@ import { rotateVector } from "@scenurgy/asset-sdk";
 import { GenerationCoordinator } from "@scenurgy/generation";
 import type { GenerationCoordinatorOptions, GenerationExecution } from "@scenurgy/generation";
 import { floorPolicy as p } from "@scenurgy/interior-pack";
-import { WorldProtocol } from "@scenurgy/world";
+import { WorldFault, WorldProtocol } from "@scenurgy/world";
 import type { AssetBinding, Attempt, WorldJournal } from "@scenurgy/world";
 import {
   capacity,
@@ -11,6 +11,7 @@ import {
   floorContext,
   floorPrograms,
   installedFurnishing,
+  roomScope,
   support,
 } from "./catalog";
 import { resolveFurnishing } from "./demand";
@@ -18,7 +19,7 @@ import type { Furnishing } from "./demand";
 import { measureFloor, refuse } from "./placement";
 import type { FloorOperations, Installation } from "./placement";
 import { certifyUses, useScope, verifyUses, visibleFloor } from "./membership";
-import { assignments, satisfiesFloor } from "./semantics";
+import { assignments, bindFloor } from "./semantics";
 export {
   emptyFloorDraft,
   installedFurnishing,
@@ -61,7 +62,14 @@ export async function furnishingGeneration(
     undefined,
     { readVisibility: visibleFloor },
   );
-  const trials = new WeakMap<Attempt, Installation>();
+  const trials = new WeakMap<
+    Attempt,
+    {
+      readonly roles: readonly Furnishing[];
+      readonly data: Installation;
+      readonly existing: boolean;
+    }
+  >();
   const execution: GenerationExecution = {
     authorize: ({ ir }) => {
       const roles = resolveFurnishing(ir, metadata) ?? [];
@@ -69,7 +77,7 @@ export async function furnishingGeneration(
         world: head.world,
         timeline: head.timeline,
         continuity: floorContext.continuity,
-        genesisTypes: Object.keys(p.parameters),
+        genesisTypes: roles.length ? Object.keys(p.parameters) : [],
         subjectGenesis: [],
         destroyIds: [],
         roles: ir.entities.map((r) => r.id),
@@ -84,27 +92,59 @@ export async function furnishingGeneration(
       };
     },
     solve: async ({ ticket, attempt, snapshot, signal, observe }) => {
-      const roles = resolveFurnishing(ticket.ir, metadata);
-      if (!roles)
-        return refuse(ticket.ir.entities.length > capacity ? "BudgetExceeded" : "Unsupported");
-      if (snapshot.head.revision !== 0 || snapshot.head.parent) return refuse("IncompleteContext");
-      const span = observe?.("generation.floor.measure");
+      const { ir } = ticket;
+      if (ir.entities.length > capacity) return refuse("BudgetExceeded");
+      const existing =
+        ir.entities.length > 0 && ir.entities.every((r) => r.reuse === "existing-only");
+      const fresh = existing ? undefined : resolveFurnishing(ir, metadata);
+      if (!existing && !fresh) return refuse("Unsupported");
+      if (snapshot.head.parent || snapshot.head.revision !== (existing ? 1 : 0))
+        return refuse("IncompleteContext");
+      if (
+        existing &&
+        (canonicalJson(ir.scope) !== canonicalJson(roomScope) ||
+          ir.rules.length ||
+          ir.overrides.length ||
+          ir.commit.groups?.length ||
+          ir.commit.allowPartial ||
+          Object.keys(ir.shapes).length ||
+          ir.entities.some((r) => r.subject || r.design || !Object.hasOwn(p.parameters, r.type)))
+      )
+        return refuse("Unsupported");
+      const span = observe?.(existing ? "generation.floor.reuse" : "generation.floor.measure");
+      let count = 0;
       let outcome: string | undefined;
       try {
-        const data = await measureFloor(snapshot.head, roles, operations, signal);
-        outcome = data.kind === "Measured" ? data.kind : data.reason;
-        if (data.kind !== "Measured") return data;
-        if (!satisfiesFloor(ticket.ir, metadata, programs, snapshot, roles, data, signal)) {
-          outcome = "RejectedAssignment";
-          return refuse("RejectedAssignment");
+        // A repeat request never gets planner or genesis authority. Check the
+        // retained geometry, including users absent from the new request.
+        const installation = fresh
+          ? { roles: fresh, data: await measureFloor(snapshot.head, fresh, operations, signal) }
+          : await readFloor(journal, operations, signal);
+        const { roles, data } = installation;
+        count = roles.length;
+        if (data.kind !== "Measured") {
+          outcome = data.reason;
+          return data;
         }
+        if (existing && !(await verifyUses(roles, snapshot.view, metadata.lock))) {
+          outcome = "IncompleteContext";
+          return refuse("IncompleteContext");
+        }
+        const result = bindFloor(ir, metadata, programs, snapshot, roles, data, signal, existing);
+        if (result.kind !== "Bound") {
+          outcome = result.reason;
+          return result;
+        }
+        outcome = "Measured";
+        trials.set(attempt, { roles, data, existing });
+        if (existing)
+          return { kind: "Candidate", proposal: { bindings: result.bindings, events: [] } };
         const uses = await certifyUses(roles, metadata.lock);
         signal.throwIfAborted();
-        trials.set(attempt, data);
         return {
           kind: "Candidate",
           proposal: {
-            bindings: Object.fromEntries(roles.map((r) => [r.role, r.owner])),
+            bindings: result.bindings,
             events: [
               ...roles.map((r) => ({
                 kind: "Entity.Genesis" as const,
@@ -122,7 +162,7 @@ export async function furnishingGeneration(
         };
       } finally {
         span?.finish(signal.aborted ? "cancelled" : outcome ? "ok" : "error", outcome, {
-          "scenurgy.floor.roles": roles.length,
+          "scenurgy.floor.roles": count,
         });
       }
     },
@@ -130,10 +170,32 @@ export async function furnishingGeneration(
       { before, after, proposal, resultingCatalog },
       { snapshot, attempt, ticket, signal },
     ) => {
-      const roles = resolveFurnishing(ticket.ir, metadata),
-        data = trials.get(attempt);
-      if (!roles || !data || before !== snapshot.view || resultingCatalog !== metadata.lock)
+      const trial = trials.get(attempt);
+      if (!trial || before !== snapshot.view || resultingCatalog !== metadata.lock) return false;
+      const { roles, data, existing } = trial;
+      const result = bindFloor(
+        ticket.ir,
+        metadata,
+        programs,
+        snapshot,
+        roles,
+        data,
+        signal,
+        existing,
+      );
+      if (
+        result.kind !== "Bound" ||
+        canonicalJson(result.bindings) !== canonicalJson(proposal.bindings)
+      )
         return false;
+      // Reuse is receipt-only, including when repeated with completely different
+      // local variable names. A forged event must never slip through this path.
+      if (existing)
+        return (
+          proposal.events.length === 0 &&
+          before === after &&
+          verifyUses(roles, after, metadata.lock)
+        );
       // Consult the writer's joined post-state. A successful worker or an unchanged
       // binding count cannot justify a new edge between a different pair.
       const edges = assignments(roles);
@@ -153,7 +215,7 @@ export async function furnishingGeneration(
       }
       if (!(await verifyUses(roles, after, metadata.lock))) return false;
       signal.throwIfAborted();
-      return satisfiesFloor(ticket.ir, metadata, programs, snapshot, roles, data, signal);
+      return true;
     },
   };
   return new GenerationCoordinator(protocol, journal, execution, options);
@@ -164,11 +226,7 @@ export async function furnishingGeneration(
  * @param operations - Same pinned reference measurement port. The planner is never called.
  * @param signal - Recovery lifetime. @returns Exact installed types and bindings after physical recheck.
  */
-export async function restoreFurnishing(
-  journal: WorldJournal,
-  operations: FloorOperations,
-  signal: AbortSignal,
-) {
+async function readFloor(journal: WorldJournal, operations: FloorOperations, signal: AbortSignal) {
   const { metadata } = await installedFurnishing(),
     { view, head } = journal.snapshot();
   if (head.catalog !== metadata.lock || head.revision !== 1)
@@ -227,7 +285,28 @@ export async function restoreFurnishing(
   });
   const data = await measureFloor(head, roles, operations, signal, bindings);
   signal.throwIfAborted();
-  if (data.kind !== "Measured" || journal.head() !== head)
-    throw Error("Floor readback lost its evidence or revision");
+  // A receipt-only command may advance the command cursor without changing
+  // the evidence. Only a different writer or actual revision invalidates it.
+  const current = journal.head();
+  if (current.timeline !== head.timeline || current.writerEpoch !== head.writerEpoch)
+    throw new WorldFault("StaleWriter", "Floor readback lost its writer");
+  if (
+    current.revision !== head.revision ||
+    current.catalog !== head.catalog ||
+    journal.read() !== view
+  )
+    throw new WorldFault("StaleRevision", "Floor readback lost its revision");
+  return { roles, data };
+}
+
+/** @param journal - Recovered World. @param operations - Trusted static measurements.
+ * @param signal - Current view lifetime. @returns Displayable owners after a full safety check. */
+export async function restoreFurnishing(
+  journal: WorldJournal,
+  operations: FloorOperations,
+  signal: AbortSignal,
+) {
+  const { roles, data } = await readFloor(journal, operations, signal);
+  if (data.kind !== "Measured") throw Error("Floor readback incomplete: " + data.reason);
   return roles;
 }
