@@ -1,5 +1,6 @@
 import { canonicalJson } from "@scenurgy/contracts";
 import type {
+  Catalog,
   CatalogScope,
   DurableId,
   GenerationIR,
@@ -19,6 +20,10 @@ export interface AccessRoles {
   /** Request identity of the area that owns the requested passage, independent of its spelling. */
   readonly area: LocalId;
   readonly passage: LocalId;
+  /** Optional mandatory design constrains candidate discovery and subsequent logical binding. */
+  readonly design?: string;
+  /** Requested subtype when the author narrows the functional interface. */
+  readonly passageType?: string;
 }
 
 /** A host read token, issued from one captured World and measured spatial envelope. */
@@ -42,10 +47,10 @@ export interface AccessSemantics {
 }
 
 /** Recognize the supported role *signature*, not a scenario name or a fixed provider.
- * @param ir - Already admitted request.
+ * @param ir - Already admitted request. @param metadata - Pinned semantic subtype graph.
  * @returns Two caller-owned role IDs, or undefined for unsupported intent.
  * Larger sets and reuse require an actual scoped occupancy/read adapter, not widened grants. */
-export function accessRoles(ir: GenerationIR): AccessRoles | undefined {
+export function accessRoles(ir: GenerationIR, metadata: Catalog): AccessRoles | undefined {
   if (
     ir.entities.length !== 2 ||
     ir.rules.length ||
@@ -53,17 +58,20 @@ export function accessRoles(ir: GenerationIR): AccessRoles | undefined {
     ir.commit.allowPartial ||
     ir.commit.groups?.length ||
     ir.entities.some(
-      (r) =>
-        r.reuse !== "new" ||
-        r.design !== undefined ||
-        r.subject !== undefined ||
-        r.worldRef !== undefined,
+      (r) => r.reuse === "existing-only" || r.subject !== undefined || r.worldRef !== undefined,
     )
   )
     return undefined;
   const area = ir.entities.find((r) => r.type === accessPolicyIds.area)?.id;
-  const passage = ir.entities.find((r) => r.type === accessPolicyIds.passage)?.id;
-  return area && passage ? { area, passage } : undefined;
+  const passage = ir.entities.find((r) => metadata.isSubtype(r.type, accessPolicyIds.passage));
+  return area && passage
+    ? {
+        area,
+        passage: passage.id,
+        passageType: passage.type,
+        ...(passage.design && { design: passage.design }),
+      }
+    : undefined;
 }
 
 /** Build the directed, provisional membership for exactly this match and context, never

@@ -47,9 +47,8 @@ export interface AccessSurvey {
 /** Measured, finite static geometry only. This says nothing about undisclosed obstacles, loads,
  * off-tile connectivity, future water levels, native residency or a character's traversal. */
 export interface AccessProof {
-  readonly providerVersion:
-    | typeof supportedPavementAccessVersion
-    | typeof spanningDeckAccessVersion;
+  /** Exact installed algorithm and readback edition, including independent packs. */
+  readonly providerVersion: string;
   readonly frame: DurableId;
   readonly cell: SurfaceCell;
   readonly groundPin: string;

@@ -13,6 +13,7 @@ import {
 } from "../../../apps/client/crossing/generation";
 import {
   hallDraft,
+  hallGeneration,
   installedHall,
   restoreHall,
 } from "../../../apps/client/hall/generation";
@@ -40,9 +41,22 @@ describe("installed finite-layout synthesis across two specialist families", () 
   it("dispatches the hall and joined water crossing over the same World.Generate interface", async () => {
     const hall = (await installedHall()).catalog,
       crossing = (await installedCrossing()).catalog;
-    const registry = await installedWorldGeneration();
+    const production = await installedWorldGeneration();
+    const registry = await installedWorldGeneration({}, [
+      { catalog: hall, open: hallGeneration },
+      { catalog: crossing, open: crossingGeneration },
+    ]);
     const dry = new WorldJournal(genesis(hall, "hall")),
       wet = new WorldJournal(genesis(crossing, "crossing"));
+    // Historical witnesses remain reproducible through explicit links only.
+    // The default installation never falls back to a finite scene recognizer.
+    for (const journal of [dry, wet]) {
+      expect(await production.handle(journal, {}, signal)).toEqual({
+        kind: "Unresolved",
+        reason: "Unsupported",
+      });
+      expect(journal.head().revision).toBe(0);
+    }
     expect(await registry.handle(dry, canonicalJson(hallDraft(dry.head())), signal)).toMatchObject({
       kind: "Committed",
     });

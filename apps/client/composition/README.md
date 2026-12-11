@@ -1,4 +1,4 @@
-# Finite layout composition host
+# Installed generation and finite reference layouts
 
 [Browser client](../README.md) · [Generation coordinator](../../../packages/generation/README.md)
 
@@ -11,7 +11,7 @@ publication and cold projection. None of the host's control flow switches on hal
 water or bridge types.
 
 This is a one-publication installed-edition host, not a general synthesizer for an occupied
-World. [The installed entry](installed.ts) links those exact legacy catalogs into one public handler. Catalog dispatch and proposal assembly come from the generation package. Adaptive
+World. [The installed entry](installed.ts) registers the access installation and accepts trusted links such as the [furnishing capability](../../world-host/furnishing/generation.ts). The hall and crossing catalogs are linked explicitly by the regression suite. An unknown lock cannot activate a scene reader. Catalog dispatch and proposal assembly come from the generation package. Adaptive
 provider selection, several candidate editions in a single World, arbitrary city topology
 and protection against unrelated pre-existing occupants remain separate work. Both concrete
 recipes stay outside the common host. Ordinary World.Generate retains its grammar and
@@ -31,6 +31,8 @@ The coordinator runs the logical session, reconstructs the selected evidence ind
 F11, and admits exactly one publication. Cold readback reconstructs the owned claim against the
 same catalog and root context without writing.
 
-This family is intentionally bounded: one straight passage, one complete fresh reference
-survey, and no claim for migration of occupied Worlds, arbitrary paths or character traversal.
-A refusal, budget limit, or unknown is not a proof that no specialist could ever find a solution.
+[Access installations](access-catalog.ts) load independently pinned manifest bytes with the shared catalog loader. An implementation links its provider symbol, design, version, advertised predicates and independently checked materializer. The design artifact pins the registration. The requested subtype, explicit design and inferred hard effects restrict eligible providers. The shared offer registry enumerates their alternatives and the normal logical solver checks the bindings. At most eight providers participate in a single access installation. F11 and cold restore rebuild only the chosen provider. The original access lock and witness bytes remain readable.
+
+The [extension regression](../../../tests/integration/generation/access-extension.test.ts) installs a variable-length stone beam beside the 28 m deck in one World catalog. The public dispatcher finds the beam for a 32 m crossing. An explicit rigid-deck pin, damaged collision indices and a changed implementation edition each yield a refusal in their respective scope. An added installation enters the same public handler through `installedWorldGeneration(options, [accessLayoutCapability(installation)])`.
+
+This family still needs one fresh area and one straight passage within the complete reference survey. The retained planar reservation encodes XZ bounds and the installation fixes the vertical survey extent. Multiple passages, occupied Worlds, curved routes and character traversal remain outside this edition. Hall and crossing retain their own historical exact-lock execution and replay paths. Their registration here does not complete the Stage 1 goal-driven migration.

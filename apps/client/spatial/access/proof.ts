@@ -21,7 +21,13 @@ type MeasuredBounds = ProtectedRect & { readonly minYmm: number; readonly maxYmm
  * also prevents an unused outlier from enlarging a claimed reservation without being seen.
  * @returns Actual six-plane extents in integer millimetres. Never round vague observations. */
 function bounds(positions: Float32Array): MeasuredBounds | undefined {
-  if (!positions.length || positions.length % 3) return;
+  if (
+    !(positions instanceof Float32Array) ||
+    !positions.length ||
+    positions.length % 3 ||
+    positions.length > 40_000
+  )
+    return;
   let minXmm = Infinity,
     minYmm = Infinity,
     minZmm = Infinity,
@@ -43,21 +49,17 @@ function bounds(positions: Float32Array): MeasuredBounds | undefined {
   return { minXmm, maxXmm, minYmm, maxYmm, minZmm, maxZmm };
 }
 
-/** @param mesh - Fresh, already independently reconstructed geometry + welded contact streams.
- * @param passage - Exact granted axis, clear width and optional construction bounds.
- * @param survey - Source of the current independently checked frame, cell and terrain pin.
- * @param at - Expected support patches, validated exclusions and edition pose.
- * @returns Either the small durable facts and a separate transient mesh, or no usable geometry.
- * The authority layer must still revalidate its context/permissions and commit atomically. */
-export function admitMaterialBounds<M extends ContactRenderLayers>(
-  mesh: M,
-  passage: AccessPassage,
-  survey: AccessSurvey,
-  at: Placement,
-): AccessResult<M> {
+/** @param mesh - Independent visual and collision streams in frame metres.
+ * @param footprint - Proposed complete construction footprint in frame millimetres.
+ * @returns Measured bounds only when every vertex in each layer agrees with the whole footprint
+ * and both layers have the same vertical extent. Unindexed outliers also count. */
+export function measureMaterialBounds(
+  mesh: ContactRenderLayers,
+  footprint: ProtectedRect,
+): MeasuredBounds | undefined {
   const visible = bounds(mesh.geometry.positions),
     solid = bounds(mesh.collision.positions),
-    r = at.footprint;
+    r = footprint;
   if (
     !visible ||
     !solid ||
@@ -71,7 +73,25 @@ export function admitMaterialBounds<M extends ContactRenderLayers>(
         r.maxZmm === b.maxZmm,
     )
   )
-    return refuse("Rejected", "MaterialOrContact");
+    return undefined;
+  return visible;
+}
+
+/** @param mesh - Fresh, already independently reconstructed geometry + welded contact streams.
+ * @param passage - Exact granted axis, clear width and optional construction bounds.
+ * @param survey - Source of the current independently checked frame, cell and terrain pin.
+ * @param at - Expected support patches, validated exclusions and edition pose.
+ * @returns Either the small durable facts and a separate transient mesh, or no usable geometry.
+ * The authority layer must still revalidate its context/permissions and commit atomically. */
+export function admitMaterialBounds<M extends ContactRenderLayers>(
+  mesh: M,
+  passage: AccessPassage,
+  survey: AccessSurvey,
+  at: Placement,
+): AccessResult<M> {
+  const r = at.footprint;
+  const visible = measureMaterialBounds(mesh, r);
+  if (!visible) return refuse("Rejected", "MaterialOrContact");
   const lower = passage.envelope?.minYmm,
     upper = passage.envelope?.maxYmm;
   if (

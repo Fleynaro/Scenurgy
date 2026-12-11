@@ -51,6 +51,7 @@ describe("rule-derived passage capabilities and bounded context", () => {
         x0: 28,
         x1: 56,
         design: "access:level-surface",
+        witness: "94d40906547baf110dd7631ca9404d68c327532cfcec692a8fb0e18ba99a3809",
         requirements: [accessPolicyIds.support],
       },
       {
@@ -95,11 +96,15 @@ describe("rule-derived passage capabilities and bounded context", () => {
         obligations: p.requirements,
         proof: { lengthMm: 28000, clearWidthMm: 3000, startXmm: p.x0 * 1000, endXmm: p.x1 * 1000 },
       });
+      // Fixed evidence read from the historical generation branch before provider extensions.
+      if (p.witness) expect(actual?.witness).toBe(p.witness);
       expect(actual?.mesh.geometry.indices.length).toBeGreaterThan(0);
       expect(actual?.mesh.collision.indices.length).toBeGreaterThan(0);
       expect(cold.head().commandCursor).toBe(1);
     }
-    expect(locks.size).toBe(1);
+    expect([...locks]).toEqual([
+      "c2ac65ef3a5b680ec5d864356b1d22f67839f861392c4b41982b79607d3fa432",
+    ]);
   });
 
   it("records separate preparation and F11 specialist passes without diagnostic authority", async () => {

@@ -20,21 +20,24 @@ import {
   accessContext,
   accessScope,
   accessWitness,
-  installedAccess,
-  passageIds,
   prepareAccess,
 } from "./access-evidence";
 import type { AccessOffer } from "./access-evidence";
 
-export { installedAccess } from "./access-evidence";
+import { installedAccess } from "./access-catalog";
+import type { AccessInstallation } from "./access-catalog";
+import type { InstalledLayoutCapability } from "@scenurgy/generation";
+export { installedAccess } from "./access-catalog";
 const area = { id: accessAreaId, types: [accessPolicyIds.area] };
 const entity = (v: AccessOffer) => ({
   id: v.id,
-  types: [accessPolicyIds.passage],
+  types: [v.type],
   design: v.design,
 });
 const edge = (to: DurableId) => ({ from: accessAreaId, relation: accessPolicyIds.member, to });
-const boundedRefusal = (reason: "Unsupported" | "IncompleteContext" | "BudgetExceeded") => ({
+const boundedRefusal = (
+  reason: "Unsupported" | "IncompleteContext" | "BudgetExceeded" | "RejectedAssignment",
+) => ({
   kind: "Unresolved" as const,
   reason,
 });
@@ -122,8 +125,10 @@ function measure(
   snapshot: GenerationSnapshot,
   scope: Scope,
   roles: AccessRoles,
+  installation: AccessInstallation,
   signal: AbortSignal,
   observe?: (phase: string) => OperationObservation | undefined,
+  selected?: DurableId,
 ) {
   const { head } = snapshot;
   return prepareAccess(
@@ -137,8 +142,10 @@ function measure(
       seed: head.seed,
     },
     roles,
+    installation,
     signal,
     observe ? (phase) => observe(phase) ?? { finish: () => {} } : undefined,
+    selected,
   );
 }
 function reservation(
@@ -246,9 +253,12 @@ function evaluateAccess(
 export async function accessGeneration(
   journal: WorldJournal,
   options: Pick<GenerationCoordinatorOptions, "observe"> = {},
+  configured?: AccessInstallation,
 ) {
   const { head } = journal.snapshot(),
-    { catalog, metadata } = await installedAccess();
+    installation = configured ?? (await installedAccess()),
+    { catalog, metadata } = installation,
+    passageIds = installation.providers.map((p) => p.owner);
   if (head.catalog !== catalog)
     throw Error("Access capabilities are not installed at this World catalog");
   const protocol = new WorldProtocol(journal, metadata, {
@@ -277,7 +287,10 @@ export async function accessGeneration(
       world: head.world,
       timeline: head.timeline,
       continuity: accessContext.continuity,
-      genesisTypes: [accessPolicyIds.area, accessPolicyIds.passage],
+      genesisTypes: [
+        accessPolicyIds.area,
+        ...new Set(installation.providers.map((p) => p.outputType)),
+      ],
       subjectGenesis: [],
       destroyIds: [],
       roles: ir.entities.map((r) => r.id),
@@ -291,15 +304,31 @@ export async function accessGeneration(
     }),
     solve: async ({ ticket, snapshot, attempt, signal, observe }) => {
       const { ir } = ticket,
-        roles = accessRoles(ir);
+        roles = accessRoles(ir, metadata);
       if (!roles || !guard(ir.scope)) return boundedRefusal("Unsupported");
       // No complete occupied-space inventory has been granted to this first family. Do not
       // silently read or consume protected facts outside the captured fresh survey.
       if (snapshot.head.revision !== 0 || snapshot.head.parent)
         return boundedRefusal("IncompleteContext");
-      const plan = await measure(snapshot, ir.scope, roles, signal, observe);
-      if (!plan || !plan.prepared.offers.length || plan.context.overlapsWater === undefined)
+      const plan = await measure(snapshot, ir.scope, roles, installation, signal, observe);
+      if (!plan || plan.context.overlapsWater === undefined)
         return boundedRefusal("IncompleteContext");
+      if (!plan.prepared.offers.length) {
+        const issues = plan.prepared.issues;
+        if (!issues.length && roles.design !== undefined)
+          return boundedRefusal("RejectedAssignment");
+        if (
+          issues.some(
+            (i) =>
+              i.kind === "BudgetExceeded" ||
+              (i.kind === "ProviderUnknown" && i.reason === "BudgetExceeded"),
+          )
+        )
+          return boundedRefusal("BudgetExceeded");
+        return boundedRefusal(
+          issues.some((i) => i.kind === "Unsupported") ? "Unsupported" : "IncompleteContext",
+        );
+      }
       const { overlapsWater } = plan.context,
         offers = plan.prepared.offers.map((x) => x.value);
       const answer = evaluateAccess(
@@ -330,7 +359,7 @@ export async function accessGeneration(
     verify: async (candidate, { snapshot, ticket, attempt, signal, observe }) => {
       const predicted = predictions.get(attempt),
         { ir } = ticket,
-        roles = accessRoles(ir);
+        roles = accessRoles(ir, metadata);
       if (
         !predicted ||
         !roles ||
@@ -338,7 +367,15 @@ export async function accessGeneration(
         candidate.resultingCatalog !== catalog
       )
         return false;
-      const plan = await measure(snapshot, ir.scope, roles, signal, observe);
+      const plan = await measure(
+        snapshot,
+        ir.scope,
+        roles,
+        installation,
+        signal,
+        observe,
+        predicted.id,
+      );
       const actual = plan?.prepared.offers.find((x) => x.value.id === predicted.id)?.value;
       if (
         !plan ||
@@ -383,11 +420,16 @@ export async function accessGeneration(
 
 /** Reconstruct the retained exact access result. A different lineage/catalog/seed or mutated
  * association cannot reuse the signed evidence. No World mutation is attempted by this reader. */
-export async function restoreAccess(journal: WorldJournal, signal: AbortSignal) {
+export async function restoreAccess(
+  journal: WorldJournal,
+  signal: AbortSignal,
+  configured?: AccessInstallation,
+) {
   const snapshot = journal.snapshot(),
     saved = snapshot.view.reservation(accessClaimId),
     { head, view } = snapshot;
-  const { catalog } = await installedAccess();
+  const installation = configured ?? (await installedAccess());
+  const { catalog } = installation;
   if (
     !saved ||
     head.parent ||
@@ -406,12 +448,21 @@ export async function restoreAccess(journal: WorldJournal, signal: AbortSignal) 
     max: [saved.bounds.max[0], accessScope.max[1], saved.bounds.max[1]],
   };
   const roles = { area: parseLocalId("area", ""), passage: parseLocalId("passage", "") };
-  const plan = await measure({ ...snapshot, head: { ...head, revision: 0 } }, scope, roles, signal);
+  const plan = await measure(
+    { ...snapshot, head: { ...head, revision: 0 } },
+    scope,
+    roles,
+    installation,
+    signal,
+    undefined,
+    saved.owner,
+  );
   const found = plan?.prepared.offers.find((x) => x.value.id === saved.owner)?.value;
   if (
     !plan ||
     !found ||
     view.entity(found.id)?.design !== found.design ||
+    !view.entity(found.id)?.types.includes(found.type) ||
     (await accessWitness(plan, found)) !== saved.witness
   )
     return undefined;
@@ -425,5 +476,16 @@ export async function restoreAccess(journal: WorldJournal, signal: AbortSignal) 
     obligations: plan.inferred.requiredOperations,
     witness: saved.witness,
     design: found.design,
+  };
+}
+
+/** @param installation - Exact verified metadata and trusted physical operations.
+ * @returns Public dispatcher link. Each journal opens its own coordinator under this installation. */
+export function accessLayoutCapability(
+  installation: AccessInstallation,
+): InstalledLayoutCapability {
+  return {
+    catalog: installation.catalog,
+    open: (journal, options) => accessGeneration(journal, options, installation),
   };
 }
