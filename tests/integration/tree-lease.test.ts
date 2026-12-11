@@ -70,7 +70,10 @@ it("applies exact site transforms and keeps touching cells disjoint with bounded
         expect(matrix.getTranslation().z + m.position.z).toBe(c.zM - owner.z * 64);
         expect(matrix.getTranslation().y).toBeCloseTo(c.heightMm / 1000, 5);
         // Read the physical horizontal scale off a real Babylon matrix rather than from descriptor metadata.
-        expect(Math.hypot(matrix.m[0] ?? NaN, matrix.m[2] ?? NaN)).toBeCloseTo(c.radiusMm / 1000, 5);
+        expect(Math.hypot(matrix.m[0] ?? NaN, matrix.m[2] ?? NaN)).toBeCloseTo(
+          c.radiusMm / 1000,
+          5,
+        );
         expect(lease.keyAt(index)).toBe(c.key);
         keys.add(c.key);
       }
@@ -82,6 +85,7 @@ it("applies exact site transforms and keeps touching cells disjoint with bounded
     west.dispose();
     west.setEnabled(true);
     expect(west.keyAt(0)).toBeUndefined();
+    expect(west.isReady()).toBe(false);
     expect(s.meshes).toHaveLength(2);
     next.dispose();
     expect(s.meshes).toHaveLength(0);
@@ -124,6 +128,7 @@ it("rejects stale or inflated input, duplicate and foreign owners before allocat
       maxTriangles: 0,
     });
     expect(empty.drawMeshes).toBe(0);
+    expect(empty.isReady()).toBe(true);
     expect(empty.triangles).toBe(0);
     expect(scene.meshes).toHaveLength(0);
     empty.dispose();

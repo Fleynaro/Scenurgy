@@ -35,6 +35,8 @@ export interface TreeTileLease {
   readonly instanceCount: number;
   readonly triangles: number;
   readonly drawMeshes: number;
+  /** Polls both native instanced material variants, even while disabled. No implicit visibility change. */
+  isReady(): boolean;
   /** @param enabled - Present or hide whole tile; a disposed lease cannot be resurrected. */
   setEnabled(enabled: boolean): void;
   /** @param index - Babylon thin-instance index from either mesh. @returns Its original site key if live. */
@@ -257,6 +259,14 @@ export function installTreeTile(
       instanceCount: count,
       triangles,
       drawMeshes: meshes.length,
+      isReady(): boolean {
+        if (disposed || scene.isDisposed) return false;
+        // Start/advance compilation for both materials in one polling tick. A first false result
+        // on bark must not defer even starting the needle shader on slow/budgeted devices.
+        let ready = true;
+        for (const mesh of meshes) ready = mesh.isReady(true, true) && ready;
+        return ready;
+      },
       setEnabled(enabled: boolean) {
         if (!disposed) for (const mesh of meshes) mesh.setEnabled(enabled);
       },
