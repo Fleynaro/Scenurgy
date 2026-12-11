@@ -70,3 +70,4 @@ export function linkMeridianCourier(pin: PackPin, source: TidemarkSource): Insta
 }
 export { meridianKey, tidemarkArtifacts, tidemarkDesign };
 export type { TidemarkSource };
+export { bundledTidemarkSource } from "./courier/bundled-source";

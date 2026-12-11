@@ -1,3 +1,8 @@
+import {
+  meridianManifest,
+  linkMeridianCourier,
+  bundledTidemarkSource,
+} from "@scenurgy/meridian-pack";
 import { AssetRegistry } from "@scenurgy/asset-runtime";
 import { atlasManifest, bundledKestrelSource, linkAtlasCourier } from "@scenurgy/atlas-pack";
 import { canonicalHash } from "@scenurgy/contracts";
@@ -64,6 +69,13 @@ export async function linkWorkerAssetRegistry(
     atlas.digest === (await canonicalHash(atlasManifest))
   )
     links.push(linkAtlasCourier(atlas, bundledKestrelSource));
+  signal.throwIfAborted();
+  const meridian = catalog.packPin(meridianManifest.namespace);
+  if (
+    meridian?.version === meridianManifest.version &&
+    meridian.digest === (await canonicalHash(meridianManifest))
+  )
+    links.push(linkMeridianCourier(meridian, bundledTidemarkSource));
   signal.throwIfAborted();
   return new AssetRegistry(catalog, links);
 }

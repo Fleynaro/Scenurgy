@@ -1,3 +1,4 @@
+import { meridianSetting, meridianManifest, tidemarkDesign } from "@scenurgy/meridian-pack";
 import type { ProviderInput, ProviderData } from "@scenurgy/asset-sdk";
 import { atlasManifest, atlasSetting, kestrelDesign } from "@scenurgy/atlas-pack";
 import {
@@ -38,7 +39,12 @@ export async function executeAssetPreview(
   const span = telemetry.start("worker.asset.preview", {}, telemetry.extract(input.trace));
   let outcome: "ok" | "error" = "error";
   try {
-    const manifest = input.object === "courier" ? atlasManifest : interiorManifest;
+    const manifest =
+      input.object === "courier"
+        ? atlasManifest
+        : input.object === "tidemark"
+          ? meridianManifest
+          : interiorManifest;
     const pin = {
       namespace: manifest.namespace,
       version: manifest.version,
@@ -60,7 +66,7 @@ export async function executeAssetPreview(
       [pin.digest, canonicalJson(manifest)],
       [stagingPin.digest, canonicalJson(staging)],
     ]);
-    const catalog = await loadCatalog(input.object === "courier" ? [pin] : [pin, stagingPin], {
+    const catalog = await loadCatalog(manifest !== interiorManifest ? [pin] : [pin, stagingPin], {
       read: (requested) => {
         signal.throwIfAborted();
         const text = manifestText.get(requested.digest);
@@ -82,6 +88,11 @@ export async function executeAssetPreview(
         provider: "interior:joineryTable",
         setting: "studio:workshop",
       },
+      tidemark: {
+        type: "meridian:Courier",
+        provider: "meridian:courierModel",
+        setting: meridianSetting,
+      },
       courier: { type: "atlas:Courier", provider: "atlas:courierModel", setting: atlasSetting },
     } as const;
     const selected = selections[input.object];
@@ -100,10 +111,12 @@ export async function executeAssetPreview(
       params:
         input.object === "courier"
           ? { design: kestrelDesign, livery: input.livery }
-          : { style: input.style, wood: input.wood },
+          : input.object === "tidemark"
+            ? { design: tidemarkDesign, finish: input.finish }
+            : { style: input.style, wood: input.wood },
       frame: id("studio:origin"),
       scope:
-        input.object === "courier"
+        manifest !== interiorManifest
           ? { min: [-6, 0, -6], max: [6, 6, 6] }
           : { min: [-2, 0, -2], max: [2, 2, 2] },
       reads: [],

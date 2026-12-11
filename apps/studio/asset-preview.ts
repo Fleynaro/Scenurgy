@@ -39,7 +39,9 @@ export async function startAssetPreview(
   const trace = telemetry.inject(span);
   let renderer: AssetPreviewRenderer | undefined;
   let spanFinished = false;
-  const name = { chair: "Chair", table: "Table", courier: "Courier" }[choice.object];
+  const name = { chair: "Chair", table: "Table", courier: "Courier", tidemark: "Tidemark" }[
+    choice.object
+  ];
   status.textContent = `Building ${choice.object} preview`;
   diagnosis.textContent = "";
   delete status.dataset.view;

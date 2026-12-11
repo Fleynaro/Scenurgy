@@ -28,17 +28,20 @@ function initializeStudio(): void {
 
   choice.addEventListener("change", () => {
     configuration.hidden = choice.value === "reference";
-    const courier = choice.value === "courier";
+    const courier = choice.value === "courier" || choice.value === "tidemark";
     styleLabel.textContent = courier ? "Livery" : "Construction";
     wood.hidden = courier;
     woodLabel.hidden = courier;
     // Only show schema choices for the selected operation. The worker
     // still validates the chosen family with its exact provider codec.
-    const families = courier
-      ? [new Option("Survey", "survey"), new Option("Rescue", "rescue")]
-      : choice.value === "table"
-        ? [new Option("Four-legged apron", "apron"), new Option("Trestle", "trestle")]
-        : [new Option("Ladder back", "ladder"), new Option("Upholstered", "upholstered")];
+    const families =
+      choice.value === "tidemark"
+        ? [new Option("Postal", "postal"), new Option("Harbor", "harbor")]
+        : courier
+          ? [new Option("Survey", "survey"), new Option("Rescue", "rescue")]
+          : choice.value === "table"
+            ? [new Option("Four-legged apron", "apron"), new Option("Trestle", "trestle")]
+            : [new Option("Ladder back", "ladder"), new Option("Upholstered", "upholstered")];
     style.replaceChildren(...families);
   });
 
@@ -48,9 +51,16 @@ function initializeStudio(): void {
     opener.disabled = true;
     choice.disabled = true;
     host.hidden = false;
-    if (choice.value === "chair" || choice.value === "table" || choice.value === "courier") {
+    if (
+      choice.value === "chair" ||
+      choice.value === "table" ||
+      choice.value === "courier" ||
+      choice.value === "tidemark"
+    ) {
       const object = choice.value;
-      const name = { chair: "Chair", table: "Table", courier: "Courier" }[object];
+      const name = { chair: "Chair", table: "Table", courier: "Courier", tidemark: "Tidemark" }[
+        object
+      ];
       const level = document.querySelector("#chair-level");
       const canvas = document.querySelector("#viewport"),
         release = document.querySelector("#dispose"),
@@ -80,19 +90,25 @@ function initializeStudio(): void {
         level: level.value === "1" ? 1 : 0,
       } as const;
       const selected: AssetPreviewChoice =
-        object === "courier"
+        object === "tidemark"
           ? {
               object,
-              livery: style.value === "rescue" ? "rescue" : "survey",
+              finish: style.value === "harbor" ? "harbor" : "postal",
               level: treatment.level,
             }
-          : object === "chair"
+          : object === "courier"
             ? {
-                ...treatment,
                 object,
-                style: style.value === "upholstered" ? "upholstered" : "ladder",
+                livery: style.value === "rescue" ? "rescue" : "survey",
+                level: treatment.level,
               }
-            : { ...treatment, object, style: style.value === "trestle" ? "trestle" : "apron" };
+            : object === "chair"
+              ? {
+                  ...treatment,
+                  object,
+                  style: style.value === "upholstered" ? "upholstered" : "ladder",
+                }
+              : { ...treatment, object, style: style.value === "trestle" ? "trestle" : "apron" };
       void import("./asset-preview")
         .then((module) =>
           module.startAssetPreview(

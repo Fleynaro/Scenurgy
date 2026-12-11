@@ -24,6 +24,11 @@ export type AssetPreviewChoice =
       readonly object: "courier";
       readonly livery: "survey" | "rescue";
       readonly level: 0 | 1;
+    }
+  | {
+      readonly object: "tidemark";
+      readonly finish: "postal" | "harbor";
+      readonly level: 0 | 1;
     };
 
 /** Bounded preview-only task. It has no World mutation authority. */
@@ -82,6 +87,9 @@ export function isAssetPreviewWork(value: unknown): value is AssetPreviewWork {
     ((value.object === "courier" &&
       "livery" in value &&
       (value.livery === "survey" || value.livery === "rescue")) ||
+      (value.object === "tidemark" &&
+        "finish" in value &&
+        (value.finish === "postal" || value.finish === "harbor")) ||
       ("style" in value &&
         "wood" in value &&
         (value.wood === "oak" || value.wood === "walnut") &&

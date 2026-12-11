@@ -4,3 +4,4 @@ export { importStaticGlb } from "./static-glb";
 export type { StaticGlbDesign, StaticGlbOptions } from "./static-glb";
 export { createSurfacePalette } from "./surface-palette";
 export type { LinearRgb, ResolvedSurface, SurfaceColor, SurfaceProfile } from "./surface-palette";
+export { readBundledGlb } from "./bundled-glb";
