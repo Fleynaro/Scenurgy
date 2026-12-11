@@ -55,6 +55,14 @@ These instructions apply to the entire repository, including maintained asset pa
 - For complex algorithms, explain each meaningful branch, including if/else, fallback, validation, boundary handling, cancellation, concurrency and recovery paths. Explain what case the branch protects against and why the chosen behavior is correct.
 - Do not merely restate obvious syntax or write filler comments. Keep comments synchronized with implementation.
 
+## Semantic file and folder tree — mandatory
+
+- Keep the repository a clear, intentional tree organized by responsibility. At a glance, a maintainer should be able to find the entry point, the semantic rules, their geometry or runtime implementation, and the relevant tests. Do not leave unrelated modules in a flat application root or add more prefixed siblings to an existing pile.
+- Reserve application and package roots for public entry points, manifests, configuration, and the root README. Group feature-specific files under a descriptive feature folder; group genuinely shared code under the layer that owns it. Do not name a reusable verifier, solver, or renderer after the first example that used it.
+- Use descriptive folder and file names that explain ownership. Introduce meaningful subfolders when a feature or layer begins to span distinct responsibilities; do not replace a flat pile with a `misc` bucket, placeholder folders, unnecessary one-file wrappers, or a maze of barrel re-exports.
+- Preserve intended dependency direction and public package entry points. When moving code, update all imports, worker/entry URLs, test paths, coverage rules, and documentation links together. A structure-only change must not silently change behavior, save data, catalog pins, or public contracts.
+- Every new or moved maintained folder must have a substantive linked `README.md`. The parent README should show the relevant child branches, and each child should identify its purpose, boundaries, entry points and validation. Update the tree and README in the same change as the files, never as an optional follow-up.
+
 ## Comprehensive directory and builder documentation — fundamental requirement
 
 **Documentation is a fundamental engineering requirement and a release gate, equal to correctness, extensibility and performance.** The project must remain understandable to a new human or coding agent without reverse-engineering its own implementation.
