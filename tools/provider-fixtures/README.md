@@ -14,12 +14,12 @@ Use the pinned Node version with `npm ci`. This test-side harness runs existing 
 
 Without a selector all **registered** cases run, not all engine tests. The [typed catalog](catalog.ts) identifies each by provider/case, stable seed(s), English oracle description and exact test file/title. These are handle names for reproducible tests, not spatial or semantic rules. `--list` does not start a worker. Unknown, ambiguous, duplicate or conflicting selectors never fall back to the full suite. The starter set includes:
 
-| Case | Observations on real output |
-| --- | --- |
-| `chair/ladder-oak`, `chair/upholstered-walnut` | Distinct chair stock assemblies: measure emitted extents/foot contacts, point-test joined convex meshes and compare near/far triangle counts and slots. |
-| `chair/transformed-support` | Independently check a translated quarter-turn on four real feet. A forged contact with a self-consistent recipe pin, insufficient work and missing floor evidence must not pass. |
-| `table/apron-oak`, `table/trestle-walnut` | Intersect actual indexed top triangles at five points, inspect contact and knee-approach clearance, and check coarse slot identities. |
-| `table/thin-long-boundary` | A long, thin admissible tabletop keeps extents and load/attachment contracts across seeds; excess width and a deliberately tiny budget are rejected. This case alone does not certify geometry. |
+| Case                                           | Observations on real output                                                                                                                                                                     |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `chair/ladder-oak`, `chair/upholstered-walnut` | Distinct chair stock assemblies: measure emitted extents/foot contacts, point-test joined convex meshes and compare near/far triangle counts and slots.                                         |
+| `chair/transformed-support`                    | Independently check a translated quarter-turn on four real feet. A forged contact with a self-consistent recipe pin, insufficient work and missing floor evidence must not pass.                |
+| `table/apron-oak`, `table/trestle-walnut`      | Intersect actual indexed top triangles at five points, inspect contact and knee-approach clearance, and check coarse slot identities.                                                           |
+| `table/thin-long-boundary`                     | A long, thin admissible tabletop keeps extents and load/attachment contracts across seeds; excess width and a deliberately tiny budget are rejected. This case alone does not certify geometry. |
 
 The [chair oracles](../../tests/integration/assets/chair.test.ts) and [table oracles](../../tests/integration/assets/table.test.ts) remain their canonical implementations and already belong to the full integration suite. Keep both their tests and the selectors together when renaming a title. Do not count a second invocation of the same cases as additional release coverage.
 
@@ -41,3 +41,5 @@ The [artifact reader](visual.ts) checks the exact camera and far-LOD originals. 
 
 Run `npm run test:fixture-tools` to verify the selectors and evidence collectors separately.
 Foundation CI runs these safeguards without capturing or accepting new visual baselines.
+
+The site pack registers its [108-case geometry matrix](../../tests/integration/assets/site-geometry.test.ts) under `npm run test:builder -- --provider site`. The [five-view architectural sheet](../../asset-packs/settlement/site/geometry/README.md) records the reviewed fabrication variants.
