@@ -22,6 +22,7 @@ import { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin";
 import "@babylonjs/core/Physics/v2/physicsEngineComponent";
 import HavokPhysics from "@babylonjs/havok";
 import type { Telemetry } from "@scenurgy/telemetry";
+import { bindGltfDataMaps, makeDataSwatch } from "./pbr-data-maps";
 import { FrameWindow, LongTaskCounter } from "./performance-probe";
 import type { FrameSnapshot, LongTaskSnapshot } from "./performance-probe";
 
@@ -119,8 +120,14 @@ export async function createSceneProbe(canvas: HTMLCanvasElement, telemetry: Tel
     sphere.position.y = 2;
     const material = new PBRMaterial("reference-copper", scene);
     material.albedoColor = new Color3(0.78, 0.32, 0.16);
-    material.roughness = 0.32;
-    material.metallic = 0.65;
+    // Preserve the reference sphere's effective factors while exercising
+    // the real glTF packing path. R=0.2 is deliberately *not* bound to AO;
+    // treating every metallic-roughness map as ORM would darken the sphere.
+    const dataSwatch = makeDataSwatch(scene, [51, 153, 204, 17]);
+    material.roughness = 0.32 / 0.6;
+    material.metallic = 0.65 / 0.8;
+    bindGltfDataMaps(material, sphere, { mr: dataSwatch });
+    span.setAttribute("scenurgy.material.data_samplers", 1);
     sphere.material = material;
     // Use real light-driven contact shading rather than a painted floor decal.
     const shadow = new ShadowGenerator(1024, key);
