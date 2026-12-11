@@ -1,10 +1,10 @@
-export { discoverProviderAlternatives, searchProviderAlternatives } from "./solving/provider-alternatives";
+export { discoverProviderAlternatives, searchProviderAlternatives, strongerTrialFailure } from "./solving/provider-alternatives";
 export type { ProviderAlternative, ProviderTrial } from "./solving/provider-alternatives";
 export { booleanDomain,integerDomain,finiteDomain } from "./evaluation/domain";
 export type { Scalar,Assignment,FiniteDomain } from "./evaluation/domain";
 export { FiniteSearch } from "./solving/search";
 export type { Check,FiniteConstraint,SearchLimits,SearchPropagation,SearchObjective,SearchTieKey,SearchRanking,SearchStats,SearchResult } from "./solving/search";
-export { ExpressionEvaluator, known, unknown, equality, distinct, conjunction, disjunction, negation, count } from "./evaluation/evaluate";
+export { directRelation, ExpressionEvaluator, known, unknown, equality, distinct, conjunction, disjunction, negation, count } from "./evaluation/evaluate";
 export type { Membership, SemanticValue, EvidenceValue, OperationEvaluator, EvaluationEnvironment } from "./evaluation/evaluate";
 export { propagateFinite } from "./solving/propagate";
 export type { DomainRelation, PropagationResult } from "./solving/propagate";
@@ -30,5 +30,8 @@ export type { DefaultCandidate,MandatoryValue,DefaultSelection,SuppressedDefault
 export { spatialFieldAtLeast, fieldAtLeastOperation } from "./evaluation/spatial-field";
 export type { FieldAtLeastOptions } from "./evaluation/spatial-field";
 export { expandConstructiveGoals } from "./rules/constructive-goals";
+export { expandConstructiveAlternatives } from "./rules/constructive-alternatives";
 export type { AuthoredSlotBinding, ConstructiveExpansion, ConstructiveFailure, ConstructiveOptions, ExpandedConstructiveGoals, GoalProvenance, GoalReference, ConstructiveSupport } from "./rules/constructive-goals";
 export type { ConstructiveEndpoint, ConstructiveRequirement, ConstructiveRule, ConstructiveSlot } from "./rules/constructive-program";
+export { rolePopulations } from "./solving/multiplicity";
+export type { Multiplicity,RolePopulation } from "./solving/multiplicity";

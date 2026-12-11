@@ -16,7 +16,7 @@ import type { WorldSeed } from "../values/seed";
 import { decodeShape } from "../spatial/shape";
 import type { RequestShape, Vec3 } from "../spatial/shape";
 import { sameDomain } from "./schema";
-import type { OperandDomain, OperandKind, PropertyOwner } from "./schema";
+import type { OperandDomain, OperandKind, OperationSignature, PropertyOwner } from "./schema";
 import { canonicalUnit, normalizeQuantity, unitDimension } from "../values/units";
 import type { Quantity } from "../values/units";
 import { decodeStrictJson, decodeWithNumberSource } from "./wire";
@@ -67,7 +67,7 @@ export type Term =
   | { readonly kind: "shape"; readonly domain: OperandDomain; readonly shape: LocalId }
   | CollectionTerm
   | { readonly kind: "metric"; readonly domain: OperandDomain; readonly metric: string; readonly tolerance: Quantity }
-  | { readonly kind: "call"; readonly domain: OperandDomain; readonly op: string; readonly args: readonly Term[] };
+  | { readonly kind: "call"; readonly domain: OperandDomain; readonly op: string; readonly args: readonly Term[]; readonly connective?: OperationSignature["connective"] };
 
 /** Membership is a symbolic, bounded relation query; never a resident mesh list. */
 export interface CollectionTerm {
@@ -319,7 +319,7 @@ class ExpressionDecoder {
     });
     const result = signature.result.kind === "variable" ? variables.get(signature.result.name) : signature.result;
     if (result === undefined) reject("Unbound result domain", path + "/op");
-    return { kind: "call", domain: result, op: operation.id, args: terms };
+    return { kind: "call", domain: result, op: operation.id, args: terms, ...(signature.connective && { connective: signature.connective }) };
   }
 
   /** @param entry - Wire constraint. @param path - Source pointer. @returns Typed predicate and strength. */

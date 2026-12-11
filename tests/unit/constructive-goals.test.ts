@@ -13,7 +13,13 @@ import type {
   RoleDraft,
   SymbolDefinition,
 } from "@scenurgy/contracts";
-import { expandConstructiveGoals, known, LogicalSession, unknown } from "@scenurgy/solver";
+import {
+  expandConstructiveAlternatives,
+  expandConstructiveGoals,
+  known,
+  LogicalSession,
+  unknown,
+} from "@scenurgy/solver";
 import type {
   ConstructiveExpansion,
   ConstructiveOptions,
@@ -711,4 +717,443 @@ it("grounded aliases may restate an authored assignment without introducing a cy
         .every((n) => n.supports.length === 0),
     ).toBe(true);
   }
+});
+
+it("checks direct, derived and conjunctive interface requests against the same independent measurement", async () => {
+  const lift: ConstructiveRule = {
+    id: "spec:lift",
+    match: { kind: "role", type: "spec:Surface", operation: "spec:accessibleUse" },
+    require: [{ operation: "spec:equipped", args: ["owner"] }],
+  };
+  const follow: ConstructiveRule = {
+    id: "spec:follow",
+    match: { kind: "role", type: "spec:Desk", requestedBy: "spec:equipped" },
+    require: [{ operation: "spec:measured", args: ["owner"] }],
+  };
+  const program = [lift, follow];
+  const bool = (id: string, connective?: "and" | "or" | "not"): SymbolDefinition => ({
+    id,
+    kind: "operation",
+    label: id,
+    signature: {
+      args: connective === "not" ? [B] : [B, B],
+      result: B,
+      ...(connective && { connective }),
+    },
+  });
+  const { catalog, admit, journal } = await fixture(program, [
+    bool("spec:all", "and"),
+    bool("spec:either", "or"),
+    bool("spec:inverse", "not"),
+    bool("spec:opaque"),
+  ]);
+  const plain = eq("use"),
+    marker = { op: plain.op, args: plain.args };
+  const and = author.require("nested", "spec:all", true, {
+    op: "spec:all",
+    args: [marker, marker],
+  });
+  const options = {
+    genesisTypes: ["spec:Desk"],
+    requiredInterfaces: new Map([["spec:equipped", "spec:Desk"]]),
+  };
+  const roles = [{ ...root, type: "spec:Surface" }];
+  const outcome = (plan: ExpandedConstructiveGoals, evidence?: boolean) => {
+    const { head, view } = journal.snapshot();
+    return new LogicalSession(
+      plan.ir,
+      head,
+      view,
+      catalog,
+      [
+        {
+          role: "place",
+          existing: [],
+          existingComplete: true,
+          freshComplete: true,
+          fresh: [{ id: v("probe:desk"), types: ["spec:Desk"] }],
+        },
+      ],
+      {
+        catalogRules: { catalog: catalog.lock, programs: [], complete: true, constructive: plan },
+        operations: new Map([
+          ["spec:accessibleUse", () => known(true)],
+          ["spec:equipped", () => known(true)],
+          [
+            "spec:measured",
+            () => (evidence === undefined ? unknown("MissingMeasurement") : known(evidence)),
+          ],
+        ]),
+        environment: (bindings) => ({
+          roles: bindings,
+          shapes: {},
+          read: () => unknown("Unobserved"),
+          members: () => ({ members: [], complete: false }),
+        }),
+      },
+    ).step(128).kind;
+  };
+  for (const constraints of [[other], [plain], [other, plain], [and], [other, and, plain]]) {
+    const ir = await admit(roles, constraints);
+    const plan = expanded(expandConstructiveGoals(ir, catalog, program, options));
+    const checked = terms(plan.ir).filter(([op]) => op === "spec:measured");
+    expect(checked).toEqual([["spec:measured", "place"]]);
+    expect([outcome(plan, false), outcome(plan), outcome(plan, true)]).toEqual([
+      "Refuted",
+      "Unresolved",
+      "Witness",
+    ]);
+    expect(expandConstructiveGoals(ir, catalog, [follow, lift], options)).toEqual(plan);
+    if (constraints.includes(and)) {
+      const goal = plan.ir.constraints.find(
+        ({ expression }) => expression.kind === "call" && expression.op === "spec:equipped",
+      );
+      expect(plan.provenance.find((node) => node.id === goal?.id)?.roots).toContain("nested");
+    }
+  }
+  for (const [op, args, expected] of [
+    ["spec:either", [marker, true], "Witness"],
+    ["spec:inverse", [marker], "Refuted"],
+  ] as const) {
+    const ir = await admit(roles, [author.require("conditional", op, ...args)]);
+    const plan = expanded(expandConstructiveGoals(ir, catalog, program, options));
+    expect(terms(plan.ir).some(([name]) => name === "spec:measured")).toBe(false);
+    expect(outcome(plan, false)).toBe(expected);
+  }
+  for (const expression of [
+    author.require("onlyRemaining", "spec:either", false, marker),
+    author.require("doubleNegation", "spec:inverse", { op: "spec:inverse", args: [marker] }),
+  ]) {
+    const plan = expanded(
+      expandConstructiveGoals(await admit(roles, [expression]), catalog, program, options),
+    );
+    expect(outcome(plan, false)).toBe("Refuted");
+    expect(terms(plan.ir)).toContainEqual(["spec:measured", "place"]);
+  }
+  const unchosen = await admit(roles, [
+    author.require("eitherActivity", "spec:either", marker, { op: other.op, args: other.args }),
+  ]);
+  expect(expandConstructiveGoals(unchosen, catalog, program, options)).toMatchObject({
+    kind: "Unresolved",
+    reason: "UnsupportedExpression",
+  });
+  const opaque = await admit(roles, [author.require("opaque", "spec:opaque", marker, true)]);
+  expect(expandConstructiveGoals(opaque, catalog, program, options)).toMatchObject({
+    kind: "Unresolved",
+    reason: "UnsupportedExpression",
+  });
+});
+
+it("revisits both directed endpoints after late narrowing and records every sufficient combination of premises", async () => {
+  const lift: ConstructiveRule = {
+    id: "spec:lift",
+    match: { kind: "role", type: "spec:Surface", operation: "spec:accessibleUse" },
+    require: [{ operation: "spec:equipped", args: ["owner"] }],
+  };
+  const check: ConstructiveRule = {
+    id: "spec:pairCheck",
+    match: {
+      kind: "relation",
+      operation: "spec:assigned",
+      ownerType: "spec:Desk",
+      memberType: "spec:Desk",
+    },
+    require: [{ operation: "spec:pair", args: ["owner", "member"] }],
+  };
+  const roleOnly: ConstructiveRule = {
+    id: "spec:typedCheck",
+    match: { kind: "role", type: "spec:Desk" },
+    require: [{ operation: "spec:measured", args: ["owner"] }],
+  };
+  const program = [check, roleOnly, lift];
+  const { catalog, admit } = await fixture(program, [
+    {
+      id: "spec:licensed",
+      kind: "operation",
+      label: "Independent interface",
+      signature: { args: [E], result: B },
+    },
+  ]);
+  const roles = ["zeta", "alpha"].map((id) => ({ ...root, id, type: "spec:Surface" }));
+  const marker = (id: string, op: string, role: string) =>
+    author.require(id, "spec:" + op, author.ref(role));
+  const edge = assign("aPair", "zeta", "alpha"),
+    left = marker("requestA", "accessibleUse", "zeta"),
+    right = marker("requestB", "accessibleUse", "alpha"),
+    left2 = marker("otherA", "licensed", "zeta"),
+    right2 = marker("otherB", "licensed", "alpha");
+  const run = async (constraints: readonly ConstraintDraft[]) =>
+    expanded(
+      expandConstructiveGoals(await admit(roles, constraints), catalog, program, {
+        genesisTypes: [],
+        requiredInterfaces: new Map([
+          ["spec:equipped", "spec:Desk"],
+          ["spec:licensed", "spec:Desk"],
+        ]),
+      }),
+    );
+  const proof = (plan: ExpandedConstructiveGoals) => {
+    const test = plan.ir.constraints.find(
+      ({ expression }) => expression.kind === "call" && expression.op === "spec:pair",
+    );
+    return plan.provenance.find((node) => node.id === test?.id)?.supports;
+  };
+  const late = await run([edge, left, right]);
+  expect(terms(late.ir)).toEqual(
+    expect.arrayContaining([
+      ["spec:measured", "zeta"],
+      ["spec:measured", "alpha"],
+      ["spec:pair", "zeta", "alpha"],
+    ]),
+  );
+  const full = await run([edge, left, right, left2, right2]);
+  const proofs = proof(full);
+  expect(proofs).toHaveLength(4);
+  const narrowings = new Map(
+    full.ir.constraints.map(({ id, expression }) => [
+      id,
+      expression.kind === "call" && expression.args[0]?.kind === "role"
+        ? expression.args[0].ref
+        : undefined,
+    ]),
+  );
+  for (const p of proofs ?? []) {
+    expect(p.source.id).toBe("aPair");
+    expect(
+      [p.via, ...(p.also ?? [])].map((premise) => premise && narrowings.get(premise.id)).sort(),
+    ).toEqual(["alpha", "zeta"]);
+  }
+  expect(proof(await run([edge, left, right, right2]))).toHaveLength(2);
+  expect(proof(await run([edge, left2, right2]))).toHaveLength(1);
+  expect(proof(await run([edge, left, left2]))).toBeUndefined();
+  expect(proof(await run([edge, right, right2]))).toBeUndefined();
+  expect(proof(await run([left, right, left2, right2]))).toBeUndefined();
+});
+
+it("enumerates authorized role choices, keeps named assignments, and charges complete rebuilds to one budget", async () => {
+  if (!furnish.slot) throw Error("Missing fixture slot");
+  const reusable: ConstructiveRule = {
+    ...furnish,
+    slot: { ...furnish.slot, reuse: "bind-compatible" },
+  };
+  const { catalog, admit } = await fixture([reusable]);
+  const roles = [
+    root,
+    { id: "visitor", type: "spec:Desk" },
+    { id: "used", type: "spec:Bench" },
+    { id: "free", type: "spec:Bench" },
+  ];
+  const ir = await admit(roles, [eq("active"), assign("otherOwner", "visitor", "used")]);
+  const run = (budget: number, maxWork = 100_000) =>
+    expandConstructiveAlternatives(ir, catalog, [reusable], { ...grants, maxWork }, budget);
+  const full = run(3);
+  expect(full.reason).toBeUndefined();
+  expect(full.alternatives).toHaveLength(3);
+  expect(full.attempts).toBe(3);
+  const cancelled = expandConstructiveAlternatives(
+    ir,
+    catalog,
+    [reusable],
+    { ...grants, signal: AbortSignal.abort() },
+    3,
+  );
+  expect(cancelled).toEqual({ alternatives: [], work: 0, attempts: 0, reason: "Cancelled" });
+  const selected = full.alternatives.map(
+    (plan) =>
+      terms(plan.ir).find(([op, owner]) => op === "spec:assigned" && owner === "place")?.[2],
+  );
+  expect(selected.slice(0, 2)).toEqual(["free", "used"]);
+  expect(selected[2]).toMatch(/^role\./u);
+  for (const plan of full.alternatives)
+    expect(terms(plan.ir)).toContainEqual(["spec:assigned", "visitor", "used"]);
+  expect(full.alternatives.map((plan) => plan.ir.entities.length)).toEqual([4, 4, 5]);
+  expect(run(1)).toMatchObject({ alternatives: [full.alternatives[0]], reason: "BudgetExceeded" });
+  expect(run(0)).toEqual({ alternatives: [], work: 0, attempts: 0, reason: "BudgetExceeded" });
+  expect(run(3, full.work)).toEqual(full);
+  expect(run(3, full.work - 1)).toMatchObject({ work: full.work - 1, reason: "BudgetExceeded" });
+  expect(
+    expandConstructiveAlternatives(ir, catalog, [furnish], grants, 5).alternatives,
+  ).toHaveLength(1);
+  const denied = expandConstructiveAlternatives(ir, catalog, [furnish], { genesisTypes: [] }, 5);
+  expect(denied).toMatchObject({ alternatives: [], reason: "GenesisDenied" });
+  const explicit = await admit(roles, [eq("active"), assign("chosen", "place", "used")]);
+  const fixed = expandConstructiveAlternatives(
+    explicit,
+    catalog,
+    [reusable],
+    { genesisTypes: [] },
+    4,
+  );
+  expect(fixed.alternatives).toHaveLength(1);
+  expect(fixed.alternatives[0]?.ir).toBe(explicit);
+});
+
+it("settles independent late type proofs before charging genesis for an explicitly covered slot", async () => {
+  if (!furnish.slot) throw Error("Missing fixture slot");
+  const choose: ConstructiveRule = {
+    ...furnish,
+    slot: { ...furnish.slot, type: "spec:Desk" },
+    require: [...(furnish.require ?? []), { operation: "spec:measured", args: ["slot"] }],
+  };
+  const lift: ConstructiveRule = {
+    id: "spec:narrow",
+    match: { kind: "role", type: "spec:Surface", operation: "spec:accessibleUse" },
+    require: [{ operation: "spec:licensed", args: ["owner"] }],
+  };
+  const program = [choose, lift];
+  const { catalog, admit } = await fixture(program, [
+    {
+      id: "spec:licensed",
+      kind: "operation",
+      label: "Has desk interface",
+      signature: { args: [E], result: B },
+    },
+  ]);
+  const ir = await admit(
+    [root, { id: "later", type: "spec:Surface" }],
+    [
+      eq("activity"),
+      assign("assigned", "place", "later"),
+      author.require("zLast", "spec:accessibleUse", author.ref("later")),
+    ],
+  );
+  const plan = expanded(
+    expandConstructiveGoals(ir, catalog, program, {
+      genesisTypes: [],
+      requiredInterfaces: new Map([["spec:licensed", "spec:Desk"]]),
+    }),
+  );
+  expect(plan.ir.entities).toEqual(ir.entities);
+  const measured = plan.ir.constraints.find(
+    ({ expression }) => expression.kind === "call" && expression.op === "spec:measured",
+  );
+  const license = plan.ir.constraints.find(
+    ({ expression }) => expression.kind === "call" && expression.op === "spec:licensed",
+  );
+  const support = plan.provenance.find(({ id }) => id === measured?.id)?.supports[0];
+  expect(support?.source.id).toBe("activity");
+  expect([support?.via?.id, ...(support?.also ?? []).map((p) => p.id)].sort()).toEqual(
+    ["assigned", license?.id].sort(),
+  );
+  expect(
+    plan.provenance.find(({ id }) => id === "activity")?.authoredBindings?.[0]?.typeProofs,
+  ).toEqual([{ kind: "constraint", id: license?.id }]);
+});
+
+it("propagates an existing-only slot policy onto the selected compatible role", async () => {
+  if (!furnish.slot) throw Error("Missing fixture slot");
+  const exact: ConstructiveRule = { ...furnish, slot: { ...furnish.slot, reuse: "existing-only" } };
+  const { catalog, admit } = await fixture([exact]);
+  const ir = await admit([
+    root,
+    { id: "spare", type: "spec:Seat" },
+    { id: "newborn", type: "spec:Bench", reuse: "new" },
+  ]);
+  const { alternatives } = expandConstructiveAlternatives(
+    ir,
+    catalog,
+    [exact],
+    { genesisTypes: [] },
+    8,
+  );
+  expect(alternatives).toHaveLength(2);
+  expect(alternatives[0]?.ir.entities.find((r) => r.id === "spare")?.reuse).toBe("existing-only");
+  expect(ir.entities.find((r) => r.id === "spare")?.reuse).toBe("bind-compatible");
+  expect(alternatives[0] && terms(alternatives[0].ir)).toContainEqual([
+    "spec:assigned",
+    "place",
+    "spare",
+  ]);
+  expect(alternatives[1]?.ir.entities.find((r) => r.id.startsWith("role."))?.reuse).toBe(
+    "existing-only",
+  );
+  for (const plan of alternatives)
+    expect(terms(plan.ir)).not.toContainEqual(["spec:assigned", "place", "newborn"]);
+});
+
+it("retains an explicitly declared use when a design pin adds a narrower physical type", async () => {
+  const follow: ConstructiveRule = {
+    id: "spec:useCheck",
+    match: { kind: "role", type: "spec:Surface", requestedBy: "spec:equipped" },
+    require: [{ operation: "spec:measured", args: ["owner"] }],
+  };
+  const { catalog, admit } = await fixture(
+    [follow],
+    [
+      {
+        id: "spec:instance",
+        kind: "design",
+        label: "Pinned desk",
+        design: { type: "spec:Desk", edition: "v1" },
+      },
+    ],
+  );
+  const options = {
+    genesisTypes: [],
+    requiredInterfaces: new Map([["spec:equipped", "spec:Surface"]]),
+  };
+  for (const [type, constraints, needed] of [
+    ["spec:Surface", [], true],
+    ["spec:Desk", [], false],
+    ["spec:Desk", [eq("chosen")], true],
+  ] as const) {
+    const ir = await admit([{ ...root, type, design: "spec:instance" }], constraints);
+    const plan = expanded(expandConstructiveGoals(ir, catalog, [follow], options));
+    expect(terms(plan.ir).some(([op]) => op === "spec:measured")).toBe(needed);
+  }
+});
+
+it("prefers an independently derived active use among authorized declarations without activating a second idle role", async () => {
+  const source: ConstructiveRule = {
+    id: "spec:source",
+    match: { kind: "role", type: "spec:Surface", operation: "spec:accessibleUse" },
+    require: [{ operation: "spec:equipped", args: ["owner"] }],
+  };
+  const follow: ConstructiveRule = {
+    id: "spec:follow",
+    match: { kind: "role", type: "spec:Surface", requestedBy: "spec:equipped" },
+    require: [{ operation: "spec:measured", args: ["owner"] }],
+  };
+  const ask: ConstructiveRule = {
+    id: "spec:ask",
+    match: { kind: "scope", operation: "spec:work" },
+    slot: {
+      key: "spec:station",
+      owner: "scope",
+      type: "spec:Surface",
+      reuse: "new",
+      satisfiedBy: { operation: "spec:equipped" },
+    },
+    require: [{ operation: "spec:equipped", args: ["slot"] }],
+  };
+  const program = [source, follow, ask];
+  const { catalog, admit } = await fixture(program, [
+    { id: "spec:work", kind: "operation", label: "Work", signature: { args: [], result: B } },
+  ]);
+  const ir = await admit(
+    [
+      { ...root, id: "a" },
+      { ...root, id: "z" },
+    ],
+    [
+      author.require("scope", "spec:work"),
+      author.require("activity", "spec:accessibleUse", author.ref("z")),
+    ],
+  );
+  const result = expandConstructiveAlternatives(
+    ir,
+    catalog,
+    program,
+    {
+      genesisTypes: [],
+      requiredInterfaces: new Map([["spec:equipped", "spec:Surface"]]),
+      coverDeclaredInterfaces: true,
+    },
+    8,
+  );
+  expect(result.alternatives).toHaveLength(1);
+  const plan = result.alternatives[0];
+  if (!plan) throw Error("Expected existing active role");
+  expect(terms(plan.ir)).toContainEqual(["spec:measured", "z"]);
+  expect(terms(plan.ir)).not.toContainEqual(["spec:equipped", "a"]);
 });

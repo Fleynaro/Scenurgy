@@ -1,7 +1,8 @@
-import type { Catalog } from "@scenurgy/contracts";
+import type { Catalog, GenerationIR } from "@scenurgy/contracts";
 import type { GenerationUnresolved } from "@scenurgy/generation";
-import { expandConstructiveGoals } from "@scenurgy/solver";
+import { expandConstructiveAlternatives, expandConstructiveGoals } from "@scenurgy/solver";
 import type {
+  ConstructiveFailure,
   ConstructiveOptions,
   ConstructiveRule,
   ExpandedConstructiveGoals,
@@ -42,14 +43,56 @@ export function goalPlanner(
       });
       remaining.set(delivery, available - result.work);
       if (result.kind === "Expanded") return result;
-      // Unsupported cycles and ambiguous slot choices are knowledge gaps. Neither
-      // establishes that an alternative is impossible or licenses wider authority.
-      return {
-        kind: "Unresolved",
-        reason:
-          result.reason === "BudgetExceeded" || result.reason === "GenesisDenied"
-            ? result.reason
-            : "Unsupported",
-      };
+      return { kind: "Unresolved", reason: unresolved(result.reason) };
     };
+}
+
+/** @param reason - Constructive status with no proof of contradiction.
+ * @returns The coordinator status; cancellation is also fenced by the coordinator signal. */
+function unresolved(reason: ConstructiveFailure): GenerationUnresolved["reason"] {
+  return reason === "BudgetExceeded" || reason === "GenesisDenied" ? reason : "Unsupported";
+}
+
+/** Bind the same solver to hosts that can authorize several symbolic proposals and
+ * retry them after geometric feedback. A stale attempt retains its delivery debit.
+ * @param catalog - Verified installation. @param rules - Trusted program.
+ * @param maxRoles - Total role ceiling. @param maxWork - Cumulative delivery visits.
+ * @param interfaces - Trusted marker semantics and declaration coverage policy.
+ * @returns A planner over immutable admitted or host-expanded roots, independent grants and a branch cap. */
+export function goalAlternativesPlanner(
+  catalog: Catalog,
+  rules: readonly ConstructiveRule[],
+  maxRoles: number,
+  maxWork: number,
+  interfaces: Pick<ConstructiveOptions, "requiredInterfaces" | "coverDeclaredInterfaces"> = {},
+) {
+  const remaining = new WeakMap<object, number>();
+  return (
+    ir: GenerationIR,
+    delivery: object,
+    genesisTypes: readonly string[],
+    maxAlternatives: number,
+    signal?: AbortSignal,
+  ) => {
+    const available = remaining.get(delivery) ?? maxWork;
+    const result = expandConstructiveAlternatives(
+      ir,
+      catalog,
+      rules,
+      {
+        ...interfaces,
+        maxRoles,
+        maxWork: available,
+        genesisTypes,
+        ...(signal && { signal }),
+      },
+      maxAlternatives,
+    );
+    remaining.set(delivery, available - result.work);
+    return {
+      alternatives: result.alternatives,
+      attempts: result.attempts,
+      ...(result.reason && { reason: unresolved(result.reason) }),
+    };
+  };
 }

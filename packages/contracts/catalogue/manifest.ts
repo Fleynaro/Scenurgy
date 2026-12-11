@@ -46,11 +46,12 @@ function operand(value: unknown, path: string): OperandSchema {
 
 /** @param value - Raw signature. @param path - Source pointer. @returns Checked operation signature. */
 function signature(value: unknown, path: string): OperationSignature {
-  const raw = record(value, path, ["args", "result"], ["binder", "relation"]);
+  const raw = record(value, path, ["args", "result"], ["binder", "relation", "connective"]);
   const relation = raw.relation === undefined ? undefined : record(raw.relation, path + "/relation", ["traversal"], ["inverse"]);
   return {
     args: array(raw.args, path + "/args").map((item, i) => operand(item, path + "/args/" + String(i))),
     result: operand(raw.result, path + "/result"),
+    ...(raw.connective === undefined ? {} : { connective: choice(raw.connective, ["and", "or", "not"], path + "/connective") }),
     ...(raw.binder === undefined ? {} : { binder: choice(raw.binder, ["forall", "exists"], path + "/binder") }),
     ...(relation === undefined ? {} : { relation: { traversal: choice(relation.traversal, ["direct"], path + "/relation/traversal"),
       ...(relation.inverse === undefined ? {} : { inverse: parseSymbol(relation.inverse, path + "/relation/inverse") }) } }),

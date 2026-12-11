@@ -26,6 +26,9 @@ it("loads verified data-only manifests with exact dependencies independent of lo
 
 it("rejects ill-typed nested manifest metadata without executing code or returning a partial catalog", async () => {
   const cases = [
+    [{ id: "bad:x", kind: "operation", label: "X", signature: { args: [{ kind: "entity" }], result: { kind: "boolean" }, connective: "and" } }, "/symbols/bad:x/signature"],
+    [{ id: "bad:x", kind: "operation", label: "X", signature: { args: [{ kind: "boolean" }, { kind: "boolean" }], result: { kind: "boolean" }, connective: "not" } }, "/symbols/bad:x/signature"],
+    [{ id: "bad:x", kind: "operation", label: "X", signature: { args: [], result: { kind: "boolean" }, connective: "code" } }, "/pins/0/symbols/0/signature/connective"],
     [{ id: "bad:x", kind: "unknown", label: "X" }, "/pins/0/symbols/0/kind"],
     [{ id: "bad:x", kind: "type", label: "X", code: "execute()" }, "/pins/0/symbols/0/code"],
     [{ id: "bad:x", kind: "property", label: "X", property: { appliesTo: [], domain: { kind: "boolean", dimension: "mass" }, owner: "generation" } }, "/pins/0/symbols/0/property/domain/dimension"],
@@ -36,4 +39,12 @@ it("rejects ill-typed nested manifest metadata without executing code or returni
     const bad = encoded("bad", [symbol]);
     await expect(loadCatalog([bad.pin], { read: () => Promise.resolve(bad.bytes) })).rejects.toMatchObject({ code: "InvalidRequirement", path });
   }
+});
+
+it("loads the declared boolean connective from a digest-checked manifest", async () => {
+  const bool = { kind: "boolean" };
+  const symbol = { id: "ext:joint", kind: "operation", label: "Both required", signature: { args: [bool, bool], result: bool, connective: "and" } };
+  const extension = encoded("ext", [symbol], [base.pin]);
+  const catalog = await loadCatalog([base.pin, extension.pin], { read: (pin) => Promise.resolve(pin.namespace === "base" ? base.bytes : extension.bytes) });
+  expect(catalog.resolve("ext:joint", "operation", { setting: "base:setting" }, "").signature?.connective).toBe("and");
 });

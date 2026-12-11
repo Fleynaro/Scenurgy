@@ -29,6 +29,20 @@ export interface EvaluationEnvironment {
   members(owner:string,via:string,type:string):Membership;
 }
 
+/** Read a complete directed relation for one provisional branch. Unbound operands stay unknown.
+ * @param resolve - Map a role or alternative-specific candidate key to the provisional owner identity.
+ * @param contains - Exact membership on known endpoints. @returns A guard or root evaluator. */
+export function directRelation<Key extends string>(
+  resolve: (id: string) => Key | undefined,
+  contains: (from: Key, to: Key) => boolean,
+): OperationEvaluator {
+  return ([from, to]) => {
+    const owner = from?.kind === "known" && typeof from.value === "string" ? resolve(from.value) : undefined;
+    const member = to?.kind === "known" && typeof to.value === "string" ? resolve(to.value) : undefined;
+    return owner === undefined || member === undefined ? unknown("UnboundRelationEndpoint") : known(contains(owner, member));
+  };
+}
+
 /** @param value - Known semantic value. @returns Positive evidence value. */
 export function known(value:SemanticValue):EvidenceValue {return {kind:"known",value};}
 /** @param reason - Stable unresolved classification. @returns Unknown evidence value. */
@@ -66,6 +80,9 @@ export function negation(args:readonly EvidenceValue[]):EvidenceValue {
   const v=args.length===1&&args[0]!==undefined?truth(args[0]):undefined;
   return v===undefined?unknown("PredicateUnknown"):known(!v);
 }
+
+/** Admission supplies this discriminator only from a pinned boolean signature. */
+const booleanOperations = { and: conjunction, or: disjunction, not: negation };
 
 /** @param args - Two typed operands. @returns Logical complement of equality, preserving unknown evidence. */
 export function distinct(args: readonly EvidenceValue[]): EvidenceValue {
@@ -149,7 +166,7 @@ export class ExpressionEvaluator {
         return collection===undefined?unknown("UnknownCollection"):known(collection);
       }
       case "call":{
-        const operation=this.operations.get(term.op);
+        const operation=term.connective === undefined ? this.operations.get(term.op) : booleanOperations[term.connective];
         if(operation===undefined)return unknown("UnsupportedOperation:"+term.op);
         const args=term.args.map(arg=>this.visit(arg,env,bindings));
         return operation(args);
