@@ -1,0 +1,9 @@
+# Tidemark postal vessel
+
+[Meridian pack](../README.md) · [Design approvals](design.ts) · [Provider](provider.ts) · [Offline authoring tool](../../../tools/write-courier-glb.ts)
+
+This fixed civilian design is a low twin-runner launch for carrying mail. Two widely spaced pontoons support a shorter bridge deck with a broad wheelhouse and an aft mail chest. Length, beam and height are 7 m, 4.5 m and 2.2 m. Each runner has an independently attributable bottom contact on the local zero-height plane; a box across the entire hull would falsely close the central gap. Pontoons are static contact proxies, not a buoyancy simulation. The wheelhouse is a sealed exterior with no visibility promise through the windows.
+
+The [reference model](tidemark-near.glb) and [coarse model](tidemark-far.glb) preserve five parts and both support ports. They contain 556 and 268 triangles, respectively. The far representation keeps every longitudinal station and simplifies rounded section corners; the maximum corner radius is 0.18 m. Approved finishes are `postal` and `harbor`. They alter only the lacquered surfaces, never the geometry, materials' physical substance or subject identity.
+
+From the root run `node --experimental-strip-types tools/write-courier-glb.ts --meridian --check` to verify the shipped files without rewriting them. Run `npm exec vitest run tests/integration/two-couriers.test.ts` to exercise both installed packs, measure actual hull geometry, verify paint isolation and check classified failures. Neither static construction nor the two-setting registry fixture proves flight, guest authorization, durable named-instance commitment or physical-device behavior.

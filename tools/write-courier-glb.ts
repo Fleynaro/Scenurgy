@@ -183,6 +183,52 @@ const atlas: readonly Part[] = [
   },
 ];
 
+/** Meridian's tidal mail skiff: two long grounded runners carry a short,
+ * transverse bridge deck. The side windows and aft sorting trunk are
+ * separate parts; this is deliberately not an Atlas hull with new paint. */
+const meridian: readonly Part[] = [
+  {
+    key: "bridge",
+    origin: [0, 0, 0],
+    finish: "enamel",
+    stations: [
+      section(-1.5, 1.65, 0.8, 1.36, 0.14),
+      section(-0.45, 1.8, 0.75, 1.45, 0.18),
+      section(1.5, 1.55, 0.88, 1.3, 0.14),
+    ],
+  },
+  ...([-1.65, 1.65] as const).map(
+    (x): Part => ({
+      key: x < 0 ? "portRunner" : "starRunner",
+      origin: [x, 0, 0],
+      finish: "plate",
+      stations: [
+        section(-3.5, 0.29, 0.22, 0.95, 0.12),
+        section(-1.8, 0.6, 0, 1.18, 0.15),
+        section(1.8, 0.6, 0, 1.18, 0.15),
+        section(3.12, 0.33, 0.3, 0.99, 0.12),
+        section(3.5, 0.2, 0.55, 0.88, 0.08),
+      ],
+    }),
+  ),
+  {
+    key: "wheelhouse",
+    origin: [0, 1.32, 0.42],
+    finish: "cabin",
+    stations: [
+      section(-0.82, 1.18, -0.11, 0.72, 0.16),
+      section(0.35, 1.2, -0.12, 0.88, 0.17),
+      section(1.0, 0.8, -0.06, 0.35, 0.1),
+    ],
+  },
+  {
+    key: "mailChest",
+    origin: [0, 1.43, -1.1],
+    finish: "cargo",
+    stations: bar(1.6, 0.56, 0.72, 0.1),
+  },
+];
+
 /**
  * @param item - Artist section, including the exact outer limits and radius.
  * @param steps - Samples per quarter circle. The coarse file replaces each arc with its chord.
@@ -262,8 +308,8 @@ function mesh(
   return { positions, normals, indices };
 }
 
-/** @param far - Chosen artist representation. @returns Original embedded single-scene GLB bytes. */
-function glb(far: boolean): Buffer {
+/** @param parts - Artist-approved scene with its root first. @param author - Source generator attribution. @param far - Chosen artist representation. @returns Original embedded single-scene GLB bytes. */
+function glb(parts: readonly Part[], author: string, far: boolean): Buffer {
   const payload: Buffer[] = [];
   const bufferViews: object[] = [];
   const accessors: object[] = [];
@@ -303,7 +349,7 @@ function glb(far: boolean): Buffer {
     });
     return key;
   };
-  const meshes = atlas.map((part, material) => {
+  const meshes = parts.map((part, material) => {
     const result = mesh(part, far);
     return {
       name: part.key,
@@ -321,20 +367,20 @@ function glb(far: boolean): Buffer {
     };
   });
   const metadata = {
-    asset: { version: "2.0", generator: "Scenurgy original Atlas authoring" },
+    asset: { version: "2.0", generator: author },
     scene: 0,
     scenes: [{ nodes: [0] }],
-    nodes: atlas.map((part, index) => ({
+    nodes: parts.map((part, index) => ({
       name: part.key,
       translation: part.origin,
       mesh: index,
-      ...(index === 0 ? { children: atlas.slice(1).map((_, i) => i + 1) } : {}),
+      ...(index === 0 ? { children: parts.slice(1).map((_, i) => i + 1) } : {}),
     })),
     meshes,
     accessors,
     bufferViews,
     buffers: [{ byteLength: cursor }],
-    materials: atlas.map((part) => ({
+    materials: parts.map((part) => ({
       name: part.key + ".finish",
       pbrMetallicRoughness: {
         baseColorFactor: colours[part.finish],
@@ -361,12 +407,21 @@ function glb(far: boolean): Buffer {
 }
 
 const check = process.argv.includes("--check");
+// Keep the established file check byte-for-byte reproducible and allow
+// artists to rebuild or verify only the additional setting when selected.
+const otherSetting = process.argv.includes("--meridian");
+const pack = otherSetting ? "meridian/courier/tidemark" : "atlas/courier/kestrel";
 for (const level of ["near", "far"] as const) {
-  const url = new URL("../asset-packs/atlas/courier/kestrel-" + level + ".glb", import.meta.url);
-  const output = glb(level === "far");
+  const url = new URL("../asset-packs/" + pack + "-" + level + ".glb", import.meta.url);
+  const output = glb(
+    otherSetting ? meridian : atlas,
+    otherSetting ? "Scenurgy original Meridian authoring" : "Scenurgy original Atlas authoring",
+    level === "far",
+  );
   if (check) {
     const existing = await readFile(url);
-    if (!existing.equals(output)) throw new Error("Authored Kestrel differs at level " + level);
+    if (!existing.equals(output))
+      throw new Error("Authored " + pack + " differs at level " + level);
   } else {
     await writeFile(url, output);
   }
