@@ -16,6 +16,7 @@ export default defineConfig({
         "packages/asset-runtime/*.ts",
         "asset-packs/base/geometry/*.ts",
         "asset-packs/interior/chair/*.ts",
+        "asset-packs/interior/layout/*.ts",
         "asset-packs/nature/terrain/*.ts",
         "asset-packs/nature/hydrology/*.ts",
         "asset-packs/nature/volumetric/**/*.ts",

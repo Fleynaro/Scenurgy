@@ -90,3 +90,8 @@ export type { ChairParameters } from "./chair/parameters";
 export type { ChairRecipe } from "./chair/provider";
 export type { TableParameters } from "./table/parameters";
 export type { TableRecipe } from "./table/provider";
+
+export { FloorPlacement } from "./layout/placement";
+export type { FloorLayout, FloorRect, FloorItem, FloorResult } from "./layout/placement";
+export { verifyFloorLayout } from "./layout/verification";
+export type { FloorMeasurement } from "./layout/verification";

@@ -5,3 +5,5 @@
 The interior pack owns reusable local construction algorithms for furniture. It exports digest-pinnable catalog metadata and trusted provider links. [JoineryChairProvider](chair/README.md) constructs a legged chair with interchangeable wood or upholstered construction families. [JoineryTableProvider](table/README.md) creates apron or trestle constructions with the same finished tabletop contract. The pack depends only on public SDK and base geometry contracts. Registration, placement, semantic role selection, material realization and World publication belong to their respective engine layers.
 
 The additive 1.1 manifest exposes the table while preserving the exact original chair-only 1.0 manifest for retained recipes. The worker registry selects the available operation links by the verified package digest and catalog. A table needs the catalog declaring its operation.
+
+[Floor placement and measurement](layout/README.md) consumes already bound local envelopes and directed use obligations. It keeps chair/table construction independent from layout and verifies groups without relying on any scene name.
