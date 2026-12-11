@@ -32,13 +32,13 @@
 | Status | Count |
 | --- | ---: |
 | OPEN | 22 |
-| DESIGN_ACCEPTED | 17 |
+| DESIGN_ACCEPTED | 18 |
 | IN_PROGRESS / IMPLEMENTED | 1 |
 | VERIFIED | 2 |
 | DEFERRED / REOPENED / DUPLICATE | 0 |
-| **Total** | **42** |
+| **Total** | **43** |
 
-The inventory covers 13 semantic findings, eight narrative findings and 21 project-wide issues. [P21](#p21) covers explicit null at the first provider's assignment boundary. [P20](#p20) tracks dependency audit findings. [P19](#p19) tracks equivalent metric inputs that disagree on bounds or identity. P18 tracks the shared collision/physics foundation. P17 tracks false release results from missing or mismatched test evidence. P16 tracks per-surface material truth and resource isolation. P15 tracks presentation isolation. P13/P14 track fracture and optical consistency. P11 tracks live obligation invalidation and P12 covers setting-scoped authored identity. P01 has documentation-only verification. Runtime gates still require executable evidence.
+The inventory covers 13 semantic findings, eight narrative findings and 22 project-wide issues. [P20](#p20) tracks scenario-specific generation bypassing goal composition. [P21](#p21) covers explicit null at the first provider's assignment boundary. [P20-deps](#p20-deps) tracks dependency audit findings. [P19](#p19) tracks equivalent metric inputs that disagree on bounds or identity. P18 tracks the shared collision/physics foundation. P17 tracks false release results from missing or mismatched test evidence. P16 tracks per-surface material truth and resource isolation. P15 tracks presentation isolation. P13/P14 track fracture and optical consistency. P11 tracks live obligation invalidation and P12 covers setting-scoped authored identity. P01 has documentation-only verification. Runtime gates still require executable evidence.
 
 | ID | Problem | Subsystems | Severity | Status |
 | --- | --- | --- | --- | --- |
@@ -82,7 +82,8 @@ The inventory covers 13 semantic findings, eight narrative findings and 21 proje
 | [P17](#p17) | Release checks may accept missing evidence or rewrite visual references | Testing / CI / Stage 1 release | High (proposed) | OPEN |
 | [P18](#p18) | Missing or inconsistent collider/body recipes and physics readiness | Asset SDK / Physics / Streaming / Testing | High (proposed) | OPEN |
 | [P19](#p19) | Equivalent units change admission and command identity | Contracts / Spatial / GUI / Persistence | High (proposed) | IN_PROGRESS |
-| [P20](#p20) | Locked runtime and verification dependencies have reported advisories | Dependencies / Observability / Testing | High (proposed) | OPEN |
+| [P20](#p20) | Scenario-specific paths bypass general goal composition | Semantic / Generation / Asset SDK | Critical for Stage 1 (proposed) | DESIGN_ACCEPTED |
+| [P20-deps](#p20-deps) | Locked runtime and verification dependencies have reported advisories | Dependencies / Observability / Testing | High (proposed) | OPEN |
 | [P21](#p21) | Explicit null can silently select chair defaults | Interior pack / Provider input contracts | Medium | VERIFIED |
 
 ## Semantic-generation findings
@@ -829,6 +830,23 @@ The [finite floor fixture](STAGE_1_IMPLEMENTATION_STATUS.md#t05-measured-static-
 
 ### P20
 
+**Scenario-specific generation paths bypass general goal composition**
+
+- **Subsystems:** Semantic / Solver / Generation / Asset SDK / Stage 1
+- **Severity:** Critical for Stage 1 (proposed assessment)
+- **Status:** `DESIGN_ACCEPTED`
+- **Implementation / verification evidence:** Pending. The 2026-12-11 branch review identified finite request recognizers in `apps/client/hall/requirements.ts`, `apps/client/crossing/requirements.ts`, `apps/world-host/compatibility/river-site/river-site-requirements.ts` and `apps/world-host/furnishing/demand.ts` on `stage-1/world-generator`. They are evidence of bounded slices, not proof that all generation paths have this defect.
+
+**Problem:** A generic IR and rule kernel can coexist with scene-specific composition paths that reject novel combinations, demand predeclared roles, and use semantics primarily to check preselected geometry. This causes combinatorial growth and blocks arbitrary compatible compositions.
+
+**Accepted design:** [Goal-driven generation](GOAL_DRIVEN_GENERATION_PLAN.md) and the [main-plan self-review](IMPLEMENTATION_PLAN.md#mandatory-anti-specialization-review--how-to-detect-architectural-drift). Reuse F03/F04/F05/F06 and related F01/F07/F08/F13 rather than replace them. Add bounded existential goal closure, indexed satisfier alternatives, common production coordinator and specialist feedback. Migrate or isolate finite reference adapters; do not count them as production coverage.
+
+**Verification gate:** GD01–GD06, T05g and Stage 1 release checks; actual production tests, independent geometric evidence and agent self-review required.
+
+**History:** 2026-12-11 — owner approved goal-driven generation and mandatory anti-specialization review; implementation/verification remain pending.
+
+### P20-deps
+
 **Locked dependency audit findings**
 
 - **Subsystems:** Dependencies / Observability / Testing
@@ -902,6 +920,10 @@ Controls passed for completed-command redelivery, explicit stale revision and a 
 
 ## Change log
 
+- 2026-12-11 — Merged both P20 records. The main-branch generation issue keeps P20. The independent Stage 1 dependency finding retains its historical identifier with the suffix P20-deps. Both histories and outstanding gates remain active.
+
+- 2026-12-11 — Added P20 and adopted goal-driven generation / anti-specialization requirements; no implementation or verification status claimed.
+
 | Date | Change | Evidence |
 | --- | --- | --- |
 | 2026-12-10 | Initial centralized inventory; preserve 13 F findings and 8 N findings, import P01–P06. Six previously approved design repairs retained as DESIGN_ACCEPTED; remaining 21 items OPEN. | [Original semantic review](SEMANTIC_LAYER_STRESS_TESTS.md#findings-and-proposed-decisions), [narrative review](NARRATIVE_DIRECTOR_STRESS_TESTS.md#5-new-findings-and-recommended-repairs), [main plan risks](IMPLEMENTATION_PLAN.md#20-risks-open-decisions-and-deferred-work), [accepted repair commit](https://github.com/Fleynaro/Scenurgy/commit/942634ca0fdab440670622d44daee24349ecdb2d) |
@@ -952,7 +974,7 @@ The [second foundation CI run](https://github.com/Fleynaro/Scenurgy/actions/runs
 
 ### Local verification on 2026-12-11
 
-Identity narrowing, cumulative rule work and keyed soft ties strengthen F03, F04, F07 and F09. The Windows foundation run passed 106 Vitest cases and eight Playwright cases. Loopback OTLP evidence supports P05 and the replay controls support P17. Release gates and physical-device evidence remain open. Recorded [P20](#p20) from separate full and production-only npm audit results. [Implementation evidence](STAGE_1_IMPLEMENTATION_STATUS.md#local-t04-identity-cuts-rule-budgets-and-seeded-ties).
+Identity narrowing, cumulative rule work and keyed soft ties strengthen F03, F04, F07 and F09. The Windows foundation run passed 106 Vitest cases and eight Playwright cases. Loopback OTLP evidence supports P05 and the replay controls support P17. Release gates and physical-device evidence remain open. Recorded [P20-deps](#p20-deps) from separate full and production-only npm audit results. [Implementation evidence](STAGE_1_IMPLEMENTATION_STATUS.md#local-t04-identity-cuts-rule-budgets-and-seeded-ties).
 
 Logical attempt cancellation now discards provisional rankings and has a distinct trace outcome. The regression suite checks cancellation before work, across yields and during trusted callbacks. This covers the solver's contribution to cancellation under F11. The coordinator and World gates remain open. [Cancellation evidence](STAGE_1_IMPLEMENTATION_STATUS.md#local-t04-cooperative-cancellation).
 
