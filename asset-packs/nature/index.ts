@@ -50,3 +50,14 @@ export type {
   WaterMesh,
   LakeMeshOptions,
 } from "./hydrology/water-mesh";
+export { buildRiverReach, verifyRiverReach } from "./hydrology/river-reach";
+export { riverReachVersion } from "./hydrology/river-reach-contract";
+export type {
+  RiverFootprint,
+  RiverReachRequest,
+  RiverReachMesh,
+  RiverReachOptions,
+  RiverReachRefusal,
+  RiverReachResult,
+  RiverReachVerification,
+} from "./hydrology/river-reach-contract";

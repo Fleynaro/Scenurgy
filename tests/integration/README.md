@@ -64,6 +64,8 @@ The [view demand race fixture](asset-view.test.ts) uses the [shared real chair r
 
 [Parcel siting](parcel-site.test.ts) checks complete indexed terrain cells, exact Euclidean clearance, every frontage direction, stale evidence and whole-footprint relief against independent geometry oracles.
 
+[Surveyed river reaches](river-reach.test.ts) probe the actual terrain and transferred water triangles with independent vertical rays in both orientations and far signed frames. Mutated indices, levels, collar and shoreline heights cannot release the water footprint; the verified positive fixture transports that rectangle into a dry approach search.
+
 [Ground approach planning](ground-approach.test.ts) independently measures a returned full-width road detour, checks grade thresholds, and compares outcomes against exhaustive simple-path enumeration on small, partially surveyed grids.
 
 [Tree lease tests](tree-lease.test.ts) inspect actual Babylon thin-instance matrices, scale, sparse half-open ownership, bounded allocation, stale pins, empty tiles and idempotent release. NullEngine bookkeeping is not GPU or physical-device evidence.
