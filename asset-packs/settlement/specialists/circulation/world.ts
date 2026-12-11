@@ -1,12 +1,5 @@
-import {
-  canonicalHash,
-  canonicalJson,
-  freezeData,
-  parseLocalId,
-  parseSymbol,
-} from "@scenurgy/contracts";
-import { hashAssetRecipe } from "@scenurgy/asset-sdk";
-import { GenerationCoordinator, sealMeshLayer } from "@scenurgy/generation";
+import { canonicalJson, freezeData } from "@scenurgy/contracts";
+import { GenerationCoordinator } from "@scenurgy/generation";
 import type {
   GenerationAttemptContext,
   GenerationCoordinatorOptions,
@@ -16,13 +9,7 @@ import type {
 import { goalAlternativesPlanner, resolveAlternatives } from "@scenurgy/generation/planning";
 import { strongerTrialFailure } from "@scenurgy/solver";
 import { WorldProtocol } from "@scenurgy/world";
-import type {
-  AssetBinding,
-  Proposal,
-  WorldJournal,
-  WorldView,
-  RelationRecord,
-} from "@scenurgy/world";
+import type { WorldJournal, WorldView, RelationRecord, Proposal } from "@scenurgy/world";
 import { circulationRules, circulationUses, q } from "../../semantics/rules/circulation.rules";
 import {
   circulationContext,
@@ -30,84 +17,60 @@ import {
   installedCirculation,
   type CirculationInstallation,
 } from "./catalog";
-import {
-  owner,
-  projectConstruction,
-  refusals,
-  type Demand,
-  type Edge,
-  type Offer,
-  type Plan,
-} from "./demand";
+import { projectConstruction, refusals, type Edge, type Offer, type Plan } from "./demand";
 import { placeConstruction, type Placed, type PlacementRecord } from "./placement";
 import { surveyConstruction, type ConstructionSurvey, type SurveyObserver } from "./survey";
-import { joinPorts } from "./joins";
-import { readStored, type StoredPart } from "./record";
+import { bindPart, identity, poseRow } from "./binding";
+import { displayRole, inspectFrame, measureInventory, type MeasuredInventory } from "./inventory";
+import { identityPlans } from "./identities";
 
-const directed = (e: Edge): RelationRecord => ({
-  from: owner(e.from),
-  relation: e.kind,
-  to: owner(e.to),
-});
-const order = (a: Placed, b: Placed) => (a.offer.role < b.offer.role ? -1 : 1);
-const poseRow = (p: Placed): PlacementRecord => ({ role: p.offer.role, x: p.at.x, z: p.at.z });
+function directed(e: Edge, rows: readonly Offer[]): RelationRecord {
+  const from = rows.find((p) => p.role === e.from),
+    to = rows.find((p) => p.role === e.to);
+  if (!from || !to) throw Error("Missing authorized construction endpoint");
+  return { from: identity(from), relation: e.kind, to: identity(to) };
+}
+const exists = (view: WorldView, edge: RelationRecord) =>
+  view.relations(edge.from, edge.relation, "out", undefined, 13).some((e) => e.to === edge.to);
 type Evidence = Awaited<ReturnType<typeof candidate>>;
 type Trial = Evidence & {
   readonly plan: Plan;
   readonly rows: readonly Offer[];
   readonly pins: readonly PlacementRecord[];
 };
-
-/** @param installation - Current immutable catalog. @param plan - Symbolic demands with
- * only the requested/derived edges. @param placed - Independently measured physical assignment.
- * @param fingerprint - Admitted command hash. @param survey - Current revision's terrain.
- * @returns A detached proposal. Every asset has its own bounds, pose, equipment and witness. */
+type Context = { readonly survey: ConstructionSurvey; readonly inventory: MeasuredInventory };
+/** Compile the winning joins against durable endpoints. Reused roles contribute bindings only.
+ * Existing edges and unchanged geometry never need another genesis or mutable asset write. */
 async function candidate(
-  installation: CirculationInstallation,
-  plan: Pick<Plan, "edges" | "demands">,
+  kit: CirculationInstallation,
+  plan: Plan,
   placed: readonly Placed[],
   fingerprint: string,
-  survey: ConstructionSurvey,
+  context: Context,
+  view: WorldView,
+  revision: number,
 ) {
+  const parts = [...placed].sort((a, b) => (a.offer.role < b.offer.role ? -1 : 1));
+  const rows = parts.map((p) => p.offer);
   const assets = await Promise.all(
-    [...placed].sort(order).map(async (p): Promise<AssetBinding> => {
-      const { offer, physical } = p,
-        role = offer.role,
-        demand = plan.demands.find((d) => d.role === role);
-      if (!demand) throw Error("Missing role demand");
-      const geometry = await canonicalHash({
-        terrain: survey.grid.sourceDigest,
-        material: physical.mesh ? await sealMeshLayer(physical.mesh) : physical.parcel,
-      });
-      const construction: StoredPart = {
-        demand,
-        at: poseRow(p),
-        size: offer.size,
-        outgoing: plan.edges.filter((e) => e.from === role),
-        geometry,
-      };
-      const raw = {
-        provider: parseSymbol(offer.provider, ""),
-        outputType: parseSymbol(offer.type, ""),
-        catalog: installation.metadata.lock,
-        packageDigest: offer.packageDigest,
-        recipeVersion: 1,
-        dependencyFingerprint: fingerprint,
-        construction,
-      };
-      return {
-        schemaVersion: 1,
-        owner: owner(role),
-        frame: physical.frame,
-        pose: {
-          position: [p.at.x / 1000, physical.floor / 1000, p.at.z / 1000],
-          rotation: [0, 0, 0, 1],
-        },
-        recipe: { ...raw, digest: await hashAssetRecipe(raw) },
-      };
-    }),
+    parts
+      .filter((p) => !p.offer.fixed)
+      .map(async (p) => {
+        const demand = plan.demands.find((d) => d.role === p.offer.role);
+        if (!demand) throw Error("Missing construction demand");
+        return bindPart(
+          kit,
+          p,
+          demand,
+          plan.edges.filter((e) => e.from === p.offer.role),
+          fingerprint,
+          context.survey,
+          2,
+          revision + 1,
+        );
+      }),
   );
-  const edges = plan.edges.map(directed);
+  const edges = plan.edges.map((e) => directed(e, rows));
   const proposal: Proposal = {
     events: [
       ...assets.map((b) => ({
@@ -118,33 +81,42 @@ async function candidate(
           design: b.recipe.provider + ".design",
         },
       })),
-      ...edges.map((edge) => ({ kind: "Relation.Add" as const, edge })),
+      ...edges
+        .filter((e) => !exists(view, e))
+        .map((edge) => ({ kind: "Relation.Add" as const, edge })),
       ...assets.map((binding) => ({ kind: "Asset.Bind" as const, binding })),
     ],
-    bindings: Object.fromEntries(placed.map((p) => [p.offer.role, owner(p.offer.role)])),
+    bindings: Object.fromEntries(rows.map((r) => [r.role, identity(r)])),
   };
-  return freezeData({ proposal, assets, edges });
+  return freezeData({ assets, edges, proposal });
 }
-function matches(view: WorldView, evidence: Evidence): boolean {
-  const edges = new Set(evidence.edges.map((e) => canonicalJson(e)));
-  for (const asset of evidence.assets) {
-    const entity = view.entity(asset.owner),
-      actual = view.asset(asset.owner);
-    if (
-      !actual ||
-      !entity ||
-      entity.status !== "live" ||
-      entity.design !== asset.recipe.provider + ".design" ||
-      entity.types.length !== 1 ||
-      entity.types[0] !== asset.recipe.outputType ||
-      canonicalJson(actual) !== canonicalJson(asset)
+/** The writer's projected graph may already contain other legitimate relationships. The entire
+ * proposed delta must match independently regenerated events, and each promised binding must exist. */
+function matches(view: WorldView, evidence: Evidence) {
+  return (
+    evidence.edges.every((e) => exists(view, e)) &&
+    evidence.assets.every(
+      (a) =>
+        view.entity(a.owner)?.status === "live" &&
+        canonicalJson(view.asset(a.owner)) === canonicalJson(a),
     )
-      return false;
-    for (const op of Object.keys(joinPorts))
-      for (const edge of view.relations(asset.owner, op, "out", undefined, 13))
-        if (!edges.delete(canonicalJson(edge))) return false;
-  }
-  return !edges.size;
+  );
+}
+async function prepare(
+  journal: WorldJournal,
+  snapshot: ReturnType<WorldJournal["snapshot"]>,
+  kit: CirculationInstallation,
+  signal: AbortSignal,
+  observe?: SurveyObserver,
+) {
+  const snapshotRows = inspectFrame(journal, snapshot.view, kit);
+  if (snapshotRows.kind === "Unresolved") return snapshotRows;
+  const survey = await surveyConstruction(snapshot.head.seed, signal, observe);
+  if (!survey) return refusals("IncompleteContext");
+  const inventory = await measureInventory(snapshotRows.value, kit, survey, signal);
+  return inventory
+    ? { kind: "Witness" as const, value: { survey, inventory } }
+    : refusals("IncompleteContext");
 }
 const tracing = (observe?: GenerationAttemptContext["observe"]): SurveyObserver | undefined =>
   observe ? (name) => observe(name) ?? { finish: () => {} } : undefined;
@@ -197,7 +169,7 @@ export async function circulationGeneration(
     spent = new WeakMap<object, number>();
   if (!Number.isSafeInteger(allowance) || allowance < 0 || allowance > 32768)
     throw RangeError("Invalid construction placement limit");
-  const exec = resolveAlternatives<Offer, Plan, ConstructionSurvey, Trial>({
+  const exec = resolveAlternatives<Offer, Plan, Context, Trial>({
     specialist: "settlement:circulation",
     maxTrials: options.maxTrials ?? 32,
     operation: () => "generation.circulation.solve",
@@ -206,7 +178,10 @@ export async function circulationGeneration(
       "scenurgy.circulation.closures": choices.length,
       "scenurgy.circulation.trials": trials,
     }),
-    expand(ticket, _snapshot, delivery) {
+    expand(ticket, snapshot, delivery) {
+      const frame = inspectFrame(journal, snapshot.view, installation);
+      if (frame.kind === "Unresolved") return { branches: [], reason: frame.reason };
+      const work = { remaining: 4096 };
       const result = logical(
           ticket.ir,
           delivery,
@@ -219,12 +194,27 @@ export async function circulationGeneration(
         const plan = projectConstruction(e.ir, installation);
         if ("kind" in plan)
           reason = strongerTrialFailure(reason ?? "RejectedAssignment", plan.reason);
-        else branches.push(plan);
+        else {
+          const before = branches.length;
+          for (const candidate of identityPlans(plan, e.ir, snapshot.view, frame.value, work)) {
+            if (branches.length === 32) {
+              reason = "BudgetExceeded";
+              break;
+            }
+            branches.push(candidate);
+          }
+          if (before === branches.length && !reason) reason = "RejectedAssignment";
+          if (work.remaining < 0) {
+            reason = "BudgetExceeded";
+            break;
+          }
+        }
       }
       return { branches, reason };
     },
     grant(plan) {
-      const offers = plan?.domains.flat() ?? [];
+      const all = plan?.domains.flat() ?? [],
+        offers = all.filter((row) => !row.fixed);
       return {
         world: head.world,
         timeline: head.timeline,
@@ -233,9 +223,9 @@ export async function circulationGeneration(
         genesisTypes: [...new Set(offers.map((o) => o.type))],
         destroyIds: [],
         subjectGenesis: [],
-        relationWrites: plan?.edges.map(directed) ?? [],
+        relationWrites: plan?.edges.map((e) => directed(e, all)) ?? [],
         assetBindings: offers.map((o) => ({
-          owner: owner(o.role),
+          owner: identity(o),
           frame: circulationScope.frame,
           provider: o.provider,
           packageDigest: o.packageDigest,
@@ -243,22 +233,21 @@ export async function circulationGeneration(
       };
     },
     async begin({ snapshot, signal, delivery, attempt, observe }) {
-      if (snapshot.head.revision !== 0 || snapshot.head.parent)
-        return refusals("IncompleteContext");
       if ((spent.get(delivery ?? attempt) ?? 0) >= allowance) return refusals("BudgetExceeded");
-      const survey = await surveyConstruction(snapshot.head.seed, signal, tracing(observe));
-      return survey ? { kind: "Witness", value: survey } : refusals("IncompleteContext");
+      return prepare(journal, snapshot, installation, signal, tracing(observe));
     },
-    async evaluate({ signal, delivery, attempt, ticket, observe }, plan, rows, survey) {
+    async evaluate({ signal, delivery, attempt, ticket, observe, snapshot }, plan, rows, context) {
       const key = delivery ?? attempt,
         used = spent.get(key) ?? 0;
       const result = placeConstruction(
         plan,
         rows,
-        survey,
+        context.survey,
         signal,
         Math.min(1024, allowance - used),
         tracing(observe),
+        undefined,
+        context.inventory,
       );
       spent.set(key, used + result.attempts);
       if (result.kind !== "Proposed") return refusals(result.reason);
@@ -267,7 +256,9 @@ export async function circulationGeneration(
         plan,
         result.value,
         ticket.intent.hash,
-        survey,
+        context,
+        snapshot.view,
+        snapshot.head.revision,
       );
       return {
         kind: "Witness",
@@ -283,16 +274,18 @@ export async function circulationGeneration(
     async verify(checked, { snapshot, signal, ticket, observe }, proof) {
       if (checked.before !== snapshot.view || checked.resultingCatalog !== metadata.lock)
         return false;
-      const survey = await surveyConstruction(snapshot.head.seed, signal, tracing(observe));
-      if (!survey) return false;
+      const measured = await prepare(journal, snapshot, installation, signal, tracing(observe));
+      if (measured.kind !== "Witness") return false;
+      const context = measured.value;
       const actual = placeConstruction(
         proof.plan,
         proof.rows,
-        survey,
+        context.survey,
         signal,
         12,
         tracing(observe),
         proof.pins,
+        context.inventory,
       );
       if (actual.kind !== "Proposed") return false;
       const fresh = await candidate(
@@ -300,7 +293,9 @@ export async function circulationGeneration(
         proof.plan,
         actual.value,
         ticket.intent.hash,
-        survey,
+        context,
+        snapshot.view,
+        snapshot.head.revision,
       );
       return (
         canonicalJson(fresh.proposal) === canonicalJson(checked.proposal) &&
@@ -315,87 +310,37 @@ export const circulationCapability = (kit: CirculationInstallation): InstalledLa
   open: (journal, options) => circulationGeneration(journal, options, kit),
 });
 
-/** Recover solely from one successful receipt's pinned providers, constraints and measured poses.
- * Damaged streams, swapped roles, missing joins or a rewritten pose cannot borrow an old proof.
- * @param journal - Recovered journal. @param signal - Cancellation. @param kit - Exact linkage. */
+/** Recover the live construction and joins across the complete bounded frame. Command-local
+ * names can recur at later revisions. A camera receives a unique key for each surviving owner.
+ * Terrain, streams and committed capacities come from independent physical readback. */
 export async function restoreCirculation(
   journal: WorldJournal,
   signal: AbortSignal,
   kit?: CirculationInstallation,
 ) {
   const installation = kit ?? (await installedCirculation()),
-    { view, head } = journal.snapshot();
-  const receipts = journal.commandReceipts(undefined, 2),
-    receipt = receipts[0];
+    snapshot = journal.snapshot();
+  if (snapshot.head.catalog !== installation.metadata.lock) return;
+  const evidence = await prepare(journal, snapshot, installation, signal);
   if (
-    head.catalog !== installation.metadata.lock ||
-    receipt?.kind !== "Committed" ||
-    receipts.length !== 1
+    evidence.kind !== "Witness" ||
+    journal.head() !== snapshot.head ||
+    !evidence.value.inventory.parts.length
   )
     return;
-  const bindings = Object.entries(receipt.outcome.bindings);
-  if (!bindings.length || bindings.length > 12) return;
-  const rows: Offer[] = [],
-    fixed: PlacementRecord[] = [],
-    edges: Edge[] = [],
-    demands: Demand[] = [];
-  for (const [role, id] of bindings) {
-    const binding = view.asset(id),
-      link = installation.links.find((p) => p.id === binding?.recipe.provider);
-    if (
-      !binding ||
-      !link ||
-      id !== owner(role) ||
-      binding.recipe.outputType !== link.type ||
-      binding.recipe.dependencyFingerprint !== receipt.outcome.hash
-    )
-      return;
-    const data = readStored(binding.recipe.construction, role);
-    if (
-      !data ||
-      (["length", "width"] as const).some(
-        (k) => data.size[k] !== link.size[k] && !link.parameters?.includes(k),
-      )
-    )
-      return;
-    rows.push({
-      role: parseLocalId(role, ""),
-      provider: parseSymbol(link.id, ""),
-      type: parseSymbol(link.type, ""),
-      cost: link.cost,
-      link,
-      packageDigest: installation.pin.digest,
-      size: data.size,
-    });
-    demands.push(data.demand);
-    fixed.push(data.at);
-    edges.push(...data.outgoing);
-  }
-  const survey = await surveyConstruction(head.seed, signal);
-  if (!survey) return;
-  const physical = placeConstruction(
-    { edges, demands },
-    rows,
-    survey,
-    signal,
-    12,
-    undefined,
-    fixed,
-  );
-  if (physical.kind !== "Proposed") return;
-  const evidence = await candidate(
-    installation,
-    { edges, demands },
-    physical.value,
-    receipt.outcome.hash,
-    survey,
-  );
-  if (!matches(view, evidence)) return;
+  const { survey, inventory } = evidence.value;
   return {
-    parts: physical.value,
+    parts: inventory.parts.map((p) => ({
+      ...p,
+      offer: { ...p.offer, role: displayRole(identity(p.offer)) },
+    })),
     terrain: survey.access.tile,
     water: survey.access.waters.map((w) => w.mesh),
-    edges,
-    revision: head.revision,
+    edges: inventory.edges.map((e) => ({
+      from: displayRole(e.from),
+      kind: e.relation,
+      to: displayRole(e.to),
+    })),
+    revision: snapshot.head.revision,
   };
 }

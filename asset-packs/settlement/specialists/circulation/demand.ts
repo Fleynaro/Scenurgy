@@ -1,5 +1,5 @@
 import { parseDurableId } from "@scenurgy/contracts";
-import type { GenerationIR, LocalId, Term, Vec3 } from "@scenurgy/contracts";
+import type { DurableId, GenerationIR, LocalId, Term, Vec3 } from "@scenurgy/contracts";
 import { discoverProviderAlternatives } from "@scenurgy/solver";
 import type { ProviderAlternative } from "@scenurgy/solver";
 import type { GenerationUnresolved } from "@scenurgy/generation";
@@ -28,6 +28,8 @@ export interface Edge {
 }
 export interface Offer extends ProviderAlternative {
   readonly role: LocalId;
+  readonly owner?: DurableId;
+  readonly fixed?: { readonly x: number; readonly z: number; readonly mounted: boolean };
   readonly link: PartProvider;
   readonly cost: number;
   readonly size: PartSize;
@@ -68,9 +70,7 @@ export function projectConstruction(
     ir.overrides.length ||
     ir.commit.allowPartial ||
     ir.commit.groups?.length ||
-    ir.entities.some(
-      (r) => r.subject !== undefined || r.worldRef !== undefined || r.reuse === "existing-only",
-    )
+    ir.entities.some((r) => r.subject !== undefined)
   )
     return refusals("Unsupported");
   const demands = new Map<LocalId, Demand>(

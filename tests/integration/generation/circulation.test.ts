@@ -136,3 +136,166 @@ it("leaves a new World untouched after an impossible water pin, competing occupa
     expect(journal.commandReceipts(undefined, 1)).toEqual([]);
   }
 });
+
+it.each([2047, 11381])(
+  "extends a live shell by durable identity, measures occupied ports and replays every surviving command on seed %i",
+  async (seed) => {
+    const { journal, head, draft } = await setup(seed),
+      registry = await installedWorldGeneration();
+    const first = await registry.handle(
+      journal,
+      {
+        ...draft,
+        scope: { ...draft.scope, min: [36, -8, 0] },
+        entities: [{ id: "hall", type: "circulation:Loft", reuse: "new" }],
+      },
+      signal,
+    );
+    if (first.kind !== "Committed") throw Error("Opening shell was not committed");
+    const shell = first.outcome.bindings.hall;
+    if (!shell) throw Error("Missing shell owner");
+    const original = journal.read().asset(shell),
+      target = {
+        id: "old",
+        type: "circulation:Shelter",
+        reuse: "existing-only" as const,
+        worldRef: shell,
+      };
+    const entrance = {
+      ...draft,
+      expectedRevision: 1,
+      commandId: "check:arrival",
+      entities: [target, { id: "hall", type: "circulation:Pavement", reuse: "new" as const }],
+      constraints: [requires("walk", "continues", author.ref("hall"), author.ref("old"))],
+    };
+    const access = await registry.handle(journal, entrance, signal);
+    expect(access, JSON.stringify({ access, pose: original?.pose })).toMatchObject({
+      kind: "Committed",
+      outcome: { revision: 2, bindings: { old: shell, hall: "construction:hall.1" } },
+    });
+    expect(journal.read().asset(shell)).toBe(original);
+    expect(journal.batchAtRevision(2)?.events.map((e) => e.kind)).toEqual([
+      "Entity.Genesis",
+      "Relation.Add",
+      "Asset.Bind",
+    ]);
+    const upper = await registry.handle(
+      journal,
+      {
+        ...draft,
+        commandId: "check:upstairs",
+        entities: [target],
+        constraints: [requires("well", "upperAccess", author.ref("old"))],
+      },
+      signal,
+    );
+    expect(upper).toMatchObject({
+      kind: "Committed",
+      outcome: { revision: 3, bindings: { old: shell } },
+    });
+    const cold = WorldJournal.recover(head, structuredClone(journal.captureRootCheckpoint()));
+    const restored = await restoreCirculation(cold, signal);
+    expect(restored?.parts).toHaveLength(3);
+    expect(restored?.edges.map((e) => e.kind).sort()).toEqual([
+      "circulation:ascentIn",
+      "circulation:continues",
+    ]);
+    const before = cold.read(),
+      known = {
+        ...entrance,
+        commandId: "check:verify",
+        expectedRevision: 3,
+        entities: [
+          target,
+          {
+            id: "hall",
+            type: "circulation:Run",
+            reuse: "existing-only",
+            worldRef: "construction:hall.1",
+          },
+        ],
+      };
+    expect(await registry.handle(cold, known, signal)).toMatchObject({
+      kind: "Committed",
+      outcome: { revision: 3 },
+    });
+    expect(cold.read()).toBe(before);
+    expect(
+      await registry.handle(
+        cold,
+        { ...entrance, commandId: "check:second-door", expectedRevision: 3 },
+        signal,
+      ),
+    ).toMatchObject({ kind: "Unresolved", reason: "RejectedAssignment" });
+    expect(cold.read()).toBe(before);
+    expect((await registry.handle(cold, entrance, signal)).kind).toBe("GenerationFinalized");
+  },
+);
+
+it("protects a foreign exclusive column at a later revision, including after cold recovery", async () => {
+  const { head, draft, journal } = await setup(8142),
+    kit = await installedCirculation();
+  const id = (s: string) => parseDurableId("owner:" + s, ""),
+    owner = id("roadworks"),
+    obligation = id("utilities");
+  const grant = {
+    owner,
+    obligation,
+    frame: parseDurableId(draft.scope.frame, ""),
+    bounds: { min: [0, 0], max: [64, 64] } as const,
+  };
+  const reservation = {
+    ...grant,
+    id: id("protected"),
+    verifiedRevision: 1,
+    catalog: kit.metadata.lock,
+    witness: "f".repeat(64),
+  };
+  const attempt = journal.begin(
+    {
+      world: head.world,
+      timeline: head.timeline,
+      catalog: head.catalog,
+      commandId: id("claim"),
+      hash: "e".repeat(64),
+    },
+    {
+      world: head.world,
+      timeline: head.timeline,
+      continuity: id("here"),
+      roles: [],
+      genesisTypes: ["utility:Work"],
+      subjectGenesis: [],
+      destroyIds: [],
+      planarClaims: [grant],
+    },
+  );
+  if (attempt.kind !== "Attempt")
+    throw Error("Missing authority for the independent utility claim");
+  journal.commit(
+    await journal.prepare(
+      attempt.attempt,
+      {
+        bindings: {},
+        events: [
+          { kind: "Entity.Genesis", entity: { id: owner, types: ["utility:Work"] } },
+          { kind: "Reservation.Claim", reservation },
+        ],
+      },
+      ({ after }) => after.reservation(reservation.id)?.witness === reservation.witness,
+    ),
+  );
+  const cold = WorldJournal.recover(head, journal.captureRootCheckpoint()),
+    registry = await installedWorldGeneration();
+  expect(
+    (
+      await registry.handle(
+        cold,
+        { ...draft, entities: [{ id: "unrelated", type: "circulation:Cottage", reuse: "new" }] },
+        signal,
+      )
+    ).kind,
+  ).toBe("Unresolved");
+  expect(cold.head()).toMatchObject({ revision: 1, commandCursor: 1 });
+  expect(cold.read().reservation(reservation.id)).toEqual(reservation);
+});

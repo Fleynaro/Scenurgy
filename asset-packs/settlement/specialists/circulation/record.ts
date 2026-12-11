@@ -25,12 +25,14 @@ const size = (v: unknown, partial: boolean) =>
   );
 /** @param value - Opaque construction from the decoded journal recipe. @param role - Receipt-local identity.
  * @returns Original data only after confirming the complete bounded shape used by the reader. */
-export function readStored(value: unknown, role: string): StoredPart | undefined {
+export function readStored(value: unknown, role?: string): StoredPart | undefined {
   if (
     !record(value) ||
     !size(value.size, false) ||
     !record(value.at) ||
-    value.at.role !== role ||
+    typeof value.at.role !== "string" ||
+    !/^[A-Za-z][A-Za-z0-9_.-]{0,127}$/u.test(value.at.role) ||
+    (role !== undefined && value.at.role !== role) ||
     !metric(value.at.x) ||
     !metric(value.at.z)
   )
@@ -39,7 +41,7 @@ export function readStored(value: unknown, role: string): StoredPart | undefined
     edges: unknown = value.outgoing;
   if (
     !record(d) ||
-    d.role !== role ||
+    d.role !== value.at.role ||
     !record(d.bounds) ||
     !vec(d.bounds.min) ||
     !vec(d.bounds.max) ||
@@ -58,7 +60,7 @@ export function readStored(value: unknown, role: string): StoredPart | undefined
     !edges.every(
       (e: unknown) =>
         record(e) &&
-        e.from === role &&
+        e.from === d.role &&
         typeof e.to === "string" &&
         typeof e.kind === "string" &&
         Object.hasOwn(joinPorts, e.kind),

@@ -2,6 +2,8 @@ import { negotiateSpecialists } from "@scenurgy/generation";
 import type { SpecialistMethod } from "@scenurgy/generation";
 import { searchPlacements } from "@scenurgy/spatial-solver";
 import type { LocalId } from "@scenurgy/contracts";
+import { identity } from "./binding";
+import { neighbors, overlap, type MeasuredInventory } from "./inventory";
 import { joinPorts, measuredJoin } from "./joins";
 import { refusals, type Demand, type Edge, type Offer, type Plan } from "./demand";
 import type { PartPose, PartReadback } from "./parts";
@@ -26,12 +28,6 @@ interface Group {
   readonly minZ: number;
   readonly maxZ: number;
 }
-const overlap = (a: PartReadback, b: PartReadback) =>
-  a.footprint.minXmm < b.footprint.maxXmm &&
-  b.footprint.minXmm < a.footprint.maxXmm &&
-  a.footprint.minZmm < b.footprint.maxZmm &&
-  b.footprint.minZmm < a.footprint.maxZmm;
-
 /** Propagate directed port equalities through each connected component. Its remaining
  * degrees of freedom are a common X/Z translation in this axis-aligned physical installation.
  * A cycle with inconsistent length is excluded without generating a single triangle. */
@@ -90,6 +86,12 @@ function groups(
       maxX = Math.min(maxX, demand.bounds.max[0] * 1000 - b.maxXmm);
       minZ = Math.max(minZ, demand.bounds.min[2] * 1000 - b.minZmm);
       maxZ = Math.min(maxZ, demand.bounds.max[2] * 1000 - b.maxZmm);
+      if (offer.fixed) {
+        minX = Math.max(minX, offer.fixed.x - dx);
+        maxX = Math.min(maxX, offer.fixed.x - dx);
+        minZ = Math.max(minZ, offer.fixed.z);
+        maxZ = Math.min(maxZ, offer.fixed.z);
+      }
       if (demand.point) {
         const x = demand.point[0] * 1000 - dx,
           z = demand.point[2] * 1000;
@@ -120,7 +122,12 @@ function groups(
 
 /** Actual measured bounds include roof margins and buried bearings. A vertex outside the
  * submitted 3-D extent or a minimum setback violated by the geometry rejects this exact pose. */
-function fits(d: Demand, p: PartReadback, at: PartPose, survey: ConstructionSurvey): boolean {
+export function fits(
+  d: Demand,
+  p: PartReadback,
+  at: PartPose,
+  survey: ConstructionSurvey,
+): boolean {
   const b = p.footprint,
     { min, max } = d.bounds;
   if (
@@ -167,11 +174,10 @@ function construct(
   signal: AbortSignal,
   observe: SurveyObserver | undefined,
   previous: readonly Placed[],
+  inventory: MeasuredInventory,
 ): readonly Placed[] | undefined {
   const jobs = new Map<string, SpecialistMethod<Value>>();
   const roleKey = (role: string) => "part/" + role;
-  const linked = (a: string, b: string) =>
-    group.edges.some((e) => (e.from === a && e.to === b) || (e.to === a && e.from === b));
   for (const { offer, demand, dx } of group.members) {
     const mounted = group.edges.find(
       (e) => e.from === offer.role && e.kind === "circulation:ascentIn",
@@ -181,6 +187,7 @@ function construct(
     // A non-representable hard pin remains unsatisfied; never snap a requested pose.
     if (at.x % 125 || at.z % 125) return;
     const b = offer.link.envelope(at, offer.size);
+    if (inventory.obstacles.some((w) => overlap(w, b))) return;
     if (survey.grid.protected.some((w) => gapSquared(b, w) < demand.setback * demand.setback))
       return;
     if (
@@ -194,7 +201,9 @@ function construct(
       propose(inputs) {
         if (mounted && !inputs.has(roleKey(mounted.to)))
           return { kind: "Needs", reads: [roleKey(mounted.to)] };
-        const physical = offer.link.measure(at, offer.size, survey, signal, observe);
+        const physical = offer.fixed
+          ? inventory.parts.find((p) => identity(p.offer) === identity(offer))?.physical
+          : offer.link.measure(at, offer.size, survey, signal, observe);
         return physical
           ? { kind: "Produced", value: { kind: "Part", placed: { offer, at, physical } } }
           : refusals("SearchExhausted");
@@ -244,17 +253,32 @@ function construct(
     maxWork: 2048,
     signal,
     check(solution) {
-      const accepted = [...previous];
+      const accepted = [...inventory.parts, ...previous];
       for (const v of solution.values.values()) {
         if (v.kind !== "Part") continue;
         const p = v.placed;
         // A surveyed parcel is an area of ground: a pavement or building may occupy it.
         // Unrelated solids need disjoint projections; a proved flush or interior join is local.
+        if (inventory.obstacles.some((b) => overlap(b, p.physical.footprint)))
+          return refusals("RejectedAssignment");
         for (const peer of accepted)
           if (
+            identity(p.offer) !== identity(peer.offer) &&
             !!p.physical.parcel === !!peer.physical.parcel &&
-            overlap(p.physical, peer.physical) &&
-            !linked(p.offer.role, peer.offer.role)
+            overlap(p.physical.footprint, peer.physical.footprint) &&
+            !neighbors(inventory.edges, identity(p.offer), identity(peer.offer)) &&
+            !group.edges.some((e) => {
+              const a = group.members.find((m) => m.offer.role === e.from),
+                b = group.members.find((m) => m.offer.role === e.to);
+              return (
+                a &&
+                b &&
+                ((identity(a.offer) === identity(p.offer) &&
+                  identity(b.offer) === identity(peer.offer)) ||
+                  (identity(a.offer) === identity(peer.offer) &&
+                    identity(b.offer) === identity(p.offer)))
+              );
+            })
           )
             return refusals("RejectedAssignment");
         accepted.push(p);
@@ -268,11 +292,17 @@ function construct(
 
 /** Produce up to 33 samples along an axis. Exact pins are kept even between survey steps.
  * Centre-first enumeration avoids a bias to a particular bank or named landmark. */
-function axis(min: number, max: number, step: number): number[] {
+function axis(min: number, max: number, step: number, offsets: readonly number[] = [0]): number[] {
   if (min === max) return [min];
-  const values: number[] = [];
-  for (let i = Math.ceil(min / step) * step; i <= max; i += step) values.push(i);
-  return values.sort((a, b) => Math.abs(2 * a - min - max) - Math.abs(2 * b - min - max) || a - b);
+  const values = new Set<number>();
+  // Each connected member may align to the terrain grid. Changing a request-local name
+  // may change the root datum, but can never remove a physically identical translation.
+  for (const offset of new Set(offsets.map((dx) => dx % step)))
+    for (let i = Math.ceil((min + offset) / step) * step - offset; i <= max; i += step)
+      values.add(i);
+  return [...values].sort(
+    (a, b) => Math.abs(2 * a - min - max) - Math.abs(2 * b - min - max) || a - b,
+  );
 }
 export interface PlacementRecord {
   readonly role: LocalId;
@@ -290,7 +320,34 @@ export function placeConstruction(
   limit: number,
   observe?: SurveyObserver,
   fixed?: readonly PlacementRecord[],
+  inventory: MeasuredInventory = { parts: [], obstacles: [], edges: [] },
 ) {
+  // The post-commit frame must fit the same complete-inventory bound as the next
+  // command and a cold reader. A sequence of small publications cannot bypass it.
+  if (
+    inventory.parts.length + inventory.obstacles.length + rows.filter((r) => !r.fixed).length >
+    64
+  )
+    return { kind: "Unknown", reason: "BudgetExceeded", attempts: 0, backtracks: 0 } as const;
+  const owners = new Map(rows.map((r) => [r.role, identity(r)]));
+  // Port capacity survives between commands. A repeated observation of the same edge
+  // spends no new capacity; a competing owner must obtain a different free port.
+  for (const requested of plan.edges) {
+    const from = owners.get(requested.from),
+      to = owners.get(requested.to),
+      [a, b] = joinPorts[requested.kind];
+    if (!from || !to)
+      return { kind: "Unknown", reason: "RejectedAssignment", attempts: 0, backtracks: 0 } as const;
+    const ports = new Set([from + "/" + a, to + "/" + b]);
+    if (
+      inventory.edges.some((e) => {
+        if (e.from === from && e.to === to && e.relation === requested.kind) return false;
+        const [u, v] = joinPorts[e.relation as Edge["kind"]];
+        return ports.has(e.from + "/" + u) || ports.has(e.to + "/" + v);
+      })
+    )
+      return { kind: "Unknown", reason: "RejectedAssignment", attempts: 0, backtracks: 0 } as const;
+  }
   const components = groups(plan, rows);
   if (!components)
     return { kind: "Unknown", reason: "RejectedAssignment", attempts: 0, backtracks: 0 } as const;
@@ -315,13 +372,18 @@ export function placeConstruction(
         yield { x, z: pose.z };
       } else {
         const step = survey.grid.spacingMm / 2,
-          xs = axis(g.minX, g.maxX, step),
+          xs = axis(
+            g.minX,
+            g.maxX,
+            step,
+            g.members.map((m) => m.dx),
+          ),
           zs = axis(g.minZ, g.maxZ, step);
         for (const z of zs) for (const x of xs) yield { x, z };
       }
     },
     reserve(g, at) {
-      const group = construct(g, at.x, at.z, survey, signal, observe, placed);
+      const group = construct(g, at.x, at.z, survey, signal, observe, placed, inventory);
       if (!group) return;
       const old = placed.length;
       placed.push(...group);
