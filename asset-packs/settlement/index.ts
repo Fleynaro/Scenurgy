@@ -1,7 +1,15 @@
+export { parcelApproachVersion, planParcelApproach, verifyParcelApproach } from "./parcel-approach";
+export type {
+  ParcelApproachGeometry,
+  ParcelApproachLimits,
+  ParcelApproachRequest,
+  ParcelApproachResult,
+} from "./parcel-approach";
 export { planGroundApproach } from "./ground-approach";
 export type {
   ApproachCell,
   GroundApproach,
+  GroundArrivalDomain,
   GroundApproachResult,
   GroundApproachLimits,
   GroundHeightGrid,

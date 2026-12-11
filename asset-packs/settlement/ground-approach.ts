@@ -40,7 +40,7 @@ export interface GroundApproach {
   readonly end: ApproachCell;
   readonly departure: GridHeading;
   readonly arrival: GridHeading;
-  /** Positive half-width of the axis-aligned corridor, including a square cap at each end. */
+  /** Positive half-width of the axis-aligned corridor, with square caps unless a frontage domain trims the receiving cap. */
   readonly halfWidthMm: number;
   /** Absolute longitudinal rise/fall per 1000 horizontal mm. No smoothing or grading is assumed. */
   readonly maxGradePermille: number;
@@ -51,6 +51,12 @@ export interface GroundApproachLimits {
   /** Dequeues across both searches combined, not separately for every retry. */
   readonly maxExpansions: number;
   readonly observe?: (name: "transport.ground.approach") => Pick<OperationObservation, "finish">;
+}
+/** Geometric domain for a butt-ended frontage approach. A veto can never override a hard
+ * river/obstacle, grade or heading test. Hosts must supply a pure constant-time predicate.
+ * Ordinary ground routes omit this and retain their original square caps at both ends. */
+export interface GroundArrivalDomain {
+  readonly admits: (sweep: ProtectedRect, isArrival: boolean) => boolean;
 }
 export interface SurveyedStation {
   readonly xMm: number;
@@ -109,12 +115,14 @@ function invalid(what: string): never {
  * @param grid - Trusted, pinned single-layer ground and protected-footprint snapshot.
  * @param request - Fixed one-edge approaches, corridor width and longitudinal grade.
  * @param limits - Host-owned work/memory limits; telemetry is optional and never per edge.
+ * @param domain - Optional frontage boundary; only its final square cap is trimmed to the endpoint.
  * @returns A known surveyed route, conservative failure, unknown evidence or a spent budget.
  */
 export function planGroundApproach(
   grid: GroundHeightGrid,
   request: GroundApproach,
   limits: GroundApproachLimits,
+  domain?: GroundArrivalDomain,
 ): GroundApproachResult {
   let observation: Pick<OperationObservation, "finish"> | undefined;
   try {
@@ -124,7 +132,7 @@ export function planGroundApproach(
   }
   let result: GroundApproachResult | undefined;
   try {
-    result = search(grid, request, limits);
+    result = search(grid, request, limits, domain);
     return result;
   } finally {
     try {
@@ -137,13 +145,13 @@ export function planGroundApproach(
   }
 }
 
-function search(
+/** Shared preflight for the cardinal survey reader and independent frontage verification.
+ * It checks limits before traversing caller-owned arrays or allocating search storage. */
+export function checkGroundSurvey(
   grid: GroundHeightGrid,
-  request: GroundApproach,
   limits: GroundApproachLimits,
-): GroundApproachResult {
+): Extract<GroundApproachResult, { kind: "BudgetExceeded" }> | undefined {
   const { columns, rows, spacingMm: step, originXmm: ox, originZmm: oz, heightsMm: heights } = grid;
-  const { halfWidthMm: w, start, end } = request;
   if (
     ![limits.maxSamples, limits.maxProtected, limits.maxExpansions].every((n) =>
       validInteger(n, 0, Number.MAX_SAFE_INTEGER),
@@ -164,13 +172,11 @@ function search(
   if (
     heights.length !== n ||
     !validInteger(step, 1, MAX_COORD) ||
-    !validInteger(w, 1, Math.floor(step / 2)) ||
-    !validInteger(request.maxGradePermille, 0, 1000) ||
     ![ox, oz, ox + (columns - 1) * step, oz + (rows - 1) * step].every((v) =>
       validInteger(v, -MAX_COORD, MAX_COORD),
     )
   )
-    invalid("Invalid survey extent, step, width, heights or grade");
+    invalid("Invalid survey extent, step or heights");
   for (const h of heights)
     if (h !== null && !validInteger(h, -MAX_COORD, MAX_COORD)) invalid("Invalid surveyed height");
   for (const r of grid.protected)
@@ -182,6 +188,22 @@ function search(
       r.minZmm > r.maxZmm
     )
       invalid("Invalid protected extent");
+  return undefined;
+}
+
+function search(
+  grid: GroundHeightGrid,
+  request: GroundApproach,
+  limits: GroundApproachLimits,
+  domain?: GroundArrivalDomain,
+): GroundApproachResult {
+  const refusal = checkGroundSurvey(grid, limits);
+  if (refusal) return refusal;
+  const { columns, rows, spacingMm: step, originXmm: ox, originZmm: oz, heightsMm: heights } = grid;
+  const { halfWidthMm: w, start, end } = request;
+  const n = columns * rows;
+  if (!validInteger(w, 1, Math.floor(step / 2)) || !validInteger(request.maxGradePermille, 0, 1000))
+    invalid("Invalid approach width or grade");
   if (
     ![start, end].every(
       (p) => validInteger(p.x, 0, columns - 1) && validInteger(p.z, 0, rows - 1),
@@ -222,10 +244,25 @@ function search(
         if (parents[b] !== -1 || (b === target && m.heading !== request.arrival)) continue;
         // For a cardinal edge the swept axis-aligned square footprint is exactly this
         // closed rectangle. Unlike centre/node tests this catches small mid-edge reserves.
-        const minX = ox + Math.min(ax, bx) * step - w,
+        let minX = ox + Math.min(ax, bx) * step - w,
           maxX = ox + Math.max(ax, bx) * step + w;
-        const minZ = oz + Math.min(az, bz) * step - w,
+        let minZ = oz + Math.min(az, bz) * step - w,
           maxZ = oz + Math.max(az, bz) * step + w;
+        if (domain !== undefined) {
+          // A joining strip ends AT the frontage, not half a road-width inside the lot.
+          // The origin and interior turns retain their full square caps. Keep the original
+          // allocation-free hot path for searches that do not request a frontage domain.
+          if (b === target) {
+            if (m.dx === 1) maxX -= w;
+            else if (m.dx === -1) minX += w;
+            else if (m.dz === 1) maxZ -= w;
+            else minZ += w;
+          }
+          if (
+            !domain.admits({ minXmm: minX, maxXmm: maxX, minZmm: minZ, maxZmm: maxZ }, b === target)
+          )
+            continue;
+        }
         if (
           grid.protected.some(
             (r) => minX <= r.maxXmm && maxX >= r.minXmm && minZ <= r.maxZmm && maxZ >= r.minZmm,

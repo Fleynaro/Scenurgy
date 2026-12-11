@@ -1,5 +1,7 @@
 # Settlement planning kernels
 
+[Parcel frontage binding](parcel-approach.md) verifies the full-width join of an actual surveyed ground strip to one measured entrance before publication.
+
 [Stage 1 bounded transport planning](../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md) · [Public API](index.ts) · [Independent tests](../../tests/integration/ground-approach.test.ts)
 
 [Surveyed parcel siting](parcel.md) verifies a closed, ground-supported rectangle and its frontage port against a complete water/manual exclusion survey. The [parcel API](parcel-site.ts) measures full-footprint relief and exact Euclidean setback; a site is not yet a house or road.
