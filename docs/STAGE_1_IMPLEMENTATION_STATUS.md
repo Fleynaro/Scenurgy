@@ -484,3 +484,40 @@ This is a scoped T08/G08 foothold, not the full gate. A street graph, bridge, tw
 town, two floors with stairwell, dynamic doors, furnishings, streamed shell/interior residency,
 and normal player input are not covered. A static collision or software-browser check is not
 a physical-device performance result.
+
+## Two-storey hall: a real aperture and a joined route
+
+The separate [hall composition](../apps/client/hall/README.md) exercises the 16 × 14 m,
+3 m floor-to-floor hall specified by T08/G08 without changing the old cottage's catalog and
+cold witness. Its ordinary typed or JSON `World.Generate` declares a hall, a stair flight
+and an exterior apron. `settlement:entryFrom` and `settlement:stairsWithin` bind actual
+partners, while `settlement:routeWidthAtLeast` and `settlement:routeHeadroomAtLeast` set
+hard requirements on the joined route. This reference proves 0.70 m of clear width, including
+the reference walker's lateral margin, and 1.80 m of headroom. These are certified lower
+bounds. A stronger request remains unresolved, rather than impossibility for other designs.
+
+The [shell](../asset-packs/settlement/hall-shell/README.md) emits separate visual and physical
+surfaces for the west entry, both floors and the actual opening through the upper slab. The
+[flight](../asset-packs/settlement/hall-stair/README.md) emits 16 rises of 187.5 mm, 15 standard
+goings of 312.5 mm and a level landing; its collider follows the physical treads and risers,
+not a ramp proxy. The [route verifier](../apps/client/hall/route.ts) independently checks entire
+support belts, riser faces and overhead/lateral clearance in both emitted layers from the apron
+to the upper floor. Published scope and the planar reservation enclose the true roof overhang,
+not just the nominal floor plate.
+
+A successful command commits three entities, two directed relations and one witnessed
+reservation in one F11 revision. Meshes never enter the World journal. Cold recovery checks
+the actual relations and reservation and rematerializes the matching pinned geometry and route.
+The [semantic oracle](../tests/integration/hall-semantic-integrity.test.ts) challenges forged
+survey evidence, capped render or collision openings, and replay with the wrong relation or seed.
+The [native oracle](../tests/integration/hall-native.test.ts) tests actual contact and continuous
+swept capsule segments up and down the entire flight; adding a physical cap refuses passage.
+These are static route and native-query test fixtures, not a finished gameplay controller.
+
+The [Playwright review](../tests/browser/hall-review.spec.ts) captures the cold-restored render
+in its normal views and explicitly labelled debug sections. [Shared material batching](../apps/client/rendering/README.md) preserves source-part attribution while using one draw group per used review material. A debug cut only affects presentation;
+it never substitutes for the real aperture verified on the ordinary mesh.
+
+This slice is still **T08 in progress**. It does not complete the 12-building river-town
+acceptance case, its street/junction and bridge network, the furniture and full required room
+routes, the production authoring UI, or streamed and physical-device readiness.

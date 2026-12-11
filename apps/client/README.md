@@ -2,6 +2,29 @@
 
 [Applications](../README.md) · [Stage 1](../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md)
 
+## Which layer owns what?
+
+| Responsibility | Where it belongs |
+| --- | --- |
+| Declare **what the requested world must satisfy**: typed vocabulary, units, requirements and rules. | Admission and normalized semantic IR are in [contracts](../../packages/contracts/README.md). A feature's catalog and authored example request may sit beside its composition root, such as [the hall design](hall/design.ts). |
+| Bind semantic roles, evaluate registered predicates and retain unknown evidence. | The reusable [solver](../../packages/solver/README.md). It does not infer that a passage exists from a mesh or an entity name. |
+| Produce or independently measure **what can physically fit**: footprints, surfaces, openings, support and collision. | Reusable geometry and concrete providers live in the [asset packs](../../asset-packs/README.md) against the [SDK](../../packages/asset-sdk/README.md). Some current fixture-specific joins are still in the client; [cottage siting](river-house-siting.ts) is a geometry check, not a semantic rule. |
+| Bind geometry to an admitted command, verify the exact candidate and publish it once. | Feature adapters in the client compose trusted providers with [generation](../../packages/generation/README.md) and the [World journal](../../packages/world/README.md). [The hall module](hall/README.md) is one example; render and physics residency aren't journal writes. |
+| Schedule browser work, install Babylon/Havok resources, and display input, rendering and diagnostics. | The browser client owns these platform adapters and leases; [render projections](rendering/README.md) are shared by scenes. Disposable render meshes are distinct from durable World state and physical evidence. |
+
+For example, `settlement:leadsToDoor(road, house)` expresses a required relationship. The
+solver decides which offers could satisfy it. Surveyed support and actual doorway geometry
+provide evidence, and the World writer rechecks the joined result before adding the relation.
+Existing flat river files remain where they are in this slice; a future organization-only
+change should move them without changing semantics, content addresses or save/replay behavior.
+
+Both the cottage and hall composition roots explicitly wire a finite fixture catalog.
+They exercise the common language and coordinator but are not evidence of automatic
+selection of arbitrary compatible providers. A general composition step should exercise at
+least two different registered capability combinations through one entry point and reuse
+the same authority and evidence validation, without adding another scenario-name switch.
+
+
 The [entry](main.ts) boots a reference scene and submits the [worker probe](worker-probe.ts) through the [shared compute owner](compute-browser.ts), using the public telemetry package. [Scene initialization](scene-probe.ts) owns the WebGL engine, camera, PBR swatches, Havok plugin and explicit body aggregates. Disposal stops the render loop and releases scene resources and the worker. The [task protocol](echo-protocol.ts) validates the echo payload in both directions. The [worker](compute.worker.ts) extracts the parent span and finishes each task separately.
 
 Run `npm run dev` from root. The [browser fixture](../../tests/browser/foundation.spec.ts) checks readiness, trace correlation, the worker's lifetime and explicit cleanup. It captures an image for review. The reference workload reports a bounded failure if Havok cannot start. Physical mobile profiling, generated content and optical queries remain pending.
@@ -123,3 +146,9 @@ This reference is bounded to one cell, one flat lot, one single-level shell, and
 aperture. It is not a production player menu, general continuous architectural search, a furnished
 multi-storey hall, or streamed/runtime locomotion readiness. See the
 [Stage 1 evidence](../../docs/STAGE_1_IMPLEMENTATION_STATUS.md#cottage-in-the-compound-river-site).
+
+### Two-storey hall
+
+[The two-storey hall assembly](hall/README.md) groups its public generation adapter, exterior
+apron, route verification and rendering. The settlement pack supplies actual stair and shell
+buffers; the client owns only integration, World publication and review surfaces.

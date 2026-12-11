@@ -19,7 +19,7 @@ perform urban occupancy enumeration or choose among arbitrary styles.
 
 The [specialist](specialist.ts) attaches the [actual exterior slab](apron.ts) at the west
 threshold, asks both providers for bounded indexed render and independent contact buffers,
-then [checks the joint route](route.ts). The request has hard constraints on measured route
+then [checks the joint route](route.ts) ([proof and limits](route-proof.md)). The request has hard constraints on measured route
 width and headroom and required entry/stair topology. These route dimensions are certified
 lower bounds; asking for more yields unresolved coverage, not proof that a different route
 or shape cannot fit. Each successful F11 batch records
