@@ -1,6 +1,13 @@
-import { canonicalHash, canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
+import {
+  author,
+  canonicalHash,
+  canonicalJson,
+  parseDurableId,
+  parseWorldSeed,
+} from "@scenurgy/contracts";
 import type { GenerationDraft, PackPin } from "@scenurgy/contracts";
 import {
+  accessGoalIds,
   accessPolicyIds as p,
   materializeLevelPavement,
   verifyLevelPavement,
@@ -11,6 +18,7 @@ import {
   accessProviderArtifact,
   installAccessProviders,
   installedAccess,
+  installedGoalAccess,
 } from "../../../apps/client/composition/access-catalog";
 import type { AccessProviderLink } from "../../../apps/client/composition/access-catalog";
 import {
@@ -117,6 +125,33 @@ function narrow(draft: GenerationDraft, requirements: { design?: string; type?: 
 }
 
 describe("independent registered passage capability", () => {
+  it("discovers the independent 32 m beam from a role-free connection goal", async () => {
+    const dependency = (await installedGoalAccess()).metadata.packPin("access");
+    if (!dependency) throw Error("Missing access vocabulary");
+    const edition = await installAccessProviders([await pack(dependency)], true);
+    const entry = await installedWorldGeneration({}, [accessLayoutCapability(edition)]);
+    const initial = genesis(edition.catalog);
+    const journal = new WorldJournal(initial);
+    const draft: GenerationDraft = {
+      ...accessDraft(journal.head(), [2, -8, 30], [34, 16, 34]),
+      entities: [],
+      constraints: [author.require("request", accessGoalIds.connect)],
+    };
+    const result = await entry.handle(journal, draft, signal);
+    expect(result).toMatchObject({ kind: "Committed", outcome: { revision: 1 } });
+    const cold = WorldJournal.recover(initial, {
+      head: journal.head(),
+      batches: journal.batches(undefined, 4),
+      receipts: journal.commandReceipts(undefined, 4),
+    });
+    const passage = await restoreAccess(cold, signal, edition);
+    expect(passage).toMatchObject({
+      design: beam.design,
+      proof: { lengthMm: 32000, providerVersion: beam.version },
+    });
+    expect(passage?.mesh.collision.indices.length).toBeGreaterThan(0);
+  });
+
   it("discovers a different realization for a 32 m water crossing and preserves narrower pins", async () => {
     const base = await installedAccess(),
       dependency = base.metadata.packPin("access");

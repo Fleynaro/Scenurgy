@@ -1,6 +1,5 @@
 import type { GenerationIR } from "@scenurgy/contracts";
-import { expandConstructiveGoals } from "@scenurgy/solver";
-import type { GenerationUnresolved } from "@scenurgy/generation";
+import type { GoalExpansion } from "../planning/goals";
 import { capacity, support } from "./catalog";
 import type { FloorCatalog } from "./catalog";
 import { resolveFurnishing } from "./demand";
@@ -20,7 +19,7 @@ export interface FloorLimits {
  * @param edition - Verified pack rules, stock and authority domain.
  * @param allowed - Concrete host-approved output types, possibly empty.
  * @param occupied - Existing revision only admits readback of retained owners.
- * @param maxWork - Remaining goal expansion visits across attempts of the same delivery.
+ * @param expand - Planner bound to the admitted ticket and remaining delivery allowance.
  * @returns Grounded obligations and the full bounded alternative domains before any World mutation.
  */
 export function planFloorGoals(
@@ -28,9 +27,9 @@ export function planFloorGoals(
   edition: FloorCatalog,
   allowed: readonly string[],
   occupied: boolean,
-  maxWork: number,
+  expand: GoalExpansion,
 ) {
-  const { metadata, goals } = edition;
+  const { metadata } = edition;
   if (ir.entities.length > capacity) return refuse("BudgetExceeded");
   if (
     ir.commit.groups?.length ||
@@ -50,20 +49,8 @@ export function planFloorGoals(
 
   // Expansion never confers authority. The same allowlist independently filters
   // every concrete offer, including direct roles with no constructive supports.
-  const constructive = expandConstructiveGoals(ir, metadata, goals, {
-    genesisTypes: existing ? [] : allowed,
-    maxRoles: capacity,
-    maxWork,
-  });
-  if (constructive.kind === "Unresolved") {
-    const reason: GenerationUnresolved["reason"] =
-      constructive.reason === "BudgetExceeded"
-        ? "BudgetExceeded"
-        : constructive.reason === "GenesisDenied"
-          ? "GenesisDenied"
-          : "Unsupported";
-    return refuse(reason);
-  }
+  const constructive = expand(existing ? [] : allowed);
+  if (constructive.kind === "Unresolved") return constructive;
   if (!constructive.ir.entities.length) return refuse("Unsupported");
   if (existing) return { kind: "Reuse" as const, constructive };
   // The empty floor has no existing candidates. A bind-compatible slot

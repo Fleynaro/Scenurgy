@@ -53,7 +53,14 @@ export * from "./hall-shell";
 
 export * from "./crossing-deck";
 
-export { accessPolicyIds, accessPolicySymbols, accessPrograms } from "./semantics/access-policy";
+export {
+  accessGoalIds,
+  accessGoals,
+  accessGoalSymbols,
+  accessPolicyIds,
+  accessPolicySymbols,
+  accessPrograms,
+} from "./semantics/access-policy";
 
 export { verifyFlushEntrance } from "./geometry/flush-entrance";
 export type { FlushEntranceReadback } from "./geometry/flush-entrance";

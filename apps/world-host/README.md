@@ -24,3 +24,5 @@ entry; no host work starts solely because a consumer imports a module.
 [Furnishing](furnishing/README.md) combines functional assignment rules, pinned provider operations, measured floor contact and independent joint clearance for one surveyed indoor frame.
 
 [Generation input editing](request-editor/README.md) preserves lexical requirement values and supports portable, offline custom presets that bind to a fresh host-issued root on import.
+
+[Shared goal planning](planning/README.md) applies catalog rules and cumulative delivery limits to both access and furnishing before allocating physical jobs.

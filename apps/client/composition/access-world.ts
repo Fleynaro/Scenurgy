@@ -7,11 +7,19 @@ import type {
   GenerationExecution,
   GenerationSnapshot,
 } from "@scenurgy/generation";
-import { accessPolicyIds } from "@scenurgy/settlement-pack";
+import { goalPlanner } from "@scenurgy/world-host/planning";
+import type { GoalExpansion } from "@scenurgy/world-host/planning";
+import { accessGoalIds, accessPolicyIds } from "@scenurgy/settlement-pack";
 import { known, LogicalSession, unknown } from "@scenurgy/solver";
 import type { EvidenceValue, OperationEvaluator } from "@scenurgy/solver";
 import { WorldProtocol } from "@scenurgy/world";
-import type { Attempt, PlanarReservation, WorldHead, WorldJournal } from "@scenurgy/world";
+import type {
+  Attempt,
+  GenerationTicket,
+  PlanarReservation,
+  WorldHead,
+  WorldJournal,
+} from "@scenurgy/world";
 import { accessEnvironment, accessRoles } from "../semantics/access";
 import type { AccessRoles } from "../semantics/access";
 import {
@@ -24,10 +32,16 @@ import {
 } from "./access-evidence";
 import type { AccessOffer } from "./access-evidence";
 
-import { installedAccess } from "./access-catalog";
+import { installedAccess, installedGoalAccess } from "./access-catalog";
 import type { AccessInstallation } from "./access-catalog";
 import type { InstalledLayoutCapability } from "@scenurgy/generation";
-export { installedAccess } from "./access-catalog";
+export { installedAccess, installedGoalAccess } from "./access-catalog";
+/** @param lock - Exact journal catalog. @returns A locally linked edition for validation.
+ * An unknown lock is still rejected by the caller's equality guard. */
+async function accessForLock(lock: string) {
+  const prior = await installedAccess();
+  return prior.catalog === lock ? prior : installedGoalAccess();
+}
 const area = { id: accessAreaId, types: [accessPolicyIds.area] };
 const entity = (v: AccessOffer) => ({
   id: v.id,
@@ -193,6 +207,7 @@ function evaluateAccess(
   roles: AccessRoles,
   metadata: Catalog,
   programs: NonNullable<Awaited<ReturnType<typeof prepareAccess>>>["inferred"]["programs"],
+  required: readonly string[],
   overlapsWater: boolean,
   offers: readonly AccessOffer[],
   complete: boolean,
@@ -218,6 +233,16 @@ function evaluateAccess(
       return measured.get(target.value)?.get(key)?.(args) ?? unknownFact();
     });
   }
+  // A scoped existence claim needs a physically supported offer in this exact
+  // survey. The ordered member edge and per-passage rules separately check the
+  // selected identity. F11 repeats this query with the selected offer alone.
+  const connected =
+    required.length > 0 &&
+    offers.some((offer) => required.every((predicate) => offer.facts.includes(predicate)));
+  composed.set(accessGoalIds.connect, () => (connected ? known(true) : unknownFact()));
+  composed.set(accessGoalIds.serve, ([owner]) =>
+    connected && owner?.kind === "known" && owner.value === area.id ? known(true) : unknownFact(),
+  );
   const run = new LogicalSession(
     ir,
     snapshot.head,
@@ -265,7 +290,7 @@ export async function accessGeneration(
   configured?: AccessInstallation,
 ) {
   const { head } = journal.snapshot(),
-    installation = configured ?? (await installedAccess()),
+    installation = configured ?? (await accessForLock(head.catalog)),
     { catalog, metadata } = installation,
     passageIds = installation.providers.map((p) => p.owner);
   if (head.catalog !== catalog)
@@ -291,28 +316,39 @@ export async function accessGeneration(
     canGenerate: true,
   });
   const predictions = new WeakMap<Attempt, { readonly id: DurableId; readonly witness: string }>();
+  const genesisTypes = [
+    accessPolicyIds.area,
+    ...new Set(installation.providers.map((p) => p.outputType)),
+  ];
+  const planGoals = goalPlanner(metadata, installation.goals, 128, 4096);
+  const attempts = new WeakMap<GenerationTicket, ReturnType<GoalExpansion>>();
   const execution: GenerationExecution = {
-    authorize: ({ ir }) => ({
-      world: head.world,
-      timeline: head.timeline,
-      continuity: accessContext.continuity,
-      genesisTypes: [
-        accessPolicyIds.area,
-        ...new Set(installation.providers.map((p) => p.outputType)),
-      ],
-      subjectGenesis: [],
-      destroyIds: [],
-      roles: ir.entities.map((r) => r.id),
-      relationWrites: passageIds.map(edge),
-      planarClaims: passageIds.map((owner) => ({
-        owner,
-        obligation: accessClaimId,
-        frame: ir.scope.frame,
-        bounds: bounds(ir.scope),
-      })),
-    }),
+    authorize: (ticket, _snapshot, delivery) => {
+      const closure = planGoals(ticket, delivery)(genesisTypes);
+      attempts.set(ticket, closure);
+      const ir = closure.kind === "Expanded" ? closure.ir : ticket.ir;
+      return {
+        world: head.world,
+        timeline: head.timeline,
+        continuity: accessContext.continuity,
+        genesisTypes,
+        subjectGenesis: [],
+        destroyIds: [],
+        roles: ir.entities.map((r) => r.id),
+        relationWrites: passageIds.map(edge),
+        planarClaims: passageIds.map((owner) => ({
+          owner,
+          obligation: accessClaimId,
+          frame: ir.scope.frame,
+          bounds: bounds(ir.scope),
+        })),
+      };
+    },
     solve: async ({ ticket, snapshot, attempt, signal, observe }) => {
-      const { ir } = ticket,
+      const closure = attempts.get(ticket);
+      if (!closure) return boundedRefusal("IncompleteContext");
+      if (closure.kind === "Unresolved") return closure;
+      const { ir } = closure,
         roles = accessRoles(ir, metadata);
       if (!roles || !guard(ir.scope)) return boundedRefusal("Unsupported");
       if (ir.constraints.filter((c) => c.strength === "hard").length > maxAccessHardRoots)
@@ -347,7 +383,8 @@ export async function accessGeneration(
         snapshot,
         roles,
         metadata,
-        plan.inferred.programs,
+        { ...plan.inferred.programs, constructive: closure },
+        plan.inferred.requiredOperations,
         overlapsWater,
         offers,
         plan.prepared.complete,
@@ -374,8 +411,10 @@ export async function accessGeneration(
       };
     },
     verify: async (candidate, { snapshot, ticket, attempt, signal, observe }) => {
+      const closure = attempts.get(ticket);
+      if (closure?.kind !== "Expanded") return false;
       const predicted = predictions.get(attempt),
-        { ir } = ticket,
+        { ir } = closure,
         roles = accessRoles(ir, metadata);
       if (
         !predicted ||
@@ -407,7 +446,8 @@ export async function accessGeneration(
         snapshot,
         roles,
         metadata,
-        plan.inferred.programs,
+        { ...plan.inferred.programs, constructive: closure },
+        plan.inferred.requiredOperations,
         plan.context.overlapsWater,
         [actual],
         false,
@@ -445,7 +485,7 @@ export async function restoreAccess(
   const snapshot = journal.snapshot(),
     saved = snapshot.view.reservation(accessClaimId),
     { head, view } = snapshot;
-  const installation = configured ?? (await installedAccess());
+  const installation = configured ?? (await accessForLock(head.catalog));
   const { catalog } = installation;
   if (
     !saved ||

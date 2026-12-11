@@ -9,7 +9,14 @@ import {
 } from "@scenurgy/contracts";
 import type { Catalog, DurableId, PackPin, SymbolDefinition } from "@scenurgy/contracts";
 import type { ContactRenderLayers } from "@scenurgy/generation";
-import { accessPolicyIds, accessPolicySymbols, accessPrograms } from "@scenurgy/settlement-pack";
+import type { ConstructiveRule } from "@scenurgy/solver";
+import {
+  accessGoals,
+  accessGoalSymbols,
+  accessPolicyIds,
+  accessPolicySymbols,
+  accessPrograms,
+} from "@scenurgy/settlement-pack";
 import { siteGroundProfile } from "@scenurgy/world-host/reference-terrace";
 import {
   realizeSpanningDeck,
@@ -52,6 +59,8 @@ export interface AccessInstallation {
   readonly catalog: string;
   readonly metadata: Catalog;
   readonly providers: readonly InstalledAccessProvider[];
+  /** Pinned constructive policy for this exact lock; empty for the historical access edition. */
+  readonly goals: readonly ConstructiveRule[];
 }
 
 /** A linked provider and its authorized fresh identity and catalog output type. */
@@ -147,11 +156,37 @@ async function baseManifest() {
   return { pin: { namespace: manifest.namespace, version: manifest.version, digest }, bytes };
 }
 
+// Both default catalog editions depend on exactly the same immutable base bytes.
+let baseArtifact: ReturnType<typeof baseManifest> | undefined;
+
+/** @param dependency - Exact access vocabulary and physical policy installed in this catalog.
+ * @returns The ordinary data-only manifest. Hashing the executable rule data into its version
+ * makes a changed prerequisite, slot or relation produce a distinct catalog lock. */
+async function goalManifest(dependency: PackPin) {
+  const manifest = {
+    namespace: "ingress",
+    version: "1.0.0-" + (await canonicalHash(accessGoals)),
+    schemaVersion: 1,
+    dependencies: [dependency],
+    symbols: accessGoalSymbols,
+  };
+  return {
+    pin: {
+      namespace: manifest.namespace,
+      version: manifest.version,
+      digest: await canonicalHash(manifest),
+    },
+    bytes: new TextEncoder().encode(canonicalJson(manifest)),
+  };
+}
+
 /** @param extensions - Independent manifest bytes and trusted executable registrations, in any order.
+ * @param includeGoals - Install the separately pinned constructive policies for scope and area goals.
  * @returns Immutable access installation. Invalid or mismatched manifests/links fail before a World opens.
  * @throws ContractFault for an ambiguous, out-of-budget or improperly linked installation. */
 export async function installAccessProviders(
   extensions: readonly AccessProviderPack[],
+  includeGoals = false,
 ): Promise<AccessInstallation> {
   // These are the finite per-attempt provider and catalog limits. Check before copying data or awaiting I/O.
   if (
@@ -180,8 +215,9 @@ export async function installAccessProviders(
       }),
     };
   });
-  const base = await baseManifest();
+  const base = await (baseArtifact ??= baseManifest());
   const artifacts = [base, ...packs];
+  if (includeGoals) artifacts.push(await goalManifest(base.pin));
   const metadata = await loadCatalog(
     artifacts.map(({ pin }) => pin),
     {
@@ -234,8 +270,17 @@ export async function installAccessProviders(
       );
     }
   }
-  return Object.freeze({ metadata, catalog: metadata.lock, providers: Object.freeze(providers) });
+  return Object.freeze({
+    metadata,
+    catalog: metadata.lock,
+    providers: Object.freeze(providers),
+    goals: includeGoals ? accessGoals : Object.freeze([]),
+  });
 }
 let retention: Promise<AccessInstallation> | undefined;
 /** @returns The historical built-in access installation, retaining its exact serialized catalog. */
 export const installedAccess = () => (retention ??= installAccessProviders([]));
+
+let goalInstallation: Promise<AccessInstallation> | undefined;
+/** @returns The independent goal-driven edition with the same physical provider registrations. */
+export const installedGoalAccess = () => (goalInstallation ??= installAccessProviders([], true));

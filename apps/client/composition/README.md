@@ -36,3 +36,21 @@ The [extension regression](../../../tests/integration/generation/access-extensio
 This family still needs one fresh area and one straight passage within the complete reference survey. The retained planar reservation encodes XZ bounds and the installation fixes the vertical survey extent. Multiple passages, occupied Worlds, curved routes and character traversal remain outside this edition. Hall and crossing retain their own historical exact-lock execution and replay paths. The regression suite installs those exact links explicitly. Their fixed topology remains a pending Stage 1 migration.
 
 The logical search accepts up to 62 authored hard constraints alongside its identity and catalog checks. Larger hard requests return `BudgetExceeded` before spatial work. Cold projection requires a live area and passage. The World retains the earlier receipt, edge and reservation after a deletion so history remains queryable. [Lifecycle regressions](../../../tests/integration/crossing/access-lifecycle.test.ts) exercise these boundaries through the installed dispatcher and a recovered journal.
+
+## Request a connection without enumerating roles
+
+Use the catalog from `installedGoalAccess()` when opening a new World. Create the normal envelope for the surveyed extent, then submit it with no declared roles.
+
+```ts
+const request = {
+  ...accessDraft(journal.head(), min, max),
+  entities: [],
+  constraints: [author.require("connectSite", "ingress:connect")],
+}
+const entry = await installedWorldGeneration()
+const result = await entry.handle(journal, request, signal)
+```
+
+[Shared goal planning](../../world-host/planning/README.md) derives a served area, a passage and the ordered membership. The same program accepts a named `ingress:serve(area)` and can reuse a declared directed membership. The scope survey selects the applicable predicates. A provider must supply measurements for every active predicate, including crossing support where observed water requires it. The F11 check repeats the proof with only the selected provider. Neither role IDs nor a connection goal specify a bridge.
+
+The original `installedAccess()` still returns the historical lock for callers that supply both roles. The dispatcher links both versions. Use `installAccessProviders(packs, true)` to link the scope policy alongside independently pinned providers. The [public tests](../../../tests/integration/generation/access-goals.test.ts) exercise both land and water. The one-area, one-passage restriction belongs to this survey and its single reservation. Multiple independent connections still need a larger occupancy and reservation model.

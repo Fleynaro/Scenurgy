@@ -19,6 +19,12 @@ The host pins the vocabulary **and program artifact**, installs the programs as 
 
 Run `npm exec vitest run tests/integration/settlement/access-policy.test.ts` from the repository root. The [integration tests](../../../tests/integration/settlement/access-policy.test.ts) check renamed roles, unrelated members, failing/unknown evidence, empty versus incomplete membership and setting isolation through the regular admission and solver path.
 
+### Connection goals
+
+The optional `ingress` manifest depends on the exact access vocabulary. An ordinary hard `ingress:connect()` requests a connection within the admitted scope. The first rule requires an area satisfying `ingress:serve(area)`. The second requires a passage related by `access:member(area, passage)`. An explicit served area or directed membership can bind the matching slot. A similarly typed object in another area cannot cover that edge. These are provisional roles and obligations. The access rules and specialist geometry supply the support and water-clearance evidence needed for publication.
+
+The [installation](../../../apps/client/composition/access-catalog.ts) hashes both constructive rule bodies into the supplemental manifest version. `installedGoalAccess()` includes these rules. `installedAccess()` retains the original physical rules and saved catalog digest. Both editions use the same [dispatcher](../../../apps/client/composition/installed.ts) and access providers.
+
 ## Building support and entrance frontage
 
 [Building frontage](building-frontage.ts) declares **which exact relationship needs

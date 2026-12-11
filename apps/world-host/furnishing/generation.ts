@@ -19,6 +19,7 @@ import {
   support,
 } from "./catalog";
 import type { FloorCatalog } from "./catalog";
+import { goalPlanner } from "../planning/goals";
 import { planFloorGoals } from "./planning";
 import type { FloorLimits } from "./planning";
 import type { Furnishing } from "./demand";
@@ -79,7 +80,7 @@ export async function furnishingGeneration(
   const programs = await floorPrograms(head, edition);
   const plans = new WeakMap<GenerationTicket, ReturnType<typeof planFloorGoals>>();
   const spent = new WeakMap<object, number>();
-  const closureRemaining = new WeakMap<object, number>();
+  const planGoals = goalPlanner(metadata, edition.goals, capacity, 4096);
   const protocol = new WorldProtocol(
     journal,
     metadata,
@@ -110,16 +111,13 @@ export async function furnishingGeneration(
     authorize: (ticket, _snapshot, delivery) => {
       // Rebuild against the new read root after a stale attempt. A new revision
       // must never replenish either the logical work or the physical trial limit.
-      const remaining = closureRemaining.get(delivery) ?? 4096;
       const plan = planFloorGoals(
         ticket.ir,
         edition,
         allowed,
         ticket.head.revision !== 0,
-        remaining,
+        planGoals(ticket, delivery),
       );
-      if (plan.kind !== "Unresolved")
-        closureRemaining.set(delivery, remaining - plan.constructive.work);
       plans.set(ticket, plan);
       const domains = plan.kind === "Fresh" ? plan.domains : [];
       // Edges and role identities are shared across providers. All grants are

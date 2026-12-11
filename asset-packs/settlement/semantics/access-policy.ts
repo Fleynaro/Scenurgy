@@ -22,6 +22,77 @@ export const accessPolicyIds = Object.freeze({
 const ids = accessPolicyIds;
 const entity = { kind: "entity" } as const;
 const boolean = { kind: "boolean" } as const;
+/** Functional roots of the separately installed access-goal vocabulary. */
+export const accessGoalIds = Object.freeze({
+  connect: "ingress:connect",
+  serve: "ingress:serve",
+  provideArea: "ingress:provideArea",
+  providePassage: "ingress:providePassage",
+} as const);
+
+/** A connection requires a served area in this request scope. Serving a particular area
+ * requires a passage belonging to that area. An authored qualifying goal or directed edge
+ * can cover the same slot; the ordinary physical policy still checks every selected passage. */
+export const accessGoals = freezeData([
+  {
+    id: accessGoalIds.provideArea,
+    match: { kind: "scope", operation: accessGoalIds.connect },
+    slot: {
+      key: "ingress:servedArea",
+      owner: "scope",
+      type: ids.area,
+      reuse: "new",
+      satisfiedBy: { operation: accessGoalIds.serve },
+    },
+    require: [{ operation: accessGoalIds.serve, args: ["slot"] }],
+  },
+  {
+    id: accessGoalIds.providePassage,
+    match: { kind: "role", type: ids.area, operation: accessGoalIds.serve },
+    slot: {
+      key: "ingress:passage",
+      owner: "owner",
+      type: ids.passage,
+      reuse: "new",
+      satisfiedBy: { operation: ids.member, ownerArgument: 0 },
+    },
+    require: [{ operation: ids.member, args: ["owner", "slot"] }],
+  },
+] as const);
+
+const goalLabels = {
+  [accessGoalIds.provideArea]: "A connection requires a served area",
+  [accessGoalIds.providePassage]: "A served area requires a passage",
+};
+
+/** Discoverable signatures and effect protections for the optional ingress manifest.
+ * The historical access symbols and their independent support/water rules retain their own pin. */
+export const accessGoalSymbols: readonly SymbolDefinition[] = freezeData([
+  {
+    id: accessGoalIds.connect,
+    kind: "operation",
+    label: "Connect the surveyed scope",
+    settings: [ids.setting],
+    signature: { args: [], result: boolean },
+  },
+  {
+    id: accessGoalIds.serve,
+    kind: "operation",
+    label: "Provide passage for this area",
+    settings: [ids.setting],
+    signature: { args: [entity], result: boolean },
+  },
+  ...accessGoals.map(
+    (rule): SymbolDefinition => ({
+      id: rule.id,
+      kind: "rule",
+      label: goalLabels[rule.id],
+      settings: [ids.setting],
+      effects: [{ id: "construct", strength: "invariant", replaceable: false }],
+    }),
+  ),
+]);
+
 type Observation = typeof ids.overWater;
 type Requirement = typeof ids.support | typeof ids.crossing;
 
