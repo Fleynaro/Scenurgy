@@ -53,3 +53,7 @@ export type {
 } from "./surface-demand";
 export { prepareSurfaceFace, tileFaceSamples } from "./surface-boundary";
 export type { FaceSample, SurfaceCrossing, SurfaceFaceSnapshot } from "./surface-boundary";
+export { InstalledLayoutRegistry } from "./installed-layouts";
+export type { InstalledLayoutCapability, InstalledLayoutRegistryOptions } from "./installed-layouts";
+export { buildFiniteLayoutProposal } from "./finite-layout-proposal";
+export type { FiniteLayoutAssignment } from "./finite-layout-proposal";

@@ -84,3 +84,5 @@ the declared capsule up and down all sixteen measured steps. Multiple native sup
 tread centres, edges and the upper-floor seam. Removing one physical tread must leave a
 measurable support gap; a deliberately inserted slab cap must block the same climb with exact
 body attribution. This checks a frozen chamber, not a player controller.
+
+[Installed layout dispatch](installed-layouts.test.ts) sends ordinary `World.Generate` commands to independent installed editions, then uses exact schedules to exercise caller mutation, forged pins, unavailable factories, cancellation, and a real F11 catalog update during opening. A recipe remains responsible for independent physical verification.

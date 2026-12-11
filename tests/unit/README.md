@@ -47,3 +47,5 @@ The [unit-policy regression](normalize.test.ts) compares complete admitted IR an
 [Coarse tree](coarse-tree.test.ts) reconstructs closed triangle topology, winding, normals, coverage and normalized bounds from the actual trunk and crown buffers.
 
 [Crossing deck tests](crossing-deck.test.ts) traverse indexed triangles in both real surface streams to measure open end portals, underside, footing seats and guard spacing. They corrupt one stream at a time and check equivalent triangulations, fixed memory bounds, placement precision and telemetry isolation.
+
+[Finite layout candidate assembly](finite-layout-proposal.test.ts) checks shared fresh identities, conflicting declarations, event ordering, count ceilings and ownership of detached data. It tests provisional World deltas, not physical feasibility.
