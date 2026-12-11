@@ -19,6 +19,8 @@ export type { OperandKind, OperandDomain, OperandSchema, DomainVariable, Operati
 export { GenerationGateway } from "./admission/gateway";
 export type { GenerationAuthority, GenerationIR, Admission, Role, Constraint, Term, CollectionTerm, LocalRule, RuleOverride } from "./admission/gateway";
 export type { RequestShape, Vec2, Vec3, SparseField, BoundedGraph } from "./spatial/shape";
+export { scanSparseField } from "./spatial/field-read";
+export type { SparseFieldGeometry, SparseFieldRead, SparseFieldReadOptions } from "./spatial/field-read";
 export { planarContains, planarOverlaps, planarTicks } from "./spatial/planar";
 export type { PlanarBounds, PlanarTicks } from "./spatial/planar";
 export { author } from "./admission/authoring";
