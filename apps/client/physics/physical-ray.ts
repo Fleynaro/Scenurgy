@@ -18,9 +18,9 @@ export interface SolidRayDomain extends PhysicalStamp {
   /** A single fully certified solid-coverage AABB. A dirty or absent region has no certificate. */ readonly covered:
     | AssetBounds
     | undefined;
-  /** Current instance attribution. The adapter must not guess a semantic part from a body-level hit. */ readonly owners: ReadonlyMap<
-    PhysicsBody,
-    DurableId
+  /** Current instance attribution. The adapter must not guess a semantic part from a body-level hit. */ readonly owners: Pick<
+    ReadonlyMap<PhysicsBody, DurableId>,
+    "get"
   >;
 }
 
