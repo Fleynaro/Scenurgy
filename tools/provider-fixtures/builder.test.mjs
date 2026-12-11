@@ -24,6 +24,14 @@ test("qualified case IDs and provider-local names select exactly the same existi
   const list = selectBuilderCases(["--list", "--provider", "chair"]);
   assert.equal(list.kind, "list");
   assert.equal(list.cases.length, 3);
+  const arclight = selectBuilderCases(["--list", "--provider", "arclight"]);
+  assert.equal(arclight.kind, "list");
+  assert.deepEqual(arclight.cases.map(caseId), [
+    "arclight/flight-bay",
+    "arclight/hull-matrix",
+    "arclight/controls",
+    "arclight/admission",
+  ]);
   assert.equal(new Set(builderCases.map(caseId)).size, builderCases.length);
 });
 

@@ -10,6 +10,7 @@ Use the pinned Node version with `npm ci`. This test-side harness runs existing 
     npm run test:builder -- --provider chair
     npm run test:builder -- --provider table --case trestle-walnut
     npm run test:builder -- --case chair/transformed-support
+    npm run test:builder -- --provider arclight
     npm run test:builder
 
 Without a selector all **registered** cases run, not all engine tests. The [typed catalog](catalog.ts) identifies each by provider/case, stable seed(s), English oracle description and exact test file/title. These are handle names for reproducible tests, not spatial or semantic rules. `--list` does not start a worker. Unknown, ambiguous, duplicate or conflicting selectors never fall back to the full suite. The starter set includes:
@@ -26,6 +27,15 @@ The [chair oracles](../../tests/integration/assets/chair.test.ts) and [table ora
 The [CLI](builder.mjs) calls the [headless runner](builder.ts) once, with specific files, escaped exact titles, one Vitest worker, 15-second oracle timeouts, two minutes overall and a 4 MiB output cap. No fixture name is a command, regex or filesystem path from the user. The result binds each executed verdict to its public case ID and prints the replay command, full Git revision, npm lock digest, Node version and clean/dirty state. Use the reported clean commit and `npm ci` to reproduce; a dirty-tree result is local feedback, not an exact-candidate attestation. A renamed test, zero/skipped cases, an unexpected executed test, invalid reporter output or child failure exits nonzero.
 
 Run `npm run test:fixture-tools` for the [selection/accounting controls](builder.test.mjs). The local output is not the reviewed assertion manifest, an external authorization, a visual baseline, a physical-device result or a provider matrix for every installed pack. No core runtime or World state participates in this fixture selection.
+
+The [Arclight cruiser](../../tests/integration/assets/arclight.test.ts) registers four headless cases. Select one with `npm run test:builder -- --case arclight/hull-matrix`, or run all four with `--provider arclight`.
+
+| Case                   | Measurements                                                                                                                                                                                     |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `arclight/flight-bay`  | Slice the split prow and the flight bay covers. A dorsal ray hits the closed lid or the deeper, exposed bay as the covers move. Repeat at near, mid and far LOD.                                 |
+| `arclight/hull-matrix` | Check 100 independent assignments against indexed metre extents and separate drive outlets. Both extremes run at all three levels. The other 98 rows rotate levels and include off-grid lengths. |
+| `arclight/controls`    | Compare geometry bytes across retries and seeds, four livery bindings, navigation lighting, panel triangles, beam ratios and bridge height.                                                      |
+| `arclight/admission`   | Exercise invalid inputs, a foreign design, unsupported LOD, cancellation and independently exhausted budgets in preparation and build.                                                           |
 
 ## Production Chromium capture for review
 

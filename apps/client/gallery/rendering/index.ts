@@ -121,6 +121,7 @@ export function createViewer(
       source.roughness ?? 0.7,
       source.metallic ?? 0,
       source.opacity ?? 1,
+      source.emission ?? 0,
       marked,
     ].join("/");
     let result = finishes.get(key);
@@ -134,7 +135,9 @@ export function createViewer(
       result.backFaceCulling = false;
       result.twoSidedLighting = true;
       result.wireframe = options.wireframe;
-      if (marked) result.emissiveColor = new Color3(0.23, 0.12, 0.025);
+      // Lamps retain their own radiance under inspection. Selection adds a separate tint.
+      result.emissiveColor = result.albedoColor.scale(source.emission ?? 0);
+      if (marked) result.emissiveColor.addInPlace(new Color3(0.23, 0.12, 0.025));
       finishes.set(key, result);
     }
     return result;

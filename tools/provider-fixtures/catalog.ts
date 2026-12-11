@@ -24,6 +24,11 @@ const table = {
   file: "tests/integration/assets/table.test.ts",
   seeds: [1729],
 } as const;
+const arclight = {
+  provider: "arclight",
+  file: "tests/integration/assets/arclight.test.ts",
+  seeds: [1729],
+} as const;
 
 /** Test-side selection metadata. The production application never imports this list or branches on its IDs. */
 export const builderCases: readonly BuilderCase[] = [
@@ -76,6 +81,36 @@ export const builderCases: readonly BuilderCase[] = [
     seeds: [8137, 8138, 8139],
     probes:
       "108 prepared representations across the installed forms, periods and LODs. Read back actual vertices, normalized normals, complete picking ranges and rotated reservation bounds.",
+  },
+  {
+    ...arclight,
+    name: "flight-bay",
+    title: "measures the split prow and sliding flight bay at every Arclight LOD",
+    probes:
+      "Transverse triangle sections through both bow prongs and three door openings, dorsal rays into the bay and measured LOD triangle reductions.",
+  },
+  {
+    ...arclight,
+    name: "hull-matrix",
+    seeds: [1729, 911, 2603],
+    title: "measures 100 seeded Arclight assignments and counts their separate stern outlets",
+    probes:
+      "Actual tip-to-stern length, symmetric beam and separate engine outlets across two extreme hulls at all LODs and 98 interior recombinations at rotating LODs.",
+  },
+  {
+    ...arclight,
+    name: "controls",
+    seeds: [1729, 911],
+    title: "rebuilds identical Arclight buffers and measures independent hull and finish controls",
+    probes:
+      "Retry and seed fingerprints of actual geometry, all four bound paint schemes, light assignments, density, beam and bridge controls.",
+  },
+  {
+    ...arclight,
+    name: "admission",
+    title: "rejects invalid Arclight assignments and honors cancellation and each gallery budget",
+    probes:
+      "Out-of-range and foreign assignments, unsupported LOD, independently exhausted memory, triangle and work budgets, and aborted prepare/build calls.",
   },
 ];
 

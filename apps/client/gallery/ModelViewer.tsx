@@ -2,7 +2,7 @@ import { useRef, useState, useLayoutEffect, useEffect } from "react";
 import type { GalleryValues } from "@scenurgy/asset-sdk";
 import { Icon } from "../ui/Icon";
 import type { Card } from "./catalog";
-import { checkedValues } from "./catalog";
+import { checkedValues, packName } from "./catalog";
 import { Details } from "./Details";
 import { ModelPrompt } from "./ModelPrompt";
 import type { Output } from "./jobs";
@@ -283,7 +283,7 @@ export default function ModelViewer({
           <span>Models</span>
         </a>
         <h1>{item.name}</h1>
-        <span className="pack-tag">{item.pack}</span>
+        <span className="pack-tag">{packName(item.pack)}</span>
         <button
           className="compact-btn"
           title="Favorite"

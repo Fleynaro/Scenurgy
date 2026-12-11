@@ -1,6 +1,7 @@
 import { canonicalHash, parseDurableId, parseLocalId, parseWorldSeed } from "@scenurgy/contracts";
 import type { PackPin } from "@scenurgy/contracts";
 import type { GalleryModel } from "./gallery";
+import type { AssetBounds } from "./construction";
 import type { InstalledProvider } from "./link";
 import type { ProviderData } from "./provider";
 import { validateBuiltAsset } from "./validation";
@@ -10,6 +11,8 @@ export interface GalleryFinish {
   /** Packed hexadecimal sRGB8, for example 0xbb8844. */ readonly rgb: number;
   /** Microfacet roughness from zero through one. */ readonly roughness: number;
   /** Metalness from zero through one, defaulting to zero. */ readonly metallic?: number;
+  /** Nonnegative self-light multiplier of linear base color, zero for ordinary stock. */
+  readonly emission?: number;
 }
 
 /** Open a real provider for an isolated display request. No World, semantic registration or activation.
@@ -19,6 +22,7 @@ export interface GalleryFinish {
  * @param level - Selected production LOD.
  * @param seed - Deterministic variation seed.
  * @param finishes - Pack-declared inspection colors keyed by the prepared slot appearance.
+ * @param scope - Job bounds in local metres. Small standalone previews fit the default workshop.
  * @returns Validated buffers and measured construction metadata with stable part identities.
  */
 export async function buildGalleryProvider(
@@ -28,6 +32,7 @@ export async function buildGalleryProvider(
   level: number,
   seed: number,
   finishes: Readonly<Record<string, GalleryFinish>>,
+  scope: AssetBounds = { min: [-16, -16, -16], max: [16, 16, 16] },
 ): Promise<GalleryModel> {
   const digest = await canonicalHash(manifest);
   const provider = link({ namespace: manifest.namespace, version: manifest.version, digest });
@@ -49,7 +54,7 @@ export async function buildGalleryProvider(
       params,
       frame,
       seed: parseWorldSeed(seed),
-      scope: { min: [-16, -16, -16], max: [16, 16, 16] },
+      scope,
       reads: [],
       dependencyFingerprint: await canonicalHash([]),
       catalog: await canonicalHash(["gallery", digest]),
@@ -85,6 +90,7 @@ export async function buildGalleryProvider(
           ] as const,
           roughness,
           metallic: metallic ?? 0,
+          ...(finish.emission === undefined ? {} : { emission: finish.emission }),
           positions: batch.positions,
           normals: batch.normals,
           indices: batch.indices.subarray(range.firstIndex, range.firstIndex + range.indexCount),

@@ -78,5 +78,16 @@ export async function linkWorkerAssetRegistry(
   )
     links.push(linkMeridianCourier(meridian, bundledTidemarkSource));
   signal.throwIfAborted();
+  const starWars = catalog.packPin("star-wars");
+  if (starWars) {
+    // Older locks can still rematerialize their assets without loading cruiser geometry.
+    const { starWarsManifest, linkArclight } = await import("@scenurgy/star-wars-pack");
+    if (
+      starWars.version === starWarsManifest.version &&
+      starWars.digest === (await canonicalHash(starWarsManifest))
+    )
+      links.push(linkArclight(starWars));
+    signal.throwIfAborted();
+  }
   return new AssetRegistry(catalog, links);
 }

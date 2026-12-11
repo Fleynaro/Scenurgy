@@ -81,7 +81,8 @@ function prepare(mesh: GalleryMesh): Draw {
     const light = 0.34 + (0.17 * (y / length + 1)) / 2 + 0.87 * key + 0.3 * fill;
     for (let channel = 0; channel < 3; channel++) {
       vertices[i * stride + 3 + channel] = encode(
-        component(base, channel) * (mesh.colors?.[i * 4 + channel] ?? 1) * light,
+        component(base, channel) *
+          ((mesh.colors?.[i * 4 + channel] ?? 1) * light + (mesh.emission ?? 0)),
       );
     }
   }

@@ -8,6 +8,7 @@ import base from "@scenurgy/base-pack/gallery";
 import interior from "@scenurgy/interior-pack/gallery";
 import meridian from "@scenurgy/meridian-pack/gallery";
 import nature from "@scenurgy/nature-pack/gallery";
+import starWars from "@scenurgy/star-wars-pack/gallery";
 
 const builders: readonly GalleryBuilder[] = [
   ...atlas,
@@ -15,6 +16,7 @@ const builders: readonly GalleryBuilder[] = [
   ...interior,
   ...meridian,
   ...nature,
+  ...starWars,
 ];
 
 /** @param model - Production output. @returns A digest of visible geometry, part and finish (excluding descriptive metadata). */

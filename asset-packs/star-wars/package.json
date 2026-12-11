@@ -1,0 +1,14 @@
+{
+  "name": "@scenurgy/star-wars-pack",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./gallery": "./gallery.ts"
+  },
+  "dependencies": {
+    "@scenurgy/asset-sdk": "0.1.0",
+    "@scenurgy/contracts": "0.1.0"
+  }
+}

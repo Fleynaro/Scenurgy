@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../ui/Icon";
 import { WorkspaceHeader } from "../ui/Workspace";
-import { curated, matches } from "./catalog";
+import { curated, matches, packName } from "./catalog";
 import type { Catalog } from "./catalog";
 import { GallerySession } from "./session";
 import { ModelCard } from "./Thumbnail";
@@ -187,7 +187,7 @@ export default function GalleryScreen({ route }: { readonly route: string }) {
           <option value="">All asset packs</option>
           {packs.map((pack) => (
             <option value={pack} key={pack}>
-              {pack.charAt(0).toUpperCase() + pack.slice(1)}
+              {packName(pack)}
             </option>
           ))}
         </select>

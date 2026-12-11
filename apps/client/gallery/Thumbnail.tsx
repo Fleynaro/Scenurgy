@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import { Icon } from "../ui/Icon";
+import { packName } from "./catalog";
 import type { Card } from "./catalog";
 import { columns, rows, frames } from "./jobs";
 import type { GallerySession } from "./session";
@@ -187,7 +188,7 @@ export function ModelCard({
         </div>
         <div className="card-text">
           <div className="model-taxonomy">
-            <span>{item.pack}</span>
+            <span>{packName(item.pack)}</span>
             <span>{item.category}</span>
           </div>
           <h2>{item.name}</h2>

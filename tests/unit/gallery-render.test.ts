@@ -61,6 +61,12 @@ describe("gallery render projections", () => {
     ).toBe(true);
     expect(pixels.some((v, i) => i % 4 === 3 && v > 127 && v < 255)).toBe(true);
   });
+  it("adds self-light to the same indexed faces without changing coverage", () => {
+    const dim = createThumbnail({ meshes: [wedge] })(0, 96, 96);
+    const bright = createThumbnail({ meshes: [{ ...wedge, emission: 1.2 }] })(0, 96, 96);
+    expect(foreground(bright)).toBe(foreground(dim));
+    expect(bright.some((v, i) => i % 4 === 0 && v > (dim[i] ?? 0) + 20)).toBe(true);
+  });
   it("gives the same image for translated geometry with renamed parts and material IDs", () => {
     const positions = wedge.positions.map((value, i) => value + ([3, 2, -4][i % 3] ?? 0));
     const shifted: GalleryModel = {

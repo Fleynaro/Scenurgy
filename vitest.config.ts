@@ -15,6 +15,7 @@ export default defineConfig({
         "packages/asset-sdk/*.ts",
         "packages/asset-runtime/*.ts",
         "asset-packs/base/geometry/*.ts",
+        "asset-packs/star-wars/**/*.ts",
         "asset-packs/settlement/site/**/*.ts",
         "apps/world-host/site/*.ts",
         "apps/client/player/site-editor/{read,sketch,from-command}.ts",

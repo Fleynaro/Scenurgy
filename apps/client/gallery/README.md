@@ -4,6 +4,8 @@
 
 Choose **Model library** from the main menu or open `/models.html`. The [catalog](GalleryScreen.tsx) and [viewer](ModelViewer.tsx) share a session. For example, `/models.html?model=settlement%2Fsite-house` opens the house directly. A link identifies the builder. Save settings separately to reproduce edited values.
 
+The **Star Wars** pack filter lists the [Arclight cruiser](../../../asset-packs/star-wars/cruiser/README.md). Open `/models.html?model=star-wars%2Farclight-cruiser` for its ten controls, including hull length in metres, drive count, bay opening, paint scheme and level of detail.
+
 ## Browse and inspect
 
 - Press **/** to search names, descriptions, tags, identifiers, presets and controls. Every word must match somewhere. Combine category, pack, preview mode and favorites. Favorites use browser storage when available.

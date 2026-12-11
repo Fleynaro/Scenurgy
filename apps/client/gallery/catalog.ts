@@ -9,6 +9,14 @@ export interface Catalog {
 }
 type Loader = () => Promise<{ default: readonly GalleryBuilder[] }>;
 
+/** @param slug - Stable pack directory key. @returns The display name used on filters and cards. */
+export function packName(slug: string): string {
+  return slug
+    .split("-")
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
 /** @param item - Installed control schema.
  * @param source - Untrusted JSON, local storage, or an edited draft.
  * @returns A complete, bounded set in schema order, suitable for comparing two drafts. */

@@ -56,6 +56,8 @@ export interface GalleryMesh {
   readonly indices: Uint16Array | Uint32Array;
   readonly roughness?: number;
   readonly metallic?: number;
+  /** Nonnegative self-light multiplier of linear base color, zero for ordinary stock. */
+  readonly emission?: number;
   readonly opacity?: number;
 }
 export interface GalleryModel {
