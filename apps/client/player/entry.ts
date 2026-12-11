@@ -2,6 +2,7 @@ import { ContractFault, parseWorldSeed } from "@scenurgy/contracts";
 import type { Telemetry } from "@scenurgy/telemetry";
 import type { CheckpointSlotStamp } from "../world/root-checkpoint-store";
 import type * as Checkpoint from "./checkpoint";
+import { bindTextReview } from "./text-review";
 import { bindCapabilityForm } from "./form";
 import type {
   PlayerCapability,
@@ -41,6 +42,7 @@ function reviewNew(capability: PlayerCapability, input: LaunchInput) {
 /** Start at the normal player route, without the diagnostic probe or its fixed inputs. */
 function wirePlayer(): void {
   const form = document.querySelector("#world-form");
+  const formGenerate = document.querySelector("#world-create");
   const seedField = document.querySelector("#world-seed");
   const selector = document.querySelector("#world-capability");
   const group = document.querySelector("#world-parameters");
@@ -56,6 +58,7 @@ function wirePlayer(): void {
   const storageStatus = document.querySelector("#storage-status");
   if (
     !(form instanceof HTMLFormElement) ||
+    !(formGenerate instanceof HTMLButtonElement) ||
     !(seedField instanceof HTMLInputElement) ||
     !(selector instanceof HTMLSelectElement) ||
     !(group instanceof HTMLElement) ||
@@ -80,6 +83,7 @@ function wirePlayer(): void {
   /** A stale asynchronous review must not overwrite edits or reauthorize another root. */
   const retireEditor = (): void => {
     editEpoch++;
+    invalidateText();
     editorContext = undefined;
     jsonField.disabled = true;
     generateJson.disabled = true;
@@ -106,6 +110,7 @@ function wirePlayer(): void {
   /** @param intent - Explicit create/continue choice. No background terrain startup occurs. */
   const open = async (intent: Intent): Promise<void> => {
     if (active) return;
+    invalidateText();
     editEpoch++;
     const state: Attempt = { signal: new AbortController(), saving: false };
     active = state;
@@ -209,8 +214,39 @@ function wirePlayer(): void {
     }
   };
 
+  const invalidateText = bindTextReview(
+    async () => {
+      if (active || !form.reportValidity()) throw Error("Invalid active form");
+      const capability = authors.current();
+      // An explicitly edited JSON draft remains the base for additive translation. A new
+      // form context always comes from this capability and never from parsed editor fields.
+      const request = editorContext
+        ? await capability.review(editorContext.context, jsonField.value)
+        : await capability.author(seedField.value, crypto.randomUUID(), authors.values());
+      return { capability, request };
+    },
+    ({ capability, request }, command) => {
+      void open({
+        kind: "new",
+        capability,
+        input: { kind: "json", context: request, text: command },
+      });
+    },
+    ({ capability, request }, command) => {
+      retireEditor();
+      editorContext = { capability, context: request };
+      jsonField.value = command;
+      jsonField.disabled = generateJson.disabled = false;
+      const details = jsonField.closest("details");
+      if (details) details.open = true;
+      jsonField.focus();
+      status.textContent = "Edit the interpreted request before generating.";
+    },
+  );
+  jsonField.addEventListener("input", invalidateText);
   form.addEventListener("submit", (event) => {
     event.preventDefault();
+    if (formGenerate.disabled) return;
     seedField.setCustomValidity("");
     try {
       parseWorldSeed(seedField.value);
@@ -240,6 +276,7 @@ function wirePlayer(): void {
       .author(seedField.value, crypto.randomUUID(), authors.values())
       .then((reviewed) => {
         if (active || ticket !== editEpoch) return;
+        invalidateText();
         editorContext = {
           capability,
           context: { seed: reviewed.seed, identity: reviewed.identity },
@@ -316,6 +353,7 @@ function wirePlayer(): void {
       });
   });
   window.addEventListener("pagehide", () => {
+    invalidateText();
     if (active) close(active);
   });
   window.addEventListener("pageshow", (event) => {

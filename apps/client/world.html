@@ -20,6 +20,27 @@
         <select id="world-capability" aria-label="World type"></select>
         <fieldset><legend>Requirements</legend><div id="world-parameters"></div></fieldset>
         <button id="world-create" type="submit">Generate world</button>
+        <details id="text-tools">
+          <summary>Describe more requirements</summary>
+          <label for="intent-prompt">Additional requirements in your own words</label>
+          <textarea id="intent-prompt" aria-describedby="intent-disclosure" rows="3" maxlength="4096" placeholder="For example, require at least two metres between the highest and lowest ground."></textarea>
+          <p id="intent-disclosure">Review sends your text, editable requirements and catalog terms to the translator configured by this host.</p>
+          <div class="intent-actions">
+            <button id="intent-review" type="button">Review interpretation</button>
+            <button id="intent-cancel" type="button" hidden>Discard interpretation</button>
+          </div>
+          <p id="intent-status" role="status" aria-label="Interpretation status"></p>
+          <section id="intent-result" aria-label="Reviewed requirements" hidden>
+            <h2>Interpreted requirements</h2>
+            <ul id="intent-items"></ul>
+            <h3>Assumptions</h3>
+            <ul id="intent-assumptions"></ul>
+            <div class="intent-actions">
+              <button id="intent-generate" type="button">Generate reviewed world</button>
+              <button id="intent-edit" type="button">Edit interpreted JSON</button>
+            </div>
+          </section>
+        </details>
         <details id="director-tools">
           <summary>Director JSON</summary>
           <p>Build a request for the current seed and review or edit its requirements before generation.</p>

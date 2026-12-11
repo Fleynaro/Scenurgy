@@ -1,5 +1,6 @@
 import { env } from "node:process";
 import { ContractFault, decodeStrictJson } from "@scenurgy/contracts";
+import { readTranslationBody } from "./body";
 import { boundedPayload, fields, wireLimits } from "./proposal";
 import type { TranslationTransport } from "./session";
 
@@ -22,45 +23,6 @@ export interface TranslatorConfig {
   readonly model: string;
   /** Optional secret confined to the request header in this Node process. */
   readonly bearer?: string;
-}
-
-/** @param response - Native fetch response, potentially chunked or transparently decompressed.
- * @returns UTF-8 document within the same wire budget. Allocation does not trust Content-Length. */
-async function readResponse(response: Response): Promise<string> {
-  const budget = wireLimits.maxBytes,
-    reader = response.body?.getReader();
-  if (!reader) throw new Error("No translator body");
-  const decoder = new TextDecoder("utf-8", { fatal: true });
-  // A malformed multibyte sequence is an invalid provider reply, not a network outage.
-  const decode = (chunk?: Uint8Array): string => {
-    try {
-      return chunk === undefined ? decoder.decode() : decoder.decode(chunk, { stream: true });
-    } catch {
-      throw new ContractFault("InvalidRequirement", "", "Invalid UTF-8 in translator response");
-    }
-  };
-  let size = 0,
-    output = "",
-    ended = false;
-  try {
-    if (Number(response.headers.get("content-length")) > budget)
-      throw new ContractFault("BudgetExceeded", "", "Translation response too large");
-    for (;;) {
-      const part = await reader.read();
-      if (part.done) {
-        ended = true;
-        break;
-      }
-      size += part.value.byteLength;
-      if (size > budget)
-        throw new ContractFault("BudgetExceeded", "", "Translation response too large");
-      output += decode(part.value);
-    }
-    return output + decode();
-  } finally {
-    if (!ended) void reader.cancel().catch(() => undefined);
-    reader.releaseLock();
-  }
 }
 
 /** @param config - Privileged operator installation. HTTPS only except exact local loopback for an operator-owned model.
@@ -123,7 +85,7 @@ export function chatTranslationTransport(
         void response.body?.cancel().catch(() => undefined);
         throw new Error("Translator did not return a successful JSON response");
       }
-      const body = fields(decodeStrictJson(await readResponse(response), wireLimits), "");
+      const body = fields(decodeStrictJson(await readTranslationBody(response), wireLimits), "");
       if (!Array.isArray(body.choices) || body.choices.length !== 1)
         throw new ContractFault("InvalidRequirement", "/choices", "Expected one response");
       const choice = fields(body.choices[0], "/choices/0");

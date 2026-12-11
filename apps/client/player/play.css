@@ -32,7 +32,8 @@ a {
 #world-capability,
 #world-parameters input,
 #world-parameters select,
-#world-json {
+#world-json,
+#intent-prompt {
   min-height: 44px;
   padding: 0.5rem;
   color: inherit;
@@ -45,16 +46,19 @@ a {
 #world-parameters input {
   width: 8rem;
 }
-#director-tools {
+#director-tools,
+#text-tools {
   flex-basis: 100%;
 }
-#director-tools summary {
+#director-tools summary,
+#text-tools summary {
   cursor: pointer;
   width: fit-content;
   min-height: 44px;
   align-content: center;
 }
-#director-tools label {
+#director-tools label,
+#text-tools label {
   display: block;
   margin-top: 0.7rem;
 }
@@ -103,4 +107,43 @@ a {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+#intent-prompt {
+  display: block;
+  width: min(100%, 48rem);
+  margin: 0.35rem 0;
+}
+#text-tools {
+  min-width: 0;
+}
+#text-tools > p {
+  color: #c4d2df;
+}
+#intent-result {
+  border-inline-start: 3px solid #74c4ff;
+  padding: 0.35rem 1rem 0.75rem;
+}
+#intent-result h2,
+#intent-result h3 {
+  margin: 0.5rem 0;
+}
+#intent-result ul {
+  margin: 0.4rem 0 1rem;
+  padding-inline-start: 1.5rem;
+}
+#intent-result li,
+#intent-status {
+  overflow-wrap: anywhere;
+}
+#intent-result code {
+  display: block;
+  white-space: pre-wrap;
+  color: #bfd3e7;
+}
+
+.intent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }

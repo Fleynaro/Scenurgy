@@ -30,6 +30,7 @@ export const elevation: PlayerCapability = {
       },
       suffix,
     ),
+  admission: async (context) => (await import("../terrain-request")).terrainAdmission(context),
   review: async (context, command) =>
     (await import("../terrain-request")).reviewTerrainRequest(context, command),
   async open(source, controls, telemetry, signal) {

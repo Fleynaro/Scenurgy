@@ -48,6 +48,14 @@ export async function authorTerrainRequest(
   return reviewTerrainRequest(context, canonicalJson({ ...draft, seed }));
 }
 
+/** @param context - Root address allocated before opening the editor.
+ * @returns Metadata and authority shared by ordinary and translated input. */
+export async function terrainAdmission(context: TerrainDraftContext) {
+  const genesis = await terrainGenesis(context.seed, context.identity);
+  const { metadata } = await installedTerrain();
+  return { metadata, authority: terrainInputAuthority(genesis) };
+}
+
 /** @param context - Original host address, deliberately not inferred from the submitted JSON.
  * @param command - Raw director JSON, preserving the gateway's strict duplicate-key handling.
  * @returns A reviewed generation request; catalog/query operations do not create a player World. */
@@ -55,9 +63,8 @@ export async function reviewTerrainRequest(
   context: TerrainDraftContext,
   command: string,
 ): Promise<ReviewedTerrainRequest> {
-  const genesis = await terrainGenesis(context.seed, context.identity);
-  const { metadata } = await installedTerrain();
-  const gate = new GenerationGateway(metadata, terrainInputAuthority(genesis));
+  const { metadata, authority } = await terrainAdmission(context);
+  const gate = new GenerationGateway(metadata, authority);
   const admitted = await gate.admit(command);
   if (admitted.kind !== "Admitted") throw Error("Expected a World.Generate request");
   return { ...context, command, hash: admitted.hash };

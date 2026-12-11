@@ -1,5 +1,5 @@
 import { parseDurableId } from "@scenurgy/contracts";
-import type { DurableId, WorldSeed } from "@scenurgy/contracts";
+import type { Catalog, DurableId, GenerationAuthority, WorldSeed } from "@scenurgy/contracts";
 import type { Telemetry } from "@scenurgy/telemetry";
 import type { GroundViewpoint } from "../../world/checkpoint-slot";
 import type { WorldGenesis, WorldJournal } from "@scenurgy/world";
@@ -94,6 +94,11 @@ export interface PlayerCapability {
   genesis(context: PlayerDraftContext): Promise<WorldGenesis>;
   /** Compile a form into public World.Generate JSON, then admit those bytes. No World created. */
   author(seed: string, suffix: string, fields: PlayerFields): Promise<ReviewedPlayerRequest>;
+  /** @param context - Independently allocated root. @returns Scoped metadata and the identical
+   * admission grant used by form, edited JSON and translation. No World writer is allocated. */
+  admission(
+    context: PlayerDraftContext,
+  ): Promise<{ metadata: Catalog; authority: GenerationAuthority }>;
   /** Re-admit edited bytes against the independently retained context. */
   review(context: PlayerDraftContext, command: string): Promise<ReviewedPlayerRequest>;
   /** Separate admitted creation from a replayed, *already-existing* World. The latter exposes

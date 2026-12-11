@@ -11,13 +11,19 @@ async function genesis(context: PlayerDraftContext): Promise<WorldGenesis> {
   const { catalog } = await installedTerrainPortals();
   return playerGenesis(context, catalog);
 }
-async function review(context: PlayerDraftContext, command: string) {
+/** @param context - Independently allocated root. @returns Installation-scoped review grant. */
+async function admission(context: PlayerDraftContext) {
   const { installedTerrainPortals, terrainPortalInputAuthority } = await import(
     "@scenurgy/world-host/terrain-portals/input"
   );
   const head = await genesis(context),
     { metadata } = await installedTerrainPortals();
-  const gate = new GenerationGateway(metadata, terrainPortalInputAuthority(head));
+  return { metadata, authority: terrainPortalInputAuthority(head) };
+}
+/** @param context - Original grant. @param command - Exact edited bytes. @returns Admitted request. */
+async function review(context: PlayerDraftContext, command: string) {
+  const { metadata, authority } = await admission(context);
+  const gate = new GenerationGateway(metadata, authority);
   const result = await gate.admit(command);
   if (result.kind !== "Admitted") throw Error("Expected a World.Generate request");
   return { ...context, command, hash: result.hash };
@@ -76,6 +82,7 @@ export const subtractiveGround: PlayerCapability = {
     { id: "portal-headroom", label: "Headroom (m)", initial: "3" },
   ],
   genesis,
+  admission,
   review,
   async author(seed, suffix, fields) {
     const context = allocatePlayerDraft(parseWorldSeed(seed), suffix);

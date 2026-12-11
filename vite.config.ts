@@ -1,4 +1,5 @@
 import { defineConfig } from "vite";
+import type * as LocalEndpoint from "./apps/world-host/director-translation/local-endpoint";
 import { fileURLToPath } from "node:url";
 
 // Local diagnostics only: route exactly the three OTLP signal endpoints.
@@ -12,6 +13,25 @@ const otlpProxy = {
 
 export default defineConfig({
   root: fileURLToPath(new URL("./apps/client", import.meta.url)),
+  plugins: [
+    {
+      name: "local-director-translation",
+      async configureServer(server) {
+        // Load server-only workspace TypeScript through Vite's SSR module graph. Preview builds
+        // and static deployments never expose the operator environment in a browser constant.
+        const filename = fileURLToPath(
+          new URL("./apps/world-host/director-translation/local-endpoint.ts", import.meta.url),
+        );
+        const endpoint = (await server.ssrLoadModule(filename)) as typeof LocalEndpoint;
+        const local = endpoint.configuredLocalEndpoint((message) => {
+          server.config.logger.warn(message);
+        });
+        server.middlewares.use((req, res, next) => {
+          void local(req, res, next).catch(next);
+        });
+      },
+    },
+  ],
   build: {
     target: "es2022",
     outDir: "../../dist/client",
