@@ -95,3 +95,4 @@ export { FloorPlacement } from "./layout/placement";
 export type { FloorLayout, FloorRect, FloorItem, FloorResult } from "./layout/placement";
 export { verifyFloorLayout } from "./layout/verification";
 export type { FloorMeasurement } from "./layout/verification";
+export { floorPolicy, floorRules, layoutSymbols } from "./layout/policy";

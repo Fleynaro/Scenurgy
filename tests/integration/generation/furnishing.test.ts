@@ -1,0 +1,188 @@
+import { expect, it } from "vitest";
+import { AssetRegistry } from "@scenurgy/asset-runtime";
+import { author, canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
+import type { GenerationDraft } from "@scenurgy/contracts";
+import { measureStaticPlacement } from "@scenurgy/generation";
+import {
+  FloorPlacement,
+  linkInteriorChair,
+  linkInteriorTable,
+  floorPolicy as p,
+} from "@scenurgy/interior-pack";
+import { WorldJournal } from "@scenurgy/world";
+import {
+  emptyFloorDraft,
+  floorContext,
+  furnishingGeneration,
+  installedFurnishing,
+  restoreFurnishing,
+} from "@scenurgy/world-host/furnishing";
+import type { FloorOperations } from "@scenurgy/world-host/furnishing";
+const id = (s: string) => parseDurableId(s, "");
+const signal = new AbortController().signal;
+
+/** Real CPU reference bodies and probes in the test process. Only the browser transport
+ * is substituted. No measurement or role interpretation is scripted in this positive path. */
+async function fixture() {
+  const { pin, metadata } = await installedFurnishing();
+  const registry = new AssetRegistry(metadata, [linkInteriorChair(pin), linkInteriorTable(pin)]);
+  const genesis = {
+    world: id("test:floor"),
+    timeline: id("test:original"),
+    revision: 0,
+    nextSequence: 1,
+    writerEpoch: 1,
+    seed: parseWorldSeed(41001),
+    catalog: metadata.lock,
+  };
+  const journal = new WorldJournal(genesis);
+  const operations: FloorOperations = {
+    propose: (plan, stop) => Promise.resolve(new FloorPlacement().propose(plan, { signal: stop })),
+    measure: async ({ type, provider, operation, placement }, stop) => {
+      const asset = registry.open(type, provider, floorContext),
+        control = { signal: stop };
+      const recipe = await asset.prepare(operation, control);
+      if (recipe.kind !== "Witness") throw Error("Missing stock");
+      const built = await asset.build(
+        { level: 0, prepared: recipe.value, token: operation.token, budget: operation.budget },
+        control,
+      );
+      if (built.kind !== "Witness") throw Error("Missing reference geometry");
+      const proof = measureStaticPlacement(
+        recipe.value,
+        built.value,
+        { ...placement, frame: operation.frame, scope: operation.scope },
+        control,
+      );
+      return proof.kind === "Witness"
+        ? { kind: "Witness", recipe: recipe.value, placement: proof }
+        : proof;
+    },
+  };
+  const base = emptyFloorDraft(genesis);
+  return { genesis, base, journal, operations };
+}
+
+const role = (name: string, type: string) => ({ id: name, type, reuse: "new" as const });
+const link = (a: string, b: string) =>
+  author.require("assign" + b, p.assigned, author.ref(a), author.ref(b));
+const reverse = (a: string, b: string) => ({
+  id: "reverse",
+  rule: p.useRule,
+  effect: "orientation",
+  selector: { ref: b },
+  replacement: author.require("exception", p.away, author.ref(a), author.ref(b)),
+});
+
+it("publishes two stations, their own assignments, a reversed member and a spare in one cold-readable batch", async () => {
+  const { genesis, base, journal, operations } = await fixture();
+  // Explicit assignments cross alphabetical order and do not include the nearby spare.
+  const draft: GenerationDraft = {
+    ...base,
+    entities: [
+      role("east", p.station),
+      role("first", p.member),
+      role("second", p.member),
+      role("west", p.station),
+      role("spare", p.member),
+    ],
+    constraints: [
+      link("west", "first"),
+      link("east", "second"),
+      author.require("contrast", p.wood, author.ref("first"), "walnut"),
+    ],
+    overrides: [reverse("west", "first")],
+  };
+  const host = await furnishingGeneration(journal, operations);
+  const reply = await host.handle(canonicalJson(draft), signal);
+  expect(reply).toMatchObject({ kind: "Committed", outcome: { revision: 1 } });
+  expect(await host.handle(draft, signal)).toMatchObject({ kind: "GenerationFinalized" });
+  const cold = WorldJournal.recover(
+    genesis,
+    structuredClone({
+      head: journal.head(),
+      batches: journal.batches(undefined, 10),
+      receipts: journal.commandReceipts(undefined, 10),
+    }),
+  );
+  const roles = await restoreFurnishing(
+    cold,
+    {
+      ...operations,
+      propose: () => {
+        throw Error("Replay must not re-solve");
+      },
+    },
+    signal,
+  );
+  expect(roles).toHaveLength(5);
+  expect(roles.find((r) => r.role === "first")).toMatchObject({
+    station: "west",
+    reversed: true,
+    params: { wood: "walnut" },
+  });
+  expect(roles.find((r) => r.role === "second")).toMatchObject({
+    station: "east",
+    reversed: false,
+    params: { wood: "oak" },
+  });
+  expect(roles.find((r) => r.role === "spare")?.station).toBeUndefined();
+  expect(cold.head().revision).toBe(1);
+});
+
+it("runs a six-place request through the same catalog and keeps lexical role names private", async () => {
+  const { journal, operations, base } = await fixture();
+  const users = ["a", "b", "c", "d", "e", "f"];
+  const draft = {
+    ...base,
+    entities: [...users.map((k) => role(k, p.member)), role("meeting", p.station)].reverse(),
+    constraints: [
+      ...users.map((k) => link("meeting", k)),
+      author.require("family", p.style, author.ref("meeting"), "trestle"),
+    ],
+  };
+  expect(
+    await (await furnishingGeneration(journal, operations)).handle(draft, signal),
+  ).toMatchObject({ kind: "Committed" });
+  const rows = journal.read().relations(id("layout:meeting"), p.assigned, "out", undefined, 10);
+  expect(rows).toHaveLength(6);
+});
+
+it("refuses competing owners, a misdirected override and colliding but individually supported stock", async () => {
+  const { journal, operations, base } = await fixture();
+  const draft = {
+    ...base,
+    entities: [role("a", p.station), role("b", p.station), role("one", p.member)],
+    constraints: [link("a", "one")],
+  };
+  const host = await furnishingGeneration(journal, operations);
+  expect(
+    await host.handle(
+      { ...draft, constraints: [...draft.constraints, { ...link("b", "one"), id: "again" }] },
+      signal,
+    ),
+  ).toMatchObject({ kind: "Unresolved", reason: "Unsupported" });
+  expect(
+    await host.handle(
+      { ...draft, commandId: "request:two", overrides: [reverse("b", "one")] },
+      signal,
+    ),
+  ).toMatchObject({ kind: "Unresolved", reason: "Unsupported" });
+  // Every foot touches the floor separately, yet the two bodies would occupy the same space.
+  const bad = await furnishingGeneration(journal, {
+    ...operations,
+    propose: (plan) =>
+      Promise.resolve({
+        kind: "Proposed",
+        poses: new Map(
+          plan.items.map((item) => [item.key, { position: [0, 0, 0], rotation: [0, 0, 0, 1] }]),
+        ),
+      }),
+  });
+  expect(await bad.handle({ ...draft, commandId: "request:three" }, signal)).toMatchObject({
+    kind: "Unresolved",
+    reason: "RejectedAssignment",
+  });
+  expect(journal.head().revision).toBe(0);
+  expect(journal.read().byType(p.member, undefined, 10)).toHaveLength(0);
+});

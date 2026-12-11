@@ -1,0 +1,16 @@
+# Assigned objects on one supported floor
+
+[World host](../README.md) · [Interior pack](../../../asset-packs/interior/layout/README.md) · [General role grounding](../../../packages/solver/rules/README.md)
+
+The [entry point](generation.ts) accepts ordinary World.Generate data against a fresh, independently surveyed 8 × 8 m floor in the layout:floor frame. The finite installation owns at most eight new assets. The [catalog](catalog.ts) pins a digest of the rules, settings, physical scope and capacity alongside the unchanged interior 1.1 artifact. There is no catalog per room configuration. A cold fork can display commitments but cannot reuse root creation authority.
+
+## Input and execution
+
+Start from `emptyFloorDraft(head)`. Add new interior:Table and interior:Chair roles in any order. Use `layout:assigned(station, member)` for each functional pair, optionally `layout:wood(role, "oak")` or `layout:style(role, "upholstered")`. The [pack](../../../asset-packs/interior/layout/policy.ts) supplies allowed values per type. An unassigned member uses a free floor pose. A scoped replacement of the orientation effect can use `layout:facesAway(station, member)` for the same pair while preserving every clearance. See the [two-station test](../../../tests/integration/generation/furnishing.test.ts) for a complete command, a spare, a contrasting piece, a deliberate exception and negative cases.
+
+1. [Demand](demand.ts) validates the supported subset, resolves exact functional owners, and discovers the unique installed algorithm for each output. Unsupported modes, foreign constraints, ambiguous ownership, inapplicable exceptions and occupied surveys cannot silently lose a requirement.
+2. [Measurement](placement.ts) first requests isolated reference stock through the host's trusted measurement port. A detached spatial trial uses its conservative bounds. Each selected placement then needs fresh independently measured triangles and all required support ports. The search port cannot certify support. No preview mesh or dynamic body is a source of logical evidence.
+3. [Semantics](semantics.ts) uses formal program roles. Each direct assignment entails a use interface and an ordinary default orientation. A second rule demands measured access. The station is selected by explicit identity, never a sibling or nearest neighbour. Authored replacement targets the matched member only. Recipe properties and transformed forward vectors supply independent predicate evidence.
+4. The writer checks final edges, identities, bindings, pins and joined geometry before publishing one F11 transaction. Recovery reads retained identities, assignments and poses, recomputes the reference geometry against the same dependency digest and never asks the planner for another arrangement.
+
+Use `npm exec vitest run tests/integration/generation/furnishing.test.ts`. A bounded worker adapter must implement FloorOperations and respect the attempt signal. Computation is sequential for one-worker progress. The current implementation spends an extra reference pass on fresh stock. Its empty protected-region survey applies only to this installation. No cupboard, full room shell, load-bearing or navigation proof, arbitrary role genesis, occupied-floor editing or complete P01 acceptance is claimed.

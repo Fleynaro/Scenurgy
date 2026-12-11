@@ -15,3 +15,5 @@ requirement and a soft preference to actual candidate footprint projections. Rea
 [Headless terrain portal publication](terrain-portals.test.ts) sends directed paths with different dimensions through one catalog, traverses both cold reconstructed apertures with native physics, and stresses stale, forged and physically sealed proposals without admitting a second World write.
 
 [Director text review](director-translation/README.md) proves scripted form parity against two actual World installations, scoped discovery, HTTP transport on loopback and stale/cancel behavior. It does not exercise an external language model.
+
+[Functional furnishing](furnishing.test.ts) checks the public multi-object transaction and actual joinery reference measurements, scoped exceptions, replay without replanning and forged spatial proposals.

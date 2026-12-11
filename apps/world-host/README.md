@@ -20,3 +20,5 @@ entry; no host work starts solely because a consumer imports a module.
 [Terrain portal composition](terrain-portals/README.md) publishes a typed directed exterior-to-underground passage under one catalog using the actual protected substrate, independent material/contact verification and an exact retained asset binding. It does not need a browser, scenario adapter or preset ID.
 
 [Director translation review](director-translation/README.md) is an optional, writer-free interpretation service: it discovers pinned metadata and returns a human-reviewable ordinary intent. Its credential-bearing transport is a separate Node-only export.
+
+[Furnishing](furnishing/README.md) combines functional assignment rules, pinned provider operations, measured floor contact and independent joint clearance for one surveyed indoor frame.
