@@ -78,6 +78,8 @@ describe("site sketch authoring data", () => {
       { items: [{ id: "x", form: "shelter", region: [8, 2, 1, 3] }] },
       { style: { ...blank.style, period: 2 } },
       { links: [{ from: "x", to: "y", kind: "construct", distance: 0 }] },
+      { links: [{ from: "x", to: "y", kind: "servedBy", distance: 3 }] },
+      { links: [{ from: "x", to: "y", kind: "connect", distance: 0 }] },
     ])
       expect(() => readSiteSketch(JSON.stringify({ ...blank, ...patch }))).toThrow();
     expect(() =>

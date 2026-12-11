@@ -4,7 +4,7 @@ import type {
   SiteForm,
   SiteGoal,
   SiteLayer,
-  SiteLink,
+  SketchLink,
   SiteSample,
   SiteSketch,
   SketchItem,
@@ -58,11 +58,12 @@ export const layers = {
 } satisfies Record<SiteLayer, string>;
 export const relations = {
   connect: "Walkable route",
+  servedBy: "Served by",
   near: "Within distance",
   apart: "At least apart",
   west: "West of",
   north: "North of",
-} satisfies Record<SiteLink["kind"], string>;
+} satisfies Record<SketchLink["kind"], string>;
 
 /** @returns Editable example data. Pins mark only two named roles. The solver selects other
  * locations, supplies each functional goal and finds the crossing from the explicit link. */

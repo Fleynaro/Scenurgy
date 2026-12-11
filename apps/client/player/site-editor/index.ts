@@ -16,7 +16,7 @@ function createLandscape(ports: EditPorts) {
   panel.append(element("summary", "Landscape & appearance"), fields);
   const controls = [
     ["size", "Grid width (cells)", 5, 48, 1],
-    ["cellSize", "Cell size (m)", 1, 10, 1],
+    ["cellSize", "Cell size (m)", 1, 10, 0.01],
     ["relief", "Relief (m)", 0, 40, 0.1],
     ["vegetation", "Vegetation density (0–1)", 0, 1, 0.01],
     ["rivers", "Generated rivers", 0, 3, 1],

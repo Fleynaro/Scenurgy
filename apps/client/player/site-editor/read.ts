@@ -139,11 +139,26 @@ export function readSiteSketch(raw: string): SiteSketch {
     links: list(root.links, 4096, "/links").map((entry, i) => {
       const path = "/links/" + String(i),
         row = object(entry, ["from", "to", "kind", "distance"], path);
-      return {
+      const pair = {
         from: parseLocalId(row.from, path + "/from"),
         to: parseLocalId(row.to, path + "/to"),
-        kind: member(row.kind, relations, path + "/kind"),
-        distance: number(row.distance, 0, 96, path + "/distance", true),
+      };
+      const kind = member(row.kind, relations, path + "/kind");
+      if (kind === "servedBy") {
+        if (row.distance !== undefined)
+          return invalid(path, "Specify a distance as a separate spatial constraint");
+        return { ...pair, kind };
+      }
+      return {
+        ...pair,
+        kind,
+        distance: number(
+          row.distance,
+          kind === "connect" ? 1 : 0,
+          kind === "connect" ? 1 : 96,
+          path + "/distance",
+          true,
+        ),
       };
     }),
   };

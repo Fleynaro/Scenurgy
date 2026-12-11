@@ -88,7 +88,7 @@ export type {
   SitePlan,
   SiteResult,
 } from "./site/model";
-export type { SiteSketch, SiteGoal, SketchItem } from "./site/sketch";
+export type { SiteSketch, SiteGoal, SketchItem, SketchLink } from "./site/sketch";
 export {
   siteStock,
   siteLayers,

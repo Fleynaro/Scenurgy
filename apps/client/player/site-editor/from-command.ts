@@ -2,7 +2,7 @@ import { decodeStrictJson } from "@scenurgy/contracts";
 import { siteType } from "@scenurgy/settlement-pack";
 import type { GenerationDraft, OperandDraft, ShapeDraft } from "@scenurgy/contracts";
 import type {
-  SiteLink,
+  SketchLink,
   SiteSample,
   SiteSketch,
   SiteStyle,
@@ -37,8 +37,16 @@ export function sketchCandidate(command: string): SiteSketch | undefined {
     const argsOf = (op: string) => wire.constraints.find((c) => c.op === op)?.args ?? [];
     const step = scalar(argsOf("site:resolution")[0]),
       land = argsOf("site:land");
+    // Snap a candidate only when division has lost a few ulps. Full re-admission
+    // compares the original semantic hash before any edit can replace authored bytes.
+    const grid = (v: number) => {
+      const index = Math.round(v);
+      if (Math.abs(v - index) > 4 * Number.EPSILON * Math.max(1, Math.abs(index)))
+        throw Error("Off-grid coordinate");
+      return index;
+    };
     const samples: SiteSample[] = [],
-      links: SiteLink[] = [],
+      links: SketchLink[] = [],
       items = new Map<string, SketchItem>();
     const vocabulary = Object.keys(itemLabels) as SketchItem["form"][];
     for (const entity of wire.entities) {
@@ -47,16 +55,15 @@ export function sketchCandidate(command: string): SiteSketch | undefined {
       items.set(entity.id, { id: entity.id, form });
     }
     for (const { op, args } of wire.constraints) {
-      const kind = (Object.keys(relations) as SiteLink["kind"][]).find(
+      const kind = (Object.keys(relations) as SketchLink["kind"][]).find(
         (key) => "site:" + key === op,
       );
-      if (kind)
-        links.push({
-          kind,
-          from: reference(args[0]),
-          to: reference(args[1]),
-          distance: scalar(args[2]),
-        });
+      if (kind) {
+        const pair = { from: reference(args[0]), to: reference(args[1]) };
+        links.push(
+          kind === "servedBy" ? { ...pair, kind } : { ...pair, kind, distance: scalar(args[2]) },
+        );
+      }
       if (op === "site:paint") {
         const field = shape(args[0]);
         if (field?.kind !== "field") return undefined;
@@ -74,23 +81,23 @@ export function sketchCandidate(command: string): SiteSketch | undefined {
       if (op === "site:at" && geometry?.kind === "point")
         items.set(id, {
           ...item,
-          pin: [geometry.position[0] / step - 0.5, geometry.position[2] / step - 0.5],
+          pin: [grid(geometry.position[0] / step - 0.5), grid(geometry.position[2] / step - 0.5)],
         });
       if (op === "site:inside" && geometry?.kind === "volume")
         items.set(id, {
           ...item,
           region: [
-            geometry.min[0] / step,
-            geometry.min[2] / step,
-            geometry.max[0] / step - 1,
-            geometry.max[2] / step - 1,
+            grid(geometry.min[0] / step),
+            grid(geometry.min[2] / step),
+            grid(geometry.max[0] / step - 1),
+            grid(geometry.max[2] / step - 1),
           ],
         });
       if (op === "site:floors") items.set(id, { ...item, floors: scalar(args[1]) });
       if (op === "site:finish") items.set(id, { ...item, style: palette(args.slice(1)) });
     }
     const sketch: SiteSketch = {
-      size: wire.scope.max[0] / step,
+      size: grid(wire.scope.max[0] / step),
       cellSize: step,
       style: palette(argsOf("site:palette")),
       relief: scalar(land[0]),

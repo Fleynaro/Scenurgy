@@ -182,8 +182,9 @@ export function createObjects(
     distance = numberInput(0, 96, 1, 4);
   const distField = labeled("Distance (cells)", distance);
   const relationFields = element("div", undefined, "site-fields");
+  const needsDistance = (key: string) => key !== "connect" && key !== "servedBy";
   const syncDistance = () => {
-    distField.hidden = kind.value === "connect";
+    distField.hidden = !needsDistance(kind.value);
   };
   kind.addEventListener("change", syncDistance);
   syncDistance();
@@ -191,14 +192,17 @@ export function createObjects(
     ports.edit((sketch) => {
       if (!from.value || !to.value || from.value === to.value)
         throw Error("Choose two different objects.");
-      if (kind.value !== "connect" && (!distance.value || !distance.checkValidity()))
+      if (needsDistance(kind.value) && (!distance.value || !distance.checkValidity()))
         throw Error("Enter a distance in cells.");
-      const link: SiteLink = {
-        from: from.value,
-        to: to.value,
-        kind: kind.value as SiteLink["kind"],
-        distance: kind.value === "connect" ? 1 : distance.valueAsNumber,
-      };
+      const pair = { from: from.value, to: to.value };
+      const link: SiteSketch["links"][number] =
+        kind.value === "servedBy"
+          ? { ...pair, kind: "servedBy" }
+          : {
+              ...pair,
+              kind: kind.value as SiteLink["kind"],
+              distance: kind.value === "connect" ? 1 : distance.valueAsNumber,
+            };
       if (
         sketch.links.some(
           (l) =>
@@ -300,7 +304,7 @@ export function createObjects(
             link.to +
             " · " +
             relations[link.kind] +
-            (link.kind === "connect" ? "" : " · " + String(link.distance) + " cells");
+            (needsDistance(link.kind) ? " · " + String(link.distance) + " cells" : "");
           const drop = button("Remove", () => {
             ports.edit((s) => ({ ...s, links: s.links.filter((l) => l !== link) }));
           });

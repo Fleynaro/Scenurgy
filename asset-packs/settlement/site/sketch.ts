@@ -23,6 +23,16 @@ export interface SketchItem {
   readonly floors?: number;
   readonly region?: readonly [number, number, number, number];
 }
+/** Service identity is directed. The stock interface supplies any required working
+ * distance and orientation. A service binding carries no user-defined radius. */
+export type SketchLink =
+  | SiteLink
+  | {
+      readonly kind: "servedBy";
+      readonly from: string;
+      readonly to: string;
+      readonly distance?: never;
+    };
 /** Form state only. The gateway receives public roles, geometry and typed predicates. */
 export interface SiteSketch {
   readonly size: number;
@@ -34,5 +44,5 @@ export interface SiteSketch {
   readonly lakes: number;
   readonly samples: readonly SiteSample[];
   readonly items: readonly SketchItem[];
-  readonly links: readonly SiteLink[];
+  readonly links: readonly SketchLink[];
 }

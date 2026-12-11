@@ -19,6 +19,7 @@ import {
   siteStock,
   siteSymbols,
   siteType,
+  supportRelation,
 } from "@scenurgy/settlement-pack";
 import type { SiteSketch } from "@scenurgy/settlement-pack";
 import type { WorldGenesis } from "@scenurgy/world";
@@ -137,10 +138,10 @@ export function siteDraft(head: WorldGenesis, sketch: SiteSketch): GenerationDra
     constraints.push(
       author.require(
         "link" + String(index),
-        "site:" + link.kind,
+        link.kind === "servedBy" ? supportRelation : "site:" + link.kind,
         author.ref(link.from),
         author.ref(link.to),
-        link.distance,
+        ...(link.kind === "servedBy" ? [] : [link.distance]),
       ),
     );
   return {

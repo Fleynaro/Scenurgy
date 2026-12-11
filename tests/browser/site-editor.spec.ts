@@ -48,11 +48,19 @@ test("site sketch turns painted overlaps, named pins and relationships into revi
   await page.getByLabel("New object name").fill("porch");
   await page.getByLabel("Quantity").fill("2");
   await page.getByRole("button", { name: "Add to sketch" }).click();
+  await page.getByLabel("Goal or object").selectOption("light");
+  await page.getByLabel("New object name").fill("beacon");
+  await page.getByLabel("Quantity").fill("1");
+  await page.getByRole("button", { name: "Add to sketch" }).click();
   await page.getByText("Relationships (0)", { exact: true }).click();
   await page.getByLabel("From object").selectOption("harbour");
   await page.getByLabel("To object").selectOption("porch-2");
   await page.getByLabel("Relationship", { exact: true }).selectOption("near");
   await page.getByLabel("Distance (cells)").fill("5");
+  await page.getByRole("button", { name: "Add relationship" }).click();
+  await page.getByLabel("To object").selectOption("beacon");
+  await page.getByLabel("Relationship", { exact: true }).selectOption("servedBy");
+  await expect(page.getByLabel("Distance (cells)")).toBeHidden();
   await page.getByRole("button", { name: "Add relationship" }).click();
   await page.getByText("Director JSON", { exact: true }).click();
   await page.getByRole("button", { name: "Build JSON draft" }).click();
@@ -66,6 +74,11 @@ test("site sketch turns painted overlaps, named pins and relationships into revi
       { id: "porch-2", type: "site:Rest", reuse: "new" },
     ]),
     constraints: expect.arrayContaining([
+      {
+        id: "link1",
+        op: "site:servedBy",
+        args: [{ ref: "harbour" }, { ref: "beacon" }],
+      },
       {
         id: "link0",
         op: "site:near",

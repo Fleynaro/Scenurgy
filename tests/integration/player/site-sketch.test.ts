@@ -45,3 +45,26 @@ it("reopens representable site intent under a rebound command identity, preservi
     expect(exact.command).toBe(extended);
   }
 });
+
+it("reopens exact service bindings, pins and parcels after fractional grid conversion", async () => {
+  const root = "01234567-0000-4000-8000-000000000003";
+  for (const cellSize of [1.1, 1.3, 2.7, 4.07]) {
+    const sketch: SiteSketch = {
+      ...initialSketch(),
+      size: 23,
+      cellSize,
+      samples: [],
+      items: [
+        { id: "supplier", form: "light", pin: [5, 6], region: [4, 4, 8, 8] },
+        { id: "receiver", form: "trade" },
+      ],
+      links: [{ kind: "servedBy", from: "receiver", to: "supplier" }],
+    };
+    const original = await site.author("22", root, new Map([["sketch", JSON.stringify(sketch)]]));
+    const fields = await site.editFields?.recover(original);
+    if (!fields) throw Error("Exact grid failed recovery");
+    const recovered = await site.author("22", root, fields);
+    expect(recovered.hash).toBe(original.hash);
+    expect(JSON.parse(fields.get("sketch") ?? "{}")).toEqual(sketch);
+  }
+});
