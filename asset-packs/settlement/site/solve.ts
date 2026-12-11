@@ -10,7 +10,7 @@ import type {
   SiteResult,
 } from "./model";
 import { routeSite } from "./roads";
-import { makeTerrain, readPaint, type Paint, type Terrain } from "./terrain";
+import { makeTerrain, readPaint, requiresCover, type Paint, type Terrain } from "./terrain";
 import { verifySite } from "./verify";
 
 type Turn = SitePlacement["turn"];
@@ -84,7 +84,7 @@ function assign(
   const looksClear = (i: number) => {
     const p = paint[i],
       t = terrain.tiles[i];
-    return p && t && !t.excluded && (p.forest ?? 0) === 0 && (p.rock ?? 0) === 0;
+    return p && t && !t.excluded && !requiresCover(p);
   };
   const wet = (i: number): boolean => !!terrain.tiles[i]?.water || !!wetUse[i];
   // Permission to generate terrain at an unpainted station does not override a hard dry

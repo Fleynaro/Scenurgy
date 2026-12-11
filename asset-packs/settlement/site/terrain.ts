@@ -10,6 +10,12 @@ export interface Terrain {
   lakes: Cell[][];
 }
 
+/** @param p - Constraints at one station. @returns Whether water, roads and foundations
+ * must leave this station to forest or rock cover. */
+export function requiresCover(p: Paint): boolean {
+  return p.clear === 0 || (p.forest ?? 0) > 0 || (p.rock ?? 0) > 0;
+}
+
 /** @param r - Bounded survey. @returns Immutable per-cell constraints or a direct conflict. */
 export function readPaint(r: SiteRequest): Paint[] | string {
   const paint: Paint[] = Array.from({ length: r.size * r.size }, () => ({}));
@@ -25,9 +31,10 @@ export function readPaint(r: SiteRequest): Paint[] | string {
     p[layer] = value;
   }
   for (const p of paint) {
-    const density = (p.forest ?? 0) > 0 || (p.rock ?? 0) > 0;
-    if (density && ((p.clear ?? 0) > 0 || (p.water ?? 0) > 0 || (p.road ?? 0) > 0))
-      return "Occupied vegetation or rock paint conflicts with clear, wet or road coverage";
+    if (p.clear === 0 && p.forest === 0 && p.rock === 0)
+      return "A non-clearing requires positive vegetation or rock density";
+    if (requiresCover(p) && ((p.clear ?? 0) > 0 || (p.water ?? 0) > 0 || (p.road ?? 0) > 0))
+      return "Required vegetation or rock cover conflicts with clear, wet or road coverage";
     if ((p.water ?? 0) > 0 && (p.height ?? 0) * r.relief > 0)
       return "Painted water and painted elevation disagree";
     if ((p.road ?? 0) > 0 && (p.exclude ?? 0) > 0)
@@ -212,8 +219,7 @@ export function makeTerrain(
   const ports: number[] = [];
   for (let i = 0; i < count; i++) {
     const p = paint[i] ?? {};
-    if (p.water === 0 || (p.height ?? 0) * r.relief > 0 || (p.forest ?? 0) > 0 || (p.rock ?? 0) > 0)
-      dry[i] = 1;
+    if (p.water === 0 || (p.height ?? 0) * r.relief > 0 || requiresCover(p)) dry[i] = 1;
     if ((p.water ?? 0) > 0) wet[i] = 1;
   }
   // Every quarter-turn contains this inscribed square. A narrow rectangular pin retains its
@@ -241,8 +247,7 @@ export function makeTerrain(
             !p ||
             (p.water ?? 0) > 0 ||
             (p.exclude ?? 0) > 0 ||
-            (p.forest ?? 0) > 0 ||
-            (p.rock ?? 0) > 0 ||
+            requiresCover(p) ||
             (p.height ?? 0) * r.relief > 0
           )
             continue;
@@ -332,18 +337,33 @@ export function makeTerrain(
       field(x, z, Math.max(2, size * 0.17), seed ^ 379) * 0.82 +
       field(x, z, 2.15, seed ^ 7601) * 0.18;
     const crags = field(x, z, 3.62, seed ^ 1987) * 0.68 + n * 0.32;
+    let vegetation = clear
+      ? 0
+      : (p.forest ?? Math.max(0, Math.min(1, (canopy - 1 + r.vegetation) * 2.3)));
+    let rock = clear
+      ? 0
+      : (p.rock ?? Math.max(0, Math.min(1, (crags - 0.64) * 3.3)) * Math.min(1, r.relief / 9));
+    if (p.clear === 0 && vegetation === 0 && rock === 0) {
+      // Only fill an unpainted channel. Prefer the local field with the greater density
+      // available from the landscape parameters. Hard cover can also mark a bare landscape.
+      const forestWeight = p.forest === undefined ? (1 + canopy) / 2 : 0;
+      const rockWeight = p.rock === undefined ? (1 + crags) / 2 : 0;
+      const forestDensity = forestWeight * Math.min(1, 2.3 * r.vegetation);
+      const rockDensity = rockWeight * Math.min(1, r.relief / 9);
+      if (forestDensity > 0 || rockDensity > 0) {
+        if (forestDensity >= rockDensity) vegetation = forestDensity;
+        else rock = rockDensity;
+      } else if (forestWeight >= rockWeight) vegetation = forestWeight;
+      else rock = rockWeight;
+    }
     tiles.push({
       y: water ? 0 : y,
       water,
       road: false,
       bridge: false,
       excluded: (p.exclude ?? 0) > 0,
-      vegetation: clear
-        ? 0
-        : (p.forest ?? Math.max(0, Math.min(1, (canopy - 1 + r.vegetation) * 2.3))),
-      rock: clear
-        ? 0
-        : (p.rock ?? Math.max(0, Math.min(1, (crags - 0.64) * 3.3)) * Math.min(1, r.relief / 9)),
+      vegetation,
+      rock,
     });
   }
   return { tiles, rivers, lakes };

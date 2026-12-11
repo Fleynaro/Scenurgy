@@ -853,6 +853,8 @@ A second audit exposed named uses missing the derived slot, false service edges 
 
 A full-width survey exposed repeated whole-grid scans for relationships with no known second endpoint. [Placement](../asset-packs/settlement/site/solve.ts) now intersects known neighbour bounds before enumerating stations and retains the exact pose checks. [Capacity regressions](../tests/integration/generation/site-variants.test.ts) recover forty separate work or trade requests and their forty inferred service providers at 48 × 48 without raising the search allowance. A forty-first independent pair exceeds the host role budget and leaves the journal empty. This improves finite search and makes no completeness guarantee.
 
+A [hard field audit](../tests/integration/settlement/site-spatial.test.ts) caught a missing negative condition. A zero on the clearing layer now requires a positive vegetation or rock density. Its effect participates in channel intersection, water synthesis, footprint and port reservation, route planning and independent readback. A zero on both channels or a mandatory wet station at the same address fails.
+
 **History.** On 2026-12-11 the owner approved the goal-driven design and mandatory review. P20 advanced to IN_PROGRESS after the first measured production paths and regression tests landed. The Stage 1 gate remains open.
 
 ### P20-deps

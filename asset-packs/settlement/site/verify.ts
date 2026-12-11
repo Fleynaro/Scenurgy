@@ -162,7 +162,7 @@ function measure(r: SiteRequest, plan: SitePlan): boolean {
         if (positive) reserved[i] = 1;
         break;
       case "clear":
-        if (positive && (t.vegetation !== 0 || t.rock !== 0)) return false;
+        if (positive !== (t.vegetation === 0 && t.rock === 0)) return false;
         break;
       case "height":
         if (Math.abs(t.y - s.value * r.relief) > eps) return false;
@@ -235,6 +235,13 @@ function measure(r: SiteRequest, plan: SitePlan): boolean {
   };
   for (let i = 0; i < area; i++) {
     const t = plan.tiles[i];
+    const forest = painted.get("forest/" + String(i)),
+      rock = painted.get("rock/" + String(i));
+    // A hard non-clearing on otherwise bare ground delegates one positive density.
+    const coverOnBareGround =
+      painted.get("clear/" + String(i)) === 0 &&
+      (r.vegetation === 0 || forest === 0) &&
+      (r.relief / 9 === 0 || rock === 0);
     if (
       !t ||
       typeof t.road !== "boolean" ||
@@ -247,10 +254,13 @@ function measure(r: SiteRequest, plan: SitePlan): boolean {
       (t.water && t.y !== 0) ||
       ![t.vegetation, t.rock].every((v) => Number.isFinite(v) && v >= 0 && v <= 1) ||
       // Both noise fields are convex combinations of unit values. Even at
-      // their maximum an unpainted station cannot exceed the admitted density
-      // or relief gain. Only an explicit channel sample overrides its own cap.
-      (t.vegetation > r.vegetation * 2.3 + eps && !painted.has("forest/" + String(i))) ||
-      (t.rock > r.relief / 9 + eps && !painted.has("rock/" + String(i))) ||
+      // their maximum unpainted stations stay within the density and relief gains.
+      (t.vegetation > r.vegetation * 2.3 + eps &&
+        forest === undefined &&
+        !(coverOnBareGround && t.rock === 0)) ||
+      (t.rock > r.relief / 9 + eps &&
+        rock === undefined &&
+        !(coverOnBareGround && t.vegetation === 0)) ||
       ((t.water || t.road) && (t.vegetation !== 0 || t.rock !== 0)) ||
       (t.excluded && t.road)
     )

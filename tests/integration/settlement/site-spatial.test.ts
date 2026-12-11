@@ -120,6 +120,79 @@ describe("goal-directed survey geometry", () => {
     };
     expect(verifySite(r, edited)).toBe(false);
   });
+  it("keeps non-clearing paint covered even on bare terrain and respects the other density channels", () => {
+    const marked = sample("clear", 1, 1, 0);
+    const r = {
+      ...base,
+      relief: 0,
+      vegetation: 0,
+      samples: [
+        marked,
+        sample("clear", 2, 2, 0),
+        sample("forest", 2, 2, 0),
+        sample("clear", 3, 3, 0),
+        sample("rock", 3, 3, 0),
+        sample("clear", 4, 4, 0),
+        sample("rock", 4, 4, 0.125),
+      ],
+    };
+    const plan = witness(r);
+    const tile = (n: number) => plan.tiles[n * r.size + n];
+    expect(tile(0)).toMatchObject({ vegetation: 0, rock: 0 });
+    expect((tile(1)?.vegetation ?? 0) + (tile(1)?.rock ?? 0)).toBeGreaterThan(0);
+    expect(tile(2)?.rock).toBeGreaterThan(0);
+    expect(tile(2)?.vegetation).toBe(0);
+    expect(tile(3)?.vegetation).toBeGreaterThan(0);
+    expect(tile(3)?.rock).toBe(0);
+    expect(tile(4)).toMatchObject({ vegetation: 0, rock: 0.125 });
+    expect(witness({ ...r, samples: [...r.samples].reverse() })).toEqual(plan);
+    const erased = plan.tiles.map((t, i) =>
+      i === r.size + 1 ? { ...t, vegetation: 0, rock: 0 } : t,
+    );
+    expect(verifySite(r, { ...plan, tiles: erased })).toBe(false);
+    for (const conflict of [
+      [sample("water", 1, 1)],
+      [sample("road", 1, 1)],
+      [sample("forest", 1, 1, 0), sample("rock", 1, 1, 0)],
+    ])
+      expect(solveSite({ ...r, samples: [marked, ...conflict] })).toMatchObject({
+        kind: "Unresolved",
+        reason: "RejectedAssignment",
+      });
+  });
+  it("routes around non-clearing paint and leaves protected frontages and water stations covered", () => {
+    const size = 9;
+    const r: SiteRequest = {
+      ...base,
+      size,
+      items: [stock("a", { pin: [1, 4] }), stock("b", { pin: [7, 4] })],
+      links: [{ kind: "connect", from: "a", to: "b", distance: 1 }],
+      samples: [
+        ...Array.from({ length: size - 1 }, (_, i) => sample("clear", 4, i + 1, 0)),
+        sample("clear", 0, 4, 0),
+        sample("clear", 1, 3, 0),
+        sample("clear", 1, 5, 0),
+      ],
+    };
+    const plan = witness(r);
+    expect(plan.placed.find((item) => item.id === "a")?.turn).toBe(1);
+    expect(plan.tiles[4]?.road).toBe(true);
+    expect(solveSite({ ...r, samples: [...r.samples, sample("clear", 1, 4, 0)] }).kind).toBe(
+      "Unresolved",
+    );
+    const natural = { ...base, rivers: 1, lakes: 1 };
+    const water = witness(natural);
+    const covered = [water.rivers[0], water.lakes[0]].map((body) => {
+      const at = body?.[Math.floor(body.length / 2)];
+      if (!at) throw Error("Missing natural water station");
+      return sample("clear", at[0], at[1], 0);
+    });
+    const rerouted = witness({ ...natural, samples: covered });
+    for (const {
+      at: [x, z],
+    } of covered)
+      expect(rerouted.tiles[z * base.size + x]?.water).toBe(false);
+  });
   it("fits the entire rotated footprint in a nonconvex mask and respects a translated elevation pin", () => {
     const size = 11,
       mask = [2 * size + 4, 3 * size + 4, 4 * size + 4, 5 * size + 4, 6 * size + 4, 6 * size + 3];

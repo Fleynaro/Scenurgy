@@ -232,7 +232,7 @@ export const siteUsage: Readonly<Record<string, string>> = freezeData({
   "site:finish":
     "Object-specific period and richness from 0 to 1, hue in degrees from 0 to 360. Higher period means more advanced technology.",
   "site:paint":
-    "Cell-constant field with the named channel. A zero explicitly excludes the property. Omitted stations remain unconstrained.",
+    "Cell-constant field with the named channel. A zero explicitly excludes the property. Clearing 1 requires zero forest and rock density. Clearing 0 requires positive forest or rock density. Omitted stations remain unconstrained.",
   "site:servedBy":
     "Directed from service consumer to provider. A declared assignment fills that owner's compatible slot. Supported pairs (consumer, provider) are " +
     servicePairs.map((p) => p.parent + " / " + p.dependency).join(", ") +

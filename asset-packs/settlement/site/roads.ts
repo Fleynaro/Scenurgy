@@ -1,6 +1,6 @@
 import type { SiteRequest } from "./model";
 import { address, cell, directions, latticePath, type SiteBudget } from "./lattice";
-import type { Paint, Tile } from "./terrain";
+import { requiresCover, type Paint, type Tile } from "./terrain";
 
 import { siteBridgeLiftM as bridgeLift, siteRoadGrade as roadGrade } from "./model";
 
@@ -98,8 +98,7 @@ export function routeSite(
       !t.excluded &&
       !occupied[i] &&
       p.road !== 0 &&
-      (p.forest ?? 0) === 0 &&
-      (p.rock ?? 0) === 0
+      !requiresCover(p)
     );
   };
   const lay = (i: number) => {
