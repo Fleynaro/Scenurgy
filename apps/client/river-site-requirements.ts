@@ -3,13 +3,20 @@ import type { GenerationIR, LocalId, Term } from "@scenurgy/contracts";
 import { known, unknown } from "@scenurgy/solver";
 import type { EvidenceValue, OperationEvaluator } from "@scenurgy/solver";
 import { referenceBounds } from "./river-site-ground";
-import { riverSiteOffers as offers, riverSiteOps as ops, siteRole } from "./river-site-design";
-import type { SiteRole } from "./river-site-design";
+import {
+  houseIds,
+  houseOps,
+  riverSiteOffers as offers,
+  riverSiteOps as ops,
+  roleDefinition,
+} from "./river-site-design";
+import type { CompoundRole, SiteRole } from "./river-site-design";
 
 export interface SiteRequirements {
   readonly ids: Readonly<Record<SiteRole, LocalId>>;
   readonly reliefM: number;
   readonly setbackM: number;
+  readonly house?: { readonly id: LocalId; readonly doorWidthM: number };
 }
 const openCommit = (c: { readonly extent: string; readonly evidence: string }) =>
   c.extent === "declaredRoles" && c.evidence === "staticGeometry";
@@ -21,9 +28,12 @@ const metres = (term: Term | undefined) =>
     : undefined;
 /** Recognize a bounded executable fragment of the already validated IR. Do not read request JSON
  * here or "do our best" with extra roots, unmeasured preferences, foreign geometry or stronger tiers. */
-export function readSiteRequirements(ir: GenerationIR): SiteRequirements | undefined {
+export function readSiteRequirements(
+  ir: GenerationIR,
+  withHouse = false,
+): SiteRequirements | undefined {
   if (
-    ir.entities.length !== 4 ||
+    ir.entities.length !== (withHouse ? 5 : 4) ||
     !openCommit(ir.commit) ||
     ir.commit.allowPartial ||
     ir.commit.groups?.length ||
@@ -33,9 +43,11 @@ export function readSiteRequirements(ir: GenerationIR): SiteRequirements | undef
     canonicalJson(ir.scope) !== canonicalJson(referenceBounds)
   )
     return undefined;
-  const ids: Partial<Record<SiteRole, LocalId>> = {};
-  for (const name of ["land", "river", "plot", "road"] as const) {
-    const spec = siteRole[name],
+  const ids: Partial<Record<CompoundRole, LocalId>> = {};
+  const names: CompoundRole[] = ["land", "river", "plot", "road"];
+  if (withHouse) names.push("house");
+  for (const name of names) {
+    const spec = roleDefinition(name),
       role = ir.entities.find((r) => r.type === spec.type);
     if (
       !role ||
@@ -47,12 +59,15 @@ export function readSiteRequirements(ir: GenerationIR): SiteRequirements | undef
       return undefined;
     ids[name] = role.id;
   }
-  const { land, river, plot, road } = ids;
+  const { land, river, plot, road, house } = ids;
   if (!land || !river || !plot || !road) return undefined;
   let reliefM = 0,
     setbackM = -1,
     hasChannel = false,
-    hasApproach = false;
+    hasApproach = false,
+    hasFoundation = false,
+    hasDoorRoute = false,
+    doorWidthM = -1;
   for (const constraint of ir.constraints) {
     const t = constraint.expression;
     if (constraint.strength !== "hard" || t.kind !== "call") return undefined;
@@ -68,12 +83,26 @@ export function readSiteRequirements(ir: GenerationIR): SiteRequirements | undef
       metres(c) !== undefined
     )
       setbackM = Math.max(setbackM, Number(metres(c)));
+    else if (house && t.op === houseOps.on && plainRole(a, house) && plainRole(b, plot))
+      hasFoundation = true;
+    else if (house && t.op === houseOps.access && plainRole(a, road) && plainRole(b, house))
+      hasDoorRoute = true;
+    else if (house && t.op === houseOps.width && plainRole(a, house) && metres(b) !== undefined)
+      doorWidthM = Math.max(doorWidthM, Number(metres(b)));
     else return undefined;
   }
   // A different topology is not this joined provider. Mandatory edges can never be silently invented
   // in order to use a hardcoded model, and each optional/repeated minimum is still evaluated by IR search.
-  return hasChannel && hasApproach && setbackM >= 0
-    ? { ids: { land, river, plot, road }, reliefM, setbackM }
+  return hasChannel &&
+    hasApproach &&
+    setbackM >= 0 &&
+    (!withHouse || (house && hasFoundation && hasDoorRoute && doorWidthM >= 0))
+    ? {
+        ids: { land, river, plot, road },
+        reliefM,
+        setbackM,
+        ...(house ? { house: { id: house, doorWidthM } } : {}),
+      }
     : undefined;
 }
 
@@ -86,6 +115,7 @@ export interface SiteMeasures {
     readonly key: "a" | "b";
     readonly setbackM: number;
     readonly witness: string;
+    readonly house?: { readonly witness: string; readonly doorWidthM: number };
   }[];
 }
 const isId = (arg: EvidenceValue | undefined, id: string) =>
@@ -104,7 +134,28 @@ function minimum(arg: EvidenceValue | undefined): number | undefined {
  * trying to use the near road is decisively false; absence of any measurement remains undecidable. */
 export function siteOperations(facts: SiteMeasures): ReadonlyMap<string, OperationEvaluator> {
   const missing = () => unknown("RiverSiteEvidenceMissing");
+  const connected = (
+    house: EvidenceValue | undefined,
+    counterpart: EvidenceValue | undefined,
+    other: "plot" | "road",
+  ) => {
+    const pair = offers.pairs.find((p) => isId(house, houseIds[p.key]));
+    return pair && facts.placements.some((p) => p.key === pair.key && p.house)
+      ? known(isId(counterpart, pair[other]))
+      : missing();
+  };
   return new Map<string, OperationEvaluator>([
+    [houseOps.on, ([house, plot]) => connected(house, plot, "plot")],
+    [houseOps.access, ([road, house]) => connected(house, road, "road")],
+    [
+      houseOps.width,
+      ([house, threshold]) => {
+        const pair = offers.pairs.find((p) => isId(house, houseIds[p.key])),
+          measured = facts.placements.find((p) => p.key === pair?.key)?.house,
+          m = minimum(threshold);
+        return measured && m !== undefined ? known(measured.doorWidthM >= m) : missing();
+      },
+    ],
     [ops.channel, ([river, land]) => known(isId(river, offers.river) && isId(land, offers.land))],
     [
       ops.relief,

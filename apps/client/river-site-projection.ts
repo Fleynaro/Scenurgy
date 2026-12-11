@@ -10,27 +10,34 @@ import type {
   WorldView,
 } from "@scenurgy/world";
 import {
+  houseIds,
+  installedRiverHouseSite,
   installedRiverSite,
   riverSiteOffers as offers,
   siteRelations,
-  siteRole,
+  roleDefinition,
 } from "./river-site-design";
-import type { SitePair, SiteRole } from "./river-site-design";
+import type { CompoundRole, SitePair } from "./river-site-design";
 import { riverSiteFrame } from "./river-site-ground";
 import type { SiteRequirements } from "./river-site-requirements";
 import { constructRiverSite } from "./river-site-specialists";
+import { constructRiverHouseSite } from "./river-house-specialist";
 
 export const roles = ["land", "river", "plot", "road"] as const;
-export const siteEntity = (role: SiteRole, id: DurableId): Omit<EntityRecord, "status"> => ({
+const houseRoles = [...roles, "house"] as const;
+export const compoundRoles = (withHouse: boolean): readonly CompoundRole[] =>
+  withHouse ? houseRoles : roles;
+export const siteEntity = (role: CompoundRole, id: DurableId): Omit<EntityRecord, "status"> => ({
   id,
-  types: [siteRole[role].type],
-  design: siteRole[role].design,
+  types: [roleDefinition(role).type],
+  design: roleDefinition(role).design,
 });
 const idsFor = (pair: SitePair) => ({
   land: offers.land,
   river: offers.river,
   plot: pair.plot,
   road: pair.road,
+  house: houseIds[pair.key],
 });
 export const plotBounds = (pair: SitePair) => ({
   min: [pair.westMm / 1000, offers.southMm / 1000] as const,
@@ -62,16 +69,20 @@ export function siteProposal(
   head: WorldHead,
 ): Proposal {
   const ids = idsFor(pair),
-    events: WorldEvent[] = roles.map((k) => ({
+    selectedRoles = compoundRoles(req.house !== undefined),
+    events: WorldEvent[] = selectedRoles.map((k) => ({
       kind: "Entity.Genesis",
       entity: siteEntity(k, ids[k]),
     }));
-  for (const edge of siteRelations(pair)) events.push({ kind: "Relation.Add", edge });
+  for (const edge of siteRelations(pair, req.house !== undefined))
+    events.push({ kind: "Relation.Add", edge });
   events.push({
     kind: "Reservation.Claim",
     reservation: claim(pair, witness, head.catalog, head.revision + 1),
   });
-  return { events, bindings: Object.fromEntries(roles.map((k) => [req.ids[k], ids[k]])) };
+  const bindings = Object.fromEntries(roles.map((k) => [req.ids[k], ids[k]]));
+  if (req.house) bindings[req.house.id] = ids.house;
+  return { events, bindings };
 }
 /** A matching World id without its exact catalog/design, active entities, three logical edges and
  * measured reservation cannot reconstruct a published compound. A World query alone is not a mesh. */
@@ -81,18 +92,19 @@ export function hasSiteProjection(
   witness: string,
   catalog: string,
   revision: number,
+  withHouse = false,
 ): boolean {
   const ids = idsFor(pair),
     reserved = view.reservation(offers.claim);
   return (
-    roles.every((k) => {
+    compoundRoles(withHouse).every((k) => {
       const actual = view.entity(ids[k]);
       return (
         actual !== undefined &&
         canonicalJson(actual) === canonicalJson({ ...siteEntity(k, ids[k]), status: "live" })
       );
     }) &&
-    siteRelations(pair).every((edge) =>
+    siteRelations(pair, withHouse).every((edge) =>
       view.relations(edge.from, edge.relation, "out", undefined, 100).some((e) => e.to === edge.to),
     ) &&
     reserved !== undefined &&
@@ -121,5 +133,30 @@ export async function restoreRiverSite(journal: WorldJournal, signal: AbortSigna
   const placement = result.placements[0];
   return placement && placement.witness === saved.witness
     ? { revision: head.revision, tile: result.tile, water: result.water, placement }
+    : undefined;
+}
+
+/** The house edition's claim covers this exact terrain/river/lot/path AND the proved cottage.
+ * Neither a four-role claim nor a live house entity alone can restore the compound. */
+export async function restoreRiverHouseSite(journal: WorldJournal, signal: AbortSignal) {
+  const { head, view } = journal.snapshot(),
+    { catalog } = await installedRiverHouseSite();
+  signal.throwIfAborted();
+  const saved = view.reservation(offers.claim),
+    pair = offers.pairs.find((p) => p.plot === saved?.owner);
+  if (
+    !saved ||
+    !pair ||
+    head.catalog !== catalog ||
+    !hasSiteProjection(view, pair, saved.witness, catalog, 1, true)
+  )
+    return undefined;
+  const result = await constructRiverHouseSite(head.seed, signal, true, [pair]);
+  if (result.kind !== "Measured") return undefined;
+  const placement = result.placements[0],
+    house = result.houses[0],
+    evidence = result.measures.placements[0];
+  return placement && house && evidence?.witness === saved.witness
+    ? { revision: head.revision, tile: result.tile, water: result.water, placement, house }
     : undefined;
 }

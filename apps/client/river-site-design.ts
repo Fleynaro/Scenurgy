@@ -8,8 +8,13 @@ import {
 } from "@scenurgy/contracts";
 import type { GenerationDraft, SymbolDefinition } from "@scenurgy/contracts";
 import { riverReachVersion } from "@scenurgy/nature-pack";
-import { parcelApproachVersion, parcelSiteVersion } from "@scenurgy/settlement-pack";
+import {
+  cottageShellProfile,
+  parcelApproachVersion,
+  parcelSiteVersion,
+} from "@scenurgy/settlement-pack";
 import type { WorldHead, RelationRecord } from "@scenurgy/world";
+import { riverHouseSitingProfile } from "./river-house-siting-profile";
 import { referenceBounds, siteGroundProfile } from "./river-site-ground";
 
 const id = (value: string) => parseDurableId(value, "/site");
@@ -24,6 +29,27 @@ export const siteRole = freezeData({
   road: { type: "settlement:GroundApproach", design: "settlement:frontage-path-v1" },
 } as const);
 export type SiteRole = keyof typeof siteRole;
+export const houseRole = freezeData({
+  type: "settlement:House",
+  design: "settlement:terrace-cottage-v1",
+} as const);
+export const houseOps = freezeData({
+  on: "settlement:houseOn",
+  access: "settlement:leadsToDoor",
+  width: "settlement:doorWidthAtLeast",
+} as const);
+export const houseIds = freezeData({ a: id("site:house-a"), b: id("site:house-b") });
+/** Static verification envelope from the Stage 1 reference walker: 300 mm capsule radius,
+ * plus 50 mm of lateral clearance on each side. Future profiles get independent edition pins. */
+export const houseJoinProfile = freezeData({
+  version: "river-cottage-join/v1",
+  widthMm: 700,
+  heightMm: 1800,
+  radiusMm: 300,
+} as const);
+export type CompoundRole = SiteRole | "house";
+export const roleDefinition = (role: CompoundRole) =>
+  role === "house" ? houseRole : siteRole[role];
 export const riverSiteOps = freezeData({
   channel: "nature:channelOn",
   relief: "nature:reliefAtLeast",
@@ -56,12 +82,21 @@ export const riverSiteOffers = freezeData({
 } as const);
 export type SitePair = (typeof riverSiteOffers.pairs)[number];
 
-/** The three edges are ordinary durable facts and remain queryable without CPU/GPU geometry. */
-export function siteRelations(pair: SitePair): readonly RelationRecord[] {
+/** Build the exact durable topology independently of render or collision residency.
+ * @param pair - The selected authorized plot/road pair.
+ * @param withHouse - Whether this edition includes the matched cottage and its two extra links.
+ * @returns Declaration-ordered World relation records; no creation occurs here. */
+export function siteRelations(pair: SitePair, withHouse = false): readonly RelationRecord[] {
   return [
     { from: riverSiteOffers.river, relation: riverSiteOps.channel, to: riverSiteOffers.land },
     { from: pair.plot, relation: riverSiteOps.clear, to: riverSiteOffers.river },
     { from: pair.road, relation: riverSiteOps.approach, to: pair.plot },
+    ...(withHouse
+      ? [
+          { from: houseIds[pair.key], relation: houseOps.on, to: pair.plot },
+          { from: pair.road, relation: houseOps.access, to: houseIds[pair.key] },
+        ]
+      : []),
   ];
 }
 const entity = { kind: "entity" } as const,
@@ -85,7 +120,7 @@ function operation(
 }
 /** Install an isolated catalog: no silent update of terrain-only saves or the broader release vocabulary.
  * Pin both parameterization and algorithm editions; mutable World evidence/seed are kept separate. */
-async function install() {
+async function install(withHouse: boolean) {
   const artifactDigest = await canonicalHash({
     version: "river-site-compose/v1",
     ground: siteGroundProfile,
@@ -93,6 +128,17 @@ async function install() {
     parcel: parcelSiteVersion,
     approach: parcelApproachVersion,
     offers: riverSiteOffers,
+    // Absent for the four-role edition: old journals retain their original content address.
+    ...(withHouse
+      ? {
+          house: {
+            shell: cottageShellProfile,
+            siting: riverHouseSitingProfile,
+            join: houseJoinProfile,
+            ids: houseIds,
+          },
+        }
+      : {}),
   });
   const symbols: SymbolDefinition[] = [
     { id: riverSiteContext.setting, kind: "setting", label: "Surveyed river terrace" },
@@ -121,7 +167,25 @@ async function install() {
       true,
     ),
   ];
-  for (const [key, definition] of Object.entries(siteRole)) {
+  if (withHouse)
+    symbols.push(
+      operation(
+        houseOps.on,
+        "Cottage foundation lies entirely on the verified plot",
+        [entity, entity],
+        true,
+      ),
+      operation(
+        houseOps.access,
+        "Measured ground approach continues through the cottage doorway",
+        [entity, entity],
+        true,
+      ),
+      operation(houseOps.width, "Minimum unobstructed clear entrance width", [entity, length]),
+    );
+  for (const [key, definition] of Object.entries(
+    withHouse ? { ...siteRole, house: houseRole } : siteRole,
+  )) {
     symbols.push(
       { id: definition.type, kind: "type", label: key },
       {
@@ -158,7 +222,10 @@ async function install() {
 }
 let retained: ReturnType<typeof install> | undefined;
 /** The sole immutable metadata cache. No mutable mesh, seed, command or provisional site is retained. */
-export const installedRiverSite = () => (retained ??= install());
+export const installedRiverSite = () => (retained ??= install(false));
+let retainedHouse: ReturnType<typeof install> | undefined;
+/** Load the separate five-role catalog without replacing any four-role design lock. */
+export const installedRiverHouseSite = () => (retainedHouse ??= install(true));
 
 /** Authoring convenience only: callers may rename roles and constraints or submit equivalent JSON.
  * This finite edition supports the four related roles below, not arbitrary language or a whole town. */
@@ -187,6 +254,33 @@ export function riverSiteDraft(head: WorldHead, minimumSetbackM = 8): Generation
         unit: "m",
       }),
       author.require("entry", riverSiteOps.approach, author.ref("road"), author.ref("plot")),
+    ],
+  };
+}
+
+/** The fifth role uses the same World.Generate grammar: the three additional hard requirements
+ * bind one real footprint, approach and minimum clear width, not a name or a visual asset tag.
+ * @param head - Current World address with the five-role catalog already installed.
+ * @param minimumSetbackM - Minimum closed parcel-to-water distance in planar metres.
+ * @param minimumDoorWidthM - Minimum unobstructed horizontal doorway width in metres.
+ * @returns A typed wire draft for the ordinary gateway; it has not yet been admitted or solved. */
+export function riverHouseSiteDraft(
+  head: WorldHead,
+  minimumSetbackM = 8,
+  minimumDoorWidthM = 0.7,
+): GenerationDraft {
+  const base = riverSiteDraft(head, minimumSetbackM);
+  return {
+    ...base,
+    entities: [...base.entities, { id: "house", ...houseRole, reuse: "new" }],
+    constraints: [
+      ...base.constraints,
+      author.require("foundation", houseOps.on, author.ref("house"), author.ref("plot")),
+      author.require("door", houseOps.access, author.ref("road"), author.ref("house")),
+      author.require("door-width", houseOps.width, author.ref("house"), {
+        value: minimumDoorWidthM,
+        unit: "m",
+      }),
     ],
   };
 }

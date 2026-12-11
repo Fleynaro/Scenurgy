@@ -7,18 +7,20 @@ import type { RoleScope } from "@scenurgy/solver";
 import { WorldProtocol } from "@scenurgy/world";
 import type { Attempt, WorldJournal } from "@scenurgy/world";
 import {
+  houseIds,
+  installedRiverHouseSite,
   installedRiverSite,
   riverSiteContext as context,
   riverSiteOffers as offers,
   siteRelations,
-  siteRole,
+  roleDefinition,
 } from "./river-site-design";
-import type { SitePair, SiteRole } from "./river-site-design";
+import type { CompoundRole, SitePair } from "./river-site-design";
 import { referenceBounds, riverSiteFrame } from "./river-site-ground";
 import {
   hasSiteProjection,
   plotBounds,
-  roles,
+  compoundRoles,
   siteEntity,
   siteProposal,
 } from "./river-site-projection";
@@ -26,8 +28,9 @@ import { readSiteRequirements, siteOperations } from "./river-site-requirements"
 import type { SiteMeasures } from "./river-site-requirements";
 import { constructRiverSite, surveyRiverSite } from "./river-site-specialists";
 import type { RiverSiteSurvey } from "./river-site-specialists";
-export { riverSiteDraft } from "./river-site-design";
-export { restoreRiverSite } from "./river-site-projection";
+import { constructRiverHouseSite, surveyRiverHouseSite } from "./river-house-specialist";
+export { installedRiverHouseSite, riverHouseSiteDraft, riverSiteDraft } from "./river-site-design";
+export { restoreRiverHouseSite, restoreRiverSite } from "./river-site-projection";
 export type { RiverSiteSurvey, SiteMeasures };
 
 export interface RiverSiteGenerationOptions {
@@ -38,11 +41,12 @@ export interface RiverSiteGenerationOptions {
   readonly survey?: RiverSiteSurvey;
   readonly observe?: GenerationCoordinatorOptions["observe"];
 }
-const available: Readonly<Record<SiteRole, readonly DurableId[]>> = {
+const available: Readonly<Record<CompoundRole, readonly DurableId[]>> = {
   land: [offers.land],
   river: [offers.river],
   plot: offers.pairs.map((p) => p.plot),
   road: offers.pairs.map((p) => p.road),
+  house: offers.pairs.map((p) => houseIds[p.key]),
 };
 const noOp = { finish: () => {} };
 const unresolved = (
@@ -57,7 +61,10 @@ const nonnegative = (v: unknown): v is number =>
 /** Treat worker output as data even though the host has a typed scheduling port. Sparse arrays,
  * duplicates, malformed tags and absent fields are UNKNOWN, not a definitive budget or refutation.
  * Copy only the small approved records; never hold a scheduler-owned object across the F11 check. */
-function capture(input: unknown): SiteMeasures | { readonly kind: "BudgetExceeded" } | undefined {
+function capture(
+  input: unknown,
+  withHouse: boolean,
+): SiteMeasures | { readonly kind: "BudgetExceeded" } | undefined {
   if (!record(input)) return undefined;
   if ("kind" in input)
     return input.kind === "BudgetExceeded" && Object.keys(input).length === 1
@@ -79,7 +86,20 @@ function capture(input: unknown): SiteMeasures | { readonly kind: "BudgetExceede
     if (!record(row) || !nonnegative(row.setbackM) || !digest(row.witness)) return undefined;
     const pair = offers.pairs.find((p) => p.key === row.key);
     if (!pair || byKey.has(pair.key)) return undefined;
-    byKey.set(pair.key, { key: pair.key, setbackM: row.setbackM, witness: row.witness });
+    const h = row.house;
+    // Detach the house proof just like the parcel row. A worker object must not remain mutable
+    // across independently measured F11 verification.
+    const house =
+      withHouse && record(h) && digest(h.witness) && nonnegative(h.doorWidthM)
+        ? { witness: h.witness, doorWidthM: h.doorWidthM }
+        : undefined;
+    if (withHouse ? house === undefined : h !== undefined) return undefined;
+    byKey.set(pair.key, {
+      key: pair.key,
+      setbackM: row.setbackM,
+      witness: row.witness,
+      ...(house ? { house } : {}),
+    });
   }
   const placements: SiteMeasures["placements"][number][] = [];
   for (const pair of offers.pairs) {
@@ -92,19 +112,28 @@ function capture(input: unknown): SiteMeasures | { readonly kind: "BudgetExceede
 
 /** Wire a scoped edition into the existing public gateway, actual multi-role search and F11 writer.
  * Its one terrain and river, two possible plots and two possible alignments are a finite catalog,
- * not a new command grammar or a general claim about every river, city, road or building. */
-export async function riverSiteGeneration(
+ * not a new command grammar or a general claim about every river, city, road or building.
+ * @param journal - Authoritative World writer, already pinned to the selected edition.
+ * @param options - Explicit solver/specialist limits and optional worker/telemetry ports.
+ * @param withHouse - Use the versioned cottage coverage rather than the original four-role edition.
+ * @returns The existing World.Generate coordinator wired to this edition; no write until handling a draft. */
+async function createSiteGeneration(
   journal: WorldJournal,
-  options: RiverSiteGenerationOptions = {},
+  options: RiverSiteGenerationOptions,
+  withHouse: boolean,
 ): Promise<GenerationCoordinator> {
-  const { catalog, metadata } = await installedRiverSite(),
-    head = journal.head();
+  const { catalog, metadata } = await (withHouse
+      ? installedRiverHouseSite()
+      : installedRiverSite()),
+    head = journal.head(),
+    roles = compoundRoles(withHouse),
+    construct = withHouse ? constructRiverHouseSite : constructRiverSite;
   if (head.catalog !== catalog) throw Error("Installed river-site generation catalog unavailable");
   const maxSites = options.maxSiteAlternatives ?? 2,
-    maxNodes = options.maxSolverNodes ?? 64;
+    maxNodes = options.maxSolverNodes ?? (withHouse ? 128 : 64);
   if (![maxSites, maxNodes].every((n) => Number.isSafeInteger(n) && n >= 0))
     throw RangeError("Invalid river-site generation cap");
-  const allEdges = offers.pairs.flatMap(siteRelations);
+  const allEdges = offers.pairs.flatMap((p) => siteRelations(p, withHouse));
   const protocol = new WorldProtocol(journal, metadata, {
     generation: {
       world: head.world,
@@ -129,7 +158,7 @@ export async function riverSiteGeneration(
     },
     canGenerate: true,
   });
-  const surveys = options.survey ?? surveyRiverSite;
+  const surveys = options.survey ?? (withHouse ? surveyRiverHouseSite : surveyRiverSite);
   const predicted = new WeakMap<
     Attempt,
     { readonly facts: SiteMeasures; readonly pair: SitePair }
@@ -139,10 +168,10 @@ export async function riverSiteGeneration(
       world: head.world,
       timeline: head.timeline,
       continuity: context.continuity,
-      genesisTypes: roles.map((k) => siteRole[k].type),
+      genesisTypes: roles.map((k) => roleDefinition(k).type),
       subjectGenesis: [],
       destroyIds: [],
-      roles: ir.entities.length === 4 ? ir.entities.map((r) => r.id) : [],
+      roles: ir.entities.length === roles.length ? ir.entities.map((r) => r.id) : [],
       relationWrites: allEdges,
       planarClaims: offers.pairs.map((pair) => ({
         owner: pair.plot,
@@ -154,7 +183,7 @@ export async function riverSiteGeneration(
     solve: async ({ ticket, attempt, snapshot, signal, observe }) => {
       const ir = ticket.ir;
       if (ir.constraints.length > 16) return unresolved("BudgetExceeded");
-      const req = readSiteRequirements(ir);
+      const req = readSiteRequirements(ir, withHouse);
       if (!req) return unresolved("Unsupported");
       if (offers.pairs.length > maxSites || maxNodes === 0) return unresolved("BudgetExceeded");
       if (snapshot.view.entity(offers.land) || snapshot.view.entity(offers.river))
@@ -166,16 +195,23 @@ export async function riverSiteGeneration(
       const obs = observe ? (p: string) => observe(p) ?? noOp : undefined;
       const report = await surveys(snapshot.head.seed, signal, obs);
       signal.throwIfAborted();
-      const facts = capture(report);
+      const facts = capture(report, withHouse);
       if (!facts) return unresolved("IncompleteContext");
       if ("kind" in facts) return unresolved("BudgetExceeded");
-      const scopes: RoleScope[] = roles.map((k) => ({
-        role: req.ids[k],
-        existing: [],
-        existingComplete: true,
-        fresh: available[k].map((id) => siteEntity(k, id)),
-        freshComplete: true,
-      }));
+      const scopes: RoleScope[] = [];
+      for (const k of roles) {
+        // The per-edition role set and normalized requirement reader must agree. An unbound role
+        // cannot be replaced by a guessed local name or silently omitted from LogicalSession.
+        const role = k === "house" ? req.house?.id : req.ids[k];
+        if (!role) return unresolved("Unsupported");
+        scopes.push({
+          role,
+          existing: [],
+          existingComplete: true,
+          fresh: available[k].map((id) => siteEntity(k, id)),
+          freshComplete: true,
+        });
+      }
       const session = new LogicalSession(
         ir,
         snapshot.head,
@@ -192,11 +228,11 @@ export async function riverSiteGeneration(
           }),
         },
         {
-          maxNodes: Math.min(64, maxNodes),
+          maxNodes: Math.min(withHouse ? 128 : 64, maxNodes),
           maxChecks: 512,
           maxConstraints: 20,
-          maxVariables: 4,
-          maxValues: 6,
+          maxVariables: roles.length,
+          maxValues: withHouse ? 8 : 6,
         },
         1024,
         obs ? { instrumentation: { start: obs } } : {},
@@ -206,19 +242,19 @@ export async function riverSiteGeneration(
       if (answer.kind === "Refuted") {
         // A pessimistic worker must not turn a missing neighboring offer into impossibility. Check
         // all authorized *pairs*, from new ground buffers and independent provider-level geometry.
-        const actual = await constructRiverSite(
-          snapshot.head.seed,
-          signal,
-          true,
-          offers.pairs,
-          obs,
-        );
+        const actual = await construct(snapshot.head.seed, signal, true, offers.pairs, obs);
         if (actual.kind === "BudgetExceeded") return unresolved("BudgetExceeded");
         if (actual.kind !== "Measured" || canonicalJson(actual.measures) !== canonicalJson(facts))
           return unresolved("IncompleteContext");
         return unresolved(
           actual.measures.reliefM < req.reliefM ||
-            actual.placements.every((row) => row.setbackM < req.setbackM)
+            actual.measures.placements.every(
+              (row) =>
+                row.setbackM < req.setbackM ||
+                (req.house !== undefined &&
+                  row.house !== undefined &&
+                  row.house.doorWidthM < req.house.doorWidthM),
+            )
             ? "RejectedAssignment"
             : "IncompleteContext",
         );
@@ -239,7 +275,8 @@ export async function riverSiteGeneration(
         !pair ||
         !elected ||
         assignment[req.ids.land] !== offers.land ||
-        assignment[req.ids.river] !== offers.river
+        assignment[req.ids.river] !== offers.river ||
+        (req.house && (assignment[req.house.id] !== houseIds[pair.key] || !elected.house))
       )
         return unresolved("IncompleteContext");
       predicted.set(attempt, { facts, pair });
@@ -250,7 +287,7 @@ export async function riverSiteGeneration(
     },
     verify: async (candidate, { ticket, attempt, snapshot, signal, observe }) => {
       const prediction = predicted.get(attempt),
-        req = readSiteRequirements(ticket.ir);
+        req = readSiteRequirements(ticket.ir, withHouse);
       if (
         !prediction ||
         !req ||
@@ -260,9 +297,9 @@ export async function riverSiteGeneration(
         return false;
       const { pair, facts } = prediction,
         obs = observe ? (p: string) => observe(p) ?? noOp : undefined;
-      const actual = await constructRiverSite(snapshot.head.seed, signal, true, [pair], obs);
+      const actual = await construct(snapshot.head.seed, signal, true, [pair], obs);
       if (actual.kind !== "Measured") return false;
-      const selected = actual.placements[0],
+      const selected = actual.measures.placements[0],
         claimed = facts.placements.find((row) => row.key === pair.key);
       if (
         !selected ||
@@ -272,7 +309,12 @@ export async function riverSiteGeneration(
         actual.measures.reliefM < req.reliefM ||
         selected.setbackM !== claimed.setbackM ||
         selected.setbackM < req.setbackM ||
-        selected.witness !== claimed.witness
+        selected.witness !== claimed.witness ||
+        (req.house &&
+          (!selected.house ||
+            !claimed.house ||
+            selected.house.doorWidthM < req.house.doorWidthM ||
+            canonicalJson(selected.house) !== canonicalJson(claimed.house)))
       )
         return false;
       // Recompute the detached journal delta from proved geometry. Swapped local names, a dropped
@@ -286,6 +328,7 @@ export async function riverSiteGeneration(
           selected.witness,
           catalog,
           snapshot.head.revision + 1,
+          withHouse,
         )
       );
     },
@@ -295,3 +338,21 @@ export async function riverSiteGeneration(
     ...(options.observe ? { observe: options.observe } : {}),
   });
 }
+
+/** Open the original four-role provider without migrating any saved worlds.
+ * @param journal - Target World writer pinned to the original catalog.
+ * @param options - Limits and optional advisory survey/diagnostics.
+ * @returns A coordinator accepting the original four-role wire drafts. */
+export const riverSiteGeneration = (
+  journal: WorldJournal,
+  options: RiverSiteGenerationOptions = {},
+) => createSiteGeneration(journal, options, false);
+
+/** The house edition uses the same coordinator, interpreter and single-writer F11 transaction.
+ * @param journal - Target World writer pinned to the cottage catalog.
+ * @param options - Limits and optional advisory survey/diagnostics.
+ * @returns A coordinator accepting only the supported five-role cottage drafts. */
+export const riverHouseSiteGeneration = (
+  journal: WorldJournal,
+  options: RiverSiteGenerationOptions = {},
+) => createSiteGeneration(journal, options, true);
