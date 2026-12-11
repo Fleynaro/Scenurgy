@@ -1,13 +1,17 @@
-import { parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
+import { ContractFault, parseWorldSeed } from "@scenurgy/contracts";
 import type { WorldSeed } from "@scenurgy/contracts";
 import type { ComputePool } from "../compute/compute-pool";
 import type { Telemetry } from "@scenurgy/telemetry";
 import type { openTerrainWindow, TerrainWindowSource } from "../terrain/terrain-view";
 import type { CheckpointSlot } from "../world/root-checkpoint-store";
 import type * as TerrainCheckpoint from "./terrain-checkpoint";
+import type { TerrainDraftContext, TerrainFormInput } from "./terrain-request";
 
 type ReadyTerrain = Awaited<ReturnType<typeof openTerrainWindow>>;
-type Intent = { readonly kind: "new"; readonly seed: WorldSeed } | { readonly kind: "continue" };
+type LaunchInput =
+  | { readonly kind: "form"; readonly inputs: TerrainFormInput }
+  | { readonly kind: "json"; readonly context: TerrainDraftContext; readonly text: string };
+type Intent = { readonly kind: "new"; readonly input: LaunchInput } | { readonly kind: "continue" };
 
 /** A retired attempt cannot update the current page, even if a WASM or storage promise
  * resolves after AbortController fired. Each attempt owns exactly one renderer and pool. */
@@ -27,6 +31,11 @@ interface Attempt {
 function wirePlayer(): void {
   const form = document.querySelector("#world-form");
   const seedField = document.querySelector("#world-seed");
+  const relief = document.querySelector("#world-relief");
+  const unit = document.querySelector("#world-relief-unit");
+  const jsonField = document.querySelector("#world-json");
+  const buildJson = document.querySelector("#world-build-json");
+  const generateJson = document.querySelector("#world-generate-json");
   const canvas = document.querySelector("#viewport");
   const status = document.querySelector("#status");
   const step = document.querySelector("#terrain-step");
@@ -37,6 +46,11 @@ function wirePlayer(): void {
   if (
     !(form instanceof HTMLFormElement) ||
     !(seedField instanceof HTMLInputElement) ||
+    !(relief instanceof HTMLInputElement) ||
+    !(unit instanceof HTMLSelectElement) ||
+    !(jsonField instanceof HTMLTextAreaElement) ||
+    !(buildJson instanceof HTMLButtonElement) ||
+    !(generateJson instanceof HTMLButtonElement) ||
     !(canvas instanceof HTMLCanvasElement) ||
     !(status instanceof HTMLElement) ||
     !(step instanceof HTMLButtonElement) ||
@@ -48,6 +62,24 @@ function wirePlayer(): void {
     throw Error("Missing player controls");
 
   let active: Attempt | undefined;
+  let editEpoch = 0;
+  let editorContext: TerrainDraftContext | undefined;
+
+  /** @returns Detached typed form data, captured before any async generation work begins. */
+  const fields = (): TerrainFormInput => ({
+    seed: seedField.value,
+    relief: relief.value,
+    unit: unit.value,
+  });
+
+  /** A stale asynchronous review must not overwrite edits or reauthorize another root. */
+  const retireEditor = (): void => {
+    editEpoch++;
+    editorContext = undefined;
+    jsonField.disabled = true;
+    generateJson.disabled = true;
+    jsonField.value = "";
+  };
 
   /** @param state - Owning attempt. @param message - Visible result, omitted during page exit. */
   const close = (state: Attempt, message?: string): void => {
@@ -68,10 +100,12 @@ function wirePlayer(): void {
   /** @param intent - Explicit create/continue choice. No background terrain startup occurs. */
   const open = async (intent: Intent): Promise<void> => {
     if (active) return;
+    editEpoch++;
     const state: Attempt = { intent, signal: new AbortController(), saving: false };
     active = state;
     const { signal } = state.signal;
     form.hidden = true;
+    delete status.dataset.requestHash;
     stop.hidden = false;
     stop.disabled = false;
     stop.textContent = "Cancel generation";
@@ -120,15 +154,19 @@ function wirePlayer(): void {
           storageStatus.textContent = "Checkpoint storage is unavailable. You can still explore.";
         }
         if (active !== state) return;
-        const suffix = crypto.randomUUID();
-        source = {
-          kind: "fresh",
-          identity: {
-            world: parseDurableId("player:world-" + suffix, ""),
-            timeline: parseDurableId("player:root-" + suffix, ""),
-          },
-        };
-        seed = intent.seed;
+        const authoring = await import("./terrain-request");
+        if (active !== state) return;
+        const reviewed =
+          intent.input.kind === "form"
+            ? await authoring.authorTerrainRequest(intent.input.inputs, crypto.randomUUID())
+            : await authoring.reviewTerrainRequest(intent.input.context, intent.input.text);
+        if (active !== state) return;
+        source = { kind: "fresh", identity: reviewed.identity, command: reviewed.command };
+        seed = reviewed.seed;
+        status.dataset.requestHash = reviewed.hash;
+        // The editor's fresh root was consumed by this attempt. A retry uses a newly
+        // allocated root rather than creating another writer for a published identity.
+        retireEditor();
       }
 
       state.pool = compute.createBrowserComputePool();
@@ -159,7 +197,11 @@ function wirePlayer(): void {
       console.error(error);
       close(
         state,
-        intent.kind === "continue" ? "Could not open the saved world." : "World generation failed.",
+        intent.kind === "continue"
+          ? "Could not open the saved world."
+          : error instanceof ContractFault
+            ? "Request rejected at " + error.path + "."
+            : "Could not generate terrain with those requirements. The saved checkpoint was not changed.",
       );
     }
   };
@@ -168,8 +210,8 @@ function wirePlayer(): void {
     event.preventDefault();
     seedField.setCustomValidity("");
     try {
-      const seed = parseWorldSeed(seedField.value);
-      void open({ kind: "new", seed });
+      parseWorldSeed(seedField.value);
+      void open({ kind: "new", input: { kind: "form", inputs: fields() } });
     } catch {
       seedField.setCustomValidity("Use a nonnegative whole-number seed without leading zeros.");
       seedField.reportValidity();
@@ -177,6 +219,40 @@ function wirePlayer(): void {
   });
   seedField.addEventListener("input", () => {
     seedField.setCustomValidity("");
+    retireEditor();
+  });
+  relief.addEventListener("input", retireEditor);
+  unit.addEventListener("change", retireEditor);
+  buildJson.addEventListener("click", () => {
+    if (active || !form.reportValidity()) return;
+    retireEditor();
+    const ticket = editEpoch,
+      snapshot = fields();
+    void import("./terrain-request")
+      .then((authoring) => authoring.authorTerrainRequest(snapshot, crypto.randomUUID()))
+      .then((reviewed) => {
+        if (active || ticket !== editEpoch) return;
+        editorContext = { seed: reviewed.seed, identity: reviewed.identity };
+        jsonField.value = reviewed.command;
+        jsonField.disabled = false;
+        generateJson.disabled = false;
+        status.textContent = "Draft ready to review. No World has been generated.";
+        jsonField.focus();
+      })
+      .catch((error: unknown) => {
+        if (active || ticket !== editEpoch) return;
+        status.textContent =
+          error instanceof ContractFault
+            ? "Request rejected at " + error.path + "."
+            : "Check the seed and minimum relief.";
+      });
+  });
+  generateJson.addEventListener("click", () => {
+    if (active || !editorContext) return;
+    void open({
+      kind: "new",
+      input: { kind: "json", context: editorContext, text: jsonField.value },
+    });
   });
   stop.addEventListener("click", () => {
     const state = active;

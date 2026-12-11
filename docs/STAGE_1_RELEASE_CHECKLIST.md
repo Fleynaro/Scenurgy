@@ -47,3 +47,10 @@ The first [subtractive volume](../asset-packs/nature/volumetric/README.md) contr
 terrain opening and independently verified collider. Native capsule sweeps distinguish the
 open and sealed mouth, and the browser review inspects actual mesh surfaces. The underground
 topology, end-to-end route and release fixture still need integration.
+
+The [terrain player input slice](../apps/client/player/README.md) now exercises a typed seed
+and relief form and a raw Director JSON editor. Both route to normal World.Generate, and the
+same constraint submitted in metres, centimetres or millimetres has the same admitted hash.
+Review does not start world generation. A malformed or foreign request cannot consume the
+saved World or select a different authority. This is terrain-only evidence for part of GP02 and
+T10u, not the ten presets or the configured text adapter.

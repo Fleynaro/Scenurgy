@@ -114,3 +114,5 @@ still passes; sealing the east joint must obstruct both directions with the cap'
 Run `npx vitest run tests/integration/{crossing,hall}-native.test.ts` (or give the two paths
 separately). This is a frozen, bounded reference chamber, not a character controller, structural
 engineering proof, dynamic bridge closure or river-town-wide routing certificate.
+
+[Player request authority](player/README.md) exercises form and raw JSON against one generation contract.

@@ -125,7 +125,7 @@ export interface TerrainControls {
 
 /** A browser entry can supply a recovered journal, or allocate a new root before admission. */
 export type TerrainWindowSource =
-  | { readonly kind: "fresh"; readonly identity?: TerrainRootIdentity }
+  | { readonly kind: "fresh"; readonly identity?: TerrainRootIdentity; readonly command?: string }
   | { readonly kind: "restored"; readonly journal: WorldJournal };
 
 /**
@@ -165,6 +165,7 @@ export async function openTerrainWindow(
             {
               signal,
               ...(source.identity ? { identity: source.identity } : {}),
+              ...(source.command !== undefined ? { command: source.command } : {}),
               observe: (n) => telemetry.observe(n, parent),
               survey: terrainWorkerSurvey(compute, seed, telemetry, trace),
             },

@@ -16,7 +16,20 @@
       <form id="world-form">
         <label for="world-seed">World seed</label>
         <input id="world-seed" name="seed" value="41017" inputmode="numeric" maxlength="39" required />
+        <label for="world-relief">Minimum terrain relief</label>
+        <input id="world-relief" name="relief" value="0.001" inputmode="decimal" maxlength="16" required />
+        <select id="world-relief-unit" aria-label="Relief unit">
+          <option value="m">m</option><option value="cm">cm</option><option value="mm">mm</option>
+        </select>
         <button id="world-create" type="submit">Generate world</button>
+        <details id="director-tools">
+          <summary>Director JSON</summary>
+          <p>Build a request for the current seed and review or edit its requirements before generation.</p>
+          <button id="world-build-json" type="button">Build JSON draft</button>
+          <label for="world-json">World.Generate JSON</label>
+          <textarea id="world-json" rows="9" spellcheck="false" disabled></textarea>
+          <button id="world-generate-json" type="button" disabled>Generate from JSON</button>
+        </details>
       </form>
       <p id="status" role="status" aria-label="World status" aria-live="polite">Choose a seed to generate terrain.</p>
       <canvas id="viewport" aria-label="Generated terrain window" hidden></canvas>

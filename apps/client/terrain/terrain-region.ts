@@ -96,6 +96,7 @@ export async function createTerrainRegion(
   run: TerrainGenerationOptions & {
     readonly signal?: AbortSignal;
     readonly identity?: TerrainRootIdentity;
+    readonly command?: string;
   } = {},
 ) {
   const genesis = await terrainGenesis(seed, run.identity);
@@ -103,7 +104,7 @@ export async function createTerrainRegion(
   const writer = new WorldJournal(genesis, options);
   const generation = await terrainGeneration(writer, run);
   const result = await generation.handle(
-    terrainGenerationDraft(writer.head()),
+    run.command ?? terrainGenerationDraft(writer.head()),
     run.signal ?? new AbortController().signal,
   );
   if (result.kind !== "Committed")

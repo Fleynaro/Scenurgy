@@ -17,3 +17,11 @@ not write checkpoints from a fork or claim crash-safe automatic World persistenc
 This is bounded terrain exploration, not the full Stage 1 playable release, ten ready presets,
 or character traversal. The public menu/browser tests cover the actual launch path and
 rendered state rather than checking only a URL or a synthetic readiness flag.
+
+The terrain form exposes the seed and a minimum relief in metres, centimetres or millimetres.
+Its **Director JSON** panel produces a full, editable World.Generate request for an isolated
+host-owned address. Review normalizes that draft without making terrain; the explicit
+Generate action submits the original JSON bytes through the same gateway and F11 path as
+the form. The user cannot silently switch the appointed World, seed or catalog. Neither this
+terrain authoring slice nor the JSON editor declares the ten release presets or the text
+adapter complete.

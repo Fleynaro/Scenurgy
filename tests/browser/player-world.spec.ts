@@ -92,3 +92,29 @@ test("a retired player launch cannot install a late renderer", async ({ page }) 
   await expect(page.getByLabel("World seed")).toBeFocused();
   expect(page.workers()).toHaveLength(0);
 });
+
+test("director JSON keeps the same authority and starts no renderer until admitted", async ({
+  page,
+}) => {
+  await page.goto("/world.html");
+  await page.getByText("Director JSON", { exact: true }).click();
+  await page.getByRole("button", { name: "Build JSON draft" }).click();
+  const status = page.getByRole("status", { name: "World status" });
+  await expect(status).toHaveText("Draft ready to review. No World has been generated.");
+  expect(page.workers()).toHaveLength(0);
+  const json = page.getByLabel("World.Generate JSON");
+  const draft = await json.inputValue();
+  // Use raw text, preserving the production gateway's strict parsing and original host seed.
+  expect(draft).toContain('"seed":"41017"');
+  await json.fill(draft.replace('"seed":"41017"', '"seed":41018'));
+  await page.getByRole("button", { name: "Generate from JSON" }).click();
+  await expect(status).toHaveText("Request rejected at /seed.");
+  await expect(page.getByLabel("Generated terrain window")).toBeHidden();
+  expect(page.workers()).toHaveLength(0);
+  await json.fill(draft.replace('"seed":"41017"', '"seed":41017'));
+  await page.getByRole("button", { name: "Generate from JSON" }).click();
+  await expect(status).toHaveText("Terrain ready", { timeout: 45000 });
+  await expect(status).toHaveAttribute("data-world-revision", "1");
+  await expect(status).toHaveAttribute("data-world-seed", "41017");
+  await expect(status).toHaveAttribute("data-request-hash", /^[a-f\d]{64}$/);
+});

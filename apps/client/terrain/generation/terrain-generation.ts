@@ -28,6 +28,21 @@ const context = {
   continuity: parseDurableId("terrain:continuity", ""),
 };
 const type = parseSymbol("nature:Terrain", "");
+/** @param head - Host-owned candidate address. @returns The shared preview and execution authority. */
+export function terrainInputAuthority(
+  head: Pick<WorldHead, "world" | "timeline" | "seed" | "catalog">,
+): GenerationAuthority {
+  return {
+    world: head.world,
+    timeline: head.timeline,
+    seed: head.seed,
+    catalogId: head.catalog,
+    context,
+    scope: bounds,
+    allowPartial: false,
+  };
+}
+
 export interface TerrainGenerationOptions {
   /** At most three fixed-size cells are surveyed; smaller grants refuse before any provider call. */
   readonly maxSurveyCells?: number;
@@ -38,10 +53,13 @@ export interface TerrainGenerationOptions {
   readonly observe?: GenerationCoordinatorOptions["observe"];
 }
 /** @param head - Real World/timeline/catalog; no director field can grant access to a different one.
- * @param minimumReliefM - Inclusive reference relief requirement in metres. The default 0.001m
+ * @param minimumRelief - Inclusive reference relief, either metres or an explicit length quantity. The default 0.001m
  * requires non-flat land without prescribing a particular seed, feature arrangement or amplitude.
  * @returns Ordinary public wire data; GUI, authored TS, and director JSON share exactly one gateway. */
-export function terrainGenerationDraft(head: WorldHead, minimumReliefM = 0.001): GenerationDraft {
+export function terrainGenerationDraft(
+  head: WorldHead,
+  minimumRelief: number | { readonly value: number; readonly unit: string } = 0.001,
+): GenerationDraft {
   return {
     schemaVersion: 1,
     op: "World.Generate",
@@ -54,10 +72,12 @@ export function terrainGenerationDraft(head: WorldHead, minimumReliefM = 0.001):
     commit: { extent: "declaredRoles", evidence: "staticGeometry", allowPartial: false },
     entities: [{ id: "region", type, design: terrainDesign, reuse: "new" }],
     constraints: [
-      author.require("relief", reliefPredicate, author.ref("region"), {
-        value: minimumReliefM,
-        unit: "m",
-      }),
+      author.require(
+        "relief",
+        reliefPredicate,
+        author.ref("region"),
+        typeof minimumRelief === "number" ? { value: minimumRelief, unit: "m" } : minimumRelief,
+      ),
     ],
   };
 }
@@ -136,15 +156,7 @@ export async function terrainGeneration(
   const { metadata, catalog } = await installedTerrain(),
     head = journal.head();
   if (head.catalog !== catalog) throw new Error("Installed terrain generation catalog unavailable");
-  const authority: GenerationAuthority = {
-    world: head.world,
-    timeline: head.timeline,
-    seed: head.seed,
-    catalogId: catalog,
-    context,
-    scope: bounds,
-    allowPartial: false,
-  };
+  const authority = terrainInputAuthority(head);
   const protocol = new WorldProtocol(journal, metadata, {
     generation: authority,
     read: {
