@@ -70,7 +70,7 @@ export function decodeExterior<P extends object>(
 }
 
 /** @param limits - The pinned geometry ceilings. @param budget - Current independent host lease. @param level - Requested representation.
- * @param assemblies - One draw job per semantic owner.
+ * @param assemblies - Number of semantic owners across the fabrication jobs.
  * @returns True when both passes and the entire output fit.
  */
 function fits(
@@ -189,7 +189,7 @@ export function buildAssemblies<P extends object, M extends Writer<M>, K extends
   const { prepared, level, budget } = input;
   const { limits } = edition;
   if (!Number.isInteger(level) || !limits[level]) return { kind: "Unknown", reason: "Unsupported" };
-  if (!fits(limits, budget, level, jobs.length))
+  if (!fits(limits, budget, level, Math.max(jobs.length, prepared.construction.parts.length)))
     return { kind: "Unknown", reason: "BudgetExceeded" };
   const geometry: GeometryBatch[] = [];
   for (const [part, draw, side = 1] of jobs) {

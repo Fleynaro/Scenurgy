@@ -1,4 +1,4 @@
-import type { GeometryBatch } from "@scenurgy/asset-sdk";
+import type { GeometryBatch, SurfaceRange } from "@scenurgy/asset-sdk";
 import { parseLocalId } from "@scenurgy/contracts";
 import type { Vec3 } from "@scenurgy/contracts";
 
@@ -6,14 +6,22 @@ import type { Vec3 } from "@scenurgy/contracts";
 interface Draw {
   /** Packed XYZ offset. */ floats: number;
   /** Next index offset. */ count: number;
-  /** Allocated only once per nonempty owner and finish pair. */ batch?: GeometryBatch;
+  /** Shared allocation and exclusive stop offsets after prefix sums. */
+  batch?: GeometryBatch;
+  endIndex?: number;
+  endFloat?: number;
 }
 
 /** Count first so only populated part/finish pairs allocate transferable buffers.
  * Drawing coordinates can use a uniform scale or a mirrored transverse stretch.
  */
 export class Facets<P, Color extends string> {
-  private readonly draws = new Map<Color, Draw>();
+  // Each finish is one draw. Grouping by owner inside it permits a single
+  // buffer to describe many pickable instances with identical coatings.
+  private readonly draws = new Map<Color, Map<string, Draw>>();
+
+  /** Current semantic owner. Subclasses can switch this between faces. */
+  protected owner: string;
 
   /** @param part - Stable part key. @param params - Complete design controls.
    * @param level - Requested LOD. @param scale - Metres per drawing unit.
@@ -26,7 +34,9 @@ export class Facets<P, Color extends string> {
     private readonly scale: number,
     private readonly xScale = scale,
     private readonly side = 1,
-  ) {}
+  ) {
+    this.owner = part;
+  }
 
   /** @param emit - Pure local loft evaluated twice, without shared random state.
    * @returns A compact, transferable draw per used slot with 16-bit indices.
@@ -34,26 +44,44 @@ export class Facets<P, Color extends string> {
   public build(emit: (plates: this) => void): GeometryBatch[] {
     emit(this);
     const result: GeometryBatch[] = [];
-    for (const [paint, draw] of this.draws) {
-      if (draw.floats > 65535 * 3)
-        throw new RangeError("Plating draw exceeds 16-bit vertex budget");
-      const id = parseLocalId(this.part + "." + paint, "");
-      draw.batch = {
-        id,
-        positions: new Float32Array(draw.floats),
-        normals: new Float32Array(draw.floats),
-        indices: new Uint16Array(draw.count),
+    for (const [paint, owners] of this.draws) {
+      const surfaces: SurfaceRange[] = [];
+      let floats = 0,
+        indices = 0;
+      for (const [owner, draw] of owners) {
+        // Reserve adjacent slices in first-appearance order. The second
+        // pass may revisit any owner without fragmenting its range.
+        surfaces.push({
+          firstIndex: indices,
+          indexCount: draw.count,
+          slot: parseLocalId(owner + "." + paint, ""),
+        });
+        draw.endFloat = floats + draw.floats;
+        draw.endIndex = indices + draw.count;
+        draw.floats = floats;
+        draw.count = indices;
+        floats = draw.endFloat;
+        indices = draw.endIndex;
+      }
+      if (floats > 65535 * 3) throw new RangeError("Plating draw exceeds 16-bit vertex budget");
+      const batch: GeometryBatch = {
+        id: parseLocalId(this.part + "." + paint, ""),
+        positions: new Float32Array(floats),
+        normals: new Float32Array(floats),
+        indices: new Uint16Array(indices),
         mapping: { kind: "triplanar", metresPerUnit: 8 },
-        surfaces: [{ firstIndex: 0, indexCount: draw.count, slot: id }],
+        surfaces,
       };
-      result.push(draw.batch);
-      draw.count = draw.floats = 0;
+      result.push(batch);
+      for (const draw of owners.values()) draw.batch = batch;
     }
+    this.owner = this.part;
     emit(this);
-    for (const draw of this.draws.values()) {
-      if (draw.batch?.indices.length !== draw.count || draw.batch.positions.length !== draw.floats)
-        throw new Error("Plating sizing and fabrication disagree");
-    }
+    for (const owners of this.draws.values())
+      for (const draw of owners.values()) {
+        if (draw.endIndex !== draw.count || draw.endFloat !== draw.floats)
+          throw new Error("Plating sizing and fabrication disagree");
+      }
     return result;
   }
 
@@ -81,10 +109,15 @@ export class Facets<P, Color extends string> {
     smooth: boolean | ((v: Vec3) => Vec3) = false,
   ): void {
     paint = this.finish(paint);
-    let draw = this.draws.get(paint);
+    let owners = this.draws.get(paint);
+    if (!owners) {
+      owners = new Map();
+      this.draws.set(paint, owners);
+    }
+    let draw = owners.get(this.owner);
     if (!draw) {
       draw = { floats: 0, count: 0 };
-      this.draws.set(paint, draw);
+      owners.set(this.owner, draw);
     }
     const index = draw.count,
       start = draw.floats,
