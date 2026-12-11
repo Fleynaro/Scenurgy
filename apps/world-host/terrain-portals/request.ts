@@ -9,6 +9,9 @@ import type {
 import type { WorldHead } from "@scenurgy/world";
 import { portalContext, portalIds, portalScope } from "./catalog";
 
+/** Share the exact pinned metadata with the runtime, without importing the F11 writer on input. */
+export { installedTerrainPortals } from "./catalog";
+
 /** A request does not specify how to excavate: it names directed *frame-metre* path endpoints and
  * minimum physical dimensions, as do the public JSON shape and canonical length operands. */
 export interface PortalDemand {
@@ -43,7 +46,7 @@ export function terrainPortalInputAuthority(
  * and body dimensions. @param commandId - Distinct idempotency identity selected by the caller.
  * @returns Plain public World.Generate data, admitted by the same gateway as raw JSON. */
 export function terrainPortalDraft(
-  head: WorldHead,
+  head: Pick<WorldHead, "world" | "timeline" | "catalog">,
   demand: PortalDemand,
   commandId = "rock:generate",
 ): GenerationDraft {
