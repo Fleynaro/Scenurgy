@@ -1,3 +1,4 @@
+export * from "./parcels/frontage-placement";
 export * from "./hall-stair";
 export {
   parcelApproachVersion,
