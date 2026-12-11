@@ -29,3 +29,5 @@ export type { AdmissionInstrumentation, AdmissionSpan, AdmissionPhase } from "./
 export { verifyArtifactBytes } from "./artifact";
 export { loadCatalog } from "./manifest";
 export type { ManifestSource, ManifestLimits } from "./manifest";
+export { isSurfaceCell, isSurfaceIndex, surfaceCellMetres, surfaceGridVersion } from "./surface-grid";
+export type { SurfaceCell } from "./surface-grid";

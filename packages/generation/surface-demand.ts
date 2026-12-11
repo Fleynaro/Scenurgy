@@ -1,16 +1,11 @@
 import type { DurableId, Vec2 } from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
 
-/** Zero-origin, right-handed, XZ, 64 m and half-open. Changing these rules requires a new key. */
-export const surfaceGridVersion = "surface-xz-64m/v1";
-/** Width of a v1 cell in metres; used by both ownership and border sampling. */
-export const surfaceCellMetres = 64;
-
-/** Signed cell indices, never metres. A cell has meaning only in one frame and grid version. */
-export interface SurfaceCell {
-  readonly x: number;
-  readonly z: number;
-}
+// Preserve the public planning API; content packs import data-only grid terms directly.
+export { surfaceCellMetres, surfaceGridVersion, isSurfaceCell } from "@scenurgy/contracts";
+export type { SurfaceCell } from "@scenurgy/contracts";
+import { isSurfaceIndex, surfaceCellMetres, surfaceGridVersion } from "@scenurgy/contracts";
+import type { SurfaceCell } from "@scenurgy/contracts";
 
 /** Region of available cell coordinates, with an exclusive upper limit on both axes. */
 export interface SurfaceCellDomain {
@@ -50,15 +45,7 @@ export interface SurfaceDemandOptions {
 
 // Signed 32-bit cell indices cover roughly 137 billion metres in either direction
 // without sacrificing exact additions for halo arithmetic in JavaScript numbers.
-const minCell = -(2 ** 31);
 const maxCell = 2 ** 31 - 1;
-const validIndex = (n: number, upper = maxCell): boolean =>
-  Number.isInteger(n) && n >= minCell && n <= upper;
-
-/** @returns Whether both coordinates belong to the versioned signed lattice. */
-export function isSurfaceCell(cell: SurfaceCell): boolean {
-  return validIndex(cell.x) && validIndex(cell.z);
-}
 
 /**
  * Resolve the unique owner of one continuous point in a particular local frame.
@@ -71,7 +58,7 @@ export function surfaceOwner(point: Vec2): SurfaceCell {
   const axis = (metres: number): number => {
     const quotient = metres / surfaceCellMetres;
     const index = quotient === 0 ? (metres < 0 ? -1 : 0) : Math.floor(quotient);
-    if (!validIndex(index)) throw new RangeError("Coordinate outside the surface grid");
+    if (!isSurfaceIndex(index)) throw new RangeError("Coordinate outside the surface grid");
     return index;
   };
   return Object.freeze({ x: axis(point[0]), z: axis(point[1]) });
@@ -143,10 +130,10 @@ function expand(
     return { kind: "Invalid", reason: "Halo" };
   const { min, maxExclusive: max } = domain;
   if (
-    !validIndex(min.x) ||
-    !validIndex(min.z) ||
-    !validIndex(max.x, maxCell + 1) ||
-    !validIndex(max.z, maxCell + 1) ||
+    !isSurfaceIndex(min.x) ||
+    !isSurfaceIndex(min.z) ||
+    !isSurfaceIndex(max.x, true) ||
+    !isSurfaceIndex(max.z, true) ||
     min.x >= max.x ||
     min.z >= max.z
   )
@@ -154,7 +141,7 @@ function expand(
 
   const seeds = new Map<string, SurfaceCell>();
   for (const { x, z } of demand) {
-    if (!validIndex(x) || !validIndex(z)) return { kind: "Invalid", reason: "Cell" };
+    if (!isSurfaceIndex(x) || !isSurfaceIndex(z)) return { kind: "Invalid", reason: "Cell" };
     if (x < min.x || x >= max.x || z < min.z || z >= max.z)
       return { kind: "Invalid", reason: "OutsideDomain" };
     // Canonicalize signed zero even for callers supplying integer cells directly.
