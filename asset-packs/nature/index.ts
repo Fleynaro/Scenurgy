@@ -34,3 +34,5 @@ export type {
 } from "./hydrology/river-level";
 export { ReliefVegetationGround } from "./vegetation/relief-ground";
 export type { ReliefGroundWindow, VegetationExclusion } from "./vegetation/relief-ground";
+export { buildCoarseTreePrototype, treePrototypeVersion } from "./tree/prototype";
+export type { CoarseTreePrototype } from "./tree/prototype";

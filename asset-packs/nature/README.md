@@ -8,3 +8,5 @@ The [terrain kernel](terrain/README.md) implements reusable seeded base relief i
 
 
 The [vegetation distribution kernel](vegetation/README.md) proposes bounded, owned sites from explicit final ground and density reads, independently of mesh LOD. It does not instantiate trees.
+
+The [coarse evergreen](tree/README.md) supplies bounded trunk and crown geometry for accepted decorative sites.

@@ -43,3 +43,5 @@ The [unit-policy regression](normalize.test.ts) compares complete admitted IR an
 [Beveled stock geometry](beveled-box.test.ts) welds actual vertex positions for independent closed-surface checks, measures the analytic bevel radius and checks cost and transformed extents. It covers collapsed core axes, a cheaper sharp level and preallocation failures. Provider visuals require their own fixture captures.
 
 [Commitment group cases](normalize.test.ts) verify JSON and typed canonical equality, hash changes under policy changes, rejection of repeated and unknown roots, preservation of unlisted requirements and exact host authorization. [Structural schema checks](wire-schema.test.ts) confirm the optional group shape and supported policies are visible to external consumers.
+
+[Coarse tree](coarse-tree.test.ts) reconstructs closed triangle topology, winding, normals, coverage and normalized bounds from the actual trunk and crown buffers.
