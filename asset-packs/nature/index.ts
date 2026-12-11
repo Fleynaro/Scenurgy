@@ -24,3 +24,11 @@ export type {
   VegetationCandidate,
   VegetationTile,
 } from "./vegetation/contract";
+export { solveRiverLevels } from "./hydrology/river-level";
+export type {
+  RiverLevelResult,
+  RiverLevelOptions,
+  RiverProfile,
+  RiverStation,
+  WaterWindow,
+} from "./hydrology/river-level";
