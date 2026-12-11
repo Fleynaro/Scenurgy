@@ -14,9 +14,15 @@ function reply() {
     meshes: [
       {
         id: "pad.mesh",
-        part: "pad",
-        slot: "pad.finish",
-        appearance: "interior:saddleLeather",
+        surfaces: [
+          {
+            firstIndex: 0,
+            indexCount: 3,
+            part: "pad",
+            slot: "pad.finish",
+            appearance: "interior:saddleLeather",
+          },
+        ],
         positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
         normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
         indices: new Uint16Array([0, 1, 2]),
@@ -35,7 +41,7 @@ describe("asset preview reply", () => {
     // Parent identity remains usable even when a representation does not
     // emit a separate batch for the ancestor.
     const decoded = decodeAssetPreview(reply(), trace);
-    expect(decoded.meshes[0]?.part).toBe("pad");
+    expect(decoded.meshes[0]?.surfaces[0]?.part).toBe("pad");
     expect(decoded.parts[1]).toMatchObject({ parent: "frame", ports: ["sit"] });
   });
 
@@ -62,6 +68,45 @@ describe("asset preview reply", () => {
     ];
     for (const input of bad)
       expect(() => decodeAssetPreview({ ...stamp, ...input }, trace)).toThrow();
+  });
+
+  it("rejects gaps, overlaps, off-triangle boundaries and unowned surfaces before installation", () => {
+    const baseline = reply();
+    const mesh = baseline.meshes[0];
+    if (mesh === undefined) throw new Error("Missing reference draw");
+    const a = {
+      firstIndex: 0,
+      indexCount: 3,
+      part: "pad",
+      slot: "pad.finish",
+      appearance: "interior:saddleLeather",
+    };
+    const b = {
+      ...a,
+      firstIndex: 3,
+      part: "frame",
+      slot: "frame.finish",
+      appearance: "interior:oakOil",
+    };
+    const project = (surfaces: readonly (typeof a)[]) =>
+      decodeAssetPreview(
+        {
+          ...baseline,
+          triangles: 2,
+          meshes: [{ ...mesh, indices: new Uint16Array([0, 1, 2, 0, 2, 1]), surfaces }],
+        },
+        trace,
+      );
+    expect(project([a, b]).meshes[0]?.surfaces).toEqual([a, b]);
+    for (const bad of [
+      [a],
+      [a, { ...b, firstIndex: 0 }],
+      [a, { ...b, firstIndex: 4 }],
+      [{ ...a, indexCount: 1 }, b],
+      [a, { ...b, part: "unowned" }],
+      [a, { ...b, slot: a.slot }],
+    ])
+      expect(() => project(bad)).toThrow();
   });
 
   it("requires the requested view hash and the original committed recipe before using render buffers", () => {

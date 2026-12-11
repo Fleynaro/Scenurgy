@@ -33,12 +33,11 @@ export function projectPreview(
   const backing = new Set<ArrayBuffer>();
   let triangles = 0;
   const meshes = built.geometry.map((batch): PreviewMesh => {
-    // Current isolated preview materials support one slot per mesh. A
-    // batch with multiple ranges requires Babylon submesh bindings.
-    const surface = batch.surfaces[0];
-    const slot = surface === undefined ? undefined : slots.get(surface.slot);
-    if (batch.surfaces.length !== 1 || slot === undefined)
-      throw new Error("Single-slot preview cannot represent the emitted draw");
+    const surfaces = batch.surfaces.map((range) => {
+      const slot = slots.get(range.slot);
+      if (slot === undefined) throw new Error("Checked geometry cites an unavailable surface slot");
+      return { ...range, part: slot.part, appearance: slot.appearance };
+    });
     for (const chunk of [batch.positions, batch.normals, batch.indices]) {
       if (!(chunk.buffer instanceof ArrayBuffer)) throw new Error("Preview geometry is not owned");
       backing.add(chunk.buffer);
@@ -46,9 +45,7 @@ export function projectPreview(
     triangles += batch.indices.length / 3;
     return {
       id: batch.id,
-      part: slot.part,
-      slot: slot.id,
-      appearance: slot.appearance,
+      surfaces,
       positions: batch.positions,
       normals: batch.normals,
       indices: batch.indices,

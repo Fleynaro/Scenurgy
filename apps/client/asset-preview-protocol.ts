@@ -1,4 +1,5 @@
 import { parseLocalId, parseSymbol } from "@scenurgy/contracts";
+import type { SurfaceRange } from "@scenurgy/asset-sdk";
 import type { LocalId, QualifiedSymbol, Vec3 } from "@scenurgy/contracts";
 import type { TraceCarrier } from "@scenurgy/telemetry";
 import { isWorkerTrace } from "./compute-protocol";
@@ -38,12 +39,16 @@ export type AssetPreviewWork = AssetPreviewChoice & {
   /** Main realm's explicit parent trace. */ readonly trace: TraceCarrier;
 };
 
-/** One validated visible part and its appearance binding. */
+/** Index interval bound to one checked semantic part and one visible appearance. */
+export interface PreviewSurface extends SurfaceRange {
+  /** Owner from the slot table, not the Babylon mesh's display name. */ readonly part: LocalId;
+  /** Resolved appearance ID from construction. */ readonly appearance: QualifiedSymbol;
+}
+
+/** One transferable vertex/index buffer set; adjacent slots need no duplicate mesh. */
 export interface PreviewMesh {
   /** Stable draw batch key. */ readonly id: LocalId;
-  /** Actual semantic part associated with the draw. */ readonly part: LocalId;
-  /** Stable surface slot. */ readonly slot: LocalId;
-  /** Resolved appearance ID from the prepared construction. */ readonly appearance: QualifiedSymbol;
+  /** Triangle-aligned, ordered, complete partition of the index buffer. */ readonly surfaces: readonly PreviewSurface[];
   /** Packed asset-local vertex positions. */ readonly positions: Float32Array;
   /** Packed vertex normals. */ readonly normals: Float32Array;
   /** Checked unsigned indices. */ readonly indices: Uint16Array | Uint32Array;
@@ -148,16 +153,10 @@ export function decodeAssetPreview(raw: unknown, traceId: string): AssetPreviewR
   const backing = new Set<ArrayBuffer>();
   let bytes = 0,
     triangles = 0;
+  const slotOwners = new Map<LocalId, Pick<PreviewSurface, "part" | "appearance">>();
+  let surfaceCount = 0;
   const meshes = reply.meshes.map((rawMesh: unknown): PreviewMesh => {
-    const mesh = logicalFields(rawMesh, [
-      "id",
-      "part",
-      "slot",
-      "appearance",
-      "positions",
-      "normals",
-      "indices",
-    ]);
+    const mesh = logicalFields(rawMesh, ["id", "surfaces", "positions", "normals", "indices"]);
     const { positions, normals, indices } = mesh;
     if (
       !(positions instanceof Float32Array) ||
@@ -178,12 +177,48 @@ export function decodeAssetPreview(raw: unknown, traceId: string): AssetPreviewR
       bytes += item.buffer.byteLength;
       if (bytes > previewByteLimit) throw new RangeError("Preview exceeds upload allowance");
     }
+    // Validate the compact partition again before assigning GPU submeshes.
+    // Unlike deep triangle checks this loop is bounded by the draw budget.
+    if (
+      !Array.isArray(mesh.surfaces) ||
+      mesh.surfaces.length === 0 ||
+      mesh.surfaces.length > 128 - surfaceCount
+    )
+      throw new RangeError("Invalid preview surface budget");
+    let next = 0;
+    const surfaces = mesh.surfaces.map((rawRange: unknown): PreviewSurface => {
+      const entry = logicalFields(rawRange, [
+        "firstIndex",
+        "indexCount",
+        "slot",
+        "part",
+        "appearance",
+      ]);
+      const firstIndex = logicalCount(entry.firstIndex);
+      const indexCount = logicalCount(entry.indexCount);
+      if (
+        firstIndex !== next ||
+        indexCount === 0 ||
+        indexCount % 3 !== 0 ||
+        indexCount > indices.length - next
+      )
+        throw new RangeError("Invalid preview surface partition");
+      next += indexCount;
+      const slot = parseLocalId(entry.slot, "/surface/slot");
+      const part = parseLocalId(entry.part, "/surface/part");
+      const appearance = parseSymbol(entry.appearance, "/surface/appearance");
+      const prior = slotOwners.get(slot);
+      if (prior !== undefined && (prior.part !== part || prior.appearance !== appearance))
+        throw new RangeError("Inconsistent preview surface identity");
+      slotOwners.set(slot, { part, appearance });
+      return { firstIndex, indexCount, slot, part, appearance };
+    });
+    if (next !== indices.length) throw new RangeError("Incomplete preview surface partition");
+    surfaceCount += surfaces.length;
     triangles += indices.length / 3;
     return {
       id: parseLocalId(mesh.id, "/mesh/id"),
-      part: parseLocalId(mesh.part, "/mesh/part"),
-      slot: parseLocalId(mesh.slot, "/mesh/slot"),
-      appearance: parseSymbol(mesh.appearance, "/mesh/appearance"),
+      surfaces,
       positions,
       normals,
       indices,
@@ -193,7 +228,7 @@ export function decodeAssetPreview(raw: unknown, traceId: string): AssetPreviewR
   const ids = new Set(parts.map((part) => part.id));
   if (
     new Set(meshes.map((mesh) => mesh.id)).size !== meshes.length ||
-    meshes.some((mesh) => !ids.has(mesh.part))
+    meshes.some((mesh) => mesh.surfaces.some((range) => !ids.has(range.part)))
   )
     throw new RangeError("Preview draw has no unique construction attribution");
   if (triangles !== logicalCount(reply.triangles) || triangles > 12000)

@@ -21,7 +21,8 @@ import type { LocalId, QualifiedSymbol, Vec3 } from "@scenurgy/contracts";
 import { applyPose } from "@scenurgy/asset-sdk";
 import type { LocalPose } from "@scenurgy/asset-sdk";
 import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
-import type { AssetPreviewReply, PreviewMesh } from "./asset-preview-protocol";
+import type { AssetPreviewReply, PreviewSurface } from "./asset-preview-protocol";
+import { installPreviewSurfaces, surfaceAtFace } from "./preview-surfaces";
 import { makePreviewFinish } from "./preview-finishes";
 
 /** Reproducible preview viewpoints in the chair's local frame. */
@@ -181,7 +182,7 @@ export async function createAssetPreviewRenderer(
     const shadowMap = shadows.getShadowMap();
     if (shadowMap !== null) shadowMap.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
     const finishes = new Map<string, PBRMaterial>();
-    const bindings = new Map<AbstractMesh, Pick<PreviewMesh, "part" | "slot" | "appearance">>();
+    const bindings = new Map<AbstractMesh, readonly PreviewSurface[]>();
     const partIndex = new Map(prepared.parts.map((part) => [part.id, part]));
     for (const batch of prepared.meshes) {
       const mesh = new Mesh(batch.id, scene);
@@ -192,16 +193,18 @@ export async function createAssetPreviewRenderer(
       vertex.indices = batch.indices;
       vertex.applyToMesh(mesh, false);
       mesh.sideOrientation = Material.CounterClockWiseSideOrientation;
-      let finish = finishes.get(batch.appearance);
-      if (finish === undefined) {
-        finish = makePreviewFinish(batch.appearance, scene);
-        finish.onError = (_effect, errors) => {
-          describeFailure(new Error(errors));
-        };
-        finishes.set(batch.appearance, finish);
-      }
-      mesh.material = finish;
-      bindings.set(mesh, { part: batch.part, slot: batch.slot, appearance: batch.appearance });
+      installPreviewSurfaces(mesh, batch.surfaces, (appearance) => {
+        let finish = finishes.get(appearance);
+        if (finish === undefined) {
+          finish = makePreviewFinish(appearance, scene);
+          finish.onError = (_effect, errors) => {
+            describeFailure(new Error(errors));
+          };
+          finishes.set(appearance, finish);
+        }
+        return finish;
+      });
+      bindings.set(mesh, batch.surfaces);
       mesh.receiveShadows = true;
       shadows.addShadowCaster(mesh);
     }
@@ -239,13 +242,16 @@ export async function createAssetPreviewRenderer(
           picking.setAttribute("scenurgy.preview.pick.result", "background");
           return undefined;
         }
-        const binding = bindings.get(hit.pickedMesh);
+        const ranges = bindings.get(hit.pickedMesh);
+        const binding = ranges === undefined ? undefined : surfaceAtFace(ranges, hit.faceId);
         const part = binding === undefined ? undefined : partIndex.get(binding.part);
         if (binding === undefined || part === undefined) {
           outcome = "error";
           throw new Error("Preview triangle lacks validated construction attribution");
         }
-        const attached = hit.pickedMesh.material;
+        // The submesh owns the actual material for this triangle even when
+        // its parent mesh uses a Babylon MultiMaterial. Read the real slot.
+        const attached = hit.pickedMesh.subMeshes[hit.subMeshId]?.getMaterial(false);
         if (
           !(attached instanceof PBRMaterial) ||
           attached.metallic === null ||
@@ -264,7 +270,9 @@ export async function createAssetPreviewRenderer(
         picking.setAttribute("scenurgy.preview.pick.result", "hit");
         picking.setAttribute("scenurgy.asset.part", part.id);
         return {
-          ...binding,
+          part: binding.part,
+          slot: binding.slot,
+          appearance: binding.appearance,
           type: part.type,
           // Read the GPU-facing material, not the input palette; this also
           // makes a slot-to-material binding mistake observable to Studio.
