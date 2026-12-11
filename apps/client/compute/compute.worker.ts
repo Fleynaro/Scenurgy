@@ -1,3 +1,4 @@
+import { isFloorWork, executeFloorWork } from "../assets/committed/floor-work";
 import { Telemetry } from "@scenurgy/telemetry";
 import { telemetryOptions } from "../diagnostics/telemetry-config";
 import { isEchoRequest, probeSeedDigest } from "./echo-protocol";
@@ -67,6 +68,8 @@ async function handle(id: number, input: unknown, controller: AbortController): 
     } else if (isAssetPreviewWork(input)) {
       const { executeAssetPreview } = await import("../assets/preview/asset-preview-worker");
       ({ output, transfer } = await executeAssetPreview(input, telemetry, controller.signal));
+    } else if (isFloorWork(input)) {
+      output = await executeFloorWork(input, telemetry, controller.signal);
     } else if (isStaticAssetWork(input)) {
       const { executeStaticAsset } = await import("../assets/committed/static-asset-worker");
       output = await executeStaticAsset(input, telemetry, controller.signal);
