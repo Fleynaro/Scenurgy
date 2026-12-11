@@ -2,6 +2,11 @@
 
 [Root](../README.md) · [Architecture](../docs/IMPLEMENTATION_PLAN.md)
 
-Applications compose engine packages at runtime and own presentation lifecycle. The [client](client/README.md) currently owns only the T01 browser probe. Studio and director server are planned separately; no application owns durable World state yet.
+Applications compose engine packages at runtime:
 
-The [Studio](studio/README.md) has a distinct entry, with a lazy isolated reference preview. The [player shell](client/README.md) owns only menu navigation and cosmetic preferences at this checkpoint.
+- [Browser client](client/README.md): player, worker/renderer lifecycle and diagnostics.
+- [World host](world-host/README.md): headless composition and exact saved-edition compatibility.
+- [Studio](studio/README.md): a separate entry and isolated reference previews.
+
+The authoritative journal is the engine's [World package](../packages/world/README.md); applications
+must use its checked command path instead of writing state from rendering or specialist code.

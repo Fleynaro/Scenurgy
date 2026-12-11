@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildRiverSiteGround,
   surveyTerracedReach,
-} from "../../../apps/client/river-site/river-site-ground";
+} from "../../../apps/world-host/reference-surveys/terraced-reach";
 import { realizeSpanningDeck, realizeSupportedPavement } from "../../../apps/client/spatial/access";
 import type { AccessPassage, AccessSurvey } from "../../../apps/client/spatial/access";
 import { readFaces, respectsPatchHeight } from "../../../apps/client/spatial/route-mesh";

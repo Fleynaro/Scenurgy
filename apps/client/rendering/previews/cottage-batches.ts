@@ -1,6 +1,6 @@
 import type { GeometryBatch } from "@scenurgy/asset-sdk";
 import type { ProtectedRect } from "@scenurgy/settlement-pack";
-import type { restoreRiverHouseSite } from "../river-site-generation";
+import type { restoreRiverHouseSite } from "@scenurgy/world-host/legacy-river-site";
 
 type HouseSite = NonNullable<Awaited<ReturnType<typeof restoreRiverHouseSite>>>;
 type Buffers = Pick<GeometryBatch, "positions" | "normals" | "indices">;

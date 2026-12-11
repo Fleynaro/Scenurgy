@@ -17,6 +17,7 @@
     "@scenurgy/settlement-pack": "0.1.0",
     "@scenurgy/solver": "0.1.0",
     "@scenurgy/telemetry": "0.1.0",
-    "@scenurgy/world": "0.1.0"
+    "@scenurgy/world": "0.1.0",
+    "@scenurgy/world-host": "0.1.0"
   }
 }

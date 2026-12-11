@@ -88,21 +88,21 @@ The reference surface is the piecewise-planar detail-8 terrain, not arbitrary hi
 
 ### Cottage foundation and exterior contact
 
-The [river-terrace siting adapter](river-site/house/river-house-siting.md) checks the real road and every supporting ground cell and emits a finite strip from the selected parcel's frontage to a measured west-wall anchor. This static foundation/approach proof does not itself certify a doorway, actor or new World binding.
+The [river-terrace siting adapter](../world-host/compatibility/river-site/house/river-house-siting.md) checks the real road and every supporting ground cell and emits a finite strip from the selected parcel's frontage to a measured west-wall anchor. This static foundation/approach proof does not itself certify a doorway, actor or new World binding.
 
 ### Joint surveyed river terrace (separate pinned catalog)
 
-[riverSiteGeneration](river-site/river-site-generation.ts) executes one **ordinary** `World.Generate` command for terrain, a passive river reach, a plot and its ground approach. Start an empty, non-forked `WorldJournal` with the lock returned by [installedRiverSite](river-site/river-site-design.ts); submit `riverSiteDraft(journal.head(), minimumSetbackM)` through the returned coordinator. An equivalent raw JSON command uses the same admission, role binding, normalized units and receipt. The terrain-only catalog is unchanged. This bounded API is **not** natural-language translation, a city preset or a change to the upland viewer.
+[riverSiteGeneration](../world-host/compatibility/river-site/river-site-generation.ts) executes one **ordinary** `World.Generate` command for terrain, a passive river reach, a plot and its ground approach. Start an empty, non-forked `WorldJournal` with the lock returned by [installedRiverSite](../world-host/compatibility/river-site/river-site-design.ts); submit `riverSiteDraft(journal.head(), minimumSetbackM)` through the returned coordinator. An equivalent raw JSON command uses the same admission, role binding, normalized units and receipt. The terrain-only catalog is unchanged. This bounded API is **not** natural-language translation, a city preset or a change to the upland viewer.
 
 The reference is one seeded 64 m cell. Checked river water runs from Z=8 to 56 m at X=16 m, with two physical banks and a 125‰ downhill profile. Candidate plots start at X=36 or 48 m on a flat terrace. A hard `settlement:setbackAtLeast(plot, river, length)` changes the selection: 16 m permits the near plot, 16.001 m selects the far plot and coupled road, exactly 28 m is feasible; 28.001 m rejects **only these installed alternatives**. The corresponding `nature:channelOn(river, land)` and `settlement:approaches(road, plot)` relationships must be requested; optional/repeated `nature:reliefAtLeast(land, length)` minima are measured from actual terrain. Untested content, alternate topology, reuse, smaller scopes and missing coverage are not silently accepted.
 
-Planning enumerates six fresh identities across four role domains in the common solver. The [specialists](river-site/river-site-specialists.ts) share the same independently surveyed terrain and verified wet footprint. The writer rebuilds the selected proof from the pinned edition: indexed bed/water contact, flat parcel and whole-width opening, swept approach with both shoulders supported, plus all hard distance/relief thresholds. Four entities, three relation edges and one exact witnessed plot reservation appear in a **single** F11 revision, never as partial results. [restoreRiverSite](river-site/river-site-projection.ts) rematerializes actual terrain, water, plot and ordered approach geometry from a recovered World without executing a second command. It refuses a missing/changed witness. Meshes do not enter the journal.
+Planning enumerates six fresh identities across four role domains in the common solver. The [specialists](../world-host/compatibility/river-site/river-site-specialists.ts) share the same independently surveyed terrain and verified wet footprint. The writer rebuilds the selected proof from the pinned edition: indexed bed/water contact, flat parcel and whole-width opening, swept approach with both shoulders supported, plus all hard distance/relief thresholds. Four entities, three relation edges and one exact witnessed plot reservation appear in a **single** F11 revision, never as partial results. [restoreRiverSite](../world-host/compatibility/river-site/river-site-projection.ts) rematerializes actual terrain, water, plot and ordered approach geometry from a recovered World without executing a second command. It refuses a missing/changed witness. Meshes do not enter the journal.
 
 There is no global occupancy oracle: only a virgin root can authorize this complete initial survey. Subsequent fresh generation into an occupied/unknown region is refused, while a historical identical delivery returns its committed receipt. Positive/negative two-plot search, forged worker readings, resource limits, JSON parity and cold reconstruction are covered by the [semantic river-site fixture](../../tests/integration/settlement/semantic-river-site.test.ts). Specialists run in a fixed-budget host by default; a compact survey port can be scheduled externally. This reference is **not** a production joint browser worker, flowing simulation, chunk-to-chunk river, paved driveable road, building generator or physical mobile performance result.
 
 ### Cottage on a surveyed river terrace
 
-The optional [cottage edition](river-site/river-site-design.ts) installs another pinned catalog rather than
+The optional [cottage edition](../world-host/compatibility/river-site/river-site-design.ts) installs another pinned catalog rather than
 migrating the upland or four-role saves. Initialize a virgin root with the lock from
 `installedRiverHouseSite()`, open `riverHouseSiteGeneration(journal)`, and submit
 `riverHouseSiteDraft(journal.head(), minimumSetbackM, minimumDoorWidthM)` using `handle`. Raw JSON
@@ -110,11 +110,11 @@ uses the same gateway and role solver. The added `settlement:houseOn`, `settleme
 `settlement:doorWidthAtLeast` constraints bind a finite pair of authorized cottages to their
 respective plot and approach. The matching is semantic, not inferred from a label on a mesh.
 
-The [siting adapter](river-site/house/river-house-siting.ts) verifies supporting terrain and the level connector.
-The [specialist](river-site/house/river-house-specialist.ts) joins it to measured support and clearance in the
+The [siting adapter](../world-host/compatibility/river-site/house/river-house-siting.ts) verifies supporting terrain and the level connector.
+The [specialist](../world-host/compatibility/river-site/house/river-house-specialist.ts) joins it to measured support and clearance in the
 building's actual render and collision geometry. The compound witness pins the original site and
 house evidence. Each success commits one revision: five identities, five relation edges, and one
-plot reservation; the other alternative is not published. The [cold projection](river-site/river-site-projection.ts)
+plot reservation; the other alternative is not published. The [cold projection](../world-host/compatibility/river-site/river-site-projection.ts)
 reconstructs the original materials/parts, terrain, water and door route from the saved pins
 without calling the generator again. Advisory surveys cannot bypass F11. Telemetry uses bounded
 per-specialist spans under the existing GenerationCoordinator instrumentation.

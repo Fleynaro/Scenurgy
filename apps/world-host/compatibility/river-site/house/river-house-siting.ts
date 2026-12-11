@@ -8,7 +8,7 @@ import {
   riverHouseSitingVersion,
 } from "./river-house-siting-profile";
 import { riverSiteOffers as offers } from "../river-site-design";
-import { measureRiverSiteGround } from "../river-site-ground";
+import { measureRiverSiteGround } from "../../../reference-surveys/terraced-reach";
 import { hasFlatRoadSupport } from "../river-site-specialists";
 import type { SiteObserver, SitePlacement } from "../river-site-specialists";
 

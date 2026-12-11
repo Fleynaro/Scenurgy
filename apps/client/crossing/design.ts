@@ -9,7 +9,7 @@ import {
 import type { GenerationDraft, SymbolDefinition } from "@scenurgy/contracts";
 import { crossingDeckProfile } from "@scenurgy/settlement-pack";
 import type { RelationRecord, WorldHead } from "@scenurgy/world";
-import { referenceBounds, siteGroundProfile } from "../river-site/river-site-ground";
+import { referenceBounds, siteGroundProfile } from "@scenurgy/world-host/reference-terrace";
 import { crossingSiteProfile } from "./site";
 import { crossingRouteProfile } from "./route";
 

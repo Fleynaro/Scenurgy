@@ -15,7 +15,7 @@ import {
 } from "@scenurgy/settlement-pack";
 import type { WorldHead, RelationRecord } from "@scenurgy/world";
 import { riverHouseSitingProfile } from "./house/river-house-siting-profile";
-import { referenceBounds, siteGroundProfile } from "./river-site-ground";
+import { referenceBounds, siteGroundProfile } from "../../reference-surveys/terraced-reach";
 
 const id = (value: string) => parseDurableId(value, "/site");
 export const riverSiteContext = freezeData({

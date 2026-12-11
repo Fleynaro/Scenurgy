@@ -1,0 +1,18 @@
+# Headless World composition host
+
+[Applications](../README.md) · [Generation protocol](../../packages/generation/README.md) ·
+[Builder architecture](../../docs/BUILDER_ARCHITECTURE_PLAN.md)
+
+The application boundary that can assemble installed pack providers with the existing World
+journal without coupling that work to Babylon, a renderer, or an HTML entry point. Semantic
+rules and geometric algorithms belong to the corresponding packs. The host admits commands,
+supplies authorized read contexts, coordinates proposals, and uses the exact-revision F11
+writer. Each saved World continues to use its recorded catalog and evidence.
+
+- [Compatibility](compatibility/README.md): pinned public generation/restore for historical
+  editions, never a dispatch mechanism for a new combination of requirements.
+- [Reference surveys](reference-surveys/README.md): reproducible observations used by deterministic
+  fixture inputs; installable geometry algorithms remain in their packs.
+
+The TypeScript package ships explicit subpath entries. Import only the relevant installed
+entry; no host work starts solely because a consumer imports a module.

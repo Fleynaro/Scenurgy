@@ -1,7 +1,7 @@
 import { author, parseWorldSeed } from "@scenurgy/contracts";
 import type { GenerationDraft } from "@scenurgy/contracts";
 import * as pack from "@scenurgy/settlement-pack";
-import { surveyRiverHouseSite } from "../../../apps/client/river-site/house/river-house-specialist";
+import { surveyRiverHouseSite } from "../../../apps/world-host/compatibility/river-site/house/river-house-specialist";
 import { WorldJournal } from "@scenurgy/world";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -10,9 +10,9 @@ import {
   restoreRiverSite,
   riverHouseSiteDraft,
   riverHouseSiteGeneration,
-} from "../../../apps/client/river-site/river-site-generation";
-import { installedRiverSite, riverSiteOffers } from "../../../apps/client/river-site/river-site-design";
-import { riverSiteDraft, riverSiteGeneration } from "../../../apps/client/river-site/river-site-generation";
+} from "../../../apps/world-host/compatibility/river-site/river-site-generation";
+import { installedRiverSite, riverSiteOffers } from "../../../apps/world-host/compatibility/river-site/river-site-design";
+import { riverSiteDraft, riverSiteGeneration } from "../../../apps/world-host/compatibility/river-site/river-site-generation";
 import {
   mutateFirstProposal,
   openPublicationFixture,

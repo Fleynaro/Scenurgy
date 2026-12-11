@@ -4,12 +4,12 @@ import {
   installedRiverSite,
   riverSiteOffers,
   riverSiteOps,
-} from "../../../apps/client/river-site/river-site-design";
+} from "../../../apps/world-host/compatibility/river-site/river-site-design";
 import {
   restoreRiverSite,
   riverSiteDraft,
   riverSiteGeneration,
-} from "../../../apps/client/river-site/river-site-generation";
+} from "../../../apps/world-host/compatibility/river-site/river-site-generation";
 import { openPublicationFixture, publishedPrefix } from "../generation/publication-fence-fixture";
 import { measureSweep, sweptSection } from "./river-site-surface-oracle";
 

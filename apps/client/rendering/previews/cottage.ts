@@ -8,10 +8,10 @@ import { SubMesh } from "@babylonjs/core/Meshes/subMesh";
 import type { Scene } from "@babylonjs/core/scene";
 import type { GeometryBatch } from "@scenurgy/asset-sdk";
 import { surfaceCellMetres } from "@scenurgy/contracts";
-import { pavement } from "./river-house-render-batches";
-import { constructionReviewSlots, packMaterialSurfaces } from "../../rendering/material-batches";
+import { pavement } from "./cottage-batches";
+import { constructionReviewSlots, packMaterialSurfaces } from "../material-batches";
 import type { OperationObservation } from "@scenurgy/telemetry";
-import type { restoreRiverHouseSite } from "../river-site-generation";
+import type { restoreRiverHouseSite } from "@scenurgy/world-host/legacy-river-site";
 
 /** Only a cold, accepted projection is eligible. The adapter never generates or publishes a World. */
 type HouseSite = NonNullable<Awaited<ReturnType<typeof restoreRiverHouseSite>>>;

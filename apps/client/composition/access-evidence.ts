@@ -24,7 +24,7 @@ import {
   referenceBounds,
   siteGroundProfile,
   surveyTerracedReach,
-} from "../terrain/generation/terraced-reach";
+} from "@scenurgy/world-host/reference-terrace";
 import type { AccessContext } from "../semantics/access";
 import { inferAccess } from "../semantics/access";
 import type { AccessRoles } from "../semantics/access";

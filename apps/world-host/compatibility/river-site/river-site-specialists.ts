@@ -19,7 +19,7 @@ import {
   buildRiverSiteGround,
   measureRiverSiteGround,
   surveyTerracedReach,
-} from "./river-site-ground";
+} from "../../reference-surveys/terraced-reach";
 import { riverSiteOffers as offers, installedRiverSite } from "./river-site-design";
 import type { SitePair } from "./river-site-design";
 import type { SiteMeasures } from "./river-site-requirements";

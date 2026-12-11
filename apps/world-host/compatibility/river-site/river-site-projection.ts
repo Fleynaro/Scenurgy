@@ -18,7 +18,7 @@ import {
   roleDefinition,
 } from "./river-site-design";
 import type { CompoundRole, SitePair } from "./river-site-design";
-import { riverSiteFrame } from "./river-site-ground";
+import { riverSiteFrame } from "../../reference-surveys/terraced-reach";
 import type { SiteRequirements } from "./river-site-requirements";
 import { constructRiverSite } from "./river-site-specialists";
 import { constructRiverHouseSite } from "./house/river-house-specialist";

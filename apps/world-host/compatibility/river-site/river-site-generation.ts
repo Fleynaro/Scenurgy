@@ -16,7 +16,7 @@ import {
   roleDefinition,
 } from "./river-site-design";
 import type { CompoundRole, SitePair } from "./river-site-design";
-import { referenceBounds, riverSiteFrame } from "./river-site-ground";
+import { referenceBounds, riverSiteFrame } from "../../reference-surveys/terraced-reach";
 import {
   hasSiteProjection,
   plotBounds,

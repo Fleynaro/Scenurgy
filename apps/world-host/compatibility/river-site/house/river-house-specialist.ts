@@ -12,7 +12,7 @@ import {
   riverSiteOffers as offers,
 } from "../river-site-design";
 import type { SitePair } from "../river-site-design";
-import { referenceBounds } from "../river-site-ground";
+import { referenceBounds } from "../../../reference-surveys/terraced-reach";
 import { planRiverHouseSiting, verifyRiverHouseSiting } from "./river-house-siting";
 import type { RiverHouseSiting } from "./river-house-siting";
 import { constructRiverSite } from "../river-site-specialists";

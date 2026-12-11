@@ -2,7 +2,7 @@ import { canonicalJson } from "@scenurgy/contracts";
 import type { GenerationIR, LocalId, Term } from "@scenurgy/contracts";
 import { known, unknown } from "@scenurgy/solver";
 import type { EvidenceValue, OperationEvaluator } from "@scenurgy/solver";
-import { referenceBounds } from "./river-site-ground";
+import { referenceBounds } from "../../reference-surveys/terraced-reach";
 import {
   houseIds,
   houseOps,
