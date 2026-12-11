@@ -1,6 +1,6 @@
 # A surveyed approach to one parcel
 
-[Settlement pack](../README.md) · [Planner and read-back](parcel-approach.ts) · [Independent geometry fixtures](../../../tests/integration/parcel-approach.test.ts)
+[Settlement pack](../README.md) · [Planner and read-back](parcel-approach.ts) · [Independent geometry fixtures](../../../tests/integration/settlement/parcel-approach.test.ts)
 
 `planParcelApproach` takes a pinned, finite, single-frame ground lattice and the actual rectangular lot and opening produced by a parcel provider. Input distances and elevations are integer millimetres. The caller must certify a single, piecewise-linear elevation along every represented cardinal interval. Sparse samples taken from an arbitrary terrain mesh without checking the intervening faces do not satisfy that contract. The complete protected list must include full water and other exclusion envelopes intersecting this scope, not just their centrelines.
 

@@ -20,7 +20,7 @@ if (args.length !== 2 || args[0] !== "--report" || !args[1]) {
     let environment = process.env;
     if (report.assertion === "foundation/Q01/echo") {
       // The independent oracle itself must fail for a captured mismatch.
-      command = [process.execPath, "node_modules/vitest/vitest.mjs", "run", "tests/integration/reproduce.test.ts"];
+      command = [process.execPath, "node_modules/vitest/vitest.mjs", "run", "tests/integration/telemetry/reproduce.test.ts"];
       environment = { ...process.env, SCENURGY_REPRO_REPORT: path };
     } else if (report.assertion === "foundation/Q01/browser") {
       if (!["chromium-reference", "chromium-production"].includes(report.profile) ||

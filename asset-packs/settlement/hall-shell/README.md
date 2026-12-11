@@ -29,4 +29,4 @@ The geometry contains 154 construction solids, 1,840 triangles in each stream, 3
 
 ## Reproduce
 
-Run `npm exec vitest run tests/integration/hall-shell.test.ts`. The [fixture](../../../tests/integration/hall-shell.test.ts) probes actual coplanar indexed triangles on both sides of the well, deck join, doors and windows; checks the pitched roof; then seals the well independently in each mesh, tears a contact face and forges a surface binding. It also exercises translated/extreme poses and a broken telemetry exporter.
+Run `npm exec vitest run tests/integration/assets/hall-shell.test.ts`. The [fixture](../../../tests/integration/assets/hall-shell.test.ts) probes actual coplanar indexed triangles on both sides of the well, deck join, doors and windows; checks the pitched roof; then seals the well independently in each mesh, tears a contact face and forges a surface binding. It also exercises translated/extreme poses and a broken telemetry exporter.

@@ -1,6 +1,6 @@
 # House siting on a surveyed river terrace
 
-[Client](../../README.md) · [Pinned dimensions](river-house-siting-profile.ts) · [Siting API](river-house-siting.ts) · [River site geometry](../river-site-specialists.ts) · [Integration and fault tests](../../../../tests/integration/river-house-siting.test.ts)
+[Client](../../README.md) · [Pinned dimensions](river-house-siting-profile.ts) · [Siting API](river-house-siting.ts) · [River site geometry](../river-site-specialists.ts) · [Integration and fault tests](../../../../tests/integration/settlement/river-house-siting.test.ts)
 
 This **static** composition adapter accepts one real river-site placement and its emitted terrain, not a plot ID or a render pick. It determines a buildable pad and constructs a finite, terrain-backed strip connecting the actual approach to the west wall of a reference cottage. It does not create entities, move characters, perform an Open/Walk action, activate Havok or insert replacement ground. The host must separately prove that the shell occupies the accepted pad and really leaves the requested aperture clear, and must obtain a current, complete occupancy/water survey.
 

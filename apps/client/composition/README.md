@@ -17,6 +17,6 @@ and protection against unrelated pre-existing occupants remain separate work. Bo
 recipes stay outside the common host. Ordinary World.Generate retains its grammar and
 content addresses, including the previously published hall witness.
 
-The [integration tests](../../../tests/integration/crossing-generation.test.ts) call
+The [integration tests](../../../tests/integration/crossing/crossing-generation.test.ts) call
 the same installed dispatcher for the two genuinely different recipes and retain negative
 tests for unproved role associations, optimistic worker values and failed publication.

@@ -25,6 +25,6 @@ signed 64 m cell. The ground specialist remains responsible for verifying wet an
   Budget and malformed responses are not proofs of impossibility. One optional OpenTelemetry span
   reports the finite terminal class; off-line monitoring cannot change the caller's result.
 
-Run `npx vitest run tests/integration/crossing-route.test.ts` for independent, differently
+Run `npx vitest run tests/integration/crossing/crossing-route.test.ts` for independent, differently
 triangulated structures, nonzero signed water cells, a missing shoulder, overlapping seams, a
 single raised street, a false footprint, a submerged pier, an off-centre barrier and cancellation.

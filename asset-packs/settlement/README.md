@@ -10,7 +10,7 @@
 
 [Straight hall stair](hall-stair/README.md) emits and measures a real 16-rise concave flight and landing; neither its renderer nor its collider substitutes a ramp.
 
-[Stage 1 bounded transport planning](../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md) · [Public API](index.ts) · [Independent tests](../../tests/integration/ground-approach.test.ts)
+[Stage 1 bounded transport planning](../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md) · [Public API](index.ts) · [Independent tests](../../tests/integration/settlement/ground-approach.test.ts)
 
 [Surveyed parcel siting](parcels/parcel.md) verifies a closed, ground-supported rectangle and its frontage port against a complete water/manual exclusion survey. The [parcel API](parcels/parcel-site.ts) measures full-footprint relief and exact Euclidean setback; a site is not yet a house or road.
 
@@ -18,7 +18,7 @@
 planner. The caller supplies signed integer millimetres in a local frame, the actual ground-contact level and positive thickness.
 A bounded, exactly representable placement yields a solid stone strip with six read-back faces in _both_ independent streams;
 unsupported or inexact dimensions return no geometry. It neither chooses terrain nor grants occupancy. See the
-[pavement corruption fixtures](../../tests/integration/level-pavement.test.ts).
+[pavement corruption fixtures](../../tests/integration/settlement/level-pavement.test.ts).
 
 [Ground approach planning](infrastructure/ground-approach.ts) finds a shortest certified centreline on one finite cardinal lattice in one frame. The survey specifies millimetre stations, a shared interval, linear elevation along each edge and a pin including the protected-area snapshot. Centreline travel is equally priced by horizontal length; the first and final segment headings are hard. Actual rise and fall must fit the grade ceiling. Full-width square-capped segments must not even touch a protected rectangle. There is no smoothing, widening, excavation or hidden bridge.
 

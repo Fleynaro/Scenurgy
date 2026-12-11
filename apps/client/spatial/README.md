@@ -16,8 +16,8 @@ an entity, changes a World, runs physics, rounds a coordinate or accepts a build
 The [hall route](../hall/route.ts) supplies its own treads, turns and clearance policy. Other
 compositions may choose different planes or volumes without importing any hall-specific design.
 Callers interpret `Missing`, `Budget`, and invalid mesh evidence separately from infeasibility.
-The [hall adversarial tests](../../../tests/integration/hall-route.test.ts) include wrong winding,
-nonintegral handoffs between faces, tangent caps and missing support. Run `npx vitest run tests/integration/hall-route.test.ts`.
+The [hall adversarial tests](../../../tests/integration/hall/hall-route.test.ts) include wrong winding,
+nonintegral handoffs between faces, tangent caps and missing support. Run `npx vitest run tests/integration/hall/hall-route.test.ts`.
 
 [Mesh witness sealing](mesh-witness.ts) snapshots validated position, normal and index
 buffers as little-endian digests under an explicit capacity bound. Production material

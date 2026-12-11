@@ -848,7 +848,7 @@ The [finite floor fixture](STAGE_1_IMPLEMENTATION_STATUS.md#t05-measured-static-
 - **Status:** `VERIFIED`
 - **Failure mode:** A malformed provider assignment could request a null width, structural family or finish and produce a default chair.
 - **Implemented fix:** Apply a default only when the corresponding property is absent. Validate every supplied assignment with the normal domain checker.
-- **Verification gate:** The [real registry integration test](../tests/integration/chair.test.ts) checks unchanged omitted defaults and an explicit null for a scalar, construction family and finish. Each explicit null fails at its original path. The focused chair suite passed all five cases.
+- **Verification gate:** The [real registry integration test](../tests/integration/assets/chair.test.ts) checks unchanged omitted defaults and an explicit null for a scalar, construction family and finish. Each explicit null fails at its original path. The focused chair suite passed all five cases.
 - **History:** Found and verified on 2026-12-11 during T05. Full public assignment and form parity remain under G01/GP02.
 
 ## Cross-cutting risk coverage
