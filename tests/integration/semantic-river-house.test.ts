@@ -52,7 +52,11 @@ describe("five-role World.Generate cottage edition", () => {
     // This content address was measured on the published four-role commit before adding houses.
     // Merely producing two different new locks would not protect existing four-role saves.
     expect(oldPin).toBe("e3c12fe319496b30dafe6ca27ec882f5b4699ab3e6942ef5251579cc5620de8d");
-    expect(journal.head().catalog).not.toBe(oldPin);
+    // A shared mesh helper may change implementation, but published cottage geometry remains
+    // bound to this exact edition and witness. A historical save cannot silently be rerolled.
+    expect(journal.head().catalog).toBe(
+      "c8abed61c5a363859086f9332c8494c9b1536fbd6fd4b3cd8ab7b7234ddf0258",
+    );
     await expect(riverSiteGeneration(journal)).rejects.toThrow(/catalog unavailable/);
 
     // Submit raw JSON once and an equivalent, reordered mm declaration on retry. Only one
@@ -80,7 +84,10 @@ describe("five-role World.Generate cottage edition", () => {
     expect(await restoreRiverHouseSite(journal, signal)).toMatchObject({
       revision: 1,
       placement: { setbackM: 28 },
-      house: { doorWidthM: 1.5 },
+      house: {
+        doorWidthM: 1.5,
+        witness: "6cb4cf6cac7dedee0e90e3fcc1b910e8a2f9218961644aab6c2f178c9e3edb9f",
+      },
     });
     expect(completed).toEqual(
       expect.arrayContaining([
