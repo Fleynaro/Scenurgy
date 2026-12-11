@@ -13,6 +13,8 @@ export interface TerrainWork {
   readonly pin: string;
   readonly cell: SurfaceCell;
   readonly detail: ViewDetail;
+  /** Only a fixed independent contact request may carry this discriminator. */
+  readonly resource?: "contact-v1";
   readonly trace: TraceCarrier;
 }
 export interface ViewTile {
@@ -50,6 +52,7 @@ export function isTerrainWork(v: unknown): v is TerrainWork {
     digest(v.catalog) &&
     viewCell(v.cell) &&
     (v.detail === 8 || v.detail === 16) &&
+    (v.resource === undefined || (v.resource === "contact-v1" && v.detail === 8)) &&
     isWorkerTrace(v.trace)
   );
 }
@@ -70,6 +73,26 @@ export async function runTerrainWork(
     maxBandEvaluations: 20000,
     observe: (n) => telemetry.observe(n, telemetry.extract(input.trace)),
   });
+  if (input.resource === "contact-v1") {
+    const [{ encodeTerrainContact }, { contactLimits }] = await Promise.all([
+      import("@scenurgy/asset-sdk"),
+      import("./terrain-contact-profile"),
+    ]);
+    const { bytes } = await encodeTerrainContact(tile.geometry, contactLimits);
+    if (!(bytes.buffer instanceof ArrayBuffer)) throw new Error("Non-transferable contact");
+    // The trusted host already holds an expected digest. No worker-supplied pin is accepted.
+    return {
+      output: {
+        kind: "terrain.contact-result",
+        version: 1,
+        pin: input.pin,
+        catalog: input.catalog,
+        cell: tile.cell,
+        bytes,
+      },
+      transfer: [bytes.buffer],
+    };
+  }
   const { positions, normals, indices } = tile.geometry;
   if (!(indices instanceof Uint16Array)) throw new Error("Unexpected terrain index width");
   const transfer = [positions.buffer, normals.buffer, indices.buffer].map((b) => {
@@ -139,4 +162,26 @@ export function decodeTerrainTile(v: unknown, request: TerrainWork): ViewTile {
   }
   for (const k of i) if (k >= vertices) throw new Error("Invalid terrain triangle");
   return { cell: { ...v.cell }, detail: request.detail, positions: p, normals: n, indices: i };
+}
+
+/** Check transport identity and a tight allocation bound; SHA and topology are checked at native installation. */
+export function decodeTerrainContactBytes(v: unknown, request: TerrainWork): Uint8Array {
+  if (
+    request.resource !== "contact-v1" ||
+    request.detail !== 8 ||
+    !record(v) ||
+    v.kind !== "terrain.contact-result" ||
+    v.version !== 1 ||
+    v.pin !== request.pin ||
+    v.catalog !== request.catalog ||
+    !viewCell(v.cell) ||
+    v.cell.x !== request.cell.x ||
+    v.cell.z !== request.cell.z ||
+    !(v.bytes instanceof Uint8Array) ||
+    v.bytes.byteLength < 12 ||
+    v.bytes.byteLength > 32 * 1024 ||
+    v.bytes.byteLength !== v.bytes.buffer.byteLength
+  )
+    throw new Error("Stale or malformed terrain contact resource");
+  return v.bytes;
 }

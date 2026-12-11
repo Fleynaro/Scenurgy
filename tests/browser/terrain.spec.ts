@@ -8,7 +8,7 @@ test("renders and releases adjacent World terrain at mixed resolution", async ({
   await expect(status).toHaveText("Terrain ready", { timeout: 45000 });
   await expect(status).toHaveAttribute("data-window-x", "-1");
   await expect(status).toHaveAttribute("data-world-revision", "1");
-  await expect(status).toHaveAttribute("data-collision-ready", "false");
+  await expect(status).toHaveAttribute("data-collision-ready", "true");
   await expect(status).toHaveAttribute("data-resident-tiles", "2");
   expect(page.workers()).toHaveLength(1);
   const pin = await status.getAttribute("data-recipe");
@@ -18,6 +18,10 @@ test("renders and releases adjacent World terrain at mixed resolution", async ({
     if (x === 0) await page.getByRole("button", { name: "View eastern terrain" }).click();
     await expect(status).toHaveAttribute("data-window-x", String(x));
     await expect(status).toHaveAttribute("data-visual-ready", "true");
+    // Physics always uses one independent fixed-detail recipe per cell, even
+    // though screen detail changes. Each hit must identify the exact native body.
+    await expect(status).toHaveAttribute("data-contact-ray-hits", "2");
+    await expect(status).toHaveAttribute("data-resident-bodies", "2");
     // Both windows submit one detail-16 and one detail-8 tile. The renderer
     // reports installed index counts; counts are not estimated from camera distance.
     await expect(status).toHaveAttribute("data-triangles", "1232");
@@ -34,5 +38,24 @@ test("renders and releases adjacent World terrain at mixed resolution", async ({
   await page.getByRole("button", { name: "Release probe resources" }).click();
   await expect(status).toHaveText("Resources released");
   await expect(status).toHaveAttribute("data-resident-tiles", "0");
+  await expect(status).toHaveAttribute("data-resident-bodies", "0");
+  await expect(status).toHaveAttribute("data-collision-ready", "false");
   await expect.poll(() => page.workers().length).toBe(0);
+});
+
+/** Loss of the native backend is an observable capability failure, not a reason
+ * to hide the terrain or claim it is a walkable flat plane. */
+test("shows terrain when the Havok resource cannot be fetched", async ({ page }) => {
+  await page.route(/HavokPhysics[^/]*[.]wasm/i, (route) => route.abort());
+  await page.goto("/probe.html?terrain=1&seed=41017");
+  const status = page.getByRole("status", { name: "Terrain status" });
+  await expect(status).toHaveText("Terrain visible; static contact unavailable", {
+    timeout: 45000,
+  });
+  await expect(status).toHaveAttribute("data-visual-ready", "true");
+  await expect(status).toHaveAttribute("data-collision-ready", "false");
+  await expect(status).toHaveAttribute("data-resident-bodies", "0");
+  await page.getByRole("button", { name: "View eastern terrain" }).click();
+  await expect(status).toHaveAttribute("data-window-x", "0");
+  await expect(status).toHaveText("Terrain visible; static contact unavailable");
 });

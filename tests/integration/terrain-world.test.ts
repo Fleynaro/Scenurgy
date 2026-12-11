@@ -68,3 +68,62 @@ it("materializes only demanded mixed-LOD tiles from the replayed World region an
     await t.shutdown();
   }
 });
+
+/** A renderer changing resolution, a wrong-cell delivery or hostile bytes cannot
+ * choose the trusted mechanical pin. Contacts are an independently generated projection. */
+it("verifies a fixed physical recipe against separately resolved worker bytes", async () => {
+  const { decodeTerrainContact } = await import("@scenurgy/asset-sdk");
+  const { contactLimits, registerTerrainContact } = await import(
+    "../../apps/client/terrain-contact-profile"
+  );
+  const { decodeTerrainContactBytes } = await import("../../apps/client/terrain-work");
+  const { authority: a } = await createTerrainRegion(parseWorldSeed(77));
+  const t = new Telemetry("terrain.contact.test", false),
+    span = t.start("test.contact");
+  try {
+    const physical = registerTerrainContact(a),
+      cell = { x: 0, z: 0 };
+    const trusted = await physical(cell);
+    expect(await physical(cell)).toBe(trusted);
+    await expect(physical({ x: 2, z: 0 })).rejects.toThrow(/authority/);
+    const input: TerrainWork = {
+      kind: "terrain.tile",
+      version: 1,
+      seed: a.seed,
+      catalog: a.catalog,
+      pin: a.pin,
+      cell,
+      detail: 8,
+      resource: "contact-v1",
+      trace: t.inject(span),
+    };
+    expect(isTerrainWork({ ...input, detail: 16 })).toBe(false);
+    const reply = await runTerrainWork(input, t, new AbortController().signal);
+    const bytes = decodeTerrainContactBytes(reply.output, input);
+    expect(reply.transfer).toEqual([bytes.buffer]);
+    expect(() =>
+      decodeTerrainContactBytes(reply.output, { ...input, cell: { x: 1, z: 0 } }),
+    ).toThrow();
+    expect(() => decodeTerrainTile(reply.output, input)).toThrow();
+    const collider = trusted.colliders[0];
+    const shape = collider?.response === "solid" ? collider.shape : undefined;
+    if (shape?.kind !== "mesh") throw new Error("Expected a physical ground pin");
+    expect(
+      (await decodeTerrainContact(shape, bytes, contactLimits)).indices.length,
+    ).toBeGreaterThan(0);
+    const substituted = bytes.slice();
+    substituted[12] = (substituted[12] ?? 0) ^ 1;
+    await expect(decodeTerrainContact(shape, substituted, contactLimits)).rejects.toMatchObject({
+      code: "InvalidAsset",
+    });
+    const right = (await physical({ x: 1, z: 0 })).colliders[0];
+    const next = right?.response === "solid" ? right.shape : undefined;
+    if (next?.kind !== "mesh") throw new Error("Expected a physical ground pin");
+    await expect(decodeTerrainContact(next, bytes, contactLimits)).rejects.toMatchObject({
+      code: "InvalidAsset",
+    });
+  } finally {
+    t.finish(span, "ok");
+    await t.shutdown();
+  }
+});

@@ -16,7 +16,13 @@ import type { Telemetry } from "@scenurgy/telemetry";
 import type { ComputePool } from "./compute-pool";
 import { terrainDomain } from "./terrain-design";
 import { createTerrainRegion, terrainCurrent } from "./terrain-region";
-import { decodeTerrainTile } from "./terrain-work";
+import { registerTerrainContact } from "./terrain-contact-profile";
+import {
+  enableTerrainPhysics,
+  installWindowContact,
+  sampleWindowContacts,
+} from "./terrain-native-window";
+import { decodeTerrainTile, decodeTerrainContactBytes } from "./terrain-work";
 import type { TerrainWork, ViewTile } from "./terrain-work";
 
 /** Bound the orchestration wait even when the browser starts hiding frames. */
@@ -108,8 +114,8 @@ export interface TerrainControls {
 }
 
 /**
- * Create one World-backed, visual-only surface window. The user can demand the
- * adjacent bounded window; gameplay never receives a collision-ready signal.
+ * Create one World-backed surface window. Visual readiness is independent from
+ * the optional local Havok bodies; neither flag is a navigable-area certificate.
  * @param controls - Existing browser probe DOM owners.
  * @param seed - Seed admitted by the host's new-World form.
  * @param compute - One shared worker slot, owned and disposed by the page.
@@ -177,8 +183,20 @@ export async function openTerrainWindow(
       disposed = false,
       displayed: -1 | 0 = -1,
       busy = false,
+      presented = false,
       triangles = 0,
       gate = 0;
+    const contacts: Awaited<ReturnType<typeof installWindowContact>>[] = [];
+    const register = registerTerrainContact(a);
+    const backend = enableTerrainPhysics(scene, () => !disposed && !signal.aborted);
+    let contactHits = 0;
+    const clearContacts = () => {
+      for (const lease of contacts.splice(0)) lease.dispose();
+      contactHits = 0;
+      status.dataset.collisionReady = "false";
+      status.dataset.residentBodies = "0";
+      status.dataset.contactRayHits = "0";
+    };
     const mark = (text: string) => {
       status.textContent = text;
     };
@@ -188,8 +206,10 @@ export async function openTerrainWindow(
       triangles,
       logicalRevision: journal.head().revision,
       recipe: a.pin,
-      visualReady: !disposed && !busy && active.length === 2,
-      collisionReady: false,
+      visualReady: !disposed && presented && active.length === 2,
+      collisionReady: !disposed && !busy && contactHits === 2,
+      residentBodies: contacts.length,
+      contactRayHits: contactHits,
     });
     const dispose = () => {
       if (disposed) return;
@@ -201,6 +221,7 @@ export async function openTerrainWindow(
       step.hidden = true;
       resize.disconnect();
       engine.stopRenderLoop();
+      clearContacts();
       for (const m of active) m.dispose();
       active = [];
       scene.dispose();
@@ -219,8 +240,10 @@ export async function openTerrainWindow(
       const staged: Mesh[] = [];
       let success = false;
       busy = true;
+      presented = false;
       step.disabled = true;
       status.dataset.visualReady = "false";
+      status.dataset.collisionReady = "false";
       mark("Preparing terrain window");
       const current = () =>
         !disposed && !signal.aborted && gate === ticket && terrainCurrent(journal, a);
@@ -268,6 +291,8 @@ export async function openTerrainWindow(
         }
         for (const m of staged) await compile(m, finish, signal);
         if (!current()) throw new Error("Retired terrain activation");
+        // Old physical leases are invalid before publishing the replacement visual window.
+        clearContacts();
         for (const m of staged) m.setEnabled(true);
         for (const m of active) m.dispose();
         active.splice(0, active.length, ...staged.splice(0));
@@ -282,15 +307,72 @@ export async function openTerrainWindow(
         status.dataset.windowX = String(x);
         status.dataset.worldRevision = String(a.revision);
         status.dataset.recipe = a.pin;
+        presented = true;
         status.dataset.visualReady = "true";
-        status.dataset.collisionReady = "false";
+        mark("Terrain visible; preparing static contact");
+        // A missing WASM backend must not take down GPU rendering. Keep the
+        // collision flag false until both *current* leases pass independent rays.
+        if ((await backend) && current()) {
+          try {
+            for (const c of list.cells) {
+              await nextPaint(signal);
+              if (!current()) throw new Error("Retired terrain contact request");
+              const trusted = await register(c);
+              if (!current()) throw new Error("Retired terrain contact registration");
+              const input: TerrainWork = {
+                kind: "terrain.tile",
+                version: 1,
+                seed: a.seed,
+                catalog: a.catalog,
+                pin: a.pin,
+                cell: c,
+                detail: 8,
+                resource: "contact-v1",
+                trace: telemetry.inject(span),
+              };
+              const bytes = await compute.submit({
+                key: "terrain/contact/" + String(c.x),
+                priority: 10,
+                input,
+                signal,
+                reserveBytes: 128 * 1024,
+                decode: (v) => decodeTerrainContactBytes(v, input),
+                observe: () => telemetry.observe("terrain.contact.resolve", ctx),
+              });
+              if (!current()) throw new Error("Retired terrain contact resource");
+              const lease = await installWindowContact(
+                scene,
+                c.x,
+                trusted,
+                bytes,
+                current,
+                telemetry.observe("terrain.contact.activate", ctx),
+              );
+              if (!current()) {
+                lease.dispose();
+                throw new Error("Retired terrain contact lease");
+              }
+              contacts.push(lease);
+            }
+            contactHits = sampleWindowContacts(scene, contacts);
+            if (contactHits !== 2) throw new Error("Incomplete native terrain contact");
+          } catch {
+            clearContacts();
+            if (current()) telemetry.log("warn", "terrain.viewer.contact-unavailable", span);
+          }
+        }
+        if (!current()) throw new Error("Retired terrain window");
+        status.dataset.collisionReady = String(contactHits === 2);
+        status.dataset.residentBodies = String(contacts.length);
+        status.dataset.contactRayHits = String(contactHits);
+        span.setAttribute("scenurgy.terrain.contact_bodies", contacts.length);
         step.textContent = x === -1 ? "View eastern terrain" : "View western terrain";
         step.hidden = false;
         telemetry.log("debug", "terrain.viewer.window-ready", span);
         span.setAttribute("scenurgy.terrain.resident_tiles", active.length);
         span.setAttribute("scenurgy.terrain.triangles", n);
         success = true;
-        mark("Terrain ready");
+        mark(contactHits === 2 ? "Terrain ready" : "Terrain visible; static contact unavailable");
       } finally {
         for (const m of staged) m.dispose();
         busy = false;
