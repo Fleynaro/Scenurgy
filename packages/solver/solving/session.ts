@@ -309,6 +309,7 @@ export class LogicalSession {
             "scenurgy.solver.rule_visits": ruleWork.rules,
             "scenurgy.solver.rule_matches": ruleWork.matches,
             "scenurgy.solver.rule_effects": ruleWork.effects,
+            "scenurgy.solver.relation_join_visits": ruleWork.relationVisits,
             "scenurgy.solver.overridden_effects": this.overlayWork.replaced,
             "scenurgy.solver.override_checks": this.overlay.work(),
           },

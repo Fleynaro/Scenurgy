@@ -8,6 +8,8 @@ import type {
 } from "@scenurgy/contracts";
 import type { Assignment } from "../evaluation/domain";
 import type { RuleSupport } from "./rules";
+import { RelationRuleProgram } from "./relation-program";
+import type { CatalogRelationTrigger } from "./relation-program";
 
 /** Trusted programs selected from the active setting at the exact loaded lock. */
 export interface CatalogRuleProjection {
@@ -17,6 +19,8 @@ export interface CatalogRuleProjection {
   readonly complete: boolean;
   /** Qualified rule IDs and immutable expression programs grounded by the normal rule engine. */
   readonly programs: readonly LocalRule[];
+  /** Selected hard effects whose directed entity pairs may activate later positive rule matches. */
+  readonly relationTriggers?: readonly CatalogRelationTrigger[];
 }
 
 /** One effective predicate with provenance for any scoped replacement. */
@@ -48,6 +52,8 @@ export class ScopedCatalogOverlay {
   public readonly rules: readonly LocalRule[];
   /** The solver cannot claim a complete result with a missing rule projection. */
   public readonly complete: boolean;
+  /** Optional prevalidated positive relation program; no persistent per-branch state. */
+  public readonly relations: RelationRuleProgram | undefined;
   private readonly binders = new Map<string, string>();
   private readonly overrides = new Map<string, IndexedOverride[]>();
   /** Cumulative comparisons, including branches that were later rejected. */
@@ -92,6 +98,11 @@ export class ScopedCatalogOverlay {
       this.binders.set(qualified, program.binding);
     }
     this.rules = structuredClone(registered);
+    const triggers = projection?.relationTriggers;
+    this.relations =
+      triggers === undefined || triggers.length === 0
+        ? undefined
+        : new RelationRuleProgram(catalog, ir, this.rules, triggers);
 
     // The admitted IR already checked explicit replacement permission. If
     // a pack program is unavailable, its exception cannot produce evidence.

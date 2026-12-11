@@ -1,7 +1,18 @@
-# Effective catalog rules
+# Grounding and composing semantic rules
 
-[Parent module and public entry](../README.md)
+[Solver package](../README.md) · [Semantic rules and context](../../../docs/SEMANTIC_LAYER_PLAN.md#5-rules-and-coherent-families) · [Catalog context channels](../../../docs/SEMANTIC_CATALOG_PLAN.md#22-defaults-and-context-channels)
 
-Resolves locally applicable declarations, guarded defaults and catalog overlays while preserving the authority and lifetime of evidence.
+[LocalRuleGrounder](rules.ts) expands an admitted rule's bounded typed membership and three-valued guard into immutable supports. Each support is an obligation, not a World fact. [Effective rules](effective-rules.ts) evaluates active effects using the same expression evaluator and an exact role assignment. [Catalog overlays](catalog-overlay.ts) check the setting, lock, registered effects and scoped exceptions; [scalar defaults](defaults.ts) has its own precedence contract. The logical feasibility session owns all attempt-wide work counters.
 
-**Start here:** [effective-rules.ts](effective-rules.ts). The parent guide links the public contracts and the relevant tests; external callers should use the package’s existing exports.
+## When one rule activates another
+
+The trusted host may set `LogicalReadPort.catalogRules.relationTriggers` to an array of `{ rule, effect }` entries. The named installed program must emit a nonreplaceable hard or invariant effect consisting of a single registered direct binary relation on two bare role or member identities. For instance, an assignment rule may require `serves(surface, seat)`; a shared use-interface rule consuming that exact surface's serving seats may require access; and a geometry adapter must still measure whether the seat can actually be used. A spare chair in the same building is not associated. The venue, furniture type and eventual renderer need no branches in the solver.
+
+1. [Program preparation](relation-program.ts) resolves named effects against the pinned catalog, validates operand identity and builds the acyclic producer/consumer order once. Request rules can consume but cannot publish new trigger kinds.
+2. [Branch matching](relation-matches.ts) joins a published pair only to a **positive** match with the same directed relation, exact owner and compatible entity type. It combines baseline membership with established requirements, deduplicates member IDs and preserves independent support links. A narrower unverified member type or open baseline cannot certify closure.
+3. Guards, quantifiers, ordinary predicates and effect checks read their original evidence, not required rows. A missing verifier yields unknown, a verified false hard predicate refutes the candidate. A positive hard obligation can entail further obligations; it cannot manufacture a true spatial observation, change World or select a default. Negative absence cannot be inferred from this index.
+4. Each complete assignment rebuilds its own supports, including exact endpoint identities and the immutable role assignment. Siblings do not share rows even when the relation and owner ID stay the same. The rule/match/effect/expression limits and `maxRelationVisits` (default 100,000) are cumulative; truncation is not a proof. OTel reports aggregate relation join visits alongside existing rule work.
+
+This is not recursive role creation, open-ended policy inheritance, arbitrary Horn search or a physical solver. Context flows along declared scopes and functional relations, never ambient containment. Hard geometry requirements need independent evidence; ordinary defaults/preferences retain their original strength and may still be unresolved. The host must install published pack effects explicitly; no new director syntax or generic furniture catalog is implied.
+
+[Executable examples](../../../tests/integration/generation/relational-rules/README.md) exercise the same programs in a tavern and reading room, false geometry, missing evidence, cyclic publications, context changes and budgets.

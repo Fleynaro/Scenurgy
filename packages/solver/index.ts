@@ -11,7 +11,7 @@ export type { NumericDomain,NumericEquation,NumericResult } from "./evaluation/i
 export { scorePreferences,compareObjectives } from "./solving/objective";
 export type { PreferenceMeasurement,TierScore,ObjectiveScore } from "./solving/objective";
 export { expandLocalRules } from "./rules/rules";
-export type { RuleSupport,PendingRule,RuleExpansionLimits,RuleExpansion } from "./rules/rules";
+export type { RuleSupport,RelationAntecedent,PendingRule,RuleExpansionLimits,RuleExpansion } from "./rules/rules";
 export { enumerateRoles } from "./roles/roles";
 export type { RoleScope,RoleCandidates,RoleEvaluationHead,RoleReadView } from "./roles/roles";
 export { captureRoleSnapshot,readRoleSnapshot } from "./roles/role-snapshot";
@@ -19,6 +19,7 @@ export { decodeRoleScopes,decodeRoleSnapshot } from "./roles/role-snapshot-decod
 export type { CapturedRoleEntity,CapturedRoleSubject,RoleSnapshot,RoleSnapshotOptions,RoleSnapshotStamp } from "./roles/role-snapshot";
 export { LogicalSession } from "./solving/session";
 export type { LogicalReadPort,LogicalSessionOptions } from "./solving/session";
+export type { CatalogRelationTrigger } from "./rules/relation-program";
 export type { CatalogRuleProjection } from "./rules/catalog-overlay";
 export type { LogicalInstrumentation,LogicalObservation,LogicalOutcome,LogicalPhase } from "./solving/instrumentation";
 export { resolveDefaults } from "./rules/defaults";

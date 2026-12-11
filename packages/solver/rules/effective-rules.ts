@@ -3,6 +3,7 @@ import type { ScopedCatalogOverlay } from "./catalog-overlay";
 import type { Assignment } from "../evaluation/domain";
 import type { EvaluationEnvironment, ExpressionEvaluator } from "../evaluation/evaluate";
 import type { LocalRuleGrounder } from "./rules";
+import { RuleRelationBranch } from "./relation-matches";
 import type { Check } from "../solving/search";
 
 /** Hard feasibility and bounded diagnostic work performed in one branch. */
@@ -11,6 +12,26 @@ interface RuleCheck {
   readonly check: Check;
   /** Replacement sources actually considered by the traversal. */
   readonly replaced: number;
+}
+
+/**
+ * Yield one rule at a time when dependencies exist, without allocating the entire
+ * schedule per rejected branch. Flat rules keep their original batched work caps.
+ * @param request - Already admitted local rules.
+ * @param catalog - Validated projection with optional precomputed strata.
+ * @returns Positive rule groups in deterministic execution order.
+ */
+function* groups(
+  request: readonly LocalRule[],
+  catalog: ScopedCatalogOverlay,
+): Generator<readonly ["catalog" | "request", readonly LocalRule[]]> {
+  if (catalog.relations === undefined) {
+    yield ["request", request];
+    yield ["catalog", catalog.rules];
+  } else {
+    for (const rule of catalog.relations.ordered) yield ["catalog", [rule]];
+    for (const rule of request) yield ["request", [rule]];
+  }
 }
 
 /**
@@ -38,14 +59,18 @@ export function evaluateRuleBranch(
   let nonhard = false;
   let overrideExhausted = false;
   let replaced = 0;
-  for (const [origin, rules] of [
-    ["request", request],
-    ["catalog", catalog.rules],
-  ] as const) {
+  // The flat program retains its existing batch behavior. A relation program is
+  // rebuilt in a fresh branch index every time, including on backtracking.
+  const plan = catalog.relations;
+  const branch =
+    plan === undefined ? undefined : new RuleRelationBranch(plan, env, evaluator, grounder);
+  for (const [origin, rules] of groups(request, catalog)) {
     // A request-local label never receives catalog exceptions. These passes
     // share one budget but each has its own rule and effect identities.
-    if (rules.length === 0) continue;
-    const expansion = grounder.expand(rules, env, evaluator);
+    const first = rules[0];
+    if (first === undefined) continue;
+    const expansion =
+      branch === undefined ? grounder.expand(rules, env, evaluator) : branch.expand(first, origin);
     if (expansion.kind !== "Expanded")
       return { check: { kind: "unknown", reason: expansion.reason }, replaced };
     if (expansion.pending.length !== 0) incomplete = true;
@@ -75,8 +100,16 @@ export function evaluateRuleBranch(
         if (!value.value) {
           const effect =
             (origin === "catalog" ? "catalog/" : "") + support.rule + "/" + support.effect;
-          const source =
+          const local =
             active.sources.length === 0 ? effect : effect + "@" + active.sources.join("+");
+          // One antecedent is enough to explain this implication. Keep the full
+          // DAG on the immutable support; don't flatten arbitrary trees into a
+          // diagnostic string (or leak subject IDs to aggregate telemetry).
+          const parent = support.antecedents?.[0]?.support;
+          const source =
+            parent === undefined
+              ? local
+              : local + " <- catalog/" + parent.rule + "/" + parent.effect;
           return { check: { kind: "refuted", reason: "PredicateFalse", source }, replaced };
         }
       }
