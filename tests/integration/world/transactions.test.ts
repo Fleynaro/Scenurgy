@@ -421,3 +421,24 @@ it("finalizes one winner in both cancellation races and recovers terminal redeli
     .toThrow("Command ID reused");
   expect(reopened.commandReceipts(undefined, 10)).toHaveLength(2);
 });
+
+it("checks each alternative as an indivisible grant before a verifier can run",async()=>{
+  const journal=new WorldJournal(head);
+  const command=await intent("cmd:alternatives");
+  const other={...grant,roles:["substitute"],subjectGenesis:[]};
+  for(const invalid of [{...other,world:id("test:elsewhere")},{...other,alternatives:[grant]}])
+    expect(()=>journal.begin(command,{...grant,alternatives:[invalid]})).toThrow("Invalid alternative");
+  const attempt=begin(journal,command,{...grant,alternatives:[other]});
+  const owner=id("ship:alternative");
+  const bindings={substitute:owner};
+  let checks=0;
+  // A role from the second grant cannot borrow the first grant's named subject.
+  await expect(journal.prepare(attempt,{...proposal(owner),bindings},()=>{checks++;return true;}))
+    .rejects.toThrow("No complete authorization");
+  expect(checks).toBe(0);
+  expect(journal.head().revision).toBe(0);
+  const candidate=await journal.prepare(attempt,{
+    events:[{kind:"Entity.Genesis",entity:{id:owner,types:["atlas:Courier"]}}],bindings,
+  },()=>true);
+  expect(journal.commit(candidate).bindings).toEqual(bindings);
+});

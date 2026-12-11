@@ -53,6 +53,9 @@ export interface MutationGrant {
   /** Scoped permission to publish an initial asset, separate from genesis or type authority. */
   readonly assetBindings?: readonly AssetBindingGrant[];
   readonly roles:readonly string[];
+  /** Additional complete authorizations on this same fenced root. A candidate must
+   * satisfy ONE whole grant. Neither role sets nor write permissions are unioned. */
+  readonly alternatives?: readonly MutationGrant[];
 }
 
 /** Opaque attempt/prepared handles are checked by journal-local object identity. */
@@ -347,6 +350,9 @@ export class WorldJournal {
   private claim(intent:CommandIntent,grant:MutationGrant):BeginResult {
     const head=this.state.head;
     if(intent.world!==head.world||intent.timeline!==head.timeline||grant.world!==head.world||grant.timeline!==head.timeline)throw new WorldFault("Unauthorized","World or timeline mismatch");
+    if(grant.alternatives && (grant.alternatives.length>31 || grant.alternatives.some(g=>
+      g.alternatives!==undefined || g.world!==head.world || g.timeline!==head.timeline || g.continuity!==grant.continuity)))
+      throw new WorldFault("Unauthorized","Invalid alternative authorization");
     if(!digest(intent.hash))throw new WorldFault("InvalidProposal","Invalid command hash");
     const previous=this.duplicate(intent);
     if(previous!==undefined&&previous.catalog!==intent.catalog)
@@ -478,6 +484,29 @@ export class WorldJournal {
     }
   }
 
+  /** @param proposal - Decoded candidate with one concrete set of bindings.
+   * @param scope - Immutable authorization captured at claim time.
+   * @returns One complete matching authorization. Different resolutions can share a
+   * role set but require different directed edges. Never pool permissions across them. */
+  private selectGrant(proposal:Proposal,scope:MutationGrant):MutationGrant {
+    if(!scope.alternatives?.length) {
+      this.validateWrites(proposal,scope);
+      return scope;
+    }
+    const roles=new Set(Object.keys(proposal.bindings));
+    for(const candidate of [scope,...scope.alternatives]) {
+      if(candidate.roles.length!==roles.size || new Set(candidate.roles).size!==roles.size ||
+         !candidate.roles.every(role=>roles.has(role))) continue;
+      try {
+        this.validateWrites(proposal,candidate);
+        return candidate;
+      } catch(error) {
+        if(!(error instanceof WorldFault) || error.code!=="Unauthorized") throw error;
+      }
+    }
+    throw new WorldFault("Unauthorized","No complete authorization for this assignment");
+  }
+
   /** @param proposal - Detached candidate. @param grant - Exact covered roles. @param after - Joined World view. */
   private validateBindings(proposal:Proposal,grant:MutationGrant,after:WorldView):void {
     const keys=Object.keys(proposal.bindings);
@@ -499,7 +528,7 @@ export class WorldJournal {
     const state=this.active(attempt);
     const snapshot=decodeProposal(proposal);
     const before=this.state.view;
-    this.validateWrites(snapshot,state.grant);
+    const selected=this.selectGrant(snapshot,state.grant);
     const resultingCatalog=catalogAfter(attempt.head,snapshot);
     // A receipt-only result and an isolated catalog update both preserve the
     // projection. The latter still advances the exact revision at publication.
@@ -510,7 +539,7 @@ export class WorldJournal {
       ()=>"Checked",()=>({"scenurgy.world.reservation_claims":claims,"scenurgy.world.revision":attempt.head.revision}));
     const after=assets.length===0?checkClaims():observeCommand(this.instrumentation,"world.asset.check",checkClaims,
       ()=>"Checked",()=>({"scenurgy.world.asset_bindings":assets.length,"scenurgy.world.revision":attempt.head.revision}));
-    this.validateBindings(snapshot,state.grant,after);
+    this.validateBindings(snapshot,selected,after);
     // The worker cannot publish unpinned edits to its native recipe data.
     // Hash one detached recipe at a time outside commit to avoid an unbounded
     // queue of Web Crypto work. Recheck the same attempt after every yield.
