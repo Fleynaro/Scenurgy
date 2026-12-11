@@ -43,3 +43,11 @@ export type {
   SpecialistGraphOptions,
   SpecialistGraphResult,
 } from "./specialist-graph";
+export { planSurfaceDemand, surfaceGridVersion, surfaceOwner } from "./surface-demand";
+export type {
+  SurfaceCell,
+  SurfaceCellDomain,
+  SurfaceDemandOptions,
+  SurfaceDemandResult,
+  SurfaceRead,
+} from "./surface-demand";
