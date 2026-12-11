@@ -1,0 +1,9 @@
+# Settlement planning kernels
+
+[Stage 1 bounded transport planning](../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md) · [Public API](index.ts) · [Independent tests](../../tests/integration/ground-approach.test.ts)
+
+[Ground approach planning](ground-approach.ts) finds a shortest certified centreline on one finite cardinal lattice in one frame. The survey specifies millimetre stations, a shared interval, linear elevation along each edge and a pin including the protected-area snapshot. Centreline travel is equally priced by horizontal length; the first and final segment headings are hard. Actual rise and fall must fit the grade ceiling. Full-width square-capped segments must not even touch a protected rectangle. There is no smoothing, widening, excavation or hidden bridge.
+
+A known route wins over shorter speculative routes. A missing height only yields `Unknown` if an optimistic route exists but no fully known route does. Even an optimistic route need not be constructible. `NoGridRoute` rules out paths in this discrete graph, **not** continuous world-space routes or other modes. Search shares one expansion quota across both passes; all validation and temporary storage have independent hard bounds. One optional OpenTelemetry observation records the terminal classification and expansion count, never a span per station.
+
+This is an early T08 feasibility kernel, not a registered road builder. It does not join separate vertical levels, plan junctions or bridges, certify cross-slope/physical support, mutate reservations, materialize a road, or imply character traversal readiness.

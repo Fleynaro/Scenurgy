@@ -7,3 +7,5 @@ These workspaces own reusable procedural content and authored resources. Engine 
 The [Meridian pack](meridian/README.md) supplies a second, independently pinned civilian courier with its own setting-scoped alias.
 
 The [nature pack](nature/README.md) owns deterministic environment construction. Its first terrain kernel samples frame-space relief independently of chunk completion order.
+
+The [settlement pack](settlement/README.md) owns bounded single-frame ground-route alignment, including full-width protected areas and fixed approach headings.
