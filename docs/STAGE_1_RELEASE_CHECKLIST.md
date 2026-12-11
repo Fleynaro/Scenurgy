@@ -4,7 +4,9 @@
 
 **Baseline evidence rerun:** on Node 22.16.0 with the locked dependencies, `npm run typecheck` and `npm run lint` passed. `npm exec -- vitest run --minWorkers=1 --maxWorkers=2` at this revision passed **503 tests in 115 files** (unit, property and integration). This is neither a browser run nor a coverage, visual, performance or release verdict.
 
-## What can a player start?
+For the current [integrated player evidence](#integrated-player-evidence) and controls see the latest checkpoint below. The baseline describes the previous state at the audited revision.
+
+## What could a player start at the baseline?
 
 At the audited revision, run Node **22.16.0**, `npm ci`, then `npm run dev`; open the local URL printed by Vite. The [main menu](../apps/client/index.html) opens **Explore terrain demo**. It lets a player inspect a bounded generated terrain window; [the browser fixture](../tests/browser/terrain.spec.ts) checks the committed revision, resident geometry, native contacts, camera demand and cleanup. **New world** and **Continue** are disabled on that revision. The [ten fixture entries](../packages/test-harness/presets.ts) are names, seeds and expectations, not ten runnable worlds. Opening Studio or a diagnostic URL is not a substitute for player entry.
 
@@ -92,3 +94,22 @@ activates only the independently pinned physical stream and explicit coverage.
 It rejects using visual triangles as collision evidence. A recovered World supplies
 its retained binding for the native movement proof. Player viewport activation
 and input are still separate work; no physical-mobile timing was collected.
+
+## Integrated player evidence
+
+The [current checkpoint](STAGE_1_IMPLEMENTATION_STATUS.md#playable-checkpoint--2026-12-11) records three player installations and [four portable examples](../apps/client/player/examples/README.md). From the [main menu](../README.md#development), start the two-station example and select each visible table. Then open the passage, walk under the roof, inspect the view, save, close the document and continue. These actions use the public generation, inspection and checkpoint paths.
+
+| Area | Reproduction | What is covered |
+| --- | --- | --- |
+| Logical composition and projection | `npm exec -- vitest run tests/integration/generation/relational-rules tests/integration/generation/furnishing.test.ts tests/integration/generation/furnishing-facing.test.ts tests/unit/finite-search.test.ts` | Typed formal binding, rule chaining, explicit group construction, exhaustive finite default probes, direct membership, rejected alternatives and unchanged existing-only reuse. |
+| Frontier, physics and cold demand | `npm exec -- vitest run tests/integration/generation/interior-demand.test.ts tests/integration/settlement/detail-frontier.test.ts` | Counted shell/detail builds, cancellation, held coverage and the source-to-destination native capsule crossing. |
+| Player | `npm run test:browser -- player- furnishing walking-input optical-worker` | Both browser projects, including touch controls, saved viewpoint, independently refreshed sight, request review, actual worker output, presentation and disposal. See [browser evidence](../tests/browser/README.md). |
+| Release preflight | `npm run verify:stage1` | Read-only pending result. Complete candidate manifest, trusted assertion mapping, executable release profiles and external evidence remain outstanding. |
+
+Local verification of [the integrated code and tests](https://github.com/Fleynaro/Scenurgy/commit/39ec6c29093f9547136f79483cb285a40ead0ef7) used Node 22.16.0 and the locked dependencies. `npm run test:coverage -- --minWorkers=1 --maxWorkers=3` passed 646 cases in 151 files. The configured V8 scope reported 97.03% line and 86.37% branch coverage. Type checking, ESLint, Vite production build, documentation link checks and seven fixture-tool tests passed. Vite reported a minified Babylon scene chunk of approximately 619 kB. The size warning remains relevant to device startup.
+
+To inspect a bad-provider control, run the furnishing test with the filter `-t "actual delivered stock"`. Both probes produce supported oak geometry when a group requires walnut. The solver evaluates the original rule against delivered stock and rejects publication. The unchanged World head, immutable view and empty batch list are asserted independently.
+
+The desktop [workshop](../apps/client/player/examples/workshop.png), [individual exception](../apps/client/player/furnishing.png), [return view](../apps/client/player/passage-return-view.png) and [surface observation](../apps/client/player/perception/sight-review.png) are inspected rendering examples. The production capture of the revised group-rule input matched the separately inspected original workshop image byte for byte. One software Chromium environment disabled unsupported gamepad discovery in temporary test copies. The checked-in browser tests and Foundation workflow run without this local workaround.
+
+The full P01–P10 compositions, co-publication of the river town, continuous multi-level cave access, generalized role creation and occupied-floor editing, the integrated material, vision and fracture sequence, and release-scale streaming remain open. G24 needs the named physical device workload. The configured live translator smoke and Q03 independent visual review remain outstanding. A successful Foundation workflow does not supply those observations.

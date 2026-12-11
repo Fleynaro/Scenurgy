@@ -1006,6 +1006,14 @@ The [joinery chair fixture](STAGE_1_IMPLEMENTATION_STATUS.md#t05-joinery-chair-c
 
 The [Studio chair review](STAGE_1_IMPLEMENTATION_STATUS.md#t05-real-chair-preview-and-visual-review) adds real PBR output and isolated near/far evidence for the first interior builder. Both Chromium profiles retain the same recipe and part count between levels. Runtime World picking, physical activation, optical queries and fracture remain open.
 
+### Integrated player and scoped assignments (2026-12-11)
+
+The [current evidence](STAGE_1_IMPLEMENTATION_STATUS.md#playable-checkpoint--2026-12-11) extends F03, F04, F05 and F11. A registered program can bind by type to roles named differently in each request and chain direct obligations. The construction projection uses the same local rule grounder for known assigned members. Independent reference checks still control publication. Existing-only requests remeasure stock with no placement, mutation or new revision. Competing or incompletely searched default losses stay unresolved. Wider creation, mixed reuse and occupied edits remain open.
+
+For P16, one scoped hard construction rule now covers all assigned members of one station. The two-station fixture changes the selected group without moving the obligation to the spare. The renderer groups native geometry by finish and resolves picks by retained triangle identity. Slot-specific repaint, deliberate leg-level contrast and independent visual approval remain open.
+
+A [portrait browser regression](https://github.com/Fleynaro/Scenurgy/actions/runs/48785013913) exposed delayed release of a held input during the passage check. Sampling on animation frames bounds the saved centre to 6–7 m. The [updated check](../tests/browser/player-world.spec.ts) compares recovered direction and position and keeps the same image threshold. The [corrected run](https://github.com/Fleynaro/Scenurgy/actions/runs/48786961620) passed. The [input fixture](../tests/browser/walking-input.spec.ts) separately checks modifiers, capture loss and cancelled gestures. Physical phone performance remains unmeasured.
+
 ## Related documents
 
 - [Physics foundation](PHYSICS_PLAN.md) — collider/body contracts, Physics V2/Havok adapter and PHY01–PHY05.

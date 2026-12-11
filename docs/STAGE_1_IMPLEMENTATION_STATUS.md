@@ -2,7 +2,50 @@
 
 [Stage 1 plan](STAGE_1_WORLD_GENERATOR_PLAN.md) · [Issue register](PROJECT_ISSUES.md) · [Root](../README.md)
 
-## Current checkpoint
+## Playable checkpoint · 2026-12-11
+
+**Release status is pending.** From [New world](../apps/client/player/README.md) open **Ready-made examples**, choose one of [four portable inputs](../apps/client/player/examples/README.md) and press **Generate world**. The terrain window streams a bounded surface. The measured passage supports walking, on-demand observation and recovery under the roof. The two object layouts support orbit inspection, picking and direct assignment queries. They exercise three installations. The ten full P01–P10 compositions remain open.
+
+### Rules, geometry and readback
+
+- [Typed formal roles](../packages/solver/rules/README.md) let installed programs bind differently named request variables by type. Positive direct obligations may activate another rule within the same owner. Truth still requires independent evidence. The finite default policy checks one nominated default and keeps uncertainty when its alternatives are unproven. With multiple groundings, the finite solver needs a specific loss common to all feasible assignments and a witness preserving all other groundings. A [512-model independent oracle](../tests/unit/finite-search.test.ts) covers small competing cases. Multiple interacting default priorities and arbitrary recursive role generation remain open.
+- [Functional assignment](../asset-packs/interior/layout/README.md) gives a station an assigned user, followed by access, clearance and ordinary orientation. A mandatory contrary direction excludes that default only for that pair. The workstation installation supports existing Table and Chair providers. An unassigned spare receives its own floor pose. No venue, profession or prop name is a special case in the solver. Automatic staffing and unbounded type-to-role synthesis remain unimplemented.
+- A fresh intent can now attach [one local construction rule](../apps/world-host/furnishing/README.md#construction-choices-for-a-functional-group) to an entire assigned set. The two-station example uses separate timber and upholstery obligations. Changing the rule owner changes the reference builds. An incompatible exact requirement on one assigned seat prevents all stock work and publication. The supported scope is unconditional hard choices of timber and construction, with independent verification of the original rule against measured stock.
+- The [furnishing host](../apps/world-host/furnishing/README.md) measures support ports and transformed bodies independently of the worker's layout search. The 8 × 8 m survey admits up to eight new objects in one publication. Duplicate ownership, unrelated exceptions, a rejected gap, contact failure and overlapping supported furniture cannot publish. Both fresh and continued views use the retained bindings. Five fresh owners require ten reference builds. A cold view performs five new probes. A copied receipt, changed writer or foreign journal cannot reuse the immediate launch path. The [public protocol tests](../tests/integration/generation/furnishing.test.ts) distinguish certified empty lists from ungranted reads and reuse existing owners with new variable names, no movement and one durable command receipt. They do not cover adding objects to an occupied floor.
+- In the [reviewed single-table view](../apps/client/player/furnishing.png), over forty individually selectable parts use nine native object submeshes across five owners. The draw count excludes the backplate and shadow pass. [Worker finish grouping](../apps/client/rendering/finish-batches.ts) preserves triangle identity. [Babylon view matrices](../tests/unit/preview-framing.test.ts) check all corners for 160 camera configurations. The [second view](../apps/client/player/examples/workshop.png) has two separate use groups and a spare.
+
+### Input and observation
+
+[Schema editing](../apps/world-host/request-editor/README.md) uses the active catalog, request-local entity and shape arguments and exact dimensional input. The [role editor](../tests/browser/player-roles.spec.ts) adds a fifth seat and assigns it through a regular predicate. Renaming or removing a referenced role is refused without losing the draft. A construction rule selected by the form also governs the new seat. Downloading or importing a custom preset retains the seed and original numeric tokens while allocating a fresh host-owned identity. The [translator](../apps/world-host/director-translation/README.md) is opt-in. Browser tests cover the review and discard UI, errors and stale responses. A configured local loopback smoke used a scripted provider. Live language model quality and a deployed operator service are unverified.
+
+[Walking](../apps/client/player/grounded-view.ts) uses the accepted native static contacts. [Sight](../apps/client/player/perception/README.md) runs on demand with a retained [worker index](../apps/client/perception/worker/README.md). Nine rays yield observer-approved surface cues. Movement retires the old readout. Two sheets with transmission 0.8 give 0.64 in the independent fixture. This covers a bounded observer and static surfaces. The full perception RPC, fracture interaction and two-bay window acceptance are pending.
+
+### Independent residency
+
+[Detail scheduling and frontier handoff](../packages/generation/spatial/detail/README.md) retain live support until a proposed destination is resident and separately verified. One caller can release its demand without evicting a sibling's dependencies. The [64-shell exercise](../tests/integration/generation/interior-demand.test.ts) builds a hall and 63 cottages before any interior or underground materialization. Four later requests add one slab, stair, chair and underground sector. The selected cold revisit requires just five calls. CPU arrays, reservations and cancellation are measured separately from GPU or native residency. The [native seam tests](../tests/integration/settlement/detail-frontier.test.ts) hold a capsule on the source during an unready or superseded load, then cross each verified cottage or rock seam in 16 steps of 125 mm and measure the destination support before releasing the source. Browser-driven streaming across these seams and a playable 64-building town remain open.
+
+### Remaining work by task
+
+Use the [full dependency table](STAGE_1_WORLD_GENERATOR_PLAN.md#task-dependencies) for exit criteria. Each row below has open acceptance work. A positive example alone cannot certify every setting, seed or device.
+
+| Tasks | Available now | Important remaining checks |
+| --- | --- | --- |
+| T01, T01u | Foundation CI, diagnostics and a responsive player shell | Device baseline, collector deployment, full preview lifecycle and reproducible release environment |
+| T02, T03 | Typed admission and catalog queries, World transactions, fenced publication, replay and bound direct-scope reads | Complete starter vocabulary and full authorization and live persistence schedules |
+| T04 | Finite assignment, propagation, role aliases, typed program matching and bounded default trials | General role demands and coupled choices with several interacting exceptions |
+| T05, T05m | Chair, table and two authored couriers, PBR profiles, worker construction, batch picking | Independent walkway installation, two settings with a guest and named subject, slot overrides and complete material graph evidence |
+| T05p, T05l | Native contacts and grounded sweeps, near/far geometry and port checks | Live replacement, screen-error selection and hysteresis across streamed detail, physical response and cleanup at load |
+| T05u | Standalone Studio and real builder views | Theme packs, mixing and fallback, all required labs and presentation isolation |
+| T06, T07 | Measured site and portal operations, elevation tiles, water and vegetation, bounded camera demand | Region-scale shared feature ownership, full watershed, protected routes and mixed-detail joins |
+| T06v, T06d | Worker-based optical checks, retained construction and physical references | Complete observer RPC, prepared fracture, physical detachment, idempotent damage and recovery during a split |
+| T08, T09 | Joined building and crossing proofs, demand-driven interiors, a walkable cut and a separate closed chamber network test | One authoritative river-town composition with an alternate layout, continuous stacked caves and a cellar route |
+| T09p, T10u | Four small examples, structured edits, custom files, optional text review and a common menu | Ten complete playable presets with alternates and classified failures, input parity and a configured model smoke |
+| T10, T10a | Per-demand resource leases, verified native handoff, cold root and child recovery | Live browser handoff across detail units and the complete two-bay repaint, damage, activation and restart sequence |
+| T11 | Read-only release preflight | Accepted assertion coverage, trusted evidence and executable profiles for the same candidate including a physical phone |
+
+For commands, outstanding criteria and independent evidence see the [release checklist](STAGE_1_RELEASE_CHECKLIST.md#integrated-player-evidence). Subsequent sections preserve the sequence of earlier checkpoints and their limitations at the time.
+
+## Earlier checkpoints
 
 T01 software foundation and initial T01u GUI are tested but remain open for physical mobile, collector deployment, broader coverage and preview lifecycle. T02 provides strict typed admission, scoped catalog and pins, symbolic rule/override/quantifier IR, exact polygon admission and authored identity metadata; release vocabulary, complete authority and form/schema parity remain open.
 
@@ -207,7 +250,7 @@ The real browser transport now also computes the same logical seed digest in the
 
 Software-rendered short samples after shadow changes are slower: dev 32 intervals, P95 61.3 ms/P99 159.5 ms, 17 delivered long tasks; production 35 intervals, P95 69.1 ms/P99 169.6 ms, 34 long tasks. These are uncontrolled CI/startup samples, not a steady-state or physical mobile comparison; do not claim a performance improvement or G24. Shadow quality/budget requires real GPU profiling. Keep the 1.42 kB cold menu JS separate from Babylon. Replay CLI validates exact source/lock/profile/version, but full browser replay as a separate invocation was not executed in CI; only the real browser fixture and its positive/negative oracle replays were run.
 
-**Current task state:** T01 software foundation is substantially implemented and tested, but remains open for physical mobile baseline, actual LGTM and enabled browser export smoke, broader production coverage, and complete reproducibility/environment evidence. T01u initial neutral menu/standalone preview is tested, but reusable preview composition, repeated open/close/recovery and full UI01/mobile evidence remain pending. T02 deterministic primitives and cross-realm seed parity are tested; strict wire decoder, IDs/units, catalog/lock/aliases, typed IR, public gateway and ten preset metadata remain unimplemented. T03–T11 are not implemented. No owner-approved gate was weakened or marked complete.
+**Task state at 9f2f583.** T01 software foundation is substantially implemented and tested, but remains open for physical mobile baseline, actual LGTM and enabled browser export smoke, broader production coverage, and complete reproducibility/environment evidence. T01u initial neutral menu/standalone preview is tested, but reusable preview composition, repeated open/close/recovery and full UI01/mobile evidence remain pending. T02 deterministic primitives and cross-realm seed parity are tested; strict wire decoder, IDs/units, catalog/lock/aliases, typed IR, public gateway and ten preset metadata remain unimplemented. T03–T11 are not implemented. No owner-approved gate was weakened or marked complete.
 
 ## T02 strict wire boundary
 
