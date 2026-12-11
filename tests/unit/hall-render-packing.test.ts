@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { parseLocalId } from "@scenurgy/contracts";
 import type { GeometryBatch } from "@scenurgy/asset-sdk";
-import { packHouseSurfaces } from "../../apps/client/river-house-render-batches";
+import {
+  constructionReviewSlots,
+  packMaterialSurfaces,
+} from "../../apps/client/rendering/material-batches";
 
 const stone = parseLocalId("stone", ""),
   timber = parseLocalId("timber", "");
@@ -33,8 +36,8 @@ describe("bounded hall material batching", () => {
     const part155 = splitRanges(155);
     // The new hall profile is opt-in. It raises only the bounded number of source parts, NOT
     // triangle capacity or material draws. Default callers still reject 129+ source ranges.
-    expect(() => packHouseSurfaces(part155)).toThrow(RangeError);
-    const packed = packHouseSurfaces(part155, 256);
+    expect(() => packMaterialSurfaces(part155, constructionReviewSlots)).toThrow(RangeError);
+    const packed = packMaterialSurfaces(part155, constructionReviewSlots, 256);
     expect(packed.groups.map((group) => group.slot)).toEqual(["stone", "timber"]);
     for (const [i, original] of packed.sourceFaces.entries()) {
       const truth = part155.indices.subarray(3 * original, 3 * original + 3);
@@ -45,8 +48,32 @@ describe("bounded hall material batching", () => {
 
   it("bounds before allocating even when every submitted range is otherwise valid", () => {
     // Excessively fragmented material data is not silently truncated into missing triangles.
-    expect(() => packHouseSurfaces(splitRanges(256), 256)).not.toThrow();
-    expect(() => packHouseSurfaces(splitRanges(257), 256)).toThrow(RangeError);
-    expect(() => packHouseSurfaces(splitRanges(1), Number.POSITIVE_INFINITY)).toThrow(RangeError);
+    expect(() =>
+      packMaterialSurfaces(splitRanges(256), constructionReviewSlots, 256),
+    ).not.toThrow();
+    expect(() => packMaterialSurfaces(splitRanges(257), constructionReviewSlots, 256)).toThrow(
+      RangeError,
+    );
+    expect(() =>
+      packMaterialSurfaces(splitRanges(1), constructionReviewSlots, Number.POSITIVE_INFINITY),
+    ).toThrow(RangeError);
+  });
+
+  it("accepts materials registered by another renderer without guessing a structure from their names", () => {
+    const original = splitRanges(2);
+    const batch = {
+      ...original,
+      surfaces: original.surfaces.map((range, i) => ({
+        ...range,
+        slot: parseLocalId(i ? "brass" : "sand", ""),
+      })),
+    };
+    const grouped = packMaterialSurfaces(batch, ["sand", "brass"]);
+    expect(grouped.groups.map((row) => row.slot)).toEqual(["sand", "brass"]);
+    expect(grouped.indices).toEqual(original.indices);
+    // Neither the hull geometry nor the generic function grants a new slot to an existing renderer.
+    expect(() => packMaterialSurfaces(batch, constructionReviewSlots)).toThrow(
+      /Unknown material slot/,
+    );
   });
 });

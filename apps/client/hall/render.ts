@@ -8,7 +8,7 @@ import { SubMesh } from "@babylonjs/core/Meshes/subMesh";
 import type { Scene } from "@babylonjs/core/scene";
 import type { GeometryBatch } from "@scenurgy/asset-sdk";
 import type { OperationObservation } from "@scenurgy/telemetry";
-import { packHouseSurfaces } from "../river-house-render-batches";
+import { constructionReviewSlots, packMaterialSurfaces } from "../rendering/material-batches";
 
 /** The logical hall, physical staircase and exterior approach remain independently attributable.
  * This projection consumes geometry from a verified cold read, not a second generation request. */
@@ -49,7 +49,7 @@ function checkedBatch(batch: GeometryBatch) {
     throw new RangeError("Invalid hall vertex stream");
   // Fine-grained window piers and rails are separate attributable source parts. The explicit
   // hall partition bound does not widen the cottage budget or the native four-draw palette.
-  const packed = packHouseSurfaces(batch, 256);
+  const packed = packMaterialSurfaces(batch, constructionReviewSlots, 256);
   if (packed.indices.some((i) => i >= n / 3))
     throw new RangeError("Hall index exceeds source vertices");
   return packed;

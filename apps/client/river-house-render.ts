@@ -8,7 +8,8 @@ import { SubMesh } from "@babylonjs/core/Meshes/subMesh";
 import type { Scene } from "@babylonjs/core/scene";
 import type { GeometryBatch } from "@scenurgy/asset-sdk";
 import { surfaceCellMetres } from "@scenurgy/contracts";
-import { pavement, packHouseSurfaces } from "./river-house-render-batches";
+import { pavement } from "./river-house-render-batches";
+import { constructionReviewSlots, packMaterialSurfaces } from "./rendering/material-batches";
 import type { OperationObservation } from "@scenurgy/telemetry";
 import type { restoreRiverHouseSite } from "./river-site-generation";
 
@@ -132,7 +133,7 @@ export function installRiverHouseRender(
       mesh.receiveShadows = true;
       return mesh;
     };
-    const packed = packHouseSurfaces(house.shell.geometry);
+    const packed = packMaterialSurfaces(house.shell.geometry, constructionReviewSlots);
     const ground = install("terrain", tile.geometry),
       river = install("river", water),
       path = install("path", surface),
