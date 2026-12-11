@@ -252,4 +252,10 @@ test("site sketch generates a new arrangement, cycles its real camera and reopen
   await page.goto("/world.html?continue=1");
   await expect(status).toHaveText("2 objects ready", { timeout: 45000 });
   await expect(status).toHaveAttribute("data-world-source", "restored");
+  await page.getByText("World details", { exact: true }).click();
+  const reasons = page.getByRole("list", { name: "Generation decisions" });
+  await expect(reasons.getByRole("listitem")).toHaveCount(2);
+  await expect(reasons).toContainText("night-desk · Work → table");
+  await expect(reasons).toContainText("Served by");
+  await expect(reasons).toContainText("Derived by require.work.rest (night-desk)");
 });

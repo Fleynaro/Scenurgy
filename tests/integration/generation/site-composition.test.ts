@@ -89,7 +89,7 @@ async function generate(input: Inputs) {
   const { root, journal, result } = await submit(input);
   expect(result).toMatchObject({ kind: "Committed", outcome: { revision: 1 } });
   const replay = WorldJournal.recover(root, structuredClone(journal.captureRootCheckpoint()));
-  const { request, plan } = await restoreSite(replay);
+  const { request, plan, decisions } = await restoreSite(replay);
   expect(verifySite(request, plan)).toBe(true);
   const get = (id: string) => {
     const placed = plan.placed.find((i) => i.id === id);
@@ -99,7 +99,7 @@ async function generate(input: Inputs) {
   const dist = (a: string, b: string) =>
     Math.abs(get(a).at[0] - get(b).at[0]) + Math.abs(get(a).at[1] - get(b).at[1]);
   const tile = (x: number, z: number) => plan.tiles[z * plan.size + x];
-  return { plan, request, get, dist, tile };
+  return { plan, request, get, dist, tile, decisions };
 }
 function forms(p: SitePlan) {
   return p.placed.map((s) => s.form).sort();
@@ -559,7 +559,14 @@ it("expands a newly required service on the original role before matching scope 
   const role = item("venue", "shelter");
   const service = author.require("purpose", "site:use.gather", author.ref(role.id));
   for (const extra of [[service], [service, author.require("entire", siteNeed("gather"))]]) {
-    const { plan, get } = await generate({ items: [role], extra });
+    const { plan, get, decisions } = await generate({ items: [role], extra });
+    expect(decisions.find((d) => d.id === "venue")).toMatchObject({
+      requested: "site:Shelter",
+      uses: ["site:Gather"],
+    });
+    expect(decisions.find((d) => d.id !== "venue")?.supports).toEqual([
+      { rule: "site:require.gather.rest", source: "venue", via: "purpose" },
+    ]);
     expect(forms(plan)).toEqual(["bench", "hall"]);
     expect(get("venue").form).toBe("hall");
   }

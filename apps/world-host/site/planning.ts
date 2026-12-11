@@ -7,7 +7,8 @@ import {
   ExpressionEvaluator,
   unknown,
 } from "@scenurgy/solver";
-import type { ProviderAlternative } from "@scenurgy/solver";
+import { explainSite } from "./decisions";
+import type { ExpandedConstructiveGoals, ProviderAlternative } from "@scenurgy/solver";
 import {
   siteBuilder,
   pairStations,
@@ -121,7 +122,8 @@ function localEffects(
 }
 /** @param ir - Expanded admitted requirements. @param catalog - Authenticated installation.
  * @returns Finite domains and one exact survey projection. Local effects are reevaluated per branch. */
-function prepare(ir: GenerationIR, catalog: Catalog) {
+function prepare(expanded: ExpandedConstructiveGoals, catalog: Catalog) {
+  const { ir } = expanded;
   ensure(!ir.overrides.length && !ir.commit.groups?.length && !ir.commit.allowPartial);
   const roots = ir.entities.filter((e) => e.type === siteRoot);
   const ground = roots[0];
@@ -299,6 +301,7 @@ function prepare(ir: GenerationIR, catalog: Catalog) {
     edges,
     domains,
     ground: ground.id,
+    decisions: explainSite(expanded, demanded),
     request(rows: readonly Offer[], seed: number): SiteRequest {
       const map = new Map([...demands.entries()].map(([id, v]) => [id, { ...v }]));
       const routes = [...links];
@@ -333,14 +336,14 @@ function prepare(ir: GenerationIR, catalog: Catalog) {
     },
   };
 }
-/** @param ir - Original roots plus supported constructive implications. @param catalog - Installed catalog.
+/** @param expanded - Original roots plus supported constructive implications. @param catalog - Installed catalog.
  * @returns Either a complete prepared problem or an explicit inability to establish it. */
 export function projectSite(
-  ir: GenerationIR,
+  expanded: ExpandedConstructiveGoals,
   catalog: Catalog,
 ): ReturnType<typeof prepare> | GenerationUnresolved {
   try {
-    return prepare(ir, catalog);
+    return prepare(expanded, catalog);
   } catch (error) {
     if (error instanceof ProjectionFault) return { kind: "Unresolved", reason: error.reason };
     throw error;

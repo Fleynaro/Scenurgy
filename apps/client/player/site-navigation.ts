@@ -1,10 +1,14 @@
 import type { SitePartRange, SitePlan } from "@scenurgy/settlement-pack";
+import type { RelationRecord } from "@scenurgy/world";
+import type { SiteDecision } from "@scenurgy/world-host/site";
 import type { SiteView, SiteViewAngle } from "../rendering/site";
 import type { PlayerControls } from "./capabilities/contract";
 
 /** @param display - Live native view lease associated with one verified plan.
  * @param controls - Host-owned global status and camera button.
  * @param plan - Exact retained plan whose role names correspond to the renderer’s measured bounds.
+ * @param decisions - Verified requirements and constructive supports for each placed object.
+ * @param edges - Committed links, including explicit shared services.
  * @param signal - Attempt lifetime. @returns Holder for picked geometry and idempotent teardown.
  * A camera change never mutates World. First-person mode becomes available only after
  * the retained plan supplies native contacts and the traversal adapter accepts its spawn. */
@@ -13,6 +17,8 @@ export function siteNavigation(
   controls: PlayerControls,
   plan: SitePlan,
   signal: AbortSignal,
+  decisions: readonly SiteDecision[],
+  edges: readonly RelationRecord[],
 ) {
   const { status, step, canvas } = controls;
   const original = step.textContent;
@@ -49,6 +55,39 @@ export function siteNavigation(
     String(display.stats.draws) +
     " draw batches";
   details.append(summary, stats);
+  // The explanation uses verified owner IDs, never guesses a relation from
+  // proximity. Setting textContent also keeps all Director names inert.
+  const reasons = document.createElement("ul");
+  reasons.setAttribute("aria-label", "Generation decisions");
+  const forms = new Map(plan.placed.map((p) => [p.id, p.form]));
+  const suppliers = new Map<string, string[]>();
+  for (const e of edges) {
+    const id = e.from.slice(5);
+    const peers = suppliers.get(id) ?? [];
+    peers.push(e.to.slice(5));
+    suppliers.set(id, peers);
+  }
+  for (const d of decisions) {
+    const row = document.createElement("li");
+    const requirements = [...new Set([d.requested, ...d.uses])]
+      .map((t) => t.split(":").at(-1))
+      .join(" + ");
+    const sources = d.supports.map(
+      (s) =>
+        s.rule.slice(s.rule.indexOf(":") + 1) + " (" + s.source + (s.via ? ", " + s.via : "") + ")",
+    );
+    const served = suppliers.get(d.id);
+    row.textContent =
+      d.id +
+      " · " +
+      requirements +
+      " → " +
+      (forms.get(d.id) ?? "") +
+      (sources.length ? " · Derived by " + sources.join(", ") : " · Requested directly") +
+      (served ? " · Served by " + served.join(", ") : "");
+    reasons.append(row);
+  }
+  if (decisions.length) details.append(reasons);
   panel.append(walk, inspect, targetLabel, focus, selected, details);
   step.parentElement?.append(panel);
   let walking = false,

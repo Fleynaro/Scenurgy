@@ -38,6 +38,8 @@ import type {
   WorldJournal,
   WorldView,
 } from "@scenurgy/world";
+import { checkSiteDecisions } from "./decisions";
+import type { SiteDecision } from "./decisions";
 import { goalPlanner } from "../planning/goals";
 import { installedSite, siteAuthority, siteContext, siteFrame } from "./catalog";
 import { concreteTypes, owner, projectSite } from "./planning";
@@ -48,6 +50,7 @@ import { ProjectionFault } from "./survey";
 export type SiteOperation = (request: SiteRequest, signal: AbortSignal) => Promise<SiteResult>;
 interface RecordData {
   readonly request: SiteRequest;
+  readonly decisions: readonly SiteDecision[];
   readonly plan: SitePlan;
   readonly edges: readonly RelationRecord[];
 }
@@ -159,7 +162,8 @@ export async function restoreSite(journal: WorldJournal) {
   if (
     !Array.isArray(data.edges) ||
     data.edges.length > 6400 ||
-    !verifySite(data.request, data.plan)
+    !verifySite(data.request, data.plan) ||
+    !checkSiteDecisions(metadata, data.request, data.decisions, data.edges)
   )
     throw Error("Invalid site survey");
   for (const item of data.request.items) {
@@ -213,7 +217,7 @@ export async function restoreSite(journal: WorldJournal) {
     journal.head().writerEpoch !== head.writerEpoch
   )
     throw Error("Site readback failed");
-  return { request: data.request, plan: data.plan };
+  return { request: data.request, plan: data.plan, decisions: data.decisions, edges: data.edges };
 }
 /** @param journal - Fenced empty root, shared with other World protocols.
  * @param operation - Disposable placement port. The browser uses the compute pool.
@@ -252,7 +256,7 @@ export async function siteGeneration(
   const execution: GenerationExecution = {
     authorize(ticket, _snapshot, delivery) {
       const expansion = expand(ticket, delivery)(concreteTypes);
-      const plan = expansion.kind === "Expanded" ? projectSite(expansion.ir, metadata) : expansion;
+      const plan = expansion.kind === "Expanded" ? projectSite(expansion, metadata) : expansion;
       plans.set(ticket, plan);
       const offers = plan.kind === "Ready" ? plan.domains.flat() : [];
       return {
@@ -304,7 +308,7 @@ export async function siteGeneration(
               return { kind: "Unresolved", reason: "RejectedAssignment" };
             const value = await prepareBatch(
               plan.ground,
-              { request, plan: layout, edges: plan.edges },
+              { request, plan: layout, edges: plan.edges, decisions: plan.decisions },
               ticket.intent.hash,
             );
             return { kind: "Witness", value };
@@ -342,6 +346,7 @@ export async function siteGeneration(
           snapshot.view === before &&
           resultingCatalog === metadata.lock &&
           canonicalJson(trial.proposal) === canonicalJson(proposal) &&
+          checkSiteDecisions(metadata, trial.request, trial.decisions, trial.edges) &&
           matches(after, trial),
       );
     },

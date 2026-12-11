@@ -136,7 +136,7 @@ export const site: PlayerCapability = {
       }
       // New and restored Worlds read the same retained witness. Camera interaction never
       // regenerates the committed plan or admits authoring data from an archive as a writer.
-      const { request, plan } = await host.restoreSite(journal);
+      const { request, plan, decisions, edges } = await host.restoreSite(journal);
       signal.throwIfAborted();
       const geometry = await worker.materializeSite(owner, request, plan, telemetry, trace, signal);
       const { openSiteView } = await import("../../rendering/site");
@@ -155,7 +155,14 @@ export const site: PlayerCapability = {
         signal.throwIfAborted();
       }
       view = display;
-      navigation = siteNavigation(display, { status, step, canvas }, plan, signal);
+      navigation = siteNavigation(
+        display,
+        { status, step, canvas },
+        plan,
+        signal,
+        decisions,
+        edges,
+      );
       const head = journal.head();
       Object.assign(status.dataset, {
         worldId: head.world,
