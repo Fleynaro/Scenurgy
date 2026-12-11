@@ -55,6 +55,15 @@ These instructions apply to the entire repository, including maintained asset pa
 - For complex algorithms, explain each meaningful branch, including if/else, fallback, validation, boundary handling, cancellation, concurrency and recovery paths. Explain what case the branch protects against and why the chosen behavior is correct.
 - Do not merely restate obvious syntax or write filler comments. Keep comments synchronized with implementation.
 
+## Generality review — mandatory
+
+Before designing or changing generation, ask: **What if it is like this? What if it is like that?** Change the relationship, remove or move a dependency, reverse the endpoints, rename the roles, reuse an object, or make a measurement unavailable. Would supporting the next combination require another file, folder, entry point, fixture-name switch, catalog lock, or handwritten orchestration path? If only the combination changed, fix the abstraction instead of creating that new scenario adapter.
+
+- Model reusable roles, relations, constraints and guarded rules first. For example, physical proximity is a consequence of a chair serving a particular table, not a hardcoded tavern feature or a consequence of sharing a room. A new script or package is justified by genuinely new knowledge or capability, not by recombining existing ones.
+- Separate authored semantic knowledge, branch-local rule evaluation and role solving, capability selection and scheduling, geometry/physics and independent verification, World publication, and presentation. An output type, admitted membership claim, suggested provider, renderer result, and verified physical fact are not interchangeable.
+- Pass context explicitly using the intended world/frame, owner or relation scope, setting, pinned revision, lifetime and provenance. Preserve ownership and proposed versus committed values; don't leak an override/default into a sibling, borrow observations across scopes, or treat unknown membership as empty. Use the existing replacement and precedence rules, not order of discovery.
+- Acceptance uses at least two materially different cases through one applicable runtime and catalog, plus an adversarial negative. Use real rule chaining and actual provider or proof changes; rename/reorder roles and check unknown or incompatible contexts without mutating the World. Fixed reference adapters may remain as fixtures or exact-version replay during migration, never as the pattern for a new feature.
+
 ## Semantic file and folder tree — mandatory
 
 - Keep the repository a clear, intentional tree organized by responsibility. At a glance, a maintainer should be able to find the entry point, the semantic rules, their geometry or runtime implementation, and the relevant tests. Do not leave unrelated modules in a flat application root or add more prefixed siblings to an existing pile.
