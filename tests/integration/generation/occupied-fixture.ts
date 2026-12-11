@@ -1,14 +1,15 @@
+import type { LocalPose } from "@scenurgy/asset-sdk";
 import { sealAssetRecipe } from "@scenurgy/asset-sdk";
-import { canonicalHash, parseDurableId, parseSymbol } from "@scenurgy/contracts";
+import { canonicalHash, canonicalJson, parseDurableId, parseSymbol } from "@scenurgy/contracts";
 import type { DurableId, Vec3 } from "@scenurgy/contracts";
-import { occupiedAssetBounds } from "@scenurgy/world";
 import type { AssetBinding, WorldJournal } from "@scenurgy/world";
 
 /** Publish an independently authorized physical obstruction using the normal World transaction.
  * @param journal - Root writer receiving the construction. @param continuity - Installed context.
  * @param owner - Durable identity, independent of generation roles. @param frame - Shared frame.
  * @param position - Frame-space translation. @param extent - Conservative box from the fixture origin.
- * @param type - Optional declared semantic type, independent of the physical provider's authority. */
+ * @param type - Optional declared semantic type, independent of the physical provider's authority.
+ * @param rotation - Exact independently assigned frame orientation. */
 export async function placeForeignBody(
   journal: WorldJournal,
   continuity: DurableId,
@@ -17,6 +18,7 @@ export async function placeForeignBody(
   position: Vec3,
   extent: Vec3,
   type = parseSymbol("fixture:obstacle", ""),
+  rotation: LocalPose["rotation"] = [0, 0, 0, 1],
 ) {
   const { world, timeline, catalog, revision } = journal.head();
   const provider = parseSymbol("fixture:independent", "");
@@ -46,7 +48,7 @@ export async function placeForeignBody(
     owner,
     frame,
     recipe,
-    pose: { position, rotation: [0, 0, 0, 1] },
+    pose: { position, rotation },
   };
   const start = journal.begin(
     {
@@ -81,7 +83,7 @@ export async function placeForeignBody(
       },
       ({ after }) => {
         const body = after.asset(owner);
-        return !!body && occupiedAssetBounds(body).min.every((v, i) => v === position[i]);
+        return !!body && canonicalJson(body) === canonicalJson(binding);
       },
     ),
   );

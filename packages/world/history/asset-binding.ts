@@ -34,11 +34,21 @@ export interface AssetBindingGrant {
 export function occupiedAssetBounds(binding: AssetBinding) {
   const { min, max } = validatePreparedAsset(binding.recipe).construction.bounds;
   const corners = [min[0], max[0]].flatMap((x) =>
-    [min[1], max[1]].flatMap((y) => [min[2], max[2]].map((z) => applyPose([x, y, z], binding.pose))),
+    [min[1], max[1]].flatMap((y) =>
+      [min[2], max[2]].map((z) => applyPose([x, y, z], binding.pose)),
+    ),
   );
-  const range = (i: 0 | 1 | 2) => corners.map((point) => point[i]);
-  return {
-    min: [Math.min(...range(0)), Math.min(...range(1)), Math.min(...range(2))] as const,
-    max: [Math.max(...range(0)), Math.max(...range(1)), Math.max(...range(2))] as const,
+  const interval = (axis: 0 | 1 | 2): readonly [number, number] => {
+    const values = corners.map((point) => point[axis]);
+    // Finite package coordinates and a valid unit quaternion can still overflow intermediate
+    // products or the final translation. A NaN interval would compare clear against every
+    // neighbor. Protect the full finite axis while retaining bounds on the axes we can measure.
+    return values.every(Number.isFinite)
+      ? [Math.min(...values), Math.max(...values)]
+      : [-Number.MAX_VALUE, Number.MAX_VALUE];
   };
+  const x = interval(0),
+    y = interval(1),
+    z = interval(2);
+  return { min: [x[0], y[0], z[0]] as const, max: [x[1], y[1], z[1]] as const };
 }

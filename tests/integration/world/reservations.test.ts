@@ -1,8 +1,9 @@
 import { expect, it, vi } from "vitest";
 import { canonicalHash, parseDurableId, parseLocalId, parseWorldSeed } from "@scenurgy/contracts";
 import { verifyExclusiveLayout } from "@scenurgy/generation";
+import { placeForeignBody } from "../generation/occupied-fixture";
 import type { AreaPlacement, ExclusiveLayoutScope } from "@scenurgy/generation";
-import { WorldJournal } from "@scenurgy/world";
+import { columnConflict, occupiedAssetBounds, surveyColumns, WorldJournal } from "@scenurgy/world";
 import type {
   CheckedProposal,
   MutationGrant,
@@ -191,4 +192,44 @@ it("publishes a checked layout with its owner and protects the reserved footprin
   await overlap(reopened);
   expect(verifier).toHaveBeenCalledOnce();
   expect(reopened.head()).toEqual(head);
+});
+
+it("keeps overflowing finite rigid transforms obstructive after journal replay", async () => {
+  const catalog = "f".repeat(64),
+    genesis = {
+      world: id("overflow:world"),
+      timeline: id("overflow:root"),
+      catalog,
+      seed: parseWorldSeed(3),
+      revision: 0,
+      nextSequence: 1,
+      writerEpoch: 1,
+    };
+  const journal = new WorldJournal(genesis),
+    frame = id("overflow:floor"),
+    context = id("overflow:context");
+  const huge = Number.MAX_VALUE,
+    quarter = Math.SQRT1_2;
+  const tilted = id("overflow:quarter"),
+    translated = id("overflow:translated");
+  // Both descriptors and all authored poses are finite. The first rotation overflows products
+  // of the largest coordinate, while the second body's X translation alone exceeds binary64.
+  await placeForeignBody(journal, context, tilted, frame, [0, 0, 0], [huge, 1, huge], undefined, [
+    0,
+    quarter,
+    0,
+    quarter,
+  ]);
+  await placeForeignBody(journal, context, translated, frame, [huge, 2, 4], [huge, 3, 5]);
+  const view = WorldJournal.recover(genesis, journal.captureRootCheckpoint()).read();
+  const survey = surveyColumns(view, frame, 2);
+  if (survey.kind !== "Surveyed") throw Error("Expected complete frame inventory");
+  const rotated = survey.columns.find((column) => column.owner === tilted),
+    offset = view.asset(translated);
+  if (!rotated || !offset) throw Error("Missing retained foreign construction");
+  // The quarter-turned local positive quadrant certainly contains this ordinary XZ square.
+  expect(columnConflict(rotated.bounds, { min: [1, -2], max: [2, -1] })).toBe(true);
+  expect([...rotated.bounds.min, ...rotated.bounds.max].every(Number.isFinite)).toBe(true);
+  // Preserve the two exactly measurable axes when only the translated X interval overflows.
+  expect(occupiedAssetBounds(offset)).toEqual({ min: [-huge, 2, 4], max: [huge, 5, 9] });
 });
