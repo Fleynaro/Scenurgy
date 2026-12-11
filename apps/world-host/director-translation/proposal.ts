@@ -54,8 +54,16 @@ export function fields(value: unknown, path: string, keys?: readonly string[]): 
  * Never round a retained decimal or revision assertion through binary64 when appending edits. */
 export function readWire(text: string) {
   const numbers = new Map<string, string>();
+  let sourceUnits = 0;
   const value = fields(
-    decodeStrictJson(text, wireLimits, (path, token) => numbers.set(path, token)),
+    decodeStrictJson(text, wireLimits, (path, token) => {
+      // One long object name can prefix many small samples. The wire budget counts the name
+      // only once; the retained lexical index would count it once per numeric leaf.
+      sourceUnits += path.length + token.length;
+      if (sourceUnits > wireLimits.maxBytes * 2)
+        throw new ContractFault("BudgetExceeded", "", "Numeric source index exceeds review budget");
+      numbers.set(path, token);
+    }),
     "",
   );
   function encode(node: unknown, path: string): string {

@@ -174,6 +174,25 @@ describe("bounded director text review", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it("accounts for repeated numeric-source paths separately from the incoming payload", async () => {
+    const { metadata, auth, full } = await terrain();
+    // A compact input can have a long shared name followed by many numeric leaves. Holding
+    // every lexical location must stop at its own budget before gateway or transport work.
+    const send = vi.fn(() => Promise.resolve("unreached"));
+    const session = new TranslationSession(metadata, auth, { translate: send });
+    const input = canonicalJson({
+      ...full,
+      ["x".repeat(1_024)]: Array.from({ length: 160 }, (_, i) => i),
+    });
+    expect(input.length).toBeLessThan(4096);
+    expect(await session.review(prompt, input)).toEqual({
+      kind: "rejected",
+      code: "BudgetExceeded",
+      path: "",
+    });
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("will not send a partial vocabulary as if discovery were complete", async () => {
     const { auth, full } = await terrain();
     // The normal discovery operation is paginated in blocks of 32. A fifth page is a known
