@@ -50,6 +50,8 @@ export type GenerationUnresolved = {
     | "IncompleteContext"
     | "BudgetExceeded"
     | "SearchExhausted"
+    /** Only the exact authorized assignment was independently disproved, not every possible World. */
+    | "RejectedAssignment"
     | "Stale";
 };
 

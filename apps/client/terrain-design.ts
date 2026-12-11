@@ -11,6 +11,7 @@ import { reliefVersion, terrainMeshVersion, ReliefSampler } from "@scenurgy/natu
 import type { ReliefRecipe } from "@scenurgy/nature-pack";
 
 /** The probe explicitly owns one fixed, discoverable relief design, not a global terrain authority. */
+export const reliefPredicate = "nature:reliefAtLeast";
 export const terrainDesign = "nature:upland-v1";
 export const terrainOwner = parseDurableId("terrain:region", "");
 export const terrainFrame = parseDurableId("terrain:surface", "");
@@ -36,11 +37,20 @@ export async function terrainInstallation() {
   const manifest = {
     schemaVersion: 1,
     namespace: "nature",
-    version: "0.1.0",
+    version: "0.2.0",
     dependencies: [],
     symbols: [
       { id: "nature:uplands", kind: "setting", label: "Uplands" },
       { id: "nature:Terrain", kind: "type", label: "Terrain region" },
+      {
+        id: reliefPredicate,
+        kind: "operation",
+        label: "Minimum vertical relief on the reference triangulation",
+        signature: {
+          args: [{ kind: "entity" }, { kind: "number", dimension: "length" }],
+          result: { kind: "boolean" },
+        },
+      },
       {
         id: terrainDesign,
         kind: "design",
@@ -67,7 +77,7 @@ export async function terrainInstallation() {
   );
   if (resolved.design?.artifactDigest !== artifactDigest)
     throw new Error("Missing exact terrain design");
-  return { catalog: catalog.lock, artifactDigest };
+  return { catalog: catalog.lock, artifactDigest, metadata: catalog };
 }
 
 /** Keep a bounded immutable profile in each realm. Never index this cache by a command, seed or camera. */

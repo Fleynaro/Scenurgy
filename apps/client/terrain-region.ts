@@ -1,8 +1,10 @@
-import { canonicalHash, parseDurableId } from "@scenurgy/contracts";
+import { parseDurableId } from "@scenurgy/contracts";
 import type { WorldSeed } from "@scenurgy/contracts";
 import { ReliefSampler } from "@scenurgy/nature-pack";
 import { WorldJournal } from "@scenurgy/world";
 import type { CommandInstrumentation } from "@scenurgy/world";
+import type { TerrainGenerationOptions } from "./terrain-generation";
+import { terrainGeneration, terrainGenerationDraft } from "./terrain-generation";
 import { installedTerrain, terrainDesign, terrainOwner, terrainRecipe } from "./terrain-design";
 
 /** Only these detached scalars cross the worker boundary, never the journal or a live view. */
@@ -57,10 +59,12 @@ export function terrainCurrent(journal: WorldJournal, a: TerrainAuthority): bool
  * event and command prefixes. Cells and all GPU resources remain disposable projections.
  * @param seed - Accepted new-World seed, shared by every tile in this region.
  * @param instrumentation - Optional bounded writer diagnostics with an external parent.
+ * @param run - Host cancellation, bounded survey scheduling and generation trace for this invocation.
  */
 export async function createTerrainRegion(
   seed: WorldSeed,
   instrumentation?: CommandInstrumentation,
+  run: TerrainGenerationOptions & { readonly signal?: AbortSignal } = {},
 ) {
   const { catalog } = await installedTerrain();
   const world = parseDurableId("terrain:world", ""),
@@ -68,40 +72,17 @@ export async function createTerrainRegion(
   const genesis = { world, timeline, writerEpoch: 1, seed, catalog, revision: 0, nextSequence: 1 };
   const options = instrumentation === undefined ? {} : { instrumentation };
   const writer = new WorldJournal(genesis, options);
-  const begin = writer.begin(
-    {
-      world,
-      timeline,
-      catalog,
-      commandId: parseDurableId("terrain:admit", ""),
-      hash: await canonicalHash([seed, catalog, terrainDesign, terrainOwner]),
-    },
-    {
-      world,
-      timeline,
-      continuity: parseDurableId("terrain:continuity", ""),
-      genesisTypes: ["nature:Terrain"],
-      subjectGenesis: [],
-      destroyIds: [],
-      roles: ["region"],
-    },
+  const generation = await terrainGeneration(writer, run);
+  const result = await generation.handle(
+    terrainGenerationDraft(writer.head()),
+    run.signal ?? new AbortController().signal,
   );
-  if (begin.kind !== "Attempt") throw new Error("Terrain genesis already consumed");
-  const prepared = await writer.prepare(
-    begin.attempt,
-    {
-      events: [
-        {
-          kind: "Entity.Genesis",
-          entity: { id: terrainOwner, types: ["nature:Terrain"], design: terrainDesign },
-        },
-      ],
-      bindings: { region: terrainOwner },
-    },
-    ({ after, resultingCatalog }) =>
-      resultingCatalog === catalog && after.entity(terrainOwner)?.design === terrainDesign,
-  );
-  writer.commit(prepared);
+  if (result.kind !== "Committed")
+    throw new Error(
+      "Terrain generation did not commit: " +
+        result.kind +
+        (result.kind === "Unresolved" ? ":" + result.reason : ""),
+    );
   // Reconstruction consumes the committed design and seed. Do not re-run the genesis command.
   const restored = WorldJournal.recover(
     genesis,
