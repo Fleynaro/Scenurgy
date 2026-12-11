@@ -157,6 +157,63 @@ describe("World.Generate upland admitted/solved/checked on true relief", () => {
       await telemetry.shutdown();
     }
   });
+  it("retires a queued semantic survey on viewer release and rejects a late worker completion", async () => {
+    const controller = new AbortController(),
+      telemetry = new Telemetry("test.cancel-survey", false);
+    const span = telemetry.start("test.semantic-view");
+    let receive: (payload: unknown) => void = () => {
+        throw new Error("Reply before listen");
+      },
+      began: (id: number) => void = () => {
+        throw new Error("Missing dispatch latch");
+      },
+      cancelled = 0;
+    const started = new Promise<number>((resolve) => {
+      began = resolve;
+    });
+    const pool = new ComputePool(
+      () => ({
+        listen: (sink) => {
+          receive = sink;
+        },
+        dispose: () => {},
+        send: (command) => {
+          if (command.kind === "compute.run") began(command.id);
+          else {
+            cancelled++;
+            // A running worker can race cancellation instead of honoring it in time. Even a
+            // malformed completed envelope must never reach the decoder after its lease retired.
+            receive({
+              kind: "compute.completed",
+              version: 1,
+              id: command.id,
+              output: { not: "a terrain tile" },
+            });
+          }
+        },
+      }),
+      { jobs: 1, bytes: 128 * 1024, watchdogMs: 2000 },
+    );
+    try {
+      const { journal, run, draft } = await fresh({
+        survey: terrainWorkerSurvey(pool, parseWorldSeed(41017), telemetry, telemetry.inject(span)),
+      });
+      const pending = run.handle(draft, controller.signal);
+      expect(await started).toBeGreaterThan(0);
+      controller.abort();
+      await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+      expect(cancelled).toBe(1);
+      expect(journal.head()).toMatchObject({ revision: 0, commandCursor: 0 });
+      // Abandoning a projection is not a terminal cancellation receipt; the identical authorized
+      // intent can be redelivered with a fresh live lease, no alternate command ID required.
+      const retry = await terrainGeneration(journal);
+      expect(await retry.handle(draft, signal)).toMatchObject({ kind: "Committed" });
+    } finally {
+      pool.dispose();
+      telemetry.finish(span, "ok");
+      await telemetry.shutdown();
+    }
+  });
   it("keeps an independently impossible fixed-range assignment distinct from unknown and budget refusal", async () => {
     const range = await oracle(),
       { journal, run } = await fresh();

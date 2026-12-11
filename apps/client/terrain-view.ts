@@ -18,6 +18,7 @@ import { bindTerrainCameraInput } from "./terrain-camera-input";
 import { clampTerrainFocus, terrainWindowAt } from "./terrain-camera";
 import type { TerrainWindowX } from "./terrain-camera";
 import { terrainDomain } from "./terrain-design";
+import { terrainWorkerSurvey } from "./terrain-worker-survey";
 import { createTerrainRegion, terrainCurrent } from "./terrain-region";
 import { prepareUplandEcology } from "./terrain-ecology";
 import { installTreeTile } from "./tree-lease";
@@ -144,9 +145,19 @@ export async function openTerrainWindow(
   };
   let result: "ok" | "error" = "error";
   try {
-    const { journal, authority: a } = await createTerrainRegion(seed, {
-      start: (n) => telemetry.observe(n, parent),
-    });
+    // Admission, speculative tile reads, and F11 verification all precede GPU allocation.
+    // Releasing the page retires the attempt, even if a worker finishes after cancellation.
+    const { journal, authority: a } = await createTerrainRegion(
+      seed,
+      {
+        start: (n) => telemetry.observe(n, parent),
+      },
+      {
+        signal,
+        observe: (n) => telemetry.observe(n, parent),
+        survey: terrainWorkerSurvey(compute, seed, telemetry, trace),
+      },
+    );
     signal.throwIfAborted();
     const engine = new Engine(canvas, true, { preserveDrawingBuffer: true });
     shut = () => {
