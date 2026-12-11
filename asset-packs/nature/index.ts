@@ -11,3 +11,5 @@ export type {
   DrainageResult,
   DrainageSample,
 } from "./hydrology/drainage";
+export { traceSpillLake } from "./hydrology/lake";
+export type { LakeWitness, LakeResult, LakeOptions } from "./hydrology/lake";
