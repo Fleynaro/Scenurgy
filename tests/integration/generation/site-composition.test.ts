@@ -693,3 +693,61 @@ describe("necessary projection bounds before terrain search", () => {
     }
   });
 });
+
+describe("declared coverage of whole-site uses", () => {
+  it("retains exact pins and distinct role identities across equivalent scope goals", async () => {
+    const from = item("signal", "lamp", [3, 4]);
+    const to = item("return", "light", [14, 9]);
+    const service = item("press", "work", [6, 10]);
+    const supply = item("spring", "well", [2, 12]);
+    for (const items of [
+      [from, to, service, supply],
+      [supply, service, to, from],
+    ]) {
+      const { plan, decisions, get } = await generate({
+        items,
+        extra: [
+          author.require("area", siteNeed("light")),
+          author.require("also", siteNeed("light")),
+          author.require("craft", siteNeed("work")),
+          author.require("water", siteNeed("waterSource")),
+        ],
+      });
+      expect(forms(plan)).toEqual(["bench", "lamp", "lamp", "table", "well"]);
+      for (const i of items) expect(get(i.id).at).toEqual(i.pin);
+      expect(decisions.find((d) => d.id === service.id)?.uses).toEqual(["site:Work"]);
+      expect(decisions.find((d) => d.requested === "site:Rest")?.supports).toEqual([
+        { rule: "site:require.work.rest", source: service.id },
+      ]);
+    }
+  });
+
+  it("honours an explicit witness ahead of type matches and keeps owner slots separate", async () => {
+    const { plan, decisions } = await generate({
+      items: [item("a", "lamp"), item("b", "light"), item("c", "trade")],
+      extra: [
+        author.require("requested", siteNeed("light")),
+        author.require("chosen", "site:use.light", author.ref("b")),
+      ],
+    });
+    expect(decisions.find((d) => d.id === "a")?.uses).toEqual([]);
+    expect(decisions.find((d) => d.id === "b")?.uses).toEqual(["site:Light"]);
+    expect(forms(plan)).toEqual(["lamp", "lamp", "lamp", "stall"]);
+  });
+
+  it("can admit a named terrain root while retaining the scope's ground requirement", async () => {
+    const root = await source();
+    const journal = new WorldJournal(root);
+    const { draft } = await submit({});
+    const input = { ...draft, entities: [{ id: "survey", type: "site:Surface", reuse: "new" }] };
+    const host = await siteGeneration(journal);
+    expect((await host.handle(canonicalJson(input), abort)).kind).toBe("Committed");
+    expect(
+      journal
+        .read()
+        .byType("site:Surface", undefined, 2)
+        .map((e) => e.id),
+    ).toEqual(["site:survey"]);
+    expect((await restoreSite(journal)).plan.placed).toHaveLength(0);
+  });
+});

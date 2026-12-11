@@ -598,6 +598,30 @@ it("closes a nullary request from an empty role list, sharing one scoped slot wi
     kind: "Unresolved",
     reason: "AmbiguousSlot",
   });
+  // An implication is one-way unless an installation explicitly certifies
+  // a unary operation as the exact membership marker for its interface.
+  const bare = await admit([root, { ...root, id: "second" }], [ask]);
+  const requiredInterfaces = new Map([["spec:equipped", "spec:Surface"]]);
+  const limited = { genesisTypes: [], requiredInterfaces };
+  expect(expandConstructiveGoals(bare, catalog, [scoped], limited)).toMatchObject({
+    kind: "Unresolved",
+    reason: "GenesisDenied",
+  });
+  const markers = { ...limited, coverDeclaredInterfaces: true };
+  const marked = expanded(expandConstructiveGoals(bare, catalog, [scoped], markers));
+  expect(marked.ir.entities).toEqual(bare.entities);
+  expect(terms(marked.ir)).toContainEqual(["spec:equipped", "place"]);
+  expect(terms(marked.ir)).toContainEqual(["spec:equipped", "second"]);
+  expect(
+    marked.provenance.find((n) => n.id === "use")?.authoredBindings?.map((b) => b.edge),
+  ).toEqual([
+    { kind: "role", id: "place" },
+    { kind: "role", id: "second" },
+  ]);
+  expect(expandConstructiveGoals(bare, catalog, [depends], markers)).toMatchObject({
+    kind: "Unresolved",
+    reason: "AmbiguousSlot",
+  });
   const soft = await admit([], [{ ...ask, strength: "soft", tier: 1, weight: 1 }]);
   expect(expanded(expandConstructiveGoals(soft, catalog, policy, fresh)).ir).toBe(soft);
   for (const invalid of [

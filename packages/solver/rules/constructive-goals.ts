@@ -3,7 +3,7 @@ import type { Catalog, Constraint, GenerationIR, LocalId, Role, Term } from "@sc
 import { observeLogical } from "../solving/instrumentation";
 import type { LogicalInstrumentation } from "../solving/instrumentation";
 import { fold } from "../solving/ties";
-import { constructiveProgram } from "./constructive-program";
+import { assignsSlot, constructiveProgram } from "./constructive-program";
 import type {
   ConstructiveEndpoint,
   ConstructiveRule,
@@ -24,7 +24,7 @@ export interface ConstructiveSupport {
   readonly via?: GoalReference;
 }
 
-/** An authored relation/role pair that covers a requested existential slot in the provisional IR. */
+/** An authored declaration or relation/role pair that covers a requested existential slot in the provisional IR. */
 export interface AuthoredSlotBinding {
   readonly rule: string;
   readonly slot: string;
@@ -38,7 +38,7 @@ export interface AuthoredSlotBinding {
 export interface GoalProvenance extends GoalReference {
   readonly roots: readonly LocalId[];
   readonly supports: readonly ConstructiveSupport[];
-  /** Matching authored hard edges already present before expansion. All still require verification. */
+  /** Matching authored roots already present before expansion. All still require verification. */
   readonly authoredBindings?: readonly AuthoredSlotBinding[];
 }
 
@@ -48,6 +48,9 @@ export interface ConstructiveOptions {
   /** Trusted unary hard roots that require an additional role interface. These
    * refine matching and slot reuse only. Offer search must verify every root. */
   readonly requiredInterfaces?: ReadonlyMap<string, string>;
+  /** Opt in only when declared membership also entails the corresponding unary
+   * interface marker. Higher-level activities and binary assignments need their own roots. */
+  readonly coverDeclaredInterfaces?: boolean;
   /** Maximum total role declarations, including authored roots, within the F03 ceiling of 128. */
   readonly maxRoles?: number;
   /** Cumulative indexing, matching, dependency traversal and output work. Default 100,000. */
@@ -114,6 +117,7 @@ function identity(term: Term): term is Extract<Term, { kind: "role" }> {
 class GoalAgenda {
   private readonly nodes: Goal[] = [];
   private readonly types = new Map<LocalId, string>();
+  private readonly declarations: Goal[] = [];
   private readonly additional = new Map<LocalId, Map<string, Goal>>();
   private readonly calls = new Map<string, Goal>();
   private readonly slots = new Map<string, Goal>();
@@ -130,6 +134,7 @@ class GoalAgenda {
     private readonly maxRoles: number,
     private readonly visit: () => void,
     private readonly requiredInterfaces?: ReadonlyMap<string, string>,
+    private readonly coverDeclaredInterfaces = false,
   ) {}
 
   /** @param role - Admitted operand. @param expected - Required catalog interface.
@@ -171,7 +176,7 @@ class GoalAgenda {
           : this.catalog.resolve(role.design, "design", this.ir.context, "/constructive/design")
               .design;
       this.types.set(role.id, design?.type ?? role.type);
-      this.node("role", role.id, [role.id], [role.id], "");
+      this.declarations.push(this.node("role", role.id, [role.id], [role.id], ""));
     }
     for (const constraint of this.ir.constraints) {
       this.visit();
@@ -316,6 +321,22 @@ class GoalAgenda {
       this.visit();
       if (this.matches(member, slot.type)) found.push({ role: member, edge });
     }
+    // Only exact type predicates admit this converse. A declared tool does
+    // not imply any particular activity or a service edge to another role.
+    // An explicit assignment always has precedence over type-only coverage.
+    if (
+      this.coverDeclaredInterfaces &&
+      !found.length &&
+      slot.owner === "scope" &&
+      this.requiredInterfaces?.get(via.operation) === slot.type
+    ) {
+      for (const edge of this.declarations) {
+        this.visit();
+        const role = edge.ref.id;
+        const declared = this.types.get(role);
+        if (declared && this.catalog.isSubtype(declared, slot.type)) found.push({ role, edge });
+      }
+    }
     return found;
   }
 
@@ -441,6 +462,17 @@ class GoalAgenda {
       // candidates or guess one identity for an endpoint-specific requirement.
       const usesAuthoredSlot = authored.length > 0 && out.args.includes("slot");
       if (usesAuthoredSlot) {
+        // Reify the membership already implied by each covered declaration.
+        // The ordinary verifier must still check it against the chosen offer.
+        // Only this exact marker is entailed. Other effects still need a
+        // unique binding below, even if every role has the right interface.
+        if (slot && assignsSlot(slot, out) && authored[0]?.edge.ref.kind === "role") {
+          for (const { role, edge } of authored) {
+            this.visit();
+            this.require(out.operation, [role], { ...link, via: edge });
+          }
+          continue;
+        }
         // Lexical endpoints may alias the same role. Compare the grounded call,
         // including direction, so its own authored source never becomes a proof of itself.
         const covered = authored.every(({ role, edge }) => {
@@ -586,6 +618,7 @@ export function expandConstructiveGoals(
           Math.min(maxRoles, 128),
           visit,
           options.requiredInterfaces,
+          options.coverDeclaredInterfaces,
         ).run(program, options.genesisTypes);
         const result = freezeData({ kind: "Expanded" as const, ...data, work });
         prepared.set(result, { catalog, rules: new Set(rules.map((rule) => rule.id)) });

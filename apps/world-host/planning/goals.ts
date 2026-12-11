@@ -1,7 +1,11 @@
 import type { Catalog } from "@scenurgy/contracts";
 import type { GenerationUnresolved } from "@scenurgy/generation";
 import { expandConstructiveGoals } from "@scenurgy/solver";
-import type { ConstructiveRule, ExpandedConstructiveGoals } from "@scenurgy/solver";
+import type {
+  ConstructiveOptions,
+  ConstructiveRule,
+  ExpandedConstructiveGoals,
+} from "@scenurgy/solver";
 import type { GenerationTicket } from "@scenurgy/world";
 
 /** The host supplies eligible genesis types independently for each read revision. */
@@ -16,7 +20,7 @@ export type GoalExpansion = (
  * @param rules - Program pinned by that installation.
  * @param maxRoles - Maximum combined authored and inferred roles in this host.
  * @param maxWork - Cumulative logical visits for one delivery, including stale attempts.
- * @param requiredInterfaces - Trusted unary requirements that refine role matching before expansion.
+ * @param interfaces - Host-owned type requirements and scope coverage policy.
  * @returns A ticket-scoped expansion function. A replay never reuses another ticket's evidence.
  */
 export function goalPlanner(
@@ -24,7 +28,7 @@ export function goalPlanner(
   rules: readonly ConstructiveRule[],
   maxRoles: number,
   maxWork: number,
-  requiredInterfaces?: ReadonlyMap<string, string>,
+  interfaces: Pick<ConstructiveOptions, "requiredInterfaces" | "coverDeclaredInterfaces"> = {},
 ) {
   const remaining = new WeakMap<object, number>();
   return (ticket: GenerationTicket, delivery: object): GoalExpansion =>
@@ -33,7 +37,7 @@ export function goalPlanner(
       const result = expandConstructiveGoals(ticket.ir, catalog, rules, {
         genesisTypes,
         maxRoles,
-        ...(requiredInterfaces && { requiredInterfaces }),
+        ...interfaces,
         maxWork: available,
       });
       remaining.set(delivery, available - result.work);

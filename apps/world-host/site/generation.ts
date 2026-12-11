@@ -243,13 +243,10 @@ export async function siteGeneration(
       relations: [],
     },
   });
-  const expand = goalPlanner(
-    metadata,
-    siteRules,
-    81,
-    100000,
-    new Map(siteUses.map(({ operation, type }) => [operation, type])),
-  );
+  const expand = goalPlanner(metadata, siteRules, 81, 100000, {
+    requiredInterfaces: new Map(siteUses.map(({ operation, type }) => [operation, type])),
+    coverDeclaredInterfaces: true,
+  });
   const plans = new WeakMap<GenerationTicket, ReturnType<typeof projectSite>>(),
     trials = new WeakMap<Attempt, CheckedSite>(),
     spent = new WeakMap<object, number>();
