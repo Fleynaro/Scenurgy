@@ -15,3 +15,5 @@ A known route wins over shorter speculative routes. A missing height only yields
 This is an early T08 feasibility kernel, not a registered road builder. It does not join separate vertical levels, plan junctions or bridges, certify cross-slope/physical support, mutate reservations, materialize a road, or imply character traversal readiness.
 
 The [gable cottage builder](cottage/README.md) constructs a pinned single-storey shell with real open door and window volumes. Its checker reads the final render and collision solids independently; outdoor support and native body activation are separate responsibilities.
+
+[Two-storey hall shell](hall-shell/README.md) builds and independently checks two levels, a cut-through stairwell, a west entrance and a separate ground-level storage bay in both render and contact geometry. It supplies the structure, not a stair or a traversal receipt.

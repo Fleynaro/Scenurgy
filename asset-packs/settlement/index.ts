@@ -37,3 +37,5 @@ export type {
   CottageShellVerification,
 } from "./cottage/profile";
 export { verifyCottageShell } from "./cottage/verify";
+
+export * from "./hall-shell";
