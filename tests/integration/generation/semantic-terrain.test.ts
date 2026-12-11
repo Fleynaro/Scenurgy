@@ -300,6 +300,66 @@ describe("World.Generate upland admitted/solved/checked on true relief", () => {
     for (const v of [liar, falseNegative])
       expect(v.journal.read().entity(terrainOwner)).toBeUndefined();
   });
+  it("reuses the measured terrain after a different genesis and recovers the actual owner provenance", async () => {
+    const { genesis, journal, run, draft } = await fresh();
+    const { world, timeline, catalog } = genesis;
+    const owner = parseDurableId("other:logical-owner", "");
+    const other = journal.begin(
+      {
+        world,
+        timeline,
+        catalog,
+        commandId: parseDurableId("other:prior", ""),
+        hash: "a".repeat(64),
+      },
+      {
+        world,
+        timeline,
+        continuity: parseDurableId("other:story", ""),
+        roles: [],
+        genesisTypes: ["other:Marker"],
+        destroyIds: [],
+        subjectGenesis: [],
+      },
+    );
+    if (other.kind !== "Attempt") throw Error("Expected marker command");
+    journal.commit(
+      await journal.prepare(
+        other.attempt,
+        {
+          bindings: {},
+          events: [{ kind: "Entity.Genesis", entity: { id: owner, types: ["other:Marker"] } }],
+        },
+        ({ after }) => after.entity(owner)?.status === "live",
+      ),
+    );
+    expect(await run.handle(draft, signal)).toMatchObject({
+      kind: "Committed",
+      outcome: { revision: 2 },
+    });
+    const before = journal.snapshot();
+    const reused = {
+      ...draft,
+      commandId: "test:measure-again",
+      entities: [
+        { id: "region", type: "nature:Terrain", reuse: "existing-only", worldRef: terrainOwner },
+      ],
+    };
+    expect(await run.handle(reused, signal)).toMatchObject({
+      kind: "Committed",
+      outcome: { revision: 2 },
+    });
+    expect(journal.read()).toBe(before.view);
+    const cold = WorldJournal.recover(genesis, journal.captureRootCheckpoint());
+    const details = await inspectTerrainRegion(cold, await readTerrainRegion(cold), signal);
+    expect(details.entities[0]?.detail).toMatchObject({
+      provenance: { commandId: draft.commandId, revision: 2 },
+    });
+    expect(cold.birthBatch(terrainOwner)?.revision).toBe(2);
+    expect(await (await terrainGeneration(cold)).handle(reused, signal)).toMatchObject({
+      kind: "GenerationFinalized",
+    });
+  });
   it("does not silently treat rivers, plots, requested shapes, or existing-only roles as terrain", async () => {
     for (const term of ["nature:River", "settlement:Plot"]) {
       const { draft, run, journal } = await fresh();
@@ -317,7 +377,7 @@ describe("World.Generate upland admitted/solved/checked on true relief", () => {
         { ...draft, entities: [{ id: "region", type: "nature:Terrain", reuse: "existing-only" }] },
         signal,
       ),
-    ).toEqual({ kind: "Unresolved", reason: "Unsupported" });
+    ).toEqual({ kind: "Unresolved", reason: "RejectedAssignment" });
     expect(
       await run.handle(
         { ...draft, commandId: "test:subregion", scope: { ...draft.scope, max: [64, 24, 64] } },

@@ -5,7 +5,7 @@ import type { GenerationExecution, GenerationCoordinatorOptions } from "@scenurg
 import { known, unknown, LogicalSession } from "@scenurgy/solver";
 import type { OperationEvaluator } from "@scenurgy/solver";
 import { ReliefSampler } from "@scenurgy/nature-pack";
-import { WorldProtocol } from "@scenurgy/world";
+import { columnConflict, surveyColumns, WorldProtocol } from "@scenurgy/world";
 import type { WorldJournal, WorldHead, Attempt } from "@scenurgy/world";
 import {
   installedTerrain,
@@ -103,8 +103,6 @@ function requirements(ir: GenerationIR): ConfirmedRelief["minima"] | undefined {
     !role ||
     ir.entities.length !== 1 ||
     role.type !== type ||
-    role.reuse !== "new" ||
-    role.worldRef !== undefined ||
     role.subject !== undefined ||
     (role.design !== undefined && role.design !== terrainDesign) ||
     canonicalJson(ir.scope) !== canonicalJson(bounds) ||
@@ -154,8 +152,8 @@ function reliefOperation(range: ReliefRange): OperationEvaluator {
 
 /** @param journal - Authoritative writer for the already installed catalog lock.
  * @param options - Host-owned diagnostic, work and sampling ports; never read from director data.
- * @returns A coordinator dispatching original JSON or typed data. Only one fresh scoped upland
- * design is currently available; no arbitrary mesh, river, building or pre-existing role is granted. */
+ * @returns A coordinator dispatching original JSON or typed data. The bounded upland design
+ * can be established in a free column or independently remeasured at an already committed owner. */
 export async function terrainGeneration(
   journal: WorldJournal,
   options: TerrainGenerationOptions = {},
@@ -192,11 +190,16 @@ export async function terrainGeneration(
   >();
   const execution: GenerationExecution = {
     specialist: "nature:elevation",
-    authorize: ({ ir }) => ({
+    authorize: ({ ir }, snapshot) => ({
       world: head.world,
       timeline: head.timeline,
       continuity: context.continuity,
-      genesisTypes: [type],
+      genesisTypes:
+        !snapshot.view.entity(terrainOwner) &&
+        ir.entities[0]?.reuse !== "existing-only" &&
+        !ir.entities[0]?.worldRef
+          ? [type]
+          : [],
       roles:
         ir.entities.length === 1 && ir.entities[0]?.type === type
           ? ir.entities.map((role) => role.id)
@@ -212,10 +215,40 @@ export async function terrainGeneration(
       const cells = reliefCells();
       if (cells.length > maxCells || maxNodes === 0 || minima.length > 16)
         return { kind: "Unresolved", reason: "BudgetExceeded" };
-      // Existing IDs (including tombstones) are not another fresh offer. In this edition there is no
-      // permission to mint an alternate region just because its sole allowed identity was consumed.
-      if (snapshot.view.entity(terrainOwner) !== undefined)
+      const retained = snapshot.view.entity(terrainOwner);
+      const entity = { id: terrainOwner, types: [type], design: terrainDesign };
+      if (
+        (role.worldRef && role.worldRef !== terrainOwner) ||
+        (!retained && (role.reuse === "existing-only" || role.worldRef)) ||
+        (retained &&
+          (role.reuse === "new" ||
+            canonicalJson(retained) !== canonicalJson({ ...entity, status: "live" })))
+      )
         return { kind: "Unresolved", reason: "RejectedAssignment" };
+      if (!retained) {
+        const inventory = surveyColumns(snapshot.view, terrainFrame, 100);
+        if (inventory.kind === "BudgetExceeded")
+          return { kind: "Unresolved", reason: inventory.kind };
+        const footprint = {
+          min: [bounds.min[0], bounds.min[2]],
+          max: [bounds.max[0], bounds.max[2]],
+        } as const;
+        if (inventory.columns.some((row) => columnConflict(footprint, row.bounds)))
+          return { kind: "Unresolved", reason: "RejectedAssignment" };
+      } else {
+        // Earlier terrain editions persisted the pinned design on genesis. Require its actual
+        // role-bearing publication at this catalog before offering that identity for reuse.
+        const origin = journal.birthBatch(terrainOwner);
+        if (
+          !origin ||
+          origin.catalog !== catalog ||
+          !Object.values(origin.outcome.bindings).includes(terrainOwner) ||
+          !origin.events.some(
+            (e) => e.kind === "Entity.Genesis" && canonicalJson(e.entity) === canonicalJson(entity),
+          )
+        )
+          return { kind: "Unresolved", reason: "IncompleteContext" };
+      }
       const sampler = await ReliefSampler.prepare(terrainRecipe(snapshot.head.seed));
       let lowM = Infinity,
         highM = -Infinity;
@@ -233,7 +266,6 @@ export async function terrainGeneration(
         highM = Math.max(highM, part.highM);
       }
       const prediction = { lowM, highM };
-      const entity = { id: terrainOwner, types: [type], design: terrainDesign };
       // Logical search binds the request's role and evaluates each admitted hard expression with
       // the finite, granted new offer. This is not direct genesis with a predicate merely logged.
       const session = new LogicalSession(
@@ -244,9 +276,9 @@ export async function terrainGeneration(
         [
           {
             role: role.id,
-            existing: [],
+            existing: retained ? [terrainOwner] : [],
             existingComplete: true,
-            fresh: [entity],
+            fresh: retained ? [] : [entity],
             freshComplete: true,
           },
         ],
@@ -299,12 +331,15 @@ export async function terrainGeneration(
       return {
         kind: "Candidate",
         proposal: {
-          events: [{ kind: "Entity.Genesis", entity }],
+          events: retained ? [] : [{ kind: "Entity.Genesis", entity }],
           bindings: { [role.id]: terrainOwner },
         },
       };
     },
-    verify: ({ before, after, proposal, resultingCatalog }, { attempt, ticket, signal }) => {
+    verify: (
+      { before, after, proposal, resultingCatalog },
+      { attempt, ticket, snapshot, signal },
+    ) => {
       const record = records.get(attempt),
         role = ticket.ir.entities[0],
         minima = requirements(ticket.ir);
@@ -313,11 +348,20 @@ export async function terrainGeneration(
         !role ||
         !minima ||
         resultingCatalog !== catalog ||
-        before.entity(terrainOwner) ||
+        before !== snapshot.view ||
+        after.entity(terrainOwner)?.status !== "live" ||
         after.entity(terrainOwner)?.design !== terrainDesign ||
         after.entity(terrainOwner)?.types[0] !== type ||
         proposal.bindings[role.id] !== terrainOwner ||
-        proposal.events.length !== 1
+        (before.entity(terrainOwner)
+          ? after !== before || proposal.events.length !== 0
+          : canonicalJson(proposal.events) !==
+            canonicalJson([
+              {
+                kind: "Entity.Genesis",
+                entity: { id: terrainOwner, types: [type], design: terrainDesign },
+              },
+            ]))
       )
         return false;
       // Only the writer's independent verification phase can release this attempt. A mismatching

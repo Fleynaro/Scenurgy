@@ -79,9 +79,9 @@ export function inspectTerrainPortal(
   restored: boolean,
   constraint?: string,
 ): GenerationEvidence {
-  const role = Object.entries(journal.batches(undefined, 1)[0]?.outcome.bindings ?? {}).find(
-    ([, value]) => value === portal.owner,
-  )?.[0];
+  const role = Object.entries(
+    journal.batchAtRevision(portal.provenance.revision)?.outcome.bindings ?? {},
+  ).find(([, value]) => value === portal.owner)?.[0];
   const entity = journal.read().entity(portal.owner),
     asset = journal.read().asset(portal.owner);
   if (!role || !entity || !asset) throw Error("Missing confirmed portal owner");

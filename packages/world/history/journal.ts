@@ -298,6 +298,11 @@ export class WorldJournal {
       throw new WorldFault("CommandConflict","Command ID belongs to parent history");
   }
 
+  /** @param owner - Durable identity at the captured writer prefix.
+   * @returns Its immutable genesis batch. An unrelated preceding command or a receipt-only
+   * success cannot become the provenance for an existing physical construction. */
+  public birthBatch(owner:DurableId):EventBatch|undefined { return this.state.births.get(owner); }
+
   /** @param revision - Resulting semantic revision of a retained publication.
    * @returns Its original immutable batch, including on a fork. Receipt-only commands do not
    * create revisions, so use the receipt index independently when identifying one of those. */

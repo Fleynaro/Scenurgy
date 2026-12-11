@@ -16,6 +16,8 @@ export interface WorldHistory {
   readonly byCommand: PersistentIndex<CommandReceipt>;
   /** Nonempty domain batches by first event sequence. */
   readonly batches: PersistentIndex<EventBatch>;
+  /** Original batch containing each durable genesis, including after destruction or a fork. */
+  readonly births: PersistentIndex<EventBatch>;
   /** One nonempty domain batch per resulting revision, including inherited verified history. */
   readonly revisions: PersistentIndex<EventBatch>;
   /** All versioned terminal records by command cursor. */
@@ -80,6 +82,7 @@ export function emptyHistory(head: WorldHead): WorldHistory {
     byCommand: PersistentIndex.empty(),
     batches: PersistentIndex.empty(),
     revisions: PersistentIndex.empty(),
+    births: PersistentIndex.empty(),
     receipts: PersistentIndex.empty(),
     catalogHistory: PersistentIndex.empty<true>().set(head.catalog, true),
   };
@@ -100,9 +103,13 @@ export function appendHistory(
   receipt: CommandReceipt,
   batch?: EventBatch,
 ): WorldHistory {
+  let births = current.births;
+  if (batch) for (const event of batch.events)
+    if (event.kind === "Entity.Genesis") births = births.set(event.entity.id, batch);
   return {
     head,
     view,
+    births,
     byCommand: current.byCommand.set(receipt.outcome.commandId, receipt),
     batches:
       batch === undefined

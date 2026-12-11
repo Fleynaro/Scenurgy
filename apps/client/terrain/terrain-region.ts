@@ -90,7 +90,7 @@ export async function inspectTerrainRegion(
   signal: AbortSignal,
   proof?: ConfirmedRelief,
 ): Promise<GenerationEvidence> {
-  const batch = journal.batches(undefined, 1)[0];
+  const batch = journal.birthBatch(terrainOwner);
   const role = Object.entries(batch?.outcome.bindings ?? {}).find(
     ([, value]) => value === terrainOwner,
   )?.[0];
