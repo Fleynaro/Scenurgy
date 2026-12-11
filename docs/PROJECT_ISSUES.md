@@ -982,6 +982,8 @@ The F06 coverage check now promotes required prerequisites in an admitted reques
 
 The [planar witness check](STAGE_1_IMPLEMENTATION_STATUS.md#pre-t05-exclusive-planar-witness) verifies a constructive 42 m² allocation and proves the 40 m² capacity contradiction. This covers the geometry of exclusive planar footprints. Durable protection and wider spatial and route evidence remain open.
 
+The [cottage in the compound river site](STAGE_1_IMPLEMENTATION_STATUS.md#cottage-in-the-compound-river-site) adds independent static evidence for a single real shell, parcel, and entrance route. The city-scale and multi-storey fixture, broader deferred obligations, and post-activation readiness stay open.
+
 Exclusive planar claims now persist through the in-memory World writer and paired recovery. The feasible floor layout retains its original revision, catalog and witness address, and a conflicting claim cannot consume the reserved area. The general deferred-obligation lifetime and bridge-closure gates remain open.
 
 F04 now has an executable binding-scoped catalog effect replacement with immutable original rules. Hard aliases intersect, and a cold solve reproduces the result of rebuilding after a failed binding. Recursive closure and default defeat retain their open status.

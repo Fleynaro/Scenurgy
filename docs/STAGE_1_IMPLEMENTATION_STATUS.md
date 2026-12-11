@@ -443,3 +443,44 @@ The [river-site edition](../apps/client/river-site-design.ts) installs a distinc
 For seed 41017 and the authorized 64 × 64 m reference cell, a minimum 16 m river-to-parcel setback selects A and the approach at X = 32–36 m. Raising the minimum to 16.001 m selects B and the longer X = 32–48 m approach; B meets the 28 m boundary exactly. A 28.001 m requirement rules out the two authorized pairs only, not every possible continuous design. It leaves World revision and receipt cursor at zero. Equivalent 20 m / 20,000 mm input keeps one canonical receipt. Each positive outcome is one revision with four entities, three relations and a single plot reservation that carries the independently verified reconstruction digest. Unselected IDs are not published.
 
 [Tests](../tests/integration/semantic-river-site.test.ts) exercise both geometric choices, replay, unit equivalence, impossible finite requests, untrusted survey evidence, budget refusal and unsupported topology. A [cold projection](../apps/client/river-site-projection.ts) reads the committed identities, catalog, relation edges and reservation digest, then reconstructs the exact accepted placement from the pinned edition and seed without another generation command. This small execution refuses first-generation admission in an occupied or inherited scope because it lacks a complete ambient occupancy query. It is a measured reference site, not yet connected to a player generator screen and not a claim of general city generation, asphalt mesh, water dynamics, physical locomotion, or physical-mobile G24 compliance.
+
+## Cottage in the compound river site
+
+The [five-role adapter](../apps/client/river-site-generation.ts) extends the finite surveyed
+river terrace with a single-storey gabled cottage. It is a separate catalog lock; the original
+four-role and upland editions keep their existing pins. The public typed draft admits the house,
+plot and road references simultaneously and requires `settlement:houseOn`,
+`settlement:leadsToDoor` and `settlement:doorWidthAtLeast` in the common semantic IR. The World
+does not insert an inferred building or interpret missing topology as permission to use one.
+
+On the seed 41017 reference terrain, each 6 × 8 m cottage fits on a surveyed flat plot. A
+one-metre connector continues from the road end to the threshold. The slab height meets the
+approach at grade. The 1.50 m wide × 2.25 m high aperture is absent from both render and collider
+triangles. The compound verification checks the versioned shell and actual indexed ground, the
+complete support/clearance envelope and the world-space join, not just matching room IDs or a
+centreline. Greater than 1.50 m required clear width rejects only this fixed catalog; it does not
+purport to eliminate other house designs. A 20 m river setback selects the farther plot, approach
+and house together.
+
+One F11 write records exactly five genesis events, five relation edges and one reservation with
+the combined reconstructible witness. No mesh or collision handle enters the journal.
+[Semantic tests](../tests/integration/semantic-river-house.test.ts) cover width boundaries, JSON/mm
+replay, relation admission and forged worker observations. An [independent cold oracle](../tests/integration/river-house-oracle.test.ts)
+clips the actual render and collider triangles against the full open prism, makes a real Havok
+capsule sweep and tests native slab contact. Its off-centre sweep catches a jamb that a point ray
+misses. It also injects distinct render-only and collider-only obstructions and expects F11 to
+withhold the entire site. The [cold projection](../apps/client/river-site-projection.ts)
+requires the matching catalog, relation edges and reservation before rebuilding geometry. It
+does not rerun generation or create new World entities.
+
+Run `npm run test:browser -- tests/browser/river-house-review.spec.ts` to capture the actual
+restored site in the development and bundled review profiles. The [review fixture](../tests/browser/river-house-review.spec.ts)
+captures both selected sites, a close entry, orthographic sides and a perspective; it also
+queries real Babylon triangles and checks disposed native resources. The render adapter binds
+actual surface slots and draws the connector from the proved vertices at its original height.
+These are reproducible review captures, not a navigable game screen or a pinned visual baseline.
+
+This is a scoped T08/G08 foothold, not the full gate. A street graph, bridge, twelve-house river
+town, two floors with stairwell, dynamic doors, furnishings, streamed shell/interior residency,
+and normal player input are not covered. A static collision or software-browser check is not
+a physical-device performance result.

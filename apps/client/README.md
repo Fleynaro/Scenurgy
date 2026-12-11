@@ -99,3 +99,27 @@ The reference is one seeded 64 m cell. Checked river water runs from Z=8 to 56 m
 Planning enumerates six fresh identities across four role domains in the common solver. The [specialists](river-site-specialists.ts) share the same independently surveyed terrain and verified wet footprint. The writer rebuilds the selected proof from the pinned edition: indexed bed/water contact, flat parcel and whole-width opening, swept approach with both shoulders supported, plus all hard distance/relief thresholds. Four entities, three relation edges and one exact witnessed plot reservation appear in a **single** F11 revision, never as partial results. [restoreRiverSite](river-site-projection.ts) rematerializes actual terrain, water, plot and ordered approach geometry from a recovered World without executing a second command. It refuses a missing/changed witness. Meshes do not enter the journal.
 
 There is no global occupancy oracle: only a virgin root can authorize this complete initial survey. Subsequent fresh generation into an occupied/unknown region is refused, while a historical identical delivery returns its committed receipt. Positive/negative two-plot search, forged worker readings, resource limits, JSON parity and cold reconstruction are covered by the [semantic river-site fixture](../../tests/integration/semantic-river-site.test.ts). Specialists run in a fixed-budget host by default; a compact survey port can be scheduled externally. This reference is **not** a production joint browser worker, flowing simulation, chunk-to-chunk river, paved driveable road, building generator or physical mobile performance result.
+
+### Cottage on a surveyed river terrace
+
+The optional [cottage edition](river-site-design.ts) installs another pinned catalog rather than
+migrating the upland or four-role saves. Initialize a virgin root with the lock from
+`installedRiverHouseSite()`, open `riverHouseSiteGeneration(journal)`, and submit
+`riverHouseSiteDraft(journal.head(), minimumSetbackM, minimumDoorWidthM)` using `handle`. Raw JSON
+uses the same gateway and role solver. The added `settlement:houseOn`, `settlement:leadsToDoor` and
+`settlement:doorWidthAtLeast` constraints bind a finite pair of authorized cottages to their
+respective plot and approach. The matching is semantic, not inferred from a label on a mesh.
+
+The [siting adapter](river-house-siting.ts) verifies supporting terrain and the level connector.
+The [specialist](river-house-specialist.ts) joins it to measured support and clearance in the
+building's actual render and collision geometry. The compound witness pins the original site and
+house evidence. Each success commits one revision: five identities, five relation edges, and one
+plot reservation; the other alternative is not published. The [cold projection](river-site-projection.ts)
+reconstructs the original materials/parts, terrain, water and door route from the saved pins
+without calling the generator again. Advisory surveys cannot bypass F11. Telemetry uses bounded
+per-specialist spans under the existing GenerationCoordinator instrumentation.
+
+This reference is bounded to one cell, one flat lot, one single-level shell, and a static west
+aperture. It is not a production player menu, general continuous architectural search, a furnished
+multi-storey hall, or streamed/runtime locomotion readiness. See the
+[Stage 1 evidence](../../docs/STAGE_1_IMPLEMENTATION_STATUS.md#cottage-in-the-compound-river-site).
