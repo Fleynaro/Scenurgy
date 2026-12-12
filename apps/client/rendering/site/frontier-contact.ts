@@ -17,8 +17,8 @@ import {
   type SiteFrontier,
 } from "@scenurgy/settlement-pack/frontier";
 import { createSolidRayQuery, type SolidRayDomain } from "../../physics/physical-ray";
-import { cookPair, releasePair } from "../../physics/static-banks";
-import { createGroundedTraversal } from "../../physics/traversal";
+import { BankRetirementFault, cookPair, releasePair } from "../../physics/static-banks";
+import { createGroundedTraversal, type GroundPose } from "../../physics/traversal";
 import { bakeSiteShape, belongsToSurvey, siteWalker, type SiteGround } from "./native-ground";
 import { readSiteSurfaces, type SiteContactSource } from "./physical-surfaces";
 
@@ -330,6 +330,24 @@ export interface FrontierReady {
   readonly districtOwners: readonly { readonly id: string; readonly measured: boolean }[];
 }
 
+// Rejected replacements can have the same public epoch. Only this private
+// reservation, never the integer epoch, elects its live channel.
+interface Reservation {
+  readonly epoch: number;
+}
+interface Resident {
+  readonly ready: FrontierReady;
+  readonly blocks: readonly FrontierSolids[];
+  readonly reservation?: Reservation;
+}
+interface Prospect {
+  readonly reservation: Reservation;
+  readonly prior: Resident | undefined;
+  readonly previous: GroundPose;
+  readonly next: Resident;
+  readonly pose: GroundPose;
+}
+
 interface Carry {
   readonly centre: Vec3;
   readonly origin: Cell;
@@ -411,14 +429,31 @@ export function frontierContacts(
   let epoch = 0,
     changing = false,
     closed = false;
-  let active: { ready: FrontierReady; blocks: readonly FrontierSolids[] } | undefined;
-  function bind(centre: Cell, blocks: readonly FrontierSolids[], carry?: Carry): FrontierReady {
+  let active: Resident | undefined;
+  let reserved: Reservation | undefined;
+  let pending: Prospect | undefined;
+  let held: Set<FrontierSolids> | undefined;
+
+  // The outer owner, not this adapter, pays for these receipts. Do not
+  // release their contact leaves or allow another attempt on this scene
+  // after an ambiguous backend removal, even with an empty public list.
+  function quarantine(blocks: readonly FrontierSolids[]) {
+    held ??= new Set([base]);
+    for (const page of blocks) held.add(page);
+    rejection = "Uncertain native retirement; retain road pages";
+  }
+  function bind(
+    centre: Cell,
+    blocks: readonly FrontierSolids[],
+    carry?: Carry,
+    reservation?: Reservation,
+  ): FrontierReady {
     if (
       !authority() ||
       closed ||
       scene.isDisposed ||
       scene.getPhysicsEngine() !== physics ||
-      (!nomination && physics.getBodies().length)
+      (nomination ? !reservation || reservation !== reserved : physics.getBodies().length !== 0)
     )
       throw Error("Expired physical window");
     const check = (resource: FrontierSolids) => {
@@ -452,7 +487,7 @@ export function frontierContacts(
     }
     if (expected.size) throw Error("Uncovered physical block");
     const { origin, shift } = frontierBasis(field.plan, centre),
-      version = nomination ? epoch + 1 : ++epoch;
+      version = reservation?.epoch ?? ++epoch;
     if (nomination) {
       Object.freeze(origin);
       Object.freeze(shift);
@@ -483,7 +518,9 @@ export function frontierContacts(
     const fence = () =>
       !retired &&
       !closed &&
-      (epoch === version || (!!nomination && changing && epoch + 1 === version)) &&
+      (reservation
+        ? reservation === reserved || reservation === active?.reservation
+        : epoch === version) &&
       authority() &&
       !scene.isDisposed &&
       scene.getPhysicsEngine() === physics;
@@ -531,7 +568,7 @@ export function frontierContacts(
         bank = inspectRoadWindow(
           scene,
           nomination,
-          epoch % 2 === 0 ? 1 : 2,
+          version % 2 === 1 ? 1 : 2,
           base,
           centre,
           blocks,
@@ -702,61 +739,220 @@ export function frontierContacts(
         bodies: bank?.count ?? bodies.length,
       };
     } catch (error) {
-      dispose();
+      if (!nomination) dispose();
+      else {
+        if (error instanceof BankRetirementFault) quarantine(blocks);
+        try {
+          dispose();
+        } catch {
+          quarantine(blocks);
+        }
+      }
       throw error;
     }
   }
-  const release = () => {
+
+  /** Retire only a detached paired row. A failed cleanup is not a failed
+   * selection: the live actor and its stamp must never be reconstructed.
+   * @param row - Displaced or unused native lease; shapes belong to the host. */
+  function retire(row?: Resident) {
+    if (!row) return;
+    try {
+      row.ready.ground.dispose();
+    } catch {
+      quarantine(row.blocks);
+    }
+  }
+
+  /** Invalidate the private capability before running any disposal callback. */
+  function discard() {
+    const candidate = pending;
+    pending = reserved = undefined;
+    retire(candidate?.next);
+  }
+
+  function release() {
     closed = true;
-    active?.ready.ground.dispose();
-    active = undefined;
-  };
+    if (!nomination) {
+      active?.ready.ground.dispose();
+      active = undefined;
+    } else if (!changing) {
+      const departing = active;
+      active = undefined;
+      discard();
+      retire(departing);
+    }
+  }
+
+  // This is only an entry check. Native callbacks can change both lifetime
+  // and quarantine while a guarded operation is on the stack.
+  const canEnter = () => !closed && !changing && !held;
+
+  /** @param work - Synchronous, owner-only operation. The latch covers even
+   * the initial authority read and final cleanup. A reentrant close revokes
+   * immediately but waits for the native stack to unwind before teardown.
+   * @returns Nothing on a stale, busy or quarantined owner. */
+  function guarded<T>(work: () => T) {
+    if (!canEnter()) return;
+    changing = true;
+    try {
+      return work();
+    } catch (error) {
+      discard();
+      if (!held) rejection = error instanceof Error ? error.message : "Unverified road candidate";
+      return;
+    } finally {
+      changing = false;
+      if (closed) release();
+    }
+  }
+
+  /** @param trial - This service's one complete standby. Revalidate the
+   * actual prior pose, not just equal coordinates. A stationary controller
+   * can advance a tick without replacing the pose, so compare BOTH clocks.
+   * @returns True only at this synchronous barrier, never permission to move. */
+  function intact(trial: Prospect) {
+    if (!nomination || !local || pending !== trial || trial.prior !== active) return false;
+    const { next, previous, pose, reservation } = trial;
+    const carrier = active?.ready.ground ?? local;
+    const deck = next.blocks.find((b) => !!b.roadBatches);
+    if (!deck || !roadStageDrawsCurrent(deck, scene, nomination)) return false;
+    const candidate = next.ready.ground.current();
+    const prior = carrier.current();
+    return (
+      !!candidate.covered &&
+      !!prior.covered &&
+      candidate.epoch === reservation.epoch &&
+      candidate.tick === pose.tick &&
+      prior.epoch === previous.epoch &&
+      prior.frame === previous.frame &&
+      prior.tick === pose.tick &&
+      carrier.controller.snapshot() === previous &&
+      next.ready.ground.controller.snapshot() === pose &&
+      !held &&
+      !closed &&
+      reserved === reservation &&
+      active === trial.prior
+    );
+  }
+
+  /** @param centre - Requested signed cell. @param blocks - Complete paid
+   * 5x5 set, including the exact recovered road. No borrowed controller,
+   * partial transfer, or independently chosen pose can stand in for bind().
+   * @returns The private standby. Caller must own the synchronous latch. */
+  function prepare(centre: Cell, blocks: readonly FrontierSolids[]): Prospect {
+    if (
+      !nomination ||
+      !local ||
+      !authority() ||
+      blocks.length !== 25 ||
+      !signedWindowCentre(centre)
+    )
+      throw Error("Missing complete road carry");
+    const prior = active;
+    const carrier = prior?.ready.ground ?? local;
+    const previous = carrier.controller.snapshot();
+    const carry = capture(carrier, prior?.ready.origin ?? [0, 0]);
+    if (!carry || !previous) throw Error("No live supported traveller");
+    const incoming = Object.freeze([...blocks]);
+    const reservation = Object.freeze({ epoch: (prior?.reservation?.epoch ?? 0) + 1 });
+    reserved = reservation;
+    const ready = bind(
+      Object.freeze([centre[0], centre[1]] as const),
+      incoming,
+      carry,
+      reservation,
+    );
+    const next = { ready, blocks: incoming, reservation };
+    const pose = ready.ground.controller.snapshot();
+    if (!pose || pose.support !== carry.support || pose.tick !== carry.tick) {
+      retire(next);
+      throw Error("Lost supported transfer");
+    }
+    const trial = { reservation, prior, previous, next, pose };
+    pending = trial;
+    if (!intact(trial)) throw Error("Stale traveller during road handoff");
+    rejection = undefined;
+    return trial;
+  }
+
+  /** @param trial - Verified owner-private candidate. Return detached immutable
+   * evidence and a single-use discard capability only. No handle, channel,
+   * approval callback or method that can select this prospect escapes. */
+  function observation(trial: Prospect) {
+    const { reservation, pose } = trial;
+    const { centre, origin, bodies, roads, water, joined } = trial.next.ready;
+    return Object.freeze({
+      centre,
+      origin,
+      pose,
+      bodies,
+      roads,
+      water,
+      joined,
+      /** Revalidate, dropping a stale prospect instead of reviving it later. */
+      current: () =>
+        guarded(() => {
+          if (!pending || pending.reservation !== reservation) return false;
+          if (!intact(pending)) throw Error("Stale road review");
+          return true;
+        }) ?? false,
+      /** @returns True on the sole successful relinquishment. Later calls
+       * cannot retire a replacement, even if its proposed epoch matches. */
+      discard: () =>
+        guarded(() => {
+          if (!pending || pending.reservation !== reservation) return false;
+          discard();
+          return !held;
+        }) ?? false,
+    });
+  }
+
+  const paired =
+    nomination &&
+    Object.freeze({
+      /** @param centre - Signed centre. @param blocks - Owner's exact live pages.
+       * @returns Nonpublishing preflight, or nothing. Discard before another
+       * demand. Existing admission always performs its own full fresh bind. */
+      prepare: (centre: Cell, blocks: readonly FrontierSolids[]) =>
+        guarded(() => (pending ? undefined : observation(prepare(centre, blocks)))),
+      /** Existing page charges to KEEP until native scene teardown. Includes
+       * the retained input, and counts each exact shared lease only once. */
+      get quarantine() {
+        if (!held) return;
+        const pages = held;
+        let bytes = 0;
+        for (const page of pages) bytes += page.bytes;
+        return Object.freeze({
+          count: pages.size,
+          bytes,
+          owns: (page: FrontierSolids) => pages.has(page),
+        });
+      },
+    });
   return {
+    ...(paired && { paired }),
     admit(centre: Cell, blocks: readonly FrontierSolids[]): boolean {
+      if (nomination)
+        return (
+          guarded(() => {
+            if (pending) return false;
+            const { prior, next } = prepare(centre, blocks);
+            // This existing physical-only dispatcher consumes its private
+            // trial immediately. One pointer selects the row AND its epoch.
+            // No caller can publish an earlier inspection result.
+            active = next;
+            pending = reserved = undefined;
+            retire(prior);
+            return true;
+          }) ?? false
+        );
       if (closed || changing || !authority()) return false;
       const old = active;
       const carry = local && capture(old?.ready.ground ?? local, old?.ready.origin ?? [0, 0]);
       if (local && !carry) {
         rejection = "No live supported traveller";
         return false;
-      }
-      if (nomination) {
-        if (!local || !carry || blocks.length !== 25 || !signedWindowCentre(centre)) {
-          rejection = "Missing complete road carry";
-          return false;
-        }
-        changing = true;
-        try {
-          let ready: FrontierReady | undefined;
-          const incoming = Object.freeze([...blocks]);
-          try {
-            ready = bind(Object.freeze([centre[0], centre[1]] as const), incoming, carry);
-            // Even a synchronous backend callback cannot replace the prior
-            // pose, advance a tick, or withdraw its owner unnoticed.
-            const held = capture(old?.ready.ground ?? local, old?.ready.origin ?? [0, 0]);
-            if (
-              !held ||
-              held.support !== carry.support ||
-              held.tick !== carry.tick ||
-              held.centre.some((x, i) => x !== carry.centre[i]) ||
-              !ready.ground.current().covered
-            )
-              throw Error("Stale traveller during road handoff");
-          } catch (error) {
-            ready?.ground.dispose();
-            rejection = error instanceof Error ? error.message : "Unverified road candidate";
-            return false;
-          }
-          // No further authority or contact reads precede publication.
-          // Failed prospects never advance the stamp or reconstruct the old pose.
-          active = { ready, blocks: incoming };
-          epoch++;
-          rejection = undefined;
-          old?.ready.ground.dispose();
-          return true;
-        } finally {
-          changing = false;
-        }
       }
       active = undefined;
       old?.ready.ground.dispose();
@@ -779,7 +975,7 @@ export function frontierContacts(
      * lease has been remeasured. On success retire this window immediately.
      * An unavailable floor leaves both controllers at their prior poses. */
     returnToSurvey(): boolean {
-      if (!local || !active || closed || changing || !authority()) return false;
+      if (!local || !active || closed || changing || pending || held || !authority()) return false;
       const anchor = capture(active.ready.ground, active.ready.origin);
       if (!anchor || !accept(local, [0, 0], anchor)) return false;
       release();

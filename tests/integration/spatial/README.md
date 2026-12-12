@@ -180,3 +180,13 @@ five unshared pages. No submitted pixels, shader readiness, cached
 solar projection, browser input delivery or public scheduler adoption
 are asserted. Run
 `npm exec -- vitest run tests/integration/spatial/road-frame.test.ts`.
+
+[Nonpublishing carry](road-prospect.test.ts) exercises full paired
+admission, not the small local support box of the shared-frame experiment.
+An idle tick, a fresh equal-coordinate pose, nested demand and a native
+placement offset must not be mistaken for a reusable prospective lease.
+One cold case interrupts the rollback of a failed channel; another interrupts
+retirement **after** selecting the next channel. In both the native plugin
+throws after the final public row disappears. Check the actual selected
+actor, two-level rays and twenty shared identities against the exact held
+charges. No viewport changes or new release authority follow from this test.

@@ -343,3 +343,33 @@ the one nominated cell at its own origin, one ordinary near survey band
 
 [Cold controls](../../../../../tests/integration/spatial/road-display.test.ts)
 use real Babylon indexed meshes and Havok owners. They do not render a frame.
+
+## Inspect a complete paired carry without selecting it
+
+Only the exact paired [physical owner](../frontier-contact.ts) supplies
+`paired.prepare(centre, blocks)`. Keep the original and all signed leases
+charged and alive. This synchronously binds the spare channel and runs
+the **same** production checks and upright adoption as `admit`. It returns
+frozen observations, not a controller, grant, or method to select a bank.
+Only one prospect may be held. Reentrant or competing demands are refused.
+
+* `current()` checks the source pose by identity and the live input clock
+  separately. Even an equal replacement pose, or an idle tick without
+  motion, expires the trial. This is an admission check, not a hot loop.
+  A stale check drops the prospect. Otherwise call `discard()` once before
+  another demand. An old handle cannot discard a replacement even when
+  their proposed epochs match.
+* The existing physical-only `admit` always performs its own fresh checks.
+  One selected row carries its epoch. A failed prospect never replaces
+  the old actor. Failure retiring the old bank **after** selection does not
+  undo the new pose. Neither path synchronizes a live viewport yet.
+* If native removal throws, keep every receipt identified by
+  `paired.quarantine.owns(page)` through teardown of the private backend.
+  No retry or reuse in this scene. The reported count and bytes describe
+  existing unique physical input leases, including the retained source,
+  **not** an extra draw charge or an estimate of opaque native memory.
+  Do not infer safe reclamation from the public body list alone.
+
+[Interrupted retirement checks](../../../../../tests/integration/spatial/road-prospect.test.ts)
+fault the actual plugin after public row removal. The two phases must
+leave different selected banks with the correct lower and upper owners.

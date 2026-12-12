@@ -169,6 +169,11 @@ function verifyPoses(
   }
 }
 
+/** A body can leave Babylon's list before the backend releases it.
+ * The calling owner must retain every affected page until scene teardown.
+ * No count, coincident ray hit or new registration discharges that debt. */
+export class BankRetirementFault extends Error {}
+
 /** @param scene - Shared private native scene. @param scope - Issuing
  * application lease. @param channel - First or second isolated bank.
  * @param rows - Complete placements, verified by the application before
@@ -290,7 +295,11 @@ export function mountStaticBank(
     if (!alive()) throw Error("Retired native placement");
     return Object.freeze({ owners, count, current: alive, dispose });
   } catch (error) {
-    dispose();
+    try {
+      dispose();
+    } catch (cause) {
+      throw new BankRetirementFault("Uncertain provisional bank retirement", { cause });
+    }
     throw error;
   }
 }
