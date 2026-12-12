@@ -11,6 +11,29 @@ retained paving; `source.surface(source.landId, "ground")` reads the signed soil
 `source.bearing(request)` crops only that soil, never road paint or a synthetic
 plane. A patch still needs the [bearing check](../../../../../asset-packs/settlement/transport/bearing.ts).
 
+## Open a saved measured grade
+
+The [compiled grade v2 reader](../../../composition/site/grade-replay.edition.ts)
+is a separate lock from the signed road survey. On ordinary Continue,
+[grade display](grade-display.ts) locates the unique retained literal connector
+and accepts the [replay's complete originally checked near page](../../../composition/transport/grade-replay.ts)
+only from the same installed kit, owner, frame, journal head and read lifetime.
+That capture is private and dropped when the attempt resolves, not a cache,
+archive field or substitute for physical replay. Worker row divisions cannot
+change the captured source. A broken or insufficient World proof refuses the
+whole view, not just an individual road object.
+
+The viewport attaches only the verified transition, landing, ramp, upper deck
+and their bearings. The shared [road draw adapter](draws.ts) keeps the registered
+opaque slot's finish distinct from its semantic picking part. Owner positions
+are applied exactly once, with a combined display budget, then the [ordinary
+Site viewport](../index.ts) uploads, shades, frames and picks the complete set.
+Opening is optical only. It creates neither walking/streaming authority nor a
+new writer. The independently verified [native contact adapter](literal-contacts.ts)
+remains separate. [Cold proof and a wider survey](../../../../../tests/integration/spatial/literal-grade-replay.test.ts)
+test exact full original bytes. The [browser witness](../../../../../tests/browser/literal-grade-continue.spec.ts)
+uses actual local checkpoints, pointer picks and refusal after a changed footing.
+
 ## Discover outlets from a retained World
 
 Use the [installed source facade](../../../composition/road-sources.ts) when

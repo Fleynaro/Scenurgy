@@ -141,6 +141,8 @@ export async function openSiteView(
     readonly frontier?: SiteFrontierHost;
     /** A recovered optical attachment, never an input to walking or streaming physics. */
     readonly committedRoad?: CommittedRoadDisplay;
+    /** A read-only projection over one authenticated archived head. */
+    readonly retainedCurrent?: () => boolean;
     readonly stock?: SiteStockRegistry;
     readonly onPick?: (hit: SitePartRange | null) => void;
     /** Preserve the original canonical seed independently of the narrower local survey draw. */
@@ -148,8 +150,12 @@ export async function openSiteView(
     readonly observe?: FlightObserver & NonNullable<AtmosphereOptions["observe"]>;
   } = {},
 ): Promise<SiteView> {
-  const { signal, onPick, committedRoad } = options;
-  signal?.throwIfAborted();
+  const { signal, onPick, committedRoad, retainedCurrent } = options;
+  const check = () => {
+    signal?.throwIfAborted();
+    if (retainedCurrent && !retainedCurrent()) throw Error("Expired retained Site display");
+  };
+  check();
   const glazing = retainedGlass(geometry.batches);
   const engine = new Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true }, false);
   let walk: ReturnType<typeof mountSiteTraversal> | undefined;
@@ -262,8 +268,9 @@ export async function openSiteView(
     };
     const newGlass = () => createMaterial("glass");
     const sections: ((joined: boolean) => void)[] = [];
+    const opticalOnly = !!(committedRoad || retainedCurrent);
     const cuts =
-      !committedRoad && options.frontier?.rasterCuts && options.plan && options.stock
+      !opticalOnly && options.frontier?.rasterCuts && options.plan && options.stock
         ? rasterBudget(options.plan)
         : undefined;
     for (const source of geometry.batches) {
@@ -287,7 +294,7 @@ export async function openSiteView(
       if (uploaded >= 512 * 1024 || performance.now() - startUpload >= 6) {
         // Give cancellation, resizing and player controls a browser task between native uploads.
         await new Promise<void>((resolve) => setTimeout(resolve, 0));
-        signal?.throwIfAborted();
+        check();
         uploaded = 0;
         startUpload = performance.now();
       }
@@ -408,6 +415,7 @@ export async function openSiteView(
       if (recoveredRoad && !recoveredRoad.current()) recoveredRoad.dispose();
     };
     const picked = (mesh: AbstractMesh | null, face: number) => {
+      if (retainedCurrent && !retainedCurrent()) return null;
       retireExpiredRoad();
       const batch = mesh ? batches.get(mesh) : undefined;
       const run = batch && sitePartAtFace(batch, face);
@@ -448,10 +456,14 @@ export async function openSiteView(
       abortReady = undefined;
       rejectShader = undefined;
     }
-    signal?.throwIfAborted();
+    check();
     world.render();
     let submitted = performance.now();
     engine.runRenderLoop(() => {
+      if (retainedCurrent && !retainedCurrent()) {
+        dispose();
+        return;
+      }
       // The initial signed neighbourhood deliberately holds its entry pose. Keep the
       // preserved frame instead of paying for identical shadows while the worker and
       // native validator prepare it. Later motion always renders the prior complete
@@ -467,7 +479,7 @@ export async function openSiteView(
       submitted = now;
       world.render();
     });
-    if (!committedRoad && options.frontier && options.plan && options.stock) {
+    if (!opticalOnly && options.frontier && options.plan && options.stock) {
       const retained = [...batches.keys()];
       const presentShadows = signedShadows(world, sun, shadows, volume, full.size, batches);
       const originalRadius = (options.plan.size * options.plan.cellSize) / 2;
@@ -502,7 +514,7 @@ export async function openSiteView(
       });
       signal?.throwIfAborted();
     }
-    if (!committedRoad && options.plan) {
+    if (!opticalOnly && options.plan) {
       const n = options.plan.size;
       const edge = options.plan.tiles.some(
         (t, i) =>
@@ -538,6 +550,7 @@ export async function openSiteView(
       canvas,
       span,
       accepts: (mesh) => {
+        if (retainedCurrent && !retainedCurrent()) return false;
         retireExpiredRoad();
         return batches.has(mesh);
       },

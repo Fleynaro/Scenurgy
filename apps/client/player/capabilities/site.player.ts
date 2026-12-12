@@ -12,6 +12,7 @@ import {
   walkNetworkSite,
 } from "../../composition/site-installation";
 import { installation } from "../../composition/installed-packs";
+import { gradeReplayCatalog } from "../../composition/site/grade-replay.edition";
 import { siteModule } from "@scenurgy/settlement-pack/manifest";
 import { canonicalJson, GenerationGateway, parseWorldSeed } from "@scenurgy/contracts";
 import { allocatePlayerDraft, playerGenesis, PlayerPlanningFault, requireField } from "./contract";
@@ -26,6 +27,7 @@ import type {
 import type { GenerationEvidence } from "@scenurgy/generation/planning";
 import type { SiteView } from "../../rendering/site";
 import type { CommittedRoadDisplay } from "../../rendering/site/transport/committed-display";
+import type { restoreRecordedGradeDisplay } from "../../rendering/site/transport/grade-display";
 import type { WorldJournal } from "@scenurgy/world";
 import type { TraceCarrier } from "@scenurgy/telemetry";
 import type { ComputePool } from "../../compute/compute-pool";
@@ -187,16 +189,18 @@ type LiveSiteAmendment = (
   trace: TraceCarrier,
 ) => Promise<PlayerAmendment | undefined>;
 
-/** The common Site viewport receives either independently recovered optical
- * stock or a live amendment factory. Neither private argument is a Player grant. */
+type SiteViewportOptions = {
+  readonly committedRoad?: CommittedRoadDisplay;
+  readonly liveAmendment?: LiveSiteAmendment;
+  readonly retained?: typeof restoreRecordedGradeDisplay;
+};
+
+/** Common viewport for the projected near stock. Its private readback hook
+ * carries no new World authoring or amendment authority. */
 const sitePresentation: {
   open(
     this: PlayerCapability,
-    ...args: [
-      ...Parameters<PlayerCapability["open"]>,
-      committedRoad?: CommittedRoadDisplay,
-      liveAmendment?: LiveSiteAmendment,
-    ]
+    ...args: [...Parameters<PlayerCapability["open"]>, options?: SiteViewportOptions]
   ): ReturnType<PlayerCapability["open"]>;
 } = {
   async open(
@@ -204,8 +208,7 @@ const sitePresentation: {
     { canvas, step, status, inspect, trace: reportDecision },
     telemetry,
     signal,
-    committedRoad,
-    liveAmendment,
+    { committedRoad, liveAmendment, retained } = {},
   ) {
     const span = telemetry.start("player.site.open"),
       trace = telemetry.inject(span);
@@ -281,8 +284,9 @@ const sitePresentation: {
         });
       let diagnostic = "";
       const ownsWriter =
-        source.kind === "fresh" ||
-        (source.continueLiveEdits === true && !source.journal.head().parent);
+        !retained &&
+        (source.kind === "fresh" ||
+          (source.continueLiveEdits === true && !source.journal.head().parent));
       if (ownsWriter) {
         // Redisplay replaces the old compute pool. Link the same installed recipient
         // to this view's worker while retaining the exact root journal and writer epoch.
@@ -348,8 +352,11 @@ const sitePresentation: {
         evidence ? undefined : collect,
         kit,
         course ? { read: course, signal } : undefined,
-        // Signed springs use a different detached projection and its own grant.
-        spring ? undefined : { detail: "near", maxBytes: worker.siteOutputBytes, signal },
+        // Both a signed spring and a recorded road grade verify a detached projection
+        // themselves. Only the ordinary worker route needs this readback observer.
+        spring || retained
+          ? undefined
+          : { detail: "near", maxBytes: worker.siteOutputBytes, signal },
       );
       signal.throwIfAborted();
       // A verified signed projection detaches its plan. Use this same
@@ -362,20 +369,26 @@ const sitePresentation: {
           .then(inspect)
           .catch(() => {});
       }
-      const geometry = await worker.materializeSite(
-        owner,
-        request,
-        plan,
-        telemetry,
-        trace,
-        signal,
-        "near",
-        kit.metadata.lock,
-        spring?.receiver,
-        recovered.readback,
-      );
+      const attachment = await retained?.(journal, kit, plan, signal);
+      if (retained && !attachment)
+        throw new PlayerPlanningFault("The saved road grade could not be completely verified.");
+      const geometry =
+        attachment?.geometry ??
+        (await worker.materializeSite(
+          owner,
+          request,
+          plan,
+          telemetry,
+          trace,
+          signal,
+          "near",
+          kit.metadata.lock,
+          spring?.receiver,
+          recovered.readback,
+        ));
+      const opticalOnly = !!(committedRoad || attachment);
       const amendment =
-        gateway && !committedRoad
+        gateway && !opticalOnly
           ? liveAmendment
             ? await liveAmendment(journal, owner, trace)
             : kit.metadata.lock === (await bundledSite()).metadata.lock
@@ -394,31 +407,34 @@ const sitePresentation: {
       const bound = journal.head();
       const display = await openSiteView(canvas, geometry, {
         ...(committedRoad && { committedRoad }),
-        frontier: {
-          // A build host may evaluate optical cuts without changing any
-          // request, installation lock, saved viewpoint or collision source.
-          rasterCuts: import.meta.env["VITE_SITE_RASTER_CUTS"] === "1",
-          kit,
-          telemetry,
-          trace,
-          status,
-          pool: owner,
-          catalog: kit.metadata.lock,
-          seed: String(bound.seed),
-          request,
-          ...(source.kind === "restored" && source.viewpoint && { saved: source.viewpoint }),
-          current() {
-            if (released || signal.aborted || (spring && !spring.current())) return false;
-            const h = journal.head();
-            return (
-              h.world === bound.world &&
-              h.timeline === bound.timeline &&
-              h.catalog === bound.catalog &&
-              h.revision === bound.revision &&
-              h.writerEpoch === bound.writerEpoch
-            );
+        ...(attachment && { retainedCurrent: attachment.current }),
+        ...(!attachment && {
+          frontier: {
+            // A build host may evaluate optical cuts without changing any
+            // request, installation lock, saved viewpoint or collision source.
+            rasterCuts: import.meta.env["VITE_SITE_RASTER_CUTS"] === "1",
+            kit,
+            telemetry,
+            trace,
+            status,
+            pool: owner,
+            catalog: kit.metadata.lock,
+            seed: String(bound.seed),
+            request,
+            ...(source.kind === "restored" && source.viewpoint && { saved: source.viewpoint }),
+            current() {
+              if (released || signal.aborted || (spring && !spring.current())) return false;
+              const h = journal.head();
+              return (
+                h.world === bound.world &&
+                h.timeline === bound.timeline &&
+                h.catalog === bound.catalog &&
+                h.revision === bound.revision &&
+                h.writerEpoch === bound.writerEpoch
+              );
+            },
           },
-        },
+        }),
         signal,
         seed: journal.head().seed,
         plan,
@@ -434,6 +450,10 @@ const sitePresentation: {
         display.dispose();
         signal.throwIfAborted();
       }
+      if (attachment && !attachment.current()) {
+        display.dispose();
+        throw new PlayerPlanningFault("The saved road grade is no longer current.");
+      }
       view = display;
       navigation = siteNavigation(
         display,
@@ -443,7 +463,7 @@ const sitePresentation: {
         decisions,
         edges,
         request,
-        !committedRoad,
+        !opticalOnly,
       );
       const head = journal.head();
       Object.assign(status.dataset, {
@@ -466,22 +486,24 @@ const sitePresentation: {
       // arrive only in the streamed window; do not count them as ready here.
       const planned = plan.districts?.length ?? 0;
       const approaches = plan.feeders?.length ?? 0;
-      status.textContent = committedRoad
-        ? "Published crossing · Visual inspection only."
-        : planned
-          ? (plan.placed.length ? local : "Survey ready") +
-            " · " +
-            String(planned) +
-            (planned === 1 ? " plot" : " plots") +
-            " planned beyond the map." +
-            (approaches
-              ? " " +
-                String(approaches) +
-                (approaches === 1 ? " approach" : " approaches") +
-                " routed automatically."
-              : "") +
-            " Open Free flight and press G to explore."
-          : local;
+      status.textContent = attachment
+        ? "Verified road grade · Visual inspection only."
+        : committedRoad
+          ? "Published crossing · Visual inspection only."
+          : planned
+            ? (plan.placed.length ? local : "Survey ready") +
+              " · " +
+              String(planned) +
+              (planned === 1 ? " plot" : " plots") +
+              " planned beyond the map." +
+              (approaches
+                ? " " +
+                  String(approaches) +
+                  (approaches === 1 ? " approach" : " approaches") +
+                  " routed automatically."
+                : "") +
+              " Open Free flight and press G to explore."
+            : local;
       if (planned) span.setAttribute("scenurgy.site.plots", planned);
       span.setAttribute("scenurgy.site.instances", plan.placed.length);
       telemetry.log("debug", "player.site.ready", span);
@@ -490,7 +512,7 @@ const sitePresentation: {
         journal,
         ...(amendment && { amendment }),
         dispose,
-        ...(!committedRoad && { flight: display.flight, viewpoint: () => display.viewpoint?.() }),
+        ...(!opticalOnly && { flight: display.flight, viewpoint: () => display.viewpoint?.() }),
       };
     } finally {
       if (!ready) dispose();
@@ -653,15 +675,10 @@ const roadSurvey: PlayerCapability = {
               );
             }
           : undefined;
-      base = await sitePresentation.open.call(
-        roadSurvey,
-        source,
-        controls,
-        telemetry,
-        lifetime,
-        committedRoad,
-        liveAmendment,
-      );
+      base = await sitePresentation.open.call(roadSurvey, source, controls, telemetry, lifetime, {
+        ...(committedRoad && { committedRoad }),
+        ...(liveAmendment && { liveAmendment }),
+      });
       const { journal } = base;
       if (source.kind === "fresh") liveRoadSurveys.set(journal, signal);
       if (cold && !committedRoad && parent) {
@@ -683,6 +700,42 @@ const roadSurvey: PlayerCapability = {
     }
   },
 };
+
+/** The compiled digest grants exact archive selection only. Do not use the
+ * Site authoring spread: it would otherwise accept a preset under this lock. */
+const recordedGrade: PlayerCapability = {
+  id: site.id,
+  title: "Saved road grade",
+  viewportLabel: "Generated site",
+  cameraHint: "Drag to orbit, scroll or pinch to zoom, and select a road part to inspect it.",
+  parameters: [],
+  requirementsHint: "This installed edition can only continue a verified checkpoint.",
+  genesis: (context) => Promise.resolve(playerGenesis(context, gradeReplayCatalog)),
+  author: readOnlyGrade,
+  admission: readOnlyGrade,
+  review: readOnlyGrade,
+  async open(source, controls, telemetry, signal) {
+    if (
+      source.kind !== "restored" ||
+      source.continueLiveEdits ||
+      !source.journal.head().parent ||
+      source.journal.head().catalog !== gradeReplayCatalog
+    )
+      throw new PlayerPlanningFault("This road grade can only open a verified checkpoint.");
+    const { restoreRecordedGradeDisplay } = await import(
+      "../../rendering/site/transport/grade-display"
+    );
+    signal.throwIfAborted();
+    return sitePresentation.open.call(recordedGrade, source, controls, telemetry, signal, {
+      retained: restoreRecordedGradeDisplay,
+    });
+  },
+};
+
+/** Refuse even when a preset happens to pick the exact retained catalog. */
+function readOnlyGrade(): never {
+  throw new PlayerPlanningFault("This edition has no player authoring grant.");
+}
 
 /** Trusted menu order is independent of the order in which modules were discovered. */
 export const registration = {
@@ -737,9 +790,10 @@ export const registration = {
   async retained(): Promise<readonly PlayerCapability[]> {
     // Older commands, fields and catalogs stay bound to the same grant without
     // multiplying top-level menu entries or borrowing the active vocabulary.
-    return (await retainedSites()).map((kit) => ({
+    const previous = (await retainedSites()).map((kit) => ({
       ...site,
       ...siteAuthoring(() => Promise.resolve(kit)),
     }));
+    return [...previous, recordedGrade];
   },
 } satisfies PlayerRegistration;

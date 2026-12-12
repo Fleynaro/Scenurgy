@@ -41,6 +41,9 @@ export { installLiteralRoads, literalRoadDraft, literalRoadMembers } from "./cat
 export type { LiteralRoadSelection } from "./catalog";
 export type { LiteralRoadObservation } from "./stock";
 
+/** The indexed World type of the actual retained free-end connector. */
+export const literalTransitionType = ids.wedge.type;
+
 export interface LiteralRoadOrigin {
   readonly snapshot: GenerationSnapshot;
   readonly source: AssetBinding;

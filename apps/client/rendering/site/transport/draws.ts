@@ -15,6 +15,7 @@ interface Finish {
 // A new transparent or unsupported material needs its own adapter, never
 // an invisible draw with a still-present solid (or a guessed opaque alias).
 const finishes = new Map<string, Finish>([
+  ["roadjoin:paving", { material: "stone", rgb: [0.067, 0.073, 0.081] }],
   ["roads:Asphalt", { material: "stone", rgb: [0.067, 0.073, 0.081] }],
   ["roads:Concrete", { material: "stone", rgb: [0.31, 0.295, 0.26] }],
   ["site:Concrete", { material: "stone", rgb: [0.31, 0.295, 0.26] }],
@@ -23,10 +24,10 @@ const finishes = new Map<string, Finish>([
 ]);
 
 /** @param slot - Sealed contributor slot. @returns A supported opaque
- * optical interpretation. The Site draw's single part label must preserve
- * both slot and part identity, otherwise this v1 transfer is ambiguous. */
-function finish(slot?: SurfaceSlot) {
-  if (slot?.optical.kind === "opaque" && slot.part === slot.id) {
+ * optical interpretation. The registered slot chooses the finish; its
+ * semantic part, not the slot ID, labels the picking interval. */
+function finish(slot: SurfaceSlot) {
+  if (slot.optical.kind === "opaque") {
     const result = finishes.get(slot.substance);
     if (result) return result;
   }
@@ -51,7 +52,9 @@ function runs(source: Member) {
   const output: Run[] = [];
   let cursor = 0;
   for (const range of geometry.surfaces) {
-    const paint = finish(slots.find((slot) => slot.id === range.slot));
+    const slot = slots.find(({ id }) => id === range.slot);
+    if (!slot) throw Error("Unregistered road surface slot");
+    const paint = finish(slot);
     let run = output.at(-1);
     if (run?.material !== paint.material) {
       run = { source, material: paint.material, corners: [], vertices: [], parts: [] };
@@ -63,7 +66,7 @@ function runs(source: Member) {
     run.parts.push(
       Object.freeze({
         owner,
-        part: range.slot,
+        part: slot.part,
         firstFace: run.corners.length / 3,
         faceCount: count / 3,
       }),
@@ -145,7 +148,18 @@ export function roadDrawsCurrent(page: RoadOptics, batches: readonly SiteBatch[]
         batch.normals.length !== 3 * run.vertices.length ||
         batch.colors.length !== 4 * run.vertices.length ||
         batch.indices.length !== run.corners.length ||
-        run.corners.some((corner, i) => corner !== batch.indices[i])
+        run.corners.some((corner, i) => corner !== batch.indices[i]) ||
+        batch.parts.length !== run.parts.length ||
+        run.parts.some((range, i) => {
+          const actual = batch.parts[i];
+          return (
+            !actual ||
+            actual.owner !== range.owner ||
+            actual.part !== range.part ||
+            actual.firstFace !== range.firstFace ||
+            actual.faceCount !== range.faceCount
+          );
+        })
       )
         return false;
       for (const [i, { index, finish: paint }] of run.vertices.entries()) {

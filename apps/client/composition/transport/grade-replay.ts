@@ -1,13 +1,62 @@
-import { buildSiteGeometry, siteRoot } from "@scenurgy/settlement-pack";
+import { buildSiteGeometry, siteRoot, type SiteGeometry } from "@scenurgy/settlement-pack";
+import type { DurableId } from "@scenurgy/contracts";
+import type { WorldJournal } from "@scenurgy/world";
 import { restoreSite } from "@scenurgy/settlement-pack/specialists";
 import { buildRoadBearing, measureBearingSeat } from "@scenurgy/settlement-pack/transport/bearing";
 import type { BearingCandidate } from "@scenurgy/settlement-pack/transport/bearing-chain";
 import { extractBearingSource } from "@scenurgy/settlement-pack/transport/bearing-source";
-import type { FixedGradeReader } from "@scenurgy/settlement-pack/transport/literal-elevation";
+import {
+  restoreRecordedLiteralElevation,
+  type FixedGradeReader,
+} from "@scenurgy/settlement-pack/transport/literal-elevation";
+import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists/input";
 import { siteOutputBytes } from "../../compute/site/packet";
 import { readSiteSurfaces } from "../../rendering/site/physical-surfaces";
 import { observeRoadObstructions } from "../../rendering/site/transport/clearance";
 import { splitRoadSheets } from "../../rendering/site/transport/streams";
+
+type OpticsCapture = ReturnType<WorldJournal["snapshot"]> & {
+  readonly signal: AbortSignal;
+  readonly kit: SiteInstallation;
+  readonly wedge: DurableId;
+  original?: { readonly near: SiteGeometry; readonly source: DurableId; readonly frame: DurableId };
+};
+const opticalReads = new WeakMap<WorldJournal, OpticsCapture>();
+
+/** Recover the exact recorded grade and its complete original near page in one
+ * read. The original output is the very geometry the installed resolver just
+ * checked physically. Keep it private until the entire archived grade matches.
+ * This is not a cache and imposes no wire field or new writer/grant. */
+export async function readIndexedGradeView(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  wedge: DurableId,
+  signal: AbortSignal,
+) {
+  signal.throwIfAborted();
+  const capture: OpticsCapture = { ...journal.snapshot(), signal, kit, wedge };
+  const current = () =>
+    !signal.aborted && journal.head() === capture.head && journal.read() === capture.view;
+  if (!capture.head.parent || opticalReads.has(journal)) return;
+  opticalReads.set(journal, capture);
+  try {
+    const grade = await restoreRecordedLiteralElevation(journal, kit, wedge, signal);
+    const original = capture.original;
+    if (
+      grade &&
+      original &&
+      current() &&
+      grade.observation.pavement.id === original.source &&
+      grade.observation.soil.id === original.source &&
+      grade.observation.pavement.frame === original.frame &&
+      grade.observation.soil.frame === original.frame
+    )
+      return { grade, original: original.near, current };
+    return undefined;
+  } finally {
+    opticalReads.delete(journal);
+  }
+}
 
 /** Resolve one finite exact world frame, not an opaque review name. Both F11 and cold
  * recovery use this registered provider to derive land, road and footing data from
@@ -124,6 +173,15 @@ export const indexedGradeReader: FixedGradeReader = Object.freeze<FixedGradeRead
       )
     )
       return;
+    const optics = opticalReads.get(journal);
+    if (
+      optics?.signal === signal &&
+      optics.head === head &&
+      optics.view === view &&
+      optics.kit === kit &&
+      prior[1] === optics.wedge
+    )
+      optics.original = { near, frame, source: carrier.owner };
     return {
       source: {
         ...origin,

@@ -1,6 +1,11 @@
 import { canonicalHash, canonicalJson } from "@scenurgy/contracts";
 import { InstalledLayoutRegistry } from "@scenurgy/generation";
-import { habitatSitePack, layeredRoadSitePack } from "@scenurgy/settlement-pack/specialists";
+import { buildSiteGeometry } from "@scenurgy/settlement-pack";
+import {
+  habitatSitePack,
+  layeredRoadSitePack,
+  restoreSite,
+} from "@scenurgy/settlement-pack/specialists";
 import {
   installLiteralElevation,
   literalElevationCapability,
@@ -15,6 +20,8 @@ import {
   activateLiteralGradeContacts,
   readRecordedGradeContacts,
 } from "../../../apps/client/rendering/site/transport/literal-contacts";
+import { sameDraw } from "../../../apps/client/rendering/site/transport/display-streams";
+import { restoreRecordedGradeDisplay } from "../../../apps/client/rendering/site/transport/grade-display";
 import { native } from "../physics/static-contact-scene";
 import { mounted } from "./literal-approach-fixture";
 import { id, profiles, signal } from "./literal-world-fixture";
@@ -54,6 +61,27 @@ it.each(profiles)(
       a.members.wedge,
       a.members.landing,
     ]);
+    const { plan } = await restoreSite(cold, undefined, fresh);
+    const original = buildSiteGeometry(plan, "near", 0, plan.size, undefined, fresh.stock);
+    const visible = await restoreRecordedGradeDisplay(cold, fresh, plan, signal);
+    if (!visible) throw Error("Complete v2 optics could not be published");
+    expect(visible.geometry.owners.map(({ id: owner }) => owner).sort()).toEqual(
+      [
+        ...group.prior.map(({ asset }) => asset.owner),
+        ...group.stock.map(({ owner }) => owner),
+      ].sort(),
+    );
+    expect(
+      original.batches.every((draw, i) => {
+        const actual = visible.geometry.batches[i];
+        return actual && sameDraw(draw, actual);
+      }),
+    ).toBe(true);
+    expect(await restoreRecordedGradeDisplay(a.cold, fresh, plan, signal)).toBeUndefined(); // Live writer, not an archived continuation.
+    const added = visible.geometry.batches.slice(original.batches.length);
+    expect(
+      added.flatMap(({ parts }) => [...parts]).find(({ owner }) => owner === selection.wedge)?.part,
+    ).toBe("road");
     const access = await readRecordedGradeContacts(cold, selection.wedge, signal);
     if (!access) throw Error("No recorded grade contact handoff");
     expect(access.grant.pins).toHaveLength(9);
@@ -90,8 +118,40 @@ it.each(profiles)(
     foot.groundMm += 125;
     detached.digest = await canonicalHash(detached.data);
     const forged = WorldJournal.recover(a.old.genesis, changed).fork(id("rewritten-grade"));
+    expect(await restoreRecordedGradeDisplay(forged, fresh, plan, signal)).toBeUndefined();
     expect(
       await restoreRecordedLiteralElevation(forged, fresh, selection.wedge, signal),
     ).toBeUndefined();
   },
 );
+
+it("uses the same full indexed original when a 33-cell Site needs row-stripped worker rendering", async () => {
+  const kit = await siteForLock(gradeReplayCatalog);
+  const { a, request, use } = await mounted({ ...profiles[0], seed: 2647771, size: 33 }, kit);
+  const writer = new InstalledLayoutRegistry([literalElevationCapability(kit, use(a.cold).ports)]);
+  const appended = await writer.handle(a.cold, request, signal);
+  expect(appended.kind).toBe("Committed");
+  const cold = WorldJournal.recover(a.old.genesis, a.cold.captureRootCheckpoint()).fork(
+    id("wide-recorded-grade"),
+  );
+  const { plan } = await restoreSite(cold, undefined, kit);
+  expect(plan.size).toBe(33);
+  const original = buildSiteGeometry(plan, "near", 0, plan.size, undefined, kit.stock);
+  const firstBand = buildSiteGeometry(plan, "near", 0, 8, undefined, kit.stock);
+  expect(
+    firstBand.batches.some((draw, i) => {
+      const full = original.batches[i];
+      return !full || !sameDraw(draw, full);
+    }),
+  ).toBe(true);
+  const complete = await restoreRecordedGradeDisplay(cold, kit, plan, signal);
+  if (!complete) throw Error("The retained complete grade must not depend on worker row partition");
+  expect(complete.geometry.coverage.endRow).toBe(33);
+  expect(complete.geometry.owners).toHaveLength(8);
+  expect(
+    original.batches.every((draw, i) => {
+      const actual = complete.geometry.batches[i];
+      return actual && sameDraw(draw, actual);
+    }),
+  ).toBe(true);
+}, 10000);

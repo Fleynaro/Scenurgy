@@ -23,7 +23,7 @@ import {
 } from "@scenurgy/settlement-pack/transport/literal-elevation";
 import { habitatSitePack, layeredRoadSitePack } from "@scenurgy/settlement-pack/specialists";
 import { WorldJournal } from "@scenurgy/world";
-import { id, scene, signal, type Sample } from "./literal-world-fixture";
+import { id, scene, signal, type RootAddress, type Sample } from "./literal-world-fixture";
 
 const runs = [
   {
@@ -49,9 +49,10 @@ const runs = [
 export async function district(
   p: Sample,
   installation?: Awaited<ReturnType<typeof installLiteralElevation>>,
+  address?: RootAddress,
 ) {
   const run = p.axis === 2 ? runs[0] : runs[1];
-  const old = await scene(p, installation);
+  const old = await scene(p, installation, address);
   const { journal, genesis, kit, selection } = old;
   const live = old.reader(journal);
   const installed = new InstalledLayoutRegistry([
@@ -241,10 +242,11 @@ export const liftRoles = [
 export async function mounted(
   p: Sample,
   installation?: Awaited<ReturnType<typeof installLiteralElevation>>,
+  address?: RootAddress,
 ) {
   const kit =
     installation ?? (await installLiteralElevation([habitatSitePack, layeredRoadSitePack]));
-  const a = await district(p, kit);
+  const a = await district(p, kit, address);
   const selection = {
     wedge: a.members.wedge,
     review: "signed-grade-nomination",

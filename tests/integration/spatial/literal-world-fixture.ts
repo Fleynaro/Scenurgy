@@ -12,7 +12,7 @@ import {
   type LiteralRoadObservation,
   type LiteralRoadPorts,
 } from "@scenurgy/settlement-pack/transport/literal-world";
-import { WorldJournal } from "@scenurgy/world";
+import { WorldJournal, type WorldGenesis } from "@scenurgy/world";
 import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
 import { observeRoadObstructions } from "../../../apps/client/rendering/site/transport/clearance";
 import { splitRoadSheets } from "../../../apps/client/rendering/site/transport/streams";
@@ -23,19 +23,26 @@ export const profiles = [
   { seed: 71004217, pitch: 6.25, axis: 2, sign: 1 },
   { seed: 80115031, pitch: 7.5, axis: 0, sign: -1 },
 ] as const;
-export type Sample = (typeof profiles)[number];
+export type Sample = {
+  readonly seed: number;
+  readonly pitch: number;
+  readonly axis: 0 | 2;
+  readonly sign: -1 | 1;
+  readonly size?: number;
+};
+export type RootAddress = Pick<WorldGenesis, "world" | "timeline">;
 
 /** @param profile - Independent exact rotated Site. @returns A validated real World and
  * the trusted detached reader used by both F11 and historical recovery. */
 export async function scene(
   profile: Sample,
   installation?: Awaited<ReturnType<typeof installLiteralRoads>>,
+  address?: RootAddress,
 ) {
   const packages = [habitatSitePack, layeredRoadSitePack];
   const kit = installation ?? (await installLiteralRoads(packages));
   const genesis = {
-    world: id("site"),
-    timeline: id("first"),
+    ...(address ?? { world: id("site"), timeline: id("first") }),
     catalog: kit.metadata.lock,
     seed: parseWorldSeed(profile.seed),
     revision: 0,
@@ -43,8 +50,11 @@ export async function scene(
     nextSequence: 1,
   };
   const journal = new WorldJournal(genesis);
+  const size = profile.size ?? 19;
+  const middleCell = Math.floor((size - 1) / 2) - 1;
+  const endCell = middleCell - 3;
   const sketch: SiteSketch = {
-    size: 19,
+    size,
     cellSize: profile.pitch,
     relief: 0,
     rivers: 0,
@@ -61,12 +71,12 @@ export async function scene(
         vertices:
           profile.axis === 0
             ? [
-                [18, 8],
-                [13, 8],
+                [size - 1, middleCell],
+                [size - 1 - endCell, middleCell],
               ]
             : [
-                [8, 0],
-                [8, 5],
+                [middleCell, 0],
+                [middleCell, endCell],
               ],
       },
     ],
