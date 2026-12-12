@@ -1,6 +1,6 @@
 # Vehicles
 
-[Asset packs](../README.md) · [Automobiles](automobiles/README.md) · [Trucks](trucks/README.md) · [Fabrication](fabrication/README.md) · [Buses](buses/README.md) · [Trains](trains/README.md) · [Model library](../../apps/client/gallery/README.md)
+[Asset packs](../README.md) · [Automobiles](automobiles/README.md) · [Trucks](trucks/README.md) · [Fabrication](fabrication/README.md) · [Buses](buses/README.md) · [Trains](trains/README.md) · [Aircraft](aircraft/README.md) · [Model library](../../apps/client/gallery/README.md)
 
 The workspace `@scenurgy/vehicles-pack` groups transport builders by family. Open **Vehicles → Modern car** in the model library to explore the [28 car presets](automobiles/showroom.jpg). The [automobile guide](automobiles/README.md) covers parameters, geometry, LODs and reproduction commands.
 

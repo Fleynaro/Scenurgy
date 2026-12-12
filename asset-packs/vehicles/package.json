@@ -12,6 +12,7 @@
     "./buses/parameters": "./buses/parameters.ts",
     "./buses/mesh": "./buses/mesh.ts",
     "./trains/track": "./trains/track.ts",
+    "./aircraft/patches": "./aircraft/patches.ts",
     "./trucks": "./trucks/index.ts",
     "./trucks/parameters": "./trucks/parameters.ts",
     "./trucks/layout": "./trucks/layout.ts",
