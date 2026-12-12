@@ -54,6 +54,22 @@ The physical viewer requires near geometry; far is not a collision receipt. Repr
 both transposed cuts and worker transfer checks with
 `npm test -- tests/integration/settlement/site-frontier.test.ts`.
 
+[Dry approach readback](frontier-support.ts) derives the two half-arm frames
+from each measured road outlet and the signed block address. Each half has
+two panels. Every panel needs complementary upward triangles of actual
+solid, unowned path stock. Either diagonal is valid; matching only the total
+area would let two overlapping faces conceal a missing wedge. Each new
+8×8 block checks at most 16 crossings against at most 1,216 path triangles.
+Blocks with no outlet need no triangle scan.
+
+This is a proof for the V1 split panels in the projected storage frame, not
+a general mesh or route verifier. Each nominal corner must match its own
+cardinal Float32 projection exactly. A half-turn can put opposite rims one
+Float32 step apart at a rounding midpoint. The reader preserves that existing
+representation without rounding the road to millimetres, accepting a free
+error band or changing any generated vertices. See the
+[projection and triangulation controls](../../../../tests/integration/settlement/site-frontier-support.test.ts).
+
 ## Measured frontages
 
 Native building and vehicle offers register a [door or landing](frontage.ts),

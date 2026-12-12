@@ -38,14 +38,17 @@ of arbitrary route reachability.
 A dry seam also checks the exact terrain owner at the old station and the correct signed
 block on both missing half-arms and the new station. Up to eight extra native rays straddle
 the centreline and the outer lane rims at the two arm midpoints, only on handoff and only
-for fully covered road seams. This finite check detects lost native triangles of the current
-stock, not an arbitrary sub-triangle crack or a guarantee about a moving body.
+for fully covered road seams. These finite rays check the actual native cook and placement,
+not arbitrary sub-triangle cracks. Independently, the [indexed seam check](../../../../asset-packs/settlement/builders/site/frontier-support.ts)
+covers both lanes of each dry approach from the old hub rim to the new one. Its result
+is computed once per newly prepared signed block and required alongside the native
+measurements before admission. Neither check promises arbitrary moving-body clearance.
 
 [Cold district regressions](../../../../tests/integration/settlement/site-holdout-seam.test.ts)
 open four independently generated river districts with installed transport and buildings.
 Removing one half-arm triangle from physical contact while retaining its exact visible
 positions and indices must retire the new binding and restore the old one. A complete road
-with the wrong owner is rejected too.
+with the wrong owner and a 0.125 mm corner notch between probes are rejected too.
 
 [Havok checks](../../../../tests/integration/settlement/site-frontier.test.ts) take a real
 upright sweep from the old road onto the new arm and back in both axis orientations, reject

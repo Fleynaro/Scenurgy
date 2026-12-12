@@ -184,6 +184,38 @@ function skin(geometry: SiteGeometry, frame: Survey, fault: number): SiteGeometr
   return { ...geometry, batches };
 }
 
+/** Shave one corner of just one half-arm by 0.125 mm. No class, index,
+ * opposite corner, station height or lateral probe location changes.
+ * @param mesh - Authoritative unaltered signed block.
+ * @param frame - Local clipped seam, not the origin of the whole map. */
+function shave(mesh: SiteGeometry, frame: Survey): SiteGeometry {
+  const {
+    pitch,
+    ax,
+    az,
+    step: [dx, dz],
+  } = frame;
+  const copy = structuredClone(mesh);
+  for (const b of copy.batches)
+    for (const p of b.parts) {
+      if (p.part !== "path") continue;
+      for (let i = 3 * p.firstFace; i < 3 * (p.firstFace + p.faceCount); i++) {
+        const k = 3 * Number(b.indices[i]);
+        const x = Number(b.positions[k]) / pitch - ax,
+          z = Number(b.positions[k + 2]) / pitch - az;
+        if (Math.abs(z * dx - x * dz - 0.247) > 1e-5 || Math.abs(x * dx + z * dz) > 1e-5) continue;
+        b.positions[k] = Number(b.positions[k]) + dz * 0.000125;
+        b.positions[k + 2] = Number(b.positions[k + 2]) - dx * 0.000125;
+        expect(
+          Math.abs(Number(b.positions[k + 2]) / pitch - az) * Math.abs(dx) +
+            Math.abs(Number(b.positions[k]) / pitch - ax) * Math.abs(dz),
+        ).toBeLessThan(0.247 - 1e-5);
+        return copy;
+      }
+    }
+  throw Error("Missing exposed rim");
+}
+
 it.each([
   [0, 2025104881, 3.8],
   [1, 1484644221, 4.875],
@@ -254,6 +286,18 @@ it.each([
         expect(backend.ready).toMatchObject({ bodies: original.bodies });
         check();
       };
+      const clipped = await prepareFrontierSolids(
+        scene,
+        field,
+        shave(geometry, frame),
+        signal,
+        first,
+      );
+      try {
+        deny(clipped);
+      } finally {
+        clipped.dispose();
+      }
       for (const fault of [-1, 0, 1, 2, 3, 4, 5, 6, 7]) {
         const candidate = await prepareFrontierSolids(
           scene,

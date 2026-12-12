@@ -12,6 +12,7 @@ import {
   insideFrontier,
   roadSection,
   roadSurface,
+  supportsFrontierArms,
   type SiteFrontier,
 } from "@scenurgy/settlement-pack/frontier";
 import { createSolidRayQuery, type SolidRayDomain } from "../../physics/physical-ray";
@@ -33,6 +34,8 @@ export interface FrontierSolids {
   readonly cell?: Cell;
   readonly solids: readonly Solid[];
   readonly bytes: number;
+  /** Raw indexed support, independent of quantization during native cooking. */
+  readonly armsCovered: boolean;
   /** Release after any active body using these bindings. */ dispose(): void;
 }
 
@@ -50,7 +53,8 @@ export async function prepareFrontierSolids(
   pause?: () => Promise<void>,
 ): Promise<FrontierSolids> {
   const solids: Solid[] = [];
-  let bytes = 0;
+  let bytes = 0,
+    armsCovered = true;
   const dispose = () => {
     for (const s of solids.splice(0)) s.shape.dispose();
   };
@@ -65,6 +69,7 @@ export async function prepareFrontierSolids(
       const measured = await readSiteSurfaces(geometry, coverage, signal, pause);
       signal.throwIfAborted();
       if (!measured || scene.isDisposed) throw Error("Unverified continuation contacts");
+      if (cell) armsCovered = supportsFrontierArms(field, cell, geometry);
       for (const p of measured.contacts) {
         const name = cell
           ? blockOwner(...cell)
@@ -76,7 +81,7 @@ export async function prepareFrontierSolids(
         bytes += p.positions.byteLength + p.indices.byteLength;
       }
     }
-    return { ...(cell && { cell }), solids, bytes, dispose };
+    return { ...(cell && { cell }), solids, bytes, armsCovered, dispose };
   } catch (error) {
     dispose();
     throw error;
@@ -277,6 +282,9 @@ export function frontierContacts(
                 crossing = false;
         if (crossing) joined++;
       }
+      // The native probes also exercise the cooked shape and its transform.
+      // They cannot exclude a sub-probe notch in the original indexed stock.
+      if (blocks.some((b) => !b.armsCovered)) throw Error("Missing native path support");
       controller = createGroundedTraversal(scene, now, siteWalker);
       const ground: SiteGround = {
         controller,
