@@ -12,6 +12,8 @@ import { parseWorldSeed } from "@scenurgy/contracts";
 import type { WorldSeed } from "@scenurgy/contracts";
 import { WindowHorizon, type ResidentFootprint } from "../atmosphere/horizon";
 import { surveyRim } from "./survey-rim";
+import { rasterBudget } from "./raster-budget";
+import { providerRun } from "./raster-edges";
 import { signedSections } from "./signed-sections";
 import { signedShadows } from "./signed-shadows";
 import { sizeShadows } from "../atmosphere/shadow-volume";
@@ -265,7 +267,12 @@ export async function openSiteView(
       return mat;
     };
     const sections: ((joined: boolean) => void)[] = [];
-    for (const batch of geometry.batches) {
+    const cuts =
+      options.frontier?.rasterCuts && options.plan && options.stock
+        ? rasterBudget(options.plan)
+        : undefined;
+    for (const source of geometry.batches) {
+      const batch = cuts?.project(source) ?? source;
       const mat = material(batch.material);
       const mesh = new Mesh(batch.material, world);
       upload(mesh, batch, mat);
@@ -382,7 +389,8 @@ export async function openSiteView(
     observer.observe(canvas);
     const picked = (mesh: AbstractMesh | null, face: number) => {
       const batch = mesh ? batches.get(mesh) : undefined;
-      return batch ? (sitePartAtFace(batch, face) ?? null) : null;
+      const run = batch && sitePartAtFace(batch, face);
+      return run ? providerRun(run) : null;
     };
     const pick = (clientX: number, clientY: number) => {
       const bounds = canvas.getBoundingClientRect();
@@ -448,6 +456,7 @@ export async function openSiteView(
         plan: options.plan,
         stock: options.stock,
         original: geometry,
+        ...(cuts && { retainedCuts: { bytes: cuts.bytes, added: cuts.added } }),
         batches,
         upload,
         material,

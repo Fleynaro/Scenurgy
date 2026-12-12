@@ -123,10 +123,22 @@ test("Composer continues a required road and named river, then cold-reopens the 
   expect(Number(attributes.frontierRoads)).toBeGreaterThan(0);
   expect(Number(attributes.frontierWater)).toBeGreaterThan(0);
   expect(Number(attributes.frontierJoined)).toBeGreaterThan(1);
+  if (attributes.frontierWindowCutBytes !== undefined) {
+    for (const k of [
+      "frontierSurveyCutBytes",
+      "frontierWindowCutBytes",
+      "frontierSurveyCutFaces",
+      "frontierWindowCutFaces",
+    ])
+      expect(Number(attributes[k]), k).toBeGreaterThan(0);
+    expect(Number(attributes.frontierWindowCutBytes)).toBeLessThanOrEqual(25 * 512 * 1024);
+    expect(Number(attributes.frontierSurveyCutBytes)).toBeLessThanOrEqual(512 * 1024);
+  }
   expect(page.workers()).toHaveLength(1);
   await page.getByRole("button", { name: "Exit flight" }).click();
   await expect(status).not.toHaveAttribute("data-frontier-active", "true");
   await expect(status).toHaveAttribute("data-collision-ready", "false");
+  expect(await status.getAttribute("data-frontier-window-cut-bytes")).toBeNull();
   await page.getByRole("button", { name: "Save checkpoint" }).click();
   await expect(page.getByRole("status", { name: "Checkpoint status" })).toHaveText(
     "Checkpoint saved.",
@@ -152,6 +164,10 @@ test("Composer continues a required road and named river, then cold-reopens the 
     "frontierRoads",
     "frontierJoined",
     "frontierBodies",
+    "frontierSurveyCutBytes",
+    "frontierWindowCutBytes",
+    "frontierSurveyCutFaces",
+    "frontierWindowCutFaces",
   ]) {
     expect(recovered[k], k).toBe(attributes[k]);
   }

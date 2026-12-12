@@ -16,7 +16,14 @@ import {
   type SitePlan,
 } from "@scenurgy/settlement-pack";
 import { buildFrontierBlock, planSiteFrontier } from "@scenurgy/settlement-pack/frontier";
-import { providerRun, rasterEdges } from "../../../apps/client/rendering/site/raster-edges";
+import { inspectResident } from "../../../apps/client/rendering/site/resident-sight";
+import { geometryBytes } from "../../../apps/client/compute/site/packet";
+import { rasterBudget } from "../../../apps/client/rendering/site/raster-budget";
+import {
+  providerBatch,
+  providerRun,
+  rasterEdges,
+} from "../../../apps/client/rendering/site/raster-edges";
 
 /** @param seed - World field. @param cellSize - Survey station spacing.
  * @returns One independently verified source, not a hand-built mesh. */
@@ -66,6 +73,12 @@ function audit(source: SiteBatch, plan: SitePlan, cell?: Cell) {
   const before = structuredClone(source);
   const view = rasterEdges(source, plan, cell);
   expect(rasterEdges(view, plan, cell)).toBe(view);
+  const admitted = rasterBudget(plan, cell).project(source);
+  for (const key of ["positions", "indices", "normals", "colors"] as const) {
+    expect(admitted[key].length).toBe(view[key].length);
+    expect(admitted[key].every((v, k) => Object.is(v, view[key][k]))).toBe(true);
+  }
+  expect(admitted.parts).toEqual(view.parts);
   const added = (view.indices.length - source.indices.length) / 3;
   expect(added).toBeGreaterThan(0);
   expect(added).toBeLessThanOrEqual(512);
@@ -232,6 +245,59 @@ describe("station-aligned dry raster cuts", () => {
       }
     },
   );
+  it("charges full optional copies and returns the original surface to resident sight", () => {
+    const { source, plan } = subject(127, 2);
+    const room = rasterBudget(plan);
+    const draw = room.project(source);
+    expect(providerBatch(draw)).toBe(source);
+    expect(room.added).toBe((draw.indices.length - source.indices.length) / 3);
+    expect(rasterEdges(source, plan, undefined, room.added - 1)).toBe(source);
+    const wide = { ...source, indices: Uint32Array.from(source.indices) };
+    const exact = rasterBudget(plan, undefined, room.bytes);
+    const narrow = exact.project(wide);
+    expect(narrow.indices).toBeInstanceOf(Uint16Array);
+    expect(narrow.indices.every((v, k) => v === draw.indices[k])).toBe(true);
+    expect(exact.bytes).toBe(room.bytes);
+    expect(providerBatch(structuredClone(draw))).not.toBe(source);
+    expect(room.batches).toEqual([draw]);
+    expect(room.bytes).toBeGreaterThan(geometryBytes([draw]));
+    expect(room.bytes).toBeLessThanOrEqual(512 * 1024);
+
+    for (const remaining of [NaN, -5, 0, room.bytes - 1, room.bytes]) {
+      const cut = rasterBudget(plan, undefined, remaining);
+      const projected = cut.project(source);
+      expect(projected !== source).toBe(remaining === room.bytes);
+      expect(cut.project(source)).toBe(source);
+      expect(cut.bytes).toBe(remaining === room.bytes ? remaining : 0);
+    }
+
+    const engine = new NullEngine(),
+      scene = new Scene(engine);
+    try {
+      const mesh = new Mesh("survey", scene);
+      const data = new VertexData();
+      data.positions = draw.positions;
+      data.indices = draw.indices;
+      data.applyToMesh(mesh);
+      mesh.computeWorldMatrix(true);
+      const resident = new Map([[mesh, draw]]),
+        reference = new Map([[mesh, source]]);
+      let hits = 0;
+      for (let i = -14; i <= 14; i++) {
+        const eye = [i + 0.13, 24, -3.7] as const;
+        const part = inspectResident(resident, eye, [0, -1, 0], 48);
+        expect(part).toBe(inspectResident(reference, eye, [0, -1, 0], 48));
+        if (part) {
+          expect(source.parts.includes(part)).toBe(true);
+          hits++;
+        }
+      }
+      expect(hits).toBeGreaterThan(10);
+    } finally {
+      scene.dispose();
+      engine.dispose();
+    }
+  });
   it("keeps oversized pages, stock owners and wet finishes intact", () => {
     const { source, plan } = subject(127, 2);
     const foreign = { ...source, parts: source.parts.map((p) => ({ ...p, owner: "stock" })) };

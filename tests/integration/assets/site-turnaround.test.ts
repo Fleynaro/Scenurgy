@@ -14,6 +14,7 @@ import { roadSurvey } from "./site-road";
 import { Telemetry } from "@scenurgy/telemetry";
 import { expect, it, vi } from "vitest";
 import { materializeSite } from "../../../apps/client/compute/site";
+import { providerBatch } from "../../../apps/client/rendering/site/raster-edges";
 import { openFrontier } from "../../../apps/client/rendering/site/frontier-range";
 import type { FlightRange } from "../../../apps/client/rendering/flight";
 import { transport } from "./site-transport";
@@ -24,6 +25,7 @@ it.each(
     (north) =>
       [
         { north, mode: "turnaround" },
+        { north, mode: "raster" },
         { north, mode: "walk" },
       ] as const,
   ),
@@ -74,6 +76,7 @@ it.each(
       let uploads = 0;
       const extension = await openFrontier({
         ...a,
+        rasterCuts: mode === "raster",
         telemetry,
         trace,
         scene,
@@ -179,6 +182,33 @@ it.each(
         ];
       };
       const before = await turn(0);
+      const copies = [...batches].filter(([, draw]) => providerBatch(draw) !== draw);
+      expect(copies.length > 0).toBe(mode === "raster");
+      for (const [, draw] of copies) {
+        const source = providerBatch(draw);
+        expect(draw.indices.length).toBeGreaterThan(source.indices.length);
+        expect(draw.positions).not.toBe(source.positions);
+      }
+      const count = status.dataset.frontierWindowCutFaces;
+      const charge = status.dataset.frontierWindowCutBytes;
+      if (mode === "raster") {
+        let faces = 0,
+          bytes = 0;
+        for (const [, draw] of copies) {
+          faces += (draw.indices.length - providerBatch(draw).indices.length) / 3;
+          bytes +=
+            draw.indices.byteLength +
+            draw.positions.byteLength +
+            draw.colors.byteLength +
+            draw.normals.byteLength;
+        }
+        expect(Number(count)).toBe(faces);
+        expect(Number(charge)).toBeGreaterThanOrEqual(bytes);
+        expect(Number(charge)).toBeLessThanOrEqual(25 * 512 * 1024);
+      } else {
+        expect(count).toBeUndefined();
+        expect(charge).toBeUndefined();
+      }
       const signed = [...batches].find(([, b]) =>
         b.parts.some((p) => p.owner === a.plan.districts?.[0]?.item.id),
       );
@@ -193,6 +223,8 @@ it.each(
         expect(resident.isEnabled()).toBe(false);
         expect(batches.has(resident)).toBe(false);
         expect(await turn(-1)).toEqual(before);
+        expect(status.dataset.frontierWindowCutFaces).toBe(count);
+        expect(status.dataset.frontierWindowCutBytes).toBe(charge);
         const next = checkCut();
         expect(next.body).not.toBe(prior.body);
         expect(next.shape).toBe(prior.shape);
@@ -200,7 +232,15 @@ it.each(
         expect(await turn(1)).toEqual(away);
         expect(next.body.isDisposed).toBe(true);
       }
-      if (north) prior.shape.dispose();
+      if (mode === "raster") {
+        // Tamper independently with an added display knot and with the parked
+        // original backing a displayed copy. Neither can pass warm admission.
+        const paper = copies.find(([mesh]) => !mesh.isEnabled())?.[1];
+        if (!paper) throw Error("No parked display copy");
+        const target = north ? providerBatch(paper) : paper;
+        const k = target.positions.length - 1;
+        target.positions[k] = Number(target.positions[k]) + 0.001;
+      } else if (north) prior.shape.dispose();
       else batch.positions[0] = Number(batch.positions[0]) + 0.001;
       project(-1);
       await expect.poll(() => active?.status(), { timeout: 8000 }).toBe("blocked");

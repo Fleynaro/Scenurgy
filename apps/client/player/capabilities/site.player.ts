@@ -311,6 +311,9 @@ export const site: PlayerCapability = {
       const bound = journal.head();
       const display = await openSiteView(canvas, geometry, {
         frontier: {
+          // A build host may evaluate optical cuts without changing any
+          // request, installation lock, saved viewpoint or collision source.
+          rasterCuts: import.meta.env["VITE_SITE_RASTER_CUTS"] === "1",
           kit,
           telemetry,
           trace,

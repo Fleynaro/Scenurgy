@@ -11,6 +11,13 @@ const bare = (part: SitePartRange) =>
 // Only locally projected ranges are aliases. Neither worker-supplied object
 // fields nor unrelated snapshots may redirect a pick. Lifetime follows the cut.
 const aliases = new WeakMap<SitePartRange, SitePartRange>();
+const providers = new WeakMap<SiteBatch, SiteBatch>();
+
+/** @param draw - A resident renderer batch. @returns Unmodified provider
+ * triangles for the signed pedestrian sight query and other non-raster reads. */
+export function providerBatch(draw: SiteBatch) {
+  return providers.get(draw) ?? draw;
+}
 
 /** @param run - Current display cut. @returns The exact provider face interval
  * for external selection, including the original object identity. */
@@ -21,6 +28,7 @@ export function providerRun(run: SitePartRange) {
 /** @param source - One verified material batch. Never edited or shared between owners.
  * @param plan - Survey pitch and extent, not its neighbours' geometry.
  * @param cell - Signed page address, omitted for the retained survey.
+ * @param capacity - Optional preflight reservation in new point/triangle pairs.
  * @returns A presentation copy with the same oriented planes and part ownership,
  * or the original on no change, missing authority or overflow. Only index fans
  * and affine points ON existing dry edges are allowed. No skirt, lift, remapping
@@ -35,6 +43,7 @@ export function rasterEdges(
   source: SiteBatch,
   plan: Pick<SitePlan, "size" | "cellSize">,
   cell?: Cell,
+  capacity = extraLimit,
 ): SiteBatch {
   const { positions, indices, parts } = source;
   const n = cell ? frontierSide : plan.size,
@@ -164,7 +173,7 @@ export function rasterEdges(
       changed.set(i, out);
     }
   }
-  if (!knots.length) return source;
+  if (!knots.length || !(knots.length <= capacity)) return source;
   const append = (values: Float32Array, components: number) => {
     const data = new Float32Array(values.length + knots.length * components);
     data.set(values);
@@ -204,7 +213,7 @@ export function rasterEdges(
     aliases.set(projected, original);
     return projected;
   });
-  return {
+  const draw = {
     ...source,
     parts: runs,
     positions: append(positions, 3),
@@ -212,4 +221,6 @@ export function rasterEdges(
     colors: append(source.colors, 4),
     indices: faces,
   };
+  providers.set(draw, source);
+  return draw;
 }

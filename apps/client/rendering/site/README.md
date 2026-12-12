@@ -6,6 +6,44 @@
 
 The player uploads completed material batches through [openSiteView](index.ts). Each Babylon mesh retains its source triangle table, and picking looks up the actual hit's owner and local part. The [daylight projection](../atmosphere/README.md) supplies the sun, moon and hemispheric fill. Shadows are cached between significant solar rotations. Lamp finishes brighten through dusk without inferring an electrical state or adding a light per lamp. The backdrop only receives shadows. Metre-space [surface detail](surface-detail.ts) adds filtered grain to exposed soil, timber and water. All finishes, native buffers, input listeners, resize observation and render loop belong to the returned lease.
 
+An extendable survey host can opt into `frontier.rasterCuts` (Vite host:
+`VITE_SITE_RASTER_CUTS=1` at dev/build time). **Off by default.** This is a
+render option, never a World command or worker feature. [Edge subdivision](raster-edges.ts)
+interpolates existing dry ground and bank edges within each owner to avoid
+unequal endpoint rounding after projection. No skirt, bridge, lift or new
+material. Dry display triangles and highlight indices may increase. Return
+the original provider interval to selection; [resident sight](resident-sight.ts),
+native cooking and replay identity read the untouched provider geometry.
+
+The [optional staging budget](raster-budget.ts) totals up to 512 KiB of
+additional charged arrays, ranges and alias/witness allowance per owner,
+within the existing signed page admission. Too large or unavailable keeps
+the original draw. Reuse checks both source and projected bytes before a
+parked display can return. See the [reversal and tamper checks](../../../../tests/integration/assets/site-turnaround.test.ts)
+and [isolated optical comparison](../../../../tests/browser/site-coverage.spec.ts);
+those samples do not establish universal seam closure or phone throughput.
+
+[Signed river flight](../../../../tests/browser/site-frontier.spec.ts) at
+820 × 560, seed 127, Chromium/SwiftShader with a cloud-VM gamepad shim:
+
+| View (signed centre) | Retained + active earth/water triangles, off → on | Added retained / active triangles | Charged retained / active bytes |
+| --- | ---: | ---: | ---: |
+| Entry (1, 2) | 8,528 → 11,636 (+36.44%) | 300 / 2,808 | 265,840 / 734,242 |
+| West (−2, 1) | 10,098 → 13,286 (+31.57%) | 300 / 2,888 | 265,840 / 892,556 |
+
+Read `frontierSurveyCutBytes` and `frontierWindowCutBytes` on the active
+status element (and the corresponding `…CutFaces`). These are incremental
+lease charges for copies, ranges and metadata allowance, not heap, parked
+storage, GPU use or frame time. Across **all** active signed materials
+(excluding the survey) the increase was 5.04% and 4.85%. The original
+window signatures and water streams matched. Save, close and cold return
+restored the west camera, all measured earth/water vertices and indices,
+26 native bodies, charge and revision; paused image differences were confined
+to the upper-left HUD. Replaying both captured earth streams unlit under
+the **original** matrices recovered one of four samples at all 18 entry and
+50 west candidates. The live west camera alone is not a paired comparison:
+holding W has variable travel. Off-lattice road cuts remain outside this fix.
+
 The presentation floor is a non-pickable shadow catcher. Its outer edge blends into the same horizon as the sky. During signed flight the floor is hidden; retained and newly acquired survey finishes both use the currently displayed [horizontal footprint](../atmosphere/horizon.ts). The first lamp may arrive in a later block. Breaking or closing a projection does not alter stored street power or World weather.
 
 [Signed shadow handoff](signed-shadows.ts) reuses the survey's depth texture. The display owner marks a successful G swap, then the first render gathers enabled, visible casters in the new render-local footprint after retiring the previous window. A pending worker packet cannot replace the caster list. Transparent glass and water do not cast opaque signed silhouettes. Ownerless ground, banks, paths and wheel tracks on sheet-only pages still receive cast shadows but do not self-shadow through neighbouring filter taps. Mixed pages and owned surfaces remain casters. The sun fits the window diagonal and measured vertical extent, and one depth capture is requested even for a paused clock or an equal-sized neighbour. Exit restores the original list and its original aperture, independently of the current camera.

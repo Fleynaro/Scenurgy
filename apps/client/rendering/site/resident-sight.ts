@@ -1,3 +1,4 @@
+import { providerBatch } from "./raster-edges";
 import { Ray } from "@babylonjs/core/Culling/ray";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
@@ -29,11 +30,12 @@ export function inspectResident(
     b = new Vector3(),
     c = new Vector3();
   let best: SitePartRange | null = null;
-  for (const [mesh, page] of batches) {
+  for (const [mesh, draw] of batches) {
     if (mesh.isDisposed() || !mesh.isEnabled() || !mesh.isVisible || !(mesh.visibility > 0))
       continue;
     const bounds = mesh.getBoundingInfo().boundingBox;
     if (!ray.intersectsBoxMinMax(bounds.minimumWorld, bounds.maximumWorld)) continue;
+    const page = providerBatch(draw);
     const world = mesh.getWorldMatrix();
     const point = (index: number, to: Vector3) => {
       const k = 3 * Number(page.indices[index]);

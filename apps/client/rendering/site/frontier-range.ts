@@ -36,8 +36,11 @@ import type { SiteGround } from "./native-ground";
 import { walkWindow, type ResidentWindow } from "./walk-window";
 import type { FlightEye, FlightRange } from "../flight";
 import { frontierContacts, prepareFrontierSolids, type FrontierSolids } from "./frontier-contact";
+import { rasterBudget } from "./raster-budget";
 
 export interface SiteFrontierHost {
+  /** Host-only display opt-in. Not part of the source request or saved World. */
+  readonly rasterCuts?: boolean;
   /** Installed independently, never reconstructed from the incoming packet. */
   readonly kit: SiteInstallation;
   readonly catalog: string;
@@ -57,6 +60,7 @@ interface DisplayHost extends SiteFrontierHost {
   readonly plan: SitePlan;
   readonly stock: SiteStockRegistry;
   readonly original: SiteGeometry;
+  readonly retainedCuts?: { readonly bytes: number; readonly added: number };
   readonly batches: Map<AbstractMesh, SiteBatch>;
   /** @param label - Construction finish. @returns Shared PBR material. */
   material(label: SiteMaterial): PBRMaterial;
@@ -83,7 +87,7 @@ const pause = () =>
 /** A block's local geometry, not its offset or arrival order, identifies a replayed
  * materialization. Include part ranges and finish as well as all typed-buffer bytes.
  * @param geometry - Actual measured indexed streams. @returns A compact stable witness. */
-async function fingerprint(geometry: SiteGeometry | undefined) {
+async function fingerprint(geometry: Pick<SiteGeometry, "batches"> | undefined) {
   if (!geometry) return "retained";
   return canonicalHash(
     await Promise.all(
@@ -132,6 +136,7 @@ interface Block {
   readonly solids: FrontierSolids;
   readonly signature: string;
   readonly triangles: number;
+  readonly raster?: { readonly bytes: number; readonly added: number };
   /** @param centre - Signed activated display block. @param shift - Exact projected block centre. */
   show(centre: SurfaceCell, shift: Cell): void;
   /** Withdraw optical membership before parking, keeping charged buffers only. */
@@ -183,18 +188,28 @@ async function prepare(
     signal.throwIfAborted();
     const length = frontierSide * field.plan.cellSize;
     let triangles = 0;
+    const sourceBytes = payload + signature.length * 2;
+    const cuts = host.rasterCuts
+      ? rasterBudget(field.plan, cell, blockBytes - sourceBytes)
+      : undefined;
     if (geometry)
-      for (const b of geometry.batches) {
+      for (const source of geometry.batches) {
+        const b = cuts?.project(source) ?? source;
         const mesh = new Mesh("region:" + cell.join(":") + ":" + b.material, host.scene);
         meshes.set(mesh, b);
         mesh.setEnabled(false);
         host.upload(mesh, b, host.material(b.material));
         triangles += b.indices.length / 3;
       }
+    // Retain the original witness for attribution and replay. Only a local
+    // parked-lease check sees the second digest of the optional upload.
+    const display = cuts?.batches.length ? await fingerprint(cuts) : undefined;
+    signal.throwIfAborted();
     const value: Block = {
       solids,
       signature,
       triangles,
+      ...(cuts && { raster: { bytes: cuts.bytes, added: cuts.added } }),
       dispose,
       hide() {
         // Custom Babylon pick predicates can bypass eligibility checks.
@@ -207,6 +222,7 @@ async function prepare(
       async verify() {
         if (
           (await fingerprint(geometry)) !== signature ||
+          (display !== undefined && (await fingerprint(cuts)) !== display) ||
           meshes.size !== (geometry?.batches.length ?? 0)
         )
           return false;
@@ -242,7 +258,7 @@ async function prepare(
     };
     return {
       value,
-      bytes: payload + signature.length * 2,
+      bytes: sourceBytes + (cuts?.bytes ?? 0),
     };
   } catch (error) {
     dispose();
@@ -540,6 +556,18 @@ export async function openFrontier(host: DisplayHost) {
               frontierJoined: String(checked.joined),
               frontierPorts: String(field.ports.length),
               frontierTriangles: String(tiles.reduce((n, b) => n + b.triangles, 0)),
+              // The retained lease and active signed pages are separate. Parked
+              // pages are not in this view; their charges stay in the scheduler.
+              ...(host.rasterCuts && {
+                frontierSurveyCutBytes: String(host.retainedCuts?.bytes ?? 0),
+                frontierSurveyCutFaces: String(host.retainedCuts?.added ?? 0),
+                frontierWindowCutBytes: String(
+                  tiles.reduce((n, b) => n + (b.raster?.bytes ?? 0), 0),
+                ),
+                frontierWindowCutFaces: String(
+                  tiles.reduce((n, b) => n + (b.raster?.added ?? 0), 0),
+                ),
+              }),
               collisionReady: "true",
             });
             // This digest is telemetry, never an activation prerequisite. A retiring
