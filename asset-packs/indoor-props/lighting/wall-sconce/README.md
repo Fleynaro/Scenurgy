@@ -1,0 +1,47 @@
+# Wall sconce
+
+Decorative wall fixture with backplate, articulated radial branches, etched diffusers and metal bezels.
+
+![Wall sconce, direct near-level geometry](preview.jpg)
+
+The CPU studio render above uses **Twin wall lamps**, not a concept illustration. Open `/models.html?model=indoor-props/wall-sconce` in the local gallery after `npm run dev`. [Recipe](index.ts) · [Category](../README.md) · [Construction and testing](../../technical/README.md).
+
+## Editable examples
+
+- **Twin wall lamps**: Two pale amber diffusers on polished arms.
+- **Bedside globe**: Single short diffuser with no decorative bands.
+- **Mirror light**: Five compact frosted heads with cool glass.
+
+## Parameters
+
+Right-handed millimetres before uniform scaling; +Y up, +Z front. Choose a preset, then override any cells independently. Colour values are packed sRGB8.
+
+| Key           | Range        | Step |   Default | Meaning                                                                              |
+| ------------- | ------------ | ---: | --------: | ------------------------------------------------------------------------------------ |
+| `plateWidth`  | 63 … 319 mm  |    1 |       129 | Backplate width.                                                                     |
+| `plateHeight` | 124 … 517 mm |    1 |       256 | Backplate height.                                                                    |
+| `branches`    | 1 … 5        |    1 |         2 | Number of illuminated arms.                                                          |
+| `spacing`     | 64 … 277 mm  |    1 |       168 | Horizontal gap between arm centres.                                                  |
+| `reach`       | 76 … 339 mm  |    1 |       167 | Projection from the wall.                                                            |
+| `shade`       | 23 … 97 mm   |    1 |        49 | Diffuser radius before fitting between neighbours.                                   |
+| `rise`        | 69 … 301 mm  |    1 |       163 | Diffuser height.                                                                     |
+| `bands`       | 0 … 5        |    1 |         2 | Decorative lamp rings.                                                               |
+| `lightColor`  | 0 … 16777215 |    1 | `#ffd58d` | Emissive glass colour, packed sRGB8.                                                 |
+| `brightness`  | 0 … 2        | 0.01 |      0.58 | Self-emission, not a scene light or luminous flux. Zero gives an unlit material.     |
+| `size`        | 0.5 … 2 ×    | 0.01 |         1 | Uniform scale around the support plane. Local dimensions are in nominal millimetres. |
+| `paint`       | 0 … 16777215 |    1 | `#4f4140` | Main coating, packed sRGB8.                                                          |
+| `trim`        | 0 … 16777215 |    1 | `#d8a561` | Independent insert or control colour, packed sRGB8.                                  |
+| `metallic`    | 0 … 1        | 0.01 |      0.78 | Metal exposure of the main coating; zero is a dielectric.                            |
+| `polish`      | 0 … 1        | 0.01 |      0.65 | Polish main coating and trim from satin to glossy.                                   |
+| `wear`        | 0 … 1        | 0.01 |      0.06 | Surface abrasion on the coatings, without altering the silhouette.                   |
+| `lod`         | 0 … 2        |    1 |         0 | 0 inspection, 1 room scale, 2 distant silhouette.                                    |
+
+## Construction evidence
+
+Default envelope (X × Y × Z): 266.3 × 291.5 × 224.7 mm. Pick families: `plate`, `arms`. The same static occupancy box is retained at every level; only actual emitted surfaces are pickable.
+
+| LOD | Triangles | Buffer bytes | Draws | Visible slots |
+| --- | --------: | -----------: | ----: | ------------: |
+| 0   |      3800 |        80400 |     4 |            14 |
+| 1   |      1368 |        30096 |     4 |            14 |
+| 2   |       192 |         6912 |     3 |             8 |

@@ -13,6 +13,8 @@ import type { Point, Level, Finish } from "./mesh";
 
 /** Editable film properties are separate from the stock and from the silhouette. */
 export interface FinishSpec {
+  /** Optional emitter pigment in packed sRGB8; never a global scene-light setting. */ readonly lightColor?: number;
+  /** Linear self-emission, independent of the polished housing. */ readonly brightness?: number;
   /** sRGB8 coating on the principal paint channel. */ readonly paint: number;
   /** sRGB8 trim on independent inserts. */ readonly trim: number;
   /** Fraction of exposed metal on the principal channel. */ readonly metallic: number;
@@ -61,7 +63,7 @@ function finishTable(
     dial: ["ceramic", 0xeee7d4, 0, 0.4, 1, 0],
     paper: ["paper", 0xffefd3, 0, 0.87, 1, 0],
     wood: ["wood", 0xb47641, 0, 0.61, 1, 0],
-    glow: ["glass", 0xffd691, 0.01, 0.32, 1, 0.58],
+    glow: ["glass", p.lightColor ?? 0xffd691, 0.01, 0.32, 1, p.brightness ?? 0.58],
     ceramic: ["ceramic", 0xf6f4ed, 0, 0.23, 1, 0],
     ink: ["pigment", 0x131922, 0.04, 0.64, 1, 0],
     screen: ["glass", 0x16334a, 0.16, 0.16, 1, 0.08],

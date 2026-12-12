@@ -21,6 +21,12 @@ import buildSpiritLevel from "../workshop/spirit-level";
 import buildTapeMeasure from "../workshop/tape-measure";
 import buildToolCase from "../workshop/tool-case";
 import buildWrench from "../workshop/wrench";
+import buildDeskLamp from "../lighting/desk-lamp";
+import buildLantern from "../lighting/lantern";
+import buildLightBulb from "../lighting/light-bulb";
+import buildOilLamp from "../lighting/oil-lamp";
+import buildPendantLight from "../lighting/pendant-light";
+import buildWallSconce from "../lighting/wall-sconce";
 import buildBlender from "../appliances/blender";
 import buildCoffeeMaker from "../appliances/coffee-maker";
 import buildCooker from "../appliances/cooker";
@@ -58,6 +64,12 @@ export const articles = [
   buildTapeMeasure,
   buildToolCase,
   buildWrench,
+  buildDeskLamp,
+  buildLantern,
+  buildLightBulb,
+  buildOilLamp,
+  buildPendantLight,
+  buildWallSconce,
   buildBlender,
   buildCoffeeMaker,
   buildCooker,

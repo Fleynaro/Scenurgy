@@ -76,7 +76,9 @@ export function article<const T extends Axes>(recipe: Recipe<T>): ArticleBuilder
       max,
       step,
       ...(unit ? { unit } : {}),
-      ...(key === "paint" || key === "trim" ? { display: "color" as const } : {}),
+      ...(key === "paint" || key === "trim" || key === "lightColor"
+        ? { display: "color" as const }
+        : {}),
       group:
         key === "size" || key === "lod"
           ? "Representation"

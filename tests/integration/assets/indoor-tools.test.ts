@@ -125,3 +125,54 @@ it("resolves two independent chip contacts through the actual batched triangles"
   expect(pick(-0.0084, 0.0052)).toBe("pins.pin2.shoulder");
   expect(pick(-0.0098, 0.0052)).toBeUndefined();
 });
+
+// These combinations crossed an inner bend radius in a wider deterministic sweep.
+// Keep the independent mixed extrema, not a list of blessed preset names.
+it("retains outward faces at the tightest mixed radii", () => {
+  const variants: readonly [string, Record<string, number>][] = [
+    ["wire", { radius: 14, gauge: 6, turns: 8, flatten: 0.6, gap: 0 }],
+    ["headphones", { gap: 85, pad: 4, cupDepth: 15, arch: 206, band: 17 }],
+    ["radio", { width: 530, handle: 1 }],
+    ["iron", { length: 156, gripHeight: 96, gripRadius: 21 }],
+    ["rotary-phone", { width: 159, height: 42, depth: 153, coils: 18, lift: 19 }],
+  ];
+  for (const [key, changes] of variants) {
+    const builder = articles.find((b) => b.id === key);
+    const first = builder?.presets[0];
+    if (!first) throw Error("Missing article");
+    for (const lod of [0, 1, 2]) {
+      const model = builder.build({ ...first.values, ...changes, lod });
+      const digest = "0".repeat(64);
+      const measured = validateBuiltAsset(
+        {
+          provider: parseSymbol("test:inspection", "fixture"),
+          recipeVersion: 1,
+          packageDigest: digest,
+          catalog: digest,
+          dependencyFingerprint: digest,
+          digest,
+          construction: model.construction,
+        },
+        { schemaVersion: 1, recipe: digest, level: lod, geometry: model.geometry },
+      );
+      expect(measured.triangles).toBeGreaterThan(0);
+    }
+  }
+});
+
+it("changes the emitter without replacing lamp geometry, controls or optical ownership", () => {
+  const lights = articles.filter((b) => b.category === "Lighting");
+  expect(lights).toHaveLength(6);
+  for (const lamp of lights) {
+    const first = lamp.presets[0];
+    if (!first) throw Error("Missing lamp example");
+    const dark = lamp.build({ ...first.values, brightness: 0 });
+    const blue = lamp.build({ ...first.values, brightness: 1.25, lightColor: 0x3388ff });
+    expect(shape(dark)).toEqual(shape(blue));
+    expect(dark.meshes.find((m) => m.material === "glow")?.emission).toBe(0);
+    const luminous = blue.meshes.find((m) => m.material === "glow");
+    expect(luminous?.emission).toBe(1.25);
+    expect(luminous?.color).toEqual([51 / 255, 136 / 255, 1]);
+    expect(dark.construction.slots).toEqual(blue.construction.slots);
+  }
+});
