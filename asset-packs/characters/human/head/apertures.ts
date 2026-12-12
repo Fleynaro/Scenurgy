@@ -1,6 +1,6 @@
 import type { V } from "../mesh";
 import type { Muscle } from "./expression";
-import { type Face, type Side, bell } from "./frame";
+import { type Face, type Side, bell, mix } from "./frame";
 
 /** 0 denotes the centred mouth. Each eye uses its own anatomical sign. */
 export type Opening = 0 | Side;
@@ -21,7 +21,10 @@ export interface Border {
  * @returns Height of the tilted line connecting the two eye corners.
  */
 export function axis(f: Face, t: number): number {
-  return 110 + t * (0.58 + 4.25 * (f.p.eyeTilt - 0.5));
+  // Lift the temporal canthus by at most 2 mm. Taper the lift on large
+  // eyes to keep the swept lid return inside the fixed orbital seam.
+  const tilt = 2 * f.snout * (1 - f.orbit);
+  return 110 + t * (0.58 + 4.25 * (f.p.eyeTilt - 0.5) + tilt);
 }
 
 /**
@@ -48,7 +51,9 @@ export function lashLine(f: Face, t: number, line: Side): number {
  */
 export function cornea(f: Face, u: number, y: number): number {
   const dx = u - f.eye;
-  return f.skin(f.eye, 110)[2] + 7 - 0.42 * dx - (dx * dx) / 48 - (y - 110) ** 2 / 40;
+  // Raise the apex with orbital expansion, retaining the parabola used
+  // by the independent gaze, blink and widening displacement equations.
+  return f.skin(f.eye, 110)[2] + 7 + 5 * f.orbit - 0.42 * dx - (dx * dx) / 48 - (y - 110) ** 2 / 40;
 }
 
 /**
@@ -67,14 +72,24 @@ function eyelid(f: Face, side: Side, line: Side, t: number, v: number): Border {
     u = side * (u0 + 1.1 * t * v);
   const y = edge + line * (line === 1 ? 5.5 : 6.4) * arc * v;
   const skin = f.skin(u, y);
-  const z0 = cornea(f, Math.abs(u), y) + 1.26;
+  // The globe samples a constant 110 mm latitude. A widened skull curves
+  // in by several millimetres above and below the eye. Join the wet line
+  // on the globe, then invert the globe's x chart at each lid sample.
+  // Otherwise the temporal half of a closed lid can cut under the iris.
+  const fit = Math.min(1, 2 * f.orbit + f.snout);
+  const radius = f.ring(110)[1];
+  const x = mix(skin[0], (u * radius) / 70, fit * (1 - v));
+  const globe = mix(Math.abs(u), (70 * Math.abs(x)) / radius, fit);
+  const z0 = cornea(f, globe, y) + 1.26 + 0.85 * fit;
   // The upper crease is recessed into the orbital roof. The under-eye
   // pad bulges less strongly to avoid a second lip-like ridge.
   // A slight upper fold shelters the tear line. On the lower margin
   // taper almost flush to the cheek instead of drawing a second eye rim.
   const fold = line === 1 ? f.p.lidFold * bell(v - 0.83, 0.22) * arc : 0;
   const bulge = (line === 1 ? 0.41 : 0.13) * arc * Math.sin(Math.PI * v) - 0.47 * fold;
-  const z = z0 + bulge + v * v * Math.max(-1.8, (skin[2] - z0) * 0.93);
+  // Leave enough clearance at the outer lid for the collarette and
+  // glint, including the longer chords of the far representation.
+  const z = z0 + bulge + v * v * Math.max(-1.8 + 1.6 * fit, (skin[2] - z0) * 0.93);
   // Shift most lower-lid contact shade toward the lashes. Leaving the
   // outer lower ring light avoids tracing a sharp crescent under each eye.
   // A diffuse crease rides above the eyelashes. Let it recede
@@ -84,7 +99,7 @@ function eyelid(f: Face, side: Side, line: Side, t: number, v: number): Border {
   const occlusion = 1 - arc * cover - 0.35 * (1 - v) ** 2 - 0.29 * fold;
   return {
     u,
-    at: [skin[0], y, z],
+    at: [x, y, z],
     muscle: { lid: line, orbit: t, lidWeight: 1 - v * 0.88 },
     tint: [occlusion + 0.045, occlusion * 0.9, occlusion * 0.94],
   };
@@ -101,7 +116,9 @@ function eyelid(f: Face, side: Side, line: Side, t: number, v: number): Border {
 function vermilion(f: Face, line: Side, t: number, v: number): Border {
   const a = Math.abs(t),
     arc = Math.max(0, 1 - t * t);
-  const volume = 0.68 + 0.68 * f.p.lipVolume + 0.25 * f.p.femininity;
+  // Flatten the wet rim toward a narrow seam on projecting snouts,
+  // retaining enough height for rolling, smiling and lip closure.
+  const volume = (0.68 + 0.68 * f.p.lipVolume + 0.25 * f.p.femininity) * (1 - 0.62 * f.snout);
   const u = t * (f.lips + 0.85 * v);
   // Two lobes flank the central notch of Cupid's bow. Underneath, one
   // broad volume catches a highlight. Fissure width is under one millimetre.
@@ -112,7 +129,8 @@ function vermilion(f: Face, line: Side, t: number, v: number): Border {
     0.62 * bell(t, 0.22) +
     0.56 * bell(a - 0.37, 0.24) +
     0.64 * t * t +
-    1.26 * f.p.asymmetry * t;
+    1.26 * f.p.asymmetry * t +
+    (f.traits?.feline ?? 0) * (2.4 * bell(t, 0.24) - 1.8 * bell(a - 0.54, 0.34));
   const height = (line === 1 ? 4.34 + 1.56 * bell(a - 0.28, 0.22) : 7.55) * volume * arc ** 0.65;
   const y = seam + line * (0.32 * arc + height * v);
   const base = f.skin(u, y);

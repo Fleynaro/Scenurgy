@@ -11,3 +11,7 @@ For each signed preference, add the weighted values first. A positive result mov
 The unmodified controls remain serializable. Resolved anatomy is ephemeral and uses the same right-handed frame as the human charts, in metres with Y up, Z forward and positive X to the character's left. Wardrobe cuts, textile colours, grooming and cosmetics are independent selections.
 
 Run `npm run test:unit -- species` from the repository root for decoding, normalization, order independence and numerical bounds.
+
+## Facial proportions
+
+The [head chart](../human/head/frame.ts) widens the orbital apertures inside the original eyelid patches. A lower-face projection advances the dental arches with the lips. The same chart lifts and broadens the dome, so headwear follows it. The [ear chart](../human/head/features.ts) blends between long pointed, high feline and fan-shaped ears on each side. Each ear keeps its occurrence identity. Shape changes use the original rig and its 52 expression channels. The three tessellations share the same landmarks.
