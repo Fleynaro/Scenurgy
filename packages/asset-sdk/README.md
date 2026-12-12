@@ -70,3 +70,7 @@ The inspector rejects a missing, nonfinite or wrong-length chart and strengths
 outside [0, 1]. Omit the field for a plain material. Providers can remove the
 entire effect at lower detail. The worker transfers an opted-in chart once.
 See [the gallery shader](../../apps/client/gallery/rendering/microstructure.ts).
+
+## Timed presentation
+
+[Motion contracts](motion.ts) use the same [bind rig](rig.ts) as embedded clips. A provider compiles validated data into a stateless absolute-time sampler. Translations are offsets from local bind positions. A sample includes independent contact residuals, actor and prop data, and diagnostic markers. No result grants a World interaction or changes an event log. Trusted [installation](../generation/planning/installation.ts) discovers providers lazily by namespace and rejects ambiguous keys. For replay retain the provider ID and version, validated score, exact rig recipe, frame inputs and playhead. Registering a provider never installs semantic rules implicitly.

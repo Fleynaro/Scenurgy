@@ -6,7 +6,7 @@ export type {
   MeasuredOperand,
 } from "./semantic-contributions";
 import type { Catalog, PackPin } from "@scenurgy/contracts";
-import type { AssetProviderPack } from "@scenurgy/asset-sdk";
+import type { AssetProviderPack, MotionProvider } from "@scenurgy/asset-sdk";
 import type { InstalledLayoutCapability } from "../execution/installed-layouts";
 import type { RuleInspection, RuleReference } from "./rule-inspection";
 
@@ -32,6 +32,8 @@ export interface GenerationPack {
     /** Only direct dependencies can contribute new pins to a module's policy. */
     dependencies: ReadonlyMap<string, readonly PackPin[]>,
   ) => Promise<readonly SemanticContribution[]>;
+  /** Lazy presentation programs carry no authority to create World events. */
+  readonly motions?: () => Promise<readonly MotionProvider[]>;
   readonly assets?: () => Promise<AssetProviderPack>;
   readonly layouts?: () => Promise<readonly InstalledLayoutCapability[]>;
 }
@@ -95,6 +97,27 @@ export function installGenerationPacks<P extends GenerationPack>(input: readonly
     async resolve<T>(link: SpecialistModule<T>): Promise<T> {
       if (linked.get(link.id) !== link) throw Error("Unlinked specialist " + link.id);
       return link.load();
+    },
+    /** Resolve trusted motion modules only on demand. A partner module or a
+     * saved file cannot silently replace an installed provider under its ID. */
+    async motions(): Promise<readonly MotionProvider[]> {
+      const lists = await Promise.all(
+        packs.map(async (pack) => {
+          const providers = (await pack.motions?.()) ?? [];
+          for (const provider of providers)
+            if (
+              !provider.id.startsWith(pack.id + ":") ||
+              !provider.version ||
+              !provider.id.slice(pack.id.length + 1)
+            )
+              throw Error("Invalid motion provider " + provider.id);
+          return providers;
+        }),
+      );
+      const providers = lists.flat();
+      if (new Set(providers.map((p) => p.id)).size !== providers.length)
+        throw Error("Ambiguous motion provider");
+      return Object.freeze(providers);
     },
     async layouts() {
       return (await Promise.all(packs.map((pack) => pack.layouts?.() ?? []))).flat();
