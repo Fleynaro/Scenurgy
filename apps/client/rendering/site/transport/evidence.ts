@@ -123,11 +123,12 @@ export async function measureRoadSource(
     return rejected("Physical");
 
   const origin = Object.freeze(basis.origin);
-  const [ground, path, exterior, road] = await Promise.all(
-    [retained.sheets.ground, retained.sheets.path, signed.sheets.ground, signed.sheets.path].map(
-      sheetHashes,
-    ),
-  );
+  const [ground, path, exterior, road] = await Promise.all([
+    sheetHashes(retained.sheets.ground),
+    sheetHashes(retained.sheets.path),
+    sheetHashes(signed.sheets.ground),
+    sheetHashes(signed.sheets.path),
+  ]);
   check();
   const evidence = await canonicalHash({
     release: siteFrontierVersion,
@@ -147,6 +148,9 @@ export async function measureRoadSource(
     origin,
     mouth: freezeData(mouth),
     evidence,
+    // Keep only these existing digest strings for a later worker readback.
+    // They are not new survey inputs; the v1 address above is unchanged.
+    hashes: { retained: [ground, path], signed: [exterior, road] } as const,
     bytes,
     retained: retained.sheets,
     signed: signed.sheets,

@@ -86,3 +86,10 @@ soil and paving streams to a recovered group on nested timelines. The standard
 [transport](../assets/site-transport.ts) runs the actual worker entry in process
 without an injected installation. Neither an altered lock nor another linked
 catalog may borrow this warm worker's resident survey.
+
+[Road stage](road-stage.test.ts) joins original and signed [worker
+surveys](road-stage-fixture.ts) to separate restored deck and bearing owners.
+It checks every indexed display corner, normals and labels, the actual
+unbound Havok shapes, exact page accounting, failed partial release and
+source revocation. Neither a parked shape nor a stable digest grants a
+resident window; see the [registration boundary](../../../apps/client/rendering/site/transport/README.md#stage-the-nominated-page-beside-its-ground).

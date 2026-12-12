@@ -4,7 +4,7 @@ import { PhysicsMotionType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlug
 import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
 import type { Scene } from "@babylonjs/core/scene";
 import { parseDurableId, type DurableId, type Vec3 } from "@scenurgy/contracts";
-import type { Cell, SiteGeometry } from "@scenurgy/settlement-pack";
+import type { Cell, SiteBatch, SiteGeometry } from "@scenurgy/settlement-pack";
 import {
   frontierSide as side,
   insideFrontier,
@@ -21,6 +21,7 @@ import { bakeSiteShape, belongsToSurvey, siteWalker, type SiteGround } from "./n
 import { readSiteSurfaces, type SiteContactSource } from "./physical-surfaces";
 
 import { frontierBasis, inFrontierBasis, type FrontierBasis } from "./frontier-basis";
+import type { SignedRoadAnchor, stageRoadMembers } from "./transport/anchor";
 
 const blockOwner = (x: number, z: number) => ["frontier", x, z].join(":");
 const retainedOwner = "survey:land";
@@ -35,7 +36,11 @@ interface Solid {
 export interface FrontierSolids {
   readonly cell?: Cell;
   readonly solids: readonly Solid[];
+  /** Native input plus any required extra stock, attribution and display copies.
+   * The host accounts for the original worker draw separately. */
   readonly bytes: number;
+  /** Unmounted display copies, never a replacement for the original terrain. */
+  readonly roadBatches?: readonly SiteBatch[];
   /** Raw indexed support, independent of quantization during native cooking. */
   readonly armsCovered: boolean;
   /** Block-local top bearing, measured on an actual indexed solid. */
@@ -59,11 +64,37 @@ const cooked = new WeakMap<
   }
 >();
 
+// A parked compound receipt is deliberately NOT an ordinary resident
+// clearance. Until a host has checked all pages of one window, it must
+// not be able to adopt only the land or ignore a missing road owner.
+const staged = new WeakMap<
+  FrontierSolids,
+  {
+    scene: Scene;
+    anchor: SignedRoadAnchor;
+    current: () => boolean;
+  }
+>();
+
+/** @param lease - Unbound compound receipt. @param scene - Destination
+ * registered at preparation. @param anchor - Current issuance, not just
+ * its address. @returns Liveness only, never authority for a pose or draw. */
+export function roadStageCurrent(lease: FrontierSolids, scene: Scene, anchor: SignedRoadAnchor) {
+  const proof = staged.get(lease);
+  return (
+    proof?.scene === scene &&
+    proof.anchor === anchor &&
+    proof.current() &&
+    lease.solids.every((s) => s.shape.live)
+  );
+}
+
 /** @param scene - Private native query scene, not the dormant local walker.
  * @param field - Host-verified signed frame. @param geometry - Full worker receipt.
  * @param signal - Lease fence. @param cell - Omit only for the retained survey.
  * @param pause - Cooperatively yield during the original survey's larger readback.
  * @param maxContactBytes - Optional byte allowance left after the verified visual receipt.
+ * @param roads - Optional host nomination. A staged group is not a resident lease.
  * @returns Native, unbound shapes. No resident body can observe an incomplete transfer. */
 export async function prepareFrontierSolids(
   scene: Scene,
@@ -73,7 +104,11 @@ export async function prepareFrontierSolids(
   cell?: Cell,
   pause?: () => Promise<void>,
   maxContactBytes?: number,
+  roads?: SignedRoadAnchor,
 ): Promise<FrontierSolids> {
+  // The caller may recycle a coordinate array during the worker roundtrip.
+  if (roads && cell) cell = Object.freeze([cell[0], cell[1]] as const);
+  let attachment: Awaited<ReturnType<typeof stageRoadMembers>>;
   const solids: Solid[] = [];
   let witness: FrontierSolids["witness"];
   let bytes = 0,
@@ -84,11 +119,29 @@ export async function prepareFrontierSolids(
   const dispose = () => {
     if (retired) return;
     retired = true;
-    if (lease) cooked.delete(lease);
+    if (lease) {
+      cooked.delete(lease);
+      staged.delete(lease);
+    }
+    attachment?.dispose();
     for (const s of solids) s.shape.dispose();
   };
   try {
     signal.throwIfAborted();
+    // The terrain-only path does not import World restoration or SDK road builders.
+    const road = roads && (await import("./transport/anchor"));
+    signal.throwIfAborted();
+    const engine = scene.getPhysicsEngine();
+    const current = () =>
+      !signal.aborted &&
+      !scene.isDisposed &&
+      scene.getPhysicsEngine() === engine &&
+      !!roads &&
+      !!road &&
+      road.roadAnchorCurrent(roads, field) &&
+      (!attachment || attachment.current());
+    if (roads && !current()) throw Error("Foreign road anchor");
+    if (roads && road && cell) maxContactBytes = road.roadContactLimit(geometry, maxContactBytes);
     if (!cell && !geometry) throw Error("Missing retained survey");
     if (cell && insideFrontier(field, cell) !== !geometry)
       throw Error("Incorrect retained coverage");
@@ -114,6 +167,22 @@ export async function prepareFrontierSolids(
       )
         throw Error("Missing indexed feeder support");
       if (cell) armsCovered = supportsFrontierArms(field, cell, geometry);
+      for (const p of measured.contacts) bytes += p.positions.byteLength + p.indices.byteLength;
+      if (roads && road) {
+        attachment = await road.stageRoadMembers(
+          roads,
+          scene,
+          field,
+          cell,
+          geometry,
+          measured,
+          signal,
+          (maxContactBytes ?? 0) - bytes,
+          pause,
+        );
+        signal.throwIfAborted();
+        if (!current()) throw Error("Retired road staging");
+      }
       for (const p of measured.contacts) {
         const name =
           p.owner === null
@@ -132,26 +201,37 @@ export async function prepareFrontierSolids(
             shape: bakeSiteShape(scene, basis ? inFrontierBasis(p, basis) : p),
           }),
         );
-        bytes += p.positions.byteLength + p.indices.byteLength;
       }
+    }
+    if (attachment) {
+      const owners = new Set(solids.map((s) => s.owner));
+      if (attachment.solids.some((s) => owners.has(s.owner)))
+        throw Error("Ambiguous road contact owner");
+      bytes += attachment.bytes;
     }
     // Copy the caller's coordinates and freeze descriptors, not Havok handles.
     // The same lease can still move between windows of this field until disposal.
     lease = Object.freeze({
       ...(cell && { cell: Object.freeze([cell[0], cell[1]] as const) }),
       ...(witness && { witness }),
-      solids: Object.freeze(solids),
+      ...(attachment && { roadBatches: attachment.batches }),
+      solids: Object.freeze(attachment ? solids.concat(attachment.solids) : solids),
       bytes,
       armsCovered,
       dispose,
     });
-    cooked.set(lease, {
-      scene,
-      engine: scene.getPhysicsEngine(),
-      field,
-      ...(!cell && geometry && { original: geometry }),
-      ...(basis && { basis }),
-    });
+    if (roads) {
+      signal.throwIfAborted();
+      if (!current()) throw Error("Stale road preparation");
+      staged.set(lease, { scene, anchor: roads, current });
+    } else
+      cooked.set(lease, {
+        scene,
+        engine: scene.getPhysicsEngine(),
+        field,
+        ...(!cell && geometry && { original: geometry }),
+        ...(basis && { basis }),
+      });
     return lease;
   } catch (error) {
     dispose();

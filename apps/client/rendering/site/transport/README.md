@@ -191,3 +191,37 @@ in a new object is not a new issue.
 measure the retained lower street and elevated members together, in page and
 Site coordinates. They test independent optical picks and native queries, not
 a screenshot or an enabled player path.
+
+## Stage the nominated page beside its ground
+
+A road may be published separately from the original Site. To join their
+physical inputs, create an [anchor](anchor.ts) from a live recovered group,
+the issuing installation and the actual request and plan returned by
+`restoreSite`. Only its exact signed field may be used with this anchor.
+Pass the anchor to [prepareFrontierSolids](../frontier-contact.ts) for the
+retained survey and signed pages. This path is optional and **unbound**.
+
+* The base and nominated page each have to match their own soil and paving.
+  Recheck the actual worker draws and the independent contact readback against
+  the original four pairs of render and native stream hashes. These checks
+  do not consume surface lookups or issue another grant. A valid upper ramp
+  cannot supply missing paving below it.
+* Only the nominated page gets additional unbound native shapes and [draw
+  records](draws.ts). Keep each owner, normal, corner order and part label.
+  Separate contiguous stone and metal runs, without welding shared rims, and
+  reject unsupported materials instead of guessing a fallback. A new stock
+  provider with the same opaque construction contract needs no layout branch.
+* The original packet, its digest, terrain contact and all extra stock fit
+  **one** 3 MiB cell reservation. Count the original stock streams, 4 KiB
+  metadata allowance per member, a separate digest reservation and the complete
+  display aliases (including colours and range names). The retained survey has
+  its own existing budget. These are input charges, not driver memory figures.
+* Keep exclusive ownership of the draws. `roadStageCurrent` checks the
+  unbound issue, not visual bytes after handoff. Dispose all unbound shapes
+  after use. This stage alone does not constitute a resident window, transfer
+  a supported player or enable any menu item.
+
+[Joined readback checks](../../../../../tests/integration/spatial/road-stage.test.ts)
+use independent cold continuations and shifted footing choices. A changed
+paving vertex, a disagreement confined to the physical stream or a missing
+byte of attribution budget rejects the whole staged page.

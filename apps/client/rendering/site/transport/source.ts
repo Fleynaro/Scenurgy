@@ -1,5 +1,5 @@
 import { canonicalHash, ContractFault, parseDurableId, type DurableId } from "@scenurgy/contracts";
-import type { Cell } from "@scenurgy/settlement-pack";
+import type { Cell, SiteGeometry } from "@scenurgy/settlement-pack";
 import {
   restoreSite,
   siteFrame,
@@ -17,8 +17,16 @@ import {
 } from "@scenurgy/settlement-pack/transport/bearing-source";
 import { WorldFault, type EventBatch, type WorldJournal } from "@scenurgy/world";
 import { siteOutputBytes } from "../../../compute/site/packet";
+import type { SiteContactSource } from "../physical-surfaces";
 import { measureRoadSource } from "./evidence";
-import { copySheet, sheetBytes, type RoadPart, type Sheet } from "./streams";
+import {
+  copySheet,
+  sheetBytes,
+  sheetHashes,
+  splitRoadSheets,
+  type RoadPart,
+  type Sheet,
+} from "./streams";
 
 import { readRoadGroup, type RoadRecoveryPorts, type RoadGroupScope } from "./road-group";
 import { restockRoadGroup, type RecoveredRoadGroup } from "./recovery";
@@ -86,7 +94,12 @@ export type RoadSourceResult =
 const refuse = <T extends Reject>(reason: T): Refusal<T> => ({ kind: "Rejected", reason });
 const issued = new WeakMap<
   RoadSource,
-  { journal: WorldJournal; kit: SiteInstallation; current: () => boolean }
+  {
+    journal: WorldJournal;
+    kit: SiteInstallation;
+    current: () => boolean;
+    hashes: Measured["hashes"];
+  }
 >();
 
 /** @param source - Private receipt, not its digest or a copied record.
@@ -303,7 +316,7 @@ async function readSource(
       maxLookups,
       maxBytes,
     );
-    issued.set(source, { journal, kit, current });
+    issued.set(source, { journal, kit, current, hashes: data.hashes });
     return { kind: "Ready", source };
   } catch (error) {
     signal.throwIfAborted();
@@ -327,6 +340,35 @@ export function roadGroupCurrent(
   kit: SiteInstallation,
 ) {
   return groups.has(group) && roadSourceCurrent(group.source, journal, kit);
+}
+
+/** @param group - Actual recovered group in this epoch. @param journal - Its host.
+ * @param kit - The exact survey installation. @param cell - Omitted for the base.
+ * @param geometry - Fresh near worker output. @param contact - Independently
+ * measured ownerless faces from that same read. @returns Whether the materialized
+ * soil and path have exactly the renewed render and contact indices AND positions.
+ * No raw reference buffers leave the source and no lookup quota is replenished. */
+export async function matchesRoadSurvey(
+  group: RecoveredRoadGroup,
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  cell: Cell | undefined,
+  geometry: SiteGeometry,
+  contact: SiteContactSource,
+) {
+  if (!roadGroupCurrent(group, journal, kit)) return false;
+  const { source } = group;
+  const proof = issued.get(source);
+  if (!proof || (cell && (cell[0] !== source.cell[0] || cell[1] !== source.cell[1]))) return false;
+  const sheets = splitRoadSheets(geometry, contact);
+  if (!sheets) return false;
+  const actual = await Promise.all([sheetHashes(sheets.ground), sheetHashes(sheets.path)]);
+  return (
+    roadGroupCurrent(group, journal, kit) &&
+    (cell ? proof.hashes.signed : proof.hashes.retained).every(
+      (layer, i) => layer.length === 4 && layer.every((hash, k) => hash === actual[i]?.[k]),
+    )
+  );
 }
 
 /** @param journal - Integrity-checked World. @param ports - Trusted linked cold

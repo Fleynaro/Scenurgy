@@ -1,0 +1,126 @@
+import type { SurfaceSlot } from "@scenurgy/asset-sdk";
+import type { SiteBatch, SitePartRange } from "@scenurgy/settlement-pack";
+import { geometryBytes } from "../../../compute/site/packet";
+import type { PreparedRoadPage } from "./runtime";
+
+type Member = PreparedRoadPage["members"][number];
+interface Finish {
+  readonly material: "stone" | "metal";
+  readonly rgb: readonly [number, number, number];
+}
+
+// Linear RGB, not encoded UI swatches. Both the wearing course and cast
+// structure use rough mineral shading; only steel borrows the metal finish.
+// A new transparent or unsupported material needs its own adapter, never
+// an invisible draw with a still-present solid (or a guessed opaque alias).
+const finishes = new Map<string, Finish>([
+  ["roads:Asphalt", { material: "stone", rgb: [0.067, 0.073, 0.081] }],
+  ["roads:Concrete", { material: "stone", rgb: [0.31, 0.295, 0.26] }],
+  ["site:Concrete", { material: "stone", rgb: [0.31, 0.295, 0.26] }],
+  ["site:Grout", { material: "stone", rgb: [0.18, 0.175, 0.16] }],
+  ["site:Steel", { material: "metal", rgb: [0.205, 0.224, 0.241] }],
+]);
+
+/** @param slot - Sealed contributor slot. @returns A supported opaque
+ * optical interpretation. The Site draw's single part label must preserve
+ * both slot and part identity, otherwise this v1 transfer is ambiguous. */
+function finish(slot?: SurfaceSlot) {
+  if (slot?.optical.kind === "opaque" && slot.part === slot.id) {
+    const result = finishes.get(slot.substance);
+    if (result) return result;
+  }
+  throw Error("Unsupported road finish");
+}
+
+interface Run {
+  readonly source: Member;
+  readonly material: Finish["material"];
+  readonly corners: number[];
+  readonly vertices: { index: number; finish: Finish }[];
+  readonly parts: SitePartRange[];
+}
+
+/** @param source - One freshly re-sealed owner in page-local metres.
+ * @returns Contiguous material runs preserving every triangle in order.
+ * Never weld coincident positions: a sharp rim may carry two normals.
+ * Restart the remap at slot boundaries so even a shared vertex cannot
+ * leak the wearing-course tint onto the slab or bearing below it. */
+function runs(source: Member) {
+  const { geometry, owner, slots } = source;
+  const output: Run[] = [];
+  let cursor = 0;
+  for (const range of geometry.surfaces) {
+    const paint = finish(slots.find((slot) => slot.id === range.slot));
+    let run = output.at(-1);
+    if (run?.material !== paint.material) {
+      run = { source, material: paint.material, corners: [], vertices: [], parts: [] };
+      output.push(run);
+    }
+    const count = range.indexCount;
+    if (range.firstIndex !== cursor || count < 3 || count % 3 !== 0)
+      throw Error("Unattributed road surface");
+    run.parts.push(
+      Object.freeze({
+        owner,
+        part: range.slot,
+        firstFace: run.corners.length / 3,
+        faceCount: count / 3,
+      }),
+    );
+    const remap = new Map<number, number>();
+    for (let i = 0; i < count; i++) {
+      const index = geometry.indices[cursor++];
+      if (index === undefined) throw Error("Missing road corner");
+      let next = remap.get(index);
+      if (next === undefined) {
+        next = run.vertices.length;
+        run.vertices.push({ index, finish: paint });
+        remap.set(index, next);
+      }
+      run.corners.push(next);
+    }
+  }
+  if (cursor !== geometry.indices.length) throw Error("Incomplete road draw");
+  return output;
+}
+
+/** @param run - Complete bounded draw partition. @returns An independent
+ * transfer; no installed mesh can mutate a source or another owner's buffer. */
+function draw(run: Run): SiteBatch {
+  const { geometry } = run.source;
+  const n = run.vertices.length;
+  const positions = new Float32Array(3 * n),
+    normals = new Float32Array(3 * n),
+    colors = new Float32Array(4 * n);
+  for (const [i, { index, finish: paint }] of run.vertices.entries()) {
+    const k = 3 * index;
+    positions.set(geometry.positions.subarray(k, k + 3), i * 3);
+    normals.set(geometry.normals.subarray(k, k + 3), i * 3);
+    colors.set(paint.rgb, i * 4);
+    colors[i * 4 + 3] = 1;
+  }
+  return Object.freeze({
+    positions,
+    normals,
+    colors,
+    indices: Uint16Array.from(run.corners),
+    material: run.material,
+    parts: Object.freeze(run.parts),
+  });
+}
+
+/** @param page - Private issued, unbound page. @param available - Remaining
+ * bytes after charging both original mesh streams and the source envelope.
+ * @returns All display copies or none. Every v1 source fits within 6 KiB;
+ * even unwelded it cannot exhaust the 16-bit vertex address space. */
+export function roadDraws(page: PreparedRoadPage, available: number) {
+  const plan = page.members.flatMap(runs);
+  // Even the entire three-MiB host allowance cannot permit an uncharged
+  // typed allocation. Use the shared range accounting for the final check.
+  const raw = plan.reduce((sum, r) => sum + 40 * r.vertices.length + 2 * r.corners.length, 0);
+  if (raw > available) throw Error("Road display exceeds the block allowance");
+  const batches = Object.freeze(plan.map(draw));
+  const bytes = geometryBytes(batches);
+  if (bytes > available) throw Error("Road attribution exceeds the block allowance");
+  return { batches, bytes };
+}
