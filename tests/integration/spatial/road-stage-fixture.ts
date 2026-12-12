@@ -9,9 +9,10 @@ import { id, type Sample } from "./frontier-road-source";
 import { installedRoad } from "./layered-road-install";
 
 /** @param sample - Actual issued stock in the specified orientation.
+ * @param paired - Request separate charged native channels for staging.
  * @returns A cold descendant of a retained page and the physically separate
  * publication. No geometry from the publisher is supplied to either worker. */
-export async function roadHost(sample: Sample & { alternate: boolean }) {
+export async function roadHost(sample: Sample & { alternate: boolean }, paired = false) {
   const { cold, ports, scope } = await installedRoad(sample, sample.alternate);
   const journal = cold().fork(id("descent")).fork(id("handover"));
   const head = journal.head();
@@ -26,7 +27,7 @@ export async function roadHost(sample: Sample & { alternate: boolean }) {
   if (group.kind !== "Ready") throw Error(group.reason);
   const survey = await restoreSite(journal, undefined, kit);
   const { plan, request } = survey;
-  const anchor = anchorRoadGroup(journal, kit, group, survey);
+  const anchor = anchorRoadGroup(journal, kit, group, survey, paired ? { paired: true } : {});
   const log = new Telemetry("test.road.stage", false);
   const span = log.start("test.road.host"),
     trace = log.inject(span);

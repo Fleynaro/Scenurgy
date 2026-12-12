@@ -6,6 +6,7 @@ import type { Cell } from "@scenurgy/settlement-pack";
 import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists";
 import type { RoadStockMember } from "@scenurgy/settlement-pack/transport/road-stock";
 import { WorldFault, type WorldJournal } from "@scenurgy/world";
+import { cookPair, releasePair } from "../../../physics/static-banks";
 import { bakeSiteShape } from "../native-ground";
 import { placeRoadMember, roadPageBytes, snapshotRoadPage } from "./page-stock";
 import { roadGroupCurrent, type RecoveredRoadGroup } from "./source";
@@ -88,7 +89,8 @@ export function roadPageCurrent(
  * @param signal - Host cancellation; rolls back every unreturned shape.
  * After handoff a revoked page must be unbound and disposed by the host.
  * @param budget - Remaining combined draw/contact allowance (at most 192 KiB)
- * and optional cooperative work between synchronous native copies.
+ * and optional cooperative work between synchronous native copies. A twin
+ * scope charges and prepares two independent native leaves per body.
  * @returns Staged actual members only. The host still has to account for
  * terrain, foreign stock, full coverage, visual upload and native activation. */
 export async function prepareRoadPage(
@@ -97,10 +99,14 @@ export async function prepareRoadPage(
   kit: SiteInstallation,
   group: RecoveredRoadGroup,
   signal: AbortSignal,
-  budget: { readonly maxBytes?: number; readonly pause?: () => Promise<void> } = {},
+  budget: {
+    readonly maxBytes?: number;
+    readonly pause?: () => Promise<void>;
+    readonly twins?: object;
+  } = {},
 ): Promise<Result> {
   signal.throwIfAborted();
-  const { maxBytes = roadPageBytes, pause } = budget;
+  const { maxBytes = roadPageBytes, pause, twins } = budget;
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 0 || maxBytes > roadPageBytes)
     return refuse("BudgetExceeded");
   const backend = scene.getPhysicsEngine();
@@ -133,7 +139,9 @@ export async function prepareRoadPage(
   }
   if (!input) return refuse("InvalidStock");
   if (input.kind === "BudgetExceeded") return refuse(input.kind);
-  const { rows, visualBytes, contactBytes } = input;
+  const { rows, visualBytes } = input;
+  const contactBytes = input.contactBytes * (twins ? 2 : 1);
+  if (contactBytes + visualBytes > maxBytes) return refuse("BudgetExceeded");
   // No scratch mesh or shape until every mutable stream has been re-sealed.
   const verified = await Promise.all(rows.map((row) => placeRoadMember(group, row)));
   if (!current()) return refuse("Stale");
@@ -141,7 +149,7 @@ export async function prepareRoadPage(
   const members: PreparedMember[] = [];
   let handedOff = false;
   const release = () => {
-    for (const { shape } of members) if (shape.live) shape.dispose();
+    for (const { shape } of members) releasePair(shape);
   };
   try {
     for (const { part, geometry, collision } of rows) {
@@ -151,7 +159,8 @@ export async function prepareRoadPage(
         kind,
         construction: { slots, parts },
       } = part;
-      const shape = bakeSiteShape(scene, { owner, ...collision });
+      const cook = () => bakeSiteShape(scene, { owner, ...collision });
+      const shape = twins ? cookPair(scene, twins, owner, cook) : cook();
       members.push(Object.freeze({ owner, kind, slots, parts, geometry, shape }));
       if (pause && members.length < rows.length) await pause();
     }

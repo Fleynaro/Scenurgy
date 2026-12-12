@@ -17,12 +17,14 @@ import {
   type SiteFrontier,
 } from "@scenurgy/settlement-pack/frontier";
 import { createSolidRayQuery, type SolidRayDomain } from "../../physics/physical-ray";
+import { cookPair, releasePair } from "../../physics/static-banks";
 import { createGroundedTraversal } from "../../physics/traversal";
 import { bakeSiteShape, belongsToSurvey, siteWalker, type SiteGround } from "./native-ground";
 import { readSiteSurfaces, type SiteContactSource } from "./physical-surfaces";
 
 import { frontierBasis, inFrontierBasis, type FrontierBasis } from "./frontier-basis";
 import type { SignedRoadAnchor, stageRoadMembers } from "./transport/anchor";
+import { inspectBank } from "./transport/window";
 
 const blockOwner = (x: number, z: number) => ["frontier", x, z].join(":");
 const retainedOwner = "survey:land";
@@ -90,6 +92,31 @@ export function roadStageCurrent(lease: FrontierSolids, scene: Scene, anchor: Si
   );
 }
 
+// The public nomination can travel with a worker request. Its application
+// bank key never leaves this cook/inspection path: a reader with a genuine
+// anchor plus one exposed shape cannot mount an arbitrary subset of a page.
+const twinScopes = new WeakMap<SignedRoadAnchor, object>();
+
+/** @param scene - Private V2 scene. @param anchor - Registered nomination.
+ * @param channel - Vacant bank. @param base - Retained original lease.
+ * @param centre - Signed address. @param blocks - Complete 5×5 receipt set.
+ * @returns A provisional native inventory only. This does not qualify a
+ * supported actor, collision coverage, a rendered view or a pose change. */
+export function inspectRoadWindow(
+  scene: Scene,
+  anchor: SignedRoadAnchor,
+  channel: 1 | 2,
+  base: FrontierSolids,
+  centre: Cell,
+  blocks: readonly FrontierSolids[],
+) {
+  const scope = twinScopes.get(anchor);
+  if (!scope) throw Error("Unregistered road window");
+  return inspectBank(scene, anchor, channel, base, centre, blocks, scope, (lease) =>
+    roadStageCurrent(lease, scene, anchor),
+  );
+}
+
 /** @param scene - Private native query scene, not the dormant local walker.
  * @param field - Host-verified signed frame. @param geometry - Full worker receipt.
  * @param signal - Lease fence. @param cell - Omit only for the retained survey.
@@ -126,7 +153,7 @@ export async function prepareFrontierSolids(
       staged.delete(lease);
     }
     attachment?.dispose();
-    for (const s of solids) s.shape.dispose();
+    for (const s of solids) releasePair(s.shape);
   };
   try {
     signal.throwIfAborted();
@@ -143,8 +170,15 @@ export async function prepareFrontierSolids(
       road.roadAnchorCurrent(roads, field) &&
       (!attachment || attachment.current());
     if (roads && !current()) throw Error("Foreign road anchor");
+    let twins: object | undefined;
+    if (roads?.paired) {
+      twins = twinScopes.get(roads) ?? {};
+      twinScopes.set(roads, twins);
+    }
     if (roads && road && cell) maxContactBytes = road.roadContactLimit(geometry, maxContactBytes);
     if (!cell && !geometry) throw Error("Missing retained survey");
+    if (road && twins && !cell && geometry)
+      maxContactBytes = road.retainedContactLimit(geometry, maxContactBytes);
     if (cell && insideFrontier(field, cell) !== !geometry)
       throw Error("Incorrect retained coverage");
     if (geometry) {
@@ -155,7 +189,14 @@ export async function prepareFrontierSolids(
       const coverage = cell
         ? { size: side, cellSize: original.cellSize, placed: plot ? [plot.item] : [] }
         : original;
-      const measured = await readSiteSurfaces(geometry, coverage, signal, pause, maxContactBytes);
+      const copies = twins ? 2 : 1;
+      const allowance =
+        maxContactBytes === undefined
+          ? undefined
+          : copies === 2
+            ? Math.floor(maxContactBytes / 2)
+            : maxContactBytes;
+      const measured = await readSiteSurfaces(geometry, coverage, signal, pause, allowance);
       signal.throwIfAborted();
       if (!measured || scene.isDisposed) throw Error("Unverified continuation contacts");
       if (
@@ -171,7 +212,8 @@ export async function prepareFrontierSolids(
           original.avenue ? "Missing indexed avenue support" : "Missing indexed feeder support",
         );
       if (cell) armsCovered = supportsFrontierArms(field, cell, geometry);
-      for (const p of measured.contacts) bytes += p.positions.byteLength + p.indices.byteLength;
+      for (const p of measured.contacts)
+        bytes += copies * (p.positions.byteLength + p.indices.byteLength);
       if (roads && road) {
         attachment = await road.stageRoadMembers(
           roads,
@@ -183,6 +225,7 @@ export async function prepareFrontierSolids(
           signal,
           (maxContactBytes ?? 0) - bytes,
           pause,
+          twins,
         );
         signal.throwIfAborted();
         if (!current()) throw Error("Retired road staging");
@@ -199,12 +242,10 @@ export async function prepareFrontierSolids(
           const point = upperFace(p, plot.item.y);
           if (point) witness = Object.freeze({ id: owner, point: Object.freeze(point) });
         }
-        solids.push(
-          Object.freeze({
-            owner,
-            shape: bakeSiteShape(scene, basis ? inFrontierBasis(p, basis) : p),
-          }),
-        );
+        const source = basis ? inFrontierBasis(p, basis) : p;
+        const cook = () => bakeSiteShape(scene, source);
+        const shape = twins ? cookPair(scene, twins, owner, cook) : cook();
+        solids.push(Object.freeze({ owner, shape }));
       }
     }
     if (attachment) {

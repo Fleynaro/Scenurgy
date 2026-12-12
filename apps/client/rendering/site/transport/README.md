@@ -243,3 +243,36 @@ lanes retain their usual suppliers. A repeated placement in one lease may reuse
 its bounded measurements, but cold verification renews the original source and
 rebuilds the exact selected stock. [World checks](../../../../../tests/integration/spatial/layered-road-offers.test.ts)
 exercise classified exhaustion and verify there is no replay mutation.
+
+## Inspect an isolated candidate without withdrawing the previous bodies
+
+With `{ paired: true }` on the [anchor](anchor.ts), every verified triangle
+stream is cooked twice during staging, before either copy is attached. Do
+not reuse a shape through two identity containers: a shared Havok mesh
+still shares its child filter and can block queries on the other view.
+Each leaf must belong exclusively to one channel for the entire cook.
+
+* Charge both native inputs for the original and every signed block. Draws
+  remain single. The original draw, digest and both contacts must fit the
+  existing 5 MiB ceiling. Each charged block still fits 3 MiB and the stock
+  subset still fits 192 KiB. Refusal is preferable to dropping the second
+  cook, a support or an original surface.
+* [Window inspection](window.ts) checks the base, all 25 signed addresses,
+  the specific scope, registration, local phase, owner uniqueness and
+  held bodies before binding another bank. Both windows must include the
+  nominated cell: a distant land-only window is not a valid substitute.
+  Even its exact public nomination is not a key for mounting an incomplete
+  subset of the private native bank. A candidate never changes an
+  earlier shape's filter, placement or identity. Dispose its temporary
+  bodies before releasing the shared staged leases.
+* Use the [private bank](../../../physics/static-banks.ts) attribution
+  object itself. Its mask gates **both** phases of an upright cast and
+  the scoped ray. A foreign scene, borrowed group, altered membership,
+  incomplete page set or unexpected third-party body cannot serve as the
+  second window. An ordinary, unbanked scene keeps its ordinary queries.
+  Inspection alone grants no coverage, actor movement or visible frame.
+
+[Two cold probes](../../../../../tests/integration/spatial/road-banks.test.ts)
+exercise both channels through actual native contacts and check the earlier
+window again after rejecting or disposing the candidate. These are not
+device or screen performance measurements.

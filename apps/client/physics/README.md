@@ -11,3 +11,11 @@ Owns Babylon/Havok contact activation, solid ray and segment tests, and capsule 
 [Static indexed contacts](static-contacts/README.md) installs a bounded set of separately pinned static collision resources. It takes an explicit host coverage certificate and never derives one from render bounds.
 
 [Native scene activation](native-scene.ts) loads the same pinned WASM backend for terrain and static contacts. Its time-limited install releases a late plugin and checks the owning scene lifetime before enabling physics.
+
+[Paired static queries](static-banks.ts) can isolate a private candidate
+beside the previous bodies in one V2 scene. Membership is on separately
+cooked leaves, not a container sharing a child. Only an issued owner lookup
+can select a bank. The host verifies the entire scene inventory, lifetime
+and masks; a request field or cloned lookup cannot filter a ray, an initial
+overlap or a sweep. This does not broaden the host's certified volume.
+See the [signed staging checks](../../../tests/integration/spatial/road-banks.test.ts).

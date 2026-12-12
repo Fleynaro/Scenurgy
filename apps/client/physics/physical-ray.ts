@@ -1,6 +1,7 @@
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Scene } from "@babylonjs/core/scene";
 import type { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
+import { staticChannel } from "./static-banks";
 import { prepareSolidSegment } from "./physical-segment";
 import type { AssetBounds } from "@scenurgy/asset-sdk";
 import { ContractFault } from "@scenurgy/contracts";
@@ -81,8 +82,11 @@ export function createSolidRayQuery(
       );
     // No yield, provider callback, worker or World mutation between the fence
     // and the read. Havok's closest physical hit is not a renderer pick.
+    const channel = staticChannel(scene, state.owners);
+    if (channel === 0) return { kind: "Incomplete", reason: "stale" };
     const result = physics.raycast(new Vector3(...a), new Vector3(...b), {
       shouldHitTriggers: false,
+      ...(channel && { collideWith: channel }),
     });
     const stamp = { frame: state.frame, epoch: state.epoch, tick: state.tick };
     if (!result.hasHit) return { kind: "Miss", stamp };

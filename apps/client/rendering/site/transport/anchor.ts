@@ -4,7 +4,7 @@ import type { Cell, SiteGeometry, SitePlan, SiteRequest } from "@scenurgy/settle
 import { planSiteFrontier, type SiteFrontier } from "@scenurgy/settlement-pack/frontier";
 import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists/input";
 import type { WorldJournal } from "@scenurgy/world";
-import { frontierPacketBytes } from "../../../compute/site/packet";
+import { frontierPacketBytes, geometryBytes, siteOutputBytes } from "../../../compute/site/packet";
 import { frontierBasis } from "../frontier-basis";
 import { sameSurvey, type SiteSurfaces } from "../physical-surfaces";
 import { roadDraws } from "./draws";
@@ -20,6 +20,8 @@ interface Survey {
 /** A specific field plus one nomination within it. Neither copying this
  * descriptor nor reading the stable bookmark witness transfers ownership. */
 export interface SignedRoadAnchor {
+  /** Explicit dual-native staging. No ordinary cook pays for a candidate bank. */
+  readonly paired?: true;
   readonly field: SiteFrontier;
   readonly cell: Cell;
   readonly witness: {
@@ -43,12 +45,14 @@ const bindings = new WeakMap<
 /** @param journal - Current, integrity-checked host. @param kit - Its exact
  * installation. @param group - A live recovered publication. @param survey -
  * The actual restoreSite result, never a copied request from the worker.
+ * @param options - Optional two-bank preparation. Both copies must fit.
  * @returns The verified signed field and one exact cell, not a residency grant. */
 export function anchorRoadGroup(
   journal: WorldJournal,
   kit: SiteInstallation,
   group: RecoveredRoadGroup,
   { request, plan }: Survey,
+  options: { readonly paired?: true } = {},
 ): SignedRoadAnchor {
   if (!roadGroupCurrent(group, journal, kit)) throw Error("Expired road group");
   const { source, choice, revision, commandCursor } = group;
@@ -75,6 +79,7 @@ export function anchorRoadGroup(
     throw Error("Unregistered road basis");
   // Never capture the whole renderer or a raw worker response with the grant.
   const anchor = freezeData({
+    ...(options.paired && { paired: options.paired }),
     field,
     cell: source.cell,
     witness: { survey: source.survey, choice, revision, commandCursor },
@@ -103,12 +108,24 @@ export function roadContactLimit(geometry: SiteGeometry | undefined, requested?:
   return Math.min(requested ?? remaining, remaining);
 }
 
+/** @param geometry - Retained survey. @param requested - Optional tighter ceiling.
+ * @returns A dual preparation must leave the original plus BOTH contact
+ * sets inside a single existing response budget, not charge it per window. */
+export function retainedContactLimit(geometry: SiteGeometry, requested?: number) {
+  if (requested !== undefined && (!Number.isSafeInteger(requested) || requested < 0))
+    throw Error("Invalid retained allowance");
+  const free = siteOutputBytes - geometryBytes(geometry.batches) - 64 * 2;
+  if (free < 0) throw Error("No retained road capacity");
+  return Math.min(requested ?? free, free);
+}
+
 /** @param anchor - Exact host nomination. @param scene - Existing right-handed
  * unbound shape destination. @param field - Independently verified frame.
  * @param cell - Signed address, absent for retained survey. @param geometry -
  * Fresh worker draw. @param measured - Corresponding physical receipt.
  * @param signal - Block lifetime. @param remaining - Tight residual after land.
- * @param pause - Optional cooperative work. @returns Separate owner records
+ * @param pause - Optional cooperative work. @param twins - Local pair key.
+ * @returns Separate owner records
  * and draw aliases for ONE cell. A base check returns no extra occupants.
  * Nothing here authorizes mounting bodies or infers free space. */
 export async function stageRoadMembers(
@@ -121,7 +138,9 @@ export async function stageRoadMembers(
   signal: AbortSignal,
   remaining: number,
   pause?: () => Promise<void>,
+  twins?: object,
 ) {
+  if (!!anchor.paired !== !!twins) throw Error("Missing pair key");
   const pin = bindings.get(anchor);
   if (!pin || !roadAnchorCurrent(anchor, field)) throw Error("Expired signed road");
   if (cell && (cell[0] !== anchor.cell[0] || cell[1] !== anchor.cell[1])) return;
@@ -141,6 +160,7 @@ export async function stageRoadMembers(
   if (remaining < header) throw Error("Insufficient road metadata budget");
   const result = await prepareRoadPage(scene, journal, kit, group, signal, {
     maxBytes: Math.min(roadPageBytes, remaining - header),
+    ...(twins && { twins }),
     ...(pause && { pause }),
   });
   if (result.kind !== "Ready") throw Error("Unverified road page: " + result.reason);

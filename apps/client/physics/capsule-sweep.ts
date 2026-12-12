@@ -9,6 +9,7 @@ import { ContractFault } from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
 import type { DurableId, Vec3 } from "@scenurgy/contracts";
 import type { PhysicalStamp, SolidRay, SolidRayDomain, SolidRayResult } from "./physical-ray";
+import { staticChannel } from "./static-banks";
 import { prepareSolidSegment } from "./physical-segment";
 
 /** Host-chosen envelope in metres. Both endpoints are the capsule centre, not foot anchors. */
@@ -96,6 +97,7 @@ export function createUprightSweep(
   const castInput = new ShapeCastResult(),
     castTarget = new ShapeCastResult();
   let released = false;
+  let selection = -1;
   function sample(q: SolidRay): CapsuleSweepResult {
     if (released) throw new Error("Released capsule query");
     const seg = prepareSolidSegment(q, current, maxDistance, endpointError, extent);
@@ -106,6 +108,16 @@ export function createUprightSweep(
       return { kind: "Incomplete", reason: "stale" };
     const { a, b, state } = seg,
       stamp = { frame: state.frame, epoch: state.epoch, tick: state.tick };
+    // Proximity and sweep share the same query shape. Filter BOTH phases,
+    // even when a different bank overlaps the exact actor position.
+    const channel = staticChannel(scene, state.owners);
+    if (channel === 0) return { kind: "Incomplete", reason: "stale" };
+    const desired = channel ?? -1;
+    if (desired !== selection) {
+      capsule.filterCollideMask = desired;
+      if (capsule.filterCollideMask !== desired) return { kind: "Incomplete", reason: "stale" };
+      selection = desired;
+    }
     start.set(...a);
     end.set(...b);
     // Havok's sweep is not a reliable overlap test for an already intersecting

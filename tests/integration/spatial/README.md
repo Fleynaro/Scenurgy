@@ -93,3 +93,8 @@ It checks every indexed display corner, normals and labels, the actual
 unbound Havok shapes, exact page accounting, failed partial release and
 source revocation. Neither a parked shape nor a stable digest grants a
 resident window; see the [registration boundary](../../../apps/client/rendering/site/transport/README.md#stage-the-nominated-page-beside-its-ground).
+
+[Two simultaneous signed windows](road-banks.test.ts) use fresh worker
+receipts and independently charged native pairs. [Optical face witnesses](road-bank-probes.ts)
+select the expected real body in each bank by ray, sweep and initial overlap.
+They do not authorize general free-space coverage around those sample points.
