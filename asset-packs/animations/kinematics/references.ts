@@ -14,6 +14,8 @@ const world: LocalPose = { position: zero, rotation: rest };
 /** Resolve a directed graph of prop offsets against a snapshot of FK.
  * Repeat after a solve to move attachments with their solved bones. */
 export class References {
+  /** Only explicitly enabled display proxies participate in clearance. */
+  readonly solids: readonly Prop[];
   /** Input descriptors by id. */
   readonly props: Map<string, Prop>;
   /** Frame-local memoization for shared handles. */
@@ -28,6 +30,7 @@ export class References {
     props: readonly Prop[],
     readonly diagnostics: MotionDiagnostic[],
   ) {
+    this.solids = props.filter((p) => p.solid);
     this.props = new Map(props.map((p) => [p.id, p]));
   }
 

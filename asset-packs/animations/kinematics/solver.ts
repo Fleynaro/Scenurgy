@@ -26,7 +26,7 @@ import {
   zero,
 } from "./geometry";
 import type { Control, SolverInput } from "./input";
-import { solveLinks } from "./links";
+import { penetration, project, swivel } from "./clearance";
 import { References } from "./references";
 import { Skeleton, type Joint } from "./skeleton";
 
@@ -191,10 +191,14 @@ function reach(g: Goal, refs: References) {
     return;
   }
   const arm = end.role === "Hand";
-  const offset = sub(g.at, start.position);
+  const aim = project(refs, g);
+  const offset = sub(aim, start.position);
   const hint: V = arm ? [0.48 * end.sign, -1, -0.6] : [0.08 * end.sign, 0, 1];
   const pole = source.kind === "reach" && source.pole ? source.pole : hint;
-  const ik = solveLinks(
+  const ik = swivel(
+    refs,
+    mid,
+    start.position,
     {
       upper: mid.offset,
       lower: end.offset,
@@ -203,6 +207,7 @@ function reach(g: Goal, refs: References) {
     },
     offset,
     rotateVector(pole, refs.actor.rotation),
+    !!(source.hard && source.kind === "reach" && source.pole),
   );
   const weight = source.weight ?? 1;
   start.orient(ik.rotation, weight);
@@ -353,6 +358,21 @@ export class Kinematics {
     }
     distributeTwist(body);
     body.forward();
+    refs.cache.clear();
+    for (const g of active.values()) {
+      const mid = g.end.parent;
+      const depth = Math.max(
+        length(penetration(refs, g.end, g.end.position)),
+        mid ? length(penetration(refs, mid, mid.position)) : 0,
+      );
+      if (depth > 0.002)
+        diagnostics.push({
+          code: "collision",
+          track: g.id,
+          message: "Residual proxy penetration at " + g.end.id + " or its hinge",
+          error: depth,
+        });
+    }
     const polygon = support(body, active);
     const center = body.center();
     // Running and walking use a phase lead. The static hull test would

@@ -379,3 +379,61 @@ describe("support and twist", () => {
     expect(spin(roll)).toBeCloseTo(-spin(arm) / 2, 10);
   });
 });
+
+describe("motion clearance", () => {
+  it("moves a free wrist clear of the trunk and preserves residual evidence at an incompatible hard target", () => {
+    const rig = fixture(),
+      solver = new Kinematics(rig);
+    const index = rig.joints.findIndex((j) => j.id === "leftHand");
+    const track: Control = {
+      id: "fold",
+      kind: "reach",
+      joint: "leftHand",
+      target: { space: "world", at: [0, 1.19, 0] },
+    };
+    const free = solver.solve({ time: 0, tracks: [track] });
+    expect(free.positions[index]?.[0]).toBeGreaterThan(0.12);
+    const hard = solver.solve({ time: 0, tracks: [{ ...track, hard: true }] });
+    expect(hard.diagnostics.map((d) => d.code)).toContain("collision");
+    expect(hard.targets[0]?.error).toBeLessThan(1e-8);
+  });
+
+  it("uses rotated prop axes, preserves the requested marker, and ignores visual-only frames", () => {
+    const rig = fixture(),
+      solver = new Kinematics(rig);
+    const index = rig.joints.findIndex((j) => j.id === "leftHand");
+    const point: V = [0.21, 1.18, 0.321];
+    const sample = (solid: boolean) =>
+      solver.solve({
+        time: 0,
+        tracks: [
+          {
+            id: "inspect",
+            kind: "reach",
+            joint: "leftHand",
+            target: { space: "world", at: point },
+          },
+        ],
+        props: [
+          {
+            id: "block",
+            solid,
+            shape: "box",
+            color: "#abc",
+            size: [0.066, 0.19, 0.25],
+            target: { space: "world", at: [0.21, 1.18, 0.32] },
+            turn: [0, Math.PI / 2, 0],
+          },
+        ],
+      });
+    const free = sample(false),
+      obstacle = sample(true);
+    expect(free.targets[0]?.error).toBeLessThan(1e-9);
+    expect(obstacle.targets[0]?.at).toEqual(point);
+    const wrist = obstacle.positions[index];
+    if (!wrist) throw Error("No wrist");
+    expect(wrist[2]).toBeCloseTo(0.32 + 0.033 + (0.034 * 1.59) / 1.76, 8);
+    expect(wrist[0]).toBeCloseTo(0.21, 8);
+    expect(obstacle.diagnostics.some((d) => d.code === "collision")).toBe(false);
+  });
+});
