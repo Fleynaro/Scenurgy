@@ -35,7 +35,7 @@ export function createCosmosSphere(o:{segments:number;seed:number;relief:number;
   const lon=TAU*x/s,d:CosmosVec3=[cl*Math.cos(lon),Math.sin(lat),cl*Math.sin(lon)],r=1+cosmosRelief(d,o.seed,o.relief,o.frequency);
   positions[p]=d[0]*r;positions[p+1]=d[1]*r;positions[p+2]=d[2]*r;normals[p]=d[0];normals[p+1]=d[1];normals[p+2]=d[2];uvs[t]=x/s;uvs[t+1]=y/rows;p+=3;t+=2;
  }}
- let k=0;for(let y=0;y<rows;y++)for(let x=0;x<s;x++){const a=y*(s+1)+x,b=a+s+1;indices[k++]=a;indices[k++]=b;indices[k++]=a+1;indices[k++]=a+1;indices[k++]=b;indices[k++]=b+1;}
+ let k=0;for(let y=0;y<rows;y++)for(let x=0;x<s;x++){const a=y*(s+1)+x,b=a+s+1;indices[k++]=a;indices[k++]=a+1;indices[k++]=b;indices[k++]=a+1;indices[k++]=b+1;indices[k++]=b;}
  return {positions,normals,uvs,indices};
 }
 /** Annular ribbon in XZ plane; ring radii are multiples of the primary radius. */
@@ -58,7 +58,7 @@ export function createCosmosAsteroid(o:{segments:number;seed:number;irregularity
   positions[p]=d[0]*r*o.elongation[0];positions[p+1]=d[1]*r*o.elongation[1];positions[p+2]=d[2]*r*o.elongation[2];
   normals[p]=d[0]/o.elongation[0];normals[p+1]=d[1]/o.elongation[1];normals[p+2]=d[2]/o.elongation[2];uvs[t]=x/s;uvs[t+1]=y/rows;p+=3;t+=2;
  }}
- let q=0;for(let y=0;y<rows;y++)for(let x=0;x<s;x++){const a=y*(s+1)+x,b=a+s+1;indices[q++]=a;indices[q++]=b;indices[q++]=a+1;indices[q++]=a+1;indices[q++]=b;indices[q++]=b+1;}
+ let q=0;for(let y=0;y<rows;y++)for(let x=0;x<s;x++){const a=y*(s+1)+x,b=a+s+1;indices[q++]=a;indices[q++]=a+1;indices[q++]=b;indices[q++]=a+1;indices[q++]=b+1;indices[q++]=b;}
  return {positions,normals,uvs,indices};
 }
 /** Seeded spiral galaxy population; radius/thickness share caller-selected units (ly or pc). */
