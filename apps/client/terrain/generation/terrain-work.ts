@@ -174,13 +174,39 @@ export function decodeTerrainTile(v: unknown, request: TerrainWork): ViewTile {
     !(v.indices instanceof Uint16Array)
   )
     throw new Error("Stale or malformed terrain reply");
+  const layers =
+    request.resource === "scenery-v1"
+      ? { lake: decodeLakeLayer(v.lake, request.cell), forest: v.forest }
+      : {};
+  return {
+    ...layers,
+    cell: { ...v.cell },
+    detail: request.detail,
+    ...decodeSurfaceGeometry(v, request.detail, 23),
+  };
+}
+
+/** @param v - Untrusted worker result. @param detail - Exact requested interior resolution.
+ * @param ceilingM - Maximum absolute height from this edition, not a worker-supplied limit.
+ * @returns Tight, transferable surface arrays after domain and topology checks. */
+export function decodeSurfaceGeometry(v: unknown, detail: ViewDetail, ceilingM: number) {
+  if (
+    !record(v) ||
+    !(v.positions instanceof Float32Array) ||
+    !(v.normals instanceof Float32Array) ||
+    !(v.indices instanceof Uint16Array)
+  )
+    throw Error("Invalid terrain geometry");
   const { positions: p, normals: n, indices: i } = v;
   // Match the registered tessellation exactly; a short or all-empty mesh is never ready.
-  const d = request.detail,
+  const d = detail,
     extra = 4 * (64 - d),
     fans = 4 * d - 4,
     vertices = (d + 1) ** 2 + extra + fans;
   if (
+    ![p, n, i].every(
+      (a) => a.buffer instanceof ArrayBuffer && a.byteLength === a.buffer.byteLength,
+    ) ||
     p.length !== 3 * vertices ||
     n.length !== p.length ||
     i.length !== 3 * (2 * d * d + extra + 2 * fans) ||
@@ -198,24 +224,13 @@ export function decodeTerrainTile(v: unknown, request: TerrainWork): ViewTile {
       x > surfaceCellMetres ||
       z < 0 ||
       z > surfaceCellMetres ||
-      Math.abs(y) > 23 ||
+      Math.abs(y) > ceilingM ||
       Math.abs(length - 1) > 0.001
     )
       throw new Error("Invalid terrain vertex");
   }
   for (const k of i) if (k >= vertices) throw new Error("Invalid terrain triangle");
-  const layers =
-    request.resource === "scenery-v1"
-      ? { lake: decodeLakeLayer(v.lake, request.cell), forest: v.forest }
-      : {};
-  return {
-    ...layers,
-    cell: { ...v.cell },
-    detail: request.detail,
-    positions: p,
-    normals: n,
-    indices: i,
-  };
+  return { positions: p, normals: n, indices: i };
 }
 
 /** Check transport identity and a tight allocation bound; SHA and topology are checked at native installation. */

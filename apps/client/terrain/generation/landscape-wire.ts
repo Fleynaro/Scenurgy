@@ -1,0 +1,138 @@
+import { isSurfaceIndex, surfaceCellMetres } from "@scenurgy/contracts";
+import type { SurfaceCell, WorldSeed } from "@scenurgy/contracts";
+import type { TraceCarrier } from "@scenurgy/telemetry";
+import { isWorkerTrace } from "../../compute/compute-protocol";
+import { decodeSurfaceGeometry } from "./terrain-work";
+
+/** A new, separate visual resource. Widening the finite survey or native-contact protocol
+ * would accidentally give old authorisations meaning across the whole signed grid. */
+export interface LandscapeWork {
+  readonly kind: "terrain.landscape";
+  readonly version: 1;
+  readonly seed: WorldSeed;
+  readonly catalog: string;
+  /** Committed parent edition and the scoped continuation, both independently verified. */
+  readonly pin: string;
+  readonly recipe: string;
+  readonly cell: SurfaceCell;
+  readonly trace: TraceCarrier;
+}
+
+const record = (v: unknown): v is Readonly<Record<string, unknown>> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+const digest = (v: unknown): v is string =>
+  typeof v === "string" && v.length === 64 && /^[0-9a-f]+$/u.test(v);
+const interior = (n: unknown): n is number =>
+  typeof n === "number" && isSurfaceIndex(n) && isSurfaceIndex(n - 1) && isSurfaceIndex(n + 1);
+
+/** @param value - Detached job. @returns True only for a single interior cell with room for
+ * the ecology halo. No arbitrary feature names, origin shifts or caller-defined work budgets. */
+export function isLandscapeWork(value: unknown): value is LandscapeWork {
+  return (
+    record(value) &&
+    value.kind === "terrain.landscape" &&
+    value.version === 1 &&
+    typeof value.seed === "string" &&
+    value.seed.length <= 64 &&
+    /^(0|[1-9][0-9]*)$/u.test(value.seed) &&
+    digest(value.pin) &&
+    digest(value.catalog) &&
+    digest(value.recipe) &&
+    record(value.cell) &&
+    interior(value.cell.x) &&
+    interior(value.cell.z) &&
+    isWorkerTrace(value.trace)
+  );
+}
+
+/** @param value - A water surface may continue through a shared edge and vary in height,
+ * unlike the original closed-lake reader. @returns Attributed local mesh and checked XZ area. */
+function decodeWater(value: unknown) {
+  if (
+    !record(value) ||
+    !(value.positions instanceof Float32Array) ||
+    !(value.normals instanceof Float32Array) ||
+    !(value.indices instanceof Uint16Array || value.indices instanceof Uint32Array)
+  )
+    throw Error("Invalid landscape water");
+  const { positions: p, normals: n, indices: i } = value;
+  if (
+    ![p, n, i].every(
+      (a) => a.buffer instanceof ArrayBuffer && a.byteLength === a.buffer.byteLength,
+    ) ||
+    p.byteLength + n.byteLength + i.byteLength > 192 * 1024 ||
+    p.length < 9 ||
+    p.length % 3 !== 0 ||
+    p.length !== n.length ||
+    i.length < 3 ||
+    i.length % 3 !== 0
+  )
+    throw Error("Invalid landscape water allocation");
+  for (let j = 0; j < p.length; j += 3) {
+    const x = p[j] ?? NaN,
+      y = p[j + 1] ?? NaN,
+      z = p[j + 2] ?? NaN;
+    const length = Math.hypot(n[j] ?? NaN, n[j + 1] ?? NaN, n[j + 2] ?? NaN);
+    if (
+      !Number.isFinite(x + y + z + length) ||
+      x < 0 ||
+      x > surfaceCellMetres ||
+      z < 0 ||
+      z > surfaceCellMetres ||
+      Math.abs(y) > 4000 ||
+      Math.abs(length - 1) > 0.001
+    )
+      throw Error("Invalid landscape water vertex");
+  }
+  let areaM2 = 0;
+  for (let j = 0; j < i.length; j += 3) {
+    const a = (i[j] ?? NaN) * 3,
+      b = (i[j + 1] ?? NaN) * 3,
+      c = (i[j + 2] ?? NaN) * 3;
+    // Missing or foreign indices produce NaN and fail the same strict orientation check.
+    const x = p[a] ?? NaN,
+      z = p[a + 2] ?? NaN;
+    const twice =
+      ((p[b + 2] ?? NaN) - z) * ((p[c] ?? NaN) - x) - ((p[b] ?? NaN) - x) * ((p[c + 2] ?? NaN) - z);
+    if (!(twice > 0)) throw Error("Invalid landscape water winding");
+    areaM2 += twice / 2;
+  }
+  if (areaM2 > surfaceCellMetres ** 2 + 0.01) throw Error("Landscape water exceeds cell");
+  return { positions: p, normals: n, indices: i, areaM2 };
+}
+
+/** @param value - Single-cell result from a worker. @param job - Original host request.
+ * @returns Checked transfer views with no retained foreign buffers. The separate tree decoder
+ * must verify the forest against independently reconstructed recipe and ground digests. */
+export function decodeLandscapeTile(value: unknown, job: LandscapeWork) {
+  if (
+    !record(value) ||
+    value.kind !== "terrain.landscape-result" ||
+    value.version !== 1 ||
+    value.recipe !== job.recipe ||
+    value.catalog !== job.catalog ||
+    value.pin !== job.pin ||
+    !record(value.cell) ||
+    value.cell.x !== job.cell.x ||
+    value.cell.z !== job.cell.z
+  )
+    throw Error("Retired landscape tile");
+  const geometry = decodeSurfaceGeometry(value, 16, 4000);
+  const colors = value.colors;
+  if (
+    !(colors instanceof Float32Array) ||
+    !(colors.buffer instanceof ArrayBuffer) ||
+    colors.byteLength !== colors.buffer.byteLength ||
+    colors.length !== (geometry.positions.length / 3) * 4 ||
+    !colors.every((n, i) => (i % 4 === 3 ? n === 1 : n >= 0 && n <= 1))
+  )
+    throw Error("Invalid landscape albedo");
+  return {
+    ...geometry,
+    colors,
+    cell: { x: job.cell.x, z: job.cell.z },
+    forest: value.forest,
+    ...(value.water !== undefined && { water: decodeWater(value.water) }),
+  };
+}
+export type LandscapeTile = ReturnType<typeof decodeLandscapeTile>;

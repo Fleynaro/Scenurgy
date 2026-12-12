@@ -3,6 +3,7 @@ import { Telemetry } from "@scenurgy/telemetry";
 import { telemetryOptions } from "../diagnostics/telemetry-config";
 import { isEchoRequest, probeSeedDigest } from "./echo-protocol";
 import type { EchoReply } from "./echo-protocol";
+import { isLandscapeWork } from "../terrain/generation/landscape-wire";
 import { isTerrainWork } from "../terrain/generation/terrain-work";
 import { isComputeCommand } from "./compute-protocol";
 import type { ComputeReply } from "./compute-protocol";
@@ -70,6 +71,9 @@ async function handle(id: number, input: unknown, controller: AbortController): 
     } else if (isOpticalWork(input)) {
       const { executeOpticalWork } = await import("../perception/worker/kernel");
       output = await executeOpticalWork(input, telemetry, controller.signal);
+    } else if (isLandscapeWork(input)) {
+      const { runLandscapeWork } = await import("../terrain/generation/landscape-work");
+      ({ output, transfer } = await runLandscapeWork(input, telemetry, controller.signal));
     } else if (isTerrainWork(input)) {
       const { runTerrainWork } = await import("../terrain/generation/terrain-work");
       ({ output, transfer } = await runTerrainWork(input, telemetry, controller.signal));

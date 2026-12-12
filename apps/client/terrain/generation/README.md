@@ -23,3 +23,22 @@ resources are ready. The guard keeps a spectator inside that footprint; it does 
 authorize physical traversal or grant creation rights in a neighbouring region.
 [Signed-window tests](../../../../tests/unit/flight-window.test.ts) exercise overlap,
 order, byte ceilings, held inputs and publication fences with a detached host.
+
+The [landscape transport](landscape-wire.ts) is distinct from the three-cell
+`terrain.tile` survey and contact resource. The [worker](landscape-work.ts)
+reconstructs both the inherited sampler and the signed catchment locally. Its
+one retained preparation contains the seed, catalog, core and extension pins,
+plus the tree and dry-ground bindings. No scene, per-cell history, neighbour mesh
+or authority object crosses the worker boundary. The worker returns one finite
+bank with vertex reflectance, clipped water and stable vegetation proposals.
+A preserved bank must match the original geometry before using the original pond.
+The host checks tight allocations, winding, area, pins, normals, signed owner
+and colour domains before upload; tree attribution is checked separately against
+independent expectations. An unrecognised continuation does not widen the
+original relief proof or authorize new collisions.
+
+[Transport tests](../../../../tests/integration/nature/landscape-worker.test.ts)
+start at real World admission and inspect transferred buffers, including an
+original wet cell, the shared 65-sample edge and remote signed cells revisited
+after a different seed. The test deliberately crosses a structured-clone transfer
+boundary; an actual browser worker is a separate check.
