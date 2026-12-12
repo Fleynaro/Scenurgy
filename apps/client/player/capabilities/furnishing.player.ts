@@ -287,7 +287,7 @@ export const furnishing: PlayerCapability = {
           type,
           geometry: view.geometry,
           placement: view.binding.pose,
-          detail: worldAssetDetail(journal, demand, view.binding, pool, telemetry, trace),
+          detail: worldAssetDetail(journal, demand, view, pool, telemetry, trace),
         });
       }
       const witness = await canonicalHash(roles.map((r) => journal.read().asset(r.owner)));

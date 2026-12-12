@@ -1,7 +1,7 @@
 import { validatePreparedAsset, validateProjectedAssetBindings } from "@scenurgy/asset-sdk";
 import type { DetailSource } from "../rendering/detail-stream";
 import { canonicalHash, canonicalJson, parseLocalId } from "@scenurgy/contracts";
-import type { DurableId, QualifiedSymbol } from "@scenurgy/contracts";
+import type { DurableId, LocalId, QualifiedSymbol } from "@scenurgy/contracts";
 import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
 import { WorldFault } from "@scenurgy/world";
 import type { AssetBinding, WorldJournal } from "@scenurgy/world";
@@ -16,6 +16,7 @@ import type { LogicalManifest } from "../compute/logic/logic-input";
 export interface WorldAssetView {
   /** Original World-owned pose, owner and recipe. */ readonly binding: AssetBinding;
   /** Checked render buffers and stable surface identities. */ readonly geometry: AssetPreviewReply;
+  /** Exact level selected by this receiver, not a provider annotation. */ readonly level: number;
 }
 
 /** Retained catalog and representation parameters chosen by the trusted host. */
@@ -118,35 +119,54 @@ export async function materializeWorldAssetView(
     if (packet.byteLength !== 0) throw new RangeError("View demand bytes were not transferred");
     span.setAttribute("scenurgy.asset.triangles", geometry.triangles);
     status = "ok";
-    return { binding, geometry };
+    return { binding, geometry, level: input.level };
   } finally {
     telemetry.finish(span, signal.aborted ? "cancelled" : status);
   }
 }
 
+/** @param geometry - Content-bound, partition-checked renderer buffers.
+ * @returns Stable slot IDs with drawable triangles in this representation.
+ * A construction slot that is not drawn here (e.g. a fracture cap) isn't a pick cue.
+ * The view protocol already bounds the total number of ranges. */
+function drawableSlots(geometry: AssetPreviewReply): ReadonlySet<LocalId> {
+  const slots = new Set<LocalId>();
+  for (const mesh of geometry.meshes) for (const surface of mesh.surfaces) slots.add(surface.slot);
+  return slots;
+}
+
 /**
  * @param journal - Authority owning the exact active binding.
  * @param demand - Same validated manifest and provider as the initial display.
- * @param binding - Already rendered stable recipe. Keep this instead of retaining mesh buffers.
+ * @param initial - The original checked level-zero display of this exact owner. Only its
+ * binding and bounded drawable slot IDs survive this call, never another geometry buffer.
  * @param pool - Existing bounded worker transport shared with initial materialization.
  * @param telemetry - Renderer diagnostics.
  * @param parent - Parent launch trace.
- * @returns A visual-only source. The intact inspection view needs every original part
- * and interface, including those that may look too small to pick on a phone.
+ * @returns A visual-only source. Intact inspection needs every reference pick part,
+ * drawable slot and interface, even if a cue is small at this viewing distance.
  */
 export function worldAssetDetail(
   journal: WorldJournal,
   demand: WorldAssetViewDemand,
-  binding: AssetBinding,
+  initial: WorldAssetView,
   pool: Pick<ComputePool, "submit">,
   telemetry: Telemetry,
   parent: TraceCarrier,
 ): DetailSource<AssetPreviewReply> {
   const head = journal.head();
+  const { binding, geometry, level: initialLevel } = initial;
   const levels = validatePreparedAsset(binding.recipe).construction.lods;
   const reference = levels[0];
-  if (!reference || demand.level !== 0 || demand.owner !== binding.owner)
+  if (
+    !reference ||
+    demand.level !== 0 ||
+    initialLevel !== 0 ||
+    demand.owner !== binding.owner ||
+    geometry.digest !== binding.recipe.digest
+  )
     throw Error("Missing initial reference level");
+  const requiredSlots = drawableSlots(geometry);
   // The trial must fit beside the active lease. Each owner already has a
   // bounded reservation for its initial level. The group stages at most one
   // additional transfer of previewByteLimit bytes and one corresponding mesh.
@@ -183,6 +203,13 @@ export function worldAssetDetail(
         parent,
       );
       if (!current() || result.binding !== binding) throw Error("Visual binding changed");
+      const offered = drawableSlots(result.geometry);
+      for (const slot of requiredSlots)
+        if (!offered.has(slot))
+          // Slot ownership and appearance have already been bound to the recipe.
+          // Refuse the replacement rather than losing a distinct pick and its
+          // finish while displaying the same semantic part under another slot.
+          throw new RangeError("Visual detail omitted a reference surface slot");
       return result.geometry;
     },
   };

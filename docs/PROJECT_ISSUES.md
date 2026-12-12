@@ -837,6 +837,8 @@ The [Arclight catalog cases](../tests/integration/assets/arclight-catalog.test.t
 
 **Independent static appearances, 2026-12-12.** The [linked manifest palette](../packages/asset-runtime/README.md) supplies exact installed static PBR factors to the ordinary furnishing display without editing the central swatches. [World and Babylon tests](../tests/integration/generation/furnishing-appearance-pack.test.ts) commit separate builder and pigment packs, display live and restored representations, and refuse wrong, missing, duplicate and malformed material data without changing the saved World. This does not certify textures, pixels, optical truth or mobile performance.
 
+**Stable inspection slots across visual detail, 2026-12-12.** The [reference inspection lease](../apps/client/world/README.md) now retains a visible slot even when a distant mesh still includes its parent part and all ports. [Cold World and native material checks](../tests/integration/generation/furnishing-lod-slots.test.ts) preserve the old lease when one real indexed insert is omitted and allow a retessellated replacement that retains it. This does not revise the global SDK contract for lightweight visual output or native simulation.
+
 ### P17
 
 **Release checks may accept missing evidence or rewrite visual references**
