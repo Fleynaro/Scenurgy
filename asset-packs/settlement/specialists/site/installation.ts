@@ -37,6 +37,14 @@ export interface SiteProviderLink extends SiteStockRecipe {
   readonly version: string;
   readonly verify: NonNullable<SiteStockRecipe["verify"]>;
 }
+/** Non-cell stock assembled only by an independently installed layout capability.
+ * This declaration pins metadata; it neither registers a Site recipe nor grants a write. */
+export interface SiteExternalStock {
+  readonly provider: string;
+  readonly output: string;
+  readonly version: string;
+}
+
 /** One independently installed package. Its symbols and physical descriptors contribute to
  * the catalog lock. The host never imports code named by director data or an archive. */
 export interface SiteProviderPack {
@@ -44,6 +52,8 @@ export interface SiteProviderPack {
   readonly version: string;
   readonly symbols: readonly SymbolDefinition[];
   readonly recipes: readonly SiteProviderLink[];
+  /** Separate verified stock contracts cannot run inside the planar Site solver. */
+  readonly externalStock?: readonly SiteExternalStock[];
   /** Optional joint edition for stock shell thresholds and the last dry road arm. */
   readonly shellAccess?: "paved-sill/v1";
   /** One shared running-surface profile for the builder and the passage reader. */
@@ -140,7 +150,8 @@ export async function installSiteProviders(
   };
   if (
     paths.length + semantics.length > 32 ||
-    paths.reduce((n, p) => n + p.recipes.length, defaultSiteStock.rows.length) > 64
+    paths.reduce((n, p) => n + p.recipes.length, defaultSiteStock.rows.length) > 64 ||
+    paths.reduce((n, p) => n + (p.externalStock?.length ?? 0), 0) > 16
   )
     throw new ContractFault(
       "BudgetExceeded",
@@ -199,6 +210,9 @@ export async function installSiteProviders(
         ...(p.shellAccess !== undefined && { shellAccess: p.shellAccess }),
         ...(p.roadProfile !== undefined && { roadProfile: p.roadProfile }),
         dependencies: p.dependencies ?? [],
+        externalStock: [...(p.externalStock ?? [])].sort((a, b) =>
+          a.provider < b.provider ? -1 : a.provider > b.provider ? 1 : 0,
+        ),
       }),
       landscape: p.landscape && Object.freeze({ ...p.landscape }),
       assessments: [...(p.assessments ?? [])].sort((a, b) =>
@@ -283,6 +297,24 @@ export async function installSiteProviders(
         fault("Invalid site implementation declaration");
       return row;
     });
+    const detached = new Set<string>();
+    for (const external of p.externalStock) {
+      const { provider, output, version } = external;
+      const declared = p.symbols.find((s) => s.kind === "provider" && s.id === provider);
+      if (
+        !provider.startsWith(ns) ||
+        !output.startsWith(ns) ||
+        version.trim() === "" ||
+        detached.has(provider) ||
+        declared?.outputs?.length !== 1 ||
+        declared.outputs[0] !== output ||
+        !p.symbols.some((s) => s.kind === "type" && s.id === output) ||
+        p.recipes.some((row) => row.provider === provider) ||
+        p.landscape?.provider === provider
+      )
+        fault("Invalid separate stock declaration");
+      detached.add(provider);
+    }
     const seen = new Set<string>();
     const assessments = p.assessments.map(({ id, version, description, project }) => {
       if (
@@ -301,6 +333,8 @@ export async function installSiteProviders(
       "-" +
       (await canonicalHash({
         recipes: descriptors,
+        // No external contract means the old manifest bytes and lock are unchanged.
+        ...(p.externalStock.length && { externalStock: p.externalStock }),
         ...(p.shellAccess && { shellAccess: p.shellAccess }),
         ...(p.roadProfile && { roadProfile: p.roadProfile }),
         ...(p.namespace === "tributary" && spring && { spring }),
@@ -364,6 +398,7 @@ export async function installSiteProviders(
         // measured stock projection, never by the planar Site solver.
         !(layeredRoads && p.namespace === layeredRoadSitePack.namespace) &&
         provider.id !== p.landscape?.provider &&
+        !p.externalStock.some((entry) => entry.provider === provider.id) &&
         !provider.outputs?.every((type) =>
           p.recipes.some((r) => r.provider === provider.id && r.type === type),
         )

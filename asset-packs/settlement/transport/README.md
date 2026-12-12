@@ -136,6 +136,22 @@ recover actual unrounded, separately oriented Site pavement, refuse its live
 internal mouth, and corrupt only one native stream as a negative. Old stock
 remains unchanged when the detached candidate is built or checked.
 
+An [opt-in installed literal-road capability](literal-world/index.ts) can publish
+the verified wedge and its separately owned level landing in one ordinary World
+batch. The host must grant both new owners for an exact nominated free aperture
+and reopen the retained pavement, substrate and obstruction coverage before
+publication. The original Site carrier is not rebound. The compact receipt
+pins separate render and native stream identities and the original Site recipe;
+cold recovery (including an inherited batch) reopens the **same** selection and
+checks both exact bindings and the originating admitted intent. It never adapts
+a saved choice, runs a new search or asks for another grant. Unknown occupancy
+and nearby unmeasured stock prevent publication in this exclusive same-frame
+edition. The stock metadata declaration does not register a Site cell builder,
+grant app/editor access, or change the catalog lock for an installation that
+omits it. The [World integration checks](../../../tests/integration/spatial/literal-world.test.ts)
+cover actual retained pavement at two pitches and bearings and reject a change
+to the native support on independent verification.
+
 [Cold road choices](road-choice.ts) capture the chosen pins and topology after a
 grounded proposal, not the candidate search space or the mesh buffers. Recovery
 requires a trusted digest, the original admitted instruction and the same survey
