@@ -329,6 +329,10 @@ function program(rig: AssetRig, score: MotionRequest): MotionProgram {
 /** Stateless compiler for human-like articulated rigs. The catalog can be
  * removed completely without changing the semantics of a single sample. */
 export class HumanMotionBuilder implements MotionProvider {
+  /** The human rig exposes articulated hands. */
+  supportsRig(rig: AssetRig) {
+    return rig.joints.some(({ id }) => id === "leftHand");
+  }
   readonly id = "animations:human";
   readonly name = "Human motion";
   readonly version = "1.0.0";
