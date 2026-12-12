@@ -6,6 +6,30 @@
 
 **P20 remains in progress.** The site installation now combines bounded population, terrain, service and individual detail under one command. Occupied and nested composition now have production witnesses. The [acceptance gates](GOAL_DRIVEN_GENERATION_PLAN.md#acceptance-gates) also require an independent release audit.
 
+## Architecture convergence gates
+
+Remove production composition bypasses before adding builders or new scene paths.
+Keep existing pinned worlds and portable input behavior readable. A compatibility
+adapter can translate old intent or read old receipts. It cannot select a
+separate production solver by example name. The current priority is static world
+generation that can be inspected; character and vehicle movement are deferred.
+
+| Gate | Acceptance evidence, not just an interface |
+| --- | --- |
+| **P20 — one generation path** | Real player generation opens a trusted capability for the exact installation, and the [coordinator](../packages/generation/execution/coordinator.ts) owns the attempt and publication. The planner builds a dependency graph from declared inputs and outputs. Link an independent pack and complete an existing composition without editing core dispatch, adding a preset-specific path or weakening placement requirements. Unknown catalogues refuse. |
+| **T05g — one provider lifecycle** | Exercise discovery, planning, preparation, construction, verification and publication through the real host. Verify indexed geometry, part IDs, appearance slots, colliders and ports against the [SDK](../packages/asset-sdk/README.md), including near/far and cold recovery. Include a second independent provider and reject a changed surface binding under identical geometry. |
+| **F05/F07 — shared search** | Two packs derive chained roles and offer alternatives. A failed physical prerequisite changes the choice without publishing partial facts. Bound retry, closure and measurement work together. Missing evidence or exhaustion is unresolved, not a success or proof of impossibility. |
+| **Spatial model** | Independently check cross-frame 3D overlap, support and accessibility for distinct owners at different heights, including a non-connecting crossing and a real multi-page connection. Reject optical-only and contact-only seam errors. The 2D editor can project this model but cannot define its authority. |
+| **Streaming** | Multiple consumers request the same region through one residency policy. Opposite load orders agree at signed seams and cold replay, and cancelled or evicted replies cannot publish. LOD, neighbour coverage and retained input ownership are explicit. |
+| **Workers** | One host-budgeted pool owns planning and physical preparation jobs. Prove progress with one worker, cancellation during transfer, and bounded retry under memory/queue pressure. A suspended worker must not own a slot while waiting for a downstream task. |
+| **Physical and visual contracts** | Independent packs declare material, optical and collision participation, attachments, LOD and fracture capability through shared contracts. A label or shader opacity alone cannot authorize native or optical coverage. Deferred features remain explicitly unsupported. |
+| **Verification and release** | Check real World output with independent oracles, atomic failure/replay, historical pack locks, property cases and visuals. Keep desktop diagnostics distinct from a sustained run on the physical reference phone and the reviewed release manifest. |
+
+Using the coordinator at the end of two different domain flows does not establish
+that their planning and specialist discovery are shared. Likewise, a
+cross-section verifier proves geometry, not ownership or autonomous network
+layout. Keep the gates open until their actual combined witnesses are verified.
+
 ## Integrated recovery audit
 
 State through [9a652e5](https://github.com/Fleynaro/Scenurgy/commit/9a652e5e31e201b6f6f62b7bc75fa56769dd027a). The [architecture review](../reviews/2026-12-12-p20-recovery.md) records the earlier physical and registry checks at `2646d78`. The recovery additions below supersede its receipt and retained-obligation limits. Reproduce each case with `npx vitest run <linked test path>` on Node 22.16. The [rendered comparisons](images/README.md#p20-engine-captures) show actual changes to two recovered worlds and the measured interior. These are incremental witnesses for the [acceptance gates](GOAL_DRIVEN_GENERATION_PLAN.md#acceptance-gates).
