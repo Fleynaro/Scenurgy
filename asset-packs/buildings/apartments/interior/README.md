@@ -13,3 +13,35 @@ Only floors above ground have shaft holes. Both wells are omitted on a single st
 Work scales with the number of partition endpoints times the number of convex perimeter edges. The parent provider owns bounds, parameter validation, facade and slab construction, appearance, level selection and asset budgets. This helper offers no operational lift or actor traversal guarantee.
 
 Run `npx vitest run tests/unit/apartment-interior.test.ts` from the repository root. The [independent checks](../../../../tests/unit/apartment-interior.test.ts) use mirrored cores in the minimum rectangle and a larger chamfered perimeter with reverse winding. They check actual shell contact, room counts, opening allowances and the absence of shaft cuts where the interior is disabled.
+
+## Occupied geometry
+
+[The interior pass](index.ts) consumes the reservation in Near detail only. [Partitions](partitions.ts) use solid piers, jambs and lintels around 2.12 m high openings. Adjacent doors share a pier. Each centre line seats 10 mm into the shell. At an oblique junction the stock projects by at most 91 mm along an exterior normal, within the minimum wall thickness. The 14 mm casing projection is outside the requested public corridor width. A keyed seed chooses trim per apartment while preserving every passage.
+
+[The vertical core](core.ts) uses the actual slab cut lines. Each switchback has two flights with individual treads, posts and inclined handrails, a full-depth half landing, a screen under the first return and a guard across the unused top lane. Two closed metal doors, a seal and a pair of continuous guides identify the optional lift landing on each floor. The central shaft remains empty. There is no car or lift action. Only the stairs supply a static route.
+
+Each storey owns its interior. The corridor contains a lobby with a staircase and optional elevator shaft. Each apartment contains a hallway and separately addressable rooms. Individual walls, jambs, lintels, stair treads, posts, guides and leaves have their own surface keys. The parent builder resolves the finish roles, optical slots and fracture policy, and transforms stock and contacts together. Detailed contact remains part of the building's physical recipe at lower visual levels.
+
+## Measured checks
+
+The test sweeps a 0.6 × 1.8 m profile against emitted stock and the [production slab](../slab.ts) contact strips. It measures support area under each horizontal route, full doorway width, headroom above both runs and their turn, and a continuous clear column inside the lift shaft. A 100-case dimension matrix and a spiralling oval exercise different layouts. Negative controls block a door, a landing and the shaft, then remove a tread or a floor. The test caught a narrow corridor where casing projected into a full-depth flat's public approach. Reserving the casing width corrected that case.
+
+These are isolated Near measurements at seed 71. They count only interior stock, with eight finish batches in each case. CPU bytes include positions, normals and indices. Slabs, facades, SDK metadata and GPU cost are separate.
+
+| Recipe                                                               | Boxes | Groups | Solid contacts | Triangles | CPU bytes |
+| -------------------------------------------------------------------- | ----: | -----: | -------------: | --------: | --------: |
+| Default five floors                                                  |   566 |    113 |            561 |     6,792 |   366,768 |
+| Seven 4 m floors, four three-room flats per floor and maximum widths | 1,006 |    187 |            999 |    12,072 |   651,888 |
+
+[Close-up views](circulation.jpg) use the first two levels and slabs of the default recipe, the same seed, diagnostic colours and a 1.14 radian vertical field of view in Chromium WebGL2. The shell and upper levels are omitted to isolate these parts. Read left to right from the top. The cameras show the entrance approach, first flight, return and closed elevator beside an open apartment.
+
+![Corridor, stairs and lift in the occupied Near geometry](circulation.jpg)
+
+| Eye in wing metres  | Target in wing metres |
+| ------------------- | --------------------- |
+| (0, 1.55, 2.35)     | (0, 1.25, −2.1)       |
+| (−1.62, 1.53, 0.52) | (−1.65, 1.65, −2.15)  |
+| (−1.65, 2.95, −4.2) | (−2.95, 3.4, −1.3)    |
+| (1.94, 1.50, 0.86)  | (2.85, 1.24, −1.25)   |
+
+**What if the envelope or supply changes?** A rectilinear walk-up without a lift and an asymmetrical oval with three flats share the same reservations and construction helpers. A blocked doorway fails the sweep regardless of labels. A different builder registers through the parent pack and needs its own physical evidence. The geometry assumes a convex storey around a common inscribed rectangle. It makes no general claim about concave shells, actor control, building code compliance or measured mobile performance.

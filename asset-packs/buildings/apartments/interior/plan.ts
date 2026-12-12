@@ -49,6 +49,8 @@ export interface FloorPlan {
 
 /** Structural floor thickness. At 220 mm even the tallest 190 mm riser contacts its landing. */
 export const deck = 0.22;
+/** Casing projection on each face, outside the advertised corridor and lobby width. */
+export const reveal = 0.014;
 /** Horizontal step depth, within the Stage 1 reference profile of 250–320 mm. */
 export const going = 0.27;
 
@@ -102,7 +104,7 @@ export function floorPlan(p: Apartment, level: number, outline: readonly Point[]
   const holes: Well[] = [];
   if (!p.interior) return { level, stops, units, holes };
   const t = p.partitionThickness;
-  const lobby = p.hallWidth / 2;
+  const lobby = p.hallWidth / 2 + reveal;
   // Keep 150 mm of wall beside each entrance jamb, also at the narrowest corridor.
   const passage = Math.max(lobby, p.doorWidth / 2 + 0.15);
   const side = p.stairSide === "left" ? -1 : 1;
@@ -129,7 +131,10 @@ export function floorPlan(p: Apartment, level: number, outline: readonly Point[]
   function stop(axis: 0 | 1, fixed: number, sign: number): number {
     const end = reach(outline, axis, fixed, sign);
     stops.push(axis === 0 ? [end, fixed] : [fixed, end]);
-    return end;
+    // Seat the centre line 10 mm inside the facade to close round-off gaps.
+    // Even for an oblique joint each corner projects at most hypot(90,10) mm
+    // along the exterior normal, less than the thinnest 180 mm outer wall.
+    return end + sign * 0.01;
   }
 
   for (const sign of [-1, 1] as const) {
