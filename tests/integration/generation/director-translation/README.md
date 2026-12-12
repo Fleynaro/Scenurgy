@@ -34,3 +34,26 @@ The active tools must receive their original prompt text. The large combined for
 must decode to the original fields, control types, option arrays, hints and
 extension names after passing the stricter serialized UTF-8 gate. An unfamiliar
 field or numeric default must not silently lose data to the short form.
+
+### One private grant, two terrain problems
+
+The [mixed survey](mixed-survey.test.ts) round-trips manual, compact and Director
+requirements in a [local session](mixed-survey.ts) with a separately linked planning
+worker and a fresh cold reader. This evidence uses scripted replies, not a new
+player installation or a live language model.
+
+- On a 29 × 29 site, seed 19447339, the author requires homes, a river through
+  two masks, a 25-cell forest, a cave and a shared crossing. The solver chooses
+  all placements. A child vegetation default coexists with a one-cell exception.
+  The test walks from a chosen home to the cave entrance and back.
+- On a 17 × 17 site, seed 19323571, two different trips must use different
+  bridges of the same river. With six side streets forbidden, a cold controller
+  walks both routes from the same entrance. The assigned detour takes twice as
+  many steps. Changing only its course to the direct one must not substitute
+  the nearer bridge.
+
+The unrestricted turn case is a **known search limitation**, not a proof that
+the geometry is impossible. Each ordinary placement currently joins both dry
+approaches one station too late. The test records those worker proposals,
+requires an unresolved claim and forbids publication or a native lease. The
+stricter six-cell control proves that other admissible orientations exist.
