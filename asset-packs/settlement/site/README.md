@@ -86,3 +86,23 @@ reject slanted details. Arbitrary sloping floors and selecting a specific upper
 storey require a different support contract. The independent [tests](../../../tests/integration/settlement/interior-services.test.ts)
 exercise three seeds, nested functional stock and an outside road, a false support,
 a blocked aisle, a protruding surface and cold reconstruction.
+
+[Regional continuation](frontier.ts) is a projection of an already verified joint survey.
+An outbound D4 port is keyed by the retained station and axis, not by the requesting camera.
+A named river keeps both endpoints and its semantic feature ID. A painted rim road or an
+outward dry approach must keep its station grade and measured width. A wet outlet needing
+a far bridge bearing the survey cannot supply explicitly refuses the whole continuation
+before display. It never turns a longitudinal river into a path or edits the existing plan.
+
+A finite set of disjoint lateral envelopes constrains all future bends. Each guide moves
+at most one station per row; the inside turn owns both stations, so diagonal proximity
+cannot substitute for a cardinal crossing. Outside the retained area a one-station collar
+preserves shore classification and grade, blending free relief, rock and canopy channels
+back to the same signed field family. The datum models standing water, not discharge.
+No derivative station issues an asset, revises the committed survey, or implies a permit
+to place additional houses. The survey's actor and stock authority remains closed.
+
+[Gateway checks](../../../tests/integration/settlement/site-frontier.test.ts) transpose a
+declared channel, change seed, pitch and name, walk its continuation in both directions,
+reopen the root and compare original geometry as well as signed identities. The impossible
+case first commits a legitimate transverse bridge, then refuses its unsupported outward span.

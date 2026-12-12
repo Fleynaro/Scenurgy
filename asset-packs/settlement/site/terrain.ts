@@ -74,6 +74,23 @@ function field(x: number, z: number, scale: number, seed: number): number {
   );
 }
 
+/**
+ * @param x - Signed station column. @param z - Signed station row.
+ * @param size - Original survey pitch in stations. @param seed - Stable terrain variant.
+ * @returns The same correlated channels for a survey trial or its unbounded continuation.
+ * A border collar carries any local pin or later trial that displaced the free field.
+ */
+export function siteFields(x: number, z: number, size: number, seed: number) {
+  const n =
+    field(x, z, Math.max(3, size * 0.24), seed ^ 1771) * 0.72 +
+    field(x, z, Math.max(2, size * 0.105), seed ^ 911) * 0.28;
+  const canopy =
+    field(x, z, Math.max(2, size * 0.17), seed ^ 379) * 0.82 +
+    field(x, z, 2.15, seed ^ 7601) * 0.18;
+  const crags = field(x, z, 3.62, seed ^ 1987) * 0.68 + n * 0.32;
+  return { n, canopy, crags };
+}
+
 /** Find a flowing D4 centreline across two opposing boundaries. The soft sinuous guide can
  * detour around any hard dry cell. An iteration can change its orientation and phase.
  * @param size - Survey side. @param seed - Terrain variant. @param ordinal - Flow identity.
@@ -391,15 +408,9 @@ export function makeTerrain(
       p = paint[i] ?? {},
       water = !!wet[i],
       clear = water || (p.clear ?? 0) > 0;
-    const n =
-      field(x, z, Math.max(3, size * 0.24), seed ^ 1771) * 0.72 +
-      field(x, z, Math.max(2, size * 0.105), seed ^ 911) * 0.28;
+    const { n, canopy, crags } = siteFields(x, z, size, seed);
     const y =
       p.height === undefined ? Math.min(r.relief * n * n, shoreCeiling(i)) : r.relief * p.height;
-    const canopy =
-      field(x, z, Math.max(2, size * 0.17), seed ^ 379) * 0.82 +
-      field(x, z, 2.15, seed ^ 7601) * 0.18;
-    const crags = field(x, z, 3.62, seed ^ 1987) * 0.68 + n * 0.32;
     let vegetation = clear
       ? 0
       : (p.forest ?? Math.max(0, Math.min(1, (canopy - 1 + r.vegetation) * 2.3)));

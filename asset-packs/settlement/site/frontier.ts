@@ -1,0 +1,234 @@
+import type { SiteStockRegistry } from "../builders/site/stock";
+import { address, directions, noise } from "./lattice";
+import type { Cell, SitePlan, SiteRequest, SiteTile } from "./model";
+import { roadRise } from "./road-profile";
+import { siteFields } from "./terrain";
+import { verifySite } from "./verify";
+
+/** Change when a regenerated, source-bound continuation would have different facts. */
+export const siteFrontierVersion = "site:frontier/v1";
+/** Local station blocks, not a new scale for the signed global surface grid. */
+export const frontierSide = 8;
+
+/** Both river ends are continuations of the same feature, but distinct boundary ports. */
+export interface FrontierPort {
+  readonly id: string;
+  readonly kind: "road" | "river";
+  readonly feature?: string;
+  readonly at: Cell;
+  readonly out: Cell;
+  readonly y: number;
+  /** Distance from the straight axis reserved for lateral motion on this side. */
+  readonly swing: number;
+}
+export interface FrontierStation extends SiteTile {
+  /** Port ID, not a rendering or loader address. */
+  readonly port?: string;
+}
+export interface SiteFrontier {
+  readonly kind: "Planned";
+  readonly plan: SitePlan;
+  readonly ports: readonly FrontierPort[];
+  /** @param x - Signed column. @param z - Signed row.
+   * @returns A pure sample independent of prior visits, including all retained survey stations. */
+  sample(x: number, z: number): FrontierStation;
+}
+export interface FrontierRefusal {
+  readonly kind: "Unresolved";
+  readonly reason: "InvalidSource" | "MissingBearing" | "UnresolvedPort";
+  readonly detail: string;
+}
+
+function no(reason: FrontierRefusal["reason"], detail: string): FrontierRefusal {
+  return { kind: "Unresolved", reason, detail };
+}
+
+/** @param p - Measured edge port. @param depth - Outward whole stations.
+ * @param seed - Stable survey seed. @returns Inclusive lateral range for a station row,
+ * including the intermediate cell needed on a turn. A diagonal touch never proves a route.
+ * Adjacent guides are 6 stations apart and differ by at most 4 lateral stations; integer
+ * rounding therefore moves by at most 1. Keep the first two rows axial for the join. */
+export function frontierLane(
+  p: FrontierPort,
+  depth: number,
+  seed: number,
+): readonly [number, number] {
+  const middle = p.out[0] === 0 ? p.at[0] : p.at[1];
+  if (!p.swing || depth <= 2) return [middle, middle];
+  const laneSeed = seed ^ Math.imul(p.out[0], 0x27d4eb2d) ^ Math.imul(p.out[1], 0x165667b1);
+  const guide = (i: number) =>
+    i === 0 ? 0 : (noise(laneSeed ^ Math.imul(i, 0x85ebca6b)) * 2 - 1) * p.swing;
+  const offset = (d: number) => {
+    const q = (d - 2) / 6,
+      i = Math.floor(q);
+    return Math.round(guide(i) + (q - i) * (guide(i + 1) - guide(i)));
+  };
+  const a = offset(depth - 1),
+    b = offset(depth);
+  return [middle + Math.min(a, b), middle + Math.max(a, b)];
+}
+
+const clamp = (n: number) => Math.min(1, Math.max(0, n));
+
+/**
+ * Compile one small boundary graph from an independently verified, closed region, never
+ * from a preset or the order in which the camera happens to visit surrounding stations.
+ * @param request - Admitted survey and its hard samples. @param plan - Restored joint witness.
+ * @param stock - Exact installed forms, also used to check retained occupancy.
+ * @returns A finite source and pure signed field or an explicit refusal before materialization.
+ */
+export function planSiteFrontier(
+  request: SiteRequest,
+  plan: SitePlan,
+  stock?: SiteStockRegistry,
+): SiteFrontier | FrontierRefusal {
+  if (!verifySite(request, plan, stock))
+    return no("InvalidSource", "The retained survey no longer satisfies its requirements.");
+  const { size: n, seed, cellSize } = plan;
+  const tile = (x: number, z: number) => {
+    const t = plan.tiles[address(x, z, n)];
+    if (!t) throw Error("Missing verified station");
+    return t;
+  };
+  const outlets: FrontierPort[] = [];
+  const names = request.features?.filter((f) => f.kind === "river");
+  // The path (not all wet stations) designates a channel and its axis. A lake or a pond
+  // touching the edge has a bank, not a licence to invent a new infinite stream.
+  for (const [i, line] of plan.rivers.entries()) {
+    const a = line[0],
+      b = line.at(-1);
+    if (!a || !b) return no("InvalidSource", "Missing measured river endpoint.");
+    const axis = Math.abs(a[0] - b[0]) === n - 1 ? 0 : 1;
+    const feature = names?.[i]?.id;
+    for (const [end, at] of [a, b].entries()) {
+      const sign = at[axis] === 0 ? -1 : 1;
+      const out: Cell = axis === 0 ? [sign, 0] : [0, sign];
+      outlets.push({
+        kind: "river",
+        id: ["river", i, end].join(":"),
+        ...(feature !== undefined && { feature }),
+        at,
+        out,
+        y: 0,
+        swing: 0,
+      });
+    }
+  }
+  // Interior circulation is closed. Extend a dry public approach which points through
+  // the frame, or a declared route station on its rim. Never clone internal buildings.
+  const required = new Set(
+    request.samples
+      .filter((p) => p.layer === "road" && p.value > 0)
+      .map((p) => address(...p.at, n)),
+  );
+  for (const out of directions)
+    for (let k = 0; k < n; k++) {
+      const x = out[0] === 0 ? k : out[0] > 0 ? n - 1 : 0,
+        z = out[1] === 0 ? k : out[1] > 0 ? n - 1 : 0;
+      const t = tile(x, z);
+      if (!t.road) continue;
+      const demand = required.has(address(x, z, n));
+      const straight = tile(x - out[0], z - out[1]).road;
+      if (!demand && !straight) continue;
+      if (t.water) {
+        // A transverse bridge may cross a mouth. Interpreting its painted wet endpoint
+        // as an outward road into that same channel would require a longitudinal bridge
+        // with no far bank. A raised stripe over water is not a supported crossing.
+        if (
+          demand &&
+          outlets.some(
+            (p) => p.at[0] === x && p.at[1] === z && p.out[0] === out[0] && p.out[1] === out[1],
+          )
+        )
+          return no(
+            "MissingBearing",
+            "Required road at " +
+              [x, z].join(",") +
+              " would run along the river without a dry bearing.",
+          );
+        return no(
+          "UnresolvedPort",
+          "A wet road outlet needs verified external bridge bearings at " + [x, z].join(",") + ".",
+        );
+      }
+      outlets.push({
+        kind: "road",
+        id: ["road", x, z, ...out].join(":"),
+        at: [x, z],
+        out,
+        y: t.y,
+        swing: 0,
+      });
+    }
+  // A disjoint envelope proof is valid for every depth, including revisits after eviction.
+  // At least one spare column prevents unrelated roads joining and rivers being relabelled.
+  // Already adjacent exits instead keep their measured, parallel spacing and station grade.
+  const ports = outlets.map((p) => {
+    const cross = p.out[0] === 0 ? 0 : 1;
+    let swing = Math.min(2, p.at[cross], n - 1 - p.at[cross]);
+    for (const peer of outlets)
+      if (peer !== p && peer.out[0] === p.out[0] && peer.out[1] === p.out[1]) {
+        const d = Math.abs(p.at[cross] - peer.at[cross]);
+        swing = Math.min(swing, Math.max(0, Math.floor((d - 2) / 2)));
+      }
+    return { ...p, swing };
+  });
+  const sides = directions.map((d) => ports.filter((p) => p.out[0] === d[0] && p.out[1] === d[1]));
+  const dryRise = roadRise(cellSize, false, false);
+  return {
+    kind: "Planned",
+    plan,
+    ports,
+    sample(x, z) {
+      if (
+        !Number.isSafeInteger(x) ||
+        !Number.isSafeInteger(z) ||
+        Math.max(Math.abs(x), Math.abs(z)) > 2 ** 35
+      )
+        throw RangeError("Station outside the signed continuation grid");
+      const a = Math.min(n - 1, Math.max(0, x)),
+        b = Math.min(n - 1, Math.max(0, z));
+      const original = tile(a, b);
+      if (a === x && b === z) return original;
+      const depth = Math.max(Math.abs(x - a), Math.abs(z - b));
+      // Side lanes stay within the survey's lateral extent; corners belong to neither
+      // side. First outer stations faithfully prolong every wet edge up to a real bank.
+      const side = a === x ? (z > b ? 0 : 2) : b === z ? (x > a ? 1 : 3) : -1;
+      const cross = a === x ? x : z;
+      let port: FrontierPort | undefined,
+        shore = Infinity;
+      for (const p of sides[side] ?? []) {
+        const [lo, hi] = frontierLane(p, depth, seed);
+        const distance = Math.max(lo - cross, cross - hi, 0);
+        if (distance === 0) port = p;
+        if (p.kind === "river") shore = Math.min(shore, distance);
+      }
+      const road = port?.kind === "road";
+      const water = port?.kind === "river" || (!road && depth === 1 && original.water);
+      // Blend out retained edits over six rows, retaining both the old boundary and
+      // first exterior station exactly. Free fields use the survey's physical pitch,
+      // relief and forest densities, not new draws local to the requesting tile.
+      const q = clamp((depth - 1) / 6),
+        mix = q * q * (3 - 2 * q);
+      const f = siteFields(x, z, n, seed);
+      const blend = (v: number, t: number) => v + mix * (t - v);
+      const y = blend(original.y, Math.min(request.relief * f.n * f.n, (shore * dryRise) / 2));
+      return {
+        ...(port && { port: port.id }),
+        y: water ? 0 : (port?.y ?? y),
+        water,
+        road,
+        bridge: false,
+        excluded: false,
+        vegetation:
+          water || road
+            ? 0
+            : blend(original.vegetation, clamp((f.canopy - 1 + request.vegetation) * 2.3)),
+        rock:
+          water || road
+            ? 0
+            : blend(original.rock, clamp((f.crags - 0.64) * 3.3) * Math.min(1, request.relief / 9)),
+      };
+    },
+  };
+}
