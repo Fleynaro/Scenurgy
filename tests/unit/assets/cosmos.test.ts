@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {createCosmosAsteroid,createCosmosGalaxy,createCosmosRing,createCosmosSphere,createCosmosStarSurface,cosmosHash} from "../../../asset-packs/cosmos";
+import {createCosmosAsteroid,createCosmosGalaxy,createCosmosPlanetSurface,createCosmosRing,createCosmosSphere,createCosmosStarSurface,cosmosHash} from "../../../asset-packs/cosmos";
 
 describe("cosmos geometry kernels",()=>{
   it("rebuilds a planet deterministically with bounded topology",()=>{
@@ -18,6 +18,15 @@ describe("cosmos geometry kernels",()=>{
     const mesh=createCosmosAsteroid({segments:48,seed:8,irregularity:0.2,elongation:[1.3,0.8,1],craterDensity:0.6,lod:2});
     expect(mesh.positions.every(Number.isFinite)).toBe(true);
     expect(mesh.indices.length).toBe(15*7*6);
+  });
+  it("creates independent planet elevation, climate, ocean, ice and biome fields",()=>{
+    const planet=createCosmosPlanetSurface({segments:48,seed:31,relief:0.06,continentScale:2.4,oceanCoverage:0.72,mountainRuggedness:0.8,volcanism:0.2,craterDensity:0.15,polarIce:0.9,climateContrast:1,moisture:0.55,lod:0});
+    const count=planet.positions.length/3;
+    expect(planet.elevation.length).toBe(count);
+    expect(planet.oceanMask.every(v=>v>=0&&v<=1)).toBe(true);
+    expect(planet.iceMask.some(v=>v>0.5)).toBe(true);
+    expect(planet.temperature.every(v=>v>=0&&v<=1)).toBe(true);
+    expect(planet.biomeIndex.every(v=>v<=7)).toBe(true);
   });
   it("creates bounded photosphere temperature and magnetic maps",()=>{
     const a=createCosmosStarSurface({segments:24,seed:4,granulation:0.7,spotCoverage:0.25,magneticComplexity:0.8});
