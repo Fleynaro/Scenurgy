@@ -5,3 +5,10 @@ export type { StaticGlbDesign, StaticGlbOptions } from "./static-glb";
 export { createSurfacePalette } from "./surface-palette";
 export type { LinearRgb, ResolvedSurface, SurfaceColor, SurfaceProfile } from "./surface-palette";
 export { readBundledGlb } from "./bundled-glb";
+export {
+  checkpointMotion,
+  restoreMotion,
+  MotionBatch,
+  type MotionActor,
+  type MotionCheckpoint,
+} from "./motion";

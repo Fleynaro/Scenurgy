@@ -1,0 +1,92 @@
+import { expect, it } from "vitest";
+import { humanMotion } from "@scenurgy/animations-pack";
+import { checkpointMotion, restoreMotion, MotionBatch } from "@scenurgy/asset-runtime";
+import type { AssetRig, MotionRequest } from "@scenurgy/asset-sdk";
+const rig: AssetRig = {
+  joints: [{ id: "hips", parent: -1, at: [0, 1, 0] }],
+  clips: [],
+  channels: [],
+  expressions: [],
+  focus: { at: [0, 1, 0], radius: 0.1 },
+};
+const score: MotionRequest = {
+  version: 1,
+  duration: 3,
+  seed: 1,
+  tracks: [
+    {
+      id: "walk",
+      kind: "root",
+      move: [
+        0,
+        0,
+        {
+          keys: [
+            [0, 0],
+            [1, 2],
+          ],
+        },
+      ],
+    },
+  ],
+  events: [{ time: 0.4, id: "mark" }],
+  props: [
+    {
+      id: "wheel",
+      shape: "ring",
+      size: [0.3, 0.3, 0.1],
+      color: "#deabcd",
+      target: { space: "world", at: [1, 2, 3] },
+    },
+  ],
+};
+
+it("replays observed frames only under the exact palette and motion edition", async () => {
+  const saved = await checkpointMotion(humanMotion, rig, "mesh-input:one", score, 1.5, [
+    { id: "wheel", at: [4, 5, 6], turn: [0, 0.6, 0] },
+  ]);
+  const loaded = await restoreMotion([humanMotion], rig, saved.rigRecipe, structuredClone(saved));
+  expect(loaded.frame.props[0]?.at).toEqual([4, 5, 6]);
+  expect(loaded.frame.events).toEqual(["mark"]);
+  expect(loaded.program.sample(1.5).props[0]?.at).toEqual([1, 2, 3]);
+  for (const patch of [
+    { binding: "x" },
+    { provider: "missing" },
+    { version: "2" },
+    { rigRecipe: "other" },
+    { cursor: 10 },
+  ])
+    await expect(
+      restoreMotion([humanMotion], rig, saved.rigRecipe, { ...saved, ...patch }),
+    ).rejects.toThrow();
+  await expect(
+    restoreMotion([humanMotion], { ...rig, stature: 3 }, saved.rigRecipe, saved),
+  ).rejects.toThrow();
+});
+it("adapts independent residents without freezing critical actors or corrupting reverse seeks", () => {
+  const batch = new MotionBatch(),
+    program = humanMotion.compile(rig, score);
+  const actors = Array.from({ length: 32 }, (_, i) => ({
+    program,
+    id: String(i),
+    time: 1,
+    lod: 2 as const,
+    critical: i % 4 === 0,
+  }));
+  expect(batch.sample(actors).evaluated).toBe(32);
+  const later = actors.map((a) => ({ ...a, time: 1.08 }));
+  expect(batch.sample(later, 1).evaluated).toBe(8);
+  expect(batch.sample(later, 0).evaluated).toBe(32);
+  expect(() => batch.sample(actors, 0, AbortSignal.abort())).toThrow();
+  expect(batch.sample(actors).evaluated).toBe(32);
+  expect(() => batch.sample([...actors, ...actors])).toThrow();
+  const contact = humanMotion.compile(rig, {
+    ...score,
+    tracks: [{ kind: "grip", side: "right", curl: 0.3, id: "load" }],
+  });
+  const item = { id: "contact", program: contact, time: 0, lod: 2 as const };
+  batch.sample([item]);
+  expect(batch.sample([{ ...item, time: 0.001 }], 1).evaluated).toBe(1);
+  batch.dispose();
+  expect(batch.sample(actors).evaluated).toBe(32);
+});
