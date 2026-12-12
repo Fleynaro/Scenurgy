@@ -25,6 +25,7 @@ for (const [title, seed, completion] of [
   ["Orbital relay", "50109", "15 objects ready"],
   ["The far bank", "50110", "7 objects ready"],
   ["Shift change", "50301", "6 objects ready"],
+  ["Below the pines", "556", "5 objects ready"],
   ["A seated workspace", "41047", "2 pieces ready"],
   ["Two worktables", "41031", "7 pieces ready"],
   ["One seat turned away", "41001", "5 pieces ready"],

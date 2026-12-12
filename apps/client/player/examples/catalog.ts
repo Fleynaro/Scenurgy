@@ -18,6 +18,7 @@ import hollows from "./hollows.json?raw";
 import terraces from "./terraces.json?raw";
 import station from "./station.json?raw";
 import shift from "./shift.json?raw";
+import reach from "./reach.json?raw";
 import boundary from "./boundary.json?raw";
 import workspace from "./seated-workspace.json?raw";
 import joinery from "./joinery.json?raw";
@@ -203,6 +204,14 @@ export const examples: readonly PlayerExample[] = [
       "Connect a production hall, shop and apartments to a loading bay, public bus and private parking.",
     version: 2,
     source: shift,
+  },
+  {
+    id: "reach",
+    title: "Below the pines",
+    description:
+      "A riverside hamlet, a crossing in the inner valley, and a walk to an underground chamber on the forest edge.",
+    version: 1,
+    source: reach,
   },
   {
     id: "workshop",

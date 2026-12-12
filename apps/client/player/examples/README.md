@@ -16,7 +16,7 @@ The [reviewed two-station view](workshop.png) comes from the production browser 
 
 ## Editable site worlds
 
-[World composer](../site-editor/README.md) provides twenty independent portable inputs. Each uses the same [site installation](../../../../asset-packs/settlement/specialists/site/README.md). The menu can recover a sketch when its round trip preserves every admitted requirement. Inputs with additional goals stay available through the structured editor and Director JSON.
+[World composer](../site-editor/README.md) provides twenty-two independent portable inputs. Each uses the same [site installation](../../../../asset-packs/settlement/specialists/site/README.md). The menu can recover a sketch when its round trip preserves every admitted requirement. Inputs with additional goals stay available through the structured editor and Director JSON.
 
 | Input                                 | What to inspect                                                                      |
 | ------------------------------------- | ------------------------------------------------------------------------------------ |
@@ -39,7 +39,7 @@ The original ten inputs now use edition 7 with regional terrain and subterranean
 
 ## Ten mixed-scale inputs
 
-The first ten cards in the 26-card menu are edition 3 [mixed-scale requests](mixed-intent.md). The table links each portable file, in the same order as the contact sheet below. The ten earlier site examples keep their original seeds. High country refers to a named lake. Market commons links one group of seven to the well. City on two banks applies the same parcel and route requirements to eleven houses. Orbital relay requests a population of eight rocks and can reuse its declared light. [Shift change](shift.json) adds three linked building and transport pairs. It requests functional roles and uses, never constructor IDs; the road freight berth and passenger bus have different clearance requirements. The remaining five examples belong to other installations.
+The first ten cards in the 27-card menu are edition 3 [mixed-scale requests](mixed-intent.md). The table links each portable file, in the same order as the contact sheet below. The ten earlier site examples keep their original seeds. High country refers to a named lake. Market commons links one group of seven to the well. City on two banks applies the same parcel and route requirements to eleven houses. Orbital relay requests a population of eight rocks and can reuse its declared light. [Shift change](shift.json) adds three linked building and transport pairs. It requests functional roles and uses, never constructor IDs; the road freight berth and passenger bus have different clearance requirements. [Below the pines](reach.json) adds an unpinned cluster of houses, a crossing and a measured route underground. The remaining five examples belong to other installations.
 
 The first twenty site files preserve their existing seed, dimensions and intent. They have been re-admitted and re-exported for the new site catalog with [building](../../../../asset-packs/buildings/site.ts) and [transport](../../../../asset-packs/vehicles/site.ts) providers. For example, Market day may use two larger dwellings rather than seven small footprints while keeping its requested 6–13% coverage. Older portable files and saves still resolve the unextended supplier set with their original content lock. Historical images below are not snapshots of the new catalog.
 
@@ -50,3 +50,11 @@ Read left to right, top to bottom. These are actual canvases from seeds 50201 th
 ## Regional catalog edition
 
 The original 21 site inputs have been read through their previous authorities, reviewed and exported under the regional catalog. Their seeds and full requirements are unchanged. Loading a saved world or importing an older downloaded file continues to use its exact original installation, **not** this re-admission procedure. The [edition checks](../../../../tests/integration/player/site-editions.test.ts) cover stock-only, building/vehicle and regional scope grants. See [the regional controls](../site-editor/README.md#place-terrain-and-goals-together) for the new editing operations.
+
+### Below the pines
+
+[Exported intent](reach.json) · [physical route and replay checks](../../../../tests/integration/player/valley-example.test.ts)
+
+One 132 m survey, a six-sided district and a smaller crossing region. The request names a natural stream and a forest patch, but supplies neither a course nor a patch centre. Three or four shelters must stand near both. One member has an individual finish. Every shelter must have a walkable route to an underground destination directly beside the trees. One cell has a local rock override. No pins, supplier choices, asset recipes or bridge coordinates are supplied.
+
+The default seed (556) was chosen for a visible walk across the river. Removing the witnessed wet channel station from the final road graph disconnects at least one house from the cavern entrance. This is a measured consequence of that solution, not an implicit requirement imposed on every other seed. A separately required bridge can otherwise stand on a different part of the river from the path between two objects.
