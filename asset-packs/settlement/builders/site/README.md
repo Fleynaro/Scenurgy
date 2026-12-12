@@ -196,6 +196,63 @@ stripes; a welded depth gradient and inverse-transpose normals removed them.
 The low mantle still has a coarse silhouette and the rock lacks fine surface
 texture. This is one blind gallery, not multi-room navigation or a phone result.
 
+## Branching dry cuts
+
+The [optional network supplier](../../specialists/site/karst.ts) needs at least
+five by seven **odd** station counts and 25 × 35 m of dry ground, plus a
+free approach. It uses the same seam, dry survey and ownership checks as
+a single gallery. It does **not** append rooms behind a closed cap.
+[The collar](cavern.ts) hands its open final section to the next sweep. The
+offered installation has its own lock; existing hollow recipes never opt in.
+
+* [Partition](karst-plan.ts) the usable aperture into 2–5 destinations
+  limited by 3.2 m transverse and 2.2 m axial budgets. After one turning
+  hall, recursively divide the ordered intervals at different depths.
+  Topology and terminal locations do not depend on render detail.
+* [Stitch](karst-sweep.ts) paired floor and roof rails from the same parent
+  ring. Siblings share a split edge, then leave a rib of solid rock between
+  them. The passage ID records ancestry: each descendant of `r` appends
+  `a` or `b`. Floor, vault, west/east walls and terminal caps are attributed
+  separately under the same owner. Each owner has at most nine passages.
+* [Read back](karst-check.ts) untrusted buffers without access to a seed or
+  solver graph. Pair the directed edges, check material and surface claims
+  against actual triangles, then measure support and cover on both shoulders.
+  Clip all nearby triangles against each full walking prism, even if none of
+  their corners lie inside it. Allow 18 mm of cross-fall at a turn and
+  require at least 30 cm of overburden in the covered probes. A sealed
+  obstruction across the torso must fail; this does not replace live contact.
+
+Run `npm exec -- vitest run tests/integration/settlement/karst.test.ts tests/integration/settlement/karst-geometry.test.ts`.
+[Five real generations](../../../../tests/integration/settlement/karst.test.ts)
+(50107, 88031, 44791, 2933 and 908912) exercise cold restore, near and far
+worker transfer and all four orientations, including flat ground. On the
+near meshes a single [grounded actor](../../../../tests/integration/settlement/karst-walk.ts)
+per survey visits each terminal, sees the attributed floor, roof and endwall,
+is blocked by the cap and returns to unmodified ground. That is 17 terminals
+and 7,152 accepted ticks across the surveys. A wet pad or four flooded
+approaches leave revision zero. The [geometry checks](../../../../tests/integration/settlement/karst-geometry.test.ts)
+also freeze the old single-gallery bytes across 60 builds.
+
+For an isolated source inspection, call `materializeSiteKarst` with owner
+`deep`, 9 × 13 stations at 3 m, and **survey** seeds 95485182 and 1015996319.
+The two-terminal cut costs 403 / 1,297 / 4,473 triangles and 50,778 / 163,422 /
+563,598 bytes of typed arrays at detail 8 / 16 / 32. The five-terminal cut
+costs 779 / 2,657 / 9,625 triangles and 98,154 / 334,782 / 1,212,750 bytes,
+respectively. Excludes metadata (19 / 46 ranges), native cooks and GPU
+copies. Only 8 and 16 are normal far and near builds. Inspection is bounded
+at 10,752 faces; never substitute a far cook beneath a live actor.
+
+Use 640 × 360 Chromium with software WebGL, the lighting above, a 1.08 rad
+vertical field of view and x = 4.68 / 7.488 m respectively. Six eye → target
+pairs per seed and detail: (−27,19,35) → (0,−2,1), (0,−0.31,9) → (0,−2,−1.1),
+(0,−2.68,−1.2) → (0,−3.18,−14), (x,−2.81,−5.5) → (x,−3.31,−14.6),
+(x,−2.74,−13) → (x,−3,−3.6), (0,−2.78,−4.65) → (0,−1.9,1).
+All 36 views showed an open approach, covered branches and visible daylight
+on return. The broad lip remains angular, the dark ribs nearly vertical
+and the earthen floor too regular. This is a bounded dry tree, not a loop,
+a multi-level network, flowing water, a field test on a phone or a default
+gallery change.
+
 ## Grading a connected interior threshold
 
 The opt-in [workroom edition](../../specialists/site/venue.ts) physically joins the last dry [road arm](landscape.ts) and the [shell](shell.ts). The ownership seam is not a change of slope. The run starts at the level hub rim, continues across the parcel boundary and ends at the plinth lip. Interpolating a single plane over both spans removes the old 45 mm step. The [half-stride limit](../../site/road-profile.ts) includes normal lift of the capsule on an incline: a height field suitable for a point can still trap the actor. A pitch too small for that bound does not receive the offer.

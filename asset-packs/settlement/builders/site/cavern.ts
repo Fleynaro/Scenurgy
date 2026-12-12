@@ -10,10 +10,14 @@ import {
   type SitePoint,
 } from "./stream";
 
-/** The crown stays at roughly 2.2 metres of central clearance. Decline
- * is specified independently: a native spherical foot changes lift at a
- * slope break, so checking only the absolute face grade is insufficient. */
-const vertical = 0.71;
+/** A separately admitted underground extension may reuse the exact mouth.
+ * The callback replaces the end wall, not the whole exterior; its reader
+ * must independently verify closure and measure all reachable branches. */
+export interface PortalContinuation {
+  readonly neck: number;
+  readonly vertical: number;
+  join(edge: readonly SitePoint[]): void;
+}
 
 /** Replace the entire graded centre-to-centre pad, leaving one half-cell
  * untouched on all sides. The exterior ring is fixed exactly at Y=0.
@@ -21,7 +25,8 @@ const vertical = 0.71;
  * @param item - Accepted footprint. @param width - Reserved metres on X.
  * @param depth - Reserved metres on Z. @param seed - Stable instance seed.
  * @param detail - Canonical chamber detail. Whole-site near/far use the two
- * lower costs; an isolated close inspection can request the full rock profile. */
+ * lower costs; an isolated close inspection can request the full rock profile.
+ * @param continuation - A separate installed implementation can continue the last ring. */
 export function buildCavern(
   s: Stock,
   item: SiteItem,
@@ -29,6 +34,7 @@ export function buildCavern(
   depth: number,
   seed: number,
   detail: 8 | 16 | 32 = s.fine ? 16 : 8,
+  continuation?: PortalContinuation,
 ): void {
   const step = width / item.width;
   const half = (width - step) / 2,
@@ -45,7 +51,12 @@ export function buildCavern(
     throw Error("Insufficient gallery pad");
   // The outer terrain is excluded **only** inside a verified graded pad.
   // Keep a terminal wall at least half a metre inside the rear boundary.
-  const length = run - 0.5;
+  // Keep the historical 0.71 linear scale. The entrance
+  // profile and its vertical slope budget do not depend on aperture LOD.
+  const vertical = continuation?.vertical ?? 0.71;
+  const length = continuation?.neck ?? run - 0.5;
+  if (!(length > 0 && length <= run - 0.5 && vertical >= 0.7 && vertical < 1))
+    throw Error("Invalid portal extent");
   const segments = detail / 4;
   /** @param u - Lateral coordinate on the canonical 16 m cut.
    * @returns Metres of cover over the pad; asymmetry prevents mirrored walls.
@@ -106,6 +117,16 @@ export function buildCavern(
     stains.push((channel(0) << 16) | (channel(1) << 8) | channel(2));
   }
   for (const part of shape.surfaces) {
+    if (continuation && part.slot === "endwall") {
+      // A canonical closing fan is (centre, i, i+1). Return the actual
+      // corners of the retiring face loop, including both toes, not a
+      // re-sampled ellipse. Neither a cap nor a T-junction can remain.
+      const loop = Array.from({ length: part.indexCount / 3 }, (_, i) =>
+        point(Number(shape.indices[part.firstIndex + 3 * i + 1])),
+      );
+      continuation.join(loop);
+      continue;
+    }
     for (let k = part.firstIndex; k < part.firstIndex + part.indexCount; k += 3) {
       const ids = [
         Number(shape.indices[k]),

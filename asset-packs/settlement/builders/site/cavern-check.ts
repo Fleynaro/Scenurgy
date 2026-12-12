@@ -2,12 +2,12 @@ import { sitePedestrian } from "../../site/model";
 import type { SiteItem } from "../../site/model";
 import type { SiteGeometry, SitePoint } from "./stream";
 
-type Triangle = readonly [SitePoint, SitePoint, SitePoint];
+export type Triangle = readonly [SitePoint, SitePoint, SitePoint];
 /** @param triangles - Actual attributed faces, with closed cap and exterior mantle.
  * @param x - Transverse offset. @param z - Station. @param start - Probe midway
  * between the intended roof and floor. @returns Highest support below and nearest
  * cover above. The barycentric fit is independent of builder indices or profile. */
-function column(triangles: readonly Triangle[], x: number, z: number, start: number) {
+export function column(triangles: readonly Triangle[], x: number, z: number, start: number) {
   let floor = -Infinity,
     ceiling = Infinity,
     top = -Infinity;
@@ -27,12 +27,13 @@ function column(triangles: readonly Triangle[], x: number, z: number, start: num
   return { floor, ceiling, top };
 }
 
-/** @param item - Solved physical dimensions and owner. @param geometry - Actual
- * local triangles from the same writer used by the renderer and contact installer.
- * @returns True only for the oriented pad rim plus a downhill, covered walk.
- * Signed half-edges reject detached membranes and sheets at slot transitions;
- * sampled supports are a bounded preflight, not a substitute for native traversal. */
-export function inspectCavern(item: SiteItem, geometry: SiteGeometry): boolean {
+/** @param item - Resolved dry parcel and authorisation.
+ * @param geometry - Actual indexed representation, with no build hints.
+ * @param faceLimit - Independent ceiling for this permitted construction.
+ * @returns Oriented manifold interior with the exact graded seam as its
+ * only open boundary. This preflight is necessary but not sufficient for
+ * headroom, connectivity, line of sight or physical traversal. */
+export function excavation(item: SiteItem, geometry: SiteGeometry, faceLimit: number) {
   const step = geometry.coverage.cellSize;
   const width = ((item.width - 1) * step) / 2,
     depth = ((item.depth - 1) * step) / 2;
@@ -44,7 +45,7 @@ export function inspectCavern(item: SiteItem, geometry: SiteGeometry): boolean {
     depth < 5.9999 ||
     width < 2.66
   )
-    return false;
+    return;
   const faces: Triangle[] = [];
   const active = new Map<string, number>(),
     slots = new Set<string>();
@@ -57,11 +58,11 @@ export function inspectCavern(item: SiteItem, geometry: SiteGeometry): boolean {
       Number(p[id * 3 + 2]),
     ];
     for (const part of batch.parts) {
-      if (part.owner !== item.id) return false;
+      if (part.owner !== item.id) return;
       slots.add(part.part);
     }
     for (let i = 0; i < ix.length; i += 3) {
-      if (faces.length >= 1600) return false;
+      if (faces.length >= faceLimit) return;
       const tri: Triangle = [get(Number(ix[i])), get(Number(ix[i + 1])), get(Number(ix[i + 2]))];
       faces.push(tri);
       for (const [a, b] of [
@@ -76,10 +77,10 @@ export function inspectCavern(item: SiteItem, geometry: SiteGeometry): boolean {
           a[1] < -5 ||
           a[1] > 5
         )
-          return false;
+          return;
         const from = a.join("/"),
           to = b.join("/");
-        if (from === to || active.has(from + ":" + to)) return false;
+        if (from === to || active.has(from + ":" + to)) return;
         const outer =
           a[1] === 0 &&
           b[1] === 0 &&
@@ -97,9 +98,21 @@ export function inspectCavern(item: SiteItem, geometry: SiteGeometry): boolean {
   }
   if (
     Math.abs(perimeter - 4 * (width + depth)) > 0.0001 ||
-    Array.from(active.values()).some(Boolean) ||
-    !["approach", "arch", "vault", "floor", "endwall", "mantle"].every((t) => slots.has(t))
+    Array.from(active.values()).some(Boolean)
   )
+    return;
+  return { faces, slots, width, depth };
+}
+/** @param item - Solved physical dimensions and owner. @param geometry - Actual
+ * local triangles from the same writer used by the renderer and contact installer.
+ * @returns True only for the oriented pad rim plus a downhill, covered walk.
+ * Signed half-edges reject detached membranes and sheets at slot transitions;
+ * sampled supports are a bounded preflight, not a substitute for native traversal. */
+export function inspectCavern(item: SiteItem, geometry: SiteGeometry): boolean {
+  const read = excavation(item, geometry, 1600);
+  if (!read) return false;
+  const { faces, slots, depth } = read;
+  if (!["approach", "arch", "vault", "floor", "endwall", "mantle"].every((t) => slots.has(t)))
     return false;
   const radius = sitePedestrian.radius + sitePedestrian.skinMetres + sitePedestrian.lateralMarginM;
   // Reserve half a native stride for the sum of rolling support lift

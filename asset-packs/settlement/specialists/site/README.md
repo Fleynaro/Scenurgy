@@ -141,6 +141,19 @@ seals the `replace-graded-pad/v1` descriptor with the metric reservation. A
 new cap, service or construction implementation requires a new edition.
 See [the joint and measured readback](../../builders/site/README.md#graded-excavation).
 
+[karstSitePack](karst.ts) adds a different **opt-in** capability:
+`karst:UndergroundNetwork` is an abstract descendant of `site:Explore`.
+Install it with `installSiteProviders([cavernSitePack, karstSitePack])` on
+the writer, worker and reader. An item such as
+`{ id: "deep", form: "karst:UndergroundNetwork" }` asks for at least two
+separated underground destinations and a common exterior approach. It
+does not fix the location, orientation, branch count, mechanism or style.
+The installed `karst:Karst` supplier uses a dry 25 by 35 m minimum graded
+parcel **plus** one free exterior entrance station. No growth operation
+or automatic capability broadening applies to a restored installation.
+For supported grades, topology, limits and proof see
+[branching dry cuts](../../builders/site/README.md#branching-dry-cuts).
+
 ## Optional connected field
 
 [habitatSitePack](habitat.ts) registers a `habitat:basin` provider of the

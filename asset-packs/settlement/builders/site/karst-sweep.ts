@@ -1,0 +1,171 @@
+import type { KarstPlan, Branch } from "./karst-plan";
+import { noise, mix, type Stock, type SitePoint } from "./stream";
+
+type Edge = readonly SitePoint[];
+interface Ring {
+  readonly roof: Edge;
+  readonly floor: Edge;
+}
+
+/** @param edge - From local +X to local -X across a tunnel.
+ * @param i - Integer corner within that profile. @returns The exact welded
+ * corner, not a second evaluation of a parent profile at a fork. */
+function vertex(edge: Edge, i: number): SitePoint {
+  const v = edge[i];
+  if (!v) throw Error("Open tunnel edge");
+  return v;
+}
+
+/** Connect two monotone profiles along the negative Z axis. The first
+ * station may be the existing eroded stone arch with a different number
+ * of roof and floor samples. A normalised zipper consumes every edge once,
+ * never adding T-junctions to the reused aperture.
+ * @param a - Front profile. @param b - Next station. @param emit - One oriented triangle. */
+function sweep(a: Edge, b: Edge, emit: (p: SitePoint, q: SitePoint, r: SitePoint) => void): void {
+  let i = 0,
+    j = 0;
+  while (i < a.length - 1 || j < b.length - 1) {
+    const p = vertex(a, i),
+      q = vertex(b, j);
+    const fromFront =
+      j === b.length - 1 ||
+      (i < a.length - 1 && (i + 1) * (b.length - 1) <= (j + 1) * (a.length - 1));
+    const r = fromFront ? vertex(a, ++i) : vertex(b, ++j);
+    if (p !== r && q !== r && p !== q) emit(p, q, r);
+  }
+}
+
+/** @param s - Installed stock frame. @param path - Stable binary ancestry.
+ * @param row - Consecutive welded contours. @param cap - Whether this passage
+ * terminates here; a fork must not leave an invisible wall between children.
+ * @param run - Full surveyed depth. @param seed - Shared mineral field.
+ * Slot order stays contiguous per branch even when split over mesh pages. */
+function shell(
+  s: Stock,
+  path: string,
+  row: readonly Ring[],
+  cap: boolean,
+  run: number,
+  seed: number,
+): void {
+  const range = "passage:" + path + ":";
+  const tone = (p: SitePoint, earth: boolean) => {
+    const fleck = noise(seed, Math.round((p[0] + p[1]) * 3), Math.round(p[2] * 3));
+    // The vestibule remains brighter than either blind end; values are
+    // sRGB swatches. The stock mesh linearises once at final batch write.
+    const t = Math.max(0, Math.min(1, 0.38 + (0.51 * p[2]) / run + 0.29 * fleck));
+    return earth ? mix(0x483d32, 0x796b58, t) : mix(0x353132, 0x736256, t);
+  };
+  function band(part: string, reverse: boolean) {
+    const earth = part === "floor";
+    return (p: SitePoint, q: SitePoint, r: SitePoint) => {
+      const points = reverse ? [p, r, q] : [p, q, r];
+      s.mesh.face(
+        s.owner,
+        range + part,
+        earth ? "earth" : "stone",
+        0,
+        points.map((v) => s.point(v)),
+        undefined,
+        points.map((v) => tone(v, earth)),
+      );
+    };
+  }
+  const strip = (edge: (r: Ring) => Edge, part: string, reverse = false) => {
+    const triangle = band(part, reverse);
+    for (let i = 1; i < row.length; i++) {
+      const a = row[i - 1],
+        b = row[i];
+      if (!a || !b) throw Error("Missing tunnel section");
+      sweep(edge(a), edge(b), triangle);
+    }
+  };
+  strip((r) => r.floor, "floor");
+  strip((r) => r.roof, "vault", true);
+  // The reused arch meets the floor at its outer two corners. At such an
+  // endpoint the zero-length wall profile must collapse to a single vertex.
+  const wall = (r: Ring, right: boolean) => {
+    const a = vertex(r.floor, right ? 0 : r.floor.length - 1),
+      b = vertex(r.roof, right ? 0 : r.roof.length - 1);
+    return a === b ? [a] : [a, b];
+  };
+  strip((r) => wall(r, true), "east", true);
+  strip((r) => wall(r, false), "west");
+  if (cap) {
+    const end = row.at(-1);
+    if (!end) throw Error("Missing terminal ring");
+    sweep(end.floor, end.roof, band("endwall", false));
+  }
+}
+
+/** @param plan - Shared, LOD-independent branch tree in physical metres.
+ * @param s - Actual stock writer. @param ring - Exposed end of a real
+ * entrance, X descending. No hidden cap or overlapping floor survives.
+ * @param detail - Detail of this representation, not the physical plan.
+ * @param seed - Same stable stock seed as the collar.
+ * Each axial strip spans disjoint transverse intervals. A parent slab splits
+ * by slicing its existing points, so both new surfaces meet on exactly one
+ * common line. After that line each incised rib has positive thickness. */
+export function extendKarst(
+  plan: KarstPlan,
+  s: Stock,
+  ring: Edge,
+  detail: 8 | 16 | 32,
+  seed: number,
+): void {
+  const { lanes, pitch, neck, advance, decline } = plan;
+  const across = detail / 4,
+    over = detail / 8;
+  const toe = vertex(ring, 0),
+    rim = vertex(ring, ring.length - 1);
+  if (!(toe[0] > rim[0]) || toe[1] !== rim[1]) throw Error("Unexpected dry opening");
+  const start: Ring = { roof: ring, floor: [toe, rim] };
+  function trace(b: Branch, from: Ring): void {
+    const rows: Ring[] = [from],
+      n = across * (b.high - b.low);
+    for (let j = b.start * over + 1; j <= b.stop * over; j++) {
+      const t = j / over,
+        z = -neck - t * advance,
+        y = toe[1] - decline * t;
+      const floor: SitePoint[] = [],
+        roof: SitePoint[] = [];
+      // Bend **all** rails by a shared offset, then inset only the two
+      // sides of each actual passage. A nominal lane keeps an open central
+      // half-width of >= (.5-.075-.19)*3.2 = .752 m even at the lowest LOD.
+      const k = Math.round(t * 4),
+        bend = 0.075 * Math.sin(0.77 * t + 5 * noise(seed, 2, 319));
+      const x = (i: number) => {
+        const edge = b.low + i / across;
+        const gap = 0.095 + 0.095 * noise(seed, Math.round(8 * edge), k + 321);
+        return (lanes / 2 - edge + bend + (i === 0 ? -gap : i === n ? gap : 0)) * pitch;
+      };
+      // Interpolate each lane from its clipped endpoints. Perturbing every
+      // vertex separately could reverse a very fine edge near a fork.
+      for (let i = 0; i <= n; i++) {
+        const lo = Math.min(n - across, i - (i % across)),
+          a = (i - lo) / across;
+        const u = x(lo) * (1 - a) + x(lo + across) * a;
+        const edge = Math.sin((Math.PI * i) / n);
+        const rise =
+          1.96 +
+          0.68 * Math.sqrt(Math.max(0, edge)) +
+          0.33 * noise(seed, Math.round((b.low + i / across) * 8), k + 371);
+        floor.push([u, y, z]);
+        roof.push([u, y + rise, z]);
+      }
+      rows.push({ floor, roof });
+    }
+    shell(s, b.path, rows, !b.children, neck + 13 * advance, seed);
+    const last = rows.at(-1);
+    if (!last) throw Error("Unresolved portal");
+    for (const child of b.children ?? []) {
+      const offset = (child.low - b.low) * across,
+        length = (child.high - child.low) * across + 1;
+      trace(child, {
+        floor: last.floor.slice(offset, offset + length),
+        roof: last.roof.slice(offset, offset + length),
+      });
+    }
+  }
+  trace(plan.root, start);
+}

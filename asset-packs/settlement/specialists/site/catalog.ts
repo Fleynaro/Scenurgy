@@ -20,6 +20,7 @@ export const siteContext = freezeData({
 });
 export const siteFrame = parseDurableId("site:ground", "");
 export { cavernSitePack } from "./cavern";
+export { karstSitePack } from "./karst";
 export { districtSitePack } from "./district";
 export { traverseSitePack } from "./traverse";
 export { strataSitePack } from "./strata";
