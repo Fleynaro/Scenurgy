@@ -1,3 +1,5 @@
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Ray } from "@babylonjs/core/Culling/ray";
 import { decodeTreeTile } from "../../../apps/client/terrain/rendering/tree-lease";
 import { terrainFrame } from "@scenurgy/nature-pack/elevation/terrain-design";
 import { it, expect } from "vitest";
@@ -7,6 +9,7 @@ import { treeSpecies } from "@scenurgy/nature-pack/landscape";
 import {
   buildTree,
   prepareWoodland,
+  treeAtlas,
   treeCovered,
   woodlandLevels,
   woodlandVersion,
@@ -89,6 +92,7 @@ it("installs a real 25-tile forest, retains its independently pinned visual edit
       expect(m.albedoTexture?.getSize().width).toBe(256);
       expect(mesh.isVerticesDataPresent("uv")).toBe(true);
     }
+    await checkRays(first);
     expect(first.dataset["flightRecipe"]).toBe(first.landscape.woodlandRecipe);
   } finally {
     saved = await first.close();
@@ -173,3 +177,69 @@ it("pays for all roots before spending spare triangles on close branches and kee
     await env.close();
   }
 }, 40000);
+
+/** @param view - Installed full-quality window. Short finite native rays
+ * isolate one triangle on either of two actual thin instances. Probe only
+ * uniform four-texel patches, so this check does not reproduce the runtime
+ * bilinear filtering implementation. A transparent hit must not leak even
+ * the name of the leaf group, let alone an object behind the leaf.
+ */
+async function checkRays(view: Awaited<ReturnType<typeof visit>>) {
+  const mesh = view.active().find((m) => m.name.startsWith("flight-tree:oak:0:"));
+  if (!mesh) throw Error("Missing review stock");
+  const stock = await prepareWoodland("oak", "8".repeat(64));
+  const { g } = buildTree(stock, woodlandLevels[0]);
+  const { pixels } = treeAtlas(stock.shape, 256);
+  const seen = new Set<string>();
+  for (const [index, matrix] of mesh.thinInstanceGetWorldMatrices().slice(0, 2).entries()) {
+    const recovered = new Set<string>();
+    for (const slot of g.surfaces) {
+      const foliage = slot.slot.endsWith("-fan");
+      if (!foliage && slot.slot !== "stem") continue;
+      const point = (j: number) =>
+        Vector3.TransformCoordinates(
+          Vector3.FromArray(g.positions, 3 * Number(g.indices[slot.firstIndex + j])),
+          matrix,
+        ).add(mesh.position);
+      const a = point(0),
+        b = point(1),
+        c = point(2);
+      const normal = Vector3.Cross(b.subtract(a), c.subtract(a)).normalize();
+      for (const [wb, wc] of [
+        [0.25, 0.35],
+        [0.015, 0.015],
+        [0.18, 0.44],
+        [0.46, 0.46],
+      ] as const) {
+        const target = a
+          .scale(1 - wb - wc)
+          .add(b.scale(wb))
+          .add(c.scale(wc));
+        const ray = new Ray(target.add(normal.scale(0.002)), normal.negate(), 0.004);
+        const hit = view.scene.pickWithRay(ray, (m) => m === mesh);
+        if (!hit?.hit || hit.thinInstanceIndex !== index || hit.faceId !== slot.firstIndex / 3)
+          continue;
+        const uv = hit.getTextureCoordinates();
+        if (!uv) throw Error("Missing picked UVs");
+        const x = Math.floor(uv.x * 256 - 0.5),
+          y = Math.floor(uv.y * 256 - 0.5);
+        const alpha = [0, 1, 256, 257].map((d) => pixels[(x + y * 256 + d) * 4 + 3]);
+        if (!alpha.every((a) => a === alpha[0])) continue;
+        const value = view.host.inspection.resolve(hit)?.value;
+        if (alpha[0] === 0) {
+          expect(value).toBeUndefined();
+          recovered.add("gap");
+        } else {
+          const fields = Object.fromEntries(value?.fields.map((f) => [f.label, f.value]) ?? []);
+          expect(fields["Part"]).toBe(slot.slot);
+          expect(fields["Material"]).toBe(foliage ? "leaves" : "bark");
+          seen.add(String(fields["Feature"]));
+          recovered.add(foliage ? "spray" : "stem");
+        }
+      }
+      if (recovered.size === 3) break;
+    }
+    expect(recovered).toEqual(new Set(["gap", "spray", "stem"]));
+  }
+  expect(seen.size).toBe(2);
+}

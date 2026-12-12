@@ -47,3 +47,8 @@ and [woodland transfers](tree-woodland.test.ts) drive two 25-cell residency
 allowances, atlas ownership, corruption rejection and cold version pins.
 The CPU flight fixture explicitly models raw-texture upload completion on
 NullEngine only for the woodland edition. It does not verify a GPU draw.
+
+[Mixed mature grove](tree-grove.test.ts) replays three complete surveys
+with forward and backward delivery, checks per-site ground vertices and
+budgets, and uses the [same scatter](tree-grove-fixture.ts) as the browser
+review. This is independent of the smaller signed flight stock.

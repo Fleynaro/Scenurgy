@@ -130,3 +130,42 @@ specimens, using the supplied oak/baobab photographs and crown/species
 sheets as direction, never source textures. Fine roots and twigs necessarily
 disappear at distance; levels 3 and 4 coalesce leaf fans and
 are not designed for close inspection. These are not handset timing measurements.
+
+### Mixed mature grove review
+
+This [separate planting brief](../../../../../tests/integration/nature/tree-grove-fixture.ts)
+deliberately allows open-grown adult crowns. It does **not** replace the
+three audited, smaller stock shapes of the signed 25-cell window. A seeded
+distribution with a two-cell halo, 64 attempts per 64 m cell and minimum
+centre spacing of 4.6 m selects all sites over nine ground tiles. A collection
+of species-specific renderer cases is not required: four complete parameter
+vectors (oak, birch, spruce, bare snag) and a fifth made with
+`graft(beech, maple, 0.62, pins)` pass through the same builder. The fixed
+review uses plan distances 10, 23, 43 and 71 m from the survey centre for
+the five tiers. Crown overlap is intentional; these are cosmetic proposals,
+not new World collision or root-clearance grants.
+
+[Independent integration checks](../../../../../tests/integration/nature/tree-grove.test.ts)
+compare every actual model matrix with its surveyed ground vertex, check
+bare coverage, per-occurrence colours, slot recipes and reversed delivery.
+Seeds 9571, 39271 and 187078 produced 352, 362 and 349 sites, respectively.
+At 9571 the density per tier was 1 / 14 / 40 / 96 / 201. Total tree geometry
+across 20 shared groups cost 2,452,068 typed-array bytes plus 1,310,720
+unmipped atlas bytes and 28,160 instance bytes. The five full construction
+descriptions occupy 524,254 bytes serialized as UTF-8 JSON, **not** per
+instance. Together those trees supplied 168,130 triangles before view
+culling or a shadow pass; this excludes ground. The actual
+[Chromium review](../../../../../tests/browser/tree-grove.spec.ts) recorded
+38 / 39 / 39 instanced WebGL2 triangle submissions including shadows in the
+tree-line, understory and overhead frames. The images show leaf silhouettes
+and a mix of green and autumn pigments; atlas planes and repeated master
+shapes are still apparent at close range. The independent
+[flight inspection](../../../../../tests/integration/nature/tree-woodland.test.ts)
+also fires short triangle-normal rays on two real instances. Uniform atlas
+patches distinguish a woody stem, opaque leaf pixels and holes, which reveal
+no hidden part labels.
+
+Reproduce with `npm exec -- vitest run tests/integration/nature/tree-grove.test.ts tests/integration/nature/tree-woodland.test.ts`
+and `npm exec -- playwright test tests/browser/tree-grove.spec.ts --project=chromium-reference`
+(after the normal browser prerequisites). The browser fixture is a test-only
+WebGL consumer, not a new game route or a photograph.
