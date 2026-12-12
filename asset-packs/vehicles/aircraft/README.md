@@ -14,7 +14,7 @@ The memory lease covers three position and three normal floats per vertex plus 1
 
 ## Drawing and material contracts
 
-[Parameters](parameters.ts) assemble [body](fuselage/README.md), [lifting surface](foils/README.md), [power](power/README.md), gear and coating controls. Ratios are percentages unless marked otherwise. All angles use degrees. The schema carries the exact defaults, closed intervals, increments and conditional editor visibility. Hidden controls retain their last values. The codec fills missing fields, rejects unknown or off-step inputs and keeps explicit zero and false. Nominal equipment dimensions are fit requests. The [layout](layout.ts) reserves clearance for installed drives and the entire undercarriage before individual parts are drawn.
+[Parameter definitions](parameters.ts) and the [field reference](PARAMETERS.md) describe [body](fuselage/README.md), [lifting surface](foils/README.md), [power](power/README.md), gear and coating controls. Ratios are percentages unless marked otherwise. All angles use degrees. The schema carries the exact defaults, closed intervals, increments and conditional editor visibility. Hidden controls retain their last values. The codec fills missing fields, rejects unknown or off-step inputs and keeps explicit zero and false. Nominal equipment dimensions are fit requests. The [layout](layout.ts) reserves clearance for installed drives and the entire undercarriage before individual parts are drawn.
 
 [Assembly](mesh.ts) converts the dimensions into persistent part addresses and local mechanical axes. [PBR finishes](materials.ts) distinguish physical substrates, tint and response. The editor interpolates three intermediate sRGB bands between the shell and accent. Dirt and wear reduce gloss independently, and fuselage metal, cloth and composite families keep the same stable detail identities. This is colour and local weathering data for the existing viewer. No external textures or downloaded aircraft meshes are needed.
 
@@ -51,3 +51,39 @@ Run `npm run test:builder -- --provider civil-aircraft` and `npx vitest run test
 The [desktop workbench test](../../../tests/browser/aircraft.spec.ts) exercises both browser delivery profiles. Run `npm run test:browser -- aircraft.spec.ts`. Select the last preview and return to Meridian. Enable manual regeneration, set the V-tail angle to 51°, hide and restore it, choose a T-tail, add canards with 6° incidence and lower the flaps by 30°. The [inspection sheet](levels.jpg) shows near, medium and far geometry in rows. Columns show perspective, left, right, front, back, top and bottom. The actual worker updates the mesh before each export. Inspect the profile of the forward canards, rear hinge, underwing pods, inlet silhouette, cover doors and glazing belt. On the validation host, Chromium ran with software graphics and an empty gamepad interface because native device discovery was unavailable. The 21 corresponding development and production PNG pairs matched byte for byte.
 
 The [detail studies](details.jpg) show the flight deck glazing, inlet, spar joint and passenger aisle on Meridian, then the rear mount and stairs on Vela, a high-wing Skerry turboprop and Larch rotor head, a combi loading door and a mid-wing conversion of Meridian. The [cabin guide](fuselage/README.md) describes the door and pressure-shell corrections. The [wing guide](foils/README.md) describes the root seating grid. A nacelle close-up on Meridian looks at (−6.12, 1.55, 4.9) m from 10 m with azimuth 1.99, elevation 0.09 and FOV 0.43 radians. For the last view select a rectangular wing at zero root height, incidence, twist, sweep and dihedral, with 20 rows, 22 windows and one partition. Target (−2.2, 3.98, 1.9) m at 17 m, azimuth 3.05, elevation 0.35, FOV 0.53. The independent optical tests verify visibility and clearances at the actual rendered surfaces.
+
+## Measurements and review set
+
+[Field reference](PARAMETERS.md) · [Preview gallery](thumbnails.jpg) · [Close views](details.jpg) · [Three levels](levels.jpg)
+
+The six orthographic columns run left, right, front, back, top and bottom. Row numbers follow the preview sheet, starting at one. Open [01–12](views-01.jpg), [13–24](views-13.jpg), [25–36](views-25.jpg) or [37–48](views-37.jpg). The final pass uses the registered gallery adapter and the Babylon viewer at 324 × 200, near detail, studio intensity 0.86, grid and shadow maps disabled. All 288 views were captured independently. Large wings can make the body look small in the end views. Use the close studies for joints and inlet work.
+
+| Representation | Triangles | Vertices | Transferable bytes | Material draws | Visible part owners |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| LOD0 near | 12,168–154,470 | 19,884–275,086 | 550,224–7,932,084 | 9–23 | 38–1,276 |
+| LOD1 medium | 4,584–42,320 | 8,780–70,086 | 238,224–1,935,984 | 8–23 | 34–1,145 |
+| LOD2 far | 2,036–13,492 | 3,532–25,578 | 96,984–694,824 | 8–18 | 34–553 |
+
+These are extrema over the 48 shipped assignments. Each row counts the requested geometry only. A draw denotes one indexed finish batch before any additional renderer passes. The byte count includes each distinct transferred geometry buffer once. It excludes the recipe, worker heap, uploaded GPU copies, shading, shadow passes and frame time. Construction spans 39 to 1,311 parts in this set. The inventory and ports survive changes of representation even where an omitted triangle no longer has a visible hit. Every individual model reduced its vertex count, triangle count and buffer footprint on both transitions.
+
+A separate near test enabled 900 seats and 320 panes on the standard transport. It produced 166,474 triangles and 8,046,156 buffer bytes. A deliberately crowded combination added three wing tiers, twin booms, eight engines with 36 fan blades, twelve ducted lift units with ten blades each and three pairs of four-axle main trucks. The 2,793-part construction measured 249,716 / 94,384 / 33,368 triangles at the three levels. This leaves very little headroom at near distance. Use the measured budget outcome for arbitrary mixes. Passing this sample says nothing about the physical plausibility of packing its passenger load into its cabin.
+
+## Reference studies
+
+The supplied narrow-body underside, high-wing twin and business jet with stairs guided the underside profile, nacelle stance, flight deck and entrance proportions. The following additional photographs informed separate shape studies. The generator ships original parametric geometry, numbers, paint schemes and fictional names. No reference photograph is bundled into the materials.
+
+| Study | Features compared |
+| --- | --- |
+| [Airbus family](https://airbus-h.assetsadobe2.com/is/image/content/dam/channel-specific/website-/homepage/web-homepage-Airbus-Family-formation-flight.jpg?fit=fit%2C1&wid=1196) | Relative fuselage lengths, window cadence and double-deck proportions |
+| [Regional turboprop](https://www.spsshownews.com/wings-india-2026/story/?id=4) | High spar, undercarriage height and T-tail |
+| [G700](https://aib-el.com.br/gulfstream-g700-e-certificado-pela-faa-em-30-03-24/) | Long windscreen transition and rear nacelle positioning |
+| [Beluga XL](https://www.planespotters.net/photo/1414900/f-gxlj-airbus-transport-international-airbus-a330-743l-beluga-xl) | Deep freight shoulder above the crew station |
+| [747 freighter](https://x.com/SAFRAN/status/2020905921631633661) | Relative cargo floor height and forward handling clearance |
+| [Bush aircraft](https://hangar.flights/airplanes/best-bush-planes-of-all-times/) | Tyre scale, braces and float lengths |
+| [Catalina](https://aeroxplorer.com/viewphoto.php?id=46758) | High-wing clearance over the boat hull |
+| [WACO biplane](https://avgeekery.com/the-waco-ymf-5-biplane-a-unique-flying-experience-in-florida/) | Interplane stagger, open cockpit and wheel stance |
+| [DG-1001](https://seven-alpha.com/2011/06/usafa.html) | Canopy length and long, thin outer panels |
+| [H160](https://50skyshades.com/news/manufacturer/second-h160-helicopter-to-fly-shortly) | Fenestron housing, raised tail and cabin shoulders |
+| [AW609](https://www.leonardo.com/it/press-release-detail/-/detail/19-10-2022-aw609-tiltrotor-programme-sets-major-milestone-with-first-production-aircraft-s-maiden-flight) | Wing-end power units and rotor axes |
+| [Joby](https://www.sfchronicle.com/sf/article/flying-car-joby-22073138.php) | Distributed propulsion, arm spacing and cabin proportions |
+| [Zeppelin](https://www.tripadvisor.co.uk/Attraction_Review-g198398-d2296101-Reviews-Deutsche_Zeppelin_Reederei-Friedrichshafen_Baden_Wurttemberg.html) | Gondola proportions and the long envelope axis |
