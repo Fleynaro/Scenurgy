@@ -26,3 +26,7 @@ real draw ranges, not a new visibility solver.
 [Snakes](./snakes/README.md) morphology and rigs.
 
 [Crocodilians](./crocodilians/README.md) morphology and rigs.
+
+[Felids](./felids/README.md) morphology and rigs.
+
+[Ruminants](./ruminants/README.md) morphology and rigs.

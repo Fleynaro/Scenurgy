@@ -22,3 +22,6 @@ are assigned to vanished details at distance.
 extends through a product correction with jaw opening, so the closed mouth
 cannot have a fully extruded tongue. [Legs](legs.ts) measure articulated
 limbs from body landmarks, leaving motion to the animation provider.
+
+[Shared mammal proportions](mammal.ts) carry the snout, ears, coat,
+digitigrade legs or split hooves. Family modules supply special anatomy.
