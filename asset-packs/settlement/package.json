@@ -25,6 +25,7 @@
     "./hall-shell": "./hall-shell/index.ts",
     "./hall-stair": "./hall-stair/index.ts",
     "./transport/planar-deck": "./transport/planar-deck.ts",
+    "./transport/proposal": "./transport/proposal.ts",
     "./specialists/circulation/storey-route": "./specialists/circulation/storey-route.ts",
     "./specialists/circulation/span-route": "./specialists/circulation/span-route.ts",
     "./specialists/circulation/geometry": "./specialists/circulation/geometry.ts",

@@ -12,3 +12,13 @@ This stock can be used on either axis and either travel direction. It does not
 authorize land grading, structural supports, an approach or a junction. Check the
 actual deck against the common road clearance verifier, then verify independently
 authorized landings and support before attempting World publication.
+
+[Road proposal](proposal.ts) negotiates a local topology over finite station and junction
+centre domains supplied by a surveyed area. Fixed positions are singleton domains.
+Given a centre, the planner derives cardinal junction ports rather than requiring
+individual mesh endpoints. It retains bounded candidate visits, tries deterministic
+per-domain preferences, and prunes incompatible axis and grade choices on each prefix.
+The supplied survey may reject the candidate's claims before the physical network
+verifier reads the geometry and native surfaces. Failure to find a candidate does not
+prove the director's goal impossible. This provider does not assign land rights, infer
+city-scale topology, prove structural loads, or publish a world.
