@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import { buildSiteGeometry, type SiteGeometry } from "@scenurgy/settlement-pack";
 import { WorldJournal } from "@scenurgy/world";
+import { wetRim } from "./wet-rim";
 import {
   basinSitePack,
   habitatSitePack,
@@ -27,6 +28,28 @@ function fingerprint(mesh: SiteGeometry) {
       .update(canonicalJson(b.parts));
   return hash.digest("hex");
 }
+
+// Captured on 8039659 before the 1.2.1 edit. The original provider could
+// not emit a complete mesh on five trials; there is no digest for those.
+// The new edition must cover all five and every other trial separately.
+it("retains exact indexed and optical receipts of the original 67 headwater surveys and 270 signed blocks", async () => {
+  const { stock, metadata } = await installSiteProviders([headwaterSitePack]);
+  expect(metadata.lock).toBe("3bc3120ab748f73b9ec71ce262858b52de23792101f2b3aabdd9c8223e91fcc6");
+  const all = createHash("sha256");
+  let count = 0;
+  for (let k = 0; k < 72; k++) {
+    if ([19, 23, 31, 42, 60].includes(k)) continue;
+    const { geometry, rims } = wetRim(k, stock);
+    count += rims.length;
+    all.update(
+      String(k) + ":" + fingerprint(geometry) + rims.map(({ mesh }) => fingerprint(mesh)).join(""),
+    );
+  }
+  expect(count).toBe(270);
+  expect(all.digest("hex")).toBe(
+    "79a1df86c851ddc533cca1e4b950edf349dc571ece20c754915653be28300762",
+  );
+}, 120000);
 
 // Captured separately from a7828a5 and b97fdc4, before their respective
 // successors were written. Neither receipt may be silently upgraded.

@@ -17,6 +17,8 @@ export interface GroundSample {
   readonly mass?: number;
   /** Continuous contour tension, absent for both historical surfaces. */
   readonly erosion?: number;
+  /** Versioned clipping contract; not a per-frame quality switch. */
+  readonly spaced?: true;
 }
 /** @param i - Fractional cell index. @param plan - Survey. @returns Centred metre coordinate. */
 export function metres(i: number, plan: SitePlan): number {
@@ -96,6 +98,7 @@ export function sample(
       water: mix(0x274854, 0x396256, f.moisture * 0.62 + f.patch * 0.32),
       ...(t.water && t.y > 0 && { head: t.y, mass: 1 }),
       ...(drainage && { erosion }),
+      ...(drainage === "headwaters/v2" && { spaced: true as const }),
     };
   }
   const lawn = mix(mix(0x96a66b, 0x688457, 0.18 + 0.65 * t.vegetation), 0xb0a877, 0.29 * high);
@@ -145,6 +148,7 @@ function lerp(
   const curve = field + erosion * (u - field);
   return {
     ...(erosion && { erosion }),
+    ...(a.spaced && b.spaced && { spaced: true as const }),
     ...(elevated && { mass, head: mass ? ((a.head ?? 0) * wa + (b.head ?? 0) * wb) / mass : 0 }),
     pos: [a.pos[0] * v + b.pos[0] * u, a.pos[1] * v + b.pos[1] * u, a.pos[2] * v + b.pos[2] * u],
     normal: unit(n[0] * v + m[0] * u, n[1] * v + m[1] * u, n[2] * v + m[2] * u),
@@ -156,11 +160,26 @@ function lerp(
 /** @param p - Interpolated relief. @returns A wet surface at datum or the limited nearshore slope. */
 function exposed(p: GroundSample): GroundSample {
   const h = p.head ?? 0;
-  return { ...p, pos: [p.pos[0], h + Math.max(0, p.pos[1] - h) * clamp(p.field * 1.85), p.pos[2]] };
+  // Opposite traversals of a mathematically exact zero can round either way.
+  // Resolve this tie on the dry side before clipping; a zero is otherwise
+  // neither a negative neighbour nor a sign-crossing pair.
+  const field = p.spaced && Math.abs(p.field) < 1e-12 ? 1e-12 : p.field;
+  return {
+    ...p,
+    field,
+    pos: [p.pos[0], h + Math.max(0, p.pos[1] - h) * clamp(field * 1.85), p.pos[2]],
+  };
 }
 /** @param a - Sample. @param b - Opposite-sign neighbour. @returns Identical zero-level join from either face. */
 function crossing(a: GroundSample, b: GroundSample): GroundSample {
-  const t = a.field / (a.field - b.field);
+  const exact = a.field / (a.field - b.field);
+  // Clipping arbitrarily close to a corner produces a microscopic triangle
+  // that can collapse under Float32 upload or hit the mesh area guard. Split
+  // the *shared* edge symmetrically instead of throwing away either triangle.
+  // At the minimum 1 m pitch even two half-quad 0.065 lip intervals give
+  // (0.5 * 0.065 / 512)^2 > 4e-9 m² projected double area. The shear, if
+  // present, applies to one axis only and the other spacing is >= 1/6.
+  const t = a.spaced && b.spaced ? Math.min(511 / 512, Math.max(1 / 512, exact)) : exact;
   const p = lerp(a, b, t, t);
   return { ...p, field: 0, pos: [p.pos[0], p.head ?? 0, p.pos[2]] };
 }

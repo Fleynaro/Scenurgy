@@ -155,7 +155,9 @@ export async function installSiteProviders(
         typeof sample !== "function" ||
         (p.landscape.finish !== undefined && !Object.is(p.landscape.finish, "woodland/v1")) ||
         (p.landscape.drainage !== undefined &&
-          (!Object.is(p.landscape.drainage, "headwaters/v1") || !p.landscape.finish)) ||
+          ((!Object.is(p.landscape.drainage, "headwaters/v1") &&
+            !Object.is(p.landscape.drainage, "headwaters/v2")) ||
+            !p.landscape.finish)) ||
         declared?.outputs?.length !== 1 ||
         declared.outputs[0] !== siteRoot ||
         p.recipes.some((r) => r.provider === provider)

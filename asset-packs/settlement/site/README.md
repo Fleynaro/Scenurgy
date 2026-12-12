@@ -187,3 +187,26 @@ from the sides, above and down at the lip showed a 10.9 m inlet and a
 7.6 m drop; some straights and rock faces remain visibly faceted. This is
 a static, constrained surface profile, not a discharge simulation, connected
 tributary network or proof that every requested channel can support a fall.
+
+### Bounded shoreline intersections (optional habitat 1.2.1)
+
+Install `riparianSitePack` instead of `headwaterSitePack` for new surveys.
+Both use the same grade, membership and route rules. A stress run against
+1.2.0 found five exceptions in 72 unpinned surveys: a mathematically
+legitimate crossing could leave a 14 µm edge and a projected wedge too
+small for the mesh's area check. That original recipe remains identifiable;
+it is not silently repaired during cold load. The newer clipping contract
+moves a cut at most 1/512 of the **refined** edge. Wet and dry faces, and
+the exposed section, share that intersection. An exact zero at a subdivision
+knot has a deterministic dry tie. No safety threshold is relaxed and no
+sliver is simply discarded. Signed blocks use the same contract.
+
+The [historical checks](../../../tests/integration/settlement/site-basin-edition.test.ts)
+hash the bytes of all 67 complete earlier retained meshes and 270 signed
+blocks. The [new sweep](../../../tests/integration/settlement/site-wet-rim.test.ts)
+includes all 72 requests and 24 held-out surveys. It independently sums
+actual horizontal coverage, checks upward winding after Float32 transfer
+and compares material and height along retained-to-signed cuts. Positive
+rims exactly divisible by the block width need the last **straddling**
+quad owner, not the first complete exterior block. This is sampled boundary
+evidence, not a claim about all seeds or every point between probes.

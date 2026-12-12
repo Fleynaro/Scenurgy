@@ -16,7 +16,7 @@ import {
   type SiteRequest,
 } from "@scenurgy/settlement-pack";
 import {
-  headwaterSitePack,
+  riparianSitePack,
   installSiteProviders,
   restoreSite,
   siteGeneration,
@@ -29,7 +29,7 @@ import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-s
 import { withNativeContacts } from "../physics/native-contact-chamber";
 
 const style = { period: 0.24, hue: 85, richness: 0.48 };
-const kit = () => installSiteProviders([headwaterSitePack]);
+const kit = () => installSiteProviders([riparianSitePack]);
 const stop = new AbortController().signal;
 
 it("keeps every named deck on its declared channel, inside its mask and on two dry bearings", async () => {

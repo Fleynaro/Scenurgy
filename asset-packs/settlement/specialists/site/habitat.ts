@@ -43,3 +43,17 @@ export const headwaterSitePack: SiteProviderPack = {
     drainage: "headwaters/v1",
   },
 };
+
+/** Same survey and grade, with bounded shared-edge shoreline clipping.
+ * Keep the first headwater release independently installable for recovery. */
+export const riparianSitePack: SiteProviderPack = {
+  ...headwaterSitePack,
+  version: "1.2.1",
+  landscape: {
+    provider: "habitat:basin",
+    version: "1.2.1",
+    sample: habitatStation,
+    finish: "woodland/v1",
+    drainage: "headwaters/v2",
+  },
+};
