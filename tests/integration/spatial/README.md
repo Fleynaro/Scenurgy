@@ -129,3 +129,26 @@ and `[7,-7]` the original street measured 9 edges and the new one 99,
 including the service point at `[-14,-15]`. The full station itinerary
 (start and loop, local light, shop and cavern) measured 154 edges.
 The counts are regression observations, not input constraints.
+
+[North's native check](north-native.test.ts) reuses the same [worker command
+and cold recovery](north-world.ts). It rotates the closed itinerary to the
+normal player spawn. The [page reader](north-lease.ts) cooks delivered stock
+only and checks owner, pose and tick at every 25-page handoff. The
+[controller checks](north-motion.ts) follow both junction routes in both
+directions. They compare road height at station centres, not on adjoining
+slopes; repeated supports must match the actual station or seam at each tick.
+[Interior and frontage checks](north-visits.ts) look at the signed apron and
+closed door, the checkpoint light, the shop apron, the bridge deck and the
+cavern floor and vault. A [late seam fault](north-seam.ts) pulls back one
+outer pavement corner in a copy, never in a positive packet. With identical transfer and preparation allowances it must leave the active
+physics epoch, body identities, clock, pose, and centre and shoulder rays
+intact. The direct parent path must still have real support at every hub.
+This is a measured native-contact journey under NullEngine, not a rendered
+image, a claim of universal access or a deployment of the optional catalog.
+
+The first cold spawn was `[22,17]`. The traveller covered 308 directed
+street edges plus frontage and chamber visits in 14,596 movement ticks;
+40 page shifts delivered 225 pages, with 200 retirements and 137 rebuilds.
+These are observations on the frozen edition, not generator parameters or
+a frame-rate target. To repeat both levels locally, run
+`npm exec -- vitest run tests/integration/spatial/north-native.test.ts tests/integration/spatial/north-switchback.test.ts --maxWorkers=1 --minWorkers=1`.
