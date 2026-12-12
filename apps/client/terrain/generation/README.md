@@ -21,9 +21,12 @@ The optional [walking pipeline](../../rendering/site/README.md#grounded-delivery
 may have three retirements only while admitting **fewer** staging units. A one-cell
 move replaces five units, or nine on a diagonal. Travel direction changes demand,
 never the recipe. The displayed footprint stays in place until all replacement
-resources are ready. The native admission callback can synchronously close or
-supersede a demand; the window checks that exact lease and scope again before
-hiding or presenting tiles. A stale decision cannot replace the last valid view.
+resources are ready. The native admission callback receives the exact demand
+fence and borrows the candidate's paid lease until it returns, including during
+reentrant cancellation. A close revokes authority at once but cannot free
+shapes on that callback's stack. After return the window checks the lease and
+scope again before hiding or presenting tiles. A stale decision cannot replace
+the last valid view.
 The guard keeps a spectator inside that footprint; it does not authorize physical
 traversal or grant creation rights in a neighbouring region.
 [Signed-window tests](../../../../tests/unit/flight-window.test.ts) exercise overlap,

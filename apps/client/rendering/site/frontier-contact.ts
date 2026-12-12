@@ -762,6 +762,7 @@ export function frontierContacts(
       };
       if (carry && !accept(ground, origin, carry)) throw Error("Unverified carried support");
       if (bank && (!proof?.matches() || !bank.current())) throw Error("Retired road candidate");
+      if (!bank && !now().covered) throw Error("Expired regional contacts");
       districtOwners.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
       return {
         ground,
@@ -810,12 +811,11 @@ export function frontierContacts(
 
   function release() {
     closed = true;
-    if (!nomination) {
-      active?.ready.ground.dispose();
-      active = undefined;
-    } else if (!changing) {
-      const departing = active;
-      active = undefined;
+    if (changing) return;
+    const departing = active;
+    active = undefined;
+    if (!nomination) departing?.ready.ground.dispose();
+    else {
       discard();
       retire(departing);
       retire(retiring);
@@ -979,9 +979,66 @@ export function frontierContacts(
         });
       },
     });
+  /** @param centre - Complete signed window address.
+   * @param blocks - Charged inputs retained across the synchronous callback.
+   * @param demand - Optional exact window permit, distinct from World authority.
+   * @returns True only after native verification and the original demand both survive. */
+  function admitOrdinary(
+    centre: Cell,
+    blocks: readonly FrontierSolids[],
+    demand?: () => boolean,
+  ): boolean {
+    if (!canEnter()) return false;
+    changing = true;
+    const ownsWorld = () => !closed && authority();
+    const wanted = () => ownsWorld() && (!demand || demand()) && !closed;
+    try {
+      if (!wanted()) return false;
+      const old = active;
+      const carry = local && capture(old?.ready.ground ?? local, old?.ready.origin ?? [0, 0]);
+      if (local && !carry) {
+        rejection = "No live supported traveller";
+        return false;
+      }
+      if (!wanted()) return false;
+
+      // Ordinary windows use one native bank. Temporarily unbind the old
+      // bodies, not their paid shapes, and remeasure them on rollback.
+      active = undefined;
+      let candidate: FrontierReady | undefined;
+      let oldRemoved = false;
+      try {
+        old?.ready.ground.dispose();
+        oldRemoved = true;
+        if (!wanted()) throw Error("Retired regional demand");
+        candidate = bind(centre, blocks, carry);
+        if (!wanted()) throw Error("Retired regional demand");
+        active = { ready: candidate, blocks };
+        rejection = undefined;
+        return true;
+      } catch (error) {
+        rejection = error instanceof Error ? error.message : "Unverified regional contacts";
+        try {
+          candidate?.ground.dispose();
+          // Nothing may be published after uncertain removal or a failed
+          // rebind. The displaced epoch is never resurrected.
+          if (!oldRemoved) closed = true;
+          if (old && ownsWorld() && !closed)
+            active = { ready: bind(old.ready.centre, old.blocks, carry), blocks: old.blocks };
+        } catch {
+          closed = true;
+        }
+        return false;
+      }
+    } finally {
+      changing = false;
+      if (closed) release();
+    }
+  }
+
   return {
     ...(paired && { paired }),
-    admit(centre: Cell, blocks: readonly FrontierSolids[]): boolean {
+    admit(centre: Cell, blocks: readonly FrontierSolids[], demand?: () => boolean): boolean {
       if (nomination)
         return (
           guarded(() => {
@@ -1004,29 +1061,7 @@ export function frontierContacts(
             return true;
           }) ?? false
         );
-      if (closed || changing || !authority()) return false;
-      const old = active;
-      const carry = local && capture(old?.ready.ground ?? local, old?.ready.origin ?? [0, 0]);
-      if (local && !carry) {
-        rejection = "No live supported traveller";
-        return false;
-      }
-      active = undefined;
-      old?.ready.ground.dispose();
-      try {
-        active = { ready: bind(centre, blocks, carry), blocks };
-        rejection = undefined;
-        return true;
-      } catch (error) {
-        rejection = error instanceof Error ? error.message : "Unverified regional contacts";
-        if (old && authority())
-          try {
-            active = { ready: bind(old.ready.centre, old.blocks, carry), blocks: old.blocks };
-          } catch {
-            closed = true;
-          }
-        return false;
-      }
+      return admitOrdinary(centre, blocks, demand);
     },
     /** @returns Whether the reverse transfer to the original bounded
      * lease has been remeasured. On success retire this window immediately.

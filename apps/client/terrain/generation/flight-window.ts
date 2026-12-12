@@ -89,9 +89,10 @@ export interface FlightSurface<T> {
    * serialize any single-credit external transfer until actual settlement. */
   readonly pipeline?: boolean;
   /** @param centre - Candidate signed origin. @param visible - Complete charged population.
-   * @returns Whether synchronous physical handoff succeeded. The host can retire
-   * the scope during admission; a successful verdict alone does not publish. */
-  admit?(centre: SurfaceCell, visible: readonly T[]): boolean;
+   * @param demand - Fence for this admission only, not for the installed window.
+   * @returns Whether synchronous physical handoff succeeded. Reject a retired
+   * demand before publishing native state. The candidate stays leased until return. */
+  admit?(centre: SurfaceCell, visible: readonly T[], demand: () => boolean): boolean;
   /** Optional one-step rewind, local to this exact World and this flight. A
    * parked item is still charged and not disposed, but no longer observable. */
   readonly turnaround?: {
@@ -181,6 +182,9 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
   );
   let active: Display<T> | undefined;
   let staged: Leased<T> | undefined;
+  // Reentrant cancellation revokes the permit immediately, but the native stack
+  // still borrows these exact shapes until admission and any rollback return.
+  let admitting: Leased<T> | undefined;
   let checking: Promise<boolean> | undefined;
   let parked: { display: Display<T>; hidden: T[]; bytes: number; ahead: boolean } | undefined;
   let prediction: { centre: SurfaceCell; prepared: Promise<boolean> } | undefined;
@@ -199,10 +203,11 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
     ++epoch;
     prediction = undefined;
     resume();
-    staged?.release();
-    staged = undefined;
-    parked?.display.lease.release();
-    parked = undefined;
+    const incoming = staged,
+      outgoing = parked;
+    staged = parked = undefined;
+    if (incoming && incoming !== admitting) incoming.release();
+    outgoing?.display.lease.release();
   }
   // A preview must fit exactly the same single inactive lease as a rewind.
   // It starts disabled, whereas displaced visible handles must be withdrawn.
@@ -227,7 +232,15 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
   function display(next: Display<T>, live: () => boolean): "Ready" | "Failed" | "Retired" {
     if (!live() || !next.lease.isReady()) return "Retired";
     const items = Array.from(next.entries.values(), (r) => r.value);
-    const admitted = !surface.admit || surface.admit(next.centre, items);
+    let admitted = true;
+    if (surface.admit) {
+      admitting = next.lease;
+      try {
+        admitted = surface.admit(next.centre, items, () => admitting === next.lease && live());
+      } finally {
+        admitting = undefined;
+      }
+    }
     // Admission may synchronously close the view or trigger another demand.
     // Re-check before hiding any supported tile or presenting released handles.
     if (!live() || !next.lease.isReady()) return "Retired";
@@ -425,8 +438,14 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
       resume();
       slots.clear();
       active = staged = parked = undefined;
-      const done = residency.close();
-      return checking ? Promise.all([done, checking]).then(() => {}) : done;
+      const verification = checking;
+      const drain = () => {
+        const done = residency.close();
+        return verification ? Promise.all([done, verification]).then(() => {}) : done;
+      };
+      // A synchronous provider teardown runs only after the active native
+      // callback returns. Ordinary closes still cancel outstanding work now.
+      return admitting ? Promise.resolve().then(drain) : drain();
     },
   };
 }

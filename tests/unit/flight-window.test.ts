@@ -485,6 +485,49 @@ it.each(["revoke", "close", "supersede"] as const)(
   },
 );
 
+it("defers staged and visible shape disposal until synchronous native close returns", async () => {
+  const disposed = new Set<SurfaceCell>();
+  const shown: number[] = [];
+  let drain: Promise<void> | undefined;
+  let previousPermit: (() => boolean) | undefined;
+  const stream = flightWindow<SurfaceCell>({
+    owner,
+    frame,
+    recipe,
+    current: () => true,
+    load: (cell) => Promise.resolve({ bytes: 80, value: cell }),
+    admit(centre, pages, demand) {
+      if (centre.x === 0) {
+        expect(demand()).toBe(true);
+        previousPermit = demand;
+      } else {
+        expect(demand()).toBe(true);
+        drain = stream.close();
+        expect(demand()).toBe(false);
+        expect(pages).toHaveLength(25);
+        expect(disposed.size).toBe(0);
+        expect(stream.stats()).toMatchObject({ units: 30, chargedBytes: 2400 });
+      }
+      return true;
+    },
+    show(centre) {
+      shown.push(centre.x);
+    },
+    dispose(cell) {
+      expect(disposed.has(cell)).toBe(false);
+      disposed.add(cell);
+    },
+  });
+  expect(await stream.shift({ x: 0, z: 0 })).toBe("Ready");
+  expect(previousPermit?.()).toBe(false); // The accepted permit cannot escape its callback.
+  expect(await stream.shift({ x: 1, z: 0 })).toBe("Retired");
+  if (drain === undefined) throw Error("No native shutdown");
+  await drain;
+  expect(shown).toEqual([0]);
+  expect(disposed.size).toBe(30);
+  expect(stream.stats()).toMatchObject({ visibleUnits: 0, units: 0, chargedBytes: 0 });
+});
+
 it("fits a three-stage retirement and successive disjoint proposals in the original 51 slots", async () => {
   const held: { signal: AbortSignal; complete(): void }[] = [];
   const shown: number[] = [],

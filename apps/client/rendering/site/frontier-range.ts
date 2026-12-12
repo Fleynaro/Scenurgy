@@ -528,10 +528,11 @@ export async function openFrontier(host: DisplayHost) {
               return valid.every(Boolean);
             },
           },
-          admit: (centre, tiles) =>
+          admit: (centre, tiles, demand) =>
             contacts.admit(
               pair(centre),
               tiles.map((t) => t.solids),
+              demand,
             ),
           show(centre, tiles) {
             if (spring && !current()) throw Error("Retired spring window");
@@ -664,12 +665,17 @@ export async function openFrontier(host: DisplayHost) {
         ++request;
         physical?.dispose();
         const retired = stream?.close();
-        retained?.dispose();
-        if (retired)
-          draining = retired.finally(() => {
+        // Keep the paid survey shape alive through synchronous native rollback,
+        // just like the staged pages. Closing authority itself is immediate.
+        const destroy = () => {
+          try {
+            retained?.dispose();
+          } finally {
             native.dispose();
-          });
-        else native.dispose();
+          }
+        };
+        if (retired) draining = retired.finally(destroy);
+        else destroy();
         origin = undefined;
         footprint = extent(noOrigin);
         if (live()) {
