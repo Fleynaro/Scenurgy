@@ -122,6 +122,7 @@ export function engines(p: AircraftParameters, cy: number): Station[] {
 /** An independent arm and motor, shared by radial, fore/aft and wing layouts. */
 export interface Lift {
   /** Stable location. */ readonly id: string;
+  /** Usable radius after spacing constraints, metres. */ readonly radius: number;
   /** Inboard structural attachment. */ readonly foot: V;
   /** Pod tilt pivot. */ readonly pivot: V;
   /** Rotor plane centre. */ readonly hub: V;
@@ -140,14 +141,28 @@ export function pods(p: AircraftParameters, cy: number): Lift[] {
   const n = p.liftCount,
     a = p.liftTilt * rad,
     axis: V = [0, Math.cos(a), Math.sin(a)],
-    r = p.liftDiameter / 2,
     reach = p.armReach,
     l = (reach * p.armAspect) / 100,
-    mode = p.family === "tiltrotor" ? "wing" : p.liftLayout;
+    mode = p.family === "tiltrotor" ? "wing" : p.liftLayout,
+    pairs = Math.floor(n / 2),
+    // Reserve swept envelopes in the arm plane. On an ellipse the minor
+    // semiaxis times the circular chord bounds every adjacent separation
+    // from below. Parallel rows also need fore/aft spacing, while a wing
+    // array is bounded by the projected horizontal station interval.
+    separation =
+      mode === "radial"
+        ? 2 * Math.min(reach, l) * Math.sin(Math.PI / n)
+        : mode === "tandem"
+          ? Math.min((n % 2 ? 1 : 2) * reach, pairs > 1 ? (2 * l) / (pairs - 1) : Infinity)
+          : n === 2
+            ? p.span
+            : p.span / n,
+    // The outer duct extends 15% beyond the disk radius. Reserve another
+    // 3% for angular tessellation, blade width and neighbouring clearance.
+    r = Math.min(p.liftDiameter / 2, separation / (p.liftDuct ? 2.36 : 2.06));
   for (let i = 0; i < n; i++) {
     const spin = i % 2 ? 1 : -1,
       pair = Math.floor(i / 2),
-      pairs = Math.floor(n / 2),
       side = i === n - 1 && n % 2 ? 0 : spin;
     let foot: V, pivot: V;
     if (mode === "wing") {
@@ -158,7 +173,14 @@ export function pods(p: AircraftParameters, cy: number): Lift[] {
         base = wingPoint(p, cy, s, 0.24),
         dz = ((pair % 2 ? 1 : -1) * r * p.liftStagger) / 100;
       foot = p.wingLayout === "none" ? [0, cy, 0] : [side * w.x, base[1], base[2]];
-      pivot = [side * w.x, w.y + 0.5 * w.thickness + 0.08 * r, w.z + 0.27 * r + dz];
+      const top = w.y + 0.5 * w.thickness + 0.08 * r,
+        // An inner unit whose swept circle enters the centrebody rises
+        // far enough for the projected vertical extent of the tilted disk.
+        y =
+          w.x < p.width / 2 + 1.15 * r
+            ? Math.max(top, cy + p.height / 2 + 1.17 * r * axis[2])
+            : top;
+      pivot = [side * w.x, y, w.z + 0.27 * r + dz];
     } else {
       // Half-step avoids a centreline propeller on a four-arm X frame.
       const angle = (turn * (i + 0.5)) / n;
@@ -175,7 +197,7 @@ export function pods(p: AircraftParameters, cy: number): Lift[] {
     // The bearing sits slightly above the motor bell. A duct also needs
     // room behind the blades for three thin stator arms.
     const hub = offset(pivot, axis, (p.liftDuct ? 0.34 : 0.27) * r);
-    list.push({ id: "pod" + String(i), foot, pivot, hub, axis, spin });
+    list.push({ id: "pod" + String(i), radius: r, foot, pivot, hub, axis, spin });
   }
   return list;
 }
@@ -218,7 +240,7 @@ export function clearance(p: AircraftParameters) {
   for (const pod of pods(p, cy)) {
     // Project the radius perpendicular to the axis onto world Y. A
     // tilted duct adds an axial half-depth. Include the motor underside.
-    const r = p.liftDiameter / 2,
+    const r = pod.radius,
       radial = (p.liftDuct ? 1.17 : 1.04) * pod.axis[2],
       axial = (p.liftDuct ? 0.2 : 0.15) * pod.axis[1];
     limit = Math.max(

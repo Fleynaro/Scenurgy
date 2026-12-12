@@ -13,6 +13,7 @@ export const types = [
   "Fan",
   "FanBlade",
   "Spinner",
+  "SpinnerMark",
   "ExhaustNozzle",
   "ExhaustCone",
   "BypassDuct",
@@ -148,6 +149,7 @@ export const groups = [
         "%",
         "Relative to inlet or propeller hub housing radius",
       ),
+      spinnerMark: flag("Spinner spiral", true),
       nozzleRatio: range("Core outlet", 42, 26, 78, 1, "%", "Diameter relative to nacelle"),
       nozzleChevrons: range(
         "Exhaust scallops",
@@ -306,6 +308,7 @@ export const conditions: Partial<Record<keyof AircraftParameters, GalleryField["
   fanBlades: jets,
   fanSweep: jets,
   spinnerSize: engines,
+  spinnerMark: jets,
   nozzleRatio: jets,
   nozzleChevrons: jets,
   cowlBand: engines,
