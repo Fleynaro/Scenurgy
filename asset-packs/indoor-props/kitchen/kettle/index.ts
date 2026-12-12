@@ -1,5 +1,5 @@
 import { design } from "../../home/design";
-import { pair, samples, type P } from "../../home/forge";
+import { pair, samples, tau, type P } from "../../home/forge";
 
 export default design({
   id: "kettle",
@@ -241,7 +241,21 @@ export default design({
       false,
     );
     f.tube("cuff", "edge", [pour(0.94), pour(1.01)], p.bore + 1.3, f.steps + 4, false);
-    f.tube("bore", "iron", [pour(1), pour(0.87)], p.bore - 0.9, f.steps + 4, false);
+    const outlet = pour(1.01),
+      shoulder = pour(0.94);
+    const pitch = Math.atan2(outlet[1] - shoulder[1], outlet[0] - shoulder[0]);
+    // Join both circumferences in the actual plane of the outlet. Capping
+    // the spout with a disc would hide its inner wall from above.
+    f.sheet("mouth-rim", "edge", 1, f.steps + 4, (u, v) => {
+      const radius = p.bore + 1.3 - u * 2.2;
+      const side = radius * Math.sin(v * tau);
+      return [
+        outlet[0] - side * Math.sin(pitch),
+        outlet[1] + side * Math.cos(pitch),
+        radius * Math.cos(v * tau),
+      ];
+    });
+    f.tube("bore", "iron", [outlet, shoulder, pour(0.87)], p.bore - 0.9, f.steps + 4, false);
     f.rod("recess", "iron", pour(0.865), pour(0.88), p.bore, p.bore, f.steps + 4);
     // Bail lies in the plane of the spout but starts below the shoulder.
     const bow = (t: number): P => [

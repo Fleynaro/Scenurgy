@@ -8,6 +8,18 @@ import rollingPin from "../kitchen/rolling-pin";
 import whisk from "../kitchen/whisk";
 import ladle from "../kitchen/ladle";
 import grater from "../kitchen/grater";
+import dinnerPlate from "../tableware/dinner-plate";
+import bowl from "../tableware/bowl";
+import teacup from "../tableware/teacup";
+import saucer from "../tableware/saucer";
+import tankard from "../tableware/tankard";
+import wineglass from "../tableware/wineglass";
+import pitcher from "../tableware/pitcher";
+import teapot from "../tableware/teapot";
+import fork from "../tableware/fork";
+import spoon from "../tableware/spoon";
+import butterSpreader from "../tableware/butter-spreader";
+import saltShaker from "../tableware/salt-shaker";
 import type { GalleryBuilder, GalleryValues } from "@scenurgy/asset-sdk";
 import type { Level } from "./forge";
 import { construct } from "./construct";
@@ -22,6 +34,18 @@ const catalogue = [
   whisk,
   ladle,
   grater,
+  dinnerPlate,
+  bowl,
+  teacup,
+  saucer,
+  tankard,
+  wineglass,
+  pitcher,
+  teapot,
+  fork,
+  spoon,
+  butterSpreader,
+  saltShaker,
 ] as const satisfies readonly GalleryBuilder[];
 export default catalogue;
 const byId = new Map(catalogue.map((item) => [item.id, item]));

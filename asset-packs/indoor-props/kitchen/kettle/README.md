@@ -57,10 +57,10 @@ Screenshot: the actual close-level geometry and material factors rendered offlin
 
 ## Geometry and measurement
 
-The first preset resolves 20 surface parts under `object`, including `shell`, `lid`, `spout`, `gauge`, `mark.0`, `mark.1`, `mark.2`. The same address is used for the construction slot and the geometry range. See [construction, algorithms and local reproduction](../../home/README.md).
+The first preset resolves 21 surface parts under `object`, including `shell`, `lid`, `spout`, `gauge`, `mark.0`, `mark.1`, `mark.2`. The same address is used for the construction slot and the geometry range. See [construction, algorithms and local reproduction](../../home/README.md).
 
 | LOD | Indexed triangles | Buffer bytes | Retained IDs |
 | --: | ----------------: | -----------: | -----------: |
-|   0 |              4768 |       106464 |           20 |
-|   1 |              1936 |        47424 |           20 |
-|   2 |               592 |        16416 |           14 |
+|   0 |              4888 |       109680 |           21 |
+|   1 |              2008 |        49392 |           21 |
+|   2 |               640 |        17760 |           15 |
