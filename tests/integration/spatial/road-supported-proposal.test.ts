@@ -5,6 +5,7 @@ import type { BearingCandidate } from "@scenurgy/settlement-pack/transport/beari
 import type { RoadProposalRequest } from "@scenurgy/settlement-pack/transport/proposal";
 import { proposeDistrictRoads } from "@scenurgy/settlement-pack/transport/district-proposal";
 import type { DistrictRoadRequest } from "@scenurgy/settlement-pack/transport/district-proposal";
+import { proposeGroundedDistrictRoads } from "@scenurgy/settlement-pack/transport/grounded-district";
 import { proposeSupportedRoadNetwork } from "@scenurgy/settlement-pack/transport/supported-proposal";
 import { expect, it } from "vitest";
 
@@ -240,4 +241,61 @@ it("does not materialize a falsely reversible one-way chain or reuse cancelled p
   expect(measured).toBe(0);
   expect(() => proposeDistrictRoads(district, survey, AbortSignal.abort())).toThrow();
   expect(measured).toBe(0);
+});
+
+it("keeps two real load paths in one signed network: bedded lower route and independently seated elevated deck", () => {
+  const { request, candidates, upper, id } = networkFixture(3, -6500, "seated-switch");
+  const district = {
+    ...request,
+    topologyLimit: 4,
+    placementLimit: 96,
+    corridors: request.lanes.map((lane) => ({
+      lane,
+      required: true,
+      cost: 0,
+      ...(lane.id === upper && { grounding: { minCount: 2, maxGapMm: 11000 } }),
+    })),
+  };
+  const soil = id("lower-land");
+  const survey = {
+    admits: () => true,
+    candidates: (lane: RoadNetworkDemand["links"][number], network: RoadNetworkDemand) =>
+      lane.id === upper ? candidates(network) : [],
+    beds(lane: RoadNetworkDemand["links"][number], network: RoadNetworkDemand) {
+      const a = network.stops.find(({ id }) => id === lane.from)?.atMm;
+      const b = network.stops.find(({ id }) => id === lane.to)?.atMm;
+      if (!a || !b || lane.id === upper)
+        throw Error("Only the lower road has a continuous direct bed");
+      const hw = network.widthMm / 2,
+        x = -Math.sign(b[2] - a[2]) * hw,
+        z = Math.sign(b[0] - a[0]) * hw;
+      const at = (p: Vec3, direction: number): Vec3 => [
+        p[0] + direction * x,
+        p[1] - request.thicknessMm,
+        p[2] + direction * z,
+      ];
+      const positions = Float32Array.from(
+        [at(a, -1), at(a, 1), at(b, 1), at(b, -1)].flat(),
+        (n) => n / 1000,
+      );
+      return [
+        {
+          id: soil,
+          kind: "soil" as const,
+          frame: network.frame,
+          geometry: { positions, indices: Uint16Array.of(0, 1, 2, 0, 2, 3) },
+          collision: { positions: positions.slice(), indices: Uint16Array.of(0, 1, 3, 1, 2, 3) },
+        },
+      ];
+    },
+  };
+  const proof = proposeGroundedDistrictRoads(district, survey);
+  if (proof.kind !== "Proposed") throw Error(JSON.stringify(proof));
+  expect(proof.beds).toMatchObject([{ road: id("neighbourhood"), bed: soil }]);
+  expect(proof.supports.map(({ lane, proof }) => [lane, proof.bearings.length])).toEqual([
+    [upper, 2],
+  ]);
+  expect(proposeGroundedDistrictRoads(district, { ...survey, candidates: () => [] })).toMatchObject(
+    { kind: "Unknown", reason: "SearchExhausted" },
+  );
 });

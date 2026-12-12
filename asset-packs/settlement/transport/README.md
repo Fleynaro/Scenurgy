@@ -64,3 +64,8 @@ Existing ground can also serve directly as a [road bed](road-bed.ts). This proof
 the entire visible and native deck underside against an independently registered substrate
 in both streams, including exact longitudinal grade and shoulders. A missing strip or actual
 inclination mismatch does not become a foundation based on sampled centreline height.
+
+Use the stricter [grounded district option](grounded-district.ts) when the host has authorized
+both road and land evidence. It admits every selected lane only with direct bedding or a
+complete line of its own bearings. A fixed bed binds that corridor to the requested source.
+The component does not certify district terminal joins, obtain a grant or publish a World.
