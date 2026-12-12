@@ -15,6 +15,7 @@ import { decodeLandscapeTile } from "../generation/landscape-wire";
 import type { LandscapeWork } from "../generation/landscape-wire";
 import type { FlightLandscape } from "../generation/landscape-work";
 import type { TerrainAuthority } from "../terrain-region";
+import { flightOverview } from "./flight-overview";
 import { terrainInspector } from "./inspection";
 import { uploadLandscape } from "./landscape-lease";
 import type { LandscapeLease, LandscapeResources } from "./landscape-lease";
@@ -97,6 +98,7 @@ export function terrainRange(host: RangeHost) {
     host.pause();
     const resume = saved && { position: saved.centre, yaw: saved.yaw, pitch: saved.pitch };
     const start = resume ?? entry;
+    const overview = flightOverview(start, resume !== undefined);
     let live = true,
       blocked = false;
     let visible: SurfaceCell | undefined;
@@ -137,6 +139,11 @@ export function terrainRange(host: RangeHost) {
           observe: () => observe("terrain.flight.dispatch"),
         });
         if (!current()) throw Error("Retired landscape transfer");
+        if (!visible && !resume) {
+          overview.observe(cell, tile.positions);
+          if (tile.water) overview.observe(cell, tile.water.positions);
+          if (tile.cave) overview.observe(cell, tile.cave.positions);
+        }
         return uploadLandscape(resources, tile, landscape.forest(cell)?.expected(cell), signal);
       },
       show(centre, tiles) {
@@ -240,7 +247,10 @@ export function terrainRange(host: RangeHost) {
           wanted = next;
           void reconcile();
         }
-        return { position: [eye[0], proposed[1], eye[1]], origin: [visible.x * W, visible.z * W] };
+        return {
+          position: [eye[0], overview.project(proposed[1]), eye[1]],
+          origin: [visible.x * W, visible.z * W],
+        };
       },
       close(bookmark) {
         if (!live) return;

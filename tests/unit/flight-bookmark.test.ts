@@ -1,3 +1,4 @@
+import { flightOverview } from "../../apps/client/terrain/rendering/flight-overview";
 import { expect, it } from "vitest";
 import { terrainFrame } from "@scenurgy/nature-pack/elevation/terrain-design";
 import { readGroundViewpoint } from "../../apps/client/world/checkpoint-slot";
@@ -25,4 +26,29 @@ it("rejects a stale recipe, remote display pretending to cover the eye, or impos
   expect(restore({ focus: { x: 314, z: -3 } })).toBeUndefined();
   expect(restore({ centre: [42, 1e20, 0] })).toBeUndefined();
   expect(restore({ centre: [1e20, 0, 0] })).toBeUndefined();
+});
+
+it("lifts only the first live eye over the measured view cone, never a bookmark or subsequent descent", () => {
+  // The same stream reducer sees signed owners, water, rock or bank vertices;
+  // no camera-coordinate noise lookup or angle-specific preset is involved.
+  const eye = { position: [-16, 10, -32] as const, yaw: 0, pitch: -Math.PI / 4 };
+  const owner = { x: -1, z: -1 };
+  const front = new Float32Array([48, 41, 62]),
+    backAndSide = new Float32Array([48, 160, 5, 0, 170, 53]);
+  for (const order of [
+    [front, backAndSide],
+    [backAndSide, front],
+  ]) {
+    const initial = flightOverview(eye, false);
+    for (const points of order) initial.observe(owner, points);
+    expect(initial.project(10)).toBeCloseTo(83, 6);
+    initial.observe(owner, new Float32Array([48, 900, 62]));
+    expect(initial.project(-20)).toBe(-20);
+    const resume = flightOverview(eye, true);
+    for (const points of order) resume.observe(owner, points);
+    expect(resume.project(10)).toBe(10);
+    const high = flightOverview({ ...eye, position: [-16, 800, -32] }, false);
+    for (const points of order) high.observe(owner, points);
+    expect(high.project(800)).toBe(800);
+  }
 });

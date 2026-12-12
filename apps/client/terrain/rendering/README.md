@@ -38,3 +38,15 @@ Gamepad isolation), the first 25-owner window had 1,320 cave faces, 21,792
 combined ground faces, 93 trees and 1,057,530 charged resident bytes. The initial
 eye looked directly into a ridge in this capture; the presence of cave faces does
 not imply a readable overview or a pass on visual quality.
+
+On first activation only, [launch clearance](flight-overview.ts) reduces the
+already decoded bank, gallery and water vertices inside a one-cell view cone to
+one possible higher eye. No re-sampling, rerouting or per-frame geometry scan.
+Apply it once on the first **visible** frame, not while waiting for the window.
+Do not lift a restored camera or stop subsequent descents into the terrain.
+[Test coverage](../../../../tests/unit/flight-bookmark.test.ts) includes reverse
+completion order, off-axis high terrain, signed origin, restoration and descent.
+The local seed 50103 diagnostic now shows the ridge crest and valley at eye Y
+131.5 m instead of facing a close grey flank at 97 m. Seed 41017 starts at
+119.6 m. The visibility fade is a separate atmosphere concern; no eye height
+is a physical or optical certificate.
