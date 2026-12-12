@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { applyPose, composePoses, rotateVector, type MotionVec as V } from "@scenurgy/asset-sdk";
 import {
+  applyPose,
+  composePoses,
+  rotateVector,
+  type AssetRig,
+  type RigJoint,
+  type MotionVec as V,
+} from "@scenurgy/asset-sdk";
+import {
+  Kinematics,
+  type Control,
   compileGait,
   footfall,
   euler,
@@ -112,5 +121,182 @@ describe("cadence-integrated gait", () => {
     expect(footfall(sprint(0.5), "left", 0.07).contact).toBe(false);
     expect(footfall(sprint(0.5), "right", 0.07).contact).toBe(false);
     expect(() => compileGait(1, () => ({ cadence: 0 }))).toThrow(RangeError);
+  });
+});
+
+/** @param scale - Independent stature multiplier. @returns A synthetic rig
+ * without a secondary spine, displaced feet and an intentionally skewed arm. */
+function fixture(scale = 1): AssetRig {
+  const joints: RigJoint[] = [];
+  /** @param id - Anatomical role. @param parent - Parent role or empty root.
+   * @param at - Nominal rest pivot in metres. */
+  function bone(id: string, parent: string, at: V) {
+    joints.push({
+      id,
+      parent: joints.findIndex((j) => j.id === parent),
+      at: [at[0] * scale, at[1] * scale, at[2] * scale],
+    });
+  }
+  bone("hips", "", [0, 0.94, 0]);
+  bone("chest", "hips", [0, 1.25, 0]);
+  bone("neck", "chest", [0, 1.48, 0]);
+  bone("head", "neck", [0, 1.59, 0]);
+  for (const s of ["left", "right"]) {
+    const x = s === "left" ? 1 : -1;
+    bone(s + "Thigh", "hips", [x * 0.085, 0.94, 0]);
+    bone(s + "Shin", s + "Thigh", [x * 0.08, 0.49, 0.034]);
+    bone(s + "Foot", s + "Shin", [x * 0.1, 0.075, 0]);
+    bone(s + "Shoulder", "chest", [x * 0.04, 1.4, 0]);
+    bone(s + "UpperArm", s + "Shoulder", [x * 0.19, 1.39, 0]);
+    bone(s + "Forearm", s + "UpperArm", [x * 0.22, 1.07, -0.03]);
+    bone(s + "Hand", s + "Forearm", [x * 0.25, 0.82, 0.04]);
+    bone(s + "ForearmRoll", s + "Forearm", [x * 0.235, 0.945, 0.005]);
+  }
+  return {
+    joints,
+    clips: [],
+    channels: ["eyeLookInRight", "eyeLookOutLeft"],
+    expressions: [],
+    focus: { at: [0, 1.6 * scale, 0], radius: 0.1 * scale },
+  };
+}
+
+describe("coupled FK and IK", () => {
+  it("replays a soft motion and hard wrist contact on a rotating, nested object after an arbitrary seek", () => {
+    const rig = fixture();
+    const solver = new Kinematics(rig);
+    const tracks: Control[] = [
+      {
+        kind: "reach",
+        joint: "leftHand",
+        id: "pin",
+        hard: true,
+        contact: true,
+        target: { space: "prop", id: "peg", at: [0, 0, 0] },
+      },
+      {
+        kind: "pose",
+        id: "gesture",
+        rotations: { leftUpperArm: [-0.8, 0, 0.44], rightShin: [3, 0, 0] },
+      },
+      { kind: "gaze", id: "focus", target: { space: "world", at: [0.5, 1.6, 1] } },
+    ];
+    const sample = () =>
+      solver.solve({
+        time: 0.7,
+        tracks,
+        props: [
+          {
+            id: "peg",
+            shape: "box",
+            size: [0.03, 0.08, 0.08],
+            color: "#fff",
+            target: { space: "prop", id: "base", at: [0, 0, 0.1] },
+          },
+          {
+            id: "base",
+            shape: "box",
+            size: [0.15, 0.02, 0.15],
+            color: "#fff",
+            target: { space: "world", at: [0.15, 1.23, 0.37] },
+            turn: [0, Math.PI / 2, 0],
+          },
+          {
+            id: "ring",
+            shape: "ring",
+            size: [0.04, 0.01, 0.04],
+            color: "#000",
+            target: { space: "joint", id: "leftHand", at: [0, 0, 0] },
+          },
+        ],
+      });
+    const a = sample();
+    for (const id of ["peg", "ring"]) {
+      expect(
+        distance(a.props.find((p) => p.id === id)?.at ?? [0, 0, 0], [0.25, 1.23, 0.37]),
+      ).toBeLessThan(1e-10);
+    }
+    expect(a.targets.find((t) => t.id === "pin")?.contact).toBe(true);
+    expect(a.face.eyeLookOutLeft).toBeGreaterThan(0);
+    expect(a.diagnostics.map((x) => x.code)).toContain("joint-limit");
+    solver.solve({
+      time: 4,
+      tracks: [{ id: "spin", kind: "root", move: [3, 1, 1], turn: [0, 2, 0] }],
+    });
+    expect(sample()).toEqual(a);
+    expect(a.translations.every((t) => t.every((x) => x === 0))).toBe(true);
+  });
+
+  it("locks feet on three different proportions and preserves every parent-child distance", () => {
+    const route = compileGait(4, (t) => ({
+      speed: 0.88,
+      cadence: 1.7,
+      heading: t * 0.04,
+      slope: 0.05,
+    }));
+    for (const k of [0.8, 1, 1.25]) {
+      const rig = fixture(k),
+        solver = new Kinematics(rig);
+      const previous = new Map<string, V>();
+      for (let i = 0; i < 70; i++) {
+        const time = i / 24;
+        const f = solver.solve({ time, tracks: [{ kind: "gait", id: "path", gait: route(time) }] });
+        expect(f.targets.some((t) => t.contact)).toBe(true);
+        for (const t of f.targets) {
+          const ankle = f.positions[rig.joints.findIndex((j) => j.id === t.joint)];
+          if (!ankle) throw Error("No solved ankle");
+          expect(distance(ankle, t.at)).toBeLessThan(1e-8);
+          const old = previous.get(t.joint);
+          if (!t.contact) previous.delete(t.joint);
+          else {
+            if (old) expect(distance(old, ankle)).toBeLessThan(1e-8);
+            previous.set(t.joint, ankle);
+          }
+        }
+        for (const [j, bone] of rig.joints.entries()) {
+          const at = f.positions[j],
+            parent = f.positions[bone.parent],
+            bind = rig.joints[bone.parent];
+          if (at && parent && bind)
+            expect(distance(parent, at)).toBeCloseTo(distance(bone.at, bind.at), 9);
+        }
+      }
+    }
+  });
+
+  it("reports impossible, contradictory and missing constraints without fabricating contact", () => {
+    const solver = new Kinematics(fixture());
+    const f = solver.solve({
+      time: 0,
+      tracks: [
+        {
+          kind: "reach",
+          hard: true,
+          id: "a",
+          joint: "rightHand",
+          contact: true,
+          target: { space: "actor", at: [-0.2, 1.2, 0.33] },
+        },
+        {
+          kind: "reach",
+          hard: true,
+          id: "b",
+          joint: "rightHand",
+          contact: true,
+          target: { space: "world", at: [1, 12, 3] },
+        },
+        {
+          kind: "reach",
+          id: "bad",
+          joint: "leftHand",
+          target: { space: "prop", id: "missing", at: [0, 0, 0] },
+        },
+      ],
+    });
+    expect(f.diagnostics.map((x) => x.code)).toEqual(
+      expect.arrayContaining(["conflict", "unreachable", "missing-frame"]),
+    );
+    expect(f.targets.some((t) => t.contact)).toBe(false);
+    expect(f.rotations.flat().every(Number.isFinite)).toBe(true);
   });
 });
