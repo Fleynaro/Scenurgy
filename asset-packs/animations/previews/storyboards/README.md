@@ -144,6 +144,25 @@ Open a title for twenty timed frames from the default view. A constant costume a
 | [Lifeguards on the move](ensemble-litter.jpg)        |    3.22 | Two carriers raise an empty rescue litter by its side grips, hurry forward and ease it back down together. |
 | [Tandem double blades](ensemble-kayak.jpg)           |       4 | The bow paddler sets the pace. The stern follows a fraction later as the blades change sides twice.        |
 
+## Stage exchanges
+
+| Score                                                      | Seconds | Action                                                                                                                                                     |
+| ---------------------------------------------------------- | ------: | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Five-count hand volley](exchange-volley.jpg)              |    3.16 | A high check drops below the elbows. The rhythm doubles back up and stops with both pairs of palms together.                                               |
+| [Hinge under a raised palm](exchange-drawbridge.jpg)       |    3.48 | An arm swings up into a high bind. One performer hinges forward on a single leg while the partner sinks and fans the free arm wide.                        |
+| [From a low bind to full height](exchange-staircase.jpg)   |    3.32 | Two players catch a low palm. One drives up a step as the other gives ground, carrying the contact up past eye level.                                      |
+| [Rebound on alternate knees](exchange-ricochet.jpg)        |    3.68 | A raised knee and palm stop together. The lead plants on a new mark and the opposite pair of limbs answers across the gap.                                 |
+| [The pendulum changes hands](exchange-pendulum.jpg)        |    3.72 | A broad swing whistles over a duck. The partner comes straight back across the top and a short third swing sends both players apart.                       |
+| [A low pass and a retreat](exchange-undertow.jpg)          |    3.49 | A hand draws the eye high, then a long ankle sweeps across the floor. The other performer pulls the near foot back, crouches and reaches into the opening. |
+| [Sidestep through a double feint](exchange-switchback.jpg) |    3.31 | The partner slips sideways past two alternating hands. A broad reply turns the lead's shoulders and sends a foot out onto a new line.                      |
+| [Crescent over a deep duck](exchange-crescent.jpg)         |    3.92 | A raised knee opens into a high crescent. The partner folds below the arc and springs up into a low reply as the trailing foot settles.                    |
+| [Two kicks on different levels](exchange-scissors.jpg)     |    3.42 | Both players spring onto one foot. The extended legs cross in profile at different heights, pull back at different speeds and settle into a low guard.     |
+| [A double push and a flying recoil](exchange-backlash.jpg) |    3.16 | Two hands flash out. The partner throws both arms up and skips backwards, landing before the lead takes a long chasing step.                               |
+| [A turning leap over a low feint](exchange-windmill.jpg)   |    2.48 | A sweeping hand draws the lead into a full airborne turn. The partner stays low as one arm unfolds, then rises into the landing.                           |
+| [Pike and staggered retreat](exchange-jackknife.jpg)       |    2.32 | The lead snaps into a double pike. The partner springs away just as the heels extend, then plants a fraction later and reaches back.                       |
+| [Crossing silhouettes in the air](exchange-skyline.jpg)    |    2.38 | Two airborne players trade opposing silhouettes. One leg reaches through the gap under a lifted knee as the other pair of legs opens sideways.             |
+| [A backward somersault out of reach](exchange-escape.jpg)  |    2.72 | The partner vaults backwards into a tight tuck. The lead swipes through the space left behind, follows a step and stops short.                             |
+
 ## Closer views
 
 - [Taking a sip](sip-portrait.jpg), [biting the fruit](apple-portrait.jpg), [counting](count-portrait.jpg), [whispering](whisper-portrait.jpg), [reconsidering](reconsider-portrait.jpg) and [waking up](wake-portrait.jpg) use the face camera.

@@ -1,3 +1,4 @@
+import { exchanges } from "./exchanges";
 import { ensemble } from "./ensemble";
 import { freerun } from "./freerun";
 import { duets } from "./duets";
@@ -27,4 +28,5 @@ export const presets: readonly MotionPreset[] = [
   ...duets,
   ...freerun,
   ...ensemble,
+  ...exchanges,
 ];

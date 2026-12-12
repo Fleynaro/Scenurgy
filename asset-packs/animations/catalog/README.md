@@ -72,3 +72,7 @@ The [stunt probes](../../../tests/integration/motion-stunts.test.ts) and [pair p
 ## Ensemble
 
 [Ensemble scores](ensemble.ts) combine [passing](ensemble-passes.ts), [group timing](ensemble-floor.ts) and [shared work](ensemble-work.ts). The [staging functions](ensemble-staging.ts) express a common cue in each local space. The [three-body-size tests](../../../tests/integration/motion-ensemble.test.ts) check the solved positions, including a negative test that moves a receiver off the path. Review the ball, hand and floor together. In the arch shot the passing performer is briefly hidden behind a partner from the default angle. The measured rendezvous and clearance checks do not model forces, loads or cloth.
+
+## Stage exchanges
+
+[Fourteen exchanges](exchanges.ts) assemble [hand contacts](exchanges-contact.ts), [passes](exchanges-passes.ts) and [aerial evasions](exchanges-flight.ts) from [shared poses](exchanges-phrases.ts), foot transfers and flights. The [fixture](../../../tests/integration/motion-exchanges.test.ts) checks both actors in one world frame. The 40 Hz sweeps on short and tall bodies check 17 representative pivots per actor against their opposite numbers as well as bone speeds and floor clearance. Shifting just one hand in time must break that meeting. These are staged movements with sampled clearances. They do not prove continuous contact between two skinned bodies.
