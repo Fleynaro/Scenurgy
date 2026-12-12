@@ -150,7 +150,7 @@ export function palette(p: Industrial): Readonly<Record<string, GalleryFinish>> 
       emission: (0.12 * p.technology + Math.max(p.scifi, p.cyberpunk)) * p.signalPower * shine ** 2,
     },
     worn: { rgb: 0x69503b, roughness: 0.96 },
-    plaster: { rgb: 0xf2e9d8, roughness: 0.85 },
+    plaster: { rgb: 0xaba798, roughness: 0.85 },
     floor: { rgb: p.floorColour, roughness: 0.62 },
     tile: { rgb: tint(0xb8b0a1, wall, 0.17), roughness: 0.53 },
     rail: { rgb: tint(0x24282c, panel, 0.31), roughness: 0.36, metallic },
