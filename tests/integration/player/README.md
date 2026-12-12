@@ -46,3 +46,25 @@ signed districts, exact older readers and refusal of changed grammar.
 [Exact worker grants](course-deployment.test.ts) use the actual worker resolver for the earlier measured walk and the independent layered edition. The [survey](course-fields-input.ts) adds outer density, a single hand exception and an inherited road through the named deck. Replacing the source catalog and rehashing the recipe must not obtain a new native lease or change the recovered world.
 
 [The hand-drawn valley](handmade-valley.test.ts) pairs [two original polygons](handmade-field.ts) with two independent samples, a variable group, a regional wooded patch, a named creek and a natural gallery in the public Standard edition. No positions, suppliers, channel path or deck station are supplied. The cold worker read is checked against the original corners, then each selected house needs a continuous native walk across the required deck, beneath the cave vault and back. Removing that channel station must disconnect every house. A separate control demonstrates why this is **not** a combined regional-default and gallery tool: Standard refuses a region field default, while Layered regions refuses this gallery request.
+
+### A local exception in a public market
+
+[The market form](market-input.ts) supplies a trading district instead of
+positions or an explicit count. At 5.23 m per cell the L-shaped 340-cell gross
+area and the requested density imply three merchants. One named shop counts
+once, inherits the trading duties, must fit a second intersecting region and
+can have its own architectural finish. The [comparison](market-contrast.test.ts)
+drops just that finish on the same seed and journal address.
+
+After checkpoint recovery, [independent checks](market-inspection.ts) count
+the union of rotated lots, inspect each directed light assignment and read
+the indexed vertex colours transferred by the worker. At seed 28753497 the
+observed shop walls and trim were `#D4DCD0` and `#3E5384` with the exception,
+versus `#E0C8A0` and `#785C42` without it. Both detail levels retained the warm
+`#FFDF99` light lenses. These are material values, not screenshot pixels.
+The tests do not require identical positions or orientations between solutions.
+
+Three singly changed forms replace the merchant with an office, forbid its
+shop type, or forbid all lighting. Each must fail assignment without a worker
+request or a partial journal write. Run
+`npm exec vitest run -- market-contrast --maxWorkers=1 --minWorkers=1`.
