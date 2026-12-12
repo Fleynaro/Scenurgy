@@ -23,6 +23,8 @@ export function siteInspector(
 ) {
   const bounds = new Map(geometry.owners.map((owner) => [owner.id, owner.bounds]));
   const placements = new Map(plan?.placed.map((item) => [item.id, item]));
+  const districts = new Map(plan?.districts?.map((plot) => [plot.item.id, plot]));
+  for (const plot of districts.values()) placements.set(plot.item.id, plot.item);
   return (hit: PickingInfo): FlightPick<PlayerInspection> | null => {
     const batch = hit.pickedMesh && batches.get(hit.pickedMesh);
     const part = batch && sitePartAtFace(batch, hit.faceId);
@@ -38,6 +40,9 @@ export function siteInspector(
       // is centred on the survey. Paired stock also carries a real subcell displacement.
       const pose = sitePose(item, plan.cellSize),
         half = (plan.size * plan.cellSize) / 2;
+      const plot = districts.get(item.id);
+      if (plot)
+        fields.push({ label: "District", value: plot.zone }, { label: "Street", value: plot.port });
       const type = stock.form(item.form)?.type;
       if (type) fields.push({ label: "Type", value: type });
       fields.push(

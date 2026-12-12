@@ -1,3 +1,4 @@
+import { buildFrontierStock } from "./frontier-stock";
 import { address, directions } from "../../site/lattice";
 import type { Cell, SitePlan } from "../../site/model";
 import { frontierSide as side, type SiteFrontier } from "../../site/frontier";
@@ -64,7 +65,15 @@ export function buildFrontierBlock(
   };
   const mesh = new SiteMesh(detail),
     s = new Stock(mesh, null, [0, 0, 0]),
-    none = new Set<string>();
+    fronts = new Set<string>();
+  // The entrance station and the foundation centre can be in different
+  // blocks. Its street-side half belongs to the station, not to the building.
+  // Publish both halves from the durable recipes, irrespective of read order.
+  if (frontier.growth)
+    for (const { front, item } of retained.districts ?? []) {
+      const [dx, dz] = directions[item.turn];
+      fronts.add([front[0] - baseX, front[1] - baseZ, -dx, -dz].join(","));
+    }
   const n = retained.size;
   const inside = (v: number) => v >= -0.5 && v <= n - 0.5;
   // The committed mesh stops half a pitch beyond its first and last station. Do not
@@ -102,15 +111,16 @@ export function buildFrontierBlock(
       if (!t) throw Error("Missing signed station");
       cover(s, local, x, z, t, [gx, gz]);
       if (!t.road) continue;
-      road(s, local, x, z, t, none, [gx, gz]);
+      road(s, local, x, z, t, fronts, [gx, gz]);
       // The old edge hub has no exterior neighbour in the closed plan. The first
       // station owns *only* that missing half-arm. Both meet at the same width and
       // exact grade; neither the hub nor its existing wheel tracks are duplicated.
       for (const [dx, dz] of directions) {
         const old = retained.tiles[address(gx + dx, gz + dz, n)];
-        if (old?.road) road(s, local, x + dx, z + dz, old, none, [gx + dx, gz + dz], [-dx, -dz]);
+        if (old?.road) road(s, local, x + dx, z + dz, old, fronts, [gx + dx, gz + dz], [-dx, -dz]);
       }
     }
+  buildFrontierStock(mesh, frontier, cell);
   return {
     cell,
     geometry: mesh.finish({ size: side, cellSize: retained.cellSize, firstRow: 0, endRow: side }),

@@ -276,6 +276,7 @@ export const site: PlayerCapability = {
       const bound = journal.head();
       const display = await openSiteView(canvas, geometry, {
         frontier: {
+          kit,
           telemetry,
           trace,
           status,

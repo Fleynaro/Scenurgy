@@ -1,5 +1,8 @@
 /** Public signed continuation API, distinct from closed-survey authoring and mutation. */
 export * from "./site/frontier";
+// The public entry point includes mandatory grant and signed-detail verification.
+export { planSiteFrontier } from "./site/regions/materialization";
+export { verifyFrontierStock } from "./builders/site/frontier-stock";
 export * from "./builders/site/frontier";
 export { supportsFrontierArms } from "./builders/site/frontier-support";
 export { roadSection, roadSurface } from "./site/road-profile";

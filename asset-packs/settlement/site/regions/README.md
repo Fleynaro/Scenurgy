@@ -71,3 +71,23 @@ accepted `plan.districts` beside, **not inside**, `plan.placed`. A lot key
 is derived from district ID, signed dry street station and entrance direction;
 it never uses a worker, block residency order or array index. No search is
 replayed on restore. See [gateway proofs](../../../../tests/integration/settlement/site-regional.test.ts).
+
+## Signed materialization
+
+The public [frontier](../../frontier.ts) needs the original stock registry
+**and** the matching independent installation for signed recipes. A verified
+sparse pad field is overlaid only after checking the unmodified terrain.
+Every block samples the same apron; foundation geometry belongs only to its
+signed home block. The street-side half-arm instead belongs to the dry
+frontage hub, including when the lot lies across a block boundary.
+
+The native cook streams the new owner's expected indexed corners and labels
+against the authorized recipe. It checks both full road panels and cooks
+each signed structure with a distinct body ID. A graded floor may tie the
+earth at exactly the same elevation. The in-coverage body probe therefore
+uses a face strictly above that tie, rather than treating a successful soil
+hit as a house. Lack of an unambiguous elevated contact blocks this window,
+not the legal zoning of a flush object. Readiness does not imply an open
+door, a navigable interior or a new simulation actor. [Worker and Havok
+tests](../../../../tests/integration/settlement/site-regional-packet.test.ts)
+exercise independent replay on disjoint near and distant windows.

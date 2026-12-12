@@ -393,6 +393,7 @@ export function frontierReply(raw: unknown, frontier: SiteFrontier, cell: Cell):
     return { cell };
   }
   const geometry = geometryReply(raw.geometry);
+  const plot = frontier.growth?.at(cell);
   if (
     geometry === "split" ||
     geometry.nextSurface !== undefined ||
@@ -401,15 +402,21 @@ export function frontierReply(raw: unknown, frontier: SiteFrontier, cell: Cell):
     geometry.coverage.firstRow !== 0 ||
     geometry.coverage.endRow !== frontierSide ||
     geometry.coverage.cellSize !== frontier.plan.cellSize ||
-    geometry.owners.length !== 0 ||
+    geometry.owners.length !== (plot ? 1 : 0) ||
+    geometry.owners[0]?.id !== plot?.item.id ||
     !geometry.batches.length
   )
     throw Error("Incomplete continuation block");
-  // No stock is emitted beyond its authority. One pitch of slack covers the last
+  // Only the exact granted owner can be staged for indexed native readback.
+  // One pitch of slack covers the last
   // half quad, signed collar arms and scatter crowns beyond a station centre.
   const reach = (frontierSide / 2 + 1) * frontier.plan.cellSize;
   for (const b of geometry.batches) {
-    if (b.parts.some((p) => p.owner !== null || p.part === "geologic-section"))
+    if (
+      b.parts.some(
+        (p) => (p.owner !== null && p.owner !== plot?.item.id) || p.part === "geologic-section",
+      )
+    )
       throw Error("Undeclared continuation owner");
     for (let i = 0; i < b.positions.length; i++) {
       const v = b.positions[i] ?? NaN;
@@ -430,7 +437,7 @@ export function frontierReply(raw: unknown, frontier: SiteFrontier, cell: Cell):
   for (const batch of geometry.batches)
     if (batch.material === "water") {
       for (const part of batch.parts)
-        if (part.part === "water" || part.part === "shallows") {
+        if (part.owner === null && (part.part === "water" || part.part === "shallows")) {
           for (let t = part.firstFace * 3; t < (part.firstFace + part.faceCount) * 3; t++) {
             const k = Number(batch.indices[t]) * 3;
             if (batch.positions[k + 1] !== 0) continue;

@@ -76,10 +76,8 @@ export async function executeSiteWork(
     } else if (input.op === "frontier" || input.op === "frontier.read") {
       let next: Region | undefined;
       if (input.op === "frontier") {
-        const field = planSiteFrontier(input.request, input.plan, kit.stock);
+        const field = planSiteFrontier(input.request, input.plan, kit.stock, kit);
         if (field.kind === "Unresolved") throw Error(field.detail);
-        if (!checkDistricts(input.request, input.plan, kit))
-          throw Error("Unverified signed district");
         const source = await frontierSource(kit.metadata.lock, input.request, input.plan);
         signal.throwIfAborted();
         next = { kit, field, source };

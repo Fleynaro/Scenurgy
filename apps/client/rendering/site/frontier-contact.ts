@@ -13,12 +13,13 @@ import {
   roadSection,
   roadSurface,
   supportsFrontierArms,
+  verifyFrontierStock,
   type SiteFrontier,
 } from "@scenurgy/settlement-pack/frontier";
 import { createSolidRayQuery, type SolidRayDomain } from "../../physics/physical-ray";
 import { createGroundedTraversal } from "../../physics/traversal";
 import { bakeSiteShape, siteWalker, type SiteGround } from "./native-ground";
-import { readSiteSurfaces } from "./physical-surfaces";
+import { readSiteSurfaces, type SiteContactSource } from "./physical-surfaces";
 
 const blockOwner = (x: number, z: number) => ["frontier", x, z].join(":");
 const retainedOwner = "survey:land";
@@ -36,6 +37,8 @@ export interface FrontierSolids {
   readonly bytes: number;
   /** Raw indexed support, independent of quantization during native cooking. */
   readonly armsCovered: boolean;
+  /** Block-local top bearing, measured on an actual indexed solid. */
+  readonly witness?: { readonly id: DurableId; readonly point: Vec3 };
   /** Release after any active body using these bindings. */ dispose(): void;
 }
 
@@ -53,6 +56,7 @@ export async function prepareFrontierSolids(
   pause?: () => Promise<void>,
 ): Promise<FrontierSolids> {
   const solids: Solid[] = [];
+  let witness: FrontierSolids["witness"];
   let bytes = 0,
     armsCovered = true;
   const dispose = () => {
@@ -65,23 +69,40 @@ export async function prepareFrontierSolids(
       throw Error("Incorrect retained coverage");
     if (geometry) {
       const original = field.plan;
-      const coverage = cell ? { size: side, cellSize: original.cellSize, placed: [] } : original;
+      const plot = cell && field.growth?.at(cell);
+      if (cell && !verifyFrontierStock(field, cell, geometry))
+        throw Error("Unverified signed stock geometry");
+      const coverage = cell
+        ? { size: side, cellSize: original.cellSize, placed: plot ? [plot.item] : [] }
+        : original;
       const measured = await readSiteSurfaces(geometry, coverage, signal, pause);
       signal.throwIfAborted();
       if (!measured || scene.isDisposed) throw Error("Unverified continuation contacts");
       if (cell) armsCovered = supportsFrontierArms(field, cell, geometry);
       for (const p of measured.contacts) {
-        const name = cell
-          ? blockOwner(...cell)
-          : p.owner === null
-            ? retainedOwner
-            : "site:" + p.owner;
+        const name =
+          p.owner === null
+            ? cell
+              ? blockOwner(...cell)
+              : retainedOwner
+            : (cell ? "district:" : "site:") + p.owner;
         const owner = parseDurableId(name, "");
+        if (plot && p.owner === plot.item.id) {
+          const point = upperFace(p, plot.item.y);
+          if (point) witness = { id: owner, point };
+        }
         solids.push({ owner, shape: bakeSiteShape(scene, p) });
         bytes += p.positions.byteLength + p.indices.byteLength;
       }
     }
-    return { ...(cell && { cell }), solids, bytes, armsCovered, dispose };
+    return {
+      ...(cell && { cell }),
+      ...(witness && { witness }),
+      solids,
+      bytes,
+      armsCovered,
+      dispose,
+    };
   } catch (error) {
     dispose();
     throw error;
@@ -96,6 +117,8 @@ export interface FrontierReady {
   readonly water: number;
   readonly joined: number;
   readonly bodies: number;
+  /** Distinct installed street structures with their own physical owner. */
+  readonly premises: number;
 }
 
 /** @param scene - One dedicated private, static, right-handed query scene.
@@ -205,6 +228,7 @@ export function frontierContacts(
           attach(b, (b.cell[0] - centre[0]) * side * pitch, (b.cell[1] - centre[1]) * side * pitch);
       if (!now().covered) throw Error("Expired regional contacts");
       const ray = createSolidRayQuery(scene, now, 1, siteWalker.endpointError);
+      let premises = 0;
       let roads = 0,
         water = 0,
         joined = 0;
@@ -233,6 +257,25 @@ export function frontierContacts(
       for (const b of blocks) {
         if (!b.cell || !b.solids.length) continue;
         const owner = blockOwner(...b.cell);
+        const plot = field.growth?.at(b.cell);
+        if (plot) {
+          if (!b.witness)
+            throw Error(
+              "Signed stock has no unambiguous elevated bearing for native verification.",
+            );
+          if (b.witness.id !== "district:" + plot.item.id) throw Error("Wrong signed owner");
+          const [u, y, v] = b.witness.point;
+          const x = u + (b.cell[0] - centre[0]) * side * pitch,
+            z = v + (b.cell[1] - centre[1]) * side * pitch;
+          // The outer inset is intentionally outside the portable query cover.
+          // Its shapes are cooked and indexed, but only probed as they move in.
+          if (Math.max(Math.abs(x), Math.abs(z)) < extent) {
+            const hit = ray({ ...now(), from: [x, y + 0.05, z], to: [x, y - 0.05, z] });
+            if (hit.kind !== "Hit" || hit.owner !== b.witness.id)
+              throw Error("Missing signed owner contact");
+          }
+          premises++;
+        }
         for (let j = 0; j < side; j++)
           for (let i = 0; i < side; i++) {
             const u = b.cell[0] * side + i,
@@ -294,7 +337,7 @@ export function frontierContacts(
         },
         dispose,
       };
-      return { ground, centre, origin, roads, water, joined, bodies: bodies.length };
+      return { ground, centre, origin, roads, water, joined, premises, bodies: bodies.length };
     } catch (error) {
       dispose();
       throw error;
@@ -333,4 +376,36 @@ export function frontierContacts(
       active = undefined;
     },
   };
+}
+
+/** @param source - Verified rigid triangles of one signed owner.
+ * @param grade - Verified elevation of the signed earthwork.
+ * @returns Centroid of the largest upward XZ projection. A centroid lies
+ * inside the indexed face even if a roof is pitched or a lot is concave.
+ * Reading bounds or sampling the lot centre could miss a real courtyard. */
+function upperFace(source: SiteContactSource, grade: number): Vec3 | undefined {
+  const { positions: p, indices } = source;
+  let best: Vec3 | undefined;
+  let area = 0;
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = Number(indices[i]) * 3,
+      b = Number(indices[i + 1]) * 3,
+      c = Number(indices[i + 2]) * 3;
+    const x = Number(p[a]),
+      z = Number(p[a + 2]);
+    const y =
+      (Number(p[b + 2]) - z) * (Number(p[c]) - x) - (Number(p[b]) - x) * (Number(p[c + 2]) - z);
+    // A floor slab can tie the entire graded ground at y=grade. Never
+    // infer a building from that nondeterministic nearest-hit tie. Both
+    // endpoints of this 10 cm segment must also clear the 45 mm road lift.
+    if (y > area && Math.min(Number(p[a + 1]), Number(p[b + 1]), Number(p[c + 1])) > grade + 0.1) {
+      area = y;
+      best = [
+        (x + Number(p[b]) + Number(p[c])) / 3,
+        (Number(p[a + 1]) + Number(p[b + 1]) + Number(p[c + 1])) / 3,
+        (z + Number(p[b + 2]) + Number(p[c + 2])) / 3,
+      ];
+    }
+  }
+  return best;
 }

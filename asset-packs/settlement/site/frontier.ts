@@ -1,3 +1,4 @@
+import type { StreetPlot } from "./regions/contracts";
 import type { SiteStockRegistry } from "../builders/site/stock";
 import { address, directions, noise } from "./lattice";
 import type { Cell, SitePlan, SiteRequest, SiteTile } from "./model";
@@ -26,6 +27,11 @@ export interface FrontierStation extends SiteTile {
   readonly port?: string;
 }
 export interface SiteFrontier {
+  /** Present only after independent grant, recipe and unmodified terrain verification. */
+  readonly growth?: {
+    readonly stock: SiteStockRegistry;
+    at(cell: Cell): StreetPlot | undefined;
+  };
   readonly kind: "Planned";
   readonly plan: SitePlan;
   readonly ports: readonly FrontierPort[];

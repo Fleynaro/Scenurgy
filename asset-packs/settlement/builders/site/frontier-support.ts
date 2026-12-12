@@ -1,3 +1,4 @@
+import { directions } from "../../site/lattice";
 import { frontierSide as side, type SiteFrontier } from "../../site/frontier";
 import type { Cell } from "../../site/model";
 import { roadSection, roadSurface } from "../../site/road-profile";
@@ -99,12 +100,27 @@ export function supportsFrontierArms(field: SiteFrontier, cell: Cell, mesh: Site
       arm((localX + dx) * pitch, (localZ + dz) * pitch, -dx, -dz, y, pitch, half),
     );
   }
+  // Additional frontage can terminate at a different block from its lot.
+  // Demand its complete road half from the *actual* signed hub. The opposite
+  // half, where present, belongs to the stock and is checked independently.
+  const seams = arms.length;
+  if (field.growth)
+    for (const {
+      front: [x, z],
+      item,
+    } of field.plan.districts ?? []) {
+      if (Math.floor(x / side) !== cell[0] || Math.floor(z / side) !== cell[1]) continue;
+      const [dx, dz] = directions[item.turn];
+      const a = (x + 0.5 - (cell[0] + 0.5) * side) * pitch,
+        b = (z + 0.5 - (cell[1] + 0.5) * side) * pitch;
+      arms.push(arm(a, b, -dx, -dz, Math.fround(roadSurface(item.y, false)), pitch, half));
+    }
   if (!arms.length) return true;
   // At most two adjacent survey sides can own openings in one block.
   // A station has a two-face hub and up to four four-face arms. Add one
   // four-face retained extension per crossing. No per-frame rescans.
-  if (arms.length > 4 * side) return false;
-  let remaining = side * side * (2 + 4 * 4) + 4 * (arms.length / 2);
+  if (seams > 4 * side || arms.length - seams > side * side) return false;
+  let remaining = side * side * (2 + 4 * 4) + 4 * (seams / 2);
   for (const batch of mesh.batches) {
     if (
       (batch.material !== "earth" && batch.material !== "stone") ||

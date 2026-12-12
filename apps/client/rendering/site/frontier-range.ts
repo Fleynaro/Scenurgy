@@ -1,3 +1,4 @@
+import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists/input";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { Scene } from "@babylonjs/core/scene";
@@ -35,6 +36,8 @@ import type { FlightEye, FlightRange } from "../flight";
 import { frontierContacts, prepareFrontierSolids, type FrontierSolids } from "./frontier-contact";
 
 export interface SiteFrontierHost {
+  /** Installed independently, never reconstructed from the incoming packet. */
+  readonly kit: SiteInstallation;
   readonly catalog: string;
   readonly seed: string;
   readonly request: SiteRequest;
@@ -297,7 +300,7 @@ export async function openFrontier(host: DisplayHost) {
       let ok = false;
       try {
         status.dataset.frontierStage = "survey";
-        const field = planSiteFrontier(host.request, plan, host.stock);
+        const field = planSiteFrontier(host.request, plan, host.stock, host.kit);
         if (field.kind === "Unresolved") {
           report(field.reason, field.detail);
           return;
@@ -376,6 +379,8 @@ export async function openFrontier(host: DisplayHost) {
               frontierRecipe: witness,
               frontierSource: sourceSignature,
               frontierBodies: String(checked.bodies),
+              frontierPremises: String(checked.premises),
+              frontierResidents: String(plan.districts?.length ?? 0),
               frontierRoads: String(checked.roads),
               frontierWater: String(checked.water),
               frontierJoined: String(checked.joined),
