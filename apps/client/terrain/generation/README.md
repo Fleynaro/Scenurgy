@@ -79,7 +79,7 @@ checks against the original sampler at the accepted centres. It must refuse
 a lost ordinal, an altered moisture response or a previously clipped tree.
 The cave and preserved survey do not move.
 
-[Canopy work](canopy-work.ts) cooks geometry for one requested family,
+[Canopy work](stock-work.ts) cooks geometry for one requested family,
 not for each cell. A stock request names the finest needed level. Include
 its coarser fallback levels for rebasing; the smallest policy asks **only**
 for far stock. Upper transfer budgets are 104, 24 and 8 KiB per family.
@@ -114,3 +114,11 @@ measures clipped wet-triangle distances, root height, signed limits, cold
 replay in reverse order, omission, injection and stale editions. Existing
 v2 and v3 transfers do not include this channel. Surveying a site neither
 spawns an entity nor changes the World journal.
+
+The [stock worker](stock-work.ts) shares tight-buffer and SDK checks
+between trees and ground cover while preserving separate work kinds,
+identity fields and recipe checks. A v4 request names just one family.
+Full, intermediate and low-only packets are limited to 23, 7 and 1 KiB
+respectively. Lower tiers are real coarser shapes, not empty placeholders.
+The receiver reconstructs every surface range from its own local recipe.
+See [transfer and refusal tests](../../../../tests/integration/nature/ground-batch.test.ts).

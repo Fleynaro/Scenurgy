@@ -20,8 +20,8 @@ import {
   runLandscapeWork,
 } from "../../../apps/client/terrain/generation/landscape-work";
 import { isLandscapeWork } from "../../../apps/client/terrain/generation/landscape-wire";
-import { runCanopyWork } from "../../../apps/client/terrain/generation/canopy-work";
-import { isCanopyWork } from "../../../apps/client/terrain/generation/canopy-wire";
+import { runCanopyWork } from "../../../apps/client/terrain/generation/stock-work";
+import { isCanopyWork } from "../../../apps/client/terrain/generation/stock-wire";
 import { terrainRange } from "../../../apps/client/terrain/rendering/flight-range";
 import type { CanopyQuality } from "../../../apps/client/terrain/rendering/flight-grove";
 import {

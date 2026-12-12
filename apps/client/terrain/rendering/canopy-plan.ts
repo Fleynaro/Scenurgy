@@ -3,7 +3,7 @@ import type { SurfaceCell, Vec2 } from "@scenurgy/contracts";
 import { stockRadius } from "@scenurgy/nature-pack/landscape";
 import type { TreeSpecies, TreeDetail } from "@scenurgy/nature-pack/landscape";
 import type { TreeGrowth } from "../generation/canopy-climate";
-import type { CanopyStock } from "../generation/canopy-work";
+import type { CanopyStock } from "../generation/stock-work";
 
 export type Stand = { readonly cell: SurfaceCell; readonly growth?: readonly TreeGrowth[] };
 type Level = CanopyStock["batches"][number];

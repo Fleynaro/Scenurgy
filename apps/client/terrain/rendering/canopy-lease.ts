@@ -12,7 +12,7 @@ import type { SurfaceCell, Vec2, Vec3 } from "@scenurgy/contracts";
 import type { TreeDetail, TreeSpecies } from "@scenurgy/nature-pack/landscape";
 import { WindowHorizon } from "../../rendering/atmosphere/horizon";
 import { surfaceAtFace } from "../../rendering/preview-surfaces";
-import type { CanopyStock } from "../generation/canopy-work";
+import type { CanopyStock } from "../generation/stock-work";
 import { CanopyFinish } from "./canopy-finish";
 import {
   groupCanopy,

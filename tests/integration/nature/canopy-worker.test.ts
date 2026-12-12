@@ -11,12 +11,12 @@ import {
   fullCanopyTriangles,
   compactCanopyTriangles,
 } from "../../../apps/client/terrain/rendering/canopy-plan";
-import { isCanopyWork } from "../../../apps/client/terrain/generation/canopy-wire";
+import { isCanopyWork } from "../../../apps/client/terrain/generation/stock-wire";
 import {
   decodeCanopy,
   runCanopyWork,
   stockBudget,
-} from "../../../apps/client/terrain/generation/canopy-work";
+} from "../../../apps/client/terrain/generation/stock-work";
 
 it("preserves v2 bytes, old root grants and real cut gaps while transporting each surviving site's climate", async () => {
   const a = await fixture();

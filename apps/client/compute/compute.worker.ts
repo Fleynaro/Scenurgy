@@ -4,7 +4,7 @@ import { telemetryOptions } from "../diagnostics/telemetry-config";
 import { isEchoRequest, probeSeedDigest } from "./echo-protocol";
 import type { EchoReply } from "./echo-protocol";
 import { isLandscapeWork } from "../terrain/generation/landscape-wire";
-import { isCanopyWork } from "../terrain/generation/canopy-wire";
+import { isCanopyWork, isCoverWork } from "../terrain/generation/stock-wire";
 import { isTerrainWork } from "../terrain/generation/terrain-work";
 import { isComputeCommand } from "./compute-protocol";
 import type { ComputeReply } from "./compute-protocol";
@@ -73,8 +73,11 @@ async function handle(id: number, input: unknown, controller: AbortController): 
       const { executeOpticalWork } = await import("../perception/worker/kernel");
       output = await executeOpticalWork(input, telemetry, controller.signal);
     } else if (isCanopyWork(input)) {
-      const { runCanopyWork } = await import("../terrain/generation/canopy-work");
+      const { runCanopyWork } = await import("../terrain/generation/stock-work");
       ({ output, transfer } = await runCanopyWork(input, telemetry, controller.signal));
+    } else if (isCoverWork(input)) {
+      const { runCoverWork } = await import("../terrain/generation/stock-work");
+      ({ output, transfer } = await runCoverWork(input, telemetry, controller.signal));
     } else if (isLandscapeWork(input)) {
       const { runLandscapeWork } = await import("../terrain/generation/landscape-work");
       ({ output, transfer } = await runLandscapeWork(input, telemetry, controller.signal));
