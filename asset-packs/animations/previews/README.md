@@ -35,3 +35,5 @@ The [catalog tests](../../../tests/integration/motion-catalog.test.ts) inspect t
 |         252 | pedal         | Alternating legs with the torso supported      |
 |         324 | fall          | Pelvis, free arms and back approaching the mat |
 |         404 | wave          | Elbow and wrist recovery after the last beat   |
+
+The updated take uses the local pivot on the rim and a fitted curved grip. The two greetings load the feet, turn the trunk and allow the unoccupied arm to trail. The partner's hand stays on the same stage plane throughout the contact interval. The [skin and contact regressions](../../../tests/integration/motion-catalog.test.ts) quantify these changes. Front, back, left, right, perspective and a mug portrait were inspected during recapture. The film uses the default camera except for the mug portrait.
