@@ -353,8 +353,10 @@ function measure(
       !sameRole(item, p) ||
       // Re-derive eligibility independently of pairStations. A road painted
       // beside a bay is not a connection; a connection alone warrants no retrofit.
-      !!p.pavedEntry !==
-        (connected.has(p.id) && hostIds.has(p.id) && !!registry.form(p.form)?.pavedSill) ||
+      p.pavedEntry !==
+        (connected.has(p.id) && hostIds.has(p.id) && registry.form(p.form)?.pavedSill
+          ? true
+          : undefined) ||
       !inGrid(p.at) ||
       !Number.isInteger(p.turn) ||
       p.turn < 0 ||

@@ -74,6 +74,11 @@ function item(v: unknown): v is SiteItem {
     finite(v.floors) &&
     style(v.style) &&
     typeof v.entrance === "boolean" &&
+    // A packet can describe the joined service, not opt another body in
+    // through a truthy lookalike. Placement and replay check the linkage.
+    (v.pavedEntry === undefined || v.pavedEntry === true) &&
+    (v.bay === undefined ||
+      (record(v.bay) && text(v.bay.owner) && text(v.bay.parent) && text(v.bay.dependency))) &&
     (v.support === "land" || v.support === "water") &&
     (v.pin === undefined || vec(v.pin, 2)) &&
     (v.region === undefined || vec(v.region, 4)) &&
