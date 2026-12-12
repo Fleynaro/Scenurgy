@@ -1,4 +1,6 @@
 import type { Draft, Mesh, Skin, V } from "../mesh";
+import { claw } from "../../species/body-growth";
+import { traitsOf } from "../../species/traits";
 import {
   along,
   bell,
@@ -21,7 +23,7 @@ import { sleeveCut } from "./parameters";
  * the wrist. @param ease - Clothing allowance in mm.
  * @returns Bind position and weights. A mildly inclined section puts the
  * elbow crease in front and carries the wrist plane into the palm. */
-function section(r: Frame, s: Side, u: number, t: number, ease: number): readonly [V, Skin] {
+export function section(r: Frame, s: Side, u: number, t: number, ease: number): readonly [V, Skin] {
   const { p, biceps: b } = r;
   const a = u * 2 * Math.PI,
     sn = Math.sin(a),
@@ -435,6 +437,7 @@ function hand(d: Draft, r: Frame, s: Side, finish: number) {
     ["Ring", -11, 86, 87, 9.1],
     ["Little", -29, 81, 72, 8.1],
   ] as const;
+  const strength = traitsOf(r.p)?.claws ?? 0;
   for (const [name, z, start, length, radius] of digits) {
     const key = prefix(s) + name,
       thumb = name === "Thumb";
@@ -458,10 +461,25 @@ function hand(d: Draft, r: Frame, s: Side, finish: number) {
       d.part(palm + name, thumb ? "GloveThumb" : "GloveFinger", palm, at(0), "glove", 2, (m, l) => {
         digit(m, l, s, key, id, at, radius, open ? "base" : "whole", shell);
       });
-    if (!covered || open)
+    if (!covered || open) {
       d.part(key, thumb ? "Thumb" : "Finger", id, at(open ? 0.44 : 0), "skin", 2, (m, l) => {
         digit(m, l, s, key, id, at, radius, open ? "tip" : "whole", 0);
       });
+      if (strength >= 0.005) {
+        // The last 10% of the pad is rigid. Start just underneath its
+        // outer face and continue the curling axis up to 24 mm beyond it.
+        const tip = 1 + (24 * strength) / length;
+        claw(
+          d,
+          key,
+          key + "3",
+          at(0.9, radius * 0.4),
+          at(tip),
+          point([radius * h * (0.3 + 0.31 * strength), 0, 0])[0],
+          s,
+        );
+      }
+    }
   }
 }
 

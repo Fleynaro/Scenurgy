@@ -229,6 +229,24 @@ export function motion(p: Human, joints: readonly RigJoint[]): AssetRig {
   const breath = (t: number) => Math.sin(t * tau);
   const ease = (t: number) => (1 - Math.cos(t * tau)) / 2;
   const h = leg(c, "left").height;
+  const hasTail = joints.some(({ id }) => id === "tail1");
+  /** Optional joints follow the hip's movement automatically. A delayed
+   * travelling wave adds articulation beyond that rigid motion. Each
+   * successive pivot lags by 1/8 cycle, producing a small S at rest.
+   * @param yaw - Lateral swing per joint in radians.
+   * @param rise - Mean pitch per joint, positive lifts a rearward tail.
+   * @returns Four short looping tracks, or no allocation of track buffers
+   * for the original skeleton. The root stays quiet near the pelvis. */
+  function tail(yaw: number, rise = 0): JointTrack[] {
+    if (!hasTail) return [];
+    return Array.from({ length: 4 }, (_, i) =>
+      track("tail" + String(i + 1), (t) => [
+        rise + 0.03 * breath(t + 0.25 - i / 8),
+        yaw * (0.5 + i / 4) * breath(t - i / 8),
+        0,
+      ]),
+    );
+  }
   const rest: MotionClip = {
     id: "idle",
     label: "Idle",
@@ -243,6 +261,7 @@ export function motion(p: Human, joints: readonly RigJoint[]): AssetRig {
           0.001 * breath(t + i * 0.05),
         ]),
       ),
+      ...tail(0.12),
     ],
   };
   /** @param run - Shorter stance, longer stride and a flight phase.
@@ -303,7 +322,8 @@ export function motion(p: Human, joints: readonly RigJoint[]): AssetRig {
       id: run ? "run" : "walk",
       label: run ? "Run" : "Walk",
       duration: run ? 0.74 : 1.14,
-      tracks,
+      // A faster gait reduces sideways excursion and raises the tip.
+      tracks: [...tracks, ...tail(run ? 0.075 : 0.1, run ? 0.09 : 0.035)],
     };
   }
   // A short raised-cosine ramp lifts the arm for the middle half of the
@@ -323,6 +343,7 @@ export function motion(p: Human, joints: readonly RigJoint[]): AssetRig {
       ]),
       track("rightHand", (t) => [0, -0.56 * lift(t), 0.2 * lift(t) * Math.sin(3 * tau * t + 0.35)]),
       track("head", (t) => [0.045 * lift(t), -0.18 * lift(t), 0.065 * lift(t)]),
+      ...tail(0.14),
     ],
   };
   const squat: MotionClip = {
@@ -333,6 +354,7 @@ export function motion(p: Human, joints: readonly RigJoint[]): AssetRig {
       track("hips", neutral, (t) => [0, -h * 0.3 * ease(t), -h * 0.21 * ease(t)]),
       track("spine", (t) => [0.4 * ease(t), 0, 0]),
       track("neck", (t) => [-0.3 * ease(t), 0, 0]),
+      ...tail(0.065, 0.06),
     ],
   };
   const bends: JointTrack[] = [];

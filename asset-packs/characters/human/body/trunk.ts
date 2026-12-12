@@ -41,7 +41,7 @@ export function hipSkin(s: Side, u: number, t: number): Skin {
 /** @param t - Reference trunk station. @param u - Fraction of a half turn.
  * @param s - Side. @returns Skin weights, transferred laterally towards each
  * clavicle around the arm opening and towards the neck above it. */
-function axialSkin(t: number, u: number, s: Side): Skin {
+export function axialSkin(t: number, u: number, s: Side): Skin {
   if (t < 134) return hipSkin(s, u, t);
   if (t < 250) return pair("hips", "spine", smooth(134, 250, t));
   if (t < 432) return pair("spine", "chest", smooth(260, 432, t));

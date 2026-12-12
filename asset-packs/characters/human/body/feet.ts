@@ -1,4 +1,6 @@
 import type { Draft, Skin, V } from "../mesh";
+import { claw, offset } from "../../species/body-growth";
+import { traitsOf } from "../../species/traits";
 import { bell, cap, loft, mix, pair, panel, prefix, smooth, type Frame, type Side } from "./frame";
 import { legSection, shoeLine } from "./legs";
 
@@ -153,6 +155,7 @@ export function feet(d: Draft, r: Frame, s: Side) {
       ["fourth", 24, 8, 153, 22],
       ["fifth", 39, 7, 139, 24],
     ] as const;
+    const strength = traitsOf(p)?.claws ?? 0;
     for (const [name, x, radius, z, length] of digits) {
       const pivot = at([x, radius + 1, z]);
       d.part(id + "." + name, "Toe", id, pivot, "skin", 2, (m, l) => {
@@ -164,6 +167,22 @@ export function feet(d: Draft, r: Frame, s: Side) {
           toes,
         );
       });
+      if (strength >= 0.005) {
+        // Toe ellipsoids stay parallel to +Z after toe-out places the
+        // pivot. An embedded root and tip above the sole keep the port
+        // unchanged. Curl just over half a toe radius towards the ground.
+        const unit = point([scale, 0, 0])[0];
+        claw(
+          d,
+          id + "." + name,
+          toes,
+          offset(pivot, [0, 0.36 * radius, 0.72 * length], unit),
+          offset(pivot, [0, -0.54 * radius * strength, length + 21 * strength], unit),
+          radius * unit * (0.28 + 0.38 * strength),
+          s,
+          true,
+        );
+      }
     }
     return;
   }
