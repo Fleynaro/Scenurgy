@@ -159,29 +159,27 @@ function encode(input: unknown, vocabulary: SketchVocabulary): string {
 export function createSitePromptField(vocabulary: SketchVocabulary): PromptField {
   return {
     guide: [
-      "Site JSON. Omit unrequested fields. Empty items/links/samples by default.",
-      "size=25 (5..48 integer), cellSize=4 (1..10 m), relief=0 (0..40 m), vegetation=0 (0..1), rivers/lakes=0 (0..3 extra each). Cells [x,z]=0..size-1. +x east,+z south. To locate a river exactly, paint water and do not request another.",
-      "features[]:{id,kind,area?,near?:{feature,distance?}}. Kinds river/lake/clearing/forest/rock. area=exact dry patch cells. near=maximum minimum cell distance. Named water adds to anonymous water within per-kind limits. vegetation is the general canopy.",
+      "Site JSON. Omit unstated fields. Lists default empty.",
+      "size=25 (integer 5..48), cellSize=4 (1..10m), relief=0 (0..40m), vegetation=0 (0..1 canopy). [x,z] cells 0..size-1 east,south. rivers/lakes=0 extra (max 3 each incl named). Paint exact water instead of adding.",
+      "features[]:{id,kind,area?,near?:{feature,distance?}}. river/lake/clearing/forest/rock; area=exact dry cell count; near=max gap in cells.",
       ...(vocabulary.district
         ? [
-            "features[].zones=[polygon IDs]. Lake or dry patch stays inside; river passes through. crossing:true requires a supported bridge across that river in the common region. Delegate stream/bank/deck positions.",
+            "features[].zones=[polygon IDs]: contain patch/lake or pass river through all. River crossing:true adds supported bridge there. Solver places both.",
           ]
         : []),
       ...(vocabulary.traverse
-        ? [
-            "connect via?:river ID with crossing:true. Opposite banks; all pairs via this river share a deck.",
-          ]
+        ? ["On connect links, via?:river ID (crossing:true); opposite banks, one shared deck."]
         : []),
-      "style={period,richness,hue} (0.2,0.58,28). First two 0..1 (traditional→advanced, plain→ornate); hue 0..360. Override item style independently.",
-      "items[]: form or {form,id?,amount?,density?,coverage?,include?,terrain?,count?,uses?,pin?,region?,zones?,floors?,style?}. Abstract form activates that function; concrete stock stays idle unless uses lists goals. Codes: form[width×depth in cells,default/max floors]=goals. Unmarked=1×1 and one floor. Use qualified external IDs and unary uses. " +
+      "style={period,richness,hue} (0.2,0.58,28): 0..1 traditional→advanced,0..1 plain→ornate,0..360°. Item overrides.",
+      "items[]: form or {form,id?,amount?,density?,coverage?,include?,terrain?,count?,uses?,pin?,region?,zones?,floors?,style?}. Abstract goals active; concrete stock idle unless uses given. External IDs qualified. form[width×depth cells,default/max floors]=goals (default 1×1,1): " +
         vocabulary.stockGuide,
-      "Population amount:[min,max] (exact [n,n]); density=objects per hectare, coverage=foundation fraction 0..1 (both same range shape). Group minimum≥1; include counts named compatible members; obligations apply to each. limits:[{form,max}] counts all stock/use matches incl inferred; 0 forbids. count=1 is individually numbered copies.",
-      'Item terrain[]:{kind:"near"|"apart"|"inside",feature,distance?}. Manhattan cells from footprint. near=max, apart=min, default 1; inside=whole footprint, no distance.',
-      "IDs: ASCII letter then letters/digits/_.-, max 128; omit for form-1, etc. Batch ids append -1,... Max 80 items incl inferred. pin=[x,z] fixes centre. region=[minX,minZ,maxX,maxZ] is inclusive footprint. floors integer 1..12 if compatible. Boats need water + dry landing.",
-      "links[]:{from,to,kind,distance?}. Distinct IDs. connect=walkable route, distance=1. near/apart=max/min Manhattan centre distance. west/north at least 1 cell, invert endpoints for east/south. Default 1, integer 0..96. servedBy no distance, within 5 steps; dedicated reachable seating per work surface.",
+      "Group [min,max] per amount(≥1), density(objects/ha), coverage(footprint share 0..1). include counts named members. Rules apply to each. count (default 1)=separate numbered copies. limits:[{form,max}] incl inferred; 0 forbids.",
+      "Item terrain[]:{kind,feature,distance?}. near/apart=max/min Manhattan gap (1); inside=whole footprint, omit distance.",
+      "IDs [A-Za-z][A-Za-z0-9_.-]{0,127}; auto form-1, batches append -1 etc. ≤80 incl inferred. pin=[x,z] centre; region=[x0,z0,x1,z1] inclusive footprint. floors 1..12. Boats need water + dry landing.",
+      "links[]:{from,to,kind,distance?}. Distinct IDs. Integer 0..96 (1); connect=walk (1), near/apart=max/min Manhattan centre distance, west/north=≥1 (swap for east/south), servedBy=dedicated within 5 steps; omit distance.",
       siteUsage["site:servedBy"],
-      "zones:[{id,vertices:[[x,z],...]}] are simple implicit-closed polygons of grid corners 0..size. Item zones intersects all polygons. courses:[{id,layer,vertices:[[x,z],...]}] ordered water/road/clear/exclude polylines on cell centres. 16 each, 64 points, unique IDs ≤120.",
-      "samples[]:{at:[x,z],layer,value?,lineTo?,fillTo?}. Cell, cardinal stroke or inclusive rectangle; value=1. Binary water/road/exclude/clear, or 0..1 forest/rock density and height fraction of relief. exclude blocks stock+routes; clear=1 forbids forest/rock; clear=0 requires cover. Layers coexist, omitted is free. Dry approaches for crossings. Max 4096 painted visits and links.",
+      "zones:[{id,vertices:[[x,z],...]}] simple polygons on 0..size corners; item zones intersect. courses:[{id,vertices,layer}] polylines on cell centres; water/road/clear/exclude. ≤16 each, ≤64 points, unique IDs ≤120.",
+      "samples[]:{at:[x,z],layer,value?,lineTo?,fillTo?}: cell/cardinal line/inclusive box; value=1. Binary water/road/exclude(no stock/routes)/clear(1 forbids cover,0 requires); forest/rock density, height as share of relief: 0..1. Layers combine; dry bridge ends. ≤4096 visits and links.",
       'Example {"items":[{"id":"desk","form":"table","uses":["work"]}]}.',
     ].join("\n"),
     encode: (input) => encode(input, vocabulary),
