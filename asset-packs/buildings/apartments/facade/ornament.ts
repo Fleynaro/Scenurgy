@@ -8,6 +8,8 @@ import type { Cut, Wall } from "./wall";
 export function bands(wall: Wall, all: readonly Cut[]): void {
   const { d, p, edge, tier, height, length } = wall;
   if (!all.length || edge.blocked?.length || d.level === 2) return;
+  // In a predominantly vertical elevation a thin slab edge already marks each storey.
+  if (p.fins > 0.7 && p.bands < 0.3) return;
   const timber = Math.max(p.medieval, p.alpine, p.pagoda, p.japanese);
   const line = Math.max(p.bands, 0.76 * p.streamline, 0.68 * p.haussmann, 0.6 * timber);
   // The narrowest remaining headroom bounds the entire string course. A 20 mm
@@ -62,7 +64,7 @@ function upright(wall: Wall, cut: Cut, k: string, width: number): void {
   // while a brise-soleil casts a deep vertical shadow from a narrow metal section.
   const seam = !fin && p.panel === strength;
   const wood = !fin && !seam && timber === strength;
-  const w = Math.min(width, seam ? 0.038 : fin ? 0.075 + 0.105 * fins : 0.16 + 0.26 * classical);
+  const w = Math.min(width, seam ? 0.038 : fin ? 0.095 + 0.26 * fins : 0.16 + 0.26 * classical);
   const projection = seam ? 0.014 : fin ? 0.12 + 0.43 * fins : 0.068 + 0.12 * strength;
   const x = cut.u - cut.width / 2 - width / 2;
   const key = "post" + k;
@@ -75,23 +77,41 @@ function upright(wall: Wall, cut: Cut, k: string, width: number): void {
         : p.russian > 0.4
           ? "brick"
           : "stone";
+  // A blade crosses the slab outside its perimeter. Extending it to the next
+  // floor plane aligns both the support and lens without piercing the clear interior.
+  const extent = fin ? p.storeyHeight : height;
+  const lit = fin && p.lighting > 0.3 && d.random(edge.id + "." + key + ".lamp") >= p.abandonment;
+  const lens = Math.min(0.14, w * 0.64);
+  if (d.level === 2) {
+    if (lit)
+      wall.sheet(
+        edge.id,
+        edge.id + "." + key + "Line",
+        "LightStrip",
+        "light",
+        [x, extent / 2, projection + 0.016],
+        lens,
+        extent,
+      );
+    return;
+  }
   wall.box(
     edge.id,
     key,
     seam ? "CladdingCourse" : fin ? "SunFin" : "Pilaster",
     finish,
-    [x, height / 2, projection / 2],
-    [w, height, projection],
+    [x, extent / 2, projection / 2],
+    [w, extent, projection],
   );
-  if (fin && p.lighting > 0.3 && d.random(edge.id + "." + key + ".lamp") >= p.abandonment) {
-    // Stay below 50 mm lens width for long continuous ribbons of evening light.
+  if (lit) {
+    // The 140 mm upper bound makes a thin luminous line legible at a whole-tower scale.
     wall.box(
       edge.id,
       key + "Line",
       "LightStrip",
       "light",
-      [x, height / 2, projection + 0.008],
-      [Math.min(0.05, w * 0.57), height, 0.016],
+      [x, extent / 2, projection + 0.008],
+      [lens, extent, 0.016],
     );
   }
   if (d.level === 0 && tier < 2 && !fin && !seam) {
@@ -207,13 +227,13 @@ function hood(wall: Wall, cut: Cut, id: string, span: number, arch: number): voi
  * or moulding therefore cannot obscure adjacent balcony doors or party walls. */
 export function relief(wall: Wall, cut: Cut, k: string): void {
   const { p, d, edge, tier } = wall;
-  if (d.level === 2) return;
   const id = edge.id + ".w" + k;
   const width = cut.margin * 0.94;
   const shade = Math.max(p.shutters, 0.73 * p.mediterranean);
   const shutters = shade > 0.12 && width > 0.16 && tier < 3;
   // An opened shutter consumes the spare jamb and displaces a projecting pilaster.
   if (!shutters) upright(wall, cut, k, width);
+  if (d.level === 2) return;
   const span = cut.width + Math.min(0.26, width);
   const h = cut.head - cut.sill;
   const y = (cut.head + cut.sill) / 2;

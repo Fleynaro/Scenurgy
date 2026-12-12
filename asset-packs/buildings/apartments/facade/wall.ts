@@ -92,6 +92,9 @@ export class Wall {
   readonly tier: number;
   /** Wall terminates under the structural floor above, including under the roof slab. */
   readonly height: number;
+  /** Far upper-storey skin. Near construction always retains the physical sections.
+   * The entrance level keeps dimensional reveals even on exceptionally tall wings. */
+  readonly skin: boolean;
 
   /** @param d - Per-request construction sink.
    * @param p - Resolved controls.
@@ -114,6 +117,7 @@ export class Wall {
     // connected wall and frame stock. Extremely tall wings use continuous ribbon windows.
     const count = edge.count ?? 0;
     this.tier = count > 650 ? 3 : count > 265 ? 2 : count > 135 ? 1 : 0;
+    this.skin = this.tier >= 2 && edge.floor > 0 && d.level === 2;
     d.group(
       edge.id,
       "ExteriorWall",
@@ -137,6 +141,45 @@ export class Wall {
   }
 
   /** @param parent - Owning assembly.
+   * @param id - Complete member ID, identical to its volumetric counterpart.
+   * @param type - Physical role of the displayed outer skin.
+   * @param finish - Same optical slot as the actual stock.
+   * @param center - Centre on the exposed plane, in wall-local metres.
+   * @param span - Horizontal extent in metres along the face.
+   * @param height - Vertical extent in metres.
+   * @param side - Zero faces outward. Signed returns face along the tangent.
+   * A single oriented quad spends two triangles instead of the twelve of a box.
+   * The openings are still cut individually. No hidden filler spans missing glass. */
+  sheet(
+    parent: string,
+    id: string,
+    type: Member,
+    finish: Finish,
+    center: V,
+    span: number,
+    height: number,
+    side = 0,
+  ): void {
+    const [u, y, n] = center;
+    const a = side ? 0 : span / 2,
+      b = side ? span / 2 : 0;
+    const normal: V = side ? [side * this.tx, 0, side * this.tz] : [-this.tz, 0, this.tx];
+    this.d.face(
+      id,
+      type,
+      finish,
+      normal,
+      [
+        this.at(u - a, y - height / 2, n - b),
+        this.at(u + a, y - height / 2, n + b),
+        this.at(u + a, y + height / 2, n + b),
+        this.at(u - a, y + height / 2, n - b),
+      ],
+      { parent },
+    );
+  }
+
+  /** @param parent - Owning assembly.
    * @param key - Stable member suffix. Repeated lengths of one section share a member.
    * @param type - Physical member class.
    * @param finish - Registered surface role.
@@ -152,6 +195,37 @@ export class Wall {
     size: V,
     solid = false,
   ): void {
+    if (
+      this.skin &&
+      (type === "WindowPane" ||
+        type === "WindowFrame" ||
+        type === "Handrail" ||
+        type === "BalconyScreen" ||
+        type === "Infill")
+    ) {
+      // Flatten only thin vertical stock. An exposed return has a much smaller
+      // transverse width than depth. Its side is the sign of the deck-relative offset.
+      const deck = this.d.groups.get(parent);
+      const at = this.at(...center);
+      const lateral = deck
+        ? (at[0] - deck.position[0]) * this.tx + (at[2] - deck.position[2]) * this.tz
+        : 0;
+      const side =
+        (type === "Infill" || type === "BalconyScreen") && size[0] < size[2]
+          ? Math.sign(lateral)
+          : 0;
+      this.sheet(
+        parent,
+        parent + "." + key,
+        type,
+        finish,
+        [center[0] + (side * size[0]) / 2, center[1], center[2] + (side ? 0 : size[2] / 2)],
+        side ? size[2] : size[0],
+        size[1],
+        side,
+      );
+      return;
+    }
     this.d.box(parent + "." + key, type, finish, this.at(...center), size, {
       parent,
       rotateY: this.yaw,
@@ -198,6 +272,8 @@ export interface Cut {
   readonly head: number;
   /** True only for the ground-level entrance. */
   readonly door: boolean;
+  /** Repeated room-scale lights sharing this continuous supporting aperture. */
+  readonly repeats: number;
 }
 
 /** @param wall - One straight run.
@@ -218,7 +294,15 @@ export function cuts(wall: Wall): Cut[] {
     // The two open leaves park on the outside piers, each consuming half the clear width.
     const radius = p.doorWidth * (p.interior ? 1 : 0.5) + 0.18;
     blocked.push({ lo: u - radius, hi: u + radius });
-    result.push({ u, width: p.doorWidth, margin: 0.18, sill: 0, head: 2.25, door: true });
+    result.push({
+      u,
+      width: p.doorWidth,
+      margin: 0.18,
+      sill: 0,
+      head: 2.25,
+      door: true,
+      repeats: 1,
+    });
   }
   // Blend punched apertures into curtain modules, down to a 60 mm shoe and 240 mm
   // head rail (220 mm slab plus a 20 mm joint). Smaller apertures leave an opaque
@@ -234,7 +318,14 @@ export function cuts(wall: Wall): Cut[] {
     (0.33 + 0.43 * p.glazing + 0.12 * Math.max(p.modern, p.constructivism)) * (1 - glass) + glass;
   // Increase clear span by combining modules in larger blocks. One curtain unit can still
   // contain many lights, independent of the number of separate holes in its supporting wall.
-  const pitch = (4.95 - 2.3 * p.rhythm) * (1 + 0.3 * tier + 0.08 * tier * tier);
+  // Pronounced ribs support closer, narrower vertical modules in the wall.
+  // Soften the density reduction instead of broadening a whole room to office scale.
+  const residential = 4.65 - 2.3 * p.rhythm;
+  // The ordinary 300 mm pier allowance tapers away under a continuous screen.
+  const dense = Math.max(0, (p.fins - 0.2) / 0.8);
+  const pitch =
+    (residential + 0.3 * (1 - dense)) *
+    (1 + (0.3 * tier + 0.08 * tier * tier) * (1 - 0.92 * dense));
   /** @param lo - Start of free span.
    * @param hi - End of span. 0.90 m accommodates a 600 mm light and two 150 mm reveals. */
   function fill(lo: number, hi: number): void {
@@ -242,8 +333,12 @@ export function cuts(wall: Wall): Cut[] {
     if (span < 0.9) return;
     const count = tier === 3 ? 1 : Math.max(1, Math.round(span / pitch)),
       step = span / count;
-    const reveal = 0.15 - 0.117 * glass;
-    const width = Math.min(step - 2 * reveal, Math.max(0.6, ratio * step));
+    const reveal = 0.15 - 0.117 * glass + 0.1 * p.fins;
+    // A ribbon spanning N rooms has N−1 full room pitches plus the glazed part
+    // of one pitch. The remaining opaque width is distributed among the main ribs.
+    const repeats = tier === 3 ? Math.max(1, Math.round(step / residential)) : 1;
+    const fraction = ratio * (1 - 0.22 * p.fins * (1 - glass));
+    const width = Math.min(step - 2 * reveal, Math.max(0.6, step * (1 - (1 - fraction) / repeats)));
     for (let i = 0; i < count; i++) {
       result.push({
         u: lo + step * (i + 0.5),
@@ -252,6 +347,7 @@ export function cuts(wall: Wall): Cut[] {
         sill,
         head,
         door: false,
+        repeats,
       });
     }
   }

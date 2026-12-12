@@ -115,7 +115,9 @@ export function windowUnit(wall: Wall, cut: Cut, k: string, offset?: number, own
   const h = head - sill,
     y = (sill + head) / 2;
   const id = edge.id + ".w" + k;
-  const n = offset ?? -p.wallThickness * (0.15 + 0.55 * p.frameDepth);
+  // On the exterior-only Far skin, close the cut exactly on the wall plane.
+  // Half the 24 mm glass thickness places the outward surface at n = 0.
+  const n = offset ?? (wall.skin ? -0.012 : -p.wallThickness * (0.15 + 0.55 * p.frameDepth));
   const historical = Math.max(p.medieval, p.alpine, p.russian, p.japanese, p.pagoda);
   const frame: Finish =
     historical > 0.5 ? "beam" : Math.max(p.modern, p.industrial, p.scifi) > 0.4 ? "dark" : "trim";
@@ -158,7 +160,16 @@ export function windowUnit(wall: Wall, cut: Cut, k: string, offset?: number, own
   // Repeated broad lights on towers retain the cadence of normal rooms even when
   // apertures have been merged. Limit thin secondary muntins to the near level.
   const pitch = (2.05 - 1.3 * p.mullions) * (1 - 0.25 * p.industrial);
-  const bays = tier >= 2 ? Math.max(1, Math.round(width / (4.65 - 2.3 * p.rhythm))) : 1;
+  const bays =
+    tier === 3
+      ? cut.repeats
+      : tier === 2
+        ? Math.max(1, Math.round(width / (4.65 - 2.3 * p.rhythm)))
+        : 1;
+  // Each internal dividing post consumes two half-piers. The limit keeps a true
+  // light even if this pane was shortened for a balcony passage or a splayed bay.
+  const pier = tier === 3 ? Math.min(2 * cut.margin, (0.7 * width) / bays) : 0;
+  const module = (width + pier) / bays;
   const perBay = Math.max(1, Math.round(width / (bays * pitch)));
   const lights = bays * perBay;
   for (let i = 1; i < lights; i++) {
@@ -166,15 +177,18 @@ export function windowUnit(wall: Wall, cut: Cut, k: string, offset?: number, own
     // Intermediate dividers have no collision and can thin out before these main ribs.
     const main = i % perBay === 0;
     if (!main && (d.level === 2 || (d.level === 1 && i % 2))) continue;
-    const w = main ? f * (2.2 + 1.4 * p.brutalism) : f * 0.76;
+    const w = main ? Math.max(pier, f * (2.2 + 1.4 * p.brutalism)) : f * 0.76;
+    const bay = Math.floor(i / perBay),
+      t = (i % perBay) / perBay;
+    const station = u - width / 2 + bay * module + (main ? -pier / 2 : t * (module - pier));
     const rib = main ? 0.08 + 0.26 * p.fins : 0;
     wall.box(
       id,
       tier ? "frame" : "bar" + String(i),
       tier ? "WindowFrame" : "Mullion",
-      frame,
-      [u + width * (i / lights - 0.5), y, n + rib / 2],
-      [w, h - 2 * f, depth + rib],
+      main && pier > 0.26 ? "wall" : frame,
+      [station, y, n + rib / 2],
+      [w, main ? h : h - 2 * f, depth + rib],
     );
   }
   if (d.level === 0 && Math.max(p.mullions, p.industrial, p.japanese) > 0.32) {

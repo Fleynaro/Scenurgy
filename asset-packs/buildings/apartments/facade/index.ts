@@ -32,6 +32,18 @@ function section(
   const t = p.wallThickness;
   const center: V = [(lo + hi) / 2, (low + high) / 2, -t / 2],
     size: V = [hi - lo, high - low, t];
+  if (wall.skin) {
+    wall.sheet(
+      edge.parent,
+      edge.id,
+      "ExteriorWall",
+      "wall",
+      [center[0], center[1], 0],
+      size[0],
+      size[1],
+    );
+    return;
+  }
   if (tier >= 2) {
     d.box(edge.id, "ExteriorWall", "wall", wall.at(...center), size, {
       parent: edge.parent,

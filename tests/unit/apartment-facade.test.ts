@@ -217,8 +217,54 @@ it("retains deep primary ribs on a hundred-storey curtain at every level", () =>
     const d = build(controls, edge, level);
     expect(d.shapes.every((s) => ids.has(slot(s)))).toBe(true);
     expect(
-      d.shapes.filter((s) => s.type === "WindowFrame" && s.size[2] > 0.2).length,
+      d.shapes.filter((s) => s.type === "WindowFrame" && (s.size[2] > 0.2 || s.points)).length,
     ).toBeGreaterThan(2);
     expect(d.shapes.every((s) => s.center[1] > 300)).toBe(true);
+  }
+});
+
+it("keeps a full-height lens and open glazing in the simplified skin", () => {
+  const edge: FacadeEdge = {
+    a: [0, 0],
+    b: [21, 0],
+    floor: 2,
+    parent: "wing.f2",
+    id: "wing.f2.e0",
+    count: 410,
+  };
+  const p = decodeApartment({
+    fins: 1,
+    lighting: 1,
+    modern: 1,
+    interior: false,
+    balconies: 0,
+    loggias: 0,
+    bayWindows: 0,
+  });
+  const near = build(p, edge);
+  const far = build(p, edge, 2);
+  expect(near.shapes.filter((s) => s.type === "WindowPane").length).toBeGreaterThan(4);
+  const strips = near.shapes.filter((s) => s.type === "LightStrip");
+  expect(strips.length).toBeGreaterThan(1);
+  for (const s of strips) expect(s.size[1]).toBe(p.storeyHeight);
+  const panes = far.shapes.filter((s) => s.type === "WindowPane");
+  const walls = far.shapes.filter((s) => s.type === "ExteriorWall");
+  expect(panes.length).toBeGreaterThan(4);
+  for (const glass of panes) {
+    expect(glass.points).toHaveLength(4);
+    expect(glass.outward?.[2]).toBe(1);
+    // Read projected extents of actual faces. Replacing the cut wall by a single
+    // broad polygon must fail even when the window ID and picture remain present.
+    for (const wall of walls) {
+      const points = wall.points ?? [];
+      const x = points.map((p) => p[0]),
+        y = points.map((p) => p[1]);
+      expect(
+        glass.center[0] > Math.min(...x) &&
+          glass.center[0] < Math.max(...x) &&
+          glass.center[1] > Math.min(...y) &&
+          glass.center[1] < Math.max(...y),
+      ).toBe(false);
+    }
   }
 });
