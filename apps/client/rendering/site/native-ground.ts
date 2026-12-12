@@ -12,7 +12,7 @@ import { sitePedestrian, type SitePlan } from "@scenurgy/settlement-pack";
 import { createGroundedTraversal } from "../../physics/traversal";
 import type { GroundedTraversal } from "../../physics/traversal";
 import type { SolidRayDomain } from "../../physics/physical-ray";
-import type { SiteSurfaces } from "./physical-surfaces";
+import type { SiteContactSource, SiteSurfaces } from "./physical-surfaces";
 
 export const siteWalker = Object.freeze({
   radius: sitePedestrian.radius,
@@ -101,20 +101,8 @@ export async function installSiteGround(
       }
       const root = new TransformNode("site contact owner", scene);
       roots.push(root);
-      const scratch = new Mesh("site contact upload", scene);
-      let shape: PhysicsShapeMesh;
-      try {
-        scratch.isVisible = false;
-        scratch.isPickable = false;
-        scratch.setEnabled(false);
-        scratch.setVerticesData(VertexBuffer.PositionKind, p.positions, false, 3);
-        scratch.setIndices(p.indices);
-        scratch.computeWorldMatrix(true);
-        shape = new PhysicsShapeMesh(scratch, scene);
-        shapes.push(shape);
-      } finally {
-        scratch.dispose();
-      }
+      const shape = bakeSiteShape(scene, p);
+      shapes.push(shape);
       const body = new PhysicsBody(root, PhysicsMotionType.STATIC, false, scene);
       bodies.push(body);
       body.shape = shape;
@@ -192,4 +180,22 @@ export function enterSiteGround(plan: SitePlan, ground: SiteGround) {
     if (result.kind === "Placed") return { pose: result.pose, yaw };
   }
   return undefined;
+}
+
+/** @param scene - Right-handed Havok V2 owner. @param p - Checked solid face stream.
+ * @returns An unbound reusable static contact shape. The transient Babylon upload
+ * survives no longer than the synchronous native copy, including constructor failures. */
+export function bakeSiteShape(scene: Scene, p: SiteContactSource): PhysicsShapeMesh {
+  const scratch = new Mesh("site contact upload", scene);
+  try {
+    scratch.isVisible = false;
+    scratch.isPickable = false;
+    scratch.setEnabled(false);
+    scratch.setVerticesData(VertexBuffer.PositionKind, p.positions, false, 3);
+    scratch.setIndices(p.indices);
+    scratch.computeWorldMatrix(true);
+    return new PhysicsShapeMesh(scratch, scene);
+  } finally {
+    scratch.dispose();
+  }
 }

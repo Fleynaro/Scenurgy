@@ -39,7 +39,7 @@ export interface SiteSurfaces {
  * @returns Scoped attributed triangles or undefined if membership, resources or coverage fail. */
 export async function readSiteSurfaces(
   geometry: SiteGeometry,
-  plan: SitePlan,
+  plan: Pick<SitePlan, "placed" | "size" | "cellSize">,
   signal: AbortSignal,
   pause?: () => Promise<void>,
 ): Promise<SiteSurfaces | undefined> {

@@ -21,3 +21,19 @@ In free flight the [inspection reader](inspection.ts) resolves each material-loc
 This production Chromium capture uses site edition 1.2, seed 92, an 11 × 11 survey at one metre per cell and 4 m relief. The director pinned two lamps at (1,5) and (9,5), required a pedestrian connection and painted a three-cell water barrier across columns 4 to 6. Only the seven stations between the lamps were open for paving. The [test](../../../../tests/integration/settlement/site-exploration.test.ts) supplies the corresponding input and walks to the far approach with real contacts. The camera in the second view faces along the span from the near approach. A successful ground-grid witness alone does not certify every capsule sweep.
 
 The [native and optical readbacks](../../../../tests/integration/settlement/site-exploration.test.ts) walk the capsule through a doorway and across a real constructed bridge, probe adjacent open water, check wall occlusion, glass transmission and incomplete-survey refusal. Run `npm exec vitest run tests/integration/settlement/site-exploration.test.ts`.
+
+[Regional contact handoff](frontier-contact.ts) cooks checked solid faces into unbound shapes
+in a private Havok V2 scene. Bounded origin changes move static bodies, not signed-world
+Float32 vertices. Each candidate needs a complete 5×5 signed block set plus the retained
+survey if it overlaps. Certification excludes an outer station of unknown incident cover.
+An independent signed-field readback requires actual indexed wet vertices, non-solid river
+stations and supporting roads, probing the old hub, both halves of the cut and the new hub.
+A 3 cm half-ray cannot reach 4.5 cm lower earth if the road disappears. A native failure
+withdraws the candidate and rebinds the previous set before returning. Stamps expire on
+handoff and shutdown. Exposed coverage describes a static contact query, not a guarantee
+of arbitrary route reachability.
+
+[Havok checks](../../../../tests/integration/settlement/site-frontier.test.ts) take a real
+upright sweep from the old road onto the new arm and back in both axis orientations, reject
+a flooded placement, deliberately reclassify the path as non-solid paint, then check denial,
+rollback and body release. This contact scene does not teleport the player's local walker.

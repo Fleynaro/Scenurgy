@@ -1,3 +1,18 @@
+import { PhysicsEngine } from "@babylonjs/core/Physics/v2/physicsEngine";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import HavokPhysics from "@babylonjs/havok";
+import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin";
+import "@babylonjs/core/Physics/v2/physicsEngineComponent";
+import { Scene } from "@babylonjs/core/scene";
+import {
+  frontierContacts,
+  prepareFrontierSolids,
+  type FrontierSolids,
+} from "../../../apps/client/rendering/site/frontier-contact";
+import { siteWalker } from "../../../apps/client/rendering/site/native-ground";
 import { executeSiteWork } from "../../../apps/client/compute/site/worker";
 import {
   frontierReply,
@@ -290,6 +305,14 @@ it("round trips signed blocks through the production worker, rejects wrong frame
   for (const bad of [NaN, 2 ** 31, -(2 ** 31), 0.1])
     expect(() => payload({ ...input, cell: [bad, 0] })).toThrow();
   expect(() => payload({ ...input, version: "future" })).toThrow();
+  const absent = {
+    ...block,
+    geometry: {
+      ...block.geometry,
+      batches: block.geometry.batches.filter((b) => b.material !== "water"),
+    },
+  };
+  expect(() => frontierReply(absent, field, cell)).toThrow("Missing channel station");
   const first = block.geometry.batches[0];
   if (!first) throw Error("Missing draw");
   first.positions[0] = 1e7;
@@ -310,3 +333,110 @@ it("regenerates a distant signed contact strip without world-sized native coordi
   expect(buildFrontierBlock(field, [0, 0])).toEqual({ cell: [0, 0] });
   expect(() => buildFrontierBlock(field, [2 ** 31, 0])).toThrow();
 });
+
+it.each([false, true])(
+  "walks real Havok contacts out of the retained road and back; missing arms never become native-ready (transpose %s)",
+  async (rotate) => {
+    const pitch = rotate ? 3.25 : 2;
+    const { plan, request } = await declared(127, pitch, rotate, "captain");
+    const field = planSiteFrontier(request, plan);
+    if (field.kind !== "Planned") throw Error(field.detail);
+    const body = await readFile(
+      join(process.cwd(), "node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm"),
+    );
+    const native = await HavokPhysics({ wasmBinary: new Uint8Array(body).buffer }),
+      engine = new NullEngine(),
+      scene = new Scene(engine);
+    scene.useRightHandedSystem = true;
+    expect(scene.enablePhysics(Vector3.Zero(), new HavokPlugin(false, native))).toBe(true);
+    const life = new AbortController(),
+      blocks: FrontierSolids[] = [];
+    const old = await prepareFrontierSolids(scene, field, buildSiteGeometry(plan), life.signal);
+    const physical = frontierContacts(scene, field, old, () => !life.signal.aborted);
+    let damaged: FrontierSolids | undefined;
+    const axis = (x: number, z: number): Cell => (rotate ? [z, x] : [x, z]);
+    const brokenAddress = axis(-1, 0);
+    try {
+      for (let z = -2; z <= 2; z++)
+        for (let x = -2; x <= 2; x++) {
+          const cell: Cell = [x, z],
+            { geometry } = buildFrontierBlock(field, cell);
+          blocks.push(await prepareFrontierSolids(scene, field, geometry, life.signal, cell));
+          // Keep unmodified graphics but make the route optically-only paint. A successful
+          // triangle inspection would not be sufficient evidence of mechanical support.
+          if (cell.join(",") === brokenAddress.join(",") && geometry) {
+            const paint = {
+              ...geometry,
+              batches: geometry.batches.map((b) => ({
+                ...b,
+                parts: b.parts.map((p) => (p.part === "path" ? { ...p, part: "wheel-track" } : p)),
+              })),
+            };
+            damaged = await prepareFrontierSolids(scene, field, paint, life.signal, cell);
+          }
+        }
+      expect(physical.admit([0, 0], blocks), physical.rejection).toBe(true);
+      const ready = physical.ready;
+      if (!ready || !damaged) throw Error("Missing native witness");
+      expect(ready.joined).toBe(field.ports.length);
+      expect(ready.roads).toBeGreaterThan(12);
+      expect(ready.water).toBeGreaterThan(18);
+      const { ground } = ready,
+        forward = axis(-1, 0);
+      const [a, b] = axis(0, 2),
+        x = (a + 0.5 - 4) * pitch,
+        z = (b + 0.5 - 4) * pitch;
+      const y = Number(plan.tiles[b * plan.size + a]?.y);
+      expect(ground.controller.reset(ground.current(), [x, y + 1.15, z])).toMatchObject({
+        kind: "Placed",
+      });
+      const length = Math.round((1.5 * pitch) / siteWalker.stepMetres);
+      for (const sign of [1, -1]) {
+        for (let i = 0; i < length; i++) {
+          ground.advance();
+          expect(
+            ground.controller.step(ground.current(), [sign * forward[0], sign * forward[1]]),
+          ).toMatchObject({ kind: "Moved" });
+        }
+        const pose = ground.controller.snapshot();
+        if (!pose) throw Error("Missing native arrival");
+        expect(Math.hypot(pose.centre[0] - x, pose.centre[2] - z)).toBeCloseTo(
+          sign === 1 ? siteWalker.stepMetres * length : 0,
+          4,
+        );
+      }
+      const [u, v] = axis(-1, 7);
+      expect(
+        ground.controller.reset(ground.current(), [
+          (u + 0.5 - 4) * pitch,
+          1.15,
+          (v + 0.5 - 4) * pitch,
+        ]),
+      ).toMatchObject({ kind: "Blocked", reason: "unsupported" });
+      const painted = damaged;
+      expect(
+        physical.admit(
+          [0, 0],
+          blocks.map((b) => (b.cell?.join(",") === brokenAddress.join(",") ? painted : b)),
+        ),
+      ).toBe(false);
+      expect(physical.rejection).toBe("Missing native path support");
+      expect(ground.current().covered).toBeUndefined();
+      expect(physical.ready.bodies).toBe(ready.bodies);
+      expect(physical.admit([0, 0], blocks.slice(1))).toBe(false);
+      expect(physical.ready.joined).toBe(ready.joined);
+      life.abort();
+      expect(physical.ready).toBeUndefined();
+    } finally {
+      physical.dispose();
+      const physics = scene.getPhysicsEngine();
+      expect(physics instanceof PhysicsEngine && physics.getBodies()).toHaveLength(0);
+      for (const b of blocks) b.dispose();
+      old.dispose();
+      damaged?.dispose();
+      scene.dispose();
+      engine.dispose();
+    }
+  },
+  30000,
+);

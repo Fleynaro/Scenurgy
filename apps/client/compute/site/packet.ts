@@ -354,5 +354,34 @@ export function frontierReply(raw: unknown, frontier: SiteFrontier, cell: Cell):
         throw Error("Continuation exceeds its frame");
     }
   }
+  // A missing channel mesh also gives a negative solid ray. Require an actual
+  // indexed wet vertex at each declared station independently of native readback.
+  const wet = new Set<number>(),
+    pitch = frontier.plan.cellSize;
+  const station = (x: number) => {
+    const i = Math.round(x / pitch + frontierSide / 2 - 0.5);
+    return i >= 0 && i < frontierSide && Math.fround((i + 0.5 - frontierSide / 2) * pitch) === x
+      ? i
+      : -1;
+  };
+  for (const batch of geometry.batches)
+    if (batch.material === "water") {
+      for (const part of batch.parts)
+        if (part.part === "water" || part.part === "shallows") {
+          for (let t = part.firstFace * 3; t < (part.firstFace + part.faceCount) * 3; t++) {
+            const k = Number(batch.indices[t]) * 3;
+            if (batch.positions[k + 1] !== 0) continue;
+            const i = station(Number(batch.positions[k])),
+              j = station(Number(batch.positions[k + 2]));
+            if (i >= 0 && j >= 0) wet.add(j * frontierSide + i);
+          }
+        }
+    }
+  for (let j = 0; j < frontierSide; j++)
+    for (let i = 0; i < frontierSide; i++) {
+      const t = frontier.sample(cell[0] * frontierSide + i, cell[1] * frontierSide + j);
+      if (t.port && t.water && !wet.has(j * frontierSide + i))
+        throw Error("Missing channel station");
+    }
   return { cell, geometry };
 }

@@ -1,0 +1,297 @@
+import { PhysicsEngine } from "@babylonjs/core/Physics/v2/physicsEngine";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { PhysicsMotionType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
+import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
+import type { PhysicsShapeMesh } from "@babylonjs/core/Physics/v2/physicsShape";
+import type { Scene } from "@babylonjs/core/scene";
+import { parseDurableId, type DurableId, type Vec3 } from "@scenurgy/contracts";
+import type { Cell, SiteGeometry } from "@scenurgy/settlement-pack";
+import {
+  frontierOrigin,
+  frontierSide as side,
+  insideFrontier,
+  roadSurface,
+  type SiteFrontier,
+} from "@scenurgy/settlement-pack/frontier";
+import { createSolidRayQuery, type SolidRayDomain } from "../../physics/physical-ray";
+import { createGroundedTraversal } from "../../physics/traversal";
+import { bakeSiteShape, siteWalker, type SiteGround } from "./native-ground";
+import { readSiteSurfaces } from "./physical-surfaces";
+
+interface Solid {
+  readonly shape: PhysicsShapeMesh;
+  readonly owner: DurableId;
+}
+
+/** Shapes are independent of bodies. A retained block crossing a floating-origin
+ * boundary can rebind exact local contacts without recooking its static tree mesh. */
+export interface FrontierSolids {
+  readonly cell?: Cell;
+  readonly solids: readonly Solid[];
+  readonly bytes: number;
+  /** Release after any active body using these bindings. */ dispose(): void;
+}
+
+/** @param scene - Private native query scene, not the dormant local walker.
+ * @param field - Host-verified signed frame. @param geometry - Full worker receipt.
+ * @param signal - Lease fence. @param cell - Omit only for the retained survey.
+ * @param pause - Cooperatively yield during the original survey's larger readback.
+ * @returns Native, unbound shapes. No resident body can observe an incomplete transfer. */
+export async function prepareFrontierSolids(
+  scene: Scene,
+  field: SiteFrontier,
+  geometry: SiteGeometry | undefined,
+  signal: AbortSignal,
+  cell?: Cell,
+  pause?: () => Promise<void>,
+): Promise<FrontierSolids> {
+  const solids: Solid[] = [];
+  let bytes = 0;
+  const dispose = () => {
+    for (const s of solids.splice(0)) s.shape.dispose();
+  };
+  try {
+    signal.throwIfAborted();
+    if (!cell && !geometry) throw Error("Missing retained survey");
+    if (cell && insideFrontier(field, cell) !== !geometry)
+      throw Error("Incorrect retained coverage");
+    if (geometry) {
+      const original = field.plan;
+      const coverage = cell ? { size: side, cellSize: original.cellSize, placed: [] } : original;
+      const measured = await readSiteSurfaces(geometry, coverage, signal, pause);
+      signal.throwIfAborted();
+      if (!measured || scene.isDisposed) throw Error("Unverified continuation contacts");
+      for (const p of measured.contacts) {
+        const name = cell
+          ? ["frontier", ...cell].join(":")
+          : p.owner === null
+            ? "survey:land"
+            : "site:" + p.owner;
+        const owner = parseDurableId(name, "");
+        solids.push({ owner, shape: bakeSiteShape(scene, p) });
+        bytes += p.positions.byteLength + p.indices.byteLength;
+      }
+    }
+    return { ...(cell && { cell }), solids, bytes, dispose };
+  } catch (error) {
+    dispose();
+    throw error;
+  }
+}
+
+export interface FrontierReady {
+  readonly ground: SiteGround;
+  readonly centre: Cell;
+  readonly origin: Cell;
+  readonly roads: number;
+  readonly water: number;
+  readonly joined: number;
+  readonly bodies: number;
+}
+
+/** @param scene - One dedicated private, static, right-handed query scene.
+ * @param field - Verified retained layout, independent of generated triangle tags.
+ * @param base - Original contacts once. @param current - Exact World/session authority.
+ * @returns A synchronous physical handoff: bind, measure and only then publish. Failed
+ * candidates are unbound and the previous contacts are re-admitted before returning.
+ * The scene is never shared with the orbit walker, so no query can observe staging. */
+export function frontierContacts(
+  scene: Scene,
+  field: SiteFrontier,
+  base: FrontierSolids,
+  current: () => boolean,
+) {
+  const backend = scene.getPhysicsEngine();
+  if (!(backend instanceof PhysicsEngine)) throw Error("Missing Havok V2 scene");
+  const physics = backend;
+  if (
+    !scene.useRightHandedSystem ||
+    physics.getPluginVersion() !== 2 ||
+    physics.getBodies().length ||
+    base.cell ||
+    !base.solids.length
+  )
+    throw Error("Unavailable regional native scene");
+  const pitch = field.plan.cellSize;
+  // A station at the low edge owns the quad on its high side. Inset one whole
+  // station to exclude both the unowned low strip and neighbouring cover overhangs.
+  const radius = 2,
+    extent = ((radius + 0.5) * side - 1) * pitch;
+  const coverage = { min: [-extent, -64, -extent] as Vec3, max: [extent, 256, extent] as Vec3 };
+  const frame = parseDurableId("site:continuation", "");
+  let rejection: string | undefined;
+  let epoch = 0,
+    closed = false;
+  let active: { ready: FrontierReady; blocks: readonly FrontierSolids[] } | undefined;
+  function bind(centre: Cell, blocks: readonly FrontierSolids[]): FrontierReady {
+    if (
+      !current() ||
+      closed ||
+      scene.isDisposed ||
+      scene.getPhysicsEngine() !== physics ||
+      physics.getBodies().length
+    )
+      throw Error("Expired physical window");
+    const expected = new Set<string>();
+    for (let z = -radius; z <= radius; z++)
+      for (let x = -radius; x <= radius; x++)
+        expected.add([centre[0] + x, centre[1] + z].join(":"));
+    for (const b of blocks)
+      if (
+        !b.cell ||
+        !expected.delete(b.cell.join(":")) ||
+        insideFrontier(field, b.cell) !== (b.solids.length === 0)
+      )
+        throw Error("Foreign physical block");
+    if (expected.size) throw Error("Uncovered physical block");
+    const origin = frontierOrigin(field.plan, centre),
+      version = ++epoch;
+    const nodes: TransformNode[] = [],
+      bodies: PhysicsBody[] = [],
+      shapes: PhysicsShapeMesh[] = [],
+      owners = new Map<PhysicsBody, DurableId>();
+    let retired = false,
+      tick = 0,
+      controller: SiteGround["controller"] | undefined;
+    const now = (): SolidRayDomain => {
+      const valid =
+        !retired &&
+        !closed &&
+        epoch === version &&
+        current() &&
+        !scene.isDisposed &&
+        scene.getPhysicsEngine() === physics &&
+        physics.getBodies().length === bodies.length &&
+        bodies.every((b, i) => !b.isDisposed && b.shape === shapes[i]);
+      return { frame, epoch: version, tick, owners, covered: valid ? coverage : undefined };
+    };
+    const dispose = () => {
+      if (retired) return;
+      retired = true;
+      controller?.dispose();
+      for (const body of bodies) body.dispose();
+      for (const node of nodes) node.dispose();
+      owners.clear();
+    };
+    const attach = (resource: FrontierSolids, x: number, z: number) => {
+      for (const { shape, owner } of resource.solids) {
+        const node = new TransformNode("frontier contact", scene);
+        nodes.push(node);
+        node.position.set(x, 0, z);
+        node.computeWorldMatrix(true);
+        const body = new PhysicsBody(node, PhysicsMotionType.STATIC, false, scene);
+        bodies.push(body);
+        shapes.push(shape);
+        body.shape = shape;
+        owners.set(body, owner);
+      }
+    };
+    try {
+      // Never place a far-away retained object into a Float32 simulation.
+      const reach = (field.plan.size * pitch) / 2 + extent + pitch;
+      if (Math.max(Math.abs(origin[0]), Math.abs(origin[1])) <= reach)
+        attach(base, -origin[0], -origin[1]);
+      for (const b of blocks)
+        if (b.cell)
+          attach(b, (b.cell[0] - centre[0]) * side * pitch, (b.cell[1] - centre[1]) * side * pitch);
+      if (!now().covered) throw Error("Expired regional contacts");
+      const ray = createSolidRayQuery(scene, now, 1, siteWalker.endpointError);
+      let roads = 0,
+        water = 0,
+        joined = 0;
+      // The 3 cm half-ray is shorter than the 4.5 cm path lift. Bare soil exposed
+      // by a missing road therefore cannot pass as coverage for the actual path.
+      const probe = (x: number, z: number, y: number, dry: boolean) => {
+        if (Math.max(Math.abs(x), Math.abs(z)) >= extent) return false;
+        const result = ray({ ...now(), from: [x, y + 0.03, z], to: [x, y - 0.03, z] });
+        if (dry) {
+          // Havok quantizes cooked triangle vertices. Four millimetres covers that
+          // local-grid error but is still under one tenth of the road lift.
+          if (
+            result.kind !== "Hit" ||
+            Math.abs(result.position[1] - y) > 0.004 ||
+            result.normal[1] < 0.85
+          )
+            throw Error("Missing native path support");
+          roads++;
+        } else {
+          if (result.kind !== "Miss") throw Error("Flooded port is rigid");
+          water++;
+        }
+        return true;
+      };
+      for (const b of blocks) {
+        if (!b.cell || !b.solids.length) continue;
+        for (let j = 0; j < side; j++)
+          for (let i = 0; i < side; i++) {
+            const u = b.cell[0] * side + i,
+              v = b.cell[1] * side + j;
+            const t = field.sample(u, v);
+            if (!t.port) continue;
+            // Subtract integer origins before multiplying to retain sub-metre precision.
+            const x = (u + 0.5 - (centre[0] + 0.5) * side) * pitch,
+              z = (v + 0.5 - (centre[1] + 0.5) * side) * pitch;
+            probe(x, z, t.road ? roadSurface(t.y, false) : 0, t.road);
+          }
+      }
+      for (const p of field.ports) {
+        const x = (p.at[0] + 0.5 - (centre[0] + 0.5) * side) * pitch,
+          z = (p.at[1] + 0.5 - (centre[1] + 0.5) * side) * pitch;
+        const dry = p.kind === "road",
+          y = dry ? roadSurface(p.y, false) : 0;
+        // Straddle both sides of the clipped boundary and the old hub. The old
+        // survey's open arm alone or a disconnected new station cannot pass.
+        const crossing = [0, 0.42, 0.49, 0.51, 0.58, 1].every((t) =>
+          probe(x + p.out[0] * pitch * t, z + p.out[1] * pitch * t, y, dry),
+        );
+        if (crossing) joined++;
+      }
+      controller = createGroundedTraversal(scene, now, siteWalker);
+      const ground: SiteGround = {
+        controller,
+        current: now,
+        advance: () => {
+          tick++;
+        },
+        dispose,
+      };
+      return { ground, centre, origin, roads, water, joined, bodies: bodies.length };
+    } catch (error) {
+      dispose();
+      throw error;
+    }
+  }
+  return {
+    admit(centre: Cell, blocks: readonly FrontierSolids[]): boolean {
+      if (closed || !current()) return false;
+      const old = active;
+      active = undefined;
+      old?.ready.ground.dispose();
+      try {
+        active = { ready: bind(centre, blocks), blocks };
+        rejection = undefined;
+        return true;
+      } catch (error) {
+        rejection = error instanceof Error ? error.message : "Unverified regional contacts";
+        if (old && current())
+          try {
+            active = { ready: bind(old.ready.centre, old.blocks), blocks: old.blocks };
+          } catch {
+            closed = true;
+          }
+        return false;
+      }
+    },
+    get rejection() {
+      return rejection;
+    },
+    get ready() {
+      return active?.ready.ground.current().covered ? active.ready : undefined;
+    },
+    dispose() {
+      closed = true;
+      active?.ready.ground.dispose();
+      active = undefined;
+    },
+  };
+}
