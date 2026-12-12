@@ -1,18 +1,13 @@
 import { createHash } from "node:crypto";
 
 import { expect, it } from "vitest";
-import { AssetRegistry } from "@scenurgy/asset-runtime";
+
 import { composePoses, validateBuiltAsset } from "@scenurgy/asset-sdk";
-import type {
-  AssetConstruction,
-  BuiltAsset,
-  LocalPose,
-  PreparedAsset,
-  ProviderData,
-} from "@scenurgy/asset-sdk";
+import type { AssetConstruction, BuiltAsset, LocalPose } from "@scenurgy/asset-sdk";
 import {
   trainsManifest,
-  linkTrain,
+  fields,
+  parameters,
   buildConsist,
   kinds,
   planTrain,
@@ -20,99 +15,17 @@ import {
   Pen,
 } from "@scenurgy/vehicles-pack/trains";
 
-import {
-  canonicalHash,
-  canonicalJson,
-  loadCatalog,
-  parseDurableId,
-  parseLocalId,
-  parseWorldSeed,
-} from "@scenurgy/contracts";
 import { linkWorkerAssetRegistry } from "../../../apps/client/assets/committed/worker-asset-registry";
 
-const provider = "trains:rollingStock",
-  type = "trains:Train",
-  design = "trains:consist-v1";
-const scope = { setting: "test:street" };
-const budget = { work: 128, triangles: 250000, bytes: 16 * 1024 * 1024 };
-const control = { signal: new AbortController().signal };
-
-/** @returns A registry linked to the real pack and a completely unrelated
- * test setting. The pack should not need a named gallery preset, a particular
- * production setting or an app-owned rule to become eligible. */
-async function fixture() {
-  const pin = {
-    namespace: trainsManifest.namespace,
-    version: trainsManifest.version,
-    digest: await canonicalHash(trainsManifest),
-  };
-  const setting = {
-    schemaVersion: 1,
-    namespace: "test",
-    version: "1.0.0",
-    dependencies: [pin],
-    symbols: [{ id: scope.setting, kind: "setting", label: "Street fixture" }],
-  };
-  const site = {
-    namespace: setting.namespace,
-    version: setting.version,
-    digest: await canonicalHash(setting),
-  };
-  const sources = new Map([
-    [pin.digest, canonicalJson(trainsManifest)],
-    [site.digest, canonicalJson(setting)],
-  ] as const);
-  const catalog = await loadCatalog([pin, site], {
-    read: (requested) => {
-      const value = sources.get(requested.digest);
-      return Promise.resolve(value === undefined ? undefined : new TextEncoder().encode(value));
-    },
-  });
-  const registry = new AssetRegistry(catalog, [linkTrain(pin)]);
-  const operation = registry.open(type, provider, scope);
-  const frame = parseDurableId("fixture:street", "");
-  const token = {
-    world: frame,
-    timeline: frame,
-    session: frame,
-    revision: 0,
-    writerEpoch: 1,
-    branch: parseLocalId("base", ""),
-    job: parseLocalId("train", ""),
-  };
-  const input = {
-    frame,
-    token,
-    budget,
-    catalog: catalog.lock,
-    seed: parseWorldSeed(1729),
-    feature: "street/parking/vehicle",
-    reads: [],
-    dependencyFingerprint: await canonicalHash([]),
-    params: {},
-    scope: { min: [-160, -1, -160], max: [160, 80, 160] } as const,
-  };
-  /** @param params - Complete or sparse public pins. @param seed - Deterministic world seed.
-   * @returns A prepared witness, with sealed data checked by the registry. */
-  async function prepare(params: ProviderData = {}, seed = 1729) {
-    const result = await operation.prepare(
-      { ...input, params, seed: parseWorldSeed(seed) },
-      control,
-    );
-    if (result.kind !== "Witness")
-      throw Error("Train preparation failed: " + JSON.stringify(result));
-    return result.value;
-  }
-  /** @param prepared - Registry-approved preparation. @param level - Requested representation.
-   * @returns SDK-verified buffers after checking the actual job budget and slot coverage. */
-  async function build(prepared: PreparedAsset, level: number) {
-    const result = await operation.build({ prepared, level, budget, token }, control);
-    if (result.kind !== "Witness") throw Error("Train build failed: " + JSON.stringify(result));
-    return result.value;
-  }
-  return { catalog, pin, registry, operation, input, prepare, build };
-}
-
+import {
+  fixture,
+  control,
+  provider,
+  stockType as type,
+  scope,
+  budget,
+  design,
+} from "./train-fixture";
 /** @param c - Construction containing the whole ancestry of the port or collider.
  * @param key - First owner. @param offset - Owner-local contact pose in metres.
  * @returns The attachment origin in asset coordinates after every parent transform. */
@@ -263,3 +176,40 @@ it("reduces all rail stock families without changing the requested occurrence", 
     }
   }
 }, 30000);
+
+it("keeps every stock type within the geometry lease at both equipment extremes", () => {
+  // Simultaneous endpoints put long axle groups, small wheels, narrow
+  // door bays and tall roof assemblies through the same final writer.
+  // Formation counts are fenced separately. Here each subject is isolated.
+  for (const end of ["min", "max"] as const) {
+    const pins: Record<string, number | boolean> = {};
+    for (const f of fields) {
+      if (f.group === "Formation" || f.group === "Individual car") continue;
+      if (f.kind === "range") pins[f.key] = f[end];
+      if (f.kind === "toggle") pins[f.key] = end === "max";
+    }
+    for (const kind of kinds) {
+      const [car] = planTrain(parameters({ ...pins, kind }));
+      if (!car) throw Error("Missing " + kind);
+      const frames = fabricate(car);
+      let previous = Infinity;
+      for (const [level, limit] of [160000, 84000, 36000].entries()) {
+        const draws = new Pen(level).render(frames);
+        if (!draws) throw Error("No buffers for " + kind);
+        let triangles = 0,
+          bytes = 0;
+        for (const draw of draws) {
+          triangles += draw.indices.length / 3;
+          bytes += draw.positions.byteLength + draw.indices.byteLength + draw.normals.byteLength;
+          if (!draw.positions.every(Number.isFinite) || !draw.normals.every(Number.isFinite))
+            throw Error("Invalid geometry for " + kind);
+        }
+        expect(triangles, kind).toBeLessThanOrEqual(limit);
+        expect(triangles, kind).toBeGreaterThan(0);
+        expect(bytes, kind).toBeLessThan(previous);
+        expect(bytes, kind).toBeLessThan(16 * 1024 * 1024);
+        previous = bytes;
+      }
+    }
+  }
+}, 60000);
