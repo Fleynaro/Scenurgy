@@ -444,3 +444,111 @@ export function framedMirror(
     b.board("rail.mirror." + side(s), stock, [x, y + (s * (h - t)) / 2, z], [w - 2 * t, t, t]);
   }
 }
+
+/** @param b - Assembly. @param p - Outside case width/depth, bottom datum,
+ * upper datum and wall thickness. A grounded carcass bears on its kick board;
+ * an elevated one must be supported separately by the item's legs. */
+export function cabinet(
+  b: Workshop,
+  p: { w: number; d: number; h: number; y: number; t: number; stock?: Stock; ground?: boolean },
+) {
+  const { w, d, h, y, t, stock = "wood", ground = true } = p;
+  for (const s of sides)
+    b.board("cheek." + side(s), stock, [(s * (w - t)) / 2, (h + y) / 2, 0], [t, h - y, d]);
+  b.board("back.case", stock, [0, (h + y) / 2, -d / 2 + t * 0.29], [w - 2 * t, h - y, t * 0.58]);
+  b.board("base.case", stock, [0, y - t / 2, 0], [w, t, d]);
+  b.board("top.cap", "inset", [0, h - t / 2, 0], [w + t, t, d + t * 0.46]);
+  if (ground) {
+    b.board("plinth.kick", stock, [0, (y - t) / 2, 0], [w - t, y - t, d - t]);
+    b.foot("plinth", [0, 0, 0]);
+  }
+}
+/** @param b - Assembly. @param p - Bank of side-hung fronts. Rotate every
+ * stile, rail, pull and panel about its own hinge. The leftmost door opens
+ * outward first so the visible pull never sweeps into a neighbouring bay. */
+export function front(
+  b: Workshop,
+  p: {
+    id: string;
+    w: number;
+    y: number;
+    h: number;
+    z: number;
+    t: number;
+    n: number;
+    angle: number;
+    glazed?: boolean;
+    bars?: number;
+  },
+) {
+  const { id, w, y, h, z, t, n, angle, glazed = false, bars = 0 } = p,
+    pitch = w / n;
+  for (let i = 0; i < n; i++) {
+    const prefix = id + "." + String(i),
+      sideId = i % 2 === 0 ? 1 : -1;
+    const origin = -w / 2 + pitch * (sideId === 1 ? i : i + 1);
+    const a = i === 0 ? (angle * Math.PI) / 180 : 0;
+    const yaw = -a * sideId,
+      bay = pitch * 0.972,
+      f = Math.min(t * 1.52, bay * 0.14, h * 0.13);
+    const point = (x: number, Y: number, Z: number): V => [
+      origin + sideId * (Math.cos(a) * x - Math.sin(a) * Z),
+      Y,
+      z + Math.sin(a) * x + Math.cos(a) * Z,
+    ];
+    b.board(
+      "door." + prefix,
+      glazed ? "glass" : "inset",
+      point(pitch / 2, y, 0),
+      [bay - f, h - f, t * 0.62],
+      [0, yaw, 0],
+    );
+    for (const s of sides) {
+      b.board(
+        "stile." + prefix + "." + side(s),
+        "wood",
+        point((pitch + s * (bay - f)) / 2, y, 0),
+        [f, h, t],
+        [0, yaw, 0],
+      );
+      b.board(
+        "rail." + prefix + "." + side(s),
+        "wood",
+        point(pitch / 2, y + (s * (h - f)) / 2, 0),
+        [bay - 2 * f, f, t],
+        [0, yaw, 0],
+      );
+      b.rod(
+        "hinge." + prefix + "." + side(s),
+        "metal",
+        point(0, y + s * h * 0.31 - t, 0),
+        point(0, y + s * h * 0.31 + t, 0),
+        t * 0.23,
+        1,
+        0,
+        1,
+      );
+    }
+    row(bars, ((h - 2 * f) * (bars - 1)) / (2 * Math.max(1, bars + 1)), (Y, k) => {
+      b.board(
+        "muntin." + prefix + "." + String(k),
+        "wood",
+        point(pitch / 2, y + Y, t * 0.24),
+        [bay - 2 * f, f * 0.34, t * 0.51],
+        [0, yaw, 0],
+        1,
+      );
+    });
+    const x = pitch - f * 0.74;
+    b.rod(
+      "knob." + prefix,
+      "metal",
+      point(x, y, t * 0.38),
+      point(x, y, t * 1.45),
+      f * 0.27,
+      1.25,
+      0.48,
+      1,
+    );
+  }
+}

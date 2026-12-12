@@ -31,6 +31,16 @@ import draftingTable from "../tables/drafting-table";
 import dressingTable from "../tables/dressing-table";
 import workbench from "../tables/workbench";
 import lectern from "../tables/lectern";
+import bookcase from "../storage/bookcase";
+import wardrobe from "../storage/wardrobe";
+import dresser from "../storage/dresser";
+import nightstand from "../storage/nightstand";
+import linenChest from "../storage/linen-chest";
+import sideboard from "../storage/sideboard";
+import chinaCabinet from "../storage/china-cabinet";
+import filingCabinet from "../storage/filing-cabinet";
+import shoeRack from "../storage/shoe-rack";
+import wineRack from "../storage/wine-rack";
 /** Providers are discovered statically. No mesh or preset needs to be
  * constructed in order to discover the semantic capability of the pack. */
 export const designs = [
@@ -64,6 +74,16 @@ export const designs = [
   dressingTable,
   workbench,
   lectern,
+  bookcase,
+  wardrobe,
+  dresser,
+  nightstand,
+  linenChest,
+  sideboard,
+  chinaCabinet,
+  filingCabinet,
+  shoeRack,
+  wineRack,
 ];
 /** Semantic types are separate from recipe-local occurrence numbers. */
 const roles = [
@@ -95,6 +115,7 @@ const roles = [
   "deck",
   "divider",
   "dog",
+  "door",
   "drawer",
   "finial",
   "flute",
@@ -108,6 +129,8 @@ const roles = [
   "handle",
   "headboard",
   "headrest",
+  "hinge",
+  "holder",
   "hook",
   "inlay",
   "insert",
@@ -115,15 +138,19 @@ const roles = [
   "keel",
   "kneeler",
   "knob",
+  "label",
   "ladder",
   "leaf",
   "leg",
+  "lid",
   "liner",
   "lip",
+  "lock",
   "lumbar",
   "mattress",
   "mirror",
   "moulding",
+  "muntin",
   "pane",
   "panel",
   "pillow",
@@ -139,6 +166,7 @@ const roles = [
   "rung",
   "screw",
   "seat",
+  "separator",
   "shelf",
   "shutter",
   "slat",

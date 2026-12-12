@@ -76,7 +76,7 @@ function top(model: GalleryModel, x: number, z: number) {
 }
 
 it("registers a furniture operation for every distinct editor entry", () => {
-  expect(cards).toHaveLength(30);
+  expect(cards).toHaveLength(40);
   expect(new Set(cards.map((c) => c.id)).size).toEqual(cards.length);
   for (const { id, fields, presets } of cards) {
     expect(roles.has("furniture:make." + id)).toBe(true);
@@ -189,5 +189,24 @@ it("measures real centre leaves, transparent panels and independently moving dra
     const closed = inspect(await desk.build({ ...desk.presets[0]?.values, lod, open: 0 }));
     expect([...opened.owners].some((id) => id.startsWith("liner."))).toBe(true);
     expect([...closed.owners].some((id) => id.startsWith("liner."))).toBe(false);
+  }
+});
+it("opens an actual linen well and distinguishes transmissive cabinet doors from silvered stock", async () => {
+  const chest = cards.find((c) => c.id === "linen-chest"),
+    casework = cards.find((c) => c.id === "china-cabinet"),
+    mirror = cards.find((c) => c.id === "dressing-table");
+  if (!chest || !casework || !mirror) throw Error("Missing storage");
+  for (const lod of ["near", "mid", "far"]) {
+    const params = { ...chest.presets[0]?.values, lod, bands: 0 };
+    expect(top(await chest.build({ ...params, opening: 0 }), 0.11, 0.04)).toBe("lid.panel");
+    expect(top(await chest.build({ ...params, opening: 93 }), 0.11, 0.04)).toBe("bottom.well");
+    const panes = await casework.build({ ...casework.presets[0]?.values, lod });
+    expect(
+      panes.meshes.some((m) => m.material === "furniture:finish.glass" && m.opacity === 0.22),
+    ).toBe(true);
+    const silver = await mirror.build({ ...mirror.presets[0]?.values, lod });
+    expect(silver.meshes.find((m) => m.material === "furniture:finish.mirror")?.opacity ?? 1).toBe(
+      1,
+    );
   }
 });

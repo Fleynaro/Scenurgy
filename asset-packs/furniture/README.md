@@ -9,3 +9,5 @@ Start with [seating](seating/README.md). Each item's README documents its low-le
 [Rest and sleep furniture](lounge/README.md) adds sofas, beds and light suspension frames.
 
 [Tables and work surfaces](tables/README.md) includes desks, dining formats and other measured supports.
+
+[Storage furniture](storage/README.md) covers independently configurable closed and open compartments.
