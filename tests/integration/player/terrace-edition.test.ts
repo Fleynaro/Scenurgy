@@ -29,6 +29,25 @@ async function measure(journal: WorldJournal) {
   const district = await restoreCirculation(journal, signal, await installedTerraceCirculation());
   if (!district) throw Error("No restored terrace construction");
   const projected = terraceProjection(journal, district);
+  const study = terraceProjection(journal, district, { finishStudy: true });
+  // Swapping only reviewed shaders must not re-batch geometry, transform a
+  // frame or communicate an invented SDK appearance to the inspector.
+  const modes = study.scene.surfaces.map(({ study: profile, appearance, id }, i) => {
+    const plain = projected.scene.surfaces[i];
+    expect(appearance).toBeUndefined();
+    expect(plain?.study).toBeUndefined();
+    if (id.includes("/")) expect(profile).toBe(id.split("/").at(-1));
+    else expect(profile).toBeUndefined();
+    return profile;
+  });
+  expect(study.scene.surfaces).toEqual(
+    projected.scene.surfaces.map((surface, i) => ({
+      ...surface,
+      ...(modes[i] && { study: modes[i] }),
+    })),
+  );
+  expect(study.evidence).toEqual(projected.evidence);
+  expect(study.views).toEqual(projected.views);
   const geometry = projected.scene.surfaces.map(({ id, geometry: g }) => [
     id,
     createHash("sha256").update(g.indices).update(g.positions).update(g.normals).digest("hex"),
@@ -41,6 +60,7 @@ async function measure(journal: WorldJournal) {
   const rendered = measureStaticSurfaces(projected.scene);
   return {
     contacts,
+    modes,
     geometry,
     rendered,
     evidence: projected.evidence,

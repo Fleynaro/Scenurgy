@@ -40,7 +40,10 @@ JSON without the form's roles. A fresh launch and a recovered continuation
 both remeasure every live binding and can only use this exact catalog.
 
 The [projection](terrace-projection.ts) displays indexed, frame-local
-surfaces with review swatches, not a PBR material or optical guarantee.
+surfaces with an optional [metric finish study](../../rendering/static-surfaces/README.md#display-only-finish-studies).
+The player opts into this view for the measured slot ranges; the ordinary
+projection still defaults to flat swatches. A study is not an installed
+appearance, an optical profile or an extra physical layer.
 Overview, stair, landing and underground angles come from actual placements
 and disappear when their subjects are absent. A parcel describes measured
 ground and has no fabricated mesh. The caller gets a partial owner/recipe

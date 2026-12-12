@@ -1,9 +1,16 @@
 import { expect, it } from "vitest";
 import { parseDurableId, parseLocalId, parseSymbol } from "@scenurgy/contracts";
+import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
+import { Scene } from "@babylonjs/core/scene";
 import { PickingInfo } from "@babylonjs/core/Collisions/pickingInfo";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { staticInspector } from "../../apps/client/rendering/static-surfaces/inspection";
-import { measureStaticSurfaces } from "../../apps/client/rendering/static-surfaces/projection";
+import { makeStudy } from "../../apps/client/rendering/static-surfaces/study";
+import {
+  measureStaticSurfaces,
+  studySlots,
+} from "../../apps/client/rendering/static-surfaces/projection";
 import type { StaticSurface } from "../../apps/client/rendering/static-surfaces/projection";
 
 const frame = parseDurableId("fixture:surface-frame", "");
@@ -142,4 +149,52 @@ it("reads different parts sharing a finish from the actual triangle and preserve
   ).toBeNull();
   hit.faceId = 2;
   expect(inspect(hit)).toBeNull();
+});
+
+it("never promotes a display study into a bound substance or appearance", () => {
+  const slab = triangle("unattributed");
+  const display = { ...slab, tint: [0.42, 0.39, 0.31] as const, study: "timber" as const };
+  const report = (surface: StaticSurface) => measureStaticSurfaces({ frame, surfaces: [surface] });
+  expect(report(display)).toEqual(report(slab));
+  expect(() => report({ ...slab, study: "slate" })).toThrow(/study/u);
+  expect(() => report({ ...display, study: "foreign" } as unknown as StaticSurface)).toThrow(
+    /study/u,
+  );
+  expect(() => report({ ...display, construction: { parts: [], slots: [] } })).toThrow(/study/u);
+  expect(() => report({ ...display, appearance: parseSymbol("rock:neutralStone", "") })).toThrow(
+    /appearance/u,
+  );
+  const hit = new PickingInfo();
+  hit.faceId = 0;
+  hit.pickedPoint = new Vector3(0.25, 0, 0.25);
+  const fields = staticInspector(display)(hit)?.value.fields;
+  expect(fields).toContainEqual({ label: "Finish study", value: "timber" });
+  expect(fields?.map((f) => f.label)).not.toContain("Substance");
+  expect(fields?.map((f) => f.label)).not.toContain("Material");
+});
+
+it("keeps unlike study shaders distinct in Babylon while a change of tint reuses the program", async () => {
+  const engine = new NullEngine(),
+    scene = new Scene(engine);
+  try {
+    const mesh = CreateBox("same-normal-source", {}, scene);
+    const programs = new Map<string, string>();
+    for (const slot of studySlots) {
+      for (const strength of [0.32, 0.81]) {
+        const material = makeStudy(slot, [0.5, strength, 0.3], scene);
+        expect(material.metallic).toBe(0);
+        expect(material.roughness).toBeGreaterThan(0.5);
+        material.onEffectCreatedObservable.add(({ effect }) => {
+          const prior = programs.get(slot);
+          if (prior !== undefined) expect(effect.defines).toBe(prior);
+          programs.set(slot, effect.defines);
+        });
+        await material.forceCompilationAsync(mesh);
+      }
+    }
+    expect(new Set(programs.values()).size).toBe(studySlots.length);
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
 });

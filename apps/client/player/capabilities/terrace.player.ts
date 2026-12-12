@@ -143,7 +143,9 @@ export const terrace: PlayerCapability = {
         import("../../rendering/static-surfaces"),
       ]);
       signal.throwIfAborted();
-      const { scene, overview, views, evidence } = terraceProjection(journal, district);
+      const { scene, overview, views, evidence } = terraceProjection(journal, district, {
+        finishStudy: true,
+      });
       // Install into the same scene as the visible frame, but keep the action
       // off the shared controls until the current attempt finishes opening.
       const button = document.createElement("button");

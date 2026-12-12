@@ -2,11 +2,11 @@ import type { Vec3 } from "@scenurgy/contracts";
 import type { GenerationEvidence } from "@scenurgy/generation/planning";
 import type { restoreCirculation } from "@scenurgy/settlement-pack/specialists/circulation";
 import type { WorldJournal } from "@scenurgy/world";
-import { constructionReviewSlots, packMaterialSurfaces } from "../../rendering/material-batches";
+import { packMaterialSurfaces } from "../../rendering/material-batches";
+import { studySlots } from "../../rendering/static-surfaces/projection";
 import type { StaticSurface, SurfaceCamera } from "../../rendering/static-surfaces";
 
 type District = NonNullable<Awaited<ReturnType<typeof restoreCirculation>>>;
-const slots = [...constructionReviewSlots, "rock"] as const;
 const palette = {
   stone: [0.62, 0.58, 0.5],
   timber: [0.52, 0.31, 0.16],
@@ -67,11 +67,16 @@ function angles(district: District) {
 
 /** @param journal - Verified recipient of the readback. @param district - All surviving
  * contributors in the retained frame, not an initial proposal or a geometry cache.
+ * @param options - Opt into a display-only study over already measured slot ranges.
  * @returns A bounded static projection. Every visible layer is already in frame
  * metres. Applying the recorded asset translation again would move individual
  * doors away from the measured path. Swatches intentionally confer no SDK material,
  * optical, contact or runtime navigation authority. */
-export function terraceProjection(journal: WorldJournal, district: District) {
+export function terraceProjection(
+  journal: WorldJournal,
+  district: District,
+  options: { readonly finishStudy?: boolean } = {},
+) {
   const frame = district.terrain.frame,
     read = journal.read();
   const inventory = read.occupancy(frame, 64).assets;
@@ -99,12 +104,13 @@ export function terraceProjection(journal: WorldJournal, district: District) {
       throw Error("Stale terrace owner");
     if (physical.mesh) {
       const source = physical.mesh.geometry,
-        packed = packMaterialSurfaces(source, slots, 256);
+        packed = packMaterialSurfaces(source, studySlots, 256);
       for (const { firstIndex, indexCount, slot } of packed.groups)
         surfaces.push({
           id: owner + "/" + slot,
           frame,
           tint: palette[slot],
+          ...(options.finishStudy && { study: slot }),
           geometry: {
             positions: source.positions,
             normals: source.normals,

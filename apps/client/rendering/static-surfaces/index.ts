@@ -153,6 +153,11 @@ export async function openStaticSurfaceView(
     signal?.addEventListener("abort", dispose, { once: true });
     const report = measureStaticSurfaces(input);
     summary = report;
+    // No study shader, module or work for a retained appearance or plain inspector.
+    const study = input.surfaces.some((s) => s.study !== undefined)
+      ? await import("./study")
+      : undefined;
+    signal?.throwIfAborted();
     const { min, max } = report.bounds;
     const center = new Vector3((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2);
     const extent = Math.max(0.5, Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]));
@@ -222,10 +227,13 @@ export async function openStaticSurfaceView(
     };
     for (const surface of input.surfaces) {
       const tint = surface.tint ?? neutral,
-        key = surface.appearance ?? tint.join(",");
+        key =
+          surface.appearance ??
+          (surface.study ? "study/" + surface.study + "/" + tint.join(",") : tint.join(","));
       let material = materials.get(key);
       if (!material) {
         if (surface.appearance) material = makePreviewFinish(surface.appearance, viewport);
+        else if (surface.study && study) material = study.makeStudy(surface.study, tint, viewport);
         else {
           const swatch = new StandardMaterial(
             "inspection-finish-" + String(materials.size),

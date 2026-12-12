@@ -1,6 +1,11 @@
 import { parseDurableId } from "@scenurgy/contracts";
 import type { DurableId, Vec3, QualifiedSymbol } from "@scenurgy/contracts";
 import type { AssetConstruction, GeometryBatch } from "@scenurgy/asset-sdk";
+import { constructionReviewSlots } from "../material-batches";
+
+/** Display palettes only, never an installed appearance or a material identifier. */
+export const studySlots = Object.freeze([...constructionReviewSlots, "rock"] as const);
+export type SurfaceStudy = (typeof studySlots)[number];
 
 /** CPU-side render data only; an accepted collision mesh or World write grant is never inferred. */
 export interface StaticSurface {
@@ -16,6 +21,8 @@ export interface StaticSurface {
   readonly originMetres?: Vec3;
   /** Explicit display-only matte RGB channels in [0, 1]. The default is a neutral inspection swatch. */
   readonly tint?: Vec3;
+  /** Opt-in metric detail on a review tint. Must not override an actual bound surface. */
+  readonly study?: SurfaceStudy;
   /** Exact single-finish binding from a checked asset. Never combine it with a review tint. */
   readonly appearance?: QualifiedSymbol;
 }
@@ -85,6 +92,14 @@ export function measureStaticSurfaces(input: StaticSurfaceScene): StaticSurfaceR
     ids.add(surface.id);
     if (surface.appearance !== undefined && surface.tint !== undefined)
       throw new RangeError("Conflicting surface appearance");
+    if (
+      surface.study !== undefined &&
+      (!studySlots.includes(surface.study) ||
+        surface.tint === undefined ||
+        surface.appearance !== undefined ||
+        surface.construction !== undefined)
+    )
+      throw new RangeError("Invalid inspection finish study");
     if (!vectorIn(origin, -frameLimitMetres, frameLimitMetres) || !vectorIn(tint, 0, 1))
       throw new RangeError("Invalid surface transform or tint");
     const { positions, normals, indices } = surface.geometry;

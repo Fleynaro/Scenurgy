@@ -13,6 +13,7 @@ export function staticInspector({
   frame,
   construction,
   appearance,
+  study,
   geometry: { surfaces },
   originMetres = zero,
 }: StaticSurface) {
@@ -29,6 +30,7 @@ export function staticInspector({
     const material = slot?.appearance ?? appearance;
     const fields = [
       { label: "Owner", value: id },
+      ...(study ? [{ label: "Finish study", value: study }] : []),
       ...(part
         ? [
             { label: "Part", value: part.id },
