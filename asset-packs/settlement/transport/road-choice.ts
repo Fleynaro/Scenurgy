@@ -1,7 +1,7 @@
 import { canonicalHash, decodeBoundedJson, freezeData } from "@scenurgy/contracts";
 import type { DurableId, Vec3 } from "@scenurgy/contracts";
 import type { RoadNetworkDemand } from "@scenurgy/generation/routes/road-network";
-import { roadBearingVersion } from "./bearing";
+import { exactGroundProof, roadBearingVersion } from "./bearing";
 import type { BearingCandidate } from "./bearing-chain";
 import { proposeGroundedDistrictRoads } from "./grounded-district";
 import type {
@@ -16,6 +16,7 @@ type Mesh = RoadNetworkDemand["links"][number]["mesh"];
 type PhysicalPlacement = Found["supports"][number]["proof"]["bearings"][number];
 const stock = [planarRoadDeckVersion, roadBearingVersion] as const;
 const version = "settlement:road-choice/v1";
+const fineVersion = "settlement:road-choice/v2";
 const wireLimit = {
   maxBytes: 96 * 1024,
   maxDepth: 12,
@@ -88,8 +89,15 @@ async function describe(choice: Found, scope: RoadChoiceScope) {
   if (columns.length > 64) return undefined;
   // Capture the small logical graph and scope in the same synchronous turn as both
   // mesh streams. The SHA jobs yield, while an editor may reuse its original arrays.
+  const fineFoundations = columns
+    .filter(({ request }) => request.foundationProof === exactGroundProof)
+    .map(({ request }) => request.id)
+    .sort();
   const record = {
-    version,
+    version: fineFoundations.length ? fineVersion : version,
+    // The envelope and generated stock versions remain independent. A v1
+    // layout is byte identical and never acquires this explicit new evidence.
+    ...(fineFoundations.length && { fineFoundations }),
     stock,
     scope,
     stops: [...network.stops].sort(compareId).map(({ id, atMm }) => [id, [...atMm]] as const),
@@ -141,6 +149,7 @@ export async function captureRoadChoice(choice: Found, scope: RoadChoiceScope) {
 function pinCandidates(
   requested: readonly string[] | undefined,
   candidates: readonly BearingCandidate[],
+  fine: ReadonlySet<string>,
 ) {
   if (!requested || candidates.length > 64) return [];
   const ids = new Set(requested);
@@ -152,7 +161,10 @@ function pinCandidates(
   const chosen = candidates.filter(({ request }) => ids.has(request.id));
   if (
     chosen.length !== ids.size ||
-    new Set(chosen.map(({ request }) => request.id)).size !== ids.size
+    new Set(chosen.map(({ request }) => request.id)).size !== ids.size ||
+    chosen.some(
+      ({ request }) => (request.foundationProof === exactGroundProof) !== fine.has(request.id),
+    )
   )
     return [];
   return chosen.map((c) => ({ ...c, pinned: true }));
@@ -182,7 +194,7 @@ export async function recoverRoadChoice(
   signal?.throwIfAborted();
   if (
     !isRecord(raw) ||
-    raw.version !== version ||
+    (raw.version !== version && raw.version !== fineVersion) ||
     !isRecord(raw.scope) ||
     raw.scope.intent !== intent ||
     raw.scope.survey !== surveyDigest ||
@@ -196,6 +208,11 @@ export async function recoverRoadChoice(
   )
     return undefined;
 
+  const fine = new Set<string>();
+  if (raw.version === fineVersion) {
+    if (!names(raw.fineFoundations) || !raw.fineFoundations.length) return;
+    for (const id of raw.fineFoundations) fine.add(id);
+  } else if (Object.hasOwn(raw, "fineFoundations")) return;
   const stops = mapRows(raw.stops, 24, point),
     pads = mapRows(raw.pads, 4, point);
   const laneBeds = mapRows(raw.laneBeds, 12, name),
@@ -239,9 +256,9 @@ export async function recoverRoadChoice(
     junctionBeds: (pad, draft) =>
       pinBed(survey.junctionBeds?.(pad, draft) ?? [], padBeds.get(pad.id)),
     candidates: (lane, draft) =>
-      pinCandidates(laneSupports.get(lane.id), survey.candidates(lane, draft)),
+      pinCandidates(laneSupports.get(lane.id), survey.candidates(lane, draft), fine),
     junctionCandidates: (pad, draft) =>
-      pinCandidates(padSupports.get(pad.id), survey.junctionCandidates?.(pad, draft) ?? []),
+      pinCandidates(padSupports.get(pad.id), survey.junctionCandidates?.(pad, draft) ?? [], fine),
   };
   const result = proposeGroundedDistrictRoads(
     {

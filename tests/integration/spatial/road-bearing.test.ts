@@ -9,6 +9,8 @@ import { readFaces, type RouteMesh } from "@scenurgy/generation/routes/mesh";
 import { verifyLevelRoad, verifyPlanarRoadRamp } from "@scenurgy/generation/routes/ramp";
 import {
   buildRoadBearing,
+  exactGroundProof,
+  measureBearingSeat,
   verifyRoadBearing,
   type RoadBearingRequest,
   type RoadBearingSurvey,
@@ -602,3 +604,75 @@ describe("registered road bearing landscape excerpts", () => {
     ).toEqual({ kind: "Rejected", reason: "BudgetExceeded", stream: "geometry" });
   });
 });
+
+it.each([
+  { axis: 0, reversed: false, delta: 2 ** -17 },
+  { axis: 2, reversed: true, delta: -(2 ** -14) },
+] as const)(
+  "measures finer original soil in both streams without moving $axis stock",
+  ({ axis, reversed, delta }) => {
+    const { request, survey, foundation } = fixture({
+      alongX: axis === 0,
+      reverse: reversed,
+    });
+    const real = {
+      ...foundation,
+      geometry: shift(foundation.geometry, axis, delta),
+      collision: shift(foundation.collision, axis, -2 * delta),
+    };
+    const { groundMm, ...seat } = request;
+    const precise: RoadBearingRequest = { ...request, foundationProof: exactGroundProof };
+    const bearing = buildRoadBearing(precise);
+    expect(bearing).toEqual(buildRoadBearing(request));
+    expect(measureBearingSeat(precise, real, undefined, "allow-fine")).toMatchObject({
+      kind: "Rejected",
+      reason: "Registration",
+    });
+    expect(measureBearingSeat(seat, real)).toEqual({ kind: "Rejected", reason: "InvalidMesh" });
+    expect(measureBearingSeat(seat, real, undefined, "only-fine")).toEqual({
+      kind: "Measured",
+      request: { ...seat, groundMm, foundationProof: exactGroundProof },
+    });
+    expect(verifyRoadBearing(request, bearing, { ...survey, foundation: real })).toMatchObject({
+      kind: "Rejected",
+      reason: "InvalidMesh",
+    });
+    expect(verifyRoadBearing(precise, bearing, { ...survey, foundation: real }).kind).toBe(
+      "Verified",
+    );
+    expect(verifyRoadBearing(precise, bearing, survey)).toMatchObject({
+      kind: "Rejected",
+      reason: "Registration",
+    });
+
+    const lost = {
+      ...real,
+      collision: { ...real.collision, indices: real.collision.indices.slice(3) },
+    };
+    expect(measureBearingSeat(seat, lost, undefined, "allow-fine")).toEqual({
+      kind: "Rejected",
+      reason: "MissingFoundationContact",
+    });
+    expect(verifyRoadBearing(precise, bearing, { ...survey, foundation: lost })).toMatchObject({
+      kind: "Rejected",
+      reason: "MissingFoundationContact",
+      stream: "collision",
+    });
+
+    const raised = { ...real, collision: shift(real.collision, 1, 2 ** -14) };
+    expect(verifyRoadBearing(precise, bearing, { ...survey, foundation: raised })).toMatchObject({
+      kind: "Rejected",
+      reason: "Intrusion",
+      stream: "collision",
+    });
+    const broken = {
+      ...real,
+      collision: { ...real.collision, indices: Uint16Array.from([0, 0, 1, 1, 2, 3]) },
+    };
+    expect(verifyRoadBearing(precise, bearing, { ...survey, foundation: broken })).toMatchObject({
+      kind: "Rejected",
+      reason: "InvalidMesh",
+      stream: "collision",
+    });
+  },
+);

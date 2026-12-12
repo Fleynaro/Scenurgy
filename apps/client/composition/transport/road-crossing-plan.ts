@@ -373,22 +373,36 @@ function crossingSurvey(
             fromMm: atHeight(foot.seat.fromMm),
             toMm: atHeight(foot.seat.toMm),
           };
-          const result = prepared ? undefined : measureBearingSeat(request, foundation, signal);
-          const ground = prepared
-            ? prepared(index, y)
-            : result?.kind === "Measured"
-              ? result.request.groundMm
-              : result?.reason === "BudgetExceeded"
-                ? "BudgetExceeded"
-                : null;
-          if (typeof ground === "number")
+          const ground = prepared?.(index, y);
+          // The worker still prepares the old, fast numerical basis. A null
+          // is not new authority: test only an unrepresentable original crop,
+          // never a complete legacy refusal, unknown sample, or exhausted budget.
+          const measured =
+            ground === undefined || ground === null
+              ? measureBearingSeat(
+                  request,
+                  foundation,
+                  signal,
+                  prepared ? "only-fine" : "allow-fine",
+                )
+              : undefined;
+          if (
+            ground === "BudgetExceeded" ||
+            (measured?.kind === "Rejected" && measured.reason === "BudgetExceeded")
+          )
+            throw new ContractFault("BudgetExceeded", "", "Road seat envelope exhausted");
+          const supported =
+            typeof ground === "number"
+              ? { ...request, groundMm: ground }
+              : measured?.kind === "Measured"
+                ? measured.request
+                : undefined;
+          if (supported)
             rows.push({
-              request: { ...request, groundMm: ground },
+              request: supported,
               foundation,
               cost: Math.abs(foot.firstMm - midpoint),
             });
-          if (ground === "BudgetExceeded")
-            throw new ContractFault("BudgetExceeded", "", "Road seat envelope exhausted");
         }
         measured.set(y, rows);
         return rows;

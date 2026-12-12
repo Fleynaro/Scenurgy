@@ -75,6 +75,27 @@ intrusion over their footprint. Avoid sending a whole terrain tile unnecessarily
 the route reader caps each stream at 8192 vertices and 4096 faces, and each
 contact admits at most 48 relevant coplanar faces.
 
+### Exact fractional soil
+
+Some signed pages have planar soil whose actual indexed triangles contain X/Z
+coordinates that the half-millimetre decoder cannot represent. The signed
+crossing host can ask [foundation measurement](bearing-foundation.ts) to use the
+existing exact dyadic clipping basis for that numerical case alone. A
+measured request then explicitly identifies this footing proof. Both streams
+must cover the entire shoe at its unchanged authored 125 mm elevation, without
+intrusion. The independent verifier uses the original indexed geometry again;
+it neither rounds nor replaces the missing contact. Invalid indices, zero-area
+triangles, missing faces and the original metre/resource limits still refuse.
+The worker's ordinary prepared values and existing representable requests use
+the previous fast path.
+
+[Road choice](road-choice.ts) emits v2 only if a chosen footing needed the
+finer basis. The complete selected footing roster is pinned; old v1 choice
+bytes and stock remain unchanged. Cold replay remeasures exactly those selected
+owners or refuses, never searches around a failed or altered footing.
+[Signed World regression](../../../tests/integration/spatial/reviewed-road-crossing.test.ts)
+compares two 4.875 m versus 5 m pairs and real sloped refusal.
+
 Supply up to 64 open, positive-volume clearance prisms in whole local millimetres.
 Inflate these first if the planner needs a margin. Equality alone is legal;
 a 1 mm incursion is not. Horizontal sections of each tapered band are nested.

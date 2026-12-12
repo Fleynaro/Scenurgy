@@ -26,15 +26,19 @@ import {
   roadCrossingDraft,
 } from "../../../apps/client/composition/transport/road-crossing";
 import { placeForeignBody } from "../generation/occupied-fixture";
+import { roadChoiceAppendix } from "../../../apps/client/rendering/site/transport/publication";
 
 const live = new AbortController().signal;
 const id = (name: string) => parseDurableId("review-cross:" + name, "");
 const profiles = [
   { seed: 2597140, pitch: 6.25, east: false, lateral: 11 },
   { seed: 8701281, pitch: 5, east: true, lateral: 10 },
+  { seed: 5710831, pitch: 5, east: true, lateral: 10 },
+  { seed: 5710831, pitch: 4.875, east: true, lateral: 10 },
+  { seed: 8701281, pitch: 4.875, east: true, lateral: 10 },
 ] as const;
-const unresolved = { seed: 5710831, pitch: 4.875, east: true, lateral: 10 } as const;
-type Profile = (typeof profiles)[number] | typeof unresolved;
+type Profile = { seed: number; pitch: number; east: boolean; lateral: number; relief?: number };
+const unresolved = { seed: 5710831, pitch: 4.875, east: true, lateral: 10, relief: 1 } as const;
 
 async function ordinarySurface(
   profile: Profile,
@@ -58,7 +62,7 @@ async function ordinarySurface(
     size: 19,
     cellSize: profile.pitch,
     style: { hue: 44, period: 0.7, richness: 0.42 },
-    relief: 0,
+    relief: profile.relief ?? 0,
     rivers: 0,
     lakes: 0,
     vegetation: 0,
@@ -108,7 +112,7 @@ function heightAt(mesh: RouteMesh, x: number, z: number) {
 }
 
 it.each(profiles)(
-  "publishes one independently measured perpendicular upper span from an outlet and grade on seed $seed",
+  "publishes and cold opens one measured span on seed $seed at pitch $pitch m",
   async (profile) => {
     const { journal, genesis } = await ordinarySurface(profile);
     const before = journal.captureRootCheckpoint(),
@@ -125,8 +129,38 @@ it.each(profiles)(
       kind: "Unresolved",
       reason: "Unsupported",
     });
-    const accepted = await applyReviewedLayeredRoadCrossing(journal, reviewed, live);
+    const fine = profile.pitch === 4.875;
+    // Test both the real worker wire with an exact-only fallback and a legacy
+    // cold builder that never needs to hear the planner's prepared result.
+    const transport = fine ? footingTransport() : undefined;
+    let accepted: Awaited<ReturnType<typeof applyReviewedLayeredRoadCrossing>>;
+    try {
+      accepted = await applyReviewedLayeredRoadCrossing(journal, reviewed, live, transport);
+      if (transport) {
+        expect(transport.bytes).toHaveLength(1);
+        expect(transport.detached()).toBe(true);
+      }
+    } finally {
+      transport?.close();
+    }
     if (accepted.kind !== "Committed") throw Error(canonicalJson(accepted));
+    const appendix = journal.read().lastConstraint(reviewed.sourceOwner, roadChoiceAppendix);
+    const layout = appendix?.data.layout;
+    if (!layout || typeof layout !== "object") throw Error("Missing actual choice record");
+    expect(layout).toHaveProperty(
+      "version",
+      fine ? "settlement:road-choice/v2" : "settlement:road-choice/v1",
+    );
+    if (fine) {
+      const pinned = "fineFoundations" in layout ? layout.fineFoundations : undefined;
+      expect(pinned).toEqual(
+        Object.values(accepted.outcome.bindings)
+          .filter((owner) => owner.includes(":foot."))
+          .sort(),
+      );
+    } else {
+      expect(layout).not.toHaveProperty("fineFoundations");
+    }
     const { revision, commandCursor, world, timeline, catalog } = journal.head();
     expect(revision).toBe(2);
     expect(Object.keys(accepted.outcome.bindings).length).toBe(3);
@@ -178,6 +212,14 @@ it.each(profiles)(
       expect(replayed.pose).toEqual(member.pose);
       expect(await sealMeshLayer(replayed)).toEqual(await sealMeshLayer(member));
       expect(child.read().asset(member.owner)).toEqual(journal.read().asset(member.owner));
+      // The finer basis concerns only original soil. Verify the indexed shape
+      // of every emitted member after applying its actual owner-local pose.
+      for (const mesh of [member.geometry, member.collision])
+        expect(
+          mesh.positions.every((x, i) =>
+            Number.isInteger(8 * (x + Number(member.pose.position[i % 3]))),
+          ),
+        ).toBe(true);
     }
     expect(cold.captureRootCheckpoint()).toEqual(saved);
   },

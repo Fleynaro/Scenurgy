@@ -9,9 +9,21 @@ import type {
   SurfaceSlot,
 } from "@scenurgy/asset-sdk";
 import { covers } from "@scenurgy/generation/routes/coverage";
-import { readFaces, respectsPatchHeight } from "@scenurgy/generation/routes/mesh";
-import type { Face, HorizontalPatch, RouteMesh } from "@scenurgy/generation/routes/mesh";
+import { meshLimits, readFaces, respectsPatchHeight } from "@scenurgy/generation/routes/mesh";
+import type { Face, RouteMesh } from "@scenurgy/generation/routes/mesh";
 import type { RampLayer } from "@scenurgy/generation/routes/ramp";
+import {
+  exactGroundProof,
+  foundationElevationMm,
+  foundationRect,
+  foundationTicks,
+  isFineFoundation,
+  readBearingFoundation,
+  type FoundationProof,
+  type FoundationScale,
+} from "./bearing-foundation";
+
+export { exactGroundProof } from "./bearing-foundation";
 
 /** One pin for the regular-bearing geometry, feature map and contact interpretation. */
 export const roadBearingVersion = "settlement:road-bearing/v1";
@@ -34,6 +46,9 @@ export interface RoadBearingRequest {
   readonly widthMm: number;
   /** Elevation of the horizontal bedding plane. This is a claim to remeasure. */
   readonly groundMm: number;
+  /** Only the measured external soil requires finer exact coordinates. A legacy
+   * request omits this property and keeps the original verification rule. */
+  readonly foundationProof?: FoundationProof;
 }
 
 /** A reserved, open, positive-volume prism in the request's road frame.
@@ -117,6 +132,8 @@ const local = (id: string) => parseLocalId(id, "");
 const feature = (id: string) => parseSymbol("site:" + id, "");
 const origin = [0, 0, 0] as const;
 const identity = [0, 0, 0, 1] as const;
+const supportedFoundationProof = (value: unknown) =>
+  value === undefined || value === exactGroundProof;
 
 /** @param request - Deserialized prescription. @returns A bounded cardinal
  * basis, or no basis. Never snap an inexact footprint or move an authorized pad. */
@@ -138,6 +155,7 @@ function basis(request: RoadBearingRequest | undefined) {
     widthMm < 750 ||
     widthMm > 16000 ||
     !aligned(groundMm) ||
+    !supportedFoundationProof(request.foundationProof) ||
     !["column", "abutment"].includes(request.kind)
   )
     return;
@@ -561,7 +579,12 @@ function closedDeck(faces: readonly Face[]) {
  * In the deck case Y' is proportional to (expected height − actual height).
  * Keeping the XZ determinant for winding lets coverage require the original
  * downward face, although the height predicate now reads Y' ≤ 0. */
-function contact(b: Basis, faces: readonly Face[], deck: boolean) {
+function contact(
+  b: Basis,
+  faces: readonly Face[],
+  deck: boolean,
+  scale: FoundationScale = meshLimits.ticksPerMetre,
+) {
   const { request: r, along, across, length, rise, direction } = b;
   const a = r.fromMm,
     c = r.toMm;
@@ -569,10 +592,11 @@ function contact(b: Basis, faces: readonly Face[], deck: boolean) {
     axis === across
       ? ([2 * a[axis] - r.widthMm, 2 * a[axis] + r.widthMm] as const)
       : ([2 * Math.min(a[axis], c[axis]), 2 * Math.max(a[axis], c[axis])] as const);
-  const [x0, x1] = limits(0),
-    [z0, z1] = limits(2);
-  const rect: HorizontalPatch = { x0, x1, z0, z1 };
-  const plane = deck ? 0 : 2 * r.groundMm;
+  const [left, right] = limits(0),
+    [back, front] = limits(2);
+  const rect = foundationRect({ x0: left, x1: right, z0: back, z1: front }, scale);
+  const { x0, x1, z0, z1 } = rect;
+  const plane = deck ? 0 : foundationTicks(2 * r.groundMm, scale);
   const warp = ([x, y, z]: Vec3): Vec3 => [
     x,
     (2 * a[1] - y) * length + rise * direction * ((along === 0 ? x : z) - 2 * a[along]),
@@ -725,6 +749,7 @@ export function verifyRoadBearing(
       canonicalJson({ parts, slots, attachments, lods }) !== canonicalJson(description(b))
     )
       return { kind: "Rejected", reason: "Structure" };
+    let usedFine = false;
     for (const stream of ["geometry", "collision"] as const) {
       const native = readFaces(stock[stream], origin);
       if (typeof native === "string") return { kind: "Rejected", reason: native, stream };
@@ -732,12 +757,16 @@ export function verifyRoadBearing(
       if (!complete(stock[stream], native, draw ? sections(b, stock.level) : physical, draw))
         return { kind: "Rejected", reason: "Structure", stream };
       for (const upper of [false, true]) {
-        const source = upper ? deck : ground;
-        const faces = readFaces(source[stream], origin);
-        if (typeof faces === "string") return { kind: "Rejected", reason: faces, stream };
+        const read = upper
+          ? readFaces(deck[stream], origin)
+          : readBearingFoundation(ground[stream], request.foundationProof === exactGroundProof);
+        if (typeof read === "string") return { kind: "Rejected", reason: read, stream };
+        const groundRead = "faces" in read;
+        const faces = groundRead ? read.faces : read;
+        if (groundRead && isFineFoundation(read)) usedFine = true;
         if (upper && !closedDeck(faces))
           return { kind: "Rejected", reason: "MissingDeckContact", stream };
-        const evidence = contact(b, faces, upper);
+        const evidence = contact(b, faces, upper, groundRead ? read.scale : undefined);
         if (evidence === "Budget") return { kind: "Rejected", reason: "BudgetExceeded", stream };
         if (evidence === "Intrusion") return { kind: "Rejected", reason: "Intrusion", stream };
         if (evidence !== "Covered")
@@ -748,6 +777,10 @@ export function verifyRoadBearing(
           };
       }
     }
+    // A marked receipt must actually require the explicit proof. It is not
+    // another way to interpret already representable historical witnesses.
+    if (usedFine !== (request.foundationProof === exactGroundProof))
+      return { kind: "Rejected", reason: "Registration" };
     if (reservations.some((p) => occupied(b, physical, p)))
       return { kind: "Rejected", reason: "Clearance" };
   } catch {
@@ -768,7 +801,7 @@ export function verifyRoadBearing(
  * survey determines eligible flat seats; it does not round the soil or create
  * an artificial foundation in a hole. Sloped or wavy beds remain unsupported
  * by this version of the stock. */
-export type UnfixedBearingSeat = Omit<RoadBearingRequest, "groundMm">;
+export type UnfixedBearingSeat = Omit<RoadBearingRequest, "groundMm" | "foundationProof">;
 
 export type BearingSeat =
   | { readonly kind: "Measured"; readonly request: RoadBearingRequest }
@@ -793,9 +826,11 @@ export function measureBearingSeat(
   base: UnfixedBearingSeat,
   land: Land,
   signal?: AbortSignal,
+  groundRead: "legacy" | "allow-fine" | "only-fine" = "legacy",
 ): BearingSeat {
   signal?.throwIfAborted();
   if (
+    Object.hasOwn(base, "foundationProof") ||
     land.frame !== base.frame ||
     land.id !== base.foundationId ||
     !["soil", "foundation"].includes(land.kind) ||
@@ -806,37 +841,46 @@ export function measureBearingSeat(
     base.widthMm > 16000
   )
     return { kind: "Rejected", reason: "Registration" };
-  const g = readFaces(land.geometry, origin);
+  const g = readBearingFoundation(land.geometry, groundRead !== "legacy");
   if (typeof g === "string") return { kind: "Rejected", reason: g };
-  const c = readFaces(land.collision, origin);
+  const c = readBearingFoundation(land.collision, groundRead !== "legacy");
   if (typeof c === "string") return { kind: "Rejected", reason: c };
+  const fine = isFineFoundation(g) || isFineFoundation(c);
+  if (groundRead === "only-fine" && !fine)
+    return { kind: "Rejected", reason: "MissingFoundationContact" };
   const x0 = 2 * Math.min(base.fromMm[0], base.toMm[0]),
     x1 = 2 * Math.max(base.fromMm[0], base.toMm[0]),
     z0 = 2 * Math.min(base.fromMm[2], base.toMm[2]),
     z1 = 2 * Math.max(base.fromMm[2], base.toMm[2]);
   const alongX = x0 !== x1;
   if (alongX === (z0 !== z1)) return { kind: "Rejected", reason: "Registration" };
-  const intersects = (f: Face) =>
-    f.max[0] > x0 - (alongX ? 0 : base.widthMm) &&
-    f.min[0] < x1 + (alongX ? 0 : base.widthMm) &&
-    f.max[2] > z0 - (alongX ? base.widthMm : 0) &&
-    f.min[2] < z1 + (alongX ? base.widthMm : 0);
+  const stock = {
+    x0: x0 - (alongX ? 0 : base.widthMm),
+    x1: x1 + (alongX ? 0 : base.widthMm),
+    z0: z0 - (alongX ? base.widthMm : 0),
+    z1: z1 + (alongX ? base.widthMm : 0),
+  };
+  const renderRect = foundationRect(stock, g.scale);
+  const nativeRect = foundationRect(stock, c.scale);
+  const intersects = (f: Face, rect: typeof stock) =>
+    f.max[0] > rect.x0 && f.min[0] < rect.x1 && f.max[2] > rect.z0 && f.min[2] < rect.z1;
   const heights = new Set<number>();
   // A possible horizontal seat has an upward face at exactly that plane in
   // both streams. Use physical materialization, never an inferred world height.
-  for (const face of g) {
-    if (!intersects(face) || face.normal[1] <= 0 || face.min[1] !== face.max[1]) continue;
-    const elevation = face.min[1] / 2;
+  for (const face of g.faces) {
+    if (!intersects(face, renderRect) || face.normal[1] <= 0 || face.min[1] !== face.max[1])
+      continue;
+    const elevation = foundationElevationMm(face.min[1], g.scale);
     if (!aligned(elevation)) continue;
     heights.add(elevation);
     if (heights.size > maxCandidateSeats) return { kind: "Rejected", reason: "BudgetExceeded" };
   }
   const collisionHeights = new Set<number>();
-  for (const face of c) {
-    const elevation = face.min[1] / 2;
+  for (const face of c.faces) {
+    const elevation = foundationElevationMm(face.min[1], c.scale);
     if (
       heights.has(elevation) &&
-      intersects(face) &&
+      intersects(face, nativeRect) &&
       face.normal[1] > 0 &&
       face.min[1] === face.max[1]
     )
@@ -845,11 +889,15 @@ export function measureBearingSeat(
   for (const groundMm of [...heights].sort((a, b) => b - a)) {
     signal?.throwIfAborted();
     if (!collisionHeights.has(groundMm)) continue;
-    const request: RoadBearingRequest = { ...base, groundMm };
+    const request: RoadBearingRequest = {
+      ...base,
+      groundMm,
+      ...(fine && { foundationProof: exactGroundProof }),
+    };
     const frame = basis(request);
     if (!frame) continue;
-    const visual = contact(frame, g, false);
-    const solid = visual === "Covered" ? contact(frame, c, false) : undefined;
+    const visual = contact(frame, g.faces, false, g.scale);
+    const solid = visual === "Covered" ? contact(frame, c.faces, false, c.scale) : undefined;
     if (visual === "Budget" || solid === "Budget")
       return { kind: "Rejected", reason: "BudgetExceeded" };
     if (visual === "Covered" && solid === "Covered") return { kind: "Measured", request };

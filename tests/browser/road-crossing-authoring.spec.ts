@@ -24,7 +24,7 @@ test("selects and saves a verified outlet or keeps the exact pinned crossing unr
     for (const [label, value] of [
       ["Grid width (cells)", "19"],
       ["Cell size (m)", east ? "4.88" : "6.25"],
-      ["Relief (m)", "0"],
+      ["Relief (m)", east ? "1" : "0"],
       ["Vegetation density (0–1)", "0"],
       ["Palette hue (°)", "44"],
       ["Era · traditional to advanced (0–1)", "0.7"],
@@ -61,8 +61,8 @@ test("selects and saves a verified outlet or keeps the exact pinned crossing unr
       await button("Save shape").click();
     }
     if (east) {
-      // Exercise a precise Director input below the form's 0.01 m increment.
-      // Preserve the editor-issued world and all authoring permissions.
+      // A real sloped substrate, not merely fractional spacing, must still
+      // refuse a flat footing. Preserve the exact Director pitch and permissions.
       await page.getByText("Director JSON", { exact: true }).click();
       await button("Build JSON draft").click();
       const editor = field("World.Generate JSON");
