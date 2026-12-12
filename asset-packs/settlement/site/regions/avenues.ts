@@ -13,7 +13,7 @@ import {
   type DistrictOutcome,
   type StreetPlot,
 } from "./contracts";
-import { planDistricts } from "./index";
+import { planDistricts, type DistrictShortfall } from "./index";
 import { verifyDistricts } from "./plots";
 
 /** The optional edition adds a sparse road witness, never an alternate
@@ -69,14 +69,16 @@ export function verifyDistrictNetwork(
  * @param context - Unbuilt signed land and exact host-issued grant.
  * @param zones - All disjoint purposes, floors and upper/lower bounds.
  * @param signal - Cancellation for this bounded road search.
+ * @param shortfall - Optional capacity observation for the ordinary dry street.
  * @returns One checked assignment or atomic refusal, never a partial network. */
 export function planDistrictNetwork(
   context: RegionContext,
   zones: readonly FrontageZone[],
   signal?: AbortSignal,
+  shortfall?: DistrictShortfall,
 ): DistrictNetwork {
   if (context.field.plan.avenue !== undefined) return { kind: "Unresolved", reason: "Authority" };
-  if (context.grant.network !== avenueVersion) return planDistricts(context, zones);
+  if (context.grant.network !== avenueVersion) return planDistricts(context, zones, shortfall);
   const denied = regionIssue(context, zones);
   if (denied) return { kind: "Unresolved", reason: denied };
   if (context.field.growth || context.field.plan.districts || context.field.plan.feeders)

@@ -27,21 +27,31 @@ const armLimit = 4;
 
 /** Project from the verified terrain. Bands that can share one mouth keep
  * their common range; disjoint bands need independent arms. */
-function needs(field: SiteFrontier, zones: readonly FrontageZone[], budget: SpatialBudget) {
+function needs(
+  field: SiteFrontier,
+  zones: readonly FrontageZone[],
+  budget: SpatialBudget,
+  shortfall: ReadonlyMap<string, number> | undefined,
+) {
   const n = field.plan.size;
   const missing = new Map<Cell, Outlet[]>();
   for (const zone of zones) {
     const [x, z] = zone.min,
       [right, bottom] = zone.end;
     budget.spend((right - x) * (bottom - z));
-    let served = false;
-    for (let j = z; !served && j < bottom; j++)
-      for (let i = x; i < right; i++)
-        if (field.sample(i, j).road) {
-          served = true;
-          break;
-        }
-    if (served) continue;
+    // A visible road need not leave enough measured places to build. Only
+    // the parcel scan of this *same* field can say its capacity falls short.
+    // Retain the full area charge even when this duplicate scan is skipped.
+    if (!shortfall?.has(zone.id)) {
+      let served = false;
+      for (let j = z; !served && j < bottom; j++)
+        for (let i = x; i < right; i++)
+          if (field.sample(i, j).road) {
+            served = true;
+            break;
+          }
+      if (served) continue;
+    }
     const out =
       right <= 0
         ? directions[3]
@@ -206,6 +216,7 @@ function likelyCapacity(
   { out, zones }: Outlet,
   feeder: DryFeeder,
   spend: () => void,
+  shortfall: ReadonlyMap<string, number> | undefined,
 ): number {
   const { plan, ports } = context.field;
   const n = plan.size;
@@ -223,6 +234,7 @@ function likelyCapacity(
   );
   let confidence = 0;
   for (const zone of zones) {
+    const minimum = shortfall?.get(zone.id) ?? zone.count[0];
     const shapes = context.kit.stock.rows.flatMap((row) => {
       spend();
       if (!serves(context, zone, row)) return [];
@@ -285,9 +297,9 @@ function likelyCapacity(
             }
           }
         }
-        if (blocks.size >= zone.count[0]) break;
+        if (blocks.size >= minimum) break;
       }
-      if (blocks.size >= zone.count[0]) {
+      if (blocks.size >= minimum) {
         supported = true;
         if (swing < maxSwing) confidence = 1;
         break;
@@ -333,6 +345,7 @@ function* fairRanks(groups: readonly (readonly DryFeeder[])[], budget: SpatialBu
  * @param field - First verified, uncommitted local witness.
  * @param budget - One cancellation and work charge across all alternatives.
  * @param context - Optional trusted parcel hints for the ordinary joint search.
+ * @param shortfall - Bound from the original street scan; not a geometric grant.
  * @returns Detached candidate layouts only. The caller must validate the
  * physical network and solve the complete set of signed goals anew. Nothing
  * from a failed branch is written to the original survey or to a World.
@@ -342,14 +355,15 @@ export function* feederTrials(
   field: SiteFrontier,
   budget: SpatialBudget,
   context?: RegionContext,
+  shortfall?: ReadonlyMap<string, number>,
 ): Generator<SitePlan> {
-  const demand = needs(field, request.frontages ?? [], budget);
+  const demand = needs(field, request.frontages ?? [], budget, shortfall);
   if (!demand.length) return;
   const find = wave(request, field.plan, budget);
   if (!find) return;
   const options = demand.map((mouth) => {
     const group = find(mouth);
-    if (!context || demand.length < 2) return group;
+    if (!context || (demand.length < 2 && !shortfall?.size)) return group;
     const [dx, dz] = mouth.out;
     const lateral = dx === 0 ? 0 : 1;
     const peers = field.ports.filter((p) => p.out[0] === dx && p.out[1] === dz && p.swing > 0);
@@ -381,7 +395,13 @@ export function* feederTrials(
     }
     return layout(feeders);
   };
-  if (context && options.length > 1) {
+  const partlyServed = demand.some(({ zones }) =>
+    zones.some((z) => {
+      const missing = shortfall?.get(z.id);
+      return missing !== undefined && missing < z.count[0];
+    }),
+  );
+  if (context && (options.length > 1 || partlyServed)) {
     const first = options.map((group) => entry(group, 0));
     const former = assemble(first);
     if (former) yield former;
@@ -397,7 +417,7 @@ export function* feederTrials(
       };
       const scored = group.map((arm) => {
         try {
-          return { arm, rank: likelyCapacity(context, entry(demand, i), arm, spend) };
+          return { arm, rank: likelyCapacity(context, entry(demand, i), arm, spend, shortfall) };
         } catch (error) {
           if (error !== noHint) throw error;
           return { arm, rank: 1 };

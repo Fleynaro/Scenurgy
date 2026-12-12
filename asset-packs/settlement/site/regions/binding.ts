@@ -140,13 +140,16 @@ export function populateDistricts(
     );
     if (result) return result;
   }
-  const result = planDistrictNetwork(authorized(kit, field), request.frontages, work?.signal);
-  if (
-    result.kind === "Unresolved" &&
-    result.reason === "NoFrontage" &&
-    kit.feeders &&
-    !work?.retained
-  ) {
+  const context = authorized(kit, field);
+  const dry = kit.feeders && !work?.retained;
+  const shortfall = new Map<string, number>();
+  const result = planDistrictNetwork(
+    context,
+    request.frontages,
+    work?.signal,
+    dry ? (zone, missing) => shortfall.set(zone, missing) : undefined,
+  );
+  if (result.kind === "Unresolved" && result.reason === "NoFrontage" && dry) {
     // A separate fixed charge covers unsuccessful movement choices as well
     // as successful paths. Never retry a failed authority or budget check.
     const budget = new SpatialBudget(120_000, work?.signal);
@@ -156,7 +159,7 @@ export function populateDistricts(
     );
     let trials = 0;
     try {
-      for (const candidate of feederTrials(request, field, budget, authorized(kit, field))) {
+      for (const candidate of feederTrials(request, field, budget, context, shortfall)) {
         if (++trials > 8) throw budget.exhausted;
         budget.spend(area);
         const next = planSiteFrontier(request, candidate, kit.stock);

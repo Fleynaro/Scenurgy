@@ -22,6 +22,8 @@ The worker and in-process fallback use one [coupled operation](operation.ts). Th
 
 [Compound Standard neighborhoods](../../../../tests/integration/settlement/site-compound-districts.test.ts) request two outside bands, unpinned freight and transit, and a scoped river crossing. Each inferred approach is searched against the installed purposes' footprints rather than trying all variants of the last band first. A bounded advisory can promote a mouth whose lane leaves enough distinct foundation pages. It cannot authorize a plot or prune a shape hypothesis: actual terrain, occupancy, stock and contacts still go through the independent readers. An exact contradictory continuation envelope can be ruled out before evaluating a full layout. The existing eight-layout and cumulative approach work limits still apply; a refusal is not proof of general infeasibility. This test does not establish vehicle movement or city-scale interchanges.
 
+[A partially supplied district](../../../../tests/integration/settlement/site-feeder-capacity.test.ts) counts the distinct foundation pages the original street can possibly support. This is an optimistic upper bound for one proposed field: overlap, a bad stock envelope or missing support can still reduce it. If the upper bound falls below the required minimum, search may propose an additional dry mouth even when the district already contains a street. The full assignment and all retained port characteristics must still be proven; the allowance and one-owner-per-streaming-page constraint have not changed.
+
 ## Sparse pedestrian networks
 
 The [walknet capability](walk-network.ts) turns a connected-component requirement over

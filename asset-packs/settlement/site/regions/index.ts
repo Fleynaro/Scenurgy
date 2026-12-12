@@ -34,15 +34,22 @@ interface Offer {
   /** Style affinity plus stable draw; not a feasibility certificate. */ readonly score: number;
 }
 
+/** The requested minimum minus all possible foundation pages on this field.
+ * It is an optimistic shortfall for this original street, not a bound on
+ * the sites a later branch's terrain and pavement might make possible. */
+export type DistrictShortfall = (zone: string, missing: number) => void;
+
 /** @param context - Verified signed boundary, original installation and host
  * reservation authority. @param zones - Disjoint bounded demands; a service
- * type and an interval suffice. @returns A complete, independently measured
+ * type and an interval suffice. @param shortfall - Optional advisory upper-bound
+ * reader for the supplied field only. @returns A complete, independently measured
  * city-side plan or an atomic refusal. Exact minima are solved before optional
  * infill, so extra buildings cannot starve another zone.
  */
 export function planDistricts(
   context: RegionContext,
   zones: readonly FrontageZone[],
+  shortfall?: DistrictShortfall,
 ): DistrictOutcome {
   const budget = Error("District budget exhausted");
   let scans = 0,
@@ -63,6 +70,7 @@ export function planDistricts(
       const available = kit.stock.rows.filter((r) => serves(context, zone, r));
       const style = zone.style ?? plan.style;
       const offers: Offer[] = [];
+      const possible = shortfall && new Set<string>();
       // Visit only declared sites. A zoning box a million stations away costs
       // the same as one immediately outside the retained survey.
       for (let z = zone.min[1]; z < zone.end[1]; z++)
@@ -101,6 +109,8 @@ export function planDistricts(
               };
               const plot: StreetPlot = { zone: zone.id, front, item, port: t.port };
               if (!fitsDistrict(context, zone, plot)) continue;
+              const block = districtBlock(at);
+              if (possible && possible.size < zone.count[0]) possible.add(block);
               const apron: string[] = [];
               visitPad(item, (a, b) => {
                 apron.push([a, b].join(":"));
@@ -113,7 +123,7 @@ export function planDistricts(
               // A stable sub-seed breaks ties without depending on worker order.
               offers.push({
                 plot,
-                block: districtBlock(at),
+                block,
                 apron,
                 score: styleCost + noise(draw ^ 0x17f6) * 0.75,
               });
@@ -121,6 +131,8 @@ export function planDistricts(
             }
           }
         }
+      if (possible && possible.size < zone.count[0])
+        shortfall(zone.id, zone.count[0] - possible.size);
       offers.sort(
         (a, b) =>
           a.score - b.score ||
