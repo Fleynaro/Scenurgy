@@ -37,7 +37,60 @@ for (const title of ["Upland traverse", "Two roofs"]) {
     await page.getByLabel("Day length").selectOption("0");
     await sky.click();
     const day = await viewport.screenshot({ path: info.outputPath("day.png") });
-    expect(night.equals(day)).toBe(false);
+    // A cursor or a changing clock can make two PNGs unequal with a completely
+    // broken sky. Check the actual radiance change over almost the whole interior
+    // and reject a clear-colour-only daytime view without matching a fixed palette.
+    const light = await page.evaluate(
+      async ({ day, night }) => {
+        const sample = async (source: string) => {
+          const image = new Image();
+          image.src = "data:image/png;base64," + source;
+          await image.decode();
+          const canvas = document.createElement("canvas");
+          canvas.width = 64;
+          canvas.height = 40;
+          const painter = canvas.getContext("2d");
+          if (!painter) throw Error("Cannot read the composed daylight surface");
+          // Leave the outer controls, outlines and shadows out of the measurement.
+          painter.drawImage(
+            image,
+            image.width * 0.15,
+            image.height * 0.15,
+            image.width * 0.7,
+            image.height * 0.7,
+            0,
+            0,
+            canvas.width,
+            canvas.height,
+          );
+          const px = painter.getImageData(0, 0, canvas.width, canvas.height).data;
+          const values: number[] = [];
+          for (let i = 0; i < px.length; i += 4) {
+            values.push(
+              0.2126 * Number(px[i]) + 0.7152 * Number(px[i + 1]) + 0.0722 * Number(px[i + 2]),
+            );
+          }
+          return values;
+        };
+        const dayLight = await sample(day);
+        const midnight = await sample(night);
+        const lifted =
+          dayLight.filter((v, i) => v > Number(midnight[i]) + 45).length / dayLight.length;
+        dayLight.sort((a, b) => a - b);
+        const spread =
+          Number(dayLight[Math.floor(0.95 * dayLight.length)]) -
+          Number(dayLight[Math.floor(0.05 * dayLight.length)]);
+        return { lifted, spread };
+      },
+      { day: day.toString("base64"), night: night.toString("base64") },
+    );
+    await info.attach("daylight-contrast.json", {
+      body: JSON.stringify(light),
+      contentType: "application/json",
+    });
+    expect(light.lifted).toBeGreaterThan(0.65);
+    expect(light.spread).toBeGreaterThan(12);
+
     await page.getByRole("button", { name: "Free flight" }).click();
     await expect(page.getByRole("dialog", { name: "Free flight" })).toBeVisible();
     await expect(viewport).toBeFocused();
