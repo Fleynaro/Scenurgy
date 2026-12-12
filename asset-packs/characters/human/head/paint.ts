@@ -251,10 +251,11 @@ function clip(polygon: Sample[], a: UV, b: UV): Sample[] {
 
 /** @param m - Pigment batch. @param f - Shared neutral frame.
  * @param lod - Actual skin level. @param path - Counterclockwise contour.
+ * @param depth - Forward separation in metres. Bare faces use 0.12 mm.
  * Reproduce just the overlapping cells from front(), including the same
  * low-left to high-right diagonal. No hidden full-resolution shell is built.
  * Clipping in chart space also works for a very oblique cheek in profile. */
-function project(m: Mesh, f: Face, lod: Level, path: readonly UV[]): void {
+export function project(m: Mesh, f: Face, lod: Level, path: readonly UV[], depth = 0.00012): void {
   const half = widths(lod),
     xs = [
       ...half
@@ -291,8 +292,8 @@ function project(m: Mesh, f: Face, lod: Level, path: readonly UV[]): void {
       return { at: f.pos(at), motion: expressions(f, at, u) };
     });
     const indices = poly.map(([, , weights]) => {
-      const pos: [number, number, number] = [0, 0, 0.00012];
-      // 0.12 mm along +Z separates coplanar raster depths. Every point
+      const pos: [number, number, number] = [0, 0, depth];
+      // A small +Z offset separates coplanar raster depths. Every point
       // belongs to the frontal half-shell and shares its head joint.
       const motion: Record<string, [number, number, number]> = {};
       for (const [i, weight] of weights.entries()) {
@@ -359,7 +360,11 @@ export function facePaint(d: Draft, f: Face): void {
         stroke.accent ? "accent" : "pigment",
         2,
         (m, lod) => {
-          project(m, f, lod, path);
+          // Paint sits above natural pigments. Clear the deepest flecks
+          // by another 0.28 mm without moving paint on unmarked faces.
+          const t = f.traits;
+          const raised = t && Math.max(t.stripes, t.spots, t.feline) >= 0.005;
+          project(m, f, lod, path, raised ? 0.0009 : undefined);
         },
       );
     }

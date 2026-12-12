@@ -102,10 +102,42 @@ export function complexion(f: Face, u: number, y: number): V {
       bell(x - 19 * f.nose + (y - f.tip) * 0.44, 4.2) *
       bell(y - f.tip + 14, 17);
   const edge = ramp((70 - x) / 12);
+  // A soft light ruff surrounds the whisker pads and chin. Attenuate
+  // the red channel's lift relative to blue on warm pelts. The eye
+  // mask and the crease between the paired pads stay dark. Larger
+  // frequencies below are specified in radians per chart millimetre.
+  const t = f.traits;
+  const ruff = t
+    ? (t.feline * 0.83 + 0.26 * t.fur) *
+      (bell(x - 12, 17) * bell(y - f.mouth - 13, 14) + bell(x, 26) * bell(y - 26, 14)) *
+      edge
+    : 0;
+  // Warm fur needs extra blue and green to pale toward cream. Neutral
+  // and cool pelts only brighten, retaining the user's chosen hue.
+  const warm = ruff * ramp(((f.p.skinColor >> 16) - (f.p.skinColor & 255)) / 128);
+  const mask = t
+    ? (t.feline *
+        (0.66 * bell(x - 24, 6) * bell(y - 91, 15) +
+          0.72 * bell(x, 3) * bell(y - f.mouth - 14, 13)) +
+        t.reptile * 0.55 * bell(x - 33, 22) * bell(y - 110, 22)) *
+      edge
+    : 0;
+  // A staggered lattice of broad scutes remains in the base tint once
+  // the smaller raised plates disappear. Smoothly release the temple
+  // seam and suppress pinching on the small chin and crown rings.
+  const scutes = t?.scales
+    ? t.scales *
+      edge *
+      ramp(y / 30) *
+      ramp((222 - y) / 45) *
+      (0.5 + 0.5 * Math.cos(0.36 * y + 1.6 * Math.sin(0.41 * x))) *
+      (0.36 + 0.16 * Math.cos(0.45 * x - 0.17 * y))
+    : 0;
+  const shade = (1 - mask) * (1 - scutes);
   return [
-    1 + (0.07 * blush + 0.047 * warmth - hollow * 0.84) * edge,
-    1 - (0.18 * blush + 0.088 * warmth + hollow) * edge,
-    1 - (0.12 * blush + 0.033 * warmth + 0.89 * hollow) * edge,
+    (1 + (0.07 * blush + 0.047 * warmth - hollow * 0.84) * edge + 0.56 * ruff) * shade,
+    (1 - (0.18 * blush + 0.088 * warmth + hollow) * edge + 0.56 * ruff + 1.42 * warm) * shade,
+    (1 - (0.12 * blush + 0.033 * warmth + 0.89 * hollow) * edge + 0.56 * ruff + 3 * warm) * shade,
   ];
 }
 

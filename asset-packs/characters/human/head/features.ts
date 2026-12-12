@@ -29,7 +29,7 @@ export function ear(d: Draft, f: Face, side: Side): void {
   // Walk the feline root along the temple. Its flared base intersects
   // the vault below the loose ends of the hair. The origin of every
   // other cup remains on the 98 mm ring beside the mandibular hinge.
-  const root: V = [side * mix(r, 0.92 * f.ring(185)[1], cat), 98 + 87 * cat, -4 + 17 * cat];
+  const root: V = [side * mix(r, f.ring(190)[1], cat), 98 + 92 * cat, -4 + 30 * cat];
   d.part(id, "ear", "head", f.pos(root), "skin", 2, (m, lod) => {
     m.grid(
       // Multiples of sixteen sample every fin tip and notch. Other
@@ -82,13 +82,20 @@ export function ear(d: Draft, f: Face, side: Side): void {
             fin * (-29 * x * flare - 9 * y + 0.64 * h + 3 * ray);
           u = side * root[0] + k * dx;
           height = root[1] + k * dy;
-          z = -3 + 17 * cat + k * dz;
+          z = -3 + 30 * cat + k * dz;
           // Darker guard hairs at the tip, light rays against a
           // darker membrane. The recessed concha retains its shading.
-          shade *= 1 - 0.74 * cat * ramp((y - 0.5) / 0.46) + fin * (0.35 * ray - 0.22);
+          const margin = Math.max(ramp((y - 0.54) / 0.44), ramp((w - 0.81) / 0.18));
+          shade *= 1 - 0.74 * cat * margin + fin * (0.35 * ray - 0.22);
         }
         const at = f.pos([side * u, height, z]);
-        return m.weld(at, "head", {}, [shade, 0.87 * shade, 0.82 * shade]);
+        // Warm the exposed skin of the ear bowl below the darker rim.
+        const pink = v > 0.5 ? cat * (1 - ramp((w - 0.65) / 0.22)) : 0;
+        return m.weld(at, "head", {}, [
+          (1 + 0.61 * pink) * shade,
+          0.87 * shade,
+          (0.82 + pink) * shade,
+        ]);
       },
       true,
       side < 0,
