@@ -175,6 +175,18 @@ Open a title for twenty timed frames from the default view. A constant costume a
 | [Delayed double feint](sword-echo.jpg)        |    4.45 | Trade two empty advances with a late echo, then close the middle and recoil into a shared salute.         |
 | [Broken rhythm finale](sword-finale.jpg)      |     5.3 | Two fast beats give way to a deep crouch and an uneven pause before a last high cross and staggered exit. |
 
+## Light and impact
+
+| Score                                     | Seconds | Action                                                                                                 |
+| ----------------------------------------- | ------: | ------------------------------------------------------------------------------------------------------ |
+| [Pistol flash on cue](flash-pistol.jpg)   |    2.55 | A compact blue stage prop lights up. A quick wrist bounce travels through the shoulders, then settles. |
+| [Shotgun flash on cue](flash-shotgun.jpg) |    3.05 | A broad teal silhouette and a brighter flash accompany a two-handed recoil and a deep recovery.        |
+| [Back-to-back echoes](flash-echo.jpg)     |    3.66 | A three-beat exchange of lights passes between two back-to-back stunt performers.                      |
+| [The lantern flares](flash-lantern.jpg)   |    3.84 | Lift a lamp while carrying a satchel, flinch at its glow and duck before calling out.                  |
+| [Caught in the storm](flash-dash.jpg)     |    3.42 | A runner slows under two flashes, shades the eyes with one arm and picks up speed again.               |
+| [The barrier gives way](flash-field.jpg)  |    3.48 | Two palms meet a light screen. It pulses twice and fades as the performer springs back into a crouch.  |
+| [A delayed startle](flash-crowd.jpg)      |    3.52 | Two witnesses recoil in sequence. One turns to check on the other while the second is still ducking.   |
+
 ## Closer views
 
 - [Taking a sip](sip-portrait.jpg), [biting the fruit](apple-portrait.jpg), [counting](count-portrait.jpg), [whispering](whisper-portrait.jpg), [reconsidering](reconsider-portrait.jpg) and [waking up](wake-portrait.jpg) use the face camera.

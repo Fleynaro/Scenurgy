@@ -25,7 +25,7 @@ The playable studies are scoped visual interactions. They have no dependency on 
 
 ## Authoring and replay
 
-[The index](index.ts) joins six independent arrays, eight scores each. Open [traversal](traversal.ts), [conversation](conversation.ts), [handwork](handwork.ts), [controls](controls.ts), [sport and rhythm](rhythm.ts) or [recovery](recovery.ts) for the exact inputs. The [authoring helpers](authoring.ts) only construct plain records. No callback, reference to a browser object or compiled state is stored in a preset. The arrays are shared throughout the page lifetime. Decode a private copy before making editor changes.
+[The index](index.ts) combines 48 foundation scores in six families with eight solo stunts, twelve duets, twelve freerunning routes, ten ensemble pieces, fourteen staged exchanges, seven sword duets and seven light studies. Open [traversal](traversal.ts), [conversation](conversation.ts), [handwork](handwork.ts), [controls](controls.ts), [sport and rhythm](rhythm.ts) or [recovery](recovery.ts) for the exact inputs. The [authoring helpers](authoring.ts) only construct plain records. No callback, reference to a browser object or compiled state is stored in a preset. The arrays are shared throughout the page lifetime. Decode a private copy before making editor changes.
 
 ```ts
 import { humanMotion } from "@scenurgy/animations-pack";
@@ -80,3 +80,7 @@ The [stunt probes](../../../tests/integration/motion-stunts.test.ts) and [pair p
 ## Stage swords
 
 [Seven performances](crossings.ts) combine approach, elevation changes, held and passing crossings, ducking and returns. [Projection of a phrase](phrases.ts) turns the same sparse, ordered marks into ordinary scalar curves, e.g. the path of a control and the accompanying spine rotation. [Pair staging](crossing-staging.ts) projects each meeting into both local stages. The control drives a rigid colour proxy and a wrist. Moving only one actor would make the intersection fail. The [regression](../../../tests/integration/motion-crossings.test.ts) inverts the rendered transforms independently on three statures, checks that both finite faces reach each marker, tests the grip and measures elbow continuity. The short glint is a reversible visual effect. No collision result or world action follows from it.
+
+## Light and impact
+
+[Seven performances](impacts.ts) share [timed responses](impacts-staging.ts) with a [reversible light envelope](phrases.ts) also used in the sword duets. A cue can drive a blink, a chest impulse and a later neck movement while the hands follow a moving frame. The lamp, passing storm, yielding barrier and two witnesses exercise the same clock as the stylized pistol and shotgun shots. Coloured blocks stand in for stage props. Light, body motion and timing are the entire effect. The [impact regressions](../../../tests/integration/motion-impacts.test.ts) compare live samples before, during and after the cues. The catalog sweep also replays all seven on short and tall rigs.

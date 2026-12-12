@@ -7,9 +7,9 @@ import type {
 } from "@scenurgy/asset-sdk";
 import { arc, flow, paint, prop } from "./authoring";
 
-/** One reference pose on a normalized score clock. T is any set of
- * measurements, not a list of roles or a catalogue of permitted motions. */
-export type Key<T> = readonly [phase: number, sample: T];
+/** One timed sample of any measurements. Staging can work in seconds.
+ * Divide by the score duration before sending those marks to phrase. */
+export type Key<T> = readonly [time: number, sample: T];
 
 /** @param keys - Ordered rehearsal marks in [0,1].
  * @returns An authoring-time projection. Reuse the same clock for a

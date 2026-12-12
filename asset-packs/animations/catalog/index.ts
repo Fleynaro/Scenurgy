@@ -1,3 +1,4 @@
+import { impacts } from "./impacts";
 import { crossings } from "./crossings";
 import { exchanges } from "./exchanges";
 import { ensemble } from "./ensemble";
@@ -31,4 +32,5 @@ export const presets: readonly MotionPreset[] = [
   ...ensemble,
   ...exchanges,
   ...crossings,
+  ...impacts,
 ];
