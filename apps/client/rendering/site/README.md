@@ -196,7 +196,13 @@ until the user cancels preparation or returns to certified survey support.
 Completion of preparation alone never moves the observer. The explicit
 [resident sight query](resident-sight.ts) checks current, enabled transformed
 batches only; a nearer non-opaque mark must not hide an opaque owner behind
-it. See the [rebase/occlusion control](../../../../tests/unit/resident-sight.test.ts).
+it. A successful [section switch](signed-sections.ts) excludes only the bare
+exterior runs of that mesh, draw and bound index array from sight. A second
+upload of the same source can still expose the wall. Check that receipt
+*before* returning to provider coordinates: optional edge subdivision can
+change face offsets. This does not remove a triangle from physical queries.
+See the [rebase/occlusion control](../../../../tests/unit/resident-sight.test.ts)
+and [two-plane join and restore](../../../../tests/integration/settlement/site-sight-cut.test.ts).
 
 ### Grounded delivery budget
 

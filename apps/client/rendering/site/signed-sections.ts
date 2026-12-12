@@ -8,6 +8,25 @@ function exterior(run: SitePartRange): boolean {
   return run.owner === null && run.part === "geologic-section";
 }
 
+// Index copies belong to a particular resident draw, not to a provider
+// batch. Two independently placed meshes may use the same provider and
+// the same raster cut. Never let one mesh's switch hide the other's wall.
+const masks = new WeakMap<
+  object,
+  { readonly draw: SiteBatch; readonly indices: SiteBatch["indices"] }
+>();
+
+/** @param mesh - One live optical participant.
+ * @param draw - Its uploaded batch, before provider run lookup.
+ * @returns The predicate applied by this exact upload, or no mask. Babylon
+ * returns its current index array by reference; no copy or GPU readback
+ * happens on a sight request. In particular, use the owner and part label, never
+ * cross-compare face numbers before and after raster subdivision. */
+export function hiddenSections(mesh: Pick<Mesh, "getIndices">, draw: SiteBatch) {
+  const mask = masks.get(mesh);
+  return mask?.draw === draw && mask.indices === mesh.getIndices() ? exterior : undefined;
+}
+
 /** @param mesh - Existing retained material draw, not a signed block.
  * @param batch - Immutable source of face IDs, native contacts and replay hashes.
  * @returns A presentation-only switch if this draw contains exterior sections.
@@ -33,6 +52,10 @@ export function signedSections(mesh: Pick<Mesh, "setIndices">, batch: SiteBatch)
       }
     }
     mesh.setIndices(indices, null, false, true);
+    // Publish only after the mesh accepts the same slots. A restored
+    // survey must not retain either the receipt or the display copy.
+    if (active) masks.set(mesh, { draw: batch, indices });
+    else masks.delete(mesh);
     joined = active;
   };
 }

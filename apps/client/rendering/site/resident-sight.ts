@@ -1,3 +1,4 @@
+import { hiddenSections } from "./signed-sections";
 import { providerBatch } from "./raster-edges";
 import { Ray } from "@babylonjs/core/Culling/ray";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -35,6 +36,7 @@ export function inspectResident(
       continue;
     const bounds = mesh.getBoundingInfo().boundingBox;
     if (!ray.intersectsBoxMinMax(bounds.minimumWorld, bounds.maximumWorld)) continue;
+    const hidden = hiddenSections(mesh, draw);
     const page = providerBatch(draw);
     const world = mesh.getWorldMatrix();
     const point = (index: number, to: Vector3) => {
@@ -48,7 +50,7 @@ export function inspectResident(
       );
     };
     for (const p of page.parts) {
-      if (!siteSurfaceBehavior(page.material, p.part).opaque) continue;
+      if (hidden?.(p) || !siteSurfaceBehavior(page.material, p.part).opaque) continue;
       for (let i = p.firstFace * 3, end = (p.firstFace + p.faceCount) * 3; i < end; i += 3) {
         point(i, a);
         point(i + 1, b);

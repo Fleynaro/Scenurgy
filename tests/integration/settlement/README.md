@@ -18,6 +18,14 @@ constructor and verification binding, and checks metric reservation sizes on
 both sides of the signed frontage span limit. A matching descriptor is not a
 built shop, a route, or proof of admissible terrain.
 
+[Resident sight](site-sight-cut.test.ts) probes two [real uploads](site-sight-cut.ts)
+of the same wet survey one metre apart. Only the first joins its neighbours.
+With and without raster subdivision it compares the current index stream,
+Babylon picks and two semantic ranges through repeated joins, parks, a
+replacement and exits. Havok must continue to hit the original survey.
+Run `npm exec vitest run tests/integration/settlement/site-sight-cut.test.ts`.
+This checks bound geometry, not device rendering or a complete walking session.
+
 [Installed regional fields](site-strata.test.ts) binds the same live polygon through the typed coordinator, real worker transfers, geometry and cold journal. The tests isolate a direct point, a coarse mark, a forbidden roadway, conflicting shoulders, old catalogs and a wider but physically valid altered recipe.
 
 [Sampled field specificity](zone-fields.test.ts) compares a separate set-inclusion oracle on 192 arrangements at non-integral pitches. Concave, moved, equal and partly overlapping polygons exercise per-channel direct exceptions and deterministic conflict ownership. This checks projection, not an installed planner.
