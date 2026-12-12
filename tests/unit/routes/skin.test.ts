@@ -56,14 +56,18 @@ describe("shared route resident writer", () => {
         const forward = shift(shift(d, t, 2 * w), cross(v, t), 2);
         const expected = ports[i];
         if (!expected) throw new Error("unknown port");
-        forward.forEach((c, j) => expect(c).toBeCloseTo(expected.forward[j] ?? NaN, 10));
+        forward.forEach((c, j) => {
+          expect(c).toBeCloseTo(expected.forward[j] ?? NaN, 10);
+        });
       }
     }
     expect((await writer(0).build(ports, path)).recipe.digest).toBe(first.recipe.digest);
   });
   it("refuses collapsed physical triangles, missing collision and cancel-fenced output", async () => {
     const empty = new RouteSkin("probe", 0, palette);
-    expect(() => empty.contactTri([1, 1, 1], [1, 1, 1], [2, 0, 1])).toThrow(RangeError);
+    expect(() => {
+      empty.contactTri([1, 1, 1], [1, 1, 1], [2, 0, 1]);
+    }).toThrow(RangeError);
     await expect(empty.build([], {})).rejects.toThrow(/missing physical/u);
     await expect(writer(0).build(ports, {}, AbortSignal.abort())).rejects.toThrow();
   });

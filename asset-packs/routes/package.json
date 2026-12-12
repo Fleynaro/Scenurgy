@@ -7,7 +7,9 @@
     "./core": "./core/index.ts",
     "./core/skin": "./core/skin.ts",
     "./rail": "./rail/index.ts",
-    "./pedestrian": "./pedestrian/index.ts"
+    "./pedestrian": "./pedestrian/index.ts",
+    "./bridges": "./bridges/index.ts",
+    "./bridges/gallery": "./bridges/gallery.ts"
   },
   "dependencies": {
     "@scenurgy/asset-sdk": "0.1.0",
