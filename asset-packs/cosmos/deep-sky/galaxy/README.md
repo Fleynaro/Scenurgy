@@ -33,7 +33,9 @@ point spread and exposure are artistic display controls, not stellar evolution.
 
 The nucleus, bulge, halo, bar/disk or spheroid, numbered arms and numbered globular
 clusters have separate pick ranges. Lanes, H II regions and stellar tracers name
-their parent band. Each globular keeps its centre and reduces its unresolved
+their parent band. Bright tracers are resolved in three planes at 0.57×
+the equivalent single-plane radius to retain similar integrated area. Each
+globular keeps a narrow core (34% of its halo radius) and reduces its unresolved
 grains from 22 to 8 to 2; the disk samples follow the kernel's prefix. At most
 eight unlit draws are needed. No contact surfaces, survey photometry, N-body
 dynamics or radiative transfer are claimed.

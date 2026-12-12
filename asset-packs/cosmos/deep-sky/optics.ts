@@ -47,6 +47,25 @@ function rotation(v: View) {
   };
 }
 
+/** @param strength - Per-address concentration (stellar brightness or gas density).
+ * @returns A sparse mask of intrinsically bright tracers with a resolved core.
+ * Reserve at most one three-plane peak per twelve consecutive kernel addresses;
+ * a page is a budget unit, not a spatial tile. Prefix LODs retain winners of
+ * complete pages. The two extra fans cost at most 2 × ceil(16000/12) = 2668,
+ * even when every sample is bright. No sort or full-LOD allocation is needed.
+ */
+export function resolvedPeaks(strength: Float32Array): Uint8Array {
+  const mask = new Uint8Array(strength.length);
+  for (let first = 0; first < strength.length; first += 12) {
+    let peak = first;
+    for (let i = first + 1; i < Math.min(strength.length, first + 12); i++) {
+      if ((strength[i] ?? 0) > (strength[peak] ?? 0)) peak = i;
+    }
+    mask[peak] = 1;
+  }
+  return mask;
+}
+
 /** Each ray samples an unresolved population, not one pickable World object.
  * Pack by owner first, then by material, so a whole filament or arm is a single
  * contiguous pick range even when its input samples arrived interleaved. */

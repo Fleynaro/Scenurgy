@@ -2,7 +2,7 @@ import type { GalleryBuilder, GalleryModel, GalleryValues } from "@scenurgy/asse
 import { cosmosHash, createCosmosGalaxy } from "../../geometry";
 import type { CosmosVec3 } from "../../geometry";
 import { levels } from "../controls";
-import { linear, mix, OpticalField, turn } from "../optics";
+import { linear, mix, OpticalField, resolvedPeaks, turn } from "../optics";
 import { galaxy, galaxyPresets } from "./parameters";
 
 /** Independent population geometry for diffuse galaxies; only public gallery buffers
@@ -51,8 +51,11 @@ export class GalaxyBuilder implements GalleryBuilder {
     // Statistical tracer coverage is proportional to N*r². The inverse-square-root
     // correction partially compensates fewer samples, while the exponent below 1/2
     // avoids huge single diamonds on the far level. Fixed-size nuclei are independent.
-    const blur = (11200 / n) ** 0.4,
-      spark = p.starSize * blur;
+    const blur = (11200 / n) ** 0.4;
+    // Do not turn individual stars into haze at coarse LODs. Only their
+    // diffuse background tracks the full coverage compensation above.
+    const spark = p.starSize * Math.sqrt(blur),
+      peaks = resolvedPeaks(cloud.sizes);
     const field = new OpticalField(),
       old = linear(p.coreTint),
       young = linear(p.diskTint);
@@ -172,17 +175,22 @@ export class GalaxyBuilder implements GalleryBuilder {
           "hydrogen",
           band + ".hii",
           at,
-          (0.013 + size * 0.014) * blur,
+          (0.008 + size * 0.011) * Math.sqrt(blur),
           gas,
-          0.77 * density,
+          1.15 * density,
         );
+      // A bright peak is a compact three-axis projection, not one diffuse
+      // edge-on disc. At 0.57 radius each triad has roughly the original
+      // projected area (3 × 0.57²). Preserve all diffuse stellar samples.
+      const resolved = peaks[i] === 1;
       field.add(
         "tracers",
         band + ".stars",
         at,
-        (0.004 + size * 0.006) * spark,
-        colour,
-        Math.sqrt(density) * (0.39 + 0.63 * size),
+        (0.004 + size * 0.006) * spark * (resolved ? 0.57 : 0.78),
+        resolved ? mix(colour, [1, 1, 1], 0.52) : colour,
+        Math.sqrt(density) * (0.51 + 0.77 * size),
+        resolved ? 3 : 1,
       );
     }
     addSpheroids(field, p, n, blur);
@@ -255,7 +263,10 @@ function addSpheroids(
     const at = point(i, 121, (0.25 + 0.72 * hash(i, 123)) * p.haloExtent, 0.82);
     const id = "cluster-" + String(i + 1);
     const radius = (0.007 + 0.014 * hash(i, 124)) * p.starSize;
-    field.add("cluster-light", id, at, radius, warm, 0.66, 3);
+    // Keep a resolved cluster centre inside a fainter envelope. The same
+    // origin and slot persist at every level; this is not a second cluster.
+    field.add("cluster-light", id, at, radius, warm, 0.39, 3);
+    field.add("cluster-light", id, at, radius * 0.34, mix(warm, [1, 1, 1], 0.72), 0.99, 3);
     // Only unresolved grains decimate. Cluster positions, glow, and pick IDs
     // survive intact so switching to far does not delete a satellite feature.
     const grains = [22, 8, 2][levels[p.lod]] ?? 2;

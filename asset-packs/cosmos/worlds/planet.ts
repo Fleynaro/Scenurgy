@@ -1,5 +1,7 @@
 import type { GalleryBuilder, GalleryMesh, GalleryModel, GalleryValues } from "@scenurgy/asset-sdk";
 import { cosmosHash, cosmosRelief, createCosmosRing, type CosmosVec3 as V } from "../geometry";
+import { mappedShell } from "./atlas";
+import { field } from "./field";
 import { facts, rate } from "./controls";
 import { impacts } from "./impacts";
 import {
@@ -54,14 +56,16 @@ function crust(p: Planet): (d: V) => Sample {
     ocean = pigment(p.ocean),
     shallow = pigment(p.shallow),
     vein = pigment(p.vein);
-  const elevation = (d: V) => cosmosRelief(d, p.seed, 1, p.continents);
+  const elevation = field(p.seed, p.continents),
+    erosion = field(p.seed + 917, p.continents * 4),
+    fault = field(p.seed + 1777, 4.1);
   const sea = waterline(p, elevation),
     scar = impacts(p.seed + 187, p.impacts, p.impactSize, p.impactDepth);
   return (d) => {
     const e = elevation(d),
       latitude = Math.abs(d[1]),
       wet = e < sea;
-    const detail = cosmosRelief(d, p.seed + 917, 1, p.continents * 4);
+    const detail = erosion(d);
     const ridge = 1 - ramp(0.01, 0.25, Math.abs(detail - 0.04));
     // Unflooded worlds keep relief relative to their own datum instead of minus infinity.
     const inland = p.seas === 0 ? unit(0.39 + e) : unit((e - sea) * 2.2);
@@ -70,16 +74,26 @@ function crust(p: Planet): (d: V) => Sample {
     let color: V, region: string;
     if (wet) {
       // One narrow wavelength of continental relief yields a luminous shallow shelf.
-      const shelf = ramp(0.01 + 0.29 * p.shoal, 0, sea - e);
-      color = mix(ocean, shallow, shelf ** 2);
+      const shelf = ramp(0.009 + 0.25 * p.shoal, 0, sea - e);
+      // Water depth changes pigment, not topology. A narrow reflective fringe at
+      // the dry/wet boundary gives the coastline its own scale without a glow pass.
+      const fringe = ramp(0.016, 0, sea - e) * p.shoal;
+      color = mix(shade(ocean, 0.94 + 0.19 * detail), shallow, shelf ** 1.7);
+      color = mix(color, ice, 0.44 * fringe);
       region = shelf > 0.55 ? "shelf" : "ocean";
     } else {
-      const lush = ramp(0.2, 0.87, p.moisture + 0.54 * detail - 0.19 * Math.sin(3 * latitude));
+      const lush = ramp(0.26, 0.8, p.moisture + 0.54 * detail - 0.19 * Math.sin(3 * latitude));
       const mount = ramp(0.23, 0.68, height);
       color = mix(mix(dry, low, lush), high, mount);
       region = hit.mark || (mount > 0.52 ? "highlands" : lush > 0.46 ? "lowlands" : "desert");
       // Fine variations simulate mineral composition, not baked-in lighting.
-      color = shade(color, (0.87 + 0.47 * detail + 0.17 * ridge) * hit.value);
+      // A narrow mineral band follows elevation contours; its width is resolved
+      // in the close albedo map only. The broad ridge relief remains the same at distance.
+      const stratum = p.lod === "near" ? ramp(0.082, 0, Math.abs(detail + 0.13 * e)) : 0;
+      color = shade(
+        color,
+        (0.81 + 0.67 * detail + 0.23 * ridge + 0.13 * stratum * p.ridges) * hit.value,
+      );
     }
     const polar = p.frost ? ramp(1 - p.frost, 1 - 0.42 * p.frost, latitude + 0.07 * detail) : 0;
     const snow = p.snow === 1 ? 0 : ramp(p.snow, p.snow + 0.14, height + 0.1 * latitude);
@@ -88,14 +102,12 @@ function crust(p: Planet): (d: V) => Sample {
     if (frost > 0.53) region = "ice";
     if (p.fractures && !wet) {
       // Contour cracks follow an independent field; they remain continuous across longitude zero.
-      const seam =
-        p.fractures *
-        ramp(0.045 * p.fractures + 0.008, 0, Math.abs(cosmosRelief(d, p.seed + 1777, 1, 4.1)));
+      const seam = p.fractures * ramp(0.045 * p.fractures + 0.008, 0, Math.abs(fault(d)));
       color = mix(color, vein, seam);
       if (seam > 0.46) region = "fissures";
     }
     // Keep topography under 4% of the nominal radius, even at exaggerated uplift.
-    const radius = 1 + height * p.relief * 0.03 + (wet ? 0 : hit.offset * 0.16);
+    const radius = 1 + height * p.relief * 0.018 + (wet ? 0 : hit.offset * 0.16);
     return { point: oblate(p, d, radius), color, region };
   };
 }
@@ -107,6 +119,8 @@ function circulation(p: Planet): (d: V) => Sample {
   const belt = pigment(p.belt),
     zone = pigment(p.zone),
     eye = pigment(p.eye);
+  const jetField = field(p.seed, 3.1),
+    vorticity = field(p.seed + 751, 6.8);
   const a = p.stormLon * degree,
     b = p.stormLat * degree,
     ca = Math.cos(a),
@@ -125,23 +139,33 @@ function circulation(p: Planet): (d: V) => Sample {
     const local = ramp(1.7, 0.72, q);
     // Aspect ratio 1.85 produces a broad oval. Advect nearby belts sideways into its wake.
     const shear = y + east * local * 0.33;
-    const n = cosmosRelief([x, shear * 3, z], p.seed, 1, 3.1);
+    const n = jetField([x, shear * 3, z]);
     const warp = shear + 0.038 * p.turbulence * n;
     const phase = Math.PI * (p.belts * warp + 0.29 * Math.sin(7 * warp) + 0.14 * n);
     const jet =
       0.31 * Math.sin(phase) +
       0.13 * Math.sin(2.8 * phase + 1.3) +
       0.09 * Math.cos(6.3 * phase + n * 2);
-    const t = unit(0.56 + p.contrast * (jet + 0.37 * p.turbulence * n));
+    // Only the near texel grid can resolve the filamentary interfaces between
+    // jet streams. Filtering this term out on coarse shells prevents false stripes.
+    const eddy = p.lod === "near" ? vorticity([x, warp * 5.6, z]) : 0;
+    const filament = p.lod === "near" ? Math.sin(phase * 3.36 + 5.4 * n + 1.8 * eddy) : 0;
+    const t = unit(
+      0.55 + p.contrast * (1.14 * jet + p.turbulence * (0.49 * n + 0.19 * eddy + 0.13 * filament)),
+    );
     let color = mix(belt, zone, t),
       region = t > 0.57 ? "zones" : "belts";
     if (q < 1.35) {
-      const swirl = Math.sin(21 * q + 2 * Math.atan2(north, east) + 3 * n);
-      const vortex = mix(zone, eye, ramp(1.09, 0.64, q) * (0.86 + 0.13 * swirl));
+      const swirl = Math.sin(24 * q + 2 * Math.atan2(north, east) + 3 * n + 3 * eddy);
+      const vortex = mix(zone, eye, ramp(1.09, 0.64, q) * (0.8 + 0.2 * swirl));
       color = mix(color, vortex, ramp(1.35, 1, q));
       region = q < 0.8 ? "vortex" : "wake";
     }
-    return { point: oblate(p, d, 1), color: shade(color, 0.97 + 0.16 * n), region };
+    return {
+      point: oblate(p, d, 1),
+      color: shade(color, 0.96 + 0.19 * n + 0.19 * eddy * p.turbulence),
+      region,
+    };
   };
 }
 
@@ -150,32 +174,50 @@ function circulation(p: Planet): (d: V) => Sample {
  * its own; atmospheric extinction follows the same directional light as the underlying crust. */
 function air(p: Planet): GalleryMesh[] {
   const meshes: GalleryMesh[] = [];
-  const top = p.kind === "solid" ? 0.03 * p.relief + 0.016 * p.impactSize * p.impactDepth : 0;
+  const top =
+    p.kind === "solid"
+      ? 0.018 * p.relief + (p.impacts ? 0.016 * p.impactSize * p.impactDepth : 0)
+      : 0;
   if (p.clouds > 0 && p.cloudAlpha > 0) {
     const white = pigment(p.cloudShade);
+    const flow = field(p.seed + 322, 2.6),
+      humidity = field(p.seed + 134, p.cloudScale),
+      condensation = field(p.seed + 117, p.cloudScale * 3.7);
     meshes.push(
-      shell(
+      mappedShell(
         p,
-        rate(p.lod, 192, 48, 28),
+        rate(p.lod, 112, 48, 28),
         { part: "weather", material: "cloud-droplets", opacity: p.cloudAlpha, roughness: 1 },
         (d) => {
           const [x, y, z] = d;
           // Latitude shear rotates the sampling domain, not the displayed sphere. Trigonometric
           // rotation keeps cloud boundaries continuous along the longitude seam.
-          const a = p.shear * (0.92 * Math.sin(5 * y) + cosmosRelief(d, p.seed + 322, 1, 2.6));
+          const a = p.shear * (0.92 * Math.sin(5 * y) + flow(d));
           const c = Math.cos(a),
             s = Math.sin(a),
             w: V = [x * c - z * s, y * (1 + p.shear), x * s + z * c];
-          const body = cosmosRelief(w, p.seed + 134, 1, p.cloudScale);
-          const fine = cosmosRelief(w, p.seed + 117, 1, p.cloudScale * 3.7);
-          const opacity = ramp(0.39, 0.71, p.clouds + 0.76 * body + 0.4 * fine);
+          const body = humidity(w);
+          const fine = condensation(w);
+          // The displaced broad front sets the weather. Tight wisps at its flanks
+          // follow the same shear, rather than independent per-pixel white noise.
+          // Soften only when the renderer has no optical map to minify for us.
+          const front = p.clouds + 0.78 * body + 0.29 * fine;
+          const close = p.lod === "near";
+          const core = close ? ramp(0.405, 0.645, front) : ramp(0.39, 0.71, front);
+          const filament = close
+            ? ramp(0.17, 0.48, p.clouds) *
+              ramp(0.105, 0.011, Math.abs(front - 0.385)) *
+              ramp(-0.15, 0.24, fine + 0.21 * body)
+            : 0;
+          const opacity = unit(core + 0.36 * filament * (1 - core));
           return {
-            point: oblate(p, d, 1 + top + 0.008),
-            color: shade(white, 0.82 + 0.16 * opacity + 0.18 * fine),
+            point: oblate(p, d, 1 + top + 0.002),
+            color: shade(white, 0.72 + 0.24 * opacity + 0.32 * fine),
             alpha: opacity,
             region: opacity > 0.48 ? "fronts" : "wisps",
           };
         },
+        true,
       ),
     );
   }
@@ -186,9 +228,9 @@ function air(p: Planet): GalleryMesh[] {
     meshes.push(
       shell(
         p,
-        rate(p.lod, 96, 40, 28),
-        { part: "atmosphere", material: "aerosol", opacity: 0.38 * p.atmosphere, roughness: 1 },
-        (d) => ({ point: oblate(p, d, 1 + top + 0.008 + p.airHeight), color: tint }),
+        rate(p.lod, 72, 40, 28),
+        { part: "atmosphere", material: "aerosol", opacity: 0.23 * p.atmosphere, roughness: 1 },
+        (d) => ({ point: oblate(p, d, 1 + top + 0.002 + p.airHeight), color: tint }),
       ),
     );
   }
@@ -224,9 +266,12 @@ function annuli(p: Planet): GalleryMesh[] {
         phase = turn * (t * p.ringBands + cosmosHash(p.seed, 618));
       const stripe =
         0.13 * Math.sin(phase) + 0.08 * Math.cos(phase * 1.91) + 0.09 * Math.sin(phase * 0.26);
-      const weight = 0.69 + 0.19 * Math.sin(5 * t - 1) + stripe;
+      // Resolve the faint channels only in dense radial grids. Their centre
+      // follows phase rather than a discrete row count.
+      const channel = p.lod === "near" ? ramp(0.52, 0.99, Math.cos(0.39 * phase)) : 0;
+      const weight = 0.7 + 0.19 * Math.sin(5 * t - 1) + 1.21 * stripe - 0.27 * channel;
       const color = shade(tint, weight),
-        alpha = unit(0.33 + weight * 0.7 - 0.33 * ramp(0.81, 1, t));
+        alpha = unit(0.33 + weight * 0.7 - 0.33 * ramp(0.81, 1, t) - 0.29 * channel);
       for (let j = 0; j <= segments; j++) {
         const i = row * (segments + 1) + j;
         positions.set(orient([get(positions, 3 * i), 0, get(positions, 3 * i + 2)]), 3 * i);
@@ -307,9 +352,9 @@ class PlanetBuilder implements GalleryBuilder {
   /** @param values - Complete admitted recipe. @returns Display-space geometry and independent SI facts. */
   build(values: GalleryValues): GalleryModel {
     const p = planetControls.read(values);
-    const globe = shell(
+    const globe = mappedShell(
       p,
-      rate(p.lod, 272, 64, 36),
+      rate(p.lod, 192, 64, 36),
       {
         part: "planet",
         material: p.kind === "solid" ? "crust" : "cloud-deck",

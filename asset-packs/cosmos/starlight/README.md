@@ -18,6 +18,7 @@ const result = await star.build({ ...sun.values, seed: 42, spotCoverage: 0.06, l
 
 The local frame is right-handed, +Y north, +X prime meridian, longitude
 increasing toward +Z. Optics are unlit linear RGBA with a white multiplier.
+The stellar core instead uses an opaque sRGB surface map on white, with no second vertex tint.
 All directions are derived from the seed and feature number without an RNG cursor.
 These are worker-safe **gallery and composition** models, not a World physics
 provider. They supply no collision, damage, attachment or gameplay capabilities.
@@ -37,7 +38,7 @@ ten presets at all three LODs, range coverage, signed face orientation, normaliz
 normals, linear colour limits, exact maximum budgets, extreme arch curvature,
 mass/radius/temperature separation, seeded reproducibility, binary angular
 separation and absence of an opaque sky. Counts below include all draws.
-Bytes are the positions, normals, colours and index buffers only, not JavaScript
+Bytes are the positions, normals, colours, UVs, RGBA maps and index buffers only, not JavaScript
 range records, temporary kernel arrays, driver overhead or GPU memory.
 
 A local two-times supersampled CPU projection of actual output buffers was inspected:

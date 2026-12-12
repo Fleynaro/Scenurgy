@@ -1,4 +1,4 @@
-import { galleryJson, rigBuffers } from "@scenurgy/asset-sdk";
+import { galleryJson, GallerySurfaceMapBudget, rigBuffers } from "@scenurgy/asset-sdk";
 import { measureModel } from "./rendering/bounds";
 import type { GalleryBuilder, GalleryValues, GalleryModel } from "@scenurgy/asset-sdk";
 
@@ -233,6 +233,7 @@ export function measure(model: GalleryModel): Summary {
   let vertices = 0,
     triangles = 0,
     bytes = 0;
+  const textureBudget = new GallerySurfaceMapBudget();
   if (!model.meshes.length || model.meshes.length > 4096) throw Error("Invalid part count.");
   for (const mesh of model.meshes) {
     const { positions: p, normals: n, indices: t, colors: c } = mesh;
@@ -240,6 +241,7 @@ export function measure(model: GalleryModel): Summary {
     vertices += count;
     triangles += t.length / 3;
     bytes += p.byteLength + t.byteLength + (n?.byteLength ?? 0) + (mesh.flow?.byteLength ?? 0);
+    bytes += textureBudget.bytes(mesh.surfaceMap, count);
     if (
       !optionalFlag(mesh.background) ||
       !optionalFlag(mesh.unlit) ||

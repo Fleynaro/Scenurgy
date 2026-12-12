@@ -1,4 +1,4 @@
-import type { GalleryMesh, GalleryModel } from "@scenurgy/asset-sdk";
+import { GallerySurfaceMapBudget, type GalleryMesh, type GalleryModel } from "@scenurgy/asset-sdk";
 import { parseLocalId } from "@scenurgy/contracts";
 import type { CosmosVec3 } from "../geometry";
 import { radians, zero } from "./placement";
@@ -10,6 +10,7 @@ export class SceneBudget {
   draws = 0;
   triangles = 0;
   surfaces = 0;
+  readonly #textures = new GallerySurfaceMapBudget();
 
   /** Stop at each provider boundary, before allocating any transformed buffers. */
   measure(model: GalleryModel, sky: boolean): number {
@@ -23,7 +24,8 @@ export class SceneBudget {
         t.byteLength +
         (normals?.byteLength ?? 0) +
         (colors?.byteLength ?? 0) +
-        (flow?.byteLength ?? 0);
+        (flow?.byteLength ?? 0) +
+        this.#textures.bytes(mesh.surfaceMap, p.length / 3);
       this.triangles += t.length / 3;
       this.surfaces += surfaces?.length ?? 0;
       if (

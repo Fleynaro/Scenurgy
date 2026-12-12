@@ -25,7 +25,8 @@ only have an effect in one mode.
   vertex per pole and modular longitude; normals are area-weighted from actual
   displaced faces with a radial fallback at creases. Subregions are indexed
   partitions, not separate draws. A pick identifies a material slot and role
-  by index range. Display tint is white, pigment is linear vertex RGBA.
+  by index range. Display tint is white. Close surfaces use the maps below;
+  lower levels and secondary bodies use linear vertex RGBA.
 - Mesh owners persist across LODs. Sub-resolution features can merge into a
   neighbouring face class; indices are not durable IDs. Stable examples include
   `planet.shelf`, `planet.vortex`, `rings.inner`, `moon.0`, `weather.fronts`,
@@ -61,6 +62,29 @@ separate crossed translucent sheets: dust bends quadratically while the ion
 component stays straight. These are static artistic effects, not volumetric
 scattering, particle integration or a collision-free dynamical swarm.
 
+## Close inspection
+
+The high-detail tier decouples colour resolution from sphere tessellation. A
+1024 × 512 sRGB8 map resolves the primary surface. If enabled, weather gets its
+own 512 × 256 RGBA8 layer with advected fronts and an independent optical mask.
+No vertex colour is emitted on a mapped draw: multiplying the same sample twice
+would darken the ground and square the alpha of cloud fringes. Both maps are
+generated from the same seeded fields that drive the mesh. They are not image
+files, assets downloaded at runtime, or post-processing filters.
+
+The UV chart starts **after** geometry, normals and triangle ranges are final.
+Copy one position/normal pair at each row's longitude seam, use one copy of
+each pole per fan sector, and remap existing triangle indices without reordering
+them. North is V=0, U repeats, V clamps. Texels sample interval centres, including
+either side of the meridian. Sampling the field in body-local coordinates makes
+the texture rotate with the object. Mid/far allocate neither texels nor UVs.
+
+`field.ts` specializes the scalar relief kernel for a scanline, remembering only
+one lattice cell per octave. It shares exactly the same corner hash and sample
+coordinates as the scalar implementation. Latitude buckets prune crater sites
+using the largest possible chord reach, not a visual threshold. These caches
+are private to each build and require no mutable state between frames.
+
 ## Local verification
 
 Run from the workspace with its installed dependencies:
@@ -70,30 +94,36 @@ node_modules/.bin/vitest run --minWorkers=1 --maxWorkers=1 tests/unit/assets/cos
 node_modules/.bin/eslint asset-packs/cosmos/worlds tests/unit/assets/cosmos-worlds.test.ts
 ```
 
-29 focused tests cover all 20 recipes at all three LODs, repeated buffer hashes,
+31 focused tests cover all 20 recipes at all three LODs, repeated buffer hashes,
 actual per-triangle winding, normalized normals, semantic partitions, invalid input,
 slider extremes, independent scale, sea coverage, a tilted ring gap, moon identity,
-closed contact topology and independent tail curvature. The private worktree used
-local aliases for the parent package export and SDK under integration.
+closed contact topology, independent tail curvature, transparent cloud coverage,
+UV bounds and seam continuity. A pure-ocean analytical probe checks atlas texel
+centres against the scalar kernel at both poles and both sides of the seam.
+The combined run with the 12 space system tests passed in a private worktree
+using local aliases for the SDK and package exports under integration.
 
 Measured high-water marks across the presets plus the all-numeric-max recipe.
-Bytes count XYZ, normals, linear RGBA and indices, not temporary CPU allocations.
+Bytes include XYZ, normals, indices and vertex RGBA or the UV + RGBA8 map;
+they exclude temporary worker allocations and GPU mipmaps.
 Each LOD directly samples its own tessellation and allocates only that level.
 
 | Family | LOD | Triangles | Vertices | Bytes |
 | --- | --- | ---: | ---: | ---: |
-| Planet | near | 158,592 | 79,743 | 4,141,272 |
+| Planet | near | 93,488 | 47,945 | 4,898,904 |
 | Planet | mid | 10,608 | 5,450 | 281,648 |
 | Planet | far | 3,736 | 1,961 | 100,856 |
-| Small body | near | 67,944 | 34,718 | 1,796,384 |
+| Small body | near | 67,944 | 35,155 | 3,785,008 |
 | Small body | mid | 12,192 | 6,490 | 332,752 |
 | Small body | far | 4,128 | 2,372 | 119,648 |
 
-An independent CPU perspective rasterization of the returned triangles, vertex
-normals, pigments and alpha was inspected for every preset at near/mid/far plus
-a second near angle. Front review: azimuth 0.73 rad from +X, elevation 0.31 rad.
-The inspection caught overly stretched Earth fronts and an edge-on ring view;
-the default shear, storm placement and ring orientation were adjusted. At far
-LOD, coastlines and narrow bands visibly soften: this is for distant bodies, not
-a close-up substitute. This does not establish Babylon/GPU parity, browser frame
-rates, or smartphone performance.
+A same-camera 960 px CPU perspective comparison (azimuth 0.73 rad from +X,
+elevation 0.31 rad) used the default Earth, Mars, Jupiter, Saturn, lunar and rocky
+asteroid recipes, without screen-space sharpening. Earth dropped from 118,944
+to 53,840 triangles while its complete transfer increased from 3,092,784 to
+3,850,416 bytes. Mid and far stayed at 7,696 and 2,680 triangles respectively.
+There is a CPU cost: on an AMD EPYC 9V74 Linux worker, Node 22.16, the median
+of three warm, bundled, single-threaded Earth builds was 551 ms instead of
+133 ms. These are build times, not frame times. High resolution is intended for
+the inspected body. Neither this desktop comparison nor the byte limits prove
+mobile performance or GPU parity.

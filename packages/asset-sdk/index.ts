@@ -54,6 +54,7 @@ export type {
 export { encodeTerrainContact, decodeTerrainContact } from "./terrain-contact";
 export type { TerrainContactLimits } from "./terrain-contact";
 export { galleryJson } from "./gallery-json";
+export { GallerySurfaceMapBudget, type GallerySurfaceMap } from "./gallery-surface-map";
 export type {
   GalleryValues,
   GalleryField,

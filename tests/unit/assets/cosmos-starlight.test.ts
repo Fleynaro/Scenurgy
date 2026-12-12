@@ -33,10 +33,23 @@ function inspect(model: GalleryModel) {
   for (const m of model.meshes) {
     const { indices: t, positions: p, normals: n, colors: c, surfaces } = m;
     expect(m.unlit).toBe(true);
-    if (!n || !c || !surfaces) throw Error("Missing optical data");
+    if (!n || (!c && !m.surfaceMap) || !surfaces) throw Error("Missing optical data");
     expect(n.length).toBe(p.length);
-    expect(c.length).toBe((4 * p.length) / 3);
-    expect(c.every((x) => Number.isFinite(x) && x >= 0 && x <= 1)).toBe(true);
+    if (c) {
+      expect(c.length).toBe((4 * p.length) / 3);
+      expect(c.every((x) => Number.isFinite(x) && x >= 0 && x <= 1)).toBe(true);
+    }
+    if (m.surfaceMap) {
+      const { width, height, rgba, uv } = m.surfaceMap;
+      expect(m.part).toBe("star.photosphere");
+      expect(c).toBeUndefined();
+      expect(m.color).toEqual([1, 1, 1]);
+      expect(uv.length).toBe((2 * p.length) / 3);
+      expect(uv.every((value) => Number.isFinite(value) && value >= 0 && value <= 1)).toBe(true);
+      expect(rgba.length).toBe(4 * width * height);
+      expect(rgba.every((value, i) => i % 4 !== 3 || value === 255)).toBe(true);
+      bytes += rgba.byteLength + uv.byteLength;
+    }
     expect(t.length).toBeGreaterThan(0);
     expect(t.length % 3).toBe(0);
     let offset = 0;
@@ -78,7 +91,7 @@ function inspect(model: GalleryModel) {
     }
     triangles += t.length / 3;
     vertices += p.length / 3;
-    bytes += p.byteLength + t.byteLength + n.byteLength + c.byteLength;
+    bytes += p.byteLength + t.byteLength + n.byteLength + (c?.byteLength ?? 0);
   }
   return { triangles, vertices, bytes, ranges: owners.size };
 }
@@ -133,7 +146,7 @@ describe("Cosmos starlight gallery", () => {
       const cost = inspect(await b.build(extreme(b, "max")));
       expect(cost).toEqual(
         b.id === "star"
-          ? { triangles: 183408, vertices: 95594, bytes: 6024656, ranges: 113 }
+          ? { triangles: 144648, vertices: 75159, bytes: 5738112, ranges: 108 }
           : { triangles: 296960, vertices: 308865, bytes: 15918120, ranges: 32001 },
       );
     });
@@ -166,9 +179,70 @@ describe("Cosmos starlight gallery", () => {
     expect(cool.meshes.length).toBe(1);
     const m = draw(cool, "star.photosphere");
     expect(m.surfaces?.map((s) => s.part)).toEqual(["star.photosphere.quiet"]);
-    expect(m.colors?.[0]).toBeGreaterThan(m.colors?.[2] ?? NaN);
+    expect(m.surfaceMap?.rgba[0]).toBeGreaterThan(m.surfaceMap?.rgba[2] ?? NaN);
     const n = draw(hot, "star.photosphere");
-    expect(n.colors?.[2]).toBeGreaterThan(n.colors?.[0] ?? NaN);
+    expect(n.surfaceMap?.rgba[2]).toBeGreaterThan(n.surfaceMap?.rgba[0] ?? NaN);
+  });
+  it("bounds the real stellar map and triangle costs and never interpolates through the U seam", async () => {
+    for (const [lod, width, triangles, bytes] of [
+      ["near", 1024, 82080, 4160064],
+      ["mid", 512, 21856, 1090920],
+      ["far", 256, 4240, 244792],
+    ] as const) {
+      const model = await star.build({ lod });
+      expect(inspect(model)).toMatchObject({ triangles, bytes });
+      const body = draw(model, "star.photosphere");
+      const map = body.surfaceMap;
+      if (!map) throw Error("Expected a surface map");
+      expect([map.width, map.height]).toEqual([width, width / 2]);
+      for (const row of [0, map.height - 1]) {
+        const start = 4 * row * width;
+        // All longitudes at each pole represent exactly one physical point.
+        expect(
+          map.rgba
+            .subarray(start, start + 4 * width)
+            .every((value, i) => value === map.rgba[start + (i % 4)]),
+        ).toBe(true);
+      }
+      // UV meridians are duplicated, not welded. No triangle takes a shortcut
+      // across an entire atlas while interpolating a +/- one-cell neighbourhood.
+      const t = body.indices,
+        uv = map.uv;
+      let span = 0;
+      for (let k = 0; k < t.length; k += 3) {
+        const a = uv[2 * (t[k] ?? NaN)] ?? NaN,
+          b = uv[2 * (t[k + 1] ?? NaN)] ?? NaN,
+          c = uv[2 * (t[k + 2] ?? NaN)] ?? NaN;
+        span = Math.max(span, Math.max(a, b, c) - Math.min(a, b, c));
+      }
+      expect(span).toBeLessThanOrEqual(1 / ((width * 192) / 1024) + 1e-6);
+    }
+  });
+  it("bakes seeded convection smaller than a geometry cell, with no forced grain on a quiet star", async () => {
+    const settings = {
+      segments: 64,
+      lod: "mid",
+      spotCoverage: 0,
+      faculaBrightness: 0,
+      supergranulation: 0,
+    };
+    const pixels = async (patch: GalleryValues) => {
+      const map = draw(await star.build({ ...settings, ...patch }), "star.photosphere").surfaceMap;
+      if (!map) throw Error("Expected stellar granules");
+      return map.rgba;
+    };
+    const a = await pixels({}),
+      same = await pixels({ azimuthDeg: 52, inclinationDeg: -32 }),
+      other = await pixels({ seed: 45 }),
+      quiet = await pixels({ granulation: 0 });
+    expect(a.every((x, i) => x === same[i])).toBe(true);
+    expect(a.some((x, i) => x !== other[i])).toBe(true);
+    expect(quiet.every((value, i) => value === quiet[i % 4])).toBe(true);
+    // Even with 32 meridians at mid detail the image should vary within a
+    // 16-texel triangle edge. Avoid a snapshot tied to a specific engine's gamma.
+    let detail = 0;
+    for (let i = 4; i < a.length; i += 4) detail += Math.abs((a[i + 1] ?? 0) - (a[i - 3] ?? 0));
+    expect(detail / (a.length / 4)).toBeGreaterThan(6);
   });
   it("keeps windings for both maximum-height needles and wide, low arches", async () => {
     for (const lod of lods)

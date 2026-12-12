@@ -46,9 +46,13 @@ builders, **not** a World provider, verified optical transport, recognition resu
 or collision registration. No artificial depth-solid disk is added to stand in for gas.
 
 Both kernels generate **only** the requested prefix (100%, 35%, 10%). The default
-11,200 tracers become 3,920 and 1,120. Blur varies as (11,200 / active count)^0.4,
-partially compensating lost projected area without expanding as fast as a full
-inverse-square-root correction. A separate 48,000-fan ceiling bounds output to
+11,200 tracers become 3,920 and 1,120. Diffuse blur varies as
+(11,200 / active count)^0.4. The brightest stellar or densest gas sample in
+each page of 12 addresses receives three orthogonal fans. Its compact radius
+uses exponent 0.2 instead: 1.58× at far rather than 2.51×. Complete pages
+keep their winner; the incomplete final page may change when the prefix
+shrinks. The sparse representation adds at most 2,668 fans. The separate
+cluster centres add at most 192. A 48,000-fan ceiling bounds output to
 240,000 vertices, 192,000 triangles and at most 11,904,000 vertex/index bytes
 (5 × 40 + 12 × 4 bytes per fan); metadata and temporary working storage are extra.
 Use far for small background details. No per-star meshes, physics objects or draw calls.
@@ -57,12 +61,12 @@ Measured default builds, seed 2707, including normals, colours and indices:
 
 | Builder | LOD  | Draws | Slots | Vertices | Triangles | Buffer bytes |
 | ------- | ---- | ----: | ----: | -------: | --------: | -----------: |
-| Galaxy  | near |     8 |    31 |   132165 |    105732 |      5920992 |
-| Galaxy  | mid  |     8 |    31 |    46505 |     37204 |      2083424 |
-| Galaxy  | far  |     8 |    31 |    13495 |     10796 |       604576 |
-| Nebula  | near |     5 |   141 |    92790 |     74232 |      4156992 |
-| Nebula  | mid  |     5 |   141 |    32805 |     26244 |      1469664 |
-| Nebula  | far  |     5 |   138 |     9780 |      7824 |       438144 |
+| Galaxy  | near |     8 |    31 |   141685 |    113348 |      6347488 |
+| Galaxy  | mid  |     8 |    31 |    49955 |     39964 |      2237984 |
+| Galaxy  | far  |     8 |    31 |    14615 |     11692 |       654752 |
+| Nebula  | near |     5 |   141 |   102130 |     81704 |      4575424 |
+| Nebula  | mid  |     5 |   141 |    36075 |     28860 |      1616160 |
+| Nebula  | far  |     5 |   138 |    10720 |      8576 |       480256 |
 
 ## Verification and scope
 
@@ -76,7 +80,17 @@ physical/display separation and extreme sampling. Local software review used the
 unlit colour, a dark background and no floor shadow. Inspected 13 presets and
 four quarter-turn views of both defaults at each level. The galaxy retains its
 tilted disk; the far nebula loses fine strand continuity and reads as diffuse knots.
-This is not a GPU, mobile, perspective, active World or NPC-vision acceptance run.
+For the peak refinement, compared both first presets against 030fc4a with
+unchanged seed, azimuth offset zero and 768² near frames. As a diagnostic,
+sum the absolute four-neighbour Laplacian of premultiplied display luma
+(0.2126 R + 0.7152 G + 0.0722 B) over non-border pixels, then divide by summed
+luma there. Local edge contrast rose from 0.189 to 0.217 for the galaxy and
+0.117 to 0.186 for the nebula. Integrated luma shifted by −1.0% and −4.1%
+respectively. This measure is sensitive to noise, so the tests separately
+check actual XYZ radii, shared centres and orthogonal planes. Also reviewed
+350² medium and far frames: the faint base broadens at low density to avoid
+large gaps while the high-energy points stay distinct. This is not a GPU,
+mobile, perspective, active World or NPC-vision acceptance run.
 
 **What if?** A composer can request a diffuse satellite and a bipolar outflow via
 the same public build contract; neither knows the other or decides placement.

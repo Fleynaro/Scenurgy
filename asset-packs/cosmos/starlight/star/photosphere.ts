@@ -1,9 +1,10 @@
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import { cosmosRelief, createCosmosStarSurface } from "../../geometry";
 import type { CosmosVec3 } from "../../geometry";
-import { orient, stellarColour, surface } from "../light";
+import { orient, surface } from "../light";
 import type { BoundSurfaces, rotation } from "../light";
 import type { StellarRecipe } from "./index";
+import { bakeConvection } from "./convection";
 
 /** @param p - Position or unit normal on the unflattened sphere. @param axis - Tilt/yaw.
  * @param v - Spin shape. @param normal - Use inverse transpose and renormalize for normals.
@@ -21,14 +22,12 @@ export function reshape(
   return orient([x * inv, q * inv, z * inv], axis);
 }
 
-/** @param k - Local colour temperature. @param filter - Normalised amber imaging response.
- * @returns The intrinsic relative spectrum or an explicitly chosen artistic solar filter.
- * Narrow-band photographs are often mapped to amber; 0.195/0.008 are the chosen
- * linear green/blue weights, not the spectral response of a particular instrument. */
-export function tint(k: number, filter: number): CosmosVec3 {
-  const [r, g, b] = stellarColour(k);
-  return [r + (1 - r) * filter, g * (1 - 0.805 * filter), b * (1 - 0.992 * filter)];
-}
+/** Undo the sRGB transfer only for the atmospheric vertex colours: the core
+ * uses the original map directly. This table has 256 entries, one per byte. */
+const linear = Float32Array.from({ length: 256 }, (_, byte) => {
+  const c = byte / 255;
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+});
 
 /**
  * @param segments - Effective longitude count at this LOD, divisible by two.
@@ -55,7 +54,8 @@ function sphereTriangles(
 
 /**
  * @param v - Admitted optical controls. @param segments - Requested sphere resolution.
- * @param base - Transformed, unscaled displacement, normal and colour streams.
+ * @param base - Transformed, unscaled displacement and normal streams.
+ * @param map - Shared body atlas, sampled sparsely for translucent shells.
  * @param solid - Radius of optically thick material. @returns A compact translucent
  * draw of concentric emission layers. This approximates reduced optical depth at
  * the limb from every direction without assuming a fixed camera in object space.
@@ -63,25 +63,28 @@ function sphereTriangles(
 function atmosphere(
   v: StellarRecipe,
   segments: number,
-  base: { positions: Float32Array; normals: Float32Array; colors: Float32Array },
+  base: { positions: Float32Array; normals: Float32Array },
+  map: NonNullable<GalleryMesh["surfaceMap"]>,
   solid: number,
 ): GalleryMesh | undefined {
   const surfaces: BoundSurfaces = [];
   const layers: { radius: number; alpha: number; step: number; part: string; slot: string }[] = [];
-  const edge = v.lod === "near" ? 5 : v.lod === "mid" ? 3 : 2;
-  const halo = v.lod === "near" ? 8 : v.lod === "mid" ? 5 : 3;
+  const edge = v.lod === "near" ? 3 : v.lod === "mid" ? 2 : 1;
+  const halo = v.lod === "near" ? 5 : v.lod === "mid" ? 3 : 2;
   // Step sizes must divide both dimensions exactly. Retain a minimum of
-  // 32 meridians where available, so coarser shells cannot cut through the limb.
-  const limbStep = segments >= 64 && segments % 4 === 0 ? 2 : 1;
+  // 24 meridians where available, so coarser shells cannot cut through the limb.
+  const limbStep = segments >= 48 && segments % 4 === 0 ? 2 : 1;
   const haloStep = segments >= 128 && segments % 8 === 0 ? 4 : limbStep;
   if (v.limbDarkening > 0) {
     for (let i = 1; i <= edge; i++) {
       const u = i / edge;
       // Evenly integrate the visible annulus. Normalising optical depth by
       // the number of shells avoids a jump in opacity when changing LOD.
+      // Limit the integrated depth to ~0.2 instead of veiling the high-
+      // resolution granules with a second, low-resolution image of the star.
       layers.push({
         radius: solid + (1 - solid) * u,
-        alpha: 1 - Math.exp(-(1.4 - 0.84 * u) / edge),
+        alpha: 1 - Math.exp(-(0.34 - 0.19 * u) / edge),
         step: limbStep,
         part: "star.limb.layer." + String(i),
         slot: "plasma-limb",
@@ -112,7 +115,30 @@ function atmosphere(
   const positions = new Float32Array(vertices * 3),
     normals = new Float32Array(vertices * 3),
     colors = new Float32Array(vertices * 4);
-  const indices = new Uint32Array(triangles * 3);
+  // With at most 240 meridians and 3+5 decimated layers this batch
+  // stays below 65536 vertices. A wind value is shared by all halo layers.
+  const indices = new Uint16Array(triangles * 3);
+  const windField = new Float32Array(base.positions.length / 3);
+  const offsetTexel = new Uint32Array(windField.length);
+  for (let y = 0; y <= segments / 2; y += limbStep)
+    for (let x = 0; x <= segments; x += limbStep) {
+      const id = y * (segments + 1) + x;
+      const texelY = Math.min(map.height - 1, Math.floor((2 * y * map.height) / segments));
+      const texelX = Math.floor((x * map.width) / segments) % map.width;
+      offsetTexel[id] = 4 * (texelY * map.width + texelX);
+      if (v.coronaBrightness > 0 && y % haloStep === 0 && x % haloStep === 0) {
+        windField[id] = cosmosRelief(
+          [
+            base.positions[3 * id] ?? 0,
+            base.positions[3 * id + 1] ?? 0,
+            base.positions[3 * id + 2] ?? 0,
+          ],
+          v.seed ^ 0x43a7,
+          1,
+          11,
+        );
+      }
+    }
   let cursor = 0,
     vertex = 0;
   for (const layer of layers) {
@@ -125,18 +151,8 @@ function atmosphere(
         // The same radial warp at every depth keeps the nested halo ordered,
         // while avoiding concentric rings that read like opaque nested shells.
         const corona = layer.slot === "plasma-corona";
-        const wind = corona
-          ? cosmosRelief(
-              [
-                base.positions[3 * source] ?? 0,
-                base.positions[3 * source + 1] ?? 0,
-                base.positions[3 * source + 2] ?? 0,
-              ],
-              v.seed ^ 0x43a7,
-              1,
-              11,
-            )
-          : 0;
+        const wind = corona ? (windField[source] ?? 0) : 0;
+        const texel = offsetTexel[source] ?? 0;
         const radius = corona
           ? 1 + (layer.radius - 1) * Math.max(0.14, Math.min(1, 0.68 + 0.86 * wind))
           : layer.radius;
@@ -146,7 +162,7 @@ function atmosphere(
           // The outer emission follows a redder passband than the
           // photosphere only when a false-colour observation is requested.
           const response = corona && k > 0 ? 1 - 0.92 * v.solarFilter : 1;
-          colors[4 * vertex + k] = (base.colors[4 * source + k] ?? 0) * response;
+          colors[4 * vertex + k] = (linear[map.rgba[texel + k] ?? 0] ?? 0) * response;
         }
         colors[4 * vertex + 3] = layer.alpha * Math.max(0.1, 1 + 1.8 * wind);
         vertex++;
@@ -188,14 +204,10 @@ export function photosphere(v: StellarRecipe, axis: ReturnType<typeof rotation>)
     magneticComplexity: v.magneticComplexity,
   });
   const { positions, normals, temperatureFactor, magneticMask } = mesh;
-  const colors = new Float32Array(4 * temperatureFactor.length);
   const activity = new Float32Array(temperatureFactor.length);
-  const exposure = 2 ** v.exposure;
   for (let i = 0; i < temperatureFactor.length; i++) {
     const j = i * 3;
     const p: CosmosVec3 = [positions[j] ?? 0, positions[j + 1] ?? 0, positions[j + 2] ?? 0];
-    const inv = 1 / Math.hypot(...p);
-    const d: CosmosVec3 = [p[0] * inv, p[1] * inv, p[2] * inv];
     // Temperature deficits in the kernel are 0.42 times a magnetic strength
     // up to 0.70. Calibrate the darkest possible umbra to the selected ratio.
     // Suppress tiny granulation residuals when there is no magnetic region.
@@ -204,30 +216,6 @@ export function photosphere(v: StellarRecipe, axis: ReturnType<typeof rotation>)
         ? 0
         : Math.min(1, Math.max(0, (1 - (temperatureFactor[i] ?? 1)) / 0.294));
     activity[i] = spot;
-    const field = magneticMask[i] ?? 0;
-    const pole = 1 - v.gravityDarkening * (1 - d[1] * d[1]);
-    const thermal = pole * (1 - (1 - v.spotTemperatureRatio) * spot);
-    // Two independent, direction-space fields keep convection continuous at
-    // the meridian and both poles. Large cells live at one sixth the frequency.
-    const cell = cosmosRelief(d, v.seed ^ 0x1231, v.granulation, v.granulationScale);
-    const large = cosmosRelief(d, v.seed ^ 0x7127, v.supergranulation, v.granulationScale / 6);
-    const facula = field * (1 - spot) * v.faculaBrightness;
-    // Local intensity is proportional to T^4 before exposure. Exponential
-    // rolloff preserves both dark umbrae and hot facular detail at high EV.
-    const power = thermal ** 4 * exposure * Math.exp(3.6 * cell + 1.75 * large + 3.1 * facula);
-    const [r, g, b] = tint(v.effectiveTemperatureK * thermal, v.solarFilter);
-    // Exposure shoulder compresses red first in narrow-band images:
-    // unusually hot cells move through gold to near-white rather than clipping.
-    const boost = power ** (0.64 * v.solarFilter);
-    colors.set(
-      [
-        1 - Math.exp(-1.9 * r * power),
-        1 - Math.exp(-1.55 * g * power * boost),
-        1 - Math.exp(-1.65 * b * power * boost * boost),
-        1,
-      ],
-      i * 4,
-    );
     positions.set(reshape(p, axis, v), j);
     normals.set(
       reshape([normals[j] ?? 0, normals[j + 1] ?? 0, normals[j + 2] ?? 0], axis, v, true),
@@ -256,7 +244,8 @@ export function photosphere(v: StellarRecipe, axis: ReturnType<typeof rotation>)
     region.push(a, b, c);
   });
   const surfaces: BoundSurfaces = [];
-  const indices = new Uint32Array(segments * (segments - 2) * 3);
+  // The maximum (241 × 121) chart fits 16-bit indices.
+  const indices = new Uint16Array(segments * (segments - 2) * 3);
   let index = 0;
   for (const [name, stream] of [
     ["quiet", quiet],
@@ -269,10 +258,11 @@ export function photosphere(v: StellarRecipe, axis: ReturnType<typeof rotation>)
     indices.set(stream, index);
     index += stream.length;
   }
-  // The maximum optical annulus is deliberately only 3.5% of a display
+  // The maximum optical annulus is deliberately only 1.5% of a display
   // radius. The outer limb is always at radius one, independent of LOD.
-  const solidRadius = 1 - 0.035 * v.limbDarkening;
-  const optical = atmosphere(v, segments, { positions, normals, colors }, solidRadius);
+  const solidRadius = 1 - 0.015 * v.limbDarkening;
+  const surfaceMap = bakeConvection(v, segments, mesh.uvs, activity, magneticMask);
+  const optical = atmosphere(v, segments, { positions, normals }, surfaceMap, solidRadius);
   for (let i = 0; i < positions.length; i++) positions[i] = (positions[i] ?? 0) * solidRadius;
   const meshes: GalleryMesh[] = [
     {
@@ -280,7 +270,7 @@ export function photosphere(v: StellarRecipe, axis: ReturnType<typeof rotation>)
       material: "stellar-plasma",
       positions,
       normals,
-      colors,
+      surfaceMap,
       indices,
       surfaces,
       unlit: true,

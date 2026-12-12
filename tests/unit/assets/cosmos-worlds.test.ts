@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import type { GalleryBuilder, GalleryMesh, GalleryModel, GalleryValues } from "@scenurgy/asset-sdk";
+import { cosmosRelief } from "@scenurgy/cosmos-pack/geometry";
 import { worldsGallery } from "@scenurgy/cosmos-pack/worlds";
 
 /** Tests read only the public recipes; no separate assumptions about hidden mesh ordering. */
@@ -24,7 +25,15 @@ function mesh(model: GalleryModel, part: string) {
 /** Hash actual linear colours, indices, normals and positions, not just projected metadata. */
 function signature(draw: GalleryMesh) {
   const h = createHash("sha256");
-  for (const a of [draw.positions, draw.indices, draw.normals, draw.colors]) if (a) h.update(a);
+  for (const a of [
+    draw.positions,
+    draw.indices,
+    draw.normals,
+    draw.colors,
+    draw.surfaceMap?.uv,
+    draw.surfaceMap?.rgba,
+  ])
+    if (a) h.update(a);
   return h.digest("hex");
 }
 function at(a: ArrayLike<number>, i: number) {
@@ -41,15 +50,43 @@ function inspect(model: GalleryModel) {
   expect(model.facts?.primaryRadius).toBe(1);
   for (const m of model.meshes) {
     const { positions: p, normals: n, indices: i, colors: c } = m;
-    if (!n || !c || !m.surfaces?.length) throw new Error("Missing streams or semantics: " + m.part);
+    if (!n || (!c && !m.surfaceMap) || !m.surfaces?.length)
+      throw new Error("Missing streams or semantics: " + m.part);
     expect(i.length % 3).toBe(0);
     expect(i.length).toBeGreaterThan(0);
-    expect(c.length).toBe((p.length / 3) * 4);
+    if (c) {
+      expect(c.length).toBe((p.length / 3) * 4);
+      expect(c.every((x) => x >= 0 && x <= 1)).toBe(true);
+    }
+    if (m.surfaceMap) {
+      const { rgba, uv, width, height, alpha } = m.surfaceMap;
+      expect(model.facts?.lod).toBe("near");
+      expect(c).toBeUndefined();
+      expect(width).toBe(m.part === "weather" ? 512 : 1024);
+      expect(height).toBe(width / 2);
+      expect(!!alpha).toBe(m.part === "weather");
+      expect(rgba.byteLength).toBe(width * height * 4);
+      expect(uv.length).toBe((p.length / 3) * 2);
+      expect(uv.every((v) => v >= 0 && v <= 1)).toBe(true);
+      bytes += uv.byteLength + rgba.byteLength;
+      // Detect a UV seam bridging almost the full globe, including a pole-fan
+      // face with an incorrect single U. One triangle spans at most one sector.
+      for (let j = 0; j < i.length; j += 3) {
+        const a = at(uv, at(i, j) * 2),
+          b = at(uv, at(i, j + 1) * 2),
+          d = at(uv, at(i, j + 2) * 2);
+        if (Math.max(a, b, d) - Math.min(a, b, d) > 1 / 100)
+          throw new Error("Meridian crosses triangle");
+      }
+      if (!alpha) {
+        for (let j = 3; j < rgba.length; j += 4)
+          if (rgba[j] !== 255) throw new Error("Unexpected optical hole");
+      }
+    }
     expect(n.length).toBe(p.length);
-    expect(c.every((x) => x >= 0 && x <= 1)).toBe(true);
     expect(p.every(Number.isFinite)).toBe(true);
     triangles += i.length / 3;
-    bytes += i.byteLength + n.byteLength + p.byteLength + c.byteLength;
+    bytes += i.byteLength + n.byteLength + p.byteLength + (c?.byteLength ?? 0);
     let cursor = 0;
     for (const range of m.surfaces) {
       if (
@@ -119,6 +156,7 @@ describe("Cosmos world gallery", () => {
             );
           }
         },
+        15000,
       );
     }
     it(
@@ -151,6 +189,7 @@ describe("Cosmos world gallery", () => {
         }
         expect(() => b.build({})).toThrow(RangeError);
       },
+      15000,
     );
     it(b.id + " keeps SI scale independent of preview geometry", async () => {
       const a = await draw(b, { radiusM: 1000 }),
@@ -258,4 +297,73 @@ describe("Cosmos world gallery", () => {
       ),
     ).toBe(false);
   });
+
+  it("preserves the exact reference field through a north-first, seam-safe close map", async () => {
+    const model = await draw(planet, {
+      lod: "near",
+      seas: 1,
+      frost: 0,
+      snow: 1,
+      clouds: 0,
+      seed: 41,
+      continents: 4.2,
+      ocean: 0xffffff,
+    });
+    const body = mesh(model, "planet"),
+      map = body.surfaceMap;
+    if (!map || !body.normals) throw new Error("Missing close map");
+    const { width, height, rgba, uv } = map;
+    // The pure ocean recipe is a known analytical probe: .94 plus .19 times
+    // the detail field. Check texel centres on both sides of the seam and at
+    // both poles against the independent, scalar public kernel.
+    for (const row of [0, 1, 77, 201, 303, height - 2, height - 1])
+      for (const col of [0, 1, 28, 253, 616, width - 2, width - 1]) {
+        const phi = (Math.PI * (row + 0.5)) / height,
+          r = Math.sin(phi),
+          a = (2 * Math.PI * (col + 0.5)) / width;
+        const detail = cosmosRelief(
+          [r * Math.cos(a), Math.cos(phi), r * Math.sin(a)],
+          41 + 917,
+          1,
+          4.2 * 4,
+        );
+        const linear = Math.min(1, 0.94 + 0.19 * detail);
+        const expected = 255 * (1.055 * linear ** (1 / 2.4) - 0.055);
+        expect(Math.abs(at(rgba, (row * width + col) * 4) - expected)).toBeLessThan(0.6);
+      }
+    const seam = new Map<number, number>();
+    for (let i = 0; i < uv.length; i += 2) {
+      if (uv[i] === 0) seam.set(at(uv, i + 1), i / 2);
+      if (uv[i] === 1) {
+        const left = seam.get(at(uv, i + 1));
+        if (left === undefined) throw new Error("Missing meridian partner");
+        for (const stream of [body.positions, body.normals]) {
+          for (let k = 0; k < 3; k++)
+            expect(at(stream, left * 3 + k)).toBe(at(stream, (i * 3) / 2 + k));
+        }
+      }
+    }
+    expect(seam.size).toBeGreaterThan(80);
+  }, 15000);
+  it("retains transparent, translucent and opaque fronts without tinting the planet twice", async () => {
+    const a = await draw(planet, { lod: "near" });
+    const air = mesh(a, "weather").surfaceMap;
+    if (!air?.alpha) throw new Error("Missing coverage map");
+    let clear = 0,
+      soft = 0,
+      opaque = 0,
+      transitions = 0;
+    for (let i = 3; i < air.rgba.length; i += 4) {
+      const alpha = at(air.rgba, i);
+      if (alpha === 255) opaque++;
+      else if (alpha === 0) clear++;
+      else soft++;
+      if (i >= 7 && Math.abs(alpha - at(air.rgba, i - 4)) > 60) transitions++;
+    }
+    expect(Math.min(clear, soft, opaque)).toBeGreaterThan(1000);
+    expect(transitions).toBeGreaterThan(1000);
+    const mid = await draw(planet, { lod: "mid" });
+    expect(mid.meshes.every((m) => !m.surfaceMap && m.colors !== undefined)).toBe(true);
+    expect(mesh(a, "weather").colors).toBeUndefined();
+  }, 15000);
 });

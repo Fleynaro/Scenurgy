@@ -30,7 +30,11 @@ local frame, with the first illuminator fixed at the origin when present.
 ## Ownership and review
 
 Each front, diffuse envelope, dust column and young association identifies its
-numbered parent filament. Named illuminators have stable individual ranges in
+numbered parent filament. Dense ridges use narrower cover than the gas mantle.
+The densest tracer per sampling page has a three-plane core. At sparse LODs
+only the surrounding faint front widens to bridge gaps. The separate haze
+remains diffuse; no sharpening filter modifies the final image. Named
+illuminators have stable individual ranges in
 one draw. Lower-detail prefixes omit unrepresented statistical features rather
 than fabricating pick hits. The maximum is five draws at every level. Complete
 extinction of every optical contribution is reported as an empty recipe, not

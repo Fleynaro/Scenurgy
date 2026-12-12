@@ -1,4 +1,4 @@
-import type { GalleryMesh, GalleryModel } from "@scenurgy/asset-sdk";
+import type { GalleryMesh, GalleryModel, GallerySurfaceMap } from "@scenurgy/asset-sdk";
 import { measureModel, reviewAzimuth, reviewElevation } from "./bounds";
 
 /** Camera-space position and three lit, display-space color components per projected vertex. */
@@ -26,6 +26,46 @@ function encode(value: number): number {
 /** @param value - Authored sRGB fraction. @returns Corresponding scene-linear albedo. */
 function linear(value: number): number {
   return value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
+}
+
+/** Decode sRGB bytes once, shared by all accepted card pixels. */
+const srgbBytes = Float32Array.from({ length: 256 }, (_, i) => linear(i / 255));
+
+/**
+ * @param map - Validated north-first texture.
+ * @param u - Interpolated periodic longitude. @param v - Clamped latitude.
+ * @param rgba - Owned scratch for linear RGB plus independent raster alpha.
+ */
+function sampleMap(map: GallerySurfaceMap, u: number, v: number, rgba: Float32Array): void {
+  const { width, height, rgba: p } = map;
+  const x = u * width - 0.5,
+    y = v * height - 0.5;
+  const x0 = Math.floor(x),
+    y0 = Math.floor(y);
+  const sx = x - x0,
+    sy = y - y0;
+  const a = (x0 & (width - 1)) * 4,
+    b = ((x0 + 1) & (width - 1)) * 4;
+  const first = Math.max(0, Math.min(height - 1, y0)) * width * 4;
+  const next = Math.max(0, Math.min(height - 1, y0 + 1)) * width * 4;
+  const aa = (1 - sx) * (1 - sy),
+    ba = sx * (1 - sy),
+    ab = (1 - sx) * sy,
+    bb = sx * sy;
+  for (let c = 0; c < 3; c++) {
+    rgba[c] =
+      aa * component(srgbBytes, component(p, first + a + c)) +
+      ba * component(srgbBytes, component(p, first + b + c)) +
+      ab * component(srgbBytes, component(p, next + a + c)) +
+      bb * component(srgbBytes, component(p, next + b + c));
+  }
+  rgba[3] = map.alpha
+    ? (aa * component(p, first + a + 3) +
+        ba * component(p, first + b + 3) +
+        ab * component(p, next + a + 3) +
+        bb * component(p, next + b + 3)) /
+      255
+    : 1;
 }
 
 /** @param mesh - One indexed draw in the original part frame.
@@ -80,10 +120,10 @@ function prepare(mesh: GalleryMesh): Draw {
     const fill = Math.max(0, (0.75 * x + 0.48 * y - 0.45 * z) / length);
     const light = 0.34 + (0.17 * (y / length + 1)) / 2 + 0.87 * key + 0.3 * fill;
     for (let channel = 0; channel < 3; channel++) {
-      vertices[i * stride + 3 + channel] = encode(
+      const radiance =
         component(base, channel) *
-          ((mesh.colors?.[i * 4 + channel] ?? 1) * light + (mesh.emission ?? 0)),
-      );
+        ((mesh.colors?.[i * 4 + channel] ?? 1) * (mesh.unlit ? 1 : light) + (mesh.emission ?? 0));
+      vertices[i * stride + 3 + channel] = mesh.surfaceMap ? radiance : encode(radiance);
     }
   }
   return { mesh, vertices, alpha: mesh.opacity ?? 1 };
@@ -95,6 +135,7 @@ interface Frame {
   height: number;
   rgba: Uint8ClampedArray<ArrayBuffer>;
   depth: Float32Array;
+  texel: Float32Array;
 }
 
 /** @param frame - Owned RGBA and depth buffers.
@@ -104,7 +145,7 @@ interface Frame {
  */
 function triangle(frame: Frame, draw: Draw, face: number): void {
   const { vertices: v, mesh } = draw,
-    { width, height, rgba, depth } = frame;
+    { width, height, rgba, depth, texel } = frame;
   const ia = component(mesh.indices, face),
     ib = component(mesh.indices, face + 1),
     ic = component(mesh.indices, face + 2);
@@ -129,6 +170,7 @@ function triangle(frame: Frame, draw: Draw, face: number): void {
     y1 = Math.min(height - 1, Math.floor(Math.max(ay, by, cy) - 0.5));
   const du = dy2 / area,
     dv = -dy1 / area;
+  const map = mesh.surfaceMap;
   const aa = draw.alpha * (mesh.colors?.[ia * 4 + 3] ?? 1),
     ab = draw.alpha * (mesh.colors?.[ib * 4 + 3] ?? 1),
     ac = draw.alpha * (mesh.colors?.[ic * 4 + 3] ?? 1);
@@ -142,7 +184,19 @@ function triangle(frame: Frame, draw: Draw, face: number): void {
         offset = pixel * 4,
         z = t * component(v, a + 2) + u * component(v, b + 2) + w * component(v, c + 2);
       if (z <= component(depth, pixel)) continue;
-      const opacity = Math.min(1, Math.max(0, t * aa + u * ab + w * ac));
+      if (map) {
+        const { uv } = map;
+        sampleMap(
+          map,
+          t * component(uv, ia * 2) + u * component(uv, ib * 2) + w * component(uv, ic * 2),
+          t * component(uv, ia * 2 + 1) +
+            u * component(uv, ib * 2 + 1) +
+            w * component(uv, ic * 2 + 1),
+          texel,
+        );
+      }
+      const opacity =
+        Math.min(1, Math.max(0, t * aa + u * ab + w * ac)) * (map ? component(texel, 3) : 1);
       if (opacity <= 0) continue;
       if (opacity >= 0.999) depth[pixel] = z;
       const behind = ((1 - opacity) * component(rgba, offset + 3)) / 255,
@@ -150,7 +204,8 @@ function triangle(frame: Frame, draw: Draw, face: number): void {
       for (let j = 0; j < 3; j++) {
         const color =
           t * component(v, a + 3 + j) + u * component(v, b + 3 + j) + w * component(v, c + 3 + j);
-        rgba[offset + j] = (color * opacity + component(rgba, offset + j) * behind) / combined;
+        const radiance = map ? encode(color * component(texel, j)) : color;
+        rgba[offset + j] = (radiance * opacity + component(rgba, offset + j) * behind) / combined;
       }
       rgba[offset + 3] = 255 * combined;
     }
@@ -194,6 +249,7 @@ export function createThumbnail(
       height,
       rgba: new Uint8ClampedArray(width * height * 4),
       depth: new Float32Array(width * height).fill(-Infinity),
+      texel: new Float32Array(4),
     };
     const sin = Math.sin(reviewAzimuth + angle),
       cos = Math.cos(reviewAzimuth + angle);
@@ -232,6 +288,7 @@ export function createThumbnail(
           c = component(mesh.indices, face + 2);
         if (
           draw.alpha < 0.999 ||
+          mesh.surfaceMap?.alpha ||
           (mesh.colors &&
             Math.min(
               component(mesh.colors, a * 4 + 3),

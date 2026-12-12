@@ -86,7 +86,15 @@ async function run(task: Task): Promise<void> {
     if (task.kind === "build") {
       const buffers = rigBuffers(model.rig, model.meshes, 64 * 1024 * 1024);
       for (const mesh of model.meshes)
-        for (const array of [mesh.indices, mesh.positions, mesh.normals, mesh.colors, mesh.flow])
+        for (const array of [
+          mesh.indices,
+          mesh.positions,
+          mesh.normals,
+          mesh.colors,
+          mesh.flow,
+          mesh.surfaceMap?.rgba,
+          mesh.surfaceMap?.uv,
+        ])
           if (array?.buffer instanceof ArrayBuffer) buffers.add(array.buffer);
       send({ kind: "build", model, summary }, Array.from(buffers));
     } else send({ kind: task.kind, image: await picture(model, task.kind === "spin") });

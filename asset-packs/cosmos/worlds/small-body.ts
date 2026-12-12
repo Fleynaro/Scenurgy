@@ -1,5 +1,7 @@
 import type { GalleryBuilder, GalleryMesh, GalleryModel, GalleryValues } from "@scenurgy/asset-sdk";
 import { cosmosHash, cosmosRelief, type CosmosVec3 as V } from "../geometry";
+import { mappedShell } from "./atlas";
+import { field } from "./field";
 import { facts, rate } from "./controls";
 import { impacts } from "./impacts";
 import { frame, mix, pigment, ramp, shade, shell, surface, unit, type Sample } from "./mesh";
@@ -33,10 +35,13 @@ function rock(p: Small): (d: V) => Sample {
     mineral = pigment(p.mineral),
     inclusion = pigment(p.inclusion);
   const impact = impacts(p.seed + 471, p.impacts, p.basin, p.impactDepth);
+  const fracture = field(p.seed, p.scale),
+    dust = field(p.seed + 191, p.scale * 5.1),
+    mineralGrain = field(p.seed + 97, p.scale * 12.8);
   return (d) => {
     const [x, y, z] = d;
-    const height = cosmosRelief(d, p.seed, 1, p.scale),
-      grain = cosmosRelief(d, p.seed + 191, 1, p.scale * 5.1);
+    const height = fracture(d),
+      grain = dust(d);
     const hit = impact(d);
     const radius =
       envelope(p, d) *
@@ -45,10 +50,18 @@ function rock(p: Small): (d: V) => Sample {
     // mineral layers with the same geological scale, but address grain independently.
     const vein =
       p.striation * ramp(0.78, 1, Math.cos(p.strata * (y * radius + 0.14 * height) + 0.31 * grain));
-    const rock = mix(matrix, mineral, ramp(0.01, 0.59, 0.62 * height + 0.42 * grain + 0.07));
+    // Veins follow the intersection of fracture planes with the nucleus.
+    // A close-only fine field varies exposed mineral reflectance without
+    // perturbing the silhouette or shifting any anchored boulder.
+    const chips = p.lod === "near" ? mineralGrain(d) * p.texture : 0;
+    const rock = mix(
+      matrix,
+      mineral,
+      ramp(0.05, 0.53, 0.62 * height + 0.48 * grain + 0.26 * chips + 0.07),
+    );
     const color = shade(
       mix(rock, inclusion, vein),
-      p.albedo * (1 + grain * 0.67 * p.texture) * hit.value,
+      p.albedo * (1 + grain * 0.72 * p.texture + 0.47 * chips) * hit.value,
     );
     const section =
       p.form === "contact"
@@ -153,7 +166,7 @@ class SmallBodyBuilder implements GalleryBuilder {
     const p = smallControls.read(values),
       sample = rock(p);
     const meshes = [
-      shell(
+      mappedShell(
         p,
         rate(p.lod, 176, 56, 26),
         { part: "nucleus", material: "regolith", roughness: p.roughness, metallic: p.metal },

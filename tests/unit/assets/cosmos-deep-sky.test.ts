@@ -75,6 +75,38 @@ function inspect(model: GalleryModel) {
   return { bytes, triangles: summary.triangles, slots };
 }
 
+/** @param model - One authored deep-sky asset.
+ * @param layer - Optical population, independent of its batch order.
+ * @returns Radii reconstructed from the actual vertices of three-plane peaks.
+ * Check the normal triad as well: duplicate coincident fans would win a
+ * brightness-only check but leave the same disappearing edge-on profile.
+ */
+function measuredPeaks(model: GalleryModel, layer: string) {
+  const mesh = model.meshes.find((m) => m.material === layer);
+  if (!mesh?.normals) throw Error("Missing peak population");
+  const p = mesh.positions,
+    n = mesh.normals;
+  const radii = new Map<string, number>();
+  const dot = (a: number, b: number) =>
+    (n[a] ?? NaN) * (n[b] ?? NaN) +
+    (n[a + 1] ?? NaN) * (n[b + 1] ?? NaN) +
+    (n[a + 2] ?? NaN) * (n[b + 2] ?? NaN);
+  // Five vertices per fan; all three centre coordinates must be bit-identical.
+  const same = (a: number, b: number) =>
+    p[a] === p[b] && p[a + 1] === p[b + 1] && p[a + 2] === p[b + 2];
+  for (let a = 0; a + 44 < p.length; a += 15) {
+    if (!same(a, a + 15) || !same(a, a + 30)) continue;
+    if (
+      !(Math.abs(dot(a, a + 15)) + Math.abs(dot(a, a + 30)) + Math.abs(dot(a + 15, a + 30)) < 1e-5)
+    )
+      throw Error("Peak does not span three orthogonal planes");
+    const radius = Math.hypot(...[0, 1, 2].map((k) => (p[a + k] ?? NaN) - (p[a + 3 + k] ?? NaN)));
+    radii.set(p.subarray(a, a + 3).join(","), radius);
+    a += 30;
+  }
+  return radii;
+}
+
 it("discovers both builders and checks every complete preset against the actual editor", async () => {
   const { catalog } = await discover({
     "asset-packs/cosmos/gallery.ts": () => Promise.resolve({ default: deepSkyGallery }),
@@ -115,6 +147,25 @@ for (const builder of deepSkyGallery)
         expect(mid.slots.has(slot)).toBe(true);
         expect(near.slots.has(slot)).toBe(true);
       }
+    });
+    it("retains resolved high-energy peaks without scaling them like diffuse gas", async () => {
+      const layer = builder.id === "galaxy" ? "galaxy.tracers" : "nebula.front";
+      const near = measuredPeaks(await build(), layer);
+      const far = measuredPeaks(await build({ lod: "far" }), layer);
+      // Default seed and sample budget: only the last incomplete page may
+      // choose a different peak in the shorter prefix. The prior common
+      // diffuse spread was ~2.51×, visibly erasing narrow filament edges.
+      expect(near.size).toBe(Math.ceil(11200 / 12));
+      expect(far.size).toBe(Math.ceil(1120 / 12));
+      let shared = 0;
+      for (const [centre, r] of far) {
+        const original = near.get(centre);
+        if (original === undefined) continue;
+        shared++;
+        expect(r / original).toBeGreaterThan(1);
+        expect(r / original).toBeLessThan(1.7);
+      }
+      expect(shared).toBeGreaterThanOrEqual(far.size - 1);
     });
     it("preserves scale-free geometry, rotates it and reproduces the same seed", async () => {
       const first = await build({ lod: "far" });

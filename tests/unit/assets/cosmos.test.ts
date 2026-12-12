@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {createCosmosAsteroid,createCosmosGalaxy,createCosmosNebulaCloud,createCosmosPlanetSurface,createCosmosRing,createCosmosSphere,createCosmosStarSurface,cosmosHash} from "../../../asset-packs/cosmos";
+import {createCosmosAsteroid,createCosmosGalaxy,createCosmosNebulaCloud,createCosmosPlanetSurface,createCosmosRing,createCosmosSphere,createCosmosStarSurface,cosmosHash} from "@scenurgy/cosmos-pack";
 
 describe("cosmos geometry kernels",()=>{
   it("rebuilds a planet deterministically with bounded topology",()=>{
@@ -10,7 +10,9 @@ describe("cosmos geometry kernels",()=>{
     expect(a.normals.length).toBe(a.positions.length);
   });
   it("keeps ring indices inside the generated annulus",()=>{
-    const ring=createCosmosRing({innerRadius:1.2,outerRadius:2.4,segments:64,bands:8,seed:3,thickness:1});
+    const options={innerRadius:1.2,outerRadius:2.4,segments:64,bands:8,seed:3,thickness:0.2};
+    const ring=createCosmosRing(options);
+    expect(()=>createCosmosRing({...options,thickness:1})).toThrow(/ring thickness/u);
     expect(ring.positions.length/3).toBe(65*9);
     expect(ring.indices.every(i=>i<ring.positions.length/3)).toBe(true);
   });

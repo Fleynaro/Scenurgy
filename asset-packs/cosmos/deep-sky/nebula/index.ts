@@ -2,7 +2,7 @@ import type { GalleryBuilder, GalleryModel, GalleryValues } from "@scenurgy/asse
 import { cosmosHash, createCosmosNebulaCloud } from "../../geometry";
 import type { CosmosVec3 } from "../../geometry";
 import { levels } from "../controls";
-import { linear, mix, OpticalField, turn } from "../optics";
+import { linear, mix, OpticalField, resolvedPeaks, turn } from "../optics";
 import { nebula, nebulaPresets } from "./parameters";
 import { frames, path } from "./paths";
 
@@ -46,6 +46,11 @@ export class NebulaBuilder implements GalleryBuilder {
     });
     const n = cloud.density.length,
       blur = (11200 / n) ** 0.4;
+    const peaks = resolvedPeaks(cloud.density);
+    // At a tenth of nominal density the diffuse compensation reaches 10^0.4.
+    // Ease the faint base of the ridge back toward full coverage as samples
+    // become sparse. Never inflate its high-energy peaks with that factor.
+    const sparse = Math.max(0, Math.min(1, (blur - 1) / (10 ** 0.4 - 1)));
     const framesById = frames(p);
     const field = new OpticalField();
     const h = linear(p.hydrogenTint),
@@ -108,7 +113,24 @@ export class NebulaBuilder implements GalleryBuilder {
           colour,
           cover * p.haze * gain * (dark ? 0.19 : 0.29),
         );
-      if (!dark) field.add("front", frame.part, at, spread, colour, cover * gain * 0.63);
+      if (!dark) {
+        // The broad scattering envelope above and narrow ionization front are
+        // different optical populations. Keep a thin high-contrast crest where
+        // the kernel density peaks (near its filament spine). At coarse levels
+        // keep the rim bounded rather than magnifying every knot with the haze.
+        const resolved = peaks[i] === 1;
+        const core = 0.86 - 0.39 * density;
+        const width = spread * (resolved ? 0.36 / Math.sqrt(blur) : core + (0.88 - core) * sparse);
+        field.add(
+          "front",
+          frame.part,
+          at,
+          width,
+          resolved ? mix(colour, [1, 1, 1], 0.22) : colour,
+          cover * gain * (resolved ? 1.5 : 1.02 - 0.31 * sparse),
+          resolved ? 3 : 1,
+        );
+      }
       if (i % 4 === 0) {
         // Move the cool side slightly outward, leaving the illuminated ridge
         // visible. No screen-space offset, so the rim still has depth when spun.
@@ -127,9 +149,9 @@ export class NebulaBuilder implements GalleryBuilder {
           "association",
           frame.part + ".stars",
           at,
-          (0.003 + bright * 0.009) * p.starSize * blur,
+          (0.003 + bright * 0.007) * p.starSize * Math.sqrt(blur),
           mix(source, [1, 1, 1], bright),
-          0.27 + 0.72 * bright,
+          0.35 + 0.74 * bright,
         );
       }
     }

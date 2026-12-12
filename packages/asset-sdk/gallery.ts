@@ -1,5 +1,6 @@
 import type { AssetRig, AssetSkin } from "./rig";
 import type { SurfaceRange } from "./geometry";
+import type { GallerySurfaceMap } from "./gallery-surface-map";
 
 /** Plain editor inputs. Strings are option IDs. Seeds are bounded integers. */
 export type GalleryValues = Readonly<Record<string, string | number | boolean>>;
@@ -102,6 +103,8 @@ export interface GalleryMesh {
   readonly material: string;
   /** sRGB components in [0,1]. */
   readonly color: readonly [number, number, number];
+  /** Optional high-frequency base colour, independent of tessellation. */
+  readonly surfaceMap?: GallerySurfaceMap;
   /** Optional PBR microstructure. */
   readonly detail?: GalleryDetail;
   /** Interleaved cross-fibre and along-fibre coordinates, one pair per vertex. */

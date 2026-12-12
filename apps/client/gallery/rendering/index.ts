@@ -4,12 +4,20 @@ import "@babylonjs/core/Culling/ray";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { Material } from "@babylonjs/core/Materials/material";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Scene } from "@babylonjs/core/scene";
-import type { GalleryMesh, GalleryModel, MotionRequest, MotionFrame } from "@scenurgy/asset-sdk";
+import type {
+  GalleryMesh,
+  GalleryModel,
+  GallerySurfaceMap,
+  MotionRequest,
+  MotionFrame,
+} from "@scenurgy/asset-sdk";
 import { framingRadius } from "../../assets/preview/framing";
 import { measureModel, reviewAzimuth, reviewElevation } from "./bounds";
 import type { ModelBounds } from "./bounds";
@@ -131,6 +139,7 @@ export function createViewer(
   let backgroundRadius = 1;
   const backdrop: Mesh[] = [];
   const finishes = new Map<string, PBRMaterial>();
+  const maps = new Map<Uint8Array, { id: number; texture: RawTexture }>();
   let box: ModelBounds = { center: [0, 0, 0], size: [1, 1, 1], span: 1 };
   let selected: number | null = null,
     view: CameraView = "perspective";
@@ -151,10 +160,36 @@ export function createViewer(
   const aspect = () => Math.max(1, engine.getRenderWidth()) / Math.max(1, engine.getRenderHeight());
   const selectedPart = () => (selected === null ? undefined : items[selected]?.source.part);
 
+  /** @param map - Validated preview color stream. @returns A scene-owned,
+   * mipmapped texture shared by draws that refer to the same pixel data. */
+  function surfaceMap(map: GallerySurfaceMap) {
+    const existing = maps.get(map.rgba);
+    if (existing) return existing;
+    // Row 0 is v=0. Babylon converts the authored sRGB channels in its PBR shader.
+    const texture = RawTexture.CreateRGBATexture(
+      map.rgba,
+      map.width,
+      map.height,
+      scene,
+      true,
+      false,
+      Texture.TRILINEAR_SAMPLINGMODE,
+    );
+    texture.gammaSpace = true;
+    texture.hasAlpha = !!map.alpha;
+    texture.wrapU = Texture.WRAP_ADDRESSMODE;
+    texture.wrapV = Texture.CLAMP_ADDRESSMODE;
+    texture.anisotropicFilteringLevel = 4;
+    const entry = { id: maps.size, texture };
+    maps.set(map.rgba, entry);
+    return entry;
+  }
+
   /** @param source - Authored appearance including sRGB base and linear vertex modulation.
    * @param marked - Highlight all draws belonging to a selected part. @returns A shared scene-local PBR material.
    */
   function material(source: GalleryMesh, marked: boolean): PBRMaterial {
+    const map = source.surfaceMap && surfaceMap(source.surfaceMap);
     const key = [
       ...source.color,
       source.roughness ?? 0.7,
@@ -169,11 +204,19 @@ export function createViewer(
       marked,
       !!source.unlit,
       !!source.background,
+      map?.id ?? "-",
     ].join("/");
     let result = finishes.get(key);
     if (!result) {
       result = new PBRMaterial(source.material + (marked ? " selected" : ""), scene);
       result.albedoColor = Color3.FromArray(source.color).toLinearSpace();
+      if (map) {
+        result.albedoTexture = map.texture;
+        if (source.surfaceMap.alpha) {
+          result.useAlphaFromAlbedoTexture = true;
+          result.transparencyMode = Material.MATERIAL_ALPHABLEND;
+        }
+      }
       result.unlit = !!source.unlit;
       result.disableDepthWrite = !!source.background;
       result.metallic = source.metallic ?? 0;
@@ -398,6 +441,8 @@ export function createViewer(
     player = undefined;
     for (const finish of finishes.values()) finish.dispose();
     finishes.clear();
+    for (const { texture } of maps.values()) texture.dispose();
+    maps.clear();
   }
   engine.onContextRestoredObservable.add(dirty);
   const resize = new ResizeObserver(() => {
@@ -559,6 +604,7 @@ export function createViewer(
             data.colors = source.colors;
             mesh.hasVertexAlpha = source.colors.some((alpha, i) => i % 4 === 3 && alpha < 0.999);
           }
+          if (source.surfaceMap) data.uvs = source.surfaceMap.uv;
           data.applyToMesh(mesh, !!source.skin?.morphs.length);
           // Bind a separate immutable datum before a pose can update positions.
           // The UV pair follows a fibre bundle. Volumetric noise consumes XYZ.

@@ -4,7 +4,8 @@ import { cosmosHash } from "../../geometry";
 import { DEG, TURN, frame, surface } from "../light";
 import type { BoundSurfaces, rotation } from "../light";
 import type { StellarRecipe } from "./index";
-import { reshape, tint } from "./photosphere";
+import { reshape } from "./photosphere";
+import { tint } from "./convection";
 
 /** @param a - First axis. @param x - Its weight. @param b - Second axis. @param y - Its weight.
  * @returns Linear combination in the star-local orthonormal chart. */
@@ -33,7 +34,8 @@ export function prominences(
   const positions = new Float32Array(3 * perLoop * count),
     normals = new Float32Array(positions.length),
     colors = new Float32Array(4 * perLoop * count);
-  const indices = new Uint32Array(count * steps * sides * 6);
+  // 96 arches × 25 rings × 6 sides = 14400 vertices at maximum.
+  const indices = new Uint16Array(count * steps * sides * 6);
   const surfaces: BoundSurfaces = [];
   let cursor = 0;
   for (let i = 0; i < count; i++) {
