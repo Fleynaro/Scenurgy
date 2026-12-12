@@ -13,6 +13,9 @@ an entity, changes a World, runs physics, rounds a coordinate or accepts a build
 - [Planar coverage](coverage.ts) proves an entire oriented rectangular patch using the union
   of actual coplanar, correctly wound triangles. Merely touching an edge or adding duplicate areas
   does not fill a hole. Work is bounded per stream and per overlapping planar candidate set.
+- [Walk-strip survey](strip.ts) composes the two queries without mixing owners or streams. Only
+  the designated owner can prove a floor or riser; every owner in the frame can block the air
+  envelope. The layout supplies the requested strip and remains responsible for route continuity.
 
 The [hall route](../../../../apps/client/hall/route.ts) supplies its own treads, turns and clearance policy. Other
 compositions may choose different planes or volumes without importing any hall-specific design.

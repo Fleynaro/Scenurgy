@@ -1,10 +1,12 @@
 import { freezeData } from "@scenurgy/contracts";
 import type { DurableId } from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
-import { covers, maxCoverFaces } from "@scenurgy/generation/routes/coverage";
+import { maxCoverFaces } from "@scenurgy/generation/routes/coverage";
 import type { FacePatch } from "@scenurgy/generation/routes/coverage";
-import { meshLimits, obstructs, readFaces } from "@scenurgy/generation/routes/mesh";
+import { meshLimits, readFaces } from "@scenurgy/generation/routes/mesh";
 import type { Face, Point, RouteMesh } from "@scenurgy/generation/routes/mesh";
+import { inspectRouteStrip } from "@scenurgy/generation/routes/strip";
+import type { RouteSurface } from "@scenurgy/generation/routes/strip";
 
 /** Immutable semantic evidence profile. All integers are in 0.5 mm ticks unless named otherwise.
  * A wider/taller walker needs a new survey; refusal to certify it does not prove impossibility. */
@@ -155,6 +157,11 @@ function walk(
   stream: Stream,
   signal: AbortSignal | undefined,
 ): Extract<HallRouteResult, { kind: "Rejected" }> | undefined {
+  const geometry = new Map<Source, readonly Face[]>([
+    ["exterior", faces.exterior],
+    ["shell", faces.shell],
+    ["stair", faces.stair],
+  ]);
   for (const [segment, s] of corridor().entries()) {
     if (!includeExterior && s.owner === "exterior") continue;
     signal?.throwIfAborted();
@@ -169,47 +176,34 @@ function walk(
       v0: s.z0,
       v1: s.z1,
     };
-    const supported = covers(faces[s.owner], floor);
-    if (supported !== "Covered")
-      return {
-        kind: "Rejected",
-        reason: supported === "Budget" ? "BudgetExceeded" : "MissingSupport",
-        segment,
-        stream,
-      };
-    if (s.riser) {
-      // A picture of stairs over a ramp is not this edition. Prove the entire actual front face
-      // as well as the adjacent tread; both its lower and upper plane now have verified support.
-      const front: FacePatch = {
-        normal: 0,
-        sign: -1,
-        plane: s.x0,
-        u: 2,
-        v: 1,
-        u0: s.z0,
-        u1: s.z1,
-        v0: s.h - s.riser,
-        v1: s.h,
-      };
-      const actual = covers(faces.stair, front);
-      if (actual !== "Covered")
-        return {
-          kind: "Rejected",
-          reason: actual === "Budget" ? "BudgetExceeded" : "MissingRiser",
-          segment,
-          stream,
-        };
-    }
-    const box = {
-      min: [s.x0, s.h, s.z0] as const,
-      max: [s.x1, crown(s), s.z1] as const,
-      omitUpperX: s.omitUpperX,
-    };
-    // A stair's owner may not certify its own opening by ignoring the roof, upper slab or outside
-    // pavement. Test the same closed route against every submitted source, including thin caps.
-    for (const owner of ["exterior", "shell", "stair"] as const)
-      if (faces[owner].some((f) => obstructs(f, box)))
-        return { kind: "Rejected", reason: "Obstruction", segment, stream };
+    // The closed prism includes thin foreign caps. Only a proved step asks
+    // the common checker to leave the next riser's upper-X plane open.
+    const riser: RouteSurface<Source> | undefined = s.riser
+      ? {
+          owner: "stair",
+          patch: {
+            normal: 0,
+            sign: -1,
+            plane: s.x0,
+            u: 2,
+            v: 1,
+            u0: s.z0,
+            u1: s.z1,
+            v0: s.h - s.riser,
+            v1: s.h,
+          },
+        }
+      : undefined;
+    const reason = inspectRouteStrip(geometry, {
+      support: { owner: s.owner, patch: floor },
+      ...(riser === undefined ? {} : { riser }),
+      clearance: {
+        min: [s.x0, s.h, s.z0],
+        max: [s.x1, crown(s), s.z1],
+        omitUpperX: s.omitUpperX,
+      },
+    });
+    if (reason) return { kind: "Rejected", reason, segment, stream };
   }
   return undefined;
 }
