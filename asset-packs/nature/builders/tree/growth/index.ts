@@ -1,3 +1,10 @@
 export { graft, growth, growthFields, growthVersion } from "./controls";
 export type { Growth } from "./controls";
 export { growthPresets } from "./presets";
+export { BranchingTreeBuilder, treeModel } from "./gallery";
+export { treeAtlas, treeCutoff } from "./atlas";
+export type { TreeAtlas } from "./atlas";
+export { treeLevels } from "./build";
+export type { GrowthLevel } from "./build";
+export { prepareTree, buildTree } from "./stock";
+export type { GrowthStock } from "./stock";

@@ -38,3 +38,5 @@ before publication preserves the same two meshes and same two Havok bodies;
 returning after publication rebuilds independent coverage.
 
 [Tree grammar](tree-grammar.test.ts) checks round-trips, hybrids, explicit zeros and rejected pins for the new tree stock.
+
+[Growth stock](tree-growth.test.ts) reads five geometry levels back through the SDK, including bare/flowering hybrids, omitted parts and texture coverage.
