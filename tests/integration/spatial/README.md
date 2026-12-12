@@ -12,6 +12,26 @@ it has no jointly measured local terrain/footprint/route in the finite
 search, not a proof of impossibility. No player preset is registered.
 Run `npm exec vitest run tests/integration/spatial/spring-trade.test.ts`.
 
+[Spring trade on foot](spring-trade-native.test.ts) follows only the
+accepted transposed case, seed 36280411 at 4.125 m per station. One
+independently verified field owns the immutable plan used to materialize
+the near mesh, prepare the survey walker and activate signed contacts.
+An equal-value, different-identity plan on those same bytes is refused.
+The normal spawn, house and shop aprons, named deck twice, lamp and continuing
+street are measured through 22 actual rebases. The same 25-page lens at the
+far end supplies [all eight wet midpoint and nine distinct dry bank probes](spring-trade-banks.ts).
+A 27 mm dry corner change must fail even with intact wet edges.
+
+The round trip takes 5,678 signed steps. [Exit verification](spring-trade-exit.ts)
+then moves one extra station (40 more signed steps) to distinguish a real
+handoff from resuming a dormant pose. Adoption must use the **destination**
+physics frame and its own clock: the old signed stamp is stale. Forty
+ordinary local movements must return to the original, measured spawn.
+The worker is explicitly linked with local scheduling; compact misses
+require full rechecks. Babylon NullEngine hosts real Havok V2 contacts.
+This is not a bundled player, browser, handset or performance result.
+Run `npm exec vitest run tests/integration/spatial/spring-trade-native.test.ts`.
+
 [Integration tests](../README.md) · [Physical provider contracts](../../../asset-packs/settlement/specialists/access/geometry/README.md)
 
 [Access survey tests](access-survey.test.ts) run the same typed passage request against two actual finite materializers, independent of semantic names. The shared-terrain fixture compares a supported slab with a deck over an actual passive reach; a second generated terrain uses a dry ravine in a signed, translated cell. Counterexamples include forged wet extents, torn contact triangles, wrong material slots, unknown coverage, touching the underside without any water vertex inside the structure, a real hill within the span, unaccounted shoulders and aborts. The analytic affine-triangle test checks a strict, exact boundary at a clipped nonvertex.
