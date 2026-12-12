@@ -103,10 +103,23 @@ export function illuminate(p: Atmosphere, sky: CelestialFrame): SkyFrame {
   // The horizon receives broad multiple scattering from all directions.
   // Grey aerosol reduces its chroma; low-angle red illuminates the near band.
   const scatter = daylight * (1 - 0.42 * twilight);
+  // Dark banks also dim the distant fog. Approximate the average storm
+  // underside as a quarter of diffuse irradiance, with a weaker warm band.
+  // The direct transmission above supplies the same continuous area weight.
+  // Do not change a clear sky merely because the selected cloud kind changed.
+  const storm = p.clouds === "storm" ? 1 - clear : 0;
+  const diffuse = 0.25 * scatter + 0.085 * twilight;
+  /** @param clearAir - Clear-sky channel. @param underCloud - Same channel below the bank.
+   * @returns Linear radiance before display encoding. */
+  const limb = (clearAir: number, underCloud: number) =>
+    p.exposure * (clearAir + storm * (underCloud - clearAir));
   const horizon: Vec3 = [
-    p.exposure * (0.003 + (0.49 + 0.19 * p.haze) * scatter + 0.52 * twilight),
-    p.exposure * (0.008 + (0.69 + 0.07 * p.haze) * scatter + 0.11 * twilight),
-    p.exposure * (0.024 + (0.91 - 0.12 * p.haze) * scatter + 0.02 * twilight),
+    limb(
+      0.003 + (0.49 + 0.19 * p.haze) * scatter + 0.52 * twilight,
+      0.002 + 0.88 * diffuse + 0.07 * twilight,
+    ),
+    limb(0.008 + (0.69 + 0.07 * p.haze) * scatter + 0.11 * twilight, 0.005 + diffuse),
+    limb(0.024 + (0.91 - 0.12 * p.haze) * scatter + 0.02 * twilight, 0.012 + 1.16 * diffuse),
   ];
   return {
     ...sky,

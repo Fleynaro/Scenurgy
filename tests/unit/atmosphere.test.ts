@@ -64,6 +64,24 @@ describe("observer sky, independent of World facts and camera history", () => {
     }
   });
 
+  it("darkens the common fog and sky horizon progressively under a storm bank", () => {
+    for (const hour of [0, 5.7, 6.2, 12, 18.5, 22])
+      for (const haze of [0, 0.68, 1]) {
+        const profile = { hour, haze, latitude: 0, declination: 0 };
+        const clear = daylight.prepare({ ...profile, clouds: "cirrus", cover: 0 }).sample(0);
+        let previous = Infinity;
+        for (const cover of [0, 0.18, 0.57, 0.93, 1]) {
+          const sky = daylight.prepare({ ...profile, clouds: "storm", cover }).sample(0);
+          if (!cover) expect(sky).toEqual(clear);
+          const total = sky.horizon.reduce((a, b) => a + b);
+          expect(total).toBeLessThan(previous);
+          expect(sky.extinction).toBe(clear.extinction);
+          expect(sky.horizon.every((c) => c > 0)).toBe(true);
+          previous = total;
+        }
+      }
+  });
+
   it("seeks without accumulation, keeps midnight continuous and isolates settings", () => {
     const initial = { hour: 0, daySeconds: 90 };
     const field = daylight.prepare(initial);

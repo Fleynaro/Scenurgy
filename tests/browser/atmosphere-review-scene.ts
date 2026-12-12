@@ -109,6 +109,7 @@ function openReview() {
       origin?: readonly [number, number, number];
       radius?: number;
       x?: number;
+      height?: number;
       z?: number;
       fov?: number;
     }) {
@@ -120,6 +121,7 @@ function openReview() {
         elevation = 0.26,
         seed = 9217,
         x = 0,
+        height = 14,
         z = 0,
         fov = 1.03,
       } = options;
@@ -130,9 +132,11 @@ function openReview() {
         residentRadius: () => options.radius,
         settings: { daySeconds: 0, ...settings },
       });
-      camera.position.set(x, 14, z);
+      camera.position.set(x, height, z);
       camera.fov = fov;
-      camera.setTarget(new Vector3(x + Math.sin(yaw), 14 + Math.tan(elevation), z - Math.cos(yaw)));
+      camera.setTarget(
+        new Vector3(x + Math.sin(yaw), height + Math.tan(elevation), z - Math.cos(yaw)),
+      );
       await ready();
       draws.length = 0;
       scene.render();

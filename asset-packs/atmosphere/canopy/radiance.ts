@@ -95,7 +95,7 @@ float stars(vec3 rd) {
 
 // Take the intersection with an advected layer above or below the camera.
 // Fade grazing rays and an observer inside the layer rather than dividing by zero.
-float coverage(vec3 rd, vec4 deck, bool wisps, out float sunEdge) {
+float coverage(vec3 rd, vec4 deck, bool wisps, out float sunEdge, out float contrast) {
   float altitude = sign(deck.z) * rd.y;
   float range = abs(deck.z) / max(0.025, altitude);
   vec2 projected = rd.xz * range / (64.0 * deck.w);
@@ -131,7 +131,14 @@ float coverage(vec3 rd, vec4 deck, bool wisps, out float sunEdge) {
   #endif
   // For coverage approaching either endpoint, remove rare isolated remnants.
   amount = mix(amount,1.0,smoothstep(0.92,1.0,cover))*smoothstep(0.0,0.08,cover);
-  return amount * smoothstep(0.038,0.18,altitude) * smoothstep(0.0,56.0,abs(deck.z));
+  // Below about ten degrees, many kilometres of cloud project to a pixel.
+  // Fade the resolved density toward the deck's area-average loading, NOT
+  // zero. Otherwise even a solid storm has an open slot around the horizon.
+  // Fade the cloud's own radiance to the common haze colour independently.
+  // The far side falls away just outside the solar disk's soft limb mask.
+  contrast = smoothstep(0.038,0.18,altitude);
+  float path = smoothstep(-0.02,-0.012,altitude) * smoothstep(0.0,56.0,abs(deck.z));
+  return mix(cover*cover,amount,contrast) * path;
 }
 
 void main() {
@@ -190,16 +197,17 @@ void main() {
     glow += light.y * vec3(0.61,0.17,0.015);
     glow *= light.z;
     if (weather.z > 0.0) {
-      float edge;
-      float ice = coverage(rd,highDeck,true,edge);
-      color = mix(color,glow*(1.02+0.24*edge),ice*weather.z*0.42);
+      float edge, contrast;
+      float ice = coverage(rd,highDeck,true,edge,contrast);
+      vec3 veil = mix(horizon,glow*(1.02+0.24*edge),contrast);
+      color = mix(color,veil,ice*weather.z*0.42);
     }
     if (weather.y > 0.0) {
-      float edge;
-      float water = coverage(rd,lowDeck,false,edge);
+      float edge, contrast;
+      float water = coverage(rd,lowDeck,false,edge,contrast);
       float fullness = (0.46+0.58*edge+0.32*(1.0-water)) * (1.0-0.64*weather.w);
       vec3 bank = glow * fullness + 0.21*beam*light.x*max(mu,0.0)*edge*(1.0-weather.w);
-      color = mix(color,bank,water*weather.y);
+      color = mix(color,mix(horizon,bank,contrast),water*weather.y);
     }
   }
   // Low visibility also hides overhead detail; the horizon remains exactly

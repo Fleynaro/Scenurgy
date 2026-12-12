@@ -94,6 +94,58 @@ test("canopy lights the PBR ground through a complete day at every real LOD", as
       report.push({ name, level, ...stats });
     }
   }
+  // A complete low storm bank must occult a sun or moon just as it does
+  // a higher source. Changing only the emitting disk diameter must have
+  // no effect below it, but must affect the exposed disk from above.
+  // Equinox at latitude zero makes the eastern altitude exactly 15°/hour.
+  const limb = [];
+  for (const [level, altitude, north, scale, base, seed, lunar] of [
+    [0, 1.87, 13, 143, 734, 7513, false],
+    [1, 4.61, -52, 729, 963, 179, true],
+    [2, 8.85, 113, 3851, 1617, 3397, false],
+  ] as const) {
+    const disk = async (height: number, diameter: number) => {
+      const frame = await render({
+        level,
+        seed,
+        height,
+        x: -371,
+        z: 411,
+        yaw: ((90 + north) * Math.PI) / 180,
+        elevation: (altitude * Math.PI) / 180,
+        settings: {
+          latitude: 0,
+          declination: 0,
+          north,
+          hour: (lunar ? 18 : 6) + altitude / 15,
+          phase: 0.5,
+          clouds: "storm",
+          cover: 1,
+          cloudScale: scale,
+          cloudBase: base,
+          [lunar ? "moonDiameter" : "sunDiameter"]: diameter,
+        },
+      });
+      expect(frame.error).toBe(0);
+      return frame.signature;
+    };
+    const low = await disk(14, 0.5),
+      lowWide = await disk(14, 2.2);
+    const file = "storm-limb-" + String(level) + ".png";
+    const png = await page.locator("canvas").screenshot({ path: info.outputPath(file) });
+    await info.attach(file, { body: png, contentType: "image/png" });
+    const high = await disk(base + 340, 0.5),
+      highWide = await disk(base + 340, 2.2);
+    limb.push({ level, altitude, north, scale, base, seed, lunar, low, lowWide, high, highWide });
+  }
+  await info.attach("sky-occultation.json", {
+    body: JSON.stringify(limb),
+    contentType: "application/json",
+  });
+  for (const ray of limb) {
+    expect(ray.high).not.toBe(ray.highWide);
+    expect(ray.low).toBe(ray.lowWide);
+  }
   // A high view removes the ground from the framebuffer; shifting origin
   // instead of camera must preserve every sky pixel even on a signed tile.
   const shot: Input = { settings: { hour: 10, clouds: "mixed" }, yaw: 0, elevation: 0.9, level: 1 };
