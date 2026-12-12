@@ -1,6 +1,7 @@
 import type { CourseJob } from "@scenurgy/settlement-pack/specialists/course";
 import {
   installedConnector,
+  installedTributary,
   siteFrontierVersion,
   type SiteFrontier,
 } from "@scenurgy/settlement-pack/frontier";
@@ -37,7 +38,7 @@ import {
  * @param telemetry - Host telemetry. @param trace - Explicit generation parent. @param signal - Attempt.
  * @param catalog - Exact retained lock when playing a pinned edition; otherwise the active kit.
  * @param onDispatch - Optional aggregate counter at the actual worker slot.
- * @param connector - Installed local receiver for a commissioned approach plus avenue.
+ * @param connector - Host-local receiver for paired roads or a signed spring.
  * @param decode - Reply schema for this operation. @returns Checked result under this digest and trace. */
 async function dispatch<T>(
   pool: ComputePool,
@@ -54,11 +55,25 @@ async function dispatch<T>(
   let status: "ok" | "error" = "error";
   try {
     signal.throwIfAborted();
-    const paired =
-      (input.op === "frontier" || input.op === "geometry") &&
-      input.plan.feeders !== undefined &&
-      input.plan.avenue !== undefined;
-    if ((connector || paired) && !installedConnector(connector, catalog))
+    // Road connectors and signed springs have independent realm-local
+    // authorities. A matching catalog alone cannot substitute for either.
+    // Compact reads carry no plan: their digest was captured on the full
+    // bind, and a miss must return through the same checks below.
+    const plan = input.op === "frontier" || input.op === "geometry" ? input.plan : undefined;
+    const roads = installedConnector(connector, catalog);
+    const spring = installedTributary(connector, catalog);
+    if (spring || plan?.tributary !== undefined) {
+      if (
+        !spring ||
+        roads ||
+        (plan &&
+          (plan.tributary?.catalog !== catalog ||
+            plan.feeders !== undefined ||
+            plan.avenue !== undefined ||
+            plan.districts !== undefined))
+      )
+        throw Error("Unlinked tributary receiver");
+    } else if ((connector || (plan?.feeders !== undefined && plan.avenue !== undefined)) && !roads)
       throw Error("Unlinked connector receiver");
     const lock = catalog ?? (await bundledSite()).metadata.lock;
     const packet = new TextEncoder().encode(canonicalJson({ ...input, catalog: lock })).buffer,
@@ -160,7 +175,7 @@ function join(strips: readonly SiteGeometry[], detail: SiteDetail, plan: SitePla
 /** @param pool - Shared bounded worker. @param request - Admitted dependency input.
  * @param plan - Measured stock and surface recipe. @param telemetry - Diagnostics. @param trace - Explicit parent.
  * @param catalog - Exact edition, retained across every row split and resumed page.
- * @param connector - Local receiver required only for a paired road recipe.
+ * @param connector - Local receiver required for paired roads or a signed spring.
  * @param signal - Residency lease. @param detail - Provider LOD. @returns Transferable mesh streams. */
 export async function materializeSite(
   pool: ComputePool,

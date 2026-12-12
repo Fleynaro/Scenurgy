@@ -8,6 +8,15 @@ including both sides at page seams, in addition to station heights.
 A compact miss remains a miss, not permission to regenerate under a
 different catalog.
 
+[Client dispatch](index.ts) requires the exact issued spring receiver
+and catalog for its plan reply, near geometry and signed source binds.
+A road connector cannot authorize a spring, nor can a spring authorize
+a feeder, avenue or signed district. Mixed or copied authority fails
+before transfer. A shortened, same-lock branch must instead fail the
+worker's geometric verification. [Cold controls](../../../../tests/integration/spatial/spring-trade.test.ts)
+exercise both boundaries. Explicitly linked workers still miss compact
+reads and recover by rebinding; no new bundled reader or cache policy.
+
 An optional [named crossing packet](reaches.ts) carries only the projected
 row-major masks on the request and one canonical dry-endpoint pair per demand on
 the reply. Neither carries the original author ticket. A named reply requires

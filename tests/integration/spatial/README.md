@@ -1,5 +1,17 @@
 # Reusable physical access probes
 
+[Spring trade](spring-trade.test.ts) commissions a named crossing and
+signed tributary in one [authored valley](spring-trade.ts). The
+[World transaction](spring-trade-world.ts) links host and worker
+separately, transfers real buffers with local scheduling and restores
+against a third installation. [Street checks](spring-trade-route.ts)
+follow both selected entrances over the measured deck to a continuing
+road beside the spring. These are station checks, not actor contacts.
+The other frozen valley returns `SearchExhausted` without committing:
+it has no jointly measured local terrain/footprint/route in the finite
+search, not a proof of impossibility. No player preset is registered.
+Run `npm exec vitest run tests/integration/spatial/spring-trade.test.ts`.
+
 [Integration tests](../README.md) · [Physical provider contracts](../../../asset-packs/settlement/specialists/access/geometry/README.md)
 
 [Access survey tests](access-survey.test.ts) run the same typed passage request against two actual finite materializers, independent of semantic names. The shared-terrain fixture compares a supported slab with a deck over an actual passive reach; a second generated terrain uses a dry ravine in a signed, translated cell. Counterexamples include forged wet extents, torn contact triangles, wrong material slots, unknown coverage, touching the underside without any water vertex inside the structure, a real hill within the span, unaccounted shoulders and aborts. The analytic affine-triangle test checks a strict, exact boundary at a clipped nonvertex.
