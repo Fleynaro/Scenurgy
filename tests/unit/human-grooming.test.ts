@@ -99,3 +99,44 @@ it("extends the bill without stretching the shell or leaving invisible hat surfa
   expect(() => parameters({ headwear: "unknown" })).toThrow();
   expect(() => parameters({ brimWidth: -1 })).toThrow();
 }, 10000);
+
+it("weaves three addressable braids and tucks the front fringe beneath a cap", async () => {
+  for (const lod of ["near", "mid", "far"]) {
+    const plait = extents(
+      await figure({
+        lod,
+        hair: "braid",
+        hairLength: 1,
+        hairWave: 1,
+        faceDepth: 1,
+        headwear: "fedora",
+      }),
+    );
+    for (const id of ["left", "centre", "right"]) {
+      expect(plait.get("hair.braid." + id)?.top).toBeLessThan(
+        plait.get("hat.band")?.top ?? -Infinity,
+      );
+    }
+    const fringe = extents(await figure({ lod, hair: "fringe", hairLength: 0, hairPart: 1 }));
+    expect(fringe.has("hair.fringe")).toBe(true);
+    const covered = extents(await figure({ lod, hair: "fringe", headwear: "cap" }));
+    expect(covered.has("hair.fringe")).toBe(false);
+  }
+}, 20000);
+
+it("builds distinguishable scalp silhouettes from the same skull and swatch", async () => {
+  const peaks = new Set<number>();
+  for (const hair of ["fade", "quiff", "undercut", "waves"]) {
+    const shapes = extents(
+      await figure({ hair, hairPart: 0.09, hairVolume: 0.93, hairLength: 0.85, hairWave: 1 }),
+    );
+    if (hair === "waves") {
+      expect(shapes.has("hair.left") && shapes.has("hair.right")).toBe(true);
+    } else {
+      const top = shapes.get("hair")?.top;
+      if (top === undefined) throw Error("Missing scalp");
+      peaks.add(top);
+    }
+  }
+  expect(peaks.size).toBe(3);
+}, 10000);
