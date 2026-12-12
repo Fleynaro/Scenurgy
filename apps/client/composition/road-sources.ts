@@ -39,6 +39,8 @@ const issues = new WeakMap<
     readonly journal: WorldJournal;
     readonly kit: SiteInstallation;
     readonly scope: RoadSourceScope;
+    readonly pitch: number;
+    readonly datum: number;
     readonly lifetime: AbortSignal;
     readonly current: () => boolean;
   }
@@ -110,7 +112,15 @@ export async function discoverInstalledRoadOutlets(
         out: Object.freeze([road.out[0], road.out[1]] as const),
         cell,
       });
-      issues.set(outlet, { journal, kit, scope, lifetime: signal, current });
+      issues.set(outlet, {
+        journal,
+        kit,
+        scope,
+        pitch: plan.cellSize,
+        datum: road.y,
+        lifetime: signal,
+        current,
+      });
       outlets.push(outlet);
     }
     return { kind: "Discovered", outlets: Object.freeze(outlets) };
@@ -124,6 +134,17 @@ export async function discoverInstalledRoadOutlets(
       return refuse("BudgetExceeded");
     return refuse("InvalidSource");
   }
+}
+
+/** @param journal - Original live reader. @param outlet - Its issued selection.
+ * @returns Immutable original survey coordinates for finite candidate nomination.
+ * The dry rim datum is a search reference, not measured clearance or a footing.
+ * These facts are re-derived on recovery and convey no World writer grant. */
+export function inspectInstalledRoadOutlet(journal: WorldJournal, outlet: InstalledRoadOutlet) {
+  const issue = issues.get(outlet);
+  if (issue?.journal !== journal || !issue.current()) return;
+  const { kit, scope, pitch, datum, lifetime } = issue;
+  return Object.freeze({ kit, scope, pitch, datum, lifetime });
 }
 
 /** @param journal - Same host that discovered the option, not a same-value fork.
