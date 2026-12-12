@@ -297,3 +297,43 @@ it("skips all room geometry above near while preserving structural entry contact
     expect(left === right, "Differing empty-room resolution at " + String(level)).toBe(level !== 0);
   }
 }, 30_000);
+
+it("keeps the lowest roof and its projected rim clear at the maximum admitted opening", async () => {
+  // A conventional roof sheet 5% of a 2.45 m storey is 122.5 mm deep.
+  // It used to clip the top 22.5 mm of this 2.35 m entry even though
+  // the correct physics header and the 70 mm structural roof allowed it.
+  const f = await fixture(),
+    pins = {
+      length: 30,
+      beam: 7,
+      freeboard: 2,
+      houseLength: 50,
+      housePosition: 50,
+      floorHeight: 2.45,
+      doorHeight: 2.35,
+      coaming: 0.03,
+      entrance: "through",
+      ceilingRibs: 0,
+    },
+    recipe = await f.prepare(pins);
+  for (const level of [0, 1, 2]) {
+    const surfaces = draws(recipe, await f.build(recipe, level));
+    for (const s of [-1, 1] as const) {
+      // Approach from 80 cm outside each bulkhead, 2 mm below the top
+      // of the clear opening; the opposite exit must also be unobstructed.
+      const open = axisHit(surfaces, 0.13, 4.348, 2, s, s * 8.3);
+      expect(!open || open.height * s < -8.25, JSON.stringify(open)).toBe(true);
+      const blocked = axisHit(surfaces, 0.13, 4.352, 2, s, s * 8.3);
+      expect(blocked?.part).toMatch(/\.(?:aft|fore)\.(?:head|trim)$/u);
+    }
+    // Near uses the visible interior lining, not the obscuring reverse of
+    // another sheet. The bare structural underside remains in medium.
+    if (level < 2) {
+      const hit = axisHit(surfaces, 0.17, 0.43, 1, -1, 3);
+      expect(hit?.part).toBe(
+        level === 0 ? "vessel.house.room.ceiling" : "vessel.house.level0.roof",
+      );
+      expect(hit?.height).toBeCloseTo(level === 0 ? 4.379 : 4.38, 4);
+    }
+  }
+});

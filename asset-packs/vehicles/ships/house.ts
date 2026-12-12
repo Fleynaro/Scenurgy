@@ -1,6 +1,15 @@
 import { mix } from "./layout";
 import { sideID, sides, tag, type V, type Ship, type Paint, type Pen } from "./mesh";
 
+// The walkable deck has a 70 mm structural roof, not a percentage of
+// floor height. A proportional rim can hang *below* an otherwise valid
+// doorway. Use this datum for physical contacts, the soffit and the visible
+// outside rim, with the near liner a millimetre below to avoid z-fighting.
+// Convert integer millimetres just once so the existing 0.071 m pose
+// pins remain bit-identical when a detached v1 recipe is revalidated.
+const deckheadMm = 70;
+const deckhead = deckheadMm / 1000;
+const soffit = (deckheadMm + 1) / 1000;
 /** @param ship - Analytic vessel. @param i - Deck index from the weather deck.
  * @returns Where to land the next level. Ratios are evaluated once against
  * the original footprint: adding floors does not exponentially shrink a cabin. */
@@ -31,7 +40,7 @@ export function house(ship: Ship) {
     ship.solid(id, at, [p.lining, h, d.room]);
     endWall(ship, s);
   }
-  ship.solid("house", [0, y + h - 0.035, d.mid], [d.span, 0.07, d.room]);
+  ship.solid("house", [0, y + h - deckhead / 2, d.mid], [d.span, deckhead, d.room]);
   if (p.interior) interior(ship);
   for (let i = 0; i < p.decks; i++) gallery(ship, i);
 }
@@ -132,21 +141,21 @@ function interior(ship: Ship) {
   ship.add(
     "house.room.ceiling",
     "Soffit",
-    [0, y + h - 0.071, d.mid],
+    [0, y + h - soffit, d.mid],
     ["liner"],
     (m) => {
-      const level = y + h - 0.071;
+      const level = y + h - soffit;
       m.face("liner", [0, -1, 0], [-w, level, a], [w, level, a], [w, level, b], [-w, level, b]);
     },
     0,
   );
   for (let i = 0; i < p.ceilingRibs; i++) {
-    const depth = Math.min(0.09, (h - p.doorHeight - 0.071) / 2);
+    const depth = Math.min(0.09, (h - p.doorHeight - soffit) / 2);
     ship.box(
       "house.room.beam" + tag(i),
       "CeilingBeam",
       "trim",
-      [0, y + h - 0.071 - depth / 2, mix(a, b, (i + 0.5) / p.ceilingRibs)],
+      [0, y + h - soffit - depth / 2, mix(a, b, (i + 0.5) / p.ceilingRibs)],
       [2 * w, depth, Math.min(0.11, ((b - a) / p.ceilingRibs) * 0.55)],
       0,
     );
@@ -283,7 +292,8 @@ function gallery(ship: Ship, i: number) {
   const r = half + p.visor,
     q = length / 2 + Math.max(0, slope) + p.visor,
     bevel = Math.max(Math.min(r, q) * 0.02, cut),
-    thick = Math.min(0.22, h * 0.05);
+    // Only unoccupied upper tiers may use a deep architectural fascia.
+    thick = i === 0 ? deckhead : Math.min(0.22, h * 0.05);
   // Walk the perimeter in order. Emit a fan with a non-collinear centre,
   // and cap both faces to avoid a transparent roof when viewed from inside.
   const corners = [
