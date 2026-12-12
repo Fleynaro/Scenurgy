@@ -103,3 +103,61 @@ export function blackbodyLuminositySolar(radiusSolar:number,temperatureK:number)
  const temperature=assertCosmosRange("effective temperature",temperatureK,2.7,1e7);
  return radius*radius*Math.pow(temperature/SOLAR_EFFECTIVE_TEMPERATURE_K,4);
 }
+
+export interface KeplerOrbitState {
+ readonly positionM:readonly [number,number,number];
+ readonly velocityMS:readonly [number,number,number];
+ readonly radiusM:number;
+ readonly eccentricAnomalyRad:number;
+}
+
+/** Solve Kepler's equation M = E - e sin(E) with a bounded Newton iteration. */
+export function solveKeplerEquation(meanAnomalyRad:number,eccentricity:number):number {
+ const e=assertCosmosRange("orbital eccentricity",eccentricity,0,0.999999);
+ if(!Number.isFinite(meanAnomalyRad))throw new RangeError("Mean anomaly must be finite");
+ const mean=((meanAnomalyRad+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;
+ let eccentric=e<0.8?mean:(mean<0?-Math.PI:Math.PI);
+ for(let iteration=0;iteration<32;iteration++){
+  const residual=eccentric-e*Math.sin(eccentric)-mean;
+  const derivative=1-e*Math.cos(eccentric);
+  const step=residual/derivative;
+  eccentric-=step;
+  if(Math.abs(step)<1e-12)return eccentric;
+ }
+ throw new RangeError("Kepler equation did not converge within the iteration budget");
+}
+
+/** Evaluate an elliptic two-body orbit and rotate its state into the parent frame. */
+export function keplerOrbitState(options:{
+ semiMajorAxisM:number;eccentricity:number;meanAnomalyRad:number;inclinationRad:number;
+ ascendingNodeRad:number;argumentOfPeriapsisRad:number;centralMassKg:number;
+}):KeplerOrbitState {
+ const a=assertCosmosRange("semi-major axis",options.semiMajorAxisM,1,1e18);
+ const e=assertCosmosRange("eccentricity",options.eccentricity,0,0.999999);
+ const mass=assertCosmosRange("central mass",options.centralMassKg,1e10,1e42);
+ for(const [name,value] of [["inclination",options.inclinationRad],["ascending node",options.ascendingNodeRad],["argument of periapsis",options.argumentOfPeriapsisRad]] as const)
+  if(!Number.isFinite(value))throw new RangeError("Invalid orbital angle: "+name);
+ const E=solveKeplerEquation(options.meanAnomalyRad,e),cosE=Math.cos(E),sinE=Math.sin(E);
+ const root=Math.sqrt(1-e*e),radius=a*(1-e*cosE),meanMotion=Math.sqrt(GRAVITATIONAL_CONSTANT*mass/(a*a*a));
+ const x=a*(cosE-e),y=a*root*sinE,velocityScale=meanMotion*a/(1-e*cosE);
+ const vx=-velocityScale*sinE,vy=velocityScale*root*cosE;
+ const O=options.ascendingNodeRad,I=options.inclinationRad,W=options.argumentOfPeriapsisRad;
+ const cO=Math.cos(O),sO=Math.sin(O),cI=Math.cos(I),sI=Math.sin(I),cW=Math.cos(W),sW=Math.sin(W);
+ // Rz(ascending node) * Rx(inclination) * Rz(argument of periapsis).
+ const rotate=(px:number,py:number)=>[
+  (cO*cW-sO*sW*cI)*px+(-cO*sW-sO*cW*cI)*py,
+  (sO*cW+cO*sW*cI)*px+(-sO*sW+cO*cW*cI)*py,
+  sW*sI*px+cW*sI*py
+ ] as const;
+ return {positionM:rotate(x,y),velocityMS:rotate(vx,vy),radiusM:radius,eccentricAnomalyRad:E};
+}
+
+/** Place a binary pair around its shared barycentre for a circular relative orbit. */
+export function binaryBarycentricPositions(massOneKg:number,massTwoKg:number,separationM:number,phaseRad:number):Readonly<{one:readonly [number,number,number];two:readonly [number,number,number]}> {
+ const m1=assertCosmosRange("first stellar mass",massOneKg,1e10,1e42);
+ const m2=assertCosmosRange("second stellar mass",massTwoKg,1e10,1e42);
+ const separation=assertCosmosRange("binary separation",separationM,1,1e18);
+ if(!Number.isFinite(phaseRad))throw new RangeError("Binary phase must be finite");
+ const x=Math.cos(phaseRad)*separation,y=Math.sin(phaseRad)*separation,total=m1+m2;
+ return {one:[-x*m2/total,0,-y*m2/total],two:[x*m1/total,0,y*m1/total]};
+}
