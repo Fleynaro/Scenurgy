@@ -163,6 +163,18 @@ Open a title for twenty timed frames from the default view. A constant costume a
 | [Crossing silhouettes in the air](exchange-skyline.jpg)    |    2.38 | Two airborne players trade opposing silhouettes. One leg reaches through the gap under a lifted knee as the other pair of legs opens sideways.             |
 | [A backward somersault out of reach](exchange-escape.jpg)  |    2.72 | The partner vaults backwards into a tight tuck. The lead swipes through the space left behind, follows a step and stops short.                             |
 
+## Stage swords
+
+| Score                                         | Seconds | Action                                                                                                    |
+| --------------------------------------------- | ------: | --------------------------------------------------------------------------------------------------------- |
+| [Salute and clash](sword-salute.jpg)          |     3.8 | Lift both stage swords in greeting, wheel outwards and meet high before the second player folds away.     |
+| [Three travelling crosses](sword-ripples.jpg) |     4.1 | Pass a descending sequence of three crossed silhouettes from the upper register through the waist.        |
+| [Lean into the bind](sword-bind.jpg)          |     3.6 | Hold the blades together, share a long weight transfer, then spring apart in opposite rhythms.            |
+| [Under the turning arc](sword-underpass.jpg)  |    3.35 | A low performer rises into a crossing while the other traces a great arc and recovers at the side.        |
+| [Low to high reversal](sword-reversal.jpg)    |    3.65 | Break from a low meeting, mirror an overhead flourish and reverse the lead with a second crossing.        |
+| [Delayed double feint](sword-echo.jpg)        |    4.45 | Trade two empty advances with a late echo, then close the middle and recoil into a shared salute.         |
+| [Broken rhythm finale](sword-finale.jpg)      |     5.3 | Two fast beats give way to a deep crouch and an uneven pause before a last high cross and staggered exit. |
+
 ## Closer views
 
 - [Taking a sip](sip-portrait.jpg), [biting the fruit](apple-portrait.jpg), [counting](count-portrait.jpg), [whispering](whisper-portrait.jpg), [reconsidering](reconsider-portrait.jpg) and [waking up](wake-portrait.jpg) use the face camera.
