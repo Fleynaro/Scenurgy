@@ -49,26 +49,29 @@ type Support =
   | "aboveTop"
   | "absentTop"
   | "partialTop";
+type PatchBand = "planar" | "below" | "above";
 
 /** @param base - Exact ordinary construction interface.
  * @param support - Physical transform of one load-bearing part's solid.
+ * @param band - Optional work-patch interval in the port frame, without changing geometry.
  * @returns An independently installed work surface and its real reference build. */
-function tablePack(base: PackPin, support: Support) {
+function tablePack(base: PackPin, support: Support, band?: PatchBand) {
   let visual: BuiltAsset["geometry"] | undefined;
   const pack: AssetProviderPack = {
     current: {
       manifest: {
         schemaVersion: 1,
         namespace: "workshop",
-        version: {
-          grounded: "1.0.0",
-          raised: "1.0.1",
-          shifted: "1.0.2",
-          belowTop: "1.1.1",
-          aboveTop: "1.1.2",
-          absentTop: "1.1.3",
-          partialTop: "1.1.4",
-        }[support],
+        version:
+          {
+            grounded: "1.0.0",
+            raised: "1.0.1",
+            shifted: "1.0.2",
+            belowTop: "1.1.1",
+            aboveTop: "1.1.2",
+            absentTop: "1.1.3",
+            partialTop: "1.1.4",
+          }[support] + (band ? "-" + band : ""),
         dependencies: [base],
         symbols: [
           { id: work, kind: "type", label: "Copy table", parents: [p.surface] },
@@ -100,6 +103,11 @@ function tablePack(base: PackPin, support: Support) {
                 if (!foot) throw Error("Missing required support part in the independent table");
                 const top = construction.supports.find((port) => port.mode === "supports");
                 if (!top) throw Error("Missing exact tabletop use interface");
+                const inset = top.clearance;
+                if (!inset) throw Error("Missing tabletop patch");
+                const bandY =
+                  band &&
+                  ({ planar: [0, 0], below: [-0.025, 0], above: [0.025, 0.05] } as const)[band];
                 const target = support === "raised" || support === "shifted" ? foot.part : top.part;
                 // Two author-declared work patches on one actual slab, one
                 // without a solid and one independently backed by the right half.
@@ -124,6 +132,19 @@ function tablePack(base: PackPin, support: Support) {
                     trim,
                     construction: {
                       ...construction,
+                      ...(bandY && {
+                        supports: construction.supports.map((port) =>
+                          port === top
+                            ? {
+                                ...top,
+                                clearance: {
+                                  min: [inset.min[0], bandY[0], inset.min[2]] as const,
+                                  max: [inset.max[0], bandY[1], inset.max[2]] as const,
+                                },
+                              }
+                            : port,
+                        ),
+                      }),
                       ...(support === "partialTop" && {
                         supports: [
                           ...construction.supports.map((port) => (port === top ? left : port)),
@@ -590,5 +611,119 @@ it("assigns a direct and a member-scoped finish across independently installed p
     expect(measurements).toBe(0);
     expect(refused.journal.batches(undefined, 2)).toEqual([]);
     expect(refused.journal.commandReceipts(undefined, 2)).toEqual([]);
+  }
+});
+
+it("uses a coplanar work interface declared by a different builder than the seated pose", async () => {
+  const { pin } = await installedFurnishing();
+  const seat = settlePack(pin);
+  const content = await interior.assets();
+  const sampled = new Map<string, Parameters<FloorOperations["measure"]>[0]>();
+  for (const band of [undefined, "planar", "below", "above"] as const) {
+    const table = tablePack(pin, "grounded", band).pack;
+    const edition = await installPlayerFloor([content, table, seat]);
+    const tablePin = edition.metadata.packPin("workshop"),
+      seatPin = edition.metadata.packPin("guild");
+    if (!tablePin || !seatPin) throw Error("Independent contact providers not installed");
+    const { operations, genesis, base, journal } = await floorFixture(edition, [
+      ...(await table.current.link(tablePin)),
+      ...(await seat.current.link(seatPin)),
+    ]);
+    if (band) {
+      // Probe the same actual posed triangles in both builders without using
+      // the layout's patch-domain filter. Only the table's port descriptor changed.
+      for (const provider of [builder, settleProvider]) {
+        const prior = sampled.get(provider);
+        if (!prior || !prior.placement.samples?.some(({ solidTop }) => solidTop))
+          throw Error("Baseline has no physical sample for the independent provider");
+        const proof = await operations.measure(
+          {
+            ...prior,
+            operation: { ...prior.operation, catalog: edition.metadata.lock },
+          },
+          stop,
+        );
+        expect(proof).toMatchObject({ kind: "Witness", placement: { sampled: [true] } });
+        if (proof.kind !== "Witness" || provider !== builder || band !== "planar") continue;
+        const recipe = validatePreparedAsset(proof.recipe);
+        const surface = recipe.construction.supports.find(({ mode }) => mode === "supports");
+        expect(surface?.clearance?.min[1]).toBe(0);
+        expect(surface?.clearance?.max[1]).toBe(0);
+        const slab = recipe.construction.colliders.find(({ part }) => part === surface?.part);
+        if (slab?.response !== "solid" || slab.shape.kind !== "box")
+          throw Error("No physical slab");
+        expect(slab.shape.size[1]).toBeGreaterThan(0.02);
+        // A 2D contact domain is not a collider. An analytic box still needs
+        // a strictly positive extent independently of the port declaration.
+        const [width, , depth] = slab.shape.size;
+        expect(() =>
+          validatePreparedAsset({
+            ...recipe,
+            construction: {
+              ...recipe.construction,
+              colliders: recipe.construction.colliders.map((row) =>
+                row === slab
+                  ? {
+                      ...slab,
+                      shape: { kind: "box", size: [width, 0, depth] },
+                    }
+                  : row,
+              ),
+            },
+          }),
+        ).toThrow("Expected a positive finite value");
+      }
+    }
+    const host = new InstalledLayoutRegistry([
+      furnishingCapability(edition, {
+        ...operations,
+        async measure(job, signal) {
+          const proof = await operations.measure(job, signal);
+          if (!band && proof.kind === "Witness" && proof.placement.sampled?.includes(true))
+            sampled.set(job.provider, job);
+          return proof;
+        },
+      }),
+    ]);
+    const result = await host.handle(
+      journal,
+      {
+        ...base,
+        entities: [
+          { id: "counter", type: work, reuse: "new" },
+          { id: "visitor", type: settleType, reuse: "new" },
+        ],
+        constraints: [
+          author.require("use", p.seatedUse, author.ref("counter")),
+          author.require("assignment", p.assigned, author.ref("counter"), author.ref("visitor")),
+        ],
+      },
+      stop,
+    );
+    if (band === "above" || band === "below") {
+      expect(result).toEqual({ kind: "Unresolved", reason: "RejectedAssignment" });
+      expect(journal.batches(undefined, 2)).toEqual([]);
+      expect(journal.commandReceipts(undefined, 2)).toEqual([]);
+      continue;
+    }
+    expect(result, canonicalJson({ band: band ?? "volume", result })).toMatchObject({
+      kind: "Committed",
+      outcome: { revision: 1 },
+    });
+    if (band === "planar") {
+      const archive = journal.captureRootCheckpoint();
+      const restored = WorldJournal.recover(genesis, archive);
+      expect(await restoreFurnishing(restored, operations, stop, edition)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ provider: builder, type: work }),
+          expect.objectContaining({
+            provider: settleProvider,
+            type: settleType,
+            station: "counter",
+          }),
+        ]),
+      );
+      expect(restored.captureRootCheckpoint()).toEqual(archive);
+    }
   }
 });

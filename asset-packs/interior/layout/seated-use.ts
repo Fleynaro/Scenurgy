@@ -76,14 +76,20 @@ export function seatedUseSamples(stock: PlacedPorts, user: PlacedPorts, checkRea
         [position[0] - origin[0], position[1] - origin[1], position[2] - origin[2]],
         [-qx, -qy, -qz, qw],
       );
+      // A provider can describe the 2D contact domain directly in the port's
+      // Y=0 plane. This is not a collider and says nothing about space above it.
+      // A non-planar clearance claim must still extend to the usable side.
+      const minY = patch.min[1],
+        maxY = patch.max[1];
+      const planar = minY === 0 && maxY === 0;
       // Choose a point inside the claimed patch. The final reference mesh must still
       // have an upward face of its named part at that point, even near the edge.
       if (
         ([0, 2] as const).some(
           (axis) => patch.max[axis] - patch.min[axis] <= 2 * profile.contactInset,
         ) ||
-        patch.min[1] > 0 ||
-        patch.max[1] <= 0
+        minY > 0 ||
+        (!planar && maxY <= 0)
       )
         continue;
       const closest = (axis: 0 | 2) =>
