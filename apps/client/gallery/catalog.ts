@@ -70,6 +70,35 @@ export function checkedValues(
   return values;
 }
 
+/** @param item - Installed builder with optional earlier file schemas.
+ * @param data - Parsed settings file, including its version and builder key.
+ * @returns A complete current draft. File version identifies the envelope,
+ * so only an exact historical set of keys can identify an earlier schema.
+ * Validate its original domains before adding defaults, then validate again
+ * against the installed controls. Worker inputs and edits never migrate. */
+export function readSettings(item: Card, data: unknown): GalleryValues {
+  if (
+    !data ||
+    typeof data !== "object" ||
+    Array.isArray(data) ||
+    Object.keys(data).length !== 3 ||
+    !("builder" in data) ||
+    !acceptsKey(item, data.builder) ||
+    !("version" in data) ||
+    data.version !== 1 ||
+    !("values" in data)
+  )
+    throw Error("Choose a settings file for this builder.");
+  const { values } = data;
+  if (item.previousSettings && values && typeof values === "object" && !Array.isArray(values)) {
+    const count = Object.keys(values).length;
+    const previous = item.previousSettings.find((schema) => schema.fields.length === count);
+    if (previous)
+      return checkedValues(item, { ...previous.additions, ...checkedValues(previous, values) });
+  }
+  return checkedValues(item, values);
+}
+
 /** @param packs - Trusted, build-time module discovery, never a URL or importer from a user.
  * @returns The private callable lookup and a cloneable catalog. A broken pack cannot erase the others. */
 export async function discover(packs: Readonly<Record<string, Loader>>) {
@@ -118,6 +147,25 @@ export async function discover(packs: Readonly<Record<string, Loader>>) {
           if (!preset.name || !preset.description) throw Error("Incomplete example");
           checkedValues(builder, preset.values);
         }
+        // Each additive release increases the field count. Check this index
+        // is unambiguous and that defaults cover only and all added fields.
+        const counts = new Set<number>();
+        for (const previous of builder.previousSettings ?? []) {
+          const keys = new Set(previous.fields.map((field) => field.key));
+          if (
+            !keys.size ||
+            keys.size >= names.size ||
+            keys.size !== previous.fields.length ||
+            counts.has(keys.size) ||
+            previous.fields.some((field) => !names.has(field.key))
+          )
+            throw Error("Invalid or ambiguous previous settings schema");
+          counts.add(keys.size);
+          checkedValues(
+            { fields: builder.fields.filter((field) => !keys.has(field.key)) },
+            previous.additions,
+          );
+        }
         const { id, name, description, category, fields, presets, tags, heavy } = builder;
         items.push({
           key,
@@ -131,6 +179,7 @@ export async function discover(packs: Readonly<Record<string, Loader>>) {
           tags,
           heavy: !!heavy,
           featured: !!builder.featured,
+          ...(builder.previousSettings ? { previousSettings: builder.previousSettings } : {}),
           ...(builder.presetSheet ? { presetSheet: builder.presetSheet } : {}),
         });
         builders.set(key, builder);

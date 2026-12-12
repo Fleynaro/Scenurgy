@@ -2,7 +2,7 @@ import { useRef, useState, useLayoutEffect, useEffect } from "react";
 import type { GalleryValues } from "@scenurgy/asset-sdk";
 import { Icon } from "../ui/Icon";
 import type { Card } from "./catalog";
-import { acceptsKey, checkedValues, packName } from "./catalog";
+import { checkedValues, packName, readSettings } from "./catalog";
 import { Details } from "./Details";
 import { ModelPrompt } from "./ModelPrompt";
 import type { Output } from "./jobs";
@@ -269,17 +269,7 @@ export default function ModelViewer({
     try {
       if (f.size > 65536) throw Error("Settings file exceeds 64 KiB.");
       const data: unknown = JSON.parse(await f.text());
-      if (
-        !data ||
-        typeof data !== "object" ||
-        !("builder" in data) ||
-        !acceptsKey(item, data.builder) ||
-        !("version" in data) ||
-        data.version !== 1 ||
-        !("values" in data)
-      )
-        throw Error("Choose a settings file for this builder.");
-      const values = checkedValues(item, data.values);
+      const values = readSettings(item, data);
       editChecked(values);
       open("parameters");
       say("Settings loaded.");

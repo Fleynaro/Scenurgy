@@ -1,5 +1,6 @@
 import type { GalleryBuilder, GalleryField, GalleryPreset } from "@scenurgy/asset-sdk";
 import { defaults, fields, type Human } from "./human/parameters";
+import { defaults as defaultsV1, fields as fieldsV1 } from "./retained/parameters";
 
 /** @param name - Gallery title. @param description - Focus for comparison.
  * @param patch - Editable appearance pins. @returns Complete data, with no
@@ -47,6 +48,24 @@ const visibility: Readonly<Record<string, GalleryField["visibleWhen"]>> = {
 export default [
   {
     id: "human",
+    // A 1.0 gallery file includes the editor's LOD alongside the retained
+    // provider controls. Preserve every choice, including inactive colours.
+    previousSettings: [
+      {
+        fields: [
+          {
+            key: "lod",
+            kind: "select",
+            label: "Geometry detail",
+            options: ["near", "mid", "far"].map((value) => ({ value, label: value })),
+          },
+          ...fieldsV1,
+        ],
+        additions: Object.fromEntries(
+          Object.entries(defaults).filter(([key]) => !Object.hasOwn(defaultsV1, key)),
+        ),
+      },
+    ],
     name: "Human",
     category: "Characters",
     heavy: true,
