@@ -13,7 +13,7 @@ import {
   loadCatalog,
 } from "@scenurgy/contracts";
 import type { Catalog, PackPin, SymbolDefinition } from "@scenurgy/contracts";
-import { defaultSiteStock, siteStockRegistry } from "../../builders/site/stock";
+import { defaultSiteStock, siteStockRegistry, stockRecipes } from "../../builders/site/stock";
 import type { SiteStockRecipe, SiteStockRegistry } from "../../builders/site/stock";
 import type { SiteGroundProvider } from "../../site/relief";
 import { siteRoot } from "../../semantics/site-stock";
@@ -35,6 +35,8 @@ export interface SiteProviderPack {
   readonly version: string;
   readonly symbols: readonly SymbolDefinition[];
   readonly recipes: readonly SiteProviderLink[];
+  /** Optional joint edition for stock shell thresholds and the last dry road arm. */
+  readonly shellAccess?: "paved-sill/v1";
   /** Optional terrain implementation. Exactly one extension can own the
    * connected field for a release; omitted in all historical packs. */
   readonly landscape?: SiteGroundProvider;
@@ -137,6 +139,7 @@ export async function installSiteProviders(
         usage: p.usage ?? {},
         uses: p.uses ?? [],
         contacts: p.contacts ?? [],
+        ...(p.shellAccess !== undefined && { shellAccess: p.shellAccess }),
         dependencies: p.dependencies ?? [],
       }),
       landscape: p.landscape && Object.freeze({ ...p.landscape }),
@@ -155,7 +158,12 @@ export async function installSiteProviders(
   if (fields.length > 1) fault("Conflicting survey terrain owners");
   const core = await (base ??= foundation());
   const artifacts = [core];
-  const recipes: SiteStockRecipe[] = [...defaultSiteStock.rows];
+  const access = extensions.filter((p) => p.shellAccess !== undefined);
+  if (access.length > 1 || access.some((p) => !Object.is(p.shellAccess, "paved-sill/v1")))
+    fault("Unknown or competing shell entrance contracts");
+  const recipes: SiteStockRecipe[] = access.length
+    ? stockRecipes(true)
+    : [...defaultSiteStock.rows];
   const usage: Record<string, string> = { ...siteUsage };
   for (const p of extensions) {
     const ns = p.namespace + ":";
@@ -190,6 +198,7 @@ export async function installSiteProviders(
         !row.provider.startsWith(ns) ||
         !row.form.startsWith(ns) ||
         !row.version ||
+        row.pavedSill !== undefined ||
         (row.serviceCapacity !== undefined &&
           (!Number.isSafeInteger(row.serviceCapacity) || row.serviceCapacity < 0)) ||
         typeof build !== "function" ||
@@ -229,6 +238,7 @@ export async function installSiteProviders(
       "-" +
       (await canonicalHash({
         recipes: descriptors,
+        ...(p.shellAccess && { shellAccess: p.shellAccess }),
         ...(p.landscape && {
           landscape: {
             provider: p.landscape.provider,

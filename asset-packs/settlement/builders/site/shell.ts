@@ -1,4 +1,5 @@
-import type { SiteItem } from "../../site/model";
+import { sitePathLiftM, type SiteItem } from "../../site/model";
+import { roadRise, roadSection } from "../../site/road-profile";
 import { beam, column, slab, turned } from "./solids";
 import { type Palette } from "./palette";
 import { mix, noise, type SiteMaterial, type Stock, type SitePoint } from "./stream";
@@ -327,10 +328,41 @@ function pitchedRoof(
   );
 }
 
+function dimensions(item: SiteItem, width: number, depth: number) {
+  const tower = item.form === "tower",
+    w = width * (tower ? 0.68 : 0.83),
+    d = depth * (tower ? 0.68 : 0.8);
+  return { w, d, scale: Math.min(1, Math.min(w, d) / 3.1) };
+}
+
+/** @param item - Measured shell reservation. @param step - Signed station pitch.
+ * @returns One plane from the level road hub to the plinth lip, split at the
+ * ownership boundary. A ramp confined to the parcel can fit a point but cannot
+ * necessarily carry the sphere at the bottom of a walking capsule. */
+export function pavedSill(item: SiteItem, step: number) {
+  const depth = item.depth * step,
+    { d, scale } = dimensions(item, item.width * step, depth);
+  const arm = step * 0.5 - roadSection(step).pathHalf,
+    lip = d * 0.5 + 0.13 * scale;
+  const run = arm + depth * 0.5 - lip,
+    rise = 0.265 * scale;
+  // roadRise accounts for normal lift across the first and last half-strides.
+  if (
+    !(
+      arm > 0 &&
+      lip < depth * 0.5 &&
+      (rise - sitePathLiftM) * 2 * arm <= roadRise(step, false, false) * run
+    )
+  )
+    return;
+  return { rise, boundary: sitePathLiftM + ((rise - sitePathLiftM) * arm) / run };
+}
+
 /** Building, tall lookout, hall and roofless room share one opening/structure algorithm.
  * @param s - Placed frame. @param item - Resolved role dimensions, floors and design.
  * @param width - Surveyed X reservation. @param depth - Surveyed Z reservation.
- * @param p - Finishes. @param seed - Independent stock key. */
+ * @param p - Finishes. @param seed - Independent stock key.
+ * @param sill - Optional shared terminal plane for a surveyed dry entrance. */
 export function buildShell(
   s: Stock,
   item: SiteItem,
@@ -338,14 +370,13 @@ export function buildShell(
   depth: number,
   p: Palette,
   seed: number,
+  sill?: ReturnType<typeof pavedSill>,
 ): void {
   const room = item.form === "room",
     tower = item.form === "tower",
     hall = item.form === "hall",
     period = item.style.period;
-  const w = width * (tower ? 0.68 : 0.83),
-    d = depth * (tower ? 0.68 : 0.8);
-  const scale = Math.min(1, Math.min(w, d) / 3.1),
+  const { w, d, scale } = dimensions(item, width, depth),
     h = (room ? 2.65 : hall ? 3.65 : tower ? 3.52 : 3.05) * scale;
   const height = h * item.floors + 0.25 * scale;
   slab(
@@ -393,14 +424,15 @@ export function buildShell(
       );
     }
   }
-  if (item.entrance && !room) {
+  if (item.entrance && (!room || sill)) {
     // The first floor sits on a real plinth. Extend over its front lip, then descend
     // to the reserved dry edge; doors with a drawn threshold but no support trap a capsule.
     const inner = d * 0.5,
       lip = inner + 0.13 * scale,
       outer = depth * 0.5,
       half = Math.min(0.74 * scale, w * 0.3),
-      rise = 0.266 * scale;
+      rise = sill?.rise ?? 0.266 * scale,
+      edge = sill?.boundary ?? 0;
     s.face(
       "threshold",
       "stone",
@@ -415,8 +447,8 @@ export function buildShell(
       "stone",
       p.stone,
       [-half, rise, lip],
-      [-half, 0, outer],
-      [half, 0, outer],
+      [-half, edge, outer],
+      [half, edge, outer],
       [half, rise, lip],
     );
     for (const sign of [-1, 1]) {
@@ -425,6 +457,7 @@ export function buildShell(
         [sign * half, 0, lip],
         [sign * half, 0, outer],
       ];
+      if (sill) side.push([sign * half, edge, outer]);
       s.face("threshold", "stone", p.stone, ...(sign < 0 ? side : side.reverse()));
     }
   }

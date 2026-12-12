@@ -381,7 +381,7 @@ function prepare(
           const cells = g.ids.reduce((n, id) => n + (area.get(id) ?? 0), 0);
           ensure(cells >= g.occupied[0] && cells <= g.occupied[1], "RejectedAssignment");
         }
-      const fitted = pairStations(items, services, step, stock);
+      const fitted = pairStations(items, services, step, stock, routes);
       if (typeof fitted === "string") throw new ProjectionFault(fitted);
       return freezeData({
         ...base,

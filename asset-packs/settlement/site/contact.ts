@@ -6,6 +6,8 @@ import { defaultSiteStock, type SiteStockRegistry } from "../builders/site/stock
 /** @param items - Concrete implementations after role and provider search.
  * @param edges - Ordered functional dependencies, including explicit reuse.
  * @param step - Survey spacing in metres.
+ * @param registry - Installed physical and service contracts.
+ * @param links - Admitted connections, not observed road pixels.
  * @returns Coupled stations sharing an approach axis, or a classified refusal.
  * A physical use port cannot bind multiple independent users simultaneously. */
 export function pairStations(
@@ -13,6 +15,7 @@ export function pairStations(
   edges: readonly SiteLink[],
   step: number,
   registry: SiteStockRegistry = defaultSiteStock,
+  links: readonly SiteLink[] = [],
 ) {
   // Rebuild all mates from trusted functional interfaces. A retained witness
   // cannot suppress a missing joint or introduce a joint with no service edge.
@@ -21,9 +24,11 @@ export function pairStations(
     const copy = { ...item };
     delete copy.joint;
     delete copy.bay;
+    delete copy.pavedEntry;
     pending.set(copy.id, copy);
   }
   const services = (form: string) => registry.form(form)?.services;
+  const routed = new Set(links.flatMap((l) => (l.kind === "connect" ? [l.from, l.to] : [])));
   const consumers = new Map<string, Set<string>>();
   for (const edge of edges) {
     const a = pending.get(edge.from),
@@ -45,6 +50,10 @@ export function pairStations(
         !services(b.form)?.includes(contract.dependency)
       )
         continue;
+      // Do not retrofit a prior owner just because another lane was painted
+      // nearby. The host persists this exact joint as part of the admitted role.
+      if (routed.has(a.id) && registry.form(a.form)?.pavedSill)
+        pending.set(a.id, { ...a, pavedEntry: true });
       const prior = pending.get(b.id)?.bay;
       if (
         prior &&

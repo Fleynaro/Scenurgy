@@ -354,11 +354,16 @@ export function joinSite(
       };
   }
   const edges = union(previous.edges, siteEdges(draft.edges, ids));
+  const links = union(
+    base.links,
+    request.links.map((l) => ({ ...l, from: name(l.from), to: name(l.to) })),
+  );
   const fitted = pairStations(
     items,
     edges.map((e) => ({ from: e.from.slice(5), to: e.to.slice(5), kind: "near", distance: 5 })),
     base.cellSize,
     kit,
+    links,
   );
   if (typeof fitted === "string") throw new ProjectionFault(fitted);
   const oldItems = new Map(base.items.map((p) => [p.id, p]));
@@ -367,10 +372,6 @@ export function joinSite(
       (p) => !oldItems.has(p.id) || canonicalJson(oldItems.get(p.id)) === canonicalJson(p),
     ),
     "RejectedAssignment",
-  );
-  const links = union(
-    base.links,
-    request.links.map((l) => ({ ...l, from: name(l.from), to: name(l.to) })),
   );
   const featureLinks = union(
     base.featureLinks ?? [],

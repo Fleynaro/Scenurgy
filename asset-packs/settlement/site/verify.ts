@@ -21,6 +21,7 @@ function sameRole(a: SiteItem, b: SiteItem): boolean {
       : y !== undefined && x.length === y.length && x.every((v, i) => v === y[i]);
   return (
     a.id === b.id &&
+    a.pavedEntry === b.pavedEntry &&
     a.bay?.owner === b.bay?.owner &&
     a.bay?.parent === b.bay?.parent &&
     a.bay?.dependency === b.bay?.dependency &&
@@ -329,11 +330,13 @@ function measure(
   if (!interiors) return false;
   const byOwner = new Map(plan.placed.map((p) => [p.id, p]));
   const extents = new Map<string, SiteBounds>();
+  const hostIds = new Set<string>();
   for (const p of r.items)
     if (p.bay) {
       const bounds = stockExtents(p, r.cellSize, r.seed, undefined, registry);
       if (!bounds) return false;
       extents.set(p.id, bounds);
+      hostIds.add(p.bay.owner);
     }
   const overhangs = new Map<string, readonly number[]>();
   const requested = new Map(r.items.map((item) => [item.id, item])),
@@ -348,6 +351,10 @@ function measure(
       !item ||
       seen.has(p.id) ||
       !sameRole(item, p) ||
+      // Re-derive eligibility independently of pairStations. A road painted
+      // beside a bay is not a connection; a connection alone warrants no retrofit.
+      !!p.pavedEntry !==
+        (connected.has(p.id) && hostIds.has(p.id) && !!registry.form(p.form)?.pavedSill) ||
       !inGrid(p.at) ||
       !Number.isInteger(p.turn) ||
       p.turn < 0 ||

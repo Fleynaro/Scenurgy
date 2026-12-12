@@ -5,7 +5,7 @@ import type { SiteSurveySpecialist } from "../../site/assessment";
 import type { SiteForm, SiteItem } from "../../site/model";
 import { siteBuilder, siteStock, siteType } from "../../semantics/site-stock";
 import { sitePalette, type Palette } from "./palette";
-import { buildShell } from "./shell";
+import { buildShell, pavedSill } from "./shell";
 import { furniture, lamp } from "./joinery";
 import { boat, pad, shelter, well } from "./outdoor";
 import { cave, rock, tree } from "./vegetation";
@@ -27,6 +27,7 @@ type Shape = (
   depth: number,
   p: Palette,
   seed: number,
+  sill?: ReturnType<typeof pavedSill>,
 ) => void;
 /** The catalog owns role selection. Dispatch here only invokes the already selected physical technique. */
 const stock: Readonly<Record<SiteForm, Shape>> = {
@@ -85,6 +86,8 @@ export interface SiteStockRecipe {
   /** A signed provider may own all ground quads strictly inside a complete graded
    * foundation. The exact replacement boundary is the outer row of cell centres. */
   readonly groundJoint?: "replace-graded-pad/v1";
+  /** Internal construction capability of the installed stock shell, not a foreign offer flag. */
+  readonly pavedSill?: true;
   /** Optional metre-based minimum and selection context, sealed into the installation. */
   readonly parcel?: SiteParcel;
   /** Default and maximum usable storeys. */
@@ -149,18 +152,29 @@ export function siteStockRegistry(
   });
 }
 export type SiteStockRegistry = ReturnType<typeof siteStockRegistry>;
+/** @param paved - Use a jointly graded last arm and shell when a dry path is present.
+ * @returns Built-in offers for the host-selected edition. No provider or role names
+ * determine access: only the constructor with a measured sill can own this joint. */
+export function stockRecipes(paved: boolean): SiteStockRecipe[] {
+  return siteStock.map((row): SiteStockRecipe => {
+    const shape = stock[row.form],
+      joined = paved && shape === buildShell;
+    return {
+      ...row,
+      provider: siteBuilder(row.form),
+      type: siteType(row.form),
+      services: row.services.map(siteType),
+      ...(joined && { pavedSill: true }),
+      build(frame, item, width, depth, seed, access) {
+        const sill =
+          joined && item.pavedEntry && access ? pavedSill(item, depth / item.depth) : undefined;
+        shape(frame, item, width, depth, sitePalette(item.style, seed), seed, sill);
+      },
+    };
+  });
+}
 /** Default geometry and physical contracts. This binding also reproduces legacy survey keys. */
-export const defaultSiteStock = siteStockRegistry(
-  siteStock.map((row) => ({
-    ...row,
-    provider: siteBuilder(row.form),
-    type: siteType(row.form),
-    services: row.services.map(siteType),
-    build(frame, item, width, depth, seed) {
-      stock[row.form](frame, item, width, depth, sitePalette(item.style, seed), seed);
-    },
-  })),
-);
+export const defaultSiteStock = siteStockRegistry(stockRecipes(false));
 
 /** Emit the already selected, trusted recipe in the same frame used for envelope measurement.
  * @param frame - Oriented construction frame in metres. @param item - Resolved stock inputs.
@@ -195,7 +209,11 @@ export function stockExtents(
   inspect?: (part: string, points: readonly SitePoint[], detail: "near" | "far") => void,
 ): SiteBounds | undefined {
   const recipe = registry.form(item.form);
-  if (!recipe) return;
+  if (
+    !recipe ||
+    (item.pavedEntry && (!recipe.pavedSill || !item.entrance || !pavedSill(item, step)))
+  )
+    return;
   const extent = new Extent();
   for (const detail of ["near", "far"] as const) {
     // Keep the historical stock path allocation-free. An external verifier may need the

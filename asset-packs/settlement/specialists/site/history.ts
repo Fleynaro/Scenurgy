@@ -691,6 +691,7 @@ function validateRecord(data: SiteRecord, kit: SiteInstallation) {
     })),
     data.request.cellSize,
     stock,
+    data.request.links,
   );
   if (typeof fitted === "string" || canonicalJson(fitted) !== canonicalJson(data.request.items))
     throw Error("Invalid service interface");

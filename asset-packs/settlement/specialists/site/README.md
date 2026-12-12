@@ -18,6 +18,21 @@ The [historical reader](history.ts) starts at the actual surface owner's genesis
 
 [installSiteProviders](installation.ts) accepts separately delivered types, providers, design pins, physical descriptors and director-facing vocabulary. Each linked constructor supplies a stable edition and a verifier for its local, attributed triangles. The catalog lock covers the original settlement edition, every extension's manifest and its physical declarations. Pass the resulting installation to `siteGeneration` and `restoreSite`, and its stock registry to the geometric worker or `buildSiteGeometry`. Independent providers can realize the same output. A refused readback leaves other eligible providers in the bounded search. An explicit design pin restricts that search. The [weather-instrument fixture](../../../../tests/integration/assets/site-stock-kit.test.ts) supplies illumination to an independently requested trade use across three seeds, including cold recovery and face ownership. A changed verifier needs its own implementation edition.
 
+## Linked workrooms
+
+A trusted host can add a [workroom policy](venue.ts) without enabling it in the player or changing any existing catalog. Link the pack before opening a World:
+
+```ts
+const kit = await installSiteProviders([venueSitePack]);
+const host = await installedWorldGeneration({}, [siteLayoutCapability(kit)]);
+```
+
+Use `kit.metadata.lock` for genesis. The [recipient](recipient.ts) grants the same checked continuation path as other installed site links. A director cannot import a provider or rebind an existing root to a new edition. Recover with `restoreSite(journal, undefined, kit)` and pass `kit.stock` to the constructor. An exact reader without that kit refuses the lock.
+
+Request a shelter served by a work surface, then connect the shelter to an existing owner in **the same command**. The directed service fits the work supplier and its resting dependency on a common measured floor. The solver reserves 2.2 m of headroom, a 1.1 m longitudinal aisle and a 0.23 m rim margin. A label alone cannot supply those measurements. The route and the service jointly qualify a [paved entrance](../../builders/site/shell.ts) on a compatible shell. Adjacent pavement, a painted overlay, or an unconnected work use cannot retrofit an existing body. A rejected fit leaves the prior road, bodies and revision intact.
+
+The [extension and replay tests](../../../../tests/integration/settlement/site-venue.test.ts) compare the retained paving and both geometry levels, and traverse a cold expansion with [one native capsule](../../../../tests/integration/settlement/venue-route.ts). This is bounded site stock in one survey frame. It does not import another World, expose a player preset, or certify every possible floor or route as walkable.
+
 ## Requirements and evidence
 
 - A hard `site:provide.work()` requests the use without prescribing an asset. The existing [goal planner](../../../../packages/generation/planning/goals.ts) can introduce the missing role, a rest point and its directed service obligation. An explicitly supplied compatible service can cover multiple slots. A service edge also constrains centre distance to at most five grid steps. This establishes proximity. Use a route for pedestrian connectivity. A seated work interface additionally requires [paired use ports](../../site/contact.ts). These align the physical surfaces, keep a pinned centre fixed and check final distances after subcell offsets. Conflicting fixed positions or a second simultaneous user of a single port cannot pass on proximity alone.

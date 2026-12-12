@@ -27,16 +27,8 @@ export async function installedWorldGeneration(
   // Never dispatch an older complete World to today's newly linked vocabulary.
   for (const site of [active, ...prior]) {
     if (layouts.some((layout) => layout.catalog === site.metadata.lock)) continue;
-    const { siteGeneration } = await import("@scenurgy/settlement-pack/specialists");
-    layouts.push({
-      catalog: site.metadata.lock,
-      open: (journal, tracing) =>
-        siteGeneration(journal, undefined, {
-          ...tracing,
-          installation: site,
-          recordConstraints: true,
-        }),
-    });
+    const { siteLayoutCapability } = await import("@scenurgy/settlement-pack/specialists");
+    layouts.push(siteLayoutCapability(site));
   }
   return new InstalledLayoutRegistry([...layouts, ...links], options);
 }

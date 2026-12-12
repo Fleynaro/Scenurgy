@@ -1,4 +1,6 @@
 import { sitePathLiftM, type Cell, type SitePlan, type SiteTile } from "../../site/model";
+import { pavedSill } from "./shell";
+import { hasFrontage } from "./frontage";
 import { roadBed } from "./roadbed";
 import { roadSection, roadSurface } from "../../site/road-profile";
 import { beam, slab } from "./solids";
@@ -232,7 +234,8 @@ export function cover(
  * @param frontages - Read-only entrances in this station frame. @param keyCell - Signed seed address.
  * @param armOnly - Extend one missing rim arm without replacing the immutable hub.
  * @param gradeFronts - Members which have no raised landing. Their access arms
- * must meet bare ground without a step at the outer edge of the reservation. */
+ * must meet bare ground without a step at the outer edge of the reservation.
+ * @param sills - Shared endpoint heights for paved shell approaches only. */
 export function road(
   s: Stock,
   p: SitePlan,
@@ -243,6 +246,7 @@ export function road(
   keyCell: Cell = [x, z],
   armOnly?: Cell,
   gradeFronts?: ReadonlySet<string>,
+  sills?: ReadonlyMap<string, number>,
 ): void {
   const cs = p.cellSize,
     { post, railOffset, pathHalf, deckHalf } = roadSection(cs),
@@ -306,7 +310,9 @@ export function road(
       stop = cs * 0.5;
     const peerHalf = n.bridge ? deckHalf : pathHalf;
     const reach = cs - half - peerHalf;
-    const tapered = !n.road && gradeFronts?.has([x, z, dx, dz].join(","));
+    const key = n.road ? undefined : [x, z, dx, dz].join(",");
+    const tapered = key !== undefined && gradeFronts?.has(key);
+    const sill = key === undefined ? undefined : sills?.get(key);
     const peerY = n.road ? roadSurface(n.y, n.bridge) : tile.y + sitePathLiftM;
     // Both arms interpolate on the same rim-to-rim plane and meet exactly at
     // the shared boundary. The cross-section also widens continuously to the deck.
@@ -315,9 +321,12 @@ export function road(
         const r = (v - start) / reach;
         // A 45 mm ledge is larger than one legal half-step. Meet the
         // exterior collar at zero rise instead, keeping the hub unchanged.
-        const height = tapered
-          ? y - sitePathLiftM * ((v - start) / (stop - start))
-          : y + (peerY - y) * r;
+        const height =
+          sill !== undefined
+            ? y + (sill - y) * ((v - start) / (stop - start))
+            : tapered
+              ? y - sitePathLiftM * ((v - start) / (stop - start))
+              : y + (peerY - y) * r;
         return [u * (1 + r * (peerHalf / half - 1)), height + offset, v];
       };
       const lane = (u: number, v: number) => {
@@ -400,6 +409,7 @@ export function surfaceFeatures(
 ): void {
   const fronts = new Set<string>(),
     gradeFronts = new Set<string>();
+  let sills: Map<string, number> | undefined;
   for (const o of p.placed) {
     if (!o.entrance) continue;
     const delta = (
@@ -418,13 +428,19 @@ export function surfaceFeatures(
       -delta[1],
     ].join(",");
     fronts.add(key);
-    if (registry.form(o.form)?.groundJoint) gradeFronts.add(key);
+    const recipe = registry.form(o.form);
+    if (recipe?.groundJoint) gradeFronts.add(key);
+    if (o.pavedEntry && recipe?.pavedSill && hasFrontage(o, p)) {
+      const sill = pavedSill(o, p.cellSize);
+      if (!sill) throw Error("Unverified shell access");
+      (sills ??= new Map()).set(key, o.y + sill.boundary);
+    }
   }
   for (let z = begin; z < end; z++)
     for (let x = 0; x < p.size; x++) {
       const tile = p.tiles[z * p.size + x];
       if (!tile) throw Error("Missing site tile");
       cover(s, p, x, z, tile, undefined, registry.landscape?.finish);
-      if (tile.road) road(s, p, x, z, tile, fronts, undefined, undefined, gradeFronts);
+      if (tile.road) road(s, p, x, z, tile, fronts, undefined, undefined, gradeFronts, sills);
     }
 }
