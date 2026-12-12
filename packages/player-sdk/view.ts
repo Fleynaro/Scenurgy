@@ -3,8 +3,19 @@ import type { DurableId, Vec3 } from "@scenurgy/contracts";
 /** Continuous camera actions shared by physical keys and the on-screen movement pad. */
 export type FlightAction = "forward" | "back" | "left" | "right" | "up" | "down" | "boost";
 
+/** An installed renderer may support directional demand in addition to camera motion.
+ * The control changes presentation residency only. It never grants traversal or World writes. */
+export interface FlightExpansion {
+  /** @returns Whether the current view is bounded, preparing, ready or held at a failed frontier. */
+  status(): "off" | "loading" | "streaming" | "blocked";
+  /** Start (or resume) directional demand, or stop it and recover the entry camera. */
+  toggle(): void;
+}
+
 /** Control of a single free camera. Replaced and released sessions cannot affect later entries. */
 export interface FlightSession {
+  /** Absent when the active projection has no materializer for its surroundings. */
+  readonly expansion?: FlightExpansion;
   /** @returns Current eye in scene/frame metres, including after movement on the latest paint. */
   position(): Vec3;
   /** @param action - Movement or boost. @param down - Pressed or released on the movement pad. */

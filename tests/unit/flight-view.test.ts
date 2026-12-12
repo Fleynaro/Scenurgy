@@ -406,3 +406,57 @@ it("places one highlight at the selected thin instance and rejects stale or unre
   wire?.dispose();
   expect(scene.meshes).toEqual([mesh]);
 });
+
+it("applies travel-aware bounds in logical coordinates and restores the previous camera", () => {
+  const { scene, original, canvas, frame } = viewport();
+  let offset = 1_000_000;
+  const close = vi.fn();
+  const motion: number[][] = [];
+  const view = createFlightView({
+    scene,
+    canvas,
+    span: 100,
+    accepts: () => false,
+    resolve: () => null,
+    expand: () => ({
+      resume: { position: [1_000_001, 8, 23], yaw: Math.PI, pitch: 0 },
+      status: () => "streaming",
+      project: (proposed, travel) => {
+        motion.push([...travel]);
+        return {
+          position: [Math.min(1_000_002, proposed[0]), proposed[1], proposed[2]],
+          origin: [offset, 0],
+        };
+      },
+      close,
+    }),
+  });
+  const session = view.enter(() => {});
+  const expansion = session.expansion;
+  if (!expansion) throw Error("Missing range control");
+  expect(expansion.status()).toBe("off");
+  expansion.toggle();
+  expect(session.position()).toEqual([1_000_001, 8, 23]);
+  expect(scene.activeCamera?.position.asArray()).toEqual([1, 8, 23]);
+  offset += 64;
+  frame();
+  expect(scene.activeCamera?.position.x).toBe(-63);
+  session.hold("right", true);
+  frame();
+  frame();
+  expect(motion.at(-1)?.[0]).toBeGreaterThan(0);
+  expect(session.position()[0]).toBe(1_000_002);
+  expansion.toggle();
+  expect(close).toHaveBeenLastCalledWith({ position: [1_000_002, 8, 23], yaw: Math.PI, pitch: 0 });
+  expect(session.position()).toEqual(original.position.asArray());
+  expansion.toggle();
+  session.reset();
+  expect(close).toHaveBeenLastCalledWith(undefined);
+  expect(expansion.status()).toBe("off");
+  expansion.toggle();
+  session.exit();
+  expect(close).toHaveBeenCalledTimes(3);
+  expect(scene.activeCamera).toBe(original);
+  expansion.toggle();
+  expect(expansion.status()).toBe("off");
+});

@@ -14,6 +14,7 @@ import type { WorldGenesis, WorldJournal } from "@scenurgy/world";
 
 export type {
   FlightAction,
+  FlightExpansion,
   FlightSession,
   FlightView,
   GroundViewpoint,

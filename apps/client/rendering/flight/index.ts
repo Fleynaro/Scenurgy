@@ -7,7 +7,8 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Scene } from "@babylonjs/core/scene";
 import type { OperationObservation } from "@scenurgy/telemetry";
 import { bindFlightInput } from "./input";
-import type { FlightSession, FlightView } from "@scenurgy/player-sdk";
+import type { Vec2, Vec3 } from "@scenurgy/contracts";
+import type { FlightExpansion, FlightSession, FlightView } from "@scenurgy/player-sdk";
 import { markFlightPick } from "./selection";
 import type { FlightPick } from "./selection";
 
@@ -19,6 +20,30 @@ export type FlightPhase = "renderer.flight.enter" | "renderer.flight.pick" | "re
 /** Host-parented optional observation, independent of the lifetime of native objects. */
 export type FlightObserver = (phase: FlightPhase) => Pick<OperationObservation, "finish">;
 
+/** The camera keeps logical metres in binary64 even when a renderer changes its local origin. */
+export interface FlightEye {
+  readonly position: Vec3;
+  /** Yaw about +Y, pitch positive up. Both are radians. */
+  readonly yaw: number;
+  readonly pitch: number;
+}
+
+/** A disposable presentation-only handoff. The provider decides if a previously saved eye
+ * still belongs to this edition and how far one can move while the next strip is pending. */
+export interface FlightRange {
+  /** A checked continuation camera, if any. Never used by other views or ordinary flight. */
+  readonly resume?: FlightEye;
+  /** @returns Current state of this range; only the session can return to bounded flight. */
+  status(): Exclude<ReturnType<FlightExpansion["status"]>, "off">;
+  /** @param proposed - Frame-space candidate, including elevation. @param travel - Horizontal
+   * motion before clipping (gaze on the initial stationary frame).
+   * @returns Safe logical eye and the current X/Z presentation origin, both in metres. */
+  project(proposed: Vec3, travel: Vec2): { readonly position: Vec3; readonly origin: Vec2 };
+  /** @param bookmark - Last logical eye on leave; undefined on an explicit camera reset.
+   * Release all range-owned requests and graphics and restore the original projection. */
+  close(bookmark?: FlightEye): void;
+}
+
 /** The renderer supplies only scale and its own mapping from native geometry to inspected data. */
 interface FlightOptions<T> {
   /** Existing presentable scene and its single persistent engine. */
@@ -27,6 +52,8 @@ interface FlightOptions<T> {
   readonly canvas: HTMLCanvasElement;
   /** Positive measured scene extent in metres, used for travel speed and clipping. */
   readonly span: number;
+  /** @param eye - Logical camera at explicit activation. @returns Scoped demand owner. */
+  readonly expand?: (eye: FlightEye) => FlightRange;
   /** Optional renderer-parented diagnostics for handoffs and completed selections. */
   readonly observe?: FlightObserver;
   /** @param mesh - A visible, enabled mesh. @returns Whether it is current displayed content. */
@@ -190,12 +217,65 @@ export function createFlightView<T>(options: FlightOptions<T>): FlightView<T> {
     );
     const engine = scene.getEngine();
     const velocity = Vector3.Zero();
+    let range: FlightRange | undefined;
+    const logical = origin.clone();
+    const eye = (): FlightEye => ({ position: logical.asArray(), yaw, pitch });
+    let travel: Vec2 = [Math.sin(yaw), Math.cos(yaw)];
+    const project = () => {
+      if (!range) {
+        camera.position.copyFrom(logical);
+        return;
+      }
+      const frame = range.project(logical.asArray(), travel);
+      logical.set(...frame.position);
+      camera.position.set(logical.x - frame.origin[0], logical.y, logical.z - frame.origin[1]);
+    };
+    const stop = (remember: boolean) => {
+      if (!range) return;
+      const prior = range;
+      range = undefined;
+      prior.close(remember ? eye() : undefined);
+      clearSelection();
+    };
+    const home = () => {
+      input.clear();
+      yaw = entryYaw;
+      pitch = entryPitch;
+      logical.copyFrom(origin);
+      camera.position.copyFrom(origin);
+      camera.rotation.set(-pitch, yaw, 0);
+    };
+    const expansion: FlightExpansion | undefined = options.expand && {
+      status: () => range?.status() ?? "off",
+      toggle: () => {
+        if (exited || !options.expand) return;
+        if (range) {
+          stop(true);
+          home();
+          return;
+        }
+        clearSelection();
+        range = options.expand(eye());
+        if (range.resume) {
+          logical.set(...range.resume.position);
+          yaw = range.resume.yaw;
+          pitch = range.resume.pitch;
+          camera.rotation.set(-pitch, yaw, 0);
+        }
+        travel = [Math.sin(yaw), Math.cos(yaw)];
+        project();
+      },
+    };
     const update = scene.onBeforeRenderObservable.add(() => {
       const held = input.sample();
       const forward = Number(held.has("forward")) - Number(held.has("back"));
       const side = Number(held.has("right")) - Number(held.has("left"));
       const lift = Number(held.has("up")) - Number(held.has("down"));
-      if (!(forward || side || lift)) return;
+      if (!(forward || side || lift)) {
+        // An asynchronous handoff can change origin under an idle camera.
+        if (range) project();
+        return;
+      }
       const sin = Math.sin(yaw),
         cos = Math.cos(yaw),
         horizontal = Math.cos(pitch);
@@ -209,20 +289,20 @@ export function createFlightView<T>(options: FlightOptions<T>): FlightView<T> {
       const seconds = Math.min(0.05, Math.max(0, engine.getDeltaTime() / 1000));
       const distance = seconds * span * 0.35 * (held.has("boost") ? 4 : 1);
       velocity.scaleInPlace(distance / Math.max(1, velocity.length()));
-      camera.position.addInPlace(velocity);
+      if (range && (forward || side)) travel = [velocity.x, velocity.z];
+      logical.addInPlace(velocity);
+      project();
     });
     current = {
-      position: () => camera.position.asArray(),
+      ...(expansion && { expansion }),
+      position: () => logical.asArray(),
       hold: (action, down) => {
         if (!exited) input.hold(action, down);
       },
       reset: () => {
         if (exited) return;
-        input.clear();
-        yaw = entryYaw;
-        pitch = entryPitch;
-        camera.position.copyFrom(origin);
-        camera.rotation.set(-pitch, yaw, 0);
+        stop(false);
+        home();
       },
       clearSelection,
       exit: () => {
@@ -232,6 +312,7 @@ export function createFlightView<T>(options: FlightOptions<T>): FlightView<T> {
           () => {
             exited = true;
             current = undefined;
+            stop(true);
             input.dispose();
             scene.onBeforeRenderObservable.remove(update);
             const restore = !disposed && scene.activeCamera === camera && !previous.isDisposed();

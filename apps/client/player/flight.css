@@ -289,3 +289,24 @@ html:has(.flight-stage.in-flight) {
     max-height: calc(100% - 190px - var(--hud-margin) * 2);
   }
 }
+.flight-expand {
+  top: calc(var(--hud-margin) + 68px);
+  left: var(--hud-margin);
+}
+.flight-expand button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: inherit;
+  font-size: 0.83rem;
+}
+.flight-expand kbd {
+  border-radius: 4px;
+  padding-inline: 0.35rem;
+  border: 1px solid currentColor;
+}
+@media (max-width: 580px) {
+  .flight-expand:has(~ .flight-inspector) span {
+    display: none;
+  }
+}

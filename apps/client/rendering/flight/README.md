@@ -11,3 +11,12 @@ The renderer supplies ownership from its own validated bindings. For example, a 
 The projection owns render scheduling, streaming and any existing walking input. It can read `active` to continue painting an otherwise idle scene and pause its regular movement while the camera is borrowed. Flight inspects the geometry currently presented, has no collision controller, and sends no World commands. Rendering a newly resident tile or replacing a level of detail can invalidate its previous selection. A renderer may call `clearSelection()` as soon as it retires a binding. Terminal viewport disposal revokes the camera without reattaching old controls. The optional host-parented observer records entry, each completed selection gesture and exit with bounded outcome labels. Movement and idle frames do not generate diagnostic events.
 
 Run `npm exec vitest run tests/unit/flight-view.test.ts`. The [regression cases](../../../../tests/unit/flight-view.test.ts) exercise both handedness conventions, tilted headings, bounded movement, orbit/input restoration, cancellation, native ray hits on a scaled canvas, triangle ranges, thin instances and cleanup. These CPU tests use Babylon's NullEngine to check transforms and lifecycle. The [browser scenarios](../../../../tests/browser/free-flight.spec.ts) exercise the rendered player viewport, fullscreen fallback, inspection, walking handoff and touch controls.
+
+A projection may opt into a **directional range**. Only those views offer
+**G / Extend terrain**. The optional `FlightRange` receives logical eye and
+pre-clamp horizontal motion; a strafe or reverse therefore requests different
+surroundings than a forward move. Its provider supplies the safe eye and a
+moving origin. Babylon sees small relative coordinates; the HUD and saved
+viewpoint retain signed logical metres. No renderer must infer generation
+authority from the key. Reset discards the range bookmark, leaving flight or
+pressing G again closes the range, and every exit returns the previous camera.
