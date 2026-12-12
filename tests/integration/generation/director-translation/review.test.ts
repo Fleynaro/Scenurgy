@@ -193,10 +193,50 @@ describe("bounded director text review", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it("reviews an additive native role under the actual expanded site edition", async () => {
+    const { site } = await import("../../../../apps/client/player/capabilities/site.player");
+    const { worldMessages, validateWorldRequest } = await import(
+      "../../../../apps/world-host/director-translation/world-prompt"
+    );
+    const field = await site.parameters.find((p) => p.id === "sketch")?.prompt?.();
+    if (!field) throw Error("Missing installed site sketch codec");
+    const base = await site.author(
+      "1409003512",
+      "00000000-0000-4000-8000-00000002a900",
+      new Map([["sketch", field.encode({ items: [{ id: "gate", form: "well", pin: [5, 6] }] })]]),
+    );
+    const grant = await site.admission(base);
+    const message = "Добавь один жилой дом, остальное оставь.";
+    const add = proposal(
+      [
+        {
+          target: "entities",
+          value: { id: "new-home", type: "built:Dwelling", reuse: "new" },
+          source: { start: 0, end: message.length },
+        },
+      ],
+      [],
+    );
+    const send = vi.fn((input: string) => {
+      validateWorldRequest(JSON.parse(input));
+      const packed = JSON.stringify(worldMessages(input));
+      for (const id of ["built:Dwelling", "hollow:Subterranean", "district:cross", "move:Rail"])
+        expect(packed).toContain(id);
+      return Promise.resolve(add);
+    });
+    const result = await new TranslationSession(grant.metadata, grant.authority, {
+      translate: send,
+    }).review(message, base.command);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ kind: "review", lock: grant.metadata.lock });
+    if (result.kind !== "review") throw Error(JSON.stringify(result));
+    expect(result.command).toContain("new-home");
+    expect(result.command).toContain("gate");
+  });
+
   it("will not send a partial vocabulary as if discovery were complete", async () => {
     const { auth, full } = await terrain();
-    // The normal discovery operation is paginated in blocks of 32. A fifth page is a known
-    // gap: fail before any provider call rather than letting it interpret missing symbols as absence.
+    // Refuse the whole oversized installation before a provider sees an incomplete view.
     const setting = "v:setting",
       digest = "a".repeat(64);
     const catalog = await Catalog.open(
@@ -208,7 +248,7 @@ describe("bounded director text review", () => {
           digest,
           symbols: [
             { kind: "setting", id: setting, label: "Active" },
-            ...Array.from({ length: 128 }, (_, i) => ({
+            ...Array.from({ length: 200 }, (_, i) => ({
               kind: "type" as const,
               id: "v:T" + String(i),
               label: "Visible",

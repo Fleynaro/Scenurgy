@@ -2,6 +2,11 @@ import type { RuleGuide } from "@scenurgy/generation/planning";
 import { ContractFault } from "@scenurgy/contracts";
 import type { Catalog, GenerationGateway, SymbolDefinition } from "@scenurgy/contracts";
 
+// Scope and UTF-8 document/node limits still apply. Providers are not editable
+// entries. Ordinary stock, districts and independent asset packs must coexist
+// without silently omitting any of their public operations.
+export const maxTranslationSymbols = 192;
+
 /** @param gateway - The same admission service used by the active player installation.
  * @param catalog - Independently retained lock. @param coordinates - Host-selected context.
  * @param signal - Shared request lifetime. @param notes - Descriptions for eligible symbols only.
@@ -27,7 +32,7 @@ export async function discoverTerms(
       schemaVersion: 1,
       op: "Catalog.Discover",
       ...coordinates,
-      limit: selection ? 100 : 32,
+      limit: 100,
       ...(cursor ? { cursor } : {}),
     });
     if (
@@ -49,7 +54,7 @@ export async function discoverTerms(
     cursor = found.page.next;
     if (!cursor) break;
   }
-  if (cursor || symbols.length > 128)
+  if (cursor || symbols.length > maxTranslationSymbols)
     throw new ContractFault(
       "BudgetExceeded",
       "/catalog",

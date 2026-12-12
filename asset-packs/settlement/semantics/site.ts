@@ -115,10 +115,7 @@ export const siteUsage: Readonly<Record<string, string>> = freezeData({
       const offers = siteStock
         .filter((s) => s.services.includes(goal))
         .map((s) => s.form + " (" + String(s.width) + "×" + String(s.depth) + " cells)");
-      const note =
-        "Installed implementations: " +
-        offers.join(", ") +
-        ". The footprint reserves placement space. It does not add an enclosure or contents.";
+      const note = "Reserved footprints: " + offers.join(", ") + ".";
       return [siteType(goal), siteNeed(goal), "site:use." + goal].map((id) => [id, note]);
     }),
   ),

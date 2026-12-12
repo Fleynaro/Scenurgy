@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ContractFault } from "@scenurgy/contracts";
+import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists/input";
 import { parseWorldAnswer } from "@scenurgy/world-host/director-translation";
 import {
   worldMessages,
@@ -14,6 +15,11 @@ function type(id: string) {
   return capability;
 }
 const description = "Теплая комната 🌲";
+// A production installation can choose a linked subtype instead of the stock house.
+function servesAsHouse(form: string, kit: SiteInstallation) {
+  const offer = kit.stock.form(form);
+  return !!offer && kit.metadata.isSubtype(offer.type, "site:House");
+}
 function run(
   id: string,
   scope: "auto" | "selected" | "director",
@@ -163,6 +169,11 @@ describe("description to editable World requirements", () => {
       "site:network",
       "site:servedBy",
       "site:provide.explore",
+      "district:cross",
+      "hollow:Subterranean",
+      "built:Housing",
+      "move:Rail",
+      "move:Road",
       "site:use.rest",
       "graph",
       "field",
@@ -270,15 +281,22 @@ it("keeps the wire-array limit on model output while displaying a larger admitte
     ),
   ).toThrow("Array item budget exceeded");
   const { WorldJournal } = await import("@scenurgy/world");
-  const { siteGeneration, restoreSite } = await import("@scenurgy/settlement-pack/specialists");
+  const { restoreSite } = await import("@scenurgy/settlement-pack/specialists");
+  const { installedWorldGeneration } = await import(
+    "../../../../apps/client/composition/installed"
+  );
+  const { siteForLock } = await import("../../../../apps/client/composition/site-installation");
   const journal = new WorldJournal(await result.capability.genesis(result.request));
-  const gateway = await siteGeneration(journal);
+  const gateway = await installedWorldGeneration();
   expect(journal.head().revision).toBe(0);
-  const built = await gateway.handle(result.request.command, new AbortController().signal);
+  const built = await gateway.handle(journal, result.request.command, new AbortController().signal);
   expect(built.kind).toBe("Committed");
-  const { plan } = await restoreSite(journal);
+  const kit = await siteForLock(journal.head().catalog);
+  const { plan } = await restoreSite(journal, undefined, kit);
   expect(plan.tiles.filter((t) => t.water)).toHaveLength(21);
-  expect(plan.placed.map((p) => p.form).sort()).toEqual(["house", "house", "house", "well"]);
+  expect(plan.placed).toHaveLength(4);
+  expect(plan.placed.filter((p) => p.form === "well")).toHaveLength(1);
+  expect(plan.placed.filter((p) => servesAsHouse(p.form, kit))).toHaveLength(3);
 });
 
 it("leaves sparse housing free and preserves density through typed translation and measured placement", async () => {
@@ -292,16 +310,20 @@ it("leaves sparse housing free and preserves density through typed translation a
   if (sparse.kind !== "offer") throw Error("Missing site");
   expect(sparse.intent).not.toContain("site:at");
   const { WorldJournal } = await import("@scenurgy/world");
-  const { siteGeneration, restoreSite } = await import("@scenurgy/settlement-pack/specialists");
-  const journal = new WorldJournal(await sparse.capability.genesis(sparse.request));
-  const gateway = await siteGeneration(journal);
-  expect((await gateway.handle(sparse.request.command, new AbortController().signal)).kind).toBe(
-    "Committed",
+  const { restoreSite } = await import("@scenurgy/settlement-pack/specialists");
+  const { installedWorldGeneration } = await import(
+    "../../../../apps/client/composition/installed"
   );
-  expect((await restoreSite(journal)).plan.placed.map((item) => item.form)).toEqual([
-    "house",
-    "house",
-  ]);
+  const { siteForLock } = await import("../../../../apps/client/composition/site-installation");
+  const journal = new WorldJournal(await sparse.capability.genesis(sparse.request));
+  const gateway = await installedWorldGeneration();
+  expect(
+    (await gateway.handle(journal, sparse.request.command, new AbortController().signal)).kind,
+  ).toBe("Committed");
+  const kit = await siteForLock(journal.head().catalog);
+  const sparsePlan = (await restoreSite(journal, undefined, kit)).plan;
+  expect(sparsePlan.placed).toHaveLength(2);
+  expect(sparsePlan.placed.every((item) => servesAsHouse(item.form, kit))).toBe(true);
 
   const inputs: string[] = [];
   const district = await run(
@@ -329,14 +351,15 @@ it("leaves sparse housing free and preserves density through typed translation a
   ])
     expect(inputs[0]).toContain(word);
   const area = new WorldJournal(await district.capability.genesis(district.request));
-  const site = await siteGeneration(area);
-  expect((await site.handle(district.request.command, new AbortController().signal)).kind).toBe(
-    "Committed",
-  );
-  const houses = (await restoreSite(area)).plan.placed;
+  const site = await installedWorldGeneration();
+  expect(
+    (await site.handle(area, district.request.command, new AbortController().signal)).kind,
+  ).toBe("Committed");
+  const areaKit = await siteForLock(area.head().catalog);
+  const houses = (await restoreSite(area, undefined, areaKit)).plan.placed;
   expect(houses.length).toBeGreaterThanOrEqual(12);
   expect(houses.length).toBeLessThanOrEqual(18);
-  expect(houses.every((h) => h.form === "house")).toBe(true);
+  expect(houses.every((h) => servesAsHouse(h.form, areaKit))).toBe(true);
 });
 
 it("exposes aggregate and terrain operations even on a genuine unsupported follow-up", async () => {

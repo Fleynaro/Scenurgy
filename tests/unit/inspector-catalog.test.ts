@@ -1,5 +1,7 @@
 import { expect, it } from "vitest";
 import { installedRuleGuide, mergeRuleGuides } from "../../apps/client/composition/rule-catalog";
+import { bundledSite } from "../../apps/client/composition/site-installation";
+import { siteContext } from "@scenurgy/settlement-pack/specialists/input";
 import { installedFurnishing, floorContext } from "@scenurgy/interior-pack/specialists";
 import { parseLocalId } from "@scenurgy/contracts";
 import { floorGoals, floorPolicy } from "@scenurgy/interior-pack";
@@ -58,12 +60,33 @@ it("discovers every declared shipped policy, preserving its actual executable bo
   ]) {
     expect(catalog.rules.find((r) => r.id === expected.id)?.definition).toEqual(expected);
   }
-  expect(
-    catalog.symbols
-      .filter((s) => s.installation === "site")
-      .map((s) => s.id)
-      .sort(),
-  ).toEqual(siteSymbols.map((s) => s.id).sort());
+  const visible = catalog.symbols.filter((s) => s.installation === "site").map((s) => s.id);
+  expect(visible.filter((id) => id.startsWith("site:")).sort()).toEqual(
+    siteSymbols.map((s) => s.id).sort(),
+  );
+  expect(visible).toEqual(
+    expect.arrayContaining([
+      "built:Dwelling",
+      "move:Road",
+      "district:cross",
+      "hollow:Subterranean",
+    ]),
+  );
+  const linked = await bundledSite();
+  const entire: string[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await linked.metadata.discover(
+      { setting: siteContext.setting },
+      {
+        limit: 100,
+        ...(cursor ? { cursor } : {}),
+      },
+    );
+    entire.push(...page.symbols.map((row) => row.id));
+    cursor = page.next;
+  } while (cursor);
+  expect(visible.sort()).toEqual(entire.sort());
   expect(catalog.installations.find((i) => i.id === "frontage")).toMatchObject({
     scope: "Pack export",
     pins: [],
@@ -90,10 +113,21 @@ it("resolves involved types and supplier candidates from actual outputs, includi
     kind: "Constructive",
     pack: "Settlement",
     entities: ["site:Shelter"],
-    compatibleTypes: ["site:Hall", "site:House", "site:Room", "site:Tent", "site:Tower"],
     pin: { namespace: "site" },
   });
+  expect(shelter?.compatibleTypes).toEqual(
+    expect.arrayContaining([
+      "built:Apartments",
+      "built:Dwelling",
+      "site:Hall",
+      "site:House",
+      "site:Room",
+      "site:Tent",
+      "site:Tower",
+    ]),
+  );
   expect(shelter?.providers).toContain("site:build.house");
+  expect(shelter?.providers).toContain("built:build.Dwelling");
   expect(shelter?.providers).not.toContain("site:build.well");
   expect(rules.find((r) => r.id === "access:spanObservedWater")).toMatchObject({
     operations: [

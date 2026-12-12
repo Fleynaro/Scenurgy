@@ -96,3 +96,11 @@ extensions with their rule explanations. Omitting the selection still requests t
 complete catalog. The selection has no effect on execution, admission or the lock.
 Unknown names, stale installations and incomplete or oversized discovery fail explicitly.
 No implementation path, evaluator or provider identifier is part of the overview.
+
+The compact form guidance and the detailed catalogue have independent budgets.
+Detailed rows are grouped by declaration kind, preserving all offered IDs and
+operand signatures while omitting repeated defaults; the prompt explains the
+short field names. The creation and additive review views allow up to 192 editable declarations
+within the same document byte, nesting and node ceilings. An oversized discovery
+refuses before provider contact rather
+than sending an incomplete catalogue or omitting an independent pack.
