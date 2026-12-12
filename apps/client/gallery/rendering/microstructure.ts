@@ -9,13 +9,14 @@ import type { GalleryDetail } from "@scenurgy/asset-sdk";
  * when the client applies sparse morphs to the dynamic position stream.
  * Strength is a uniform, so adjusting it never generates new shader text. */
 export class Microstructure extends MaterialPluginBase {
+  /** Babylon probes the injection points from its base constructor before
+   * assigning the derived instance fields. All patterns use the same hooks. */
+  private readonly detail?: GalleryDetail;
   /** @param material - Viewer-owned PBR instance.
    * @param detail - Bounded presentation controls, independent of collision and opacity. */
-  constructor(
-    material: PBRMaterial,
-    private readonly detail: GalleryDetail,
-  ) {
+  constructor(material: PBRMaterial, detail: GalleryDetail) {
     super(material, "Microstructure_" + detail.kind, 192, {}, true, true);
+    this.detail = detail;
   }
 
   /** @returns A distinct Babylon effect define per GLSL program. The base
@@ -40,7 +41,7 @@ export class Microstructure extends MaterialPluginBase {
 
   /** @param buffer - Material UBO for the active submesh. */
   public override bindForSubMesh(buffer: UniformBuffer): void {
-    buffer.updateFloat("detailAmount", this.detail.strength);
+    buffer.updateFloat("detailAmount", this.detail?.strength ?? 0);
   }
 
   /** @param stage - Babylon shader stage.

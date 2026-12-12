@@ -75,16 +75,31 @@ function heights(lod: Level): number[] {
  */
 export function complexion(f: Face, u: number, y: number): V {
   const x = Math.abs(u);
-  const blush = bell(x - 42, 18) * bell(y - 83, 18) + 0.74 * bell(x, 17) * bell(y - f.tip, 12);
+  // A broad malar vascular field and a smaller warm area around the
+  // nasal tip. Slide both with the face, independent of lighting or dye.
+  const blush =
+    1.52 *
+    f.p.complexion *
+    (bell(x - 42, 22) * bell(y - 83, 17) + 0.74 * bell(x, 17) * bell(y - f.tip, 12));
   const hollow =
-    (0.21 + 0.16 * f.p.maturity) * bell(x - f.eye, 20) * bell(y - 112, 13) +
-    0.24 * bell(x - 10, 9) * bell(y - f.tip + 6, 5) +
-    0.12 * bell(x, 17) * bell(y - f.mouth + 11, 4);
+    (0.52 + 0.18 * f.p.maturity) * bell(x - f.eye, 22) * bell(y - 114, 16) +
+    0.16 * bell(x - 10, 9) * bell(y - f.tip + 6, 5) +
+    0.08 * bell(x, 17) * bell(y - f.mouth + 11, 4) +
+    // The upper cheek turns under the lower orbital rim. This narrow
+    // band gives the medial tear trough a softer boundary in frontal light.
+    (0.09 + 0.16 * f.p.maturity) * bell(x - 24, 15) * bell(y - 100 + 0.3 * (x - 24), 3.2) +
+    0.13 * bell(x - 17.3, 3.5) * bell(y - f.tip + 4, 6) +
+    // Deepen the labial corners and the alar crease as the face matures.
+    0.17 * bell(x - f.lips, 5) * bell(y - f.mouth, 4.2) +
+    0.16 *
+      f.p.maturity *
+      bell(x - 19 * f.nose + (y - f.tip) * 0.44, 4.2) *
+      bell(y - f.tip + 14, 17);
   const edge = ramp((70 - x) / 12);
   return [
     1 + (0.07 * blush - hollow * 0.84) * edge,
-    1 - (0.12 * blush + hollow) * edge,
-    1 - (0.14 * blush + 0.95 * hollow) * edge,
+    1 - (0.18 * blush + hollow) * edge,
+    1 - (0.12 * blush + 0.89 * hollow) * edge,
   ];
 }
 

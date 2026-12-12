@@ -17,6 +17,13 @@ export const defaults = {
   muscle: 0.36,
   headSize: 0.5,
   skinColor: 0xc48b6d,
+  // The broad colour field survives simplification. Fine grain is a
+  // separate near material parameter and does not alter the face chart.
+  skinDetail: 0.38,
+  complexion: 0.52,
+  asymmetry: 0.36,
+  browArch: 0.47,
+  lidFold: 0.53,
   ...bodyDefaults,
   ...headDefaults,
 };
@@ -66,6 +73,27 @@ export const fields: readonly GalleryField[] = [
     max: 0xffffff,
     step: 1,
     display: "color",
+  },
+  {
+    ...slider("skinDetail", "Skin detail", "Strength of close-range skin grain."),
+    group: "Complexion",
+  },
+  { ...slider("complexion", "Skin flush", "Warm cheek and nose variation."), group: "Complexion" },
+  {
+    ...slider(
+      "asymmetry",
+      "Facial asymmetry",
+      "Small left/right deviations of the nose, cheeks and lips.",
+    ),
+    group: "Head shape",
+  },
+  {
+    ...slider("browArch", "Brow arch", "Lift the outer third of the brow."),
+    group: "Eyes & brows",
+  },
+  {
+    ...slider("lidFold", "Lid fold", "Definition of the upper lid crease."),
+    group: "Eyes & brows",
   },
   ...bodyFields,
   ...headFields,

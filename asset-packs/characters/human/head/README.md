@@ -145,3 +145,32 @@ two fabric batches. The cap button drops at far detail. See the
 [geometry checks](../../../../tests/unit/human-grooming.test.ts). The four
 cuts were inspected in four orthographic views and perspective at all
 three detail levels in Babylon.
+
+## Portrait and grooming changes in 1.1
+
+The four supplied adult studios and full-length references guided the
+anatomical landmarks. No photograph is projected onto the mesh.
+The new profile narrows the lower third continuously. The nose tip,
+corners of the mouth and cheek fullness respond to `asymmetry`.
+The iris has a dark outer ring, a warm inner collar and upper lid shade.
+Near lashes use 24 tapered triangles per upper lid and inherit the blink
+motion at the wet line. The lid fold and outer brow arch have independent
+sliders. The `complexion` slider changes regional vascular tint and
+`skinDetail` changes close-up grain only. See [locality checks](../../../../tests/unit/human-face.test.ts).
+
+The additional cuts are fade, undercut, quiff, fringe, waves and braid.
+[Lock guides](locks.ts) add wisps near the temples and three individually
+addressed strands under `hair.gather`. Their transverse motion is sin(a)
+while depth follows sin(2a), with phases separated by one third of a turn.
+Headwear suppresses the exposed fringe. The near finish interpolates the
+grid coordinates across and along locks to orient fine fibres. Mid and far
+receive no fibre UVs. See [provider material checks](../../../../tests/unit/human-materials.test.ts).
+
+The jaw also offers boxed, chinstrap and pointed shapes. With `moustache`
+set to `auto`, stubble includes short lip hair, a bare jaw and chinstrap
+leave the lip clear, and longer paired styles use a chevron. The old beard
+choice `moustache` remains available. Choose `none` to clear just the upper
+lip. Explicit pencil, chevron, walrus, handlebar and horseshoe choices
+override the pairing. The beard and moustache retain separate optical
+ranges even when the same hair dye and PBR draw serve both. The shared
+length control changes their reach. No joint or expression is added.

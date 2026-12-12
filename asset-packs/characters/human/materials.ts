@@ -13,7 +13,7 @@ export const finish = (paint: string) => key("finish." + paint);
  * linear vertex factors, independent of the selected base colour. */
 export function palette(p: Human, level = 0): Record<string, GalleryFinish> {
   const paints = {
-    skin: { rgb: p.skinColor, roughness: 0.59 },
+    skin: { rgb: p.skinColor, roughness: 0.55 },
     ...bodyPaints(p),
     ...headPaints(p),
   };
@@ -24,7 +24,7 @@ export function palette(p: Human, level = 0): Record<string, GalleryFinish> {
       if (level !== 0) return [finish(id), value];
       const detail: GalleryFinish["detail"] =
         id === "skin" || id === "lip"
-          ? { kind: "grain", strength: id === "skin" ? 0.35 : 0.27 }
+          ? { kind: "grain", strength: id === "skin" ? p.skinDetail : 0.27 }
           : ["hair", "stubble", "brows"].includes(id)
             ? { kind: "fibres", strength: 0.96 }
             : substrates[id] === "textile"
