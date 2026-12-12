@@ -1,3 +1,4 @@
+import { stunts } from "./stunts";
 import { recovery } from "./recovery";
 import { rhythm } from "./rhythm";
 import { controls } from "./controls";
@@ -17,4 +18,4 @@ export const foundation: readonly MotionPreset[] = [
 ];
 
 /** One listing for discovery, editing, captures and cross-suite checks. */
-export const presets: readonly MotionPreset[] = [...foundation];
+export const presets: readonly MotionPreset[] = [...foundation, ...stunts];
