@@ -12,9 +12,10 @@ export const climb = id("terrace"),
 
 /** @param source - Measured lower street and solid exterior land.
  * @param alternate - Reverse supplier order and cost preference after recovery.
+ * @param rampMidMm - Authorized ramp surface elevation at the street crossing.
  * @returns A detached local road proposal. The street below is a protected
  * through-route, NOT a synthetic new lane or a turn onto this incline. */
-export function elevated(source: Survey, alternate = false) {
+export function elevated(source: Survey, alternate = false, rampMidMm = 6250) {
   const { land, frame, mm, mouth } = source;
   const start = id("base"),
     end = id("summit"),
@@ -25,7 +26,11 @@ export function elevated(source: Survey, alternate = false) {
   });
   const demand: GroundedDistrictRequest = {
     frame,
-    stations: [station(start, -15000, 5500), station(stop, 15000, 7000), station(end, 22500, 7000)],
+    stations: [
+      station(start, -15000, rampMidMm - 750),
+      station(stop, 15000, rampMidMm + 750),
+      station(end, 22500, rampMidMm + 750),
+    ],
     junctions: [],
     required: [{ from: start, to: end }],
     widthMm: 2500,
@@ -61,7 +66,8 @@ export function elevated(source: Survey, alternate = false) {
     cost: number,
     side = 0,
   ) => {
-    const top = (x: number) => mm(x, lane === climb ? 5750 + x / 20 : 6500, side);
+    const top = (x: number) =>
+      mm(x, rampMidMm - demand.thicknessMm + (lane === climb ? x / 20 : 750), side);
     const request: RoadBearingRequest = {
       id: id(name),
       deckId: lane,

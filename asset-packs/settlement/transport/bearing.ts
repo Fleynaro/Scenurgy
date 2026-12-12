@@ -9,7 +9,12 @@ import type {
   SurfaceSlot,
 } from "@scenurgy/asset-sdk";
 import { covers } from "@scenurgy/generation/routes/coverage";
-import { meshLimits, readFaces, respectsPatchHeight } from "@scenurgy/generation/routes/mesh";
+import {
+  isClosedIndexedShell,
+  meshLimits,
+  readFaces,
+  respectsPatchHeight,
+} from "@scenurgy/generation/routes/mesh";
 import type { Face, RouteMesh } from "@scenurgy/generation/routes/mesh";
 import type { RampLayer } from "@scenurgy/generation/routes/ramp";
 import {
@@ -532,46 +537,6 @@ function complete(
   return true;
 }
 
-/** @param faces - A bounded road contributor, not the open terrain patch.
- * @returns True for one closed, orientable, positive-volume shell. Match
- * geometric edges, not buffer indices: the visible stock splits flat normals.
- * A detached patch under a floating lane cannot impersonate its underside. */
-function closedDeck(faces: readonly Face[]) {
-  const edges = new Map<string, number>(),
-    used = new Set<string>();
-  const next = faces.map(() => [] as number[]);
-  let volume = 0n;
-  for (const [i, f] of faces.entries()) {
-    const [a, b, c] = f.points;
-    // Six times the signed tetrahedral volume about the frame origin.
-    // Individual terms at the frame limit can exceed Number's exact range.
-    for (const k of [0, 1, 2] as const) volume += BigInt(a[k]) * BigInt(f.normal[k]);
-    for (const [p, q] of [
-      [a, b],
-      [b, c],
-      [c, a],
-    ] as const) {
-      const x = p.join(","),
-        y = q.join(","),
-        key = x + "/" + y,
-        reverse = y + "/" + x;
-      if (used.has(key)) return false;
-      used.add(key);
-      const other = edges.get(reverse);
-      if (other === undefined) edges.set(key, i);
-      else {
-        edges.delete(reverse);
-        next[i]?.push(other);
-        next[other]?.push(i);
-      }
-    }
-  }
-  if (edges.size || volume <= 0n) return false;
-  const reached = new Set([0]);
-  for (const i of reached) for (const j of next[i] ?? []) reached.add(j);
-  return reached.size === faces.length;
-}
-
 /** @param b - Requested shoe. @param faces - Measured external contributor.
  * @param deck - True for the sloping underside, false for the ground seat.
  * @returns Exact signed coverage plus non-penetration over the **whole**
@@ -764,7 +729,7 @@ export function verifyRoadBearing(
         const groundRead = "faces" in read;
         const faces = groundRead ? read.faces : read;
         if (groundRead && isFineFoundation(read)) usedFine = true;
-        if (upper && !closedDeck(faces))
+        if (upper && !isClosedIndexedShell(faces))
           return { kind: "Rejected", reason: "MissingDeckContact", stream };
         const evidence = contact(b, faces, upper, groundRead ? read.scale : undefined);
         if (evidence === "Budget") return { kind: "Rejected", reason: "BudgetExceeded", stream };

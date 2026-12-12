@@ -107,6 +107,46 @@ export function readFaces(
   return faces;
 }
 
+/** @param faces - A bounded solid contributor, never an open clearance sheet.
+ * @returns True for one closed, orientable, positive-volume shell. Match
+ * geometric edges, not buffer indices: the visible stock splits flat normals.
+ * A detached patch under a floating lane cannot impersonate its underside. */
+export function isClosedIndexedShell(faces: readonly Face[]) {
+  const edges = new Map<string, number>(),
+    used = new Set<string>();
+  const next = faces.map(() => [] as number[]);
+  let volume = 0n;
+  for (const [i, f] of faces.entries()) {
+    const [a, b, c] = f.points;
+    // Six times the signed tetrahedral volume about the frame origin.
+    // Individual terms at the frame limit can exceed Number's exact range.
+    for (const k of [0, 1, 2] as const) volume += BigInt(a[k]) * BigInt(f.normal[k]);
+    for (const [p, q] of [
+      [a, b],
+      [b, c],
+      [c, a],
+    ] as const) {
+      const x = p.join(","),
+        y = q.join(","),
+        key = x + "/" + y,
+        reverse = y + "/" + x;
+      if (used.has(key)) return false;
+      used.add(key);
+      const other = edges.get(reverse);
+      if (other === undefined) edges.set(key, i);
+      else {
+        edges.delete(reverse);
+        next[i]?.push(other);
+        next[other]?.push(i);
+      }
+    }
+  }
+  if (edges.size || volume <= 0n) return false;
+  const reached = new Set([0]);
+  for (const i of reached) for (const j of next[i] ?? []) reached.add(j);
+  return reached.size === faces.length;
+}
+
 /** Homogeneous integer coordinates allow exact plane intersections, even off the input lattice. */
 type HPoint = readonly [bigint, bigint, bigint, bigint];
 
@@ -209,6 +249,69 @@ export interface HorizontalPatch {
   readonly z1: number;
 }
 
+/** Clip the actual finite face in its exact frame. Keep fractional corner
+ * intersections in homogeneous coordinates rather than rounding a height. */
+function clippedPatch(face: Face, p: HorizontalPatch): readonly HPoint[] {
+  let poly: HPoint[] = face.points.map(([x, y, z]) => [BigInt(x), BigInt(y), BigInt(z), 1n]);
+  for (const [axis, boundary, above] of [
+    [0, p.x0, true],
+    [0, p.x1, false],
+    [2, p.z0, true],
+    [2, p.z1, false],
+  ] as const) {
+    poly = clip(poly, axis, BigInt(boundary), above);
+    if (!poly.length) break;
+  }
+  return poly;
+}
+
+function hasProjectedArea(poly: readonly HPoint[]) {
+  const a = poly[0];
+  if (!a) return false;
+  for (let i = 1; i + 1 < poly.length; i++) {
+    const b = poly[i],
+      c = poly[i + 1];
+    if (!b || !c) return false;
+    // Multiplying by the shared positive denominators preserves whether this
+    // XZ determinant is zero, even on a fractional clipped corner.
+    const x = b[0] * a[3] - a[0] * b[3],
+      z = b[2] * a[3] - a[2] * b[3],
+      u = c[0] * a[3] - a[0] * c[3],
+      v = c[2] * a[3] - a[2] * c[3];
+    if (x * v !== z * u) return true;
+  }
+  return false;
+}
+
+/** Is a real portion of this complete indexed shell entirely above the closed
+ * XZ patch, including every clipped edge? A shell cannot enclose space below
+ * the plane there without a lower boundary. Empty or edge-only projection is
+ * not positive coverage; leave unresolved cases to the caller's broad rule. */
+export function shellAboveOccupiedPatch(
+  faces: readonly Face[],
+  p: HorizontalPatch,
+  floor: number,
+): boolean {
+  if (![p.x0, p.x1, p.z0, p.z1, floor].every(Number.isSafeInteger) || p.x0 >= p.x1 || p.z0 >= p.z1)
+    return false;
+  const h = BigInt(floor);
+  let occupied = false;
+  for (const face of faces) {
+    if (
+      face.max[0] < p.x0 ||
+      face.min[0] > p.x1 ||
+      face.max[2] < p.z0 ||
+      face.min[2] > p.z1 ||
+      (occupied && face.min[1] >= floor)
+    )
+      continue;
+    const part = clippedPatch(face, p);
+    if (part.some(([, y, , scale]) => y < h * scale)) return false;
+    if (!occupied) occupied = hasProjectedArea(part);
+  }
+  return occupied;
+}
+
 /** @param face - One affine triangle already decoded from the final indexed mesh.
  * @param p - A finite rectangle with strictly positive X and Z extent.
  * @param height - Elevation in the same local half-mm ticks as the triangle.
@@ -236,16 +339,8 @@ export function respectsPatchHeight(
         : face.max[1] <= height)
   )
     return true;
-  let poly: HPoint[] = face.points.map(([x, y, z]) => [BigInt(x), BigInt(y), BigInt(z), 1n]);
-  for (const [axis, boundary, above] of [
-    [0, p.x0, true],
-    [0, p.x1, false],
-    [2, p.z0, true],
-    [2, p.z1, false],
-  ] as const) {
-    poly = clip(poly, axis, BigInt(boundary), above);
-    if (!poly.length) return true;
-  }
+  const poly = clippedPatch(face, p);
+  if (!poly.length) return true;
   const h = BigInt(height);
   return poly.every((point) =>
     relation === "level"

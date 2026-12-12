@@ -34,6 +34,25 @@ remains separate. [Cold proof and a wider survey](../../../../../tests/integrati
 test exact full original bytes. The [browser witness](../../../../../tests/browser/literal-grade-continue.spec.ts)
 uses actual local checkpoints, pointer picks and refusal after a changed footing.
 
+## Check traffic under a slope
+
+The [measured clearance policy](clearance-policy.ts) keeps the signed
+terrain and obstacle census, the whole page bounds and the usual broad-phase
+checks. When a declared ramp's enclosing box overlaps a protected road or
+obstacle, its low endpoint can lie well away from the actual crossing.
+The host requires complete closed meshes with matching bounds in both
+indexed streams; it clips their actual triangles over every conflicting
+protected footprint. Positive projected area and an unchanged exact lower
+boundary at or above the protected height are required. Empty, incomplete
+or unsupported evidence remains a refusal. This does not change level
+spans, authored grades or either road's permitted route edges.
+
+The [layered World proof](../../../../../tests/integration/spatial/layered-road-publication.test.ts)
+checks fixed published choices across cold readback, two rotated low
+approaches, a genuinely raised original street and an incomplete native
+shell. The original signed read binds the same source and stock hashes;
+there is no new journal field, writer, motion permission or player tool.
+
 ## Discover outlets from a retained World
 
 Use the [installed source facade](../../../composition/road-sources.ts) when
