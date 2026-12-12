@@ -4,7 +4,16 @@ import type { Cell, SiteSketch, SketchItem } from "@scenurgy/settlement-pack";
 import type { PromptField } from "../capabilities/contract";
 import { readSiteSketch } from "./read";
 import { standardVocabulary, type SketchVocabulary } from "./vocabulary";
-import { addItems, cellBounds, cellKey, cellMeasure, layers, lineCells, relations } from "./sketch";
+import {
+  addItems,
+  addScopedPopulationRoles,
+  cellBounds,
+  cellKey,
+  cellMeasure,
+  layers,
+  lineCells,
+  relations,
+} from "./sketch";
 
 // The manual editor opens a creek example. A description starts with an unmarked site.
 const empty: SiteSketch = {
@@ -108,24 +117,42 @@ function encode(input: unknown, vocabulary: SketchVocabulary): string {
     const {
       form,
       id,
-      count = 1,
+      count,
+      eachZone,
       style: finish,
       ...options
     } = record(typeof entry === "string" ? { form: entry } : entry, path);
     if (typeof form !== "string" || !Object.hasOwn(vocabulary.items, form))
       throw new ContractFault("InvalidRequirement", path + "/form", "Unknown site goal or form");
-    if (typeof count !== "number")
+    if (count !== undefined && typeof count !== "number")
       throw new ContractFault(
         "InvalidRequirement",
         path + "/count",
         "Expected an integer quantity",
       );
-    const next = addItems(
-      named,
-      id === undefined ? "" : parseLocalId(id, path + "/id"),
-      form as SketchItem["form"],
-      count,
-    );
+    const name = id === undefined ? "" : parseLocalId(id, path + "/id");
+    let next: SiteSketch;
+    if (eachZone === undefined)
+      next = addItems(named, name, form as SketchItem["form"], count ?? 1);
+    else {
+      const source = path + "/eachZone";
+      // This shorthand is a scope choice, not a replacement for an explicit
+      // pinned member, another scope, or separately addressable numbered copies.
+      if (
+        count !== undefined ||
+        ["zones", "pin", "include"].some((key) => Object.hasOwn(options, key)) ||
+        !["amount", "density", "coverage"].some((key) => Object.hasOwn(options, key))
+      )
+        throw new ContractFault(
+          "InvalidRequirement",
+          source,
+          "Separate regional populations need a range and cannot share scope, a pin, a named member or numbered copies",
+        );
+      const regions = entries(eachZone, 16, source).map((zone, i) =>
+        parseLocalId(zone, source + "/" + String(i)),
+      );
+      next = addScopedPopulationRoles(named, name, form as SketchItem["form"], regions, source);
+    }
     const appearance =
       finish === undefined ? {} : { style: { ...base.style, ...record(finish, path + "/style") } };
     for (const role of next.items.slice(named.items.length))
@@ -159,16 +186,16 @@ function encode(input: unknown, vocabulary: SketchVocabulary): string {
 export function createSitePromptField(vocabulary: SketchVocabulary): PromptField {
   return {
     guide: [
-      "Site JSON. Omit unstated fields. Lists default empty.",
-      "size=25 (integer 5..48), cellSize=4 (1..10m), relief=0 (0..40m), vegetation=0 (0..1 canopy). [x,z] cells 0..size-1 east,south. rivers/lakes=0 extra (max 3 each incl named). Paint exact water instead of adding.",
-      "features[]:{id,kind,area?,near?:{feature,distance?}}. river/lake/clearing/forest/rock; area=exact dry cell count; near=max gap in cells.",
+      "Site JSON. Omit unstated fields; lists default empty.",
+      "size=25 (int 5..48), cellSize=4 (1..10m), relief=0 (0..40m), vegetation=0 (0..1 canopy). [x,z] cells east,south: 0..size-1. rivers/lakes=0 extra (max 3 each incl named). Paint exact water.",
+      "features[]:{id,kind,area?,near?:{feature,distance?}}; river/lake/clearing/forest/rock. area=exact dry cells; near=max gap in cells.",
       ...(vocabulary.district
         ? [
-            "features[].zones=[polygon IDs]: contain patch/lake or pass river through all. River crossing:true adds supported bridge there. Solver places both.",
+            "features[].zones=[polygon IDs]: contain patch/lake or pass river through all; crossing:true finds a supported bridge.",
           ]
         : []),
       ...(vocabulary.traverse
-        ? ["On connect links, via?:river ID (crossing:true); opposite banks, one shared deck."]
+        ? ["On connect, via?:river ID (crossing:true); opposite banks, shared deck."]
         : []),
       ...(vocabulary.decks
         ? [
@@ -182,22 +209,22 @@ export function createSitePromptField(vocabulary: SketchVocabulary): PromptField
           ]
         : []),
       "style={period,richness,hue} (0.2,0.58,28): 0..1 traditional→advanced,0..1 plain→ornate,0..360°. Item overrides.",
-      "items[]: form or {form,id?,amount?,density?,coverage?,include?,terrain?,count?,uses?,pin?,region?,zones?,floors?,style?}. Abstract goals active; concrete stock idle unless uses given. External IDs qualified. form[width×depth cells,default/max floors]=goals (default 1×1,1): " +
+      "items[]: form or {form,id?,amount?,density?,coverage?,include?,terrain?,count?,uses?,pin?,region?,zones?,eachZone?,floors?,style?}. Goals active, concrete stock idle without uses. Qualified external IDs. form[width×depth cells,default/max floors]=goals (default 1×1,1): " +
         vocabulary.stockGuide,
-      "Group [min,max] per amount(≥1), density(objects/ha), coverage(footprint share 0..1). include counts named members. Rules apply to each. count (default 1)=separate numbered copies. limits:[{form,max}] incl inferred; 0 forbids.",
+      "Ranges [min,max]: amount≥1, density per ha, coverage=occupied parcel fraction 0..1; rules apply per member. include=named members; count=numbered copies (default 1). limits:[{form,max}] incl inferred; 0 forbids. eachZone:[IDs] repeats a ranged group per zone (no zones/count/pin/include); zones intersect.",
       "Item terrain[]:{kind,feature,distance?}. near/apart=max/min Manhattan gap (1); inside=whole footprint, omit distance.",
       "IDs [A-Za-z][A-Za-z0-9_.-]{0,127}; auto form-1, batches append -1 etc. ≤80 incl inferred. pin=[x,z] centre; region=[x0,z0,x1,z1] inclusive footprint. floors 1..12. Boats need water + dry landing.",
-      "links[]:{from,to,kind,distance?}. Distinct IDs. Integer 0..96 (1); connect=walk (1), near/apart=max/min Manhattan centre distance, west/north=≥1 (swap for east/south), servedBy=dedicated within 5 steps; omit distance.",
+      "links[]:{from,to,kind,distance?}; distinct IDs. Distance int 0..96 (1); connect=walk(1), near/apart=max/min Manhattan centre gap, west/north≥1 (swap east/south), servedBy≤5 steps (no distance).",
       siteUsage["site:servedBy"],
       ...(vocabulary.streetTypes
         ? [
-            "Outside map only: frontages[]:{id,type (e.g. site:Shelter),min:[x,z],end:[x,z] exclusive,count:[lo,hi],floors?:[lo,hi],style?}. Disjoint signed cells. " +
+            "Outside map: frontages[]:{id,type (e.g. site:Shelter),min:[x,z],end:[x,z] exclusive,count:[lo,hi],floors?:[lo,hi],style?}. Disjoint signed cells. " +
               (vocabulary.feeders
-                ? "A local road or connect link can supply a dry approach. Omit unspecified edge pins."
+                ? "A local road or connect link can supply a dry approach. Omit unstated edge pins."
                 : "Need a road to that edge."),
           ]
         : []),
-      "zones:[{id,vertices:[[x,z],...]}] simple polygons on 0..size corners; item zones intersect. courses:[{id,vertices,layer}] polylines on cell centres; water/road/clear/exclude. ≤16 each, ≤64 points, unique IDs ≤120.",
+      "zones:[{id,vertices:[[x,z],...]}] simple polygons on 0..size corners. courses:[{id,vertices,layer}] paths on cell centres; water/road/clear/exclude. ≤16 each, ≤64 points, unique IDs ≤120.",
       ...(vocabulary.strata
         ? [
             "zoneFields[]:{zone,layer,value} live region defaults, one per layer+zone. Sampled subset wins; ties must agree. Point paint wins that layer; courses stay hard. ≤4096 total.",

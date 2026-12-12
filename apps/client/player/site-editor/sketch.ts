@@ -1,4 +1,4 @@
-import { parseLocalId } from "@scenurgy/contracts";
+import { ContractFault, parseLocalId } from "@scenurgy/contracts";
 import type {
   Cell,
   SiteLayer,
@@ -162,6 +162,35 @@ export function addItems(
     items.push({ id: name, form });
   }
   return { ...sketch, items };
+}
+
+/** @param sketch - The local draft, including already declared region geometry.
+ * @param id - Optional name passed to the ordinary role allocator, never a durable ID.
+ * @param form - Installed object or functional type selected by the authoring surface.
+ * @param regions - Distinct requested region identities, not polygons or position overrides.
+ * @param path - Source field for a scoped validation fault.
+ * @returns One new role per selected polygon in declaration order. The caller attaches
+ * the same quantitative predicate to each role; the World chooses every group member.
+ * Selection order cannot rename roles because scope order comes from the map. */
+export function addScopedPopulationRoles(
+  sketch: SiteSketch,
+  id: string,
+  form: SketchItem["form"],
+  regions: readonly string[],
+  path: string,
+): SiteSketch {
+  const selected = new Set(regions);
+  const scopes = (sketch.zones ?? []).filter(({ id }) => selected.has(id));
+  if (!scopes.length || scopes.length !== regions.length || selected.size !== regions.length)
+    throw new ContractFault("InvalidRequirement", path, "Choose distinct existing regions");
+  const added = addItems(sketch, id, form, scopes.length);
+  return {
+    ...added,
+    items: added.items.map((item, index) => {
+      const region = scopes[index - sketch.items.length];
+      return region ? { ...item, zones: [region.id] } : item;
+    }),
+  };
 }
 
 /** @param sketch - Current draft. @param size - New square dimension in cells.

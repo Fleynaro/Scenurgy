@@ -7,7 +7,7 @@ import type {
   FeatureConstraint,
 } from "@scenurgy/settlement-pack";
 import { button, choices, element, labeled, numberInput } from "./controls";
-import { cellMeasure } from "./sketch";
+import { addScopedPopulationRoles, cellMeasure } from "./sketch";
 import type { SketchVocabulary } from "./vocabulary";
 import type { EditPorts } from "./objects";
 import { readSiteSketch } from "./read";
@@ -109,6 +109,45 @@ export function createComposition(
       });
     }),
   );
+  const regional = layout(),
+    regions = element("select"),
+    populationType = choices({ ...vocabulary.goals, ...vocabulary.forms });
+  regions.multiple = true;
+  regions.size = 3;
+  /** Read the same uncommitted range controls used by Set group range. Each
+   * selected region gets its own bound role and the engine expands members. */
+  const addPopulations = button("Add one population per region", () => {
+    update((state) => {
+      const scoped = addScopedPopulationRoles(
+        state,
+        "",
+        populationType.value as SketchItem["form"],
+        [...regions.selectedOptions].map(({ value }) => value),
+        "/zones",
+      );
+      return {
+        ...scoped,
+        items: scoped.items.map((item, i) =>
+          i < state.items.length
+            ? item
+            : {
+                ...item,
+                [quantity.value]: [low.valueAsNumber, high.valueAsNumber],
+              },
+        ),
+      };
+    });
+  });
+  const refreshSelection = () => {
+    addPopulations.disabled = !regions.selectedOptions.length;
+  };
+  regions.addEventListener("change", refreshSelection);
+  regional.append(
+    labeled("Population type", populationType),
+    labeled("Regions for separate populations", regions),
+    addPopulations,
+  );
+  let previousRegions: SiteSketch["zones"];
   const feature = element("select");
   const predicate = choices({ near: "At most", apart: "At least", inside: "Entirely inside" });
   const distance = numberInput(0, 96, 1, 1);
@@ -161,9 +200,10 @@ export function createComposition(
     title,
     element(
       "p",
-      "Ranges apply to the selected object. Each member inherits its requirements. Include a named member to count it within the same total.",
+      "Set the range for the selected object or add a separate population in each chosen region. The engine places the members. Include a named member to count it within the same total.",
     ),
     row,
+    regional,
     place,
     policy,
     links,
@@ -193,6 +233,15 @@ export function createComposition(
       : "Select an object to add requirements";
     district?.refresh();
     bridges?.refresh();
+    regional.hidden = !s.zones?.length;
+    if (s.zones !== previousRegions) {
+      const chosen = new Set([...regions.selectedOptions].map(({ value }) => value));
+      regions.replaceChildren(
+        ...(s.zones ?? []).map(({ id }) => new Option(id, id, false, chosen.has(id))),
+      );
+      previousRegions = s.zones;
+    }
+    refreshSelection();
     fill(neighbour, ["", ...names]);
     fill(feature, names);
     fill(
