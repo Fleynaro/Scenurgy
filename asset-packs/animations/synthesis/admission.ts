@@ -33,7 +33,7 @@ function signal(lo: number, hi: number) {
             (keys) => keys.every(([t], i) => !i || t > (keys[i - 1]?.[0] ?? 1)),
             "Key times must increase",
           ),
-        ease: z.enum(["linear", "smooth", "hold", "smoother"]).optional(),
+        ease: z.enum(["linear", "smooth", "hold", "smoother", "flow"]).optional(),
       })
       .strict(),
   ]);

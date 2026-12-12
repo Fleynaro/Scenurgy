@@ -60,7 +60,7 @@ it("holds endpoints and integrates an accelerating oscillator without clock hist
     [0.2, 1],
     [0.8, 3],
   ] as const;
-  for (const ease of ["linear", "smooth", "smoother", "hold"] as const) {
+  for (const ease of ["linear", "smooth", "smoother", "hold", "flow"] as const) {
     const f = curve({ keys, ease }, 0);
     expect(f(1)).toBe(3);
     expect(f(0.5)).toBeCloseTo(ease === "hold" ? 1 : 2);
@@ -72,4 +72,35 @@ it("holds endpoints and integrates an accelerating oscillator without clock hist
   const a = author(13, "arm").scalar("twist", { range: [0, 1] });
   expect(a(0.98)).toBe(draw(13, "arm/twist"));
   expect(a(0)).not.toBe(draw(14, "arm/twist"));
+});
+
+it("passes through uneven guide points, stops on reversal and never overshoots", () => {
+  for (let i = 1; i <= 128; i++) {
+    const t = i / 260,
+      sign = i % 2 === 0 ? 1 : -1;
+    const path = curve(
+      {
+        ease: "flow",
+        keys: [
+          [0, 0],
+          [t, 0.3 * sign],
+          [0.65, sign],
+          [0.8, sign],
+          [1, 0],
+        ],
+      },
+      0,
+    );
+    const h = 1e-9;
+    expect((sign * (path(t + h) - path(t))) / h).toBeGreaterThan(0.4);
+    expect((path(t + h) - path(t)) / h).toBeCloseTo((path(t) - path(t - h)) / h, 3);
+    expect(path(0.65) - path(0.65 - h)).toBeCloseTo(0, 12);
+    expect(path(0.7)).toBe(sign);
+    for (let j = 100; j >= 0; j--) {
+      const u = j / 100,
+        value = sign * path(u);
+      if (value < 0 || value > 1 || (u < t && value > 0.3) || (u > t && u < 0.65 && value < 0.3))
+        throw Error("escaped adjacent knot values");
+    }
+  }
 });

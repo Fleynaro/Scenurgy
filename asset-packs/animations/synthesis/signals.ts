@@ -28,6 +28,29 @@ export function curve(v: MotionValue | undefined, random: number, fallback = 0):
     return () => value;
   }
   const { keys, ease: mode } = v;
+  // A hand can pass through a guide point without stopping there. The
+  // weighted harmonic mean (PCHIP) follows the gentler neighbouring slope
+  // when the spacing is uneven. Extrema, plateaux and the two held ends
+  // have zero derivative, so weights and facial coefficients stay in range.
+  // Compute derivatives once per score, in value per unit phase.
+  const slopes =
+    mode === "flow"
+      ? keys.map(([time, value], i) => {
+          const prev = keys[i - 1],
+            next = keys[i + 1];
+          if (!prev || !next) return 0;
+          const left = time - prev[0],
+            right = next[0] - time;
+          const a = (value - prev[1]) / left,
+            b = (next[1] - value) / right;
+          if (!a || !b || Math.sign(a) !== Math.sign(b)) return 0;
+          const w = (2 * right + left) / (3 * (left + right));
+          const slope = 1 / (w / a + (1 - w) / b);
+          // Two nearly coincident subnormal timestamps can overflow both
+          // secants. Rest at that one unrepresentable tangent.
+          return Number.isFinite(slope) ? slope : 0;
+        })
+      : undefined;
   return (t) => {
     let a = 0,
       b = keys.length;
@@ -41,6 +64,15 @@ export function curve(v: MotionValue | undefined, random: number, fallback = 0):
     if (!l) return r?.[1] ?? 0;
     if (!r || mode === "hold") return l[1];
     const u = (t - l[0]) / (r[0] - l[0]);
+    if (slopes) {
+      // Scale derivatives by this span to switch from phase to local u.
+      // Factor the Hermite tangent terms to keep both endpoints exact.
+      const dt = r[0] - l[0];
+      const correction =
+        u * (1 - u) * ((1 - u) * (dt * (slopes[a - 1] ?? 0)) - u * (dt * (slopes[a] ?? 0)));
+      const y = l[1] + ease(u) * (r[1] - l[1]) + correction;
+      return Math.max(Math.min(l[1], r[1]), Math.min(Math.max(l[1], r[1]), y));
+    }
     const f =
       mode === "linear" ? u : mode === "smoother" ? u * u * u * (10 + u * (6 * u - 15)) : ease(u);
     return l[1] + f * (r[1] - l[1]);

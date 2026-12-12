@@ -11,7 +11,7 @@ export type MotionValue =
   | { range: readonly [number, number] }
   | {
       keys: readonly (readonly [number, number])[];
-      ease?: "linear" | "smooth" | "hold" | "smoother";
+      ease?: "linear" | "smooth" | "hold" | "smoother" | "flow";
     };
 export type MotionPath = readonly [MotionValue, MotionValue, MotionValue];
 /** Local position relative to a sampled frame, scaled by stature if requested. */
