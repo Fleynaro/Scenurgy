@@ -1,0 +1,260 @@
+import type { Aircraft, Paint, Pen, V } from "../mesh";
+import { stations } from "./profile";
+import { belly, crown, lod, mix, point, sheet, sill } from "./skin";
+import type { Side } from "./skin";
+import { colours } from "./ends";
+
+/** @param a - Layout. @param deck - Zero-based storey.
+ * @returns Bottom and top skin angles, usable floor and ceiling metres.
+ * Land the floor on the door threshold, leaving 5% of each band as
+ * structural lower sill and the same allowance for the ceiling. */
+export function floor(a: Aircraft, deck: number) {
+  const { barrel } = stations(a.p);
+  const low = mix(sill, crown, deck / a.p.decks),
+    high = mix(sill, crown, (deck + 1) / a.p.decks);
+  const base = point(a, 1, barrel, mix(low, high, 0.05));
+  const top = point(a, 1, barrel, mix(low, high, 0.95));
+  return { low, high, y: base[1], height: top[1] - base[1], half: base[0] };
+}
+/** @param a - Layout.
+ * @returns Contiguous longitudinal cells. Give the first and last exits
+ * end bays and distribute others by rounding their rank on the combined
+ * list. Weight exits by the selected opening width before normalising,
+ * so changing the number of windows never creates a partial last bay. */
+export function bays(a: Aircraft) {
+  const { p } = a,
+    { barrel, tail } = stations(p);
+  const n = p.windows + p.doors,
+    weight = 0.9 + p.doorWidth * 0.018;
+  if (!n) return [];
+  const pitch = (tail - barrel) / (p.windows + p.doors * weight);
+  const exits = new Set(
+    Array.from({ length: p.doors }, (_, i) => Math.round(((n - 1) * i) / Math.max(1, p.doors - 1))),
+  );
+  let t = barrel,
+    doors = 0,
+    windows = 0;
+  return Array.from({ length: n }, (_, i) => {
+    const start = t,
+      door = exits.has(i);
+    t += pitch * (door ? weight : 1);
+    return { start, end: t, door, num: door ? doors++ : windows++ };
+  });
+}
+/** @param a - Assembly. @param row - Deck index. @param side - Mirror.
+ * @param bay - Cell without adjacent overlaps. Cut one genuine opening
+ * by joining a rectangular pressure panel to an inset rounded rectangle
+ * on each of its four edges. No opaque sheet lies behind the insert. */
+function aperture(a: Aircraft, row: number, side: Side, bay: ReturnType<typeof bays>[number]) {
+  const { p, d } = a,
+    { start, end, door, num } = bay,
+    { low, high } = floor(a, row);
+  const prefix =
+    "body.deck" +
+    String(row) +
+    "." +
+    (side < 0 ? "left" : "right") +
+    (door ? "Exit" : "Window") +
+    String(num);
+  const t = (start + end) / 2,
+    run = (end - start) / 2;
+  const shape = p.windowShape;
+  // For windows width is a proportion of cell pitch. A panoramic light
+  // uses more of both axes. Reserve 5% pressure structure at either end.
+  const w =
+    run *
+    (door
+      ? 0.77
+      : shape === "panoramic"
+        ? 0.68 + 0.0022 * p.windowWidth
+        : 0.24 + 0.005 * p.windowWidth);
+  const h =
+    (high - low) *
+    (door
+      ? 0.29 + 0.00145 * p.doorHeight
+      : shape === "panoramic"
+        ? 0.136 + 0.0012 * p.windowHeight
+        : 0.048 + 0.00113 * p.windowHeight);
+  const q = door ? mix(low, high, 0.05) + h : mix(low, high, 0.36 + 0.0028 * p.windowLine);
+  // The Fernandez-Guasti squircle maps a square corner to
+  // (sqrt(1-k),sqrt(1-k)). k=.5 gives a true circular rim on equal axes.
+  const k = door
+    ? 0.105
+    : shape === "porthole"
+      ? 0.5
+      : shape === "square"
+        ? 0.027
+        : shape === "panoramic"
+          ? 0.118
+          : 0.315;
+  const inset = door ? 0.97 : 0.967 - 0.00094 * p.windowFrame;
+  /** @param x - Across opening, ±1. @param y - Vertically, ±1.
+   * @param scale - Rim or insert size. @param weight - Pressure skin
+   * interpolation, zero at the enclosing rectangle. @returns Metres. */
+  function ring(x: number, y: number, scale = 1, weight = 1): V {
+    const dx = w * x * Math.sqrt(1 - k * y * y),
+      dy = h * y * Math.sqrt(1 - k * x * x);
+    return point(
+      a,
+      side,
+      mix(t + run * x, t + dx * scale, weight),
+      mix(mix(low, high, (1 + y) / 2), q + dy * scale, weight),
+    );
+  }
+  const center = ring(0, 0);
+  const trim = door ? p.doorTrim : p.windowTrim;
+  const outside: V = [side, 0, 0];
+  /** @param m - Requested detail. @param paint - Facing.
+   * @param rim - True for the narrow seal, false for the skin infill.
+   * Opposite edges have the same subdivisions as the inserted pane.
+   * The near skin adds an intermediate row on BOTH kinds of edge.
+   * Splitting just the top and bottom edges would leave a chord across
+   * the neighbouring curved side at each diagonal seam. */
+  function annulus(m: Pen, paint: Paint, rim: boolean) {
+    for (const sign of [-1, 1])
+      for (const vertical of [false, true]) {
+        const n = vertical ? lod(m, 6, 4, 2) : lod(m, 4, 2, 1);
+        m.grid(
+          paint,
+          n,
+          !rim && m.level === 0 ? 2 : 1,
+          (u, v) => {
+            const x = vertical ? sign : 2 * u - 1,
+              y = vertical ? 2 * u - 1 : sign;
+            return rim ? ring(x, y, mix(1, inset, v)) : ring(x, y, 1, v);
+          },
+          () => outside,
+        );
+      }
+  }
+  a.add(prefix, door ? "DoorFrame" : "WindowFrame", center, ["skin"], (m) => {
+    annulus(m, "skin", false);
+  });
+  a.add(prefix + ".seal", door ? "DoorSeal" : "WindowSeal", ring(1, 0), [trim], (m) => {
+    annulus(m, trim, true);
+  });
+  const id = prefix + (door ? ".leaf" : ".pane");
+  if (!door) {
+    a.add(id, "SideWindow", center, ["glass"], (m) => {
+      m.grid(
+        "glass",
+        lod(m, 4, 2, 1),
+        lod(m, 6, 4, 2),
+        (u, v) => ring(2 * u - 1, 2 * v - 1, inset),
+        () => outside,
+      );
+    });
+    return;
+  }
+  const active =
+    p.doorSelection === "all" ||
+    (p.doorSelection === "allLeft" && side < 0) ||
+    (p.doorSelection === "frontLeft" && num === 0 && side < 0) ||
+    (p.doorSelection === "frontPair" && num === 0) ||
+    (p.doorSelection === "rearPair" && num === p.doors - 1);
+  const opening = active ? p.doorOpen / 100 : 0;
+  const slide = p.doorStyle === "sliding",
+    stairs = p.doorStyle === "stairs",
+    hatch = p.doorStyle === "hatch";
+  const anchor = stairs ? ring(0, -1, inset) : hatch ? ring(0, 1, inset) : ring(-1, 0, inset);
+  const axis: V = slide ? [0, 0, -1] : stairs || hatch ? [0, 0, 1] : [0, 1, 0];
+  // The stair rotates beyond horizontal so a tread descends away from
+  // the fuselage. Mirroring reverses the sign of the opening angle.
+  const angle = side * opening * (stairs ? -0.78 : hatch ? 0.49 : -0.53) * Math.PI;
+  const cs = Math.cos(angle),
+    sn = Math.sin(angle);
+  /** @param x - Opening transverse coordinate. @param y - Relative height.
+   * @param lift - Offset in metres along the nominal side normal.
+   * @returns Rigid rotation around the hinge or translation along a rail. */
+  function move(x: number, y: number, lift = 0): V {
+    const v = ring(x, y, inset),
+      dx = v[0] - anchor[0] + side * lift,
+      dy = v[1] - anchor[1],
+      dz = v[2] - anchor[2];
+    if (slide)
+      return [
+        v[0] + side * (lift + opening * d.r * 0.08),
+        v[1],
+        v[2] - opening * w * p.length * 2.14,
+      ];
+    return stairs || hatch
+      ? [anchor[0] + cs * dx - sn * dy, anchor[1] + sn * dx + cs * dy, v[2]]
+      : [anchor[0] + cs * dx + sn * dz, v[1], anchor[2] - sn * dx + cs * dz];
+  }
+  const out: V = slide
+    ? outside
+    : stairs || hatch
+      ? [cs * side, sn * side, 0]
+      : [cs * side, 0, -sn * side];
+  a.add(id, "Door", move(0, 0), ["skin"], (m) => {
+    m.grid(
+      "skin",
+      lod(m, 4, 2, 1),
+      lod(m, 6, 4, 2),
+      (u, v) => move(2 * u - 1, 2 * v - 1),
+      () => out,
+    );
+  });
+  a.joint(id, anchor, axis, slide ? "slide" : "hinge");
+  a.joint(prefix, ring(0, -1), outside, "entry");
+  if (p.doorHandles) {
+    const gauge = Math.min(d.r * 0.018, w * p.length * 0.064);
+    a.add(
+      id + ".handle",
+      "DoorHandle",
+      move(0.5, 0.05, gauge),
+      ["metal"],
+      (m) => {
+        m.beam("metal", move(0.3, 0.05, gauge), move(0.7, 0.05, gauge), gauge * 2, gauge * 2);
+      },
+      1,
+    );
+  }
+  if (stairs)
+    for (let i = 0; i < p.stairCount; i++) {
+      const f = ((i + 0.5) * 2) / p.stairCount - 1;
+      const rise = (ring(0, 1)[1] - ring(0, -1)[1]) / p.stairCount;
+      a.add(
+        id + ".tread" + String(i),
+        "StairTread",
+        move(0, f, -0.32 * rise),
+        ["metal"],
+        (m) => {
+          m.beam(
+            "metal",
+            move(-0.8, f, -0.32 * rise),
+            move(0.8, f, -0.32 * rise),
+            rise * 0.85,
+            rise * 0.15,
+          );
+        },
+        1,
+      );
+    }
+}
+/** @param a - Assembly. Lay out matching port and starboard bays.
+ * A zero count receives a continuous solid side, never a hidden pane. */
+export function barrel(a: Aircraft) {
+  const { barrel: start, tail } = stations(a.p),
+    cells = bays(a);
+  const at: V = [0, a.d.cy, a.d.z((start + tail) / 2)];
+  a.add("body.barrel", "PressureShell", at, colours(a), (m) => {
+    for (const side of [-1, 1] as const) {
+      belly(a, side, m, start, tail, 1);
+      sheet(a, m, side, "skin", 1, lod(m, 6, 4, 2), (u, v) => [
+        mix(start, tail, u),
+        mix(crown, 1, v),
+      ]);
+      if (!cells.length)
+        sheet(a, m, side, "skin", 1, lod(m, 6, 4, 2) * a.p.decks, (u, v) => [
+          mix(start, tail, u),
+          mix(sill, crown, v),
+        ]);
+    }
+  });
+  for (let row = 0; row < a.p.decks; row++) {
+    if (cells.length || a.p.interior !== "none")
+      a.add("body.deck" + String(row), "CabinDeck", [0, floor(a, row).y, at[2]], [], () => {}, -1);
+    for (const cell of cells) for (const side of [-1, 1] as const) aperture(a, row, side, cell);
+  }
+}

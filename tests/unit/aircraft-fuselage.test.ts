@@ -1,0 +1,176 @@
+import { expect, it } from "vitest";
+import type { GeometryBatch } from "@scenurgy/asset-sdk";
+import { Aircraft, Pen } from "@scenurgy/vehicles-pack/aircraft/mesh";
+import { assemble, types } from "@scenurgy/vehicles-pack/aircraft/fuselage";
+import { parameters } from "@scenurgy/vehicles-pack/aircraft/parameters";
+
+/** @param fields - Canonical parameter overrides. @returns The real
+ * fabrication plan, including every opening and its interaction datum. */
+function build(fields: unknown) {
+  const a = new Aircraft(parameters(fields));
+  assemble(a);
+  return a;
+}
+/** @param a - Prepared test aircraft. @param level - Detail index.
+ * @returns All unmodified transferable batches. A missing batch is a
+ * budget or fabrication failure, never an empty optical result. */
+function draw(a: Aircraft, level: number) {
+  const batches = new Pen(level).render(a.parts);
+  if (!batches) throw Error("Unexpected lease failure");
+  return batches;
+}
+/** @param batches - Indexed triangles in actual upload precision.
+ * @param y - Ray height. @param z - Longitudinal coordinate.
+ * @returns All slots intersected by the ray from port to the centreline.
+ * Project into YZ, solve the two barycentric coordinates and interpolate X.
+ * Recording all intersections catches solid shell left behind a glass hit. */
+function hits(batches: readonly GeometryBatch[], y: number, z: number) {
+  const slots = new Set<string>();
+  for (const { surfaces, positions: p, indices } of batches)
+    for (const s of surfaces)
+      for (let j = s.firstIndex; j < s.firstIndex + s.indexCount; j += 3) {
+        const i = 3 * Number(indices[j]),
+          k = 3 * Number(indices[j + 1]),
+          l = 3 * Number(indices[j + 2]);
+        const dy = y - Number(p[i + 1]),
+          dz = z - Number(p[i + 2]);
+        const ay = Number(p[k + 1]) - Number(p[i + 1]),
+          az = Number(p[k + 2]) - Number(p[i + 2]);
+        const by = Number(p[l + 1]) - Number(p[i + 1]),
+          bz = Number(p[l + 2]) - Number(p[i + 2]);
+        const det = ay * bz - az * by;
+        if (!det) continue;
+        const a = (dy * bz - dz * by) / det,
+          b = (ay * dz - az * dy) / det;
+        if (
+          a >= 0 &&
+          b >= 0 &&
+          a + b <= 1 &&
+          (1 - a - b) * Number(p[i]) + a * Number(p[k]) + b * Number(p[l]) < 0
+        )
+          slots.add(s.slot);
+      }
+  return [...slots];
+}
+it("a window has only its optical pane and an open door clears the port half of the shell", () => {
+  for (const design of [
+    { bodyShape: "boom", decks: 2, tailLength: 47 },
+    { bodyShape: "spindle", bodySquareness: 84, decks: 1 },
+  ]) {
+    const spec = { ...design, windows: 8, doors: 2, interior: "none" };
+    const closed = build(spec),
+      open = build({ ...spec, doorOpen: 100 });
+    const door = closed.parts.find((x) => x.id === "body.deck0.leftExit0.leaf");
+    const pane = closed.parts.find((x) => x.id === "body.deck0.leftWindow1.pane");
+    if (!door || !pane) throw Error("Missing optical probe targets");
+    for (const level of [0, 1, 2]) {
+      const before = draw(closed, level),
+        after = draw(open, level);
+      expect(hits(before, pane.at[1], pane.at[2])).toEqual([pane.id + ".glass"]);
+      expect(hits(before, door.at[1], door.at[2])).toEqual([door.id + ".skin"]);
+      expect(hits(after, door.at[1], door.at[2])).toEqual([]);
+    }
+  }
+});
+it("keeps the inventory and all surface ranges in agreement as geometry reduces", () => {
+  const a = build({
+    doors: 2,
+    windows: 9,
+    interior: "combi",
+    cargoRows: 3,
+    rows: 4,
+    seatsAcross: 4,
+    doorStyle: "stairs",
+    doorOpen: 95,
+    ramp: true,
+    rampOpen: 55,
+    livery: "fade",
+  });
+  const ids = new Set(a.parts.map((x) => x.id));
+  expect(ids.size).toBe(a.parts.length);
+  expect(a.parts.every((x) => new Set<string>(types).has(x.type))).toBe(true);
+  expect(a.parts.filter((x) => x.type === "Seat")).toHaveLength(18);
+  expect(a.parts.filter((x) => x.type === "Pallet")).toHaveLength(3);
+  expect(a.joints.filter((x) => x.kind === "entry")).toHaveLength(4);
+  let previous = Infinity,
+    bytes = Infinity;
+  for (const level of [0, 1, 2]) {
+    const batches = draw(a, level);
+    const slots = batches.flatMap((b) => b.surfaces.map((s) => s.slot));
+    const declared = a.parts
+      .filter((x) => x.last >= level)
+      .flatMap((x) => x.paints.map((p) => x.id + "." + p));
+    expect(new Set(slots)).toEqual(new Set(declared));
+    const cost = batches.reduce((sum, b) => sum + b.indices.length / 3, 0);
+    const size = batches.reduce(
+      (sum, b) => sum + b.positions.byteLength + b.normals.byteLength + b.indices.byteLength,
+      0,
+    );
+    expect(cost).toBeLessThan(previous);
+    expect(size).toBeLessThan(bytes);
+    bytes = size;
+    previous = cost;
+  }
+});
+it("never manufactures a pane or a vanishing final pallet bay at zero windows", () => {
+  const a = build({
+    interior: "combi",
+    windows: 0,
+    doors: 5,
+    doorWidth: 91,
+    cockpit: "panorama",
+    cockpitStart: 35,
+    cockpitLength: 8,
+    noseLength: 20,
+    tailLength: 17,
+    freightShare: 36,
+    cargoRows: 6,
+  });
+  expect(a.parts.filter((x) => x.type === "SideWindow")).toEqual([]);
+  expect(a.parts.filter((x) => x.type === "Freight")).toHaveLength(6);
+  for (const l of [0, 1, 2]) expect(draw(a, l).length).toBeGreaterThan(0);
+  const plain = build({ interior: "none", doors: 0, cockpit: "none", windows: 0 });
+  expect(hits(draw(plain, 0), plain.d.cy, 0)).toEqual(["body.barrel.skin"]);
+});
+it("pairs every internal pressure-panel edge, including the curved diagonal joins", () => {
+  const a = build({ windows: 6, doors: 0, interior: "none", bodySquareness: 48 });
+  const id = "body.deck0.leftWindow2.";
+  for (const level of [0, 1, 2]) {
+    const edges = new Map<string, number>();
+    for (const b of draw(a, level))
+      for (const s of b.surfaces) {
+        if (!s.slot.startsWith(id)) continue;
+        // Work in transferred Float32 values. A straight outer edge lies
+        // entirely at constant station or constant height. Each oblique
+        // edge must be shared by exactly two triangles, even across paints.
+        const point = (i: number) => {
+          const start = 3 * Number(b.indices[i]);
+          return b.positions.slice(start, start + 3);
+        };
+        for (let j = s.firstIndex; j < s.firstIndex + s.indexCount; j += 3)
+          for (let k = 0; k < 3; k++) {
+            const l = point(j + k),
+              r = point(j + ((k + 1) % 3));
+            if (l[1] === r[1] || l[2] === r[2]) continue;
+            const key = [l.join(","), r.join(",")].sort().join("/");
+            edges.set(key, (edges.get(key) ?? 0) + 1);
+          }
+      }
+    expect(edges.size).toBeGreaterThan(0);
+    expect(new Set(edges.values())).toEqual(new Set([2]));
+  }
+});
+it("retains each high-density seat and all of its stock in the reduced inventory", () => {
+  const a = build({ rows: 17, decks: 2, seatsAcross: 6, windows: 0, cockpit: "none", doors: 0 });
+  const seats = a.parts.filter((x) => x.type === "Seat");
+  expect(seats).toHaveLength(204);
+  expect(
+    seats.every(
+      (x) => x.paints.includes("dark") && x.paints.includes("liner") && x.paints.includes("seat"),
+    ),
+  ).toBe(true);
+  for (const level of [0, 1]) {
+    const slots = new Set<string>(draw(a, level).flatMap((b) => b.surfaces.map((s) => s.slot)));
+    expect(seats.every((x) => x.paints.every((paint) => slots.has(x.id + "." + paint)))).toBe(true);
+  }
+});
