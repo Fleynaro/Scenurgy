@@ -514,6 +514,49 @@ export const builderCases: readonly BuilderCase[] = [
     probes:
       "Probe front doors, glass, hoop and paint with transverse first-hit rays through every representation.",
   },
+  {
+    provider: "passenger-bus",
+    file: "tests/integration/assets/bus.test.ts",
+    seeds: [1729, 19],
+    name: "pivots",
+    title: "aligns both signed pivots and keeps semantic contacts at every bus LOD",
+    probes:
+      "Recompose opposing pin poses and wheel contacts in an articulated three-section assembly, then verify indexed owners, byte counts and deterministic rebuilds.",
+  },
+  {
+    provider: "passenger-bus",
+    file: "tests/integration/assets/bus.test.ts",
+    seeds: [1729],
+    name: "admission",
+    title: "rejects stale bus recipes, cancellation, foreign pins and exhausted leases",
+    probes:
+      "Fail closed for a different design, forged digest, aborted request and exhausted work, triangle and byte limits.",
+  },
+  {
+    provider: "passenger-bus",
+    file: "tests/integration/assets/bus-openings.test.ts",
+    seeds: [1729],
+    name: "entries",
+    title: "cuts both entry wells, exposes glazing and keeps the saloon clear up to the roof",
+    probes:
+      "Cast opposed rays through open and shut doorways, test glass and check the roof seam at all three levels.",
+  },
+  {
+    provider: "passenger-bus",
+    file: "tests/integration/assets/bus-openings.test.ts",
+    seeds: [1729],
+    name: "sliding",
+    title: "parks the centre slider when its neighbours slide away on a packed double deck",
+    probes: "Exercise packed moving leaves with neighbouring pockets on a two-deck vehicle.",
+  },
+  {
+    provider: "passenger-bus",
+    file: "tests/integration/assets/bus-openings.test.ts",
+    seeds: [1729],
+    name: "curtains",
+    title: "distinguishes an interior curtain hit, a split window and both entrance lights",
+    probes: "Differentiate outward and inward hits on the pane, curtain and both door lights.",
+  },
 ];
 
 /** @param fixture Trusted test catalog entry. @returns Unique, replayable public ID. */

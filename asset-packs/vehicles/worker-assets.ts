@@ -1,3 +1,4 @@
+import { busesManifest } from "./buses/catalog";
 import type { AssetProviderPack } from "@scenurgy/asset-sdk";
 import { trucksManifest } from "./trucks/catalog";
 import { automobilesManifest } from "./automobiles/catalog";
@@ -9,9 +10,10 @@ export default {
     manifest: automobilesManifest,
     link: async (pin) => [(await import("./automobiles/index")).linkAutomobile(pin)],
   },
-  // A second current family has its own namespace. In particular, adding it
+  // Each additional family has an independent namespace. In particular, adding it
   // must never change the catalog bytes of an existing automobile save.
   families: [
+    { manifest: busesManifest, link: async (pin) => [(await import("./buses")).linkBus(pin)] },
     { manifest: trucksManifest, link: async (pin) => [(await import("./trucks")).linkTruck(pin)] },
   ],
 } satisfies AssetProviderPack;

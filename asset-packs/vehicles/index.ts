@@ -16,3 +16,11 @@ export {
   type TruckParameters,
   type TruckRecipe,
 } from "./trucks";
+export {
+  BusBuilder,
+  decodeBusRecipe,
+  linkBus,
+  busesManifest,
+  type BusParameters,
+  type BusRecipe,
+} from "./buses";
