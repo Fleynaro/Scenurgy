@@ -15,8 +15,12 @@ Run `npm exec vitest run tests/unit/flight-view.test.ts`. The [regression cases]
 A projection may opt into a **directional range**. Only those views offer
 **G / Extend terrain**. The optional `FlightRange` receives logical eye and
 pre-clamp horizontal motion; a strafe or reverse therefore requests different
-surroundings than a forward move. Its provider supplies the safe eye and a
-moving origin. Babylon sees small relative coordinates; the HUD and saved
+surroundings than a forward move. The provider first reports the independently
+clipped X/Z limits in logical metres. The camera stops the **whole pitched
+step** at the first crossed limit, so held forward or diagonal travel cannot
+sink or slide while a worker is outstanding. Explicit lift still works, even
+below ground. Motion outside the limit is discarded, not buffered. The provider
+predicts demand from that admitted point and supplies a moving origin. Babylon sees small relative coordinates; the HUD and saved
 viewpoint retain signed logical metres. No renderer must infer generation
 authority from the key. Reset discards the range bookmark, leaving flight or
 pressing G again closes the range, and every exit returns the previous camera.

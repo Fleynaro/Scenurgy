@@ -50,14 +50,22 @@ export function flightCentre(eye: Vec2, travel: Vec2, previous?: SurfaceCell): S
 /**
  * @param centre - Last fully installed window, not a pending or merely requested one.
  * @param eye - Proposed eye in logical X/Z metres.
- * @returns Eye constrained to the inner footprint, retaining 16 m of visible ground during
+ * @param width - Metres per block in this projection.
+ * @param half - Survey centre offset in metres. Clip in native units to
+ * avoid repeated division/multiplication drift at a non-dyadic cell pitch.
+ * @returns Eye constrained to the inner footprint, retaining a quarter block of ground during
  * slow work. This is a spectator guard, not actor navigation, contact or permission to walk.
  */
-export function guardFlight(centre: SurfaceCell, eye: Vec2): Vec2 {
+export function guardFlight(
+  centre: SurfaceCell,
+  eye: Vec2,
+  width: number = surfaceCellMetres,
+  half = 0,
+): Vec2 {
   const clip = (cell: number, proposed: number) =>
     Math.min(
-      (cell + radius + 0.75) * surfaceCellMetres,
-      Math.max((cell - radius + 0.25) * surfaceCellMetres, proposed),
+      (cell + radius + 0.75) * width - half,
+      Math.max((cell - radius + 0.25) * width - half, proposed),
     );
   return [clip(centre.x, eye[0]), clip(centre.z, eye[1])];
 }

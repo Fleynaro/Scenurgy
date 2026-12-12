@@ -9,6 +9,8 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Scene } from "@babylonjs/core/scene";
 import { afterEach, expect, it, vi } from "vitest";
+import { parseDurableId, type SurfaceCell, type Vec2, type Vec3 } from "@scenurgy/contracts";
+import { flightWindow, guardFlight } from "../../apps/client/terrain/generation/flight-window";
 import { createFlightView } from "../../apps/client/rendering/flight";
 import { markFlightPick } from "../../apps/client/rendering/flight/selection";
 
@@ -426,10 +428,11 @@ it("applies travel-aware bounds in logical coordinates and restores the previous
     expand: () => ({
       resume: { position: [1_000_001, 8, 23], yaw: Math.PI, pitch: 0 },
       status: () => "streaming",
+      guard: ([x, z]) => [Math.min(1_000_002, x), z],
       project: (proposed, travel) => {
         motion.push([...travel]);
         return {
-          position: [Math.min(1_000_002, proposed[0]), proposed[1], proposed[2]],
+          position: proposed,
           origin: [offset, 0],
         };
       },
@@ -464,4 +467,173 @@ it("applies travel-aware bounds in logical coordinates and restores the previous
   expect(scene.activeCamera).toBe(original);
   expansion.toggle();
   expect(expansion.status()).toBe("off");
+});
+
+it.each([-1, 1])(
+  "holds a pitched diagonal at a signed edge until the pending strip arrives (sign=%s)",
+  async (sign) => {
+    const { scene, canvas, frame } = viewport(sign > 0);
+    const first = { x: -300_011, z: 42_305 };
+    const second = { x: first.x + sign, z: first.z };
+    let visible: SurfaceCell = first;
+    let release = () => {};
+    const paused = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let start = () => {};
+    const started = new Promise<void>((resolve) => {
+      start = resolve;
+    });
+    // Hold a real incoming strip past arbitrary frame boundaries. Neither the
+    // eye nor the demand calculation may use that strip as installed coverage.
+    const surface = flightWindow<SurfaceCell>({
+      owner: parseDurableId("region:slope", ""),
+      frame: parseDurableId("frame:camera", ""),
+      recipe: "1".repeat(64),
+      current: () => true,
+      async load(cell) {
+        if (cell.x === first.x + sign * 3) {
+          start();
+          await paused;
+        }
+        return { value: cell, bytes: 16 };
+      },
+      show: (cell) => {
+        visible = cell;
+      },
+      dispose() {},
+    });
+    expect(await surface.shift(first)).toBe("Ready");
+    const shift = surface.shift(second);
+    await started;
+    const x = (first.x + 0.5) * 64 + sign * 144,
+      y = 2.5,
+      z = (first.z + 0.5) * 64;
+    const pitch = -sign * 0.65,
+      yaw = (sign * Math.PI) / 3;
+    const speed = 200 * 0.35 * 0.02,
+      dx = Math.sin(yaw) * Math.cos(pitch) * speed,
+      dy = Math.sin(pitch) * speed,
+      dz = Math.cos(yaw) * Math.cos(pitch) * speed;
+    const fraction = 0.125 / Math.abs(dx);
+    const eye: Vec3 = [x - sign * 0.125, y, z];
+    const guard = (position: Vec2) => guardFlight(visible, position);
+    let heading: Vec2 = [0, 0];
+    const view = createFlightView({
+      scene,
+      canvas,
+      span: 200,
+      accepts: () => false,
+      resolve: () => null,
+      expand: () => ({
+        resume: { position: eye, pitch, yaw },
+        status: () => (visible.x === first.x ? "loading" : "streaming"),
+        guard,
+        project: (proposed, travel) => {
+          heading = travel;
+          return { position: proposed, origin: [visible.x * 64, visible.z * 64] };
+        },
+        close() {},
+      }),
+    });
+    const session = view.enter(() => {});
+    try {
+      const expansion = session.expansion;
+      if (!expansion) throw Error("Missing range control");
+      expansion.toggle();
+      session.hold("forward", true);
+      frame();
+      const stop = session.position();
+      expect(stop[0]).toBe(x);
+      expect(stop[1]).toBeCloseTo(y + dy * fraction, 7);
+      expect(stop[2]).toBeCloseTo(z + dz * fraction, 7);
+      for (let i = 0; i < 500; i++) frame();
+      expect(session.position()).toEqual(stop);
+      expect(heading[0]).toBeCloseTo(dx, 14);
+      expect(heading[1]).toBeCloseTo(dz, 14);
+      session.hold("right", true);
+      session.hold("boost", true);
+      for (let i = 0; i < 500; i++) frame();
+      expect(session.position()).toEqual(stop);
+      session.hold("right", false);
+      session.hold("boost", false);
+
+      // Separate lift remains freely controllable, including deliberately
+      // going below the local ground. Only the pitched ray was obstructed.
+      session.hold("down", true);
+      frame();
+      const lift = speed / Math.max(1, Math.hypot(Math.cos(pitch), Math.sin(pitch) - 1));
+      expect(session.position()[1]).toBeCloseTo(stop[1] - lift, 8);
+      session.hold("forward", false);
+      for (let i = 0; i < 10; i++) frame();
+      const low = session.position();
+      expect(low[1]).toBeCloseTo(stop[1] - lift - 10 * speed, 8);
+      expect(low[1]).toBeLessThan(0);
+      expect([low[0], low[2]]).toEqual([stop[0], stop[2]]);
+      session.hold("down", false);
+      session.hold("up", true);
+      frame();
+      session.hold("up", false);
+      const bookmark = session.position();
+      expect(bookmark[1]).toBeCloseTo(low[1] + speed, 8);
+      release();
+      expect(await shift).toBe("Ready");
+      frame();
+      expect(session.position()).toEqual(bookmark);
+      expect(scene.activeCamera?.position.x).toBeCloseTo(bookmark[0] - second.x * 64, 7);
+      session.hold("forward", true);
+      frame();
+      expect(session.position()[0]).toBeCloseTo(bookmark[0] + dx, 7);
+      expect(session.position()[1]).toBeCloseTo(bookmark[1] + dy, 7);
+      expect(session.position()[2]).toBeCloseTo(bookmark[2] + dz, 7);
+    } finally {
+      release();
+      session.exit();
+      await shift;
+      await surface.close();
+    }
+  },
+);
+
+it("clips both directions at the nearer Z edge, preserving cardinal travel along the rim", () => {
+  const { scene, canvas, frame } = viewport();
+  const yaw = Math.PI / 4,
+    pitch = Math.PI / 6;
+  let entry = { position: [-0.5, 0, 0] as Vec3, yaw, pitch };
+  const view = createFlightView({
+    scene,
+    canvas,
+    span: 200,
+    accepts: () => false,
+    resolve: () => null,
+    expand: () => ({
+      resume: entry,
+      status: () => "loading",
+      guard: ([x, z]) => [Math.min(0, x), Math.min(0.25, z)],
+      project: (position) => ({ position, origin: [0, 0] }),
+      close() {},
+    }),
+  });
+  const session = view.enter(() => {});
+  if (!session.expansion) throw Error("Missing range control");
+  session.expansion.toggle();
+  session.hold("forward", true);
+  frame();
+  const stop = session.position();
+  expect(stop[0]).toBeCloseTo(-0.25, 8);
+  expect(stop[1]).toBeCloseTo((0.25 * Math.tan(pitch)) / Math.cos(yaw), 8);
+  expect(stop[2]).toBe(0.25);
+  frame();
+  expect(session.position()).toEqual(stop);
+  session.reset();
+  // sin(π) is not exactly zero. A pure move towards -Z along a
+  // boundary at X=0 must not be stopped by the roundoff residue.
+  entry = { position: [0, -2, 0], yaw: Math.PI, pitch: 0 };
+  session.expansion.toggle();
+  session.hold("forward", true);
+  frame();
+  expect(session.position()[0]).toBe(0);
+  expect(session.position()[1]).toBe(-2);
+  expect(session.position()[2]).toBeCloseTo(-1.4, 8);
+  session.exit();
 });

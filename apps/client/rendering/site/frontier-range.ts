@@ -191,10 +191,6 @@ export async function openFrontier(host: DisplayHost) {
     ((x + half) * surfaceCellMetres) / width,
     ((z + half) * surfaceCellMetres) / width,
   ];
-  const fromGrid = ([x, z]: Vec2): Cell => [
-    (x * width) / surfaceCellMetres - half,
-    (z * width) / surfaceCellMetres - half,
-  ];
   const validated = (value?: GroundViewpoint) => {
     if (!value?.focus || value.frame !== frame || value.witness !== witness) return;
     const {
@@ -211,9 +207,8 @@ export async function openFrontier(host: DisplayHost) {
       Math.abs(pitch) > Math.PI / 2
     )
       return;
-    const grid = toGrid(x, z),
-      check = guardFlight(focus, grid);
-    return grid[0] === check[0] && grid[1] === check[1] ? value : undefined;
+    const check = guardFlight(focus, [x, z], width, half);
+    return x === check[0] && z === check[1] ? value : undefined;
   };
   let saved = validated(host.saved);
   let origin: Cell | undefined;
@@ -424,6 +419,7 @@ export async function openFrontier(host: DisplayHost) {
       reason: () => problem,
       status: () =>
         problem || !current() ? "blocked" : same(visible, wanted) ? "streaming" : "loading",
+      guard: (eye) => (visible ? guardFlight(visible, eye, width, half) : eye),
       project(proposed, travel) {
         if (!visible || !origin) {
           return {
@@ -431,16 +427,14 @@ export async function openFrontier(host: DisplayHost) {
             origin: [start.position[0] - entry.position[0], start.position[2] - entry.position[2]],
           };
         }
-        const grid = guardFlight(visible, toGrid(proposed[0], proposed[2]));
         if (!problem && (travel[0] || travel[1])) {
-          const next = flightCentre(grid, travel, wanted);
+          const next = flightCentre(toGrid(proposed[0], proposed[2]), travel, wanted);
           if (!same(wanted, next)) {
             wanted = next;
             void shift();
           }
         }
-        const [x, z] = fromGrid(grid);
-        return { position: [x, proposed[1], z], origin };
+        return { position: proposed, origin };
       },
       close(bookmark) {
         if (life.signal.aborted) return;

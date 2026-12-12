@@ -202,3 +202,23 @@ it("reverses into the displayed area before a pending worker returns and blocks 
   await stream.close();
   expect(new Set(disposed).size).toBe(stream.stats().providerCalls);
 });
+
+it("retains a metric guard edge at a non-binary signed pitch without admitting the next ULP", () => {
+  const focus = { x: -128, z: 127 };
+  const pitch = 4.3,
+    width = 8 * pitch,
+    half = (17 * pitch) / 2;
+  const x = -4345.15,
+    z = (127 - 1.75) * width - half;
+  // The former round-trip to scheduler units placed this *exact* edge
+  // one representable value beyond the limit, dropping a valid bookmark.
+  expect(((x + half) * 64) / width).toBeGreaterThan((-128 + 2.75) * 64);
+  const stride = 2 ** (Math.floor(Math.log2(Math.abs(x))) - 52);
+  expect(x + stride).toBeGreaterThan(x);
+  expect(guardFlight(focus, [x + stride, z - stride], width, half)).toEqual([x, z]);
+  expect(guardFlight(focus, [x, z], width, half)).toEqual([x, z]);
+  expect(guardFlight(focus, [x - stride, z + stride], width, half)).toEqual([
+    x - stride,
+    z + stride,
+  ]);
+});

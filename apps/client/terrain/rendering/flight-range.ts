@@ -228,6 +228,11 @@ export function terrainRange(host: RangeHost) {
       ...(resume && { resume }),
       status: () =>
         blocked || !current() ? "blocked" : pending || !visible ? "loading" : "streaming",
+      guard(eye) {
+        if (!visible) return eye;
+        const safe = guardFlight(visible, eye);
+        return pending ? guardFlight(pending, safe) : safe;
+      },
       project(proposed, travel) {
         if (!visible) {
           // Hold the initial pose until a complete neighbourhood arrives. Even when resuming
@@ -237,8 +242,7 @@ export function terrainRange(host: RangeHost) {
             origin: [start.position[0] - entry.position[0], start.position[2] - entry.position[2]],
           };
         }
-        let eye: Vec2 = guardFlight(visible, [proposed[0], proposed[2]]);
-        if (pending) eye = guardFlight(pending, eye);
+        const eye: Vec2 = [proposed[0], proposed[2]];
         // While stationary a resumed strafe must not be replaced by the gaze direction.
         // It is the last displayed centre, not the command in flight, that was archived.
         const next =

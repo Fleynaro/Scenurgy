@@ -38,13 +38,52 @@ export interface FlightRange {
   readonly resume?: FlightEye;
   /** @returns Current state of this range; only the session can return to bounded flight. */
   status(): Exclude<ReturnType<FlightExpansion["status"]>, "off">;
-  /** @param proposed - Frame-space candidate, including elevation. @param travel - Horizontal
+  /** @param eye - Proposed logical X/Z. @returns The independently clamped
+   * axes of current coverage. This is a pure query before predicting demand. */
+  guard(eye: Vec2): Vec2;
+  /** @param proposed - Admitted point on the movement ray. @param travel - Horizontal
    * motion before clipping (gaze on the initial stationary frame).
    * @returns Safe logical eye and the current X/Z presentation origin, both in metres. */
   project(proposed: Vec3, travel: Vec2): { readonly position: Vec3; readonly origin: Vec2 };
   /** @param bookmark - Last logical eye on leave; undefined on an explicit camera reset.
    * Release all range-owned requests and graphics and restore the original projection. */
   close(bookmark?: FlightEye): void;
+}
+
+/**
+ * Clip one movement segment, not each coordinate separately. Sliding along
+ * a stalled window would keep integrating pitched descent while horizontal
+ * travel was blocked, so arbitrary worker delays could put the eye underground.
+ * @param range - Provider of the currently safe XZ rectangle.
+ * @param from - Previous eye, before changing the renderer's local origin.
+ * @param velocity - Attempted metres this frame. Omitted on an idle rebase.
+ * @param lift - Explicit up/down component, normalized with the other controls.
+ * @returns First edge crossing plus independent lift. Discard the remainder:
+ * there is no stored movement to replay at the next successful handoff.
+ */
+function admitStep(range: FlightRange, from: Vector3, velocity?: Vector3, lift = 0): Vec3 {
+  const x = from.x + (velocity?.x ?? 0),
+    y = from.y + (velocity?.y ?? 0),
+    z = from.z + (velocity?.z ?? 0);
+  const [safeX, safeZ] = range.guard([x, z]);
+  if (!velocity || (safeX === x && safeZ === z)) return [safeX, y, safeZ];
+  // A cardinal ray can have a residual sin(π). Never shorten the rest of
+  // the segment for that rounding residue; still use the exact safe axis.
+  const negligible =
+    Number.EPSILON *
+    Math.max(Math.abs(velocity.x), Math.abs(velocity.z), Math.abs(velocity.y - lift));
+  const stop = (a: number, b: number, edge: number, delta: number) =>
+    a === b || b === edge || Math.abs(delta) <= negligible
+      ? 1
+      : Math.max(0, Math.min(1, (edge - a) / (b - a)));
+  const tx = stop(from.x, x, safeX, velocity.x),
+    tz = stop(from.z, z, safeZ, velocity.z);
+  const t = Math.min(tx, tz);
+  return [
+    tx === t ? safeX : from.x + (safeX - from.x) * (t / tx),
+    t === 1 ? y : from.y + lift + (velocity.y - lift) * t,
+    tz === t ? safeZ : from.z + (safeZ - from.z) * (t / tz),
+  ];
 }
 
 /** The renderer supplies only scale and its own mapping from native geometry to inspected data. */
@@ -228,12 +267,13 @@ export function createFlightView<T>(
     const logical = origin.clone();
     const eye = (): FlightEye => ({ position: logical.asArray(), yaw, pitch });
     let travel: Vec2 = [Math.sin(yaw), Math.cos(yaw)];
-    const project = () => {
+    const project = (step?: Vector3, lift = 0) => {
       if (!range) {
+        if (step) logical.addInPlace(step);
         camera.position.copyFrom(logical);
         return;
       }
-      const frame = range.project(logical.asArray(), travel);
+      const frame = range.project(admitStep(range, logical, step, lift), travel);
       logical.set(...frame.position);
       camera.position.set(logical.x - frame.origin[0], logical.y, logical.z - frame.origin[1]);
     };
@@ -299,10 +339,10 @@ export function createFlightView<T>(
       );
       const seconds = Math.min(0.05, Math.max(0, engine.getDeltaTime() / 1000));
       const distance = seconds * span * 0.35 * (held.has("boost") ? 4 : 1);
-      velocity.scaleInPlace(distance / Math.max(1, velocity.length()));
+      const scale = distance / Math.max(1, velocity.length());
+      velocity.scaleInPlace(scale);
       if (range) travel = [velocity.x, velocity.z];
-      logical.addInPlace(velocity);
-      project();
+      project(velocity, lift * scale);
     });
     current = {
       ...(expansion && { expansion }),
