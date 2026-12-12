@@ -8,6 +8,8 @@
 
 [Architecture review](../reviews/2026-12-12-p20-recovery.md) · [Incremental fixes](GOAL_DRIVEN_MIGRATION.md#reproducible-extensions-and-recovery) · [P20](PROJECT_ISSUES.md#p20)
 
+The [follow-up review](../reviews/2026-12-12-p20-recovery.md#follow-up-review-of-the-writer-and-recovered-scopes) covers compressed obligations and foreign metadata. On the `6c445c4` production sources, the full local coverage invocation passed 226 of 231 files initially. Six tests timed out and another file timed out while loading. The five affected files passed all 48 tests in serial with default timeouts, covering all 1,498 cases across runs. Strict TypeScript, production build, ESLint, documentation checks and fixture tools passed locally. [Foundation on this snapshot](https://github.com/Fleynaro/Scenurgy/actions/runs/48908790042) passed 1,497 tests and timed out in the five-second Munificent variations case. The six [native IndexedDB checks](../tests/browser/checkpoint-slot.spec.ts) published in `820939e` passed locally on the reference and production profiles without a gamepad override. This included a real write and reopen of all five restrictions on the same retained resource.
+
 The [retained constraints](../tests/integration/settlement/retained-obligations.test.ts) published through `9a652e5` passed 27 World checks and 29 site checks in focused runs. New service activation, an unchanged second observation and a retained type ceiling go through the installed registry. A separate test damages only the saved appendix digest. The installed reader rejects it even though poses and edges remain unchanged.
 
 ### Earlier validation snapshots
