@@ -33,7 +33,7 @@ const vessels = {
 const services = {
   tower: choice("Service tower", "none", "lattice", "stair", "cooling", "clock"),
   towerHeight: range("Tower height", 24, 8, 96, 0.5, "m"),
-  towerWidth: range("Tower base width", 6, 3.5, 22, 0.5, "m"),
+  towerWidth: range("Tower base width", 6, 3.5, 22, 0.1, "m"),
   towerTiers: range("Tower sections", 5, 2, 10, 1),
   pipes: range("External pipe runs", 2, 0, 6, 1),
   pipeRadius: range("Pipe radius", 0.19, 0.08, 0.5, 0.01, "m"),
