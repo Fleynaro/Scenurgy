@@ -12,3 +12,6 @@ export type { CaveField, CaveProtection, CaveSite, CaveSurvey } from "./caves/su
 export { readTerrainCave } from "./caves/readback";
 export { habitatStation } from "./habitat";
 export type { HabitatQuery, HabitatStation } from "./habitat";
+export { canopyGeometry, treeSpecies, stockRadius } from "../builders/tree/canopy-form";
+export type { TreeSpecies, TreeDetail } from "../builders/tree/canopy-form";
+export { prepareCanopy, canopyVersion, growthAt } from "../builders/tree/canopy";

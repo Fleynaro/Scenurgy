@@ -11,3 +11,48 @@
 This review sheet is from the [real WebGL2 fixture](../../../../tests/browser/tree-review.spec.ts), seed 41017, six 720×480 camera captures from the production-compiled code. The grove sits on the known 2% X / 3% Z support slope; orthographic close-ups isolate a single accepted tree against a plain backdrop to avoid foreground occlusion. The fixture reads both actual instanced GL draw sizes, picks a triangle of the selected crown and checks the instance key; the two meshes/materials are explicitly retired. The headless cloud diagnostic disabled unsupported gamepad access in the temporary browser harness; neither the client nor the checked-in test overrides device APIs. This is a coarse visual reference, not an approved image-diff baseline, physical-phone measurement or full-detail woodland.
 
 See the [parent module](../README.md) for the installation and responsibility boundaries.
+
+## Optional woody stock, version 1
+
+The additional [canopy contract](canopy.ts) and [geometry](canopy-form.ts)
+are distinct from the pinned evergreen above. Call `prepareCanopy(species,
+catalog)` for an SDK construction and `canopyGeometry(species, level)` for a
+single opaque batch. Preparation does not admit a tree or authorize contact.
+The root attachment is the accepted centre in right-handed metres, Y up,
+with a 1 mm placement tolerance, **not** a load-bearing support. There are
+no colliders, attachment claims on other assets or World writes.
+
+Stock length units are metres. Scale X/Z by the accepted trunk radius
+divided by 0.42 m. Each measured root fits that disc, and even the widest
+shoot stays inside the 4.4-radius clearance used for cave openings. Do not
+offset the centre when varying yaw or age. The buried bark closes below
+zero. A golden-angle spiral separates neighbouring limbs: older fronds
+droop, inner spears climb, spruce sprays taper with height, and oak forks
+carry irregular overlapping pads. Dry and cool climate samples favour
+conifers; heat plus available moisture shifts the mixture towards palms.
+
+The [indexed shell emitter](canopy-mesh.ts) closes independent folds, caps
+and leaf clusters. Every range addresses one stable semantic part. Follow
+the slot to its part and substance, then its parent: individual peripheral
+bundles belong to a spray or frond, the primary foliage to a branch or
+the stem. Dropped parts have no hit triangles. Linear vertex colours retain
+tip variation and darker undersides, without opacity cutouts. Each level
+is generated directly: medium omits peripheral sprigs and reduces rings,
+far keeps primary leaf masses and a minimal stem. The table gives measured
+vertices, triangles and geometry bytes per stock draw, not instance costs:
+
+| Species | Near                   | Medium             | Far               |
+| ------- | ---------------------- | ------------------ | ----------------- |
+| Spruce  | 1,613 / 2,502 / 79,532 | 206 / 336 / 10,256 | 118 / 160 / 5,680 |
+| Oak     | 1,487 / 2,250 / 72,980 | 206 / 336 / 10,256 | 118 / 160 / 5,680 |
+| Palm    | 1,577 / 2,334 / 77,084 | 194 / 336 / 9,776  | 82 / 112 / 3,952  |
+
+Run `npm exec -- vitest run tests/integration/nature/tree-stock.test.ts`.
+Besides SDK checks, this checks directed shell closure, per-shell signed
+volume, actual overlap back to the stem, foreground vs occluded surfaces,
+the cave envelope and repeatability. Each surface table stays below 14,000
+canonical JSON characters. Local WebGL review compared all three levels
+from four sides, above and at the oak forks with an opaque rough PBR finish.
+The near palm has real gaps between its pinnae. Far oak and spruce still
+show strongly faceted tips if viewed at inspection distance. These are
+cosmetic stock meshes, not individual needle scans or mobile frame timings.
