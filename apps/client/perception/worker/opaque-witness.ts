@@ -4,6 +4,7 @@ import type { DurableId, LocalId, Vec3 } from "@scenurgy/contracts";
 import { opticalTriangle, sharesOpticalPlane, subtract } from "../geometry";
 import type { OpticalAttribution, OpticalFacet, OpticalTriangle } from "../geometry";
 import { coveredPrefix, crossingTolerance, intersect } from "../intersections";
+import type { Segment } from "../intersections";
 import type { OpticalRayResult, OpticalSegment } from "../static-rays";
 
 type Blocker = Extract<OpticalRayResult, { kind: "Blocked" }>;
@@ -53,6 +54,19 @@ function triangle(pose: LocalPose, batch: Batch, range: Range, source: OpticalFa
   return opticalTriangle(vertex(0), vertex(1), vertex(2), range.face, source, { kind: "opaque" });
 }
 
+/** @param segment - Original endpoints submitted by the host, never a worker's direction.
+ * @returns The physical segment for checking measured coverage and terminal contact. */
+function witnessRay(segment: OpticalSegment): Segment | undefined {
+  const delta = subtract(segment.to, segment.from),
+    length = Math.hypot(...delta);
+  if (!Number.isFinite(length) || length <= crossingTolerance) return;
+  return {
+    origin: segment.from,
+    direction: [delta[0] / length, delta[1] / length, delta[2] / length],
+    length,
+  };
+}
+
 /**
  * Keep only positions, indices and the relevant range metadata from the already
  * bounded packet. A receipt selects one candidate index; the host checks it
@@ -60,7 +74,7 @@ function triangle(pose: LocalPose, batch: Batch, range: Range, source: OpticalFa
  * @param rows - Same accepted instance/range order serialized by the host.
  * @param buffers - Exact copies about to be transferred, never live render arrays.
  * @param covered - The host's independent complete-coverage boxes.
- * @returns Bounded retained bytes and a direct geometric witness check.
+ * @returns Bounded retained bytes, coverage and direct geometric witness checks.
  */
 export function retainOpaqueWitness(
   rows: readonly PackedInstance[],
@@ -147,6 +161,13 @@ export function retainOpaqueWitness(
 
   return {
     bytes,
+    /** @param segment - Original host request. @returns Whether its full length
+     * belongs to the captured continuous envelope, not whether light can cross it.
+     * Endpoints in two resident cells are insufficient: there may be a gap between them. */
+    covers(segment: OpticalSegment): boolean {
+      const ray = witnessRay(segment);
+      return ray !== undefined && coveredPrefix(ray, cells) >= ray.length;
+    },
     /** @param hit - Decoded positive claim. @param segment - Original host request.
      * @param raw - Untrusted facet ordinal. @returns Proof of this terminal facet only. */
     verify: (hit: Blocker, segment: OpticalSegment, raw: unknown): boolean => {
@@ -177,15 +198,10 @@ export function retainOpaqueWitness(
         hit.surface.slot !== range.face.slot
       )
         return false;
+      const ray = witnessRay(segment);
+      if (!ray) return false;
       try {
         const tri = triangle(instance.pose, batch, range, [i, b, r, at]);
-        const delta = subtract(segment.to, segment.from),
-          length = Math.hypot(...delta);
-        const ray = {
-          origin: segment.from,
-          direction: [delta[0] / length, delta[1] / length, delta[2] / length] as const,
-          length,
-        };
         const geometry = intersect(ray, tri);
         if (
           !geometry ||
@@ -194,7 +210,9 @@ export function retainOpaqueWitness(
         )
           return false;
         const prefix = coveredPrefix(ray, cells);
-        return prefix > 0 && (prefix >= length || geometry.distance + crossingTolerance < prefix);
+        return (
+          prefix > 0 && (prefix >= ray.length || geometry.distance + crossingTolerance < prefix)
+        );
       } catch {
         return false;
       }

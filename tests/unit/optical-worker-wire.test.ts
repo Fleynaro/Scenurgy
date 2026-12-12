@@ -59,4 +59,9 @@ describe("static optical transfer and result bounds", () => {
       decodeOpticalRayResult({ kind: "Clear", crossings: 1, transmission: NaN }, ray),
     ).toThrow();
   });
+  it("never admits a well-formed clear ray without independent coverage", () => {
+    expect(
+      decodeOpticalRayResult({ kind: "Clear", crossings: 0, transmission: 1 }, segment()),
+    ).toEqual({ kind: "Unknown", reason: "CoverageGap" });
+  });
 });

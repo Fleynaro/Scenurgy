@@ -127,15 +127,15 @@ export function decodeOpticalSegments(raw: unknown): readonly OpticalSegment[] {
   });
 }
 
-type VerifyFacet = ReturnType<typeof retainOpaqueWitness>["verify"];
+type OpticalWitness = Pick<ReturnType<typeof retainOpaqueWitness>, "verify" | "covers">;
 
 /** @param raw - Potentially stale or malformed worker result. @param ray - The host's original segment.
- * @param verify - Exact installed host geometry, required for positive worker attribution.
+ * @param witness - Installed host coverage and geometry, required for a positive worker report.
  * @returns A checked privileged ray outcome. No private source index escapes decoding. */
 export function decodeOpticalRayResult(
   raw: unknown,
   ray: OpticalSegment,
-  verify?: VerifyFacet,
+  witness?: OpticalWitness,
 ): OpticalRayResult {
   if (typeof raw !== "object" || !raw || !("kind" in raw))
     throw new RangeError("Invalid optical outcome");
@@ -169,7 +169,11 @@ export function decodeOpticalRayResult(
     v.transmission > 0 &&
     v.transmission <= 1
   )
-    return { kind: "Clear", transmission: v.transmission, crossings };
+    // Coverage is a host prerequisite, not part of the worker's transmission
+    // assertion. Refuse only the uncovered ray and preserve other observations.
+    return witness?.covers(ray)
+      ? { kind: "Clear", transmission: v.transmission, crossings }
+      : { kind: "Unknown", reason: "CoverageGap" };
   const distance = Math.hypot(
     ray.to[0] - ray.from[0],
     ray.to[1] - ray.from[1],
@@ -201,7 +205,7 @@ export function decodeOpticalRayResult(
       slot: parseLocalId(s.slot, "/optics/slot"),
     },
   };
-  if (!verify?.(result, ray, v.facet)) throw RangeError("Unverified optical facet");
+  if (!witness?.verify(result, ray, v.facet)) throw RangeError("Unverified optical facet");
   return result;
 }
 

@@ -14,8 +14,11 @@ compares the actual segment hit and distance inside the certified coverage
 prefix. Missing, unrelated, transmissive or fabricated witnesses invalidate
 the batch. The private facet is stripped before caller delivery. This retains
 at most 1 MiB of extra numeric data under the install reservation, not another
-BVH. It is not a second first-hit or transmission solver and does not
-independently certify a clear worker ray.
+BVH. A `Clear` receipt must also fit entirely inside the detached host coverage
+envelope. A real gap downgrades that ray to `Unknown/CoverageGap` without
+invalidating other covered samples. Host work is a bounded slab/interval check
+over the existing boxes, not an occluder scan. Neither check independently
+proves first hit, absence of an occluder or accumulated transmission.
 
 One realm retains one capped index. A new install replaces it atomically. An obsolete token cannot query or release its replacement. Dispose revokes the client synchronously and requests an idempotent token-specific release; if release is rejected by a saturated pool, replacement or pool teardown clears the sole resident slot. There is no persistent cross-World cache, dynamic pose refit, multi-observer scheduler, actor disclosure API or on-thread retry after worker loss.
 

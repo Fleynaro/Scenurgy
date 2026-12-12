@@ -171,9 +171,7 @@ export async function installWorkerOptics(
             )
               throw new RangeError("Invalid optical batch reply");
             const hits: readonly unknown[] = row.results;
-            return segments.map((segment, i) =>
-              decodeOpticalRayResult(hits[i], segment, witness.verify),
-            );
+            return segments.map((segment, i) => decodeOpticalRayResult(hits[i], segment, witness));
           },
         );
         // A pose tick can advance while the worker owns a perfectly valid historical result.

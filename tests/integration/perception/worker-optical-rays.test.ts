@@ -215,7 +215,7 @@ it("cannot turn an admitted off-axis or transmissive indexed part into an opaque
   }
 });
 
-it("verifies the exact opaque wall of a restored passage and refuses an altered blocker distance", async () => {
+it("verifies a restored passage wall and never calls an incompletely resident passage clear", async () => {
   const { catalog } = await installedTerrainPortals();
   const life = new AbortController();
   const genesis = {
@@ -254,6 +254,9 @@ it("verifies the exact opaque wall of a restored passage and refuses an altered 
   let current = inputStamp;
   const elevation = portal.metrics.floorMm / 1000 + 1.431;
   const entering = { from: [6.25, elevation, 8.671], to: [11.5, elevation, 8.671] } as const;
+  const inside = { from: entering.from, to: [10, elevation, 8.671] as const };
+  const near = { from: entering.from, to: [7.4, elevation, 8.671] as const };
+  const reverse = { from: inside.to, to: inside.from };
   const { indices, positions } = portal.mesh.geometry;
   const beforeEye = Array.from(indices.keys()).find(
     (at) =>
@@ -269,7 +272,7 @@ it("verifies the exact opaque wall of a restored passage and refuses an altered 
   );
   if (beforeEye === undefined) throw Error("No nonintersecting source facet");
   const telemetry = new Telemetry("optical.world-passage", false);
-  let fault: "distance" | "missing" | "other-facet" | undefined;
+  let fault: "distance" | "missing" | "other-facet" | "clear-gap" | undefined;
   const pool = harness(telemetry, (result) => {
     if (!fault || result.data.kind !== "Observed") return result;
     return {
@@ -277,6 +280,10 @@ it("verifies the exact opaque wall of a restored passage and refuses an altered 
       data: {
         ...result.data,
         results: result.data.results.map((r) => {
+          if (fault === "clear-gap")
+            return r.kind === "Unknown" && r.reason === "CoverageGap"
+              ? { kind: "Clear", crossings: 0, transmission: 1 }
+              : r;
           if (r.kind !== "Blocked") return r;
           if (fault === "distance") return { ...r, distance: r.distance + 0.125 };
           if (fault === "other-facet") return { ...r, facet: [0, 0, 0, beforeEye] };
@@ -288,26 +295,27 @@ it("verifies the exact opaque wall of a restored passage and refuses an altered 
     };
   });
   try {
+    const instances = [
+      {
+        id: portal.owner,
+        pose: asset.pose,
+        prepared: validatePreparedAsset(asset.recipe),
+        built: {
+          schemaVersion: 1,
+          recipe: asset.recipe.digest,
+          level: 0,
+          geometry: [portal.mesh.geometry],
+        } as const,
+        thinSheets: [],
+      },
+    ];
     const optics = await installWorkerOptics(
       pool,
       telemetry,
       {
         stamp: inputStamp,
         covered: [{ min: [0, -2, 0], max: [12, 7, 12] }],
-        instances: [
-          {
-            id: portal.owner,
-            pose: asset.pose,
-            prepared: validatePreparedAsset(asset.recipe),
-            built: {
-              schemaVersion: 1,
-              recipe: asset.recipe.digest,
-              level: 0,
-              geometry: [portal.mesh.geometry],
-            },
-            thinSheets: [],
-          },
-        ],
+        instances,
       },
       () => (reader.head() === head ? current : undefined),
       life.signal,
@@ -318,6 +326,12 @@ it("verifies the exact opaque wall of a restored passage and refuses an altered 
     expect(checked.rays[0].distance).toBeCloseTo(11 - 6.25, 5);
     expect(checked.rays[0].surface.instance).toBe(portal.owner);
     expect(checked.rays[0]).not.toHaveProperty("facet");
+    const clear = { kind: "Clear", crossings: 0, transmission: 1 };
+    expect(await optics.query([inside, near, reverse])).toEqual({
+      kind: "Observed",
+      stamp: inputStamp,
+      rays: [clear, clear, clear],
+    });
     for (const broken of ["distance", "missing", "other-facet"] as const) {
       fault = broken;
       expect(await optics.query([entering])).toEqual({
@@ -326,9 +340,37 @@ it("verifies the exact opaque wall of a restored passage and refuses an altered 
       });
     }
     fault = undefined;
-    const pending = optics.query([entering]);
+    // Both endpoints are in resident boxes, but the segment crosses an exact
+    // 0.5 mm unsurveyed slit. Opposite traversal and reversed box order agree.
     current = { ...inputStamp, snapshotEpoch: inputStamp.snapshotEpoch + 1 };
+    const max: [number, number, number] = [8.5, 7, 12];
+    const opening = installWorkerOptics(
+      pool,
+      telemetry,
+      {
+        stamp: current,
+        covered: [
+          { min: [8.5005, -2, 0], max: [12, 7, 12] },
+          { min: [0, -2, 0], max },
+        ],
+        instances,
+      },
+      () => (reader.head() === head ? current : undefined),
+      life.signal,
+    );
+    // Changing the caller's now obsolete array cannot retroactively fill the
+    // already captured host or worker coverage boxes.
+    max[0] = 8.5005;
+    const partial = await opening;
+    const gap = { kind: "Unknown", reason: "CoverageGap" };
+    const expected = { kind: "Observed", stamp: current, rays: [gap, clear, gap] };
+    expect(await partial.query([inside, near, reverse])).toEqual(expected);
+    fault = "clear-gap";
+    expect(await partial.query([inside, near, reverse])).toEqual(expected);
+    const pending = partial.query([inside]);
+    current = { ...current, snapshotEpoch: current.snapshotEpoch + 1 };
     expect(await pending).toEqual({ kind: "Unknown", reason: "StaleSnapshot" });
+    expect(reader.head()).toBe(head);
   } finally {
     life.abort();
     pool.dispose();
