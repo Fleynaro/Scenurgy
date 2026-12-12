@@ -12,7 +12,7 @@ npx playwright install chromium
 npm run motion:storyboards
 npm run motion:storyboards -- high-five pedal
 SCENURGY_ANGLE=portrait npm run motion:storyboards -- sip count reconsider apple whisper wake
-SCENURGY_ANGLE=left npm run motion:storyboards -- button pedal crawl lever holds
+SCENURGY_ANGLE=left npm run motion:storyboards -- button pedal crawl lever holds ensemble-bridge
 ```
 
 In PowerShell, set the environment variable with `$env:SCENURGY_ANGLE="left"` before the command, then `Remove-Item Env:SCENURGY_ANGLE`. The default perspective uses the bare preset ID. Additional views append the camera name. Other options are front, right, back, top and bottom. `SCENURGY_PAGES` chooses 1–3 independent pages. `SCENURGY_NO_GAMEPADS=1` disables browser gamepad discovery in headless Linux containers where the native peripheral probe crashes. The renderer, worker, rig and timing stay unchanged.

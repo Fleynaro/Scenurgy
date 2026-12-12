@@ -71,7 +71,7 @@ The [stunt probes](../../../tests/integration/motion-stunts.test.ts) and [pair p
 
 ## Ensemble
 
-[Ensemble scores](ensemble.ts) combine [passing](ensemble-passes.ts), [group timing](ensemble-floor.ts) and [shared work](ensemble-work.ts). The [staging functions](ensemble-staging.ts) express a common cue in each local space. The [three-body-size tests](../../../tests/integration/motion-ensemble.test.ts) check the solved positions, including a negative test that moves a receiver off the path. Review the ball, hand and floor together. In the arch shot the passing performer is briefly hidden behind a partner from the default angle. The measured rendezvous and clearance checks do not model forces, loads or cloth.
+[Ensemble scores](ensemble.ts) combine [passing](ensemble-passes.ts), [group timing](ensemble-floor.ts) and [shared work](ensemble-work.ts). The [staging functions](ensemble-staging.ts) express a common cue in each local space. The [three-body-size tests](../../../tests/integration/motion-ensemble.test.ts) check the solved positions, including a negative test that moves a receiver off the path. Review the ball, hand and floor together. In the arch shot the passing performer is briefly hidden behind a partner from the default angle. The [side view](../previews/storyboards/ensemble-bridge-left.jpg) shows the joined palms and the runner together at the passage marker. The measured rendezvous and clearance checks do not model forces, loads or cloth.
 
 ## Stage exchanges
 

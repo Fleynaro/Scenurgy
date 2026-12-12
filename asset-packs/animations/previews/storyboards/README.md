@@ -189,6 +189,7 @@ Open a title for twenty timed frames from the default view. A constant costume a
 
 ## Closer views
 
+- [Through the rising arch, left view](ensemble-bridge-left.jpg) looks along the runner’s path. At 1.500 s the space above the bowed head is visible between the two partners.
 - [Taking a sip](sip-portrait.jpg), [biting the fruit](apple-portrait.jpg), [counting](count-portrait.jpg), [whispering](whisper-portrait.jpg), [reconsidering](reconsider-portrait.jpg) and [waking up](wake-portrait.jpg) use the face camera.
 - [Button travel](button-left.jpg), [pedal stroke](pedal-left.jpg), [low crawl](crawl-left.jpg), [lever travel](lever-left.jpg) and [staggered holds](holds-left.jpg) use the left camera.
 - [Motion capture from the running viewer](../motion.mp4) shows six continuous takes.
