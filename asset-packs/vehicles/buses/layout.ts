@@ -47,7 +47,7 @@ export interface Unit {
 /** @param p - Unscaled design targets.
  * @returns Continuous walking levels shared by every rigid and flexible span. */
 function steps(p: Platform) {
-  const base = Math.max(p.floorHeight, p.clearance + 0.12);
+  const base = Math.max(p.floorHeight, p.clearance + 0.12, p.hoodLength ? 2 * p.radius - 0.85 : 0);
   // The near-side wall needs an unbroken ligament over every wheel.
   // Even a tall tyre on a low-floor platform must leave a glazed band.
   const lower = Math.max(base + p.windowSill, 2 * p.radius + 0.145);
