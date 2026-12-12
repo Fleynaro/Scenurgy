@@ -1,6 +1,6 @@
 # Apartments
 
-[Buildings](../README.md) · [Provider requirements](../AGENTS.md) · [Asset SDK](../../../packages/asset-sdk/README.md)
+[Buildings](../README.md) · [Provider requirements](../AGENTS.md) · [Architectural references](references.md) · [Asset SDK](../../../packages/asset-sdk/README.md)
 
 The [apartment domain](parameters.ts) describes one multi-unit building. It accepts sparse assignments, rejects unknown fields and explicit invalid values, and freezes every admitted scalar in a complete recipe. The same tables describe the grouped inspector fields and the model prompt domains. All distances are local metres, rotations are degrees, counts are integral, packed colours are sRGB and each architectural influence has its own continuous weight in [0, 1]. A slider step describes the editor, so continuous pins such as 0.731 are valid.
 
