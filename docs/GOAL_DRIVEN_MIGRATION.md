@@ -46,6 +46,23 @@ The [combined local checks](STAGE_1_IMPLEMENTATION_STATUS.md#combined-local-chec
 
 For a new installation, test roles and grants together on a common pin. A separately pinned reader cannot establish support, capacity or collision freedom in a different coordinate frame. The next cross-domain release discriminator is the [T09/T11 composite](STAGE_1_WORLD_GENERATOR_PLAN.md#mandatory-goal-driven-production-discriminators). Require one independently measured path across an exterior approach, an interior change of level and an underground opening. Preserve all earlier commitments and include a missing or obstructed port. The existing indoor and cross-bank example covers no underground volume.
 
+### Separate physical providers now share an exact joint check
+
+The [walk-joint query](../packages/generation/spatial/routes/joint.ts) rechecks a
+facing pair against independently indexed visible and contact streams. The source and
+destination each prove their own supporting half. Either can block the joint's complete
+air envelope; another frame or an offset cannot borrow a receipt. The [upper-passage
+fixture](../tests/integration/settlement/upper-passage.test.ts) connects a measured
+stair, upper floor and physical doorway to a separate verified rock approach. A capped
+or misaligned interface fails. The new hall is a separate edition; existing hall stock
+and recipe bytes do not gain a door on replay. The [retained circulation case](../tests/integration/generation/circulation-native.test.ts)
+separately measures the native exterior and stair collision path after cold restoration.
+
+These are composable physical prerequisites, not a cross-catalog write grant. A
+single production command must still negotiate versioned owners, obtain a common
+survey and access grants, compose the physically usable sections, and recover the
+same commitment. P20 and the T09/T11 release discriminator remain open.
+
 ## Recovery from ec971b2 · 2026-12-12
 
 Audited the restored branch through `73f3751`. The [pack registry](../packages/generation/planning/installation.ts) linked lazy handles but did not resolve module prerequisites. It now checks the graph before callbacks, exposes predecessor pins per setting and accepts abstract type declarations. [Integration](../tests/integration/generation/furnishing-semantics.test.ts) combines an annotation policy with the installed service and seat rules, varies discovery order and refuses invalid dependencies. A missing provider remains a separate capability gap. This change alone does not couple spatial searches, lift occupied-world restrictions or retire the compatibility readers.

@@ -4,6 +4,17 @@
 
 [Rule and specialist refactor](GOAL_DRIVEN_MIGRATION.md#rule-and-specialist-refactor--2026-12-12) maps the eleven implementation decisions to source, production paths, checks and remaining installation limits.
 
+## Integrated editor and world expansion checkpoint · 2026-12-12
+
+This checkpoint begins from [the character-review merge](https://github.com/Fleynaro/Scenurgy/commit/eedcc5358f13efe30fb12f4329d36aff6ca1aa82). It records incremental local evidence, not Stage 1 release acceptance.
+
+- **One requirements path.** [Named vectors](../apps/client/player/site-editor/README.md#shared-polygons-and-courses) and the [map controls](https://github.com/Fleynaro/Scenurgy/commit/c7970d12bf126d300247dd44ee3d19a71ba3ef14) edit polygons, courses, nested memberships and local paint through the existing site IR. The editor can diagnose contradictory crossings without publishing. The [transformed-request properties](../tests/property/site-composition.test.ts) also exercise rules, populations, round-trip authoring and production-world admission. The remaining advanced requirement rows and larger compound regional workflows need their own public UI evidence.
+- **Expansion and nature.** [Signed landscape generation](../asset-packs/nature/landscape/README.md) connects shared terrain, climate, water and vegetation sampling to an exact worker [delivery boundary](../apps/client/terrain/generation/README.md). The flight controller has a keyboard/touch request and a bounded look-ahead window. Reaching an actual new collision-ready tile after using the player control, stable old terrain, unload/restore and natural cut geometry remain separate checks.
+- **Environment and stock.** A [separate atmosphere pack](../asset-packs/atmosphere/README.md) evaluates day, twilight and night on a common physical field; the view has not yet adopted its renderer. The [site stock](../asset-packs/settlement/specialists/site/README.md#metre-based-stock) checks metre-based reservations and context preference while the player and worker retain exact installed editions. The new building and vehicle providers still need real installed placement and budget evidence.
+- **P20.** [Independent walk joints](../packages/generation/spatial/routes/README.md) measure both materializations in a common frame. Native tests check an exterior approach and the interior stair over retained World state. The [separate upper doorway](../asset-packs/settlement/hall-shell/README.md) lets a measured upper route meet [physically read terrain](../asset-packs/nature/volumetric/README.md) in standalone geometry checks. Neither a compound accepted command nor one authoritative recovered exterior-to-underground route has been demonstrated yet.
+
+**Visual counterexamples.** A local Chromium review of seven baseline scenes showed an almost flat high country, a canal-like river, and isolated shell meshes in the three-hollow scene. Structure checks and screenshots therefore remain distinct from visual acceptance. An environment-only Gamepad startup workaround was used in temporary diagnostic specs where needed; it was not added to the app. The pinned Chromium checks are desktop reference evidence, not a physical phone benchmark. Destruction is intentionally deferred at the owner's direction for this Stage 1 continuation.
+
 ## Recovery validation · 2026-12-12
 
 [Architecture review](../reviews/2026-12-12-p20-recovery.md) · [Incremental fixes](GOAL_DRIVEN_MIGRATION.md#reproducible-extensions-and-recovery) · [P20](PROJECT_ISSUES.md#p20)

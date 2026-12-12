@@ -924,6 +924,8 @@ An independent mixed-use survey exposed numeric rejection of exact cell distance
 
 **History.** On 2026-12-11 the owner approved the goal-driven design and mandatory review. P20 advanced to IN_PROGRESS after the first measured production paths and regression tests landed. The Stage 1 gate remains open.
 
+**Current physical composition evidence.** The [shared walk query and upper route](GOAL_DRIVEN_MIGRATION.md#separate-physical-providers-now-share-an-exact-joint-check) check distinct owners and both materializations. [Current editor and worker evidence](STAGE_1_IMPLEMENTATION_STATUS.md#integrated-editor-and-world-expansion-checkpoint--2026-12-12) does not replace a coherent cross-domain publication or an independent visual and physical-device release audit. P20 remains `IN_PROGRESS`.
+
 ### P20-deps
 
 **Locked dependency audit findings**
