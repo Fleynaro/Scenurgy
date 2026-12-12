@@ -65,7 +65,7 @@ is a physical or optical certificate.
 
 ## Signed canopy projection
 
-The optional [range host](flight-range.ts) requests `compact` or `full`
+The [range host](flight-range.ts) requests `compact` or `full`
 [stock](flight-grove.ts) for new v3 flight. A validated v2 camera always
 selects the original lease, regardless of the new host setting. Either way
 the three original surveyed owners retain their own published trees.
@@ -99,3 +99,15 @@ both times (31,152 then 32,624 resident triangles). Six original stock draws
 were separate. This was not a device benchmark. The high camera still showed
 sparse, faceted distant crowns, particularly through haze; this does not prove
 close visual fidelity, a living canopy or physical contact.
+
+Fresh flights request pooled stock through [terrain view](../terrain-view.ts),
+using compact when the initial render width is below 850 pixels. A valid v2
+bookmark permanently selects the exact earlier distribution and mesh owners
+for that session. The [historical fixture](../../../../tests/browser/terrain-v2-source.ts)
+is a real isolated checkpoint recorded before this activation: the public G
+flow on seed 41017 with a negative signed origin, followed by Exit and Save.
+The [browser tests](../../../../tests/browser/flight-expansion.spec.ts) verify
+old Continue, fresh entry, a westward handoff and fresh cold continuation
+without asking the renderer to override a version. They check native offscreen
+draws against all displayed trees, not just the pooled subset. A small viewport
+exercises the lower tier in Chromium; it is not a handset performance test.

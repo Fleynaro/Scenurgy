@@ -271,6 +271,10 @@ export async function openTerrainWindow(
       water: waterFinish,
       source: a,
       landscape,
+      // Keep one presentation budget for the range's lifetime. A validated
+      // historical camera still binds its own v2 geometry, irrespective of
+      // screen width. Both new allowances share the same growth catalogue.
+      canopy: engine.getRenderWidth() < 850 ? "compact" : "full",
       compute,
       telemetry,
       trace,
