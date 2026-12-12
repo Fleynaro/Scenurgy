@@ -183,11 +183,13 @@ export const furnishing: PlayerCapability = {
     try {
       const [
         host,
+        { InstalledLayoutRegistry },
         { runStaticAsset },
         { planFloor },
         { materializeWorldAssetView, worldAssetDetail },
       ] = await Promise.all([
         installation.resolve(furnishingModule),
+        import("@scenurgy/generation"),
         import("../../assets/committed/static-asset-client"),
         import("../../assets/committed/floor-work"),
         import("../../world/world-asset-view"),
@@ -220,17 +222,18 @@ export const furnishing: PlayerCapability = {
         ((report: GenerationEvidence) => {
           evidence = report;
         });
-      const gateway = await host.furnishingGeneration(journal, operations, {
-        observe,
-        edition,
-        ...(reportDecision && { trace: reportDecision }),
-        ...(collect && { inspect: collect }),
-      });
+      // Worker and inspection ports belong to this session's verified installation.
+      // Dispatch on the receiving World each time, including read-only picks after
+      // recovery. Neither a command nor a hit may select another catalog or worker.
+      const gateway = new InstalledLayoutRegistry(
+        [host.furnishingCapability(edition, operations, collect ? { inspect: collect } : {})],
+        { observe, ...(reportDecision && { trace: reportDecision }) },
+      );
       let roles:
         | ReturnType<typeof host.publishedFloorOwners>
         | Awaited<ReturnType<typeof host.restoreFurnishing>>;
       if (source.kind === "fresh") {
-        const result = await gateway.handle(source.request.command, signal);
+        const result = await gateway.handle(journal, source.request.command, signal);
         if (result.kind !== "Committed") {
           const reason = result.kind === "Unresolved" ? result.reason : result.kind;
           span.setAttribute("scenurgy.floor.refusal", reason);
@@ -367,6 +370,7 @@ export const furnishing: PlayerCapability = {
           const scope = host.useScope(selected, edition);
           void gateway
             .handle(
+              journal,
               {
                 schemaVersion: 1,
                 op: "World.Query",

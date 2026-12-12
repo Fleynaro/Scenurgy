@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { InstalledLayoutRegistry } from "@scenurgy/generation";
 import type { GenerationEvidence } from "@scenurgy/generation/planning";
 import {
   author,
@@ -25,8 +26,10 @@ import type { FloorManifest, FloorOperations } from "@scenurgy/interior-pack/spe
 import {
   extendFurnishing,
   installedFurnishing,
+  furnishingCapability,
   furnishingGeneration,
   restoreFurnishing,
+  useScope,
 } from "@scenurgy/interior-pack/specialists";
 import { WorldJournal } from "@scenurgy/world";
 import { floorFixture } from "./floor-fixture";
@@ -478,32 +481,60 @@ it("loads a separately pinned pack in the actual player installation and workers
   };
   try {
     let proposals = 0;
-    const host = await furnishingGeneration(
-      journal,
-      {
+    const host = new InstalledLayoutRegistry([
+      furnishingCapability(edition, {
         measure,
         propose: (...args) => {
           proposals++;
           return operations.propose(...args);
         },
-      },
-      { edition },
-    );
-    expect(
-      await host.handle(
-        {
-          ...base,
-          entities: [fresh("fixture", deskType)],
-          constraints: [author.require("work", p.seatedUse, author.ref("fixture"))],
-        },
-        stop,
-      ),
-    ).toMatchObject({ kind: "Committed" });
+      }),
+    ]);
+    const wire = canonicalJson({
+      ...base,
+      entities: [fresh("fixture", deskType)],
+      constraints: [author.require("work", p.seatedUse, author.ref("fixture"))],
+    });
+    // Same address and seed, but the recipient has no guild pack. The command
+    // names the installed edition and still cannot select this session's worker.
+    const other = (await floorFixture()).journal;
+    const before = other.read();
+    expect(await host.handle(other, wire, stop)).toEqual({
+      kind: "Unresolved",
+      reason: "Unsupported",
+    });
+    expect(other.read()).toBe(before);
+    expect(other.batches(undefined, 1)).toEqual([]);
+    expect(proposals).toBe(0);
+    expect(token).toBeUndefined();
+    expect(await host.handle(journal, wire, stop)).toMatchObject({ kind: "Committed" });
     expect(proposals).toBe(1);
     const station = journal.read().asset(owner("fixture"));
     const seat = seats(journal, "fixture")[0];
     const member = seat && journal.read().asset(seat);
     if (!station || !member || !token) throw Error("Missing installed work pair");
+    const { world, timeline, catalog, revision } = journal.head();
+    const scope = useScope({ owner: owner("fixture"), type: deskType }, edition);
+    const query = {
+      schemaVersion: 1,
+      op: "World.Query",
+      world,
+      timeline,
+      catalog,
+      revision,
+      selector: { kind: "members", ...scope },
+    };
+    expect(await host.handle(journal, query, stop)).toMatchObject({
+      kind: "Query",
+      entities: [{ id: seat }],
+      completeness: { kind: "closed" },
+    });
+    const reverse = { ...query, selector: { ...query.selector, direction: "in" } };
+    await expect(host.handle(journal, reverse, stop)).rejects.toMatchObject({
+      code: "Unauthorized",
+    });
+    expect(proposals).toBe(1);
+    expect(journal.batches(undefined, 2)).toHaveLength(1);
     const [qx, qy, qz, qw] = station.pose.rotation;
     const x = member.pose.position[0] - station.pose.position[0],
       z = member.pose.position[2] - station.pose.position[2];
