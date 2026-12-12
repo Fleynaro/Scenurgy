@@ -2,7 +2,7 @@
 
 [Asset packs](../README.md) · [SDK](../../packages/asset-sdk/README.md) · [Animation plan](../../docs/IMPLEMENTATION_PLAN.md#104-characters-animation-and-cameras)
 
-The [human provider](human/README.md) owns a procedural adult figure. Its independent controls describe anatomy, hair and wardrobe. Consumers can keep one appearance while playing many poses. The pack owns local construction and motion data. Presentation owns the live Babylon instance. Durable World actions, navigation and NPC decisions remain outside this package.
+The [human provider](human/README.md) owns a procedural adult figure. Its independent controls describe anatomy, hair and wardrobe. Consumers can keep one appearance while playing many poses. The pack owns local construction and bind data. The [animations pack](../animations/README.md) supplies procedural scores and the in-place clip adapter. Presentation owns the live Babylon instance. Durable World actions, navigation and NPC decisions remain outside this package.
 
 An installed pack uses the same typed parameter domains for its gallery and worker. Example input for the parameter decoder is `{ height: 1.68, fat: 0.76, muscle: 0.88, hair: "bob", top: "jacket", shoes: "boots" }`. Every omitted property has a declared default. Invalid names and out-of-domain values fail at admission. Run `npm run test:unit -- human` from the repository root to exercise admission.
 
@@ -12,7 +12,9 @@ The [generation manifest](manifest.ts) preserves [1.0.0 recipes](retained/README
 
 Open `/models.html?model=characters%2Fhuman`. The [gallery](gallery.ts) provides fifteen editable figures. Use **Group** to narrow the controls. Inactive controls disappear while the draft retains their values. Removing scalp hair leaves the hair colour picker available whenever a beard still needs it. Select **Regenerate** to apply a draft. **Animate** offers live playback, face framing, saved expression mixes and independently adjustable channels. A pose is local to that preview. The normal settings file stores appearance and LOD only. No external model, photograph, texture download or service is required.
 
-## What to try in 1.1
+## What to try in 1.2
+
+Open the [Asset Browser motion workspace](../../apps/client/gallery/motion/README.md). The current human has 61 weighted joints, including two extra trunk and neck pivots and eight limb twist helpers. The [camera comparison](rig-1.2.jpg) shows each geometry tier. Version 1.2 replaces the active 1.1 rig with no palette migration. Historical 1.0 recipes use their existing retained provider.
 
 There are 82 appearance controls plus the preview detail selector. Start with **Iris** to inspect a narrow arm and hip clearance in a cropped tank, **Viktor** for the opposite end of the build range and **Study figure** for a close-fitting baseline. Muscle defaults to 0.36. Fat, arm size, shoulder span, wrist placement and sleeve ease contribute separately to the [arm profile](human/body/README.md). The four supplied adult references guided the neutral silhouette, relaxed hands, eye contours, cheek volume and hairline. The pictures below come from the builder.
 
