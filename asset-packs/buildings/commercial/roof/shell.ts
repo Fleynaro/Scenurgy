@@ -77,7 +77,9 @@ export function shell(
       points.push(end);
       const normal: V = flat ? [0, scale < current ? 1 : -1, 0] : [z - v, 0, u - x];
       d.face(id, type, finish, normal, points, { parent });
-      if (rib && !d.level)
+      // The lattice ends at the hips. Keep these seams at Mid while
+      // omitting every other diagonal from the interior of each face.
+      if (rib && (!d.level || (shape === "pyramid" && d.level === 1)))
         d.beam(
           id + ".rib" + String(j),
           "RoofSeam",

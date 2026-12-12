@@ -267,3 +267,34 @@ it("seats each lantern on the roof and its aerial on the lantern, even on a disp
     }
   }
 });
+
+it("attaches a pitched-roof detail only to its supported profile", () => {
+  for (const [roof, role] of [
+    ["pediment", "PedimentRelief"],
+    ["pyramid", "RoofRib"],
+    ["mansard", "RoofVent"],
+  ] as const) {
+    const p = decodeCommercial({
+      roof,
+      ornament: 1,
+      roofRibs: 1,
+      lantern: 0.65,
+      twist: -25,
+      interior: false,
+    });
+    const ring = towers(p)[0]?.rings.at(-1);
+    if (!ring) throw Error("Missing terminal floor");
+    const counts = [0, 1, 2].map((level) => {
+      const d = new Draft(level);
+      crown(d, p, "roof", ring);
+      return d.shapes.filter((s) => s.type === role).length;
+    });
+    expect(counts[0]).toBeGreaterThan(0);
+    expect(counts[1]).toBeGreaterThan(0);
+    expect(counts[2]).toBe(0);
+    if (roof === "pyramid") continue;
+    const smooth = new Draft(0);
+    crown(smooth, { ...p, ornament: 0 }, "roof", ring);
+    expect(smooth.shapes.some((s) => s.type === role)).toBe(false);
+  }
+});

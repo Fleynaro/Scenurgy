@@ -6,6 +6,7 @@ import type { Commercial } from "../parameters";
 import { fit, rim, skylight } from "./frame";
 import { barrel, dome } from "./curved";
 import { shell } from "./shell";
+import { pediment, relief } from "./relief";
 import { bearing, equipment, summit, terrace } from "./fittings";
 
 /** Construction types for the current buildings pack. Surface roles live in
@@ -29,6 +30,8 @@ export const roofTypes = [
   "VaultPanel",
   "VaultEnd",
   "Pediment",
+  "PedimentRelief",
+  "RoofVent",
   "FanlightBar",
   "Skylight",
   "SkylightPane",
@@ -123,5 +126,9 @@ export function crown(
   else if (shape === "vault" || shape === "pediment")
     peak = barrel(d, p, parent, f, rise, seat, shape === "vault");
   else if (shape !== "flat") peak = shell(d, p, parent, f, shape, rise, seat);
+  // These bonded details take the same slope stations as the main roof.
+  if (shape === "pediment") pediment(d, p, parent, f, rise);
+  if (shape === "pyramid") relief(d, p, parent, f, rise, seat / f.radius);
+  if (shape === "mansard") relief(d, p, parent, f, 0.78 * rise);
   summit(d, p, parent, f, peak, seat);
 }
