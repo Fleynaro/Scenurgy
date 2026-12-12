@@ -39,6 +39,37 @@ shortcut that is not contiguous in the named traversal. The final itinerary
 rejects that assignment. Search does not yet enumerate every combination
 of runs or recover every possible alternative after later readback fails.
 
+### Detached entrance alternatives
+
+One ordinary assignment can serve every connection yet force the approach to
+enter a required detour halfway along it. On a new, named-deck survey only,
+[terminal search](terminals.ts) may try the two exact endpoint facings, then
+each by itself, when the initial ordinary assignment was independently valid
+and **only** the disjoint approach legs were missing. These alternatives are
+distinct within that placement. There is no search for a substitute stroke,
+river, bank, deck or provider. A first passing answer is retained as is.
+
+The [free-turn test](terminal-domain.ts) is conservative. A point fixes a
+centre, not a facing. A fresh square dry stock entrance can face a neighbouring
+stroke terminal without moving the parcel. A service binding, directional
+predicate, other incident connection, externally implemented role, observed
+pose, signed frontage, named deck bearing or unknown orientation constraint
+cannot authorize that change. No geometry, grade, anchor or road is edited.
+The ordinary [placement constructor](../../site/contact.ts) uses the original
+role and each new proposal must pass the complete survey, assessment, provider
+and ordered-route checks before the one independent native decision.
+
+For each attempted orientation pair, reserve station and mask work from the
+same delivery's projection allowance before any construction. The four dry
+breadth-first searches cost at most 16 neighbour probes per cell. The
+measurement audit counts those actual visits within the reservation, not in
+addition. Each near and far stock face emitted during the ordinary extent
+verification and each negotiated assessment consume extra units. Failed
+trials still debit the account, including on cancellation. The transient
+`settlement:site.entrances` observation reports balances, not replay data.
+Neither a failed native challenge nor a stale observation can become a hint
+to move an existing doorway. This is not exhaustive search over all poses.
+
 ### Independent physical checks
 
 The optional edition always retains the single [typed source carrier](../site/typed-source.ts) even when no new operator is used. This prevents deleting a dry trip's entire source to impersonate ordinary road paint. Genesis and recovery check the command fingerprint, authoritative scope, exact projections and actual owner bindings. A station-only route is a cheap rejection screen, never a certificate.

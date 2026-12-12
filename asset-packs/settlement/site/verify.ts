@@ -58,9 +58,39 @@ export function verifySite(
   registry: SiteStockRegistry = defaultSiteStock,
   budget?: SpatialBudget,
 ): boolean {
+  return verifyCandidate(r, plan, registry, budget);
+}
+
+/** @param r - Exact authored obligations. @param plan - Fresh detached orientation trial.
+ * @param registry - Linked, trusted constructors. @param budget - Remaining delivery account.
+ * @returns The same survey verdict, additionally debiting each actual near and far
+ * stock face during the existing extent pass. No duplicate mesh or new readback grant. */
+export function verifyTerminalCandidate(
+  r: SiteRequest,
+  plan: SitePlan,
+  registry: SiteStockRegistry,
+  budget: SpatialBudget,
+) {
+  return verifyCandidate(r, plan, registry, budget, () => {
+    budget.spend();
+  });
+}
+
+/** @param r - Original obligations. @param plan - Detached candidate.
+ * @param registry - Exact linked stock. @param budget - Optional shared probe limit.
+ * @param spendFace - Only a new terminal search incurs this extra geometry cost.
+ * @returns The common independent verdict, preserving original gap classification. */
+function verifyCandidate(
+  r: SiteRequest,
+  plan: SitePlan,
+  registry: SiteStockRegistry,
+  budget?: SpatialBudget,
+  spendFace?: () => void,
+): boolean {
   try {
     return (
-      measure(r, plan, registry, budget) && assessSurvey(registry.assessments, r, plan, budget)
+      measure(r, plan, registry, budget, spendFace) &&
+      assessSurvey(registry.assessments, r, plan, budget)
     );
   } catch (error) {
     if (budget && error === budget.exhausted) throw budget.exhausted;
@@ -70,7 +100,8 @@ export function verifySite(
   }
 }
 
-/** @param budget - Charge candidate cell measurements to the shared placement account.
+/** @param spendFace - Optional cost of each construction face, including rejected candidates.
+ * @param budget - Charge candidate cell measurements to the shared placement account.
  * @param registry - Trusted stock links and contact policies.
  * @param r - Admitted roots. @param plan - Candidate cell and stock records.
  * @returns True only after metadata, field, support, hydrographic and transport probes pass. */
@@ -79,6 +110,7 @@ function measure(
   plan: SitePlan,
   registry: SiteStockRegistry,
   budget?: SpatialBudget,
+  spendFace?: () => void,
 ): boolean {
   if (
     siteIssue(r, registry) ||
@@ -338,7 +370,7 @@ function measure(
   const hostIds = new Set<string>();
   for (const p of r.items)
     if (p.bay) {
-      const bounds = stockExtents(p, r.cellSize, r.seed, undefined, registry);
+      const bounds = stockExtents(p, r.cellSize, r.seed, spendFace, registry);
       if (!bounds) return false;
       extents.set(p.id, bounds);
       hostIds.add(p.bay.owner);
@@ -446,7 +478,7 @@ function measure(
       }
     const needsPort = p.entrance || p.joint || connected.has(p.id);
     const front = transform(0, halfZ + 1);
-    const bounds = stockExtents(item, r.cellSize, r.seed, undefined, registry);
+    const bounds = stockExtents(item, r.cellSize, r.seed, spendFace, registry);
     if (!bounds) return false;
     const shared: number[] = [];
     const spill = stockSpill(

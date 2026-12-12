@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { parseWorldSeed } from "@scenurgy/contracts";
+import { canonicalJson, parseWorldSeed } from "@scenurgy/contracts";
 import {
   observeRiverSpans,
   type Cell,
@@ -8,7 +8,7 @@ import {
 } from "@scenurgy/settlement-pack";
 import { grove, seed } from "../../player/course-fields-input";
 import { front, route } from "../../settlement/site-footpath";
-import { mixedSurvey } from "./mixed-survey";
+import { mixedSurvey, type Inspect } from "./mixed-survey";
 
 /** A solver-selected village, a real named river passing two nonrectangular
  * regions, and a nearby forest and cave. No placement, support or asset pin. */
@@ -194,14 +194,83 @@ function terminal(plan: SitePlan, id: string) {
   return front(p);
 }
 
-it("records a first-solution limitation: both initial ports join the mandatory section too late", async () => {
-  const attempts = await mixedSurvey(byway, seed, goal, "SearchExhausted");
-  expect(attempts.length).toBeGreaterThan(0);
+function decks(x: number): Inspect {
+  return async (request, plan, walk, { initial, detail }) => {
+    if (terminal(initial, "seat")[0] === 2) {
+      // One reservation includes projected mask visits and both dry searches.
+      // Probes for a non-empty leg are included, not billed a second time.
+      const masks =
+        request.samples.length +
+        2 * (request.crossings ?? []).flatMap((c) => c.allowedCells).length +
+        2 * (request.features ?? []).flatMap((f) => f.allowedCells ?? []).length;
+      expect(detail).toMatchObject({
+        terminalTrials: 1,
+        terminalReservation: 37136,
+        terminalWork: 38440,
+        terminalMaskAndLegProbes: masks + (x === 12 ? 4 : 0),
+      });
+    }
+    const rotated = initial.placed.map((p) =>
+      p.id === "spring" ? { ...p, turn: 3 } : p.id === "seat" ? { ...p, turn: 1 } : p,
+    );
+    expect(canonicalJson(plan) === canonicalJson({ ...initial, placed: rotated })).toBe(true);
+    expect(terminal(plan, "spring")).toEqual([13, 6]);
+    expect(terminal(plan, "seat")).toEqual([3, 6]);
+    const spans = observeRiverSpans(request, plan);
+    const near = spans?.get("kelp"),
+      far = spans?.get("fern");
+    if (!near || !far) throw Error("Lost one crossing");
+    expect(near.routes).toBe(1);
+    expect(far.routes).toBe(1);
+    expect(near.channel).toEqual([8, 6]);
+    expect(far.channel).toEqual([8, 11]);
+    const straight = Array.from({ length: 11 }, (_, i) => [13 - i, 6] as const);
+    const detour = [
+      ...Array.from({ length: 13 - x }, (_, i) => [13 - i, 6] as const),
+      ...Array.from({ length: 5 }, (_, i) => [x, 6 + i] as const),
+      ...Array.from({ length: x - 2 }, (_, i) => [x - i, 11] as const),
+      ...Array.from({ length: 5 }, (_, i) => [3, 10 - i] as const),
+    ];
+    const direct = await walk(straight, near.channel);
+    expect(direct).toBeGreaterThan(0);
+    expect(await walk(detour, far.channel)).toBe(2 * direct);
+  };
+}
+const checkBoth = decks(13);
+
+it("keeps one established doorway while the other must turn, with a real approach leg", async () => {
+  const narrower: SiteSketch = {
+    ...byway,
+    cellSize: 2.11,
+    samples: [...byway.samples, ...reserved.samples.slice(-3)],
+    courses:
+      byway.courses?.map((c) =>
+        c.id === "outerroad"
+          ? {
+              ...c,
+              vertices: [
+                [3, 6],
+                [3, 11],
+                [12, 11],
+                [12, 6],
+              ],
+            }
+          : c,
+      ) ?? [],
+  };
+  const initial = await mixedSurvey(narrower, seed, goal, decks(12));
+  expect(initial.map((p) => terminal(p, "spring"))).toEqual([[13, 6]]);
+  expect(initial.map((p) => terminal(p, "seat"))).toEqual([[2, 7]]);
+}, 30000);
+
+it("recovers the original approaches on the exact entrance cells without new paint", async () => {
+  const attempts = await mixedSurvey(byway, seed, goal, checkBoth);
+  expect(attempts).toHaveLength(1);
   for (const plan of attempts) {
     expect(terminal(plan, "spring")).toEqual([15, 6]);
     expect(terminal(plan, "seat")).toEqual([2, 7]);
     // Each dry approach reaches an interior point first, so using it would
-    // require repeating part of the trip. No native authorization was minted.
+    // require repeating part of the trip. These are the raw contacts, not the final accepted turns.
     const neighbors = (x: number, z: number) => {
       const adjacent: Cell[] = [
         [x - 1, z],
@@ -224,28 +293,21 @@ it("records a first-solution limitation: both initial ports join the mandatory s
   }
 }, 30000);
 
-it("proves the very same longer trip under six additional road exclusions", async () => {
-  await mixedSurvey(reserved, seed, goal, async (request, plan, walk) => {
-    expect(terminal(plan, "spring")).toEqual([13, 6]);
-    expect(terminal(plan, "seat")).toEqual([3, 6]);
-    const spans = observeRiverSpans(request, plan);
-    const near = spans?.get("kelp"),
-      far = spans?.get("fern");
-    if (!near || !far) throw Error("Lost one crossing");
-    expect(near.routes).toBe(1);
-    expect(far.routes).toBe(1);
-    expect(near.channel).toEqual([8, 6]);
-    expect(far.channel).toEqual([8, 11]);
-    const straight = Array.from({ length: 11 }, (_, i) => [13 - i, 6] as const);
-    const detour = [
-      ...Array.from({ length: 5 }, (_, i) => [13, 6 + i] as const),
-      ...Array.from({ length: 11 }, (_, i) => [13 - i, 11] as const),
-      ...Array.from({ length: 5 }, (_, i) => [3, 10 - i] as const),
-    ];
-    const direct = await walk(straight, near.channel);
-    expect(direct).toBeGreaterThan(0);
-    expect(await walk(detour, far.channel)).toBe(2 * direct);
+it("retains the earlier answer with six additional road exclusions byte-for-byte", async () => {
+  await mixedSurvey(reserved, seed, goal, async (request, plan, walk, proof) => {
+    expect(canonicalJson(plan) === canonicalJson(proof.initial)).toBe(true);
+    expect(proof.detail).not.toHaveProperty("terminalTrials");
+    await checkBoth(request, plan, walk, proof);
   });
+}, 30000);
+
+it("does not infer a free turn for directionally constrained roles", async () => {
+  const directional: SiteSketch = {
+    ...byway,
+    links: [...byway.links, { kind: "west", from: "seat", to: "spring", distance: 3 }],
+  };
+  const attempts = await mixedSurvey(directional, seed, goal, "SearchExhausted");
+  expect(attempts.length).toBeGreaterThan(0);
 }, 30000);
 
 it("rejects changing just the section to the shorter real but unassigned bridge", async () => {
@@ -258,4 +320,28 @@ it("rejects changing just the section to the shorter real but unassigned bridge"
   expect(
     await mixedSurvey(other, seed, goal.replace("outerroad", "straight"), "RejectedAssignment"),
   ).toEqual([]);
+}, 30000);
+
+it("requires an independent grant even on a repaired approach", async () => {
+  expect(await mixedSurvey(byway, seed, goal, "Unsupported", "missing")).toEqual([]);
+  const branches = await mixedSurvey(byway, seed, goal, "BudgetExceeded", "foreign");
+  expect(branches).toHaveLength(4);
+  // Four complete provider assignments, not four retries of one rejected
+  // frame. The two independently requested rest roles each have two recipes.
+  expect(new Set(branches.map((p) => canonicalJson(p))).size).toBe(4);
+  expect(
+    new Set(
+      branches.map((p) =>
+        p.placed
+          .filter((r) => r.id === "seat" || r.id === "shelter")
+          .map((r) => r.form)
+          .join("/"),
+      ),
+    ),
+  ).toEqual(new Set(["seat/seat", "seat/bench", "bench/seat", "bench/bench"]));
+}, 30000);
+
+it("debits the one attempted layout but stops before any native job on cancellation", async () => {
+  const branches = await mixedSurvey(byway, seed, goal, "Cancelled");
+  expect(branches).toHaveLength(1);
 }, 30000);

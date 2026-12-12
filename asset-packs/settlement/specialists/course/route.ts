@@ -1,3 +1,4 @@
+import type { SpatialWork } from "@scenurgy/spatial-solver";
 import type { SitePlan, SiteRequest } from "../../site/model";
 import { address, cell, directions } from "../../site/lattice";
 import { observeRiverSpans } from "../../site/crossings";
@@ -20,8 +21,15 @@ function approach(plan: SitePlan, role: string) {
 /** @param plan - Single-level survey. @param start - Exact access station.
  * @param target - The ONLY lane station this approach may touch.
  * @param forbidden - Other terminal, slice and opposite approach.
+ * @param probes - Optional audit of actual neighbour probes in detached candidates.
  * @returns Simple dry prefix or no such route under this allocation. */
-function leg(plan: SitePlan, start: number, target: number, forbidden: ReadonlySet<number>) {
+function leg(
+  plan: SitePlan,
+  start: number,
+  target: number,
+  forbidden: ReadonlySet<number>,
+  probes?: SpatialWork,
+) {
   if (start !== target && forbidden.has(start)) return;
   const queue = [start],
     prior = new Map([[start, start]]);
@@ -36,6 +44,7 @@ function leg(plan: SitePlan, start: number, target: number, forbidden: ReadonlyS
       }
       return reversed.reverse();
     }
+    probes?.spend(directions.length);
     const [x, z] = cell(i, plan.size);
     for (const [dx, dz] of directions) {
       const k = address(x + dx, z + dz, plan.size);
@@ -51,6 +60,7 @@ function leg(plan: SitePlan, start: number, target: number, forbidden: ReadonlyS
 
 /** @param goal - Declared consecutive service. @param slice - Actual ordered stations.
  * @param request - Original placement obligations. @param plan - Verified output.
+ * @param probes - Optional audit only. The delivery reserves its full four-leg bound before searching.
  * @returns A simple physical walk through this exact slice, with no loop to a
  * convenient bypass. Both greedy orders are tried; negative search is NOT a proof
  * of infeasibility. Wet approaches, multiple decks and stacked surfaces need a
@@ -60,6 +70,7 @@ export function itinerary(
   slice: readonly number[],
   request: SiteRequest,
   plan: SitePlan,
+  probes?: SpatialWork,
 ) {
   const a = approach(plan, goal.from),
     b = approach(plan, goal.to);
@@ -95,11 +106,11 @@ export function itinerary(
   const join = (x: number, y: number, u: number, v: number) => {
     const occupied = new Set(slice);
     occupied.add(y);
-    const first = leg(plan, x, u, occupied);
+    const first = leg(plan, x, u, occupied, probes);
     if (!first) return;
     occupied.delete(y);
     for (const k of first) occupied.add(k);
-    const second = leg(plan, y, v, occupied);
+    const second = leg(plan, y, v, occupied, probes);
     if (second) return [first, second] as const;
     return undefined;
   };

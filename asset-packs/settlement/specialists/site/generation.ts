@@ -2,6 +2,7 @@ import { checkDistricts, populateDistricts } from "../../site/regions/binding";
 import { verifyPassage, type CourseReader } from "../course/activation";
 import { requestedPassage } from "../course/demand";
 import { courseDomain } from "../course/domain";
+import { recoverCourseTerminals } from "../course/terminals";
 import { admitSiteSource, checkSiteSource, needsSiteSource, siteSeed } from "./typed-source";
 import { canonicalJson, freezeData } from "@scenurgy/contracts";
 import { GenerationCoordinator } from "@scenurgy/generation";
@@ -13,7 +14,7 @@ import {
   verifySite,
   preservesSite,
 } from "@scenurgy/settlement-pack";
-import type { SiteObservation, SiteRequest, SiteResult } from "@scenurgy/settlement-pack";
+import type { SiteObservation, SitePlan, SiteRequest, SiteResult } from "@scenurgy/settlement-pack";
 import { strongerTrialFailure } from "@scenurgy/solver";
 import type { RuleSupport } from "@scenurgy/solver";
 import { WorldProtocol } from "@scenurgy/world";
@@ -272,19 +273,48 @@ export async function siteGeneration(
         // Only search sees the narrower course domain. Never replace the
         // author's masks in verification, durable data, or native readback.
         const domain =
-          kit.promenades && request.crossings ? courseDomain(ticket.ir, request) : request;
-        const result = await realize(domain, signal, observation);
+          kit.promenades && request.crossings ? courseDomain(ticket.ir, request) : undefined;
+        const result = await realize(domain?.search ?? request, signal, observation);
         signal.throwIfAborted();
         if (result.kind === "Unresolved") return { kind: "Unresolved", reason: result.reason };
-        const layout = freezeData(result.plan);
-        if (
-          !verifySite(request, layout, stock) ||
-          Object.hasOwn(layout, "siteSource") ||
-          !checkDistricts(request, layout, kit) ||
-          (observation && !preservesSite(request, layout, observation, stock)) ||
-          !checkSiteDecisions(metadata, stock, request, joined.decisions, joined.edges)
-        )
+        const proposed = freezeData(result.plan);
+        const accepts = (candidate: SitePlan) =>
+          !Object.hasOwn(candidate, "siteSource") &&
+          checkDistricts(request, candidate, kit) &&
+          (!observation || preservesSite(request, candidate, observation, stock)) &&
+          checkSiteDecisions(metadata, stock, request, joined.decisions, joined.edges);
+        if (!verifySite(request, proposed, stock) || !accepts(proposed))
           return { kind: "Unresolved", reason: "RejectedAssignment" };
+        // The realizer cannot choose whether a terminal is free. Inspect the
+        // source and the complete constructive closure on this exact attempt.
+        // No observed roster, saved pose or assigned deck can be rewritten.
+        const retry =
+          domain && !ids && snapshot.head.revision === 0
+            ? recoverCourseTerminals(
+                {
+                  command: ticket.ir,
+                  expanded: plan.expanded.ir,
+                  request,
+                  stock,
+                  proposed,
+                  road: domain,
+                  serves: (id) =>
+                    joined.edges.some(({ from, to }) => from === owner(id) || to === owner(id)),
+                },
+                resources.get(delivery ?? ticket)?.survey,
+                signal,
+                accepts,
+                (detail) =>
+                  trace?.({
+                    specialist: "settlement:site.entrances",
+                    phase: "specialist",
+                    outcome: "considered",
+                    detail,
+                  }),
+              )
+            : undefined;
+        signal.throwIfAborted();
+        const layout = retry?.candidate ?? proposed;
         // Source authority is copied from this writer ticket, never from a
         // placement reply. Confirm a future reader can reproject it before publication.
         const siteSource = needsSiteSource(request, kit)
@@ -339,6 +369,7 @@ export async function siteGeneration(
                 cellSizeMetres: layout.cellSize,
                 measuredCells: layout.tiles.length,
                 ...course,
+                ...retry?.detail,
                 placements: layout.placed.length,
                 ...(layout.districts && { signedPremises: layout.districts.length }),
                 ...(layout.feeders && { signedApproaches: layout.feeders.length }),

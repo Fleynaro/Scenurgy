@@ -3,6 +3,20 @@ export { usePorts } from "../semantics/services";
 
 import { defaultSiteStock, type SiteStockRegistry } from "../builders/site/stock";
 
+/** @param item - Exact post-service role including any coupled contact.
+ * @param at - Surveyed centre. @param turn - Outward quarter turn.
+ * @param y - Measured foundation elevation. @returns A new placement, not an
+ * endorsement. Both the ordinary search and any detached alternative must
+ * prove its access, footprint, joint, grade and support against the same request. */
+export function sitePlacement(
+  item: SiteItem,
+  at: Cell,
+  turn: SitePlacement["turn"],
+  y: number,
+): SitePlacement {
+  return { ...item, at, turn, y };
+}
+
 /** @param items - Concrete implementations after role and provider search.
  * @param edges - Ordered functional dependencies, including explicit reuse.
  * @param step - Survey spacing in metres.

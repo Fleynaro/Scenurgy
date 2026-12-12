@@ -2,7 +2,15 @@ import type { GenerationIR } from "@scenurgy/contracts";
 import type { SiteRequest } from "../../site/model";
 import { ensure } from "../site/survey";
 import { requestedPassage } from "./demand";
-import { directedSlice } from "./source";
+import { directedSlice, type CoursePassage } from "./source";
+
+/** The station sequence is not grant material. Reuse the exact bounded
+ * projection during proposal search only, never during physical readback. */
+export interface CourseDomain {
+  readonly search: SiteRequest;
+  readonly slice: readonly number[];
+  readonly goal: CoursePassage;
+}
 
 /** @param ir - Admitted, ordered course; never reconstruct this from paint.
  * @param request - Original role assignment with its complete territory masks.
@@ -12,9 +20,9 @@ import { directedSlice } from "./source";
  * Two admissible decks may have exactly the same territory. If a particular
  * crossing is required on an authored course, choosing the cheapest deck first
  * and checking the course only afterwards can lose a feasible permutation. */
-export function courseDomain(ir: GenerationIR, request: SiteRequest): SiteRequest {
+export function courseDomain(ir: GenerationIR, request: SiteRequest): CourseDomain | undefined {
   const goal = requestedPassage(ir);
-  if (!goal?.crossing) return request;
+  if (!goal?.crossing) return;
   const { crossings, size } = request;
   const target = crossings?.find((c) => c.id === goal.crossing);
   ensure(crossings && target, "RejectedAssignment");
@@ -50,9 +58,12 @@ export function courseDomain(ir: GenerationIR, request: SiteRequest): SiteReques
   // in world space. Final itinerary, owner, geometry and native proofs remain.
   const allowedCells = target.allowedCells.filter((i) => possible[i] === 2);
   ensure(allowedCells.length >= 3, "RejectedAssignment");
-  if (allowedCells.length === target.allowedCells.length) return request;
-  return {
-    ...request,
-    crossings: crossings.map((c) => (c === target ? { ...c, allowedCells } : c)),
-  };
+  const search =
+    allowedCells.length === target.allowedCells.length
+      ? request
+      : {
+          ...request,
+          crossings: crossings.map((c) => (c === target ? { ...c, allowedCells } : c)),
+        };
+  return { search, slice, goal };
 }

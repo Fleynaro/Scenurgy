@@ -52,8 +52,13 @@ player installation or a live language model.
   many steps. Changing only its course to the direct one must not substitute
   the nearer bridge.
 
-The unrestricted turn case is a **known search limitation**, not a proof that
-the geometry is impossible. Each ordinary placement currently joins both dry
-approaches one station too late. The test records those worker proposals,
-requires an unresolved claim and forbids publication or a native lease. The
-stricter six-cell control proves that other admissible orientations exist.
+The original unrestricted turn case used to fail before any native trial.
+The test still records that exact worker proposal: both approaches join the
+section one station too late. A detached second choice turns only the free
+entrances and preserves all other placement, road, grade and deck bytes. A
+2.11 m variant has one fixed side and a nonempty dry approach. The six-cell
+control needs no second choice and must retain its first placement byte-for-byte.
+
+Additional controls with a directional constraint, missing reader, two foreign
+native challenges and cancellation inspect the shared debit, branch identities
+and unchanged journal. Run `npm exec vitest run -- mixed-survey --maxWorkers=1 --minWorkers=1`.

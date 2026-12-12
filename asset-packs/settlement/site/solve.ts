@@ -16,7 +16,7 @@ import {
   type SiteObservation,
 } from "./occupied";
 import { prepareFeatures } from "./features";
-import { centreRoundoff, siteCentre } from "./contact";
+import { centreRoundoff, siteCentre, sitePlacement } from "./contact";
 import { stockSpill } from "./footprint";
 import { stockExtents, defaultSiteStock, type SiteStockRegistry } from "../builders/site/stock";
 import type { SiteBounds } from "../builders/site/stream";
@@ -297,7 +297,7 @@ function assign(
       if (back < 0 || (!wet(back) && !mayWet(back))) return;
       pocket = [...body, back];
     }
-    const placed = { ...item, at, turn, y };
+    const placed = sitePlacement(item, at, turn, y);
     const measured = extents.get(item.id);
     if (!measured) return;
     const shared: number[] = [];

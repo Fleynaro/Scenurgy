@@ -74,24 +74,38 @@ async function review(sketch: SiteSketch, seed: WorldSeed, prompt: string) {
   return { kit, manual, root: await editor.genesis(manual) };
 }
 
-type Inspect = (
+export type Inspect = (
   request: SiteRequest,
   plan: SitePlan,
   walk: (path: Cell[], channel: Cell) => Promise<number>,
+  evidence: { initial: SitePlan; detail: unknown },
 ) => Promise<void>;
 /** @param sketch - Exact marked field. @param seed - Unchanged across each matched control.
  * @param text - Local scripted prompt. @param check - Cold physical test or expected refusal.
+ * @param fault - Deliberately omit the grant or return a different job, never a scripted success.
  * @returns All ordinary assignment attempts, never a fabricated World recipe. */
 export async function mixedSurvey(
   sketch: SiteSketch,
   seed: WorldSeed,
   text: string,
-  check: Inspect | "SearchExhausted" | "RejectedAssignment",
+  check:
+    | Inspect
+    | "SearchExhausted"
+    | "RejectedAssignment"
+    | "Unsupported"
+    | "BudgetExceeded"
+    | "Cancelled",
+  fault?: "missing" | "foreign",
 ) {
   const { kit, manual, root } = await review(sketch, seed, text);
   const journal = new WorldJournal(root),
     before = journal.snapshot();
   const plans: SitePlan[] = [];
+  let detail: unknown;
+  const cancel = new AbortController();
+  const stopped = new Error("Stop after detached physical reservation");
+  const debits: unknown[] = [];
+  const sent = new Set<string>();
   const challenges = new Set<string>();
   for (const fresh of typeof check === "string" ? [true] : [true, false]) {
     await session(async (read, worker, log) => {
@@ -102,7 +116,16 @@ export async function mixedSurvey(
         expect(job.catalog).toBe(root.catalog);
         expect(challenges.has(job.challenge)).toBe(false);
         challenges.add(job.challenge);
-        return read(job, stop);
+        if (fault === "foreign") {
+          const key = canonicalJson(job.plan);
+          if (sent.has(key)) throw Error("A denied placement requested another measurement");
+          sent.add(key);
+        }
+        return read(job, stop).then((lease) =>
+          fault === "foreign" && lease
+            ? { ...lease, challenge: lease.challenge + "-other" }
+            : lease,
+        );
       };
       try {
         if (fresh) {
@@ -113,17 +136,53 @@ export async function mixedSurvey(
               if (result.kind === "Witness") plans.push(result.plan);
               return result;
             },
-            { installation: kit, course: observe },
+            {
+              installation: kit,
+              ...(fault === "missing" ? {} : { course: observe }),
+              trace(event) {
+                if (event.specialist === "settlement:site.entrances") {
+                  debits.push(event.detail);
+                  if (check === "Cancelled") cancel.abort(stopped);
+                }
+                if (event.phase === "specialist" && event.outcome === "accepted")
+                  detail = event.detail;
+              },
+            },
           );
-          const result = await host.handle(manual.command, signal);
+          const pending = host.handle(manual.command, cancel.signal);
           if (typeof check === "string") {
-            expect(result).toMatchObject({ kind: "Unresolved", reason: check });
+            if (check === "Cancelled") await expect(pending).rejects.toBe(stopped);
+            else expect(await pending).toMatchObject({ kind: "Unresolved", reason: check });
             expect(journal.head()).toEqual(before.head);
             expect(journal.read()).toBe(before.view);
             expect(journal.batches(undefined, 2)).toEqual([]);
-            expect(challenges.size).toBe(0);
+            if (fault === "foreign" || check === "Cancelled") {
+              expect(challenges.size).toBe(check === "Cancelled" ? 0 : 2);
+              expect(debits).toHaveLength(check === "Cancelled" ? 1 : 4);
+              let balance: number | undefined;
+              for (const receipt of debits) {
+                if (
+                  !receipt ||
+                  typeof receipt !== "object" ||
+                  !("terminalInitial" in receipt && typeof receipt.terminalInitial === "number") ||
+                  !(
+                    "terminalRemaining" in receipt && typeof receipt.terminalRemaining === "number"
+                  ) ||
+                  !("terminalWork" in receipt && typeof receipt.terminalWork === "number")
+                )
+                  throw Error("No entrance trial ledger");
+                if (balance !== undefined) expect(receipt.terminalInitial).toBe(balance);
+                expect(receipt.terminalWork).toBeGreaterThan(37136);
+                balance = receipt.terminalInitial - receipt.terminalWork;
+                expect(receipt.terminalRemaining).toBe(balance);
+              }
+            } else {
+              expect(debits).toEqual([]);
+              expect(challenges.size).toBe(0);
+            }
             if (check === "RejectedAssignment") expect(worker.sent).toHaveLength(0);
           } else {
+            const result = await pending;
             if (result.kind !== "Committed") throw Error(canonicalJson(result));
             expect(result.outcome.hash).toBe(manual.hash);
             expect(journal.head().revision).toBe(1);
@@ -148,7 +207,12 @@ export async function mixedSurvey(
           );
           const faces = await readSiteSurfaces(surface, plan, signal);
           if (!faces) throw Error("No actual site surfaces");
-          await check(request, plan, (path, channel) => walkOver(plan, faces, path, channel));
+          const initial = plans[0];
+          if (!initial) throw Error("No physical proposal");
+          await check(request, plan, (path, channel) => walkOver(plan, faces, path, channel), {
+            initial,
+            detail,
+          });
           expect(worker.packets.some((bytes) => bytes > 0)).toBe(true);
           expect(challenges.size).toBe(sketch.links.some((l) => l.along) ? 2 : 0);
         }
