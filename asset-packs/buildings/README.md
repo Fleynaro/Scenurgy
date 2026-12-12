@@ -20,3 +20,5 @@ Housing uses the type `buildings:House` and operation `buildings:houses`. The [e
 Run `npm run test:builder -- --provider house` for entrance and glazing probes. The [integration suite](../../tests/integration/assets/house.test.ts) checks exact catalog digests, worker discovery, cold replay, geometry and resource rejection. The [browser suite](../../tests/browser/house.spec.ts) exercises the picker, cutaways and migration of saved settings.
 
 Buildings 1.1 adds `buildings:ApartmentBuilding` with `buildings:apartments`. The unchanged 1.0 catalog remains installed for replay and does not expose the new provider. Both use the same Houses operation and variation key. The [apartment design controls](apartments/parameters.ts) live in this pack, independently of World planning.
+
+[Static construction](construction.ts) compiles storey-based surveys into stable part and surface records, support and entry contracts, contact boxes and measured LOD budgets. The apartment operation supplies its unchanged physical stock and appearance roles to this shared compiler.
