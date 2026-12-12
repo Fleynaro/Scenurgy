@@ -108,6 +108,64 @@ export function createCosmosAsteroid(o:{segments:number;seed:number;irregularity
  return {positions,normals:deriveNormals(positions,indices,s,rows),uvs,indices};
 }
 
+
+export interface CosmosPlanetSurface extends CosmosMesh {
+ readonly elevation:Float32Array;
+ readonly temperature:Float32Array;
+ readonly moisture:Float32Array;
+ readonly oceanMask:Float32Array;
+ readonly iceMask:Float32Array;
+ /** Palette indices: ice, tundra, desert, grassland, forest, tropical, wetland, volcanic. */
+ readonly biomeIndex:Uint8Array;
+}
+
+/** Build a rocky/ocean world with separate terrain, climate, hydrology and biome fields. */
+export function createCosmosPlanetSurface(o:{
+ segments:number;seed:number;relief:number;continentScale:number;oceanCoverage:number;
+ mountainRuggedness:number;volcanism:number;craterDensity:number;polarIce:number;
+ climateContrast:number;moisture:number;lod?:0|1|2;
+}):CosmosPlanetSurface {
+ validateSeed(o.seed);
+ const coverage=assertCosmosRange("ocean coverage",o.oceanCoverage,0,1),relief=assertCosmosRange("planet relief",o.relief,0,0.12);
+ const continentScale=assertCosmosRange("continent scale",o.continentScale,0.5,12),mountains=assertCosmosRange("mountain ruggedness",o.mountainRuggedness,0,1);
+ const volcanism=assertCosmosRange("volcanism",o.volcanism,0,1),craters=assertCosmosRange("crater density",o.craterDensity,0,1);
+ const polarIce=assertCosmosRange("polar ice",o.polarIce,0,1),climate=assertCosmosRange("climate contrast",o.climateContrast,0.1,2);
+ const moistureBase=assertCosmosRange("moisture",o.moisture,0,1),level=o.lod??0;
+ if(level!==0&&level!==1&&level!==2)throw new RangeError("planet LOD must be 0, 1 or 2");
+ const base=assertCosmosCount("planet segments",o.segments,8,512),scale=level===0?1:level===1?0.5:0.25;
+ const segments=Math.max(8,Math.floor(base*scale)),rows=Math.max(4,Math.floor(segments/2)),count=(segments+1)*(rows+1);
+ const positions=new Float32Array(count*3),normals=new Float32Array(count*3),uvs=new Float32Array(count*2),indices=new Uint32Array(segments*rows*6);
+ const elevation=new Float32Array(count),temperature=new Float32Array(count),moisture=new Float32Array(count),oceanMask=new Float32Array(count),iceMask=new Float32Array(count),biomeIndex=new Uint8Array(count);
+ const smooth=(a:number,b:number,x:number)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
+ let p=0,t=0;
+ for(let y=0;y<=rows;y++){
+  const latitude=Math.PI*(0.5-y/rows),cosLat=Math.cos(latitude);
+  for(let x=0;x<=segments;x++){
+   const longitude=TAU*x/segments,d:CosmosVec3=[cosLat*Math.cos(longitude),Math.sin(latitude),cosLat*Math.sin(longitude)];
+   const continental=noise3(d[0],d[1],d[2],o.seed,continentScale),threshold=(0.5-coverage)*1.6;
+   const land=smooth(threshold-0.12,threshold+0.12,continental);
+   const ridge=1-Math.abs(noise3(d[0],d[1],d[2],o.seed^0x2c9277b5,18));
+   const crater=Math.pow(Math.max(0,noise3(d[0],d[1],d[2],o.seed^0x51ed,29)),10)*craters;
+   const volcanic=Math.pow(Math.max(0,noise3(d[0],d[1],d[2],o.seed^0x7f4a7c15,9)),5)*volcanism;
+   const height=land*(relief*0.45+ridge*mountains*0.035)-(1-land)*0.018-crater*0.045+volcanic*0.028;
+   const thermalNoise=noise3(d[0],d[1],d[2],o.seed^0x6d2b79f5,3);
+   const temp=Math.max(0,Math.min(1,1-Math.abs(latitude)/Math.PI*2*climate+thermalNoise*0.12));
+   const wet=Math.max(0,Math.min(1,moistureBase+noise3(d[0],d[1],d[2],o.seed^0x165667b1,7)*0.3+(1-land)*0.18));
+   const ocean=1-smooth(-0.004,0.004,height),ice=Math.max(0,Math.min(1,smooth(0.45,0.9,Math.abs(latitude))*polarIce*(1-temp*0.45)));
+   let biome=3;
+   if(ice>0.45)biome=0;else if(temp<0.24)biome=1;else if(volcanic>0.12)biome=7;
+   else if(ocean>0.6&&wet>0.72)biome=6;else if(wet<0.2&&temp>0.35)biome=2;
+   else if(temp>0.72&&wet>0.58)biome=5;else if(wet>0.48)biome=4;
+   const vertex=p/3,radius=1+height;
+   positions[p]=d[0]*radius;positions[p+1]=d[1]*radius;positions[p+2]=d[2]*radius;
+   uvs[t]=x/segments;uvs[t+1]=y/rows;elevation[vertex]=height;temperature[vertex]=temp;moisture[vertex]=wet;oceanMask[vertex]=ocean;iceMask[vertex]=ice;biomeIndex[vertex]=biome;
+   p+=3;t+=2;
+  }
+ }
+ let k=0;for(let y=0;y<rows;y++)for(let x=0;x<segments;x++){const a=y*(segments+1)+x,b=a+segments+1;indices[k++]=a;indices[k++]=a+1;indices[k++]=b;indices[k++]=a+1;indices[k++]=b+1;indices[k++]=b;}
+ return {positions,normals:deriveNormals(positions,indices,segments,rows),uvs,indices,elevation,temperature,moisture,oceanMask,iceMask,biomeIndex};
+}
+
 export interface CosmosStarSurface extends CosmosMesh {
  /** Per-vertex relative photosphere temperature. 1 is the unspotted reference. */
  readonly temperatureFactor:Float32Array;
