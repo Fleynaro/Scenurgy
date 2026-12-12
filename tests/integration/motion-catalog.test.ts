@@ -433,6 +433,73 @@ it.each(humanMotion.presets)(
   },
 );
 
+it("cups the apple against the palm and all five fingers at the bite", async () => {
+  const { meshes, rig: near } = await buildGalleryProvider(
+    charactersManifest,
+    linkHuman,
+    defaults,
+    0,
+    771,
+    palette(defaults, 0),
+  );
+  const request = humanMotion.presets.find((p) => p.id === "apple")?.request;
+  const fruit = request?.props?.find((p) => p.id === "fruit");
+  if (!near || !request || !fruit) throw Error("Missing apple study or rig");
+  expect(near.joints).toEqual(rig.joints);
+  const frame = humanMotion.compile(near, request).sample(0.43 * request.duration);
+  const apple = frame.props.find((p) => p.id === fruit.id);
+  if (!apple) throw Error("Missing fruit at bite");
+  const poses = reconstruct(frame);
+  const gaps = new Map<string, number>(
+    ["Hand", "Thumb", "Index", "Middle", "Ring", "Little"].map((part) => ["left" + part, Infinity]),
+  );
+  // A successful wrist target can still leave the fruit floating. Skin the
+  // close-detail hand using the same four bone weights sent to the viewer.
+  for (const mesh of meshes) {
+    const { skin, indices, positions } = mesh;
+    if (!skin) continue;
+    const ranges = mesh.surfaces ?? [
+      { part: mesh.part, firstIndex: 0, indexCount: indices.length },
+    ];
+    for (const { part, firstIndex, indexCount } of ranges) {
+      let gap = gaps.get(part);
+      if (gap === undefined) continue;
+      for (const i of new Set(indices.subarray(firstIndex, firstIndex + indexCount))) {
+        const point: [number, number, number] = [0, 0, 0];
+        for (let k = 4 * i; k < 4 * i + 4; k++) {
+          const weight = skin.weights[k];
+          if (!weight) continue;
+          const bone = skin.indices[k] ?? -1;
+          const bind = near.joints[bone]?.at,
+            pose = poses[bone];
+          if (!bind || !pose) throw Error("Invalid skin influence on " + part);
+          const vertex = applyPose(
+            [
+              (positions[3 * i] ?? NaN) - bind[0],
+              (positions[3 * i + 1] ?? NaN) - bind[1],
+              (positions[3 * i + 2] ?? NaN) - bind[2],
+            ],
+            pose,
+          );
+          for (const axis of [0, 1, 2] as const) point[axis] += weight * vertex[axis];
+        }
+        // Signed radial clearance from the axis-aligned ellipsoid. A large
+        // negative value means the finger penetrates deeply into the fruit.
+        const ratio =
+          2 *
+          Math.hypot(
+            (point[0] - apple.at[0]) / fruit.size[0],
+            (point[1] - apple.at[1]) / fruit.size[1],
+            (point[2] - apple.at[2]) / fruit.size[2],
+          );
+        gap = Math.min(gap, distance(point, apple.at) * (1 - 1 / ratio));
+      }
+      gaps.set(part, gap);
+    }
+  }
+  for (const [part, gap] of gaps) expect(Math.abs(gap), part).toBeLessThan(0.0025);
+});
+
 it("preserves renamed moving anchors under speech and grip, then refuses an impossible reach", async () => {
   // This combination is held outside the pack. Vary body proportions and
   // rig names, exchange left and right, and invert simultaneous layer order.

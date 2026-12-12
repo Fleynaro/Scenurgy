@@ -145,11 +145,16 @@ export const handwork = group("Handwork", [
       ),
     ],
     tracks: [
-      reach("cup", "leftHand", local("fruit", 0.082, -0.063, 0.019), {
+      // Seat the 83 mm fruit in the curved palm. The longer index and middle
+      // fingers close further around its upper arc than the smaller digits.
+      reach("cup", "leftHand", local("fruit", 0.0275, -0.0838, 0.0163), {
         contact: true,
         turn: [-2.41, -0.77, -0.59],
       }),
-      grip("left", 0.48, { spread: 0.41, fingers: { Thumb: 0.32 } }),
+      grip("left", 0.49, {
+        spread: 0.5,
+        fingers: { Thumb: 0.19, Index: 0.55, Ring: 0.42, Little: 0.39 },
+      }),
       face({
         jawOpen: bite,
         jawLeft: arc([0, 0], [0.54, 0], [0.66, 0.28], [0.78, 0], [0.85, 0.18], [1, 0]),
