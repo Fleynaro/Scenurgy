@@ -6,6 +6,8 @@ import type { SiteStockRegistry } from "./stock";
 import type { Stock } from "./stream";
 import { mix, noise, type SitePoint } from "./stream";
 import { rock, tree } from "./vegetation";
+import type { SiteGroundProvider } from "../../site/relief";
+import { woodland } from "./woodland";
 
 import { metres, sample, terrainQuad, shoreEdge, type GroundSample } from "./terrain-surface";
 export { metres } from "./terrain-surface";
@@ -106,6 +108,7 @@ export function land(
   registry: SiteStockRegistry,
 ): void {
   const mask = joints(p, registry);
+  const finish = registry.landscape?.finish;
   // Only the new ground-joint edition needs an exterior profile deep enough
   // for subterranean chambers. Preserve the historical frame everywhere else.
   const floor = -Math.max(mask ? 5 : 0.45, p.cellSize * 0.66);
@@ -116,10 +119,10 @@ export function land(
         z0 = Math.max(-0.5, z),
         x1 = Math.min(p.size - 0.5, x + 1),
         z1 = Math.min(p.size - 0.5, z + 1);
-      const a = sample(x0, z0, p),
-        b = sample(x0, z1, p),
-        c = sample(x1, z1, p),
-        d = sample(x1, z0, p);
+      const a = sample(x0, z0, p, finish),
+        b = sample(x0, z1, p, finish),
+        c = sample(x1, z1, p, finish),
+        d = sample(x1, z0, p, finish);
       const seed = (noise(p.seed, x, z) * 0x7fffffff) | 0;
       const bed = roadBed(p, x, z);
       terrainQuad(s, a, b, c, d, bed);
@@ -128,7 +131,7 @@ export function land(
           u,
           v,
           bed,
-          [b, c, d].some((p) => p.field !== a.field),
+          [b, c, d].some((p) => p.field * a.field < 0),
         );
         for (let i = 1; i < points.length; i++) {
           const prev = points[i - 1],
@@ -144,7 +147,8 @@ export function land(
 }
 /** Emit semi-natural cover only where density and neighbouring reservations permit it.
  * @param s - Global frame. @param p - Exact cover and protected footprints. @param x - Column.
- * @param z - Row. @param tile - Measured station. @param keyCell - Optional signed seed address. */
+ * @param z - Row. @param tile - Measured station. @param keyCell - Optional signed seed address.
+ * @param finish - Pinned palette and scatter tier; absent for the historical field. */
 export function cover(
   s: Stock,
   p: SitePlan,
@@ -152,7 +156,12 @@ export function cover(
   z: number,
   tile: SiteTile,
   keyCell: Cell = [x, z],
+  finish?: SiteGroundProvider["finish"],
 ): void {
+  if (finish) {
+    woodland(s, p, x, z, tile, keyCell, elevation);
+    return;
+  }
   const cs = p.cellSize,
     draw = (n: number) => noise(p.seed + n, ...keyCell);
   const key = (draw(23) * 0x7fffffff) | 0;
@@ -414,7 +423,7 @@ export function surfaceFeatures(
     for (let x = 0; x < p.size; x++) {
       const tile = p.tiles[z * p.size + x];
       if (!tile) throw Error("Missing site tile");
-      cover(s, p, x, z, tile);
+      cover(s, p, x, z, tile, undefined, registry.landscape?.finish);
       if (tile.road) road(s, p, x, z, tile, fronts, undefined, undefined, gradeFronts);
     }
 }

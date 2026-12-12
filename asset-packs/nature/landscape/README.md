@@ -115,6 +115,13 @@ physical pitch and original survey extent, never the size of a mesh page
 or streamed block. The upper range rolls off smoothly before the requested
 maximum instead of clipping crests into a high horizontal plane.
 
+[Station finishing](finish.ts) reuses the signed climate field, not the
+normalised location in a diagram. Thermal erosion of the green cover, grit,
+wet-bed wavelength and patchiness remain scalar inputs to the site's
+[installed material and planting contract](../../settlement/builders/site/README.md#woodland-cover).
+The station key is a separate lattice draw, including the high signed words.
+Only the solver owns water membership and grading.
+
 The [receiving site contract](../../settlement/site/README.md#watershed-provider)
 owns grading and all hard requirements. The same scalar proposal is used on
 the signed continuation. This is a terrain candidate, not an assertion that

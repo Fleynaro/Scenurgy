@@ -11,6 +11,9 @@ export interface SiteGroundProvider {
   /** Increment whenever the physical proposal or its interpretation changes. */ readonly version: string;
   /** Worker-local deterministic field. No World or renderer is passed. */
   readonly sample: (input: HabitatQuery) => HabitatStation;
+  /** Optional station material/cover contract, independently fingerprinted.
+   * Omitting it retains the exact historical survey mesh, even with a new field. */
+  readonly finish?: "woodland/v1";
 }
 
 /** @param source - Registered and sealed trusted field. @param r - Metric domain.

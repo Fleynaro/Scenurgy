@@ -4,6 +4,7 @@ import { address, directions, noise } from "./lattice";
 import type { Cell, SitePlan, SiteRequest, SiteTile } from "./model";
 import { roadRise } from "./road-profile";
 import { fieldProposal } from "./terrain";
+import type { SiteGroundProvider } from "./relief";
 import { verifySite } from "./verify";
 
 /** Change when a regenerated, source-bound continuation would have different facts. */
@@ -35,6 +36,9 @@ export interface SiteFrontier {
   readonly kind: "Planned";
   readonly plan: SitePlan;
   readonly ports: readonly FrontierPort[];
+  /** Surface palette and station cover are bound to the same signed installation
+   * as the relief, not decided by the host or the current camera range. */
+  readonly finish?: SiteGroundProvider["finish"];
   /** Previously admitted caps must include new exterior offers. */
   readonly limits?: NonNullable<SiteRequest["typeLimits"]>;
   /** @param x - Signed column. @param z - Signed row.
@@ -187,6 +191,7 @@ export function planSiteFrontier(
     kind: "Planned",
     plan,
     ports,
+    ...(stock?.landscape?.finish && { finish: stock.landscape.finish }),
     ...(request.typeLimits && { limits: request.typeLimits }),
     sample(x, z) {
       if (

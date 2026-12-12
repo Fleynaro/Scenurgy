@@ -2,9 +2,9 @@ import { habitatStation } from "@scenurgy/nature-pack/landscape";
 import { siteRoot } from "../../semantics/site-stock";
 import type { SiteProviderPack } from "./installation";
 
-/** Explicit installation, not a global switch on older catalog locks.
- * Commands still express ordinary terrain, paint and access constraints. */
-export const habitatSitePack: SiteProviderPack = {
+/** Original 1.0 profile. Its provider and height samples are sufficient for
+ * historical replay; there was no plant or shoreline finish in that edition. */
+export const basinSitePack: SiteProviderPack = {
   namespace: "habitat",
   version: "1.0.0",
   symbols: [
@@ -17,4 +17,16 @@ export const habitatSitePack: SiteProviderPack = {
   ],
   recipes: [],
   landscape: { provider: "habitat:basin", version: "1.0.0", sample: habitatStation },
+};
+
+/** New explicit installation, never an in-place edit of the old catalog. */
+export const habitatSitePack: SiteProviderPack = {
+  ...basinSitePack,
+  version: "1.1.0",
+  landscape: {
+    provider: "habitat:basin",
+    version: "1.1.0",
+    sample: habitatStation,
+    finish: "woodland/v1",
+  },
 };

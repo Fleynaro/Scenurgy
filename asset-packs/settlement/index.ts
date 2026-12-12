@@ -156,3 +156,5 @@ export {
 export { slab as siteSlab } from "./builders/site/solids";
 export type { SiteFrontage } from "./builders/site/frontage";
 export { materializeSiteCavern } from "./builders/site/cavern";
+export { materializeSitePlant } from "./builders/site/plant";
+export type { SitePlant, PlantTier } from "./builders/site/plant";

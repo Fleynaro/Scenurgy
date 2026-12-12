@@ -92,6 +92,7 @@ export function siteSurfaceBehavior(material: SiteMaterial, part: string) {
     part === "perimeter" ||
     part === "ripple" ||
     part === "grass" ||
+    (material === "leaf" && part.startsWith("plant:") && part.endsWith(":blade")) ||
     part === "joint";
   return {
     solid:

@@ -1,0 +1,74 @@
+import { expect, it } from "vitest";
+import { createHash } from "node:crypto";
+import { canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
+import { buildSiteGeometry, type SiteGeometry } from "@scenurgy/settlement-pack";
+import { WorldJournal } from "@scenurgy/world";
+import {
+  basinSitePack,
+  habitatSitePack,
+  installSiteProviders,
+  restoreSite,
+  siteGeneration,
+  siteDraft,
+} from "@scenurgy/settlement-pack/specialists";
+
+/** @param mesh - Actual worker frame. @returns A fingerprint covering every
+ * topology, optic, colour and attribution byte, in material submission order. */
+function fingerprint(mesh: SiteGeometry) {
+  const hash = createHash("sha256");
+  for (const b of mesh.batches)
+    hash
+      .update(b.material)
+      .update(b.positions)
+      .update(b.normals)
+      .update(b.colors)
+      .update(b.indices)
+      .update(canonicalJson(b.parts));
+  return hash.digest("hex");
+}
+
+// Recorded separately on a7828a5 before adding any plant or shore finish.
+it("cold-restores the optional 1.0 profile, retaining both exact mesh schedules", async () => {
+  const installation = await installSiteProviders([basinSitePack]);
+  const root = {
+    world: parseDurableId("valley:earth", ""),
+    timeline: parseDurableId("valley:root", ""),
+    catalog: installation.metadata.lock,
+    seed: parseWorldSeed(712583),
+    revision: 0,
+    writerEpoch: 1,
+    nextSequence: 1,
+  };
+  const writer = new WorldJournal(root);
+  const host = await siteGeneration(writer, undefined, { installation });
+  const command = canonicalJson(
+    siteDraft(root, {
+      size: 16,
+      cellSize: 3,
+      style: { period: 0.34, hue: 75, richness: 0.52 },
+      relief: 14,
+      vegetation: 0.86,
+      rivers: 1,
+      lakes: 1,
+      items: [{ id: "camp", form: "tent" }],
+      links: [],
+      samples: [],
+    }),
+  );
+  const decision = await host.handle(command, new AbortController().signal);
+  if (decision.kind !== "Committed") throw Error(JSON.stringify(decision));
+  const cold = WorldJournal.recover(root, structuredClone(writer.captureRootCheckpoint()));
+  const restored = await installSiteProviders([basinSitePack]);
+  const { plan } = await restoreSite(cold, undefined, restored);
+  const tiers = (["near", "far"] as const).map((detail) =>
+    fingerprint(buildSiteGeometry(plan, detail, 0, plan.size, undefined, restored.stock)),
+  );
+  expect(root.catalog).toBe("dbaa1ff67ace867d8fabc8a194cba2eef0b860532d34b1ef9c900b0fb5e78417");
+  expect(tiers).toEqual([
+    "e27b3381ba793064e3da35965e626891afe51ef157d13ec379a68c12eedbc9d6",
+    "c6b1a2642743f65b78f35f9f67c8437c04f94b88e70f80bc48992872da84d43d",
+  ]);
+  const newer = await installSiteProviders([habitatSitePack]);
+  expect(newer.metadata.lock).not.toBe(root.catalog);
+  await expect(restoreSite(cold, undefined, newer)).rejects.toThrow();
+}, 20000);

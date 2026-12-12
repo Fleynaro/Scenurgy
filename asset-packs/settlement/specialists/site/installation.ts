@@ -153,6 +153,7 @@ export async function installSiteProviders(
         !provider.startsWith(ns) ||
         !version.trim() ||
         typeof sample !== "function" ||
+        (p.landscape.finish !== undefined && !Object.is(p.landscape.finish, "woodland/v1")) ||
         declared?.outputs?.length !== 1 ||
         declared.outputs[0] !== siteRoot ||
         p.recipes.some((r) => r.provider === provider)
@@ -209,7 +210,11 @@ export async function installSiteProviders(
       (await canonicalHash({
         recipes: descriptors,
         ...(p.landscape && {
-          landscape: { provider: p.landscape.provider, version: p.landscape.version },
+          landscape: {
+            provider: p.landscape.provider,
+            version: p.landscape.version,
+            ...(p.landscape.finish && { finish: p.landscape.finish }),
+          },
         }),
         usage: p.usage,
         ...(p.uses.length && { uses: p.uses }),

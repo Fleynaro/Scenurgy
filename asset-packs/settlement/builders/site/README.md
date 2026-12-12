@@ -70,6 +70,62 @@ representation without rounding the road to millimetres, accepting a free
 error band or changing any generated vertices. See the
 [projection and triangulation controls](../../../../tests/integration/settlement/site-frontier-support.test.ts).
 
+## Woodland cover
+
+Install `basinSitePack` for the exact 1.0 profile or `habitatSitePack` for
+1.1, never both. The [cold pin test](../../../../tests/integration/settlement/site-basin-edition.test.ts)
+compares the previous catalog and both mesh digests recorded before the change.
+The optional `habitat` provider 1.1 binds `woodland/v1` independently of the
+numeric surface proposal. It does not change older recipe locks. In the
+[grid surface](terrain-surface.ts) the [climate](../../../nature/landscape/finish.ts)
+sets the heath, ochre, moss, stone, frost and shaded water palette. The
+negative **magnitude** at an open-water station controls how far along a
+segment the wet polygon ends. The sign, dry centre elevations, deck station
+and wet datum do not change. Adjacent tiles agree on interpolation and split
+only mixed or graded quads. This rounds an existing course, not a new river
+network. A long straight compulsory reach is still visibly straight.
+
+[Woodland](woodland.ts) reads the same signed address on a 48×48 survey
+or an 8×8 signed continuation. A frame uses Y up and one horizontal pitch
+per station. The centre of each woody plant lies at the exact dry triangle
+height. Where a cut refines the triangle, the root uses the preserved
+station itself. A 0.408 pitch crown plus at most 0.069 of jitter per axis
+fits inside the dry reservation. The same frame owns outcrops and clumps.
+Water, routes, excluded ground and cleared pads cannot receive this stock.
+
+[Construction](plant.ts) uses the growth habits of spruce, fir, oak, birch,
+undergrowth and tufted grasses as silhouette references. Golden-angle forks
+turn around a tapered stem. Conifers carry three connected whorls, plus
+extra terminal shoots at close range. Skirts have different tilt and taper
+by habit. Deciduous crowns use closed, warped lenses over a forked stem.
+Each `plant:column:row:habit:` prefix preserves the resolved station,
+anatomical names and indices through material batching. Wood is rigid and
+opaque, leaf lenses occlude without becoming a physical wall, and a blade
+can be picked but is neither a visual blocker nor a native support. None
+of these ranges creates a separately mutable World entity.
+
+Use `materializeSitePlant` for local LOD 0/1/2. LOD0 adds branchlets,
+buttresses and curved blades. The survey uses LOD1 (interactive) and
+LOD2 (silhouette); only the real near mesh enters native contact. The
+six forms in the order above, roots [−33,12+i], seeds 50103+271i,
+radius 1.18 m and heights 4.2 m (trees) or 2.2 m (shrub and enlarged
+tuft), cost 3,600 / 731 / 328 faces and 387,200 / 75,306 / 33,648 raw
+transfer bytes before ranges. Inspect in an 840×470 Chromium canvas
+using the site PBR families, hemisphere 0.72 and direct light 2.15 from
+direction (0.75,−0.8,0.35). Centre stems 2.58 m apart along X, target
+(0,1.85,0), eye (0,2.8,11.8). Yaw each specimen by 0, 1.69, 3.38 and
+5.07 radians, raising the third view to 10 m.
+
+The first pass showed floating-looking stars on the medium spruces. The
+revised overlapping whorls closed the visible gaps in the four views.
+Four further views of each recovered terrain at seeds 50103 and 50107
+showed rougher high ridges versus sandy low hills, with distinct cover.
+Canopies still look faceted close up, especially broadleaf silhouettes;
+the survey does not render separate leaves or provide species recognition
+to an NPC. These measurements are not a phone throughput certificate.
+Run `npm exec -- vitest run tests/integration/settlement/site-woodland.test.ts`
+for [attribution, budget, optics, native and seam controls](../../../../tests/integration/settlement/site-woodland.test.ts).
+
 ## Measured frontages
 
 Native building and vehicle offers register a [door or landing](frontage.ts),

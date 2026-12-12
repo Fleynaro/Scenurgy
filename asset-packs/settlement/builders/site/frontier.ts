@@ -83,10 +83,10 @@ export function buildFrontierBlock(
   function at(x: number, z: number): GroundSample {
     const gx = x + baseX,
       gz = z + baseZ;
-    if (!inside(gx) || !inside(gz)) return sample(x, z, local);
+    if (!inside(gx) || !inside(gz)) return sample(x, z, local, frontier.finish, baseX, baseZ);
     // Preserve normals and tint from the retained one-sided stencil too. Calling
     // metres in the small local frame avoids subtracting large Float32 positions.
-    const p = sample(gx, gz, retained);
+    const p = sample(gx, gz, retained, frontier.finish);
     return { ...p, pos: [metres(x, local), p.pos[1], metres(z, local)] };
   }
   for (let z = halo; z < halo + side; z++)
@@ -109,7 +109,7 @@ export function buildFrontierBlock(
       if (address(gx, gz, n) >= 0) continue;
       const t = local.tiles[z * size + x];
       if (!t) throw Error("Missing signed station");
-      cover(s, local, x, z, t, [gx, gz]);
+      cover(s, local, x, z, t, [gx, gz], frontier.finish);
       if (!t.road) continue;
       road(s, local, x, z, t, fronts, [gx, gz]);
       // The old edge hub has no exterior neighbour in the closed plan. The first
