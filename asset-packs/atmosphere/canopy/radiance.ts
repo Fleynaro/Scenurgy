@@ -89,10 +89,32 @@ float stars(vec3 rd) {
   vec3 h = fract(floor(p) * vec3(0.1031,0.11369,0.13787));
   h += dot(h,h.yzx + 19.19);
   vec3 value = fract((h.xxy+h.yzz)*h.zyx);
-  vec3 offset = fract(p) - 0.5 - (value-0.5)*0.23;
-  float size = clamp(136.0 * detail.z, 0.12, 0.36);
-  float dotLight = 1.0 - smoothstep(0.0, size, length(offset));
-  return dotLight * smoothstep(0.89,1.0,value.z) * (0.4+1.6*value.x);
+  // Keep the existing seeded centres and ±0.115 cell jitter.
+  vec3 shift = (value - 0.5) * 0.23;
+  vec3 local = fract(p) - 0.5;
+  vec3 offset = local - shift;
+  // Zoom changes a star's sampling aperture, not whether its seed exists.
+  // Measure its shell distance from the cell centre independently of the
+  // viewing ray. Never clip this third dimension using the pixel cone.
+  vec3 emitter = floor(p) - detail.w + 0.5 + shift;
+  float shell = 1.0 - smoothstep(0.0, 0.25, abs(length(emitter) - 136.0));
+  // Remove the axial component before measuring the projected kernel.
+  // A subtraction near the peak can round slightly below zero.
+  float axial = dot(offset,rd);
+  float angular2 = max(0.0,dot(offset,offset) - axial*axial);
+  // Radius in lattice units. At 1 radian FOV the true centre pitch
+  // is 2*tan(0.5) = 1.093 times the mean pitch. A 1.18 footprint
+  // shares light across the four corners without a second bright core.
+  // Floor the denominator at 1/100 cell for extreme magnification and
+  // limit the coarse-filter reach to less than one cell on tiny buffers.
+  float radius = clamp(1.18*136.0*detail.z, 0.01, 0.84);
+  float weight = max(0.0, 1.0 - angular2/(radius*radius));
+  // Even at maximum jitter the true centre is at most 0.115+0.25
+  // from this cell's middle. Preserve the core; fade to zero with zero
+  // derivative before changing cells, including coarse phone footprints.
+  vec3 c = abs(local);
+  float inside = 1.0 - smoothstep(0.375,0.5,max(c.x,max(c.y,c.z)));
+  return shell * weight*weight * inside * smoothstep(0.89,1.0,value.z) * (0.4+1.6*value.x);
 }
 
 // One potential hollow per seeded cell; skip neighbours because
@@ -194,9 +216,13 @@ void main() {
   // of the visible hemisphere points back at the observer at disk centre.
   float moonDistance = length(rd-moonDir);
   float softness = max(0.00018,0.65*detail.z);
-  if (night > 0.01) {
+  // This is a uniform gate at the exact zero of the twilight curve.
+  // No stellar work at dusk or with stars off; lunar glow is independent.
+  if (night > 0.64 && bodies.w > 0.0) {
     float star = stars(normalize(starsRay)) * bodies.w * fade * smoothstep(0.64,0.99,night);
     color += star * vec3(0.80,0.88,1.0) * light.z;
+  }
+  if (night > 0.01) {
     color += vec3(0.014,0.024,0.048) * bodies.z * night * clearRay
            / (1.0 + 320.0*moonDistance*moonDistance);
   }

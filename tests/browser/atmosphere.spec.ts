@@ -363,6 +363,44 @@ test("canopy lights the PBR ground through a complete day at every real LOD", as
     group.reduce((n, r) => n + r[key], 0) / group.length;
   expect(average(open, "direct")).toBeGreaterThan(average(bank, "direct") + 0.6);
   expect(average(open, "ground")).toBeGreaterThan(average(bank, "ground") + 20);
+  const rays = await page.evaluate(() => window.skyReview.stellar());
+  await info.attach("stellar-apertures.json", {
+    body: JSON.stringify(rays),
+    contentType: "application/json",
+  });
+  expect(rays).toHaveLength(45);
+  for (const seed of new Set(rays.map((r) => r.seed))) {
+    const group = rays.filter((r) => r.seed === seed);
+    const peak = group.map((r) => Number(r.centre[4]));
+    expect(Math.max(...peak) - Math.min(...peak)).toBeLessThanOrEqual(4);
+    for (const level of [0, 1, 2]) {
+      const sweep = group.filter((r) => r.level === level);
+      expect(sweep).toHaveLength(5);
+      expect(sweep.at(-1)).toEqual(sweep[0]);
+    }
+  }
+  for (const { dark, centre, quarter, corner, adjacent } of rays) {
+    // The source stays on the optical axis as either FOV or sensor height
+    // changes. A one-pixel tilt must move the same lobe, not leave an echo.
+    const base = Number(dark[4]),
+      top = Number(centre[4]);
+    expect(top).toBeGreaterThan(base + 45);
+    expect(Math.max(...centre)).toBe(top);
+    expect(Number(quarter[4])).toBeGreaterThan(base + 0.7 * (top - base));
+    expect(Math.abs(Math.max(...adjacent) - top)).toBeLessThanOrEqual(4);
+    expect(Number(adjacent[4])).toBeLessThan(base + 0.42 * (top - base));
+    // At a pixel corner all four neighbours must still see it. Compare
+    // integrated star energy in linear light, not gamma-coded PNG bytes.
+    expect(corner.filter((v) => v > base + 0.35 * (top - base))).toHaveLength(4);
+    const energy = (patch: number[]) =>
+      patch.reduce(
+        (sum, v, k) =>
+          sum + Math.max(0, Math.pow(v / 255, 2.2) - Math.pow(Number(dark[k]) / 255, 2.2)),
+        0,
+      );
+    const light = [centre, quarter, corner].map(energy);
+    expect(Math.max(...light) / Math.min(...light)).toBeLessThan(1.6);
+  }
   expect(await page.evaluate(() => window.skyReview.close())).toEqual({
     meshes: 1,
     lights: 0,

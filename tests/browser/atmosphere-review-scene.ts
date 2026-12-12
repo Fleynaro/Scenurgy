@@ -16,6 +16,7 @@ import {
   type ResidentFootprint,
 } from "../../apps/client/rendering/atmosphere/horizon";
 import { mountAtmosphere } from "../../apps/client/rendering/atmosphere";
+import { stellarReview } from "./stellar-review";
 
 /** Capture only public rendering outputs, never a second implementation of sky colours.
  * @returns A test-only viewer with a matte PBR ground ruler and no production debug hook. */
@@ -160,6 +161,12 @@ function openReview() {
         sun: sky.sun.intensity,
         time: sky.frame.hour,
       };
+    },
+    /** @returns Fixed sky rays under physical aperture and resolution changes. */
+    stellar() {
+      sky?.dispose();
+      sky = undefined;
+      return stellarReview(scene, camera, gl, ready);
     },
     /** @returns The middle 80 × 80 lower-origin green channel samples.
      * At a 0.28-radian field of view on the 440 px reference canvas, a
