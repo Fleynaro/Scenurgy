@@ -74,4 +74,4 @@ export type {
 export { rigBuffers } from "./check-rig";
 export type { EnvironmentField, EnvironmentProjection, EnvironmentProvider } from "./environment";
 export type * from "./motion";
-\nexport { canonicalWearableSlots, planWearableComposition } from "./wearable";\nexport type { BodyMorphChannel, BodyRegionId, CharacterAppearanceTarget, CharacterMorphologyProfile, EquippedWearable, OutfitRecipe, WearableCompositionPlan, WearableDefinition, WearableDiagnostic, WearableFitProfile, WearableLayer, WearableRigProfile, WearableSlotDefinition, WearableSlotId } from "./wearable";\n
+\nexport { canonicalWearableSlots, planWearableComposition } from "./wearable";\nexport type { BodyMorphChannel, BodyRegionId, CharacterAppearanceTarget, CharacterMorphologyProfile, EquippedWearable, OutfitRecipe, WearableCompositionPlan, WearableDefinition, WearableDiagnostic, WearableFitProfile, WearableLayer, WearableRigProfile, WearableSlotDefinition, WearableSlotId } from "./wearable";
