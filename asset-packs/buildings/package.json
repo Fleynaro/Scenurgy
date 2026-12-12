@@ -19,6 +19,9 @@
     "./apartments/facade": "./apartments/facade/index.ts",
     "./apartments/interior": "./apartments/interior/index.ts",
     "./apartments/slab": "./apartments/slab.ts",
+    "./apartments/annex": "./apartments/annex.ts",
+    "./apartments/survey": "./apartments/survey.ts",
+    "./apartments/crown": "./apartments/crown.ts",
     "./apartments/massing": "./apartments/massing.ts"
   },
   "dependencies": {

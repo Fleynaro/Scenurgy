@@ -19,3 +19,5 @@ Run `npx vitest run tests/unit/apartment-parameters.test.ts` to check the [admis
 [Slabs](slab.ts) cover the convex hull of the floor below and the floor above. Vertical wells are subtracted before extracting surface polygons or contact strips. The [slab tests](../../../tests/unit/apartment-slabs.test.ts) compare polygon area with both reservations removed and independently test contact overlap.
 
 [The 36 editable recipes](examples.ts) span different heights, eras, wing combinations, exposures and conditions. The [material and preset tests](../../../tests/unit/apartment-materials.test.ts) check their domains.
+
+[Extensions](annex.ts) place a studio, winter garden or arcaded walk on the west flank. When a curved wall or a side entrance would break that connection, an independent fourth wall closes the extension across an access lane. The [entry probes](../../../tests/unit/apartment-annex.test.ts) check both configurations.
