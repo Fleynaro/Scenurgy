@@ -77,6 +77,40 @@ export interface GalaxyParameters {
   readonly starClusterDensity:number; readonly globularClusterCount:number; readonly asymmetry:number;
   readonly inclinationDeg:number; readonly seed:number;
 }
+export interface CometParameters {
+ readonly nucleusRadiusM:number; readonly nucleusElongation:number; readonly nucleusPorosity:number;
+ readonly waterIceFraction:number; readonly carbonDioxideIceFraction:number; readonly carbonMonoxideIceFraction:number;
+ readonly methaneIceFraction:number; readonly ammoniaIceFraction:number; readonly dustFraction:number; readonly activeFraction:number;
+ readonly rotationPeriodS:number; readonly spinAxisTiltDeg:number; readonly jetCount:number; readonly jetCollimation:number;
+ readonly comaRadiusM:number; readonly comaDensity:number; readonly tailLengthM:number; readonly ionTailStrength:number;
+ readonly dustTailStrength:number; readonly seed:number;
+}
+export interface NebulaParameters {
+ readonly morphology:"emission"|"reflection"|"dark"|"planetary"|"supernova-remnant"|"star-forming";
+ readonly radiusLy:number; readonly thicknessLy:number; readonly filamentDensity:number; readonly clumpiness:number;
+ readonly turbulence:number; readonly dustOpacity:number; readonly ionization:number; readonly hydrogenAlpha:number;
+ readonly oxygenIII:number; readonly sulphurII:number; readonly temperatureK:number; readonly expansionSpeedKMS:number;
+ readonly centralSourceCount:number; readonly starFormationActivity:number; readonly seed:number;
+}
+export interface BlackHoleParameters {
+ readonly massSolar:number; readonly spin:number; readonly charge:number; readonly accretionRateSolarYear:number;
+ readonly diskInnerRadiusRg:number; readonly diskOuterRadiusRg:number; readonly diskThickness:number;
+ readonly diskTemperatureK:number; readonly diskTurbulence:number; readonly jetPower:number;
+ readonly jetOpeningAngleDeg:number; readonly lensingStrength:number; readonly coronaTemperatureK:number; readonly seed:number;
+}
+export interface StarSystemParameters {
+ readonly hierarchy:"single"|"binary"|"trinary"|"multiple"; readonly stellarMassesSolar:readonly number[];
+ readonly semiMajorAxesAU:readonly number[]; readonly eccentricities:readonly number[]; readonly inclinationsDeg:readonly number[];
+ readonly mutualInclinationsDeg:readonly number[]; readonly orbitalPhasesDeg:readonly number[];
+ readonly planetCount:number; readonly asteroidBeltCount:number; readonly cometReservoir:number;
+ readonly stabilityMargin:number; readonly seed:number;
+}
+export interface StarClusterParameters {
+ readonly morphology:"open"|"globular"|"association"|"moving-group"; readonly radiusLy:number; readonly starCount:number;
+ readonly massSolar:number; readonly ageGyr:number; readonly metallicity:number; readonly concentration:number;
+ readonly massSegregation:number; readonly binaryFraction:number; readonly tidalTailLengthLy:number; readonly seed:number;
+}
+
 /** Reject malformed input at admission; silent clamping would conceal impossible requests. */
 export function assertCosmosRange(name:string,value:number,min:number,max:number):number {
   if(!Number.isFinite(value)||value<min||value>max) throw new RangeError("Invalid cosmos parameter: "+name);
