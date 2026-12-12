@@ -168,10 +168,16 @@ new road cells. Current Standard also links the independently pinned
 `feederBranchesSitePack`: two arms may follow their common predecessor
 prefix before choosing different exits. Every path still spends work
 independently. Neither a copied installation nor a stored older catalog gets
-that authority. If a common mouth for overlapping bands is physically
-blocked, this grouping does not try splitting it further. Missing circulation
-and exhausted searches remain unresolved. No failed branch publishes even
-a single new street station or exterior plot.
+that authority. If the nominal intersection has no reachable legal mouth, the
+same survey wave can split that group by its retained reachable stations,
+without changing any original district's parcel geometry. The
+[ordinary mixed-city proof](../../../../tests/integration/player/metro-mouth-refinement.test.ts)
+uses four exits for all eight required lots across three directions, while a
+still-usable shared mouth keeps byte-identical earlier results. An individually
+blocked band or a required fifth arm refuses. This does not split an already
+reachable mouth on the basis of an optimistic stock hint. Missing circulation
+and exhausted searches remain unresolved. No failed branch publishes any
+new street station or exterior plot.
 
 On the host, during cold recovery and before signed materialization, the
 [independent readback](feeder-proof.ts) measures the actual walk and requires

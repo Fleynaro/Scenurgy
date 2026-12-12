@@ -22,6 +22,23 @@ interface Outlet {
   readonly zones: readonly FrontageZone[];
 }
 
+interface MouthOptions {
+  readonly mouth: Outlet;
+  readonly routes: readonly DryFeeder[];
+}
+
+/** @param zone - One unchanged district demand. @param out - Survey side.
+ * @param n - Closed survey size in stations. @returns Its half-open lateral rim band. */
+function outletFor(zone: FrontageZone, out: Cell, n: number): Outlet {
+  const lateral = out[0] === 0 ? 0 : 1;
+  return {
+    out,
+    first: Math.max(1, zone.min[lateral]),
+    end: Math.min(n - 1, zone.end[lateral]),
+    zones: [zone],
+  };
+}
+
 /** The existing retained reader admits at most four separately verified arms. */
 const armLimit = 4;
 
@@ -60,11 +77,10 @@ function needs(
           : bottom <= 0
             ? directions[2]
             : directions[0];
-    const first = Math.max(1, out[0] ? z : x);
-    const end = Math.min(n - 1, out[0] ? bottom : right);
-    if (first >= end) return [];
+    const mouth = outletFor(zone, out, n);
+    if (mouth.first >= mouth.end) return [];
     const ranges = missing.get(out) ?? [];
-    ranges.push({ out, first, end, zones: [zone] });
+    ranges.push(mouth);
     missing.set(out, ranges);
   }
 
@@ -340,13 +356,73 @@ function* fairRanks(groups: readonly (readonly DryFeeder[])[], budget: SpatialBu
   for (let total = 0; total <= entry(maxima, 0); total++) yield* at(0, total);
 }
 
+/** @param grouped - Geometrically overlapping bands whose common range has
+ * no legal path. @param n - Retained survey size in stations.
+ * @param read - Already built wave with hard rim and existing port checks.
+ * @param budget - The same account as ordinary grouping and route search.
+ * @returns Smaller reachable groups, or no plan when even one band is closed.
+ * Keep the original parcel regions. Only the proposed mouth choices change.
+ * The earliest-ending order from needs() is retained; disjoint reachable
+ * choices split one group, not an unbounded search over all partitions. */
+function splitClosedMouth(
+  grouped: Outlet,
+  n: number,
+  read: (mouth: Outlet) => readonly DryFeeder[],
+  budget: SpatialBudget,
+): readonly MouthOptions[] | undefined {
+  const bands = grouped.zones.map((zone) => outletFor(zone, grouped.out, n));
+  const lateral = grouped.out[0] === 0 ? 0 : 1;
+  // Widen discovery only to the union envelope. A gap is not a permission:
+  // every route emitted below must belong to every band of its new group.
+  const available = read({
+    ...grouped,
+    first: Math.min(...bands.map((b) => b.first)),
+    end: Math.max(...bands.map((b) => b.end)),
+  }).map((route) => {
+    budget.spend();
+    return { route, at: cell(entry(route.cells, route.cells.length - 1), n)[lateral] };
+  });
+  type Candidate = (typeof available)[number];
+  const inBand = (range: Outlet, choices: readonly Candidate[]) => {
+    budget.spend(choices.length);
+    return choices.filter(({ at }) => at >= range.first && at < range.end);
+  };
+  const result: MouthOptions[] = [];
+  let current: { readonly mouth: Outlet; readonly candidates: readonly Candidate[] } | undefined;
+  for (const band of bands) {
+    if (current) {
+      const shared = inBand(band, current.candidates);
+      if (shared.length) {
+        current = {
+          mouth: {
+            out: band.out,
+            first: Math.max(current.mouth.first, band.first),
+            end: Math.min(current.mouth.end, band.end),
+            zones: [...current.mouth.zones, ...band.zones],
+          },
+          candidates: shared,
+        };
+        continue;
+      }
+      result.push({ mouth: current.mouth, routes: current.candidates.map((p) => p.route) });
+    }
+    const single = inBand(band, available);
+    if (!single.length) return;
+    current = { mouth: band, candidates: single };
+  }
+  if (current)
+    result.push({ mouth: current.mouth, routes: current.candidates.map((p) => p.route) });
+  return result;
+}
+
 /**
  * @param request - Unmodified author demand, never a set of synthetic road marks.
  * @param field - First verified, uncommitted local witness.
  * @param budget - One cancellation and work charge across all alternatives.
  * @param context - Optional trusted parcel hints for the ordinary joint search.
  * @param shortfall - Bound from the original street scan; not a geometric grant.
- * @param branches - Exact installer grant for a shared predecessor trunk.
+ * @param branches - Exact current feeder edition, including reachable splits
+ * and shared predecessor trunks. The earlier disjoint path is kept intact.
  * @returns Detached candidate layouts only. The caller must validate the
  * physical network and solve the complete set of signed goals anew. Nothing
  * from a failed branch is written to the original survey or to a World.
@@ -359,13 +435,13 @@ export function* feederTrials(
   shortfall?: ReadonlyMap<string, number>,
   branches = false,
 ): Generator<SitePlan> {
-  const demand = needs(field, request.frontages ?? [], budget, shortfall);
-  if (!demand.length) return;
+  const nominal = needs(field, request.frontages ?? [], budget, shortfall);
+  if (!nominal.length) return;
   const find = wave(request, field.plan, budget);
   if (!find) return;
-  const options = demand.map((mouth) => {
+  const read = (mouth: Outlet, protect = nominal.length > 1 || !!shortfall?.size) => {
     const group = find(mouth);
-    if (!context || (demand.length < 2 && !shortfall?.size)) return group;
+    if (!context || !protect) return group;
     const [dx, dz] = mouth.out;
     const lateral = dx === 0 ? 0 : 1;
     const peers = field.ports.filter((p) => p.out[0] === dx && p.out[1] === dz && p.swing > 0);
@@ -377,8 +453,22 @@ export function* feederTrials(
       budget.spend(peers.length);
       return peers.every((p) => Math.abs(cross - p.at[lateral]) >= 2 * p.swing + 2);
     });
-  });
-  if (options.some((g) => !g.length)) return;
+  };
+  const offered: MouthOptions[] = [];
+  // Preserve all formerly reachable mouths and their path/ranking order.
+  // Refine only genuine holes in the common physical candidate set.
+  for (const { mouth, routes } of nominal.map((mouth) => ({ mouth, routes: read(mouth) }))) {
+    if (routes.length) offered.push({ mouth, routes });
+    else {
+      if (!branches || !context || mouth.zones.length < 2) return;
+      const split = splitClosedMouth(mouth, field.plan.size, (band) => read(band, true), budget);
+      if (!split) return;
+      offered.push(...split);
+    }
+    if (offered.length > armLimit) throw budget.exhausted;
+  }
+  const demand = offered.map(({ mouth }) => mouth);
+  const options = offered.map(({ routes }) => routes);
   const used = new Set<number>();
   const selected: DryFeeder[] = [];
   const layout = (feeders: readonly DryFeeder[]): SitePlan => {
