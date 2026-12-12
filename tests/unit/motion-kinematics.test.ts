@@ -525,3 +525,88 @@ describe("continuity through support and twist boundaries", () => {
     }
   });
 });
+
+describe("spatial dependency scheduling", () => {
+  it("solves the carrier before the other hand and eyes even when they are declared first", () => {
+    const rig = fixture(),
+      solver = new Kinematics(rig);
+    const offset: V = [-0.36, 0, 0],
+      at: V = [0.18, 1.22, 0.32];
+    const follow: Control = {
+      kind: "reach",
+      id: "other",
+      joint: "rightHand",
+      contact: true,
+      target: { space: "prop", id: "sleeve", at: offset },
+    };
+    const carry: Control = {
+      kind: "reach",
+      id: "base",
+      joint: "leftHand",
+      target: { space: "world", at },
+      turn: [0, 0, 0],
+    };
+    const look: Control = {
+      kind: "gaze",
+      id: "eyes",
+      target: { space: "prop", id: "sleeve", at: [0, 0, 0] },
+    };
+    const sample = (tracks: Control[]) =>
+      solver.solve({
+        time: 2,
+        tracks,
+        props: [
+          {
+            id: "bar",
+            shape: "box",
+            size: [0.32, 0.03, 0.03],
+            color: "#333",
+            target: { space: "joint", id: "leftHand", at: [0, 0, 0] },
+          },
+          {
+            id: "sleeve",
+            shape: "sphere",
+            size: [0.03, 0.03, 0.03],
+            color: "#555",
+            target: { space: "prop", id: "bar", at: [0, 0, 0] },
+          },
+        ],
+      });
+    const a = sample([follow, look, carry]),
+      b = sample([carry, look, follow]);
+    expect(a.positions).toEqual(b.positions);
+    expect(a.face).toEqual(b.face);
+    const wrist = a.positions[rig.joints.findIndex((j) => j.id === "rightHand")];
+    if (!wrist) throw Error("Missing hand");
+    expect(distance(wrist, [-0.18, 1.22, 0.32])).toBeLessThan(1e-9);
+    expect(distance(a.targets.find((t) => t.id === "eyes")?.at ?? [0, 0, 0], at)).toBeLessThan(
+      1e-9,
+    );
+    expect(a.targets.find((t) => t.id === "other")?.contact).toBe(true);
+  });
+
+  it("reports mutual followers instead of certifying a stale contact", () => {
+    const solver = new Kinematics(fixture());
+    const f = solver.solve({
+      time: 0,
+      tracks: [
+        {
+          kind: "reach",
+          id: "a",
+          joint: "leftHand",
+          contact: true,
+          target: { space: "joint", id: "rightHand", at: [0.3, 0, 0] },
+        },
+        {
+          kind: "reach",
+          id: "b",
+          joint: "rightHand",
+          contact: true,
+          target: { space: "joint", id: "leftHand", at: [-0.3, 0, 0] },
+        },
+      ],
+    });
+    expect(f.targets.some((t) => t.contact)).toBe(false);
+    expect(f.diagnostics.filter((d) => d.code === "dependency-cycle")).toHaveLength(2);
+  });
+});

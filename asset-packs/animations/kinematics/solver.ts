@@ -9,6 +9,7 @@ import {
   type MotionVec as V,
 } from "@scenurgy/asset-sdk";
 import { standing, support, supportOffset, transfer } from "./balance";
+import { dependencies } from "./dependencies";
 import { distributeTwist } from "./twist";
 import { footfall, stride } from "./gait";
 import {
@@ -336,8 +337,10 @@ export class Kinematics {
       });
     }
     goals.sort((a, b) => compare(a.source, b.source));
+    const { tasks, reads } = dependencies(refs, tracks, goals);
     const active = new Map<Joint, Goal>();
-    for (const g of goals) {
+    for (const g of tasks) {
+      if ("kind" in g) continue;
       const old = active.get(g.end);
       if (old?.source.hard && g.source.hard && length(sub(old.at, g.at)) > 0.001)
         diagnostics.push({
@@ -350,8 +353,18 @@ export class Kinematics {
     const fixedRoot = tracks.some((t) => t.kind === "root" && t.hard && (t.weight ?? 1) >= 1);
     if (!fixedRoot) transfer(body, active);
     compensate(refs, [...active.values()], fixedRoot);
-    for (const t of tracks) if (t.kind === "gaze") gaze(refs, t, face, targets);
-    for (const g of goals) {
+    for (const g of tasks) {
+      if (reads.has(g)) {
+        // An intervening reach updated three links. A finger or prop may
+        // depend on a descendant, so refresh the complete ancestor chain.
+        body.forward();
+        refs.cache.clear();
+      }
+      if ("kind" in g) {
+        gaze(refs, g, face, targets);
+        refs.cache.clear();
+        continue;
+      }
       const t = g.source;
       if (t.kind === "reach") {
         const p = refs.target(t.target, t.turn);
@@ -394,9 +407,21 @@ export class Kinematics {
         });
     }
     for (const g of goals) {
+      // Use the final frame to measure dependent contacts. A later solve
+      // must not leave a stale, apparently successful marker in the report.
+      if (reads.has(g) && g.source.kind === "reach") {
+        const final = refs.target(g.source.target);
+        if (final) g.at = final.position;
+      }
       const error = length(sub(g.end.position, g.at));
       const locked = error < 0.003;
-      targets.push({ id: g.id, joint: g.end.id, at: g.at, contact: g.contact && locked, error });
+      targets.push({
+        id: g.id,
+        joint: g.end.id,
+        at: g.at,
+        contact: active.get(g.end) === g && g.contact && locked,
+        error,
+      });
       if (!locked && (g.source.weight ?? 1) >= 1)
         diagnostics.push({
           code: "unreachable",
