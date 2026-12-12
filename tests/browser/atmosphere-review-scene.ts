@@ -8,6 +8,7 @@ import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { CreateGround } from "@babylonjs/core/Meshes/Builders/groundBuilder";
 import { parseWorldSeed } from "@scenurgy/contracts";
 import type { Atmosphere } from "@scenurgy/atmosphere-pack";
+import { WindowHorizon } from "../../apps/client/rendering/atmosphere/horizon";
 import { mountAtmosphere } from "../../apps/client/rendering/atmosphere";
 
 /** Capture only public rendering outputs, never a second implementation of sky colours.
@@ -29,6 +30,21 @@ function openReview() {
   floor.material = finish;
   const gl = canvas.getContext("webgl2");
   if (!gl) throw new Error("WebGL2 required for review");
+  /** @param fraction - Horizontal viewport position. @param row - Lower-origin height.
+   * @returns An actual framebuffer sample, not a second colour formula. */
+  const sample = (fraction: number, row = 0.5) => {
+    const pixels = new Uint8Array(4);
+    gl.readPixels(
+      Math.floor(fraction * gl.drawingBufferWidth),
+      Math.floor(row * gl.drawingBufferHeight),
+      1,
+      1,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      pixels,
+    );
+    return Array.from(pixels);
+  };
   let sky: ReturnType<typeof mountAtmosphere> | undefined;
   const draws: number[] = [];
   let witness: { depth: boolean; write: boolean; blend: boolean } | null = null;
@@ -174,21 +190,6 @@ function openReview() {
         draws.length = 0;
         witness = null;
         scene.render();
-        /** @param fraction - Horizontal viewport position.
-         * @returns One actual RGBA measurement on the optical axis row. */
-        const sample = (fraction: number) => {
-          const pixels = new Uint8Array(4);
-          gl.readPixels(
-            Math.floor(fraction * gl.drawingBufferWidth),
-            Math.floor(0.5 * gl.drawingBufferHeight),
-            1,
-            1,
-            gl.RGBA,
-            gl.UNSIGNED_BYTE,
-            pixels,
-          );
-          return Array.from(pixels);
-        };
         return {
           draws: [...draws],
           witness,
@@ -200,6 +201,49 @@ function openReview() {
       } finally {
         wall.dispose(false, true);
         glass.dispose(false, true);
+      }
+    },
+    /** @returns Observe the same XZ coordinate at different heights and after
+     * turning a streamed window back into an ordinary, static survey. */
+    async horizon() {
+      if (!sky) throw new Error("Missing active sky");
+      camera.position.set(0, 14, 0);
+      camera.setTarget(new Vector3(0, 14, -1));
+      const board = CreateGround("vertical ruler", { width: 12, height: 12 }, scene);
+      board.position.set(0, 14, -4);
+      board.rotation.x = Math.PI / 2;
+      const surface = new PBRMaterial("visible ruler", scene);
+      surface.backFaceCulling = false;
+      surface.unlit = true;
+      surface.albedoColor = Color3.Green();
+      let streaming = true;
+      new WindowHorizon(surface, { x: 0, z: -4, halfWidth: 2, halfDepth: 2 }, () => streaming);
+      board.material = surface;
+      try {
+        await scene.whenReadyAsync();
+        scene.render();
+        const centre = sample(0.5),
+          foot = sample(0.73, 0.15),
+          crown = sample(0.73, 0.8),
+          edge = sample(0.86);
+        const fog = scene.fogColor.asArray().map((channel) => Math.round(255 * channel));
+        streaming = false;
+        scene.render();
+        const restored = sample(0.86);
+        streaming = true;
+        scene.render();
+        return {
+          centre,
+          foot,
+          crown,
+          edge,
+          fog,
+          restored,
+          returned: sample(0.86),
+          error: gl.getError(),
+        };
+      } finally {
+        board.dispose(false, true);
       }
     },
     /** @returns Remaining resources after explicit lease release and then full shutdown. */

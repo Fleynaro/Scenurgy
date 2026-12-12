@@ -121,6 +121,15 @@ test("canopy lights the PBR ground through a complete day at every real LOD", as
   expect(order.glass[0]).toBeGreaterThan(120);
   expect(order.glass[2]).toBeLessThan(150);
   expect(order.air[2]).toBeGreaterThan(160);
+  const boundary = await page.evaluate(() => window.skyReview.horizon());
+  expect(boundary.error).toBe(0);
+  expect(boundary.foot).toEqual(boundary.crown);
+  expect(boundary.foot[0]).toBeGreaterThan(0);
+  expect(boundary.foot[0]).toBeLessThan(boundary.edge[0] ?? 0);
+  for (const [i, channel] of boundary.fog.entries())
+    expect(Math.abs((boundary.edge[i] ?? -255) - channel)).toBeLessThanOrEqual(1);
+  expect(boundary.restored).toEqual(boundary.centre);
+  expect(boundary.returned).toEqual(boundary.edge);
   expect(await page.evaluate(() => window.skyReview.close())).toEqual({
     meshes: 1,
     lights: 0,

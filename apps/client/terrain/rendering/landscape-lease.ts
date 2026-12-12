@@ -6,11 +6,23 @@ import type { Scene } from "@babylonjs/core/scene";
 import { surfaceCellMetres } from "@scenurgy/contracts";
 import type { SurfaceCell } from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
+import type { ResidentFootprint } from "../../rendering/atmosphere/horizon";
+import { flightCellCount } from "../generation/flight-window";
 import type { LandscapeTile } from "../generation/landscape-wire";
 import type { terrainInspector } from "./inspection";
 import { clearOfEntrance } from "../generation/landscape-cave";
 import { decodeTreeTile, installTreeTile } from "./tree-lease";
 import type { TreeTileExpectation, TreeTileLease } from "./tree-lease";
+
+// Rebased cell coordinates describe lower corners. The middle cell spans
+// [0,W] on both horizontal axes, not [-W/2,W/2].
+const half = Math.sqrt(flightCellCount) * surfaceCellMetres * 0.5;
+export const landscapeFootprint: ResidentFootprint = {
+  x: surfaceCellMetres * 0.5,
+  z: surfaceCellMetres * 0.5,
+  halfWidth: half,
+  halfDepth: half,
+};
 
 /** Borrowed, range-wide display resources. A single range shares its two PBR materials. */
 export interface LandscapeResources {
@@ -101,6 +113,7 @@ export async function uploadLandscape(
         throw Error("Vegetation over landscape entrance");
       trees = installTreeTile(host.scene, tile.forest, expectation, {
         originCell: tile.cell,
+        horizon: landscapeFootprint,
         observe: (name) => host.observe(name),
       });
       // Include both thin matrices plus a conservative charge for two prototype meshes

@@ -20,6 +20,8 @@ import type { Telemetry } from "@scenurgy/telemetry";
 import type { ComputePool } from "../compute/compute-pool";
 import { createFlightView } from "../rendering/flight";
 import { terrainInspector } from "./rendering/inspection";
+import { landscapeFootprint } from "./rendering/landscape-lease";
+import { WindowHorizon } from "../rendering/atmosphere/horizon";
 import { terrainRange } from "./rendering/flight-range";
 import { prepareFlightLandscape } from "./generation/landscape-work";
 import { bindTerrainCameraInput } from "./rendering/terrain-camera-input";
@@ -292,6 +294,11 @@ export async function openTerrainWindow(
         freeCamera.clearSelection();
       },
     });
+    // Share the same horizontal mask with the active forest. The original
+    // fixed survey borrows these finishes but never has a stream boundary.
+    const streaming = () => range.visibleOrigin !== undefined;
+    new WindowHorizon(finish, landscapeFootprint, streaming);
+    new WindowHorizon(waterFinish, landscapeFootprint, streaming);
     // Only a displayed window changes the render origin. Keep cloud columns
     // stationary in logical metres, including at negative cell boundaries.
     const atmosphere = mountAtmosphere(scene, {
@@ -301,9 +308,6 @@ export async function openTerrainWindow(
         const centre = range.visibleOrigin;
         return centre ? [centre.x * surfaceCellMetres, 0, centre.z * surfaceCellMetres] : [0, 0, 0];
       },
-      // A five-cell moving window reaches 2.5 cells from its centre. Fade
-      // its distant boundary without introducing authoritative weather.
-      residentRadius: () => (range.visibleOrigin ? 2.35 * surfaceCellMetres : undefined),
     });
     const freeCamera = createFlightView({
       scene,

@@ -13,6 +13,8 @@ import { buildCoarseTreePrototype, vegetationVersion } from "@scenurgy/nature-pa
 import type { VegetationCandidate, VegetationTile } from "@scenurgy/nature-pack";
 import type { GeometryBatch } from "@scenurgy/asset-sdk";
 import type { OperationObservation } from "@scenurgy/telemetry";
+import { WindowHorizon } from "../../rendering/atmosphere/horizon";
+import type { ResidentFootprint } from "../../rendering/atmosphere/horizon";
 import { surfaceAtFace } from "../../rendering/preview-surfaces";
 
 /** Host-owned pins. A worker cannot authorize its own changed frame, recipe, ground or owner. */
@@ -26,6 +28,8 @@ export interface TreeTileExpectation {
 export interface TreeLeaseOptions {
   /** Frame origin represented by Babylon XYZ=0. Rebase before uploading distant cells. */
   readonly originCell?: SurfaceCell;
+  /** Use the identical optical footprint as the surface beneath the stand. */
+  readonly horizon?: ResidentFootprint;
   /** Number of unique accepted trees, each drawn once as bark and once as needles. */
   readonly maxInstances?: number;
   /** Effective triangles drawn across all physical copies, not the two source mesh sizes alone. */
@@ -244,6 +248,7 @@ export function installTreeTile(
         mesh.setEnabled(false);
         const material = new PBRMaterial(name + ":finish", scene);
         materials.push(material);
+        if (options.horizon) new WindowHorizon(material, options.horizon);
         material.albedoColor = crown
           ? new Color3(0.105, 0.245, 0.115)
           : new Color3(0.165, 0.082, 0.04);
