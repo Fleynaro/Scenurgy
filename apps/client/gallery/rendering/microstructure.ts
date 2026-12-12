@@ -15,7 +15,11 @@ export class Microstructure extends MaterialPluginBase {
   /** @param material - Viewer-owned PBR instance.
    * @param detail - Bounded presentation controls, independent of collision and opacity. */
   constructor(material: PBRMaterial, detail: GalleryDetail) {
-    super(material, "Microstructure_" + detail.kind, 192, {}, true, true);
+    // Babylon rebuilds the material's define list when a second finish
+    // registers. Only the last plugin keeps its automatic class define.
+    // Explicit flags are collected from every plugin on each rebuild.
+    const defines = { ["SCENURGY_DETAIL_" + detail.kind.toUpperCase()]: true };
+    super(material, "Microstructure_" + detail.kind, 192, defines, true, true);
     this.detail = detail;
   }
 
@@ -65,7 +69,7 @@ export class Microstructure extends MaterialPluginBase {
         `
         vec3 dxDetail=normalize(dFdx(vPositionW)+vec3(1.e-9));
         vec3 dyDetail=normalize(dFdy(vPositionW)+vec3(1.e-9));
-        vec3 slopeDetail=dxDetail*dFdx(detailHeight)+dyDetail*dFdy(detailHeight);
+        vec3 slopeDetail=dxDetail*detailGradient.x+dyDetail*detailGradient.y;
         normalW=normalize(normalW-detailAmount*(slopeDetail-normalW*dot(normalW,slopeDetail)));
       `,
     };
@@ -89,6 +93,13 @@ float detailNoise(vec3 p) {
   return mix(mix(mix(detailHash(i),detailHash(i+x),f.x),mix(detailHash(i+y),detailHash(i+x+y),f.x),f.y),
              mix(mix(detailHash(i+z),detailHash(i+x+z),f.x),mix(detailHash(i+y+z),detailHash(i+x+y+z),f.x),f.y),f.z)-.5;
 }
+// Pack pigment and its first screen derivatives BEFORE filtering. The
+// footprint already depends on dFdx/dFdy or fwidth. Differentiating a
+// faded height would require undefined higher derivatives in GLSL ES.
+// The same scalar fade attenuates colour and both slopes at this pixel.
+vec3 detailBand(float value) {
+  return vec3(value,dFdx(value),dFdy(value));
+}
 `;
 
 /** Frequencies are art-directed in millimetres for the coarse relief.
@@ -100,12 +111,12 @@ const pattern: Record<GalleryDetail["kind"], string> = {
   grain: `
     vec3 detailMM=detailPoint*1000.;
     float detailSpan=max(length(dFdx(detailMM)),length(dFdy(detailMM)));
-    float pores=detailNoise(detailMM*1.27)*(1.-smoothstep(.54,1.95,detailSpan));
-    float smallPatch=detailNoise(detailMM*.36)*(1.-smoothstep(1.3,4.7,detailSpan));
+    vec3 pores=detailBand(detailNoise(detailMM*1.27))*(1.-smoothstep(.54,1.95,detailSpan));
+    vec3 smallPatch=detailBand(detailNoise(detailMM*.36))*(1.-smoothstep(1.3,4.7,detailSpan));
     float broadPatch=detailNoise(detailMM*.113)*(1.-smoothstep(4.,13.,detailSpan));
-    float detailHeight=.18*pores+.08*smallPatch;
-    surfaceAlbedo*=1.+detailAmount*(vec3(.38*pores+.16*smallPatch)
-       +vec3(.04,.23,.18)*(broadPatch+.6*smallPatch));
+    vec2 detailGradient=.18*pores.yz+.08*smallPatch.yz;
+    surfaceAlbedo*=1.+detailAmount*(vec3(.38*pores.x+.16*smallPatch.x)
+       +vec3(.04,.23,.18)*(broadPatch+.6*smallPatch.x));
   `,
   // The sampler's U direction crosses a bundle. V follows growth. Each
   // sampled interval contains several fine fibres and a wider tonal band.
@@ -114,20 +125,20 @@ const pattern: Record<GalleryDetail["kind"], string> = {
     vec2 flow=detailPoint.xy;
     float across=flow.x+.086*sin(flow.y*1.24+flow.x*1.73)+.033*sin(flow.y*2.6-flow.x*2.4);
     float pixelFlow=fwidth(across);
-    float filament=detailNoise(vec3(across*8.1,flow.y*.27,17.))*(1.-smoothstep(.08,.41,pixelFlow));
-    float bundle=detailNoise(vec3(across*2.17,flow.y*.18,8.))*(1.-smoothstep(.29,.96,pixelFlow));
-    float detailHeight=.36*filament+.18*bundle;
-    surfaceAlbedo*=max(.16,1.+detailAmount*(1.47*filament+.85*bundle));
+    vec3 filament=detailBand(detailNoise(vec3(across*8.1,flow.y*.27,17.)))*(1.-smoothstep(.08,.41,pixelFlow));
+    vec3 bundle=detailBand(detailNoise(vec3(across*2.17,flow.y*.18,8.)))*(1.-smoothstep(.29,.96,pixelFlow));
+    vec2 detailGradient=.36*filament.yz+.18*bundle.yz;
+    surfaceAlbedo*=max(.16,1.+detailAmount*(1.47*filament.x+.85*bundle.x));
   `,
   // Crossed slightly oblique threads avoid a projection seam on a sleeve.
   // The longer 4 mm mottling survives after the approximately 1 mm weave fades.
   weave: `
     vec3 textileMM=detailPoint*1000.;
     float footprint=max(length(dFdx(textileMM)),length(dFdy(textileMM)));
-    float thread=sin(dot(textileMM,vec3(4.,.7,2.7)))*sin(dot(textileMM,vec3(-.5,4.2,.84)))
+    vec3 thread=detailBand(sin(dot(textileMM,vec3(4.,.7,2.7)))*sin(dot(textileMM,vec3(-.5,4.2,.84))))
       *(1.-smoothstep(.25,1.1,footprint));
-    float tuft=detailNoise(textileMM*.26)*(1.-smoothstep(1.5,6.,footprint));
-    float detailHeight=.07*thread+.12*tuft;
-    surfaceAlbedo*=1.+detailAmount*(.18*thread+.37*tuft);
+    vec3 tuft=detailBand(detailNoise(textileMM*.26))*(1.-smoothstep(1.5,6.,footprint));
+    vec2 detailGradient=.07*thread.yz+.12*tuft.yz;
+    surfaceAlbedo*=1.+detailAmount*(.18*thread.x+.37*tuft.x);
   `,
 };
