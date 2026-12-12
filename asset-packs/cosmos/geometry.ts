@@ -44,7 +44,7 @@ function deriveNormals(positions:Float32Array,indices:Uint32Array,segments:numbe
  // Every longitude at a pole shares one position; average their incident face normals.
  for(const row of [0,rows]){
   const sum:[number,number,number]=[0,0,0];
-  for(let x=0;x<=segments;x++){const offset=(row*(segments+1)+x)*3;for(let axis=0;axis<3;axis++)sum[axis]+=normals[offset+axis]!;}
+  for(let x=0;x<=segments;x++){const offset=(row*(segments+1)+x)*3;for(let axis=0;axis<3;axis++)sum[axis]=sum[axis]!+normals[offset+axis]!;}
   const length=Math.hypot(sum[0],sum[1],sum[2])||1;
   for(let x=0;x<=segments;x++){const offset=(row*(segments+1)+x)*3;for(let axis=0;axis<3;axis++)normals[offset+axis]=sum[axis]!/length;}
  }
