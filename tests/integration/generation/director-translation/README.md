@@ -62,3 +62,16 @@ control needs no second choice and must retain its first placement byte-for-byte
 Additional controls with a directional constraint, missing reader, two foreign
 native challenges and cancellation inspect the shared debit, branch identities
 and unchanged journal. Run `npm exec vitest run -- mixed-survey --maxWorkers=1 --minWorkers=1`.
+
+### Public Standard valley: one prompt and a scoped lookup
+
+The [Russian description](valley.ts) is 666 UTF-8 bytes. [The parity test](valley.test.ts) supplies two scripted replies independently of [the handmade map](../../player/handmade-field.ts). One compact form omits redundant counters and the ordinary link distance. A separate automatic request asks once for `district`, `hollow` and `traverse` and gets a literal metric intent with twenty hard requirements. The replies must retain all fields, admit the same hash as the manual request **at their own address**, and recover the very survey used by the [native route test](../../player/handmade-valley.test.ts). Naming woodland instead of a river on the trip is rejected at `/links/0/via`. No upstream inference or billing is involved.
+
+Sample byte measurements for this exact deployment (full / without the single user description):
+
+| Stage            | Raw client relay | Joined message content | Serialized message array |
+| ---------------- | ---------------: | ---------------------: | -----------------------: |
+| Automatic        |    8,644 / 7,978 |          9,651 / 8,985 |           10,276 / 9,610 |
+| Scoped follow-up |  24,203 / 23,537 |        17,501 / 16,835 |          19,075 / 18,409 |
+
+The automatic envelope **exceeds** the earlier 10,000-byte short-prompt sample target. That separate check has not changed. Neither envelope is a token count or a complete provider HTTP request. The raw relay has a different 65,536-byte limit.
