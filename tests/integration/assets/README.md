@@ -4,6 +4,8 @@
 
 Independent mesh, registry, light-map and authored asset checks. This folder asserts both procedural measurements and the mapping from retained asset recipes to runtime handles.
 
+[Commercial buildings](commercial.test.ts) exercises cold replay through the installed registry. Indexed probes distinguish a transmissive street pane, open entrance and closed leaves at the three visual levels. The [site sweep](../../unit/commercial-crossings.test.ts) separately checks the route between the two towers through the contact hierarchy.
+
 [Apartment buildings](apartment.test.ts) checks catalog selection, restored worker geometry, durable metadata budgets and cancellation. [Street entrances](apartment-openings.test.ts) probes the two perpendicular elevations, the index ranges of the glazing and both clear and closed contacts. They share an [independent district](apartment-fixture.ts). Run `npx vitest run tests/integration/assets/apartment*.test.ts`.
 
 The [industrial district](industrial-fixture.ts) reuses the apartment catalog and gives the hall builder a separate job and operation. [Registry tests](industrial.test.ts) check admission, pinned worker replay, support and LOD costs. [Opening tests](industrial-openings.test.ts) measure the loading gates, damaged panes, an elevated transfer between offset halls and real holes through the upper slabs. Run `npm run test:builder -- --provider industrial`.

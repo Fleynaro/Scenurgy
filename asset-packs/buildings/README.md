@@ -8,7 +8,7 @@ The workspace `@scenurgy/buildings-pack` groups procedural building families. Ea
 
 - [Houses](houses/README.md) builds private homes with optional wings and empty interiors. Open **Buildings → Houses** in the model library to try the [16 presets](houses/thumbnails.jpg).
 - [Apartment buildings](apartments/README.md) builds multi-unit housing from street blocks to twisting towers. Open **Buildings → Apartments** to edit the [36 presets](apartments/thumbnails.jpg) and inspect [empty floor plans](apartments/sections.jpg).
-- [Commercial buildings](commercial/README.md) builds offices, trading halls and public buildings with optional stepped podiums, skybridges and empty interiors.
+- [Commercial buildings](commercial/README.md) builds offices, trading halls and public buildings with optional stepped podiums, skybridges and empty interiors. Open **Buildings → Commercial** for [36 presets](commercial/thumbnails.jpg), [111 controls](commercial/controls.md) and [floor sections](commercial/sections.jpg).
 - [Industrial buildings](industrial/README.md) — planned industrial and technical facilities.
 
 ## Registration and compatibility

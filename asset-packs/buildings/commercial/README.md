@@ -2,6 +2,35 @@
 
 [Buildings](../README.md) · [Builder requirements](../AGENTS.md) · [Asset SDK](../../../packages/asset-sdk/README.md)
 
+## Try a design
+
+Open **Models → Buildings → Commercial** in the [model library](../../../apps/client/gallery/README.md). Choose **Browse 36 presets** and select a [thumbnail](thumbnails.jpg). The inspector groups [111 editable construction controls](controls.md) by purpose, site, form, style, facade, roof, interior, surfaces and colours. A preset fills a draft. Every field remains editable. Apply the draft with **Regenerate**.
+
+- Start with **Lantern Arcade**. Set **Geometry detail** to Near and **Cutaway storey** to 2. Inspect the paired banks of six shops on each retained floor, then turn off the lift shaft. A value of 0 restores the exterior. The cut is one-based, including the street level.
+- Start with **Copper Crossing** to see distinct wing heights, a common podium and two elevated links. Raise the twist and mirror the second wing. Straight docking faces remain aligned with the bridge floor.
+- Start with **Helix Exchange**. Hold its seed and colours fixed. Increase the mid-height bulge, reverse the twist, then compare the silhouette with a lens section. The high-rise presets start with empty interiors disabled to keep the recipe compact.
+
+The [gallery descriptor](gallery.ts) passes the same schema to the per-model prompt translator. For example, ask for a four-storey hotel with a glazed atrium, an open lobby, two rooms per bank above it, Gothic arches and a second-storey cut. One possible patch follows. The [relay test](../../../tests/unit/commercial-gallery.test.ts) verifies the contract and rejects invalid patches offline. A configured external provider remains responsible for the language interpretation.
+
+```json
+{
+  "kind": "patch",
+  "values": {
+    "purpose": "hotel",
+    "floors": 4,
+    "interior": true,
+    "plan": "mixed",
+    "atrium": true,
+    "roomsPerWing": 2,
+    "gothic": 0.7,
+    "lod": "near",
+    "cutaway": 2
+  }
+}
+```
+
+## Construction contract
+
 The [parameter domain](parameters.ts) describes one urban building or a group on a single site. Sparse requests are expanded before preparation. Unknown keys, invalid choices, nonfinite measurements and fractional counts are rejected. The [field helpers](fields.ts) preserve literal choice unions. Inspector steps constrain editing while direct continuous inputs may have finer resolution. Style weights are independent and can sum to more than one. The domain is shared by the three design operations.
 
 - [Facades](facade/README.md) place wall apertures and relief around reserved entrances and partition stops.
@@ -39,6 +68,41 @@ Run `npx vitest run tests/unit/commercial-survey.test.ts` to validate the refere
 
 ## Asset SDK
 
-[CommercialBuilder](builder.ts) implements the stateless worker contract. [linkCommercial](index.ts) admits the exact Buildings 1.2 pin. The earlier housing catalogs stay installed for replay. The immutable recipe includes every validated control and the variation word. Resolve the operation by `buildings:CommercialBuilding` and `buildings:commercial` in the common registry. Pass scalar construction assignments under `params`. The seed and feature belong to the worker envelope. View settings are excluded. The worker reports invalid inputs, cancellation, unsupported levels, insufficient site bounds and exhausted budgets separately. A committed recipe retains the same contacts across visual levels. Public tests use the host observation path and a separately linked cold worker.
+[CommercialBuilder](builder.ts) implements the stateless worker contract. [linkCommercial](index.ts) admits Buildings 1.2 and the subsequent 1.3 catalog with industrial buildings. Each worker links the exact requested pin. The earlier housing catalogs stay installed for replay. The immutable recipe includes every validated control and the variation word. Resolve the operation by `buildings:CommercialBuilding` and `buildings:commercial` in the common registry. Pass scalar construction assignments under `params`. The seed and feature belong to the worker envelope. View settings are excluded. The worker reports invalid inputs, cancellation, unsupported levels, insufficient site bounds and exhausted budgets separately. A committed recipe retains the same contacts across visual levels. Public tests use the host observation path and a separately linked cold worker.
 
 The ownership chain includes the functional wing use, such as a market hall, hotel or bank. It is a construction label, never a guarantee that an observer has recognised that use. Glass has distinct transmissive slots and solid contacts. A broken pane loses both its shape and its contact. The [independent site probe](../../../tests/unit/commercial-crossings.test.ts) traverses the occupied circulation network using measured box poses. The [registry probe](../../../tests/integration/assets/commercial.test.ts) checks indexed display and threshold hits on all three levels, including a closed-door control.
+
+## Level of detail and limits
+
+Near generates the complete selected layout eagerly when `interior` is true. The main entry leaves fold away, the facade omits the wall inside their clear opening and the room partitions leave open jambs. The disabled setting closes the entry and omits the interior and its ports. Lifts are closed, empty shafts. Use the two stair flights and turning landing for vertical travel. The provider has no furniture, lift animation, character controller, roof access or lazy construction. Exterior terrain must meet the threshold.
+
+Mid drops the occupied geometry, fine fittings and secondary surface relief. Far keeps the massing, main apertures, primary glazing, bridge silhouettes and reduced roof sections. The static construction retains contacts and ports independently of visual detail. Use Near for entry and navigation. The public SDK prepares the semantic and physical description before a visual level is requested. The build operation emits only the selected buffers. A [gallery cut](preview.ts) hides transoms at the exposed level and gives floors a matte inspection finish. Neither change is serialized.
+
+The [36 studies](examples.ts) were prepared through the public registry using their gallery seeds and feature `buildings:commercial`. These are observed minima and maxima across 108 builds. The buffer column includes positions, normals and indices. Mesh batches are grouped by finish, with primitive ranges mapped back to the individual parts.
+
+| Level |    Triangles |    Geometry bytes | Mesh batches |
+| ----- | -----------: | ----------------: | -----------: |
+| Near  | 2,388–94,260 | 128,952–5,362,992 |        10–17 |
+| Mid   | 1,752–54,240 |  94,608–2,928,960 |        10–13 |
+| Far   |   804–11,940 |    43,416–644,760 |         7–11 |
+
+Each study reduced triangle count and geometry bytes at both transitions. Static records ranged from 359 to 6,030, with a maximum canonical recipe size of 1,293,655 bytes. These are single-asset counts. Draw passes, transparent overdraw, shader cost and runtime memory on a phone need separate device measurements.
+
+One design can request 1–120 storeys per wing. The combined workload guards bound the sum to 260 storeys and 2,700 wall runs. The survey also checks 48,000 shapes during assembly. A sealed recipe allows at most 8,192 construction records under the shared SDK limits. Simultaneous maxima can exceed these limits, particularly with occupied high-rise cores. The worker returns `BudgetExceeded` in that case. Reducing the number of wings, facets or occupied levels reduces the cost. Flat sites, convex individual sections and a common 22 × 18 m circulation reserve for occupied towers constrain extreme deformations. Concave outlines are built by joining wings. Curves are faceted. Horizontal contacts use strips inside the deck perimeter, so the extreme edge on a curved wall can have a narrow unsupported margin.
+
+## Babylon inspection
+
+[Exterior comparison](levels.jpg) groups Helix Exchange (3127), Copper Crossing (8221) and Ivory rotunda (2403). In each group the rows are Near, Mid and Far. Columns show perspective, front, right, back, left and top. The same six cameras also covered Lantern Arcade, Forum steps, Sun compass and City under glass. Compare the crossing ends and the roof perimeter as smaller lattice and rib details drop away.
+
+[Interior sections](sections.jpg) show Near, interiors enabled and cutaway 2. The top pair of rows shows Lantern Arcade, Copper Crossing and Customs house. The lower pair shows Ocean liner, Dune hall and City under glass. Each pair starts with a perspective view and ends with the plan. The [stair detail](interior/circulation.jpg), [facade elevations](facade/elevations.jpg) and [roof profiles](roof/inspection.jpg) isolate the local assemblies.
+
+These are captures of the workbench Babylon viewer in Chromium using software rendering, daylight, grid off and rotation off. The contact sheets use 650 × 520 source frames for exteriors and 800 × 640 for sections. The [preset sheet](thumbnails.jpg) uses the Near perspective of each design in catalog order, cropped centrally and reduced to 280 × 224 per tile. The inspection host disabled gamepad discovery during capture because its headless shell lacks a working device service. Rendering, camera controls, generation and picking use the application code.
+
+The [browser test](../../../tests/browser/commercial.spec.ts) loads the card in both development and production, downloads the six camera views at every level, decodes a preset tile, cuts the arcade and removes its interior. Run from the repository root with the project Node version and installed Chromium.
+
+```sh
+npm run test:builder -- --provider commercial
+npx vitest run tests/unit/commercial-*.test.ts tests/integration/assets/commercial.test.ts
+npm run build
+npx playwright test commercial.spec.ts
+```
