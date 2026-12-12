@@ -127,24 +127,45 @@ test("canopy lights the PBR ground through a complete day at every real LOD", as
         },
       });
       expect(frame.error).toBe(0);
-      return frame.signature;
+      return { pixels: frame.signature, density: frame.density };
     };
     const low = await disk(14, 0.5),
       lowWide = await disk(14, 2.2);
     const file = "storm-limb-" + String(level) + ".png";
     const png = await page.locator("canvas").screenshot({ path: info.outputPath(file) });
     await info.attach(file, { body: png, contentType: "image/png" });
+    // Crossing the layer itself must not temporarily reveal the disk.
+    // Affected native fog and sky must also agree on the dense interval.
+    const inside = await disk(base, 0.5),
+      insideWide = await disk(base, 2.2);
     const high = await disk(base + 340, 0.5),
       highWide = await disk(base + 340, 2.2);
-    limb.push({ level, altitude, north, scale, base, seed, lunar, low, lowWide, high, highWide });
+    limb.push({
+      level,
+      altitude,
+      north,
+      scale,
+      base,
+      seed,
+      lunar,
+      low,
+      lowWide,
+      inside,
+      insideWide,
+      high,
+      highWide,
+    });
   }
   await info.attach("sky-occultation.json", {
     body: JSON.stringify(limb),
     contentType: "application/json",
   });
   for (const ray of limb) {
-    expect(ray.high).not.toBe(ray.highWide);
-    expect(ray.low).toBe(ray.lowWide);
+    expect(ray.high.pixels).not.toBe(ray.highWide.pixels);
+    expect(ray.low).toEqual(ray.lowWide);
+    expect(ray.inside).toEqual(ray.insideWide);
+    expect(ray.inside.density).toBeGreaterThan(ray.low.density);
+    expect(ray.high.density).toBeCloseTo(ray.low.density, 9);
   }
   // A high view removes the ground from the framebuffer; shifting origin
   // instead of camera must preserve every sky pixel even on a signed tile.
@@ -156,9 +177,23 @@ test("canopy lights the PBR ground through a complete day at every real LOD", as
   expect(finite.linear).toBe(true);
   expect(finite.start).toBeCloseTo(Math.hypot(93, 14), 4);
   expect(finite.end).toBeCloseTo(Math.hypot(150, 14), 4);
+  // When crossing through a signed origin, both the angular field and
+  // native extinction use absolute altitude. Dense mist beats a looser
+  // streaming radius, even if the local eye is 14 m above its own origin.
+  const layer: Input = {
+    ...shot,
+    settings: { clouds: "storm", cover: 1, cloudBase: 1277, visibility: 5900 },
+    radius: 150,
+  };
+  const entered = await render({ ...layer, height: 1277 });
+  const rebased = await render({ ...layer, origin: [0, 1263, 0] });
+  expect(entered.linear).toBe(false);
+  expect(rebased.signature).toBe(entered.signature);
+  expect(rebased.density).toBe(entered.density);
   const dense = await render({ ...shot, radius: 150, settings: { visibility: 80 } });
   expect(dense.linear).toBe(false);
   expect(dense.density).toBeGreaterThan(actual.density);
+  expect(entered.density).toBeGreaterThan(dense.density);
   const edit = await page.evaluate(() => window.skyReview.edit());
   expect(edit.rejected).toBe(true);
   expect(edit.night).toBe(0);

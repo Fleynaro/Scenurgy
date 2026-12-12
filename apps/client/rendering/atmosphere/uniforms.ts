@@ -2,6 +2,7 @@ import type { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
 import { Vector3, Vector4 } from "@babylonjs/core/Maths/math.vector";
 import type { Atmosphere, SkyFrame } from "@scenurgy/atmosphere-pack";
 import type { Vec3 } from "@scenurgy/contracts";
+import { cloudLayers } from "@scenurgy/atmosphere-pack";
 import { cloudMotion } from "./advection";
 
 /** Earth-independent presentation input. Bearings are measured from the local
@@ -9,6 +10,8 @@ import { cloudMotion } from "./advection";
 export interface OpticalView {
   /** Camera position including the current world origin, in metres. */
   readonly position: Vec3;
+  /** Local two-percent contrast distance, including any cloud crossing. */
+  readonly visibility: number;
   /** Vertical angular sampling interval in radians per framebuffer pixel. */
   readonly pixel: number;
   /** Active seconds since the last frame, zero on an edit. */
@@ -73,13 +76,13 @@ export function opticalUniforms(material: ShaderMaterial, size: number, phase: n
     streak.set(deck.windX, deck.windZ, view.bands);
     const height = p.cloudBase - view.position[1];
     low.set(deck.waterU, deck.waterV, height, p.cloudScale);
-    high.set(deck.iceU, deck.iceV, height + 5300, deck.iceScale);
+    high.set(deck.iceU, deck.iceV, height + cloudLayers.iceOffset, deck.iceScale);
     weather.set(
       p.cover,
       p.clouds === "cirrus" ? 0 : 1,
-      p.clouds === "cirrus" ? 1 : p.clouds === "mixed" ? 0.46 : 0,
+      p.clouds === "cirrus" ? 1 : p.clouds === "mixed" ? cloudLayers.mixedIce : 0,
       p.clouds === "storm" ? 1 : 0,
     );
-    detail.set(p.clouds === "stratus" ? 1 : 0, p.visibility, view.pixel, phase);
+    detail.set(p.clouds === "stratus" ? 1 : 0, view.visibility, view.pixel, phase);
   };
 }

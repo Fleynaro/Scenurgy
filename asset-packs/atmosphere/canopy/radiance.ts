@@ -1,3 +1,5 @@
+import { cloudLayers } from "../sky/layers";
+
 /** The screen geometry has already been tessellated by the provider.
  * Matrices are column-major; multiplying a row vector by the view rotation
  * applies its inverse, without its translation. No far-plane or floating-origin
@@ -33,7 +35,7 @@ void main() {
 
 /**
  * @param octaves - One of the provider's compile-time quality budgets.
- * @returns Trusted GLSL, parameterized only by the selected internal band count.
+ * @returns Trusted GLSL from internal quality and layer constants only.
  * The coefficients below are exposure and cloud-art-direction choices, not an
  * attempt to model spectral multi-bounce transport. Work is independent of map size.
  */
@@ -136,8 +138,11 @@ float coverage(vec3 rd, vec4 deck, bool wisps, out float sunEdge, out float cont
   // zero. Otherwise even a solid storm has an open slot around the horizon.
   // Fade the cloud's own radiance to the common haze colour independently.
   // The far side falls away just outside the solar disk's soft limb mask.
-  contrast = smoothstep(0.038,0.18,altitude);
-  float path = smoothstep(-0.02,-0.012,altitude) * smoothstep(0.0,56.0,abs(deck.z));
+  // On crossing a sheet the projected ray reverses. Ease to the same
+  // local mist on both sides, not a hole at exactly zero displacement.
+  float outside = smoothstep(0.0,${cloudLayers.feather.toFixed(1)},abs(deck.z));
+  contrast = smoothstep(0.038,0.18,altitude) * outside;
+  float path = mix(1.0,smoothstep(-0.02,-0.012,altitude),outside);
   return mix(cover*cover,amount,contrast) * path;
 }
 
@@ -200,7 +205,7 @@ void main() {
       float edge, contrast;
       float ice = coverage(rd,highDeck,true,edge,contrast);
       vec3 veil = mix(horizon,glow*(1.02+0.24*edge),contrast);
-      color = mix(color,veil,ice*weather.z*0.42);
+      color = mix(color,veil,ice*weather.z*${String(cloudLayers.iceOpacity)});
     }
     if (weather.y > 0.0) {
       float edge, contrast;

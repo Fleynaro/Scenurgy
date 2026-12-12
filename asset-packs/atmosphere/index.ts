@@ -4,6 +4,7 @@ export { SkyBuilder } from "./sky";
 export { skyRanges, cloudTypes } from "./sky/parameters";
 export type { Atmosphere } from "./sky/parameters";
 export type { SkyFrame } from "./sky/transport";
+export { cloudLayers, observerVisibility } from "./sky/layers";
 
 /** Trusted projection entry point. Importers supply the time, never a scene ID. */
 export const daylight = new SkyBuilder();

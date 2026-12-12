@@ -7,7 +7,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Scene } from "@babylonjs/core/scene";
-import { CanopyBuilder, daylight } from "@scenurgy/atmosphere-pack";
+import { CanopyBuilder, daylight, observerVisibility } from "@scenurgy/atmosphere-pack";
 import type { Atmosphere, SkyFrame } from "@scenurgy/atmosphere-pack";
 import type { Vec3, WorldSeed } from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
@@ -206,10 +206,13 @@ export function mountAtmosphere(scene: Scene, options: AtmosphereOptions): Atmos
       const camera = scene.activeCamera;
       const eye = camera?.globalPosition;
       const origin = options.origin?.();
+      const altitude = (eye?.y ?? 0) + (origin?.[1] ?? 0);
+      const visibility = observerVisibility(p, altitude);
       bind(p, frame, {
+        visibility,
         position: [
           (eye?.x ?? 0) + (origin?.[0] ?? 0),
-          (eye?.y ?? 0) + (origin?.[1] ?? 0),
+          altitude,
           (eye?.z ?? 0) + (origin?.[2] ?? 0),
         ],
         stepSeconds,
@@ -229,9 +232,11 @@ export function mountAtmosphere(scene: Scene, options: AtmosphereOptions): Atmos
       scene.clearColor.set(scene.fogColor.r, scene.fogColor.g, scene.fogColor.b, 1);
       // The PBR fog include converts its exponential blend to linear space;
       // compensate the default gamma=2.2 to preserve the requested range.
-      scene.fogDensity = frame.extinction / 2.2;
+      // Inside a cloud, the same local extinction must reach the sky
+      // uniform and every physical PBR finish without editing World weather.
+      scene.fogDensity = (frame.extinction / 2.2) * (p.visibility / visibility);
       const radius = options.residentRadius?.();
-      const height = Math.max(0, (eye?.y ?? 0) + (origin?.[1] ?? 0));
+      const height = Math.max(0, altitude);
       const sight =
         radius !== undefined && Number.isFinite(radius) && radius > 0
           ? Math.hypot(radius, height)
@@ -239,7 +244,7 @@ export function mountAtmosphere(scene: Scene, options: AtmosphereOptions): Atmos
       // A streaming boundary is not atmospheric extinction. Attenuating
       // exponentially from the eye erased even the ground directly beneath
       // a high camera. Keep near detail intact, fading only the outer ring.
-      if (radius !== undefined && sight < p.visibility) {
+      if (radius !== undefined && sight < visibility) {
         scene.fogMode = Scene.FOGMODE_LINEAR;
         scene.fogStart = Math.hypot(0.62 * radius, height);
         scene.fogEnd = sight;
