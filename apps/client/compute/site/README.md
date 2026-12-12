@@ -17,6 +17,13 @@ worker's geometric verification. [Cold controls](../../../../tests/integration/s
 exercise both boundaries. Explicitly linked workers still miss compact
 reads and recover by rebinding; no new bundled reader or cache policy.
 
+[Private survey lifetime](spring-source.ts) reopens one commission before either
+near geometry or signed streaming can own the plan. A second opening under
+the same catalog has a different immutable plan and request. The lookup must
+match both identities, the exact installed recipient and its live issue.
+Disposal or cancellation retires the association, not the World or a sibling
+projection. This is a local prerequisite, not an active player installation.
+
 An optional [named crossing packet](reaches.ts) carries only the projected
 row-major masks on the request and one canonical dry-endpoint pair per demand on
 the reply. Neither carries the original author ticket. A named reply requires

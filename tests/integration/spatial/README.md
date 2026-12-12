@@ -12,6 +12,13 @@ it has no jointly measured local terrain/footprint/route in the finite
 search, not a proof of impossibility. No player preset is registered.
 Run `npm exec vitest run tests/integration/spatial/spring-trade.test.ts`.
 
+[Spring source ownership](spring-source.test.ts) projects the recovered
+survey twice under the same live catalog. Only the exact request, plan
+and receiving installation may read a given field. A shortened stream
+retires the issue; abort and explicit disposal also revoke it. No renderer
+or public menu is involved.
+Run `npm exec vitest run tests/integration/spatial/spring-source.test.ts`.
+
 [Spring trade on foot](spring-trade-native.test.ts) follows only the
 accepted transposed case, seed 36280411 at 4.125 m per station. One
 independently verified field owns the immutable plan used to materialize
