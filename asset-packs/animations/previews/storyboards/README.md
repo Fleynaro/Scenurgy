@@ -129,6 +129,21 @@ Open a title for twenty timed frames from the default view. A constant costume a
 | [Catch a stumble on the balance beam](free-beam.jpg) |     3.8 | Step heel to toe, throw a free leg and both arms out to catch a wobble, then set the foot down in front.            |
 | [Swing to an L-sit on parallel bars](free-rails.jpg) |    3.65 | Dip between the rails, kick the heels behind the hips, tuck through and press into a straight-legged hold.          |
 
+## Ensemble
+
+| Score                                                | Seconds | Action                                                                                                     |
+| ---------------------------------------------------- | ------: | ---------------------------------------------------------------------------------------------------------- |
+| [One bounce to the low pocket](ensemble-bounce.jpg)  |     2.6 | A player drives the ball towards the floor. The receiver reaches out and sinks as the rebound arrives.     |
+| [Over the middle jumper](ensemble-lob.jpg)           |     2.8 | The first player lifts a high pass. A third player springs up in the gap and just misses it.               |
+| [Two balls in opposite lanes](ensemble-exchange.jpg) |       3 | The red throw draws a blue reply before either player catches. Both players finish with the other colour.  |
+| [Baton on the run](ensemble-relay.jpg)               |     2.8 | Two runners match pace. One grips the upper half before the other lets go of the lower half.               |
+| [Between the rope turners](ensemble-rope.jpg)        |     2.4 | Two turners swing a long rope. The performer in the middle folds both legs and lands on the same mark.     |
+| [Four jumps in canon](ensemble-canon.jpg)            |     3.6 | Four dancers pass a spring down the line. Each answers the previous diagonal with the other arm.           |
+| [Through the rising arch](ensemble-bridge.jpg)       |       3 | A runner bows into the opening between two dancers. Their hands come down together as the runner leaves.   |
+| [Working the walking beam](ensemble-pump.jpg)        |     3.8 | Two workers trade the downstroke of a long pivoting beam. Each drops into a squat as the other rises.      |
+| [Lifeguards on the move](ensemble-litter.jpg)        |    3.22 | Two carriers raise an empty rescue litter by its side grips, hurry forward and ease it back down together. |
+| [Tandem double blades](ensemble-kayak.jpg)           |       4 | The bow paddler sets the pace. The stern follows a fraction later as the blades change sides twice.        |
+
 ## Closer views
 
 - [Taking a sip](sip-portrait.jpg), [biting the fruit](apple-portrait.jpg), [counting](count-portrait.jpg), [whispering](whisper-portrait.jpg), [reconsidering](reconsider-portrait.jpg) and [waking up](wake-portrait.jpg) use the face camera.

@@ -68,3 +68,7 @@ The [stunt probes](../../../tests/integration/motion-stunts.test.ts) and [pair p
 ## Freerunning
 
 [Twelve routes](freerun.ts) combine [flights](freerun-flight.ts), [suspended grips](freerun-bars.ts) and [moving obstacles](freerun-balance.ts). Static holds and translating bars use the same parent-local pins. [Route tests](../../../tests/integration/motion-freerun.test.ts) replay three body settings at 60 Hz, replace a moving grip by a live observation and exercise an out-of-reach negative case. The gate, shutter and trolley have additional sampled joint-clearance checks. A joint envelope cannot certify continuous clothing clearance. The coloured apparatus is rehearsal scenery.
+
+## Ensemble
+
+[Ensemble scores](ensemble.ts) combine [passing](ensemble-passes.ts), [group timing](ensemble-floor.ts) and [shared work](ensemble-work.ts). The [staging functions](ensemble-staging.ts) express a common cue in each local space. The [three-body-size tests](../../../tests/integration/motion-ensemble.test.ts) check the solved positions, including a negative test that moves a receiver off the path. Review the ball, hand and floor together. In the arch shot the passing performer is briefly hidden behind a partner from the default angle. The measured rendezvous and clearance checks do not model forces, loads or cloth.
