@@ -2,58 +2,15 @@ import { expect, it } from "vitest";
 import { parseDurableId } from "@scenurgy/contracts";
 import { WorldJournal } from "@scenurgy/world";
 import { readGenerationPreset } from "@scenurgy/world-host/generation-presets";
-import { walkGalleries } from "../settlement/gallery-walk";
+import { galleryRoutes, walkGalleries } from "../settlement/gallery-walk";
 import { siteWalker } from "../../../apps/client/rendering/site/native-ground";
-import {
-  observeRiverSpans,
-  buildSiteGeometry,
-  type SitePlan,
-  type SitePlacement,
-} from "@scenurgy/settlement-pack";
+import { observeRiverSpans, buildSiteGeometry } from "@scenurgy/settlement-pack";
 import { restoreSite } from "@scenurgy/settlement-pack/specialists";
 import { installedWorldGeneration } from "../../../apps/client/composition/installed";
 import { siteForLock } from "../../../apps/client/composition/site-installation";
 import { allocatePlayerDraft } from "../../../apps/client/player/capabilities/contract";
 import { resolvePlayerCatalog } from "../../../apps/client/player/capabilities/registry";
 import { examples } from "../../../apps/client/player/examples/catalog";
-
-/** @param plan - Recovered grid, with no connection metadata trusted by this check.
- * @param entry - Actual roofed destination. @param removed - Optional missing bridge tile.
- * @returns The stock entrances reached from the destination through face-neighbour roads.
- * Independent of provider selection, semantic decisions or the pathfinder's internal route. */
-function reachable(plan: SitePlan, entry: SitePlacement, removed = -1) {
-  const n = plan.size;
-  const door = (item: SitePlacement) => {
-    const axis = ([n, 1, -n, -1] as const)[item.turn];
-    return item.at[0] + item.at[1] * n + (axis * (item.depth + 1)) / 2;
-  };
-  const start = door(entry);
-  expect(plan.tiles[start]?.road).toBe(true);
-  const found = new Set([start]),
-    parents = new Map<number, number>();
-  for (const cell of found) {
-    const neighbours = [cell - n, cell + n];
-    if (cell % n > 0) neighbours.push(cell - 1);
-    if (cell % n < n - 1) neighbours.push(cell + 1);
-    for (const next of neighbours)
-      if (next !== removed && plan.tiles[next]?.road && !found.has(next)) {
-        found.add(next);
-        parents.set(next, cell);
-      }
-  }
-  return {
-    has: (item: SitePlacement) => found.has(door(item)),
-    route: (item: SitePlacement) => {
-      const route = [door(item)];
-      while (route.at(-1) !== start) {
-        const next = parents.get(route.at(-1) ?? -1);
-        if (next === undefined) throw Error("Disconnected door");
-        route.push(next);
-      }
-      return route;
-    },
-  };
-}
 
 it("builds the unpinned valley through the menu grant, then independently severs a real route at the observed crossing", async () => {
   const example = examples.find((entry) => entry.id === "reach");
@@ -98,13 +55,13 @@ it("builds the unpinned valley through the menu grant, then independently severs
   expect(group.ids).toContain("guest");
   expect(group.ids.length).toBeGreaterThanOrEqual(3);
   expect(group.ids.length).toBeLessThanOrEqual(4);
-  const walk = reachable(plan, cave);
+  const walk = galleryRoutes(plan, cave);
   const homes = plan.placed.filter((p) => group.ids.includes(p.id));
   expect(homes).toHaveLength(group.ids.length);
   expect(homes.every(walk.has)).toBe(true);
   const [x, z] = crossing.channel,
     channel = x + z * plan.size;
-  const broken = reachable(plan, cave, channel);
+  const broken = galleryRoutes(plan, cave, channel);
   const far = homes.find((p) => !broken.has(p));
   if (!far) throw Error("No journey requires the observed deck");
   const cells = walk.route(far);

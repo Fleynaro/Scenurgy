@@ -47,6 +47,8 @@ import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-s
 import { createSolidRayQuery } from "../../../apps/client/physics/physical-ray";
 import { siteWalker } from "../../../apps/client/rendering/site/native-ground";
 
+import { acrossUpland, traverseSeed, upland } from "./joint-survey";
+
 const signal = new AbortController().signal;
 const kit = () => installSiteProviders([siteBuildings, regionalSitePack]);
 
@@ -236,10 +238,15 @@ const cases: Trip[] = [
   { seed: 751685588, sign: 1, pitch: 4.9, split: true },
   { seed: 1475307050, sign: -1, pitch: 3.6, split: true },
 ];
-it.each(cases)(
+// Reuse the exact native approach assertions for a signed block from the
+// larger survey: its near gallery and the outlying dwelling share one save.
+it.each([
+  ...cases.map((trip) => ({ ...trip, open: () => acquire(trip) })),
+  { seed: traverseSeed, sign: -1, pitch: upland.cellSize, split: false, open: acrossUpland },
+])(
   "walks from a signed street to a closed door and back ($seed, sign $sign)",
   async (trip) => {
-    const a = await acquire(trip);
+    const a = await trip.open();
     const { plan, active, field, plot } = a;
     const { pitch } = trip;
     const cell = cellOf(plot.front),

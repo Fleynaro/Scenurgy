@@ -74,3 +74,14 @@ normals across a retained seam, and transfer plus contact bounds in four
 saturated 8×8 planting fields.
 The [older basin](site-basin-edition.test.ts) retains its own lock and both
 exact recovered mesh digests, even when woodland is available.
+
+The [joint survey](joint-survey.ts) drives a fresh, seven-supplier command,
+then reopens it with the supplier order reversed. On that one checkpoint the
+[street test](site-regional-interlock.test.ts) walks an outer signed frontage
+up to an actual door and back. A separate [local journey](gallery-walk.ts)
+crosses the shared deck, descends the gallery and returns. Removing the wet
+station must cut access from every assigned home. These are two walks, not
+a claim of one continuous pedestrian path to the remote district.
+[Partial failures](site-joint-survey.test.ts) check the older survey grant,
+a working compact control and four mutations. No unresolved case may publish
+a partial map. Exhaustion of bounded search is not proof of infeasibility.

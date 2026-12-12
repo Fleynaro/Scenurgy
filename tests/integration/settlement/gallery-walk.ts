@@ -8,7 +8,7 @@ import "@babylonjs/core/Physics/v2/physicsEngineComponent";
 import { Scene } from "@babylonjs/core/scene";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { sitePose } from "@scenurgy/settlement-pack";
-import type { SitePlan, SiteGeometry } from "@scenurgy/settlement-pack";
+import type { SitePlan, SiteGeometry, SitePlacement } from "@scenurgy/settlement-pack";
 import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
 import { installSiteGround, siteWalker } from "../../../apps/client/rendering/site/native-ground";
 
@@ -157,4 +157,42 @@ export async function walkGalleries(
     scene.dispose();
     engine.dispose();
   }
+}
+
+/** @param plan - Recovered grid, with no connection metadata trusted by this check.
+ * @param entry - Actual roofed destination. @param removed - Optional missing bridge tile.
+ * @returns The stock entrances reached from the destination through face-neighbour roads.
+ * Independent of provider selection, semantic decisions or the pathfinder's internal route. */
+export function galleryRoutes(plan: SitePlan, entry: SitePlacement, removed = -1) {
+  const n = plan.size;
+  const door = (item: SitePlacement) => {
+    const axis = ([n, 1, -n, -1] as const)[item.turn];
+    return item.at[0] + item.at[1] * n + (axis * (item.depth + 1)) / 2;
+  };
+  const start = door(entry);
+  expect(plan.tiles[start]?.road).toBe(true);
+  const found = new Set([start]),
+    parents = new Map<number, number>();
+  for (const cell of found) {
+    const neighbours = [cell - n, cell + n];
+    if (cell % n > 0) neighbours.push(cell - 1);
+    if (cell % n < n - 1) neighbours.push(cell + 1);
+    for (const next of neighbours)
+      if (next !== removed && plan.tiles[next]?.road && !found.has(next)) {
+        found.add(next);
+        parents.set(next, cell);
+      }
+  }
+  return {
+    has: (item: SitePlacement) => found.has(door(item)),
+    route: (item: SitePlacement) => {
+      const route = [door(item)];
+      while (route.at(-1) !== start) {
+        const next = parents.get(route.at(-1) ?? -1);
+        if (next === undefined) throw Error("Disconnected door");
+        route.push(next);
+      }
+      return route;
+    },
+  };
 }
