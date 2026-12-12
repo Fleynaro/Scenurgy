@@ -62,6 +62,10 @@ export function sketchCandidate(
         throw new OffGridSketchCoordinate("Off-grid coordinate");
       return index;
     };
+    // A signed frontage may enlarge the envelope, not the editable grid.
+    const size = wire.constraints.some(({ op }) => op === "regional:frontage")
+      ? scalar(argsOf("regional:survey")[0])
+      : grid(wire.scope.max[0] / step);
     const retained = new Set<string>();
     const linked = mode === "linkable-geometry";
     /** Only the actual field-owned coordinate lattice is editable. Keep
@@ -282,6 +286,19 @@ export function sketchCandidate(
       if (op === "site:paint") {
         const field = shape(args[0]);
         if (field?.kind !== "field") return undefined;
+        // Field samples are coordinates in the field's own raster. Copying
+        // them directly is valid only for the exact full map raster emitted
+        // by the form. A coarse/shifted/narrow field remains raw in linkage;
+        // flattening it would relocate or discard the original obligation.
+        if (
+          field.unit !== "1" ||
+          field.cellSize !== step ||
+          field.origin.some((origin) => origin !== 0) ||
+          field.bounds.some((bound, axis) => bound !== (axis < 2 ? 0 : size))
+        ) {
+          if (linked) continue;
+          return undefined;
+        }
         const layer = (Object.keys(layers) as SiteSample["layer"][]).find(
           (key) => "site:paint." + key === field.channel,
         );
@@ -374,9 +391,7 @@ export function sketchCandidate(
     }
     const sketch: SiteSketch = {
       ...(frontages.length && { frontages }),
-      size: frontages.length
-        ? scalar(argsOf("regional:survey")[0])
-        : grid(wire.scope.max[0] / step),
+      size,
       cellSize: step,
       style: palette(argsOf("site:palette")),
       relief: scalar(land[0]),
