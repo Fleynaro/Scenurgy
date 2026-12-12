@@ -14,6 +14,7 @@ import type {
   SketchItem,
   SketchUse,
   SiteStyle,
+  ZoneField,
   SketchFeature,
   FeatureConstraint,
 } from "@scenurgy/settlement-pack";
@@ -102,6 +103,7 @@ export function readSiteSketch(
       "courses",
       "limits",
       ...(vocabulary.decks ? ["decks"] : []),
+      ...(vocabulary.strata ? ["zoneFields"] : []),
       ...(vocabulary.streetTypes ? ["frontages"] : []),
     ],
     "",
@@ -149,6 +151,23 @@ export function readSiteSketch(
             id: vectorId(row.id, zoneIds, path + "/id"),
             vertices: vertices(row.vertices, path + "/vertices", true),
           };
+        });
+  const strength = (value: unknown, layer: ZoneField["layer"], path: string) =>
+    number(value, 0, 1, path + "/value", ["water", "road", "exclude", "clear"].includes(layer));
+  const keys = new Set<string>();
+  const zoneFields: ZoneField[] =
+    root.zoneFields === undefined
+      ? []
+      : list(root.zoneFields, 16 * Object.keys(layers).length, "/zoneFields").map((entry, i) => {
+          const path = "/zoneFields/" + String(i),
+            row = object(entry, ["zone", "layer", "value"], path);
+          const zone = parseLocalId(row.zone, path + "/zone"),
+            layer = member(row.layer, layers, path + "/layer");
+          if (!zoneIds.has(zone)) return invalid(path + "/zone", "Choose an existing region");
+          const key = zone + "/" + layer;
+          if (keys.has(key)) return invalid(path, "Use one default per region and layer");
+          keys.add(key);
+          return { zone, layer, value: strength(row.value, layer, path) };
         });
   const courses: SketchCourse[] =
     root.courses === undefined
@@ -335,6 +354,7 @@ export function readSiteSketch(
     ...(limits.length && { limits }),
     ...(features.length && { features }),
     ...(zones.length && { zones }),
+    ...(zoneFields.length && { zoneFields }),
     ...(courses.length && { courses }),
     size,
     cellSize,
@@ -350,13 +370,7 @@ export function readSiteSketch(
       return {
         at: cell(row.at, path + "/at"),
         layer,
-        value: number(
-          row.value,
-          0,
-          1,
-          path + "/value",
-          ["water", "road", "exclude", "clear"].includes(layer),
-        ),
+        value: strength(row.value, layer, path),
       };
     }),
     items: list(root.items, 80, "/items").map((entry, i) => {

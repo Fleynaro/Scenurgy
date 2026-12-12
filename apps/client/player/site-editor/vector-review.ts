@@ -218,7 +218,19 @@ export function changeDrawing(
     if (!next) throw Error("Release bridge " + d.id + " from this region before deleting it.");
     return { ...d, zones: d.zones.map((z) => (z === original.id ? next.id : z)) };
   });
-  return { ...sketch, zones, items, ...(features && { features }), ...(decks && { decks }) };
+  const zoneFields = sketch.zoneFields?.map((rule) => {
+    if (rule.zone !== original.id) return rule;
+    if (!next) throw Error("Release local defaults before deleting this region.");
+    return { ...rule, zone: next.id };
+  });
+  return {
+    ...sketch,
+    zones,
+    items,
+    ...(features && { features }),
+    ...(decks && { decks }),
+    ...(zoneFields && { zoneFields }),
+  };
 }
 
 /** @param sketch - Current draft. @param owner - Named role or population.

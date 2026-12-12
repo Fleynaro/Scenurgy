@@ -38,3 +38,5 @@ native support. The [registration tests](site-editions.test.ts) also exercise
 signed districts, exact older readers and refusal of changed grammar.
 
 [Walk entrances](course-entrances.test.ts) keeps an ordinary marker connection valid, observes the measured qualifier refuse it and checks a dormant service before and after a use. A distinct lighting subtype with real reserved access then passes the worker, native measurement and cold read. It does not extend the deployed catalog.
+
+[Live fields](live-fields.test.ts) binds [an independent survey](live-field-input.ts) to the optional strata catalog. Manual form, compact input and Director review must recover the same request. A second isolated installation also measures an assigned bridge journey both before and after moving a child region. Translation responses are scripted; physical checks use the actual worker and native reader. No extra player grant is installed.

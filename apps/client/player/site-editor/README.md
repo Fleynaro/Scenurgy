@@ -98,6 +98,12 @@ A second independent example asks for two to four useful work surfaces, includin
 
 The measures intersect. Narrowing one cannot erase another. Every group member inherits its hard predicates. Use the site palette for a replaceable default. A finish required on the whole group also applies to named members. Links across two populations require every pair. Numeric `count` remains a convenience for separately addressable numbered copies. Prefer a single group if members are interchangeable. See [ten editable examples](../examples/mixed-intent.md) and the [control implementation](composition.ts).
 
+## Live local defaults
+
+An independent author with the [regional field supplier](../../../../asset-packs/settlement/specialists/site/README.md#live-regional-fields) accepts `zoneFields` in the same sketch and prompt grammar. For example, assign `[{"zone":"cape","layer":"forest","value":0.35},{"zone":"yard","layer":"forest","value":0}]` to two declared polygons. If the yard's cell centres form a strict subset of the cape's, they remain free of forest as the yard moves within the cape. An explicit forest sample stays where painted. A separate height mark does not cancel the forest default. Equally specific or incomparable defaults must agree in the overlap unless a finer declaration or direct mark resolves it. Required paths remain independent.
+
+The review lists regional requirements separately from direct paint. Reopening recovers polygon references and full-precision scalars, not flattened generated values. Renaming follows the references. The [combined tests](../../../../tests/integration/player/live-fields.test.ts) cover a moved field and a measured trip. Current player tools and retained grants do not gain this operation by name.
+
 ## Shared polygons and courses
 
 A sketch can include named vector geometry alongside global goals, per-cell fields, local finishes and object relationships. The manual field and optional translator accept the same values. For example:

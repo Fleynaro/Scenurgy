@@ -37,6 +37,8 @@ export interface SketchVocabulary {
   readonly traverse: boolean;
   /** Gates come from the exact installed programs, not a caller-supplied operation name. */
   readonly decks?: true;
+  /** Only the genesis reader with live region-default authority. */
+  readonly strata?: true;
   readonly journeys?: true;
   readonly journeyEnds?: JourneyEnds;
 }
@@ -146,11 +148,12 @@ export function sketchVocabulary(kit: SiteInstallation): SketchVocabulary {
     !!kit.metadata.packPin("district") && !!kit.metadata.packPin("traverse"),
   );
   const base =
-    !kit.reaches && !kit.promenades
+    !kit.reaches && !kit.promenades && !kit.strata
       ? described
       : freezeData({
           ...described,
           ...(kit.reaches && { decks: true as const }),
+          ...(kit.strata && { strata: true as const }),
           ...(kit.promenades && {
             journeys: true as const,
             journeyEnds: projectJourneyEnds(kit, Object.keys(described.items)),

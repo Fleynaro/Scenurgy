@@ -198,6 +198,11 @@ export function createSitePromptField(vocabulary: SketchVocabulary): PromptField
           ]
         : []),
       "zones:[{id,vertices:[[x,z],...]}] simple polygons on 0..size corners; item zones intersect. courses:[{id,vertices,layer}] polylines on cell centres; water/road/clear/exclude. ≤16 each, ≤64 points, unique IDs ≤120.",
+      ...(vocabulary.strata
+        ? [
+            "zoneFields[]:{zone,layer,value} live region defaults, one per layer+zone. Sampled subset wins; ties must agree. Point paint wins that layer; courses stay hard. ≤4096 total.",
+          ]
+        : []),
       "samples[]:{at:[x,z],layer,value?,lineTo?,fillTo?}: cell/cardinal line/inclusive box; value=1. Binary water/road/exclude(no stock/routes)/clear(1 forbids cover,0 requires); forest/rock density, height as share of relief: 0..1. Layers combine; dry bridge ends. ≤4096 visits and links.",
       'Example {"items":[{"id":"desk","form":"table","uses":["work"]}]}.',
     ].join("\n"),
@@ -250,8 +255,23 @@ export function createSitePromptField(vocabulary: SketchVocabulary): PromptField
                 ([...s.items, ...(s.features ?? [])]
                   .filter((i) => i.zones?.includes(z.id))
                   .map((i) => i.id)
-                  .join(", ") || "unassigned"),
+                  .join(", ") ||
+                  (s.zoneFields?.some((row) => row.zone === z.id)
+                    ? "local defaults"
+                    : "unassigned")),
             )
+            .join("; "),
+        }),
+        ...(s.zoneFields?.length && {
+          // Keep these distinct from authored points. Report each original
+          // scalar once, never a misleading count of generated trees or roads.
+          "Region defaults": (s.zones ?? [])
+            .flatMap(({ id }) => {
+              const fields = s.zoneFields
+                ?.filter((row) => row.zone === id)
+                .map((row) => layers[row.layer] + " " + String(row.value));
+              return fields?.length ? [id + " · " + fields.join(", ")] : [];
+            })
             .join("; "),
         }),
         ...(s.courses?.length && {

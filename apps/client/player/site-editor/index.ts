@@ -98,6 +98,7 @@ function mount(
       courses: [],
       ...(vocabulary.streetTypes && { frontages: [] }),
       ...(vocabulary.decks && { decks: [] }),
+      ...(vocabulary.strata && { zoneFields: [] }),
     }));
   });
   const tools = element("div", undefined, "site-actions");

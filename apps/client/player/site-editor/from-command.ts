@@ -2,6 +2,7 @@ import { decodeStrictJson } from "@scenurgy/contracts";
 import { siteType } from "@scenurgy/settlement-pack";
 import type { GenerationDraft, OperandDraft, ShapeDraft } from "@scenurgy/contracts";
 import type {
+  ZoneField,
   SketchFeature,
   SketchCrossing,
   SketchZone,
@@ -68,6 +69,7 @@ export function sketchCandidate(
         features.set(id, { id, kind: text(args[1]) as SketchFeature["kind"] });
       }
     const zones: SketchZone[] = [],
+      zoneFields: ZoneField[] = [],
       courses: SketchCourse[] = [];
     // Keep standalone regions too. Names, not shape-table enumeration order, connect a
     // role to a region. Refuse off-grid edits instead of moving an author's vertices.
@@ -87,6 +89,23 @@ export function sketchCandidate(
       items.set(entity.id, { id: entity.id, form });
     }
     for (const { op, args } of wire.constraints) {
+      if (op === "strata:field") {
+        const region = args[0],
+          name = text(args[1]);
+        const layer = (Object.keys(layers) as ZoneField["layer"][]).find((key) => key === name);
+        if (
+          !vocabulary.strata ||
+          !region ||
+          typeof region !== "object" ||
+          !("shape" in region) ||
+          !region.shape.startsWith("zone.") ||
+          shape(region)?.kind !== "region" ||
+          !layer
+        )
+          return;
+        zoneFields.push({ zone: region.shape.slice(5), layer, value: scalar(args[2]) });
+        continue;
+      }
       if (op === "site:course") {
         const target = args[0],
           geometry = shape(target),
@@ -327,6 +346,7 @@ export function sketchCandidate(
       ...(features.size && { features: [...features.values()] }),
       ...(decks.size && { decks: [...decks.values()] }),
       ...(zones.length && { zones }),
+      ...(zoneFields.length && { zoneFields }),
       ...(courses.length && { courses }),
       samples,
       items: [...items.values()],
