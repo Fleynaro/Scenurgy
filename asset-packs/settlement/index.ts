@@ -119,6 +119,7 @@ export {
   siteStock,
   siteApproach,
   siteUses,
+  servicePairs as siteServicePairs,
   siteLayers,
   siteRelations,
   siteTypes,

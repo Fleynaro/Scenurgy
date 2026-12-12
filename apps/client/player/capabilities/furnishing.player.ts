@@ -128,7 +128,7 @@ export const furnishing: PlayerCapability = {
     return promptExtensions(active.metadata, stock.metadata, floorContext.setting);
   },
   promptHint:
-    "One table with 1–6 seats on an 8 m square floor. Use accent=Match set for uniform timber. For several tables, independent pieces, or a functional goal without a named table, request catalog. Up to eight roles including inferred ones.",
+    "One table + 1–6 seats, 8 m square. accent=Match set for uniform wood. Catalog for multiple tables, independent pieces or abstract goals; ≤8 roles incl inferred.",
   requirementsHint:
     "Place seats around a table on an 8 × 8 m floor. Change the first seat independently, or edit the assignments in Director JSON.",
   cameraHint:

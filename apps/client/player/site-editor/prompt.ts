@@ -1,5 +1,5 @@
 import { canonicalJson, ContractFault, parseLocalId } from "@scenurgy/contracts";
-import { siteUsage } from "@scenurgy/settlement-pack";
+import { siteServicePairs } from "@scenurgy/settlement-pack";
 import type { Cell, SiteSketch, SketchItem } from "@scenurgy/settlement-pack";
 import type { PromptField } from "../capabilities/contract";
 import { readSiteSketch } from "./read";
@@ -186,51 +186,51 @@ function encode(input: unknown, vocabulary: SketchVocabulary): string {
 export function createSitePromptField(vocabulary: SketchVocabulary): PromptField {
   return {
     guide: [
-      "Site JSON. Omit unstated fields; lists default empty.",
-      "size=25 (int 5..48), cellSize=4 (1..10m), relief=0 (0..40m), vegetation=0 (0..1 canopy). [x,z] cells east,south: 0..size-1. rivers/lakes=0 extra (max 3 each incl named). Paint exact water.",
-      "features[]:{id,kind,area?,near?:{feature,distance?}}; river/lake/clearing/forest/rock. area=exact dry cells; near=max gap in cells.",
+      "Site JSON. Omit unstated; lists=[].",
+      "size=25 int[5..48], cellSize=4m[1..10], relief=0m[0..40], canopy vegetation=0[0..1]. [x,z] east/south, 0..size-1. Extra rivers/lakes=0, ≤3 each incl named. Paint exact water.",
+      "features[]:{id,kind,area?,near?:{feature,distance?}}; river/lake/clearing/forest/rock. area=exact dry cells; near=max cell gap.",
       ...(vocabulary.district
         ? [
-            "features[].zones=[polygon IDs]: contain patch/lake or pass river through all; crossing:true finds a supported bridge.",
+            "features[].zones: patch/lake inside, river through all. River crossing:true adds supported bridge.",
           ]
         : []),
       ...(vocabulary.traverse
-        ? ["On connect, via?:river ID (crossing:true); opposite banks, shared deck."]
+        ? ["connect via?:river (crossing:true); opposite banks/share deck."]
         : []),
       ...(vocabulary.decks
-        ? [
-            "decks[]:{id,river,zones} on named river; entire deck + dry ends in all zones. connect via?:deck ID.",
-          ]
+        ? ["decks[]:{id,river,zones}; all zones contain deck+dry ends. connect via?:deck."]
         : []),
       ...(vocabulary.journeys
         ? [
-            "One connect between individuals may add along:{course,first,last}: road ID + distinct 0-based vertex indices in travel order. Map ≤32; " +
-              (vocabulary.decks ? "wet: via deck including dry ends." : "dry only."),
+            "One individual connect: along:{course,first,last}, road vertex indices 0-based/distinct/ordered; map≤32. " +
+              (vocabulary.decks ? "Wet: via deck and dry ends." : "dry only."),
           ]
         : []),
-      "style={period,richness,hue} (0.2,0.58,28): 0..1 traditional→advanced,0..1 plain→ornate,0..360°. Item overrides.",
-      "items[]: form or {form,id?,amount?,density?,coverage?,include?,terrain?,count?,uses?,pin?,region?,zones?,eachZone?,floors?,style?}. Goals active, concrete stock idle without uses. Qualified external IDs. form[width×depth cells,default/max floors]=goals (default 1×1,1): " +
+      "style={period,richness,hue}=(0.2,0.58,28), [0..1] traditional→advanced/plain→ornate, [0..360]°. Per-item overrides.",
+      "items[]: form or {form,id?,amount?,density?,coverage?,include?,terrain?,count?,uses?,pin?,region?,zones?,eachZone?,floors?,style?}. Goals active; stock idle without uses. Qualified ext IDs. form[cell W×D,default/max floors]=goals (1×1,1): " +
         vocabulary.stockGuide,
-      "Ranges [min,max]: amount≥1, density per ha, coverage=occupied parcel fraction 0..1; rules apply per member. include=named members; count=numbered copies (default 1). limits:[{form,max}] incl inferred; 0 forbids. eachZone:[IDs] repeats a ranged group per zone (no zones/count/pin/include); zones intersect.",
-      "Item terrain[]:{kind,feature,distance?}. near/apart=max/min Manhattan gap (1); inside=whole footprint, omit distance.",
-      "IDs [A-Za-z][A-Za-z0-9_.-]{0,127}; auto form-1, batches append -1 etc. ≤80 incl inferred. pin=[x,z] centre; region=[x0,z0,x1,z1] inclusive footprint. floors 1..12. Boats need water + dry landing.",
-      "links[]:{from,to,kind,distance?}; distinct IDs. Distance int 0..96 (1); connect=walk(1), near/apart=max/min Manhattan centre gap, west/north≥1 (swap east/south), servedBy≤5 steps (no distance).",
-      siteUsage["site:servedBy"],
+      "amount/density/coverage=[min,max] (≥1,/ha,occupied parcel 0..1); members inherit rules. include=named IDs. count=numbered copies(1). limits:[{form,max}] incl inferred,0 forbids. eachZone:[IDs] repeats group; no zones/count/pin/include. zones intersect.",
+      "Item terrain[]:{kind,feature,distance?}; near/apart=max/min Manhattan gap(1); inside=whole footprint, no distance.",
+      "IDs letter-led [A-Za-z0-9_.-] ≤128; auto form-1 or batch suffix. ≤80 incl inferred. pin=[x,z] centre, region=[x0,z0,x1,z1] inclusive footprint; floors 1..12. Boats water+dry landing.",
+      "links[]:{from,to,kind,distance?}; distinct roles, int[0..96] default1. connect=walk(1); near/apart=max/min Manhattan centre gap; west/north≥1 (swap east/south); servedBy≤5, no distance.",
+      "servedBy consumer→provider sets its slot: " +
+        siteServicePairs.map(({ parent, dependency }) => parent + "/" + dependency).join(",") +
+        ". Omit to infer.",
       ...(vocabulary.streetTypes
         ? [
-            "Outside map: frontages[]:{id,type (e.g. site:Shelter),min:[x,z],end:[x,z] exclusive,count:[lo,hi],floors?:[lo,hi],style?}. Disjoint signed cells. " +
+            "frontages[]:{id,type:qualified,min:[x,z],end:[x,z],count:[lo,hi],floors?:[lo,hi],style?}; disjoint signed cells outside map, end exclusive. " +
               (vocabulary.feeders
-                ? "A local road or connect link can supply a dry approach. Omit unstated edge pins."
-                : "Need a road to that edge."),
+                ? "Local road/connect link can feed dry approach; omit unstated edge pins."
+                : "Require a road to edge."),
           ]
         : []),
-      "zones:[{id,vertices:[[x,z],...]}] simple polygons on 0..size corners. courses:[{id,vertices,layer}] paths on cell centres; water/road/clear/exclude. ≤16 each, ≤64 points, unique IDs ≤120.",
+      "zones:[{id,vertices:[[x,z],...]}], simple polygons at corners 0..size. courses:[{id,vertices,layer}], cell centres/water|road|clear|exclude. ≤16 each,≤64 points,unique IDs ≤120.",
       ...(vocabulary.strata
         ? [
-            "zoneFields[]:{zone,layer,value} live region defaults, one per layer+zone. Sampled subset wins; ties must agree. Point paint wins that layer; courses stay hard. ≤4096 total.",
+            "zoneFields[]:{zone,layer,value}, live defaults/one per layer+zone. Point paint wins then strict sampled subset; ties agree. Hard courses stay. ≤4096.",
           ]
         : []),
-      "samples[]:{at:[x,z],layer,value?,lineTo?,fillTo?}: cell/cardinal line/inclusive box; value=1. Binary water/road/exclude(no stock/routes)/clear(1 forbids cover,0 requires); forest/rock density, height as share of relief: 0..1. Layers combine; dry bridge ends. ≤4096 visits and links.",
+      "samples[]:{at:[x,z],layer,value?=1,lineTo?,fillTo?}; cell/cardinal line/inclusive box. Binary water/road/exclude(no stock/routes)/clear(1 no cover,0 requires). forest/rock=density, height=relief share,0..1. Combine layers; dry bridge ends. ≤4096 visits/links.",
       'Example {"items":[{"id":"desk","form":"table","uses":["work"]}]}.',
     ].join("\n"),
     encode: (input) => encode(input, vocabulary),

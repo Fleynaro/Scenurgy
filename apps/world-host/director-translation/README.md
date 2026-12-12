@@ -133,4 +133,4 @@ The [compact regression](../../../tests/integration/generation/director-translat
 checks this particular multi-tool request against 10,000 UTF-8 bytes of serialized
 provider messages, counting both messages, the notation guide and escaped input.
 This is separate from the detailed table's joined content and from the unchanged
-64 KiB wire contract.
+64 KiB wire contract. The first-pass [Site guide](../../client/player/site-editor/prompt.ts) uses compact units and field notation so the installed Cosmos and other neighboring forms remain visible in the same request. Do not remove provider labels, hide a form, or treat omitted choices as refusals to make this size check pass. The small field guide names the built-in service pairs from their actual declarations; full catalog discovery still serves exact operation IDs and published usage.
