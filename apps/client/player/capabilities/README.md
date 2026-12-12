@@ -42,13 +42,23 @@ both remeasure every live binding and can only use this exact catalog.
 The [projection](terrace-projection.ts) displays indexed, frame-local
 surfaces with review swatches, not a PBR material or optical guarantee.
 Overview, stair, landing and underground angles come from actual placements
-and disappear when their subjects are absent. The ordinary orbit and flight
-controls advertise **no** grounded movement. A parcel describes measured
+and disappear when their subjects are absent. A parcel describes measured
 ground and has no fabricated mesh. The caller gets a partial owner/recipe
-report rather than invented rule trace data. This is a bounded static
-survey, not a streamable district or an assertion of mobile timing.
+report rather than invented rule trace data.
+
+Orbit and flight work independently. **Walk on ground** is offered only
+after the [frame receiver](terrace-contacts.ts) and [native lease](../../physics/static-contacts/README.md#circulation-frame-space-receiver)
+verify the bounded dry-bank contact set, spawn, clearances and any installed stair
+flight. Walk into the hall, strafe left to the stairs and face up the flight.
+The upper landing and the underground opening can be offset from each
+other. A saved eye is checked again on the new lease, never trusted as
+a teleport. If native physics is unavailable the survey stays visible
+without a walk control. This bounded scope does not authorize movement
+across the water or claim mobile timing or streaming support.
 
 [Player tests](../../../../tests/integration/player/terrace-edition.test.ts)
 compare individual contact and viewport hashes through a cold fork. The
 [browser journey](../../../../tests/browser/player-terrace.spec.ts) uses the
-normal menu, off-centre upper doorway, saved checkpoint and a fresh page.
+normal menu and walking controls through the off-centre upper doorway,
+then continues from inside the passage in a fresh page. A second launch
+with the native backend unavailable must retain inspection only.

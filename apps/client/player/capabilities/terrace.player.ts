@@ -48,7 +48,7 @@ export const terrace: PlayerCapability = {
   requirementsHint:
     "Link a street or an upper floor to a covered path in rock. The first 2 m are open. Upper offsets are measured from the hall centre.",
   cameraHint:
-    "Drag to orbit. Cycle through the measured openings or use free flight. Walking is unavailable.",
+    "Drag to orbit. Cycle views or fly. When walking, use W/A/S/D and approach the stairs head-on.",
   parameters: [
     { id: access, label: "Passage access", initial: "Upper floor", choices: choices[access] },
     { id: length, label: "Path length (m)", initial: "5.5", choices: choices[length] },
@@ -108,7 +108,7 @@ export const terrace: PlayerCapability = {
     const { canvas, status, step } = controls;
     let shown = false;
     try {
-      const { host, kit } = await installed();
+      const { kit } = await installed();
       signal.throwIfAborted();
       const journal = await (async () => {
         // Recovery never creates a replacement root, not even when rendering fails.
@@ -134,18 +134,41 @@ export const terrace: PlayerCapability = {
         return writer;
       })();
       const head = journal.head();
-      const district = await host.restoreCirculation(journal, signal, kit);
-      if (!district) throw Error("Terrace readback unavailable");
+      const { readTerraceScene } = await import("./terrace-contacts");
+      const recovered = await readTerraceScene(journal, signal);
+      if (!recovered) throw Error("Terrace readback unavailable");
+      const { district, access: area } = recovered;
       const [{ terraceProjection }, { openStaticSurfaceView }] = await Promise.all([
         import("./terrace-projection"),
         import("../../rendering/static-surfaces"),
       ]);
       signal.throwIfAborted();
       const { scene, overview, views, evidence } = terraceProjection(journal, district);
+      // Install into the same scene as the visible frame, but keep the action
+      // off the shared controls until the current attempt finishes opening.
+      const button = document.createElement("button");
+      button.type = "button";
+      button.hidden = button.disabled = true;
+      button.className = step.className;
+      const walking = area
+        ? (await import("../grounded-view")).createGroundedView(
+            {
+              ...area,
+              ...(source.kind === "restored" && source.viewpoint && { saved: source.viewpoint }),
+            },
+            { ...controls, step: button },
+            signal,
+            observe,
+          )
+        : undefined;
+      signal.throwIfAborted();
+      status.dataset.collisionReady = "false";
+      status.dataset.walkMode = "unavailable";
       const view = await openStaticSurfaceView(canvas, scene, {
         signal,
         observe,
         camera: overview,
+        ...(walking && { installInteraction: walking.install }),
       });
       let index = 0,
         closed = false;
@@ -162,9 +185,17 @@ export const terrace: PlayerCapability = {
         view.setCamera(views[index]?.camera ?? overview);
         label();
       };
+      // The grounded installer can revoke walking on a live-lease change,
+      // not just a click. Restore camera controls on either kind of handoff.
+      const cameras = () => {
+        step.disabled = step.hidden = views.length < 2 || status.dataset.walkMode === "walking";
+      };
+      const mode = new MutationObserver(cameras);
       const dispose = () => {
         if (closed) return;
         closed = true;
+        mode.disconnect();
+        button.remove();
         step.removeEventListener("click", cycle);
         view.dispose();
       };
@@ -172,7 +203,11 @@ export const terrace: PlayerCapability = {
         signal.throwIfAborted();
         if (journal.head() !== head) throw Error("Stale terrace readback");
         const measured = view.report();
-        step.disabled = step.hidden = views.length < 2;
+        if (walking) {
+          step.after(button);
+          mode.observe(status, { attributeFilter: ["data-walk-mode"] });
+        }
+        cameras();
         step.addEventListener("click", cycle);
         label();
         Object.assign(status.dataset, {
@@ -183,19 +218,29 @@ export const terrace: PlayerCapability = {
           worldSource: source.kind,
           worldSeed: head.seed,
           visualReady: "true",
-          collisionReady: "false",
+          ...(area && { witness: area.witness }),
           triangles: String(measured.triangles),
           owners: String(evidence.entities.length),
           transfers: String(district.transfers?.length ?? 0),
         });
-        status.textContent = "Terrace survey ready. Orbit or fly to inspect.";
+        status.textContent =
+          status.getAttribute("data-walk-mode") === "walking"
+            ? "Walking on checked ground."
+            : status.getAttribute("data-collision-ready") === "true"
+              ? "Terrace survey ready. Orbit, fly or walk from the approach."
+              : "Terrace survey visible. Grounded walking is unavailable.";
         if (controls.inspect)
           void Promise.resolve(evidence)
             .then(controls.inspect)
             .catch(() => {});
         span.setAttribute("scenurgy.surface.triangles", measured.triangles);
         shown = true;
-        return { journal, flight: view.flight, dispose };
+        return {
+          journal,
+          flight: view.flight,
+          ...(walking && { viewpoint: walking.viewpoint }),
+          dispose,
+        };
       } catch (error) {
         dispose();
         throw error;
