@@ -1,7 +1,7 @@
 import { freezeData } from "@scenurgy/contracts";
 import { stockSeed } from "../../builders/site/stream";
 import { directions, noise } from "../lattice";
-import { frontierSide } from "../frontier";
+import { densePageOwnerLimit, frontierSide } from "../frontier";
 import { parcelCells } from "../parcel";
 import {
   plotId,
@@ -16,11 +16,14 @@ import {
   fitsDistrict,
   measuredDistrict,
   serves,
+  stockPageBytes,
   verifyDistricts,
   visitPad,
   withinLimits,
 } from "./plots";
 import type { Cell, SitePlacement } from "../model";
+import { installedDenseAuthor } from "./connection-identity";
+import type { DistrictFit } from "./dense-proof";
 
 export * from "./contracts";
 export { verifyDistricts, visitPad } from "./plots";
@@ -38,11 +41,15 @@ interface Offer {
  * It is an optimistic shortfall for this original street, not a bound on
  * the sites a later branch's terrain and pavement might make possible. */
 export type DistrictShortfall = (zone: string, missing: number) => void;
+/** Measure the fully selected bounded layout without making it durable. */
+export type DistrictPageFit = (plots: readonly StreetPlot[]) => DistrictFit;
 
 /** @param context - Verified signed boundary, original installation and host
  * reservation authority. @param zones - Disjoint bounded demands; a service
  * type and an interval suffice. @param shortfall - Optional advisory upper-bound
- * reader for the supplied field only. @returns A complete, independently measured
+ * reader for the supplied field only. @param pageFit - Bounded full indexed
+ * measurement, required before a dense writer can spend two page positions.
+ * @returns A complete, independently measured
  * city-side plan or an atomic refusal. Exact minima are solved before optional
  * infill, so extra buildings cannot starve another zone.
  */
@@ -50,6 +57,7 @@ export function planDistricts(
   context: RegionContext,
   zones: readonly FrontageZone[],
   shortfall?: DistrictShortfall,
+  pageFit?: DistrictPageFit,
 ): DistrictOutcome {
   const budget = Error("District budget exhausted");
   let scans = 0,
@@ -66,11 +74,15 @@ export function planDistricts(
     if (issue) return { kind: "Unresolved", reason: issue };
     const { field, kit } = context,
       { plan } = field;
+    const admitted = pageFit && installedDenseAuthor(kit, kit.metadata.lock) ? pageFit : undefined;
+    const capacity = admitted ? densePageOwnerLimit : 1;
+    const fitState = { resourceRefused: false };
     const proposals = zones.map((zone) => {
       const available = kit.stock.rows.filter((r) => serves(context, zone, r));
       const style = zone.style ?? plan.style;
       const offers: Offer[] = [];
-      const possible = shortfall && new Set<string>();
+      const possible = shortfall && new Map<string, Set<string>>();
+      let possibleCount = 0;
       // Visit only declared sites. A zoning box a million stations away costs
       // the same as one immediately outside the retained survey.
       for (let z = zone.min[1]; z < zone.end[1]; z++)
@@ -110,7 +122,17 @@ export function planDistricts(
               const plot: StreetPlot = { zone: zone.id, front, item, port: t.port };
               if (!fitsDistrict(context, zone, plot)) continue;
               const block = districtBlock(at);
-              if (possible && possible.size < zone.count[0]) possible.add(block);
+              if (possible && possibleCount < zone.count[0]) {
+                let entries = possible.get(block);
+                if (!entries) possible.set(block, (entries = new Set()));
+                // Different recipes for one address count once. Distinct
+                // addresses can still overlap until the exact apron check,
+                // so this remains an optimistic bound, not a witness.
+                if (entries.size < capacity && !entries.has(id)) {
+                  entries.add(id);
+                  possibleCount++;
+                }
+              }
               const apron: string[] = [];
               visitPad(item, (a, b) => {
                 apron.push([a, b].join(":"));
@@ -131,8 +153,8 @@ export function planDistricts(
             }
           }
         }
-      if (possible && possible.size < zone.count[0])
-        shortfall(zone.id, zone.count[0] - possible.size);
+      if (possible && possibleCount < zone.count[0])
+        shortfall(zone.id, zone.count[0] - possibleCount);
       offers.sort(
         (a, b) =>
           a.score - b.score ||
@@ -141,47 +163,84 @@ export function planDistricts(
       return { zone, offers };
     });
     proposals.sort((a, b) => a.offers.length - b.offers.length || (a.zone.id < b.zone.id ? -1 : 1));
-    const checks = new Map<Offer, boolean>(),
-      blocks = new Set<string>(),
+    const checks = new Map<Offer, number | false>(),
+      blocks = new Map<string, { owners: number; bytes: number }>(),
       occupied = new Set<string>();
     const selected: StreetPlot[] = [];
     const add = (offer: Offer) => {
       probe();
-      if (blocks.has(offer.block) || offer.apron.some((k) => occupied.has(k))) return false;
+      const page = blocks.get(offer.block) ?? { owners: 0, bytes: 0 };
+      if (page.owners >= capacity || offer.apron.some((k) => occupied.has(k))) return false;
       if (!withinLimits(context, [...selected, offer.plot])) return false;
-      let valid = checks.get(offer);
-      if (valid === undefined) {
-        valid = measuredDistrict(context, offer.plot.item, spend);
-        checks.set(offer, valid);
+      let bytes = checks.get(offer);
+      if (bytes === undefined) {
+        let measured = 0;
+        bytes = measuredDistrict(context, offer.plot.item, spend, (size) => {
+          measured = size;
+        })
+          ? measured
+          : false;
+        checks.set(offer, bytes);
       }
-      if (!valid) return false;
-      blocks.add(offer.block);
+      if (bytes === false) return false;
+      if (page.bytes + bytes > stockPageBytes) {
+        fitState.resourceRefused = true;
+        return false;
+      }
+      page.owners++;
+      page.bytes += bytes;
+      blocks.set(offer.block, page);
       for (const k of offer.apron) occupied.add(k);
       selected.push(offer.plot);
       return true;
     };
+    const undo = (offer: Offer) => {
+      const page = blocks.get(offer.block),
+        bytes = checks.get(offer);
+      if (!page || typeof bytes !== "number") throw Error("Missing signed page reservation");
+      if (--page.owners === 0) blocks.delete(offer.block);
+      else page.bytes -= bytes;
+      selected.pop();
+      for (const k of offer.apron) occupied.delete(k);
+    };
+    const fit = () => admitted?.(selected) ?? "Fits";
     // Enumerate combinations, not permutations. No existing occupancy is
     // rewritten during a backtrack. Bounds limit recursion to at most 64 calls.
     const place = (i: number, start: number, achieved: number): boolean => {
       const group = proposals[i];
-      if (!group) return true;
+      if (!group) {
+        const result = fit();
+        if (result === "Exhausted") throw budget;
+        if (result === "TooLarge") fitState.resourceRefused = true;
+        return result === "Fits";
+      }
       if (achieved === group.zone.count[0]) return place(i + 1, 0, 0);
       for (let j = start; j < group.offers.length; j++) {
         const offer = group.offers[j];
         if (!offer || !add(offer)) continue;
         if (place(i, j + 1, achieved + 1)) return true;
-        selected.pop();
-        blocks.delete(offer.block);
-        for (const k of offer.apron) occupied.delete(k);
+        undo(offer);
       }
       return false;
     };
-    if (!place(0, 0, 0)) return { kind: "Unresolved", reason: "NoFrontage" };
-    for (const group of proposals) {
+    if (!place(0, 0, 0))
+      return {
+        kind: "Unresolved",
+        reason: fitState.resourceRefused ? "BudgetExceeded" : "NoFrontage",
+      };
+    // The hard minima already have a complete measured solution. Optional
+    // infill cannot consume that witness when another probe is too expensive.
+    optional: for (const group of proposals) {
       let n = group.zone.count[0];
       for (const offer of group.offers) {
         if (n === group.zone.count[1]) break;
-        if (add(offer)) n++;
+        if (!add(offer)) continue;
+        const result = fit();
+        if (result === "Fits") n++;
+        else {
+          undo(offer);
+          if (result === "Exhausted") break optional;
+        }
       }
     }
     const plots = selected.sort((a, b) => (a.item.id < b.item.id ? -1 : 1));

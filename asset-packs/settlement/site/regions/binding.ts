@@ -1,4 +1,6 @@
 import { SpatialBudget } from "@scenurgy/spatial-solver";
+import { installedDenseAuthor } from "./connection-identity";
+import { auditDensePages, denseProofWork } from "./dense-proof";
 import { commissionTributary } from "./tributary-binding";
 import { needsTributary } from "./tributary-grant";
 import { readTributary } from "./tributary-reading";
@@ -101,7 +103,11 @@ export function populateDistricts(
   request: SiteRequest,
   proposal: SiteResult,
   kit: AuthorizedKit,
-  work?: { readonly signal: AbortSignal; readonly retained: boolean },
+  work?: {
+    readonly signal: AbortSignal;
+    readonly retained: boolean;
+    readonly dense?: SpatialBudget;
+  },
 ): SiteResult {
   if (proposal.kind !== "Witness") return proposal;
   if (needsTributary(kit.stock) || proposal.plan.tributary !== undefined)
@@ -143,12 +149,20 @@ export function populateDistricts(
   const context = authorized(kit, field);
   const dry = kit.feeders && !work?.retained;
   const shortfall = new Map<string, number>();
+  const dense = installedDenseAuthor(kit, kit.metadata.lock)
+    ? (work?.dense ?? new SpatialBudget(denseProofWork))
+    : undefined;
   const result = planDistrictNetwork(
     context,
     request.frontages,
     work?.signal,
     dry ? (zone, missing) => shortfall.set(zone, missing) : undefined,
+    dense
+      ? (plots) =>
+          auditDensePages(request, { ...proposal.plan, districts: plots }, kit, dense, work?.signal)
+      : undefined,
   );
+  work?.signal.throwIfAborted();
   if (result.kind === "Unresolved" && result.reason === "NoFrontage" && dry) {
     // A separate fixed charge covers unsuccessful movement choices as well
     // as successful paths. Never retry a failed authority or budget check.
@@ -236,9 +250,15 @@ export function checkedNetwork(
 
 /** @param request - Immutable application demands. @param plan - Candidate
  * complete layout. @param kit - Trusted resolver and source of authorization.
+ * @param dense - Optional delivery-wide account and lifetime owned by the independent F11 caller.
  * @returns Independent physical, grant and type readback. No search is repeated
  * on replay. Unrequested details are rejected even on an enabled installation. */
-export function checkDistricts(request: SiteRequest, plan: SitePlan, kit: AuthorizedKit): boolean {
+export function checkDistricts(
+  request: SiteRequest,
+  plan: SitePlan,
+  kit: AuthorizedKit,
+  dense?: { readonly budget: SpatialBudget; readonly signal: AbortSignal },
+): boolean {
   if (needsTributary(kit.stock) || plan.tributary !== undefined) {
     try {
       const source = planSiteFrontier(request, plan, kit.stock);
@@ -250,6 +270,11 @@ export function checkDistricts(request: SiteRequest, plan: SitePlan, kit: Author
   if (request.frontages === undefined)
     return plan.districts === undefined && plan.feeders === undefined && plan.avenue === undefined;
   if (!kit.regional || !Array.isArray(plan.districts)) return false;
+  if (installedDenseAuthor(kit, kit.metadata.lock)) {
+    const fit = auditDensePages(request, plan, kit, dense?.budget, dense?.signal);
+    if (fit === "Exhausted" && dense) throw dense.budget.exhausted;
+    return fit === "Fits";
+  }
   try {
     const field = planSiteFrontier(request, plan, kit.stock);
     return field.kind === "Planned" && !!checkedNetwork(request, field, kit);

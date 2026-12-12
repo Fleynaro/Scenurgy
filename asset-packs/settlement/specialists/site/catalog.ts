@@ -339,6 +339,7 @@ export {
 export {
   avenueSitePack,
   connectorSitePack,
+  densePageAuthorSitePack,
   densePageSitePack,
   feederSitePack,
   regionalSitePack,

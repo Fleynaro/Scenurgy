@@ -7,6 +7,9 @@ import { roadBed } from "./roadbed";
 import { SiteMesh, Stock, type SiteGeometry } from "./stream";
 import { metres, sample, terrainQuad, type GroundSample } from "./terrain-surface";
 
+/** Read-only station halo used by normal, shore and road-bed stencils. */
+export const frontierHalo = 2;
+
 export interface FrontierBlock {
   /** Signed survey-block address, deliberately not an index into the retained array. */
   readonly cell: Cell;
@@ -82,7 +85,7 @@ function writeFrontierBlock(
   const retained = frontier.plan;
   // One station for finite differences, and a second for the exterior quad's opposite
   // corner or the road-bed slope. Halo stations are read only, never duplicate owners.
-  const halo = 2,
+  const halo = frontierHalo,
     size = side + 2 * halo;
   const baseX = cell[0] * side - halo,
     baseZ = cell[1] * side - halo;

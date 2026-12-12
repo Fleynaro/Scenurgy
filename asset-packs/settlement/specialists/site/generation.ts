@@ -1,3 +1,6 @@
+import { SpatialBudget } from "@scenurgy/spatial-solver";
+import { denseProofWork } from "../../site/regions/dense-proof";
+import { denseReadOnly, installedDenseAuthor } from "../../site/regions/connection-identity";
 import { checkDistricts } from "../../site/regions/binding";
 import { executeSiteOperation } from "./operation";
 import { verifyPassage, type CourseReader } from "../course/activation";
@@ -127,6 +130,7 @@ export async function siteGeneration(
     };
   };
   const inspections = new WeakMap<object, number>();
+  const pageAudits = new WeakMap<object, SpatialBudget>();
   const execution = resolveAlternatives<Offer, Plan, number, Trial>({
     specialist: "settlement:site",
     maxTrials: 32,
@@ -158,6 +162,9 @@ export async function siteGeneration(
           if (cost.grounding < 0) throw new ProjectionFault("BudgetExceeded");
         };
         admitSiteSource(ticket.ir, kit);
+        // The independent host must refuse an authoring bypass even if an
+        // embedding supplies a successful placement for a reader-only lock.
+        if (denseReadOnly(kit)) throw new ProjectionFault("Unsupported");
         const passage = kit.promenades && requestedPassage(ticket.ir);
         // These readers cover genesis. An appendix cannot rebind a past
         // entrance, occupancy interval or inherited station to a newer mask.
@@ -243,6 +250,12 @@ export async function siteGeneration(
       return { kind: "Witness", value: seed };
     },
     async evaluate({ signal, ticket, trace, snapshot, delivery }, plan, rows, seed) {
+      const key = delivery ?? ticket;
+      let budget: SpatialBudget | undefined;
+      if (installedDenseAuthor(kit, metadata.lock)) {
+        budget = pageAudits.get(key) ?? new SpatialBudget(denseProofWork);
+        pageAudits.set(key, budget);
+      }
       try {
         const matched: RuleSupport[] | undefined = options.inspect ? [] : undefined;
         const ids = plan.identities;
@@ -267,7 +280,7 @@ export async function siteGeneration(
         const proposed = freezeData(result.plan);
         const accepts = (candidate: SitePlan) =>
           !Object.hasOwn(candidate, "siteSource") &&
-          checkDistricts(request, candidate, kit) &&
+          checkDistricts(request, candidate, kit, budget && { budget, signal }) &&
           (!observation || preservesSite(request, candidate, observation, stock)) &&
           checkSiteDecisions(metadata, stock, request, joined.decisions, joined.edges);
         if (!verifySite(request, proposed, stock) || !accepts(proposed))
@@ -374,6 +387,8 @@ export async function siteGeneration(
           },
         };
       } catch (error) {
+        if (budget && error === budget.exhausted)
+          return { kind: "Unresolved", reason: "BudgetExceeded" };
         if (error instanceof ProjectionFault) return { kind: "Unresolved", reason: error.reason };
         throw error;
       }

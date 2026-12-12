@@ -13,6 +13,7 @@ export { dryConnection } from "./builders/site/avenue-support";
 export { supportsDryApproaches } from "./builders/site/feeder-support";
 export { verifyFrontierStock } from "./builders/site/frontier-stock";
 export * from "./builders/site/frontier";
+export * from "./builders/site/frontier-resources";
 export {
   observeFrontierRoadMouth,
   supportsFrontierArms,

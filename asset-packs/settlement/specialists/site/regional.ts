@@ -7,6 +7,7 @@ import type {
   Term,
 } from "@scenurgy/contracts";
 import type { SiteProviderPack } from "./installation";
+import { denseReadNamespace, denseAuthorNamespace } from "../../site/regions/connection-identity";
 import type { FrontageZone } from "../../site/regions/contracts";
 import type { Cell, SiteStyle } from "../../site/model";
 import { ensure, gridRatio } from "./survey";
@@ -75,7 +76,16 @@ export const feederSitePack: SiteProviderPack = freezeData({
 /** Separately pinned readback of at most two independent premises on one
  * signed page. It introduces no new request vocabulary or generation writer. */
 export const densePageSitePack: SiteProviderPack = freezeData({
-  namespace: "densepages",
+  namespace: denseReadNamespace,
+  version: "1.0.0",
+  symbols: [],
+  recipes: [],
+});
+
+/** Exact authoring of the same bounded signed page format. This is a new
+ * catalog lock, not a different meaning for any existing reader or demand. */
+export const densePageAuthorSitePack: SiteProviderPack = freezeData({
+  namespace: denseAuthorNamespace,
   version: "1.0.0",
   symbols: [],
   recipes: [],

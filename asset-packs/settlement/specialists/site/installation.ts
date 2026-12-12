@@ -4,6 +4,7 @@ import { walkNetworkSitePack } from "./walk-network";
 import {
   avenueSitePack,
   connectorSitePack,
+  densePageAuthorSitePack,
   densePageSitePack,
   feederSitePack,
   regionalSitePack,
@@ -85,7 +86,7 @@ export interface SiteInstallation {
   readonly layeredRoads?: true;
   /** Only the explicitly installed extension grants signed stock placement. */
   readonly regional?: true;
-  /** Exact independently installed multi-premise page reader, never an authoring grant. */
+  /** Recognizes bounded multi-premise pages; this capability alone is not an authoring grant. */
   readonly densePages?: true;
   /** Independently installed access derivation, only in a new survey. */
   readonly feeders?: true;
@@ -205,9 +206,18 @@ export async function installSiteProviders(
     fault("Road connection requires the exact installed reader");
   if (connectors && (!feeders || !avenues))
     fault("Road connection requires both dry approaches and signed avenues");
-  const densePages = paths.includes(densePageSitePack);
+  const denseReader = paths.includes(densePageSitePack),
+    denseAuthor = paths.includes(densePageAuthorSitePack),
+    densePages = denseReader || denseAuthor;
   if (paths.some((p) => p.namespace === densePageSitePack.namespace && p !== densePageSitePack))
     fault("Dense pages require the exact installed reader");
+  if (
+    paths.some(
+      (p) => p.namespace === densePageAuthorSitePack.namespace && p !== densePageAuthorSitePack,
+    )
+  )
+    fault("Dense authoring requires the exact installed writer");
+  if (denseReader && denseAuthor) fault("Dense reader and author pins are independent editions");
   if (
     densePages &&
     (!paths.includes(regionalSitePack) || avenues || feeders || layeredRoads || spring)
@@ -509,7 +519,7 @@ export async function installSiteProviders(
     ),
   });
   if (connectors) noteConnector(installation);
-  if (densePages) noteDensePages(installation);
+  if (densePages) noteDensePages(installation, denseAuthor);
   if (spring) bindTributary(installation, spring);
   return installation;
 }

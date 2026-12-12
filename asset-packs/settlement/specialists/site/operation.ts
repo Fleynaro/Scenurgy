@@ -5,7 +5,9 @@ import { needsTributary } from "../../site/regions/tributary-grant";
 import { mayOpenRoadBoundary } from "../../site/roads";
 import { solveSite } from "../../site/solve";
 import type { SiteInstallation } from "./installation";
-import { installedDensePages } from "../../site/regions/connection-identity";
+import { SpatialBudget } from "@scenurgy/spatial-solver";
+import { denseProofWork } from "../../site/regions/dense-proof";
+import { denseReadOnly, installedDenseAuthor } from "../../site/regions/connection-identity";
 
 type Assignment = Extract<SiteResult, { kind: "Witness" }>;
 type Refusal = Extract<SiteResult, { kind: "Unresolved" }>;
@@ -34,13 +36,16 @@ export async function executeSiteOperation(
   // same compute slot. An already retired job never begins local work.
   await Promise.resolve();
   signal.throwIfAborted();
-  if (installedDensePages(kit, kit.metadata.lock))
+  if (denseReadOnly(kit))
     return {
       kind: "Unresolved",
       reason: "Unsupported",
       detail: "Signed page edition is read-only",
     };
 
+  const dense = installedDenseAuthor(kit, kit.metadata.lock)
+    ? new SpatialBudget(denseProofWork)
+    : undefined;
   let attempts = 0;
   let rejectedDetail: string | undefined;
   let canChangeFrontage: boolean | undefined;
@@ -69,6 +74,7 @@ export async function executeSiteOperation(
         const result = populateDistricts(request, { kind: "Witness", plan, work: 0 }, kit, {
           signal,
           retained: !!observation,
+          ...(dense && { dense }),
         });
         if (result.kind === "Witness") {
           extension = result.plan === plan ? undefined : result;

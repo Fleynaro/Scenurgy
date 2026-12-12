@@ -20,6 +20,9 @@ import {
 } from "@scenurgy/settlement-pack";
 import {
   buildFrontierBlock,
+  checkDistricts,
+  fitFrontierBlocks,
+  frontierContactBytes,
   indexSignedPlots,
   issuedDensePages,
   executeSiteOperation,
@@ -35,15 +38,20 @@ import {
   type StreetPlot,
 } from "@scenurgy/settlement-pack/frontier";
 import {
+  densePageAuthorSitePack,
   densePageSitePack,
   installSiteProviders,
   regionalSitePack,
   restoreSite,
+  siteGeneration,
+  siteLayoutCapability,
+  type SiteProviderLink,
+  type SiteProviderPack,
   siteDraft,
 } from "@scenurgy/settlement-pack/specialists";
 import { WorldJournal } from "@scenurgy/world";
 import { expect, it, vi } from "vitest";
-import { siteForLock } from "../../../apps/client/composition/site-installation";
+import { bundledSite, siteForLock } from "../../../apps/client/composition/site-installation";
 import { installedWorldGeneration } from "../../../apps/client/composition/installed";
 import {
   densePageBytes,
@@ -52,10 +60,13 @@ import {
   frontierReply,
   siteOutputBytes,
 } from "../../../apps/client/compute/site/packet";
-import { materializeSite, openFrontierReader } from "../../../apps/client/compute/site";
+import { materializeSite, openFrontierReader, planSite } from "../../../apps/client/compute/site";
 import { Telemetry } from "@scenurgy/telemetry";
 import { siteBuildings } from "@scenurgy/buildings-pack/site";
-import { densePageCatalog } from "../../../apps/client/composition/site/dense-page.edition";
+import {
+  densePageAuthorCatalog,
+  densePageCatalog,
+} from "../../../apps/client/composition/site/dense-page.edition";
 import { transport } from "../assets/site-transport";
 import { prepareFrontierSolids } from "../../../apps/client/rendering/site/frontier-contact";
 import { installSiteGround } from "../../../apps/client/rendering/site/native-ground";
@@ -439,6 +450,31 @@ it("transfers both real signed owners through the exact reader-only edition and 
   ).resolves.toMatchObject({ kind: "Unresolved", reason: "Unsupported" });
   expect(journal.head()).toBe(before.head);
   expect(journal.batches(undefined, 1)).toEqual([]);
+  // An injected layout operation that claims success is not the writer.
+  // Keep the read-only edition closed even on this lower headless boundary.
+  const bypass = await siteGeneration(
+    journal,
+    () =>
+      Promise.resolve({
+        kind: "Witness",
+        plan: proposed,
+        work: 0,
+      }),
+    { installation: kit },
+  );
+  await expect(
+    bypass.handle(
+      canonicalJson(
+        siteDraft(readOnlyRoot, {
+          ...legacy.simple,
+          frontages: requested.frontages,
+        }),
+      ),
+      signal,
+    ),
+  ).resolves.toMatchObject({ kind: "Unresolved", reason: "Unsupported" });
+  expect(journal.read()).toBe(before.view);
+  expect(journal.batches(undefined, 1)).toEqual([]);
 
   const t = new Telemetry("dense.page", false),
     span = t.start("dense.verified.reader");
@@ -575,13 +611,35 @@ it("refuses a third distinct native footprint on one page even when all three ap
   ).toMatchObject({ kind: "Unresolved", reason: "InvalidSource" });
 }, 25_000);
 
-it("keeps both exact owners pickable and grounded across cold signed window replacement", async () => {
+it("publishes both unpinned homes through the normal actor and keeps them grounded across cold signed window replacement", async () => {
   const legacy = await detachedDwellings(sample[0]);
-  const kit = await installSiteProviders([siteBuildings, regionalSitePack, densePageSitePack]);
-  const request = { ...legacy.request, frontages: [{ ...legacy.zone, count: [2, 2] as const }] };
-  const plan = { ...legacy.plan, districts: [...legacy.apart].reverse() };
+  const kit = await installSiteProviders([
+    siteBuildings,
+    regionalSitePack,
+    densePageAuthorSitePack,
+  ]);
+  expect(kit.metadata.lock).toBe(densePageAuthorCatalog);
+  expect(await siteForLock(densePageAuthorCatalog)).not.toBe(kit);
+  await expect(
+    installSiteProviders([siteBuildings, regionalSitePack, { ...densePageAuthorSitePack }]),
+  ).rejects.toThrow("exact installed writer");
+  const root = { ...legacy.root, catalog: densePageAuthorCatalog };
+  const journal = new WorldJournal(root);
+  const authored = { ...legacy.simple, frontages: [{ ...legacy.zone, count: [2, 2] as const }] };
+  const result = await legacy.host.handle(
+    journal,
+    canonicalJson(siteDraft(root, authored)),
+    signal,
+  );
+  expect(result, canonicalJson(result)).toMatchObject({ kind: "Committed" });
+  expect(journal.head().revision).toBe(1);
+  expect(journal.batches(undefined, 2)).toHaveLength(1);
+  const cold = WorldJournal.recover(root, journal.captureRootCheckpoint());
+  expect(cold.head()).toEqual(journal.head());
+  const { request, plan } = await restoreSite(cold, undefined, kit);
   const field = planSiteFrontier(request, plan, kit.stock, kit);
   if (field.kind !== "Planned") throw Error(field.detail);
+  expect((await bundledSite()).metadata.lock).toBe(singletonStandard);
   const address: Cell = [3, 1];
   const plots = field.growth?.plots(address);
   if (!plots || plots.length !== 2) throw Error("Missing exact dense source");
@@ -639,6 +697,16 @@ it("keeps both exact owners pickable and grounded across cold signed window repl
         cb(performance.now());
       });
     });
+    const proposed = await planSite(
+      stream.pool,
+      request,
+      telemetry,
+      trace,
+      signal,
+      undefined,
+      densePageAuthorCatalog,
+    );
+    expect(proposed).toMatchObject({ kind: "Witness", plan });
     const original = await materializeSite(
       stream.pool,
       request,
@@ -647,7 +715,7 @@ it("keeps both exact owners pickable and grounded across cold signed window repl
       trace,
       signal,
       "near",
-      densePageCatalog,
+      densePageAuthorCatalog,
     );
     const retained = new Map<Mesh, SiteBatch>();
     for (const b of original.batches) {
@@ -658,7 +726,7 @@ it("keeps both exact owners pickable and grounded across cold signed window repl
     }
     const display = await openFrontier({
       kit,
-      catalog: densePageCatalog,
+      catalog: densePageAuthorCatalog,
       seed: legacy.root.seed,
       request,
       pool: stream.pool,
@@ -769,7 +837,15 @@ it("keeps both exact owners pickable and grounded across cold signed window repl
         expect(checked.witnesses.map((w) => w.id)).toEqual(expected.map((id) => "district:" + id));
         expect(checked.solids).toHaveLength(3);
         expect(checked.bytes).toBeLessThan(cap);
+        expect(
+          frontierContactBytes(source, new Map(plots.map(({ item }) => [item.id, item.y]))),
+        ).toBe(checked.bytes);
         if (challengeBudget) {
+          expect([
+            frontierPacketBytes(source),
+            checked.bytes,
+            frontierDisplayKeyBytes(source),
+          ]).toEqual([746508, 229056, 128]);
           const prior = [...native.getBodies()];
           await expect(
             prepareFrontierSolids(
@@ -906,3 +982,184 @@ it("keeps both exact owners pickable and grounded across cold signed window repl
     telemetry.finish(span, ok ? "ok" : "error");
   }
 }, 90_000);
+
+/** Independent canopy provider for exact resource boundary tests. Three
+ * indexed roof triangles share each long, distinct construction-part ID:
+ * below the Worker allowance, both native vertex copies tip the joint page
+ * reservation. A cheaper installed substitute serves the same abstract roof. */
+function canopyStock(): SiteProviderPack {
+  const large = 1071;
+  const roof = "canopytest:Roof",
+    detailed = "canopytest:Detailed",
+    simple = "canopytest:Simple";
+  function recipe(heavy: boolean): SiteProviderLink {
+    const noun = heavy ? "detailed" : "simple";
+    return {
+      form: "canopytest:" + noun,
+      provider: "canopytest:build" + noun,
+      type: heavy ? detailed : simple,
+      version: "1.0.0",
+      width: 3,
+      depth: 3,
+      floors: 1,
+      maxFloors: 1,
+      water: false,
+      entrance: true,
+      useApproach: false,
+      services: [],
+      parcel: {
+        widthM: 3,
+        depthM: 3,
+        // With the fixture palette, even the heaviest seeded ranking penalty
+        // still puts a physically legal detailed alternative ahead of simple.
+        affinity: heavy ? { period: 0.44, richness: 0.31 } : { period: 1, richness: 1 },
+      },
+      build(frame, _item, width, depth) {
+        const count = heavy && frame.fine ? large : 1;
+        const n = Math.ceil(Math.sqrt(count));
+        const u = (width * 0.8) / n,
+          v = (depth * 0.8) / n;
+        // Tie the roof plane to a vertical solid rather than claiming floating
+        // decorative triangles as a qualified foundation.
+        frame.face(
+          "bearing",
+          "metal",
+          0x555555,
+          [-0.15, 0, 0],
+          [0.15, 0, 0],
+          [0.15, 2, 0],
+          [-0.15, 2, 0],
+        );
+        for (let i = 0; i < count; i++) {
+          const x = ((i % n) - n / 2) * u,
+            z = (Math.floor(i / n) - n / 2) * v;
+          const part = ("panel:" + String(i) + ":").padEnd(480, "a");
+          // A rectangular skin plus a separate local cap. They share one
+          // stable attribution and cannot be charged as one native vertex.
+          frame.face(
+            part,
+            "roof",
+            0x557799,
+            [x, 2, z],
+            [x, 2, z + v],
+            [x + u, 2, z + v],
+            [x + u, 2, z],
+          );
+          frame.face(
+            part,
+            "roof",
+            0x6688aa,
+            [x, 2.02, z],
+            [x, 2.02, z + v / 2],
+            [x + u / 2, 2.02, z],
+          );
+        }
+      },
+      verify(item, geometry) {
+        const batch = geometry.batches.find((b) => b.material === "roof");
+        const count = heavy && geometry.detail === "near" ? large : 1;
+        return (
+          geometry.owners[0]?.id === item.id &&
+          batch?.parts.length === count &&
+          batch.indices.length === count * 9
+        );
+      },
+    };
+  }
+  const recipes = [recipe(true), recipe(false)];
+  return {
+    namespace: "canopytest",
+    version: "1.0.0",
+    recipes,
+    symbols: [
+      { kind: "type", id: roof, label: "Canopy" },
+      { kind: "type", id: detailed, label: "Detailed canopy", parents: [roof] },
+      { kind: "type", id: simple, label: "Simple canopy", parents: [roof] },
+      ...recipes.map(({ provider, type }) => ({
+        kind: "provider" as const,
+        id: provider,
+        label: provider,
+        outputs: [type],
+      })),
+    ],
+  };
+}
+
+it("refuses the actual combined resident bytes at F11 and retries a cheaper compatible stock tuple", async () => {
+  const legacy = await detachedDwellings(sample[0]);
+  const pack = canopyStock();
+  const kit = await installSiteProviders([regionalSitePack, densePageAuthorSitePack, pack]);
+  const root = { ...legacy.root, catalog: kit.metadata.lock };
+  const zone: FrontageZone = { ...legacy.zone, type: "canopytest:Detailed", count: [2, 2] };
+  const request = { ...legacy.request, frontages: [zone] };
+  const plan = {
+    ...legacy.plan,
+    districts: legacy.apart.map((l) => ({
+      ...l,
+      item: { ...l.item, form: "canopytest:detailed", floors: 1 },
+    })),
+  };
+  const field = planSiteFrontier(request, plan, kit.stock, kit);
+  if (field.kind !== "Planned") throw Error(field.detail);
+  const page: Cell = [3, 1];
+  const [fit] =
+    fitFrontierBlocks(field, [page], densePageBytes - frontierOwnerHeaderBytes(2), signal) ?? [];
+  if (!fit?.geometry) throw Error("Control must fit shared Worker transfer before native charging");
+  const { geometry } = fit;
+  const wireBytes = frontierPacketBytes(geometry);
+  const contacts = frontierContactBytes(
+    geometry,
+    new Map(plan.districts.map(({ item }) => [item.id, item.y])),
+  );
+  if (contacts === undefined) throw Error("Control needs both actual solid bearings");
+  expect(geometry.owners).toHaveLength(2);
+  expect(wireBytes).toBeLessThan(densePageBytes);
+  expect(wireBytes + contacts + frontierDisplayKeyBytes(geometry)).toBeGreaterThan(densePageBytes);
+  expect(checkDistricts(request, plan, kit)).toBe(false);
+  for (const only of plan.districts) {
+    const wanted = { ...request, frontages: [{ ...zone, count: [1, 1] as const }] };
+    expect(checkDistricts(wanted, { ...plan, districts: [only] }, kit)).toBe(true);
+  }
+
+  // Even a matching installed operation which hands the host a proposal for
+  // this exact request cannot turn an over-budget render/native page durable.
+  const injected = await installedWorldGeneration({}, [
+    siteLayoutCapability(kit, () => Promise.resolve({ kind: "Witness", plan, work: 0 })),
+  ]);
+  const hard = canonicalJson(siteDraft(root, { ...legacy.simple, frontages: [zone] }));
+  const journal = new WorldJournal(root),
+    before = journal.snapshot();
+  expect(await injected.handle(journal, hard, signal)).toMatchObject({ kind: "Unresolved" });
+  expect(journal.head()).toBe(before.head);
+  expect(journal.read()).toBe(before.view);
+  expect(journal.batches(undefined, 1)).toEqual([]);
+
+  const honest = await installedWorldGeneration({}, [siteLayoutCapability(kit)]);
+  expect(await honest.handle(journal, hard, signal)).toMatchObject({
+    kind: "Unresolved",
+    reason: "BudgetExceeded",
+  });
+  expect(journal.batches(undefined, 1)).toEqual([]);
+  const flexible = new WorldJournal(root);
+  const result = await honest.handle(
+    flexible,
+    canonicalJson(
+      siteDraft(root, {
+        ...legacy.simple,
+        frontages: [{ ...zone, type: "canopytest:Roof" }],
+      }),
+    ),
+    signal,
+  );
+  expect(result, canonicalJson(result)).toMatchObject({ kind: "Committed" });
+  const cold = WorldJournal.recover(root, flexible.captureRootCheckpoint());
+  const recovered = await restoreSite(cold, undefined, kit);
+  expect(recovered.plan.districts?.map(({ item }) => item.form).sort()).toEqual([
+    "canopytest:detailed",
+    "canopytest:simple",
+  ]);
+  expect(
+    recovered.plan.districts?.map(({ item }) => item.at.map((x) => Math.floor(x / 8))),
+  ).toEqual([page, page]);
+  expect(checkDistricts(recovered.request, recovered.plan, kit)).toBe(true);
+}, 30_000);

@@ -123,7 +123,7 @@ export function fitsDistrict(context: RegionContext, zone: FrontageZone, lot: St
 
 // This stock allowance already covered one complete page. A second owner
 // shares it instead of doubling geometry or the native reservation.
-const stockPageBytes = 1536 * 1024;
+export const stockPageBytes = 1536 * 1024;
 
 /** Per-candidate physical verification. Both emitted tiers must fit the same
  * rotated parcel. A recipe does not pass merely because its descriptor does.

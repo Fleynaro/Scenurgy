@@ -2,6 +2,10 @@ import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists/inp
 import { pairedReaches, reachPacket } from "./reaches";
 import { canonicalHash } from "@scenurgy/contracts";
 import {
+  densePageBytes,
+  frontierHeaderBytes,
+  frontierPacketBytes,
+  geometryBytes,
   frontierSide,
   densePageOwnerLimit,
   insideFrontier,
@@ -28,6 +32,13 @@ import type {
   SiteResult,
 } from "@scenurgy/settlement-pack";
 import { record } from "./wire";
+export {
+  densePageBytes,
+  frontierHeaderBytes,
+  frontierOwnerHeaderBytes,
+  frontierPacketBytes,
+  geometryBytes,
+} from "@scenurgy/settlement-pack/frontier";
 /** The input and retained reply fit a single shared-pool admission (8 MiB). */
 export const siteOutputBytes = 5 * 1024 * 1024;
 /** @param catalog - Worker-resolved immutable installation. @param request - All
@@ -446,19 +457,6 @@ function batch(v: unknown): v is SiteBatch {
   }
   return end === faces;
 }
-/** @param batches - Geometry batches. @returns Actual response byte charge, including bounded range metadata. */
-export function geometryBytes(batches: readonly SiteBatch[]): number {
-  return batches.reduce(
-    (n, b) =>
-      n +
-      b.positions.byteLength +
-      b.normals.byteLength +
-      b.colors.byteLength +
-      b.indices.byteLength +
-      b.parts.reduce((sum, p) => sum + 40 + p.part.length * 2 + (p.owner?.length ?? 0) * 2, 0),
-    0,
-  );
-}
 /** @param v - Untrusted result for a strip. @returns Attributed data or a narrower strip request. */
 export function geometryReply(v: unknown): GeometryReply {
   if (v === "split") return v;
@@ -500,32 +498,6 @@ export function geometryReply(v: unknown): GeometryReply {
 export async function packetHash(packet: ArrayBuffer): Promise<string> {
   const hash = await crypto.subtle.digest("SHA-256", packet);
   return Array.from(new Uint8Array(hash), (v) => v.toString(16).padStart(2, "0")).join("");
-}
-
-/** Base allowance for the signed address, source, profile, bounds, one
- * owner and up to ten draw headers. Its value is unchanged for old readers. */
-export const frontierHeaderBytes = 4096;
-/** Keep the v2 visible page under the existing resident page reservation.
- * A later native consumer must charge its own attributed buffers as well. */
-export const densePageBytes = 3 * 1024 * 1024;
-// Owner IDs are limited to 512 UTF-16 units by geometryReply. Add six
-// number slots for its box and a full descriptor allowance before any draw
-// is built, even if the actual synthesized ID is much shorter.
-const extraOwnerHeaderBytes = 2 * 512 + 6 * 8 + 80;
-
-/** @param owners - Exact signed page owner count. @returns Conservative
- * encoded-field charge, separate from buffers, JS objects and driver heaps. */
-export function frontierOwnerHeaderBytes(owners: number): number {
-  return frontierHeaderBytes + Math.max(0, owners - 1) * extraOwnerHeaderBytes;
-}
-
-/** @param geometry - Complete signed block; omitted for all-retained pages.
- * @returns Actual field charge, including space reserved for each bound owner. */
-export function frontierPacketBytes(geometry: SiteGeometry | undefined): number {
-  return (
-    frontierOwnerHeaderBytes(geometry?.owners.length ?? 0) +
-    (geometry ? geometryBytes(geometry.batches) : 0)
-  );
 }
 
 function ownedBounds({ min, max }: SiteBounds): SiteBounds {

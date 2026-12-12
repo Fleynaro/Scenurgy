@@ -7,6 +7,7 @@ import {
   routeCatalog,
 } from "./site/settlement.edition";
 
+import { densePageAuthorCatalog } from "./site/dense-page.edition";
 import { walkNetworkCatalog } from "./site/walk-network.edition";
 
 export { districtCaveCatalog, layeredCatalog, roadPageCatalog, routeCatalog, walkNetworkCatalog };
@@ -125,6 +126,9 @@ export const roadPageSite = () => pinnedSite(roadPageCatalog);
 
 /** @returns The opt-in authoring edition for sparse pedestrian networks. */
 export const walkNetworkSite = () => pinnedSite(walkNetworkCatalog);
+
+/** @returns The explicit ordinary authoring installation for bounded dense pages. */
+export const densePageAuthorSite = () => pinnedSite(densePageAuthorCatalog);
 
 /** @returns The explicitly installed district and underground stock reader. */
 export const districtCaveSite = () => pinnedSite(districtCaveCatalog);

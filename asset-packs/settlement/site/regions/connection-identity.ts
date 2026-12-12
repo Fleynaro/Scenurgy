@@ -5,7 +5,9 @@ import type { RegionKit } from "./contracts";
 // identifies the sender's bytes, never a receiver's right to interpret them.
 // Catalog.lock is read-only in TypeScript. Remember its admission value
 // as well: equality against a subsequently edited property is not a pin.
-type Capability = "paired" | "dense-pages";
+type Capability = "paired" | "dense-pages" | "dense-author";
+export const denseReadNamespace = "densepages",
+  denseAuthorNamespace = "denseauthor";
 interface Identity {
   readonly lock: string;
   readonly capability: Capability;
@@ -38,13 +40,31 @@ export function installedConnector(kit: RegionKit | undefined, catalog: unknown)
   return installed(kit, catalog, "paired");
 }
 
-/** @param kit - Installer-sealed reader edition. No authority to publish a World. */
-export function noteDensePages(kit: RegionKit): void {
-  note(kit, "dense-pages");
+/** @param kit - Installer-sealed dense edition.
+ * @param author - True only for the separately verified author descriptor. */
+export function noteDensePages(kit: RegionKit, author: boolean): void {
+  note(kit, author ? "dense-author" : "dense-pages");
 }
 
 /** @returns Whether this exact kit owns the bounded multi-premise read format.
  * A copied pin, flag or packet never enables the decoder in another realm. */
 export function installedDensePages(kit: RegionKit | undefined, catalog: unknown): boolean {
-  return installed(kit, catalog, "dense-pages");
+  return installed(kit, catalog, "dense-pages") || installedDenseAuthor(kit, catalog);
+}
+
+/** @returns Whether this exact installation may submit an independently
+ * verified plural recipe. Read authority never implies author authority. */
+export function installedDenseAuthor(kit: RegionKit | undefined, catalog: unknown): boolean {
+  return installed(kit, catalog, "dense-author");
+}
+
+/** @param kit - Local installation selected for the exact command catalog.
+ * @returns True when its signed resource format lacks matching authoring
+ * authority. A copied reader cannot mint power by omitting its reader flag. */
+export function denseReadOnly(kit: RegionKit): boolean {
+  return (
+    !!(
+      kit.metadata.packPin?.(denseReadNamespace) || kit.metadata.packPin?.(denseAuthorNamespace)
+    ) && !installedDenseAuthor(kit, kit.metadata.lock)
+  );
 }
