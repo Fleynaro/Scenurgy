@@ -296,9 +296,9 @@ export async function openTerrainWindow(
     });
     // Share the same horizontal mask with the active forest. The original
     // fixed survey borrows these finishes but never has a stream boundary.
-    const streaming = () => range.visibleOrigin !== undefined;
-    new WindowHorizon(finish, landscapeFootprint, streaming);
-    new WindowHorizon(waterFinish, landscapeFootprint, streaming);
+    const footprint = () => range.visibleOrigin && landscapeFootprint;
+    new WindowHorizon(finish, footprint);
+    new WindowHorizon(waterFinish, footprint);
     // Only a displayed window changes the render origin. Keep cloud columns
     // stationary in logical metres, including at negative cell boundaries.
     const atmosphere = mountAtmosphere(scene, {

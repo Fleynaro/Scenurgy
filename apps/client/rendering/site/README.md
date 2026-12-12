@@ -4,6 +4,8 @@
 
 The player uploads completed material batches through [openSiteView](index.ts). Each Babylon mesh retains its source triangle table, and picking looks up the actual hit's owner and local part. The [daylight projection](../atmosphere/README.md) supplies the sun, moon and hemispheric fill. Shadows are cached between significant solar rotations. Lamp finishes brighten through dusk without inferring an electrical state or adding a light per lamp. The backdrop only receives shadows. Metre-space [surface detail](surface-detail.ts) adds filtered grain to exposed soil, timber and water. All finishes, native buffers, input listeners, resize observation and render loop belong to the returned lease.
 
+The presentation floor is a non-pickable shadow catcher. Its outer edge blends into the same horizon as the sky. During signed flight the floor is hidden; retained and newly acquired survey finishes both use the currently displayed [horizontal footprint](../atmosphere/horizon.ts). The first lamp may arrive in a later block. Breaking or closing a projection does not alter stored street power or World weather.
+
 Drag to orbit, scroll or pinch to zoom, and right-drag to pan. The canonical side and top views use orthographic projection. Object framing uses the extents of the emitted stock. Asset IDs, camera focus and row-strip order have independent lifetimes.
 
 In free flight the [inspection reader](inspection.ts) resolves each material-local face to its placed owner and outlines that owner's measured extent. A landscape pick highlights the selected surface range. Grid cells retain the survey's corner origin. Hit and placement coordinates use the centred, Y-up viewport frame, including the actual offset and rotation of paired stock.

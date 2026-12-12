@@ -9,6 +9,7 @@ import { PointerEventTypes } from "@babylonjs/core/Events/pointerEvents";
 import { publishSkyControls } from "../atmosphere/controls";
 import { parseWorldSeed } from "@scenurgy/contracts";
 import type { WorldSeed } from "@scenurgy/contracts";
+import { WindowHorizon } from "../atmosphere/horizon";
 import { mountAtmosphere } from "../atmosphere";
 import type { AtmosphereOptions } from "../atmosphere";
 import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
@@ -181,7 +182,6 @@ export async function openSiteView(
     let extension: Awaited<ReturnType<typeof openFrontier>> | undefined;
     const atmosphere = mountAtmosphere(world, {
       origin: () => [extension?.origin[0] ?? 0, 0, extension?.origin[1] ?? 0],
-      residentRadius: () => extension?.radius,
       seed: options.seed ?? parseWorldSeed(options.plan?.seed ?? 0),
       shadow: { center: full.center, span },
       ...(options.observe && { observe: options.observe }),
@@ -203,6 +203,16 @@ export async function openSiteView(
     sky.albedoColor = Color3.FromHexString("#9baeb0").toLinearSpace();
     sky.roughness = 1;
     sky.metallic = 0;
+    // Keep the shadow catcher close to the survey, then fade to the same
+    // radiance as the distant atmosphere. Its rectangular outer edge must
+    // not be mistaken for actual terrain in a horizontal inspection.
+    const backdrop = {
+      x: full.center.x,
+      z: full.center.z,
+      halfWidth: span * 1.95,
+      halfDepth: span * 1.95,
+    };
+    new WindowHorizon(sky, () => backdrop);
     const floor = CreateGround(
       "presentation floor",
       { width: span * 22, height: span * 22 },
@@ -221,15 +231,24 @@ export async function openSiteView(
     const shaderFailure = new Promise<never>((_resolve, reject) => {
       rejectShader = reject;
     });
+    // Install the same plugin before compiling the first material and on
+    // newly discovered stock. Only a displayed window has an active mask.
+    const footprint = () => (extension?.radius === undefined ? undefined : extension.footprint);
+    /** @param label - Shared material slot, independent of tile and source.
+     * @returns The single scene-owned finish for that slot. */
+    const material = (label: SiteMaterial) => {
+      const known = mats.get(label);
+      if (known) return known;
+      const mat = finish(label, world);
+      if (options.frontier) new WindowHorizon(mat, footprint);
+      mat.onError = (_effect, errors) => {
+        rejectShader?.(new Error(errors));
+      };
+      mats.set(label, mat);
+      return mat;
+    };
     for (const batch of geometry.batches) {
-      let mat = mats.get(batch.material);
-      if (!mat) {
-        mat = finish(batch.material, world);
-        mat.onError = (_effect, errors) => {
-          rejectShader?.(new Error(errors));
-        };
-        mats.set(batch.material, mat);
-      }
+      const mat = material(batch.material);
       const mesh = new Mesh(batch.material, world);
       upload(mesh, batch, mat);
       batches.set(mesh, batch);
@@ -250,13 +269,13 @@ export async function openSiteView(
     }
     // A lamp finish can be visually luminous after dusk without inventing
     // a gameplay power state or allocating a point light for every emitter.
-    const lamps = mats.get("light");
-    if (lamps) {
-      world.onBeforeCameraRenderObservable.add(() => {
-        const dusk = 1 - atmosphere.frame.daylight;
-        lamps.emissiveColor.set(0.2 + 0.8 * dusk, 0.17 + 0.48 * dusk, 0.085 + 0.14 * dusk);
-      });
-    }
+    // The first lit object can arrive long after the original survey.
+    world.onBeforeCameraRenderObservable.add(() => {
+      const lamps = mats.get("light");
+      if (!lamps) return;
+      const dusk = 1 - atmosphere.frame.daylight;
+      lamps.emissiveColor.set(0.2 + 0.8 * dusk, 0.17 + 0.48 * dusk, 0.085 + 0.14 * dusk);
+    });
     const [alpha, beta] = angles.perspective;
     const camera = new ArcRotateCamera(
       "site inspection",
@@ -400,13 +419,7 @@ export async function openSiteView(
         original: geometry,
         batches,
         upload,
-        material(label) {
-          const known = mats.get(label);
-          if (known) return known;
-          const m = finish(label, world);
-          mats.set(label, m);
-          return m;
-        },
+        material,
         present(origin) {
           flight?.clearSelection();
           floor.setEnabled(!origin);

@@ -248,7 +248,7 @@ export function installTreeTile(
         mesh.setEnabled(false);
         const material = new PBRMaterial(name + ":finish", scene);
         materials.push(material);
-        if (options.horizon) new WindowHorizon(material, options.horizon);
+        if (options.horizon) new WindowHorizon(material, () => options.horizon);
         material.albedoColor = crown
           ? new Color3(0.105, 0.245, 0.115)
           : new Color3(0.165, 0.082, 0.04);

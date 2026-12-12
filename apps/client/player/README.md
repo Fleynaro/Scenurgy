@@ -14,7 +14,7 @@ Generate a world, **Continue** a checkpoint or open **Explore terrain demo**. Se
 
 [City capture](flight-city.png) · [Furniture capture](flight-inspector.png) · [Browser checks](../../../tests/browser/free-flight.spec.ts)
 
-To reproduce the city view, choose **City on two banks** with seed **50105**, generate and focus **home2**. Enter flight, back up along the initial gaze to about **(28.9, 17.7, 27.3) m** and click the roof. The capture uses a 1360 × 850 viewport.
+The linked city capture is historical. To inspect the current stock, choose **City on two banks** with seed **50105**, generate, select **population.2** in **Camera target**, then enter **Free flight**. Click a roof for attribution. For a daylight check, tilt up to see the river and sky together. Set **Solar time** to 18:30 and **North bearing** to 41° under **Sun, moon and stars**. At 00:00 the same scene shows night lighting without a new generation request.
 
 ## Daylight and weather
 

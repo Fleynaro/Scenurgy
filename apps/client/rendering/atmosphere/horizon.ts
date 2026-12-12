@@ -19,12 +19,12 @@ export interface ResidentFootprint {
  */
 export class WindowHorizon extends MaterialPluginBase {
   /** @param material - A viewport-owned PBR surface, including thin instances.
-   * @param footprint - Render-local bounds. No signed absolute coordinates reach the GPU.
-   * @param active - False when a borrowed material is showing a static survey. */
+   * @param current - Render-local rectangle, absent for an ordinary survey.
+   * The same material can precede asynchronous installation of a new lease.
+   * No signed absolute coordinates reach the GPU. */
   constructor(
     material: PBRMaterial,
-    private readonly footprint: ResidentFootprint,
-    private readonly active: () => boolean = () => true,
+    private readonly current: () => ResidentFootprint | undefined,
   ) {
     super(material, "ScenurgyWindowHorizon", 182, {}, true, true);
   }
@@ -39,9 +39,12 @@ export class WindowHorizon extends MaterialPluginBase {
 
   /** @param buffer - Current material buffer. Zero means that only ordinary weather applies. */
   public override bindForSubMesh(buffer: UniformBuffer): void {
-    const { x, z, halfWidth, halfDepth } = this.footprint;
-    if (this.active()) buffer.updateFloat4("scWindow", x, z, 1 / halfWidth, 1 / halfDepth);
-    else buffer.updateFloat4("scWindow", 0, 0, 0, 0);
+    const bounds = this.current();
+    if (!bounds) {
+      buffer.updateFloat4("scWindow", 0, 0, 0, 0);
+      return;
+    }
+    buffer.updateFloat4("scWindow", bounds.x, bounds.z, 1 / bounds.halfWidth, 1 / bounds.halfDepth);
   }
 
   /** @param stage - Babylon shader stage.

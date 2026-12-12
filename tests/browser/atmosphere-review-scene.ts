@@ -232,7 +232,8 @@ function openReview() {
       surface.unlit = true;
       surface.albedoColor = Color3.Green();
       let streaming = true;
-      new WindowHorizon(surface, { x: 0, z: -4, halfWidth: 2, halfDepth: 2 }, () => streaming);
+      const bounds = { x: 0, z: -4, halfWidth: 2, halfDepth: 2 };
+      new WindowHorizon(surface, () => (streaming ? bounds : undefined));
       board.material = surface;
       try {
         await ready();
