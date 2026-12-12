@@ -134,6 +134,57 @@ export function roadPageSite(): Promise<SiteInstallation> {
   })());
 }
 
+// This edition composes the survey, signed street, retail and cavern
+// providers ahead of integration. Recognizing its digest is not a new menu
+// option, an automatic upgrade, or permission to attach native contacts.
+export const districtCaveCatalog =
+  "102ca9cb56d6be831319f65a68fcdee704fd0f2d0ff7fd28f2bc9f07f2d2c9bf";
+let districtCave: Promise<SiteInstallation> | undefined;
+
+export function districtCaveSite(): Promise<SiteInstallation> {
+  return (districtCave ??= (async () => {
+    const [
+      {
+        avenueSitePack,
+        cavernSitePack,
+        districtSitePack,
+        installSiteProviders,
+        reachSitePack,
+        regionalSitePack,
+        strataSitePack,
+      },
+      { promenadeSitePack },
+      { siteBuildings },
+    ] = await Promise.all([
+      import("@scenurgy/settlement-pack/specialists/input"),
+      import("@scenurgy/settlement-pack/specialists/course"),
+      import("@scenurgy/buildings-pack/site"),
+    ]);
+    const kit = await installSiteProviders([
+      districtSitePack,
+      reachSitePack,
+      promenadeSitePack,
+      strataSitePack,
+      regionalSitePack,
+      avenueSitePack,
+      cavernSitePack,
+      siteBuildings,
+    ]);
+    if (
+      kit.metadata.lock !== districtCaveCatalog ||
+      !kit.reaches ||
+      !kit.promenades ||
+      !kit.strata ||
+      !kit.regional ||
+      !kit.avenues ||
+      !kit.metadata.packPin("hollow") ||
+      !kit.metadata.packPin("built")
+    )
+      throw Error("Unlinked district and cavern edition");
+    return kit;
+  })());
+}
+
 /** @param lock - Content identity from an authorized host or decoded worker packet.
  * @returns The linked installation at that lock. The initial packet version did not
  * carry a digest and can select only the original stock, never an extension. */
@@ -141,6 +192,7 @@ export async function siteForLock(lock: unknown): Promise<SiteInstallation> {
   if (lock === routeCatalog) return routeSite();
   if (lock === layeredCatalog) return layeredSite();
   if (lock === roadPageCatalog) return roadPageSite();
+  if (lock === districtCaveCatalog) return districtCaveSite();
   const original = await stockSite();
   if (lock === undefined || lock === original.metadata.lock) return original;
   const active = await bundledSite();

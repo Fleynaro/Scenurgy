@@ -39,3 +39,10 @@ The [settlement contribution](../../../asset-packs/settlement/site-stock.ts) lin
 An independent [measured-walk tool](site-installation.ts) combines only stock, district, reach and promenade. Its full pin is separate from the ordinary deployment and from the historical set. The [player registration](../player/capabilities/site.player.ts) can reopen that exact grant, re-admit its portable requests and supply isolated native evidence to the settlement coordinator. The worker independently resolves the identical pin. The generic registry in `installed.ts` has no live contact reader and gains no permission to attest a walk. See the [missing-grant and replay checks](../../../tests/integration/player/course-deployment.test.ts).
 
 A separate [layered survey](site-installation.ts) includes those same measured walk suppliers plus the live regional scalar program. It is addressed by its full digest only, not by a mode string or a package hint. Neither the earlier walk authority nor the ordinary Site deployment changes. The computation realm must independently resolve this digest before producing contacts and the host must recheck the archived source on restoration. This lookup alone never grants menu access. The [tool registration](../player/capabilities/site.player.ts) opts into this digest separately.
+
+The optional district and cavern packet edition links a known digest for signed
+streets, named crossing interpretation, scoped field rules, retail and dry
+cavern stock. Its reader resolves the complete installed pack list; no archive
+or request may substitute an offer with the same name. An unknown or modified
+digest still refuses. This is a worker and recovery capability, not a player
+menu entry, prior catalog upgrade, or permission to activate a collider.
