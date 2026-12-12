@@ -2,6 +2,7 @@ import { parseDurableId } from "@scenurgy/contracts";
 import { verifyDirectedRoadNetwork } from "@scenurgy/generation/routes/road-network";
 import type { RoadNetworkDemand } from "@scenurgy/generation/routes/road-network";
 import type { Point, RouteMesh } from "@scenurgy/generation/routes/mesh";
+import { buildPlanarRoadDeck } from "@scenurgy/settlement-pack/transport/planar-deck";
 import { expect, it } from "vitest";
 
 const id = (name: string) => parseDurableId("test:" + name, "");
@@ -144,4 +145,144 @@ it("rejects a ramp missing its final collider and a non-collinear turn without j
       ),
     }),
   ).toEqual({ kind: "Rejected", reason: "NeedsJunction" });
+});
+
+function multipartWitness() {
+  const stops = [
+    { id: id("scrub-apron"), atMm: [-56000, 0, 0] as Point },
+    { id: id("quay-in"), atMm: [-4000, 5000, 0] as Point },
+    { id: id("museum-out"), atMm: [0, 5000, -4000] as Point },
+    { id: id("courtyard-out"), atMm: [4000, 5000, 0] as Point },
+    { id: id("north-market"), atMm: [0, 5000, -16000] as Point },
+    { id: id("east-market"), atMm: [18000, 5000, 0] as Point },
+    { id: id("lower-alley-west"), atMm: [-9000, 0, -9000] as Point },
+    { id: id("lower-alley-east"), atMm: [13000, 0, -9000] as Point },
+  ] as const;
+
+  const stock = (fromMm: Point, toMm: Point, widthMm = 2500) =>
+    buildPlanarRoadDeck({ frame, fromMm, toMm, widthMm, thicknessMm: 500 });
+  const lane = (name: string, a: (typeof stops)[number], b: (typeof stops)[number]) =>
+    ({
+      id: id(name),
+      mode: a.atMm[1] === b.atMm[1] ? "level" : "ramp",
+      from: a.id,
+      to: b.id,
+      traffic: "forward",
+      mesh: stock(a.atMm, b.atMm),
+    }) as const;
+  const [hill, quay, museum, courtyard, park, market, alley, dock] = stops;
+  const centreMm: Point = [0, 5000, 0];
+  const junctionId = id("roof-square");
+  const junction = {
+    id: junctionId,
+    mesh: stock(quay.atMm, courtyard.atMm, 8000),
+    demand: {
+      centreMm,
+      sideMm: 8000,
+      ports: [
+        { id: quay.id, edge: "west", atMm: quay.atMm, traffic: "in" },
+        { id: museum.id, edge: "north", atMm: museum.atMm, traffic: "out" },
+        { id: courtyard.id, edge: "east", atMm: courtyard.atMm, traffic: "out" },
+      ],
+      required: [
+        { from: quay.id, to: museum.id },
+        { from: quay.id, to: courtyard.id },
+      ],
+    },
+  } as const;
+  const input: RoadNetworkDemand = {
+    frame,
+    stops,
+    links: [
+      lane("climb", hill, quay),
+      lane("museum-deck", museum, park),
+      lane("courtyard-paving", courtyard, market),
+      lane("low-arch", alley, dock),
+    ],
+    junctions: [junction],
+    required: [
+      { from: hill.id, to: park.id },
+      { from: hill.id, to: market.id },
+      { from: alley.id, to: dock.id },
+    ],
+    widthMm: 2250,
+    headroomMm: 3500,
+    gradePermille: 100,
+  };
+  return { input, junction, alley, hill, park, courtyard };
+}
+
+it("uses actual external ramp, pad and fork owners without enabling turns onto the lower road", () => {
+  const { input, junction, alley, park } = multipartWitness();
+  const match = {
+    kind: "Verified",
+    paths: [
+      [id("climb"), junction.id, id("museum-deck")],
+      [id("climb"), junction.id, id("courtyard-paving")],
+      [id("low-arch")],
+    ],
+  };
+  expect(verifyDirectedRoadNetwork(input)).toEqual(match);
+  expect(
+    verifyDirectedRoadNetwork({
+      ...input,
+      stops: [...input.stops].reverse(),
+      links: [...input.links].reverse(),
+      junctions: [
+        {
+          ...junction,
+          demand: { ...junction.demand, ports: [...junction.demand.ports].reverse() },
+        },
+      ],
+    }),
+  ).toEqual(match);
+  expect(
+    verifyDirectedRoadNetwork({ ...input, required: [{ from: alley.id, to: park.id }] }),
+  ).toEqual({
+    kind: "Rejected",
+    reason: "Disconnected",
+  });
+});
+
+it("refuses an unbound road arm, missing turning movement, or separate collider corner", () => {
+  const { input, junction, courtyard } = multipartWitness();
+  expect(
+    verifyDirectedRoadNetwork({
+      ...input,
+      stops: input.stops.map((s) => (s.id === courtyard.id ? { ...s, atMm: [4250, 5000, 0] } : s)),
+    }),
+  ).toEqual({ kind: "Rejected", reason: "Graph", link: junction.id });
+  expect(
+    verifyDirectedRoadNetwork({
+      ...input,
+      junctions: [
+        {
+          ...junction,
+          demand: { ...junction.demand, required: junction.demand.required.slice(0, 1) },
+        },
+      ],
+    }),
+  ).toEqual({ kind: "Rejected", reason: "Disconnected" });
+  expect(
+    verifyDirectedRoadNetwork({
+      ...input,
+      junctions: [
+        {
+          ...junction,
+          mesh: {
+            ...junction.mesh,
+            collision: {
+              ...junction.mesh.collision,
+              indices: junction.mesh.collision.indices.slice(3),
+            },
+          },
+        },
+      ],
+    }),
+  ).toMatchObject({
+    kind: "Rejected",
+    reason: "Geometry",
+    link: junction.id,
+    junction: { physical: { stream: "collision", reason: "MissingSupport" } },
+  });
 });

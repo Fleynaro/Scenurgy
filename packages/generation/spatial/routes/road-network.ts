@@ -3,6 +3,8 @@ import { meshLimits } from "./mesh";
 import type { Point, RouteMesh } from "./mesh";
 import { verifyLevelRoad, verifyPlanarRoadRamp } from "./ramp";
 import type { RampLayer, RampVerification } from "./ramp";
+import { verifyRoadJunction } from "./road-junction";
+import type { JunctionDemand, JunctionEvidence } from "./road-junction";
 
 interface RoadStop {
   readonly id: DurableId;
@@ -16,10 +18,16 @@ interface RoadLink {
   readonly traffic: "forward" | "both";
   readonly mesh: RampLayer;
 }
+interface RoadJunction {
+  readonly id: DurableId;
+  readonly demand: Omit<JunctionDemand, "frame" | "widthMm" | "headroomMm">;
+  readonly mesh: RampLayer;
+}
 export interface RoadNetworkDemand {
   readonly frame: DurableId;
   readonly stops: readonly RoadStop[];
   readonly links: readonly RoadLink[];
+  readonly junctions?: readonly RoadJunction[];
   readonly required: readonly { readonly from: DurableId; readonly to: DurableId }[];
   readonly widthMm: number;
   readonly headroomMm: number;
@@ -35,6 +43,7 @@ export type RoadNetworkEvidence =
       readonly reason: "BudgetExceeded" | "Graph" | "NeedsJunction" | "Disconnected" | "Geometry";
       readonly link?: DurableId;
       readonly physical?: Extract<RampVerification, { kind: "Rejected" }>;
+      readonly junction?: Extract<JunctionEvidence, { kind: "Rejected" }>;
     };
 type Bounds = readonly [x0: number, z0: number, x1: number, z1: number];
 interface LinkStation {
@@ -73,6 +82,23 @@ function overlaps(a: Bounds, b: Bounds) {
   return a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
 }
 
+function hasOutwardArm(port: JunctionDemand["ports"][number], station: LinkStation) {
+  const [x, y, z] = port.atMm;
+  const [sx, sy, sz] = station.position;
+  if (x !== sx || y !== sy || z !== sz) return false;
+  const [tx, , tz] = station.toward;
+  switch (port.edge) {
+    case "east":
+      return tz === z && tx > x;
+    case "west":
+      return tz === z && tx < x;
+    case "north":
+      return tx === x && tz < z;
+    case "south":
+      return tx === x && tz > z;
+  }
+}
+
 function hasStraightJoin(a: LinkStation, b: LinkStation) {
   const [x, , z] = a.position;
   const [ax, , az] = a.toward;
@@ -85,17 +111,23 @@ function hasStraightJoin(a: LinkStation, b: LinkStation) {
 
 /**
  * Verify a bounded directed through-network from actual stock. Declared stop identity, not
- * proximity or intersecting XZ geometry, joins pieces. This first edition admits only straight
- * shared landings: a turn or a fork needs separately proved junction geometry, so it is refused.
- * The caller supplies installed owners covering this region and owns any durable transaction.
- * @returns Stable link IDs proving each required direction or a scoped refusal.
+ * proximity or intersecting XZ geometry, joins pieces. A turn or fork at a shared landing
+ * needs an explicit pad and separately fitted exterior ports. The caller supplies all
+ * relevant installed owners in this frame and owns any durable transaction.
+ * @returns Stable physical owner IDs proving each required direction or a scoped refusal.
  */
 export function verifyDirectedRoadNetwork(
   demand: RoadNetworkDemand,
   signal?: AbortSignal,
 ): RoadNetworkEvidence {
   signal?.throwIfAborted();
-  if (demand.links.length > 12 || demand.stops.length > 24 || demand.required.length > 32)
+  const junctions = demand.junctions ?? [];
+  if (
+    demand.links.length > 12 ||
+    junctions.length > 4 ||
+    demand.stops.length > 24 ||
+    demand.required.length > 32
+  )
     return { kind: "Rejected", reason: "BudgetExceeded" };
   const stops = new Map(demand.stops.map((s) => [s.id, s.atMm]));
   if (
@@ -103,7 +135,8 @@ export function verifyDirectedRoadNetwork(
     !demand.links.length ||
     !demand.required.length ||
     stops.size !== demand.stops.length ||
-    new Set(demand.links.map((p) => p.id)).size !== demand.links.length ||
+    new Set([...demand.links, ...junctions].map((p) => p.id)).size !==
+      demand.links.length + junctions.length ||
     demand.stops.some(
       (s) =>
         !s.id || !s.atMm.every((n) => Number.isSafeInteger(n * 2) && Math.abs(n) <= 65_536_000),
@@ -139,12 +172,57 @@ export function verifyDirectedRoadNetwork(
       incidents.set(id, entries);
     }
   }
+  const pads: { junction: RoadJunction; bounds: Bounds }[] = [];
+  const portIds = new Set<DurableId>();
+  for (const junction of junctions) {
+    signal?.throwIfAborted();
+    if (!junction.id || junction.mesh.frame !== demand.frame)
+      return { kind: "Rejected", reason: "Graph", link: junction.id };
+    if (junction.demand.ports.length > 4) return { kind: "Rejected", reason: "BudgetExceeded" };
+    for (const port of junction.demand.ports) {
+      const [arm, overlap] = incidents.get(port.id) ?? [];
+      if (portIds.has(port.id) || !arm || overlap || !hasOutwardArm(port, arm))
+        return { kind: "Rejected", reason: "Graph", link: junction.id };
+      portIds.add(port.id);
+    }
+    const visible = extent(junction.mesh.geometry, [Infinity, Infinity, -Infinity, -Infinity]);
+    const bounds = visible && extent(junction.mesh.collision, visible);
+    if (!bounds) return { kind: "Rejected", reason: "Geometry", link: junction.id };
+    pads.push({ junction, bounds });
+  }
   for (const group of incidents.values()) {
     const [a, b] = group;
     if (group.length > 2 || (a && b && !hasStraightJoin(a, b)))
       return { kind: "Rejected", reason: "NeedsJunction" };
   }
   const adjacency = new Map<DurableId, { to: DurableId; link: DurableId }[]>();
+  const connect = (from: DurableId, to: DurableId, link: DurableId) => {
+    const edges = adjacency.get(from) ?? [];
+    edges.push({ to, link });
+    adjacency.set(from, edges);
+  };
+  for (const { junction, bounds } of pads) {
+    const neighbors = [
+      ...pieces.filter((piece) => overlaps(bounds, piece.bounds)).map(({ link }) => link.mesh),
+      ...pads
+        .filter((other) => other.junction !== junction && overlaps(bounds, other.bounds))
+        .map((other) => other.junction.mesh),
+    ];
+    const proof = verifyRoadJunction(
+      junction.mesh,
+      neighbors,
+      {
+        ...junction.demand,
+        frame: demand.frame,
+        widthMm: demand.widthMm,
+        headroomMm: demand.headroomMm,
+      },
+      signal,
+    );
+    if (proof.kind !== "Verified")
+      return { kind: "Rejected", reason: "Geometry", link: junction.id, junction: proof };
+    for (const { from, to } of proof.movements) connect(from, to, junction.id);
+  }
   for (const { link, a, b } of pieces) {
     signal?.throwIfAborted();
     const radius = demand.widthMm / 2;
@@ -154,9 +232,12 @@ export function verifyDirectedRoadNetwork(
       Math.max(a[0], b[0]) + radius,
       Math.max(a[2], b[2]) + radius,
     ];
-    const neighbors = pieces
-      .filter((p) => p.link !== link && overlaps(p.bounds, corridor))
-      .map((p) => p.link.mesh);
+    const neighbors = [
+      ...pieces
+        .filter((p) => p.link !== link && overlaps(p.bounds, corridor))
+        .map((p) => p.link.mesh),
+      ...pads.filter((p) => overlaps(p.bounds, corridor)).map((p) => p.junction.mesh),
+    ];
     const section = {
       frame: demand.frame,
       fromMm: a,
@@ -182,12 +263,11 @@ export function verifyDirectedRoadNetwork(
             [link.to, link.from],
           ] as const)
         : ([[link.from, link.to]] as const);
-    for (const [from, to] of directions) {
-      const edges = adjacency.get(from) ?? [];
-      edges.push({ to, link: link.id });
-      adjacency.set(from, edges);
-    }
+    for (const [from, to] of directions) connect(from, to, link.id);
   }
+  // Equal-length proofs must survive reordering of independent installation inputs.
+  for (const edges of adjacency.values())
+    edges.sort((a, b) => (a.link < b.link ? -1 : a.link > b.link ? 1 : 0));
   const paths: DurableId[][] = [];
   for (const { from, to } of demand.required) {
     signal?.throwIfAborted();

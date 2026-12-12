@@ -26,10 +26,11 @@ an entity, changes a World, runs physics, rounds a coordinate or accepts a build
   grade. It projects ramp and clearance obstacles onto an exact rational-grade support
   frame. Both visible and native triangles must be present; landing joints, turns and
   retention are independently verified by their callers.
-- [Directed road network](road-network.ts) uses only verified level strips and ramps.
+- [Directed road network](road-network.ts) uses verified level strips, ramps and junctions.
   It connects stable declared stations, not XZ intersections. Straight landings are
-  measured against both owners, while turns or forks need separate junction evidence.
-  Input is a bounded local network proposal, not a city recipe or an authority grant.
+  measured against both owners. A junction owns its exact, outward-bound external edge
+  ports and enables only its measured directed movements. Input is a bounded local
+  network proposal, not a city recipe or an authority grant.
 
 The [hall route](../../../../apps/client/hall/route.ts) supplies its own treads, turns and clearance policy. Other
 compositions may choose different planes or volumes without importing any hall-specific design.
