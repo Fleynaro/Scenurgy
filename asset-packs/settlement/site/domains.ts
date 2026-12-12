@@ -5,6 +5,7 @@ import {
   type Difference,
   type Interval,
 } from "@scenurgy/spatial-solver";
+import { address, directions } from "./lattice";
 import type { Cell, SiteRequest } from "./model";
 import { requiresCover, type Paint } from "./terrain";
 
@@ -99,11 +100,10 @@ export function stationDomains(
   return canConnect(request, paint, result, budget) ? result : undefined;
 }
 
-/** A centre, its connected footprint, entrance and every route to another entrance
- * must belong to one connected component after removing immutable obstacles. Water,
- * road absences and unknown heights remain possible here. Only later can a bridge,
- * a port or a slope decide their eligibility. This relaxation can reject a sealed
- * partition before generating any geometry, even if both end positions are free.
+/** Every legal route joins two outward ports through cardinal stations, including
+ * all wet stations under a span. A flood through every possible road station is a
+ * necessary condition only: the actual route must still respect straight bearings,
+ * grades, occupancy and any later terrain choices. Unknown cells stay open.
  * @param request - Jointly selected providers and directed connection requirements.
  * @param paint - Immutable author marks. @param bounds - Conservative centre regions.
  * @param budget - Work charged even for branches rejected by the flood fill.
@@ -116,8 +116,18 @@ function canConnect(
 ): boolean {
   const links = request.links.filter((link) => link.kind === "connect");
   if (!links.length) return true;
-  budget.spend(paint.length);
+  budget.spend(paint.length + request.samples.length);
   const open = paint.map((p) => !p.exclude && !requiresCover(p));
+  // Only an explicit no-road mark is an immutable cut. The occupied-site
+  // adapter also writes temporary road=0 locks (e.g. when observing without
+  // construction authority). Leave those to the downstream route check.
+  let needsPorts = false;
+  for (const mark of request.samples) {
+    if (mark.layer !== "road" || mark.value !== 0) continue;
+    const [x, z] = mark.at;
+    open[z * request.size + x] = false;
+    needsPorts = true;
+  }
   if (open.every(Boolean)) return true;
   const size = request.size;
   const labels = gridComponents({ width: size, height: size }, open, budget);
@@ -130,12 +140,30 @@ function canConnect(
     const [x, z, u, v] = range;
     const pool = new Set<number>();
     const permitted = item.allowedCells && new Set(item.allowedCells);
+    // Stock rotates with its front. For odd depth D, the body extends (D-1)/2
+    // cells along that axis; its road port is one station farther, even when
+    // the front points along the survey X axis. Masks constrain the body only.
+    const reach = (item.depth + 1) / 2;
     budget.spend((u - x + 1) * (v - z + 1) + (permitted?.size ?? 0));
     for (let b = z; b <= v; b++)
       for (let a = x; a <= u; a++) {
         const i = b * size + a;
-        const component = labels[i];
-        if (component && (!permitted || permitted.has(i))) pool.add(component);
+        if (permitted && !permitted.has(i)) continue;
+        if (!needsPorts) {
+          // With only shared obstacles the whole footprint touches its port
+          // inside one component. One centre lookup then covers every facing.
+          const component = labels[i];
+          if (component) pool.add(component);
+          continue;
+        }
+        const p = paint[i];
+        if (!p || p.exclude || requiresCover(p) || (p.road ?? 0) > 0) continue;
+        budget.spend(directions.length);
+        for (const [dx, dz] of directions) {
+          const port = address(a + dx * reach, b + dz * reach, size);
+          const component = labels[port];
+          if (component) pool.add(component);
+        }
       }
     if (!pool.size) return false;
     options.set(item.id, pool);

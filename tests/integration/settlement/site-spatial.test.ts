@@ -577,35 +577,92 @@ describe("goal-directed survey geometry", () => {
   });
 });
 
-it("rejects disconnected parcels before building geometry and preserves a one-cell gate", () => {
-  const samples = Array.from({ length: base.size }, (_, z) => sample("exclude", 7, z));
-  const input: SiteRequest = {
-    ...base,
-    relief: 0,
+it.each(["exclude", "road"] as const)(
+  "rejects a sealed %s cut before geometry and preserves a one-cell gate",
+  (layer) => {
+    const samples = Array.from({ length: base.size }, (_, z) =>
+      sample(layer, 7, z, layer === "road" ? 0 : 1),
+    );
+    const input: SiteRequest = {
+      ...base,
+      relief: 0,
+      samples,
+      items: [
+        stock("visitor", { region: [1, 3, 5, 10] }),
+        stock("host", { region: [9, 6, 12, 12] }),
+      ],
+      links: [{ kind: "connect", from: "host", to: "visitor", distance: 1 }],
+    };
+    const trials: string[] = [];
+    expect(solveSite(input, { maxWork: 2000, trace: (e) => trials.push(e.job) })).toMatchObject({
+      kind: "Unresolved",
+      reason: "RejectedAssignment",
+    });
+    expect(trials).toEqual([]);
+    expect(solveSite(input, { maxWork: 1 })).toMatchObject({
+      kind: "Unresolved",
+      reason: "BudgetExceeded",
+    });
+    const opened = witness({ ...input, samples: samples.filter((s) => s.at[1] !== 7) });
+    expect(opened.tiles[7 * base.size + 7]?.road).toBe(true);
+    const separated = witness({ ...input, links: [] });
+    expect(separated.placed).toHaveLength(2);
+  },
+);
+
+it("lets road-free parcels meet an external crossing at their rotated frontages", () => {
+  const r = barrier();
+  // Two five-by-three foundations run all the way to opposite survey edges.
+  // Only the dry bearings, outside both masks, can serve as their frontages.
+  const left: number[] = [],
+    right: number[] = [],
+    samples = [...r.samples];
+  for (let z = 0; z < r.size; z++)
+    for (let x = 0; x < r.size; x++) {
+      if (z !== 7 || x < 5 || x > 9) samples.push(sample("road", x, z, 0));
+      if (z < 6 || z > 8) continue;
+      if (x < 5) left.push(z * r.size + x);
+      if (x > 9) right.push(z * r.size + x);
+    }
+  const request: SiteRequest = {
+    ...r,
     samples,
-    items: [stock("visitor", { region: [1, 3, 5, 10] }), stock("host", { region: [9, 6, 12, 12] })],
-    links: [{ kind: "connect", from: "host", to: "visitor", distance: 1 }],
+    items: [
+      stock("a", { width: 3, depth: 5, pin: [2, 7], allowedCells: left }),
+      stock("b", { width: 3, depth: 5, pin: [12, 7], allowedCells: right }),
+    ],
   };
-  expect(solveSite(input, { maxWork: 2000 })).toMatchObject({
+  const plan = witness(request);
+  expect(plan.placed.find((item) => item.id === "a")?.turn).toBe(1);
+  expect(plan.placed.find((item) => item.id === "b")?.turn).toBe(3);
+  const row = 7 * r.size;
+  expect(plan.tiles.flatMap((tile, i) => (tile.road ? [i - row] : []))).toEqual([5, 6, 7, 8, 9]);
+  expect(plan.tiles.flatMap((tile, i) => (tile.bridge ? [i - row] : []))).toEqual([6, 7, 8]);
+  // In an occupied survey only the original transport cells remain available.
+  // Recovered ports outside their owners' masks must still reach one another.
+  const frozen = structuredClone(plan);
+  const retained = solveSite(request, { observation: { plan, blocked: [] } });
+  expect(retained.kind === "Witness" && retained.plan).toEqual(frozen);
+  expect(plan).toEqual(frozen);
+  expect(
+    solveSite({ ...request, samples: [...samples, sample("road", 7, 7, 0)] }, { maxWork: 2000 }),
+  ).toMatchObject({
     kind: "Unresolved",
     reason: "RejectedAssignment",
   });
-  const opened = witness({ ...input, samples: samples.filter((s) => s.at[1] !== 7) });
-  expect(opened.tiles[7 * base.size + 7]?.road).toBe(true);
-  const separated = witness({ ...input, links: [] });
-  expect(separated.placed).toHaveLength(2);
 });
 
 it("traces the dependency on survey variants and revisits hydrology after downstream refusal", () => {
   const request = barrier();
   const events: { job: string; branch: number; reason?: string }[] = [];
-  // An unbridgeable wall preserves the wet field but denies every approach to the opposite bank.
+  // The relaxed flood can zigzag through the middle wet column. No straight
+  // bearing-to-bearing crossing survives, so only real routing can reject it.
   // Terrain alternatives must be tried without borrowing another trial's reservations.
   const input = {
     ...request,
     samples: [
       ...request.samples,
-      ...Array.from({ length: request.size }, (_, z) => sample("road", 7, z, 0)),
+      ...Array.from({ length: request.size }, (_, z) => sample("road", z < 7 ? 6 : 8, z, 0)),
     ],
   };
   const result = solveSite(input, { trace: (e) => events.push(e) });
