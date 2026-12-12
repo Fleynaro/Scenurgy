@@ -3,8 +3,15 @@ import { address, cell, directions } from "../lattice";
 import type { Cell, SitePlan, SiteRequest } from "../model";
 import { readPaint, requiresCover } from "../terrain";
 import { roadRise } from "../road-profile";
-import type { SiteFrontier } from "../frontier";
-import type { DryFeeder, FrontageZone } from "./contracts";
+import { frontierLane, frontierSide, type FrontierPort, type SiteFrontier } from "../frontier";
+import { parcelCells } from "../parcel";
+import { districtBlock, fitsDistrictFootprint, serves } from "./plots";
+import {
+  containsStation,
+  type DryFeeder,
+  type FrontageZone,
+  type RegionContext,
+} from "./contracts";
 
 /** A demand left without even one dry lane in its signed band.
  * The author chooses the district, never an exact connector alignment. */
@@ -12,6 +19,7 @@ interface Outlet {
   readonly out: Cell;
   readonly first: number;
   readonly end: number;
+  readonly zones: readonly FrontageZone[];
 }
 
 /** The existing retained reader admits at most four separately verified arms. */
@@ -46,7 +54,7 @@ function needs(field: SiteFrontier, zones: readonly FrontageZone[], budget: Spat
     const end = Math.min(n - 1, out[0] ? bottom : right);
     if (first >= end) return [];
     const ranges = missing.get(out) ?? [];
-    ranges.push({ out, first, end });
+    ranges.push({ out, first, end, zones: [zone] });
     missing.set(out, ranges);
   }
 
@@ -63,7 +71,11 @@ function needs(field: SiteFrontier, zones: readonly FrontageZone[], budget: Spat
     let shared: Outlet | undefined;
     for (const range of ranges) {
       if (shared && range.first < shared.end) {
-        shared = { ...shared, first: Math.max(shared.first, range.first) };
+        shared = {
+          ...shared,
+          first: Math.max(shared.first, range.first),
+          zones: [...shared.zones, ...range.zones],
+        };
         continue;
       }
       if (shared) outlets.push(shared);
@@ -185,10 +197,142 @@ function wave(request: SiteRequest, plan: SitePlan, budget: SpatialBudget) {
   };
 }
 
+/** A road can exist yet never leave enough single-page bearings for the
+ * installed purpose. Rank its hypothetical lots without cooking any stock.
+ * Future peer mouths may reduce the lane swing, so try each allowed swing
+ * and use the result only as a hint, never to exclude a combination. */
+function likelyCapacity(
+  context: RegionContext,
+  { out, zones }: Outlet,
+  feeder: DryFeeder,
+  spend: () => void,
+): number {
+  const { plan, ports } = context.field;
+  const n = plan.size;
+  const end = feeder.cells.at(-1);
+  if (end === undefined) return 2;
+  const at = cell(end, n);
+  const axial = out[0] ? 0 : 1,
+    lateral = out[0] ? 1 : 0;
+  const maxSwing = ports.reduce(
+    (swing, p) =>
+      p.out[0] === out[0] && p.out[1] === out[1]
+        ? Math.min(swing, Math.max(0, Math.floor((Math.abs(at[lateral] - p.at[lateral]) - 2) / 2)))
+        : swing,
+    Math.min(2, at[lateral], n - 1 - at[lateral]),
+  );
+  let confidence = 0;
+  for (const zone of zones) {
+    const shapes = context.kit.stock.rows.flatMap((row) => {
+      spend();
+      if (!serves(context, zone, row)) return [];
+      const hi = Math.min(row.maxFloors, zone.floors?.[1] ?? row.floors);
+      const lo = Math.max(row.parcel?.minFloors ?? 1, zone.floors?.[0] ?? row.floors);
+      const shape = parcelCells(row, plan.cellSize);
+      return hi >= lo && shape.width <= frontierSide - 2 && shape.depth <= frontierSide - 2
+        ? [shape]
+        : [];
+    });
+    if (!shapes.length) return 2;
+    const distance = (i: number) => (i - at[axial]) * out[axial];
+    const a = distance(zone.min[axial]),
+      b = distance(zone.end[axial] - 1);
+    let supported = false;
+    for (let swing = maxSwing; swing >= 0; swing--) {
+      const port: FrontierPort = { kind: "road", id: feeder.port, at, out, y: 0, swing };
+      const blocks = new Set<string>();
+      const shared = new Map<number, readonly [number, number]>();
+      const lane = (i: number) => {
+        let line = shared.get(i);
+        if (line === undefined) {
+          spend();
+          line = frontierLane(port, i, plan.seed);
+          shared.set(i, line);
+        }
+        return line;
+      };
+      for (let along = Math.max(1, Math.min(a, b)); along <= Math.max(a, b); along++) {
+        spend();
+        const [lo, hi] = lane(along);
+        for (let across = lo; across <= hi; across++) {
+          const axis = at[axial] + along * out[axial];
+          const front: Cell = axial === 0 ? [axis, across] : [across, axis];
+          if (!containsStation(zone, ...front)) continue;
+          for (const { width, depth } of shapes) {
+            const d = (depth + 1) / 2;
+            for (const turn of [0, 1, 2, 3] as const) {
+              spend();
+              const [dx, dz] = directions[turn];
+              const centre: Cell = [front[0] - d * dx, front[1] - d * dz];
+              if (!fitsDistrictFootprint(zone, n, { at: centre, turn, width, depth })) continue;
+              const extents: Cell =
+                turn % 2 ? [(depth - 1) / 2, (width - 1) / 2] : [(width - 1) / 2, (depth - 1) / 2];
+              const a = distance(centre[axial]) - extents[axial];
+              const b = distance(centre[axial]) + extents[axial];
+              let overlaps = false;
+              for (let i = a; i <= b; i++) {
+                spend();
+                const [left, right] = lane(i);
+                if (
+                  left <= centre[lateral] + extents[lateral] &&
+                  right >= centre[lateral] - extents[lateral]
+                ) {
+                  overlaps = true;
+                  break;
+                }
+              }
+              if (!overlaps) blocks.add(districtBlock(centre));
+            }
+          }
+        }
+        if (blocks.size >= zone.count[0]) break;
+      }
+      if (blocks.size >= zone.count[0]) {
+        supported = true;
+        if (swing < maxSwing) confidence = 1;
+        break;
+      }
+    }
+    if (!supported) return 2;
+  }
+  return confidence;
+}
+
+function entry<T>(items: readonly T[], i: number): T {
+  const value = items[i];
+  if (value === undefined) throw RangeError("Missing approach search entry");
+  return value;
+}
+
+/** Stable sums of candidate ranks, not nested-provider order. On a fixed
+ * eight-layout allowance each arm can advance before one suffix monopolizes
+ * the budget. The caller still pays for each real selected layout. */
+function* fairRanks(groups: readonly (readonly DryFeeder[])[], budget: SpatialBudget) {
+  const ranks = new Array<number>(groups.length).fill(0);
+  const maxima = new Array<number>(groups.length + 1).fill(0);
+  for (let i = groups.length - 1; i >= 0; i--)
+    maxima[i] = entry(maxima, i + 1) + entry(groups, i).length - 1;
+  function* at(depth: number, remaining: number): Generator<readonly number[]> {
+    const group = groups[depth];
+    if (!group) {
+      yield ranks;
+      return;
+    }
+    const end = Math.min(remaining, group.length - 1);
+    for (let i = Math.max(0, remaining - entry(maxima, depth + 1)); i <= end; i++) {
+      budget.spend();
+      ranks[depth] = i;
+      yield* at(depth + 1, remaining - i);
+    }
+  }
+  for (let total = 0; total <= entry(maxima, 0); total++) yield* at(0, total);
+}
+
 /**
  * @param request - Unmodified author demand, never a set of synthetic road marks.
  * @param field - First verified, uncommitted local witness.
  * @param budget - One cancellation and work charge across all alternatives.
+ * @param context - Optional trusted parcel hints for the ordinary joint search.
  * @returns Detached candidate layouts only. The caller must validate the
  * physical network and solve the complete set of signed goals anew. Nothing
  * from a failed branch is written to the original survey or to a World.
@@ -197,23 +341,82 @@ export function* feederTrials(
   request: SiteRequest,
   field: SiteFrontier,
   budget: SpatialBudget,
+  context?: RegionContext,
 ): Generator<SitePlan> {
   const demand = needs(field, request.frontages ?? [], budget);
   if (!demand.length) return;
   const find = wave(request, field.plan, budget);
   if (!find) return;
-  const options = demand.map(find);
+  const options = demand.map((mouth) => {
+    const group = find(mouth);
+    if (!context || demand.length < 2) return group;
+    const [dx, dz] = mouth.out;
+    const lateral = dx === 0 ? 0 : 1;
+    const peers = field.ports.filter((p) => p.out[0] === dx && p.out[1] === dz && p.swing > 0);
+    // A new arm may narrow its own corridor but never an already committed
+    // road/river envelope. The independent reader owns the identical
+    // whole-port comparison, including identities and elevations.
+    return group.filter((arm) => {
+      const cross = cell(entry(arm.cells, arm.cells.length - 1), field.plan.size)[lateral];
+      budget.spend(peers.length);
+      return peers.every((p) => Math.abs(cross - p.at[lateral]) >= 2 * p.swing + 2);
+    });
+  });
   if (options.some((g) => !g.length)) return;
   const used = new Set<number>();
   const selected: DryFeeder[] = [];
+  const layout = (feeders: readonly DryFeeder[]): SitePlan => {
+    budget.spend(field.plan.tiles.length);
+    const tiles = field.plan.tiles.map((t, i) =>
+      used.has(i) ? { ...t, road: true, vegetation: 0, rock: 0 } : t,
+    );
+    return { ...field.plan, tiles, feeders: [...feeders] };
+  };
+  const assemble = (feeders: readonly DryFeeder[]) => {
+    used.clear();
+    for (const arm of feeders) {
+      budget.spend(arm.cells.length);
+      if (arm.cells.some((i) => used.has(i))) return;
+      for (const i of arm.cells.slice(1)) used.add(i);
+    }
+    return layout(feeders);
+  };
+  if (context && options.length > 1) {
+    const first = options.map((group) => entry(group, 0));
+    const former = assemble(first);
+    if (former) yield former;
+    const noHint = Error("Advisory footprint allowance exhausted");
+    // Hints consume the same work account and have their own small share per
+    // arm. A long or unsupported district cannot spend the entire search on
+    // advisory reads, nor erase another branch when it runs out of hints.
+    const ranked = options.map((group, i) => {
+      let remaining = Math.floor(24_000 / options.length);
+      const spend = () => {
+        if (remaining-- <= 0) throw noHint;
+        budget.spend();
+      };
+      const scored = group.map((arm) => {
+        try {
+          return { arm, rank: likelyCapacity(context, entry(demand, i), arm, spend) };
+        } catch (error) {
+          if (error !== noHint) throw error;
+          return { arm, rank: 1 };
+        }
+      });
+      return scored.sort((a, b) => a.rank - b.rank).map(({ arm }) => arm);
+    });
+    for (const ranks of fairRanks(ranked, budget)) {
+      const combination = ranked.map((group, i) => entry(group, entry(ranks, i)));
+      if (combination.every((arm, i) => arm === first[i])) continue;
+      const candidate = assemble(combination);
+      if (candidate) yield candidate;
+    }
+    return;
+  }
   function* choose(depth: number): Generator<SitePlan> {
     const group = options[depth];
     if (!group) {
-      budget.spend(field.plan.tiles.length);
-      const tiles = field.plan.tiles.map((t, i) =>
-        used.has(i) ? { ...t, road: true, vegetation: 0, rock: 0 } : t,
-      );
-      yield { ...field.plan, tiles, feeders: [...selected] };
+      yield layout(selected);
       return;
     }
     for (const candidate of group) {

@@ -51,6 +51,26 @@ export function visitPad(
   return true;
 }
 
+/** Exact stationary reservation bounds shared by lot verification and the road
+ * search's cheaper capacity hint. This does not read lanes, terrain or grants.
+ * @param zone - Original half-open district. @param n - Retained survey side.
+ * @param p - Complete odd footprint and quarter turn. @returns Whether its
+ * grading apron fits and its foundation has one signed owner. */
+export function fitsDistrictFootprint(
+  zone: FrontageZone,
+  n: number,
+  { at: [x, z], turn, width, depth }: Pick<SitePlacement, "at" | "turn" | "width" | "depth">,
+): boolean {
+  const hx = ((turn % 2 ? depth : width) + 1) / 2;
+  const hz = ((turn % 2 ? width : depth) + 1) / 2;
+  return (
+    containsStation(zone, x - hx, z - hz) &&
+    containsStation(zone, x + hx, z + hz) &&
+    (x + hx < -1 || x - hx > n || z + hz < -1 || z - hz > n) &&
+    districtBlock([x - hx + 1, z - hz + 1]) === districtBlock([x + hx - 1, z + hz - 1])
+  );
+}
+
 /** A conservative source-side fit check independent of the constructive search.
  * @param context - Original field plus independently authorized bounds/negatives.
  * @param zone - Required ownership. @param lot - Oriented proposed recipe.
@@ -72,7 +92,7 @@ export function fitsDistrict(context: RegionContext, zone: FrontageZone, lot: St
     lot.zone !== zone.id ||
     p.width > frontierSide - 2 ||
     p.depth > frontierSide - 2 ||
-    !containsStation(zone, ...p.at)
+    !fitsDistrictFootprint(zone, field.plan.size, p)
   )
     return false;
   const far = (p.depth + 1) / 2;
@@ -89,18 +109,8 @@ export function fitsDistrict(context: RegionContext, zone: FrontageZone, lot: St
     target.y !== p.y
   )
     return false;
-  const key = districtBlock(p.at),
-    n = field.plan.size;
   return visitPad(p, (x, z, foundation) => {
-    if (
-      !containsStation(zone, x, z) ||
-      grant.excluded.some((b) => containsStation(b, x, z)) ||
-      (x >= -1 && x <= n && z >= -1 && z <= n)
-    )
-      return false;
-    // Leave a complete original halo. A signed foundation and all its geometry
-    // belong to one block. The grading apron may use the adjoining side lane.
-    if (foundation && districtBlock([x, z]) !== key) return false;
+    if (grant.excluded.some((b) => containsStation(b, x, z))) return false;
     const t = field.sample(x, z);
     if (t.water || t.bridge || t.excluded) return false;
     if (t.road) return !foundation && t.port === port && t.y === p.y;

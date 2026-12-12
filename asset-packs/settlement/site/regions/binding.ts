@@ -156,7 +156,7 @@ export function populateDistricts(
     );
     let trials = 0;
     try {
-      for (const candidate of feederTrials(request, field, budget)) {
+      for (const candidate of feederTrials(request, field, budget, authorized(kit, field))) {
         if (++trials > 8) throw budget.exhausted;
         budget.spend(area);
         const next = planSiteFrontier(request, candidate, kit.stock);

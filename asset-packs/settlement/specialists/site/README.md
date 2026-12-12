@@ -20,6 +20,8 @@ The worker and in-process fallback use one [coupled operation](operation.ts). Th
 
 [Parity tests](../../../../tests/integration/assets/site-operation.test.ts) preserve first-witness outputs and their work charges. [Signed frontage tests](../../../../tests/integration/settlement/site-connector-world.test.ts) reopen a locally valid first geometry, reject a protected rim and cold-recover the eventual signed districts. The same region recipe and digest apply to saved worlds. Their reader verifies the stored geometry without searching for other placements.
 
+[Compound Standard neighborhoods](../../../../tests/integration/settlement/site-compound-districts.test.ts) request two outside bands, unpinned freight and transit, and a scoped river crossing. Each inferred approach is searched against the installed purposes' footprints rather than trying all variants of the last band first. A bounded advisory can promote a mouth whose lane leaves enough distinct foundation pages. It cannot authorize a plot or prune a shape hypothesis: actual terrain, occupancy, stock and contacts still go through the independent readers. An exact contradictory continuation envelope can be ruled out before evaluating a full layout. The existing eight-layout and cumulative approach work limits still apply; a refusal is not proof of general infeasibility. This test does not establish vehicle movement or city-scale interchanges.
+
 ## Sparse pedestrian networks
 
 The [walknet capability](walk-network.ts) turns a connected-component requirement over
