@@ -363,7 +363,7 @@ it("does not let a cooked lot outlive its grant even if the street, terrain and 
           expect(contacts.rejection).toBe("Foreign regional contact authority");
           expect(before.ground.current().covered).toBeUndefined();
           const recovered = contacts.ready;
-          expect(recovered).toBeDefined();
+          if (!recovered) throw Error("No native window recovered after rejecting stale blocks");
           expect(recovered.ground.current().covered).toBeDefined();
           expect(recovered.districtOwners).toEqual(before.districtOwners);
           expect(recovered.bodies).toBe(before.bodies);

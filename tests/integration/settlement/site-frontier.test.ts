@@ -427,9 +427,14 @@ it.each([false, true])(
       ).toBe(false);
       expect(physical.rejection).toBe("Missing native path support");
       expect(ground.current().covered).toBeUndefined();
-      expect(physical.ready.bodies).toBe(ready.bodies);
+      const restored = physical.ready;
+      if (!restored) throw Error("Lost the previous native window after rejecting damage");
+      expect(restored.bodies).toBe(ready.bodies);
       expect(physical.admit([0, 0], blocks.slice(1))).toBe(false);
-      expect(physical.ready.joined).toBe(ready.joined);
+      const stillReady = physical.ready;
+      if (!stillReady)
+        throw Error("Lost the previous native window after rejecting a short window");
+      expect(stillReady.joined).toBe(ready.joined);
       life.abort();
       expect(physical.ready).toBeUndefined();
     } finally {
