@@ -62,6 +62,9 @@ export type {
   RiverReachVerification,
 } from "./hydrology/river-reach-contract";
 export { SubtractiveVolumeBuilder } from "./volumetric/builder";
+export { traceVoidBoundary, voidBoundaryVersion, voidWindowLimits } from "./volumetric/implicit";
+export type { VoidWindow, VoidBoundary } from "./volumetric/implicit";
+export type { VoidContour } from "./volumetric/tetrahedra";
 export { verifyTerrainPortal, verifyTerrainWalk } from "./volumetric/portal";
 export { subtractiveVolumeVersion, volumeLimits } from "./volumetric/contract";
 export type {

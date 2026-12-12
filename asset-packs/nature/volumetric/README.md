@@ -20,6 +20,57 @@ This is **geometry**, not a semantic rule, path planner, scene-specific builder,
    at one end, but still needs a common grant and independent floor/clearance proof in both streams.
 4. Bounds are checked before allocating. Surface work is capped at 4,096 quads (or a lower caller budget) and 32 boxes. Memory and work depend on the bounded local cells, box intersections and exposed surface, not world area. Optional cancellation throws; optional low-cardinality OpenTelemetry callbacks classify build and verification without logging geometry or creating authority. `Built` does not imply `Verified`; `Rejected` excludes only this assignment, while unknown inputs and budget exhaustion do not prove infeasibility.
 
+## A continuous void boundary
+
+[traceVoidBoundary](implicit.ts) is a separate **numerical primitive** for
+[bounded scalar fields](../../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md#dungeons-caves-and-terrain-openings).
+It does not replace the voxel grant, admit a site, allocate identities,
+install materials or supply contacts. The caller owns the field, grant,
+feature attribution and LOD. A closed output does **not** establish
+routing, safe cover or protection of an adjacent slab.
+
+Supply a finite local metre box (±128 m), positive cell counts, origin and
+axis spacings in eighths of a metre (0.125–4 m spacings), and a pure signed
+density function. Negative means air. Union of voids uses the minimum.
+The function runs locally, never as executable code from a wire packet.
+A sample can be null; non-finite values and magnitudes over one million
+are also unknown. Every crop needs a one-point halo on each side, even
+outside the active box. Use the same lattice phase, spacing and field for
+neighbours. Missing halo is not permission to cap an opening with rock.
+
+[Extraction](tetrahedra.ts) uses all six monotone tetrahedra about the
+minimum-to-maximum diagonal. A lattice edge is addressed by its lower
+endpoint and one of seven increasing directions. The crossing is stored
+once; each adjacent tetrahedron uses the same index. A zero sample counts
+as rock. Quantize the linear fraction in 1/512 steps and keep it strictly
+inside the edge, displacing a tied crossing **towards air** by one step.
+This avoids zero-area faces even at a lattice-aligned floor, with at most
+one such step of edge displacement. This is **not** a bound on continuous
+field error: geometry narrower than a cell may disappear. The positions
+are binary-exact in Float32 throughout the admitted frame. A face points
+from rock to air; the shading normals come from interpolated halo
+differences, falling back to the directed edge at a singularity.
+
+Budgets: 96 cells per axis, 65,536 in total, 120,000 samples including
+halo and up to 32,768 triangles / 65,535 vertices. A caller can reduce the
+face cap. Raw scratch is bounded by 22 bytes per lattice sample, 24 per
+allocated vertex and 6 per allocated triangle, plus constant-size work
+arrays. The result owns only the populated prefixes copied into exact,
+independently transferable buffers. Empty space or solid rock can both
+produce zero faces. Bad input, unavailable samples and exhaustion return
+different outcomes; an abort throws and never returns part of a contour.
+Volume diagnostics use the existing build operation, with no sample data.
+
+Run `npm exec -- vitest run tests/integration/nature/void-boundary.test.ts`.
+[Checks](../../../tests/integration/nature/void-boundary.test.ts) include
+all 256 corner signs, subnormal ties, an oblique plane, a saddle and an
+offset spherical cavity. The sphere is split along each of three axes:
+an independent half-edge census requires opposite cut directions,
+bit-identical positions and matching gradients. The tests also remove halo
+data, exhaust the exact face budget, abort during sampling and rebuild
+after transfer. These are geometry tests, not a release claim for a cave,
+a collider, flight or a phone.
+
 ## Reproduce and scope
 
 Run `npm exec -- vitest run tests/integration/nature/terrain-portal.test.ts`. The [native and adversarial fixtures](../../../tests/integration/nature/terrain-portal.test.ts) cover all four cardinal directions, alternative openings, stacked spaces with a real intervening slab, cap-only contact corruption, damaged floors/rims, stale grants and protected ground. Havok sweeps one upright capsule **continuously** from outdoors into the same coordinate system and back, then blocks the identical start and route on the sealed geometry. [Browser inspection](../../../tests/browser/terrain-portal.spec.ts) uploads the real pack mesh and checks the back wall and roof by triangle pick; capture the four sides, exterior, mouth and interior using `npm run test:browser -- --grep "real subtractive terrain mouth"`. Inspection lighting is deliberately neutral, not a production material baseline.
