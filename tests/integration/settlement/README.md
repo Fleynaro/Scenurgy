@@ -25,6 +25,14 @@ opposite apron and back. No road is painted. The original local assignment
 can change only at new dry stations. A wet but walkable route cannot certify
 a dry extension, and a wider grant cannot replace the original survey ticket.
 
+[Directed crossing allocation](site-directed-reach.test.ts) compares a
+course requiring the longer trip with the same two wide territories without
+that journey, plus an explicitly constrained reference. It checks native
+motion over the actual selected span at creation and recovery, reversed vertex
+indexes, bent routes, disjoint obligations, stale proposals, and all
+possible straight intervals within 72 directed switchback slices. The
+worker search mask is not a substitute for the original saved grant.
+
 Ground survey, frontage, paving, geometry readback and atomic river/named-cottage proofs. The two-bank crossing has a separate folder; it is not required to validate the cottage.
 
 **Representative test:** [semantic-river-site.test.ts](semantic-river-site.test.ts). Run the group from the repository root with `npm exec vitest run tests/integration/settlement`.

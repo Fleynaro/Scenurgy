@@ -1,6 +1,7 @@
 import { checkDistricts, populateDistricts } from "../../site/regions/binding";
 import { verifyPassage, type CourseReader } from "../course/activation";
 import { requestedPassage } from "../course/demand";
+import { courseDomain } from "../course/domain";
 import { admitSiteSource, checkSiteSource, needsSiteSource, siteSeed } from "./typed-source";
 import { canonicalJson, freezeData } from "@scenurgy/contracts";
 import { GenerationCoordinator } from "@scenurgy/generation";
@@ -263,7 +264,11 @@ export async function siteGeneration(
         if (!ids && !availableSurvey(snapshot, request))
           return { kind: "Unresolved", reason: "RejectedAssignment" };
         if (request.crossings && !kit.reaches) throw new ProjectionFault("Unsupported");
-        const result = await realize(request, signal, observation);
+        // Only search sees the narrower course domain. Never replace the
+        // author's masks in verification, durable data, or native readback.
+        const domain =
+          kit.promenades && request.crossings ? courseDomain(ticket.ir, request) : request;
+        const result = await realize(domain, signal, observation);
         signal.throwIfAborted();
         if (result.kind === "Unresolved") return { kind: "Unresolved", reason: result.reason };
         const layout = freezeData(result.plan);

@@ -18,6 +18,29 @@ An embedding can explicitly install [promenadeSitePack](demand.ts) and provide a
 
 Supply a single hard `promenade:along(from, to, path, first, last)` on two explicit entrance roles. Use the same ordered pair in exactly one direct `site:connect` for dry roads, or `reach:via` for a wet passage. For the latter install the distinct crossing specialist too and declare the deck using `reach:cross`. A shared river name, another surviving deck, a group role, or a different route painted through the same region cannot substitute.
 
+### Search versus authority
+
+Before placement, the [course domain](domain.ts) narrows only the required
+deck for a directed wet journey. Its original territory may contain several
+different painted crossings, including a cheaper one on the wrong road.
+Each legal span has two dry ends and at least one wet station, all on a
+single straight, contiguous portion of the directed slice. Thus every
+station of a legal span belongs to at least one consecutive in-mask straight
+triple. The union of those triples preserves endpoints, bends at landings
+and every possible wet length, including reversed travel. After the bounded
+path projection this uses one byte per grid station and a linear scan of the
+slice and mask. With no eligible triple, placement cannot supply this span.
+
+This transient subdomain goes to local or worker search, not to storage or
+to the final survey, course or native readers. A sibling deck keeps its own
+full mask. No directed wet journey means no change to the search input.
+The union cannot encode adjacency: neighboring runs could still admit a
+shortcut that is not contiguous in the named traversal. The final itinerary
+rejects that assignment. Search does not yet enumerate every combination
+of runs or recover every possible alternative after later readback fails.
+
+### Independent physical checks
+
 The optional edition always retains the single [typed source carrier](../site/typed-source.ts) even when no new operator is used. This prevents deleting a dry trip's entire source to impersonate ordinary road paint. Genesis and recovery check the command fingerprint, authoritative scope, exact projections and actual owner bindings. A station-only route is a cheap rejection screen, never a certificate.
 
 1. The host binds a fresh [job](activation.ts) to the World, timeline, prior revision, intent, catalog, terrain owner, frame and the actual provider recipe digests and poses. A transient nonce prevents mixing two identical readings. It never influences a choice, a recipe or any replayed event.
@@ -25,4 +48,4 @@ The optional edition always retains the single [typed source carrier](../site/ty
 3. The host extracts real contact indices, independently checks every obligatory face in both streams and cooks the complete scene. [Native readback](native.ts) verifies actual short vertical hits on every required face (4 mm local cook tolerance, less than the 45 mm path lift), one continuous capsule walk from entrance to entrance and a live terminal recheck after rehash. Missing, wrong-owner, stale, blocked or cancelled evidence does not publish. Every lease is disposed.
 4. Cold `restoreSite` receives `{read, signal}` as the fourth argument. It must obtain new materialization, contacts, controller and measurements before exposing the restored record. No saved geometry, publication success bit or observer assertion can replace these steps.
 
-This initial bounded contract admits one walk in a new survey of at most 32 × 32 stations, one complete near page (5 MiB), a 64 KiB canonical typed source, at most 2,048 controller ticks and two physical trials per live delivery. Verification yields during native work. Larger or split requirements, amendments and missing live capability are refused, not shortened or routed to another edition. Run `npm exec vitest run -- site-promenade site-reach-world site-course --maxWorkers=1 --minWorkers=1`; the [regression](../../../../tests/integration/settlement/site-promenade.test.ts) includes an independently traversed competing bridge, altered surfaces, wrong World, missing carrier and mid-probe cancellation.
+This initial bounded contract admits one walk in a new survey of at most 32 × 32 stations, one complete near page (5 MiB), a 64 KiB canonical typed source, at most 2,048 controller ticks and two physical trials per live delivery. Verification yields during native work. Larger or split requirements, amendments and missing live capability are refused, not shortened or routed to another edition. Run `npm exec vitest run -- site-promenade site-directed-reach site-reach-world site-course --maxWorkers=1 --minWorkers=1`; the [regression](../../../../tests/integration/settlement/site-promenade.test.ts) includes an independently traversed competing bridge, altered surfaces, wrong World, missing carrier and mid-probe cancellation.
