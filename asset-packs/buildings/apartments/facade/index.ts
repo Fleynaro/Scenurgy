@@ -1,5 +1,6 @@
 import type { Draft, Finish, V } from "../../houses/draft";
 import type { Apartment } from "../parameters";
+import { relief, bands } from "./ornament";
 import { entrance } from "./joinery";
 import { aperture, fit } from "./projections";
 import { cuts, Wall, type FacadeEdge } from "./wall";
@@ -68,8 +69,10 @@ export function facade(d: Draft, p: Apartment, edge: FacadeEdge): void {
     else {
       section(wall, "base" + k, "Spandrel", lo, hi, 0, cut.sill);
       fit(wall, cut, k, kind);
+      if (kind === "flat") relief(wall, cut, k);
     }
     cursor = hi;
   }
   section(wall, "end", "WallPier", cursor, wall.length + p.wallThickness, 0, wall.height);
+  bands(wall, openings);
 }

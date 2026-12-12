@@ -36,6 +36,18 @@ export const facadeTypes = [
   "BayApron",
   "BalconyScreen",
   "Corbel",
+  "StringCourse",
+  "TieBeam",
+  "SunFin",
+  "LightStrip",
+  "Pilaster",
+  "TimberBrace",
+  "WindowPediment",
+  "Tracery",
+  "Shutter",
+  "WindowCasing",
+  "CladdingCourse",
+  "Keystone",
 ] as const;
 
 /** One straight segment of the inner finished perimeter, with constraints already projected
@@ -214,12 +226,15 @@ export function cuts(wall: Wall): Cut[] {
   const glass = p.curtainWall;
   const tall = Math.max(p.modern, p.scifi, p.gothic, p.haussmann);
   const sill = (0.99 - 0.36 * p.glazing - 0.21 * tall) * (1 - glass) + 0.06 * glass;
-  const head = p.storeyHeight - 0.24 - (0.56 - 0.25 * p.glazing - 0.2 * tall) * (1 - glass);
+  // Reserve extra depth in the lintel for a hood mould when arch influence is high.
+  const arch = p.ornament * Math.max(p.roman, p.gothic, p.artNouveau, p.russian);
+  const head =
+    wall.height - 0.02 - (0.56 - 0.25 * p.glazing - 0.2 * tall + 0.2 * arch) * (1 - glass);
   const ratio =
     (0.33 + 0.43 * p.glazing + 0.12 * Math.max(p.modern, p.constructivism)) * (1 - glass) + glass;
   // Increase clear span by combining modules in larger blocks. One curtain unit can still
   // contain many lights, independent of the number of separate holes in its supporting wall.
-  const pitch = (4.95 - 2.3 * p.rhythm) * (1 + 0.49 * tier + 0.41 * tier * tier);
+  const pitch = (4.95 - 2.3 * p.rhythm) * (1 + 0.3 * tier + 0.08 * tier * tier);
   /** @param lo - Start of free span.
    * @param hi - End of span. 0.90 m accommodates a 600 mm light and two 150 mm reveals. */
   function fill(lo: number, hi: number): void {

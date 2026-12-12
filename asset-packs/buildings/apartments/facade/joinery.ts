@@ -158,18 +158,23 @@ export function windowUnit(wall: Wall, cut: Cut, k: string, offset?: number, own
   // Repeated broad lights on towers retain the cadence of normal rooms even when
   // apertures have been merged. Limit thin secondary muntins to the near level.
   const pitch = (2.05 - 1.3 * p.mullions) * (1 - 0.25 * p.industrial);
-  const lights = Math.max(1, Math.round(width / pitch));
-  const stride = d.level === 0 ? 1 : d.level === 1 ? 2 : 3;
-  for (let i = stride; i < lights; i += stride) {
-    // A single extruded grid is one member in a continuous curtain system. Small
-    // punched windows have separately indexed bars for close inspection.
+  const bays = tier >= 2 ? Math.max(1, Math.round(width / (4.65 - 2.3 * p.rhythm))) : 1;
+  const perBay = Math.max(1, Math.round(width / (bays * pitch)));
+  const lights = bays * perBay;
+  for (let i = 1; i < lights; i++) {
+    // Every room boundary gets a deeper blade that remains visible even at a distance.
+    // Intermediate dividers have no collision and can thin out before these main ribs.
+    const main = i % perBay === 0;
+    if (!main && (d.level === 2 || (d.level === 1 && i % 2))) continue;
+    const w = main ? f * (2.2 + 1.4 * p.brutalism) : f * 0.76;
+    const rib = main ? 0.08 + 0.26 * p.fins : 0;
     wall.box(
       id,
       tier ? "frame" : "bar" + String(i),
       tier ? "WindowFrame" : "Mullion",
       frame,
-      [u + width * (i / lights - 0.5), y, n],
-      [f * 0.76, h - 2 * f, depth],
+      [u + width * (i / lights - 0.5), y, n + rib / 2],
+      [w, h - 2 * f, depth + rib],
     );
   }
   if (d.level === 0 && Math.max(p.mullions, p.industrial, p.japanese) > 0.32) {

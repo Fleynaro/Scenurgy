@@ -159,3 +159,66 @@ it("fits open and enclosed decks, loggias and three-sided oriels to the same obl
     }
   }
 });
+
+it("composes arcades, Gothic tracery and lit fins without a style switch", () => {
+  const controls = {
+    gothic: 0.72,
+    roman: 0.81,
+    industrial: 0.42,
+    scifi: 0.86,
+    ornament: 1,
+    fins: 1,
+    bands: 0.95,
+    lighting: 1,
+    balconies: 0,
+    bayWindows: 0,
+    loggias: 0,
+  };
+  const levels = [0, 1, 2].map((n) => build(controls, front, n));
+  const near = build(controls);
+  const types = new Set(near.shapes.map((s) => s.type));
+  for (const t of ["WindowPediment", "Tracery", "Keystone", "LightStrip", "SunFin"])
+    expect(types.has(t)).toBe(true);
+  const ids = new Set(near.shapes.map(slot));
+  let previous = Infinity;
+  for (const d of levels) {
+    expect(d.shapes.every((s) => ids.has(slot(s)))).toBe(true);
+    expect(d.shapes.length).toBeLessThan(previous);
+    previous = d.shapes.length;
+  }
+  const bare = build({ ...controls, ornament: 0 });
+  expect(bare.shapes.some((s) => s.type === "WindowPediment")).toBe(false);
+  expect(bare.shapes.some((s) => s.type === "SunFin")).toBe(true);
+  expect(build({ ...controls, shutters: 1 }).shapes.some((s) => s.type === "Shutter")).toBe(true);
+});
+
+it("retains deep primary ribs on a hundred-storey curtain at every level", () => {
+  const controls = {
+    floors: 100,
+    interior: false,
+    modern: 1,
+    curtainWall: 1,
+    fins: 1,
+    balconies: 0,
+    loggias: 0,
+    bayWindows: 0,
+  };
+  const edge: FacadeEdge = {
+    id: "w0.f99.e0",
+    parent: "w0.f99",
+    floor: 99,
+    a: [0, 0],
+    b: [21, 0],
+    count: 2300,
+  };
+  const near = build(controls, edge);
+  const ids = new Set(near.shapes.map(slot));
+  for (const level of [0, 1, 2]) {
+    const d = build(controls, edge, level);
+    expect(d.shapes.every((s) => ids.has(slot(s)))).toBe(true);
+    expect(
+      d.shapes.filter((s) => s.type === "WindowFrame" && s.size[2] > 0.2).length,
+    ).toBeGreaterThan(2);
+    expect(d.shapes.every((s) => s.center[1] > 300)).toBe(true);
+  }
+});

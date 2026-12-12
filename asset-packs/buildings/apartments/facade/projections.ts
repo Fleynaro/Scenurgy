@@ -1,4 +1,4 @@
-import type { Finish } from "../../houses/draft";
+import type { Finish, V } from "../../houses/draft";
 import { windowUnit } from "./joinery";
 import type { Cut, Wall } from "./wall";
 
@@ -141,7 +141,29 @@ function balcony(wall: Wall, cut: Cut, k: string, inset: boolean): void {
   const enclosed = inset || d.random(id + ".enclosed") < p.balconyGlass;
   d.group(id, inset ? "Loggia" : "Balcony", wall.at(u, 0, depth / 2), edge.id);
   const ledge: Finish = p.alpine > 0.5 ? "wood" : p.brutalism > 0.35 ? "wall" : "stone";
-  wall.box(id, "floor", "Deck", ledge, [u, -0.08, depth / 2], [span, 0.16, depth], true);
+  /** @param key - Location in the module.
+   * @param type - Physical member of an assembled deck.
+   * @param center - Wall-local centre in metres.
+   * @param size - Section width, height, depth in metres.
+   * @param solid - Keep separate physical contact boxes also for a single casting.
+   * Continuous galleries use one precast cassette. On smaller blocks the deck,
+   * cheeks and lid are independently addressed pieces with their own materials. */
+  function casting(
+    key: string,
+    type: "Deck" | "WallPier" | "Canopy",
+    center: V,
+    size: V,
+    solid: boolean,
+  ): void {
+    if (tier === 3) {
+      d.box(id, inset ? "Loggia" : "Balcony", ledge, wall.at(...center), size, {
+        parent: edge.id,
+        rotateY: wall.yaw,
+        solid,
+      });
+    } else wall.box(id, key, type, type === "WallPier" ? "wall" : ledge, center, size, solid);
+  }
+  casting("floor", "Deck", [u, -0.08, depth / 2], [span, 0.16, depth], true);
   const throat = p.interior ? Math.min(1.18, width - 0.3) : 0;
   // Door assembly with a single full-height sheet, either closed or stacked clear
   // of a protected access lane. The jambs sit immediately beside the clear width.
@@ -182,7 +204,7 @@ function balcony(wall: Wall, cut: Cut, k: string, inset: boolean): void {
   const bars = !enclosed && tier < 2 && panel !== "glass" && Math.max(p.panel, p.brutalism) < 0.42;
   const railWidth = span - 2 * side;
   if (enclosed) {
-    wall.box(id, "roof", "Canopy", ledge, [u, tall + 0.065, depth / 2], [span, 0.13, depth]);
+    casting("roof", "Canopy", [u, tall + 0.065, depth / 2], [span, 0.13, depth], false);
     wall.box(
       id,
       "screen",
@@ -210,13 +232,22 @@ function balcony(wall: Wall, cut: Cut, k: string, inset: boolean): void {
     const s = u + (sign * (span - side)) / 2;
     const key = sign < 0 ? "near" : "far";
     if (inset) {
-      wall.box(id, key, "WallPier", "wall", [s, tall / 2, depth / 2], [side, tall, depth], true);
+      casting(key, "WallPier", [s, tall / 2, depth / 2], [side, tall, depth], true);
     } else {
-      wall.box(id, key, "Infill", panel, [s, guard / 2, front / 2], [side, guard, front], true);
+      // Long balcony rails wrap continuously across both returns.
+      wall.box(
+        id,
+        tier === 3 ? "skirt" : key,
+        "Infill",
+        panel,
+        [s, guard / 2, front / 2],
+        [side, guard, front],
+        true,
+      );
       if (enclosed)
         wall.box(
           id,
-          key + "Pane",
+          tier === 3 ? "screen" : key + "Pane",
           "BalconyScreen",
           "glass",
           [s, (tall + guard) / 2, front / 2],
@@ -233,7 +264,8 @@ function balcony(wall: Wall, cut: Cut, k: string, inset: boolean): void {
         );
     }
   }
-  wall.box(id, "cap", "Handrail", material, [u, guard, front], [railWidth, 0.07, 0.087], true);
+  // Only an open grille needs an independent solid cap. Solid infill owns the guard contact otherwise.
+  wall.box(id, "cap", "Handrail", material, [u, guard, front], [railWidth, 0.07, 0.087], bars);
   if (!bars) {
     wall.box(id, "skirt", "Infill", panel, [u, guard / 2, front], [railWidth, guard, 0.05], true);
     if (d.level === 0 && tier === 0 && panel !== "glass") {
