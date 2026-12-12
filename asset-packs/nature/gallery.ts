@@ -1,3 +1,4 @@
+import { grass, rosette } from "./builders/understory";
 import { BranchingTreeBuilder } from "./builders/tree/growth/gallery";
 import terrain from "./terrain/gallery";
 import evergreen from "./builders/tree/gallery";
@@ -16,4 +17,6 @@ export default [
   lake,
   river,
   vegetation,
+  grass.gallery,
+  rosette.gallery,
 ] satisfies readonly GalleryBuilder[];

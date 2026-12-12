@@ -56,3 +56,7 @@ NullEngine only for the woodland edition. It does not verify a GPU draw.
 with forward and backward delivery, checks per-site ground vertices and
 budgets, and uses the [same scatter](tree-grove-fixture.ts) as the browser
 review. This is independent of the smaller signed flight stock.
+
+[Understory constructions](understory.test.ts) compare Gallery output to actual
+SDK geometry, exact budgets, occurrence IDs and optical coverage across all four
+levels of independently editable [Nature stock](../../../asset-packs/nature/builders/understory/README.md).

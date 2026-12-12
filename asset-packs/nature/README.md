@@ -27,3 +27,7 @@ The [coarse evergreen](builders/tree/README.md) supplies bounded trunk and crown
 controls, 22 starting shapes, five mesh tiers and synthetic bark/foliage
 coverage. Use the separate tree Gallery entry for authoring, or opt into
 `?trees=branching` for a fresh expanded terrain flight.
+
+[Editable understory](builders/understory/README.md) adds independent numeric
+ground stock with four mesh tiers, one instancable draw per stock/level and
+visual preset sheets. The original landscape stock and its pins are unchanged.
