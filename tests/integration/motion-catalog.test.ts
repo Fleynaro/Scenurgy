@@ -553,6 +553,42 @@ it("clears each riser during swing and wraps both hands around the moving grips"
   }
 });
 
+it("lands on the pelvis, then lets the back and hands settle onto the mat", () => {
+  const request = humanMotion.presets.find((p) => p.id === "fall")?.request;
+  const landing = request?.events?.find((e) => e.id === "landing");
+  if (!request || !landing) throw Error("Missing mat landing");
+  const program = humanMotion.compile(rig, request);
+  const contact = program.sample(landing.time);
+  const mat = boxClearance(contact, request, "mat");
+  const seat = skinPoints(contact, ["bottom"]).get("bottom") ?? [];
+  expect(Math.abs(Math.min(...seat.map(mat)))).toBeLessThan(0.004);
+  // Compare equal time intervals to expose a slow squat that brakes
+  // before impact. Allow a short rebound before the last contact.
+  const height = (t: number) => program.sample(t).positions[index("hips")]?.[1] ?? NaN;
+  expect(height(landing.time - 0.15) - height(landing.time)).toBeGreaterThan(
+    height(landing.time - 0.45) - height(landing.time - 0.3),
+  );
+  const parts = [
+    "bottom",
+    "top",
+    "hair",
+    "leftForearm",
+    "rightForearm",
+    "leftHand",
+    "rightHand",
+    "leftLittle",
+    "rightLittle",
+  ];
+  for (let i = 0; i <= 20; i++) {
+    const frame = program.sample(landing.time + ((request.duration - landing.time) * i) / 20);
+    for (const [part, points] of skinPoints(frame, parts)) {
+      const gap = Math.min(...points.map(mat));
+      expect(gap, part).toBeGreaterThan(-0.003);
+      if (i === 20) expect(gap, part).toBeLessThan(0.01);
+    }
+  }
+});
+
 it("cups the apple against the palm and all five fingers at the bite", () => {
   const request = humanMotion.presets.find((p) => p.id === "apple")?.request;
   const fruit = request?.props?.find((p) => p.id === "fruit");

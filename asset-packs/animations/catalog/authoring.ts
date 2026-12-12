@@ -36,6 +36,14 @@ export const arc = (...keys: readonly (readonly [number, number])[]): MotionValu
   ease: "smooth",
 });
 
+/** @param keys - Ordered [phase, value] guides, phase in [0,1].
+ * @returns A continuous-velocity path through intermediate guides with
+ * no overshoot at reversals. Use for weight shifts and follow-through. */
+export const flow = (...keys: readonly (readonly [number, number])[]): MotionValue => ({
+  keys,
+  ease: "flow",
+});
+
 /** @param values - Samples including both ends. @returns A uniform linear
  * path through the samples. Useful for constant translation and sampling
  * a periodic path without a full stop at every interpolated point. */
