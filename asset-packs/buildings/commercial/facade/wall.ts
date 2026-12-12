@@ -26,7 +26,6 @@ export const facadeTypes = [
   "BoardedWindow",
   "EntranceCanopy",
   "EntranceLamp",
-  "LightStrip",
   "CanopyStrut",
   "Column",
   "Capital",
@@ -36,6 +35,16 @@ export const facadeTypes = [
   "SignLetter",
   "Awning",
   "Valance",
+  "WindowArch",
+  "Keystone",
+  "Tracery",
+  "SunFin",
+  "Pilaster",
+  "StringCourse",
+  "TimberBrace",
+  "FacadeTruss",
+  "SunScreen",
+  "Louvre",
 ] as const;
 
 /** Members emitted by the facade must be present in the prepared pack vocabulary. */

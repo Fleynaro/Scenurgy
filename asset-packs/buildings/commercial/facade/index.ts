@@ -1,5 +1,7 @@
 import type { Draft, V } from "../../houses/draft";
 import type { Commercial } from "../parameters";
+import { arch } from "./arch";
+import { course, shade, truss, uprights } from "./relief";
 import { entrance } from "./entrance";
 import { awning, frontage } from "./frontage";
 import { glazing } from "./glazing";
@@ -59,13 +61,22 @@ export function facade(d: Draft, p: Commercial, edge: Wall): void {
     backing(wall, "head" + key, "Lintel", lo, hi, cut.head, wall.height);
     if (cut.kind === "window") {
       backing(wall, "base" + key, "Spandrel", lo, hi, 0, cut.sill);
-      glazing(wall, cut, i);
-      awning(wall, cut, i);
+      const owner = glazing(wall, cut, i);
+      // The full bridge wall is an abutment. Every finish there must remain
+      // behind the skin, even beside the link opening.
+      if (edge.passage === undefined) {
+        arch(wall, cut, i, owner);
+        uprights(wall, cut, i, owner);
+        shade(wall, cut, i, owner);
+        truss(wall, cut, i, owner);
+        awning(wall, cut, i);
+      }
     } else if (cut.kind === "door") {
       entrance(wall, cut);
       frontage(wall, cut);
     }
     cursor = hi;
   }
+  if (edge.passage === undefined) course(wall);
   backing(wall, "end", "WallPier", cursor, wall.length + p.wallThickness, 0, wall.height);
 }

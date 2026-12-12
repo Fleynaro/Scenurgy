@@ -222,3 +222,66 @@ it("keeps the title clear of projecting awnings even at the shortest storefront"
     dark.shapes.some((s) => s.type === "Sign" || s.type === "EntranceLamp" || s.type === "Awning"),
   ).toBe(false);
 });
+
+it("changes actual head profiles and preserves every arch slot when thinning the moulding", () => {
+  const p = decodeCommercial({
+    windowStyle: "lancet",
+    glazing: 0.4,
+    storefront: 0,
+    curtainWall: 0,
+    ornament: 1,
+    gothic: 1,
+  });
+  const near = build(p);
+  const slots = new Set(near.shapes.map(slot));
+  const shoulders = (d: Draft) =>
+    d.shapes.filter((s) => s.type === "WindowArch" && s.points && (s.outward?.[2] ?? 0) > 0);
+  const low = (d: Draft) =>
+    Math.min(...shoulders(d).flatMap((s) => s.points?.map((v) => v[1]) ?? []));
+  expect(low(near)).toBeLessThan(low(build({ ...p, windowStyle: "arched" })));
+  expect(near.shapes.some((s) => s.type === "Tracery")).toBe(true);
+  expect(near.shapes.some((s) => s.type === "Transom")).toBe(false);
+  expect(shoulders(build({ ...p, windowStyle: "ribbon" }))).toHaveLength(0);
+  for (const level of [1, 2]) {
+    const d = build(p, street, level);
+    expect(shoulders(d).length).toBeGreaterThan(0);
+    expect(shoulders(d).length).toBeLessThan(shoulders(near).length);
+    expect(d.shapes.every((s) => slots.has(slot(s)))).toBe(true);
+  }
+});
+
+it("keeps the diagonal truss outside projecting screen tips and combines independent relief", () => {
+  const p = decodeCommercial({
+    curtainWall: 1,
+    bracing: 1,
+    highTech: 1,
+    scifi: 1,
+    screens: 0.75,
+    fins: 0.72,
+    bands: 1,
+    lighting: 1,
+  });
+  const d = build(p);
+  const outer = Math.max(
+    ...d.shapes
+      .filter((s) => s.type === "SunScreen")
+      .flatMap((s) => s.points?.map((v) => v[2]) ?? []),
+  );
+  expect(outer).toBeGreaterThan(7 + p.wallThickness);
+  const steel = d.shapes.filter((s) => s.type === "FacadeTruss" && s.finish === "accent");
+  expect(steel.length).toBeGreaterThan(1);
+  expect(steel.every((s) => s.center[2] - s.size[2] / 2 > outer)).toBe(true);
+  expect(d.shapes.some((s) => s.type === "SunFin" && s.finish === "light")).toBe(true);
+  expect(d.shapes.some((s) => s.type === "StringCourse")).toBe(true);
+  const wood = build({
+    ...p,
+    highTech: 0,
+    scifi: 0,
+    medieval: 1,
+    tropical: 1,
+    storefront: 0,
+    curtainWall: 0,
+  });
+  expect(wood.shapes.some((s) => s.type === "TimberBrace" && s.options.rotateZ)).toBe(true);
+  expect(wood.shapes.some((s) => s.type === "Louvre")).toBe(true);
+});

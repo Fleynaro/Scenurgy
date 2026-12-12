@@ -1,6 +1,39 @@
 import type { Finish } from "../../houses/draft";
 import type { Elevation, Opening } from "./wall";
 
+/** @param cut - One free glazed span.
+ * @param compact - Whether this span shares one tower frame.
+ * @returns Centre-to-centre pitch and opaque width of the primary ribs.
+ * An n-module opening has n−1 internal ribs. Adding one more pier to the full
+ * aperture recovers n whole pitches. Leave a clear 38 percent at every light. */
+export function grid(cut: Opening, compact: boolean) {
+  const { width, bays, margin } = cut;
+  const modules = compact ? Math.min(bays, 11) : bays;
+  const pier = modules > 1 ? Math.min(margin * 2, (width * 0.62) / modules) : 0;
+  return { modules, pier, step: (width + pier) / modules };
+}
+
+/** @param wall - Elevation with an admitted style.
+ * @returns Whether a shaped head supplies the spring bar instead of a
+ * rectangular transom. Bridge abutments only accept recessed rectangular units. */
+export function arched(wall: Elevation): boolean {
+  const { p, edge } = wall;
+  const historical = Math.max(
+    p.roman,
+    p.renaissance,
+    p.baroque,
+    p.artNouveau,
+    p.oriental,
+    p.gothic,
+  );
+  return (
+    edge.passage === undefined &&
+    (p.windowStyle === "lancet" ||
+      p.windowStyle === "arched" ||
+      (p.windowStyle === "auto" && historical > 0.55))
+  );
+}
+
 /** @param wall - Host chart.
  * @param cut - Rough opening, with protected opaque margins on both sides.
  * @param index - Stable ordinal in the complete station sweep.
@@ -9,7 +42,7 @@ import type { Elevation, Opening } from "./wall";
  * as their surface. Paint loss never deletes a load-bearing wall. */
 export function glazing(wall: Elevation, cut: Opening, index: number): string {
   const { p, d, edge, modular, compact } = wall;
-  const { width, u, sill, head, bays, margin } = cut;
+  const { width, u, sill, head, margin } = cut;
   const h = head - sill,
     y = (head + sill) / 2;
   const display = edge.floor === 0 && p.storefront > 0;
@@ -79,9 +112,7 @@ export function glazing(wall: Elevation, cut: Opening, index: number): string {
     p.windowStyle === "lattice" ||
     (p.windowStyle === "auto" && Math.max(p.japanese, p.oriental) > 0.53);
   const pitch = (2.1 - 1.34 * p.mullions) * (lattice ? 0.53 : 1 - 0.27 * p.industrial);
-  const modules = compact ? Math.min(bays, 11) : bays;
-  const pier = modules > 1 ? Math.min(margin * 2, (width * 0.62) / modules) : 0;
-  const step = (width + pier) / modules;
+  const { modules, pier, step } = grid(cut, compact);
   const inserts = Math.max(1, Math.round((step - pier) / pitch));
   const bars = compact ? Math.min(inserts, Math.max(1, Math.floor(12 / modules))) : inserts;
   for (let i = 1; i < modules * bars; i++) {
@@ -105,7 +136,7 @@ export function glazing(wall: Elevation, cut: Opening, index: number): string {
       [w, primary ? h : h - 2 * f, depth + relief],
     );
   }
-  if (d.level === 0) {
+  if (d.level === 0 && !arched(wall)) {
     const rails = lattice
       ? Math.max(2, Math.round(h / 0.55))
       : Math.max(p.industrial, p.mullions, display ? p.storefront : 0) > 0.32
