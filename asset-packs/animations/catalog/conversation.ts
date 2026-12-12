@@ -2,6 +2,7 @@ import {
   actor,
   arc,
   face,
+  fit,
   forward,
   gaze,
   grip,
@@ -38,8 +39,8 @@ export const conversation = group("Conversation", [
     seed: 52,
     events: [{ id: "recognition", time: 0.36 }],
     tracks: [
-      gaze(actor(arc([0, -1.6], [0.16, 1.3], [1, 1.3]), 1.7, 2)),
-      reach("signal", "leftHand", actor(arc([0, 0.41], [0.5, 0.53], [1, 0.41]), 1.75, 0.156), {
+      gaze(fit(actor(arc([0, -1.6], [0.16, 1.3], [1, 1.3]), 1.7, 2))),
+      reach("signal", "leftHand", fit(actor(arc([0, 0.41], [0.5, 0.53], [1, 0.41]), 1.75, 0.156)), {
         start: 0.39,
         duration: 2.85,
         fadeIn: 0.53,
@@ -88,7 +89,7 @@ export const conversation = group("Conversation", [
     seed: 211,
     events: [{ id: "third", time: 2.12 }],
     tracks: [
-      reach("raised", "rightHand", actor(-0.287, 1.406, 0.285), {
+      reach("raised", "rightHand", fit(actor(-0.287, 1.406, 0.285)), {
         turn: [-2.83, 0.32, 0],
         fadeIn: 0.48,
         fadeOut: 0.53,
@@ -144,10 +145,13 @@ export const conversation = group("Conversation", [
         fadeIn: 0.83,
         fadeOut: 0.91,
       },
-      gaze(actor(arc([0, 0.7], [0.34, 0.87], [0.5, -0.64], [0.73, 0.8], [1, 1.8]), 1.56, 1.1), {
-        head: 0.51,
-      }),
-      reach("screen", "leftHand", joint("head", 0.142, -0.09, 0.184), {
+      gaze(
+        fit(actor(arc([0, 0.7], [0.34, 0.87], [0.5, -0.64], [0.73, 0.8], [1, 1.8]), 1.56, 1.1)),
+        {
+          head: 0.51,
+        },
+      ),
+      reach("screen", "leftHand", fit(joint("head", 0.142, -0.09, 0.184)), {
         turn: [-2.92, -0.2, -0.32],
         fadeIn: 0.79,
         fadeOut: 0.89,
@@ -196,7 +200,7 @@ export const conversation = group("Conversation", [
       reach(
         "dismiss",
         "rightHand",
-        actor(arc([0, -0.06], [0.4, -0.13], [0.71, -0.54], [1, -0.48]), 1.31, 0.292),
+        fit(actor(arc([0, -0.06], [0.4, -0.13], [0.71, -0.54], [1, -0.48]), 1.31, 0.292)),
         { turn: [-2.53, 0.25, 0], duration: 1.86, fadeIn: 0.35, fadeOut: 0.57 },
       ),
       face(
@@ -247,18 +251,22 @@ export const conversation = group("Conversation", [
     events: [{ id: "touch", time: 1.25 }],
     props: [
       {
-        ...prop("friend", "actor", [1, 1, 1], paint.sea, world(0.45, 0, 0.854), [0, Math.PI, 0]),
+        ...prop("friend", "actor", [1, 1, 1], paint.sea, fit(world(0.45, 0, 0.854)), [
+          0,
+          Math.PI,
+          0,
+        ]),
         actor: {
           version: 1,
           duration: 2.5,
           seed: 478,
           tracks: [
-            reach("answer", "leftHand", actor(0.225, meet, near), {
+            reach("answer", "leftHand", fit(actor(0.225, meet, near)), {
               turn: [-Math.PI, Math.PI / 2, 0],
               fadeIn: 0.44,
               fadeOut: 0.55,
             }),
-            gaze(actor(0.45, 1.63, 0.86)),
+            gaze(fit(actor(0.45, 1.63, 0.86))),
             grip("left", 0.05, { spread: 0.34 }),
             face({ mouthSmileLeft: 0.87, mouthSmileRight: 0.95 }),
             {
@@ -276,13 +284,13 @@ export const conversation = group("Conversation", [
       },
     ],
     tracks: [
-      reach("lift", "leftHand", actor(0.225, meet, near), {
+      reach("lift", "leftHand", fit(actor(0.225, meet, near)), {
         turn: [-Math.PI, Math.PI / 2, 0],
         fadeIn: 0.35,
         fadeOut: 0.34,
       }),
       grip("left", 0.034, { spread: 0.46 }),
-      gaze(actor(0.45, 1.61, 0.86)),
+      gaze(fit(actor(0.45, 1.61, 0.86))),
       {
         kind: "impulse",
         id: "rebound",
@@ -309,7 +317,14 @@ export const conversation = group("Conversation", [
     seed: 120,
     props: [
       {
-        ...prop("colleague", "actor", [1, 1, 1], paint.coral, world(-0.92, 0, 0.07), [0, 1.23, 0]),
+        ...prop(
+          "colleague",
+          "actor",
+          [1, 1, 1],
+          paint.coral,
+          fit(world(-0.92, 0, 0.07)),
+          [0, 1.23, 0],
+        ),
         actor: {
           version: 1,
           duration: 4,
@@ -318,16 +333,16 @@ export const conversation = group("Conversation", [
             reach(
               "clapL",
               "leftHand",
-              actor(arc([0, 0.24], [0.45, 0.052], [1, 0.24]), 1.28, 0.335),
+              fit(actor(arc([0, 0.24], [0.45, 0.052], [1, 0.24]), 1.28, 0.335)),
               { repeat: 4, turn: [-2.2, -0.25, 0], fadeIn: 0.5, fadeOut: 0.51 },
             ),
             reach(
               "clapR",
               "rightHand",
-              actor(arc([0, -0.27], [0.45, -0.052], [1, -0.27]), 1.32, 0.307),
+              fit(actor(arc([0, -0.27], [0.45, -0.052], [1, -0.27]), 1.32, 0.307)),
               { repeat: 4, turn: [-2.2, 0.25, 0], fadeIn: 0.5, fadeOut: 0.51 },
             ),
-            gaze(actor(0, 1.47, 1)),
+            gaze(fit(actor(0, 1.47, 1))),
             face({ mouthSmileLeft: 0.82, mouthSmileRight: 0.67 }),
           ],
         },
@@ -348,7 +363,7 @@ export const conversation = group("Conversation", [
         fadeIn: 1.17,
         fadeOut: 1.36,
       },
-      reach("thanks", "rightHand", joint("chest", -0.108, 0.096, 0.146), {
+      reach("thanks", "rightHand", fit(joint("chest", -0.108, 0.096, 0.146)), {
         turn: [-1.96, 1.19, 0],
         fadeIn: 0.88,
         fadeOut: 1.08,
@@ -378,7 +393,7 @@ export const conversation = group("Conversation", [
         "box",
         [0.282, 0.01, 0.19],
         paint.ceramic,
-        actor(-0.144, 1.203, 0.316),
+        fit(actor(-0.144, 1.203, 0.316)),
         [0.32, 0, 0],
       ),
       prop(
@@ -391,15 +406,17 @@ export const conversation = group("Conversation", [
       ),
     ],
     tracks: [
-      reach("hold", "rightHand", actor(-0.28, 1.153, 0.258), { turn: forward, contact: true }),
+      reach("hold", "rightHand", fit(actor(-0.28, 1.153, 0.258)), { turn: forward, contact: true }),
       grip("right", 0.44),
       reach(
         "point",
         "leftHand",
-        actor(
-          arc([0, 0.022], [0.36, 0.061], [0.58, 0.497], [0.82, 0.55], [1, 0.27]),
-          arc([0, 1.31], [0.34, 1.33], [0.6, 1.49], [1, 1.32]),
-          0.319,
+        fit(
+          actor(
+            arc([0, 0.022], [0.36, 0.061], [0.58, 0.497], [0.82, 0.55], [1, 0.27]),
+            arc([0, 1.31], [0.34, 1.33], [0.6, 1.49], [1, 1.32]),
+            0.319,
+          ),
         ),
         {
           turn: [-1.63, arc([0, -0.94], [0.29, -0.6], [0.6, 0.91], [1, 0.45]), 0],
@@ -409,10 +426,12 @@ export const conversation = group("Conversation", [
       ),
       grip("left", 0.78, { fingers: { Index: 0.015, Thumb: 0.32 } }),
       gaze(
-        actor(
-          arc([0, -0.26], [0.33, -0.19], [0.55, 1.42], [0.75, 1.67], [1, 0]),
-          arc([0, 1.03], [0.34, 1.05], [0.58, 1.63], [1, 1.64]),
-          0.85,
+        fit(
+          actor(
+            arc([0, -0.26], [0.33, -0.19], [0.55, 1.42], [0.75, 1.67], [1, 0]),
+            arc([0, 1.03], [0.34, 1.05], [0.58, 1.63], [1, 1.64]),
+            0.85,
+          ),
         ),
       ),
       voice(
@@ -448,7 +467,7 @@ export const conversation = group("Conversation", [
         "cylinder",
         [0.012, 0.334, 0.012],
         paint.amber,
-        joint("rightHand", 0.029, -0.071, 0.124),
+        fit(joint("rightHand", 0.029, -0.071, 0.124)),
         [1.23, 0, 0],
       ),
     ],
@@ -456,10 +475,12 @@ export const conversation = group("Conversation", [
       reach(
         "meter",
         "rightHand",
-        actor(
-          arc([0, -0.29], [0.32, -0.16], [0.65, -0.43], [1, -0.29]),
-          arc([0, 1.55], [0.29, 1.159], [0.68, 1.362], [1, 1.55]),
-          0.34,
+        fit(
+          actor(
+            arc([0, -0.29], [0.32, -0.16], [0.65, -0.43], [1, -0.29]),
+            arc([0, 1.55], [0.29, 1.159], [0.68, 1.362], [1, 1.55]),
+            0.34,
+          ),
         ),
         { repeat: 4, turn: [-2.04, 0.38, 0.09] },
       ),
@@ -468,10 +489,10 @@ export const conversation = group("Conversation", [
       reach(
         "crescendo",
         "leftHand",
-        actor(0.456, arc([0, 0.99], [0.75, 1.58], [0.9, 1.69], [1, 1.42]), 0.265),
+        fit(actor(0.456, arc([0, 0.99], [0.75, 1.58], [0.9, 1.69], [1, 1.42]), 0.265)),
         { turn: [-1.86, 0, 0.57] },
       ),
-      gaze(actor(line(-1, 0.2, 1), 1.45, 1.7)),
+      gaze(fit(actor(line(-1, 0.2, 1), 1.45, 1.7))),
       voice(
         [
           [0.2, "OO", 0.34],

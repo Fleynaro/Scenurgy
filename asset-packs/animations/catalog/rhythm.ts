@@ -2,6 +2,8 @@ import {
   actor,
   arc,
   face,
+  fit,
+  fractions,
   gaze,
   grip,
   group,
@@ -17,10 +19,12 @@ import {
 // The ball is an independently keyed stage object. Sample the same frame up
 // to release, then end the reach instead of dragging the arm through its arc.
 // The two late intervals are shorter in height than in depth near the apex.
-const throwPoint = world(
-  arc([0, -0.33], [0.3, -0.479], [7 / 12, -0.19], [1, 0.02]),
-  line(1.19, 1.29, 1.45, 1.67, 1.74, 1.72, 1.63, 1.69, 1.895, 1.98, 1.946, 1.79, 1.514),
-  line(0.246, 0.12, 0, -0.086, -0.112, -0.086, 0.15, 0.563, 0.927, 1.29, 1.653, 2.016, 2.379),
+const throwPoint = fit(
+  world(
+    arc([0, -0.33], [0.3, -0.479], [7 / 12, -0.19], [1, 0.02]),
+    line(1.19, 1.29, 1.45, 1.67, 1.74, 1.72, 1.63, 1.69, 1.895, 1.98, 1.946, 1.79, 1.514),
+    line(0.246, 0.12, 0, -0.086, -0.112, -0.086, 0.15, 0.563, 0.927, 1.29, 1.653, 2.016, 2.379),
+  ),
 );
 const guard = arc([0, 1.08], [0.29, 1.56], [0.62, 1.58], [1, 1.07]);
 const clap = arc([0, 0.308], [0.37, 0.042], [0.53, 0.05], [1, 0.308]);
@@ -43,25 +47,28 @@ export const rhythm = group("Sport and rhythm", [
       {
         kind: "root",
         id: "transfer",
-        move: [
+        move: fractions([
           arc([0, -0.101], [0.48, -0.105], [0.71, 0.04], [1, 0.009]),
           -0.106,
           arc([0, -0.042], [0.35, -0.09], [0.48, -0.037], [0.67, 0.129], [1, 0.09]),
-        ],
+        ]),
+        relative: true,
       },
       reach(
         "front",
         "leftFoot",
-        world(
-          0.165,
-          arc([0, 0.076], [0.5625, 0.193], [1, 0.076]),
-          arc([0, 0.055], [0.9375, 0.302], [1, 0.302]),
+        fit(
+          world(
+            0.165,
+            arc([0, 0.076], [0.5625, 0.193], [1, 0.076]),
+            arc([0, 0.055], [0.9375, 0.302], [1, 0.302]),
+          ),
         ),
         { duration: 0.9216 },
       ),
-      reach("land", "leftFoot", world(0.165, 0.076, 0.302), { sync: "front", contact: true }),
-      reach("back", "rightFoot", world(-0.148, 0.076, -0.119), { contact: true }),
-      reach("wind", "rightHand", local("ball", -0.037, -0.076, -0.045), {
+      reach("land", "leftFoot", fit(world(0.165, 0.076, 0.302)), { sync: "front", contact: true }),
+      reach("back", "rightFoot", fit(world(-0.148, 0.076, -0.119)), { contact: true }),
+      reach("wind", "rightHand", fit(local("ball", -0.037, -0.076, -0.045)), {
         duration: 1.12,
         turn: [-2.21, 0.44, 0.25],
         pole: [-0.88, -0.2, -1],
@@ -83,10 +90,12 @@ export const rhythm = group("Sport and rhythm", [
       reach(
         "follow",
         "rightHand",
-        world(
-          arc([0, -0.227], [0.34, -0.059], [1, -0.209]),
-          arc([0, 1.614], [0.43, 1.117], [1, 0.904]),
-          arc([0, 0.518], [0.45, 0.466], [1, 0.136]),
+        fit(
+          world(
+            arc([0, -0.227], [0.34, -0.059], [1, -0.209]),
+            arc([0, 1.614], [0.43, 1.117], [1, 0.904]),
+            arc([0, 0.518], [0.45, 0.466], [1, 0.136]),
+          ),
         ),
         {
           sync: "release",
@@ -96,7 +105,7 @@ export const rhythm = group("Sport and rhythm", [
           pole: [-0.88, -0.2, -1],
         },
       ),
-      gaze(world(0, 1.76, 3.51)),
+      gaze(fit(world(0, 1.76, 3.51))),
     ],
   },
   {
@@ -154,7 +163,7 @@ export const rhythm = group("Sport and rhythm", [
         damping: 5,
         amplitude: [-0.183, 0.036, 0],
       },
-      gaze(local("ball", 0, 0, 0), { head: 0.56 }),
+      gaze(local("ball", 0, 0, 0), { head: 0.66 }),
     ],
   },
   {
@@ -173,21 +182,30 @@ export const rhythm = group("Sport and rhythm", [
       {
         kind: "root",
         id: "bend",
-        move: [arc([0, 0], [0.29, -0.05], [0.65, 0.075], [1, 0]), -0.101, 0.023],
+        move: fractions([arc([0, 0], [0.29, -0.05], [0.65, 0.075], [1, 0]), -0.101, 0.023]),
+        relative: true,
       },
       reach(
         "leftArc",
         "leftHand",
-        world(0.139, 1.431, arc([0, 0.183], [0.18, 0.194], [0.3, 0.524], [0.43, 0.224], [1, 0.21])),
+        fit(
+          world(
+            0.139,
+            1.431,
+            arc([0, 0.183], [0.18, 0.194], [0.3, 0.524], [0.43, 0.224], [1, 0.21]),
+          ),
+        ),
         { turn: [-1.993, -0.38, 0] },
       ),
       reach(
         "rightArc",
         "rightHand",
-        world(
-          -0.123,
-          1.416,
-          arc([0, 0.202], [0.44, 0.201], [0.62, 0.523], [0.76, 0.229], [1, 0.202]),
+        fit(
+          world(
+            -0.123,
+            1.416,
+            arc([0, 0.202], [0.44, 0.201], [0.62, 0.523], [0.76, 0.229], [1, 0.202]),
+          ),
         ),
         { turn: [-1.951, 0.31, 0] },
       ),
@@ -220,18 +238,25 @@ export const rhythm = group("Sport and rhythm", [
     duration: 2.65,
     seed: 514,
     props: [
-      prop("pad", "box", [0.25, 0.16, 0.27], paint.coral, world(line(-1.36, 1.36), 1.624, 0.324)),
+      prop(
+        "pad",
+        "box",
+        [0.25, 0.16, 0.27],
+        paint.coral,
+        fit(world(line(-1.36, 1.36), 1.624, 0.324)),
+      ),
     ],
     tracks: [
       ...stance(0.023, 0.321),
       {
         kind: "root",
         id: "drop",
-        move: [
+        move: fractions([
           0,
           arc([0, -0.036], [0.22, -0.066], [0.42, -0.36], [0.59, -0.36], [1, -0.036]),
           arc([0, 0], [0.45, -0.127], [1, 0]),
-        ],
+        ]),
+        relative: true,
       },
       {
         kind: "pose",
@@ -240,8 +265,8 @@ export const rhythm = group("Sport and rhythm", [
         fadeIn: 0.85,
         fadeOut: 0.91,
       },
-      reach("screenL", "leftHand", actor(0.191, guard, 0.319), { turn: [-2.62, -0.19, 0] }),
-      reach("screenR", "rightHand", actor(-0.211, guard, 0.344), { turn: [-2.58, 0.19, 0] }),
+      reach("screenL", "leftHand", fit(actor(0.191, guard, 0.319)), { turn: [-2.62, -0.19, 0] }),
+      reach("screenR", "rightHand", fit(actor(-0.211, guard, 0.344)), { turn: [-2.58, 0.19, 0] }),
       grip("left", 0.61),
       grip("right", 0.52),
       face(
@@ -265,11 +290,12 @@ export const rhythm = group("Sport and rhythm", [
       {
         kind: "root",
         id: "glide",
-        move: [
+        move: fractions([
           arc([0, 0.091], [0.25, -0.091], [0.5, 0.091], [0.75, -0.091], [1, 0.091]),
           -0.174,
           line(0, 2.44),
-        ],
+        ]),
+        relative: true,
       },
       { kind: "pose", id: "crouch", rotations: { spine: [0.471, 0, 0], neck: [-0.267, 0, 0] } },
       {
@@ -298,20 +324,24 @@ export const rhythm = group("Sport and rhythm", [
       reach(
         "leftBlade",
         "leftFoot",
-        actor(
-          arc([0, 0.074], [0.29, 0.49], [0.58, 0.117], [1, 0.074]),
-          arc([0, 0.25], [0.31, 0.25], [0.45, 0.372], [0.58, 0.25], [1, 0.25]),
-          arc([0, 0.091], [0.29, -0.26], [0.58, 0.12], [1, 0.091]),
+        fit(
+          actor(
+            arc([0, 0.074], [0.29, 0.49], [0.58, 0.117], [1, 0.074]),
+            arc([0, 0.25], [0.31, 0.25], [0.45, 0.372], [0.58, 0.25], [1, 0.25]),
+            arc([0, 0.091], [0.29, -0.26], [0.58, 0.12], [1, 0.091]),
+          ),
         ),
         { repeat: 2, turn: [0, 0.21, 0] },
       ),
       reach(
         "rightBlade",
         "rightFoot",
-        actor(
-          arc([0, -0.14], [0.5, -0.074], [0.79, -0.49], [1, -0.14]),
-          arc([0, 0.335], [0.08, 0.25], [0.81, 0.25], [0.95, 0.372], [1, 0.335]),
-          arc([0, 0.02], [0.5, 0.091], [0.79, -0.26], [1, 0.02]),
+        fit(
+          actor(
+            arc([0, -0.14], [0.5, -0.074], [0.79, -0.49], [1, -0.14]),
+            arc([0, 0.335], [0.08, 0.25], [0.81, 0.25], [0.95, 0.372], [1, 0.335]),
+            arc([0, 0.02], [0.5, 0.091], [0.79, -0.26], [1, 0.02]),
+          ),
         ),
         { repeat: 2, turn: [0, -0.21, 0] },
       ),
@@ -329,7 +359,7 @@ export const rhythm = group("Sport and rhythm", [
     duration: 3.3,
     seed: 612,
     props: [
-      prop("mark", "ring", [0.882, 0.882, 0.018], paint.amber, world(0.09, 0.009, 0), [
+      prop("mark", "ring", [0.882, 0.882, 0.018], paint.amber, fit(world(0.09, 0.009, 0)), [
         Math.PI / 2,
         0,
         0,
@@ -339,27 +369,28 @@ export const rhythm = group("Sport and rhythm", [
       {
         kind: "root",
         id: "spin",
-        move: [arc([0, 0], [0.28, 0.088], [0.79, 0.088], [1, 0]), -0.025, 0],
+        move: fractions([arc([0, 0], [0.28, 0.088], [0.79, 0.088], [1, 0]), -0.025, 0]),
+        relative: true,
         turn: [0, arc([0, 0], [0.18, 0.12], [0.85, 2 * Math.PI], [1, 2 * Math.PI]), 0],
       },
-      reach("pivot", "leftFoot", world(0.088, 0.076, 0), {
+      reach("pivot", "leftFoot", fit(world(0.088, 0.076, 0)), {
         turn: [0, arc([0, 0], [0.18, 0.12], [0.85, 2 * Math.PI], [1, 2 * Math.PI]), 0],
         contact: true,
       }),
       reach(
         "lift",
         "rightFoot",
-        actor(-0.086, arc([0, 0.101], [0.27, 0.416], [0.77, 0.416], [1, 0.101]), 0.11),
+        fit(actor(-0.086, arc([0, 0.101], [0.27, 0.416], [0.77, 0.416], [1, 0.101]), 0.11)),
       ),
       reach(
         "leftArm",
         "leftHand",
-        actor(arc([0, 0.648], [0.38, 0.125], [0.7, 0.125], [1, 0.647]), 1.41, 0.212),
+        fit(actor(arc([0, 0.648], [0.38, 0.125], [0.7, 0.125], [1, 0.647]), 1.41, 0.212)),
       ),
       reach(
         "rightArm",
         "rightHand",
-        actor(arc([0, -0.589], [0.4, -0.093], [0.74, -0.093], [1, -0.579]), 1.333, 0.254),
+        fit(actor(arc([0, -0.589], [0.4, -0.093], [0.74, -0.093], [1, -0.579]), 1.333, 0.254)),
       ),
       grip("left", 0.19),
       grip("right", 0.15),
@@ -374,23 +405,28 @@ export const rhythm = group("Sport and rhythm", [
     duration: 3.2,
     seed: 263,
     tracks: [
-      { kind: "root", id: "base", move: [0.06, -0.048, 0] },
-      reach("support", "leftFoot", world(0.126, 0.076, 0.003), { contact: true }),
+      { kind: "root", id: "base", move: fractions([0.06, -0.048, 0]), relative: true },
+      reach("support", "leftFoot", fit(world(0.126, 0.076, 0.003)), { contact: true }),
       reach(
         "stamp",
         "rightFoot",
-        world(
-          -0.134,
-          arc([0, 0.076], [0.44, 0.076], [0.72, 0.245], [0.87, 0.076], [1, 0.076]),
-          0.16,
+        fit(
+          world(
+            -0.134,
+            arc([0, 0.076], [0.44, 0.076], [0.72, 0.245], [0.87, 0.076], [1, 0.076]),
+            0.16,
+          ),
         ),
         { repeat: 2 },
       ),
-      reach("up", "leftHand", actor(clap, 1.483, 0.346), { turn: [-2.24, -0.12, 0], repeat: 2 }),
+      reach("up", "leftHand", fit(actor(clap, 1.483, 0.346)), {
+        turn: [-2.24, -0.12, 0],
+        repeat: 2,
+      }),
       reach(
         "down",
         "rightHand",
-        actor(arc([0, -0.457], [0.38, -0.042], [0.52, -0.05], [1, -0.457]), 1.512, 0.32),
+        fit(actor(arc([0, -0.457], [0.38, -0.042], [0.52, -0.05], [1, -0.457]), 1.512, 0.32)),
         { turn: [-2.17, 0.12, 0], repeat: 2 },
       ),
       { kind: "cycle", id: "rock", joint: "neck", frequency: 1.25, amplitude: [0.111, 0, 0.13] },
@@ -408,28 +444,37 @@ export const rhythm = group("Sport and rhythm", [
     ],
     duration: 5,
     seed: 624,
-    props: [prop("mat", "box", [0.86, 0.018, 1.38], paint.mint, world(0, -0.009, 0))],
+    props: [prop("mat", "box", [0.86, 0.018, 1.38], paint.mint, fit(world(0, -0.009, 0)))],
     tracks: [
       {
         kind: "root",
         id: "shift",
-        move: [arc([0, 0], [0.28, -0.098], [0.81, -0.098], [1, 0]), -0.024, 0],
+        move: fractions([arc([0, 0], [0.28, -0.098], [0.81, -0.098], [1, 0]), -0.024, 0]),
+        relative: true,
       },
-      reach("anchor", "rightFoot", world(-0.101, 0.076, 0), { contact: true, hard: true }),
+      reach("anchor", "rightFoot", fit(world(-0.101, 0.076, 0)), { contact: true, hard: true }),
       reach(
         "fold",
         "leftFoot",
-        world(0.03, arc([0, 0.076], [0.18, 0.076], [0.46, 0.47], [0.78, 0.47], [1, 0.076]), 0.079),
+        fit(
+          world(
+            0.03,
+            arc([0, 0.076], [0.18, 0.076], [0.46, 0.47], [0.78, 0.47], [1, 0.076]),
+            0.079,
+          ),
+        ),
         { pole: [0.93, 0, 0.54], turn: [0.39, 0.79, 0.306] },
       ),
       ...(["left", "right"] as const).map((s, i) =>
         reach(
           s + "Rise",
           s + "Hand",
-          actor(
-            0.188 - 0.376 * i,
-            arc([0, 1.021], [0.26, 1.145], [0.59, 1.859], [0.79, 1.859], [1, 1.021]),
-            0.183,
+          fit(
+            actor(
+              0.188 - 0.376 * i,
+              arc([0, 1.021], [0.26, 1.145], [0.59, 1.859], [0.79, 1.859], [1, 1.021]),
+              0.183,
+            ),
           ),
           { turn: [-2.82, 0, 0] },
         ),

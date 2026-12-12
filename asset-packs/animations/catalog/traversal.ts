@@ -2,6 +2,8 @@ import {
   actor,
   arc,
   face,
+  fit,
+  fractions,
   forward,
   gaze,
   grip,
@@ -54,6 +56,15 @@ export const traversal = group("Traversal", [
     events: [{ id: "punchline", time: 2.15 }],
     tracks: [
       { kind: "gait", id: "walk", speed: 0.9, cadence: 1.85, swing: 0.31, width: 0.17 },
+      {
+        kind: "style",
+        id: "delivery",
+        energy: { range: [0.64, 0.77] },
+        confidence: 0.73,
+        asymmetry: -0.29,
+        expressiveness: arc([0, 0.43], [0.48, 0.4], [0.62, 0.91], [1, 0.5]),
+        variation: 0.55,
+      },
       gaze(actor(arc([0, 0.1], [0.3, 1], [0.76, 1], [1, 0]), 1.62, 1.05)),
       voice(
         [
@@ -155,6 +166,15 @@ export const traversal = group("Traversal", [
         cadence: 1.74,
         lift: 0.105,
         load: 0.48,
+      },
+      {
+        kind: "style",
+        id: "effortProfile",
+        fatigue: arc([0, 0.16], [0.79, 0.64], [1, 0.58]),
+        tension: 0.42,
+        confidence: 0.36,
+        variation: { range: [0.14, 0.31] },
+        energy: "auto",
       },
       reach("carry", "leftHand", actor(0.316, 1, 0.057), { turn: [0, 0, 0], priority: 5 }),
       grip("left", 0.81),
@@ -333,7 +353,13 @@ export const traversal = group("Traversal", [
       ),
     ],
     tracks: [
-      { kind: "root", id: "low", move: [0, -0.415, line(0, 0.54)], turn: [1.47, 0, 0] },
+      {
+        kind: "root",
+        id: "low",
+        move: fractions([0, -0.415, line(0, 0.54)]),
+        relative: true,
+        turn: [1.47, 0, 0],
+      },
       {
         kind: "pose",
         id: "kneel",
@@ -351,36 +377,40 @@ export const traversal = group("Traversal", [
       reach(
         "leftPalm",
         "leftHand",
-        world(
-          0.195,
-          arc(
-            [0, 0.073],
-            [0.12, 0.147],
-            [0.25, 0.073],
-            [0.5, 0.073],
-            [0.62, 0.147],
-            [0.75, 0.073],
-            [1, 0.073],
+        fit(
+          world(
+            0.195,
+            arc(
+              [0, 0.073],
+              [0.12, 0.147],
+              [0.25, 0.073],
+              [0.5, 0.073],
+              [0.62, 0.147],
+              [0.75, 0.073],
+              [1, 0.073],
+            ),
+            arc([0, 0.46], [0.25, 0.73], [0.5, 0.73], [0.75, 1], [1, 1]),
           ),
-          arc([0, 0.46], [0.25, 0.73], [0.5, 0.73], [0.75, 1], [1, 1]),
         ),
         { pole: [0.6, -1, 0], turn: forward },
       ),
       reach(
         "rightPalm",
         "rightHand",
-        world(
-          -0.195,
-          arc(
-            [0, 0.073],
-            [0.25, 0.073],
-            [0.37, 0.156],
-            [0.5, 0.073],
-            [0.75, 0.073],
-            [0.87, 0.156],
-            [1, 0.073],
+        fit(
+          world(
+            -0.195,
+            arc(
+              [0, 0.073],
+              [0.25, 0.073],
+              [0.37, 0.156],
+              [0.5, 0.073],
+              [0.75, 0.073],
+              [0.87, 0.156],
+              [1, 0.073],
+            ),
+            arc([0, 0.59], [0.25, 0.59], [0.5, 0.86], [0.75, 0.86], [1, 1.13]),
           ),
-          arc([0, 0.59], [0.25, 0.59], [0.5, 0.86], [0.75, 0.86], [1, 1.13]),
         ),
         { pole: [-0.6, -1, 0], turn: forward },
       ),
@@ -412,12 +442,15 @@ export const traversal = group("Traversal", [
         prop(
           "upright" + String(i),
           "box",
-          [0.043, 2.139, 0.041],
+          [0.043, 2.419, 0.041],
           paint.ink,
-          world(x, 1.0695, 0.461),
+          world(x, 1.2095, 0.461),
         ),
       ),
-      prop("cap", "box", [0.58, 0.047, 0.051], paint.steel, world(0, 2.14, 0.461)),
+      prop("cap", "box", [0.58, 0.047, 0.051], paint.steel, world(0, 2.42, 0.461)),
+      // Height-adjustable holds on fixed posts. Relative offsets measured
+      // from the bottom crosspiece keep tall and short reaches on the rail.
+      prop("base", "box", [0.58, 0.042, 0.051], paint.steel, world(0, 0.021, 0.461)),
       ...(
         [
           [0.21, 1.68],
@@ -426,7 +459,13 @@ export const traversal = group("Traversal", [
           [0.21, 1.99],
         ] as const
       ).map(([x, y], i) =>
-        prop("hold" + String(i), "sphere", [0.17, 0.09, 0.1], paint.coral, world(x, y, 0.42)),
+        prop(
+          "hold" + String(i),
+          "sphere",
+          [0.17, 0.09, 0.1],
+          paint.coral,
+          fit(local("base", x, y - 0.021, -0.041)),
+        ),
       ),
       prop("shelf", "box", [0.32, 0.09, 0.324], paint.wood, world(0.13, 0.28, 0.287)),
       prop("step", "box", [0.32, 0.09, 0.324], paint.wood, world(-0.16, 0.21, 0.287)),
@@ -438,16 +477,21 @@ export const traversal = group("Traversal", [
         move: [
           arc([0, 0], [0.33, -0.05], [0.64, 0.08], [1, 0]),
           arc([0, -0.07], [0.38, -0.09], [0.68, 0.135], [1, 0.222]),
-          0.02,
+          0.067,
         ],
       },
-      reach("high", "rightHand", world(-0.24, arc([0, 1.42], [0.19, 1.83], [1, 1.83]), 0.335), {
-        turn: forward,
-      }),
+      reach(
+        "high",
+        "rightHand",
+        fit(local("base", -0.24, arc([0, 1.399], [0.19, 1.809], [1, 1.809]), -0.126)),
+        {
+          turn: forward,
+        },
+      ),
       reach(
         "higher",
         "leftHand",
-        world(0.21, arc([0, 1.68], [0.63, 1.68], [0.88, 1.99], [1, 1.99]), 0.335),
+        fit(local("base", 0.21, arc([0, 1.659], [0.63, 1.659], [0.88, 1.969], [1, 1.969]), -0.126)),
         { turn: forward },
       ),
       reach(

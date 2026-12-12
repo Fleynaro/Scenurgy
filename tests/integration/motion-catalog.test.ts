@@ -530,3 +530,24 @@ it("preserves renamed moving anchors under speech and grip, then refuses an impo
     }
   }
 });
+
+it.each([1.55, 1.96])(
+  "keeps authored targets reachable on the %s m rehearsal rig",
+  async (height) => {
+    const body = await build({ ...defaults, height });
+    const failures = new Set<string>();
+    for (const { id, request } of humanMotion.presets) {
+      const program = humanMotion.compile(body, request);
+      // Include marker instants even when they fall between the sampled frames.
+      const times = new Set(Array.from({ length: 21 }, (_, i) => (request.duration * i) / 20));
+      for (const event of request.events ?? []) times.add(event.time);
+      for (const time of times) {
+        const frame = program.sample(time);
+        if (frame.positions.some((p) => !(p[1] >= 0))) failures.add(id + " below floor");
+        for (const d of frame.diagnostics)
+          if (d.code !== "balance") failures.add([id, d.code, d.track].join(" "));
+      }
+    }
+    expect([...failures]).toEqual([]);
+  },
+);

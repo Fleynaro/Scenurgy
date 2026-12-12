@@ -44,6 +44,30 @@ export const line = (...values: readonly [number, number, ...number[]]): MotionV
   ease: "linear",
 });
 
+/** @param path - Position channels authored in reference metres.
+ * @returns The same key times and easing with metres converted to fractions
+ * of a 1.76 m adult. Apply only to anatomical landmarks and movements. A
+ * fixed piece of furniture must stay at its measured stage coordinates. */
+export function fractions(path: MotionPath): MotionPath {
+  const reference = 1.76;
+  const scale = (v: MotionValue): MotionValue => {
+    if (typeof v === "number") return v / reference;
+    if (v === "auto") return v;
+    if ("range" in v) return { range: [v.range[0] / reference, v.range[1] / reference] };
+    return { ...v, keys: v.keys.map(([u, x]) => [u, x / reference]) };
+  };
+  return [scale(path[0]), scale(path[1]), scale(path[2])];
+}
+
+/** @param target - Named frame and reference offset.
+ * @returns A public relative target. The offset scales on the receiving
+ * rig, while parent transforms and the actual prop dimensions stay intact. */
+export const fit = (target: MotionTarget): MotionTarget => ({
+  ...target,
+  at: fractions(target.at),
+  relative: true,
+});
+
 /** @param at - XYZ in stage metres. @returns A target fixed to the stage. */
 export const world = (...at: MotionPath): MotionTarget => ({ space: "world", at });
 /** @param at - XYZ in metres in the moving actor frame. @returns A target
@@ -145,12 +169,11 @@ export const voice = (
  * @returns Two independent, named constraints, one for each foot. */
 export function stance(z = -0.006, width = 0.18): MotionTrack[] {
   return (["left", "right"] as const).map((side, i) =>
-    reach(
-      side + "Plant",
-      side + "Foot",
-      { ...world(((0.5 - i) * width) / 1.76, 0.075 / 1.76, z / 1.76), relative: true },
-      { contact: true, hard: true, priority: 9 },
-    ),
+    reach(side + "Plant", side + "Foot", fit(world((0.5 - i) * width, 0.075, z)), {
+      contact: true,
+      hard: true,
+      priority: 9,
+    }),
   );
 }
 

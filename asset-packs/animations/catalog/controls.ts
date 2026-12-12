@@ -74,7 +74,7 @@ export const controls = group("Controls", [
       {
         kind: "pose",
         id: "escort",
-        rotations: { spine: [0.12, -0.34, -0.09] },
+        rotations: { spine: [0.161, -0.34, -0.09] },
         start: 0.72,
         duration: 2.82,
         fadeIn: 1.46,
@@ -132,7 +132,7 @@ export const controls = group("Controls", [
         sync: "stop",
         duration: 0.83,
       },
-      gaze(local("knob", 0, 0.07, 0), { head: 0.61 }),
+      gaze(local("knob", 0, 0.07, 0), { head: 0.72 }),
     ],
   },
   {

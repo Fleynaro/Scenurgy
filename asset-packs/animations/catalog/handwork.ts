@@ -2,6 +2,7 @@ import {
   actor,
   arc,
   face,
+  fit,
   forward,
   gaze,
   grip,
@@ -65,10 +66,12 @@ export const handwork = group("Handwork", [
         "cup",
         [0.101, 0.115, 0.101],
         paint.teal,
-        world(
-          arc([0, -0.134], [0.38, -0.012], [0.63, -0.012], [1, -0.134]),
-          arc([0, 1.105], [0.38, 1.513], [0.59, 1.544], [1, 1.105]),
-          arc([0, 0.312], [0.25, 0.258], [0.38, 0.156], [0.61, 0.164], [1, 0.312]),
+        fit(
+          world(
+            arc([0, -0.134], [0.38, -0.012], [0.63, -0.012], [1, -0.134]),
+            arc([0, 1.105], [0.38, 1.513], [0.59, 1.544], [1, 1.105]),
+            arc([0, 0.312], [0.25, 0.258], [0.38, 0.156], [0.61, 0.164], [1, 0.312]),
+          ),
         ),
         [arc([0, 0], [0.37, -0.04], [0.58, -0.54], [0.74, 0], [1, 0]), 0, 0],
       ),
@@ -80,7 +83,7 @@ export const handwork = group("Handwork", [
         hard: true,
       }),
       grip("right", 0.67, { fingers: { Thumb: 0.46, Little: 0.41 } }),
-      gaze(actor(0, arc([0, 1.05], [0.39, 1.54], [0.64, 1.69], [1, 1.1]), 1), { head: 0.43 }),
+      gaze(fit(actor(0, arc([0, 1.05], [0.39, 1.54], [0.64, 1.69], [1, 1.1]), 1)), { head: 0.43 }),
       face({
         jawOpen: arc([0, 0], [0.26, 0], [0.38, 0.24], [0.58, 0.13], [0.65, 0], [1, 0]),
         mouthPucker: arc([0, 0], [0.39, 0.64], [0.59, 0.61], [0.72, 0], [1, 0]),
@@ -124,10 +127,12 @@ export const handwork = group("Handwork", [
         "sphere",
         [0.083, 0.087, 0.085],
         paint.coral,
-        actor(
-          arc([0, 0.23], [0.43, 0.018], [0.52, 0.022], [0.73, 0.17], [1, 0.24]),
-          arc([0, 1.16], [0.42, 1.56], [0.51, 1.565], [1, 1.11]),
-          arc([0, 0.32], [0.43, 0.128], [0.5, 0.132], [0.71, 0.315], [1, 0.27]),
+        fit(
+          actor(
+            arc([0, 0.23], [0.43, 0.018], [0.52, 0.022], [0.73, 0.17], [1, 0.24]),
+            arc([0, 1.16], [0.42, 1.56], [0.51, 1.565], [1, 1.11]),
+            arc([0, 0.32], [0.43, 0.128], [0.5, 0.132], [0.71, 0.315], [1, 0.27]),
+          ),
         ),
       ),
       prop(
@@ -205,7 +210,7 @@ export const handwork = group("Handwork", [
       }),
       grip("right", 0.63),
       grip("left", 0.68),
-      gaze(world(0.09, 1.154, 0.366), { head: 0.56 }),
+      gaze(world(0.09, 1.154, 0.366), { head: 0.67 }),
       face({ mouthPressLeft: 0.31, mouthPressRight: 0.33, browDownLeft: 0.22 }),
     ],
   },
@@ -245,7 +250,7 @@ export const handwork = group("Handwork", [
         contact: true,
       }),
       grip("right", 0.24),
-      gaze(local("cloth", 0, 0, 0), { head: 0.57 }),
+      gaze(local("cloth", 0, 0, 0), { head: 0.62 }),
       {
         kind: "cycle",
         id: "shift",
@@ -295,7 +300,7 @@ export const handwork = group("Handwork", [
         contact: true,
       }),
       grip("left", 0.44, { fingers: { Index: 0.08, Middle: 0.09 } }),
-      gaze(local("pen", 0, -0.062, 0), { head: 0.58 }),
+      gaze(local("pen", 0, -0.062, 0), { head: 0.64 }),
     ],
   },
   {
