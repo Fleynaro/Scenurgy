@@ -26,6 +26,13 @@ pose, while a hard footprint requirement overrides a conflicting preference.
 
 [Retained obligations](retained-obligations.test.ts) go through the installed catalog. Compare an observation with an activated service and a ceiling over the same physical assets. The saved ceiling must still exclude a second supplier that would otherwise fit.
 
+[Signed street walks](site-regional-interlock.test.ts) reopen two far and two
+nearer dwelling districts. The player walks from the street to the actual
+apron, meets a closed door, and returns without a second spawn. Two of the
+walks cross between independently prepared blocks. A shortened street corner
+must not displace the previous walkable window. These checks exercise physical
+access to the door, not entry into a furnished interior.
+
 [Site excavation](site-cavern.test.ts) exercises the optional subterranean goal,
 a three-way cycle, refusal on water and invalid joints, deterministic three-tier
 face and occlusion checks, and 140 reservation probes at seven pitches. Real
