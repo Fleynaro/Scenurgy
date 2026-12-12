@@ -1,5 +1,4 @@
-import { covers } from "@scenurgy/generation/routes/coverage";
-import { obstructs, readFaces } from "@scenurgy/generation/routes/mesh";
+import { verifyWalkJoint } from "@scenurgy/generation/routes/joint";
 import { verifyInteriorAscent } from "./storey-route";
 import type { PartReadback, Port } from "./parts";
 
@@ -21,7 +20,7 @@ export const walker = Object.freeze({ width: 700, height: 1800, reach: 500 });
  * @param signal - Cancellation between bounded face streams. */
 function continues(from: PartReadback, to: PartReadback, signal: AbortSignal): boolean {
   const run = from.run;
-  if (!run || !from.mesh || !to.mesh) return false;
+  if (!run || from.mesh?.frame !== from.frame || to.mesh?.frame !== to.frame) return false;
   const inlet = to.run
     ? { x: to.run.start, z: to.run.z, width: to.run.width }
     : to.pose &&
@@ -30,52 +29,29 @@ function continues(from: PartReadback, to: PartReadback, signal: AbortSignal): b
         to.aperture.reach >= walker.reach
       ? { x: to.pose.westMm, z: to.pose.centerZmm, width: to.aperture.width }
       : undefined;
-  if (
-    !inlet ||
-    run.end !== inlet.x ||
-    run.z !== inlet.z ||
-    from.floor !== to.floor ||
-    Math.min(run.width, inlet.width) < walker.width
-  )
-    return false;
-  const origin = [2 * run.end, 2 * from.floor, 2 * run.z] as const;
-  for (const stream of ["geometry", "collision"] as const) {
-    signal.throwIfAborted();
-    for (const [layer, start, end] of [
-      [from.mesh, -2 * walker.reach, 0],
-      [to.mesh, 0, 2 * walker.reach],
-    ] as const) {
-      const faces = readFaces(layer[stream], origin);
-      if (
-        typeof faces === "string" ||
-        covers(faces, {
-          normal: 1,
-          sign: 1,
-          plane: 0,
-          u: 0,
-          v: 2,
-          u0: start,
-          u1: end,
-          v0: -walker.width,
-          v1: walker.width,
-        }) !== "Covered"
-      )
-        return false;
-      // A protruding door, overhanging beam or post on either owner can obstruct the other
-      // half of the transition. Include the common plane in the complete exclusion volume.
-      if (
-        faces.some((f) =>
-          obstructs(f, {
-            min: [-2 * walker.reach, 0, -walker.width],
-            max: [2 * walker.reach, 2 * walker.height, walker.width],
-            omitUpperX: false,
-          }),
-        )
-      )
-        return false;
-    }
-  }
-  return true;
+  if (!inlet) return false;
+  return (
+    verifyWalkJoint(
+      {
+        ...from.mesh,
+        frame: from.frame,
+        axis: "x",
+        direction: 1,
+        at: [run.end, from.floor, run.z],
+        widthMm: run.width,
+      },
+      {
+        ...to.mesh,
+        frame: to.frame,
+        axis: "x",
+        direction: -1,
+        at: [inlet.x, to.floor, inlet.z],
+        widthMm: inlet.width,
+      },
+      { widthMm: walker.width, heightMm: walker.height, reachMm: walker.reach },
+      signal,
+    ).kind === "Verified"
+  );
 }
 
 /** @param kind - Independently requested directed relation.

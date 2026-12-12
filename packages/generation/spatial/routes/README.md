@@ -16,6 +16,9 @@ an entity, changes a World, runs physics, rounds a coordinate or accepts a build
 - [Walk-strip survey](strip.ts) composes the two queries without mixing owners or streams. Only
   the designated owner can prove a floor or riser; every owner in the frame can block the air
   envelope. The layout supplies the requested strip and remains responsible for route continuity.
+- [Walk-joint survey](joint.ts) pairs two independently prepared mouths in one frame. A complete
+  supporting half and a shared obstruction-free envelope are required on both indexed streams.
+  A half-width offset, foreign frame, non-facing mouth or missing part cannot supply a join.
 
 The [hall route](../../../../apps/client/hall/route.ts) supplies its own treads, turns and clearance policy. Other
 compositions may choose different planes or volumes without importing any hall-specific design.

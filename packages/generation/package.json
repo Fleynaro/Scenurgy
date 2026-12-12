@@ -9,6 +9,7 @@
     "./routes/mesh": "./spatial/routes/mesh.ts",
     "./routes/coverage": "./spatial/routes/coverage.ts",
     "./routes/strip": "./spatial/routes/strip.ts",
+    "./routes/joint": "./spatial/routes/joint.ts",
     "./installation": "./planning/installation.ts"
   },
   "dependencies": {
