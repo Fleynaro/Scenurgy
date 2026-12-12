@@ -28,10 +28,10 @@ The work estimate is floors × bodies × (edge count − 4 + perimeter of the bo
 
 At draft seed 71, measured facade-only counts before CPU buffer allocation were as follows. A box costs twelve triangles, a convex n-gon costs n−2. Records count distinct parts, surface slots and contact boxes together.
 
-| Admitted controls, others default | Records | Near triangles | Mid | Far |
-| --- | ---: | ---: | ---: | ---: |
-| Default | 1,639 | 12,728 | 6,200 | 3,608 |
-| Width 38, depth 22, gate height 4.8, four gates, two docks, secondary gates shut | 1,766 | 12,084 | 6,480 | 3,532 |
-| Width 23, depth 28, two floors, Gothic 0.8, Victorian 0.75, medieval 0.3 | 2,931 | 24,200 | 14,516 | 8,318 |
+| Admitted controls, others default                                                | Records | Near triangles |    Mid |   Far |
+| -------------------------------------------------------------------------------- | ------: | -------------: | -----: | ----: |
+| Default                                                                          |   1,639 |         12,728 |  6,200 | 3,608 |
+| Width 38, depth 22, gate height 4.8, four gates, two docks, secondary gates shut |   1,766 |         12,084 |  6,480 | 3,532 |
+| Width 23, depth 28, two floors, Gothic 0.8, Victorian 0.75, medieval 0.3         |   2,931 |         24,200 | 14,516 | 8,318 |
 
 Run `npx vitest run tests/unit/industrial-facade.test.ts` from the repository root. [Independent tests](../../../tests/unit/industrial-facade.test.ts) inspect physical stock across 100 profile combinations, test a closed gate against the same open-throat probe, reconstruct both ramp endpoints, check side rail clearance, compare physical contacts and surviving slots across levels and vary all sixteen architectural weights with fixed materials. The loading and Gothic cases were inspected in Babylon from four orthographic sides and perspective across all three levels with the [model viewer](../../../apps/client/gallery/rendering/index.ts). Whole-building evidence belongs to the [parent builder](README.md). These local measurements do not establish mobile performance, dynamic fracture or general World planning coverage.

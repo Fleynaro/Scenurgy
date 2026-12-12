@@ -69,15 +69,15 @@ The six close views isolate the interior of a 19 × 20 m oval hall with two 5.4 
 
 These studies informed proportions and component choices. All gallery images above come from generated Babylon geometry. No source photograph is a runtime asset.
 
-| Study | Design cue |
-| --- | --- |
+| Study                                                                                                                                                                                  | Design cue                                                            |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
 | [Moisburg mill](https://www.kreiszeitung-wochenblatt.de/rosengarten/c-service/tag-des-offenen-denkmals-im-muehlenmuseum-der-museumsstellmacherei-und-auf-dem-museumsbauernhof_a177710) | Timber braces on pale infill, deep gable and compact service frontage |
-| [Salts Mill](https://www.visitbradford.com/things-to-do/salts-mill-and-1853-gallery-p1620721) | Repeated masonry bays, tall punched lights and a separate chimney |
-| [Albert Mill](https://www.geograph.org.uk/photo/692511) | Rhythmic sawtooth sections and a glazed steep face |
-| [Fagus Factory](https://whc.unesco.org/en/list/1368/) | Light frame, continuous glazing and contrasting masonry |
-| [Zollverein](https://whc.unesco.org/en/list/975/) | Ordered frame rhythm, transfer links and lattice towers |
-| [Battersea Power Station](https://britishheritage.org/en/battersea-power-station) | Grouped tall stacks and raised central hall |
-| [Moffett Field Hangar One, engineering record](https://historicproperties.arc.nasa.gov/downloads/hangar1_haer_ca335.pdf#page=15) | Broad curved trusses spanning an uninterrupted floor |
-| [Buffalo industrial buildings](https://galenweld.com/blog/2024/6/23/gallery-buffalos-abandoned-buildings) | Silo banks, headhouses, broken glazing and uneven weathering |
+| [Salts Mill](https://www.visitbradford.com/things-to-do/salts-mill-and-1853-gallery-p1620721)                                                                                          | Repeated masonry bays, tall punched lights and a separate chimney     |
+| [Albert Mill](https://www.geograph.org.uk/photo/692511)                                                                                                                                | Rhythmic sawtooth sections and a glazed steep face                    |
+| [Fagus Factory](https://whc.unesco.org/en/list/1368/)                                                                                                                                  | Light frame, continuous glazing and contrasting masonry               |
+| [Zollverein](https://whc.unesco.org/en/list/975/)                                                                                                                                      | Ordered frame rhythm, transfer links and lattice towers               |
+| [Battersea Power Station](https://britishheritage.org/en/battersea-power-station)                                                                                                      | Grouped tall stacks and raised central hall                           |
+| [Moffett Field Hangar One, engineering record](https://historicproperties.arc.nasa.gov/downloads/hangar1_haer_ca335.pdf#page=15)                                                       | Broad curved trusses spanning an uninterrupted floor                  |
+| [Buffalo industrial buildings](https://galenweld.com/blog/2024/6/23/gallery-buffalos-abandoned-buildings)                                                                              | Silo banks, headhouses, broken glazing and uneven weathering          |
 
 See the [verification report](verification.md) for measured budgets, reproduction commands and limitations.

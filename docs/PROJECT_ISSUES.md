@@ -549,7 +549,7 @@ The inventory covers 13 semantic findings, eight narrative findings and 25 proje
 - **Subsystems:** Rendering / Performance
 - **Severity:** Unrated risk
 - **Status:** `OPEN`
-- **Implementation / verification evidence:** None recorded.
+- **Implementation / verification evidence:** [Industrial measurements](../asset-packs/buildings/industrial/verification.md#resource-measurements) cover 36 assets at three detail levels. Individual asset geometry drops from a median 1,149,444 bytes at Near to 349,500 at Far. The sealed physical inventory persists at every level. The desktop render sweep leaves sustained device timing and thermal behaviour unmeasured.
 
 **Problem:** CPU/GPU memory, frame time and thermal constraints may make a requested scene impractical.
 
@@ -1031,6 +1031,8 @@ Controls passed for completed-command redelivery, explicit stale revision and a 
 **Stage 1 composition review (2026-12-11).** At branch baseline `5d22d00` the finite layout host shares admission, roles and transaction verification, but each recipe supplies a fixed role set, request reader and relation edges. The specialist graph planner receives already-resolved producer keys. [ADR 0003](adr/0003-demand-led-composition.md) identifies the missing connection between existing rule, producer and scheduler contracts, adds same-lock positive/negative controls and preserves cold compatibility. This refines the existing [F03](#f03)–[F05](#f05), [P09](#p09) and [P10](#p10) gates; it does not close them or change [F02](#f02), [F07](#f07) or [F08](#f08).
 
 ## Change log
+
+- 2026-12-12 — Added [industrial geometry and record counts](../asset-packs/buildings/industrial/verification.md#preset-inventory) to [P03](#p03). The physical phone gate remains open. No status or count changed.
 
 - 2026-12-12 — F01 moved from OPEN to IN_PROGRESS. P22, P23 and P24 moved from OPEN to IMPLEMENTED with [production-path regressions](GOAL_DRIVEN_MIGRATION.md#mixed-scale-checkpoint). P20 remains IN_PROGRESS. OPEN 21, DESIGN_ACCEPTED 17, IN_PROGRESS 3, IMPLEMENTED 3, VERIFIED 2, total 46.
 - 2026-12-11 — Registered [P22](#p22), [P23](#p23) and [P24](#p24) as OPEN following the [goal-driven review](../reviews/2026-12-11-goal-driven-generation.md). Added evidence to F01 and P20 without changing their statuses. OPEN 25, DESIGN_ACCEPTED 17, IN_PROGRESS 2, VERIFIED 2, total 46.
