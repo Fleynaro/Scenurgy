@@ -66,6 +66,13 @@ export interface GalleryBuilder {
   /** @param values - Complete validated controls. @returns Local geometry, never a World write. */
   build(values: GalleryValues): GalleryModel | Promise<GalleryModel>;
 }
+/** Opt-in close inspection detail. Scalar strength is linear in [0,1]. */
+export interface GalleryDetail {
+  /** Grain and weave use asset metres. Fibres follow a supplied growth chart. */
+  readonly kind: "grain" | "fibres" | "weave";
+  /** Zero omits relief and pigment variation. */
+  readonly strength: number;
+}
 /** Right-handed XYZ metres, Y up, CCW. One draw uses a single finish. */
 export interface GalleryMesh {
   /** Optional bind weights and local deformation streams. */ readonly skin?: AssetSkin;
@@ -79,6 +86,10 @@ export interface GalleryMesh {
   readonly material: string;
   /** sRGB components in [0,1]. */
   readonly color: readonly [number, number, number];
+  /** Optional PBR microstructure. */
+  readonly detail?: GalleryDetail;
+  /** Interleaved cross-fibre and along-fibre coordinates, one pair per vertex. */
+  readonly flow?: Float32Array;
   readonly positions: Float32Array;
   readonly normals?: Float32Array;
   /** Per-vertex linear RGBA, if emitted by the builder. */

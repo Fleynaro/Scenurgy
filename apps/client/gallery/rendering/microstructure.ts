@@ -1,0 +1,132 @@
+import { MaterialPluginBase } from "@babylonjs/core/Materials/materialPluginBase";
+import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import type { UniformBuffer } from "@babylonjs/core/Materials/uniformBuffer";
+import type { GalleryDetail } from "@scenurgy/asset-sdk";
+
+/** Small-scale, dry surface detail. This uses the material's existing PBR pass.
+ * A two-component fibre chart follows a combed surface. Grain and fabric
+ * instead use immutable XYZ in metres, avoiding seams and texture swimming
+ * when the client applies sparse morphs to the dynamic position stream.
+ * Strength is a uniform, so adjusting it never generates new shader text. */
+export class Microstructure extends MaterialPluginBase {
+  /** @param material - Viewer-owned PBR instance.
+   * @param detail - Bounded presentation controls, independent of collision and opacity. */
+  constructor(
+    material: PBRMaterial,
+    private readonly detail: GalleryDetail,
+  ) {
+    super(material, "Microstructure_" + detail.kind, 192, {}, true, true);
+  }
+
+  /** @returns A distinct Babylon effect define per GLSL program. The base
+   * constructor queries it before field initializers run, so use the supplied
+   * plugin name. Otherwise the first material compiled can shade every cut. */
+  public override getClassName(): string {
+    return this.name;
+  }
+
+  /** @param attributes - Babylon effect's input list. Only opted-in draws need a datum. */
+  public override getAttributes(attributes: string[]): void {
+    attributes.push("detailCoord");
+  }
+
+  /** @returns One scalar in the scene's material UBO, or the standalone WebGL equivalent. */
+  public override getUniforms() {
+    return {
+      ubo: [{ name: "detailAmount", type: "float", size: 1 }],
+      fragment: "uniform float detailAmount;",
+    };
+  }
+
+  /** @param buffer - Material UBO for the active submesh. */
+  public override bindForSubMesh(buffer: UniformBuffer): void {
+    buffer.updateFloat("detailAmount", this.detail.strength);
+  }
+
+  /** @param stage - Babylon shader stage.
+   * @returns A statically selected, derivative-filtered pattern. No texture
+   * fetches, per-frame JS or secondary geometry pass. The normal perturbation
+   * uses screen derivatives of a scalar height. Projecting out the normal
+   * component restricts it to the tangent plane even near silhouettes. */
+  public override getCustomCode(stage: string): Record<string, string> | null {
+    // A size-2 WebGL attribute expands to (u,v,0) when read as vec3.
+    const vary = "varying vec3 detailPoint;";
+    if (stage === "vertex")
+      return {
+        CUSTOM_VERTEX_DEFINITIONS: vary + "\nattribute vec3 detailCoord;",
+        CUSTOM_VERTEX_UPDATE_POSITION: "detailPoint=detailCoord;",
+      };
+    if (stage !== "fragment") return null;
+    return {
+      CUSTOM_FRAGMENT_DEFINITIONS: vary + noise,
+      CUSTOM_FRAGMENT_BEFORE_LIGHTS:
+        pattern[this.detail?.kind ?? "grain"] +
+        `
+        vec3 dxDetail=normalize(dFdx(vPositionW)+vec3(1.e-9));
+        vec3 dyDetail=normalize(dFdy(vPositionW)+vec3(1.e-9));
+        vec3 slopeDetail=dxDetail*dFdx(detailHeight)+dyDetail*dFdy(detailHeight);
+        normalW=normalize(normalW-detailAmount*(slopeDetail-normalW*dot(normalW,slopeDetail)));
+      `,
+    };
+  }
+}
+
+// Dot-scrambled fractional products decorrelate adjacent integer cells
+// without periodic trigonometric precision loss high above the local origin.
+// The cubic blend has zero slope at either end of a lattice interval.
+const noise = `
+float detailHash(vec3 p) {
+  p=fract(p*vec3(.1031,.1030,.0973));
+  p+=dot(p,p.yzx+33.33);
+  return fract((p.x+p.y)*p.z);
+}
+float detailNoise(vec3 p) {
+  vec3 i=floor(p);
+  vec3 f=fract(p);
+  f=f*f*(3.-2.*f);
+  vec3 x=vec3(1.,0.,0.), y=x.yxz, z=x.yzx;
+  return mix(mix(mix(detailHash(i),detailHash(i+x),f.x),mix(detailHash(i+y),detailHash(i+x+y),f.x),f.y),
+             mix(mix(detailHash(i+z),detailHash(i+x+z),f.x),mix(detailHash(i+y+z),detailHash(i+x+y+z),f.x),f.y),f.z)-.5;
+}
+`;
+
+/** Frequencies are art-directed in millimetres for the coarse relief.
+ * As the pixel footprint grows, fade each band before it aliases. The last
+ * channel is a shallow slope field, so a close-up catches moving light. */
+const pattern: Record<GalleryDetail["kind"], string> = {
+  // About 1 mm of fine grain over 3 and 9 mm pigment variations.
+  // The green channel varies most to suggest local warmth in a dielectric.
+  grain: `
+    vec3 detailMM=detailPoint*1000.;
+    float detailSpan=max(length(dFdx(detailMM)),length(dFdy(detailMM)));
+    float pores=detailNoise(detailMM*1.27)*(1.-smoothstep(.54,1.95,detailSpan));
+    float smallPatch=detailNoise(detailMM*.36)*(1.-smoothstep(1.3,4.7,detailSpan));
+    float broadPatch=detailNoise(detailMM*.113)*(1.-smoothstep(4.,13.,detailSpan));
+    float detailHeight=.18*pores+.08*smallPatch;
+    surfaceAlbedo*=1.+detailAmount*(vec3(.38*pores+.16*smallPatch)
+       +vec3(.04,.23,.18)*(broadPatch+.6*smallPatch));
+  `,
+  // The sampler's U direction crosses a bundle. V follows growth. Each
+  // sampled interval contains several fine fibres and a wider tonal band.
+  // The two neighbouring sine phases bend the lines without moving roots.
+  fibres: `
+    vec2 flow=detailPoint.xy;
+    float across=flow.x+.086*sin(flow.y*1.24+flow.x*1.73)+.033*sin(flow.y*2.6-flow.x*2.4);
+    float pixelFlow=fwidth(across);
+    float filament=detailNoise(vec3(across*8.1,flow.y*.27,17.))*(1.-smoothstep(.08,.41,pixelFlow));
+    float bundle=detailNoise(vec3(across*2.17,flow.y*.18,8.))*(1.-smoothstep(.29,.96,pixelFlow));
+    float detailHeight=.36*filament+.18*bundle;
+    surfaceAlbedo*=max(.16,1.+detailAmount*(1.47*filament+.85*bundle));
+  `,
+  // Crossed slightly oblique threads avoid a projection seam on a sleeve.
+  // The longer 4 mm mottling survives after the approximately 1 mm weave fades.
+  weave: `
+    vec3 textileMM=detailPoint*1000.;
+    float footprint=max(length(dFdx(textileMM)),length(dFdy(textileMM)));
+    float thread=sin(dot(textileMM,vec3(4.,.7,2.7)))*sin(dot(textileMM,vec3(-.5,4.2,.84)))
+      *(1.-smoothstep(.25,1.1,footprint));
+    float tuft=detailNoise(textileMM*.26)*(1.-smoothstep(1.5,6.,footprint));
+    float detailHeight=.07*thread+.12*tuft;
+    surfaceAlbedo*=1.+detailAmount*(.18*thread+.37*tuft);
+  `,
+};

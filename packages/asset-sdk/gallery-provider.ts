@@ -1,6 +1,6 @@
 import { canonicalHash, parseDurableId, parseLocalId, parseWorldSeed } from "@scenurgy/contracts";
 import type { PackPin } from "@scenurgy/contracts";
-import type { GalleryMesh, GalleryModel } from "./gallery";
+import type { GalleryDetail, GalleryMesh, GalleryModel } from "./gallery";
 import type { AssetBounds, SurfaceSlot } from "./construction";
 import type { GeometryBatch, SurfaceRange } from "./geometry";
 import type { InstalledProvider } from "./link";
@@ -9,6 +9,8 @@ import { validateBuiltAsset } from "./validation";
 
 /** Worker-side swatch for a prepared appearance. RGB is packed sRGB8. */
 export interface GalleryFinish {
+  /** Optional small-scale texture. A fibre finish requires a UV0 chart. */
+  readonly detail?: GalleryDetail;
   /** Packed hexadecimal sRGB8, for example 0xbb8844. */ readonly rgb: number;
   /** Microfacet roughness from zero through one. */ readonly roughness: number;
   /** Metalness from zero through one, defaulting to zero. */ readonly metallic?: number;
@@ -163,6 +165,10 @@ export async function buildGalleryProvider(
       color: [((rgb >>> 16) & 255) / 255, ((rgb >>> 8) & 255) / 255, (rgb & 255) / 255],
       roughness,
       metallic: metallic ?? 0,
+      ...(finish.detail ? { detail: finish.detail } : {}),
+      ...(finish.detail?.kind === "fibres" && batch.mapping.kind === "uv0"
+        ? { flow: batch.mapping.uv }
+        : {}),
       ...(finish.opacity === undefined ? {} : { opacity: finish.opacity }),
       ...(finish.clearFinish === undefined ? {} : { clearFinish: finish.clearFinish }),
       ...(finish.weathering === undefined ? {} : { weathering: finish.weathering }),

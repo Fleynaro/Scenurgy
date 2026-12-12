@@ -183,7 +183,21 @@ export function measure(model: GalleryModel): Summary {
     const count = p.length / 3;
     vertices += count;
     triangles += t.length / 3;
-    bytes += p.byteLength + t.byteLength + (n?.byteLength ?? 0);
+    bytes += p.byteLength + t.byteLength + (n?.byteLength ?? 0) + (mesh.flow?.byteLength ?? 0);
+    const { detail, flow } = mesh;
+    if (
+      (detail &&
+        (!["grain", "fibres", "weave"].includes(detail.kind) ||
+          !Number.isFinite(detail.strength) ||
+          detail.strength < 0 ||
+          detail.strength > 1)) ||
+      (detail?.kind === "fibres") !== !!flow ||
+      (flow &&
+        (!(flow instanceof Float32Array) ||
+          flow.length !== count * 2 ||
+          !flow.every(Number.isFinite)))
+    )
+      throw Error("Invalid material detail or growth chart.");
     if (
       bytes > 64 * 1024 * 1024 ||
       !count ||

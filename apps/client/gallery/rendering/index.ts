@@ -14,6 +14,7 @@ import { framingRadius } from "../../assets/preview/framing";
 import { measureModel, reviewAzimuth, reviewElevation } from "./bounds";
 import type { ModelBounds } from "./bounds";
 import { ClearFinish } from "./clear-finish";
+import { Microstructure } from "./microstructure";
 import { PanelPatina } from "./patina";
 import { RigPlayer } from "./rig";
 import { createStage } from "./stage";
@@ -139,6 +140,8 @@ export function createViewer(
       source.clearFinish ?? 0,
       source.weathering ?? 0,
       source.weatheringScale ?? 1,
+      source.detail?.kind ?? "",
+      source.detail?.strength ?? 0,
       marked,
     ].join("/");
     let result = finishes.get(key);
@@ -146,6 +149,7 @@ export function createViewer(
       result = new PBRMaterial(source.material + (marked ? " selected" : ""), scene);
       result.albedoColor = Color3.FromArray(source.color).toLinearSpace();
       result.metallic = source.metallic ?? 0;
+      if (source.detail?.strength) new Microstructure(result, source.detail);
       if (source.clearFinish && source.clearFinish > 0)
         new ClearFinish(result, Math.min(1, source.clearFinish));
       if (source.weathering && source.weathering > 0)
@@ -435,6 +439,15 @@ export function createViewer(
             mesh.hasVertexAlpha = source.colors.some((alpha, i) => i % 4 === 3 && alpha < 0.999);
           }
           data.applyToMesh(mesh, !!source.skin?.morphs.length);
+          // Bind a separate immutable datum before a pose can update positions.
+          // The UV pair follows a fibre bundle. Volumetric noise consumes XYZ.
+          if (source.detail?.strength)
+            mesh.setVerticesData(
+              "detailCoord",
+              source.flow ?? source.positions,
+              false,
+              source.flow ? 2 : 3,
+            );
           mesh.sideOrientation = Material.CounterClockWiseSideOrientation;
           mesh.receiveShadows = true;
           stage.shadows.addShadowCaster(mesh);

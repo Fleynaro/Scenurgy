@@ -36,7 +36,7 @@ function relative(at: V, origin: V): LocalPose {
 /** @param p - Resolved adult morphology and clothing.
  * @returns Ordered joint, component and deferred surface declarations. */
 export function draft(p: Human): Draft {
-  const d = new Draft();
+  const d = new Draft(["hair", "brows", "stubble"]);
   body(d, p);
   head(d, p);
   return d;

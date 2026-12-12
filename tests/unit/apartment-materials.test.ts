@@ -86,7 +86,9 @@ describe("apartment finishes", () => {
           rgb > 0xffffff ||
           !weatheringScale ||
           !(weatheringScale > 0) ||
-          !Object.values(unit).every((value) => value >= 0 && value <= 1)
+          !Object.values(unit).every(
+            (value) => typeof value === "number" && value >= 0 && value <= 1,
+          )
         )
           throw Error("Invalid PBR sample " + String(i));
       }

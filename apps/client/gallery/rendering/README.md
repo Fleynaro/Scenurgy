@@ -31,3 +31,13 @@ Run `npx vitest run tests/unit/gallery-render.test.ts` to exercise [bounds, tran
 The [camera contact sheet](camera-review.jpg) shows the first interior table preset in all seven orientations and the first evergreen preset in perspective. Reproduce with Studio lighting at intensity 1 and the grid enabled. Each source frame was captured at 630 × 460 CSS pixels after the ready paint.
 
 [Clear finish](clear-finish.ts) adds an optional pair of analytic strip lights in reflected view space for polished materials. The shader adds linear radiance before tone mapping. It has no texture, geometry or extra draw pass. The cache key includes the finish strength. Cards and material slots keep the underlying finish and optical behaviour.
+
+[Microstructure](microstructure.ts) is an optional GLSL extension on the existing
+PBR draw. It adds filtered pigment and tangent-plane relief for three
+[SDK finish choices](../../../../packages/asset-sdk/README.md#close-range-finishes).
+The plugin class key separates programs even if a garment and its wearer have
+identical swatches. A dedicated immutable attribute follows skinning and sparse
+morphs and costs 12 GPU bytes per affected vertex for rest XYZ or 8 for fibre UV.
+Mesh disposal releases it. The CPU thumbnail retains the base pigment. Lower
+character LODs omit this effect. The shader is an approximation of fine surface
+variation and does not simulate subsurface transport or translucent fibres.

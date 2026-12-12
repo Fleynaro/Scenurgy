@@ -302,7 +302,7 @@ export default [
       const [{ buildGalleryProvider }, { linkHuman, charactersManifest, palette, parameters }] =
         await Promise.all([import("@scenurgy/asset-sdk/gallery-provider"), import("./index")]);
       const p = parameters(input);
-      return buildGalleryProvider(charactersManifest, linkHuman, p, level, 1, palette(p));
+      return buildGalleryProvider(charactersManifest, linkHuman, p, level, 1, palette(p, level));
     },
   },
 ] satisfies readonly GalleryBuilder[];
