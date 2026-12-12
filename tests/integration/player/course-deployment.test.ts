@@ -2,10 +2,11 @@ import { expect, it } from "vitest";
 import { parseDurableId } from "@scenurgy/contracts";
 import { allocatePlayerDraft, type PlayerControls } from "@scenurgy/player-sdk";
 import { WorldJournal } from "@scenurgy/world";
+import { InstalledLayoutRegistry } from "@scenurgy/generation";
 import {
   installSiteProviders,
   restoreSite,
-  siteGeneration,
+  siteLayoutCapability,
   strataSitePack,
 } from "@scenurgy/settlement-pack/specialists";
 import {
@@ -38,8 +39,8 @@ it("keeps missing registrations and missing inspection authority closed", async 
   const author = siteAuthoring(() => Promise.resolve(kit));
   const draft = await author.author(seed, suffix, fields);
   const pristine = new WorldJournal(await author.genesis(draft));
-  const noNative = await siteGeneration(pristine, undefined, { installation: kit });
-  const denied = await noNative.handle(draft.command, signal);
+  const noNative = new InstalledLayoutRegistry([siteLayoutCapability(kit)]);
+  const denied = await noNative.handle(pristine, draft.command, signal);
   expect(denied.kind).toBe("Unresolved");
   expect(pristine.head().revision).toBe(0);
   await expect(resolvePlayerCatalog(release, draft, [site])).rejects.toThrow(/unavailable/u);
@@ -111,13 +112,25 @@ async function replay(catalog: string) {
       };
       try {
         if (fresh) {
-          const host = await siteGeneration(
-            world,
+          const ports = { course: observe };
+          const link = siteLayoutCapability(
+            installation,
             (request, stop, receipt) =>
               planSite(transportOnly.pool, request, log, trace, stop, receipt, root.catalog),
-            { installation, course: observe },
+            ports,
           );
-          const answer = await host.handle(draft.command, signal);
+          // Changing the host's options after linking cannot substitute a reader.
+          ports.course = () => Promise.resolve(undefined);
+          const host = new InstalledLayoutRegistry([link]);
+          const other = new WorldJournal({ ...root, catalog: (await bundledSite()).metadata.lock });
+          await expect(host.handle(other, draft.command, signal)).resolves.toEqual({
+            kind: "Unresolved",
+            reason: "Unsupported",
+          });
+          expect(other.head().revision).toBe(0);
+          expect(transportOnly.sent).toHaveLength(0);
+          expect(challenges.size).toBe(0);
+          const answer = await host.handle(world, draft.command, signal);
           expect(answer.kind).toBe("Committed");
           expect(world.head().revision).toBe(1);
         } else {

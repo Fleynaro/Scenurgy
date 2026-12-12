@@ -246,8 +246,12 @@ export const site: PlayerCapability = {
         });
       if (source.kind === "fresh") {
         let diagnostic = "";
-        const gateway = await host.siteGeneration(
-          journal,
+        // Bind this session's worker and optional measurement reader to the
+        // verified edition only. Reopening an archive never opens a writer.
+        const { InstalledLayoutRegistry } = await import("@scenurgy/generation");
+        signal.throwIfAborted();
+        const link = host.siteLayoutCapability(
+          kit,
           async (request, stop, observation) => {
             const result = await worker.planSite(
               owner,
@@ -263,15 +267,15 @@ export const site: PlayerCapability = {
             return result;
           },
           {
-            observe,
-            installation: kit,
             ...(course && { course }),
-            recordConstraints: true,
-            ...(reportDecision && { trace: reportDecision }),
             ...(collect && { inspect: collect }),
           },
         );
-        const result = await gateway.handle(source.request.command, signal);
+        const gateway = new InstalledLayoutRegistry([link], {
+          observe,
+          ...(reportDecision && { trace: reportDecision }),
+        });
+        const result = await gateway.handle(journal, source.request.command, signal);
         signal.throwIfAborted();
         if (result.kind !== "Committed") {
           const reason = result.kind === "Unresolved" ? result.reason : result.kind;
