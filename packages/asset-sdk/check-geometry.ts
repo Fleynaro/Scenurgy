@@ -1,3 +1,5 @@
+import type { AssetRig } from "./rig";
+import { rigBuffers } from "./check-rig";
 import type { AssetBounds, AssetLod } from "./construction";
 import type { ConstructionIndex } from "./check-construction";
 import type { GeometryBatch } from "./geometry";
@@ -34,6 +36,7 @@ function valueAt(array: Float32Array | Uint16Array | Uint32Array, index: number)
  * @param level - Prepared provider-authored LOD declaration.
  * @param construction - Independently validated prepared references.
  * @param limits - Bounded maximum work and output bytes from the host.
+ * @param rig - Optional motion library for the requested representation.
  * @returns Measured geometry report without renderer-owned objects.
  */
 export function checkGeometry(
@@ -41,6 +44,7 @@ export function checkGeometry(
   level: AssetLod,
   construction: ConstructionIndex,
   limits: { readonly bytes: number; readonly triangles: number; readonly records: number },
+  rig?: AssetRig,
 ): GeometryReport {
   if (batches.length > limits.records) budget("/geometry", "Geometry batch budget exceeded");
   indexIds(batches, "/geometry");
@@ -96,6 +100,18 @@ export function checkGeometry(
         budget(path, "Geometry allocation exceeds byte budget");
     }
   }
+  // A typed view can share a backing store with ordinary geometry. Charge
+  // each store exactly once regardless of how many tracks or draws use it.
+  for (const buffer of rigBuffers(
+    rig,
+    batches,
+    Math.min(level.maxBytes, limits.bytes),
+    limits.records,
+  )) {
+    if (!buffers.has(buffer)) bytes += buffer.byteLength;
+  }
+  if (bytes > Math.min(level.maxBytes, limits.bytes))
+    budget("/geometry", "Geometry and rig exceed byte budget");
   const bounds: Extents = {
     min: [Infinity, Infinity, Infinity],
     max: [-Infinity, -Infinity, -Infinity],

@@ -1,0 +1,63 @@
+/** Bind space is the same right-handed metre space as the geometry. The
+ * local bind matrix translates by child.at - parent.at with no rotation. */
+export interface RigJoint {
+  /** Stable channel for equipment and motion binding across detail levels. */ readonly id: string;
+  /** Earlier joint index or −1 for a root. */ readonly parent: number;
+  /** Absolute centre of rotation in the undeformed asset. */ readonly at: readonly [
+    number,
+    number,
+    number,
+  ];
+}
+
+/** Uniform samples include both endpoints. Interpolate rotations on the
+ * shortest quaternion arc and translations linearly in parent space. */
+export interface JointTrack {
+  /** Index into the same build's skeleton. */ readonly joint: number;
+  /** Unit XYZW deltas from the bind orientation. */ readonly rotations: Float32Array;
+  /** Optional XYZ offsets in metres from local bind, one per rotation. */ readonly translations?: Float32Array;
+}
+
+/** A repeatable movement. Untracked joints keep their bind transform. */
+export interface MotionClip {
+  /** Stable selection across equivalent representations. */ readonly id: string;
+  /** Inspector label. */ readonly label: string;
+  /** Seconds per cycle at normal speed. */ readonly duration: number;
+  /** At most one track per joint. */ readonly tracks: readonly JointTrack[];
+}
+
+/** A sparse named mix in the channel namespace, omitted values default to zero. */
+export interface RigExpression {
+  /** Display name, independent of wire channel names. */ readonly label: string;
+  /** Normalized additive influences in [0,1]. */ readonly values: Readonly<Record<string, number>>;
+}
+
+/** Ephemeral, structured-cloneable capabilities. Playback time and current
+ * coefficients belong to each live instance, never to the immutable recipe. */
+export interface AssetRig {
+  /** Shared skeleton for all body and equipment draws. */ readonly joints: readonly RigJoint[];
+  /** Available movement library. */ readonly clips: readonly MotionClip[];
+  /** Stable control order even if this LOD omits fine surfaces. */ readonly channels: readonly string[];
+  /** Optional shortcuts supplied by the provider, independent of motion. */ readonly expressions: readonly RigExpression[];
+  /** Detail inspection target in asset coordinates. */ readonly focus: {
+    /** Centre, metres. */ readonly at: readonly [number, number, number];
+    /** Camera inspection radius, metres. */ readonly radius: number;
+  };
+}
+
+/** Displacements are applied before skeletal skinning. Sparse storage avoids
+ * a dense copy of the entire body for each local facial action. */
+export interface VertexMorph {
+  /** A declared rig channel. */ readonly channel: string;
+  /** Optional second channel. The product drives a pair-specific corrective delta. */ readonly modulator?: string;
+  /** Strictly increasing indices local to this batch. */ readonly vertices: Uint32Array;
+  /** Additive metre offsets in XYZ order. */ readonly deltas: Float32Array;
+}
+
+/** GPU-ready four-influence skin. Zero-weight lanes also carry valid indices
+ * because a vertex shader may read them before multiplying by the weight. */
+export interface AssetSkin {
+  /** Four exact integer bone indices per vertex. */ readonly indices: Float32Array;
+  /** Nonnegative linear weights summing to one. */ readonly weights: Float32Array;
+  /** At most one entry per channel and optional modulator pair. */ readonly morphs: readonly VertexMorph[];
+}

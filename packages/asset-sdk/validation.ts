@@ -101,7 +101,7 @@ export function validateBuiltAsset(
       integer(output.level, "/level");
       const level = recipe.construction.lods[output.level];
       if (level === undefined) invalid("/level", "Unknown prepared level");
-      const result = checkGeometry(output.geometry, level, index, limits);
+      const result = checkGeometry(output.geometry, level, index, limits, output.rig);
       const exact = output.level === 0 && recipe.construction.accuracy === "exact";
       if (result.bounds !== undefined)
         checkEmittedBounds(result.bounds, recipe.construction.bounds, exact);

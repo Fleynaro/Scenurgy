@@ -43,3 +43,9 @@ For a provider with several declared products, `ProviderInput.outputType` names 
 For worker deployment a pack may contribute an `AssetProviderPack` as the default export of `worker-assets.ts`. Each current or retained edition pairs its data-only manifest with a factory list receiving its exact verified pin. The [interior registration](../../asset-packs/interior/worker-assets.ts) retains all three manifest editions. The [worker composition root](../../apps/client/assets/committed/worker-asset-registry.ts) checks each edition before opening a provider through the existing asset registry.
 
 Gallery finishes can request a studio highlight with `clearFinish` from zero to one. Omitting the field disables it. The numeric range editor supports `display: "color"` for packed sRGB8 integers from 0 through 16777215. This remains an ordinary number in a provider recipe.
+
+## Articulated geometry
+
+A [rig](rig.ts) is an optional part of a built representation, shared by its skinned draws. Bind coordinates are absolute right-handed metres. Parent indices precede children. Each draw has four bone influences per vertex and sparse additive XYZ displacements applied before skinning. A corrective can use the product of two controls, such as lip closure on a displaced jaw. Morph IDs, expression shortcuts and uniformly sampled cyclic tracks travel with the built resource. Runtime selection, timing and weights remain local to the consuming instance.
+
+The [rig validator](check-rig.ts) checks hierarchy, sample normalization, joint and channel references, cardinalities, finite data and backing stores. The gallery adapter forwards the original arrays without repacking indices. A render LOD may omit individual channel deltas for missing geometry. The rig's control namespace stays stable. Rigid providers can omit these fields entirely.

@@ -369,3 +369,50 @@ it("charges backing-store bytes and enforces real vertex and triangle limits bef
     "Mesh normal must",
   );
 });
+
+it("charges articulated streams and rejects invalid bind references, weights and animation data", () => {
+  const { prepared, batch, built } = fixture();
+  const recipe = {
+    ...prepared,
+    construction: {
+      ...prepared.construction,
+      lods: prepared.construction.lods.map((l) => ({ ...l, maxBytes: 2048 })),
+    },
+  };
+  const morph = {
+    channel: "bend",
+    vertices: new Uint32Array([2]),
+    deltas: new Float32Array([0, 1, 0]),
+  };
+  const skin = {
+    indices: new Float32Array(12),
+    weights: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]),
+    morphs: [morph],
+  };
+  const track = { joint: 0, rotations: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1]) };
+  const rig = {
+    joints: [{ id: "base", parent: -1, at: [0, 0, 0] as const }],
+    clips: [{ id: "bounce", label: "Bounce", duration: 1, tracks: [track] }],
+    channels: ["bend"],
+    expressions: [{ label: "Bend", values: { bend: 1 } }],
+    focus: { at: [0, 1, 0] as const, radius: 1 },
+  };
+  const output = { ...built, geometry: [{ ...batch, skin }], rig };
+  const original = validateBuiltAsset(prepared, built).bytes;
+  expect(validateBuiltAsset(recipe, output).bytes).toBe(original + 96 + 16 + 32);
+  expect(() => validateBuiltAsset(recipe, output, { maxBytes: original + 143 })).toThrow();
+  expect(() => validateBuiltAsset(recipe, { ...built, geometry: output.geometry })).toThrow();
+  expect(() => validateBuiltAsset(recipe, { ...output, rig: { ...rig, channels: [] } })).toThrow();
+  for (const [stream, index, bad] of [
+    [track.rotations, 3, 0],
+    [skin.weights, 0, 0.4],
+    [skin.indices, 2, 1],
+    [morph.vertices, 0, 3],
+    [morph.deltas, 2, NaN],
+  ] as const) {
+    const previous = stream[index] ?? 0;
+    stream[index] = bad;
+    expect(() => validateBuiltAsset(recipe, output)).toThrow();
+    stream[index] = previous;
+  }
+});

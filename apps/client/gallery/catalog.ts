@@ -1,3 +1,4 @@
+import { rigBuffers } from "@scenurgy/asset-sdk";
 import { measureModel } from "./rendering/bounds";
 import type { GalleryBuilder, GalleryValues, GalleryModel } from "@scenurgy/asset-sdk";
 
@@ -145,7 +146,7 @@ export function measure(model: GalleryModel): Summary {
     const count = p.length / 3;
     vertices += count;
     triangles += t.length / 3;
-    bytes += p.byteLength + t.byteLength + (n?.byteLength ?? 0) + (c?.byteLength ?? 0);
+    bytes += p.byteLength + t.byteLength + (n?.byteLength ?? 0);
     if (
       bytes > 64 * 1024 * 1024 ||
       !count ||
@@ -161,6 +162,8 @@ export function measure(model: GalleryModel): Summary {
     for (const index of t) if (index >= count) throw Error("Triangle outside vertex stream.");
     if (p.some((value) => !Number.isFinite(value))) throw Error("Non-finite position.");
   }
+  for (const buffer of rigBuffers(model.rig, model.meshes, 64 * 1024 * 1024 - bytes))
+    bytes += buffer.byteLength;
   const { size } = measureModel(model);
   if (!size.some((x) => x > 0)) throw Error("Empty model bounds.");
   return { vertices, triangles, bytes, size };

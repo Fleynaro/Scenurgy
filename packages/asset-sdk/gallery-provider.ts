@@ -162,6 +162,8 @@ export async function buildGalleryProvider(
       ...(finish.weathering === undefined ? {} : { weathering: finish.weathering }),
       ...(finish.weatheringScale === undefined ? {} : { weatheringScale: finish.weatheringScale }),
       ...(finish.emission === undefined ? {} : { emission: finish.emission }),
+      ...(batch.skin ? { skin: batch.skin } : {}),
+      ...(batch.colors ? { colors: batch.colors } : {}),
       positions: batch.positions,
       normals: batch.normals,
       indices,
@@ -169,6 +171,7 @@ export async function buildGalleryProvider(
   }
 
   return {
+    ...(built.value.rig ? { rig: built.value.rig } : {}),
     meshes: built.value.geometry.flatMap((batch) => {
       const first = batch.surfaces[0];
       if (first && batch.surfaces.length > 1) {
