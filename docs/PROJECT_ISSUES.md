@@ -530,7 +530,7 @@ The inventory covers 13 semantic findings, eight narrative findings and 25 proje
 - **Subsystems:** Characters / Animation
 - **Severity:** Unrated risk
 - **Status:** `OPEN`
-- **Implementation / verification evidence:** The [character pack](../asset-packs/characters/README.md) and [registry tests](../tests/integration/assets/human.test.ts) cover one articulated adult at three detail levels, including independent physique parameters, fitted clothes and facial deformation. The [Babylon tests](../tests/unit/gallery-rig.test.ts) exercise native playback and resource disposal. The [1.1 gallery measurements](../asset-packs/characters/README.md#visual-review) cover 15 presets. The near model for Rowan uses 37,708 triangles and 2,711,492 buffer bytes. The far model uses 6,900 triangles and 503,260 bytes. Arm clearance checks cover the bind pose only.
+- **Implementation / verification evidence:** The [character pack](../asset-packs/characters/README.md) and [registry tests](../tests/integration/assets/human.test.ts) cover one articulated adult at three detail levels, including independent physique parameters, fitted clothes and facial deformation. The [Babylon tests](../tests/unit/gallery-rig.test.ts) exercise native playback and resource disposal. The [1.1 gallery measurements](../asset-packs/characters/README.md#visual-review) cover 15 presets. The near model for Rowan uses 37,708 triangles and 2,711,492 buffer bytes. The far model uses 6,900 triangles and 503,260 bytes. Those arm clearance checks cover the bind pose only. The [current palette](../asset-packs/characters/human/README.md) has 61 deforming joints. The [motion benchmark](../asset-packs/animations/README.md#playback-cost-and-reproducibility) measures 118 programs and a mixed 32-actor CPU batch. The [capture index](../asset-packs/animations/previews/storyboards/README.md) includes additional angles, six everyday takes and [nine action takes](../asset-packs/animations/previews/README.md#action-reel).
 
 **Problem:** Realistic procedural anatomy and complex motion may be too expensive or insufficiently convincing on target devices.
 
@@ -540,7 +540,7 @@ The inventory covers 13 semantic findings, eight narrative findings and 25 proje
 
 **References:** [IMPLEMENTATION_PLAN — 104 characters animation and cameras](IMPLEMENTATION_PLAN.md#104-characters-animation-and-cameras); [IMPLEMENTATION_PLAN — 20 risks open decisions and deferred work](IMPLEMENTATION_PLAN.md#20-risks-open-decisions-and-deferred-work).
 
-**History:** Imported as OPEN on 2026-12-10. On 2026-12-12 an isolated procedural provider and preview were implemented at the owner’s request. The 1.1 arm clearance correction in `a4f428f`, close-up material pass in `99fd9aa` and updated gallery in `23f65a5` provide reproducible desktop comparisons. P02 stays OPEN pending physical-device measurements, crowd tests and production motion quality review.
+**History:** Imported as OPEN on 2026-12-10. On 2026-12-12 an isolated procedural provider and preview were implemented at the owner’s request. The 1.1 arm clearance correction in `a4f428f`, close-up material pass in `99fd9aa` and updated gallery in `23f65a5` provide reproducible desktop comparisons. On 2026-12-12 the extension in `226e1ab` and the benchmark in `c249af0` added a desktop comparison across motion detail and crowd scheduling. On 2026-12-12 the revised greeting and grip reel in `7cb2de2` and camera correction in `62361a8` extended visual checks to partner-local attachments. The 118-score sweep found no measurable gait ankle drift in 2,255 stance pairs, while the normal batch p99 exceeded 16.67 ms on the shared VM. P02 stays OPEN for physical devices, memory and end-to-end render budgets, plus broader review of skin, clothing and object contacts.
 
 ### P03
 
@@ -608,7 +608,7 @@ The inventory covers 13 semantic findings, eight narrative findings and 25 proje
 - **Subsystems:** Simulation / Animation / Asset SDK
 - **Severity:** Unrated risk
 - **Status:** `OPEN`
-- **Implementation / verification evidence:** None recorded.
+- **Implementation / verification evidence:** The [motion provider](../asset-packs/animations/README.md) compiles the same public request for 118 [compositions](../asset-packs/animations/catalog/README.md). The [held-out composition](../tests/integration/motion-catalog.test.ts) combines gait, speech, grip and a moving support with a remapped skeleton and reversed layers. The [kinematic regressions](../tests/unit/motion-kinematics.test.ts) cover dependency cycles, unreachable goals, additive limits and competing locks. The [runtime tests](../tests/unit/motion-runtime.test.ts) keep visual cues separate from authoritative effects.
 
 **Problem:** Content may require scene-specific action code instead of composable reusable mechanics.
 
@@ -618,7 +618,7 @@ The inventory covers 13 semantic findings, eight narrative findings and 25 proje
 
 **References:** [IMPLEMENTATION_PLAN — 9 commands actions events and simulation](IMPLEMENTATION_PLAN.md#9-commands-actions-events-and-simulation); [IMPLEMENTATION_PLAN — 10 interactions perception and cinematic presentation](IMPLEMENTATION_PLAN.md#10-interactions-perception-and-cinematic-presentation); [IMPLEMENTATION_PLAN — 20 risks open decisions and deferred work](IMPLEMENTATION_PLAN.md#20-risks-open-decisions-and-deferred-work).
 
-**History:** Imported as OPEN on 2026-12-10; no complete approved fix recorded.
+**History:** Imported as OPEN on 2026-12-10. On 2026-12-12 `1de3aad` corrected a false contact when a following hand was declared before the hand driving its target. `8296a33` preserved stronger pose locks and `0525d12` constrained summed poses. `1fd0378` made observed contact timing replayable and `09e7006` added a skinned grip check. On 2026-12-12 `d2e482f` added a local attachment pivot and checked the deformed hand and lip against a moving mug. `25b3b5f` preserved the shared palm contact while shifting weight. The [paired crossings](../tests/integration/motion-crossings.test.ts) in `743a036` and [light responses](../tests/integration/motion-impacts.test.ts) in `4bd22c5` reuse the same timing and reversible display primitives. P06 stays OPEN for interrupted action integration, surface-level interaction with arbitrary geometry and authoritative outcomes across unrelated scenes.
 
 ### P07
 

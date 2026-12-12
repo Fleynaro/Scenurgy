@@ -1,0 +1,184 @@
+.timeline {
+  --body: #79d9c7;
+  --face: #c1a6f9;
+  --contact: #ffb78e;
+  --event: #f2df7d;
+  min-width: 0;
+}
+.timeline-tools,
+.time-labels {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font: 0.69rem var(--mono);
+  color: var(--paper);
+}
+.timeline-tools button {
+  min-height: 26px;
+  font-size: 0.74rem;
+  padding: 3px 7px;
+}
+.timeline-tools span::before {
+  content: "";
+  background: currentColor;
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 4px;
+  border-radius: 50%;
+}
+.timeline-tools span:first-of-type {
+  color: var(--body);
+}
+.timeline-tools span:nth-of-type(2) {
+  color: var(--face);
+}
+.timeline-tools span:nth-of-type(3) {
+  color: var(--contact);
+}
+.timeline-tools span:nth-of-type(4) {
+  color: var(--event);
+}
+.timeline-tools button:nth-of-type(2) {
+  margin-left: auto;
+}
+.timeline-tools small {
+  font-size: 0.7rem;
+}
+.timeline-window {
+  max-height: clamp(78px, 14vh, 148px);
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #486361 transparent;
+  margin-top: 6px;
+}
+.time-rail {
+  position: relative;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  padding-block: 1px;
+  background: repeating-linear-gradient(90deg, #8cb6b326 0px, transparent 1px, transparent 6.25%);
+}
+.time-labels {
+  justify-content: space-between;
+  color: var(--faint);
+  padding-inline: 2px;
+  height: 16px;
+}
+.timeline-lane {
+  --line-color: var(--body);
+  height: 19px;
+  position: relative;
+  background: #09151880;
+  margin-bottom: 2px;
+}
+.timeline-lane[data-kind="Face"] {
+  --line-color: var(--face);
+}
+.timeline-lane[data-kind="Contact"] {
+  --line-color: var(--contact);
+}
+.timeline-lane i {
+  position: absolute;
+  right: 0;
+  top: 9px;
+  border-top: 2px dashed var(--line-color);
+  opacity: 0.6;
+}
+.timeline .timeline-lane button,
+.timeline .timeline-lane button[aria-pressed] {
+  justify-content: start;
+  position: absolute;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 0.68rem/1.1 var(--mono);
+  color: var(--line-color);
+  background: color-mix(in srgb, var(--line-color) 18%, #0e1b21);
+  padding: 0 5px;
+  min-height: 19px;
+  min-width: 3px;
+  height: 19px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+}
+.timeline .timeline-lane button[aria-pressed="true"],
+.timeline .timeline-lane button:enabled:hover {
+  border-color: var(--line-color);
+  background: color-mix(in srgb, var(--line-color) 28%, #0e1b21);
+}
+.timeline-lane b {
+  height: 5px;
+  width: 2px;
+  background: currentColor;
+  position: absolute;
+  bottom: 0;
+  opacity: 0.8;
+}
+.timeline .time-event,
+.timeline .time-event:enabled:hover {
+  position: absolute;
+  top: 12px;
+  bottom: 0;
+  width: 6px;
+  min-height: 0;
+  transform: translateX(-50%);
+  padding: 0;
+  background: linear-gradient(90deg, transparent 38%, var(--event) 40% 60%, transparent 62%);
+  border: none;
+  color: var(--event);
+}
+.timeline .time-event::before {
+  position: absolute;
+  top: 0;
+  content: "";
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+.time-playhead {
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  left: clamp(0px, var(--cursor, 0%), calc(100% - 2px));
+  width: 2px;
+  background: white;
+  box-shadow: 0 0 3px #021011;
+}
+@media (max-width: 920px) {
+  .timeline-tools span {
+    display: none;
+  }
+}
+@media (max-width: 810px) and (orientation: portrait) {
+  .timeline-window {
+    max-height: 74px;
+  }
+  .transport-actions {
+    gap: 3px;
+  }
+  .transport-actions output {
+    font-size: 0.7rem;
+    padding-inline: 0;
+  }
+  .transport-actions :is(button, select) {
+    padding-inline: 5px;
+    min-width: 25px;
+    font-size: 0.74rem;
+  }
+}
+.timeline-lane.contact-survey {
+  color: var(--contact);
+  font: 0.67rem/17px var(--mono);
+  padding-left: 5px;
+  overflow: hidden;
+}
+.timeline-lane.contact-survey b {
+  width: 7px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+}

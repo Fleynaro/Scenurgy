@@ -8,8 +8,8 @@ import type { Appearance } from "./shell";
 const destinations = [
   {
     id: "models",
-    title: "Model library",
-    description: "Browse builders, spin models and edit their parameters.",
+    title: "Asset Browser",
+    description: "Browse asset packs, spin models and inspect animations.",
     icon: "cube",
     href: "/models.html",
   },

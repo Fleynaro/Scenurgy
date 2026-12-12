@@ -1,4 +1,5 @@
 import type { GalleryBuilder, GalleryField, GalleryPreset } from "@scenurgy/asset-sdk";
+import { finish } from "./human/materials";
 import { defaults, fields, type Human } from "./human/parameters";
 import { defaults as defaultsV1, fields as fieldsV1 } from "./retained/parameters";
 
@@ -68,6 +69,7 @@ const visibility: Readonly<Record<string, GalleryField["visibleWhen"]>> = {
 export default [
   {
     id: "human",
+    rigged: true,
     // A 1.0 gallery file includes the editor's LOD alongside the retained
     // provider controls. Preserve every choice, including inactive colours.
     previousSettings: [
@@ -96,7 +98,7 @@ export default [
       aspect: 1,
     },
     description:
-      "Shape an adult, tailor an outfit and layer hair, hats and face paint. Open Animate for body motion and 52 facial controls.",
+      "Shape an adult, tailor an outfit and layer hair, hats and face paint. Try Motion for procedural playback or Animate for clips and 52 facial controls.",
     tags: [
       "Human",
       "Character",
@@ -558,7 +560,24 @@ export default [
       const [{ buildGalleryProvider }, { linkHuman, charactersManifest, palette, parameters }] =
         await Promise.all([import("@scenurgy/asset-sdk/gallery-provider"), import("./index")]);
       const p = parameters(input);
-      return buildGalleryProvider(charactersManifest, linkHuman, p, level, 1, palette(p, level));
+      const model = await buildGalleryProvider(
+        charactersManifest,
+        linkHuman,
+        p,
+        level,
+        1,
+        palette(p, level),
+      );
+      // The primary garment is the actor's distinguishing swatch at all three LODs.
+      // Only a scene-local secondary instance may override it. Retain the authored
+      // pigment, slot binding and all construction data on the source model.
+      const accent = finish("shirt");
+      return {
+        ...model,
+        meshes: model.meshes.map((mesh) =>
+          mesh.material === accent ? { ...mesh, participantTint: true } : mesh,
+        ),
+      };
     },
   },
 ] satisfies readonly GalleryBuilder[];

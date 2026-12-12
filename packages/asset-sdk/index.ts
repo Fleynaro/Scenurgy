@@ -73,3 +73,4 @@ export type {
 } from "./rig";
 export { rigBuffers } from "./check-rig";
 export type { EnvironmentField, EnvironmentProjection, EnvironmentProvider } from "./environment";
+export type * from "./motion";

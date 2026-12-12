@@ -85,6 +85,7 @@ export default defineConfig({
       "react",
       "react/jsx-runtime",
       "react/jsx-dev-runtime",
+      "react-dom",
       "react-dom/client",
       // The isolated viewer is loaded only after selecting a card.
       "@babylonjs/core/Cameras/arcRotateCamera",
@@ -126,6 +127,10 @@ export default defineConfig({
       "@babylonjs/core/Materials/standardMaterial",
       "@babylonjs/core/Materials/Textures/renderTargetTexture",
       "@babylonjs/core/Meshes/Builders/groundBuilder",
+      "@babylonjs/core/Meshes/Builders/boxBuilder",
+      "@babylonjs/core/Meshes/Builders/cylinderBuilder",
+      "@babylonjs/core/Meshes/Builders/sphereBuilder",
+      "@babylonjs/core/Meshes/Builders/torusBuilder",
       "@babylonjs/core/Meshes/Builders/linesBuilder",
       "@babylonjs/core/Meshes/subMesh",
       "@babylonjs/core/Meshes/thinInstanceMesh",

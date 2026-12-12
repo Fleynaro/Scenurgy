@@ -29,3 +29,5 @@ The [Buildings pack](buildings/README.md) groups architectural builders. [Houses
 The [Characters pack](characters/README.md) owns a continuous adult body and face schema with independent clothing choices. Motion and facial controls apply to a live preview instance.
 
 The [Atmosphere pack](atmosphere/README.md) supplies a read-only, time-seekable observer field. Unlike a physical builder it cannot manufacture a weather observation, contact surface or placement fact.
+
+The [Animations pack](animations/README.md) owns procedural movement. Its examples use the Asset Browser and the current actor rig. A motion provider can be installed independently of any specific geometry builder.

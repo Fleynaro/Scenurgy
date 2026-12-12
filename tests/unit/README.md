@@ -95,3 +95,9 @@ Run `npx vitest run tests/unit/aircraft-*.test.ts`. The [aircraft guide](../../a
 The [rail controls](rail-controls.test.ts), [track solver](rail-track.test.ts) and [formation checks](rail-formation.test.ts) exercise conditional stock selection, curve fitting and physical clearances. The [traction](train-power.test.ts), [saloon](train-passenger.test.ts) and [freight](train-freight.test.ts) probes check the component geometry of [Modular train](../../asset-packs/vehicles/trains/README.md).
 
 The [bus platform checks](bus-layout.test.ts) exercise 160 platform assignments, including both yaw stops. The [deck tests](bus-interior.test.ts) measure bank allocations, landings, triangle contacts and staircase cutouts. Run `npx vitest run tests/unit/bus-layout.test.ts tests/unit/bus-interior.test.ts`.
+
+[Motion composition](gallery-composition.test.ts) tests the [editor](../../apps/client/gallery/motion/README.md) against independent attachment, prop and cue names, nested references, clock offsets, conflicting role bindings and omitted interval data. Run `npx vitest run tests/unit/gallery-composition.test.ts`.
+
+### Motion
+
+[Installation](motion-registration.test.ts) checks lazy discovery and duplicate IDs. [Admission](motion-admission.test.ts) covers bounded data and temporal dependencies. [Pose compilation](motion-program.test.ts) checks speech, layered control, observations and gait envelopes. [Kinematics](motion-kinematics.test.ts) checks distances, swivel limits, static balance, contacts, additive poses and prerequisite order. [Runtime](motion-runtime.test.ts) verifies pinned restoration, clocked contact onset and adaptive display sampling. Run `npx vitest run motion` to include [catalog integration](../integration/motion-catalog.test.ts).

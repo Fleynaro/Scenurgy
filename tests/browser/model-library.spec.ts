@@ -18,12 +18,16 @@ test("a renderer-free menu opens a lazy catalog with searchable packs and real a
   page.on("request", (req) => requests.push(req.url()));
   await page.goto("/");
   const origin = await page.evaluate(() => performance.timeOrigin);
-  await expect(page.getByRole("link", { name: "Model library" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Asset Browser" })).toBeVisible();
   expect(page.workers()).toHaveLength(0);
   expect(requests.some((r) => /gallery\.worker|GalleryScreen|asset-packs|\.glb/u.test(r))).toBe(
     false,
   );
-  await page.getByRole("link", { name: "Model library" }).click();
+  await page.getByRole("link", { name: "Asset Browser" }).click();
+  await expect(page.getByRole("heading", { name: "Asset Browser" })).toBeVisible({
+    timeout: 30000,
+  });
+  await expect(page).toHaveTitle("Scenurgy | Asset Browser");
   await expect(page.locator(cover + " img")).toBeVisible({ timeout: 30000 });
   await expect(page.getByRole("alert")).toHaveCount(0);
   expect(page.workers()).toHaveLength(1);
@@ -60,6 +64,9 @@ test("a renderer-free menu opens a lazy catalog with searchable packs and real a
   const heavy = page.locator('[data-builder="settlement/site-surface"]');
   await expect(heavy.locator("img")).toHaveCount(0);
   await heavy.getByRole("button", { name: "Load preview" }).click();
+  // Removing the button can put the pointer over the turntable. Leave the card
+  // before checking its poster, which the active turntable intentionally hides.
+  await page.getByRole("heading", { name: "Asset Browser" }).hover();
   await expect(heavy.locator("img")).toBeVisible({ timeout: 30000 });
   await expect(page.locator('[data-builder="nature/vegetation-scatter"] img')).toHaveCount(0);
   await page.getByRole("link", { name: "Main menu" }).click();

@@ -56,6 +56,8 @@ export interface GalleryBuilder {
   readonly description: string;
   readonly category: string;
   readonly tags: readonly string[];
+  /** Advertise a rig in the catalog before geometry loads. Playback still checks the built rig. */
+  readonly rigged?: boolean;
   /** Expensive constructions require an explicit request for their turntable. */
   readonly heavy?: boolean;
   /** Highlight a representative object on a pack's first row. Does not override heavy loading. */
@@ -82,6 +84,8 @@ export interface GalleryDetail {
 }
 /** Right-handed XYZ metres, Y up, CCW. One draw uses a single finish. */
 export interface GalleryMesh {
+  /** Presentation-only accent. A partner may substitute its declared sRGB colour. */
+  readonly participantTint?: boolean;
   /** Optional bind weights and local deformation streams. */ readonly skin?: AssetSkin;
   /** Inspector group. A shared draw uses the nearest common ancestor or the batch ID across roots. */
   readonly part: string;

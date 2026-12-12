@@ -32,7 +32,9 @@
     "test:reproduce": "node tools/reproduce.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
     "test:perf": "vitest run tests/unit/performance.test.ts && npm run test:browser -- --grep \"real browser\"",
-    "test:replay-evidence": "node tools/check-replay-evidence.mjs"
+    "test:replay-evidence": "node tools/check-replay-evidence.mjs",
+    "motion:storyboards": "node tools/provider-fixtures/storyboards.mjs",
+    "motion:benchmark": "node tools/provider-fixtures/motion-benchmark.mjs"
   },
   "devDependencies": {
     "@eslint/js": "9.22.0",

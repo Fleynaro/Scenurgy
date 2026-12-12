@@ -1,4 +1,4 @@
-import { useRef, useState, useLayoutEffect, useEffect } from "react";
+import { lazy, Suspense, useRef, useState, useLayoutEffect, useEffect } from "react";
 import type { GalleryValues } from "@scenurgy/asset-sdk";
 import { Icon } from "../ui/Icon";
 import type { Card } from "./catalog";
@@ -13,6 +13,9 @@ import type { RigPlayer } from "./rendering/rig";
 import { createViewer } from "./rendering";
 import type { CameraView, Viewer, ViewOptions } from "./rendering";
 import "./viewer.css";
+
+import type { Draft } from "./motion/playback";
+const MotionEditor = lazy(() => import("./motion/Editor"));
 
 const lighting: readonly ViewOptions["light"][] = ["studio", "day", "dusk", "night"];
 const cameras: readonly CameraView[] = [
@@ -54,11 +57,13 @@ function save(blob: Blob, name: string) {
  * Displayed values and draft values differ while editing, on errors and during generation. */
 export default function ModelViewer({
   item,
+  motion,
   session,
   favorite,
   star,
 }: {
   readonly item: Card;
+  readonly motion: boolean;
   readonly session: GallerySession;
   readonly favorite: boolean;
   readonly star: () => void;
@@ -74,7 +79,12 @@ export default function ModelViewer({
     [error, fail] = useState(""),
     [message, say] = useState("");
   const [index, highlight] = useState<number | null>(null);
-  const [tab, open] = useState<"parameters" | "animation" | "details">("parameters");
+  const [tab, open] = useState<"parameters" | "animation" | "motion" | "details">(
+    motion ? "motion" : "parameters",
+  );
+  const saved = useRef<{ draft: Draft; time: number } | null>(null);
+  const dock = useRef<HTMLDivElement>(null);
+  const capture = motion && new URLSearchParams(location.search).get("capture") === "1";
   const [full, expand] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null),
     engine = useRef<Viewer | null>(null);
@@ -176,7 +186,10 @@ export default function ModelViewer({
       if (r.kind !== "build" || !engine.current) return;
       try {
         const player = engine.current.setModel(r.model, original.current);
-        if (!player) open((current) => (current === "animation" ? "parameters" : current));
+        if (!player)
+          open((current) =>
+            current === "animation" || current === "motion" ? "parameters" : current,
+          );
         original.current = false;
         highlight(null);
         configure((o) => (o.isolate ? { ...o, isolate: false } : o));
@@ -282,6 +295,8 @@ export default function ModelViewer({
       className={"model-viewer gallery" + (full ? " expanded" : "")}
       ref={root}
       data-model={item.key}
+      data-motion={tab === "motion"}
+      data-capture={capture}
     >
       <header className="viewer-head">
         <a ref={back} href="/models.html" aria-label="Back to models">
@@ -449,6 +464,18 @@ export default function ModelViewer({
                 Animate
               </button>
             )}
+            {displayed?.player && (
+              <button
+                aria-pressed={tab === "motion"}
+                onClick={() => {
+                  choose(null);
+                  open("motion");
+                  scroll.current?.scrollTo(0, 0);
+                }}
+              >
+                <Icon name="spark" size={16} /> Motion
+              </button>
+            )}
             <button
               aria-pressed={tab === "details"}
               disabled={!displayed}
@@ -462,6 +489,28 @@ export default function ModelViewer({
             </button>
           </div>
           <div className="inspector-scroll" ref={scroll}>
+            {tab === "motion" && displayed?.player && engine.current && dock.current && (
+              <Suspense fallback={<p>Loading animation providers…</p>}>
+                <MotionEditor
+                  player={displayed.player}
+                  viewer={engine.current}
+                  session={session}
+                  item={item}
+                  values={displayed.values}
+                  choose={(values) => {
+                    editChecked(values, true);
+                  }}
+                  saved={saved}
+                  capture={capture}
+                  dock={dock.current}
+                  save={save}
+                  parameters={() => {
+                    open("parameters");
+                    scroll.current?.scrollTo(0, 0);
+                  }}
+                />
+              </Suspense>
+            )}
             {tab === "animation" && displayed?.player && (
               <RigInspector player={displayed.player} camera={camera} />
             )}
@@ -590,6 +639,7 @@ export default function ModelViewer({
             </div>
           )}
         </aside>
+        <div className="score-dock" ref={dock} />
       </div>
     </main>
   );

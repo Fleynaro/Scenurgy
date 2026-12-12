@@ -53,6 +53,7 @@ export default function GalleryScreen({ route }: { readonly route: string }) {
     };
   }, [round]);
   const items = visit?.catalog.items;
+  const rigged = items?.find((item) => item.rigged);
   const entry = items?.find((i) => acceptsKey(i, selected));
   const categories = useMemo(
     () => Array.from(new Set(items?.map((i) => i.category))).sort(),
@@ -113,7 +114,7 @@ export default function GalleryScreen({ route }: { readonly route: string }) {
       <main className="workspace gallery">
         <WorkspaceHeader />
         <div className="library-message" role="status">
-          {selected && visit ? "This builder is not installed." : error || "Opening model library…"}
+          {selected && visit ? "This builder is not installed." : error || "Opening Asset Browser…"}
           {error && (
             <button
               onClick={() => {
@@ -138,6 +139,7 @@ export default function GalleryScreen({ route }: { readonly route: string }) {
       >
         <ModelViewer
           key={entry.key}
+          motion={new URL(route, location.origin).searchParams.get("motion") === "1"}
           session={visit.session}
           item={entry}
           favorite={stars.has(entry.key)}
@@ -152,9 +154,17 @@ export default function GalleryScreen({ route }: { readonly route: string }) {
       <WorkspaceHeader />
       <div className="library-title">
         <div>
-          <h1>Model library</h1>
+          <h1>Asset Browser</h1>
           <p>
             {items?.length} builders <span>·</span> {packs.length} asset packs
+            {rigged && (
+              <a
+                className="animation-shortcut"
+                href={"/models.html?model=" + encodeURIComponent(rigged.key) + "&motion=1"}
+              >
+                <Icon name="play" size={14} /> Animations
+              </a>
+            )}
           </p>
         </div>
         <div className="model-search">

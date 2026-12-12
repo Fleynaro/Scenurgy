@@ -2,7 +2,7 @@
 
 [Parent overview](../README.md) · [Procedural GUI plan](../../../docs/GUI_PLAN.md)
 
-[Application.tsx](Application.tsx) mounts the React player shell. [Home.tsx](Home.tsx) owns the main menu and its native modal settings dialog. All destinations have document URLs, including the lazy [model library](../gallery/README.md), the seeded terrain tour and the public World composer. The menu can paint and open settings before a generator, physics engine or worker is loaded.
+[Application.tsx](Application.tsx) mounts the React player shell. [Home.tsx](Home.tsx) owns the main menu and its native modal settings dialog. All destinations have document URLs, including the lazy [Asset Browser](../gallery/README.md), the seeded terrain tour and the public World composer. The menu can paint and open settings before a generator, physics engine or worker is loaded.
 
 [Main menu capture](menu.png) · [Workspace header](Workspace.tsx) · [Workspace styles](workspace.css) · [Player and inspector](../player/README.md#free-flight-and-selection)
 
