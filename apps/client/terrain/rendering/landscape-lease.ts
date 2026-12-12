@@ -12,6 +12,8 @@ import type { LandscapeTile } from "../generation/landscape-wire";
 import type { terrainInspector } from "./inspection";
 import { clearOfEntrance } from "../generation/landscape-cave";
 import { decodeTreeTile, installTreeTile } from "./tree-lease";
+import type { FlightGrove } from "./flight-grove";
+import type { TreeGrowth } from "../generation/canopy-climate";
 import type { TreeTileExpectation, TreeTileLease } from "./tree-lease";
 
 // Rebased cell coordinates describe lower corners. The middle cell spans
@@ -41,13 +43,14 @@ export interface LandscapeResources {
  * @param signal - Current detail job. @returns A hidden lease ready for atomic activation.
  * Partial allocation, rejected pins, missing shaders and retirement all return their resources. */
 export async function uploadLandscape(
-  host: LandscapeResources,
+  host: LandscapeResources & { readonly grove?: FlightGrove },
   tile: LandscapeTile,
   expectation: TreeTileExpectation | undefined,
   signal: AbortSignal,
 ) {
   const meshes: Mesh[] = [];
   let trees: TreeTileLease | undefined;
+  let growth: readonly TreeGrowth[] | undefined;
   const dispose = () => {
     for (const mesh of meshes.splice(0)) {
       host.inspection.layers.delete(mesh);
@@ -104,24 +107,32 @@ export async function uploadLandscape(
     const cave = tile.cave;
     if (cave) install(cave, "Cave", host.ground, cave.colors);
     if (tile.water) install(tile.water, "Surface water", host.water, undefined, tile.water.areaM2);
+    const signed = host.grove && !host.grove.retained(tile.cell) ? host.grove : undefined;
+    if (signed ? !expectation || !tile.growth : tile.growth !== undefined)
+      throw Error("Unexpected signed vegetation");
     if (expectation) {
       // Admission of a worker-owned site requires both an independent forest
       // pin and surviving support; an uncut distribution could float on air.
-      if (
-        cave &&
-        decodeTreeTile(tile.forest, expectation).candidates.some(
-          (t) => !clearOfEntrance(cave.site, tile.cell, t),
-        )
-      )
+      const checked = decodeTreeTile(tile.forest, expectation);
+      if (checked.owner.x !== tile.cell.x || checked.owner.z !== tile.cell.z)
+        throw Error("Foreign forest owner");
+      if (cave && checked.candidates.some((t) => !clearOfEntrance(cave.site, tile.cell, t)))
         throw Error("Vegetation over landscape entrance");
-      trees = installTreeTile(host.scene, tile.forest, expectation, {
-        originCell: tile.cell,
-        horizon: landscapeFootprint,
-        observe: (name) => host.observe(name),
-      });
-      // Include both thin matrices plus a conservative charge for two prototype meshes
-      // and the detached feature table. Native driver / shader overhead is measured separately.
-      bytes += trees.drawMeshes * 8192 + trees.instanceCount * (2 * 16 * 4 + 512);
+      if (signed) {
+        growth = await signed.stage(checked, tile.growth, signal);
+        // >=22 out of 25 owners use this pool. Fixed range share covers
+        // paired prototype arrays, slot indexes and both instance banks.
+        bytes += (signed.quality === "compact" ? 48 : 92) * 1024 + growth.length * 512;
+      } else {
+        trees = installTreeTile(host.scene, tile.forest, expectation, {
+          originCell: tile.cell,
+          horizon: landscapeFootprint,
+          observe: (name) => host.observe(name),
+        });
+        // Include both thin matrices plus a conservative charge for two prototype meshes
+        // and the detached feature table. Native driver / shader overhead is measured separately.
+        bytes += trees.drawMeshes * 8192 + trees.instanceCount * (2 * 16 * 4 + 512);
+      }
     } else if (tile.forest !== null) throw Error("Unexpected landscape vegetation");
     const deadline = performance.now() + 12000;
     while (meshes.some((mesh) => !mesh.isReady(true)) || (trees && !trees.isReady())) {
@@ -135,6 +146,7 @@ export async function uploadLandscape(
       value: {
         cell,
         trees,
+        ...(growth && { growth }),
         triangles: (tile.indices.length + (cave?.indices.length ?? 0)) / 3,
         caveTriangles: (cave?.indices.length ?? 0) / 3,
         waterTriangles: (tile.water?.indices.length ?? 0) / 3,

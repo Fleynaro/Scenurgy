@@ -62,7 +62,14 @@ export interface TreeTileLease {
     face: number,
     index: number,
   ):
-    | { key: string; part: LocalId; material: LocalId; position: Vec3; cell: SurfaceCell }
+    | {
+        key: string;
+        part: LocalId;
+        material: LocalId;
+        position: Vec3;
+        cell: SurfaceCell;
+        growth?: { species: string; vigour: number; maturity: number };
+      }
     | undefined;
   /** Idempotently release prototypes, two instance buffers and both material owners. */
   dispose(): void;

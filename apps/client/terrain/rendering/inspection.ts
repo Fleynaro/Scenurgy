@@ -66,6 +66,19 @@ export function terrainInspector(forests: readonly TreeTileLease[], origin?: () 
               { label: "Feature", value: tree.key },
               { label: "Part", value: tree.part },
               { label: "Material", value: tree.material },
+              ...(tree.growth
+                ? [
+                    { label: "Species", value: tree.growth.species },
+                    {
+                      label: "Maturity",
+                      value: Math.round(tree.growth.maturity * 100).toString() + "%",
+                    },
+                    {
+                      label: "Vigour",
+                      value: Math.round((tree.growth.vigour * 100) / 255).toString() + "%",
+                    },
+                  ]
+                : []),
               { label: "Cell", value: cellText(tree.cell) },
               { label: "Placement", value: metricPosition(absolute(tree.position)) },
             ]),

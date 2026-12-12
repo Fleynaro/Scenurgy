@@ -17,6 +17,8 @@ import type { FlightLandscape } from "../generation/landscape-work";
 import type { TerrainAuthority } from "../terrain-region";
 import { flightOverview } from "./flight-overview";
 import { terrainInspector } from "./inspection";
+import { flightGrove } from "./flight-grove";
+import type { CanopyQuality } from "./flight-grove";
 import { uploadLandscape } from "./landscape-lease";
 import type { LandscapeLease, LandscapeResources } from "./landscape-lease";
 import type { TreeTileLease } from "./tree-lease";
@@ -25,10 +27,11 @@ import type { TreeTileLease } from "./tree-lease";
 interface RangeHost extends Omit<LandscapeResources, "inspection" | "observe"> {
   readonly source: TerrainAuthority;
   readonly landscape: FlightLandscape;
-  readonly compute: ComputePool;
+  /** Explicit projection edition for fresh visits only. */ readonly canopy?: CanopyQuality;
+  readonly compute: Pick<ComputePool, "submit">;
   readonly telemetry: Telemetry;
   readonly trace: TraceCarrier;
-  readonly status: HTMLElement;
+  readonly status: Pick<HTMLElement, "dataset" | "textContent">;
   readonly saved?: GroundViewpoint;
   /** @returns Whether this exact World, timeline, writer, catalog and revision remain live. */
   current(): boolean;
@@ -88,7 +91,13 @@ export function terrainRange(host: RangeHost) {
   const forests: TreeTileLease[] = [];
   let origin: SurfaceCell | undefined;
   let active = false;
-  let saved = flightBookmark(host.saved, landscape.recipe);
+  // A validated previous edition reopens with its exact vegetation, even
+  // after the host enables richer trees. A foreign witness grants neither.
+  const old = flightBookmark(host.saved, landscape.recipe);
+  const modern = flightBookmark(host.saved, landscape.canopyRecipe);
+  const quality = old ? undefined : (host.canopy ?? (modern ? "compact" : undefined));
+  const recipe = quality ? landscape.canopyRecipe : landscape.recipe;
+  let saved = old ?? modern;
   const inspection = terrainInspector(forests, () => origin ?? zero);
   const observe = (name: string) => telemetry.observe(name, parent);
   const resources = { ...host, inspection, observe };
@@ -100,6 +109,9 @@ export function terrainRange(host: RangeHost) {
     host.pause();
     const resume = saved && { position: saved.centre, yaw: saved.yaw, pitch: saved.pitch };
     const start = resume ?? entry;
+    let position: Vec2 = [start.position[0], start.position[2]];
+    const grove = quality ? flightGrove(resources, quality) : undefined;
+    const projection = { ...resources, ...(grove && { grove }) };
     const overview = flightOverview(start, resume !== undefined);
     let live = true,
       blocked = false;
@@ -116,7 +128,7 @@ export function terrainRange(host: RangeHost) {
     const stream = flightWindow<LandscapeLease>({
       owner: terrainOwner,
       frame: terrainFrame,
-      recipe: landscape.recipe,
+      recipe,
       current,
       observe,
       async load(cell, signal) {
@@ -127,12 +139,12 @@ export function terrainRange(host: RangeHost) {
           seed: source.seed,
           catalog: source.catalog,
           pin: source.pin,
-          recipe: landscape.recipe,
+          recipe,
           cell,
           trace: host.trace,
         };
         const tile = await host.compute.submit({
-          key: ["flight", landscape.recipe, cell.x, cell.z].join("/"),
+          key: ["flight", recipe, cell.x, cell.z].join("/"),
           priority: 10,
           input,
           signal,
@@ -146,13 +158,18 @@ export function terrainRange(host: RangeHost) {
           if (tile.water) overview.observe(cell, tile.water.positions);
           if (tile.cave) overview.observe(cell, tile.cave.positions);
         }
-        return uploadLandscape(resources, tile, landscape.forest(cell)?.expected(cell), signal);
+        return uploadLandscape(projection, tile, landscape.forest(cell)?.expected(cell), signal);
       },
+      ...(grove && {
+        admit: (centre: SurfaceCell, tiles: readonly LandscapeLease[]) =>
+          grove.admit(centre, position, tiles),
+      }),
       show(centre, tiles) {
         host.clearSelection();
         if (!visible) host.hide();
         origin = visible = centre;
         forests.length = 0;
+        if (grove) forests.push(grove.present());
         let triangles = 0,
           caveTriangles = 0,
           waterTriangles = 0,
@@ -170,7 +187,13 @@ export function terrainRange(host: RangeHost) {
         Object.assign(status.dataset, {
           flightStreaming: "true",
           flightWindows: String(++windows),
-          flightRecipe: landscape.recipe,
+          flightRecipe: recipe,
+          ...(grove && {
+            flightCanopy: grove.quality,
+            canopyDraws: String(grove.lease.drawMeshes),
+            canopyInstances: String(grove.lease.instanceCount),
+            canopyTriangles: String(grove.lease.triangles),
+          }),
           flightX: String(centre.x),
           flightZ: String(centre.z),
           residentTiles: String(tiles.length),
@@ -246,6 +269,7 @@ export function terrainRange(host: RangeHost) {
           };
         }
         const eye: Vec2 = [proposed[0], proposed[2]];
+        position = eye;
         // While stationary a resumed strafe must not be replaced by the gaze direction.
         // It is the last displayed centre, not the command in flight, that was archived.
         const next =
@@ -266,20 +290,25 @@ export function terrainRange(host: RangeHost) {
           saved = flightBookmark(
             {
               frame: terrainFrame,
-              witness: landscape.recipe,
+              witness: recipe,
               centre: bookmark.position,
               focus: visible,
               yaw: Math.atan2(Math.sin(bookmark.yaw), Math.cos(bookmark.yaw)),
               pitch: bookmark.pitch,
             },
-            landscape.recipe,
+            recipe,
           );
         live = active = false;
         origin = undefined;
         forests.length = 0;
         void stream.close();
+        grove?.lease.dispose();
         status.dataset.flightStreaming = "false";
         for (const key of [
+          "flightCanopy",
+          "canopyDraws",
+          "canopyInstances",
+          "canopyTriangles",
           "flightCaveTriangles",
           "flightWindows",
           "flightX",

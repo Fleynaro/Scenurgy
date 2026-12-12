@@ -62,3 +62,40 @@ The local seed 50103 diagnostic now shows the ridge crest and valley at eye Y
 131.5 m instead of facing a close grey flank at 97 m. Seed 41017 starts at
 119.6 m. The visibility fade is a separate atmosphere concern; no eye height
 is a physical or optical certificate.
+
+## Signed canopy projection
+
+The optional [range host](flight-range.ts) requests `compact` or `full`
+[stock](flight-grove.ts) for new v3 flight. A validated v2 camera always
+selects the original lease, regardless of the new host setting. Either way
+the three original surveyed owners retain their own published trees.
+The recipe pins geography, growth and stock, not display LOD. No new growth
+is written to the World, and no trunk has physical authority.
+
+[Grouping](canopy-plan.ts) uses the signed camera owner inside the inner ring,
+eight neighbours and sixteen outer cells. The work limits in triangles including
+instances are 52,544, 10,752 and 7,680 per cell respectively. Exceeding the
+requested tier demotes that cell together; it never omits a tree. Compact
+requests real far stock only. Across 25 cells the respective pooled ceilings
+are 261,440 and 192,000 triangles, at most nine or three visible meshes.
+The separate depth pass may withdraw if its own budget is exceeded. Each
+signed owner pays a conservative 92 or 48 KiB range share plus 512 bytes per
+survivor against its existing resident allowance, not a GPU heap measurement.
+
+Two [banks](canopy-lease.ts) own separate geometry bindings, since Babylon
+writes thin-instance attributes onto geometry. Only display handoff publishes a
+new mesh-to-root table. Its real index ranges supply part attribution; cosmetic
+maturity is an index, not years. The [lease tests](../../../../tests/integration/nature/canopy-lease.test.ts)
+exercise Babylon rays before and after rebasing, rejected transfers and cold
+camera recovery. [Worker tests](../../../../tests/integration/nature/canopy-worker.test.ts)
+saturate the stock policy independently of natural thinning.
+
+Local Chromium/SwiftShader inspection with the optional host requested on
+seed 41017 and diagnostic Gamepad isolation: signed stems increased from
+198 to 215 across westward flight. At 1152×720, the seven resident groups
+contained 46,254 then 60,992 triangles; four then five submitted instanced
+colour draws were visible. At 704×456, three groups submitted three draws
+both times (31,152 then 32,624 resident triangles). Six original stock draws
+were separate. This was not a device benchmark. The high camera still showed
+sparse, faceted distant crowns, particularly through haze; this does not prove
+close visual fidelity, a living canopy or physical contact.
