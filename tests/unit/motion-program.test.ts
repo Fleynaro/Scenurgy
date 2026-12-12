@@ -1,0 +1,118 @@
+import type { AssetRig, MotionRequest } from "@scenurgy/asset-sdk";
+import { expect, it } from "vitest";
+import manifest from "@scenurgy/animations-pack/manifest";
+import { HumanMotionBuilder, humanMotion } from "@scenurgy/animations-pack";
+import { installGenerationPacks } from "@scenurgy/generation/installation";
+
+const rig: AssetRig = {
+  joints: [
+    { id: "base", parent: -1, at: [0, 1, 0] },
+    { id: "limb", parent: 0, at: [0.2, 1.5, 0] },
+    { id: "hinge", parent: 1, at: [0.2, 1.2, 0] },
+    { id: "handle", parent: 2, at: [0.2, 0.93, 0.04] },
+  ],
+  clips: [],
+  focus: { at: [0, 1, 0], radius: 0.2 },
+  channels: ["jawOpen", "tongueOut"],
+  expressions: [],
+};
+const roles = { hips: "base", leftUpperArm: "limb", leftForearm: "hinge", leftHand: "handle" };
+const request: MotionRequest = {
+  version: 1,
+  seed: 143,
+  duration: 3,
+  roles,
+  events: [{ id: "sound", time: 1 }],
+  props: [
+    {
+      id: "moving",
+      shape: "box",
+      color: "#ffffff",
+      size: [0.1, 0.1, 0.1],
+      target: {
+        space: "world",
+        at: [
+          0.3,
+          1.32,
+          {
+            keys: [
+              [0, 0.25],
+              [1, 0.42],
+            ],
+          },
+        ],
+      },
+    },
+  ],
+  tracks: [
+    {
+      kind: "speech",
+      id: "reply",
+      sync: "sound",
+      cues: [
+        { time: 0.15, viseme: "TH" },
+        { time: 0.27, viseme: "AA" },
+      ],
+    },
+    {
+      kind: "reach",
+      id: "lock",
+      target: { space: "prop", id: "moving", at: [0, 0, 0] },
+      joint: "leftHand",
+      contact: true,
+      hard: true,
+    },
+    {
+      kind: "cycle",
+      id: "arm",
+      joint: "leftUpperArm",
+      amplitude: [0.7, 0, 0],
+      frequency: { range: [1, 2] },
+    },
+  ],
+};
+
+it("retargets an unseen moving support with independent speech, marker and interference", async () => {
+  const [builder] = await installGenerationPacks([manifest]).motions();
+  expect(builder).toBe(humanMotion);
+  const score = humanMotion.compile(rig, request);
+  const second = new HumanMotionBuilder().compile(rig, structuredClone(request));
+  const dental = score.sample(1.15);
+  expect(dental.face.tongueOut).toBeCloseTo(0.38);
+  expect(score.sample(1.27).face.jawOpen).toBeCloseTo(0.72);
+  expect(score.sample(0.5).events).toEqual([]);
+  expect(score.sample(1.15)).toEqual(dental);
+  for (let i = 0; i <= 100; i++) {
+    const t = i * 0.03;
+    const frame = score.sample(t);
+    expect(frame.targets[0]?.contact).toBe(true);
+    expect(frame.targets[0]?.error).toBeLessThan(1e-6);
+    expect(frame.positions[3]?.[2]).toBeCloseTo(frame.props[0]?.at[2] ?? 0, 6);
+    expect(frame).toEqual(second.sample(t));
+  }
+  expect(() => score.sample(NaN)).toThrow();
+  expect(() => humanMotion.compile(rig, { ...request, roles: { hips: "missing" } })).toThrow();
+});
+it("applies timed layers on partial rigs and reports unresolved channels", () => {
+  const source: MotionRequest = {
+    ...request,
+    tracks: [
+      { kind: "face", id: "jaw", channels: { jawOpen: 0.3, missing: 0.7 } },
+      {
+        kind: "face",
+        id: "pin",
+        channels: { jawOpen: 1 },
+        weight: 0.5,
+        priority: 10,
+        duration: 1,
+        repeat: 2,
+        hold: true,
+      },
+      { kind: "pose", id: "posture", rotations: { leftHand: [0, 0.5, 0] }, fadeIn: 1 },
+    ],
+  };
+  const p = humanMotion.compile(rig, source);
+  expect(p.sample(2).face.jawOpen).toBeCloseTo(0.65);
+  expect(p.sample(0).diagnostics[0]?.code).toBe("missing-channel");
+  expect(p.sample(0.5).rotations[3]).not.toEqual(p.sample(0).rotations[3]);
+});
