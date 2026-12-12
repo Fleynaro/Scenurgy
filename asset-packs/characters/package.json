@@ -10,6 +10,7 @@
     "./parameters": "./human/parameters.ts"
   },
   "dependencies": {
+    "@scenurgy/animations-pack": "0.1.0",
     "@scenurgy/asset-sdk": "0.1.0",
     "@scenurgy/contracts": "0.1.0",
     "@scenurgy/generation": "0.1.0"

@@ -18,7 +18,7 @@ Normals are accumulated from right-handed triangle area vectors after Float32 qu
 
 ## Motion after construction
 
-[Motion authoring](motion.ts) derives a shared 51-joint hierarchy from anatomical rest centres. It includes the pelvis, spine, chest, neck and head, two shoulder girdles, upper arms, forearms, hands, 30 finger joints, thighs, shins, ankles and toe pivots. Each draw uses that same palette. The [Babylon adapter](../../../apps/client/gallery/rendering/rig.ts) maps it to a native skeleton and creates an animation group for the active clip. The authoring samples are identical at all LODs.
+[Rig assembly](motion.ts) with [in-place clips](../../animations/clips.ts) derives a shared 51-joint hierarchy from anatomical rest centres. It includes the pelvis, spine, chest, neck and head, two shoulder girdles, upper arms, forearms, hands, 30 finger joints, thighs, shins, ankles and toe pivots. Each draw uses that same palette. The [Babylon adapter](../../../apps/client/gallery/rendering/rig.ts) maps it to a native skeleton and creates an animation group for the active clip. The authoring samples are identical at all LODs.
 
 Idle, walk, run, wave, squat, nod, clench hands and T-pose are in-place cycles or held poses. The sagittal two-link solver uses each leg's actual projected lengths and bind angles. A sole counter-rotation cancels the hip and knee pitch. This is flat-floor preview motion with no terrain queries or authoritative root displacement. T-pose rotates the arm segments from the relaxed stance used during construction.
 
