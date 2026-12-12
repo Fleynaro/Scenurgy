@@ -1,4 +1,5 @@
 import type { GalleryMesh, GalleryModel, GallerySurfaceMap } from "@scenurgy/asset-sdk";
+import { scatteringOpacity } from "./scattering-profile";
 import { measureModel, reviewAzimuth, reviewElevation } from "./bounds";
 
 /** Camera-space position and three lit, display-space color components per projected vertex. */
@@ -102,6 +103,8 @@ interface Draw {
   readonly mesh: GalleryMesh;
   readonly vertices: Float32Array;
   readonly alpha: number;
+  /** Interleaved view/key cosines, only for opt-in scattering shells. */
+  readonly angles?: Float32Array;
 }
 
 /** @param mesh - Authored material and topology. @returns Cached diffuse lighting per vertex.
@@ -111,14 +114,21 @@ function prepare(mesh: GalleryMesh): Draw {
   const normals = normalsFor(mesh),
     base = mesh.color.map(linear);
   const vertices = new Float32Array((mesh.positions.length / 3) * stride);
+  const angles = mesh.scatteringShell
+    ? new Float32Array((mesh.positions.length / 3) * 2)
+    : undefined;
   for (let i = 0; i < normals.length / 3; i++) {
     const x = component(normals, i * 3),
       y = component(normals, i * 3 + 1),
       z = component(normals, i * 3 + 2);
     const length = Math.hypot(x, y, z) || 1;
-    const key = Math.max(0, (-0.32 * x + 0.77 * y + 0.55 * z) / length);
+    const incidence = (-0.32 * x + 0.77 * y + 0.55 * z) / length;
+    if (angles) angles[i * 2 + 1] = incidence / Math.hypot(0.32, 0.77, 0.55);
+    const key = Math.max(0, incidence);
     const fill = Math.max(0, (0.75 * x + 0.48 * y - 0.45 * z) / length);
-    const light = 0.34 + (0.17 * (y / length + 1)) / 2 + 0.87 * key + 0.3 * fill;
+    // Ordinary cards retain their fixed diffuse rig. An optical shell instead
+    // modulates coverage from its signed incidence at each projected sample.
+    const light = angles ? 1.18 : 0.34 + (0.17 * (y / length + 1)) / 2 + 0.87 * key + 0.3 * fill;
     for (let channel = 0; channel < 3; channel++) {
       const radiance =
         component(base, channel) *
@@ -126,7 +136,7 @@ function prepare(mesh: GalleryMesh): Draw {
       vertices[i * stride + 3 + channel] = mesh.surfaceMap ? radiance : encode(radiance);
     }
   }
-  return { mesh, vertices, alpha: mesh.opacity ?? 1 };
+  return { mesh, vertices, alpha: mesh.opacity ?? 1, ...(angles ? { angles } : {}) };
 }
 
 /** Target for one transparent, orthographic card. Larger depth is nearer to the camera. */
@@ -163,7 +173,9 @@ function triangle(frame: Frame, draw: Draw, face: number): void {
     dx2 = cx - ax,
     dy2 = cy - ay,
     area = dx1 * dy2 - dy1 * dx2;
-  if (Math.abs(area) < 1e-7) return;
+  // Screen Y is downward, so a front-facing CCW triangle has negative area.
+  // An analytic column already represents both intersections of the optical volume.
+  if (Math.abs(area) < 1e-7 || ((draw.angles || mesh.frontFacesOnly) && area >= 0)) return;
   const x0 = Math.max(0, Math.ceil(Math.min(ax, bx, cx) - 0.5)),
     x1 = Math.min(width - 1, Math.floor(Math.max(ax, bx, cx) - 0.5));
   const y0 = Math.max(0, Math.ceil(Math.min(ay, by, cy) - 0.5)),
@@ -195,10 +207,21 @@ function triangle(frame: Frame, draw: Draw, face: number): void {
           texel,
         );
       }
+      const optical = draw.angles;
       const opacity =
-        Math.min(1, Math.max(0, t * aa + u * ab + w * ac)) * (map ? component(texel, 3) : 1);
+        mesh.scatteringShell && optical
+          ? scatteringOpacity(
+              mesh.scatteringShell,
+              t * component(optical, ia * 2) +
+                u * component(optical, ib * 2) +
+                w * component(optical, ic * 2),
+              t * component(optical, ia * 2 + 1) +
+                u * component(optical, ib * 2 + 1) +
+                w * component(optical, ic * 2 + 1),
+            )
+          : Math.min(1, Math.max(0, t * aa + u * ab + w * ac)) * (map ? component(texel, 3) : 1);
       if (opacity <= 0) continue;
-      if (opacity >= 0.999) depth[pixel] = z;
+      if (!mesh.scatteringShell && opacity >= 0.999) depth[pixel] = z;
       const behind = ((1 - opacity) * component(rgba, offset + 3)) / 255,
         combined = opacity + behind;
       for (let j = 0; j < 3; j++) {
@@ -281,12 +304,19 @@ export function createThumbnail(
         v[k] = ox + (x * sin - z * cos) * scale;
         v[k + 1] = oy - (y * horizon - radial * sky) * scale;
         v[k + 2] = radial * horizon + y * sky;
+        if (draw.angles && mesh.normals) {
+          const n = mesh.normals;
+          draw.angles[i * 2] =
+            (component(n, i * 3) * cos + component(n, i * 3 + 2) * sin) * horizon +
+            component(n, i * 3 + 1) * sky;
+        }
       }
       for (let face = 0; face < mesh.indices.length; face += 3) {
         const a = component(mesh.indices, face),
           b = component(mesh.indices, face + 1),
           c = component(mesh.indices, face + 2);
         if (
+          draw.angles ||
           draw.alpha < 0.999 ||
           mesh.surfaceMap?.alpha ||
           (mesh.colors &&

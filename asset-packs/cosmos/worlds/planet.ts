@@ -170,8 +170,8 @@ function circulation(p: Planet): (d: V) => Sample {
 }
 
 /** @param p - Optical envelopes and wind controls. @returns Optional overlapping optical layers.
- * These are geometric shells rather than view-dependent sky shaders. A mesh has no light of
- * its own; atmospheric extinction follows the same directional light as the underlying crust. */
+ * The outer optical profile follows the live view and directional source. Clouds
+ * have ordinary diffuse lighting, with no reflected far-side layer at grazing incidence. */
 function air(p: Planet): GalleryMesh[] {
   const meshes: GalleryMesh[] = [];
   const top =
@@ -183,56 +183,63 @@ function air(p: Planet): GalleryMesh[] {
     const flow = field(p.seed + 322, 2.6),
       humidity = field(p.seed + 134, p.cloudScale),
       condensation = field(p.seed + 117, p.cloudScale * 3.7);
-    meshes.push(
-      mappedShell(
-        p,
-        rate(p.lod, 112, 48, 28),
-        { part: "weather", material: "cloud-droplets", opacity: p.cloudAlpha, roughness: 1 },
-        (d) => {
-          const [x, y, z] = d;
-          // Latitude shear rotates the sampling domain, not the displayed sphere. Trigonometric
-          // rotation keeps cloud boundaries continuous along the longitude seam.
-          const a = p.shear * (0.92 * Math.sin(5 * y) + flow(d));
-          const c = Math.cos(a),
-            s = Math.sin(a),
-            w: V = [x * c - z * s, y * (1 + p.shear), x * s + z * c];
-          const body = humidity(w);
-          const fine = condensation(w);
-          // The displaced broad front sets the weather. Tight wisps at its flanks
-          // follow the same shear, rather than independent per-pixel white noise.
-          // Soften only when the renderer has no optical map to minify for us.
-          const front = p.clouds + 0.78 * body + 0.29 * fine;
-          const close = p.lod === "near";
-          const core = close ? ramp(0.405, 0.645, front) : ramp(0.39, 0.71, front);
-          const filament = close
-            ? ramp(0.17, 0.48, p.clouds) *
-              ramp(0.105, 0.011, Math.abs(front - 0.385)) *
-              ramp(-0.15, 0.24, fine + 0.21 * body)
-            : 0;
-          const opacity = unit(core + 0.36 * filament * (1 - core));
-          return {
-            point: oblate(p, d, 1 + top + 0.002),
-            color: shade(white, 0.72 + 0.24 * opacity + 0.32 * fine),
-            alpha: opacity,
-            region: opacity > 0.48 ? "fronts" : "wisps",
-          };
-        },
-        true,
-      ),
+    const weather = mappedShell(
+      p,
+      rate(p.lod, 112, 48, 28),
+      { part: "weather", material: "cloud-droplets", opacity: p.cloudAlpha, roughness: 1 },
+      (d) => {
+        const [x, y, z] = d;
+        // Latitude shear rotates the sampling domain, not the displayed sphere. Trigonometric
+        // rotation keeps cloud boundaries continuous along the longitude seam.
+        const a = p.shear * (0.92 * Math.sin(5 * y) + flow(d));
+        const c = Math.cos(a),
+          s = Math.sin(a),
+          w: V = [x * c - z * s, y * (1 + p.shear), x * s + z * c];
+        const body = humidity(w);
+        const fine = condensation(w);
+        // The displaced broad front sets the weather. Tight wisps at its flanks
+        // follow the same shear, rather than independent per-pixel white noise.
+        // Soften only when the renderer has no optical map to minify for us.
+        const front = p.clouds + 0.78 * body + 0.29 * fine;
+        const close = p.lod === "near";
+        const core = close ? ramp(0.405, 0.645, front) : ramp(0.39, 0.71, front);
+        const filament = close
+          ? ramp(0.17, 0.48, p.clouds) *
+            ramp(0.105, 0.011, Math.abs(front - 0.385)) *
+            ramp(-0.15, 0.24, fine + 0.21 * body)
+          : 0;
+        const opacity = unit(core + 0.36 * filament * (1 - core));
+        return {
+          point: oblate(p, d, 1 + top + 0.002),
+          color: shade(white, 0.72 + 0.24 * opacity + 0.32 * fine),
+          alpha: opacity,
+          region: opacity > 0.48 ? "fronts" : "wisps",
+        };
+      },
+      true,
     );
+    // The shell covers one sky. Drawing its far hemisphere with reversed normals
+    // would incorrectly light a white stroke through the dark limb.
+    meshes.push({ ...weather, frontFacesOnly: true });
   }
   if (p.atmosphere > 0) {
     const tint = pigment(p.airTint);
     // Height is independent of cloud coverage. Raise the skin above the weather shell so
     // co-located surfaces cannot flicker; reduced tessellation only changes angular resolution.
-    meshes.push(
-      shell(
-        p,
-        rate(p.lod, 72, 40, 28),
-        { part: "atmosphere", material: "aerosol", opacity: 0.23 * p.atmosphere, roughness: 1 },
-        (d) => ({ point: oblate(p, d, 1 + top + 0.002 + p.airHeight), color: tint }),
-      ),
+    const outer = 1 + top + 0.002 + p.airHeight;
+    // Place the density maximum at the nominal surface, not the maximum uplift.
+    // The extra clearance belongs to the optical column. Relative thickness is
+    // unchanged when the compositor scales or translates this model.
+    const skin = shell(
+      p,
+      rate(p.lod, 72, 40, 28),
+      { part: "atmosphere", material: "aerosol", opacity: 0.23 * p.atmosphere, roughness: 1 },
+      (d) => ({ point: oblate(p, d, outer), color: tint }),
     );
+    meshes.push({
+      ...skin,
+      scatteringShell: { thickness: (outer - 1) / outer, density: p.atmosphere },
+    });
   }
   return meshes;
 }

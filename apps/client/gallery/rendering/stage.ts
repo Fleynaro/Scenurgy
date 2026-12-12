@@ -142,6 +142,8 @@ export function createStage(scene: Scene) {
   const restLight = Vector3.Zero();
   return {
     shadows,
+    /** Live incident light used by opt-in scattering finishes. */
+    key,
     /** @param space - Whether the built model is ungrounded. No pack name is inspected. */
     environment(space: boolean) {
       inSpace = space;

@@ -242,12 +242,35 @@ export function measure(model: GalleryModel): Summary {
     triangles += t.length / 3;
     bytes += p.byteLength + t.byteLength + (n?.byteLength ?? 0) + (mesh.flow?.byteLength ?? 0);
     bytes += textureBudget.bytes(mesh.surfaceMap, count);
+    const frontOnly: unknown = mesh.frontFacesOnly;
     if (
+      (frontOnly !== undefined && frontOnly !== true) ||
       !optionalFlag(mesh.background) ||
       !optionalFlag(mesh.unlit) ||
       (mesh.background && (model.presentation !== "space" || mesh.skin))
     )
       throw Error("Invalid gallery display channel.");
+    const shell: unknown = mesh.scatteringShell;
+    if (
+      shell !== undefined &&
+      (!shell ||
+        typeof shell !== "object" ||
+        Array.isArray(shell) ||
+        !("thickness" in shell) ||
+        typeof shell.thickness !== "number" ||
+        !("density" in shell) ||
+        typeof shell.density !== "number" ||
+        !n ||
+        mesh.unlit ||
+        mesh.background ||
+        !Number.isFinite(shell.thickness) ||
+        shell.thickness <= 0 ||
+        shell.thickness > 0.25 ||
+        !Number.isFinite(shell.density) ||
+        shell.density < 0 ||
+        shell.density > 1)
+    )
+      throw Error("Invalid scattering shell.");
     const { detail, flow } = mesh;
     if (
       (detail &&

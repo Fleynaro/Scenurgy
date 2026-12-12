@@ -21,6 +21,7 @@ import type {
 import { framingRadius } from "../../assets/preview/framing";
 import { measureModel, reviewAzimuth, reviewElevation } from "./bounds";
 import type { ModelBounds } from "./bounds";
+import { ScatteringShell } from "./scattering-shell";
 import { ClearFinish } from "./clear-finish";
 import { Microstructure } from "./microstructure";
 import { PanelPatina } from "./patina";
@@ -202,6 +203,9 @@ export function createViewer(
       source.detail?.kind ?? "",
       source.detail?.strength ?? 0,
       marked,
+      !!source.frontFacesOnly,
+      source.scatteringShell?.thickness ?? "-",
+      source.scatteringShell?.density ?? "-",
       !!source.unlit,
       !!source.background,
       map?.id ?? "-",
@@ -228,8 +232,12 @@ export function createViewer(
       result.roughness = source.roughness ?? 0.7;
       result.alpha = source.opacity ?? 1;
       // Thin open sheets are legitimate gallery geometry and can be inspected from underneath.
-      result.backFaceCulling = false;
-      result.twoSidedLighting = true;
+      result.backFaceCulling = !!source.frontFacesOnly;
+      result.twoSidedLighting = !source.frontFacesOnly;
+      // The optical shell integrates a complete ray once; leave ordinary open
+      // transparent sheets two-sided and keep their existing finish unchanged.
+      if (source.scatteringShell)
+        new ScatteringShell(result, source.scatteringShell, stage.key, camera);
       result.wireframe = options.wireframe;
       // Lamps retain their own radiance under inspection. Selection adds a separate tint.
       result.emissiveColor = result.albedoColor.scale(source.emission ?? 0);
@@ -616,6 +624,9 @@ export function createViewer(
               source.flow ? 2 : 3,
             );
           mesh.sideOrientation = Material.CounterClockWiseSideOrientation;
+          // Concentric transparent shells share a centre. Use an explicit final
+          // blend tier rather than relying on mesh creation/selection order.
+          if (source.scatteringShell) mesh.alphaIndex = 1;
           mesh.receiveShadows = !space;
           if (space) {
             if (source.background) {

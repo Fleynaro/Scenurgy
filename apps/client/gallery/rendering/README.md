@@ -55,3 +55,29 @@ Run `npx vitest run tests/unit/gallery-rig.test.ts` to reproduce the independent
 [Joint isolation](isolation.ts) keeps triangles touched by a positive weight in the selected subtree. It changes the primary mesh index buffers at inspection time. The original worker arrays, morph normals, secondary meshes and rig palette remain complete. Clearing the mask or releasing the projection restores every original index. [Overlay controls](../motion/README.md#body-and-targets) use a separate CSS-pixel plane with the rendered view-projection matrix. The NullEngine suite covers isolated weighted seams, transported focus axes and 128 perspective and orthographic drag round trips.
 
 [Motion bounds](motion-bounds.ts) measure nearby objects against the hip of their own performer, then transform them into the shared aperture. A brief light can be unlit throughout the fixed eleven-sample camera survey. Its frame still contributes within 1.1 body heights. Static scenery uses a shorter cutoff. [Camera regressions](../../../../tests/unit/gallery-rig.test.ts) include two dark accents with identical IDs under distinct actor transforms and a distant light. This is a bounded preview fit, not a swept visibility proof.
+
+## Optical shells
+
+A convex preview layer may opt into `GalleryMesh.scatteringShell`. It supplies a
+relative thickness `(outer - inner) / outer` and a normalized optical density, not
+an emitting material or a physical volume. The [PBR plugin](scattering-shell.ts)
+uses the actual key source direction and intensity and either the perspective
+eye ray or the parallel camera direction. It shades only the front intersection,
+keeps depth testing but disables depth writes, and blends after concentric
+transparent layers. There is no extra render pass, ray march or screen-space blur.
+`frontFacesOnly` separately opts coverage sheets out of reverse-face lighting.
+Ordinary open geometry remains two-sided, including thin rings.
+
+The [profile](scattering-profile.ts) uses the spherical impact parameter to
+join a bounded grazing secant to a 2.55-scale-height exponential envelope.
+The final 35% tapers smoothly to zero at the mesh boundary. A softened day/night
+transition avoids a uniform luminous outline. This approximates single scattering
+and local curvature, not wavelength-resolved transfer, eclipse shadows or
+multiple scattering. Cards evaluate the same opacity against their own fixed
+key and use simpler diffuse colours. Neither modifier asserts optical coverage
+to World simulation or changes physical collision, persistence or lighting.
+
+Run `node_modules/.bin/vitest run tests/unit/gallery-scattering.test.ts` for
+the optical law, admission, front/back comparison, rendered card sectors, all
+three Earth levels and Babylon NullEngine program and live light checks. A
+NullEngine check verifies generated code and render states, not a real GPU.

@@ -86,6 +86,17 @@ export interface GalleryDetail {
 }
 /** Right-handed XYZ metres, Y up, CCW. One draw uses a single finish. */
 export interface GalleryMesh {
+  /** Optional analytic optical finish on a closed convex shell with outward
+   * normals. Thickness is (outer−inner)/outer in (0,0.25]; density is in [0,1].
+   * Uses tint plus live light, not emission. No physical volume or occlusion
+   * evidence is implied. Ordinary opacity is the fallback for basic clients. */
+  readonly scatteringShell?: {
+    readonly thickness: number;
+    readonly density: number;
+  };
+  /** Opt out of seeing the reverse of a coverage layer. This is a raster
+   * option only: it neither asserts closure nor changes any physical proxy. */
+  readonly frontFacesOnly?: true;
   /** Display-only emission with linear vertex colour, independent of preview lighting. */
   readonly unlit?: boolean;
   /** Camera-relative rendering; not pickable and excluded from framing. */

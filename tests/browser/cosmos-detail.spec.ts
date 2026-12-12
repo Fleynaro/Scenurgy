@@ -77,3 +77,39 @@ test("renders individual bodies as isolated images at high detail", async ({ pag
     await picture(page, info, output);
   }
 });
+
+test("renders selectable planetary air, separate clouds, and an airless control", async ({
+  page,
+}, info) => {
+  for (const [preset, output, hasAir] of [
+    ["Earth", "earth-air", true],
+    ["Mars", "mars-air", true],
+    ["Lunar highlands", "lunar-vacuum", false],
+  ] as const) {
+    await page.goto(
+      "/models.html?" + new URLSearchParams({ model: "cosmos/planet", preset }).toString(),
+    );
+    const triangles = await ready(page);
+    await approach(page, 830);
+    await page.getByRole("button", { name: "Inspect", exact: true }).click();
+    await expect(page.getByRole("button", { name: /^atmosphere\b/u })).toHaveCount(hasAir ? 1 : 0);
+    await picture(page, info, output);
+    if (preset === "Earth") {
+      await page.getByRole("button", { name: "Parameters", exact: true }).click();
+      await page.getByLabel("Live update", { exact: true }).uncheck();
+      await page.getByLabel("Parameter group").selectOption("Atmosphere");
+      const cloud = page.getByRole("spinbutton", { name: "Cloud coverage value", exact: true });
+      await cloud.fill("0");
+      await cloud.press("Tab");
+      await page.getByRole("button", { name: "Regenerate", exact: true }).click();
+      await expect
+        .poll(async () => Number(await page.locator(".stage-info").getAttribute("data-triangles")))
+        .toBeLessThan(triangles);
+      await ready(page);
+      await page.getByRole("button", { name: "Inspect", exact: true }).click();
+      await expect(page.getByRole("button", { name: /^atmosphere\b/u })).toHaveCount(1);
+      await expect(page.getByRole("button", { name: /^weather\b/u })).toHaveCount(0);
+      await picture(page, info, "earth-air-without-clouds");
+    }
+  }
+});

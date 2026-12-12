@@ -127,3 +127,23 @@ of three warm, bundled, single-threaded Earth builds was 551 ms instead of
 133 ms. These are build times, not frame times. High resolution is intended for
 the inspected body. Neither this desktop comparison nor the byte limits prove
 mobile performance or GPU parity.
+
+## Limb and weather coverage
+
+The existing atmosphere mesh opts into the SDK's view-dependent optical shell.
+`airTint` remains its linear pigment, `atmosphere` controls tangent density and
+`airHeight` controls clearance above the weather layer. Relative thickness
+includes the terrain and cloud clearance, so a change of display scale does
+not change the optical profile. The spherical approximation uses local normals
+on oblate bodies. It deliberately does not simulate gas composition or projected
+eclipse shadows. If the density is zero, no atmosphere draw is built. Clouds
+remain independently controlled. Their front-side-only raster coverage stops
+far-side normals from catching the sun through the night limb. Neither setting
+changes weather alpha texels or body topology.
+
+The default Earth still uses 53,840 / 7,696 / 2,680 triangles at near / mid /
+far. Only scalar presentation metadata changed. The CPU card check at azimuth
+0.73 rad gives a bright sun-facing arc, low central coverage and no reverse-face
+glow. The tests separately inspect a cloudless model, an airless model and a
+thicker column. Inspection images are visual evidence only, not ground-truth
+astronomical photographs.
