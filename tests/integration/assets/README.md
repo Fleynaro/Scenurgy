@@ -130,3 +130,25 @@ for each axis, even if **only** the opaque or **only** the solid stream is
 deficient. Real Havok shapes are prepared without publishing bodies.
 This is not a walking or presentation trial.
 Run `npm exec -- vitest run tests/integration/assets/site-connector-support.test.ts`.
+
+[Owned-plan circuits](site-connector-walk.test.ts) and the original west
+trial use a [single traversal harness](site-street-walk.ts). Each paired
+World first rejects a visitor carrying equal plan bytes but no ownership
+of the measured survey, even when both sessions share one exact mesh.
+A newly admitted actor then starts on its own survey, walks the inferred
+arm, both signed junctions and the home leg, and walks the loop in
+reverse. Every rebase checks the measured actor and its tick. Short rays
+separately probe both shoulders and the centre of the old inward arm.
+
+These are independent trips, not one longer path. At 4.3 m pitch and
+41 analogue steps per station, west covers 1,427.6 horizontal metres
+(13,612 ticks, 44 handoffs, 220 evictions and 157 recooks); south covers
+1,376 horizontal metres (13,120 ticks, 40 handoffs, 200 evictions and
+143 recooks). The original unpaired west control retains its own exact
+13,120 ticks, 44 handoffs, 220 evictions and 157 recooks.
+
+Each paired World was issued through the compute transport. Native pages for
+these circuits are constructed directly from the single recovered
+projection. These are actual null-renderer Havok sessions, not browser
+frame-time, display publication or mobile measurements.
+Run `npm exec -- vitest run tests/integration/assets/site-avenue-walk.test.ts tests/integration/assets/site-connector-walk.test.ts`.
