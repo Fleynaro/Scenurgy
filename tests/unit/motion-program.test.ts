@@ -154,3 +154,23 @@ it("alters a free posture without displacing the same constrained wrist", () => 
   });
   expect(free.sample(0.5).rotations[2]).not.toEqual([0, 0, 0, 1]);
 });
+
+it("leaves explicit eyelids and brows alone when secondary layers contribute nothing", () => {
+  const player = humanMotion.compile(
+    { ...rig, channels: ["eyeBlinkLeft", "browInnerUp"] },
+    {
+      version: 1,
+      duration: 5,
+      seed: 84,
+      roles,
+      tracks: [
+        { kind: "face", id: "resting", channels: { eyeBlinkLeft: 0.74, browInnerUp: 0.44 } },
+        { kind: "breath", id: "air", blink: 0 },
+        { kind: "speech", id: "pause", gesture: 0, cues: [{ time: 1, viseme: "rest" }] },
+      ],
+    },
+  );
+  for (const lod of [0, 1, 2] as const)
+    for (let tick = 0; tick <= 100; tick++)
+      expect(player.sample(tick / 20, lod).face).toEqual({ eyeBlinkLeft: 0.74, browInnerUp: 0.44 });
+});

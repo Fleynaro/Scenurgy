@@ -22,6 +22,7 @@ export default defineConfig({
         "asset-packs/base/geometry/*.ts",
         "asset-packs/star-wars/**/*.ts",
         "asset-packs/characters/**/*.ts",
+        "asset-packs/animations/**/*.ts",
         "asset-packs/settlement/site/**/*.ts",
         "asset-packs/settlement/builders/site/*.ts",
         "asset-packs/settlement/specialists/site/*.ts",

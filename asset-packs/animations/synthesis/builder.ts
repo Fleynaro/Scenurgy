@@ -203,6 +203,18 @@ function retarget(rig: AssetRig, request: MotionRequest): AssetRig {
     ? { ...rig, joints: rig.joints.map((j) => ({ ...j, id: roles.get(j.id) ?? j.id })) }
     : rig;
 }
+/** @param triplet - An untrusted anchor read from a replay or worker message.
+ * @returns Whether a dense finite XYZ value was supplied. Sparse arrays can
+ * bypass Array.every, so read all three slots directly at the boundary. */
+function xyz(triplet: readonly number[]) {
+  return (
+    Array.isArray(triplet) &&
+    triplet.length === 3 &&
+    Number.isFinite(triplet[0]) &&
+    Number.isFinite(triplet[1]) &&
+    Number.isFinite(triplet[2])
+  );
+}
 /** @param rig - Shared neutral rig. @param score - Owned normalized request.
  * @returns Random access pose and inspector metadata. Compile partner programs
  * once, with separate mutable kinematics workspaces and a shared clock. */
@@ -235,14 +247,7 @@ function program(rig: AssetRig, score: MotionRequest): MotionProgram {
     sample(cursor, lod = 0, observations = []): MotionFrame {
       landmarks.clear();
       for (const o of observations) {
-        if (
-          !props.has(o.id) ||
-          landmarks.has(o.id) ||
-          o.at.length !== 3 ||
-          o.turn.length !== 3 ||
-          !o.at.every(Number.isFinite) ||
-          !o.turn.every(Number.isFinite)
-        )
+        if (!props.has(o.id) || landmarks.has(o.id) || !xyz(o.at) || !xyz(o.turn))
           throw Error("Invalid observed motion frame " + o.id);
         landmarks.set(o.id, o);
       }

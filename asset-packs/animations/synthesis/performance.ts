@@ -91,8 +91,8 @@ function speech(track: Speech, period: number, seed: number): Sample {
     const amount = intensity(u);
     const g = gesture * amount,
       h = lead * amount;
-    face.browInnerUp = 0.24 * h;
-    face[side === "left" ? "browOuterUpLeft" : "browOuterUpRight"] = 0.31 * h;
+    if (h > 0) face.browInnerUp = 0.24 * h;
+    if (h > 0) face[side === "left" ? "browOuterUpLeft" : "browOuterUpRight"] = 0.31 * h;
     return {
       face,
       additive: true,
@@ -234,7 +234,9 @@ export function performanceLayer(track: Gesture, seed: number, period: number): 
         const t = u * period;
         const wave = 2 * Math.PI * (cycle(u) + variation),
           a = depth(u) * Math.sin(wave);
-        const micro = lod === 0 ? 0.008 * Math.sin(9 * t + variation) * Math.sin(1.3 * t) : 0;
+        // Any joint can anchor a prop. Even the small head motion must
+        // remain identical across tiers when someone follows that prop.
+        const micro = 0.008 * Math.sin(9 * t + variation) * Math.sin(1.3 * t);
         const rotations: Angles = {
           chest: [-0.029 * a, 0.008 * a, 0],
           head: [0.018 * a, micro, 0.55 * micro],
@@ -248,6 +250,7 @@ export function performanceLayer(track: Gesture, seed: number, period: number): 
             if (d < -0.1) break;
             if (d > 0.14) continue;
             const w = blink(u) * ease(1 - Math.abs(d) / (d < 0 ? 0.073 : 0.129));
+            if (w === 0) continue;
             face.eyeBlinkLeft = w;
             face.eyeBlinkRight = 0.98 * w;
           }
