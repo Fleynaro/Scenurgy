@@ -125,10 +125,3 @@ export function sketchVocabulary(kit: SiteInstallation): SketchVocabulary {
       kit.metadata.resolve(id, kind, { setting: "site:setting" }, "/sketch/choice").label,
   );
 }
-let app: Promise<SketchVocabulary> | undefined;
-/** @returns The same trusted choices in the form, headless author, Director roundtrip and compact prompt. */
-export function installedVocabulary() {
-  return (app ??= import("../../composition/site-installation").then(async ({ bundledSite }) =>
-    sketchVocabulary(await bundledSite()),
-  ));
-}

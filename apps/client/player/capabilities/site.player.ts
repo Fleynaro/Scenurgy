@@ -8,7 +8,7 @@ import type { GenerationEvidence } from "@scenurgy/generation/planning";
 import type { SiteView } from "../../rendering/site";
 import type { ComputePool } from "../../compute/compute-pool";
 import { siteNavigation } from "../site-navigation";
-import { siteSketchParameter } from "../site-editor";
+import { createSiteParameter } from "../site-editor";
 import { sketchVocabulary } from "../site-editor/vocabulary";
 
 /** @param edition - Trusted, immutable stock link selected before reading authored data.
@@ -18,10 +18,11 @@ function authoring(
   edition: typeof bundledSite,
 ): Pick<
   PlayerCapability,
-  "genesis" | "admission" | "review" | "author" | "promptExtensions" | "editFields"
+  "parameters" | "genesis" | "admission" | "review" | "author" | "promptExtensions" | "editFields"
 > {
   let cache: Promise<ReturnType<typeof sketchVocabulary>> | undefined;
   const vocabularyForEdition = () => (cache ??= edition().then(sketchVocabulary));
+  const siteSketchParameter = createSiteParameter(vocabularyForEdition);
 
   /** @param context - Host-selected new World address, never inferred from uploaded JSON. */
   async function genesis(context: PlayerDraftContext) {
@@ -42,7 +43,25 @@ function authoring(
     return { ...context, command, hash: accepted.hash, ir: accepted.ir };
   }
 
+  /** @param join - A previously verified set of extra field-independent clauses.
+   * @returns A fresh, authenticated author. The additional layer never supplies a root,
+   * world address, writer, frame or catalog lock, even when copied out of a preset. */
+  const compile =
+    (join?: (text: string) => string): PlayerCapability["author"] =>
+    async (seed, suffix, fields) => {
+      const [{ siteDraft }, { readSiteSketch }, vocabulary] = await Promise.all([
+        import("@scenurgy/settlement-pack/specialists/input"),
+        import("../site-editor/read"),
+        vocabularyForEdition(),
+      ]);
+      const context = allocatePlayerDraft(parseWorldSeed(seed), suffix);
+      const sketch = readSiteSketch(requireField(fields, siteSketchParameter.id), vocabulary);
+      const basic = canonicalJson(siteDraft(await genesis(context), sketch));
+      return review(context, join ? join(basic) : basic);
+    };
+
   return {
+    parameters: [siteSketchParameter],
     async promptExtensions() {
       const [active, { installedSite, siteContext }, { promptExtensions }] = await Promise.all([
         edition(),
@@ -57,6 +76,64 @@ function authoring(
     },
     editFields: {
       label: "Edit spatial sketch",
+      async link(request) {
+        const [{ sketchCandidate }, { siteDraft }, { linkRequirements }, grant, vocabulary] =
+          await Promise.all([
+            import("../site-editor/from-command"),
+            import("@scenurgy/settlement-pack/specialists/input"),
+            import("@scenurgy/world-host/requirement-editor"),
+            admission(request),
+            vocabularyForEdition(),
+          ]);
+        const gate = new GenerationGateway(grant.metadata, grant.authority);
+        const original = await gate.admit(request.command);
+        if (original.kind !== "Admitted" || original.hash !== request.hash) return;
+        const head = await genesis(request);
+        // Identify candidate ownership by asking the actual compiler, never by guessing
+        // constraint ID prefixes. Even an extra supported operation can have its own ID.
+        const first = sketchCandidate(request.command, vocabulary);
+        if (!first) return;
+        const candidate = siteDraft(head, first);
+        const layer = linkRequirements(
+          request.command,
+          new Set(candidate.constraints.map((c) => c.id)),
+          new Set(Object.keys(candidate.shapes ?? {})),
+        );
+        if (!layer) return;
+        const sketch = sketchCandidate(layer.candidate, vocabulary);
+        if (!sketch) return;
+        const rejoined = layer.join(
+          canonicalJson({ ...siteDraft(head, sketch), commandId: original.ir.commandId }),
+        );
+        const checked = await gate.admit(rejoined);
+        if (checked.kind !== "Admitted" || checked.hash !== original.hash) return;
+        const linked = new Map<string, Set<string>>();
+        for (const { op, strength, args } of layer.additional) {
+          if (op !== "site:inside" || (strength !== undefined && strength !== "hard")) continue;
+          const [role, target] = args;
+          if (
+            !role ||
+            typeof role !== "object" ||
+            !("ref" in role) ||
+            role.path ||
+            !target ||
+            typeof target !== "object" ||
+            !("shape" in target)
+          )
+            continue;
+          const zone = sketch.zones?.find((z) => "zone." + z.id === target.shape);
+          if (!zone) continue;
+          const memberships = linked.get(role.ref) ?? new Set<string>();
+          memberships.add(zone.id);
+          linked.set(role.ref, memberships);
+        }
+        return {
+          fields: new Map([[siteSketchParameter.id, JSON.stringify(sketch)]]),
+          parameters: [createSiteParameter(vocabularyForEdition, linked)],
+          descriptors: layer.descriptors,
+          author: compile(layer.join),
+        };
+      },
       async recover(request) {
         const [{ sketchCandidate }, { siteDraft }, grant, vocabulary] = await Promise.all([
           import("../site-editor/from-command"),
@@ -82,16 +159,7 @@ function authoring(
     genesis,
     admission,
     review,
-    async author(seed, suffix, fields) {
-      const [{ siteDraft }, { readSiteSketch }, vocabulary] = await Promise.all([
-        import("@scenurgy/settlement-pack/specialists/input"),
-        import("../site-editor/read"),
-        vocabularyForEdition(),
-      ]);
-      const context = allocatePlayerDraft(parseWorldSeed(seed), suffix);
-      const sketch = readSiteSketch(requireField(fields, siteSketchParameter.id), vocabulary);
-      return review(context, canonicalJson(siteDraft(await genesis(context), sketch)));
-    },
+    author: compile(),
   };
 }
 /** One projection serves the installed site vocabulary, irrespective of examples, object
@@ -105,7 +173,6 @@ export const site: PlayerCapability = {
   requirementsHint: "Choose the goals, landscape and spatial relationships for this world.",
   cameraHint:
     "Drag to orbit, scroll or pinch to zoom, and select a part to inspect it. Choose Walk on ground to explore on foot.",
-  parameters: [siteSketchParameter],
   ...authoring(bundledSite),
   async open(source, { canvas, step, status, inspect, trace: reportDecision }, telemetry, signal) {
     const span = telemetry.start("player.site.open"),

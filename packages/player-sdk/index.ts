@@ -86,6 +86,19 @@ export interface PlayerParameter {
 }
 export type PlayerFields = ReadonlyMap<string, string>;
 
+/** A fully checked combination of editable fields and verbatim additional terms.
+ * A registration supplies this only when it can prove the same complete semantic hash.
+ * Its author reuses the original installation but obtains fresh execution authority. */
+export interface LinkedPlayerFields {
+  readonly fields: PlayerFields;
+  /** Optional field views for the linked session. They may show dependent values on
+   * the map but must not write them a second time into the field snapshot. */
+  readonly parameters?: readonly PlayerParameter[];
+  /** Read-only disclosure; edit the original through the normal catalog or JSON editor. */
+  readonly descriptors: readonly { readonly name: string; readonly text: string }[];
+  readonly author: PlayerCapability["author"];
+}
+
 /** A bounded, user-facing planning diagnostic from an installed projection. */
 export class PlayerPlanningFault extends Error {}
 
@@ -150,6 +163,8 @@ export interface PlayerCapability {
   readonly editFields?: {
     readonly label: string;
     readonly recover: (request: ReviewedPlayerRequest) => Promise<PlayerFields | undefined>;
+    /** Preserve additional expressions beside the basic controls, without flattening them. */
+    readonly link?: (request: ReviewedPlayerRequest) => Promise<LinkedPlayerFields | undefined>;
   };
   /** Independent host genesis; never substitute the final head in the archive for this grant. */
   genesis(context: PlayerDraftContext): Promise<WorldGenesis>;

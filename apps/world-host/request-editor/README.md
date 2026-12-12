@@ -15,3 +15,5 @@ roles request fresh entities. Renaming and removing roles re-admits the complete
 envelope with the original grant. Any dangling reference rejects the edit,
 including references outside ordinary constraint rows. Reassign references
 explicitly before removing or renaming their target.
+
+The [linked requirements adapter](linked.ts) partitions a previously admitted command by the geometry and requirement IDs actually produced by an installed form. It keeps additional terms, geometry, rules, overrides and contexts with their original decimal tokens. A candidate is not sufficient proof: the [site presentation](../../client/player/capabilities/site.player.ts) compiles the candidate, rejoins, re-admits and compares the complete hash with the original. New submissions only take execution identity, scope, seed and catalog from an independently granted fresh draft. Name collisions and binding a retained positional shape to a different role are rejected rather than silently reinterpreted. See [joint map + structured editing tests](../../../tests/integration/player/site-sketch.test.ts).

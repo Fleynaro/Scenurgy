@@ -444,3 +444,21 @@
     flex: auto;
   }
 }
+
+#world-parameters .linked-requirements {
+  flex: 1 1 100%;
+  min-width: 0;
+  border-left: 3px solid #83ccac;
+  padding: 0.4rem 0.8rem;
+  overflow-wrap: anywhere;
+  max-height: 16rem;
+  overflow: auto;
+}
+.linked-requirements summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.linked-requirements pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

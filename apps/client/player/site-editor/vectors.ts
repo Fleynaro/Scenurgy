@@ -17,6 +17,8 @@ import { createOverlay } from "./vector-overlay";
 interface DrawingPorts extends EditPorts {
   /** Current object or population identity. */
   readonly owner: () => string;
+  /** Read-only assignments kept by the linked catalog editor. */
+  readonly linked: ReadonlyMap<string, ReadonlySet<string>>;
   /** Suspend other authoring tools during a staged shape edit. */
   readonly stage: (busy: boolean) => void;
   /** Move the keyboard cursor to a problematic cell. */
@@ -38,7 +40,22 @@ interface Stroke {
 export function createVectorTools(ports: DrawingPorts) {
   const review = createMapReview(),
     overlay = createOverlay();
-  let map = review(ports.read()),
+  // Only project hard, direct, named polygon assignments. A soft preference must never
+  // lock a role or generate a false empty-intersection warning. The editable snapshot
+  // is left untouched so the author's original ID and strength stay in the command.
+  const projection = () => {
+    const site = ports.read();
+    if (!ports.linked.size) return site;
+    return {
+      ...site,
+      items: site.items.map((item) => {
+        const extra = ports.linked.get(item.id);
+        if (!extra) return item;
+        return { ...item, zones: [...new Set([...(item.zones ?? []), ...extra])] };
+      }),
+    };
+  };
+  let map = review(projection()),
     draft: Stroke | undefined,
     picking = false;
   const panel = element("div", undefined, "site-vector-panel"),
@@ -69,20 +86,24 @@ export function createVectorTools(ports: DrawingPorts) {
     z = numberInput(0, 48, 1, 0);
   const current = () => drawings(ports.read()).find((d) => drawingKey(d) === selection.value);
   const draw = () => {
-    overlay.draw(ports.read(), selection.value, ports.owner(), draft);
+    overlay.draw(projection(), selection.value, ports.owner(), draft);
   };
   const update = () => {
     const active = current();
-    const site = ports.read();
+    const site = projection();
     const item = site.items.find((i) => i.id === ports.owner());
     const zone = active && !("layer" in active) ? active : undefined;
     manage.hidden = !active;
     pick.disabled = !active;
     pick.setAttribute("aria-pressed", String(picking));
     assign.hidden = fill.hidden = !zone;
-    assign.disabled = !item;
-    assign.textContent =
-      zone && item?.zones?.includes(zone.id) ? "Release from region" : "Require inside";
+    const bound = zone && item && ports.linked.get(item.id)?.has(zone.id);
+    assign.disabled = !item || !!bound;
+    assign.textContent = bound
+      ? "Linked in structured editor"
+      : zone && item?.zones?.includes(zone.id)
+        ? "Release from region"
+        : "Require inside";
     if (active) {
       const count = map.cells.get(selection.value)?.size ?? 0;
       const members = site.items.filter((i) => i.zones?.includes(active.id)).map((i) => i.id);
@@ -280,7 +301,7 @@ export function createVectorTools(ports: DrawingPorts) {
   const refresh = () => {
     const s = ports.read(),
       prior = selection.value;
-    map = review(s);
+    map = review(projection());
     selection.replaceChildren(
       ...drawings(s).map(
         (d) => new Option(("layer" in d ? "Course" : "Region") + " · " + d.id, drawingKey(d)),

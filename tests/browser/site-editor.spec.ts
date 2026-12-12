@@ -507,3 +507,87 @@ test("site sketch keyboard drawing rejects a self-intersection and never publish
   await expect(editor).toBeEnabled();
   expect(await editor.inputValue()).not.toContain("zone.crossed");
 });
+
+test("site sketch and structured requirements stay live together after adding local and global abstract predicates", async ({
+  page,
+}, info) => {
+  await page.goto("/world.html?type=site");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Start empty").click();
+  await button("Draw region").click();
+  await page.getByLabel("Shape name").fill("harbor");
+  for (const [x, z] of [
+    [2, 2],
+    [12, 2],
+    [12, 12],
+    [2, 12],
+  ] as const)
+    await cell(page, x, z).click({ position: { x: 2, y: 2 } });
+  await button("Save shape").click();
+  await page.getByLabel("Goal or object").selectOption("shelter");
+  await page.getByLabel("New object name").fill("guest");
+  await button("Add to sketch").click();
+  const dialog = page.getByRole("dialog", { name: "Structured requirements" });
+  const add = async (operation: string, id: string) => {
+    await button("Edit structured requirements").click();
+    await dialog.locator("#requirement-row").selectOption("");
+    await dialog.getByLabel("Requirement ID").fill(id);
+    const lookup = dialog.getByText("Find catalog operations", { exact: true });
+    const search = dialog.getByLabel("Search operations");
+    if (!(await search.isVisible())) await lookup.click();
+    await search.fill(operation);
+    await button("Search catalog").click();
+    await dialog.getByLabel("Catalog operation").selectOption(operation);
+  };
+  await add("site:inside", "selected-spot");
+  await dialog.getByLabel("Argument 1 · entity").selectOption('{"ref":"guest"}');
+  await dialog.getByLabel("Argument 2 · geometry").selectOption('{"shape":"zone.harbor"}');
+  await button("Apply requirement").click();
+  const grid = page.getByRole("grid", { name: "Site grid" });
+  await expect(grid).toBeVisible();
+  await expect(page.getByText("Linked requirements (1)", { exact: true })).toBeVisible();
+  await add("site:provide.work", "activity");
+  await button("Apply requirement").click();
+  await page.getByText("Linked requirements (2)", { exact: true }).click();
+  await expect(grid).toBeVisible();
+  await expect(page.locator(".linked-requirements")).toContainText("selected-spot · site:inside");
+  await expect(page.locator(".linked-requirements")).toContainText("activity · site:provide.work");
+  await expect(button("Linked in structured editor")).toBeDisabled();
+  await expect(page.locator(".site-vector-manage")).toContainText("Required by guest");
+  await button("Delete shape").click();
+  await expect(page.getByLabel("Sketch status")).toContainText("linked requirement");
+  await button("Place pin").click();
+  await cell(page, 17, 17).click();
+  await expect(page.getByLabel("Map conflicts")).toContainText("guest is pinned outside");
+  await button("Undo edit").click();
+  await expect(page.getByLabel("Map conflicts")).toBeHidden();
+  await button("Forest").click();
+  await cell(page, 15, 18).click();
+  await page
+    .locator("#basic-requirements")
+    .screenshot({ path: info.outputPath("combined-editor.png") });
+  await page.getByText("Director JSON", { exact: true }).click();
+  await button("Build JSON draft").click();
+  const editor = page.getByLabel("World.Generate JSON");
+  await expect(editor).toBeEnabled();
+  const command: unknown = JSON.parse(await editor.inputValue());
+  expect(command).toMatchObject({
+    shapes: {
+      forest: { kind: "field", samples: [[15, 18, 1]] },
+      "zone.harbor": { kind: "region" },
+    },
+    constraints: expect.arrayContaining([
+      {
+        id: "selected-spot",
+        op: "site:inside",
+        strength: "hard",
+        args: [{ ref: "guest" }, { shape: "zone.harbor" }],
+      },
+      { id: "activity", op: "site:provide.work", args: [], strength: "hard" },
+    ]),
+  });
+  await page.getByLabel("World type").selectOption("terrain");
+  await page.getByLabel("World type").selectOption("site");
+  await expect(page.locator(".linked-requirements")).toHaveCount(0);
+  expect(page.workers()).toHaveLength(0);
+});

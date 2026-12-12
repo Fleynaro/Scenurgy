@@ -213,3 +213,5 @@ export async function openRequirementEditor(
   };
 }
 export type RequirementEditor = Awaited<ReturnType<typeof openRequirementEditor>>;
+
+export { linkRequirements } from "./linked";

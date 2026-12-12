@@ -400,7 +400,7 @@ export function wirePlayer(
     },
   );
   prompt.editor = {
-    current: authors.current,
+    current: authors.installed,
     seed: () => seedField.value,
     pending: (blocked) => {
       pendingCreation = blocked;
@@ -431,6 +431,7 @@ export function wirePlayer(
     (draft) => {
       installEditor(draft.capability, draft.request, draft.request.command, false);
       status.textContent = "Changes applied to the current draft. Ready to generate or edit again.";
+      if (draft.capability.editFields?.link) reopenForm(true);
     },
     () => !formGenerate.disabled,
   );
@@ -468,33 +469,50 @@ export function wirePlayer(
     prompt.invalidate?.();
     if (editorContext) showEditedSource(true);
   });
-  editFields.addEventListener("click", () => {
+  /** @param automatic - Structured Apply may keep the map open without changing focus.
+   * Plain JSON edits still require explicit review. A stale async check never replaces
+   * authoritative bytes, field edits or the recipient chosen by a subsequent import. */
+  const reopenForm = (automatic: boolean): void => {
     const editor = editorContext,
       adapter = editor?.capability.editFields;
     if (active || !editor || !adapter) return;
     const ticket = nextEdit();
     void editor.capability
       .review(editor.context, jsonField.value)
-      .then((request) => adapter.recover(request))
-      .then((values) => {
+      .then(async (request) => {
+        const values = await adapter.recover(request);
+        if (values) return { values };
+        const linked = await adapter.link?.(request);
+        return { values: linked?.fields, linked };
+      })
+      .then(({ values, linked }) => {
         if (active || ticket !== editEpoch || editor !== editorContext) return;
         if (!values) {
+          if (automatic) return;
           status.textContent =
             "This request uses requirements outside the sketch controls. Edit it with structured requirements or Director JSON.";
           return;
         }
-        authors.update(values);
+        authors.update(values, {
+          capability: editor.capability,
+          ...(linked && { fields: linked }),
+        });
         retireEditor();
-        status.textContent = "Spatial sketch opened with the reviewed requirements.";
-        group.querySelector<HTMLElement>("[role=grid]")?.focus();
+        status.textContent = linked
+          ? "Spatial sketch and linked requirements are both active."
+          : "Spatial sketch opened with the reviewed requirements.";
+        if (!automatic) group.querySelector<HTMLElement>("[role=grid]")?.focus();
       })
       .catch((error: unknown) => {
-        if (active || ticket !== editEpoch || editor !== editorContext) return;
+        if (automatic || active || ticket !== editEpoch || editor !== editorContext) return;
         status.textContent =
           error instanceof ContractFault
             ? "Request rejected at " + (error.path || "/") + "."
             : "Could not open this request in the form.";
       });
+  };
+  editFields.addEventListener("click", () => {
+    reopenForm(false);
   });
   useBasic.addEventListener("click", () => {
     retireEditor();

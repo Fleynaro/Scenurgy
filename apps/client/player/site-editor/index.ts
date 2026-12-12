@@ -7,7 +7,7 @@ import { createVectorTools } from "./vectors";
 import { createObjects } from "./objects";
 import type { EditPorts } from "./objects";
 import { readSiteSketch } from "./read";
-import { installedVocabulary, type SketchVocabulary } from "./vocabulary";
+import type { SketchVocabulary } from "./vocabulary";
 import { cellBounds, initialSketch, layers, paintSketch, resizeSketch } from "./sketch";
 import type { Brush } from "./sketch";
 
@@ -63,8 +63,14 @@ function createLandscape(ports: EditPorts) {
  * ordinary data. Unmounting the form releases its locally owned history, DOM and pointer target.
  * @param initial - Registered default or a recovered sketch whose complete semantics were readmitted.
  * @param vocabulary - Independently authenticated metadata for the current bundle.
+ * @param linked - Read-only hard regions retained in the structured editor.
  * @returns A detached snapshot of the current form value. */
-function mount(root: HTMLElement, initial: string, vocabulary: SketchVocabulary): () => string {
+function mount(
+  root: HTMLElement,
+  initial: string,
+  vocabulary: SketchVocabulary,
+  linked: ReadonlyMap<string, ReadonlySet<string>>,
+): () => string {
   let state = readSiteSketch(initial, vocabulary),
     brush: Brush = "water";
   const history: SiteSketch[] = [];
@@ -149,6 +155,15 @@ function mount(root: HTMLElement, initial: string, vocabulary: SketchVocabulary)
     try {
       const next = operation(state);
       if (next === state) return;
+      // These predicates belong to the catalog editor. An unchecked rename would leave
+      // an invalid draft that could no longer be reopened there to fix its own links.
+      for (const [role, regions] of linked) {
+        if (
+          !next.items.some((i) => i.id === role) ||
+          [...regions].some((id) => !next.zones?.some((d) => d.id === id))
+        )
+          throw Error("Change the linked requirement in the structured editor first.");
+      }
       history.push(state);
       if (history.length > 32) history.shift();
       state = next;
@@ -217,6 +232,7 @@ function mount(root: HTMLElement, initial: string, vocabulary: SketchVocabulary)
     edit,
     vocabulary,
     owner: objects.selected,
+    linked,
     stage: (busy) => {
       grid.cancel();
       for (const section of [
@@ -295,39 +311,47 @@ function mount(root: HTMLElement, initial: string, vocabulary: SketchVocabulary)
   return () => JSON.stringify(state);
 }
 
-/** Installed input declaration. Headless callers start from exactly the same data as the form. */
-export const siteSketchParameter: PlayerParameter = {
-  id: "sketch",
-  prompt: async () => {
-    const [{ createSitePromptField }, vocabulary] = await Promise.all([
-      import("./prompt"),
-      installedVocabulary(),
-    ]);
-    return createSitePromptField(vocabulary);
-  },
-  label: "World sketch",
-  initial: JSON.stringify(initialSketch()),
-  control(root, initial) {
-    // Compound fields have a synchronous snapshot port. Until registration finishes the
-    // initial serialized intent remains available to the independently validating author.
-    let snapshot = () => initial;
-    root.setAttribute("aria-busy", "true");
-    root.textContent = "Loading site choices…";
-    void installedVocabulary()
-      .then((vocabulary) => {
-        root.replaceChildren();
-        snapshot = mount(root, initial, vocabulary);
-      })
-      .catch((error: unknown) => {
-        root.textContent =
-          error instanceof Error ? error.message : "Site choices could not be loaded.";
-        snapshot = () => {
-          throw error;
-        };
-      })
-      .finally(() => {
-        root.removeAttribute("aria-busy");
-      });
-    return () => snapshot();
-  },
-};
+/** @param choices - Exact form and prompt vocabulary for the independently resolved lock.
+ * @param linked - Hard assignments authored in the structured editor, never written twice.
+ * @returns One installation's trusted presentation. A retained preset must not offer
+ * providers from a later catalog merely because it was reopened in the same menu. */
+export function createSiteParameter(
+  choices: () => Promise<SketchVocabulary>,
+  linked: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
+): PlayerParameter {
+  return {
+    id: "sketch",
+    prompt: async () => {
+      const [{ createSitePromptField }, vocabulary] = await Promise.all([
+        import("./prompt"),
+        choices(),
+      ]);
+      return createSitePromptField(vocabulary);
+    },
+    label: "World sketch",
+    initial: JSON.stringify(initialSketch()),
+    control(root, initial) {
+      // Compound fields have a synchronous snapshot port. Until registration finishes the
+      // initial serialized intent remains available to the independently validating author.
+      let snapshot = () => initial;
+      root.setAttribute("aria-busy", "true");
+      root.textContent = "Loading site choices…";
+      void choices()
+        .then((vocabulary) => {
+          root.replaceChildren();
+          snapshot = mount(root, initial, vocabulary, linked);
+        })
+        .catch((error: unknown) => {
+          root.textContent =
+            error instanceof Error ? error.message : "Site choices could not be loaded.";
+          snapshot = () => {
+            throw error;
+          };
+        })
+        .finally(() => {
+          root.removeAttribute("aria-busy");
+        });
+      return () => snapshot();
+    },
+  };
+}
