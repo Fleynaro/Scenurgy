@@ -130,7 +130,9 @@ it("authors a reverse journey on a two-mask deck and remeasures its occupied pat
 }, 20000);
 
 it("never adds bridge masks or ordered travel to stock, retained or current grants", async () => {
-  const proposed = await installSiteProviders(packs);
+  // The three supplied programs now have an independent tool, never a
+  // superset grant. Adding another supported program is a different lock.
+  const proposed = await installSiteProviders([...packs, traverseSitePack]);
   await expect(siteForLock(proposed.metadata.lock)).rejects.toThrow(/Unlinked/u);
   await expect(site.author(seed, suffix, fields(sample))).rejects.toThrow();
   const { decks, ...bare } = sample;

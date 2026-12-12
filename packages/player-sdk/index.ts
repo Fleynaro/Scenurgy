@@ -196,6 +196,18 @@ export interface PlayerRegistration {
   readonly order: number;
   /** Current form, independent admission host and viewport adapter. */
   readonly capability: PlayerCapability;
+  /** Explicit alternative authors within the same menu type. Their digests
+   * select trusted candidates only: each candidate's independent genesis must
+   * still match. Unlike a retained edition these can offer new requests. */
+  readonly tools?: {
+    /** Title of the standard, initially active tool. */
+    readonly primary: string;
+    readonly alternatives: readonly {
+      readonly label: string;
+      readonly catalog: string;
+      readonly capability: PlayerCapability;
+    }[];
+  };
   /** @returns Locally installed historical editions omitted from new-world selection. */
   readonly retained?: () => Promise<readonly PlayerCapability[]>;
 }

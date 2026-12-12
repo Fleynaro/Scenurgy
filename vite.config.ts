@@ -94,6 +94,9 @@ export default defineConfig({
       "@babylonjs/core/Bones/skeleton",
       "@babylonjs/core/Buffers/buffer",
       "@babylonjs/core/Engines/engine",
+      // A first directed walk can create its isolated contact scene while
+      // a draft is live. Re-optimizing Babylon here would reload the page.
+      "@babylonjs/core/Engines/nullEngine",
       "@babylonjs/core/Lights/directionalLight",
       "@babylonjs/core/Lights/hemisphericLight",
       "@babylonjs/core/Materials/PBR/pbrMaterial",

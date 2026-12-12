@@ -1,9 +1,16 @@
-import { bundledSite, retainedSites, siteForLock } from "../../composition/site-installation";
+import {
+  bundledSite,
+  retainedSites,
+  siteForLock,
+  routeCatalog,
+  routeSite,
+} from "../../composition/site-installation";
 import { installation } from "../../composition/installed-packs";
 import { siteModule } from "@scenurgy/settlement-pack/manifest";
 import { canonicalJson, GenerationGateway, parseWorldSeed } from "@scenurgy/contracts";
 import { allocatePlayerDraft, playerGenesis, PlayerPlanningFault, requireField } from "./contract";
-import type { PlayerCapability, PlayerDraftContext } from "./contract";
+import type { CourseReader } from "@scenurgy/settlement-pack/specialists/course";
+import type { PlayerCapability, PlayerDraftContext, PlayerRegistration } from "./contract";
 import type { GenerationEvidence } from "@scenurgy/generation/planning";
 import type { SiteView } from "../../rendering/site";
 import type { ComputePool } from "../../compute/compute-pool";
@@ -187,6 +194,18 @@ export const site: PlayerCapability = {
     try {
       const root =
         source.kind === "restored" ? source.journal.head() : await this.genesis(source.request);
+      if (source.kind === "restored") {
+        // This is a fork, not a new writer. Reconstruct the adapter's expected
+        // catalog only; the authoritative fork identity and revision stay intact.
+        const expected = await this.genesis({
+          seed: root.seed,
+          identity: {
+            world: root.world,
+            timeline: root.timeline,
+          },
+        });
+        if (expected.catalog !== root.catalog) throw Error("Foreign site projection");
+      }
       const [host, compute, worker, { WorldJournal }, kit] = await Promise.all([
         installation.resolve(siteModule),
         import("../../compute/compute-browser"),
@@ -204,6 +223,15 @@ export const site: PlayerCapability = {
           : new WorldJournal(root, {
               instrumentation: { start: observe },
             });
+      // An ordinary Site never imports the prepublication native adapter.
+      // Even within the opt-in edition only an explicit hard journey asks for
+      // a challenge. Each verification gets an independent disposable lease.
+      const course: CourseReader | undefined = kit.promenades
+        ? async (job, stop) => {
+            const { inspectCourse } = await import("../../rendering/site/inspect-course");
+            return inspectCourse(owner, telemetry, trace)(job, stop);
+          }
+        : undefined;
       let evidence: GenerationEvidence | undefined;
       const collect =
         inspect &&
@@ -230,6 +258,7 @@ export const site: PlayerCapability = {
           {
             observe,
             installation: kit,
+            ...(course && { course }),
             recordConstraints: true,
             ...(reportDecision && { trace: reportDecision }),
             ...(collect && { inspect: collect }),
@@ -258,6 +287,7 @@ export const site: PlayerCapability = {
         journal,
         evidence ? undefined : collect,
         kit,
+        course ? { read: course, signal } : undefined,
       );
       signal.throwIfAborted();
       if (evidence && inspect) {
@@ -383,6 +413,23 @@ export const site: PlayerCapability = {
 export const registration = {
   order: 40,
   capability: site,
+  tools: {
+    primary: "Standard",
+    alternatives: [
+      {
+        label: "Measured walks",
+        catalog: routeCatalog,
+        capability: {
+          ...site,
+          ...siteAuthoring(routeSite),
+          requirementsHint:
+            "Local survey with stock objects and distinct bridges. Require one walk between two entrances along a road section, on a grid up to 32 × 32. Native contact required.",
+          promptHint:
+            "Stock local survey. One optional directed walk along a road section between entrances, up to 32 × 32 cells. Separate bridges over the same river can use different names and regions.",
+        },
+      },
+    ],
+  },
   async retained(): Promise<readonly PlayerCapability[]> {
     // Older commands, fields and catalogs stay bound to the same grant without
     // multiplying top-level menu entries or borrowing the active vocabulary.
@@ -391,4 +438,4 @@ export const registration = {
       ...siteAuthoring(() => Promise.resolve(kit)),
     }));
   },
-};
+} satisfies PlayerRegistration;

@@ -74,10 +74,31 @@ export function retainedSites(): Promise<readonly SiteInstallation[]> {
   })());
 }
 
+/** Independent local-survey release. This is not a namespace fallback or
+ * part of an automatic stock scan. Both realms check the *complete* digest. */
+export const routeCatalog = "b7469e8f2295e85880911ba9f1906b884fca95e6ca6beb14434bb2c50e62d47d";
+let routes: Promise<SiteInstallation> | undefined;
+/** @returns The bounded, stock-only entrance and bridge specialist. A missing
+ * implementation breaks only this exact tool; it never borrows the newer stock. */
+export function routeSite(): Promise<SiteInstallation> {
+  return (routes ??= (async () => {
+    const [{ districtSitePack, installSiteProviders, reachSitePack }, { promenadeSitePack }] =
+      await Promise.all([
+        import("@scenurgy/settlement-pack/specialists/input"),
+        import("@scenurgy/settlement-pack/specialists/course"),
+      ]);
+    const kit = await installSiteProviders([districtSitePack, reachSitePack, promenadeSitePack]);
+    if (kit.metadata.lock !== routeCatalog || !kit.reaches || !kit.promenades)
+      throw Error("Unlinked measured walk edition");
+    return kit;
+  })());
+}
+
 /** @param lock - Content identity from an authorized host or decoded worker packet.
  * @returns The linked installation at that lock. The initial packet version did not
  * carry a digest and can select only the original stock, never an extension. */
 export async function siteForLock(lock: unknown): Promise<SiteInstallation> {
+  if (lock === routeCatalog) return routeSite();
   const original = await stockSite();
   if (lock === undefined || lock === original.metadata.lock) return original;
   const active = await bundledSite();
