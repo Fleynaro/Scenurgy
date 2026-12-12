@@ -5,7 +5,7 @@ import type { PhysicalStamp, SolidRay, SolidRayResult } from "../physical-ray";
 export interface TraversalProfile {
   /** Mechanical radius including horizontal clearance. */ readonly radius: number;
   /** Upright tip-to-tip capsule height, greater than two radii. */ readonly height: number;
-  /** Maximum XZ advance for a single full input tick; shorter analog inputs remain shorter. */ readonly stepMetres: number;
+  /** Maximum XZ advance on level ground; a discrete stair lift + swing requires enough consecutive ticks to cover its entire distance. */ readonly stepMetres: number;
   /** Maximum allowed rise/run of the supporting surface, not a slope angle. */ readonly maxGrade: number;
   /** Positive vertical air gap above measured support to separate touching from penetration. */ readonly skinMetres: number;
   /** Maximum up/down floor-search band around a proposed foot (no unbounded gravity ray). */ readonly groundSearchMetres: number;

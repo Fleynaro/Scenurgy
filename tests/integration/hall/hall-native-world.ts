@@ -35,7 +35,7 @@ export const capOwner = parseDurableId("review:injected-stairwell-cap", "");
  * @param anchor - Actual cold placement. No angle, centreline or ramp from the route verifier is used.
  * @returns Closed indexed box in frame metres. This mesh is used ONLY by the negative control;
  * the positive oracle never substitutes hand-authored boxes for production contact. */
-function obstructedOpening(anchor: NativeHallScene["anchor"]): IndexedContact {
+export function obstructedOpening(anchor: NativeHallScene["anchor"]): IndexedContact {
   const x = anchor.westMm / 1000,
     y = anchor.floorMm / 1000,
     z = anchor.centerZmm / 1000;

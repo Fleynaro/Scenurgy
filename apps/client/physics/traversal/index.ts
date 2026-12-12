@@ -5,11 +5,13 @@ import type { OperationObservation } from "@scenurgy/telemetry";
 import { createUprightSweep } from "../capsule-sweep";
 import { createSolidRayQuery } from "../physical-ray";
 import type { PhysicalStamp, SolidRayDomain } from "../physical-ray";
+import { measuredFlights, type StairFlight } from "./flights";
+export type { StairFlight } from "./flights";
 import { groundUnder, traversalLimit } from "./support";
 import type { GroundPose, TraversalHold, TraversalProfile } from "./support";
 export type { GroundPose, TraversalProfile, TraversalHold } from "./support";
 
-/** Only Placed or Moved certify a new pose; Idle asserts no movement, not new coverage. */
+/** Only Placed or Moved certify a new pose; Idle also covers a measured stride awaiting enough consecutive input. */
 export type TraversalResult =
   | { readonly kind: "Placed" | "Moved" | "Idle"; readonly pose: GroundPose }
   | TraversalHold;
@@ -42,16 +44,19 @@ function sameStamp(a: PhysicalStamp, b: PhysicalStamp): boolean {
  * @param current - Host-supplied epoch, tick, ownership and fully certified static solid coverage.
  * @param policy - Host metres, fixed stride, slope and precision budget, copied at lease creation.
  * @param observation - Optional lifetime OTel span. Per-tick outcomes are counted without producing per-tick spans.
+ * @param stairs - Optional measured straight flights. All must pass native rehearsal before placement.
  * @returns Bounded, synchronous controller. It does not create a dynamic body, certify routes, or own the scene. */
 export function createGroundedTraversal(
   scene: Scene,
   current: () => SolidRayDomain,
   policy: TraversalProfile,
   observation?: Pick<OperationObservation, "finish">,
+  stairs: readonly StairFlight[] = [],
 ): GroundedTraversal {
   const p = Object.freeze({ ...policy });
   let queries: ReturnType<typeof createUprightSweep>;
   let ray: ReturnType<typeof createSolidRayQuery>;
+  let flights: ReturnType<typeof measuredFlights> | undefined;
   let pose: GroundPose | undefined;
   // Only the *input* height is retained, never a native hit. XZ are exactly
   // those of the accepted pose. Capture a scalar, not a mutable caller vector.
@@ -74,6 +79,7 @@ export function createGroundedTraversal(
   try {
     const maxDistance = traversalLimit(p);
     ray = createSolidRayQuery(scene, current, maxDistance, p.endpointError);
+    if (stairs.length) flights = measuredFlights(stairs, p, ray, obstruction);
     queries = createUprightSweep(scene, current, { ...p, maxDistance });
   } catch (error) {
     finish("error", "initialization");
@@ -104,6 +110,8 @@ export function createGroundedTraversal(
         "/physics/traversal/reset",
         "Expected a finite capsule centre",
       );
+    const unfit = flights?.check(stamp);
+    if (unfit) return hold(unfit);
     const probeY = proposed[1];
     const standing = groundUnder(ray, stamp, proposed, p);
     if ("kind" in standing) return hold(standing);
@@ -168,32 +176,39 @@ export function createGroundedTraversal(
         Math.abs(previous.centre[1] - pose.centre[1]) > p.endpointError * 2 + 1e-6
       )
         return hold({ kind: "Blocked", reason: "transition" });
-      previous = pose;
-      let probeY = pose.centre[1];
-      for (const fraction of [0.5, 1]) {
-        probeY = previous.centre[1];
-        const next = groundUnder(
-          ray,
-          stamp,
-          [pose.centre[0] + fraction * dx, probeY, pose.centre[2] + fraction * dz],
-          p,
-        );
-        if ("kind" in next) return hold(next);
-        // A suitable normal on a high ledge says nothing about the transition into it.
-        // Accept only grade-bounded height changes; discontinuous stair/riser stepping is a separate capability.
-        if (
-          Math.abs(next.centre[1] - previous.centre[1]) >
-          Math.hypot(dx, dz) * 0.5 * p.maxGrade + p.endpointError * 2 + 1e-6
-        )
-          return hold({ kind: "Blocked", reason: "transition", owner: next.support });
-        // Subnormal stick input or a distant local origin may not represent any XZ movement.
-        // Never disguise it as a move (or submit an empty segment to the native boundary).
-        if (previous.centre[0] === next.centre[0] && previous.centre[2] === next.centre[2])
-          return hold({ kind: "Incomplete", reason: "precision" });
-        const problem = obstruction(stamp, previous.centre, next.centre);
-        if (problem) return hold(problem);
-        previous = next;
+      const stride = flights?.move(stamp, pose, dx, dz);
+      if (stride && "kind" in stride) {
+        if (stride.kind !== "Idle") return hold(stride);
+        if (!sameStamp(stamp, current())) return hold({ kind: "Incomplete", reason: "stale" });
+        return { kind: "Idle", pose };
       }
+      previous = stride?.pose ?? pose;
+      let probeY = stride?.probeY ?? pose.centre[1];
+      if (!stride)
+        for (const fraction of [0.5, 1]) {
+          probeY = previous.centre[1];
+          const next = groundUnder(
+            ray,
+            stamp,
+            [pose.centre[0] + fraction * dx, probeY, pose.centre[2] + fraction * dz],
+            p,
+          );
+          if ("kind" in next) return hold(next);
+          // A suitable normal on a high ledge says nothing about the transition into it.
+          // Accept only grade-bounded height changes; discontinuous stair/riser stepping is a separate capability.
+          if (
+            Math.abs(next.centre[1] - previous.centre[1]) >
+            Math.hypot(dx, dz) * 0.5 * p.maxGrade + p.endpointError * 2 + 1e-6
+          )
+            return hold({ kind: "Blocked", reason: "transition", owner: next.support });
+          // Subnormal stick input or a distant local origin may not represent any XZ movement.
+          // Never disguise it as a move (or submit an empty segment to the native boundary).
+          if (previous.centre[0] === next.centre[0] && previous.centre[2] === next.centre[2])
+            return hold({ kind: "Incomplete", reason: "precision" });
+          const problem = obstruction(stamp, previous.centre, next.centre);
+          if (problem) return hold(problem);
+          previous = next;
+        }
       if (!sameStamp(stamp, current())) return hold({ kind: "Incomplete", reason: "stale" });
       // Commit the entire input step only after its last check. A failed second half cannot
       // expose a partial move to input handlers, save checkpoints, camera, or diagnostics.
