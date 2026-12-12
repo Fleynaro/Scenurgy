@@ -85,6 +85,7 @@ export const chassisTypes = [
   "Differential",
   "DifferentialGuard",
   "PropellerShaft",
+  "Transmission",
   "SuspensionArm",
   "AirSpring",
   "LeafSpring",
