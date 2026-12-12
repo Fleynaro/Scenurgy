@@ -47,3 +47,5 @@ The [bus gallery matrix](bus-gallery.test.ts) builds 48 complete inspector assig
 The [exit and leaf probes](bus-egress.test.ts) check individual release handles and emergency glazing across two levels of a coach. They also measure the clear width of folding and telescoping doorways at three detail levels. Run `npm run test:builder -- --provider passenger-bus` for the complete fixture.
 
 The [apartment fixture](apartment-fixture.ts) prepares registered residential sections. Its [entry and optical probes](apartment-openings.test.ts) inspect two perpendicular public approaches, support, contacts and blocked alternatives.
+
+The [aircraft showroom matrix](aircraft-gallery.test.ts) projects every civil preset through one opaque card camera and checks unique silhouettes, stable part inventories, range partitioning and strictly smaller buffers for every coarser level. Two independent combinations cover a three-tier electric floatplane and a ducted tilt freighter. Run `npx vitest run tests/integration/assets/aircraft-gallery.test.ts`.

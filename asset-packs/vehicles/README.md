@@ -6,6 +6,8 @@ The workspace `@scenurgy/vehicles-pack` groups transport builders by family. Ope
 
 Open **Vehicles → Modular truck** for [48 freight presets](trucks/thumbnails.jpg), from a short-wheelbase delivery van to a two-trailer road train. The [truck guide](trucks/README.md) covers body swaps, interior details, wheel and trailer fitting, material slots and [three levels of detail](trucks/levels.jpg).
 
+Open **Vehicles → Civil aircraft** for [48 aircraft presets](aircraft/thumbnails.jpg). The [aircraft guide](aircraft/README.md) explains gear deployment, rotor layouts, cabin configuration and the inspection matrix.
+
 Open **Vehicles → Passenger bus** for [48 bus presets](buses/thumbnails.jpg). The [bus guide](buses/README.md) covers section angles, floor and wheel clearance, passenger layouts and the cost of each representation.
 
 ## Adding a vehicle family

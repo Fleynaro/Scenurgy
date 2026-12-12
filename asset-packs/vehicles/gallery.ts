@@ -1,9 +1,16 @@
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
 import trains from "./trains/gallery";
 import buses from "./buses/gallery";
+import aircraft from "./aircraft/gallery";
 import trucks from "./trucks/gallery";
 import automobiles from "./automobiles/gallery";
 
 // Discovery looks one directory below asset-packs. Keep controls, presets and
 // their thumbnail URLs relative to the family that owns them.
-export default [...automobiles, ...trucks, ...buses, ...trains] satisfies readonly GalleryBuilder[];
+export default [
+  ...automobiles,
+  ...trucks,
+  ...buses,
+  ...trains,
+  ...aircraft,
+] satisfies readonly GalleryBuilder[];
