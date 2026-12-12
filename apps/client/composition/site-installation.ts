@@ -59,6 +59,12 @@ const historical = [
     lock: "abaeac005418eba2f603f21d04d2822d0684685f36caebd068ae0dba1f1fd840",
     namespaces: ["built", "move", "district", "hollow"],
   },
+  {
+    // Standard before the opt-in stock feeder was bundled. Keep this reader
+    // available to Composer drafts, the worker and Continue under its exact pin.
+    lock: "5d986077686b698d6b689fa88a88e722c8b7d450a87945551e435c309b1f6262",
+    namespaces: ["built", "move", "district", "hollow", "habitat", "regional", "traverse"],
+  },
 ];
 let older: Promise<readonly SiteInstallation[]> | undefined;
 /** @returns Verified older deployments, excluding the active lock. Both host dispatch

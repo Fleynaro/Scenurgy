@@ -1,4 +1,4 @@
-import { regionalSitePack } from "./specialists/site/regional";
+import { feederSitePack, regionalSitePack } from "./specialists/site/regional";
 import { riparianSitePack } from "./specialists/site/habitat";
 import { traverseSitePack } from "./specialists/site/traverse";
 import { cavernSitePack } from "./specialists/site/cavern";
@@ -13,4 +13,5 @@ export default [
   traverseSitePack,
   riparianSitePack,
   regionalSitePack,
+  feederSitePack,
 ] as const;

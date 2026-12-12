@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { parseWorldSeed, parseDurableId } from "@scenurgy/contracts";
-import { restoreSite, riparianSitePack } from "@scenurgy/settlement-pack/specialists";
+import { canonicalHash, parseWorldSeed, parseDurableId } from "@scenurgy/contracts";
+import { restoreSite, riparianSitePack, siteDraft } from "@scenurgy/settlement-pack/specialists";
 import { readGenerationPreset } from "@scenurgy/world-host/generation-presets";
 import { installUpland } from "../settlement/joint-survey";
 import { examples } from "../../../apps/client/player/examples/catalog";
@@ -70,6 +70,7 @@ it("treats omitted worker pins as stock only, never as latest or arbitrary editi
 // The new catalog is an actual installation, not an implementation alias for
 // the old pin. Re-authoring a stock file preserves its full declarative intent.
 const native = "a12ef06018f1b3f9f7fd539d8e9e415c81e26f74a7aa95697fd079601001e5af";
+const priorStandard = "5d986077686b698d6b689fa88a88e722c8b7d450a87945551e435c309b1f6262";
 
 it("exposes both supplier vocabularies on the same installation used by shipped inputs", async () => {
   const fresh = await bundledSite();
@@ -219,8 +220,24 @@ it("keeps the retired district catalog exact while joining the signed street, wa
   const regional = "abaeac005418eba2f603f21d04d2822d0684685f36caebd068ae0dba1f1fd840";
   const previous = await siteForLock(regional);
   const active = await bundledSite();
-  // Hand-linked in a different order, including exact signed authority.
-  expect((await installUpland(riparianSitePack)).metadata.lock).toBe(active.metadata.lock);
+  // The old Standard is still the same byte-addressed installation, not
+  // a formerly saved recipe interpreted through the new feeder authority.
+  const former = await siteForLock(priorStandard);
+  expect((await installUpland(riparianSitePack)).metadata.lock).toBe(former.metadata.lock);
+  expect(active.metadata.lock).not.toBe(priorStandard);
+  expect(active.feeders).toBe(true);
+  expect(former.feeders).toBeUndefined();
+  expect(former.metadata.packPin("feeder")).toBeUndefined();
+  for (const packageName of [
+    "built",
+    "move",
+    "district",
+    "hollow",
+    "habitat",
+    "regional",
+    "traverse",
+  ])
+    expect(active.metadata.packPin(packageName)).toEqual(former.metadata.packPin(packageName));
   for (const edition of [historical, native, regional]) {
     const grant = await siteForLock(edition);
     expect(grant.metadata.lock).toBe(edition);
@@ -308,3 +325,40 @@ it("keeps the retired district catalog exact while joining the signed street, wa
   expect(plan.districts).toHaveLength(1);
   expect(plan.districts?.[0]?.front[0]).toBeLessThan(0);
 }, 30000);
+
+it("keeps the prior ordinary Standard checkpoint and original writer pins byte-exact", async () => {
+  const stop = new AbortController().signal;
+  const context = allocatePlayerDraft(
+    parseWorldSeed(39311),
+    "d01fdbf5-8c3b-42a6-8160-230356d3aafb",
+  );
+  const { capability, genesis } = await resolvePlayerCatalog(priorStandard, context);
+  expect((await capability.admission(context)).metadata.lock).toBe(priorStandard);
+  const request = siteDraft(genesis, {
+    size: 12,
+    cellSize: 3.5,
+    style: { period: 0.61, richness: 0.34, hue: 28 },
+    relief: 0,
+    rivers: 0,
+    lakes: 0,
+    vegetation: 0,
+    samples: [],
+    links: [],
+    items: [{ id: "stall", form: "trade", pin: [8, 4] }],
+  });
+  const journal = new WorldJournal(genesis);
+  const host = await installedWorldGeneration();
+  expect(await host.handle(journal, request, stop)).toMatchObject({ kind: "Committed" });
+  const saved = journal.captureRootCheckpoint();
+  // Measured on the unchanged shipped Standard (6def049), before the optional
+  // provider was activated. Compare the event and command receipt prefixes too.
+  expect(await canonicalHash(saved)).toBe(
+    "d159f10390511ab3c6e8e4ee0aa18d7b5e3bfa5638dd448563a720b9562cdcc5",
+  );
+  const cold = WorldJournal.recover(genesis, structuredClone(saved));
+  const edition = await siteForLock(cold.head().catalog);
+  expect(edition.metadata.lock).toBe(priorStandard);
+  expect((await restoreSite(cold, undefined, edition)).plan.placed).toHaveLength(2);
+  expect(await host.handle(cold, request, stop)).toMatchObject({ kind: "GenerationFinalized" });
+  expect(cold.captureRootCheckpoint()).toEqual(saved);
+});
