@@ -1,0 +1,21 @@
+# Apartment wall construction
+
+[Apartment provider](../README.md) · [Building rules](../../AGENTS.md) · [Asset SDK](../../../../packages/asset-sdk/README.md)
+
+[facade](index.ts) handles one directed edge of a storey. The request-local [draft](../../houses/draft.ts) retains semantic owners and physical stock. The enclosing provider owns placement, loading, registration, ledges, material bindings, attachments and resource checks. The helper has no scene state, per-frame work or builder registration of its own.
+
+## Frame and aperture contract
+
+The plan sends X,Z endpoints A and B on the inside finish, a floor ordinal, optional wall contacts and a ground entrance. The outward normal is the unit tangent rotated through a positive quarter turn in plan. Stations start at A, vertical coordinates at the finished floor and recesses are negative relative to the outer skin. All dimensions are metres. A run of zero length is invalid. Terminal piers extend one wall thickness across the joint. This closes square and obtuse corners with overlapping stock, not a mitred masonry simulation.
+
+[wall.ts](wall.ts) sorts and unions protected intervals around partitions and the fully open doorway. Free spans shorter than 900 mm remain solid. Each longer span fits a whole number of modules at the requested density. Glazing and curtain wall controls change width and height while retaining a narrow structural reveal. The sweep in [index.ts](index.ts) takes the complement of these holes, with no wall passing behind a pane. [joinery.ts](joinery.ts) installs window units, contact glass and an entrance with two leaves folded clear when the interior is enabled. Abandonment monotonically increases the probability of missing glazing. Weathered boards are cosmetic and have no promised collision or fracture behavior.
+
+## Identity and cost
+
+Wall, window and door assemblies own labelled child members including glass, frames, hardware and applied trim. Assemblies use wing, floor, edge and opening addresses independent of tessellation. Consult the [control schema](../parameters.ts) for units, ranges and defaults. One three-metre module per estimated perimeter length across all floors is the common work estimate. Above 135, 265 and 650 estimated modules the provider widens the pitch, joins cast wall sections and eventually uses a continuous ribbon light per unblocked span. These choices are fixed for the recipe. Visual level 0 includes detailed profiles and hardware, level 1 thins the sash grid, level 2 retains the main openings and a sparse grid. All share the same structural contacts.
+
+For C contacts and B fitted modules, station planning takes O(C log C + B) time and O(C + B) transient memory. The mesh and surface cost additionally scales with the number of emitted lengths. The parent provider checks the actual combined SDK budgets. The architecture is static and supplies no door animation or dynamic fracture.
+
+## Verification
+
+Run `npm exec vitest run tests/unit/apartment-facade.test.ts` from the repository root. The [independent probes](../../../../tests/unit/apartment-facade.test.ts) project actual output onto oblique station axes across 100 controls, compare contact boxes and slot identity across levels and inspect an asymmetric clear doorway. The parent provider owns combined scene captures and end-to-end SDK validation.

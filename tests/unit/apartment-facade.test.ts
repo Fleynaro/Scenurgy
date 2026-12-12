@@ -1,0 +1,105 @@
+import { expect, it } from "vitest";
+import { Draft, type Shape } from "@scenurgy/buildings-pack/houses/draft";
+import { decodeApartment, type Apartment } from "@scenurgy/buildings-pack/apartments/parameters";
+import { facade, facadeTypes, type FacadeEdge } from "@scenurgy/buildings-pack/apartments/facade";
+
+/** A deliberately asymmetric door and repeated, unsorted stations exercise interval union. */
+const front: FacadeEdge = {
+  a: [-12, 4],
+  b: [9, 4],
+  floor: 0,
+  entrance: 9,
+  id: "wing.ground.front",
+  parent: "wing.ground",
+  contacts: [15, 4, 15, 18.2],
+};
+
+/** @param controls - Sparse request, validated through the actual provider decoder.
+ * @param edge - Oriented finished perimeter.
+ * @param level - Requested visual level.
+ * @param seed - Per-construction seed.
+ * @returns Unbatched, individually inspectable geometry in wing axes. */
+function build(controls: Partial<Apartment>, edge = front, level = 0, seed = 11) {
+  const d = new Draft(level, seed);
+  facade(d, decodeApartment(controls), edge);
+  return d;
+}
+
+/** @param s - A built piece.
+ * @returns Stable surface identity including its material and owner. */
+function slot(s: Shape) {
+  return [s.id, s.options.parent, s.type, s.finish].join("/");
+}
+
+it("preserves the whole doorway and every wall contact through all three levels", () => {
+  const p = decodeApartment({
+    doorWidth: 1.85,
+    storeyHeight: 2.8,
+    curtainWall: 1,
+    interior: true,
+    abandonment: 0.75,
+  });
+  const near = build(p),
+    ids = new Set(near.shapes.map(slot));
+  /** @param s - Single piece in world-aligned wall.
+   * @returns True when its solid enters the advertised 2.25 m high door throat. */
+  function blocks(s: Shape) {
+    return (
+      s.options.solid &&
+      Math.abs(s.center[0] + 3) < (p.doorWidth + s.size[0]) / 2 - 1e-7 &&
+      s.center[1] - s.size[1] / 2 < 2.25 - 1e-7
+    );
+  }
+  for (const level of [0, 1, 2]) {
+    const d = build(p, front, level);
+    expect(d.shapes.some(blocks)).toBe(false);
+    expect(d.shapes.every((s) => ids.has(slot(s)))).toBe(true);
+    expect(d.shapes.filter((s) => s.options.solid)).toEqual(
+      near.shapes.filter((s) => s.options.solid),
+    );
+    expect(build({ ...p, interior: false }, front, level).shapes.some(blocks)).toBe(true);
+  }
+  expect(() => build(p, { ...front, b: front.a })).toThrow(/Empty apartment wall/);
+});
+
+it("keeps the glass clear of masonry and partition contacts on 100 rotated elevations", () => {
+  const types = new Set<string>(facadeTypes);
+  for (let i = 0; i < 100; i++) {
+    const angle = i * 2.4,
+      x = Math.cos(angle),
+      z = Math.sin(angle);
+    const edge: FacadeEdge = { ...front, b: [-12 + 21 * x, 4 + 21 * z], count: i * 10 };
+    const p = decodeApartment({
+      balconies: 0,
+      bayWindows: 0,
+      loggias: 0,
+      modern: (i % 3) / 2,
+      glazing: (i % 7) / 6,
+      curtainWall: (i % 5) / 4,
+      rhythm: (i % 11) / 10,
+      wallThickness: 0.18 + 0.3 * (i % 2),
+    });
+    const d = build(p, edge, i % 3, 41 * i);
+    expect(d.shapes.every((s) => types.has(s.type))).toBe(true);
+    const walls = d.shapes.filter((s) =>
+      ["ExteriorWall", "WallPier", "Spandrel", "Lintel"].includes(s.type),
+    );
+    const panes = d.shapes.filter((s) => s.type === "WindowPane");
+    expect(panes.length).toBeGreaterThan(0);
+    // Dot with the observed unit tangent independently of the provider's local frame.
+    const station = (s: Shape) => (s.center[0] + 12) * x + (s.center[2] - 4) * z;
+    for (const pane of panes) {
+      for (const box of walls) {
+        if (
+          Math.abs(station(box) - station(pane)) < (box.size[0] + pane.size[0]) / 2 - 1e-7 &&
+          Math.abs(box.center[1] - pane.center[1]) < (box.size[1] + pane.size[1]) / 2 - 1e-7
+        )
+          throw new Error("Opaque backing at " + pane.id + " on rotation " + String(i));
+      }
+      for (const u of edge.contacts ?? []) {
+        if (Math.abs(station(pane) - u) < (pane.size[0] + p.partitionThickness) / 2)
+          throw new Error("Partition in window " + pane.id);
+      }
+    }
+  }
+});
