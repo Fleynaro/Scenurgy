@@ -22,13 +22,19 @@ Normalized appearance controls never change physical quantities. Cloud coverage 
 - Indexed displaced sphere surfaces with bounded tessellation.
 - Annular ring ribbons with independent radial bands and deterministic microstructure.
 - Ellipsoidal asteroid surfaces with multi-scale roughness and crater modulation.
-- Seed-addressed spiral galaxy point populations with tunable arms, thickness, bulge and dust scatter.
+- Stellar photosphere temperature and magnetic activity maps with independently seeded spot fields.
+- Seed-addressed galaxy populations supporting spiral, barred-spiral, elliptical, lenticular, irregular, ring and dwarf distributions.
+- Bounded orbital and astrophysical relations: Kepler periods, vis-viva velocity, circular speed, Hill and Roche limits, equilibrium temperature, habitable-zone estimates, stellar mass/luminosity, Stefan–Boltzmann scaling and Schwarzschild radius.
 
-Stellar photosphere geometry can reuse the sphere kernel; spectral emission, limb darkening, magnetic maps, corona volumes and prominences still need dedicated material/volume builders. Galaxy point populations are not yet volumetric gas/dust rendering.
+The stellar surface map is scalar field data, not a complete radiative-transfer shader. Spectral emission, limb darkening, time-evolving spots, corona volumes, flare arcs and prominences still need dedicated material/volume builders. Galaxy point populations are not yet volumetric gas/dust rendering; their morphology-specific distributions are suitable as deterministic inputs for a later volumetric renderer.
 
 ## Explicit integration status
 
 This is a geometry/parameter foundation, **not yet a registered production Asset SDK provider pack**. The runtime manifest, provider lifecycle, semantic surface-slot annotations, collision/optical contracts, true three-level LOD adapters, editor galleries, visual references and worker fixture matrix remain to be implemented. Do not treat these kernels as satisfying the full pack definition of done.
+
+## Tests
+
+The focused unit suites are [geometry](../../tests/unit/assets/cosmos.test.ts), [winding and normals](../../tests/unit/assets/cosmos-winding.test.ts) and [physical approximations](../../tests/unit/assets/cosmos-physics.test.ts). The workspace commands are `npm run typecheck` and `npx vitest run tests/unit/assets/cosmos`.
 
 ## Verification status
 
