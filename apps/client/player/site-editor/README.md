@@ -211,6 +211,38 @@ Coordinates are signed cells, not metres. The start is included; the end is excl
 
 When an aligned road course stops exactly one cell from the boundary, **Extend** offers a single [endpoint edit](road-ends.ts). It never applies itself, guesses a diagonal or corner, replaces a pin, or clears a conflicting sample. **Undo edit** restores the exact previous course. Run `npx playwright test site-editor.spec.ts -g "explicit edge step"` for the phone-sized correction and reopening flow. The [estuary control](../../../../tests/integration/generation/director-translation/estuary.test.ts) compares this one explicit change with a separately authored, physically exercised request.
 
+### Connected districts
+
+Select **World composer → Connected districts**. Define the kinds of places you want and
+their counts, density, or broad areas. To require a shared pedestrian network, build a
+Director JSON draft and add one undirected graph with an empty edge list to its `shapes`.
+Its nodes are existing draft role IDs, including entire populations. For example:
+
+```json
+{
+  "shapes": {
+    "districts": {
+      "kind": "graph",
+      "directed": false,
+      "nodes": ["housing", "offices", "shops"],
+      "edges": []
+    }
+  },
+  "constraints": [
+    { "id": "join-districts", "op": "walknet:connect", "args": [{ "shape": "districts" }] }
+  ]
+}
+```
+
+Merge these fields into the draft instead of replacing its other shapes and constraints.
+Every counted member must connect. The engine places the members and chooses the routes
+through permitted land and eligible crossings. A separate road course can pin part of an
+alignment. A hard cut with no legal opening prevents the whole publication.
+
+This exact tool verifies new bounded surveys and cold reads. It neither re-zones an
+occupied map nor grants vehicle access or a layered interchange. Standard still uses
+its own unchanged catalog. See the [real worker and cold read tests](../../../../tests/integration/player/walk-network.test.ts).
+
 ### Distinct decks and directed walks in an explicitly linked edition
 
 A host can give the [same field factory](../capabilities/site.player.ts) an independently installed Site edition. Its lock is resolved once for the prompt, controls, admission and edits. This does not add a menu entry, widen the bundled or historical catalogs, install a worker or provide a physics scene. A host using the [optional course provider](../../../../asset-packs/settlement/specialists/course/README.md) must provision its matching worker and fresh physical reader before publication and on replay.

@@ -4,6 +4,7 @@ export {
   traverseSitePack,
   reachSitePack,
   strataSitePack,
+  walkNetworkSitePack,
   venueSitePack,
   packedVenueSitePack,
   cavernSitePack,

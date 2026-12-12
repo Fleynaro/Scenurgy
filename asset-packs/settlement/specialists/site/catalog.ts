@@ -25,6 +25,7 @@ export { descentSitePack } from "./descent";
 export { districtSitePack } from "./district";
 export { traverseSitePack } from "./traverse";
 export { strataSitePack } from "./strata";
+export { walkNetworkSitePack } from "./walk-network";
 export { reachSitePack } from "./reach";
 export { packedVenueSitePack, venueSitePack } from "./venue";
 export { installedSite, installSiteProviders } from "./installation";

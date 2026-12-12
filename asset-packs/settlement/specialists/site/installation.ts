@@ -1,5 +1,6 @@
 import { layeredRoadSitePack } from "./roads";
 import { strataSitePack } from "./strata";
+import { walkNetworkSitePack } from "./walk-network";
 import { avenueSitePack, connectorSitePack, feederSitePack, regionalSitePack } from "./regional";
 import { foothillSitePack } from "./habitat";
 import { tributaryPermit } from "./tributary";
@@ -62,6 +63,8 @@ export interface SiteProviderPack {
   readonly dependencies?: readonly PackPin[];
 }
 export interface SiteInstallation {
+  /** An exact origin reader for automatically connected pedestrian terminals. */
+  readonly walkNetworks?: true;
   /** Explicit separate measured transport execution, not a Site cell recipe. */
   readonly layeredRoads?: true;
   /** Only the explicitly installed extension grants signed stock placement. */
@@ -145,6 +148,9 @@ export async function installSiteProviders(
       "Site package or offer limit exceeded",
     );
   const layeredRoads = paths.includes(layeredRoadSitePack);
+  const walkNetworks = paths.includes(walkNetworkSitePack);
+  if (paths.some((p) => p.namespace === walkNetworkSitePack.namespace && p !== walkNetworkSitePack))
+    fault("Walkable network semantics require the exact installed reader");
   const springs = paths.filter((p) => p.namespace === "tributary");
   const spring = springs[0] && tributaryPermit(springs[0]);
   if (
@@ -437,6 +443,7 @@ export async function installSiteProviders(
     ...(connectors && { connectors: true as const }),
     ...(paths.includes(strataSitePack) && { strata: true as const }),
     ...(layeredRoads && { layeredRoads: true as const }),
+    ...(walkNetworks && { walkNetworks: true as const }),
     ...(paths.includes(reachSitePack) && { reaches: true as const }),
     ...(paths.includes(promenadeSitePack) && { promenades: true as const }),
     ...(paths.includes(packedVenueSitePack) && { packedFloors: true as const }),

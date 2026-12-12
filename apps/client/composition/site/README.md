@@ -8,4 +8,8 @@ Each `*.edition.ts` file default-exports an array of [SiteEditionLink](editions.
 
 The build imports declarations only from this directory. Catalog data cannot name modules or initiate a supplier import outside the registry. Duplicate or malformed declarations fail at link time. A request for an unknown digest runs no opt-in loader. Concurrent reads of a known lock share its installation result within one realm. A rejected or mismatched loader remains rejected for that realm. The registry retains at most one promise per declaration, rather than caching arbitrary requests. Physical work and the lifetime of workers, views and journal claims belong to their callers.
 
+The [Connected districts edition](walk-network.edition.ts) additionally registers the
+opt-in authoring and worker lock for bounded pedestrian networks. Its writer uses the
+ordinary Site coordinator, so the tool adds no additional World publication path.
+
 Run `npx vitest run tests/integration/spatial/road-worker.test.ts tests/integration/spatial/district-cave-worker.test.ts tests/integration/player/course-deployment.test.ts`. These tests cover real packet and cold readback paths at the released locks, distinct player authorities, and an independently linked alternate terrain installation. They also check mismatched or duplicate declarations, unknown locks and lazy loading. This registration layer does not derive a shared semantic or physical dependency graph.

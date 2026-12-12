@@ -1,3 +1,4 @@
+import { walkPairKey } from "./walk-network";
 import { projectZonePaint } from "./zone-paint";
 import { canonicalJson } from "@scenurgy/contracts";
 import type { GenerationIR, Term } from "@scenurgy/contracts";
@@ -15,7 +16,11 @@ import { ensure, Survey, type ProjectionBudget } from "./survey";
  * dry-gate roles and route identities. A map of plausible bridge coordinates alone
  * cannot justify a broader territory or the wrong user of a deck. */
 export function checkReachSource(ir: GenerationIR, request: SiteRequest, kit: SiteInstallation) {
-  ensure(request.crossings ? kit.reaches : kit.promenades || kit.packedFloors || kit.strata);
+  ensure(
+    request.crossings
+      ? kit.reaches
+      : kit.promenades || kit.packedFloors || kit.strata || kit.walkNetworks,
+  );
   const budget: ProjectionBudget = { remaining: 2_000_000, regions: new WeakMap() };
   let work = 100_000;
   const result = sitePopulations(
@@ -35,7 +40,7 @@ export function checkReachSource(ir: GenerationIR, request: SiteRequest, kit: Si
   const calls = inventory.ir.constraints.map(call);
   const shape = (term?: Term) => {
     ensure(term?.kind === "shape");
-    const value = ir.shapes[term.shape];
+    const value = inventory.ir.shapes[term.shape];
     ensure(value);
     return value;
   };
@@ -138,6 +143,30 @@ export function checkReachSource(ir: GenerationIR, request: SiteRequest, kit: Si
       );
       routes.push({ kind: "connect", from: a.ref, to: b.ref, via, distance: 1 });
     }
+  }
+  if (kit.walkNetworks) {
+    const required = new Set<string>();
+    for (const { op, args } of calls) {
+      if (op === "site:network") {
+        const graph = shape(args[0]);
+        ensure(graph.kind === "graph" && !graph.directed);
+        for (const edge of graph.edges) required.add(walkPairKey(edge.from, edge.to));
+      } else if (op === "site:connect") {
+        const [from, to] = args;
+        ensure(
+          from?.kind === "role" && !from.path.length && to?.kind === "role" && !to.path.length,
+        );
+        required.add(walkPairKey(from.ref, to.ref));
+      }
+    }
+    const recorded = new Set(
+      request.links
+        .filter((l) => l.kind === "connect" && l.via === undefined)
+        .map((l) => walkPairKey(l.from, l.to)),
+    );
+    // A plausible road network is not evidence of the original command.
+    // Neither dropping grounded links nor recording an unsolicited link is valid.
+    ensure(recorded.size === required.size && [...required].every((key) => recorded.has(key)));
   }
   for (const item of request.items) {
     const mask = parcels.get(item.id);

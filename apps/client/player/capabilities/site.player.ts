@@ -6,6 +6,8 @@ import {
   routeSite,
   layeredSite,
   layeredCatalog,
+  walkNetworkCatalog,
+  walkNetworkSite,
 } from "../../composition/site-installation";
 import { installation } from "../../composition/installed-packs";
 import { siteModule } from "@scenurgy/settlement-pack/manifest";
@@ -492,6 +494,18 @@ export const registration = {
             "Set moving region defaults and override individual cell layers. Includes stock objects, distinct bridges and one optional measured walk. No regional expansion. A measured walk needs native contact and at most 32 × 32 cells.",
           promptHint:
             "Stock local survey with nested region defaults, per-layer point overrides, named bridges and one optional directed walk between entrances (32 × 32 maximum with a required walk).",
+        },
+      },
+      {
+        label: "Connected districts",
+        catalog: walkNetworkCatalog,
+        capability: {
+          ...site,
+          ...siteAuthoring(walkNetworkSite),
+          requirementsHint:
+            "Create counted building groups in broad regions. Use Director JSON to connect all selected groups without drawing the streets.",
+          promptHint:
+            "Use walknet:connect with an undirected graph of population or individual role IDs and no edges. Leave the road routes to the engine.",
         },
       },
     ],

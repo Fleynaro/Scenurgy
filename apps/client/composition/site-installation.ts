@@ -7,7 +7,9 @@ import {
   routeCatalog,
 } from "./site/settlement.edition";
 
-export { districtCaveCatalog, layeredCatalog, roadPageCatalog, routeCatalog };
+import { walkNetworkCatalog } from "./site/walk-network.edition";
+
+export { districtCaveCatalog, layeredCatalog, roadPageCatalog, routeCatalog, walkNetworkCatalog };
 import type {
   SiteInstallation,
   SiteProviderPack,
@@ -114,6 +116,9 @@ export const layeredSite = () => pinnedSite(layeredCatalog);
 
 /** @returns The exact underlying survey for detached signed-road pages. */
 export const roadPageSite = () => pinnedSite(roadPageCatalog);
+
+/** @returns The opt-in authoring edition for sparse pedestrian networks. */
+export const walkNetworkSite = () => pinnedSite(walkNetworkCatalog);
 
 /** @returns The explicitly installed district and underground stock reader. */
 export const districtCaveSite = () => pinnedSite(districtCaveCatalog);

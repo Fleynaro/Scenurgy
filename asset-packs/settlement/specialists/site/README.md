@@ -20,6 +20,25 @@ The worker and in-process fallback use one [coupled operation](operation.ts). Th
 
 [Parity tests](../../../../tests/integration/assets/site-operation.test.ts) preserve first-witness outputs and their work charges. [Signed frontage tests](../../../../tests/integration/settlement/site-connector-world.test.ts) reopen a locally valid first geometry, reject a protected rim and cold-recover the eventual signed districts. The same region recipe and digest apply to saved worlds. Their reader verifies the stored geometry without searching for other placements.
 
+## Sparse pedestrian networks
+
+The [walknet capability](walk-network.ts) turns a connected-component requirement over
+populations and named roles into a forest of ordinary `site:network` route obligations.
+The count solver chooses the members first. Each participating group needs a connected set
+of routes to its representative, and the representatives need a shared network. The forest
+contains at most one fewer required pair than participating owners, not every possible pair.
+The ordinary geometry search still picks paths and can reuse roads and crossings. A route
+obligation is not an instruction to build a separate pavement segment or to prefer a
+Euclidean straight line.
+
+The [exact genesis reader](typed-source.ts) re-grounds the same forest from the source
+command and recorded counts, checks the full ordinary connection set, then relies on the
+independent surface verifier to measure the roads and bridges. The older operators and
+catalogs are unchanged. Existing sites, rule-derived network declarations, lane-level
+turns, and grade-separated interchanges are outside this capability. Read the
+[Composer instructions](../../../../apps/client/player/site-editor/README.md#connected-districts)
+and [integration tests](../../../../tests/integration/player/walk-network.test.ts).
+
 ## Extending an occupied survey
 
 The [identity projection](additions.ts) offers scoped live owners and fresh identities to the same typed role enumerator. A new role can reuse a previous command's local name and still acquire a fresh durable identity. Hard existing-only pins bind their original owners. Sharing is represented by several directed edges to one physical provider. The complete graph is checked against port and stock capacity. Cells occupied by other assets or planar reservations block a new footprint. Missing foreign geometry, a changed landscape, or a moved existing body cannot certify a placement.

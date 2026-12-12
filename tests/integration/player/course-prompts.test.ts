@@ -137,6 +137,7 @@ it("keeps playback-only grants and unregistered clones out of the selector and p
     "Standard",
     "Measured walks",
     "Layered regions",
+    "Connected districts",
   ]);
   const old = await retainedSites();
   for (const kit of old) {

@@ -864,6 +864,8 @@ The [finite floor fixture](STAGE_1_IMPLEMENTATION_STATUS.md#t05-measured-static-
 
 ### P20
 
+**Connected districts, 2026-12-12.** An [opt-in Composer edition](../apps/client/player/site-editor/README.md#connected-districts) connects groups of unpinned roles without a director-authored edge list. [Physical World tests](../tests/integration/player/walk-network.test.ts) exercise a rural bridge, a moved urban corridor, exact replay and a fully blocked cut. This is a bounded pedestrian network, not an autonomous metropolitan interchange.
+
 **Installed road outlet discovery, 2026-12-12.** The [composition host](../apps/client/composition/README.md) derives signed boundary road addresses from an exact retained survey and reopens its physical source. [Tests](../tests/integration/spatial/installed-road-outlets.test.ts) refuse stale or copied options without a write. This replaces injected source addresses, not clearance or regional publication.
 
 **Directed road isolation, 2026-12-12.** The [common network verifier](../packages/generation/spatial/routes/README.md) checks explicitly forbidden trips on the same bounded installed graph as positive travel. [World replay](../tests/integration/spatial/layered-road-recovery.test.ts) preserves the policy and refuses altered evidence with unchanged geometry. Autonomous metropolitan layout and the ordinary editor writer remain open.

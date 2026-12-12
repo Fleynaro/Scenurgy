@@ -5,6 +5,7 @@ import type { Multiplicity } from "@scenurgy/solver";
 import { parseLocalId } from "@scenurgy/contracts";
 import type { SitePopulation, SiteStockRegistry } from "@scenurgy/settlement-pack";
 import { parcelCells, siteRoot } from "@scenurgy/settlement-pack";
+import { groundWalkNetwork, walkNetworkSource } from "./walk-network";
 import { ensure, gridRatio, ProjectionFault, Survey, type ProjectionBudget } from "./survey";
 
 /** @param t - One normalized, unitless scalar.
@@ -34,13 +35,14 @@ function role(t?: Term) {
  * survey parcel before subtracting water, roads or exclusion paint. Those still constrain
  * feasibility. Reject unsupported variable capture rather than rewriting local rule scope. */
 export function* sitePopulations(
-  ir: GenerationIR,
+  input: GenerationIR,
   catalog: Catalog,
   stock: SiteStockRegistry,
   budget: ProjectionBudget,
   debit: (units: number) => void,
   selected?: ReadonlyMap<string, number>,
 ): Generator<{ ir: GenerationIR; groups: readonly SitePopulation[] }> {
+  const { ir, demands } = walkNetworkSource(input, debit);
   const isGroup = (op: string) =>
     ["site:count", "site:density", "site:include", "site:coverage"].includes(op);
   const declarations = ir.constraints.filter(
@@ -48,7 +50,7 @@ export function* sitePopulations(
   );
   if (!declarations.length) {
     ensure(!selected?.size);
-    yield { ir, groups: [] };
+    yield { ir: groundWalkNetwork(ir, demands, [], debit), groups: [] };
     return;
   }
   const roles = new Map(ir.entities.map((r) => [r.id, r]));
@@ -254,7 +256,10 @@ export function* sitePopulations(
         const actual = declaration ? { ...declaration, ids: g.ids } : g;
         return bounds ? { ...actual, occupied: bounds } : actual;
       });
-      yield { ir: proposal.ir, groups: populations };
+      yield {
+        ir: groundWalkNetwork(proposal.ir, demands, populations, debit),
+        groups: populations,
+      };
     }
   } catch (e) {
     if (e instanceof RangeError) throw new ProjectionFault("BudgetExceeded");

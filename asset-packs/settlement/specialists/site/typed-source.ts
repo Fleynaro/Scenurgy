@@ -1,3 +1,4 @@
+import { walkNetworkOperation } from "./walk-network";
 import {
   canonicalHash,
   canonicalJson,
@@ -42,6 +43,22 @@ export function admitSiteSource(ir: GenerationIR, kit: SiteInstallation) {
   if (decks) ensure(kit.reaches);
   if (
     ir.constraints.some(
+      (c) => c.expression.kind === "call" && c.expression.op === walkNetworkOperation,
+    )
+  )
+    ensure(kit.walkNetworks);
+  if (kit.walkNetworks)
+    ensure(
+      !ir.rules.some((r) =>
+        r.derive.some(
+          (c) =>
+            c.expression.kind === "call" &&
+            [walkNetworkOperation, "site:connect", "site:network"].includes(c.expression.op),
+        ),
+      ),
+    );
+  if (
+    ir.constraints.some(
       (c) => c.expression.kind === "call" && c.expression.op === "promenade:along",
     )
   )
@@ -62,7 +79,7 @@ export function admitSiteSource(ir: GenerationIR, kit: SiteInstallation) {
         ),
       ),
     );
-  if (!kit.promenades && !kit.packedFloors && !kit.strata && !decks) return;
+  if (!kit.promenades && !kit.packedFloors && !kit.strata && !kit.walkNetworks && !decks) return;
   try {
     canonicalJson(ir, limits);
   } catch (error) {
@@ -94,6 +111,7 @@ export function needsSiteSource(request: SiteRequest, kit: SiteInstallation) {
     kit.strata === true ||
     kit.promenades === true ||
     kit.packedFloors === true ||
+    kit.walkNetworks === true ||
     request.crossings !== undefined
   );
 }
@@ -135,12 +153,14 @@ export async function checkSiteSource(
   );
   ensure((await canonicalHash(ir, limits)) === origin.hash);
   ensure(request.seed === (await siteSeed(ir.effectiveSeed, kit.pin.version)));
-  if (kit.promenades || kit.packedFloors || kit.strata) ensure(priorRevision === 0);
+  if (kit.promenades || kit.packedFloors || kit.strata || kit.walkNetworks)
+    ensure(priorRevision === 0);
   // Re-project the original quantities even when the inventory currently
   // fits a broader interval. A resealed construction cannot relax the ticket.
   if (
     kit.strata ||
     kit.packedFloors ||
+    kit.walkNetworks ||
     request.crossings ||
     (kit.promenades && requestedPassage(ir))
   )
