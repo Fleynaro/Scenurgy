@@ -11,7 +11,12 @@ import type {
 export type Target = Omit<MotionTarget, "at"> & { at: MotionVec };
 
 /** Resolved appearance proxy. Euler XYZ radians are applied in the target frame. */
-export type Prop = Omit<MotionProp, "target" | "turn"> & { target: Target; turn?: MotionVec };
+export type Prop = Omit<MotionProp, "target" | "turn" | "opacity" | "emission"> & {
+  opacity?: number;
+  emission?: number;
+  target: Target;
+  turn?: MotionVec;
+};
 
 /** Each gait value has already been sampled from its authored curve. */
 export type GaitControls = Partial<

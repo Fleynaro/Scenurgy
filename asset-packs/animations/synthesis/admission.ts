@@ -185,6 +185,8 @@ const prop = z
     target,
     turn: turn.optional(),
     solid: boolean,
+    opacity: norm.optional(),
+    emission: signal(0, 4).optional(),
   })
   .strict();
 const request = z
@@ -277,6 +279,8 @@ function check(score: MotionRequest) {
   const props = score.props ?? [],
     lookup = new Map(props.map((p) => [p.id, p]));
   for (const p of props) {
+    if ((p.solid || p.shape === "actor") && (p.opacity !== undefined || p.emission !== undefined))
+      throw Error("Stage effects require a non-solid proxy");
     const start = p.start ?? 0;
     if (start >= score.duration || start + (p.duration ?? 0) > score.duration + 1e-7)
       throw Error("Invalid prop window " + p.id);

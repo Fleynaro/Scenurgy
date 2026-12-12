@@ -191,3 +191,54 @@ it("integrates a locomotion envelope into speed without rewinding travel on rele
     programme.sample(0, 0, [{ id: "moving", at: [1e300, 1e300, 1e300], turn: [0, 0, 0] }]),
   ).toThrow(/observed/);
 });
+
+it("keeps partner props local and opposite fades independent under seeking and live placement", () => {
+  const source = request.props?.[0];
+  if (!source) throw Error("missing prop");
+  const lamp = {
+    ...source,
+    opacity: {
+      keys: [
+        [0, 0],
+        [1, 1],
+      ] as const,
+    },
+    emission: 2,
+    start: 1,
+    duration: 1,
+  };
+  const nested = {
+    ...request,
+    props: [
+      {
+        ...lamp,
+        opacity: {
+          keys: [
+            [0, 1],
+            [1, 0],
+          ] as const,
+        },
+      },
+    ],
+  };
+  const program = humanMotion.compile(
+    rig,
+    humanMotion.decode({
+      ...request,
+      props: [lamp, { ...source, id: "peer", shape: "actor", actor: nested }],
+    }),
+  );
+  const early = program.sample(0.2);
+  const late = program.sample(2.5, 0, [{ id: lamp.id, at: [0.1, 1.4, 0.1], turn: [0, 0, 0] }]);
+  expect(late.props[0]).toMatchObject({ opacity: 1, emission: 2, at: [0.1, 1.4, 0.1] });
+  expect(late.props[1]?.actorPose?.props[0]).toMatchObject({
+    opacity: 0,
+    emission: 2,
+    at: [0.3, 1.32, 0.42],
+  });
+  expect(early.props[1]?.actorPose?.props[0]?.opacity).toBe(1);
+  expect(program.sample(1.5).props[0]?.opacity).toBeCloseTo(0.5);
+  expect(program.sample(0.2)).toEqual(early);
+  for (const fields of [{ solid: true }, { shape: "actor" }, { emission: 4.01 }, { opacity: -0.1 }])
+    expect(() => humanMotion.decode({ ...request, props: [{ ...lamp, ...fields }] })).toThrow();
+});

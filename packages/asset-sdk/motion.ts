@@ -118,6 +118,10 @@ export interface MotionProp {
   target: MotionTarget;
   turn?: MotionPath;
   solid?: boolean;
+  /** Non-solid stage effects only. Unit coverage and linear colour gain
+   * share the transform clock, including clamps before/after its window. */
+  opacity?: MotionValue;
+  emission?: MotionValue;
 }
 /** A complete, seekable score. Roles map canonical joint names to a particular
  * skeleton. Props describe input trajectories or visual attachments only. */
@@ -156,7 +160,10 @@ export interface MotionFrame {
     id: string;
     at: MotionVec;
     rotation: MotionQuat;
-    actorPose?: Pick<MotionFrame, "rotations" | "translations" | "face">;
+    opacity?: number;
+    emission?: number;
+    /** A partner owns a separate namespace of local attachments. */
+    actorPose?: Pick<MotionFrame, "rotations" | "translations" | "face" | "props">;
   }[];
   targets: readonly { id: string; joint: string; at: MotionVec; contact: boolean; error: number }[];
   support: readonly MotionVec[];

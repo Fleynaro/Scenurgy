@@ -72,6 +72,7 @@ function meshes(scene: Scene, { id, shape, size: [x, y, z] }: MotionProp): Mesh[
  * @param rig - Skeleton template for independently posed partners.
  * @param draws - Existing model geometry and finishes, never owned by this lease.
  * @param descriptors - Admitted kinematic props. Actor positions denote a local origin.
+ * @param parent - Optional partner origin. Its attachments use local stage coordinates.
  * @returns Pose and release operations for this score only. No simulation bodies are created.
  */
 export function createProps(
@@ -80,13 +81,17 @@ export function createProps(
   rig: AssetRig,
   draws: readonly { mesh: Mesh; source: GalleryMesh }[],
   descriptors: readonly MotionProp[],
-) {
+  parent?: TransformNode,
+): { update(poses: MotionFrame["props"]): void; dispose(): void } {
   const roots = new Map<string, TransformNode>();
   const partners = new Map<string, RigPlayer>();
   const finishes = new Map<string, PBRMaterial>();
+  const children = new Map<string, ReturnType<typeof createProps>>();
+  const effects = new Map<string, PBRMaterial>();
   const owned: Mesh[] = [];
   /** Drop dependencies in reverse order. A parent disposal also releases its child meshes. */
   function dispose() {
+    for (const child of children.values()) child.dispose();
     for (const mesh of owned) shadows.removeShadowCaster(mesh, false);
     for (const partner of partners.values()) partner.dispose();
     for (const root of roots.values()) root.dispose();
@@ -96,6 +101,8 @@ export function createProps(
     for (const prop of descriptors) {
       const root = new TransformNode(prop.id, scene);
       roots.set(prop.id, root);
+      if (parent) root.parent = parent;
+      const effect = prop.opacity !== undefined || prop.emission !== undefined;
       root.rotationQuaternion = Quaternion.Identity();
       if (prop.shape === "actor") {
         const clone = draws.map(({ mesh, source }) => {
@@ -140,13 +147,17 @@ export function createProps(
         });
         partners.set(prop.id, new RigPlayer(scene, rig, clone, () => {}));
       } else {
-        let finish = finishes.get(prop.color);
+        // Even equal colours can have opposite envelopes on one frame.
+        // Static finishes still share a material across the score.
+        const key = effect ? "effect/" + prop.id : prop.color;
+        let finish = finishes.get(key);
         if (!finish) {
           finish = new PBRMaterial(prop.id, scene);
           finish.albedoColor = Color3.FromHexString(prop.color).toLinearSpace();
           finish.roughness = 0.64;
           finish.metallic = 0;
-          finishes.set(prop.color, finish);
+          finishes.set(key, finish);
+          if (effect) effects.set(prop.id, finish);
         }
         for (const mesh of meshes(scene, prop)) {
           mesh.parent = root;
@@ -156,10 +167,15 @@ export function createProps(
       for (const mesh of root.getChildMeshes()) {
         if (!(mesh instanceof Mesh)) continue;
         mesh.isPickable = false;
+        if (effect) continue;
         mesh.receiveShadows = true;
         shadows.addShadowCaster(mesh, false);
         owned.push(mesh);
       }
+      // Allocate after enumerating the actor meshes. Only the child lease
+      // registers its own casters, so teardown cannot double-remove them.
+      if (prop.actor?.props?.length)
+        children.set(prop.id, createProps(scene, shadows, rig, draws, prop.actor.props, root));
     }
     return {
       /** @param poses - Complete frames, including part rotations and local secondary rigs. */
@@ -167,8 +183,14 @@ export function createProps(
         // A missing frame hides the prop instead of freezing it at a previous cursor.
         for (const [id, root] of roots) {
           const pose = poses.find((p) => p.id === id);
-          root.setEnabled(!!pose);
-          if (!pose) continue;
+          root.setEnabled(!!pose && pose.opacity !== 0);
+          if (!pose || pose.opacity === 0) continue;
+          const effect = effects.get(id);
+          if (effect) {
+            effect.alpha = pose.opacity ?? 1;
+            effect.albedoColor.scaleToRef(pose.emission ?? 0, effect.emissiveColor);
+          }
+          children.get(id)?.update(pose.actorPose?.props ?? []);
           root.position.set(...pose.at);
           root.rotationQuaternion?.set(...pose.rotation);
           const partner = partners.get(id);

@@ -73,7 +73,17 @@ export class References {
     this.cache.clear();
     return Array.from(this.props.keys()).flatMap((id) => {
       const p = this.prop(id);
-      if (p) return [{ id, at: p.position, rotation: p.rotation }];
+      const spec = this.props.get(id);
+      if (p)
+        return [
+          {
+            id,
+            at: p.position,
+            rotation: p.rotation,
+            ...(spec?.opacity !== undefined && { opacity: spec.opacity }),
+            ...(spec?.emission !== undefined && { emission: spec.emission }),
+          },
+        ];
       this.diagnostics.push({ code: "missing-frame", message: "Unresolved or cyclic prop " + id });
       return [];
     });

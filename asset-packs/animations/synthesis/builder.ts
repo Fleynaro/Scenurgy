@@ -33,16 +33,25 @@ function position(target: MotionTarget, a: ReturnType<typeof author>) {
  * @returns A clocked frame. An observation replaces the authored reference
  * at this instant. Descendant transforms still use their own local offsets. */
 function attachment(prop: MotionProp, seed: number, duration: number) {
-  const { target, turn, ...meta } = prop,
+  const { target, turn, opacity, emission, ...meta } = prop,
     a = author(seed, "prop/" + prop.id);
-  const at = position(target, a),
+  const alpha = opacity === undefined ? undefined : a.scalar("opacity", opacity, 1),
+    gain = emission === undefined ? undefined : a.scalar("emission", emission),
+    at = position(target, a),
     angles = turn ? a.vector("turn", turn) : undefined;
   const start = prop.start ?? 0,
     period = prop.duration ?? duration - start;
   return (time: number, live?: MotionObservation): Prop => {
-    if (live) return { ...meta, target: { space: "world", at: live.at }, turn: live.turn };
     const u = Math.min(1, Math.max(0, (time - start) / period));
-    return { ...meta, target: at(u), ...(angles ? { turn: angles(u) } : {}) };
+    // Observations override geometry for this sample only. A timed fade
+    // must keep its own clock even while the reference is live.
+    return {
+      ...meta,
+      target: live ? { space: "world", at: live.at } : at(u),
+      ...(live ? { turn: live.turn } : angles ? { turn: angles(u) } : {}),
+      ...(alpha && { opacity: alpha(u) }),
+      ...(gain && { emission: gain(u) }),
+    };
   };
 }
 /** Seconds within one pass map to a normalized signal. Preserve the last
@@ -304,6 +313,7 @@ function program(rig: AssetRig, score: MotionRequest): MotionProgram {
             rotations: other.rotations,
             translations: other.translations,
             face: other.face,
+            props: other.props,
           },
         };
       });
