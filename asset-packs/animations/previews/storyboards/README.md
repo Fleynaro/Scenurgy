@@ -82,6 +82,36 @@ Open a title for twenty timed frames from the default view. A constant costume a
 | [Lift from a low stand](hoist.jpg) |       4 | Hinge at the hips, take both handles, rise with the load and pull it closer to the chest.              |
 | [A loaded trolley](cart.jpg)       |       4 | Lean forward into a two-handed push, keeping both palms on the moving bar while checking the aisle.    |
 
+## Aerial acrobatics
+
+| Score                                                   | Seconds | Action                                                                                                    |
+| ------------------------------------------------------- | ------: | --------------------------------------------------------------------------------------------------------- |
+| [Forward somersault](stunt-front-tuck.jpg)              |    2.25 | Drive out of a squat, fold the knees under the chest and open the legs to catch the landing.              |
+| [Cartwheel across the lane](stunt-cartwheel.jpg)        |     3.2 | Roll over the left hand, split the legs wide, transfer onto the right palm and rise on the far stripe.    |
+| [A full turn in the air](stunt-spin.jpg)                |       2 | Wind the shoulders against the hips, gather both arms to spin and open them to brake over the mark.       |
+| [Scissor over the hurdle](stunt-hurdle.jpg)             |       2 | Extend the lead leg, fold the trailing knee to the side and check the forward lean on landing.            |
+| [Jackknife above the mat](stunt-pike.jpg)               |    2.08 | Lift two straight legs together, sweep the arms toward the toes and unfold in time for a soft landing.    |
+| [Drop from the loading dock](stunt-drop.jpg)            |     2.1 | Hop off the edge, flare both arms, compress on the lower floor and steady a wobbling shoulder.            |
+| [Straddle vault over a vaulting horse](stunt-vault.jpg) |    2.42 | Press down on the padded top, fan the legs outside its ends and draw the feet together beyond the horse.  |
+| [Double rebound across the pads](stunt-rebound.jpg)     |    2.82 | Bound sideways, absorb the first landing in a low bank and spring back farther in the opposite direction. |
+
+## Stunt duets
+
+| Score                                             | Seconds | Action                                                                                                                   |
+| ------------------------------------------------- | ------: | ------------------------------------------------------------------------------------------------------------------------ |
+| [Under the broad swing](duet-sweep.jpg)           |     2.4 | A wide stage swing passes over a partner who ducks and reappears on the other side.                                      |
+| [Three beats in the ring](duet-double-bluff.jpg)  |    3.05 | One short feint draws a late reply. The other glove comes forward as both players change their weight.                   |
+| [Give ground, spring apart](duet-palm-check.jpg)  |     2.8 | Four palms meet. The pair trade the lead twice before separating with an uneven bounce.                                  |
+| [A hand up from the floor](duet-lifeline.jpg)     |     3.7 | A crouched performer catches the offered hand and climbs back to standing as the partner rocks onto the rear leg.        |
+| [Shoulders past at speed](duet-crossing.jpg)      |    2.46 | Two performers sprint in opposite directions, turn their shoulders to pass and glance back.                              |
+| [A shock through the line](duet-ripple-fall.jpg)  |    3.18 | A backward stagger ends on the floor. A beat later the second performer reels and catches their balance.                 |
+| [Over the folded back](duet-leapfrog.jpg)         |    2.52 | One tumbler folds low across the runway. The other jumps clean over, spreads both knees and absorbs the landing.         |
+| [Skip over the low pass](duet-low-pass.jpg)       |    2.36 | One performer ducks into a floor-level slide. The other springs up, pulling both feet out of its path.                   |
+| [Counterturns in flight](duet-corkscrew.jpg)      |    2.72 | The near jumper coils and twists through half a turn. The partner follows with a wider turn in the opposite direction.   |
+| [Two wings, one balance](duet-counterbalance.jpg) |    4.08 | The inside palms touch. Each dancer tilts away from the centre and lifts an outer leg, one after the other.              |
+| [Rock onto the shoulders](duet-rock-back.jpg)     |    3.27 | Two seated athletes tuck onto their backs in a wave. One comes upright as the second is still curled above the mat.      |
+| [A rolling escape](duet-roll-relay.jpg)           |    3.74 | A prone performer rolls sideways across the mat. The second waits for the lane to open and rolls into the vacated space. |
+
 ## Closer views
 
 - [Taking a sip](sip-portrait.jpg), [biting the fruit](apple-portrait.jpg), [counting](count-portrait.jpg), [whispering](whisper-portrait.jpg), [reconsidering](reconsider-portrait.jpg) and [waking up](wake-portrait.jpg) use the face camera.

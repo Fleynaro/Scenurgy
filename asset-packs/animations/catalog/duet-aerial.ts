@@ -28,7 +28,7 @@ interface Jump {
  * on the reference body. The squat and recoil are outside that interval.
  * A finite set of linear keys preserves speed through the top, unlike a
  * series of eased pauses. All curves become editable SDK data at import. */
-function leap({
+export function leap({
   duration,
   centre,
   flight,

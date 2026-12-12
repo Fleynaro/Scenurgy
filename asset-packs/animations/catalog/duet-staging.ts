@@ -20,11 +20,12 @@ export type Duet = Omit<MotionPreset, "category" | "request"> &
   };
 
 /** @param studies - Two independently editable sets of SDK tracks per take.
+ * @param category - Browser grouping, independent of body and prop tracks.
  * @returns Plain requests. No cross-actor reads or feedback loops are needed
  * to place the same cue in the two performers' different reference frames. */
-export function pairs(studies: readonly Duet[]): readonly MotionPreset[] {
+export function pairs(studies: readonly Duet[], category = "Stunt duets"): readonly MotionPreset[] {
   return group(
-    "Stunt duets",
+    category,
     studies.map(({ mark: [x, z, yaw], partner, ...lead }) => ({
       ...lead,
       props: [

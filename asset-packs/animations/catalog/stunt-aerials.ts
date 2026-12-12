@@ -12,7 +12,7 @@ import { body, flight, plants, pose, sides } from "./stunt-tracks";
  * The extra root layers only replace the path outside flight. Fade over
  * the last 58 ms of extension and the first 58 ms of landing to blend
  * contact IK with the airborne FK pose without pinning a foot in mid-air. */
-function jump(
+export function jump(
   duration: number,
   start: number,
   end: number,
