@@ -18,7 +18,7 @@ import type {
   SketchFeature,
   FeatureConstraint,
 } from "@scenurgy/settlement-pack";
-import { layers, relations } from "./sketch";
+import { binaryLayer, layers, relations } from "./sketch";
 import { standardVocabulary, type SketchVocabulary } from "./vocabulary";
 
 /** @param path - Form-data location. @param message - Expected value contract. */
@@ -153,7 +153,7 @@ export function readSiteSketch(
           };
         });
   const strength = (value: unknown, layer: ZoneField["layer"], path: string) =>
-    number(value, 0, 1, path + "/value", ["water", "road", "exclude", "clear"].includes(layer));
+    number(value, 0, 1, path + "/value", binaryLayer(layer));
   const keys = new Set<string>();
   const zoneFields: ZoneField[] =
     root.zoneFields === undefined

@@ -2,7 +2,7 @@ import { sketchPassage } from "@scenurgy/settlement-pack";
 import { createStreetPanel } from "./streets";
 import { linkedScopes, type LinkedScopes } from "./linked-scopes";
 import { createComposition } from "./composition";
-import type { Cell, SiteSketch } from "@scenurgy/settlement-pack";
+import type { Cell, SiteSketch, SiteLayer } from "@scenurgy/settlement-pack";
 import type { PlayerParameter } from "../capabilities/contract";
 import { button, element, labeled, numberInput } from "./controls";
 import { createSiteGrid } from "./grid";
@@ -11,7 +11,14 @@ import { createObjects } from "./objects";
 import type { EditPorts } from "./objects";
 import { readSiteSketch } from "./read";
 import type { SketchVocabulary } from "./vocabulary";
-import { cellBounds, initialSketch, layers, paintSketch, resizeSketch } from "./sketch";
+import {
+  binaryLayer,
+  cellBounds,
+  initialSketch,
+  layers,
+  paintSketch,
+  resizeSketch,
+} from "./sketch";
 import type { Brush } from "./sketch";
 
 /** @param ports - Current authoring model. Global fields set only parameters stated by the user.
@@ -118,7 +125,6 @@ function mount(
   palette.setAttribute("role", "group");
   palette.setAttribute("aria-label", "Paint tools");
   const weight = numberInput(0, 1, 0.05, 1);
-  const binary = new Set<Brush>(["water", "road", "exclude", "clear"]);
   const weightField = labeled("Brush value", weight);
   const brushLabel = element("div", undefined, "site-tool-title");
   brushLabel.append(element("h3", "Paint layers"), weightField);
@@ -143,8 +149,8 @@ function mount(
     for (const [key, control] of buttons)
       control.setAttribute("aria-pressed", String(brush === key));
     weightField.hidden = value === "pin" || value === "erase" || value === "region";
-    weight.step = binary.has(value) ? "1" : "0.05";
-    if (binary.has(value)) weight.value = String(Math.round(weight.valueAsNumber || 0));
+    weight.step = binaryLayer(value) ? "1" : "0.05";
+    if (binaryLayer(value)) weight.value = String(Math.round(weight.valueAsNumber || 0));
     if (value === "region") {
       status.textContent =
         "Drag a rectangle for the selected object, or use Space at two opposite corners.";
@@ -229,10 +235,10 @@ function mount(
         (!Number.isFinite(strength) ||
           strength < 0 ||
           strength > 1 ||
-          (binary.has(tool) && !Number.isInteger(strength)))
+          (binaryLayer(tool) && !Number.isInteger(strength)))
       )
         throw Error(
-          binary.has(tool)
+          binaryLayer(tool)
             ? "Use 1 for present or 0 for absent on this layer."
             : "Choose a brush value between 0 and 1.",
         );
@@ -249,6 +255,7 @@ function mount(
       grid.cancel();
       for (const section of [
         tools,
+        grid.points,
         palette,
         brushLabel,
         objects.panel,
@@ -275,6 +282,16 @@ function mount(
     value: () => weight.valueAsNumber,
     pin: objects.selected,
     vectors: () => vectors,
+    ...(vocabulary.strata && {
+      release: (at: Cell, layer: SiteLayer) => {
+        edit((s) => {
+          const samples = s.samples.filter(
+            (p) => p.layer !== layer || p.at[0] !== at[0] || p.at[1] !== at[1],
+          );
+          return samples.length === s.samples.length ? s : { ...s, samples };
+        });
+      },
+    }),
     apply,
   });
   grid.surface.append(vectors.overlay);

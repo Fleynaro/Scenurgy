@@ -2,6 +2,7 @@ import type { JourneyEnds } from "./endpoints";
 import { createTravelReview } from "./travel-map";
 import {
   contradictoryCrossing,
+  resolveZoneFields,
   sitePaintConflict,
   siteVectorCells,
 } from "@scenurgy/settlement-pack";
@@ -9,6 +10,7 @@ import type {
   Cell,
   SiteLayer,
   SiteSketch,
+  ZoneProjection,
   SketchZone,
   SketchCourse,
 } from "@scenurgy/settlement-pack";
@@ -25,6 +27,12 @@ export const drawings = (sketch: SiteSketch): readonly Drawing[] => [
 export const isCourse = (drawing: Drawing): drawing is SketchCourse => "layer" in drawing;
 export const drawingKey = (d: Drawing) => ("layer" in d ? "course." : "zone.") + d.id;
 
+/** Effective inherited requirements only, never a second editable paint list. */
+export type InheritedMark = Extract<
+  ZoneProjection,
+  { readonly inherited: unknown }
+>["inherited"][number];
+
 /** Local readout only: placement, route feasibility, service assignment and final coverage
  * still belong to the planner. One fast check can never prove the whole request feasible. */
 export interface MapReview {
@@ -32,6 +40,7 @@ export interface MapReview {
   readonly at: ReadonlyMap<number, readonly string[]>;
   /** Sparse exact paint after projection, shared with the signed-edge preview. */
   readonly paint: ReadonlyMap<number, Readonly<Partial<Record<SiteLayer, number>>>>;
+  readonly inherited?: ReadonlyMap<number, readonly InheritedMark[]>;
   readonly warnings: ReadonlyMap<number, string>;
   readonly empty: readonly string[];
   readonly terrain: readonly string[];
@@ -78,6 +87,63 @@ export function createMapReview(ends?: JourneyEnds) {
         if ("layer" in d) put(i, d.layer, 1);
       }
     }
+    const terrain: string[] = [];
+    let inherited: Map<number, InheritedMark[]> | undefined;
+    if (sketch.zoneFields?.length) {
+      // The cache already uses the specialist sampler in physical metres.
+      // Do not infer parental priority from vertex order or pixel area.
+      const masks = new Map<string, ReadonlySet<number>>();
+      for (const { id } of sketch.zones ?? []) {
+        const mask = cells.get("zone." + id);
+        if (mask) masks.set(id, mask);
+      }
+      const projection = resolveZoneFields(size, sketch.zoneFields, masks, sketch.samples);
+      if (projection.kind === "BudgetExceeded")
+        terrain.push("Region defaults and paint exceed 4,096 cell layers. Reduce their coverage.");
+      else if (projection.kind === "Unsupported")
+        terrain.push("Check the region, layer and value of each default.");
+      else {
+        inherited = new Map();
+        for (const zone of projection.empty)
+          terrain.push(zone + ": the default covers no cell centres.");
+        for (const row of projection.inherited) {
+          const i = address(row.at);
+          const assigned = inherited.get(i) ?? [];
+          assigned.push(row);
+          inherited.set(i, assigned);
+          // A course is independently mandatory, NOT a paint exception.
+          // Direct points have already shadowed their own channel only.
+          const line = paint.get(i)?.[row.layer];
+          if (line !== undefined && line !== row.value)
+            warnings.set(
+              i,
+              "Course requires " +
+                row.layer +
+                " " +
+                String(line) +
+                " but " +
+                row.zones.join(", ") +
+                " supplies " +
+                String(row.value) +
+                ".",
+            );
+          else put(i, row.layer, row.value);
+        }
+        for (const { at, layer, zones } of projection.conflicts) {
+          if (!zones.length) continue; // Direct duplicates were recorded above.
+          const i = address(at);
+          const prior = warnings.get(i);
+          warnings.set(
+            i,
+            (prior ? prior + " " : "") +
+              zones.join(", ") +
+              " disagree on " +
+              layer +
+              ". Paint this layer or adjust the regions.",
+          );
+        }
+      }
+    }
     for (const [i, p] of paint) {
       const conflict = sitePaintConflict(p, sketch.relief);
       if (conflict && !warnings.has(i)) warnings.set(i, conflict);
@@ -107,7 +173,6 @@ export function createMapReview(ends?: JourneyEnds) {
         if (!found) empty.push(item.id);
       }
     }
-    const terrain: string[] = [];
     const cycle = contradictoryCrossing({
       links: sketch.links,
       ...(sketch.decks && { crossings: sketch.decks }),
@@ -159,7 +224,16 @@ export function createMapReview(ends?: JourneyEnds) {
       }
     }
     const progress = travel(sketch, cells, paint, terrain);
-    return { cells, at, paint, warnings, empty, terrain, ...progress };
+    return {
+      cells,
+      at,
+      paint,
+      warnings,
+      empty,
+      terrain,
+      ...(inherited && { inherited }),
+      ...progress,
+    };
   };
 }
 

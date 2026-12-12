@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { fileURLToPath } from "node:url";
 import { readFile } from "node:fs/promises";
 import { build } from "vite";
@@ -25,9 +25,8 @@ test.beforeAll(async () => {
         if (file.type === "chunk" && file.isEntry) source = file.code;
   }
 });
-test("binds a walk to the correct road interval and distinct bridge without widening the menu", async ({
-  page,
-}, info) => {
+/** @param page - Fresh local document. @param layered - Explicit fourth supplier, not a production flag. */
+async function open(page: Page, layered = false) {
   if (!source) throw Error("Missing compiled editor");
   const css = await readFile(
     new URL("../../apps/client/player/site-editor/editor.css", import.meta.url),
@@ -45,7 +44,7 @@ test("binds a walk to the correct road interval and distinct bridge without wide
         '</style><form id="world-form"><div id="world-parameters"><div id="sketch"></div></div></form><script src="/__trip.js" type="module"></script>',
     }),
   );
-  await page.goto("/__trip");
+  await page.goto(layered ? "/__trip#fields" : "/__trip");
   const pick = (name: string, value: string) =>
     page.getByLabel(name, { exact: true }).selectOption(value);
   const press = (name: string) => page.getByRole("button", { name, exact: true }).click();
@@ -54,6 +53,13 @@ test("binds a walk to the correct road interval and distinct bridge without wide
     "aria-rowcount",
     "17",
   );
+  return { pick, press, read };
+}
+test("binds a walk to the correct road interval and distinct bridge without widening the menu", async ({
+  page,
+}, info) => {
+  const { pick, press, read } = await open(page);
+  await expect(page.getByLabel("Default layer")).toHaveCount(0);
   await page.locator("summary").filter({ hasText: "Terrain features & groups" }).click();
   const create = async (id: string, region: string) => {
     await pick("Distinct bridge", "");
@@ -129,4 +135,62 @@ test("binds a walk to the correct road interval and distinct bridge without wide
   expect(JSON.parse((await read()).text)).toMatchObject({ decks: [], courses: [], links: [] });
   await press("Undo edit");
   expect((await read()).expected).toBe(true);
+});
+
+test("previews live regional defaults and edits only the painted channel", async ({
+  page,
+}, info) => {
+  const { pick, press, read } = await open(page, true);
+  const panel = page.locator(".site-vector-manage");
+  const cell = (x: number, z: number) => page.locator("#site-cell-" + String(x) + "-" + String(z));
+  const conflicts = page.getByRole("status", { name: "Map conflicts" });
+  const set = async (layer: string, value: string) => {
+    await pick("Default layer", layer);
+    await page.getByLabel("Default value").fill(value);
+    await press("Set region default");
+  };
+  await panel.locator("summary").filter({ hasText: "Region defaults" }).click();
+  await set("forest", "0.3141592653589793");
+  await set("height", "0.35");
+  await pick("Selected shape", "zone.yard");
+  await set("forest", "0");
+  const ready = await read();
+  expect(ready.expected).toBe(true);
+  await expect(cell(5, 8)).toHaveAccessibleName(/Forest 0 ← yard/u);
+  await expect(cell(4, 8)).toHaveAccessibleName(/Forest 0.67 \(paint\).*Elevation 0.35 ← cape/u);
+  await expect(cell(5, 8)).toHaveAttribute("data-inherited", "");
+  await expect(conflicts).toBeHidden();
+  await set("water", "0.5");
+  await expect(page.getByRole("status", { name: "Sketch status" })).toContainText(/0 for absent/u);
+  expect((await read()).text).toBe(ready.text);
+  await pick("Default layer", "forest");
+  await press("Release region default");
+  await expect(cell(5, 8)).toHaveAccessibleName(/Forest 0.3141592653589793 ← cape/u);
+  await press("Undo edit");
+  await press("Edit shape");
+  await pick("Vertex to edit", "2");
+  await page.locator(".site-vector-stage summary").filter({ hasText: "Exact coordinates" }).click();
+  await page.getByLabel("Vertex X").fill("15");
+  await press("Move vertex");
+  await press("Save shape");
+  await expect(conflicts).toContainText("cape, yard disagree on forest");
+  await expect(cell(4, 8)).not.toHaveAttribute("data-conflict", "");
+  await expect(cell(5, 8)).toHaveAttribute("data-conflict", "");
+  await page.locator(".site-drawing").screenshot({ path: info.outputPath("region-conflict.png") });
+  await press("Undo edit");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await press("Elevation");
+  await page.getByLabel("Brush value").fill("0.8");
+  await cell(4, 8).click();
+  await pick("Painted layer", "forest");
+  await press("Release cell layer");
+  await expect(cell(4, 8)).toHaveAccessibleName(/Elevation 0.8 \(paint\).*Forest 0 ← yard/u);
+  expect(JSON.parse((await read()).text)).toMatchObject({
+    samples: [{ layer: "height", at: [4, 8], value: 0.8 }],
+  });
+  await page.locator(".site-drawing").screenshot({ path: info.outputPath("region-phone.png") });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await press("Undo edit");
+  await press("Undo edit");
+  expect((await read()).text).toBe(ready.text);
 });

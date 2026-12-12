@@ -1,5 +1,6 @@
 import type { ConstraintDraft } from "@scenurgy/contracts";
-import type { SiteSketch } from "@scenurgy/settlement-pack";
+import { layers } from "./sketch";
+import type { SiteSketch, SiteLayer, ZoneField } from "@scenurgy/settlement-pack";
 
 /** @param extra - Already re-admitted predicates owned by the structured editor.
  * @param sketch - The independently verified editable subset. @returns A read-only
@@ -8,12 +9,28 @@ import type { SiteSketch } from "@scenurgy/settlement-pack";
 export function linkedScopes(extra: readonly ConstraintDraft[] = [], sketch?: SiteSketch) {
   const roles = new Map<string, Set<string>>();
   const terrain = new Map<string, Set<string>>();
+  const fields: ZoneField[] = [];
   const bridges = new Set<string>();
   const paths: SiteSketch["links"][number][] = [];
   const riverUsers = new Set<string>();
   for (const { op, strength, args } of extra) {
     if (strength !== undefined && strength !== "hard") continue;
     const [subject, target, via] = args;
+    // Only display a direct hard scalar with a managed polygon. Its
+    // custom predicate ID and precise wire spelling belong to the joined
+    // document; never put this projection into the editable field.
+    if (
+      op === "strata:field" &&
+      typeof subject === "object" &&
+      "shape" in subject &&
+      typeof target === "string" &&
+      Object.hasOwn(layers, target) &&
+      typeof via === "number"
+    ) {
+      const zone = sketch?.zones?.find((z) => "zone." + z.id === subject.shape);
+      if (zone) fields.push({ zone: zone.id, layer: target as SiteLayer, value: via });
+      continue;
+    }
     // A structured route can refer to a field-owned crossing. Do not
     // permit the map to drop a participating role or its required bridge,
     // or turn a custom predicate into an editable field with a new ID.
@@ -57,15 +74,19 @@ export function linkedScopes(extra: readonly ConstraintDraft[] = [], sketch?: Si
     const locked = map.get(item.id);
     return locked ? { ...item, zones: [...new Set([...(item.zones ?? []), ...locked])] } : item;
   };
+  const field = (zone: string, layer: SiteLayer) =>
+    fields.some((r) => r.zone === zone && r.layer === layer);
   return {
+    field,
     role: (id: string, zone: string) => !!roles.get(id)?.has(zone),
     area: (id: string, zone: string) => !!terrain.get(id)?.has(zone),
     crossing: (id: string) => bridges.has(id),
     routed: (id: string) => riverUsers.has(id),
     project: (state: SiteSketch): SiteSketch => {
-      if (!roles.size && !terrain.size && !paths.length) return state;
+      if (!roles.size && !terrain.size && !paths.length && !fields.length) return state;
       return {
         ...state,
+        ...(fields.length && { zoneFields: [...(state.zoneFields ?? []), ...fields] }),
         ...(paths.length && { links: [...state.links, ...paths] }),
         items: state.items.map((item) => merge(item, roles)),
         ...(state.features && {
@@ -79,6 +100,12 @@ export function linkedScopes(extra: readonly ConstraintDraft[] = [], sketch?: Si
     // Refuse edits before they leave a dangling reference that prevents the catalog
     // itself from opening. Numeric snapshots still go through full host admission.
     protect: (next: SiteSketch) => {
+      if (
+        fields.length &&
+        (fields.some((r) => !next.zones?.some((z) => z.id === r.zone)) ||
+          next.zoneFields?.some((r) => field(r.zone, r.layer)))
+      )
+        throw Error("Change the linked default in the structured editor first.");
       if (paths.length) {
         const available = new Set(next.items.map((i) => i.id));
         for (const { from, to, via } of paths) {

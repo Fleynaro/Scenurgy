@@ -104,6 +104,8 @@ An independent author with the [regional field supplier](../../../../asset-packs
 
 The review lists regional requirements separately from direct paint. Reopening recovers polygon references and full-precision scalars, not flattened generated values. Renaming follows the references. The [combined tests](../../../../tests/integration/player/live-fields.test.ts) cover a moved field and a measured trip. Current player tools and retained grants do not gain this operation by name.
 
+In an editor with this grant, select a polygon, open [Region defaults](zone-fields.ts), choose a layer and value, then choose **Set region default**. A dot on a cell indicates one or more inherited values. Move the cursor there to see the exact layers with source region names. **Release region default** removes that rule alone. **Release cell layer** removes just the selected point exception, which may reveal a default or an unresolved overlap. In contrast, **Fill with brush** writes ordinary stationary points. A hard regional field from the linked structured editor is displayed but remains read-only there.
+
 ## Shared polygons and courses
 
 A sketch can include named vector geometry alongside global goals, per-cell fields, local finishes and object relationships. The manual field and optional translator accept the same values. For example:

@@ -13,6 +13,7 @@ import {
   toggleRegion,
 } from "./vector-review";
 import type { LinkedScopes } from "./linked-scopes";
+import { zoneInspector } from "./zone-fields";
 import { createOverlay } from "./vector-overlay";
 
 interface DrawingPorts extends EditPorts {
@@ -71,6 +72,7 @@ export function createVectorTools(ports: DrawingPorts) {
     counts = element("p"),
     x = numberInput(0, 48, 1, 0),
     z = numberInput(0, 48, 1, 0);
+  const defaults = ports.vocabulary.strata ? zoneInspector(ports, ports.linked) : undefined;
   const current = () => drawings(ports.read()).find((d) => drawingKey(d) === selection.value);
   const draw = () => {
     overlay.draw(projection(), selection.value, ports.owner(), draft, map.section);
@@ -81,6 +83,7 @@ export function createVectorTools(ports: DrawingPorts) {
     const item = site.items.find((i) => i.id === ports.owner());
     const zone = active && !("layer" in active) ? active : undefined;
     manage.hidden = !active;
+    defaults?.refresh(zone?.id);
     pick.disabled = !active;
     pick.setAttribute("aria-pressed", String(picking));
     assign.hidden = fill.hidden = !zone;
@@ -94,6 +97,9 @@ export function createVectorTools(ports: DrawingPorts) {
     if (active) {
       const count = map.cells.get(selection.value)?.size ?? 0;
       const members = [
+        ...(site.zoneFields ?? [])
+          .filter((f) => f.zone === active.id)
+          .map((f) => layers[f.layer] + " default"),
         ...(site.decks ?? [])
           .filter((d) => d.zones.includes(active.id))
           .map((d) => d.id + " · bridge on " + d.river),
@@ -297,6 +303,7 @@ export function createVectorTools(ports: DrawingPorts) {
     }),
   );
   manage.append(labeled("Selected shape", selection), summary, inspector);
+  if (defaults) manage.append(defaults.panel);
   fields.append(labeled("Shape name", name), layerField, labeled("Vertex to edit", vertex));
   const coordinates = element("details"),
     coordinatesRow = element("div", undefined, "site-fields");
@@ -351,6 +358,7 @@ export function createVectorTools(ports: DrawingPorts) {
     mode: () => draft?.kind ?? (picking ? "pick" : undefined),
     at: (index: number) => map.at.get(index),
     warning: (index: number) => map.warnings.get(index),
+    inherited: (index: number) => map.inherited?.get(index),
     visit,
   };
 }

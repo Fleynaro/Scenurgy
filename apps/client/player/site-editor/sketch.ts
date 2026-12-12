@@ -23,6 +23,9 @@ export const layers = {
   clear: "Clearing",
   exclude: "Exclusion",
 } satisfies Record<SiteLayer, string>;
+/** @param layer - A map tool. @returns Whether only explicit presence/absence is legal. */
+export const binaryLayer = (layer: Brush) =>
+  layer === "water" || layer === "road" || layer === "exclude" || layer === "clear";
 export const relations = {
   connect: "Walkable route",
   servedBy: "Served by",

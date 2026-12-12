@@ -1,5 +1,6 @@
 import type { Cell, SiteLayer, SiteSketch } from "@scenurgy/settlement-pack";
-import { element } from "./controls";
+import type { InheritedMark } from "./vector-review";
+import { button, element, labeled } from "./controls";
 import { cellBounds, cellKey, layers, lineCells } from "./sketch";
 import type { Brush } from "./sketch";
 
@@ -9,10 +10,12 @@ interface GridPorts {
     mode: () => "zone" | "course" | "pick" | undefined;
     at: (index: number) => readonly string[] | undefined;
     warning: (index: number) => string | undefined;
+    inherited: (index: number) => readonly InheritedMark[] | undefined;
     visit: (at: Cell) => void;
     cancel: () => void;
   };
   readonly read: () => SiteSketch;
+  readonly release?: (at: Cell, layer: SiteLayer) => void;
   readonly brush: () => Brush;
   readonly value: () => number;
   readonly pin: () => string;
@@ -59,6 +62,36 @@ export function createSiteGrid(ports: GridPorts) {
     size = 0,
     stroke: Stroke | undefined;
   let anchor: Cell | undefined;
+  // Only a concrete point can be released here. Resolving the pixel
+  // after the edit can reveal a parent default, a dispute or no rule.
+  const release = ports.release;
+  const row = element("div", undefined, "site-actions");
+  const selected = element("select");
+  if (release) {
+    row.append(
+      labeled("Painted layer", selected),
+      button("Release cell layer", () => {
+        if (selected.value) release(active, selected.value as SiteLayer);
+        grid.focus({ preventScroll: true });
+      }),
+    );
+    row.hidden = true;
+    // Attribution can wrap across several lines on a narrow screen.
+    // Keep it below the surface, or moving the cursor during a gesture
+    // would change subsequent pointer-to-grid coordinates.
+    surface.after(ruler, row);
+  }
+  const showPoints = (painted: Paint) => {
+    const prior = selected.value as SiteLayer;
+    row.hidden = !Object.keys(painted).length;
+    if (row.hidden) return;
+    selected.replaceChildren(
+      ...Object.entries(painted).map(
+        ([key, v]) => new Option(layers[key as SiteLayer] + " " + String(v), key),
+      ),
+    );
+    if (painted[prior] !== undefined) selected.value = prior;
+  };
   const refreshRegion = (): void => {
     const region =
       stroke?.brush === "region"
@@ -89,6 +122,8 @@ export function createSiteGrid(ports: GridPorts) {
       node = nodeAt(at);
     if (!node) return;
     let data = paint.get(key) ?? {};
+    const index = at[1] * size + at[0],
+      vectors = ports.vectors();
     const objects = pins.get(key) ?? [];
     let pinLabel = objects.map((pin) => pin.name).join(", ");
     const touched = stroke?.cells.has(key);
@@ -98,10 +133,24 @@ export function createSiteGrid(ports: GridPorts) {
       else if (stroke.brush !== "region") data = { ...data, [stroke.brush]: stroke.value };
     }
     const marks = Object.entries(data).map(
-      ([layer, value]) => layers[layer as SiteLayer] + " " + String(value),
+      ([layer, value]) =>
+        layers[layer as SiteLayer] + " " + String(value) + (release ? " (paint)" : ""),
     );
-    const index = at[1] * size + at[0],
-      vectors = ports.vectors();
+    if (release && cellKey(active) === key && !stroke) showPoints(data);
+    const inherited = vectors.inherited(index);
+    let regional = false;
+    if (inherited) {
+      // Local preview writes only to this cell's temporary display data.
+      // An in-progress stroke does not rewrite either authored source.
+      data = { ...data };
+      for (const base of inherited) {
+        if (data[base.layer] !== undefined) continue;
+        regional = true;
+        data[base.layer] = base.value;
+        marks.push(layers[base.layer] + " " + String(base.value) + " ← " + base.zones.join(", "));
+      }
+    }
+    node.toggleAttribute("data-inherited", regional);
     const warning = vectors.warning(index);
     const description =
       [
@@ -342,6 +391,7 @@ export function createSiteGrid(ports: GridPorts) {
     refresh,
     cancel,
     surface,
+    points: row,
     locate: (at: Cell) => {
       cursor(at);
       grid.focus();
