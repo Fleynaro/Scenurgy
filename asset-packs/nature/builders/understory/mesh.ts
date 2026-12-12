@@ -89,6 +89,62 @@ export class Mesh {
     this.indices[this.offset++] = alignment > 0 ? c : b;
   }
 
+  /** @param center - Interior point from which the shell is single-valued.
+   * @param vertices - Tail vertices belonging only to this shell.
+   * @param triangles - Number of complete tail faces.
+   * Sharp changes in bedding can make the analytic field normal disagree
+   * with the *chord* of a coarse triangle. Do not reverse a single face and
+   * open the shell. Near such a crease replace just the conflicting vertex
+   * normals by the outward ray. For the three vertices v of one face with
+   * normal N, dot(N, v-center) is the same positive scalar. Normalization
+   * therefore preserves the sign at all three corners and their average.
+   * A correction may affect a neighbour; after two local passes the final
+   * fallback covers the entire shell, keeping work linear and bounded. */
+  orientStar(center: Vec3, vertices: number, triangles: number) {
+    const start = this.offset - 3 * triangles;
+    const radialNormal = (index: number) => {
+      const x = Number(this.positions[3 * index]) - center[0],
+        y = Number(this.positions[3 * index + 1]) - center[1],
+        z = Number(this.positions[3 * index + 2]) - center[2];
+      const length = Math.hypot(x, y, z);
+      this.normals.set([x / length, y / length, z / length], 3 * index);
+    };
+    for (let iteration = 0; iteration < 3; iteration++) {
+      let conflict = false;
+      for (let i = start; i < this.offset; i += 3) {
+        const a = Number(this.indices[i]),
+          b = Number(this.indices[i + 1]),
+          c = Number(this.indices[i + 2]);
+        const d = (j: number, k: number) =>
+          Number(this.positions[3 * j + k]) - Number(this.positions[3 * a + k]);
+        const n = (k: number) =>
+          Number(this.normals[3 * a + k]) +
+          Number(this.normals[3 * b + k]) +
+          Number(this.normals[3 * c + k]);
+        const x = d(b, 1) * d(c, 2) - d(c, 1) * d(b, 2),
+          y = d(b, 2) * d(c, 0) - d(c, 2) * d(b, 0),
+          z = d(b, 0) * d(c, 1) - d(c, 0) * d(b, 1);
+        const sign =
+          x * (Number(this.positions[3 * a]) - center[0]) +
+          y * (Number(this.positions[3 * a + 1]) - center[1]) +
+          z * (Number(this.positions[3 * a + 2]) - center[2]);
+        if (!sign) throw Error("Rock face crosses radial centre");
+        if (sign < 0) {
+          this.indices[i + 1] = c;
+          this.indices[i + 2] = b;
+        }
+        if (sign * (x * n(0) + y * n(1) + z * n(2)) <= 0) {
+          conflict = true;
+          radialNormal(a);
+          radialNormal(b);
+          radialNormal(c);
+        }
+      }
+      if (!conflict) return;
+    }
+    for (let i = this.n - vertices; i < this.n; i++) radialNormal(i);
+  }
+
   /** @param key - Surface ID. @param draw - Contiguous body of its writer. */
   part(key: LocalId, draw: (m: Mesh) => void) {
     const firstIndex = this.offset;

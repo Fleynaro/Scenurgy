@@ -7,3 +7,7 @@ export { rosette } from "./rosette";
 export type { Rosette } from "./rosette";
 export { instanceUnderstory } from "./instances";
 export type { Occurrence } from "./instances";
+export { shrub } from "./shrub";
+export type { Shrub } from "./shrub";
+export { rock } from "./rock";
+export type { Rock } from "./rock";

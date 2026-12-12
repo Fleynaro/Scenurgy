@@ -21,12 +21,14 @@ export interface Sample {
 /** @param pass - Counter / writer. @param rays - Longitudes per section.
  * @param rings - Number of *internal* sections. @param at - Evaluate at
  * latitude index 0..rings+1 and azimuth from +X toward +Z. The end sections
- * each collapse to one shared pole, not a ring of degenerate triangles. */
+ * each collapse to one shared pole, not a ring of degenerate triangles.
+ * @param center - Optional interior witness, only for star-shaped shells. */
 export function shell(
   pass: Pass,
   rays: number,
   rings: number,
   at: (row: number, a: number) => Sample,
+  center?: Vec3,
 ) {
   // An n-sided stack has 2n end triangles and 2n for each inter-ring belt.
   pass.emit(2 + rays * rings, 2 * rays * rings, (m) => {
@@ -50,6 +52,7 @@ export function shell(
     }
     const top = write(rings + 1);
     for (let j = 0; j < rays; j++) m.triangle(top, top - rays + j, top - rays + ((j + 1) % rays));
+    if (center) m.orientStar(center, 2 + rays * rings, 2 * rays * rings);
   });
 }
 

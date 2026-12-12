@@ -1,10 +1,17 @@
 import { expect, it } from "vitest";
 import { validateBuiltAsset } from "@scenurgy/asset-sdk";
 import type { GeometryBatch, GalleryBuilder } from "@scenurgy/asset-sdk";
-import { grass, instanceUnderstory, levels, rosette } from "@scenurgy/nature-pack/understory";
+import {
+  grass,
+  instanceUnderstory,
+  levels,
+  rosette,
+  shrub,
+  rock,
+} from "@scenurgy/nature-pack/understory";
 import type { Level, UnderstoryStock } from "@scenurgy/nature-pack/understory";
 import gallery from "@scenurgy/nature-pack/gallery";
-import { lines } from "./stock-witness";
+import { lines, connected } from "./stock-witness";
 
 const catalog = "a".repeat(64);
 const first = { id: "shade", at: [3, 0, -2], yaw: 0, scale: 1 } as const;
@@ -137,6 +144,8 @@ function verify<P extends { readonly seed: number }>(family: {
 }
 verify(grass);
 verify(rosette);
+verify(shrub);
+verify(rock);
 
 it("replays mixed off-preset reed growth, rejects quota and optical tampering, never invents a seed head", async () => {
   const shape = grass.blend(
@@ -215,4 +224,102 @@ it("preserves Float32 blade area at a strongly displaced, serrated pre-tip stati
   const stock = await rosette.prepare(shape, catalog);
   for (const level of levels)
     expect(rosette.build(stock, level).report.triangles).toBeGreaterThan(0);
+});
+it("seals the real rock boundary even where a smoothed bedding normal crosses its triangle", async () => {
+  for (const { values } of rock.presets) {
+    const stock = await rock.prepare({ ...values, rubble: 0 }, catalog);
+    for (const level of levels) connected(rock.build(stock, level).g);
+  }
+});
+
+it("separates stain and chip controls and rejects new authority for loose rubble", async () => {
+  const shape = rock.shape({
+    seed: 113366,
+    tilt: -0.82,
+    step: 0.91,
+    rubble: 5,
+    chip: 0.81,
+    planes: 9,
+    stain: 0,
+  });
+  const bare = await rock.prepare(shape, catalog);
+  const tinted = await rock.prepare({ ...shape, stain: 1, patina: 0x8aaecd }, catalog);
+  const whole = await rock.prepare({ ...shape, chip: 0 }, catalog);
+  const sample = rock.build(bare, 1).g,
+    paint = rock.build(tinted, 1).g,
+    solid = rock.build(whole, 1).g;
+  expect(paint.positions).toEqual(sample.positions);
+  expect(paint.colors).not.toEqual(sample.colors);
+  expect(solid.positions).not.toEqual(sample.positions);
+  expect(bare.construction.supports).toEqual([]);
+  expect(bare.construction.colliders).toEqual([]);
+});
+
+it("keeps expressive bare or fruiting thickets within the same growth grammar", async () => {
+  const p = {
+    seed: 456,
+    canes: 8,
+    forks: 4,
+    broken: 0,
+    occupied: 1,
+    density: 0,
+    berries: 1,
+    flowers: 0,
+    cluster: 4,
+  };
+  const fruit = await shrub.prepare(p, catalog),
+    winter = await shrub.prepare({ ...p, berries: 0 }, catalog);
+  expect(fruit.construction.parts.filter((x) => x.type === "nature:Berry")).toHaveLength(160);
+  expect(fruit.construction.parts.some((x) => x.type === "nature:Leaf")).toBe(false);
+  expect(winter.construction.slots.every((s) => s.substance === "nature:wood")).toBe(true);
+  for (const level of levels) {
+    const a = shrub.build(fruit, level).g,
+      b = shrub.build(winter, level).g;
+    expect(a.surfaces.filter((s) => !s.slot.includes("-fruit-")).map((s) => s.slot)).toEqual(
+      b.surfaces.map((s) => s.slot),
+    );
+  }
+});
+
+it("admits the denser-than-all-maxima branch corner without dropping active buds", async () => {
+  const p = await shrub.prepare(
+    {
+      canes: 16,
+      forks: 5,
+      leaves: 12,
+      petals: 20,
+      occupied: 1,
+      density: 1,
+      disease: 0,
+      broken: 0,
+      flowers: 1,
+    },
+    catalog,
+  );
+  // All-max is a misleading case: completely broken canes suppress every fork.
+  // Demand actual per-branch part counts and no silent resource downgrade.
+  expect(p.construction.parts).toHaveLength(1 + 16 * 6 * (1 + 12 + 1 + 20));
+  for (const level of levels) {
+    const { g, report } = shrub.build(p, level);
+    expect(report.bytes).toBe(p.construction.lods[level]?.maxBytes);
+    expect(g.surfaces.length).toBe(p.construction.lods[level]?.exactParts.length);
+  }
+}, 12000);
+
+it("seats even detached rock chips on the same datum at every LOD", async () => {
+  for (const burial of [0, 0.57, 1]) {
+    const stock = await rock.prepare(
+      { burial, step: 1, planes: 18, rubble: 18, chip: 1, pits: 1, scatter: 1.4, seed: 19443 },
+      catalog,
+    );
+    for (const l of levels) {
+      const { g } = rock.build(stock, l);
+      for (const { firstIndex, indexCount } of g.surfaces) {
+        let bottom = Infinity;
+        for (let i = firstIndex; i < firstIndex + indexCount; i++)
+          bottom = Math.min(bottom, Number(g.positions[3 * Number(g.indices[i]) + 1]));
+        expect(Math.abs(bottom)).toBeLessThan(1e-6);
+      }
+    }
+  }
 });

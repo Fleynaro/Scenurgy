@@ -9,6 +9,7 @@ import type {
   AssetPart,
   AssetValidationOptions,
   GalleryBuilder,
+  GalleryMesh,
   GalleryValues,
   LocalPose,
   PreparedAsset,
@@ -42,6 +43,8 @@ interface Family<C extends Controls> {
   readonly walk: (p: Shape<C>, pass: Pass) => void;
   /** @param p - Admitted pins. @returns Conservative maximum axis magnitude. */
   readonly extent: (p: Shape<C>) => number;
+  /** @param p - Checked shape. @returns Optional SDK inspector microfinish, never coverage. */
+  readonly finish?: (p: Shape<C>) => Pick<GalleryMesh, "detail" | "weathering" | "weatheringScale">;
 }
 
 /** Only locally prepared, sealed data belongs on the materialization path.
@@ -208,6 +211,7 @@ export function family<C extends Controls>(f: Family<C>) {
             material: "natural",
             color: [1, 1, 1],
             roughness: pins.roughness,
+            ...f.finish?.(pins),
             positions: g.positions,
             normals: g.normals,
             indices: g.indices,

@@ -9,6 +9,8 @@ it never reaches the geometry code.
 
 - [Grasses, rushes and seed heads](grass/README.md)
 - [Flowering rosettes, compound ferns and succulents](rosette/README.md)
+- [Woody shrubs and bare thickets](shrub/README.md)
+- [Boulders, outcrops and stone fragments](rock/README.md)
 
 ## Public contract
 
@@ -66,10 +68,10 @@ a short damaged rush can have no flowering stem, while a compound frond can reta
 but lose its flower heads. Both are changes to ordinary pins. An earlier 2→3 petal decimation stride
 could resurrect omitted petals; the regression explicitly checks tier subsets.
 
-Open `npm run dev`, select **Nature** in `/models.html`, then choose a card below. Each contact sheet
+Run `npm run dev`, select **Nature** in `/models.html`, then choose one of the cards listed above. Each contact sheet
 is made from Chromium/SwiftShader **Save PNG**, Day, no grid, perspective, Fit model, LOD 0, in
-preset order. Independently framed 550² centre crops from a 1250 × 905 window were resampled
-to 360² and packed four across. These are the same local sheets the Gallery loads for visual
+preset order. Independently framed centre crops from a 1250 × 905 window (550² for grasses and
+rosettes, 602² for shrubs and rocks) were resampled to 360² and packed four across. These are the same local sheets the Gallery loads for visual
 preset choices; no reference images or external textures. First specimens were also checked
-from the front, back, left and right and at all four levels. The figures below are CPU transfer
+from the front, back, left and right and at all four levels. The figures in the individual READMEs are CPU transfer
 sizes, not browser memory totals, culling costs, shadows, phone timings or frame-rate claims.
