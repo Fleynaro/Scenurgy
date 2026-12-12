@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     "./core": "./core/index.ts",
-    "./core/skin": "./core/skin.ts"
+    "./core/skin": "./core/skin.ts",
+    "./rail": "./rail/index.ts",
+    "./pedestrian": "./pedestrian/index.ts"
   },
   "dependencies": {
     "@scenurgy/asset-sdk": "0.1.0",
