@@ -29,7 +29,16 @@ export class MilkingStoolBuilder extends FurnitureBuilder<typeof controls> {
     const { width: w, height: h, depth: d } = p;
     const h0 = h * (1 - p.thickness),
       r = Math.min(w, d) * 0.064 * p.gauge;
-    b.board("seat.plank", "inset", [0, (h + h0) / 2, 0], [w, h - h0, d], [0, 0, 0], 2, p.radius);
+    b.board(
+      "seat.plank",
+      "inset",
+      [0, (h + h0) / 2, 0],
+      [w, h - h0, d],
+      [0, 0, 0],
+      2,
+      p.radius,
+      0.34 + 0.66 * p.rounding,
+    );
     // Equiangular legs stay inside the slab even when its aspect ratio changes.
     const node = (i: number, t: number): V => {
       const angle = (2 * Math.PI * i) / p.feet,

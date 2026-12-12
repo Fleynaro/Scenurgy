@@ -195,3 +195,9 @@ tree-line, understory and overview PNGs and the `grove.json` native draw
 counts, including shadow work. Use `npm exec -- playwright test tests/browser/tree-grove.spec.ts --project=chromium-reference`.
 The five mature stocks include an unnamed, blended parameter vector and a
 bare snag. These are not measurements from a physical phone.
+
+[Indoor Gallery](indoor-gallery.spec.ts) changes an actual kettle preset and loads
+furniture through the ordinary model-browser entry. The [catalog integration
+check](../integration/assets/indoor-catalog.test.ts) verifies discovery and an
+actual build for all 150 objects, and checks the generated images in every
+item folder.

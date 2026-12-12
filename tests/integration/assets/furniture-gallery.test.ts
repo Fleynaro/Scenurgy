@@ -76,7 +76,7 @@ function top(model: GalleryModel, x: number, z: number) {
 }
 
 it("registers a furniture operation for every distinct editor entry", () => {
-  expect(cards).toHaveLength(40);
+  expect(cards).toHaveLength(50);
   expect(new Set(cards.map((c) => c.id)).size).toEqual(cards.length);
   for (const { id, fields, presets } of cards) {
     expect(roles.has("furniture:make." + id)).toBe(true);
@@ -208,5 +208,45 @@ it("opens an actual linen well and distinguishes transmissive cabinet doors from
     expect(silver.meshes.find((m) => m.material === "furniture:finish.mirror")?.opacity ?? 1).toBe(
       1,
     );
+  }
+});
+it("keeps wall mounts on their mounting plane and changes the folding-screen footprint", async () => {
+  for (const id of ["wall-shelf", "coat-rail"]) {
+    const wall = cards.find((c) => c.id === id);
+    if (!wall) throw Error("Missing wall fixture");
+    for (const lod of ["near", "mid", "far"]) {
+      const model = await wall.build({ ...wall.presets[0]?.values, lod });
+      let min = Infinity;
+      for (const mesh of model.meshes)
+        for (let i = 2; i < mesh.positions.length; i += 3)
+          min = Math.min(min, mesh.positions[i] ?? NaN);
+      expect(min).toBeCloseTo(0, 5);
+    }
+  }
+  const screen = cards.find((c) => c.id === "room-divider");
+  if (!screen) throw Error("Missing divider");
+  const depth = async (angle: number) => {
+    const model = await screen.build({ ...screen.presets[0]?.values, angle });
+    let max = 0;
+    for (const m of model.meshes)
+      for (let j = 2; j < m.positions.length; j += 3)
+        max = Math.max(max, Math.abs(m.positions[j] ?? NaN));
+    return max;
+  };
+  expect(await depth(53)).toBeGreaterThan(await depth(11));
+});
+it("keeps secondary stain and independent edge controls observable", async () => {
+  const arm = cards.find((c) => c.id === "armchair");
+  if (!arm) throw Error("Missing chair");
+  const rail = await arm.build({ ...arm.presets[0]?.values, inset: 0xff0000 });
+  expect(rail.meshes.find((m) => m.part === "rail.apron")?.color).toEqual([1, 0, 0]);
+  for (const id of ["milking-stool", "coat-tree"]) {
+    const item = cards.find((c) => c.id === id);
+    if (!item) throw Error(id);
+    const params = item.presets[0]?.values;
+    const low = inspect(await item.build({ ...params, rounding: 0 })),
+      high = inspect(await item.build({ ...params, rounding: 1 }));
+    expect(low.hash).not.toEqual(high.hash);
+    expect(low.owners).toEqual(high.owners);
   }
 });

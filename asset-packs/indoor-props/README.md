@@ -19,3 +19,5 @@ Each item folder records defaults, parts, geometry budgets, actual generated ima
 [Lighting](lighting/README.md)
 
 [Decor](decor/README.md) · [Soft goods](soft-goods/README.md)
+
+[Office objects](office/README.md)

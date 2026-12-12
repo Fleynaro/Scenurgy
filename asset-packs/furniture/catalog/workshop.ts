@@ -45,7 +45,7 @@ export class Workshop {
   /** @param id - Semantic role and occurrence. @param stock - Surface role.
    * @param at - Centre. @param size - Width, height and depth. @param angles -
    * Local XYZ radians. @param last - Last retained LOD. @param soft - Override
-   * edge easing for upholstered forms. */
+   * edge easing for upholstered forms. @param roundDepth - Vertical edge shaping, independent of the corner plan. */
   board(
     id: string,
     stock: Stock,
@@ -54,6 +54,7 @@ export class Workshop {
     angles: V = [0, 0, 0],
     last: Lod = 2,
     soft = this.edge,
+    roundDepth = 1,
   ) {
     const frame = euler(angles);
     this.leaves.push({
@@ -63,7 +64,7 @@ export class Workshop {
       size: envelope(frame, size),
       last,
       draw: (batch) => {
-        batch.panel(at, frame, size, soft);
+        batch.panel(at, frame, size, soft, roundDepth);
       },
     });
   }

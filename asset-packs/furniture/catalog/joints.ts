@@ -479,6 +479,7 @@ export function front(
     angle: number;
     glazed?: boolean;
     bars?: number;
+    offset?: number;
   },
 ) {
   const { id, w, y, h, z, t, n, angle, glazed = false, bars = 0 } = p,
@@ -486,7 +487,7 @@ export function front(
   for (let i = 0; i < n; i++) {
     const prefix = id + "." + String(i),
       sideId = i % 2 === 0 ? 1 : -1;
-    const origin = -w / 2 + pitch * (sideId === 1 ? i : i + 1);
+    const origin = (p.offset ?? 0) - w / 2 + pitch * (sideId === 1 ? i : i + 1);
     const a = i === 0 ? (angle * Math.PI) / 180 : 0;
     const yaw = -a * sideId,
       bay = pitch * 0.972,

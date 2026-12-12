@@ -41,6 +41,16 @@ import chinaCabinet from "../storage/china-cabinet";
 import filingCabinet from "../storage/filing-cabinet";
 import shoeRack from "../storage/shoe-rack";
 import wineRack from "../storage/wine-rack";
+import coatTree from "../fittings/coat-tree";
+import coatRail from "../fittings/coat-rail";
+import roomDivider from "../fittings/room-divider";
+import chevalMirror from "../fittings/cheval-mirror";
+import wallShelf from "../fittings/wall-shelf";
+import towelStand from "../fittings/towel-stand";
+import clothesValet from "../fittings/clothes-valet";
+import kitchenIsland from "../fittings/kitchen-island";
+import servingTrolley from "../fittings/serving-trolley";
+import plantStand from "../fittings/plant-stand";
 /** Providers are discovered statically. No mesh or preset needs to be
  * constructed in order to discover the semantic capability of the pack. */
 export const designs = [
@@ -84,6 +94,16 @@ export const designs = [
   filingCabinet,
   shoeRack,
   wineRack,
+  coatTree,
+  coatRail,
+  roomDivider,
+  chevalMirror,
+  wallShelf,
+  towelStand,
+  clothesValet,
+  kitchenIsland,
+  servingTrolley,
+  plantStand,
 ];
 /** Semantic types are separate from recipe-local occurrence numbers. */
 const roles = [
@@ -95,9 +115,11 @@ const roles = [
   "badge",
   "band",
   "base",
+  "batten",
   "bearer",
   "blanket",
   "blotter",
+  "board",
   "bolster",
   "bolt",
   "boss",
@@ -105,6 +127,7 @@ const roles = [
   "brace",
   "bracket",
   "button",
+  "cap",
   "capital",
   "cheek",
   "column",
@@ -124,6 +147,7 @@ const roles = [
   "footboard",
   "fork",
   "frame",
+  "grip",
   "guard",
   "guide",
   "handle",
@@ -132,6 +156,8 @@ const roles = [
   "hinge",
   "holder",
   "hook",
+  "hoop",
+  "hub",
   "inlay",
   "insert",
   "jaw",
@@ -151,6 +177,7 @@ const roles = [
   "mirror",
   "moulding",
   "muntin",
+  "neck",
   "pane",
   "panel",
   "pillow",
@@ -164,6 +191,7 @@ const roles = [
   "rim",
   "rocker",
   "rung",
+  "screen",
   "screw",
   "seat",
   "separator",
@@ -190,6 +218,7 @@ const roles = [
   "welt",
   "wheel",
   "wing",
+  "yoke",
 ];
 export const furnitureManifest = {
   schemaVersion: 1,

@@ -57,8 +57,8 @@ Actual default SDK buffers. Sweep peak includes all named examples, both endpoin
 
 | Level | Triangles | Vertices | Buffer bytes | Surface ranges | Draws | Sweep peak triangles |
 | ----- | --------- | -------- | ------------ | -------------- | ----- | -------------------- |
-| Near  | 3168      | 2324     | 74784        | 26             | 4     | 3600                 |
-| Mid   | 768       | 600      | 19008        | 12             | 3     | 768                  |
-| Far   | 160       | 264      | 7296         | 12             | 3     | 160                  |
+| Near  | 3168      | 2324     | 74784        | 26             | 5     | 3600                 |
+| Mid   | 768       | 600      | 19008        | 12             | 4     | 768                  |
+| Far   | 160       | 264      | 7296         | 12             | 4     | 160                  |
 
 Run `npx vitest run tests/integration/assets/furniture-gallery.test.ts -t "armchair"` from the repository root. For the frame, start `npm run dev` and open `/models.html?model=furniture%2Farmchair`. Select the example, Studio at 1.10, grid off, Perspective, and wait for a complete paint. The [pack notes](../../catalog/README.md) document the camera, supported guarantees and exclusions.

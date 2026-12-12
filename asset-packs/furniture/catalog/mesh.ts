@@ -111,10 +111,10 @@ export class Batch {
     }
   }
   /** @param at - Panel centre. @param frame - Rotation columns.
-   * @param size - Full dimensions. @param softness - Edge radius fraction.
+   * @param size - Full dimensions. @param softness - Plan corner radius fraction. @param roundDepth - Vertical roll multiplier.
    * Eased edges add one extra pair of rings at mid and two at near. Far
    * panels retain 12 hard-faced triangles without rounded intermediate data. */
-  panel(at: V, frame: Basis, size: V, softness: number) {
+  panel(at: V, frame: Basis, size: V, softness: number, roundDepth = 1) {
     const [w, h, d] = scale(size, 0.5);
     if (this.level === 2 || softness === 0) {
       for (const [u, v, n] of [
@@ -144,7 +144,7 @@ export class Batch {
     // rectangle. Leave a flat patch in the middle of each side, even when the
     // user pushes rounding all the way up. Never shrink an edge to a point.
     const r = Math.min(w, d) * Math.min(0.86, softness);
-    const e = Math.min(0.91 * r, h * Math.min(0.85, softness * 1.6));
+    const e = Math.min(0.91 * r, h * Math.min(0.85, softness * 1.6) * roundDepth);
     const corners = this.level === 0 ? 3 : 1,
       n = 4 * (corners + 1);
     const angles = this.level === 0 ? [-1, -0.5, 0, 0, 0.5, 1] : [-1, 0, 0, 1];

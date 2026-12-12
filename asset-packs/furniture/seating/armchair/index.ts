@@ -37,7 +37,7 @@ export class ArmchairBuilder extends FurnitureBuilder<typeof controls> {
       back = p.rear * d;
     legs(b, p, [w * 0.79, f, d * 0.76], Math.min(w, d) * 0.046);
     // Upholstery wraps a lower rail. Leave a narrow welt shadow between cushion and arms.
-    b.board("rail.apron", "wood", [0, f + h * 0.025, 0], [w * 0.96, h * 0.05, d * 0.96]);
+    b.board("rail.apron", "inset", [0, f + h * 0.025, 0], [w * 0.96, h * 0.05, d * 0.96]);
     b.pad(
       "base.front",
       "fabric",

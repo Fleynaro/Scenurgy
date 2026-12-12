@@ -27,6 +27,16 @@ import buildLightBulb from "../lighting/light-bulb";
 import buildOilLamp from "../lighting/oil-lamp";
 import buildPendantLight from "../lighting/pendant-light";
 import buildWallSconce from "../lighting/wall-sconce";
+import buildAbacus from "../office/abacus";
+import buildCalculator from "../office/calculator";
+import buildInkwell from "../office/inkwell";
+import buildNotebook from "../office/notebook";
+import buildPen from "../office/pen";
+import buildPencil from "../office/pencil";
+import buildRuler from "../office/ruler";
+import buildScissors from "../office/scissors";
+import buildStapler from "../office/stapler";
+import buildTypewriter from "../office/typewriter";
 import buildBlender from "../appliances/blender";
 import buildCoffeeMaker from "../appliances/coffee-maker";
 import buildCooker from "../appliances/cooker";
@@ -70,6 +80,16 @@ export const articles = [
   buildOilLamp,
   buildPendantLight,
   buildWallSconce,
+  buildAbacus,
+  buildCalculator,
+  buildInkwell,
+  buildNotebook,
+  buildPen,
+  buildPencil,
+  buildRuler,
+  buildScissors,
+  buildStapler,
+  buildTypewriter,
   buildBlender,
   buildCoffeeMaker,
   buildCooker,

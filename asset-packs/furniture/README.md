@@ -11,3 +11,5 @@ Start with [seating](seating/README.md). Each item's README documents its low-le
 [Tables and work surfaces](tables/README.md) includes desks, dining formats and other measured supports.
 
 [Storage furniture](storage/README.md) covers independently configurable closed and open compartments.
+
+[Room fittings](fittings/README.md) covers independent mounted or freestanding supports and accessories.
