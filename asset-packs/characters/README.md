@@ -10,30 +10,50 @@ An installed pack uses the same typed parameter domains for its gallery and work
 
 The [generation manifest](manifest.ts) preserves [1.0.0 recipes](retained/README.md) and supplies [characters 1.1.0](worker-assets.ts) through the standard installation. After catalog verification, open `characters:human` for `characters:Human` or a compatible unambiguous alias in the selected setting. The [public entry point](index.ts) exports the builder, parameter codec, palette, channel IDs and trusted link. No setting-specific solver branch is required.
 
-Open `/models.html?model=characters%2Fhuman`. The [gallery](gallery.ts) provides ten editable figures. Use **Group** to narrow the controls. Inactive controls disappear while the draft retains their values. Removing scalp hair leaves the hair colour picker available whenever a beard still needs it. Select **Regenerate** to apply a draft. **Animate** offers live playback, face framing, saved expression mixes and independently adjustable channels. A pose is local to that preview. The normal settings file stores appearance and LOD only. No external model, photograph, texture download or service is required.
+Open `/models.html?model=characters%2Fhuman`. The [gallery](gallery.ts) provides fifteen editable figures. Use **Group** to narrow the controls. Inactive controls disappear while the draft retains their values. Removing scalp hair leaves the hair colour picker available whenever a beard still needs it. Select **Regenerate** to apply a draft. **Animate** offers live playback, face framing, saved expression mixes and independently adjustable channels. A pose is local to that preview. The normal settings file stores appearance and LOD only. No external model, photograph, texture download or service is required.
+
+## What to try in 1.1
+
+There are 82 appearance controls plus the preview detail selector. Start with **Iris** to inspect a narrow arm and hip clearance in a cropped tank, **Viktor** for the opposite end of the build range and **Study figure** for a close-fitting baseline. Muscle defaults to 0.36. Fat, arm size, shoulder span, wrist placement and sleeve ease contribute separately to the [arm profile](human/body/README.md). The four supplied adult references guided the neutral silhouette, relaxed hands, eye contours, cheek volume and hairline. The pictures below come from the builder.
+
+| Start with    | Change                                                                                            | Look for                                                                                                   |
+| ------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Leon          | Switch between suit and shirt, toggle the tie and try Oxford shoes                                | The inset shirt, lapels, tie and leather uppers have independent material assignments.                     |
+| Robin or Maks | Swap jacket cuts, jeans, full gloves and fingerless gloves                                        | Finger animation and shoe contacts survive the change in coverage.                                         |
+| Carmen        | Try a cap, beanie, fedora and bucket hat over waves or a braid                                    | The band seats the hair. The brim slider applies only to brimmed cuts.                                     |
+| Rowan         | Combine a boxed or pointed beard with a pencil, chevron, walrus, handlebar or horseshoe moustache | The jaw and lip have separate hit ranges. Auto preserves the original pairing.                             |
+| Ari or Kit    | Move a two-colour pattern to one cheek and play Smile or Laugh                                    | [Clipped strokes](human/head/paint.ts) follow the local expression. Left and right refer to the character. |
+
+The gallery accepts complete 1.0 settings files. It checks the earlier domains, keeps all 62 existing values including detail and fills 21 new controls from defaults. The edited preview uses the current sculpt. A saved World that pins the original manifest still uses the [retained provider](retained/README.md).
 
 ## Visual review
 
-![The ten figures facing the camera, in preset order](figures.jpg)
+![Fifteen adult figures facing the camera, in preset order](figures.jpg)
 
 [Inspect portraits](portraits.jpg) · [Compare the three detail levels](levels.jpg) · [View body poses](motion.jpg) · [View expression combinations](expressions.jpg)
 
-These are captures of generated geometry in the Babylon gallery under the default studio lights. The [preset sheet](portraits.jpg) is a five-column, two-row atlas in gallery order. Keep it aligned when adding or reordering presets. To reproduce it, build each near preset, choose **Animate**, then **Face close-up** and **Save PNG**. Centre-crop the images to equal squares before tiling. These previews are visual review aids. The builder does not sample them.
+These are captures of generated geometry in the Babylon gallery under the default studio lights. The [preset sheet](portraits.jpg) is a five-column, three-row atlas in gallery order. Keep it aligned when adding or reordering presets. To reproduce it, build each near preset, choose **Animate**, then **Face close-up** and **Save PNG**. For these two sheets the canvas was 720 × 720 with the grid and rotation off. Centre-crop the front view to 302 × 548. Centre-crop the portrait to 604 × 604 and resize each portrait to 368 × 368 before tiling. These previews are visual review aids. The builder does not sample them.
 
 The detail comparison uses Rowan, seed 1, neutral pose. Rows go from near to far. Columns show front, right, back, left and perspective. The values include the index, vertex, skin, motion and expression streams reported by the gallery.
 
-| Detail | Vertices | Triangles | Buffer bytes |
-| ------ | -------: | --------: | -----------: |
-| Near   |   21,984 |    38,630 |    2,640,608 |
-| Mid    |   10,438 |    17,810 |    1,207,752 |
-| Far    |    4,041 |     6,736 |      474,836 |
+| Detail | Vertices | Triangles | Buffer bytes | Draws | Triangle range across all 15 presets |
+| ------ | -------: | --------: | -----------: | ----: | -----------------------------------: |
+| Near   |   22,052 |    37,708 |    2,711,492 |    21 |                        31,090–39,492 |
+| Mid    |   10,528 |    17,731 |    1,243,054 |    21 |                        14,992–18,731 |
+| Far    |    4,153 |     6,900 |      503,260 |    20 |                          6,264–7,480 |
 
-The [motion sheet](motion.jpg) uses Rowan with playback paused at normalized times 0.36, 0.18, 0.19, 0.55, 0.49, 0.35, 0.51 and 0.40 in clip order. The [face study](expressions.jpg) uses the default human parameters. Its first nine tiles show neutral and the eight authored expressions. The last three demonstrate individual mouth and gaze controls.
+Version 1.0 used 38,630 / 17,810 / 6,736 triangles for Rowan. The new near model saves 922 triangles but uses 70,884 more bytes, including the new fibre chart. Far adds 164 triangles. Each draw in the table is one occupied finish before any shadow or additional rendering passes. Buffer counts exclude material instances, driver allocations and JSON metadata. Rowan keeps 88 / 88 / 60 optical ranges across the three levels. Their flattened surface records occupy 7,373 / 7,347 / 4,706 UTF-8 bytes in compact JSON, measured separately from the buffers.
+
+The [motion sheet](motion.jpg) uses Rowan with playback paused at normalized times 0.36, 0.18, 0.19, 0.55, 0.49, 0.35, 0.51 and 0.40 in clip order. The [face study](expressions.jpg) uses the default human parameters. Its first nine tiles show neutral and the eight authored expressions. The last three show `mouthPucker` at 0.8, `mouthFunnel` at 0.8 with `jawOpen` at 0.33, and `eyeLookInRight` plus `eyeLookOutLeft` at 0.96.
 
 ## Scope and checks
 
-The figure uses stylized proportions, sculpted hair sections and opaque PBR surfaces. A garment replaces covered skin during construction. Choose **None** for Top and Bottom and **Bare feet** for Footwear to remove all clothing. There is no secondary cloth or hair simulation. Extreme combinations of pose and build can intersect at shoulders, fingers or hair. The attachment and contact data describes the bind shape. Playback does not move a World entity.
+The figure uses an adult proportion study, sculpted hair sections and opaque PBR surfaces. A [near-only material pass](../../apps/client/gallery/rendering/microstructure.ts) adds skin grain, textile weave and directional fibres. The skin has no subsurface scattering. Sculpted locks and the opaque corneal cap still look stylized at portrait distance. A garment replaces covered skin during construction. Choose **None** for Top and Bottom and **Bare feet** for Footwear to remove all clothing. There is no secondary cloth or hair simulation. Extreme combinations of pose and build can intersect at shoulders, fingers or hair. The attachment and contact data describes the bind shape. Playback does not move a World entity.
 
-The gallery reads the optional SDK rig. A compatible provider can supply different clips and channels through the same interfaces. Installation and validation stay at the pack boundary. For instance, an athletic figure with a ponytail and bare feet and a broad figure with a jacket and boots can use the same walking cycle. An appearance draft containing a live coefficient such as `jawOpen` fails validation. No pose control is sent to the builder.
+A separate development sweep exercised 104 clothed combinations at three levels, including eight dense outfits, 32 endpoint cases and 64 mixed cases with seed 6287719. The observed maxima were 42,698 / 20,419 / 8,348 triangles. The sweep included all six paint designs, eight clips and eight expression mixes, checking finite animated positions, winding and buffer limits. This is a sample in Babylon NullEngine. The visual sheets were captured separately in Chromium with software WebGL. Mobile timing and crowds remain open under [P02](../../docs/PROJECT_ISSUES.md#p02).
 
-Run `npm run test:builder -- --provider human` and `npx vitest run human gallery-rig asset-validation` for worker, geometry and playback checks. Run `npm run test:browser -- character.spec.ts` for the gallery workflow. The [browser check](../../tests/browser/character.spec.ts) observes real worker requests, tests combined motion and facial controls and saves screenshots. The [provider checks](../../tests/integration/assets/human.test.ts) also exercise an unrelated setting with a pinned installation, support probes and semantic hits.
+### What if a setting combines unrelated choices?
+
+The gallery reads the optional SDK rig. A compatible provider can supply different clips and channels through the same interfaces. Installation and validation stay at the pack boundary. For instance, an athletic figure with a ponytail and bare feet and a broad figure with a jacket and boots can use the same walking cycle. An appearance draft containing a live coefficient such as `jawOpen` fails validation. No pose control is sent to the builder. A second provider can opt into the same gallery finish controls and additive settings import without changing scene logic. Cut-specific rules stay in this pack. A tie needs a shirt collar, a hat tucks the hair at its band and a missing glove has no optical hit. A [separate supplier test](../../tests/unit/gallery-settings.test.ts) verifies that historical file import cannot silently supply missing values for a provider that did not opt in.
+
+Run `npm run test:builder -- --provider human` and `npx vitest run human gallery-rig gallery-settings gallery-microstructure asset-validation` for worker, geometry and playback checks. Run `npm run test:browser -- character.spec.ts` for the gallery workflow. The [browser check](../../tests/browser/character.spec.ts) observes real worker requests, tests combined motion and facial controls and saves screenshots. The [provider checks](../../tests/integration/assets/human.test.ts) also exercise an unrelated setting with a pinned installation, support probes and semantic hits.

@@ -530,17 +530,17 @@ The inventory covers 13 semantic findings, eight narrative findings and 25 proje
 - **Subsystems:** Characters / Animation
 - **Severity:** Unrated risk
 - **Status:** `OPEN`
-- **Implementation / verification evidence:** The [character pack](../asset-packs/characters/README.md) and [registry tests](../tests/integration/assets/human.test.ts) cover one articulated adult at three detail levels, including independent physique parameters, fitted clothes and facial deformation. The [Babylon tests](../tests/unit/gallery-rig.test.ts) exercise native playback and resource disposal.
+- **Implementation / verification evidence:** The [character pack](../asset-packs/characters/README.md) and [registry tests](../tests/integration/assets/human.test.ts) cover one articulated adult at three detail levels, including independent physique parameters, fitted clothes and facial deformation. The [Babylon tests](../tests/unit/gallery-rig.test.ts) exercise native playback and resource disposal. The [1.1 gallery measurements](../asset-packs/characters/README.md#visual-review) cover 15 presets. The near model for Rowan uses 37,708 triangles and 2,711,492 buffer bytes. The far model uses 6,900 triangles and 503,260 bytes. Arm clearance checks cover the bind pose only.
 
 **Problem:** Realistic procedural anatomy and complex motion may be too expensive or insufficiently convincing on target devices.
 
-**Proposed fix / existing mitigation:** Existing mitigation: standard rig and GLB assets first; isolate procedural character and motion research. No verified fix.
+**Proposed fix / existing mitigation:** Keep procedural motion isolated behind the shared rig interface. Restrict grain, textile weave and fibre shading to near detail. Validate frame times, peak memory and crowd scaling separately before treating the risk as resolved.
 
 **Verification gate:** Measure representative rigs/motions, visual quality and frame/memory budgets on named targets.
 
 **References:** [IMPLEMENTATION_PLAN — 104 characters animation and cameras](IMPLEMENTATION_PLAN.md#104-characters-animation-and-cameras); [IMPLEMENTATION_PLAN — 20 risks open decisions and deferred work](IMPLEMENTATION_PLAN.md#20-risks-open-decisions-and-deferred-work).
 
-**History:** Imported as OPEN on 2026-12-10. On 2026-12-12 an isolated procedural provider and preview were implemented at the owner’s request. P02 stays OPEN pending physical-device measurements, crowd tests and production motion quality review.
+**History:** Imported as OPEN on 2026-12-10. On 2026-12-12 an isolated procedural provider and preview were implemented at the owner’s request. The 1.1 arm clearance correction in `a4f428f`, close-up material pass in `99fd9aa` and updated gallery in `23f65a5` provide reproducible desktop comparisons. P02 stays OPEN pending physical-device measurements, crowd tests and production motion quality review.
 
 ### P03
 
