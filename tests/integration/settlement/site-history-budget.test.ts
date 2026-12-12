@@ -192,4 +192,20 @@ it("admits the hundredth domain batch, then permits receipts and refuses both re
     receipts: [...saved.receipts, ...cold.commandReceipts(100, 1)],
   });
   expect(await restoreSite(afterReceipt)).toEqual(restored);
+  // Exercise the real save boundary as well as the independently assembled oracle.
+  // A larger host allowance must preserve both prefixes verbatim.
+  // The two refused identities are still retryable. A larger archive grant
+  // cannot silently discard either claim. Produce the same terminal history
+  // on a quiescent writer before requesting its extended save.
+  expect(() => cold.captureRootCheckpoint(101)).toThrow("unresolved");
+  const quiet = WorldJournal.recover(root, saved);
+  const observed = await (await siteGeneration(quiet)).handle(
+    canonicalJson(connect("observe-service", "first")),
+    signal,
+  );
+  expect(observed).toEqual(receipt);
+  const archive = quiet.captureRootCheckpoint(101);
+  expect(archive.batches).toEqual(saved.batches);
+  expect(archive.receipts).toEqual([...saved.receipts, ...cold.commandReceipts(100, 1)]);
+  expect(await restoreSite(WorldJournal.recover(root, archive))).toEqual(restored);
 });

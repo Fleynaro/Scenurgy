@@ -10,6 +10,7 @@ import type { CheckpointSlotStamp } from "../../apps/client/world/root-checkpoin
 /** Each browser tab runs this independent test-only worker against the real same-origin database. */
 export type ArchiveStep =
   | { readonly kind: "Read" }
+  | { readonly kind: "LongPrefix" }
   | {
       readonly kind: "Write";
       readonly expected: CheckpointSlotStamp | null;
@@ -32,9 +33,9 @@ const genesis: WorldGenesis = {
 };
 
 /** @param command - Optional independent cancellation; no entity or event is needed to advance a receipt cursor.
+ * @param journal - Optional prior prefix of independent commands.
  * @returns A quiescent root at revision zero. Different command IDs produce distinct valid prefix digests. */
-function writer(command?: string): WorldJournal {
-  const journal = new WorldJournal(genesis);
+function writer(command?: string, journal = new WorldJournal(genesis)): WorldJournal {
   if (command !== undefined) {
     const commandId = parseDurableId(command, ""),
       identity = { world, timeline, commandId, hash: "d".repeat(64) };
@@ -84,6 +85,20 @@ function interruptPublication(): () => void {
 /** @param step - Test harness action. @returns Observable public archive and restored World results. */
 async function exercise(step: ArchiveStep) {
   const archive = new RootCheckpointStore(indexedDB);
+  if (step.kind === "LongPrefix") {
+    const journal = writer();
+    for (let i = 0; i < 113; i++) writer("fixture:cancel." + String(i), journal);
+    const large = new RootCheckpointStore(indexedDB, undefined, 113);
+    const digest = await large.save(journal);
+    const slot = await large.saveSlot("long", null, journal);
+    if (slot.digest !== digest) throw Error("Slot and direct capture differ");
+    const cold = await archive.restore(digest, genesis, parseDurableId("fixture:resumed", ""));
+    return {
+      kind: "Restored",
+      slot,
+      receipt: cold.inheritedReceipt(timeline, parseDurableId("fixture:cancel.112", ""))?.kind,
+    };
+  }
   if (step.kind === "Read") return { kind: "Read", slot: await archive.readSlot("quick") };
   if (step.kind === "Restore") {
     const journal = await archive.restore(

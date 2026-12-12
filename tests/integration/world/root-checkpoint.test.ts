@@ -63,3 +63,25 @@ it("exports the complete supported prefix and never truncates the 101st receipt"
   claim(journal, 100).finalize();
   expect(() => journal.captureRootCheckpoint()).toThrow("limit");
 });
+
+it("captures a larger authorized receipt prefix without weakening the default or the writer barrier", () => {
+  const journal = new WorldJournal(genesis);
+  expect(journal.captureRootCheckpoint(0).receipts).toEqual([]);
+  for (const invalid of [-1, 0.5, Number.NaN, Number.POSITIVE_INFINITY])
+    expect(() => journal.captureRootCheckpoint(invalid)).toThrow("limit");
+  for (let index = 0; index < 213; index++) claim(journal, index).finalize();
+  const active = claim(journal, 213);
+  expect(() => journal.captureRootCheckpoint(214)).toThrow("unresolved");
+  active.finalize();
+  expect(() => journal.captureRootCheckpoint(213)).toThrow("limit");
+  expect(() => journal.captureRootCheckpoint()).toThrow("limit");
+  const archive = journal.captureRootCheckpoint(214);
+  expect(archive.batches).toHaveLength(0);
+  expect(archive.receipts.map((r) => r.cursor)).toEqual(
+    Array.from({ length: 214 }, (_, i) => i + 1),
+  );
+  const cold = WorldJournal.recover(genesis, structuredClone(archive));
+  expect(cold.receipt(id("test:213"))?.kind).toBe("Cancelled");
+  expect(cold.captureRootCheckpoint(214)).toEqual(archive);
+  expect(() => cold.fork(id("child")).captureRootCheckpoint(214)).toThrow("ancestry");
+});

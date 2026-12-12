@@ -47,10 +47,13 @@ export class RootCheckpointStore {
   /**
    * @param factory - Browser storage capability, normally window.indexedDB.
    * @param observe - Optional OpenTelemetry seam under the calling host's span.
+   * @param receiptBudget - Host-selected root prefix limit. Larger captures belong
+   * in a worker. Never infer an allocation budget from the untrusted saved head.
    */
   public constructor(
     private readonly factory: IDBFactory,
     private readonly observe?: Observe,
+    private readonly receiptBudget?: number,
   ) {}
 
   /**
@@ -59,7 +62,7 @@ export class RootCheckpointStore {
    */
   public save(journal: WorldJournal): Promise<string> {
     return this.measured("world.checkpoint.save", async () => {
-      const record = { format, checkpoint: journal.captureRootCheckpoint() };
+      const record = { format, checkpoint: journal.captureRootCheckpoint(this.receiptBudget) };
       const digest = await canonicalHash(record);
       await this.transaction<undefined>("readwrite", (rows, stage) => {
         rows.put(record, digest);
@@ -89,7 +92,7 @@ export class RootCheckpointStore {
       const camera = readGroundViewpoint(viewpoint);
       const key = slotKey(slot),
         prior = expected === null ? null : slotStamp(expected);
-      const record = { format, checkpoint: journal.captureRootCheckpoint() };
+      const record = { format, checkpoint: journal.captureRootCheckpoint(this.receiptBudget) };
       const digest = await canonicalHash(record);
       return this.transaction<CheckpointSlot>("readwrite", (rows, stage, stop) => {
         const cursor = rows.openCursor(key);
