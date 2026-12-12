@@ -1,3 +1,4 @@
+import { rhythm } from "./rhythm";
 import { controls } from "./controls";
 import { handwork } from "./handwork";
 import { conversation } from "./conversation";
@@ -10,4 +11,5 @@ export const presets: readonly MotionPreset[] = [
   ...conversation,
   ...handwork,
   ...controls,
+  ...rhythm,
 ];
