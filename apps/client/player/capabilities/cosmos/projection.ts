@@ -34,10 +34,14 @@ async function build(
         reject(new DOMException("Space view closed", "AbortError"));
       };
       signal.addEventListener("abort", abort, { once: true });
-      release = worker.request({ kind: "build", key: "cosmos/" + id, values }, (output) => {
-        if (output.kind === "build") resolve(output);
-        else reject(new PlayerRefusal("Could not prepare the verified space view."));
-      });
+      // Space stock has no wearable layers, but every Gallery build carries an explicit outfit.
+      release = worker.request(
+        { kind: "build", key: "cosmos/" + id, values, outfit: [] },
+        (output) => {
+          if (output.kind === "build") resolve(output);
+          else reject(new PlayerRefusal("Could not prepare the verified space view."));
+        },
+      );
     });
   } finally {
     if (abort) signal.removeEventListener("abort", abort);
