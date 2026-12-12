@@ -342,12 +342,20 @@ export const site: PlayerCapability = {
       // Planned districts are durable recipes. Their visuals and contacts
       // arrive only in the streamed window; do not count them as ready here.
       const planned = plan.districts?.length ?? 0;
+      const approaches = plan.feeders?.length ?? 0;
       status.textContent = planned
         ? (plan.placed.length ? local : "Survey ready") +
           " · " +
           String(planned) +
           (planned === 1 ? " plot" : " plots") +
-          " planned beyond the map. Open Free flight and press G to explore."
+          " planned beyond the map." +
+          (approaches
+            ? " " +
+              String(approaches) +
+              (approaches === 1 ? " approach" : " approaches") +
+              " routed automatically."
+            : "") +
+          " Open Free flight and press G to explore."
         : local;
       if (planned) span.setAttribute("scenurgy.site.plots", planned);
       span.setAttribute("scenurgy.site.instances", plan.placed.length);

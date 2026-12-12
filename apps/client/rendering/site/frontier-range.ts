@@ -391,6 +391,7 @@ export async function openFrontier(host: DisplayHost) {
               frontierPremises: String(checked.premises),
               frontierDistricts: JSON.stringify(checked.districtOwners),
               frontierResidents: String(plan.districts?.length ?? 0),
+              ...(plan.feeders && { frontierApproaches: String(plan.feeders.length) }),
               frontierRoads: String(checked.roads),
               frontierWater: String(checked.water),
               frontierJoined: String(checked.joined),

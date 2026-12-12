@@ -28,6 +28,8 @@ export interface SketchVocabulary {
   readonly stockGuide: string;
   /** Qualified types with an installed dry physical street facing. Absent on historical locks. */
   readonly streetTypes?: Readonly<Record<string, string>>;
+  /** The installed implementation, not a namesake namespace, can route a missing dry street. */
+  readonly feeders?: true;
   /** Only an explicitly installed regional survey edition can accept these predicates. */
   readonly district: boolean;
   /** The stronger opposite-bank route relation is optional and separately pinned. */
@@ -155,5 +157,5 @@ export function sketchVocabulary(kit: SiteInstallation): SketchVocabulary {
         kit.metadata.resolve(type, "type", { setting: "site:setting" }, "/sketch/streets").label,
       ]),
   );
-  return freezeData({ ...base, streetTypes });
+  return freezeData({ ...base, streetTypes, ...(kit.feeders && { feeders: true as const }) });
 }

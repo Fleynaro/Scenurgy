@@ -11,6 +11,9 @@ import type { SiteSketch } from "@scenurgy/settlement-pack";
 import {
   habitatSitePack,
   regionalSitePack,
+  feederSitePack,
+  riparianSitePack,
+  type SiteInstallation,
   installSiteProviders,
   installedSite,
   siteDraft,
@@ -18,6 +21,9 @@ import {
   siteGeneration,
   restoreSite,
 } from "@scenurgy/settlement-pack/specialists";
+import { siteForLock } from "../../../apps/client/composition/site-installation";
+import { streetAdvice, roadEnds } from "../../../apps/client/player/site-editor/road-ends";
+import { createMapReview } from "../../../apps/client/player/site-editor/vector-review";
 import { sketchVocabulary } from "../../../apps/client/player/site-editor/vocabulary";
 import { readSiteSketch } from "../../../apps/client/player/site-editor/read";
 import { sketchCandidate } from "../../../apps/client/player/site-editor/from-command";
@@ -162,3 +168,106 @@ describe("explicit signed zoning in the composer", () => {
     }
   });
 });
+
+/** A road starts one station short of its district. The brush requests no
+ * particular outlet. The strongest supplied facts constrain every other
+ * edge cell to remain roadless; no hidden helper edits the open one. */
+const open: SiteSketch = {
+  size: 15,
+  cellSize: 4.3,
+  relief: 1.2,
+  vegetation: 0.4,
+  rivers: 0,
+  lakes: 0,
+  style: { period: 0.2, richness: 0.58, hue: 28 },
+  links: [],
+  items: [],
+  samples: [
+    ...[1, 2].map((x) => ({ at: [x, 7] as const, layer: "road" as const, value: 1 })),
+    ...Array.from({ length: 15 }, (_, i) => ({
+      at: [0, i] as const,
+      layer: "road" as const,
+      value: 0,
+    })).filter((m) => m.at[1] !== 7),
+  ],
+  frontages: [
+    {
+      id: "orchard",
+      type: "built:Housing",
+      min: [-14, 0],
+      end: [0, 15],
+      count: [1, 1],
+      floors: [1, 1],
+    },
+  ],
+};
+const closed: SiteSketch = {
+  ...open,
+  samples: [...open.samples, { at: [0, 7], layer: "road", value: 0 }],
+};
+
+async function attempt(installation: SiteInstallation, sketch: SiteSketch) {
+  const root = {
+    world: parseDurableId("frame:street", ""),
+    timeline: parseDurableId("test:street", ""),
+    catalog: installation.metadata.lock,
+    seed: parseWorldSeed(127),
+    revision: 0,
+    writerEpoch: 1,
+    nextSequence: 1,
+  };
+  const writer = new WorldJournal(root),
+    host = await siteGeneration(writer, undefined, { installation });
+  const wire = canonicalJson(siteDraft(root, sketch));
+  const result = await host.handle(wire, new AbortController().signal);
+  if (result.kind !== "Committed") {
+    expect(result.kind).toBe("Unresolved");
+    expect(result).toEqual({ kind: "Unresolved", reason: "RejectedAssignment" });
+    expect(writer.head().revision).toBe(0);
+    return;
+  }
+  const cold = WorldJournal.recover(root, structuredClone(writer.captureRootCheckpoint()));
+  return restoreSite(cold, undefined, installation);
+}
+
+it("ties hints to the installed solver, never edits an open outlet or upgrades the previous cold edition", async () => {
+  const prior = await siteForLock(
+    "5d986077686b698d6b689fa88a88e722c8b7d450a87945551e435c309b1f6262",
+  );
+  const packs = [siteBuildings, riparianSitePack, regionalSitePack];
+  const current = await installSiteProviders([...packs, feederSitePack]);
+  const copy = await installSiteProviders([...packs, { ...feederSitePack }]);
+  expect(copy.metadata.lock).toBe(current.metadata.lock);
+  const review = createMapReview();
+  for (const kit of [prior, copy]) {
+    const vocab = sketchVocabulary(kit);
+    expect(vocab.feeders).toBeUndefined();
+    expect(createSitePromptField(vocab).guide).toContain("Need a road to that edge");
+    expect(streetAdvice(open, review(open), vocab.feeders === true)).not.toContain("dry approach");
+    expect(await attempt(kit, open)).toBeUndefined();
+  }
+  const vocab = sketchVocabulary(current),
+    prompt = createSitePromptField(vocab);
+  expect(vocab.feeders).toBe(true);
+  expect(prompt.guide).toContain("Omit unspecified edge pins");
+  expect(prompt.guide.length).toBeLessThanOrEqual(10000);
+  const source = canonicalJson(open);
+  expect(() => readSiteSketch(canonicalJson({ ...open, feeders: true }), vocab)).toThrow();
+  const fromPrompt = readSiteSketch(prompt.encode(open), vocab);
+  expect(canonicalJson(fromPrompt)).toBe(source);
+  expect(roadEnds(open, review(open)).marks).toHaveLength(0);
+  expect(streetAdvice(open, review(open), true)).toContain("dry approach");
+  expect(streetAdvice(closed, review(closed), true)).toContain("No roads allowed along: west");
+  expect(await attempt(current, closed)).toBeUndefined();
+  const loaded = await attempt(current, fromPrompt);
+  expect(loaded?.plan.feeders).toHaveLength(1);
+  expect(loaded?.plan.feeders?.[0]?.port).toBe("road:0:7:-1:0");
+  expect(loaded?.request.samples.some((s) => s.at[0] === 0 && s.at[1] === 7)).toBe(false);
+  expect(canonicalJson(open)).toBe(source);
+  const ordinary = await attempt(prior, {
+    ...open,
+    samples: [...open.samples, { at: [0, 7], layer: "road", value: 1 }],
+  });
+  expect(ordinary?.plan.feeders).toBeUndefined();
+  expect(ordinary?.plan.districts).toHaveLength(1);
+}, 20000);

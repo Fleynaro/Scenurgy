@@ -174,6 +174,10 @@ With the [travel supplier](../../../../asset-packs/settlement/specialists/site/t
 
 With the [regional supplier](../../../../asset-packs/settlement/specialists/site/regional.ts) installed, paint a road to an edge or draw a course that reaches it. Open **Street districts beyond the map**. Choose a side, name a district and pick either a service such as shelter or a specific stock type. The preview shows the local survey, requested roads in gold, saved districts in green and the proposed bounds in dashes. Distant districts need not fit on the preview. The numeric bounds and the list remain authoritative.
 
+With the optional [feeder supplier](../../../../asset-packs/settlement/site/regions/README.md), you may also leave the edge unspecified. Connect two local destinations or mark adjacent road cells inside the map. Generation can try a dry approach to a district when no current route serves it. A matching namespace, a field in JSON or an old save cannot turn this capability on. The map still shows only the authored marks; the ready line counts any automatic approaches after generation.
+
+For a [repeatable check](../../../../tests/integration/player/signed-fields.test.ts), start empty with seed 127, width 15, pitch 4.3 m, relief 1.2 m, vegetation 0.4, no generated rivers or lakes. Mark Road 1 at (1, 7) and (2, 7), then Road 0 on every west-edge cell. Add the single-storey housing district below. **Roads at the edge** reports the ban. Submitting the draft must refuse access, not invent a street. Choose **Edit spatial sketch**, erase (0, 7), then submit again. With the optional supplier, one automatic approach now reaches the district. In Free flight press G, fly west, inspect the building, save and reopen. Without this supplier the omitted mark is not a request for a new access: set Road 1 there explicitly for the same example.
+
 Coordinates are signed cells, not metres. The start is included; the end is excluded. West and north of the survey have negative coordinates. East and south start at the local grid width. For a 15-cell survey, the compact equivalent of one new dwelling west of the boundary is:
 
 ```json

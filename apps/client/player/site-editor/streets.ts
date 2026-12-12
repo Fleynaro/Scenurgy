@@ -2,7 +2,7 @@ import type { Cell, SiteSketch } from "@scenurgy/settlement-pack";
 import { button, choices, element, labeled, numberInput } from "./controls";
 import type { EditPorts } from "./objects";
 import { readSiteSketch } from "./read";
-import { roadEnds } from "./road-ends";
+import { roadEnds, streetAdvice } from "./road-ends";
 import type { MapReview } from "./vector-review";
 import type { SketchVocabulary } from "./vocabulary";
 
@@ -15,9 +15,10 @@ type EdgeMarks = ReturnType<typeof roadEnds>["marks"];
 /** @param host - Compact, accessible alternative to the canvas marks.
  * @param ports - Owns normal validation, undo and request invalidation.
  * @param review - Same projected sample coverage used by the main grid.
+ * @param automatic - Independently linked ability to derive an omitted dry road.
  * @returns Only the actual border marks for preview. Suggestions must
  * never be painted as though the player had already requested them. */
-function describeEdges(host: HTMLElement, ports: EditPorts, review: MapReview) {
+function describeEdges(host: HTMLElement, ports: EditPorts, review: MapReview, automatic: boolean) {
   const { marks, tips } = roadEnds(ports.read(), review);
   host.replaceChildren(
     element(
@@ -27,13 +28,7 @@ function describeEdges(host: HTMLElement, ports: EditPorts, review: MapReview) {
         : "No road requested at the edge.",
     ),
   );
-  host.append(
-    element(
-      "p",
-      "A planned route may also reach the edge. Generation checks the ground, slope and access.",
-      "site-intro",
-    ),
-  );
+  host.append(element("p", streetAdvice(ports.read(), review, automatic), "site-intro"));
   const notes = [...marks, ...tips].filter((m) => m.caution);
   if (notes.length) {
     const problems = element("div", undefined, "site-intro");
@@ -258,7 +253,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
     // Avoid rebuilding dozens of buttons for a closed secondary panel.
     if (panel.open) {
       if (pending) {
-        marks = describeEdges(access, ports, pending);
+        marks = describeEdges(access, ports, pending, vocabulary.feeders === true);
         pending = undefined;
       }
       preview(canvas, s, b, marks, current?.id);

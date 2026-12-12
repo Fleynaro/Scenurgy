@@ -180,7 +180,10 @@ export function createSitePromptField(vocabulary: SketchVocabulary): PromptField
       siteUsage["site:servedBy"],
       ...(vocabulary.streetTypes
         ? [
-            "Outside map only: frontages[]:{id,type (e.g. site:Shelter),min:[x,z],end:[x,z] exclusive,count:[lo,hi],floors?:[lo,hi],style?}. Disjoint signed cells. Need a road to that edge.",
+            "Outside map only: frontages[]:{id,type (e.g. site:Shelter),min:[x,z],end:[x,z] exclusive,count:[lo,hi],floors?:[lo,hi],style?}. Disjoint signed cells. " +
+              (vocabulary.feeders
+                ? "A local road or connect link can supply a dry approach. Omit unspecified edge pins."
+                : "Need a road to that edge."),
           ]
         : []),
       "zones:[{id,vertices:[[x,z],...]}] simple polygons on 0..size corners; item zones intersect. courses:[{id,vertices,layer}] polylines on cell centres; water/road/clear/exclude. ≤16 each, ≤64 points, unique IDs ≤120.",

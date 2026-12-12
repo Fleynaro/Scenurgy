@@ -86,3 +86,57 @@ export function roadEnds(s: SiteSketch, map: MapReview) {
   }
   return { marks, tips };
 }
+
+/** @param s - Accepted sketch only. Draft overlays confer no rights.
+ * @param map - Projected brushes and courses for this sketch. @param automatic -
+ * Actual host capability, never a field supplied by the draft. @returns One
+ * actionable hint. Never invent a route, endpoint or feasibility result. */
+export function streetAdvice(s: SiteSketch, map: MapReview, automatic: boolean) {
+  if (!automatic)
+    return "A planned route may also reach the edge. Generation checks the ground, slope and access.";
+  const size = s.size;
+  const faces = new Set<"west" | "east" | "north" | "south">();
+  for (const {
+    min: [x, z],
+    end: [u, v],
+  } of s.frontages ?? []) {
+    if (z < size && v > 0) {
+      if (x >= size) faces.add("east");
+      if (u <= 0) faces.add("west");
+    }
+    if (x < size && u > 0) {
+      if (z >= size) faces.add("south");
+      if (v <= 0) faces.add("north");
+    }
+  }
+  // A fully prohibited edge is actionable before generation, unlike a
+  // guessed elevation or projected strip. A single unmarked cell is not a
+  // guarantee of success, and must not be painted as a selected outlet.
+  const blocked: string[] = [];
+  for (const side of faces) {
+    let open = false;
+    for (let i = 0; i < size; i++) {
+      const index =
+        side === "west"
+          ? i * size
+          : side === "east"
+            ? i * size + size - 1
+            : side === "north"
+              ? i
+              : (size - 1) * size + i;
+      const mark = map.paint.get(index);
+      if (mark?.road !== 0 && mark?.exclude !== 1) {
+        open = true;
+        break;
+      }
+    }
+    if (!open) blocked.push(side);
+  }
+  if (blocked.length)
+    return (
+      "No roads allowed along: " +
+      blocked.join(", ") +
+      ". Remove a restriction or move the district."
+    );
+  return "Leave the edge unmarked to let generation try a dry approach. Connect two locations or mark adjoining road cells inside the map.";
+}
