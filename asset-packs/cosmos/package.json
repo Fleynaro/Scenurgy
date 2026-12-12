@@ -1,0 +1,7 @@
+{
+  "name":"@scenurgy/cosmos-pack",
+  "version":"0.1.0",
+  "private":true,
+  "type":"module",
+  "exports":{".":"./index.ts","./parameters":"./parameters.ts","./geometry":"./geometry.ts"}
+}
