@@ -13,3 +13,21 @@ The local frame uses metres, Y up, Z forward, positive X on the figure's left. P
 The [mesh writer](mesh.ts) declares a semantic tree and a parent-first bind skeleton in metres. Hierarchy-only groups have no triangles. Each physical part registers a draw function, a palette role and the last visible level. Materialization executes only the requested level and emits one hardware draw per occupied finish. Adjacent surfaces retain separate stable index intervals. Shared anatomical joins can reuse a vertex with identical weights. Poles omit collapsed triangles. Thin sharp folds use isolated facet normals where a smoothed normal would face inward.
 
 Normals are accumulated from right-handed triangle area vectors after Float32 quantization. Sparse offsets travel with a vertex when a hard crease splits it. Every vertex carries four normalized influence lanes and may carry an RGB tint in linear space. Mesh data belongs to a single build. Cancellation is checked between components. The SDK checks the final ranges, orientation, bounds, rig indices and resource use.
+
+## Motion after construction
+
+[Motion authoring](motion.ts) derives a shared 51-joint hierarchy from anatomical rest centres. It includes the pelvis, spine, chest, neck and head, two shoulder girdles, upper arms, forearms, hands, 30 finger joints, thighs, shins, ankles and toe pivots. Each draw uses that same palette. The [Babylon adapter](../../../apps/client/gallery/rendering/rig.ts) maps it to a native skeleton and creates an animation group for the active clip. The authoring samples are identical at all LODs.
+
+Idle, walk, run, wave, squat, nod, clench hands and T-pose are in-place cycles or held poses. The sagittal two-link solver uses each leg's actual projected lengths and bind angles. A sole counter-rotation cancels the hip and knee pitch. This is flat-floor preview motion with no terrain queries or authoritative root displacement. T-pose rotates the arm segments from the low A-pose used during construction.
+
+The rig exposes the 52 [ARFaceAnchor coefficients](https://developer.apple.com/documentation/arkit/arfaceanchor/blendshapelocation) in anatomical left/right convention and eight named editable mixes. They are sparse additive shape displacements, including a product correction for jaw opening with lip closure. This interface consumes coefficients. It does not capture a camera feed or require Apple hardware. A smile and walk can be applied together to one instance through the returned player:
+
+```ts
+const player = viewer.setModel(model, true);
+player?.set({
+  clip: "walk", playing: true,
+  weights: { mouthSmileLeft: 0.8, mouthSmileRight: 0.8, cheekSquintLeft: 0.35 }
+});
+```
+
+Supply the complete desired weight map on each update. An empty map returns the face to neutral. Pass `clip: null` to return the body to bind pose. Use `player.pose` to read current time, speed and weights. Disposing the viewer releases native resources.
