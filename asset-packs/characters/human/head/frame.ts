@@ -129,7 +129,7 @@ export class Face {
     // A smaller female jaw does not require a smaller interocular interval.
     this.eye = 28.3 + 5.2 * p.eyeSpacing;
     this.eyeRadius = 12.2 + 3.5 * p.eyeSize + 0.75 * p.femininity;
-    this.opening = 3.25 + 2.45 * p.eyeOpening + 0.58 * p.femininity;
+    this.opening = 3.06 + 3.12 * p.eyeOpening + 0.58 * p.femininity;
     // Move the seam toward the nose. Leave enough philtrum for the
     // shortest nose-to-mouth setting and space for a deep lip roll.
     this.mouth = 42 + 6 * p.mouthHeight;
@@ -164,12 +164,15 @@ export class Face {
       [, w, front, back, side] = interpolate(y);
     // Keep each morph local. Spreading a square jaw to the scalp would make
     // the eye spacing and hairstyle accidentally depend on chin settings.
+    // Spread jaw width over a 31 mm band on either side of the
+    // mandibular angle. A narrow blend here produces a sharp change
+    // of slope halfway down the cheek when the chin is also narrow.
     const jaw =
-      (0.14 * (p.jawWidth - 0.5) + 0.112 * (0.5 - p.femininity) + 0.018 * p.muscle) *
-      bell(y - 37, 24);
-    const chin = (0.19 * (p.chinWidth - 0.5) + 0.19 * (0.5 - p.femininity)) * bell(y - 12, 14);
+      (0.202 * (p.jawWidth - 0.5) + 0.142 * (0.5 - p.femininity) + 0.018 * p.muscle) *
+      bell(y - 35, 31);
+    const chin = (0.19 * (p.chinWidth - 0.5) + 0.12 * (0.5 - p.femininity)) * bell(y - 12, 14);
     const mass =
-      0.13 * (p.fat - 0.32) * bell(y - 52, 43) + 0.085 * (p.cheeks - 0.35) * bell(y - 74, 26);
+      0.174 * (p.fat - 0.32) * bell(y - 52, 43) + 0.099 * (p.cheeks - 0.35) * bell(y - 74, 31);
     // The lower eyelid sits on a wide malar pad. A gradual turn from
     // pad through mandibular angle prevents a slab-sided jaw in profile.
     const radius = w * (0.914 + 0.18 * p.faceWidth + jaw + chin + mass);
@@ -232,9 +235,17 @@ export class Face {
       p.asymmetry *
       Math.tanh(u / 23) *
       (1.65 * bell(orbital, 22) * bell(y - 79, 23) - bell(y - 42, 14));
+    // Two subtle furrows above the glabella follow the arch rather
+    // than tracing a horizontal line around the entire head. At full
+    // maturity they recess by at most 0.63 mm in the reference sculpt.
+    const forehead =
+      bell(x, 37) *
+      (0.63 * bell(y - 144 + 0.002 * x * x, 2.8) + 0.46 * bell(y - 153 + 0.003 * x * x, 3.1));
     const age =
       p.maturity ** 2 *
-      (3.5 * bell(x - 51, 14) * bell(y - 63, 22) + 1.4 * bell(x - 6.8, 2.6) * bell(y - 134, 14));
+      (forehead +
+        3.5 * bell(x - 51, 14) * bell(y - 63, 22) +
+        1.4 * bell(x - 6.8, 2.6) * bell(y - 134, 14));
     return (
       (socket + cheek + bridge + apex + wing + fold + muzzle + uneven - age) * ramp((70 - x) / 10)
     );

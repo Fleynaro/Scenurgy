@@ -49,8 +49,11 @@ export function heights(lod: Level): number[] {
         [0, 6, 15],
       ] as const
     )[lod],
-    ...knots(24, 42, oral),
-    ...knots(42, 60, oral),
+    // Split the aperture at the neutral lip seam. Connecting the
+    // two corners to a much lower grid line used to bunch the lower
+    // join into a shiny diagonal fold for broad mouths.
+    ...knots(24, 45, oral),
+    ...knots(45, 60, oral),
     ...knots(60, 78, ([10, 6, 4] as const)[lod]),
     ...knots(78, 90, ([4, 3, 1] as const)[lod]),
     ...knots(90, 110, orbit),
@@ -81,6 +84,9 @@ export function complexion(f: Face, u: number, y: number): V {
     1.52 *
     f.p.complexion *
     (bell(x - 42, 22) * bell(y - 83, 17) + 0.74 * bell(x, 17) * bell(y - f.tip, 12));
+  // Avoid tinting the whites or the lip insert. A mild warm ridge
+  // around the mouth softens the transition from lip dye to skin.
+  const warmth = bell(x, 25) * bell(y - f.mouth, 11);
   const hollow =
     (0.52 + 0.18 * f.p.maturity) * bell(x - f.eye, 22) * bell(y - 114, 16) +
     0.16 * bell(x - 10, 9) * bell(y - f.tip + 6, 5) +
@@ -97,9 +103,9 @@ export function complexion(f: Face, u: number, y: number): V {
       bell(y - f.tip + 14, 17);
   const edge = ramp((70 - x) / 12);
   return [
-    1 + (0.07 * blush - hollow * 0.84) * edge,
-    1 - (0.18 * blush + hollow) * edge,
-    1 - (0.12 * blush + 0.89 * hollow) * edge,
+    1 + (0.07 * blush + 0.047 * warmth - hollow * 0.84) * edge,
+    1 - (0.18 * blush + 0.088 * warmth + hollow) * edge,
+    1 - (0.12 * blush + 0.033 * warmth + 0.89 * hollow) * edge,
   ];
 }
 
@@ -136,8 +142,8 @@ function perimeter(f: Face, lod: Level, opening: Opening, line: Side): UV[] {
           ...half,
         ].filter((u) => Math.abs(u) <= 32)
       : half.filter((u) => u >= 12 && u <= 52).map((u) => opening * u);
-  const mid = opening === 0 ? 42 : 110,
-    radius = opening === 0 ? 18 : 20;
+  const mid = opening === 0 ? 45 : 110,
+    radius = opening === 0 ? (line === 1 ? 15 : 21) : 20;
   const ys = heights(lod).filter((y) => (y - mid) * line >= 0 && (y - mid) * line < radius);
   if (line < 0) ys.reverse();
   const start = xs[0],

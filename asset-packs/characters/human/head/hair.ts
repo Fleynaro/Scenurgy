@@ -264,7 +264,11 @@ function drape(f: Face, side: Side, u: number, v: number, inside: number): V {
   const edge = bell(u, 0.16);
   // Give either bank of the part a little lift. Both sides share
   // one dark root instead of a flat sheet stretched across the skull.
-  const rootY = 232 + volume - 44 * (rootZ / 88) ** 2 - 3.2 * (1 - edge) * bell(v, 0.12);
+  // Lift the banks over the cap while leaving a narrow parting.
+  // More clearance at the forehead prevents the dome from breaking
+  // through the sheet in the middle of a long central part.
+  const rootY =
+    233 + volume - 41 * (rootZ / 88) ** 2 + 7 * edge - (4.6 + 0.4 * edge) * bell(v, 0.074);
   const fringe = edge * bell(v, 0.23);
   const phi = (Math.min(1, v / 0.43) * Math.PI) / 2;
   const arc = Math.sin(phi);
@@ -294,7 +298,7 @@ function drape(f: Face, side: Side, u: number, v: number, inside: number): V {
     mix(rootZ, (103 + volume + lift) * Math.cos(a) - 6, arc) -
     fall * (short ? 4 : 18) * ramp((u - 0.15) / 0.51) +
     4 * fall * edge +
-    25 * fringe -
+    31 * fringe -
     inside * 9 * lining;
   // Round the outer sheet around the ear. Moving the inner return by
   // the same amount maintains thickness at the highest wave setting.
@@ -340,7 +344,7 @@ function curtain(d: Draft, f: Face, side: Side): void {
       const at = drape(f, side, u, mix(root, 1, v), inside);
       const tone =
         (1 - 0.42 * inside) *
-        (covered ? 1 : 1 - 0.28 * bell(v, 0.07)) *
+        (covered ? 1 : 1 - 0.56 * bell(v, 0.045)) *
         (0.9 + 0.27 * Math.cos(69 * u) + 0.21 * Math.sin(109 * u)) *
         (0.72 + 0.35 * Math.sin(v * Math.PI));
       return m.weld(f.pos(at), "head", {}, fibre(tone));
