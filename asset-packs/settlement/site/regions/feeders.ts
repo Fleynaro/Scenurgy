@@ -14,11 +14,14 @@ interface Outlet {
   readonly end: number;
 }
 
-/** Emit at most one demand per side. Co-linear bands share an alignment;
- * disjoint transverse intervals need a different routing strategy. */
+/** The existing retained reader admits at most four separately verified arms. */
+const armLimit = 4;
+
+/** Project from the verified terrain. Bands that can share one mouth keep
+ * their common range; disjoint bands need independent arms. */
 function needs(field: SiteFrontier, zones: readonly FrontageZone[], budget: SpatialBudget) {
   const n = field.plan.size;
-  const missing = new Map<Cell, Outlet>();
+  const missing = new Map<Cell, Outlet[]>();
   for (const zone of zones) {
     const [x, z] = zone.min,
       [right, bottom] = zone.end;
@@ -39,13 +42,37 @@ function needs(field: SiteFrontier, zones: readonly FrontageZone[], budget: Spat
           : bottom <= 0
             ? directions[2]
             : directions[0];
-    const prior = missing.get(out);
-    const first = Math.max(prior?.first ?? 1, out[0] ? z : x);
-    const end = Math.min(prior?.end ?? n - 1, out[0] ? bottom : right);
+    const first = Math.max(1, out[0] ? z : x);
+    const end = Math.min(n - 1, out[0] ? bottom : right);
     if (first >= end) return [];
-    missing.set(out, { out, first, end });
+    const ranges = missing.get(out) ?? [];
+    ranges.push({ out, first, end });
+    missing.set(out, ranges);
   }
-  return directions.flatMap((d) => missing.get(d) ?? []);
+
+  const outlets: Outlet[] = [];
+  for (const side of directions) {
+    const ranges = missing.get(side);
+    if (!ranges) continue;
+    budget.spend(ranges.length);
+    // Earliest ending range owns the first group. Each subsequent range
+    // that includes its last station can use that same mouth, and every
+    // later range that misses it needs another. Preserve the full
+    // intersection so the physical search can choose any eligible centre.
+    ranges.sort((a, b) => a.end - b.end || a.first - b.first);
+    let shared: Outlet | undefined;
+    for (const range of ranges) {
+      if (shared && range.first < shared.end) {
+        shared = { ...shared, first: Math.max(shared.first, range.first) };
+        continue;
+      }
+      if (shared) outlets.push(shared);
+      shared = range;
+    }
+    if (shared) outlets.push(shared);
+    if (outlets.length > armLimit) throw budget.exhausted;
+  }
+  return outlets;
 }
 
 function interior(i: number, n: number) {

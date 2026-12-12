@@ -245,3 +245,9 @@ entrances, crossing banks only by the designated complete span. Cutting each
 rim, the unzoned gap between the two western districts or the deck loses
 different destinations. This is observed connectivity, not a hard service
 operator, native walkthrough or player deployment.
+
+
+[Same-side frontage bands](site-feeder-bands.test.ts) enters through the ordinary
+installed writer. Two different remote bands can acquire distinct lawful
+outlets on one side of an existing spine. A blocked mandatory band and the
+four-arm cap are independent no-publication controls.

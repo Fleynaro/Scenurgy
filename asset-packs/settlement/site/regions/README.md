@@ -139,11 +139,14 @@ Only a fresh, authorized survey which lacks a dry street in a requested band
 can try the [bounded search](feeders.ts). A wave grows from an existing dry
 interior network across unoccupied stations at their measured elevations.
 Positive cover, wet ground, road bans, reservations, unsupported grades and
-new bridge bearings are not candidates. The planner tries one straight exit
-per missing side, up to four disjoint arms, eight complete layouts and 120,000
-approach-work units. Disjoint bands on the same side that cannot share a lane,
-missing local circulation and exhausted searches may remain unresolved. No
-failed branch publishes even a single new street station or exterior plot.
+new bridge bearings are not candidates. The planner intersects compatible
+transverse bands and derives independent exits for disjoint bands even on
+the same side. All arms are searched together with no overlapping new road
+cells: at most four arms, eight complete layouts and 120,000 approach-work
+units. If a common mouth for overlapping bands is physically blocked, this
+grouping does not try splitting it further. Missing circulation and exhausted
+searches remain unresolved. No failed branch publishes even a single new
+street station or exterior plot.
 
 On the host, during cold recovery and before signed materialization, the
 [independent readback](feeder-proof.ts) measures the actual walk and requires
@@ -152,7 +155,9 @@ original circulation and every unrelated port valid. A hanging spur is not a
 valid source. The receiver does not rerun the proposal search or trust a list
 of route labels. [World tests](../../../../tests/integration/settlement/site-regional.test.ts)
 exercise omitted bearings, blocked rims, order independence, old editions,
-authority loss and hostile shortened recipes.
+authority loss and hostile shortened recipes. [Same-side bands](../../../../tests/integration/settlement/site-feeder-bands.test.ts)
+verify separate approaches, signed plot frontage, reversed order and cold
+readback on two axes. A blocked hard band and a fifth arm publish nothing.
 
 When the expedition opens, the [indexed path proof](../../builders/site/feeder-support.ts)
 checks near opaque surfaces and the decoded physical index buffer separately.
