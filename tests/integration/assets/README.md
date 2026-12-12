@@ -39,3 +39,5 @@ The [modular truck matrix](truck.test.ts) exercises exact pack pins, truck and t
 The [freight gallery sweep](truck-gallery.test.ts) builds all 48 assignments at each of the three levels. A monochrome coverage mask rejects colour-only duplicates. The test also checks attribution, metadata counts, shrinking vertex and index streams, a shallow mixer with maximum pitch and a single-tier trailer. Run `npx vitest run tests/integration/assets/truck-gallery.test.ts`.
 
 The [passenger bus harness](bus-fixture.ts) links the exact vehicle family in an independent setting. [Bus tests](bus.test.ts) compare signed pivots, supports, semantic ownership, transfer costs and budget failures. [Opening probes](bus-openings.test.ts) cast opposing rays through the bus at each LOD. Run `npm run test:builder -- --provider passenger-bus`.
+
+The [civil aircraft suite](aircraft.test.ts) installs the [airframe provider](../../../asset-packs/vehicles/aircraft/README.md), checks replay through the bundled worker and probes posed ports, indexed contact vertices, opaque doors and glazing at every detail level. Run `npx vitest run tests/integration/assets/aircraft.test.ts`.

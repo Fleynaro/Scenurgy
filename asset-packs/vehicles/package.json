@@ -16,6 +16,7 @@
     "./trains/parameters": "./trains/parameters.ts",
     "./trains/formation": "./trains/formation.ts",
     "./trains/track": "./trains/track.ts",
+    "./aircraft": "./aircraft/index.ts",
     "./aircraft/patches": "./aircraft/patches.ts",
     "./aircraft/gear": "./aircraft/gear.ts",
     "./aircraft/foils": "./aircraft/foils/index.ts",

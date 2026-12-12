@@ -24,3 +24,11 @@ export {
   type BusParameters,
   type BusRecipe,
 } from "./buses";
+export {
+  AircraftBuilder,
+  decodeAircraftRecipe,
+  linkAircraft,
+  aircraftManifest,
+  type AircraftParameters,
+  type AircraftRecipe,
+} from "./aircraft";

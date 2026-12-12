@@ -1,4 +1,5 @@
 import { busesManifest } from "./buses/catalog";
+import { aircraftManifest } from "./aircraft/catalog";
 import type { AssetProviderPack } from "@scenurgy/asset-sdk";
 import { trucksManifest } from "./trucks/catalog";
 import { automobilesManifest } from "./automobiles/catalog";
@@ -14,6 +15,10 @@ export default {
   // must never change the catalog bytes of an existing automobile save.
   families: [
     { manifest: busesManifest, link: async (pin) => [(await import("./buses")).linkBus(pin)] },
+    {
+      manifest: aircraftManifest,
+      link: async (pin) => [(await import("./aircraft")).linkAircraft(pin)],
+    },
     { manifest: trucksManifest, link: async (pin) => [(await import("./trucks")).linkTruck(pin)] },
   ],
 } satisfies AssetProviderPack;

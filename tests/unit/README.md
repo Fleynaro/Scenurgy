@@ -81,3 +81,7 @@ The [unit-policy regression](normalize.test.ts) compares complete admitted IR an
 [House roof tests](house-roof.test.ts) measure clipped slopes, dormer apertures, deterministic ageing and all three roof representations.
 
 [Residential workbench](house-gallery.test.ts) exercises discovery, prompt controls, 16 complete presets at three levels, deterioration, room removal and cutaway isolation. Run `npm exec vitest run tests/unit/house-gallery.test.ts`.
+
+### Civil aircraft
+
+Run `npx vitest run tests/unit/aircraft-*.test.ts`. The [aircraft guide](../../asset-packs/vehicles/aircraft/README.md) covers [patch batching](aircraft-patches.test.ts), [admission and envelopes](aircraft-layout.test.ts), [contact planes](aircraft-gear.test.ts), [foils](aircraft-foils.test.ts), [power and lift](aircraft-power.test.ts) and [actual cutouts and cabin geometry](aircraft-fuselage.test.ts).
