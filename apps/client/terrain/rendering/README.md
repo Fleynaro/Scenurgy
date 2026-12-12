@@ -28,6 +28,12 @@ activates the new window at once and translates retained ground, water and trees
 to the same 64 m origin. The inspector translates hits back to logical metres. Direction
 comes from actual horizontal travel, including strafing, not only gaze. The camera waits
 inside resident bounds; the last committed view survives a failed or superseded demand.
+An exact reversal into the installed centre immediately revokes the staging permit and
+removes the stale window's camera constraint. Its in-flight transfer remains charged until
+settlement but cannot rebase or block this view. Distinct uncovered directions still let the
+running shift finish, then use only the newest target. The [demand regression](../../../../tests/integration/nature/flight-demand.test.ts)
+delays a real worker transfer across this reversal, verifies both a valid late receipt and
+a corrupt one, then continues with the already installed meshes and one worker credit.
 
 During this spectator projection the old physical window is withdrawn, not advertised as
 collision-ready terrain outside its grant. Exiting restores the ordinary orbit demand and

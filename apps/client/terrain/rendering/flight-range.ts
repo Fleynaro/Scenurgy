@@ -156,7 +156,7 @@ export function terrainRange(host: RangeHost) {
     let live = true,
       blocked = false;
     let visible: SurfaceCell | undefined;
-    let pending: SurfaceCell | undefined;
+    let pending: { readonly centre: SurfaceCell; retired: boolean } | undefined;
     let wanted =
       saved?.focus ??
       flightCentre(
@@ -260,21 +260,23 @@ export function terrainRange(host: RangeHost) {
         tile.dispose();
       },
     });
-    /** Drain one scalar, never an unbounded FIFO of pointer/key events. A moving camera
-     * does not cancel every partly ready strip; non-preemptive work ensures progress. */
+    /** Drain one scalar, never a FIFO of input events. Needed strips make non-preemptive
+     * progress; only an exact return to installed coverage withdraws the in-flight shift. */
     async function reconcile() {
       if (!current() || pending || blocked) return;
       while (current() && !same(visible, wanted)) {
-        pending = wanted;
+        const request = { centre: wanted, retired: false };
+        pending = request;
         const span = telemetry.start(
           "terrain.flight.handoff",
-          { "scenurgy.tile.x": pending.x, "scenurgy.tile.z": pending.z },
+          { "scenurgy.tile.x": request.centre.x, "scenurgy.tile.z": request.centre.z },
           parent,
         );
-        let ok = false;
+        let outcome: "ok" | "cancelled" | "error" = "cancelled";
         try {
-          const result = await stream.shift(pending);
+          const result = await stream.shift(request.centre);
           if (!current()) return;
+          if (request.retired) continue;
           if (result !== "Ready") throw Error("Incomplete landscape window");
           const stats = stream.stats();
           status.dataset.flightLoads = String(stats.providerCalls);
@@ -283,17 +285,18 @@ export function terrainRange(host: RangeHost) {
           span.setAttribute("scenurgy.terrain.resident_tiles", stats.units);
           span.setAttribute("scenurgy.terrain.resident_bytes", stats.residentBytes);
           telemetry.log("debug", "terrain.flight.window-ready", span);
-          ok = true;
+          outcome = "ok";
         } catch {
-          if (current()) {
-            blocked = true;
-            status.textContent = "Terrain extension unavailable";
-            telemetry.log("warn", "terrain.flight.unavailable", span);
-          }
+          if (!current()) return;
+          if (request.retired) continue;
+          blocked = true;
+          outcome = "error";
+          status.textContent = "Terrain extension unavailable";
+          telemetry.log("warn", "terrain.flight.unavailable", span);
           return;
         } finally {
           pending = undefined;
-          telemetry.finish(span, !current() ? "cancelled" : ok ? "ok" : "error");
+          telemetry.finish(span, outcome);
         }
       }
     }
@@ -301,11 +304,15 @@ export function terrainRange(host: RangeHost) {
     return {
       ...(resume && { resume }),
       status: () =>
-        blocked || !current() ? "blocked" : pending || !visible ? "loading" : "streaming",
+        blocked || !current()
+          ? "blocked"
+          : pending?.retired === false || !same(visible, wanted)
+            ? "loading"
+            : "streaming",
       guard(eye) {
         if (!visible) return eye;
         const safe = guardFlight(visible, eye);
-        return pending ? guardFlight(pending, safe) : safe;
+        return pending && !pending.retired ? guardFlight(pending.centre, safe) : safe;
       },
       project(proposed, travel) {
         if (!visible) {
@@ -324,6 +331,19 @@ export function terrainRange(host: RangeHost) {
           travel[0] === 0 && travel[1] === 0 ? wanted : flightCentre(eye, travel, wanted);
         if (!same(wanted, next)) {
           wanted = next;
+          // A covered reversal needs neither the old target nor another load. Revoke
+          // it before cleanup can return reentrantly; its real worker charge remains
+          // with the stream until the old receipt settles. Still-needed shifts are
+          // not preempted by rapid input, so the sole worker can make progress.
+          if (
+            pending &&
+            !pending.retired &&
+            same(visible, next) &&
+            !same(visible, pending.centre)
+          ) {
+            pending.retired = true;
+            stream.retire();
+          }
           void reconcile();
         }
         return {

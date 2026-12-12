@@ -39,6 +39,8 @@ export async function settle(flight: FlightRange) {
  * @param saved - Optional recovered camera, scoped by the real parent.
  * @param error - Optionally corrupt one real worker result.
  * @param cover - Fresh opt-in only, never override a recovered flight.
+ * @param receive - Optional transport barrier after actual transfer, before decode.
+ * May inject a receipt-local fault even after the consumer aborts the request.
  * @returns An admitted flight through the real worker functions, transfer
  * list, host decoder, residency and Babylon. Only transport timing is local. */
 export async function range(
@@ -46,6 +48,7 @@ export async function range(
   saved?: GroundViewpoint,
   error?: string,
   cover = false,
+  receive?: (cell: SurfaceCell, signal: AbortSignal) => Promise<string | undefined>,
 ) {
   const { journal } = await createTerrainRegion(parseWorldSeed(41017));
   const source = await readTerrainRegion(journal),
@@ -60,9 +63,12 @@ export async function range(
   const dataset: DOMStringMap = {},
     stock: string[] = [],
     groundStock: string[] = [],
+    terrainJobs: SurfaceCell[] = [],
     counts = new Map<string, number>();
   let displayed: readonly Mesh[] = [];
-  let fault = error;
+  let fault = error,
+    terrainRunning = 0,
+    terrainPeak = 0;
   const host = terrainRange({
     scene,
     source,
@@ -91,21 +97,28 @@ export async function range(
         const { input, signal } = job;
         if (!signal) throw Error("Unscoped flight job");
         if (isLandscapeWork(input)) {
-          const { output, transfer } = await runLandscapeWork(input, telemetry, signal);
-          const reply = structuredClone(output, { transfer });
-          if (fault === "soil" && reply.soil) reply.soil[1] = Number(reply.soil[1]) ^ 1;
-          if (reply.cover) {
-            counts.set(
-              [input.cell.x, input.cell.z].join("/"),
-              reply.cover.filter((n, i) => i >= 4 && i % 3 === 1 && n !== 0).length,
-            );
-            if (fault === "tamper") reply.cover[0] = 0;
+          terrainJobs.push(input.cell);
+          terrainPeak = Math.max(terrainPeak, ++terrainRunning);
+          try {
+            const { output, transfer } = await runLandscapeWork(input, telemetry, signal);
+            const reply = structuredClone(output, { transfer });
+            const receiptFault = (receive && (await receive(input.cell, signal))) ?? fault;
+            if (receiptFault === "soil" && reply.soil) reply.soil[1] = Number(reply.soil[1]) ^ 1;
+            if (reply.cover) {
+              counts.set(
+                [input.cell.x, input.cell.z].join("/"),
+                reply.cover.filter((n, i) => i >= 4 && i % 3 === 1 && n !== 0).length,
+              );
+              if (receiptFault === "tamper") reply.cover[0] = 0;
+            }
+            if (receiptFault === "ledger") Reflect.deleteProperty(reply, "cover");
+            if (receiptFault === "missing") Reflect.deleteProperty(reply, "growth");
+            if (receiptFault === "owner" && reply.forest)
+              Reflect.set(reply.forest.owner, "x", reply.forest.owner.x + 1);
+            return job.decode(reply);
+          } finally {
+            --terrainRunning;
           }
-          if (fault === "ledger") Reflect.deleteProperty(reply, "cover");
-          if (fault === "missing") Reflect.deleteProperty(reply, "growth");
-          if (fault === "owner" && reply.forest)
-            Reflect.set(reply.forest.owner, "x", reply.forest.owner.x + 1);
-          return job.decode(reply);
         }
         if (isCoverWork(input)) {
           groundStock.push([input.form, input.finest].join("/"));
@@ -153,6 +166,9 @@ export async function range(
     active,
     understorey,
     groundStock,
+    /** Real landscape worker dispatches and unsettled transfer high-water mark. */
+    terrainJobs,
+    terrainPeak: () => terrainPeak,
     counts,
     landscape,
     allDisplayed: () => displayed,
