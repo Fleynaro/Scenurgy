@@ -93,6 +93,11 @@ const included = Object.values(
 ).flat();
 const readEdition = linkSiteEditions(included);
 
+/** @param catalog - Complete catalog digest from the retained World.
+ * @returns A specifically linked reader only. Never loads unrelated defaults or
+ * historical writers as a fallback for an optional measured capability. */
+export const installedSiteReader = readEdition;
+
 /** @param catalog - A known shipped reader digest.
  * @returns The pinned reader, or an error if its checked-in link is absent. */
 function pinnedSite(catalog: string): Promise<SiteInstallation> {

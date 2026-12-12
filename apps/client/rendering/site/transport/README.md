@@ -11,6 +11,31 @@ retained paving; `source.surface(source.landId, "ground")` reads the signed soil
 `source.bearing(request)` crops only that soil, never road paint or a synthetic
 plane. A patch still needs the [bearing check](../../../../../asset-packs/settlement/transport/bearing.ts).
 
+## Discover outlets from a retained World
+
+Use the [installed source facade](../../../composition/road-sources.ts) when
+starting with the journal, rather than an already nominated page. It loads only
+the verified Site edition declared for the exact lock and requires that
+edition to expose the measured layered-road capability. It checks the one
+retained Site and its original write receipt, then enumerates dry frontier
+road ports without measuring any signed page. For each port the first
+exterior station determines its signed block using floor division, including
+a negative rim. Two ports may belong to the same block and remain distinct.
+
+Open one returned option with that same journal. An option object is tied to
+the discovering head, view and cancellation signal; a copy, foreign World
+or sibling cannot recreate it. On Save and Continue, rediscover from the
+restored branch. The normal source reader again checks both mesh streams,
+that specific physical mouth, current occupancy and the original publication.
+Even a fresh list is not a promise that a listed page can be occupied or that
+a crossing can fit. This facade opens a read, not construction, a clearance
+grant, or a transport planning policy.
+
+[Integration](../../../../../tests/integration/spatial/installed-road-outlets.test.ts)
+authors two conventional street sketches on rotated signed boundaries then
+reads and cold-renews a selected outlet without supplying a page, a full
+selector, an injected projection, or a finished road layout.
+
 ## What the host checks
 
 * World, timeline, catalog, unique live terrain owner, original binding and its

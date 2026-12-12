@@ -864,6 +864,8 @@ The [finite floor fixture](STAGE_1_IMPLEMENTATION_STATUS.md#t05-measured-static-
 
 ### P20
 
+**Installed road outlet discovery, 2026-12-12.** The [composition host](../apps/client/composition/README.md) derives signed boundary road addresses from an exact retained survey and reopens its physical source. [Tests](../tests/integration/spatial/installed-road-outlets.test.ts) refuse stale or copied options without a write. This replaces injected source addresses, not clearance or regional publication.
+
 **Directed road isolation, 2026-12-12.** The [common network verifier](../packages/generation/spatial/routes/README.md) checks explicitly forbidden trips on the same bounded installed graph as positive travel. [World replay](../tests/integration/spatial/layered-road-recovery.test.ts) preserves the policy and refuses altered evidence with unchanged geometry. Autonomous metropolitan layout and the ordinary editor writer remain open.
 
 **Signed road prerequisites, 2026-12-12.** The [signed Composer regression](../tests/integration/player/signed-fields.test.ts) checks a reviewed command through the real worker and archive. An immutable blocked rim reports rejected assignment without spending the remaining trial allowance; mutable alternatives still backtrack. Signed outside re-zoning on an occupied survey remains unsupported.

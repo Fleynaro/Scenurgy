@@ -5,11 +5,7 @@ import {
   siteFrame,
   type SiteInstallation,
 } from "@scenurgy/settlement-pack/specialists";
-import {
-  frontierSide,
-  planSiteFrontier,
-  type FrontierMouth,
-} from "@scenurgy/settlement-pack/frontier";
+import { planSiteFrontier, type FrontierMouth } from "@scenurgy/settlement-pack/frontier";
 import {
   measureBearingOffersFrom,
   type BearingOfferIdentity,
@@ -39,6 +35,8 @@ import { restockRoadGroup, type RecoveredRoadGroup } from "./recovery";
 import {
   inheritedRoadOrigin,
   roadPublication,
+  roadOutletCell,
+  roadSourceHistoryLimit,
   type InheritedRoadOrigin,
   type RoadSourceScope,
 } from "./origin";
@@ -258,7 +256,7 @@ async function readSource(
     maxLookups > 64
   )
     return refuse("BudgetExceeded");
-  if (head.revision > 100) return refuse("BudgetExceeded");
+  if (head.revision > roadSourceHistoryLimit) return refuse("BudgetExceeded");
   try {
     const frame = parseDurableId(["road-page", ...cell].join(":"), "");
     const landId = parseDurableId(["frontier", ...cell].join(":"), "");
@@ -297,12 +295,9 @@ async function readSource(
     const field = planSiteFrontier(request, plan, kit.stock, kit);
     if (field.kind !== "Planned") return refuse("Port");
     const edge = field.ports.find((p) => p.kind === "road" && p.id === port);
-    if (
-      !edge ||
-      cell[0] !== Math.floor((edge.at[0] + edge.out[0]) / frontierSide) ||
-      cell[1] !== Math.floor((edge.at[1] + edge.out[1]) / frontierSide)
-    )
-      return refuse("Port");
+    if (!edge) return refuse("Port");
+    const [x, z] = roadOutletCell(edge);
+    if (cell[0] !== x || cell[1] !== z) return refuse("Port");
     const pause = async () => {
       if (yieldHost) await yieldHost();
       check();
@@ -436,7 +431,7 @@ export async function restoreRoadGroup(
   signal.throwIfAborted();
   const kit = ports.site,
     snapshot = journal.snapshot();
-  if (snapshot.head.revision > 100) return refuse("BudgetExceeded");
+  if (snapshot.head.revision > roadSourceHistoryLimit) return refuse("BudgetExceeded");
   const current = () => journal.head() === snapshot.head && journal.read() === snapshot.view;
   const check = () => {
     signal.throwIfAborted();

@@ -1,7 +1,18 @@
 import type { DurableId } from "@scenurgy/contracts";
 import { siteRoot, type Cell } from "@scenurgy/settlement-pack";
+import { frontierSide, type FrontierPort } from "@scenurgy/settlement-pack/frontier";
 import { siteFrame, type SiteInstallation } from "@scenurgy/settlement-pack/specialists";
 import type { WorldJournal } from "@scenurgy/world";
+
+/** Shared original-survey envelope for nomination, first read and group recovery. */
+export const roadSourceHistoryLimit = 100;
+
+/** @param port - Verified original boundary station and the unit cardinal
+ * direction of its continuation. @returns The signed block containing the
+ * first exterior station. Floor division is essential on the negative rim. */
+export function roadOutletCell({ at, out }: Pick<FrontierPort, "at" | "out">): Cell {
+  return [Math.floor((at[0] + out[0]) / frontierSide), Math.floor((at[1] + out[1]) / frontierSide)];
+}
 
 /** Selector for one pre-existing Site. These fields convey no permission.
  * Host-owned journal and installation references are never decoded from input. */
