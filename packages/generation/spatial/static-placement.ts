@@ -15,6 +15,8 @@ import type {
 import type { DurableId, LocalId, Vec2, Vec3 } from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
 
+import { checkPrimitivePlacement } from "./primitive-placement";
+
 /** Checked, solid horizontal support available in one planning frame. */
 export interface FloorEvidence {
   /** Frame shared with the placement and authorized envelope. */
@@ -87,9 +89,9 @@ const contactEpsilon = 1e-7;
 /**
  * Measure a reference representation against a finite horizontal floor.
  * The actual triangles and exact prepared owner bindings supply support
- * evidence. An asset's claimed bounds or contact port cannot pass the probe
- * by itself. This measures geometric contact points, and the solver still
- * needs other evidence for load, surface dynamics, and neighboring objects.
+ * evidence. A valid visible face cannot excuse a solid primitive that
+ * violates the physical placement. The solver still needs other evidence
+ * for load, native activation and neighboring objects.
  * @param prepared - Verified recipe providing immutable part hierarchy and mappings.
  * @param built - Actual CPU reference representation emitted by the selected provider.
  * @param placement - Proposed pose and independently known placement inputs.
@@ -185,6 +187,15 @@ function measure(
     return false;
   });
   const partById = new Map(parts.map((part) => [part.id, part]));
+  const solidRefusal = checkPrimitivePlacement(
+    partById,
+    prepared.construction.colliders,
+    { frame, pose, scope, ...(floor && { floor }) },
+    contactEpsilon,
+    spend,
+  );
+  if (solidRefusal?.kind === "RejectedAssignment" || solidRefusal?.reason === "BudgetExceeded")
+    return solidRefusal;
   const slotById = new Map(slots.map((slot) => [slot.id, slot.part]));
   const contacts = new Map<LocalId, ContactCheck[]>();
   if (floor !== undefined) {
@@ -283,6 +294,9 @@ function measure(
   }
   if ([...contacts.values()].some((checks) => checks.some((check) => !check.verified)))
     return { kind: "RejectedAssignment", reason: "MissingContact" };
+  // Incomplete physical bounds cannot invalidate an independent visual cut,
+  // but must not be reported as a successful placement either.
+  if (solidRefusal) return solidRefusal;
   return {
     kind: "Witness",
     bounds: { min, max },

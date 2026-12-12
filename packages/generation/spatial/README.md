@@ -17,6 +17,17 @@ about that same region instead of a preferred anchor or an arbitrary bounding bo
 
 The [static placement probe](static-placement.ts) also accepts up to 128 horizontal surface samples in a shared frame. Each sample names its owning part and produces a boolean from reference-level triangle winding, coplanarity and projected point containment. A missing returned sample stays unknown to the consumer. The same work and cancellation limits cover ground contact and requested surface samples.
 
+[Primitive placement](primitive-placement.ts) measures the solid SDK box, sphere
+or capsule in the exact authoritatively supplied placement frame. It resolves
+the entire part ancestry and accounts for the projected extents inside the
+authorized volume. A proven lowest point in the measured floor rules out
+penetrating primitives, even when the visible stock is unchanged. An ambiguous
+partial bounding overlap stays unknown, and a mesh digest without its indexed
+contact resource never substitutes for the missing physical measurement.
+Triggers do not occupy solid space. The same probe budget covers both checks.
+This is static geometric evidence, not native activation or a load test; it
+does not measure inter-asset contact or other unobserved floors.
+
 [Joined route evidence](routes/README.md) reads final indexed geometry on the half-millimetre
 lattice, clips clearance volumes and proves complete coplanar coverage. The same exported
 operations serve settlement access providers, hall treads and crossing surfaces.

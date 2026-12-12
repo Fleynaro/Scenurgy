@@ -20,7 +20,7 @@ import {
   decodeTableParameters,
   JoineryTableProvider,
 } from "@scenurgy/interior-pack";
-import type { AssetProviderPack, ProviderJobToken } from "@scenurgy/asset-sdk";
+import type { AssetProviderPack, BuiltAsset, ProviderJobToken } from "@scenurgy/asset-sdk";
 import { Telemetry } from "@scenurgy/telemetry";
 import { bundledAssetPacks } from "../../../apps/client/assets/committed/installed-packs";
 import { isAssetViewWork } from "../../../apps/client/assets/committed/asset-view-protocol";
@@ -55,7 +55,7 @@ const deskProvider = parseSymbol("guild:counter", "");
 /** A separately linked surface with ordinary real joinery geometry and its own native recipe.
  * @param variant - Changes the actual construction, or only the claimed functional interface.
  * @returns A production floor host with independently recorded maximum slab vertex height. */
-async function surfaceFixture(variant: "high" | "buried" | "absent" | "offset") {
+async function surfaceFixture(variant: "high" | "buried" | "absent" | "offset" | "collider") {
   const stock = await installedFurnishing();
   const manifest: FloorManifest = {
     namespace: "guild",
@@ -75,6 +75,7 @@ async function surfaceFixture(variant: "high" | "buried" | "absent" | "offset") 
     ...(variant === "high" && { surfaceHeight: 2.2 }),
   };
   let highest = -Infinity;
+  let visual: BuiltAsset["geometry"] | undefined;
   const link = linkAssetProvider({
     pin,
     id: deskProvider,
@@ -114,6 +115,15 @@ async function surfaceFixture(variant: "high" | "buried" | "absent" | "offset") 
             const [x, y, z] = port.pose.position;
             return { ...port, pose: { ...port.pose, position: [x, y - 0.012, z] as const } };
           });
+          // The independent provider can legitimately prepare another
+          // sealed recipe; its visual code and support ports are unchanged.
+          const colliders = construction.colliders.map((collider) =>
+            variant === "collider" &&
+            collider.response === "solid" &&
+            collider.part === supports.find((port) => port.mode === "requiresSupport")?.part
+              ? { ...collider, pose: { ...collider.pose, position: [0, -0.035, 0] as const } }
+              : collider,
+          );
           return {
             kind: "Witness",
             value: await sealAssetRecipe({
@@ -124,13 +134,14 @@ async function surfaceFixture(variant: "high" | "buried" | "absent" | "offset") 
               trim,
               parameters,
               provider: deskProvider,
-              construction: { ...construction, supports },
+              construction: { ...construction, supports, colliders },
             }),
           };
         },
         build(input, control) {
           const built = source.build(input, control);
           if (built.kind === "Witness") {
+            visual ??= built.value.geometry;
             const slab = built.value.geometry.find((batch) => batch.id === "top.mesh");
             if (!slab) throw Error("Missing measured slab");
             for (let n = 1; n < slab.positions.length; n += 3)
@@ -143,7 +154,7 @@ async function surfaceFixture(variant: "high" | "buried" | "absent" | "offset") 
   });
   const world = await floorFixture(edition, [link]);
   const pack: AssetProviderPack = { current: { manifest, link: () => [link] } };
-  return { ...world, edition, pack, highest: () => highest };
+  return { ...world, edition, pack, highest: () => highest, visual: () => visual };
 }
 
 /** @param journal - Committed world. @param station - Independent durable station name.
@@ -181,6 +192,77 @@ it.each([
     expect(journal.commandReceipts(undefined, 8)).toEqual([]);
   },
 );
+
+it("rejects a sunken solid in the installed floor worker before publishing unchanged visual stock", async () => {
+  const visual = [];
+  for (const variant of ["offset", "collider"] as const) {
+    const fixture = await surfaceFixture(variant);
+    const { journal, genesis, edition, pack, operations, base } = fixture;
+    const packs = [...bundledAssetPacks, pack];
+    const telemetry = new Telemetry("test.primitive-placement", false);
+    const observed: string[] = [];
+    const measure: FloorOperations["measure"] = async (job, signal) => {
+      const { result } = await executeStaticAsset(
+        {
+          kind: "asset.static",
+          version: 1,
+          trace: {},
+          packet: new TextEncoder().encode(
+            canonicalJson({
+              ...job,
+              manifests: edition.manifests,
+              setting: p.setting,
+            }),
+          ).buffer,
+        },
+        telemetry,
+        signal,
+        packs,
+      );
+      if (job.provider === deskProvider && result.kind !== "Witness") observed.push(result.reason);
+      return result;
+    };
+    try {
+      const host = new InstalledLayoutRegistry([
+        furnishingCapability(edition, { ...operations, measure }),
+      ]);
+      const unchanged = journal.snapshot();
+      const result = await host.handle(
+        journal,
+        canonicalJson({
+          ...base,
+          entities: [fresh("oddCorner", deskType)],
+          constraints: [author.require("work", p.seatedUse, author.ref("oddCorner"))],
+        }),
+        stop,
+      );
+      if (variant === "collider") {
+        expect(result).toEqual({ kind: "Unresolved", reason: "RejectedAssignment" });
+        expect(observed).toContain("FloorPenetration");
+        expect(journal.batches(undefined, 2)).toEqual([]);
+        expect(journal.commandReceipts(undefined, 2)).toEqual([]);
+        expect(journal.head()).toBe(unchanged.head);
+        expect(journal.read()).toBe(unchanged.view);
+      } else {
+        expect(result).toMatchObject({ kind: "Committed" });
+        expect(journal.batches(undefined, 2)).toHaveLength(1);
+        const cold = WorldJournal.recover(
+          genesis,
+          structuredClone(journal.captureRootCheckpoint()),
+        );
+        expect(
+          await restoreFurnishing(cold, { ...operations, measure }, stop, edition),
+        ).toHaveLength(2);
+      }
+      const actual = fixture.visual();
+      if (!actual?.length) throw Error("The altered provider must emit real geometry");
+      visual.push(actual);
+    } finally {
+      await telemetry.shutdown();
+    }
+  }
+  expect(visual[1]).toEqual(visual[0]);
+});
 
 it("retries two named surfaces after rejecting the first one's 2.2 m use, preserving both exact stocks and one seat across recovery", async () => {
   const { journal, operations, base, edition, genesis, highest } = await surfaceFixture("high");

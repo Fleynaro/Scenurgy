@@ -851,6 +851,8 @@ The [Arclight catalog cases](../tests/integration/assets/arclight-catalog.test.t
 
 The [finite floor fixture](STAGE_1_IMPLEMENTATION_STATUS.md#t05-measured-static-placement-and-support) checks actual reference triangles for placement contact and penetration. Havok collision readiness, load and filtered runtime probes remain open.
 
+**Static primitive placement, 2026-12-12.** The [placement probe](../packages/generation/spatial/primitive-placement.ts) separately checks collider geometry in the authorized frame. An independently installed provider could previously publish a sealed foot collider 35 mm below the floor while its visual triangles and support ports still passed. The [real worker/World regression](../tests/integration/generation/furnishing-evidence.test.ts) retains unchanged visual bytes, rejects the solid without a write, and restores the valid sibling.
+
 ### P19
 
 **Equivalent units change admission and command identity**
