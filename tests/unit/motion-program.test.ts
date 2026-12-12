@@ -116,3 +116,41 @@ it("applies timed layers on partial rigs and reports unresolved channels", () =>
   expect(p.sample(0).diagnostics[0]?.code).toBe("missing-channel");
   expect(p.sample(0.5).rotations[3]).not.toEqual(p.sample(0).rotations[3]);
 });
+
+it("takes one-shot part observations without poisoning random access or rescaling prop windows", () => {
+  const program = humanMotion.compile(rig, {
+    ...request,
+    props: request.props?.map((p) => ({ ...p, start: 1, duration: 1 })) ?? [],
+  });
+  const first = program.sample(0.5),
+    last = program.sample(2);
+  expect(first.props[0]?.at[2]).toBe(0.25);
+  expect(last.props[0]?.at[2]).toBe(0.42);
+  const live = program.sample(0.5, 2, [
+    { id: "moving", at: [0.31, 1.38, 0.34], turn: [0, 0.5, 0] },
+  ]);
+  expect(live.targets[0]?.at).toEqual([0.31, 1.38, 0.34]);
+  expect(live.targets[0]?.contact).toBe(true);
+  expect(program.sample(0.5)).toEqual(first);
+  expect(() => program.sample(1, 0, [{ id: "lost", at: [0, 0, 0], turn: [0, 0, 0] }])).toThrow(
+    /observed/,
+  );
+});
+
+it("alters a free posture without displacing the same constrained wrist", () => {
+  const a = humanMotion.compile(rig, request),
+    b = humanMotion.compile(rig, {
+      ...request,
+      tracks: [
+        ...request.tracks,
+        { id: "colour", kind: "style", energy: 1, tension: 0.91, fatigue: 0.52 },
+      ],
+    });
+  expect(b.sample(1).targets[0]?.contact).toBe(true);
+  expect(a.sample(1).positions[3]?.[2]).toBeCloseTo(b.sample(1).positions[3]?.[2] ?? NaN);
+  const free = humanMotion.compile(rig, {
+    ...request,
+    tracks: [{ id: "rest", kind: "style", energy: 1, tension: 0.7 }],
+  });
+  expect(free.sample(0.5).rotations[2]).not.toEqual([0, 0, 0, 1]);
+});

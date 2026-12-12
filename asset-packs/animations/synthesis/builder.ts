@@ -8,6 +8,7 @@ import type {
   MotionFrame,
   MotionDiagnostic,
   MotionPreset,
+  MotionObservation,
 } from "@scenurgy/asset-sdk";
 import {
   Kinematics,
@@ -28,13 +29,21 @@ function position(target: MotionTarget, a: ReturnType<typeof author>) {
   return (u: number): Target => ({ ...target, at: xyz(u) });
 }
 /** @param prop - Preview frame. @param seed - Score seed.
- * @returns A prop sampler on the entire take, independent of layer lifetime. */
-function attachment(prop: MotionProp, seed: number) {
+ * @param duration - Take duration in seconds.
+ * @returns A clocked frame. An observation replaces the authored reference
+ * at this instant. Descendant transforms still use their own local offsets. */
+function attachment(prop: MotionProp, seed: number, duration: number) {
   const { target, turn, ...meta } = prop,
     a = author(seed, "prop/" + prop.id);
   const at = position(target, a),
     angles = turn ? a.vector("turn", turn) : undefined;
-  return (u: number): Prop => ({ ...meta, target: at(u), ...(angles ? { turn: angles(u) } : {}) });
+  const start = prop.start ?? 0,
+    period = prop.duration ?? duration - start;
+  return (time: number, live?: MotionObservation): Prop => {
+    if (live) return { ...meta, target: { space: "world", at: live.at }, turn: live.turn };
+    const u = Math.min(1, Math.max(0, (time - start) / period));
+    return { ...meta, target: at(u), ...(angles ? { turn: angles(u) } : {}) };
+  };
 }
 /** Seconds within one pass map to a normalized signal. Preserve the last
  * endpoint for holds, including the last frame of a repeating score. */
@@ -206,15 +215,37 @@ function program(rig: AssetRig, score: MotionRequest): MotionProgram {
         Number(!!a.hard) - Number(!!b.hard) || (a.priority ?? 0) - (b.priority ?? 0),
     )
     .map((interval) => compileLayer(interval, score.seed));
-  const props = (score.props ?? []).map((p) => attachment(p, score.seed));
-  const partners = new Map<string, MotionProgram>();
-  for (const p of score.props ?? []) if (p.actor) partners.set(p.id, program(rig, p.actor));
+  const props = new Map(
+    (score.props ?? []).map((p) => [p.id, attachment(p, score.seed, score.duration)]),
+  );
+  const landmarks = new Map<string, MotionObservation>();
+  const partners = new Map<string, { player: MotionProgram; start: number; duration: number }>();
+  for (const p of score.props ?? [])
+    if (p.actor)
+      partners.set(p.id, {
+        player: program(rig, p.actor),
+        start: p.start ?? 0,
+        duration: p.duration ?? p.actor.duration,
+      });
   const channels = new Set(rig.channels);
   const markers = [...(score.events ?? [])].sort((a, b) => a.time - b.time);
   return {
     joints: kinematics.joints,
     intervals,
-    sample(cursor, lod = 0): MotionFrame {
+    sample(cursor, lod = 0, observations = []): MotionFrame {
+      landmarks.clear();
+      for (const o of observations) {
+        if (
+          !props.has(o.id) ||
+          landmarks.has(o.id) ||
+          o.at.length !== 3 ||
+          o.turn.length !== 3 ||
+          !o.at.every(Number.isFinite) ||
+          !o.turn.every(Number.isFinite)
+        )
+          throw Error("Invalid observed motion frame " + o.id);
+        landmarks.set(o.id, o);
+      }
       if (!Number.isFinite(cursor)) throw Error("Motion time must be finite");
       const time = Math.max(0, Math.min(score.duration, cursor)),
         tracks: Control[] = [],
@@ -237,7 +268,7 @@ function program(rig: AssetRig, score: MotionRequest): MotionProgram {
       const frame = kinematics.solve({
         time,
         tracks,
-        props: props.map((p) => p(time / score.duration)),
+        props: Array.from(props, ([id, p]) => p(time, landmarks.get(id))),
         face,
         diagnostics,
         events: markers.filter((e) => e.time <= time).map((e) => e.id),
@@ -245,7 +276,11 @@ function program(rig: AssetRig, score: MotionRequest): MotionProgram {
       if (!partners.size) return frame;
       const notes = [...frame.diagnostics];
       const actors = frame.props.map((p) => {
-        const other = partners.get(p.id)?.sample(time, lod);
+        const partner = partners.get(p.id);
+        const other = partner?.player.sample(
+          Math.max(0, Math.min(partner.duration, time - partner.start)),
+          lod,
+        );
         if (!other) return p;
         for (const note of other.diagnostics)
           notes.push({ ...note, message: p.id + " / " + note.message });

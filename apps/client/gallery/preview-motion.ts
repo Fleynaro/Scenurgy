@@ -51,9 +51,12 @@ export function previewMotion(
   return {
     ...(program.joints ? { joints: program.joints } : {}),
     ...(program.intervals ? { intervals: program.intervals } : {}),
-    sample(time, lod = 0) {
+    sample(time, lod = 0, observations) {
       if (closed) throw Error("Disposed motion preview");
-      return (lod === 0 ? cache.get(time) : undefined) ?? program.sample(time, lod);
+      return (
+        (lod === 0 && !observations?.length ? cache.get(time) : undefined) ??
+        program.sample(time, lod, observations)
+      );
     },
     dispose() {
       if (!closed) {

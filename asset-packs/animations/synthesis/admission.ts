@@ -88,6 +88,19 @@ const cue = z
   .strict();
 const track = z.discriminatedUnion("kind", [
   z
+    .object({
+      ...base,
+      kind: z.literal("style"),
+      energy: norm.optional(),
+      fatigue: norm.optional(),
+      confidence: norm.optional(),
+      tension: norm.optional(),
+      asymmetry: signed.optional(),
+      expressiveness: norm.optional(),
+      variation: norm.optional(),
+    })
+    .strict(),
+  z
     .object({ ...base, kind: z.literal("pose"), rotations: z.record(id, turn), additive: boolean })
     .strict(),
   z
@@ -164,6 +177,8 @@ const track = z.discriminatedUnion("kind", [
 const prop = z
   .object({
     id,
+    start: seconds.optional(),
+    duration: scalar(0.001, 600).optional(),
     shape: z.enum(["box", "sphere", "cylinder", "cup", "ring", "actor"]),
     size: vec(0.0001, 10000),
     color: z.string().regex(/^#[a-f0-9]{6}$/iu),
@@ -261,6 +276,11 @@ function check(score: MotionRequest) {
   schedule(score);
   const props = score.props ?? [],
     lookup = new Map(props.map((p) => [p.id, p]));
+  for (const p of props) {
+    const start = p.start ?? 0;
+    if (start >= score.duration || start + (p.duration ?? 0) > score.duration + 1e-7)
+      throw Error("Invalid prop window " + p.id);
+  }
   if (lookup.size !== props.length) throw Error("Duplicate prop");
   if (props.filter((p) => p.shape === "actor").length > 4) throw Error("Partner budget exceeded");
   for (const entry of [...props, ...score.tracks]) {

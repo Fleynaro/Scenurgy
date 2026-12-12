@@ -135,6 +135,45 @@ export function performanceLayer(track: Gesture, seed: number, period: number): 
   const { scalar, vector } = author(seed, track.id);
   const variation = draw(seed, track.id);
   switch (track.kind) {
+    case "style": {
+      const energy = scalar("energy", track.energy, 0.5),
+        fatigue = scalar("fatigue", track.fatigue),
+        confidence = scalar("confidence", track.confidence, 0.5),
+        tension = scalar("tension", track.tension),
+        bias = scalar("asymmetry", track.asymmetry),
+        express = scalar("expressiveness", track.expressiveness, 0.5),
+        jitter = scalar("variation", track.variation, 0.3);
+      // The stance can overlap any action. Apply energy to free joints,
+      // never to speed or the time of a foot plant. The solver gets the
+      // displaced shoulder centres before trying to reach a hard target.
+      const beat = integral((u) => 0.24 + 0.52 * energy(u), period);
+      return (u) => {
+        const e = energy(u) - 0.5,
+          f = fatigue(u),
+          c = confidence(u) - 0.5,
+          k = tension(u),
+          b = bias(u);
+        const phase = (beat(u) + variation) * Math.PI * 2;
+        const sway = jitter(u) * Math.sin(phase) * Math.cos(phase * 0.43 + variation);
+        const rotations: Angles = {
+          spine: [0.21 * f - 0.12 * c, 0.056 * sway, 0.042 * b],
+          chest: [0.12 * f - 0.14 * c - 0.056 * e, -0.04 * sway, 0.026 * b],
+          neck: [0.14 * f - 0.18 * c, 0.05 * b, 0.018 * sway],
+          head: [0.055 * express(u) * Math.sin(phase + 0.7), 0.082 * sway, 0.04 * b],
+        };
+        for (const side of ["left", "right"]) {
+          const s = side === "left" ? 1 : -1;
+          rotations[side + "Shoulder"] = [
+            0,
+            s * (0.16 * c - 0.14 * f),
+            s * (0.15 * k + 0.066 * e) + 0.05 * b,
+          ];
+          rotations[side + "UpperArm"] = [s * 0.11 * sway, 0, s * (0.13 * e + 0.05 * k)];
+          rotations[side + "Forearm"] = [-0.28 * k - 0.2 * e - 0.06 * s * b, 0, 0];
+        }
+        return { rotations, additive: true };
+      };
+    }
     case "face": {
       const entries = Object.entries(track.channels).map(
         ([k, v]) => [k, scalar(k, v, 0.5)] as const,

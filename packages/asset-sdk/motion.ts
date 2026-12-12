@@ -40,6 +40,16 @@ export interface MotionWindow {
 }
 export type MotionTrack = MotionWindow &
   (
+    | {
+        kind: "style";
+        energy?: MotionValue;
+        fatigue?: MotionValue;
+        confidence?: MotionValue;
+        tension?: MotionValue;
+        asymmetry?: MotionValue;
+        expressiveness?: MotionValue;
+        variation?: MotionValue;
+      }
     | { kind: "pose"; rotations: Readonly<Record<string, MotionPath>>; additive?: boolean }
     | { kind: "root"; move: MotionPath; turn?: MotionPath; relative?: boolean }
     | {
@@ -97,6 +107,9 @@ export type MotionTrack = MotionWindow &
 /** Boxes/spheres/cylinders describe preview proxies and interaction frames. */
 export interface MotionProp {
   id: string;
+  /** Clamp the frame to its first/last key outside this local window. */
+  start?: number;
+  duration?: number;
   shape: "box" | "sphere" | "cylinder" | "cup" | "ring" | "actor";
   /** One level of independent partner motion, sampled on the parent clock. */
   actor?: MotionRequest;
@@ -151,13 +164,20 @@ export interface MotionFrame {
   diagnostics: readonly MotionDiagnostic[];
   events: readonly string[];
 }
+/** A timestamped external anchor measurement. Capture these inputs with a
+ * replay, including any assembly or part movement since planning. */
+export interface MotionObservation {
+  readonly id: string;
+  readonly at: MotionVec;
+  readonly turn: MotionVec;
+}
 export interface MotionProgram {
   /** Absolute scheduling metadata for editors, independent of the display FPS. */
   intervals?: readonly { track: MotionTrack; start: number; duration: number }[];
   /** Local XYZ radian bounds and approximate link capsule radii in metres. */
   joints?: readonly { joint: number; min: MotionVec; max: MotionVec; radius: number }[];
   /** Absolute seconds. No accumulator, history, event dispatch or World effects. */
-  sample(time: number, lod?: 0 | 1 | 2): MotionFrame;
+  sample(time: number, lod?: 0 | 1 | 2, observations?: readonly MotionObservation[]): MotionFrame;
 }
 /** Installed code and data travel separately. The host pins id and version
  * when retaining a request. A decoder must reject unsupported input. */
