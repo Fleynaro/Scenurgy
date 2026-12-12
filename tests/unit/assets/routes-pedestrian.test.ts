@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { discover, readSettings } from "../../../apps/client/gallery/catalog";
 import { buildRoadway } from "@scenurgy/routes-pack/roadway";
 import { checkJoin, routePort } from "@scenurgy/routes-pack/core";
 import {
@@ -398,5 +399,134 @@ describe("Actual roadway to pedestrian seams", () => {
     const bank = banked.ports.find((p) => p.id === "end.left");
     if (!bank) throw new Error("Missing banked sidewalk");
     expect(() => planPedestrian({}, { from: bank })).toThrow(/bank/iu);
+  });
+});
+
+describe("Crossfall transitions", () => {
+  it("preserves earlier flat Gallery files but never guesses the missing half of a new transition", async () => {
+    const { catalog } = await discover({
+      "routes/gallery.ts": () => Promise.resolve({ default: [pedestrianGallery] }),
+    });
+    expect(catalog.warnings).toEqual([]);
+    const item = catalog.items[0],
+      preset = item?.presets[0];
+    if (!item || !preset) throw new Error("Missing pedestrian editor");
+    const { bank, endBank, ...original } = preset.values;
+    expect([bank, endBank]).toEqual([0, 0]);
+    const file = { builder: "routes/pedestrian", version: 1, values: original };
+    expect(readSettings(item, file)).toEqual(preset.values);
+    expect(() => readSettings(item, { ...file, values: { ...original, bank: -4 } })).toThrow();
+    const result = await pedestrianGallery.build({
+      ...preset.values,
+      steps: 0,
+      rise: 0.33,
+      bank: 6,
+      endBank: -2.5,
+    });
+    expect(result.facts["Walk ports"]).toBe(2);
+  });
+  it("rolls both raised road approaches into a level stair landing, independent of LOD", async () => {
+    const road = await buildRoadway(
+      {
+        origin: [-6.5, 2, 11],
+        length: 24,
+        heading: -47,
+        bend: 41,
+        rise: 0.54,
+        easing: 1,
+        bank: 8.5,
+      },
+      { walkLeft: 2.05, walkRight: 1.7, curb: 0.21, lanes: 3 },
+    );
+    for (const [id, bank] of [
+      ["end.left", 8.5],
+      ["start.right", -8.5],
+    ] as const) {
+      const from = road.ports.find((p) => p.id === id);
+      if (!from) throw new Error("No sidewalk to fit");
+      let digest = "";
+      for (const lod of [2, 1, 0]) {
+        const adapter = await buildPedestrian(
+          {
+            bank,
+            endBank: 0,
+            length: 8.5,
+            bend: 33,
+            rise: 0.2,
+            course: 0.45,
+            block: 0.46,
+            crown: 17,
+            endWidth: 2.6,
+            lod,
+          },
+          { from },
+        );
+        expect(checkJoin(from, adapter.ports[0]).ok).toBe(true);
+        if (digest) expect(adapter.digest).toBe(digest);
+        digest = adapter.digest;
+        const steps = await buildPedestrian(
+          { bend: -18, length: 7, steps: 11, rise: 1.87, flight: 6, tiled: false, lod },
+          { from: adapter.ports[1] },
+        );
+        expect(checkJoin(adapter.ports[1], steps.ports[0]).ok).toBe(true);
+        // Both joins, measured at three positions in each clear strip.
+        // End heights differ across the tilted entry, but are exactly
+        // horizontal at the remote end where a flat stair must start.
+        for (const [joint, previous, next] of [
+          [from, road, adapter],
+          [adapter.ports[1], adapter, steps],
+        ] as const) {
+          for (const f of [-0.34, 0, 0.34]) {
+            const x = joint.center[0] + joint.right[0] * joint.width * f;
+            const z = joint.center[2] + joint.right[2] * joint.width * f;
+            const y = joint.center[1] + joint.right[1] * joint.width * f;
+            const dx = joint.forward[0] * 0.00016,
+              dz = joint.forward[2] * 0.00016;
+            expect(height(previous.contact, x - dx, z - dz)).toBeCloseTo(y, 4);
+            expect(height(next.contact, x + dx, z + dz)).toBeCloseTo(y, 4);
+            expect(pick(previous, x - dx, z - dz).y).toBeCloseTo(y, 4);
+            expect(pick(next, x + dx, z + dz).y).toBeCloseTo(y, 4);
+          }
+        }
+      }
+    }
+  });
+  it("follows a pitched roll in all three axes, with independent nonzero exit bank", async () => {
+    const road = await buildRoadway(
+      { length: 20, heading: 19, rise: 1, bank: -7 },
+      { walkRight: 2.2, curb: 0.19 },
+    );
+    const from = road.ports.find((p) => p.id === "end.right");
+    if (!from) throw new Error("Missing sidewalk");
+    const adapter = await buildPedestrian(
+      { bank: -7, endBank: 4.5, length: 10, rise: 0.5, easing: 0, bend: 38, endWidth: 3.1 },
+      { from },
+    );
+    expect(checkJoin(from, adapter.ports[0]).ok).toBe(true);
+    expect(adapter.ports[1].right[1]).toBeCloseTo(
+      Math.sin((4.5 * Math.PI) / 180) / Math.hypot(1, 0.05),
+      6,
+    );
+    // Every extreme *packing* vertex of the actual two solids must coincide.
+    for (const f of [-0.5, 0.5]) {
+      const target = from.center.map((c, i) => c + (from.right[i] ?? NaN) * from.width * f);
+      for (const mesh of [road.contact, adapter.contact]) {
+        let nearest = Infinity;
+        for (let i = 0; i < mesh.length; i += 3) {
+          const dist = Math.hypot(...target.map((x, j) => (mesh[i + j] ?? NaN) - x));
+          nearest = Math.min(nearest, dist);
+        }
+        expect(nearest).toBeLessThan(0.00001);
+      }
+    }
+  });
+  it("refuses banked treads, aggressive twist, incompatible roll and out-of-range values", () => {
+    expect(() => planPedestrian({ steps: 4, rise: 0.64, bank: 1 })).toThrow(/crossfall/iu);
+    expect(() =>
+      planPedestrian({ length: 1, bend: 0, bank: -12, endBank: 12, width: 6, endWidth: 6 }),
+    ).toThrow(/crossfall/iu);
+    const from = routePort({ length: 8, bank: 4 }, "end", 1.4, "walk");
+    expect(() => planPedestrian({ bank: -4 }, { from })).toThrow(/bank/iu);
+    expect(() => planPedestrian({ bank: 12.1 })).toThrow(/crossfall/iu);
   });
 });

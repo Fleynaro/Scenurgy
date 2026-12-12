@@ -79,6 +79,14 @@ export class PedestrianBuilder implements GalleryBuilder {
     "Shape continuous paths or winding flights, taper their sockets, fit verges, course masonry and illuminate the edges.";
   readonly heavy = true;
   readonly fields = pedestrianFields;
+  // Earlier inspector saves did not have crossfall. Import those exact
+  // drafts as flat while retaining the same strict checks for new choices.
+  readonly previousSettings = [
+    {
+      fields: pedestrianFields.filter((f) => f.key !== "bank" && f.key !== "endBank"),
+      additions: { bank: 0, endBank: 0 },
+    },
+  ];
   readonly presets = pedestrianPresets;
   /** @param values - Mandatory complete Gallery controls.
    * @returns Only the inspection projection; keep physical data off the UI transfer. */

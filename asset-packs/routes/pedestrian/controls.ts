@@ -12,6 +12,8 @@ export const controls = {
   bend: [-210, 210, 0.1, 32, "Signed turn (°)", "Alignment"],
   rise: [-12, 12, 0.01, 0, "Vertical change (m)", "Alignment"],
   easing: [0, 1, 0.01, 1, "Ease slope into sockets", "Alignment"],
+  bank: [-12, 12, 0.1, 0, "Entry crossfall (°)", "Alignment"],
+  endBank: [-12, 12, 0.1, 0, "Exit crossfall (°)", "Alignment"],
   width: [0.5, 10, 0.01, 2.4, "Clear entry (m)", "Alignment"],
   endWidth: [0.5, 10, 0.01, 2.4, "Clear exit (m)", "Alignment"],
   wander: [0, 0.24, 0.01, 0, "Irregular edges / width", "Alignment"],

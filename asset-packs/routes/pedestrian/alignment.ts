@@ -1,6 +1,7 @@
 import {
   checkJoin,
   checkPath,
+  cross,
   joinTolerance,
   offset,
   routeFrame,
@@ -91,6 +92,8 @@ function flights(v: PedestrianValues) {
   const height = Math.abs(rise / steps);
   if (height < 0.04 - 1e-9 || height > 0.28 + 1e-9)
     throw new RangeError("Use a riser height of 0.04–0.28 m");
+  if (v.bank || v.endBank)
+    throw new RangeError("Fit a crossfall transition before level stair treads");
   if (v.crown || v.rut || v.relief || v.wander)
     throw new RangeError("Use level, regular treads: zero crown, ruts, relief and wander");
   const rests = Math.floor((steps - 1) / flight),
@@ -145,11 +148,13 @@ function section(
   level: number,
   index: number,
 ): PedestrianSection {
-  const frame = routeFrame(path, t);
   // A cubic blend has zero width derivative at either socket. The control
   // envelope decays over one metre, forcing millimetric wear and rut profiles
   // back to a straight line even when a path enters an unrelated sidewalk.
   const smooth = t * t * (3 - 2 * t);
+  // The shared road frame rolls about the true pitched tangent. Raising
+  // Y alone would miss both physical sidewalk corners on a pitched curve.
+  const frame = routeFrame({ ...path, bank: mix(v.bank, v.endBank, smooth) }, t);
   const fade = Math.min(1, v.length * t, v.length * (1 - t));
   const y = v.steps ? (path.origin?.[1] ?? 0) + v.rise * (level / v.steps) : frame.center[1];
   const width = mix(v.width, v.endWidth, smooth);
@@ -167,7 +172,8 @@ function section(
       v.crown * (1 - x * x) -
       v.rut * Math.max(0, 1 - 4 * Math.abs(Math.abs(x) - 0.5)) +
       v.relief * (random(v.seed, index, 10 + j) * 2 - 1);
-    return atY(offset(frame, mix(left, right, f)), y + (fade * mm) / 1000);
+    const lateral = mix(left, right, f);
+    return atY(offset(frame, lateral), y + lateral * frame.right[1] + (fade * mm) / 1000);
   });
   const side = (sign: -1 | 1): Side => {
     const west = sign < 0,
@@ -175,7 +181,7 @@ function section(
     const x = lane + sign * (west ? v.leftCurb : v.rightCurb);
     const shoulder = west ? v.leftShoulder : v.rightShoulder;
     const edgeY = (west ? deck[0] : deck.at(-1))?.[1] ?? NaN;
-    const foot = atY(offset(frame, x), edgeY);
+    const foot = atY(offset(frame, x), edgeY + (x - lane) * frame.right[1]);
     const elevation = ground(
       west ? p.leftGround : p.rightGround,
       t,
@@ -193,8 +199,49 @@ function section(
     deck,
     left: l,
     right: r,
-    underside: Math.min(l.toe[1], r.toe[1], ...deck.map((q) => q[1])) - v.depth,
+    underside:
+      Math.min(l.toe[1], r.toe[1], l.foot[1], r.foot[1], ...deck.map((q) => q[1])) - v.depth,
   };
+}
+
+/**
+ * @param a - Leading transverse nodes. @param b - Trailing transverse nodes.
+ * @param v - Width of optional edge bands.
+ * @returns After both sides of every actual Float32 diagonal pass the
+ * projection test. A rapid roll reversal can turn one outer lane into a
+ * vertical face even with zero centreline grade. Check unit rise/run using
+ * the normal to the two support triangles, not merely an average bank.
+ */
+function verifyCrossfall(a: PedestrianSection, b: PedestrianSection, v: PedestrianValues) {
+  const line = (s: PedestrianSection) => {
+    const pts = [...s.deck];
+    if (v.leftCurb) pts.unshift(s.left.foot);
+    if (v.leftShoulder) pts.unshift(s.left.toe);
+    if (v.rightCurb) pts.push(s.right.foot);
+    if (v.rightShoulder) pts.push(s.right.toe);
+    return pts.map((p): Point => [Math.fround(p[0]), Math.fround(p[1]), Math.fround(p[2])]);
+  };
+  const front = line(a),
+    back = line(b);
+  const start = Number(v.leftCurb !== 0) + Number(v.leftShoulder !== 0);
+  for (let j = 0; j < front.length - 1; j++) {
+    const p = front[j],
+      q = back[j],
+      r = back[j + 1],
+      s = front[j + 1];
+    if (!p || !q || !r || !s) throw new Error("Missing crossfall section");
+    for (const normal of [cross(sub(q, p), sub(r, p)), cross(sub(r, p), sub(s, p))]) {
+      if (!(normal[1] > 0)) throw new RangeError("Folded crossfall: lengthen the adapter");
+      // A verge may descend steeply to the ground outside the walking
+      // clearance. The 60% limit concerns the clear strip only.
+      if (
+        j >= start &&
+        j < start + a.deck.length - 1 &&
+        Math.hypot(normal[0], normal[2]) > 0.6 * normal[1]
+      )
+        throw new RangeError("Crossfall pushes a walking face beyond 60% grade");
+    }
+  }
 }
 
 /** @param path - Shared axis. @param half - Maximum clear half width.
@@ -268,8 +315,8 @@ export function planPedestrian(
   if (!v.steps && Math.abs(v.rise) * (1 + 0.5 * v.easing) > 0.6 * v.length * factor)
     throw new RangeError("Inside grade exceeds 60%; increase run or fit stairs");
   const ports = [
-    routePort(path, "start", v.width, "walk"),
-    routePort(path, "end", v.endWidth, "walk"),
+    routePort({ ...path, bank: v.bank }, "start", v.width, "walk"),
+    routePort({ ...path, bank: v.endBank }, "end", v.endWidth, "walk"),
   ] as const;
   requireMate(from, ports[0]);
   requireMate(to, ports[1]);
@@ -284,6 +331,7 @@ export function planPedestrian(
       1,
       Math.round(length / v.course),
       Math.ceil((Math.abs(v.bend) * length) / (4 * v.length)),
+      Math.ceil(Math.abs(v.endBank - v.bank) / 2), // at least one station interval per two degrees of net roll
       v.steps ? 1 : 2,
     );
     for (let j = 0; j < count; j++) {
@@ -299,6 +347,7 @@ export function planPedestrian(
         rows[index - 1] = { ...prev, b: { ...prev.b, underside } };
       }
       const b = section(v, placement, path, t(j + 1), run.level, index + 1);
+      if (v.bank || v.endBank) verifyCrossfall(a, b, v);
       rows.push({ index, a, b, part: run.part, level: run.level });
     }
   }

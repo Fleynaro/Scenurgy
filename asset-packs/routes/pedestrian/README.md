@@ -83,9 +83,27 @@ compatible socket independent of deck appearance. Other angles, clearances and
 incompatible grades need an appropriate transition; an adjacent shoulder or
 curb is not part of the clear-width guarantee.
 
+### Rolled sidewalk transitions
+
+Set `bank` and `endBank` independently in 0.1° increments from −12° to 12°,
+positive lifting travel-right. The same [route frame](../core/index.ts)
+rotates the full section about the pitched tangent. A cubic sweep eases the
+crossfall change. The returned `plan.path` is the centreline, not a constant-bank
+approximation of this sweep; use the fitted `ports` and `plan.rows` for positions.
+For example, on the **end** of a road banked +6°, pass `{ bank: 6, endBank: 0 }`
+to return to level. At the road's **start**, reverse the bank sign because
+travel is reversed. The optional `from` witness never silently overwrites
+declared bank or grade. Lift the endpoint slope independently with matching
+`rise / length` and `easing`. A flight needs two level endpoints: insert a
+transition first, rather than tilting individual steps. The check rejects
+folded planar projections and steep (>60%) rolled walking triangles after
+Float32 packing. This verifies mating surfaces, not structural clearance
+between neighbouring foundations. Older 54-field inspector files gain
+two neutral crossfall values on import.
+
 ### Controls and interactions
 
-The 52 numeric controls use the exact [domains and defaults](controls.ts).
+The 54 numeric controls use the exact [domains and defaults](controls.ts).
 The other two controls are `tiled` (true) and `stock` (stone, also earth,
 ceramic, timber, concrete, metal or polymer). Angles are degrees, distances m
 except the dimensions individually marked mm, colours packed sRGB8 integers.
