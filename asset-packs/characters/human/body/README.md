@@ -48,8 +48,11 @@ second skin hiding inside a garment.
   contributes most to waist depth, muscle to the shoulder girdle and limbs.
   This is an artistic adult shape model, with no clinical interpretation.
 - [Arms](arms.ts) join a four-sided opening in each half-trunk. The upper
-  arc sweeps over the deltoid and the lower arc enters the axilla. Each
-  palm supports four curled fingers and an opposing thumb. Each digit owns
+  arc sweeps over the deltoid and the lower arc enters the axilla. The
+  outer profile is a quadratic B-spline. Its control points account for
+  the horizontal arm pose using the actual projected arm length. The tank
+  redistributes samples to shape its scoop neck and binds each armhole
+  along the same seam that starts the exposed arm. Each palm supports four curled fingers and an opposing thumb. Each digit owns
   a surface and three joints, with smooth transitions across knuckles.
 - [Legs](legs.ts) share the pelvis boundary and a curved central saddle.
   Lateral vertices follow the femur across the hip joint. Midline vertices
@@ -57,7 +60,9 @@ second skin hiding inside a garment.
 - [Feet](feet.ts) continue the last shin ring onto the instep or the shoe
   shaft. Bare feet have five named toes per side. A common ball pivot
   deforms the forefoot. Outsoles have hard lower edges, and the six exposed
-  lace crossings on each shoe follow the curved upper.
+  lace crossings on each shoe follow the curved upper. The underside has
+  a vertex directly beneath each ankle on the support plane even for a
+  bare foot with a raised medial arch.
 
 The `body` and `torso` group nodes survive clothing changes. Visible torso,
 sleeves, cuffs, upper and lower limbs, waistband, pockets, zipper, pull and
@@ -88,9 +93,17 @@ budgets and integration evidence.
 
 | Level | Triangles |   Bytes |
 | ----- | --------: | ------: |
-| 0     |    17,156 | 620,544 |
-| 1     |     9,712 | 359,216 |
-| 2     |     4,476 | 174,736 |
+| 0     |    17,668 | 638,848 |
+| 1     |     9,904 | 366,136 |
+| 2     |     4,604 | 179,760 |
+
+An independent check intersected vertical rays below both ankle joints
+with the emitted foot triangles. All 720 contacts reached the support
+plane, including bare feet. A separate edge-pair check displaced each
+vertex according to its actual skin weights and compared the projected
+endpoints at a tolerance of 0.1 micrometres. No unmatched edges remained
+on the main shell. The check excluded the neck opening, separate digit
+roots and narrow overlays such as pockets, the zipper and laces.
 
 Reproduce the [parameter checks](../../../../tests/unit/human-parameters.test.ts)
 from the repository root with `npm exec vitest run tests/unit/human-parameters.test.ts`.

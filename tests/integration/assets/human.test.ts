@@ -116,6 +116,30 @@ function travel(built: BuiltAsset) {
   return result;
 }
 
+/** @param built - Bind pose with either footwear or bare feet. Each ankle
+ * must have a referenced contact vertex directly below its pivot. Merely
+ * checking a global minimum lets a floating heel or missing sole pass. */
+function assertFootContacts(built: BuiltAsset) {
+  for (const id of ["leftFoot", "rightFoot"]) {
+    const joint = built.rig?.joints.find((j) => j.id === id);
+    if (!joint) throw Error("Missing foot joint");
+    const [x, , z] = joint.at;
+    expect(
+      built.geometry.some((m) =>
+        m.indices.some(
+          (i) =>
+            Math.hypot(
+              (m.positions[3 * i] ?? NaN) - x,
+              m.positions[3 * i + 1] ?? NaN,
+              (m.positions[3 * i + 2] ?? NaN) - z,
+            ) < 1e-6,
+        ),
+      ),
+      id,
+    ).toBe(true);
+  }
+}
+
 it("preserves semantic ownership, measurable contacts and all facial controls at each detail", async () => {
   const { prepare, build } = await humanFixture();
   const recipe = await prepare({
@@ -158,6 +182,7 @@ it("preserves semantic ownership, measurable contacts and all facial controls at
     expect(built.rig?.joints.length).toBe(51);
     expect(built.rig?.channels).toEqual(faceChannels);
     expect(faceChannels).toHaveLength(52);
+    assertFootContacts(built);
     const offsets = travel(built);
     expect(offsets.size).toBe(52);
     for (const id of faceChannels) expect(offsets.get(id), id).toBeGreaterThan(0.00001);
@@ -207,6 +232,8 @@ it("distinguishes real ocular and jaw motions, and animates the same rig under g
   });
   const a = await build(bare, 0),
     b = await build(dressed, 0);
+  assertFootContacts(a);
+  assertFootContacts(b);
   expect(a.rig?.joints).toEqual(b.rig?.joints);
   expect(a.rig?.clips.map((c) => c.id)).toEqual([
     "idle",

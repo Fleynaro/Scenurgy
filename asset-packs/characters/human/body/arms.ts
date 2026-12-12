@@ -29,7 +29,8 @@ function section(r: Frame, s: Side, u: number, t: number, ease: number): readonl
   const at = t <= 1 ? along(r.armRoot, r.elbow, t) : along(r.elbow, r.wrist, t - 1);
   // Girth follows the two muscle bellies independently. Preserve a bony
   // elbow and a flattened wrist with the broad axis running front to back.
-  const elbow = 32 + 0.21 * b;
+  // Cap the elbow against upper-arm thickness on the leanest frames.
+  const elbow = Math.min(30 + 0.21 * b, 0.7 * b + 6);
   const belly = bell((t - 0.65) / 0.235);
   const wrist = 19 * r.hand + 3 * p.fat;
   const size =
@@ -51,18 +52,14 @@ function section(r: Frame, s: Side, u: number, t: number, ease: number): readonl
   return [r.point(pos, s), skin];
 }
 
-/** @param r - Rest frame. @param s - Side. @param u - Circumference fraction.
- * @param index - Deltoid station. @param ease - Sleeve thickness in mm.
- * @returns An axillary ring. A shoulder turns the section plane through
- * nearly 90 degrees. Its upper edge travels out over the deltoid while the
- * lower edge descends just a few millimetres into the inside of the arm. */
-function shoulder(r: Frame, s: Side, u: number, index: number, ease: number): readonly [V, Skin] {
-  if (index === 0) return armhole(r, s, u);
+/** @param r - Rest frame. @param s - Side. @param ease - Sleeve thickness in mm.
+ * @returns Sampling functions for the shoulder and the exposed armhole.
+ * A shoulder turns the section plane through nearly 90 degrees. Its upper
+ * edge travels out over the deltoid while the lower edge descends just a
+ * few millimetres into the inside of the arm. Solve this once per draw. */
+function shoulderChart(r: Frame, s: Side, ease: number) {
   const { armRoot, elbow, biceps: b } = r;
   const id = prefix(s);
-  const a = u * 2 * Math.PI,
-    sn = Math.sin(a),
-    cs = Math.cos(a);
   const radius = b + ease;
   // Lateral and medial edges meet the ordinary upper-arm sweep at t=0.6.
   // The small relief of the last two outer rows defines the deltoid notch.
@@ -71,48 +68,93 @@ function shoulder(r: Frame, s: Side, u: number, index: number, ease: number): re
   const high = r.y(644) + ease * 0.24;
   const low = r.y(480);
   const x = armRoot[0];
+  // In the horizontal-arm pose the height of a point relative to
+  // the shoulder is (dy*x + dx*y)/length. Solve for x at a chosen
+  // height to keep the deltoid continuous for long and short arms.
+  const dx = elbow[0] - x,
+    dy = armRoot[1] - elbow[1];
+  const outside = (y: number, amount: number) =>
+    x + (Math.hypot(dx, dy) * radius * amount - dx * (y - armRoot[1])) / dy;
+  const outerA = mix(high, end[1], 0.61),
+    outerB = mix(high, end[1], 0.79);
   // [outer X, inner X, outer Y, inner Y, depth, upper-arm influence].
   const stations: readonly (readonly [number, number, number, number, number, number])[] = [
     [x - 0.31 * b, armpit + 2, high, low - 5, 1.05 * radius, 0.18],
     [x + 0.21 * radius, armpit + 5, high - 6, low - 10, 1.15 * radius, 0.36],
-    [x + 0.76 * radius, armpit + 9, high - 25, low - 15, 1.19 * radius, 0.61],
-    [x + 1.14 * radius, armpit + 13, high - 58, low - 22, 1.16 * radius, 0.84],
+    [x + 0.77 * radius, armpit + 9, high - 23, low - 15, 1.19 * radius, 0.73],
+    [x + 1.11 * radius, armpit + 13, high - 57, low - 22, 1.16 * radius, 0.91],
     [
-      end[0] + 0.84 * radius,
+      outside(outerA, 1.075),
       end[0] - 1.12 * radius,
-      mix(high, end[1], 0.61),
+      outerA,
       mix(low, end[1] - radius * 0.25, 0.56),
       1.05 * radius,
       1,
     ],
     [
-      end[0] + 0.94 * radius,
+      outside(outerB, 1.02),
       end[0] - 1.08 * radius,
-      mix(high, end[1], 0.79),
+      outerB,
       mix(low, end[1] - radius * 0.25, 0.8),
       radius,
       1,
     ],
   ];
-  const row = stations[index - 1];
-  if (!row) throw Error("Missing shoulder station");
-  const [ox, ix, oy, iy, depth, bend] = row;
-  const v = (sn + 1) / 2;
-  const pos: V = [mix(ix, ox, v), mix(iy, oy, v), mix(-9, end[2], bend) + depth * cs];
-  // Let the first two rings follow the cut before sweeping into the
-  // deltoid, especially at the flatter edge of a sleeveless shirt.
-  const q = r.point(pos, s);
-  const at = index < 3 ? along(armhole(r, s, u)[0], q, index === 1 ? 0.38 : 0.76) : q;
-  // Keep the very top of the shoulder on the clavicle during abduction.
-  // Below the apex, blend progressively into the moving upper arm.
-  const load = bend * (1 - 0.78 * Math.max(0, sn) * smooth(5, 2, index));
-  if (index < 3) {
-    const source = armhole(r, s, u)[1];
-    const bone = id + "UpperArm";
-    if (typeof source === "string") return [at, pair(source, bone, load)];
-    return [at, [...source.map(([key, w]) => [key, w * (1 - load)] as const), [bone, load]]];
-  }
-  return [at, pair(id + "Shoulder", id + "UpperArm", load)];
+  /** @param index - Station, fractional on close inspection.
+   * @returns A closed section sampler. A quadratic B-spline rounds the
+   * outer contour and interpolates skin weights with the same nonnegative
+   * basis. Repeat the endpoints to avoid extrapolating across either join. */
+  const ring = (index: number) => {
+    const i = Math.round(index) - 1;
+    const t = index - 1 - i;
+    const row = stations[i];
+    if (!row) throw Error("Missing shoulder station");
+    const prev = stations[i - 1] ?? row,
+      next = stations[i + 1] ?? row;
+    const value = (k: 0 | 1 | 2 | 3 | 4 | 5) =>
+      row[k] +
+      (prev[k] - row[k]) * 0.5 * (0.5 - t) ** 2 +
+      (next[k] - row[k]) * 0.5 * (0.5 + t) ** 2;
+    const ox = value(0),
+      ix = value(1),
+      oy = value(2),
+      iy = value(3),
+      depth = value(4),
+      bend = value(5);
+    /** @param u - Turn about the arm. @returns Skin sample in asset metres. */
+    return (u: number): readonly [V, Skin] => {
+      const a = u * 2 * Math.PI,
+        sn = Math.sin(a),
+        cs = Math.cos(a);
+      const v = (sn + 1) / 2;
+      const pos = r.point([mix(ix, ox, v), mix(iy, oy, v), mix(-9, end[2], bend) + depth * cs], s);
+      // Keep the shoulder apex on the clavicle during abduction. Below it,
+      // blend into the upper arm while still following the exact armhole.
+      const load = bend * (1 - 0.68 * Math.max(0, sn) * smooth(3.4, 1.7, index));
+      const bone = id + "UpperArm";
+      if (index < 3) {
+        const [edge, source] = armhole(r, s, u);
+        const at = along(edge, pos, Math.min(1, index * 0.37));
+        if (typeof source === "string") return [at, pair(source, bone, load)];
+        return [at, [...source.map(([key, w]) => [key, w * (1 - load)] as const), [bone, load]]];
+      }
+      return [pos, pair(id + "Shoulder", bone, load)];
+    };
+  };
+  const first = ring(1);
+  /** @param u - Turn about the arm. @returns Exposed shoulder boundary.
+   * The tank uses up to 8 mm of the first strip as edging. Limit it to
+   * half the strip at the tightest curve under the arm. */
+  const boundEdge = (u: number): readonly [V, Skin] => {
+    const edge = armhole(r, s, u);
+    if (r.p.top !== "tank") return edge;
+    const [a, skin] = edge;
+    const [b] = first(u);
+    const length = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    const allowance = r.point([8, 0, 0])[0];
+    return [along(a, b, Math.min(0.5, allowance / length)), skin];
+  };
+  return { ring, boundEdge };
 }
 
 /** @param d - Semantic inventory. @param r - Rest frame. @param s - Side.
@@ -125,6 +167,18 @@ export function arms(d: Draft, r: Frame, s: Side) {
     short = p.top === "tee";
   const ease = sleeve ? 6 + 12 * p.fit + (short ? 0 : 5) : 0;
   const upper = id + (sleeve ? "Sleeve" : "UpperArm");
+  if (p.top === "tank") {
+    d.part(id + "Armhole", "Hem", "top", armhole(r, s, 0.25)[0], "shirtTrim", 2, (m, l) => {
+      const { boundEdge } = shoulderChart(r, s, ease);
+      loft(
+        m,
+        4 * panel(l),
+        [false, true],
+        (u, outer) => m.weld(...(outer ? boundEdge(u) : armhole(r, s, u))),
+        s === 1,
+      );
+    });
+  }
   d.part(
     upper,
     sleeve ? "Sleeve" : "UpperArm",
@@ -133,13 +187,19 @@ export function arms(d: Draft, r: Frame, s: Side) {
     sleeve ? "shirt" : "skin",
     2,
     (m, l) => {
-      const steps = l === 0 ? [0, 1, 2, 3, 4, 5, 6] : l === 1 ? [0, 1, 3, 4, 5, 6] : [0, 2, 4, 6];
+      const { ring, boundEdge } = shoulderChart(r, s, ease);
+      const steps =
+        l === 0 ? [1, 2, 2.5, 3, 3.5, 4, 4.5, 5, 6] : l === 1 ? [1, 2, 3, 4, 5, 6] : [2, 3, 4.5, 6];
       const rows = short ? [0.6] : l === 2 ? [0.6, 0.82, 1] : [0.6, 0.69, 0.78, 0.87, 0.94, 1];
       loft(
         m,
         4 * panel(l),
-        [...steps.map((i) => -i), ...rows],
-        (u, t) => m.weld(...(t <= 0 ? shoulder(r, s, u, -t, ease) : section(r, s, u, t, ease))),
+        [
+          boundEdge,
+          ...steps.map(ring),
+          ...rows.map((t) => (u: number) => section(r, s, u, t, ease)),
+        ],
+        (u, sample) => m.weld(...sample(u)),
         s === 1,
       );
     },

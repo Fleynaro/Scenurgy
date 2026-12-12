@@ -63,10 +63,12 @@ export function trunkPoint(r: Frame, u: number, t: number, extra = 0): V {
   const { hip, waist, chest, neck, p } = r;
   const { fat: f, muscle: m, femininity: w } = p;
   const a = Math.PI * u,
-    sn = Math.sin(a),
+    // Both panels meet at an exact zero. sin(pi) otherwise leaves two
+    // independently shaded vertices on the posterior midline.
+    sn = u === 1 ? 0 : Math.sin(a),
     cs = Math.cos(a);
   // Three envelopes overlap at the iliac crest, lower ribs and trapezius.
-  // Use a rounded hip widest at +50 and the narrowest waist near +240.
+  // Keep the hip nearly vertical below +50 and narrow towards the waist near +240.
   const belt = smooth(48, 253, t),
     ribs = smooth(245, 507, t),
     slope = smooth(559, 680, t);
@@ -109,7 +111,11 @@ export function trunkPoint(r: Frame, u: number, t: number, extra = 0): V {
   z -= frontMask * detail * mid * (4 * bell((t - 275) / 21) + 4 * m * bell((t - 370) / 127));
   // Paired pectoral contour, sternum and clavicles. The mound moves down
   // and becomes rounder along the frame blend. No explicit surface features.
-  const mound = bell((sn - 0.51) / (0.43 - 0.1 * w)) * bell((t - (502 - 34 * w)) / (75 - 15 * w));
+  // Knit fabrics bridge the midline rather than following every hollow.
+  const drape = p.top === "none" ? 0 : 0.08 + 0.12 * p.fit;
+  const mound =
+    bell((sn - 0.51) / (0.43 - 0.1 * w + drape)) *
+    bell((t - (502 - 34 * w)) / (75 - 15 * w + 64 * drape));
   z += frontMask * mound * (8 + 16 * m + 8 * f + w * (30 + 32 * p.chestSize));
   z -= frontMask * mid * detail * (5 + 6 * m) * bell((t - 504) / 76);
   z += frontMask * detail * 6 * bell((t - 578 - 20 * sn) / 14);
@@ -143,9 +149,25 @@ export const legEase = ({ p }: Frame) =>
 function seam(r: Frame, s: Side, u: number, t: number, offset: number): readonly [V, Skin] {
   // A sleeveless cut exposes more of the clavicle than a sleeve seam.
   // Warp the grid rather than dropping triangles along a diagonal boundary.
-  const v = r.p.top === "tank" ? u - 0.088 * Math.sin(Math.PI * 2 * u) * smooth(423, 640, t) : u;
-  const h = t - neckline(r, v) * smooth(405, 680, t);
+  const tank = r.p.top === "tank";
+  const v = tank ? strap(u, smooth(460, 635, t)) : u;
+  // Scooping the side lowers the armhole below the deltoid and keeps
+  // the lower edge curved. Reduce amplitude away from its centre.
+  const scoop = tank
+    ? 38 * bell((u - 0.5) / 0.15) * bell((t - pit) / 75) * smooth(150, 112, Math.abs(t - pit))
+    : 0;
+  const h = t - neckline(r, v) * smooth(405, 680, t) - scoop;
   return [r.point(trunkPoint(r, v, h, offset), s), axialSkin(t, u, s)];
+}
+
+/** @param u - Half-turn across the torso. @param taper - Shoulder transition.
+ * @returns A continuous angular chart. At full taper the front and back
+ * panels occupy 64 percent of their original arcs. Their lost area goes
+ * to the opening, preserving ordered samples even on a narrow frame. */
+function strap(u: number, taper: number) {
+  const edge = Math.min(u, 1 - u);
+  const shift = 0.36 * taper * Math.min(edge, 2 * (0.5 - edge));
+  return u + (u <= 0.5 ? -shift : shift);
 }
 
 /** @param r - Shape. @param u - Half-turn around the neck.
@@ -153,8 +175,8 @@ function seam(r: Frame, s: Side, u: number, t: number, offset: number): readonly
  * opening the front on the tank. The smooth angular mask keeps the centre
  * tangent horizontal and leaves an unbroken clavicle for shoulder binding. */
 function neckline(r: Frame, u: number) {
-  const cut = { none: 0, jacket: 0, tee: 34, longSleeve: 29, tank: 89 }[r.p.top];
-  return cut * (0.08 + Math.max(0, Math.cos(Math.PI * u)) ** 5);
+  const cut = { none: 0, jacket: 0, tee: 34, longSleeve: 29, tank: 114 }[r.p.top];
+  return cut * (0.08 + Math.max(0, Math.cos(Math.PI * u)) ** (r.p.top === "tank" ? 3.2 : 5));
 }
 
 /** @param r - Shape. @param s - Side. @param turn - Arm angle measured
@@ -317,7 +339,7 @@ export function trunk(d: Draft, r: Frame) {
           n / 2,
           tank ? 4 : 2,
           (u, v) => {
-            const q = tank ? u - (1 - v) * 0.088 * Math.sin(Math.PI * 2 * u) : u;
+            const q = tank ? strap(u, 1 - v) : u;
             const h = 680 - neckline(r, q) * (1 - v);
             return m.weld(point(trunkPoint(r, q, h), s), "chest");
           },
@@ -333,7 +355,10 @@ export function trunk(d: Draft, r: Frame) {
         return m.weld(point(trunkPoint(r, s === 1 ? 2 * u : 2 * (1 - u), 680), s), "chest");
       }
       const a = 2 * Math.PI * u;
-      const radius = r.neck * (1 - 0.13 * Math.sin(Math.PI * t) + 0.075 * t);
+      // Narrow only the buried end so the largest neck cannot protrude
+      // through the smallest skull when the head tips forwards.
+      const radius =
+        r.neck * (1 - 0.13 * Math.sin(Math.PI * t) + 0.075 * t) * (1 - 0.34 * smooth(0.7, 1, t));
       const cs = Math.cos(a),
         sn = Math.sin(a);
       const pos: V = [

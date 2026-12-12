@@ -93,11 +93,15 @@ export function feet(d: Draft, r: Frame, s: Side) {
         if (l !== 2 || index % 2 === 0 || index === cuts.length - 1) rows.push(row);
       }
       loft(m, n, rows, (u, row) => m.weld(...sample(u, row)), s === 1);
+      // The support port lies vertically beneath the ankle axis. Pin the
+      // fan to that actual point on the floor. Only the medial boundary
+      // lifts into the arch. Raising the centre would miss the required
+      // contact even with the heel itself resting on the floor.
       if (naked)
         cap(
           m,
           n,
-          m.vertex(at([0, 4, 36]), id),
+          m.vertex(at([0, 0, 0]), id),
           (u) => m.weld(...sample(u, [0, 39, 142, 43])),
           s === 1,
         );
@@ -135,7 +139,7 @@ export function feet(d: Draft, r: Frame, s: Side) {
     cap(
       m,
       n,
-      m.vertex(at([0, 0, 64]), id),
+      m.vertex(at([0, 0, 0]), id),
       (u) => m.vertex(...sample(u, [0, 53, 195, 65])),
       s === 1,
     );
