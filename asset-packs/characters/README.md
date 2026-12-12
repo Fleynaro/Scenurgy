@@ -12,6 +12,14 @@ The [generation manifest](manifest.ts) preserves [1.0.0 recipes](retained/README
 
 Open `/models.html?model=characters%2Fhuman`. The [gallery](gallery.ts) provides fifteen editable figures. Use **Group** to narrow the controls. Inactive controls disappear while the draft retains their values. Removing scalp hair leaves the hair colour picker available whenever a beard still needs it. Select **Regenerate** to apply a draft. **Animate** offers live playback, face framing, saved expression mixes and independently adjustable channels. A pose is local to that preview. The normal settings file stores appearance and LOD only. No external model, photograph, texture download or service is required.
 
+## Mix a character in 1.2
+
+Open [Alien & fantasy species](species/README.md) at `/models.html?model=characters%2Fspecies`. **Browse 36 presets** shows [30 profiles, five hybrids and the human starting point](species/portraits.jpg). The fifteen original human examples remain on their own card.
+
+1. Select **Human base** to clear all 30 weights. In **Species mix**, set Saurian to 0.39 and Lynxkin to 0.61. With less than one total, the remaining share stays human. With more than one, the weights are normalized.
+2. Use **Trait tuning** to shorten the muzzle, grow a fin or remove horns. Each control inherits at 0.5. **Inheritance** adjusts body proportions and pigments separately.
+3. Change **Wardrobe**, then select **Regenerate**. Use **Animate** to try a walk with a smile. Changing geometry detail retains the selected pose and expression.
+
 ## What to try in 1.1
 
 There are 82 appearance controls plus the preview detail selector. Start with **Iris** to inspect a narrow arm and hip clearance in a cropped tank, **Viktor** for the opposite end of the build range and **Study figure** for a close-fitting baseline. Muscle defaults to 0.36. Fat, arm size, shoulder span, wrist placement and sleeve ease contribute separately to the [arm profile](human/body/README.md). The four supplied adult references guided the neutral silhouette, relaxed hands, eye contours, cheek volume and hairline. The pictures below come from the builder.
