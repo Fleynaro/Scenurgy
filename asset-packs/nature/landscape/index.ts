@@ -4,3 +4,8 @@ export type { LandscapeBiome, LandscapeClimate } from "./climate";
 export { landscapeLayers } from "./layers";
 export type { LandscapeLayers } from "./layers";
 export { prepareLandscapeVegetation } from "./scatter";
+export { TerrainCaveBuilder } from "./caves/builder";
+export type { TerrainCave, CaveOptions } from "./caves/builder";
+export { caveCandidate, caveVersion, inMouth, footprint as caveFootprint } from "./caves/survey";
+export type { CaveField, CaveProtection, CaveSite, CaveSurvey } from "./caves/survey";
+export { readTerrainCave } from "./caves/readback";

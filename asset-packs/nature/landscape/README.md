@@ -97,3 +97,9 @@ seam was apparent. The reverse flank exposes a coarse cascade, and the upstream
 angle is largely occluded by the ridge. Strong reflections, plain materials and
 lack of fine bank foliage remain visible limitations. These are geometric and
 desktop checks, not mobile acceptance, full visual realism or navigability.
+
+## Subtractive terrain
+
+[Dry gallery patches](caves/README.md) use the emitted bank itself, not a portal shell.
+The caller must own the survey, apply the actual face cut and clear coincident vegetation.
+The sampler stays immutable; existing height queries do not see through an installed patch.

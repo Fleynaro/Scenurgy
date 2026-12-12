@@ -13,3 +13,7 @@ Actual terrain tile windows, elevation and water surfaces, deterministic distrib
 [Landscape reads](landscape.test.ts) cross signed cell extremes, changed climate, bounded extension of a real recovered World, retained halo normals, wet/dry coverage and adverse budgets.
 
 [Landscape layer checks](landscape-layers.test.ts) independently ray-test wet triangles and trunk roots, retained water levels, mixed-detail edges, transport pins and negative budget cases.
+
+[Subtractive gallery probes](landscape-cave.test.ts) measure real sculpted ground and an
+underground void at the same coordinates. The [independent triangle ray](landscape-ray.ts)
+is also used by the layer tests; it is deliberately separate from placement and rendering.
