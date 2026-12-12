@@ -4,7 +4,7 @@ import type { Face, Point, RouteMesh } from "./mesh";
 import { inspectRouteStrip } from "./strip";
 import type { RouteStripRefusal } from "./strip";
 
-interface RampLayer {
+export interface RampLayer {
   readonly frame: DurableId;
   readonly geometry: RouteMesh;
   readonly collision: RouteMesh;
@@ -66,7 +66,8 @@ function flatten(face: Face, altitude: (y: number, x: number, z: number) => numb
  * @param demand - Required stations, width/headroom and maximum grade. @param signal - Cutoff.
  * @returns Exact directed grade and usable support evidence, or the failed local proof.
  */
-export function verifyPlanarRoadRamp(
+function verifyPlanarRoad(
+  grade: "level" | "ramp",
   road: RampLayer,
   obstacles: readonly RampLayer[],
   demand: RampDemand,
@@ -101,7 +102,11 @@ export function verifyPlanarRoadRamp(
   const signedRun = b[axis] - a[axis];
   const runMm = Math.abs(signedRun);
   const riseMm = b[1] - a[1];
-  if (runMm > 128000 || !riseMm || Math.abs(riseMm) * 1000 > runMm * demand.gradePermille)
+  if (
+    runMm > 128000 ||
+    (grade === "ramp" ? !riseMm : !!riseMm) ||
+    Math.abs(riseMm) * 1000 > runMm * demand.gradePermille
+  )
     return { kind: "Rejected", reason: "Grade" };
 
   // Anchor within one tick of the midpoint so a long but bounded ramp fits the
@@ -162,4 +167,24 @@ export function verifyPlanarRoadRamp(
     if (reason) return { kind: "Rejected", reason, stream };
   }
   return { kind: "Verified", direction: "from-to", runMm, riseMm };
+}
+
+/** The public ramp contract still requires a real elevation change. */
+export function verifyPlanarRoadRamp(
+  road: RampLayer,
+  obstacles: readonly RampLayer[],
+  demand: RampDemand,
+  signal?: AbortSignal,
+): RampVerification {
+  return verifyPlanarRoad("ramp", road, obstacles, demand, signal);
+}
+
+/** Prove a bounded level lane using the same exact support and clearance model. */
+export function verifyLevelRoad(
+  road: RampLayer,
+  obstacles: readonly RampLayer[],
+  demand: Omit<RampDemand, "gradePermille">,
+  signal?: AbortSignal,
+): RampVerification {
+  return verifyPlanarRoad("level", road, obstacles, { ...demand, gradePermille: 1 }, signal);
 }
