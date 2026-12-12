@@ -1,3 +1,4 @@
+import { stairs as board } from "./stairs";
 import type { Aircraft, Paint, Pen, V } from "../mesh";
 import { stations } from "./profile";
 import { belly, crown, lod, mix, point, sheet, sill } from "./skin";
@@ -217,7 +218,22 @@ function aperture(a: Aircraft, row: number, side: Side, bay: ReturnType<typeof b
   const axis: V = slide ? [0, 0, -1] : stairs || hatch ? [0, 0, 1] : [0, 1, 0];
   // The stair rotates beyond horizontal so a tread descends away from
   // the fuselage. Mirroring reverses the sign of the opening angle.
-  const angle = side * opening * (stairs ? -0.78 : hatch ? 0.49 : -0.53) * Math.PI;
+  // For short legs stop a stair leaf before the curved lip dips below
+  // the display plane. The nose of a rounded hatch can be further outboard
+  // than its midpoint. Check both long edges and the median meridian.
+  let travel = (stairs ? 0.78 : hatch ? 0.49 : 0.53) * Math.PI;
+  if (stairs) {
+    for (const x of [-1, 0, 1])
+      for (let step = 1; step <= 8; step++) {
+        const v = ring(x, step / 4 - 1, inset),
+          dx = side * (v[0] - anchor[0]),
+          dy = v[1] - anchor[1];
+        const r = Math.hypot(dx, dy);
+        if (r > 0.96 * anchor[1])
+          travel = Math.min(travel, Math.acos((-0.96 * anchor[1]) / r) - Math.atan2(dx, dy));
+      }
+  }
+  const angle = side * opening * (hatch ? travel : -travel);
   const cs = Math.cos(angle),
     sn = Math.sin(angle);
   /** @param x - Opening transverse coordinate. @param y - Relative height.
@@ -288,27 +304,7 @@ function aperture(a: Aircraft, row: number, side: Side, bay: ReturnType<typeof b
       1,
     );
   }
-  if (stairs)
-    for (let i = 0; i < p.stairCount; i++) {
-      const f = ((i + 0.5) * 2) / p.stairCount - 1;
-      const rise = (ring(0, 1)[1] - ring(0, -1)[1]) / p.stairCount;
-      a.add(
-        id + ".tread" + String(i),
-        "StairTread",
-        move(0, f, -0.32 * rise),
-        ["metal"],
-        (m) => {
-          m.beam(
-            "metal",
-            move(-0.8, f, -0.32 * rise),
-            move(0.8, f, -0.32 * rise),
-            rise * 0.85,
-            rise * 0.15,
-          );
-        },
-        1,
-      );
-    }
+  if (stairs) board(a, id, side, anchor, opening, move);
 }
 /** @param a - Assembly. Lay out matching port and starboard bays.
  * A zero count receives a continuous solid side, never a hidden pane. */

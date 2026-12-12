@@ -208,6 +208,7 @@ export const types = [
   "DoorSeal",
   "DoorHandle",
   "StairTread",
+  "StairStringer",
   "CargoRamp",
   "CargoHatch",
   "EmergencyExit",

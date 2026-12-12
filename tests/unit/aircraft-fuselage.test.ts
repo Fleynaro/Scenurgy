@@ -365,3 +365,52 @@ it("moves an intermediate door along a low wing while retaining the window pitch
     a.parts.filter((b) => /^body\.deck0\.leftWindow[01]\.pane$/u.test(b.id)).map((b) => b.at[2]);
   expect(pitch(low)).toEqual(pitch(clear));
 });
+
+it("rounds each upholstered panel with continuous normals and reclines its tapered shoulders", () => {
+  const a = build({ rows: 2, seatsAcross: 2, headrests: true });
+  const id = "body.deck0.row0.seat0";
+  const parts = a.parts.filter((p) => p.id === id || p.id.startsWith(id + "."));
+  expect(parts.map((p) => [p.id, p.type, p.paints])).toEqual([
+    [id, "Seat", ["seat"]],
+    [id + ".base", "SeatBase", ["dark"]],
+    [id + ".pad", "SeatCushion", ["seat"]],
+    [id + ".rest", "Headrest", ["liner"]],
+  ]);
+  const geo = new Pen(0).render(parts);
+  if (!geo) throw Error("Missing seat upholstery");
+  for (const b of geo)
+    for (const s of b.surfaces) {
+      if (s.slot.endsWith(".base.dark")) continue;
+      // Vertices on opposite sides of a patch join have separate indices.
+      // A shared normal at each coincident corner prevents hard lighting seams.
+      const unique = new Map<string, string>(),
+        points: { x: number; y: number; z: number }[] = [];
+      for (let j = s.firstIndex; j < s.firstIndex + s.indexCount; j++) {
+        const k = Number(b.indices[j]) * 3;
+        const v = b.positions.slice(k, k + 3),
+          n = b.normals.slice(k, k + 3);
+        const old = unique.get(v.join());
+        if (old !== undefined && old !== n.join()) throw Error("Hard upholstery join at " + s.slot);
+        unique.set(v.join(), n.join());
+        expect(Math.hypot(...n)).toBeCloseTo(1, 5);
+        points.push({ x: Number(v[0]), y: Number(v[1]), z: Number(v[2]) });
+      }
+      expect(new Set(unique.values()).size).toBeGreaterThan(24);
+      if (s.slot !== id + ".seat") continue;
+      // Compare the actual shoulder and lumbar spans in upload precision.
+      const mid = points.reduce((sum, p) => sum + p.y, 0) / points.length;
+      const lower = points.filter((p) => p.y < mid),
+        upper = points.filter((p) => p.y > mid);
+      const width = (p: typeof points) =>
+        Math.max(...p.map((v) => v.x)) - Math.min(...p.map((v) => v.x));
+      expect(width(upper)).toBeLessThan(width(lower) * 0.95);
+      expect(Math.min(...upper.map((v) => v.z))).toBeLessThan(Math.min(...lower.map((v) => v.z)));
+    }
+  const dense = build({ decks: 2, windows: 80, doors: 6, rows: 45, seatsAcross: 10 });
+  const packed = dense.parts.filter((p) => p.id === id || p.id.startsWith(id + "."));
+  expect(packed).toHaveLength(1);
+  expect(packed[0]?.paints).toEqual(["seat"]);
+  const chair = new Pen(0).render(packed);
+  if (!chair) throw Error("Missing compact seat");
+  expect(chair.reduce((n, b) => n + b.indices.length / 3, 0)).toBeLessThanOrEqual(76);
+});

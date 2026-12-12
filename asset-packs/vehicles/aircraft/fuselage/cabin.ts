@@ -1,4 +1,6 @@
-import type { Aircraft, Paint, V } from "../mesh";
+import { pedestal, upholstery } from "./upholstery";
+import { overhead } from "./ceiling";
+import type { Aircraft, Paint, Pen, V } from "../mesh";
 import { bays, floor, packing } from "./barrel";
 import { stations } from "./profile";
 import { mix, point } from "./skin";
@@ -21,22 +23,23 @@ function seat(
   mode: ReturnType<typeof packing>["seats"] = "parts",
 ) {
   const [x, y, z] = at;
-  const stock: { name: string; type: string; paint: Paint; center: V; size: V }[] = [
-    {
-      name: "base",
-      type: "SeatBase",
-      paint: "dark",
-      center: [x, y + 0.14 * h, z],
-      size: [0.66 * w, 0.28 * h, 0.57 * l],
-    },
-    {
-      name: "pad",
-      type: "SeatCushion",
-      paint: "seat",
-      center: [x, y + 0.33 * h, z + 0.08 * l],
-      size: [w, 0.12 * h, 0.79 * l],
-    },
-  ];
+  const stock: { name: "base" | "pad" | "rest"; type: string; paint: Paint; center: V; size: V }[] =
+    [
+      {
+        name: "base",
+        type: "SeatBase",
+        paint: "dark",
+        center: [x, y + 0.14 * h, z],
+        size: [0.66 * w, 0.28 * h, 0.57 * l],
+      },
+      {
+        name: "pad",
+        type: "SeatCushion",
+        paint: "seat",
+        center: [x, y + 0.33 * h, z + 0.08 * l],
+        size: [w, 0.12 * h, 0.79 * l],
+      },
+    ];
   if (a.p.headrests)
     stock.push({
       name: "rest",
@@ -46,7 +49,22 @@ function seat(
       size: [w * 0.72, 0.15 * h, 0.21 * l],
     });
   const compact = mode !== "parts";
+  const places = a.p.decks * a.p.rows * a.p.seatsAcross;
+  // Cap tessellation per seat independently of slot ownership. The
+  // most crowded decks retain both rounded profiles at lower density.
+  // On the largest passenger decks omit the fourth contour ring and
+  // one arc subdivision on crew cushions as well. Each crew seat
+  // still has its own curved pad, rest and separate mounting structure.
+  const crowded = places > 650 && (a.p.interior === "passenger" || a.p.interior === "combi");
+  const arcs = !compact ? (crowded ? 2 : 3) : places <= 450 ? 2 : 1;
+  const dense = compact && places > 650;
   if (mode === "upholstered") for (const part of stock) part.paint = "seat";
+  const insert = (m: Pen, part: (typeof stock)[number]) => {
+    if (dense && part.name === "base") pedestal(m, part.paint, part.center, part.size);
+    else if (part.name === "base" || (compact && part.name === "pad"))
+      m.box(part.paint, part.center, part.size);
+    else upholstery(m, part.paint, part.center, part.size, part.name, arcs, dense);
+  };
   const paints: Paint[] = compact ? [...new Set(stock.map((s) => s.paint))] : ["seat"];
   a.add(
     id,
@@ -95,14 +113,31 @@ function seat(
         }
         return;
       }
-      m.beam("seat", [x, y + 0.31 * h, z - 0.29 * l], [x, y + 0.88 * h, z - 0.4 * l], w, 0.17 * l);
-      if (compact) for (const part of stock) m.box(part.paint, part.center, part.size);
+      upholstery(
+        m,
+        "seat",
+        [x, y + 0.595 * h, z - 0.345 * l],
+        [w, 0.57 * h, 0.17 * l],
+        "back",
+        arcs,
+        dense,
+      );
+      if (compact) for (const part of stock) insert(m, part);
     },
     1,
   );
   if (!compact)
     for (const part of stock)
-      a.box(id + "." + part.name, part.type, part.paint, part.center, part.size, 0);
+      a.add(
+        id + "." + part.name,
+        part.type,
+        part.center,
+        [part.paint],
+        (m) => {
+          insert(m, part);
+        },
+        0,
+      );
 }
 /** @param a - Assembly. @param count - Number of loads or rows.
  * @param start - First eligible station. @param end - Final station.
@@ -284,29 +319,15 @@ export function interior(a: Aircraft, index: number) {
         );
       }
     });
-    for (const side of [-1, 1]) {
-      const name = id + (side < 0 ? ".left" : ".right"),
-        z = d.z((start + split) / 2);
-      const length = p.length * (split - start);
-      if (p.bins)
-        a.box(
-          name + "Bin",
-          "OverheadBin",
-          "liner",
-          [d.r * 0.53 * side, y + h * 0.9, z],
-          [d.r * 0.29, h * 0.155, length],
-          1,
-        );
-      if (p.readingLights)
-        a.box(
-          name + "Light",
-          "CabinLamp",
-          "light",
-          [d.r * 0.345 * side, y + h * 0.922, z],
-          [d.r * 0.029, h * 0.026, length],
-          0,
-        );
-    }
+    overhead(
+      a,
+      id,
+      y,
+      h,
+      d.z((start + split) / 2),
+      p.length * (split - start),
+      index === p.decks - 1,
+    );
   }
   if (p.interior === "freight" || p.interior === "combi") {
     const datum = loader(a, index, split, tail);
