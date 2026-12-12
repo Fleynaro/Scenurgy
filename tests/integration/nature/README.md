@@ -11,3 +11,5 @@ Actual terrain tile windows, elevation and water surfaces, deterministic distrib
 [Room and passage tests](chamber-network.test.ts) verify the actual six-room topology and mandatory waypoint, sweep native Havok through every recovered link, and retain adversarial hidden-bypass, duplicate-portal and exact-width cases. No fixture tells the verifier which rooms are adjacent.
 
 [Landscape reads](landscape.test.ts) cross signed cell extremes, changed climate, bounded extension of a real recovered World, retained halo normals, wet/dry coverage and adverse budgets.
+
+[Landscape layer checks](landscape-layers.test.ts) independently ray-test wet triangles and trunk roots, retained water levels, mixed-detail edges, transport pins and negative budget cases.

@@ -118,12 +118,16 @@ function crossing(a: BankPoint, b: BankPoint): BankPoint {
 }
 
 /** @param tri - Strictly upward original face. @returns At most four ordered corners;
- * level-only edges have zero area and a duplicated endpoint is ignored during triangulation. */
-export function clipWet(tri: readonly [BankPoint, BankPoint, BankPoint]): BankPoint[] {
+ * level-only edges have zero area and a duplicated endpoint is ignored during triangulation.
+ * @param intersect - Stage-specific crossing constructor. Defaults to the pinned flat lake. */
+export function clipWet(
+  tri: readonly [BankPoint, BankPoint, BankPoint],
+  intersect: (a: BankPoint, b: BankPoint) => BankPoint = crossing,
+): BankPoint[] {
   const clipped: BankPoint[] = [];
   let previous = tri[2];
   for (const current of tri) {
-    if (previous.depth > 0 !== current.depth > 0) clipped.push(crossing(previous, current));
+    if (previous.depth > 0 !== current.depth > 0) clipped.push(intersect(previous, current));
     if (current.depth > 0) clipped.push(current);
     previous = current;
   }

@@ -14,7 +14,7 @@ import { climate, ramp } from "./climate";
 import type { LandscapeClimate } from "./climate";
 
 /** Any geometry, stage, climate or transition-policy change needs a new edition. */
-export const landscapeVersion = "nature:drainage-landscape/v1";
+export const landscapeVersion = "nature:drainage-landscape/v2";
 /** Optional previously solved domain. No coordinates from a particular scene are built in. */
 export interface PreservedLandscape {
   /** First included cell, signed XZ. */ readonly min: SurfaceCell;
@@ -83,9 +83,9 @@ export class LandscapeSampler implements TerrainHeightSource {
     private readonly controls: Required<LandscapeControls>,
     public readonly preserved: PreservedLandscape | undefined,
   ) {}
-  /** Seven extra four-corner fields are charged even inside the protected core. */
+  /** Eight extra four-corner fields are charged even inside the protected core. */
   public get bandCount(): number {
-    return this.base.bandCount + 7;
+    return this.base.bandCount + 8;
   }
   /** @param input - Existing bounded relief recipe; its datum also fixes the sea plane.
    * @param domain - Optional retained domain; blending starts outside its normal halo.
@@ -159,6 +159,11 @@ export class LandscapeSampler implements TerrainHeightSource {
     return this.section(x, z).heightMm;
   }
   /** @param x - Whole frame X metres. @param z - Whole frame Z metres.
+   * @returns Unclipped water potential for two-sided normals without climate draws. */
+  public stageMm(x: number, z: number): number {
+    return this.section(x, z).stageMm;
+  }
+  /** @param x - Whole frame X metres. @param z - Whole frame Z metres.
    * @returns Geometry and climate from one calculation, so ecological and water masks cannot drift. */
   public sample(x: number, z: number): LandscapeSample {
     const section = this.section(x, z),
@@ -185,16 +190,21 @@ export class LandscapeSampler implements TerrainHeightSource {
     const base = this.base.heightMm(x, z);
     // Retain the one metre square halo (sqrt(2) covers diagonal corner reads). A collar fades both
     // displacement and water depth. No new wet placement may cross a prior survey boundary.
-    const blend = ramp(Math.SQRT2, 96, this.distanceToPreserved(x, z));
+    const distance = this.distanceToPreserved(x, z);
+    const blend = ramp(Math.SQRT2, 60, distance);
     if (blend === 0) return { heightMm: base, stageMm: base - 3000 };
     const word = this.word;
     // A 3:4:5 basis gives a unit rotation without trigonometric drift. Seed offsets break
     // the correlation of the origin with a drainage divide, mouth or channel centre.
     const u = (4 * x - 3 * z) / 5 + (word & 1023),
       v = (3 * x + 4 * z) / 5 + ((word >>> 10) & 2047);
-    // Maximum transverse derivative of both warps together is below one
-    // (3*46/390 + 3*11/112), so adjacent flow lines cannot fold into one another.
-    const cross = u + 46 * signedNoise(word, 0, u, v, 390) + 11 * signedNoise(word, 1, u, v, 112);
+    // Maximum transverse derivative of the warps together is below one
+    // (3*46/390 + 3*24*0.26/83; fine ripples depend only on v), so adjacent flow lines cannot fold into one another.
+    const cross =
+      u +
+      46 * signedNoise(word, 0, u, v, 390) +
+      24 * signedNoise(word, 1, u * 0.26, v, 83) +
+      4.5 * signedNoise(word, 9, 0, v, 27);
     const station = v + 158 * signedNoise(word, 2, cross, v / 4, 480);
     // Opposite hillsides meet at a divide. The sea band spans +/-64 m. Beyond it
     // level rises 18 mm per horizontal metre, with a shelf for a widening reservoir
@@ -207,7 +217,8 @@ export class LandscapeSampler implements TerrainHeightSource {
     // Radius is never below the coarse 8 m grid scale until the spring tapers out.
     const axis = Math.abs(cross - 448 * Math.round(cross / 448));
     const radius =
-      (11 + lake * 53 + 3 * signedNoise(word, 3, u, v, 80)) * (1 - ramp(805, 936, inland));
+      (14 + lake * 47 + (5 + lake * 12) * signedNoise(word, 3, u, v, 41)) *
+      (1 - ramp(805, 936, inland));
     const rigidity = ramp(-0.45, 0.54, signedNoise(word, 4, x, z, 340));
     const crest = 1 - Math.abs(signedNoise(word, 5, x, z, 103));
     const detail = 750 * signedNoise(word, 6, x, z, 18);
@@ -222,7 +233,7 @@ export class LandscapeSampler implements TerrainHeightSource {
         (base - this.datum) * (0.23 + 0.61 * rigidity) +
         uplift * (12000 + 76000 * crest * crest) * valley,
     );
-    const shore = 165 * inland + detail;
+    const shore = 165 * inland + 2.8 * detail;
     const bank = ramp(radius, radius + 10 + 55 * (1 - rigidity), axis);
     const plain = shore + (hills - shore) * ramp(5, 102, inland);
     // The negative bowl meets both banks continuously; discharge dwindles near
@@ -235,7 +246,12 @@ export class LandscapeSampler implements TerrainHeightSource {
     const lift = 12000 * (ramp(341, 660, inland) - drop) * ramp(radius + 8, 130, axis);
     const incision = Math.min(plain, inlandBed + 1800 * ramp(805, 936, inland));
     const depth = incision + Math.max(-Math.max(0, incision - 1800), lift);
-    const heightMm = Math.round(base + blend * (this.datum + stage + depth - base)) || 0;
+    // Transition in two non-overlapping phases. First match *dry* banks to the
+    // hydraulic potential. Only then lower a bed into it. Interpolating water
+    // directly toward the retained heights produced uphill lakes at the collar.
+    const freeboard = Math.max(1800, depth);
+    const cut = freeboard + (depth - freeboard) * ramp(60, 96, distance);
+    const heightMm = Math.round(base + blend * (this.datum + stage + cut - base)) || 0;
     const stageMm = Math.round((base - 3000) * (1 - blend) + blend * (this.datum + stage)) || 0;
     if (heightMm >= stageMm) return { heightMm, stageMm };
     const waterKind =
