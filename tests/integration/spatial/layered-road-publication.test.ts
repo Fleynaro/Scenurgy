@@ -110,6 +110,7 @@ it.each(samples)(
     });
     let reads = 0;
     let invalidateVerification = true;
+    let allowWrongWay = false;
     const coordinator = new GenerationCoordinator(
       protocol,
       journal,
@@ -133,7 +134,22 @@ it.each(samples)(
             typeof grade.value !== "number"
           )
             return;
-          return { source, fence, demand: { ...shape.demand, gradePermille: grade.value } };
+          const [ascent] = shape.demand.required;
+          if (!ascent) return;
+          return {
+            source,
+            fence,
+            demand: {
+              ...shape.demand,
+              gradePermille: grade.value,
+              forbidden: [{ from: ascent.to, to: ascent.from }],
+              corridors: shape.demand.corridors.map((corridor) =>
+                allowWrongWay && corridor.lane.id === climb
+                  ? { ...corridor, lane: { ...corridor.lane, traffic: "both" } }
+                  : corridor,
+              ),
+            },
+          };
         },
         survey(actual, demand) {
           reads++;
@@ -196,6 +212,22 @@ it.each(samples)(
     });
     expect(journal.head().revision).toBe(before.revision);
     await finalizeNegative(steep);
+    // The same real deck and piers cannot make a forbidden descent lawful.
+    // The failed graph must leave no new owners or signed terrain changes.
+    allowWrongWay = true;
+    const wrongWay = draft(50, "loop-wrong-way");
+    const beforeWrongWay = journal.head();
+    const beforeWrongWayView = journal.read();
+    await expect(coordinator.handle(wrongWay, signal)).resolves.toMatchObject({
+      kind: "Unresolved",
+      reason: "RejectedAssignment",
+    });
+    expect(journal.head()).toBe(beforeWrongWay);
+    expect(journal.read()).toBe(beforeWrongWayView);
+    expect(journal.read().occupancy(signed.frame, 20).assets).toEqual([]);
+    await finalizeNegative(wrongWay);
+    allowWrongWay = false;
+
     const winning = draft(50, "loop-good");
     const committed = await coordinator.handle(winning, signal);
     expect(committed).toMatchObject({ kind: "Committed" });

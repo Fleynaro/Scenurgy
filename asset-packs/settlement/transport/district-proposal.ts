@@ -35,10 +35,17 @@ const order = (a: DurableId, b: DurableId) => (a < b ? -1 : a > b ? 1 : 0);
 const optionalLimit = 8;
 const laneLimit = 12;
 
-function reachable(
+/**
+ * Fast topological screen, never the final physical proof.
+ * @param lanes - Corridors present in this search node. @param movements - Declared pad turns.
+ * @param needs - Directed trips to satisfy. @param forbidden - Directed trips to exclude.
+ * @returns Whether this topology meets all trip constraints, assuming its stock can be built.
+ */
+function fitsTrips(
   lanes: readonly Lane[],
   movements: readonly Movement[],
   needs: readonly Movement[],
+  forbidden: readonly Movement[] = [],
 ) {
   const next = new Map<DurableId, DurableId[]>();
   const add = (from: DurableId, to: DurableId) => {
@@ -52,17 +59,17 @@ function reachable(
     if (traffic === "both") add(to, from);
   }
   const reached = new Map<DurableId, ReadonlySet<DurableId>>();
-  for (const { from, to } of needs) {
-    if (from === to) return false;
-    if (!reached.has(from)) {
-      const seen = new Set([from]);
-      // Set iteration visits new insertions: BFS with no separate queue and no linear shift.
-      for (const at of seen) for (const neighbor of next.get(at) ?? []) seen.add(neighbor);
-      reached.set(from, seen);
-    }
-    if (!reached.get(from)?.has(to)) return false;
-  }
-  return true;
+  /** @param pair - Endpoints already checked against the declared stations. */
+  const canTravel = ({ from, to }: Movement) => {
+    const prior = reached.get(from);
+    if (prior) return prior.has(to);
+    const seen = new Set([from]);
+    // Set iteration visits new insertions: BFS with no separate queue and no linear shift.
+    for (const at of seen) for (const neighbor of next.get(at) ?? []) seen.add(neighbor);
+    reached.set(from, seen);
+    return seen.has(to);
+  };
+  return needs.every(canTravel) && !forbidden.some(canTravel);
 }
 
 /**
@@ -99,7 +106,7 @@ export function proposeDistrictRoads(
     profile.junctions.length > 4 ||
     junctionGrounding.length > 4 ||
     profile.stations.length > 24 ||
-    profile.required.length > 32
+    profile.required.length + (profile.forbidden?.length ?? 0) > 32
   )
     return unknown("BudgetExceeded");
   const allStops = [
@@ -132,8 +139,9 @@ export function proposeDistrictRoads(
   )
     return rejected("Profile");
   if (
-    !profile.required.length ||
-    profile.required.some(({ from, to }) => !stops.has(from) || !stops.has(to) || from === to)
+    (!profile.required.length && !profile.forbidden?.length) ||
+    profile.required.some(({ from, to }) => !stops.has(from) || !stops.has(to) || from === to) ||
+    profile.forbidden?.some(({ from, to }) => !stops.has(from) || !stops.has(to) || from === to)
   )
     return rejected("Topology");
   for (const { lane, cost, grounding } of corridors) {
@@ -172,11 +180,20 @@ export function proposeDistrictRoads(
   // mesh and try foundations. Junction movements remain promises until physically checked.
   const movements = profile.junctions.flatMap(({ movements }) => movements);
   if (
-    !reachable(
+    !fitsTrips(
       ordered.map(({ lane }) => lane),
       movements,
       profile.required,
-    )
+    ) ||
+    // Adding optional stock can establish a missing required trip, but cannot remove
+    // a forbidden one that already exists using only immutable arms and turns.
+    (profile.forbidden?.length &&
+      !fitsTrips(
+        mandatory.map(({ lane }) => lane),
+        movements,
+        [],
+        profile.forbidden,
+      ))
   )
     return rejected("Topology");
 
@@ -211,7 +228,7 @@ export function proposeDistrictRoads(
     // The exact downstream stock verifier requires one real arm per declared junction port.
     if (
       profile.junctions.some(({ ports }) => ports.some(({ id }) => incidents.get(id) !== 1)) ||
-      !reachable(lanes, movements, profile.required)
+      !fitsTrips(lanes, movements, profile.required, profile.forbidden)
     )
       continue;
     if (topologies === topologyLimit || attempts >= placementLimit)

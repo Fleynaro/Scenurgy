@@ -77,6 +77,30 @@ it("links levels only through real directed road surfaces and a supported ramp",
   ).toEqual({ kind: "Rejected", reason: "Disconnected" });
 });
 
+it("checks forbidden paths against the same measured ramps as required paths", () => {
+  const reverse = { from: id("east"), to: id("west") };
+  expect(verifyDirectedRoadNetwork({ ...route, forbidden: [reverse] })).toEqual({
+    kind: "Verified",
+    paths: [[id("lower"), id("ramp"), id("upper")]],
+  });
+  expect(
+    verifyDirectedRoadNetwork({
+      ...route,
+      forbidden: [reverse],
+      links: route.links.map((link) => ({ ...link, traffic: "both" })),
+    }),
+  ).toEqual({ kind: "Rejected", reason: "ForbiddenPath", trip: reverse });
+  expect(
+    verifyDirectedRoadNetwork({
+      ...route,
+      forbidden: [{ ...reverse, to: id("missing-station") }],
+    }),
+  ).toEqual({ kind: "Rejected", reason: "Graph" });
+  expect(
+    verifyDirectedRoadNetwork({ ...route, forbidden: Array.from({ length: 32 }, () => reverse) }),
+  ).toEqual({ kind: "Rejected", reason: "BudgetExceeded" });
+});
+
 it("does not invent a turn between two real grade-separated roads in the same frame", () => {
   const crossing: RoadNetworkDemand = {
     ...route,
@@ -109,7 +133,13 @@ it("does not invent a turn between two real grade-separated roads in the same fr
       { from: id("south"), to: id("north") },
     ],
   };
-  expect(verifyDirectedRoadNetwork(crossing)).toMatchObject({ kind: "Verified" });
+  const localIsolation = { from: id("west"), to: id("north") };
+  expect(verifyDirectedRoadNetwork({ ...crossing, forbidden: [localIsolation] })).toMatchObject({
+    kind: "Verified",
+  });
+  expect(
+    verifyDirectedRoadNetwork({ ...crossing, required: [], forbidden: [localIsolation] }),
+  ).toEqual({ kind: "Verified", paths: [] });
   expect(
     verifyDirectedRoadNetwork({
       ...crossing,

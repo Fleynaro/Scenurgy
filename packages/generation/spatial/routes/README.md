@@ -31,8 +31,11 @@ an entity, changes a World, runs physics, rounds a coordinate or accepts a build
   measured against both owners. A junction owns its exact, outward-bound external edge
   ports and enables only its measured directed movements. [Road footprint claims](road-claims.ts)
   reject equal or intersecting elevations in overlapping travel interiors before headroom testing;
-  lawful shared border edges remain available. Input is a bounded local network proposal, not a
-  city recipe or an authority grant.
+  lawful shared border edges remain available. Required and forbidden trips share one directed
+  graph of measured arms, ramps and turns. A one-way ascent can satisfy the positive trip
+  without admitting a reverse descent. A projected crossing alone certifies neither direction.
+  Isolation only covers this complete bounded network, not a path outside it. Input is a local
+  network proposal, not a city recipe or an authority grant.
 
 The [hall route](../../../../apps/client/hall/route.ts) supplies its own treads, turns and clearance policy. Other
 compositions may choose different planes or volumes without importing any hall-specific design.

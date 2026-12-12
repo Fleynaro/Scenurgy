@@ -30,9 +30,16 @@ const signal = new AbortController().signal;
 
 /** @param profile - Registered signed terrain and actual earlier street.
  * @param reverse - Flip the two legal offset footing costs before publication.
+ * @param measureSeats - Discover footings from actual source surfaces instead of fixed offers.
+ * @param preserveOneWay - Bind an explicit no-descent constraint in the exact host projection.
  * @returns The real World plus a fresh cold installation preferring the OTHER
  * footing. A new free choice would be legal, buildable and the wrong answer. */
-export async function installedRoad(profile: Sample, reverse = false, measureSeats = false) {
+export async function installedRoad(
+  profile: Sample,
+  reverse = false,
+  measureSeats = false,
+  preserveOneWay = false,
+) {
   const kit = await installSiteProviders([habitatSitePack, layeredRoadSitePack]);
   const { journal, genesis } = await retain(profile, 0, 0.125, kit);
   const before = journal.head();
@@ -120,10 +127,16 @@ export async function installedRoad(profile: Sample, reverse = false, measureSea
       typeof grade.value !== "number"
     )
       return;
+    const [ascent] = shape.demand.required;
+    if (!ascent) return;
     return {
       source: { ...source, timeline: current.head.timeline },
       fence,
-      demand: { ...shape.demand, gradePermille: grade.value },
+      demand: {
+        ...shape.demand,
+        gradePermille: grade.value,
+        ...(preserveOneWay ? { forbidden: [{ from: ascent.to, to: ascent.from }] } : {}),
+      },
     };
   };
   const surveyFor = (actual: RoadSource, prefer: boolean) => {

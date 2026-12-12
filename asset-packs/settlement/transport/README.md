@@ -43,9 +43,10 @@ the survey still owns permissions and structural strength is outside this check.
 
 ### Choosing a local district network
 
-[District topology proposals](district-proposal.ts) take explicit required connections and
-bounded surveyed corridor opportunities, with required corridors retained as written. A
-cheap directed reachability pass discards disconnected candidates before any geometry.
+[District topology proposals](district-proposal.ts) take explicit required or forbidden
+directed trips and bounded surveyed corridor opportunities, with required corridors retained as
+written. A cheap graph pass discards missing required trips and disallowed connections before
+using the work allowance for a geometric candidate.
 The same exact road, clearance and foundation checks then evaluate each remaining whole
 graph. If the cheapest corridor cannot be supported, opt-in survey alternatives can be
 tried without relaxing authored pins or treating a road as traversable backwards.
@@ -104,7 +105,8 @@ identity from the host. It reruns the existing physical checks on only that
 choice, with the selected beds and structural bearings. A cheaper still-legal
 replacement is not the original World choice. Render/contact positions and
 indices, routes and structural attachment geometry are measured independently
-before matching the receipt. This is a detached recovery primitive: the caller
+before matching the receipt. Nonempty forbidden trips are also part of the exact choice witness;
+an older record with no such constraint keeps its original digest. This is a detached recovery primitive: the caller
 still owns World authorization, storage, animation and native contact admission.
 
 [Road stock projection](road-stock.ts) requires that measured choice, the host's

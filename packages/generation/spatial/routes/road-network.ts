@@ -25,12 +25,19 @@ interface RoadJunction {
   readonly demand: Omit<JunctionDemand, "frame" | "widthMm" | "headroomMm">;
   readonly mesh: RampLayer;
 }
+interface RoadTrip {
+  readonly from: DurableId;
+  readonly to: DurableId;
+}
 export interface RoadNetworkDemand {
   readonly frame: DurableId;
   readonly stops: readonly RoadStop[];
   readonly links: readonly RoadLink[];
   readonly junctions?: readonly RoadJunction[];
-  readonly required: readonly { readonly from: DurableId; readonly to: DurableId }[];
+  readonly required: readonly RoadTrip[];
+  /** Directed pairs that must remain disconnected in this complete bounded road graph.
+   * An omitted constraint does not prohibit a trip or claim anything about off-frame roads. */
+  readonly forbidden?: readonly RoadTrip[];
   readonly widthMm: number;
   readonly headroomMm: number;
   readonly gradePermille: number;
@@ -47,9 +54,11 @@ export type RoadNetworkEvidence =
         | "Graph"
         | "NeedsJunction"
         | "Disconnected"
+        | "ForbiddenPath"
         | "Geometry"
         | "Overlap";
       readonly link?: DurableId;
+      readonly trip?: RoadTrip;
       readonly physical?: Extract<RampVerification, { kind: "Rejected" }>;
       readonly junction?: Extract<JunctionEvidence, { kind: "Rejected" }>;
     };
@@ -121,7 +130,10 @@ function hasStraightJoin(a: LinkStation, b: LinkStation) {
  * Verify a bounded directed through-network from actual stock. Declared stop identity, not
  * proximity or intersecting XZ geometry, joins pieces. A turn or fork at a shared landing
  * needs an explicit pad and separately fitted exterior ports. The caller supplies all
- * relevant installed owners in this frame and owns any durable transaction.
+ * relevant installed owners in this frame and owns any durable transaction. A forbidden
+ * trip is checked on the same graph as required trips, not on a geometry approximation.
+ * @param demand - Candidate stock, exact traffic permissions and scoped trip constraints.
+ * @param signal - Cancellation of the enclosing proof.
  * @returns Stable physical owner IDs proving each required direction or a scoped refusal.
  */
 export function verifyDirectedRoadNetwork(
@@ -130,19 +142,22 @@ export function verifyDirectedRoadNetwork(
 ): RoadNetworkEvidence {
   signal?.throwIfAborted();
   const junctions = demand.junctions ?? [];
+  const forbidden = demand.forbidden ?? [];
   if (
     demand.links.length > 12 ||
     junctions.length > 4 ||
     demand.stops.length > 24 ||
-    demand.required.length > 32
+    demand.required.length + forbidden.length > 32
   )
     return { kind: "Rejected", reason: "BudgetExceeded" };
   const stops = new Map(demand.stops.map((s) => [s.id, s.atMm]));
   if (
     !demand.frame ||
     !demand.links.length ||
-    !demand.required.length ||
+    (!demand.required.length && !forbidden.length) ||
     stops.size !== demand.stops.length ||
+    demand.required.some(({ from, to }) => from === to || !stops.has(from) || !stops.has(to)) ||
+    forbidden.some(({ from, to }) => from === to || !stops.has(from) || !stops.has(to)) ||
     new Set([...demand.links, ...junctions].map((p) => p.id)).size !==
       demand.links.length + junctions.length ||
     demand.stops.some(
@@ -293,23 +308,30 @@ export function verifyDirectedRoadNetwork(
   // Equal-length proofs must survive reordering of independent installation inputs.
   for (const edges of adjacency.values())
     edges.sort((a, b) => (a.link < b.link ? -1 : a.link > b.link ? 1 : 0));
-  const paths: DurableId[][] = [];
-  for (const { from, to } of demand.required) {
+  type Step = { readonly prev: DurableId; readonly link: DurableId };
+  const searches = new Map<DurableId, ReadonlyMap<DurableId, Step | undefined>>();
+  /** @param from - Validated start. @returns Shortest physical witnesses to each reachable stop. */
+  function fromStop(from: DurableId): ReadonlyMap<DurableId, Step | undefined> {
     signal?.throwIfAborted();
-    if (from === to || !stops.has(from) || !stops.has(to))
-      return { kind: "Rejected", reason: "Graph" };
+    const existing = searches.get(from);
+    if (existing) return existing;
     const queue = [from];
-    const seen = new Map<DurableId, { prev: DurableId; link: DurableId } | undefined>([
-      [from, undefined],
-    ]);
+    const reached = new Map<DurableId, Step | undefined>([[from, undefined]]);
+    // Use one bounded directed search per source. A negative query must exhaust
+    // the graph; stopping at the end of an unrelated positive path proves nothing.
     for (const id of queue) {
-      if (id === to) break;
       for (const edge of adjacency.get(id) ?? []) {
-        if (seen.has(edge.to)) continue;
-        seen.set(edge.to, { prev: id, link: edge.link });
+        if (reached.has(edge.to)) continue;
+        reached.set(edge.to, { prev: id, link: edge.link });
         queue.push(edge.to);
       }
     }
+    searches.set(from, reached);
+    return reached;
+  }
+  const paths: DurableId[][] = [];
+  for (const { from, to } of demand.required) {
+    const seen = fromStop(from);
     if (!seen.has(to)) return { kind: "Rejected", reason: "Disconnected" };
     const path: DurableId[] = [];
     let step = seen.get(to);
@@ -319,5 +341,8 @@ export function verifyDirectedRoadNetwork(
     }
     paths.push(path.reverse());
   }
+  for (const trip of forbidden)
+    if (fromStop(trip.from).has(trip.to))
+      return { kind: "Rejected", reason: "ForbiddenPath", trip: { from: trip.from, to: trip.to } };
   return { kind: "Verified", paths };
 }

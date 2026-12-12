@@ -110,7 +110,7 @@ export function proposeRoadNetwork(
     r.junctions.length > 4 ||
     r.lanes.length > 12 ||
     r.stations.length > 24 ||
-    r.required.length > 32
+    r.required.length + (r.forbidden?.length ?? 0) > 32
   )
     return { kind: "Unknown", reason: "BudgetExceeded", attempts: 0, backtracks: 0 };
   const variables = [...r.stations, ...r.junctions];
@@ -121,7 +121,7 @@ export function proposeRoadNetwork(
     variables.some((v) => !v.id) ||
     domains.size !== variables.length ||
     !r.lanes.length ||
-    !r.required.length
+    (!r.required.length && !r.forbidden?.length)
   )
     return { kind: "Rejected", reason: "Topology" };
   for (const j of r.junctions) {
@@ -150,7 +150,10 @@ export function proposeRoadNetwork(
       return { kind: "Rejected", reason: "Topology" };
     links.add(id);
   }
-  if (r.required.some(({ from, to }) => !stops.has(from) || !stops.has(to) || from === to))
+  if (
+    r.required.some(({ from, to }) => !stops.has(from) || !stops.has(to) || from === to) ||
+    r.forbidden?.some(({ from, to }) => !stops.has(from) || !stops.has(to) || from === to)
+  )
     return { kind: "Rejected", reason: "Topology" };
   if (
     variables.some((v) =>
@@ -252,6 +255,7 @@ export function proposeRoadNetwork(
         headroomMm,
         gradePermille,
         required: r.required,
+        ...(r.forbidden?.length ? { forbidden: r.forbidden } : {}),
         stops: Array.from(locations, ([id, atMm]) => ({ id, atMm })),
         links: roads,
         junctions: pads,

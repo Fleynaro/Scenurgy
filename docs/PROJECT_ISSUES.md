@@ -864,6 +864,8 @@ The [finite floor fixture](STAGE_1_IMPLEMENTATION_STATUS.md#t05-measured-static-
 
 ### P20
 
+**Directed road isolation, 2026-12-12.** The [common network verifier](../packages/generation/spatial/routes/README.md) checks explicitly forbidden trips on the same bounded installed graph as positive travel. [World replay](../tests/integration/spatial/layered-road-recovery.test.ts) preserves the policy and refuses altered evidence with unchanged geometry. Autonomous metropolitan layout and the ordinary editor writer remain open.
+
 **Signed road prerequisites, 2026-12-12.** The [signed Composer regression](../tests/integration/player/signed-fields.test.ts) checks a reviewed command through the real worker and archive. An immutable blocked rim reports rejected assignment without spending the remaining trial allowance; mutable alternatives still backtrack. Signed outside re-zoning on an occupied survey remains unsupported.
 
 **2026-12-12 ? Signed frontage feeds back into local placement ? IN_PROGRESS.** [The Site operation](../asset-packs/settlement/specialists/site/operation.ts) asks the signed-land specialist to check each verified local candidate within a cumulative invocation bound. Its rejection can reopen orientation and terrain before the writer sees any proposal. [Worker tests](../tests/integration/settlement/site-connector-world.test.ts) cover two bearings, two local supplier combinations, different parcel counts, a blocked rim and cold readback. The region's recipes and replay checks keep their existing pins. This closes one feedback gap within Site and leaves cross-domain planning gates open.

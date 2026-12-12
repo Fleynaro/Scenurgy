@@ -82,6 +82,48 @@ it("won't pick a cheaper lane with a native-only shoulder gap", () => {
   expect(result.value.network.links.map((l) => l.id)).toEqual([good]);
 });
 
+it("skips a cheaper wrong-way lane before preparing its geometry, but never drops a pinned lane", () => {
+  const { request, ground, bad, good, bedId } = survey();
+  const forward = request.required[0];
+  if (!forward) throw Error("Missing through trip");
+  const reverse = { from: forward.to, to: forward.from };
+  const forbidden = [reverse];
+  const tried: string[] = [];
+  const measured = {
+    admits: () => true,
+    candidates: () => [],
+    beds(lane: RoadNetworkDemand["links"][number]) {
+      tried.push(lane.id);
+      return [ground()];
+    },
+  };
+  const directed: GroundedDistrictRequest = {
+    ...request,
+    topologyLimit: 1,
+    forbidden,
+    corridors: request.corridors.map((corridor) => ({
+      ...corridor,
+      lane: { ...corridor.lane, traffic: corridor.lane.id === bad ? "both" : "forward" },
+    })),
+  };
+  expect(proposeGroundedDistrictRoads(directed, measured)).toMatchObject({
+    kind: "Proposed",
+    topologies: 1,
+    beds: [{ road: good, bed: bedId }],
+  });
+  expect(tried).toEqual([good]);
+  expect(
+    proposeGroundedDistrictRoads({ ...directed, bedPins: [{ lane: bad, bed: bedId }] }, measured),
+  ).toEqual({ kind: "Rejected", reason: "Topology", topologies: 0 });
+  expect(
+    proposeGroundedDistrictRoads(
+      { ...directed, forbidden: Array.from({ length: 32 }, () => reverse) },
+      measured,
+    ),
+  ).toMatchObject({ kind: "Unknown", reason: "BudgetExceeded", topologies: 0, attempts: 0 });
+  expect(tried).toEqual([good]);
+});
+
 it("lets an unpinned lane use its validated source but never invents a substitute for an exact bed pin", () => {
   const { request, ground, bad, good, bedId } = survey();
   const measured = {

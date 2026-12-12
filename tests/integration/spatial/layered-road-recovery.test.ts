@@ -116,6 +116,38 @@ it.each(samples)(
   },
 );
 
+it.each(samples)(
+  "does not exchange an exact cold choice for identical stock under another traffic policy at $seed",
+  async (profile) => {
+    const { cold, ports, scope, shape, saved } = await installedRoad(profile, false, false, true);
+    const world = cold();
+    const exact = await restoreRoadGroup(world, ports, scope, signal);
+    if (exact.kind !== "Ready") throw Error(exact.reason);
+    const [ascent] = shape.demand.required;
+    if (!ascent) throw Error("Missing ascent");
+    const directSurvey = ports.survey(exact.source, shape.demand, signal);
+    if (!directSurvey) throw Error("Missing road survey");
+    // These policies are individually feasible with the exact same geometry.
+    // The receipt nonetheless binds the originally checked directed isolation.
+    const policies = [[], [{ from: id("crest"), to: ascent.from }]];
+    for (const forbidden of policies) {
+      const projected: RoadRecoveryPorts = {
+        ...ports,
+        project(...args) {
+          const original = ports.project(...args);
+          if (!original) return;
+          return { ...original, demand: { ...original.demand, forbidden } };
+        },
+      };
+      expect(
+        proposeGroundedDistrictRoads({ ...shape.demand, forbidden }, directSurvey, signal).kind,
+      ).toBe("Proposed");
+      await expect(restoreRoadGroup(world, projected, scope, signal)).resolves.toEqual(physical);
+    }
+    expect(world.captureRootCheckpoint()).toEqual(saved);
+  },
+);
+
 async function retire(world: WorldJournal, owner: Fixture["scope"]["owner"]) {
   const { world: root, timeline, catalog } = world.head();
   const action = world.begin(

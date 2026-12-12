@@ -106,6 +106,11 @@ async function describe(choice: Found, scope: RoadChoiceScope) {
     ceiling: network.headroomMm,
     grade: network.gradePermille,
     required: network.required.map(({ from, to }) => ({ from, to })),
+    // Bind the negative policy just as tightly as required paths. Omitting an empty
+    // policy preserves the v1 digest of all previously recorded choices.
+    ...(network.forbidden?.length
+      ? { forbidden: network.forbidden.map(({ from, to }) => ({ from, to })) }
+      : {}),
     paths: evidence.paths.map((path) => [...path]),
     lanes: lanes.map(({ id, from, to, mode, traffic }) => ({ id, from, to, mode, traffic })),
     junctions: pads.map(({ id, demand }) => ({ id, demand: structuredClone(demand) })),
