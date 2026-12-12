@@ -76,6 +76,12 @@ An [occupied survey](occupied.ts) contributes one established terrain candidate 
 
 A [survey specialist](assessment.ts) receives one provisional joint layout, after base support, water and route checks. It may request additional readings and provide alternatives for readings requested by other packs. The [network](../../../packages/generation/specialists/negotiation.ts) matches keys under this survey only. Usable readings require an independent local check and all applicable joint checks. A conflict resumes the worker's pose search. Missing evidence cannot authorize a write. Replay recomputes the bounded measurements on the exact saved layout without searching for a new layout. The measurement envelope is 100,000 operations per proof and the placement worker additionally charges its shared probe budget.
 
+A [conditional reader](../../../tests/integration/generation/site-conditional-budget.test.ts)
+can exceed its local proof limit at one observed location. The shared search
+keeps that gap and may still verify a different location on the same remaining
+work account. A hard pin on the costly location stays unresolved with
+`BudgetExceeded`; local feedback does not reset the shared limit or relax a pin.
+
 The [two-pack control](../../../tests/integration/generation/site-assessments.test.ts) first observes an unconstrained placement. An independent policy requires another position and asks a separately installed instrument to measure it. Removing the instrument refuses publication, and reversing installation order reproduces the cold readback. Service capacities count distinct directed consumers over the full graph. A stock capacity cannot enlarge an exclusive physical contact port.
 
 ### Nested placement

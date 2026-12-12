@@ -98,7 +98,8 @@ export function assessSurvey(
   return false;
 }
 
-/** Internal signal for unwinding a bounded placement attempt with incomplete measurements. */
+/** A gap in one candidate's independently measured proof. The enclosing
+ * SpatialBudget's exhaustion or cancellation throws its own distinct sentinel. */
 export class AssessmentGap extends Error {
   constructor(readonly reason: GenerationUnresolved["reason"]) {
     super(reason);

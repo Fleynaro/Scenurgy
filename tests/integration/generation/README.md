@@ -46,6 +46,11 @@ Buildings installations. An uneven two-branch population previously stopped
 with nine unused trials and hid a feasible detached dwelling. The held-out
 refusal exercises all 32 available trials without publishing a partial result.
 
+[Conditional survey budgets](site-conditional-budget.test.ts) link an independent
+datum and bounded terrain reader to a policy that demands the expensive reading
+only after measuring the selected location. Nearby choices can recover, but
+the same exact costly pin never publishes a partial World.
+
 [Site populations](site-populations.test.ts) sends compact typed sketches through admission, the installed coordinator and a new writer recovered from the checkpoint. It verifies count fallback within bounds, non-additive named membership, scoped density, foundation fractions and global prohibitions. An independent cell oracle checks two named rivers and 100 terrain seeds. Negative cases replace a worker patch, swap courses, contradict a quantity or remove an eligible role. The tests assert zero publication on refusal.
 
 [Inspection indexes](inspection-index.test.ts) follow multiple typed premises through a real floor publication, including authored coverage and an unmatched local rule. [Furnishing inspection](furnishing-inspection.test.ts) covers grounded predicates, suppressed defaults and byte-identical checkpoints. [Site composition](site-composition.test.ts) tests winning alternatives, population readback and observer isolation.

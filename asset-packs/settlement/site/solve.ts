@@ -1,5 +1,6 @@
 import { interiorFloors, fitsInterior, coversFloor } from "./interiors";
 import { AssessmentGap } from "./assessment";
+import { strongerTrialFailure } from "@scenurgy/solver";
 import {
   SpatialBudget,
   clearance,
@@ -478,11 +479,15 @@ function assign(
     } catch (error) {
       if (
         !(error instanceof AssessmentGap) ||
-        (error.reason !== "Unsupported" && error.reason !== "IncompleteContext")
+        (error.reason !== "Unsupported" &&
+          error.reason !== "IncompleteContext" &&
+          error.reason !== "BudgetExceeded")
       )
         throw error;
-      // A dependent reader may only be required at this particular location.
-      // Keep its diagnostic if all locations fail, without vetoing its peers.
+      // An independently bounded reader may only be required at this
+      // location. Retire the provisional placement without refunding work.
+      // The enclosing SpatialBudget throws a distinct sentinel and never
+      // takes this branch, nor does an expired attempt.
       gap(error);
       return;
     }
@@ -724,7 +729,8 @@ export function solveSite(
     // downstream placement revisits the producer without changing any hard input.
     let missing: AssessmentGap | undefined;
     const remember = (error: AssessmentGap) => {
-      if (!missing || error.reason === "IncompleteContext") missing = error;
+      if (!missing || strongerTrialFailure(missing.reason, error.reason) !== missing.reason)
+        missing = error;
     };
     const negotiated = negotiateSite(
       request,
