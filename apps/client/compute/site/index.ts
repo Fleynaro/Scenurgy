@@ -7,6 +7,7 @@ import {
 } from "@scenurgy/settlement-pack/frontier";
 import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists/input";
 import { walkingDelivery } from "./frontier-delivery";
+import { issuedSpringField } from "./spring-source";
 import { bundledSite } from "../../composition/site-installation";
 import { record, type SiteJob } from "./wire";
 import { canonicalJson, defaultInputLimits, freezeData } from "@scenurgy/contracts";
@@ -33,12 +34,14 @@ import {
   siteOutputBytes,
   type SitePayload,
 } from "./packet";
+export { openSpringSource } from "./spring-source";
 
 /** @param pool - Persistent client compute budget. @param input - Complete operation identity.
  * @param telemetry - Host telemetry. @param trace - Explicit generation parent. @param signal - Attempt.
  * @param catalog - Exact retained lock when playing a pinned edition; otherwise the active kit.
  * @param onDispatch - Optional aggregate counter at the actual worker slot.
  * @param connector - Host-local receiver for paired roads or a signed spring.
+ * @param check - Extra live display fence for a projected spring. Cannot grant authority.
  * @param decode - Reply schema for this operation. @returns Checked result under this digest and trace. */
 async function dispatch<T>(
   pool: ComputePool,
@@ -50,6 +53,7 @@ async function dispatch<T>(
   catalog?: string,
   onDispatch?: () => void,
   connector?: SiteInstallation,
+  check?: () => void,
 ): Promise<T> {
   const span = telemetry.start("site.dispatch", {}, telemetry.extract(trace));
   let status: "ok" | "error" = "error";
@@ -81,6 +85,9 @@ async function dispatch<T>(
       child = telemetry.inject(span);
     const job: SiteJob = { kind: "site.work", version: 1, trace: child, hash, packet };
     const expected = span.spanContext().traceId;
+    // Hashing was asynchronous. A retired source cannot enqueue a job
+    // or earn another full bind on the back of a legitimate compact miss.
+    check?.();
     const result = await pool.submit({
       key: "site." + input.op,
       priority: 0,
@@ -110,6 +117,7 @@ async function dispatch<T>(
       },
     });
     signal.throwIfAborted();
+    check?.();
     status = "ok";
     return result;
   } finally {
@@ -241,7 +249,7 @@ export async function materializeSite(
  * @param walking - The caller has exactly three independently charged page slots and one carrier.
  * @param connector - Optional realm-local installation; every full bind needs the same authority.
  * @returns One explicitly scoped reader. Caller mutation cannot replace any captured role. */
-export async function openFrontierReader(
+export function openFrontierReader(
   pool: ComputePool,
   request: SiteRequest,
   frontier: SiteFrontier,
@@ -250,6 +258,36 @@ export async function openFrontierReader(
   catalog: string,
   walking?: { readonly maxPageBytes: number; readonly onDispatch: () => void },
   connector?: SiteInstallation,
+) {
+  return readPages(pool, request, frontier, telemetry, trace, catalog, walking, connector);
+}
+
+/** @param current - Additional lease and World liveness, never an issuer.
+ * @returns A viewport reader for an already verified spring. The private
+ * fence follows every compact, grouped and retry job, not just the final
+ * decoded page. Independent read-only pack clients retain their ordinary
+ * API without acquiring the viewport's native handoff authority. */
+export function springPageReader(current: () => boolean): typeof openFrontierReader {
+  return (pool, request, field, telemetry, trace, catalog, walking, kit) => {
+    const check = () => {
+      if (!current() || !kit || issuedSpringField(kit, catalog, request, field.plan) !== field)
+        throw Error("Retired or unissued spring reader");
+    };
+    check();
+    return readPages(pool, request, field, telemetry, trace, catalog, walking, kit, check);
+  };
+}
+
+async function readPages(
+  pool: ComputePool,
+  request: SiteRequest,
+  frontier: SiteFrontier,
+  telemetry: Telemetry,
+  trace: TraceCarrier,
+  catalog: string,
+  walking?: { readonly maxPageBytes: number; readonly onDispatch: () => void },
+  connector?: SiteInstallation,
+  check?: () => void,
 ) {
   const snapshot = freezeData(structuredClone({ request, plan: frontier.plan }));
   const source = await frontierSource(catalog, snapshot.request, snapshot.plan);
@@ -271,6 +309,7 @@ export async function openFrontierReader(
         catalog,
         walking?.onDispatch,
         connector,
+        check,
       );
       if (block) return block;
       warm = false;
@@ -285,6 +324,7 @@ export async function openFrontierReader(
       catalog,
       walking?.onDispatch,
       connector,
+      check,
     );
     warm = true;
     return block;
@@ -304,6 +344,7 @@ export async function openFrontierReader(
         catalog,
         walking.onDispatch,
         connector,
+        check,
       );
       if (result === "source-missing") warm = false;
       return result;

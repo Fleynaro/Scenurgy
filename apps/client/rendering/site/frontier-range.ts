@@ -28,7 +28,8 @@ import {
 } from "@scenurgy/settlement-pack/frontier";
 import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
 import type { ComputePool } from "../../compute/compute-pool";
-import { openFrontierReader } from "../../compute/site";
+import { openFrontierReader, springPageReader } from "../../compute/site";
+import { issuedSpringField } from "../../compute/site/spring-source";
 import { fingerprint } from "./display-hash";
 import { frontierPacketBytes } from "../../compute/site/packet";
 import { enableNativePhysics } from "../../physics/native-scene";
@@ -228,9 +229,25 @@ export async function openFrontier(host: DisplayHost) {
   const { telemetry, status, plan } = host,
     parent = telemetry.extract(host.trace);
   const { kit, stock } = host;
+  const spring = issuedSpringField(kit, host.catalog, host.request, plan);
+  if (spring && kit.stock !== stock) throw Error("Foreign spring stock");
+  // The journal can stay current while an individual projection retires.
+  // Never rebuild an equal plan: its separate identity does not own the
+  // existing native walker. The WeakMap lookup is O(1), not a new solve.
+  const live = () => {
+    if (!host.current()) return false;
+    if (!spring) return true;
+    if (host.stock !== stock || host.kit !== kit || host.plan !== plan) return false;
+    try {
+      return issuedSpringField(kit, host.catalog, host.request, plan) === spring;
+    } catch {
+      return false;
+    }
+  };
   const sourceKey = () =>
     canonicalHash([siteFrontierVersion, host.catalog, host.seed, host.request, host.plan]);
   const witness = await sourceKey();
+  if (spring && !live()) throw Error("Retired spring display");
   const width = frontierSide * plan.cellSize,
     half = (plan.size * plan.cellSize) / 2;
   // The shared residency scheduler indexes 64 m surface cells. Convert the survey's
@@ -275,6 +292,7 @@ export async function openFrontier(host: DisplayHost) {
   let onFoot = false;
   let draining: Promise<void> | undefined;
   function activate(entry: FlightEye, local?: SiteGround): ResidentWindow {
+    if (spring && !live()) throw Error("Retired spring display");
     if (onFoot || (local && (preparing || staging || origin)))
       throw Error("Occupied regional view");
     onFoot = !!local;
@@ -282,7 +300,7 @@ export async function openFrontier(host: DisplayHost) {
     const version = ++session;
     preparing = true;
     const life = new AbortController();
-    const current = () => version === session && !life.signal.aborted && host.current();
+    const current = () => version === session && !life.signal.aborted && live();
     const bookmark = local ? undefined : saved;
     const resume = bookmark && {
       position: bookmark.centre,
@@ -398,7 +416,7 @@ export async function openFrontier(host: DisplayHost) {
           if (!current()) return;
         }
         status.dataset.frontierStage = "survey";
-        const field = planSiteFrontier(host.request, plan, host.stock, host.kit);
+        const field = spring ?? planSiteFrontier(host.request, plan, host.stock, host.kit);
         if (field.kind === "Unresolved") {
           report(field.reason, field.detail);
           return;
@@ -428,9 +446,10 @@ export async function openFrontier(host: DisplayHost) {
           return;
         }
         retained = root;
+        const channel = spring ? springPageReader(current) : openFrontierReader;
         const [sourceSignature, read] = await Promise.all([
           fingerprint(host.original),
-          openFrontierReader(
+          channel(
             host.pool,
             host.request,
             field,
@@ -445,6 +464,7 @@ export async function openFrontier(host: DisplayHost) {
                   },
                 }
               : undefined,
+            spring ? kit : undefined,
           ),
         ]);
         if (!current()) return;
@@ -498,6 +518,7 @@ export async function openFrontier(host: DisplayHost) {
               tiles.map((t) => t.solids),
             ),
           show(centre, tiles) {
+            if (spring && !current()) throw Error("Retired spring window");
             const checked = contacts.ready;
             if (!checked) throw Error("Lost verified regional contact");
             preparing = staging = false;
@@ -635,7 +656,7 @@ export async function openFrontier(host: DisplayHost) {
         else native.dispose();
         origin = undefined;
         footprint = extent(noOrigin);
-        if (host.current()) {
+        if (live()) {
           host.present();
           for (const key of Object.keys(status.dataset))
             if (key.startsWith("frontier")) Reflect.deleteProperty(status.dataset, key);
@@ -651,8 +672,7 @@ export async function openFrontier(host: DisplayHost) {
     expand: (eye: FlightEye): FlightRange => activate(eye),
     walk(local: SiteGround, yaw: number, pitch: number) {
       const pose = local.controller.snapshot();
-      if (!host.current() || !pose || !local.current().covered || !Number.isFinite(yaw + pitch))
-        return;
+      if (!live() || !pose || !local.current().covered || !Number.isFinite(yaw + pitch)) return;
       // Walking uses +X as yaw zero; signed flight demand uses +Z. No
       // spectator bookmark, free camera position or pitch speed is applied.
       const initial: FlightEye = { position: pose.centre, yaw: Math.PI / 2 - yaw, pitch };

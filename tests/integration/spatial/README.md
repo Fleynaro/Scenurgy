@@ -19,6 +19,18 @@ retires the issue; abort and explicit disposal also revoke it. No renderer
 or public menu is involved.
 Run `npm exec vitest run tests/integration/spatial/spring-source.test.ts`.
 
+[Scoped spring viewport](spring-window.test.ts) uses an independently
+[installed host](spring-window.ts), NullEngine with Havok V2 and the real
+worker protocol with local scheduling. In spectator mode all nine wet
+stations must belong to indexed water buffers after a 25-page handoff.
+The walking lease must cover eight actual steps and return the displaced
+actor to the survey. Revoking the issue during a detached pending full
+reply must block without uploading a page. The [independent compact
+probe](spring-renew.test.ts) revokes a genuine cache miss between its
+return and delivery: no follow-up bind is authorized. These are not
+browser images, a bundled registration or mobile timings.
+Run `npm exec vitest run tests/integration/spatial/spring-window.test.ts tests/integration/spatial/spring-renew.test.ts`.
+
 [Spring trade on foot](spring-trade-native.test.ts) follows only the
 accepted transposed case, seed 36280411 at 4.125 m per station. One
 independently verified field owns the immutable plan used to materialize

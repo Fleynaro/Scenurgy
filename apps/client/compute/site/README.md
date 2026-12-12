@@ -24,6 +24,15 @@ match both identities, the exact installed recipient and its live issue.
 Disposal or cancellation retires the association, not the World or a sibling
 projection. This is a local prerequisite, not an active player installation.
 
+The [player adapter](../../player/capabilities/site.player.ts) passes the
+issued receiver to planning and materialization, then shares the same
+detached plan with the [window](../../rendering/site/frontier-range.ts).
+A live journal alone cannot authorize a retired display. Every scoped
+spring job checks the issue before enqueue and after correlated decode,
+including a compact miss before a full retry. Standard readers still
+use the original independent stock path; no catalog is added to
+[the bundled lookup](../../composition/site-installation.ts).
+
 An optional [named crossing packet](reaches.ts) carries only the projected
 row-major masks on the request and one canonical dry-endpoint pair per demand on
 the reply. Neither carries the original author ticket. A named reply requires

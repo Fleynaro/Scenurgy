@@ -16,6 +16,7 @@ import type { PlayerCapability, PlayerDraftContext, PlayerRegistration } from ".
 import type { GenerationEvidence } from "@scenurgy/generation/planning";
 import type { SiteView } from "../../rendering/site";
 import type { ComputePool } from "../../compute/compute-pool";
+import type { openSpringSource } from "../../compute/site";
 import { siteNavigation } from "../site-navigation";
 import { linkedScopes } from "../site-editor/linked-scopes";
 import { createSiteParameter } from "../site-editor";
@@ -184,11 +185,13 @@ export const site: PlayerCapability = {
       released = false;
     let view: SiteView | undefined;
     let pool: ComputePool | undefined;
+    let spring: ReturnType<typeof openSpringSource>;
     let navigation: ReturnType<typeof siteNavigation> | undefined;
     const dispose = () => {
       if (released) return;
       released = true;
       signal.removeEventListener("abort", dispose);
+      spring?.dispose();
       navigation?.dispose();
       view?.dispose();
       pool?.dispose();
@@ -216,6 +219,7 @@ export const site: PlayerCapability = {
         siteForLock(root.catalog),
       ]);
       signal.throwIfAborted();
+      spring = worker.openSpringSource(kit, root.catalog, signal);
       const owner = compute.createBrowserComputePool();
       pool = owner;
       signal.addEventListener("abort", dispose, { once: true });
@@ -253,6 +257,7 @@ export const site: PlayerCapability = {
               stop,
               observation,
               kit.metadata.lock,
+              spring?.receiver,
             );
             if (result.kind === "Unresolved") diagnostic = result.detail.slice(0, 224);
             return result;
@@ -285,13 +290,17 @@ export const site: PlayerCapability = {
       }
       // New and restored Worlds read the same retained witness. Camera interaction never
       // regenerates the committed plan or admits authoring data from an archive as a writer.
-      const { request, plan, decisions, edges } = await host.restoreSite(
+      const recovered = await host.restoreSite(
         journal,
         evidence ? undefined : collect,
         kit,
         course ? { read: course, signal } : undefined,
       );
       signal.throwIfAborted();
+      // A verified signed projection detaches its plan. Use this same
+      // immutable pair for the near walker and later signed handoffs.
+      const { decisions, edges } = recovered;
+      const { request, plan } = spring?.project(recovered.request, recovered.plan) ?? recovered;
       if (evidence && inspect) {
         // An inspection panel cannot interrupt materialization of the verified World.
         void Promise.resolve(evidence)
@@ -307,6 +316,7 @@ export const site: PlayerCapability = {
         signal,
         "near",
         kit.metadata.lock,
+        spring?.receiver,
       );
       const { openSiteView } = await import("../../rendering/site");
       signal.throwIfAborted();
@@ -326,7 +336,7 @@ export const site: PlayerCapability = {
           request,
           ...(source.kind === "restored" && source.viewpoint && { saved: source.viewpoint }),
           current() {
-            if (released || signal.aborted) return false;
+            if (released || signal.aborted || (spring && !spring.current())) return false;
             const h = journal.head();
             return (
               h.world === bound.world &&
