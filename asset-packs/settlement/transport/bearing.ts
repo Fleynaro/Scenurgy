@@ -763,3 +763,96 @@ export function verifyRoadBearing(
     footprintMm2: b.length * request.widthMm,
   };
 }
+
+/** The director may leave the foundation elevation unspecified. The signed
+ * survey determines eligible flat seats; it does not round the soil or create
+ * an artificial foundation in a hole. Sloped or wavy beds remain unsupported
+ * by this version of the stock. */
+export type UnfixedBearingSeat = Omit<RoadBearingRequest, "groundMm">;
+
+export type BearingSeat =
+  | { readonly kind: "Measured"; readonly request: RoadBearingRequest }
+  | {
+      readonly kind: "Rejected";
+      readonly reason:
+        | "Registration"
+        | "InvalidMesh"
+        | "BudgetExceeded"
+        | "MissingFoundationContact";
+    };
+
+type Land = RoadBearingSurvey["foundation"];
+const maxCandidateSeats = 8;
+
+/** @param base - Bounded cardinal shoe profile with explicit footprint and cap.
+ * @param land - Both independently retained meshes, already scoped by the host.
+ * @returns One exact seat for existing flat-bearing stock, without running
+ * the full deck verifier. Do not interpret this as a placement grant or
+ * collision-ready bearing; ordinary remeasurement must still run. */
+export function measureBearingSeat(
+  base: UnfixedBearingSeat,
+  land: Land,
+  signal?: AbortSignal,
+): BearingSeat {
+  signal?.throwIfAborted();
+  if (
+    land.frame !== base.frame ||
+    land.id !== base.foundationId ||
+    !["soil", "foundation"].includes(land.kind) ||
+    !triple(base.fromMm) ||
+    !triple(base.toMm) ||
+    !aligned(base.widthMm / 2) ||
+    base.widthMm < 750 ||
+    base.widthMm > 16000
+  )
+    return { kind: "Rejected", reason: "Registration" };
+  const g = readFaces(land.geometry, origin);
+  if (typeof g === "string") return { kind: "Rejected", reason: g };
+  const c = readFaces(land.collision, origin);
+  if (typeof c === "string") return { kind: "Rejected", reason: c };
+  const x0 = 2 * Math.min(base.fromMm[0], base.toMm[0]),
+    x1 = 2 * Math.max(base.fromMm[0], base.toMm[0]),
+    z0 = 2 * Math.min(base.fromMm[2], base.toMm[2]),
+    z1 = 2 * Math.max(base.fromMm[2], base.toMm[2]);
+  const alongX = x0 !== x1;
+  if (alongX === (z0 !== z1)) return { kind: "Rejected", reason: "Registration" };
+  const intersects = (f: Face) =>
+    f.max[0] > x0 - (alongX ? 0 : base.widthMm) &&
+    f.min[0] < x1 + (alongX ? 0 : base.widthMm) &&
+    f.max[2] > z0 - (alongX ? base.widthMm : 0) &&
+    f.min[2] < z1 + (alongX ? base.widthMm : 0);
+  const heights = new Set<number>();
+  // A possible horizontal seat has an upward face at exactly that plane in
+  // both streams. Use physical materialization, never an inferred world height.
+  for (const face of g) {
+    if (!intersects(face) || face.normal[1] <= 0 || face.min[1] !== face.max[1]) continue;
+    const elevation = face.min[1] / 2;
+    if (!aligned(elevation)) continue;
+    heights.add(elevation);
+    if (heights.size > maxCandidateSeats) return { kind: "Rejected", reason: "BudgetExceeded" };
+  }
+  const collisionHeights = new Set<number>();
+  for (const face of c) {
+    const elevation = face.min[1] / 2;
+    if (
+      heights.has(elevation) &&
+      intersects(face) &&
+      face.normal[1] > 0 &&
+      face.min[1] === face.max[1]
+    )
+      collisionHeights.add(elevation);
+  }
+  for (const groundMm of [...heights].sort((a, b) => b - a)) {
+    signal?.throwIfAborted();
+    if (!collisionHeights.has(groundMm)) continue;
+    const request: RoadBearingRequest = { ...base, groundMm };
+    const frame = basis(request);
+    if (!frame) continue;
+    const visual = contact(frame, g, false);
+    const solid = visual === "Covered" ? contact(frame, c, false) : undefined;
+    if (visual === "Budget" || solid === "Budget")
+      return { kind: "Rejected", reason: "BudgetExceeded" };
+    if (visual === "Covered" && solid === "Covered") return { kind: "Measured", request };
+  }
+  return { kind: "Rejected", reason: "MissingFoundationContact" };
+}

@@ -102,3 +102,20 @@ simplified without opening the shaft; retaining walls stayed broad. The
 extreme grades yield pronounced wedges as prescribed. Review used diagnostic
 material colours, not a client rendering, gameplay activation, PBR approval
 or mobile performance measurement.
+
+### A seat with no prescribed height
+
+The measured survey can leave `groundMm` open. `measureBearingSeat` checks
+only independently indexed foundation meshes and never reads a height from
+paint, snaps slopes to the stock lattice, or adds an artificial platform.
+It picks the highest fully covered exact horizontal plane with no intrusion
+in either stream. A `Measured` result is a candidate prescription, not a
+verified support: the standard bearing check still joins actual deck, stock,
+foundation and protected clearances. Scope admission and land rights remain
+with the host.
+
+[Independent seat cases](../../../tests/integration/spatial/road-bearing-seat.test.ts)
+read two signed worlds in different orientations. They omit the elevation,
+recover the original levels from both physical streams and refuse a collision
+plane that has moved. Stack limits classify excess work separately from
+a missing seat.
