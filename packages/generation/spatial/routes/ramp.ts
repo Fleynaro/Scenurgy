@@ -131,9 +131,9 @@ function verifyPlanarRoad(
     signal?.throwIfAborted();
     const sources: (readonly Face[])[] = [];
     let totalFaces = 0;
-    for (const owner of [road, ...obstacles]) {
+    for (const [index, owner] of [road, ...obstacles].entries()) {
       signal?.throwIfAborted();
-      const faces = readFaces(owner[stream], origin);
+      const faces = readFaces(owner[stream], origin, index === 0 ? "local" : "road-clearance");
       if (typeof faces === "string") return { kind: "Rejected", reason: faces, stream };
       totalFaces += faces.length;
       if (totalFaces > 16384) return { kind: "Rejected", reason: "BudgetExceeded", stream };

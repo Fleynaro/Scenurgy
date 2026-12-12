@@ -39,11 +39,13 @@ export const meshLimits = {
  * is outside this physical reference edition, not a nearly correct stair we may snap into place.
  * @param mesh - One independently indexed renderer or contact stream; no part labels required.
  * @param origin - Requested world-space anchor in half-mm ticks, far from zero is allowed.
+ * @param range - Road neighbours use a separate, bounded clearance stencil.
  * @returns Validated triangles or a bounded refusal, never an empty surface on bad input.
  */
 export function readFaces(
   mesh: RouteMesh | undefined,
   origin: Point,
+  range: "local" | "road-clearance" = "local",
 ): readonly Face[] | MeshRefusal {
   if (
     !mesh ||
@@ -58,6 +60,11 @@ export function readFaces(
   if (p.length > meshLimits.vertices * 3 || indices.length > meshLimits.faces * 3)
     return "BudgetExceeded";
   if (!p.length || p.length % 3 || !indices.length || indices.length % 3) return "InvalidMesh";
+  // A road origin and an obstacle can sit at opposing edges of the same
+  // 128 m stock frame. Decode the whole obstacle, not cropped coverage or a
+  // guessed floor. The doubled bound still keeps normal products exact in
+  // Number (differences ≤ 512,000 ticks); clipping uses BigInt.
+  const maxLocal = meshLimits.maxLocalTicks * (range === "road-clearance" ? 2 : 1);
   const vertices: Point[] = [];
   for (let k = 0; k < p.length; k += 3) {
     const x = p[k],
@@ -69,8 +76,7 @@ export function readFaces(
       y * meshLimits.ticksPerMetre - origin[1],
       z * meshLimits.ticksPerMetre - origin[2],
     ];
-    if (!v.every((n) => Number.isSafeInteger(n) && Math.abs(n) <= meshLimits.maxLocalTicks))
-      return "InvalidMesh";
+    if (!v.every((n) => Number.isSafeInteger(n) && Math.abs(n) <= maxLocal)) return "InvalidMesh";
     vertices.push(v);
   }
   const faces: Face[] = [];

@@ -106,3 +106,26 @@ it("closes the longitudinal endpoint after swapping axes, and requires the ramp 
     stream: "collision",
   });
 });
+
+it("measures a long neighboring face without losing its obstruction or rounding far vertices", () => {
+  const longFace = (farX: number, y: number) =>
+    quad([
+      [farX, y, -1],
+      [farX, y, 1],
+      [51, y, 1],
+      [51, y, -1],
+    ]);
+  const clear = longFace(-26, 12);
+  const blocked = longFace(-26, 6);
+  expect(verifyPlanarRoadRamp(horizontalRamp, [layer(clear)], demand).kind).toBe("Verified");
+  expect(
+    verifyPlanarRoadRamp(horizontalRamp, [{ ...layer(clear), collision: blocked }], demand),
+  ).toEqual({ kind: "Rejected", reason: "Obstruction", stream: "collision" });
+  for (const invalid of [-26.00017, -79]) {
+    expect(verifyPlanarRoadRamp(horizontalRamp, [layer(longFace(invalid, 12))], demand)).toEqual({
+      kind: "Rejected",
+      reason: "InvalidMesh",
+      stream: "geometry",
+    });
+  }
+});

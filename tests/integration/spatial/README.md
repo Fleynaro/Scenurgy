@@ -19,3 +19,10 @@ centre. Only the level bed supports the 1 m shoe. The
 keep the original indexed triangles in each stream, and the pinned local
 topology may not silently move its supports. The test checks a physical
 proposal, not permission to join terminal roads or write a World.
+
+[Three-level interchange](metro-three-level.test.ts) stacks an independent tunnel,
+street and rooftop plaza at one crossing. A long one-way climb and three separate
+plaza transfers connect only the two nominated levels. Rotated/translated fixtures
+measure all three owners at the same XZ, both shoulders across the actual incline
+joints, and reject a missing face in either geometry stream. This is a bounded stock
+network and contact test, not automatic city placement or a vehicle simulation.

@@ -42,7 +42,11 @@ nonintegral handoffs between faces, tangent caps and missing support. Run `npx v
 
 Use `@scenurgy/generation/routes/mesh` and `@scenurgy/generation/routes/coverage` from
 trusted specialists. The reader admits at most 8,192 vertices and 4,096 faces per stream.
-All decoded local coordinates must fit ±128,000 ticks. Planar coverage accepts up to 48
+Support coordinates must fit ±128,000 ticks. Road clearance neighbours may lie at
+opposite edges of the shared 128 m stock frame, so that query admits ±256,000 ticks
+for obstruction sources only. It still validates every indexed vertex exactly;
+coordinates outside that budget or off the lattice are rejected rather than discarded.
+Planar coverage accepts up to 48
 faces per patch. The caller bounds the number of queries and interprets evidence in the
 original frame. [Mesh witness sealing](../mesh-witness.ts) snapshots the same indexed
 streams at publication. All operations are CPU-only and retain no renderer or World handles.
