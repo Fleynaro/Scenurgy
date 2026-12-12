@@ -153,7 +153,8 @@ export async function applyReviewedLayeredRoadCrossing(
 ) {
   signal.throwIfAborted();
   const issued = approvals.get(approved);
-  if (issued?.journal !== journal) return refusals("Unsupported");
+  // Continue can review an inherited survey but is not the live root editor.
+  if (issued?.journal !== journal || journal.head().parent) return refusals("Unsupported");
   approvals.delete(approved);
   const { projection, outlet, review, lifetime } = issued;
   const interrupted = () => lifetime.aborted;
@@ -204,34 +205,16 @@ export async function applyReviewedLayeredRoadCrossing(
           ...writer,
           async solve(context) {
             const pending = await writer.solve(context);
-            const result =
-              pending.kind === "Candidate" &&
+            return pending.kind === "Candidate" &&
               context.checkCandidate &&
               !(await context.checkCandidate(pending.proposal))
-                ? refusals("RejectedAssignment")
-                : pending;
-            if (
-              result.kind === "Unresolved" &&
-              result.reason !== "Stale" &&
-              !context.signal.aborted &&
-              recipient.head() === review.head &&
-              recipient.read() === review.view
-            ) {
-              // This review has no automatic retry. Retire the exact owned
-              // command via the ordinary terminal barrier, without a geometry
-              // event, so a negative physical trial cannot hold Save open.
-              const { world, timeline, commandId } = context.ticket.intent;
-              protocol.cancelGeneration(context.ticket.intent, {
-                world,
-                timeline,
-                commandId,
-                writerEpoch: review.head.writerEpoch,
-              });
-            }
-            return result;
+              ? refusals("RejectedAssignment")
+              : pending;
           },
         },
-        tracing,
+        // A reviewed port is deliberately single-use. Close only its exact
+        // uncommitted claim, including a stop before the solver callback.
+        { ...tracing, finalizeUnpublishedReview: true },
       );
     },
   };

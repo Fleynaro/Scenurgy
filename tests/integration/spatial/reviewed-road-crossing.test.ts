@@ -9,7 +9,7 @@ import {
 } from "@scenurgy/settlement-pack/specialists";
 import type { RouteMesh } from "@scenurgy/generation/routes/mesh";
 import { sealMeshLayer } from "@scenurgy/generation";
-import { WorldJournal } from "@scenurgy/world";
+import { WorldJournal, type WorldJournalOptions } from "@scenurgy/world";
 import { expect, it } from "vitest";
 import { discoverInstalledRoadOutlets } from "../../../apps/client/composition/road-sources";
 import { roadPageSite } from "../../../apps/client/composition/site-installation";
@@ -30,7 +30,11 @@ const profiles = [
 const unresolved = { seed: 5710831, pitch: 4.875, east: true, lateral: 10 } as const;
 type Profile = (typeof profiles)[number] | typeof unresolved;
 
-async function ordinarySurface(profile: Profile, roads = true) {
+async function ordinarySurface(
+  profile: Profile,
+  roads = true,
+  observer?: WorldJournalOptions["instrumentation"],
+) {
   const kit = roads ? await roadPageSite() : await installSiteProviders([habitatSitePack]);
   const genesis = {
     world: id("junction-demo"),
@@ -41,7 +45,7 @@ async function ordinarySurface(profile: Profile, roads = true) {
     writerEpoch: 1,
     nextSequence: 1,
   };
-  const journal = new WorldJournal(genesis);
+  const journal = new WorldJournal(genesis, observer && { instrumentation: observer });
   const point = (progress: number): Cell =>
     profile.east ? [18 - progress, profile.lateral] : [profile.lateral, progress];
   const sketch: SiteSketch = {
@@ -258,4 +262,89 @@ it("keeps an unmeasurable pair unresolved without geometry and leaves the one-sh
     kind: "Cancelled",
     outcome: { hash: reviewed.hash },
   });
+});
+
+it.each(["before claim", "after claim", "commit entry", "after commit"] as const)(
+  "settles the actual one-use road delivery when stopped %s at the checkpoint barrier",
+  async (stage) => {
+    const stop = new AbortController();
+    let armed = false;
+    const { journal, genesis } = await ordinarySurface(profiles[0], true, {
+      start(phase) {
+        if (armed && stage === "commit entry" && phase === "world.command.commit") stop.abort();
+        return {
+          finish() {
+            if (
+              armed &&
+              ((stage === "after claim" && phase === "world.command.claim") ||
+                (stage === "after commit" && phase === "world.command.commit"))
+            )
+              stop.abort();
+          },
+        };
+      },
+    });
+    const before = journal.captureRootCheckpoint();
+    const view = journal.read(),
+      outlet = await nominate(journal),
+      key = id("stopped-crossing"),
+      draft = roadCrossingDraft(journal, outlet, key, 44);
+    if (!draft) throw Error("No input for stopping");
+    const reviewed = await reviewLayeredRoadCrossing(journal, outlet, canonicalJson(draft), live);
+    if (reviewed.kind !== "Reviewed") throw Error(canonicalJson(reviewed));
+
+    // Instrumentation stops the actual writer's synchronous barriers, without
+    // replacing either provider, candidate or independent verification.
+    armed = true;
+    if (stage === "before claim") stop.abort();
+    const applied = applyReviewedLayeredRoadCrossing(journal, reviewed, stop.signal);
+    if (stage === "after commit")
+      await expect(applied).resolves.toMatchObject({ kind: "Committed" });
+    else await expect(applied).rejects.toMatchObject({ name: "AbortError" });
+    expect(stop.signal.aborted).toBe(true);
+
+    const saved = journal.captureRootCheckpoint();
+    const replayed = WorldJournal.recover(genesis, structuredClone(saved));
+    expect(replayed.captureRootCheckpoint()).toEqual(saved);
+    if (stage === "before claim") {
+      expect(saved).toEqual(before);
+      expect(replayed.receipt(key)).toBeUndefined();
+    } else if (stage === "after commit") {
+      expect(saved.head.revision).toBe(2);
+      expect(replayed.receipt(key)).toMatchObject({
+        kind: "Committed",
+        outcome: { hash: reviewed.hash, revision: 2 },
+      });
+    } else {
+      expect(journal.read()).toBe(view);
+      expect(saved.head.revision).toBe(before.head.revision);
+      expect(saved.head.commandCursor).toBe(before.head.commandCursor + 1);
+      expect(saved.batches).toEqual(before.batches);
+      expect(replayed.receipt(key)).toMatchObject({
+        kind: "Cancelled",
+        outcome: { hash: reviewed.hash, revision: before.head.revision },
+      });
+    }
+  },
+);
+
+it("continues to provide a pure review on a saved fork without handing it root write authority", async () => {
+  const { journal } = await ordinarySurface(profiles[0]);
+  const saved = journal.captureRootCheckpoint(),
+    fork = journal.fork(id("read-only")),
+    before = fork.snapshot(),
+    outlet = await nominate(fork),
+    key = id("cold-write"),
+    draft = roadCrossingDraft(fork, outlet, key, 44);
+  if (!draft) throw Error("No read-only request");
+  const reviewed = await reviewLayeredRoadCrossing(fork, outlet, canonicalJson(draft), live);
+  if (reviewed.kind !== "Reviewed") throw Error(canonicalJson(reviewed));
+  expect(await applyReviewedLayeredRoadCrossing(fork, reviewed, live)).toEqual({
+    kind: "Unresolved",
+    reason: "Unsupported",
+  });
+  expect(fork.head()).toBe(before.head);
+  expect(fork.read()).toBe(before.view);
+  expect(fork.receipt(key)).toBeUndefined();
+  expect(journal.captureRootCheckpoint()).toEqual(saved);
 });

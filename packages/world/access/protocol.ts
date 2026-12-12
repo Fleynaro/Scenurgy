@@ -1,6 +1,6 @@
 import { canonicalJson,ContractFault,decodeStrictJson,GenerationGateway,parseDurableId } from "@scenurgy/contracts";
 import type { Admission,AdmissionInstrumentation,Catalog,GenerationAuthority,GenerationIR } from "@scenurgy/contracts";
-import type { CommandCancellation,CommandCancellationGrant,CommandIntent,WorldJournal } from "../history/journal";
+import type { Attempt,CommandCancellation,CommandCancellationGrant,CommandIntent,WorldJournal } from "../history/journal";
 import { WorldFault } from "../state/model";
 import type { CommandReceipt,WorldHead } from "../state/model";
 import { WorldQuery } from "./query";
@@ -156,12 +156,13 @@ export class WorldProtocol {
    *
    * @param cancellation - Exact admitted command identity to cancel.
    * @param grant - Trusted authorization under the current writer fence.
+   * @param expected - Optional exact attempt, not a serialized command field.
    * @returns The winning terminal receipt from the writer.
    */
-  public cancelGeneration(cancellation:CommandCancellation,grant:CommandCancellationGrant):CommandReceipt {
+  public cancelGeneration(cancellation:CommandCancellation,grant:CommandCancellationGrant,expected?:Attempt):CommandReceipt {
     const authority=this.authority.generation;
     if(!this.authority.canGenerate||cancellation.world!==authority.world||cancellation.timeline!==authority.timeline)
       throw new WorldFault("Unauthorized","Generation cancellation outside authority");
-    return this.journal.cancelCommand(cancellation,grant);
+    return this.journal.cancelCommand(cancellation,grant,expected);
   }
 }

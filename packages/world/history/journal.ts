@@ -437,28 +437,39 @@ export class WorldJournal {
    *
    * @param cancellation - World, timeline, command ID and original hash.
    * @param grant - Trusted authorization under the current writer epoch.
+   * @param expected - Optional exact claim owned by a single-use approved delivery.
    * @returns The single persisted in-memory winner, including prior success.
    */
-  public cancelCommand(cancellation:CommandCancellation,grant:CommandCancellationGrant):CommandReceipt {
-    return observeCommand(this.instrumentation,"world.command.cancel",()=>this.finalizeCancellation(cancellation,grant),
+  public cancelCommand(cancellation:CommandCancellation,grant:CommandCancellationGrant,expected?:Attempt):CommandReceipt {
+    return observeCommand(this.instrumentation,"world.command.cancel",()=>this.finalizeCancellation(cancellation,grant,expected),
       receipt=>receipt.kind,()=>({"scenurgy.world.command_cursor":this.state.head.commandCursor}));
   }
 
   /**
    * @param cancellation - Canonical command reference.
    * @param grant - Host authorization to cancel this command.
+   * @param expected - Optional exact claim and observed head, checked inside the same sync barrier.
    * @returns Terminal race winner without any domain writes.
    */
-  private finalizeCancellation(cancellation:CommandCancellation,grant:CommandCancellationGrant):CommandReceipt {
+  private finalizeCancellation(cancellation:CommandCancellation,grant:CommandCancellationGrant,expected?:Attempt):CommandReceipt {
     const {head,view}=this.state;
     if(cancellation.world!==head.world||cancellation.timeline!==head.timeline||grant.world!==head.world||
       grant.timeline!==head.timeline||grant.commandId!==cancellation.commandId)
       throw new WorldFault("Unauthorized","Command cancellation outside authority");
     if(grant.writerEpoch!==head.writerEpoch)throw new WorldFault("StaleWriter","Writer fence changed");
     if(!digest(cancellation.hash))throw new WorldFault("InvalidProposal","Invalid command hash");
+    if(expected!==undefined&&(!this.attempts.has(expected)||expected.intent.commandId!==cancellation.commandId))
+      throw new WorldFault("StaleObservation","Cancellation no longer owns the exact command claim");
     const previous=this.duplicate(cancellation);
     if(previous!==undefined)return previous;
     const claimed=this.state.claims.get(cancellation.commandId);
+    if(expected!==undefined) {
+      // A retry can replace a retired claim at the same revision, cursor and
+      // writer epoch. Check the actual token, not merely the stable intent.
+      this.checkReview(expected.head);
+      if(claimed!==expected||expected.observationEpoch!==this.observationEpoch)
+        throw new WorldFault("StaleObservation","Cancellation no longer owns the exact command claim");
+    }
     if(claimed===undefined)throw new WorldFault("InvalidProposal","No active command to cancel");
     if(claimed.intent.hash!==cancellation.hash)throw new WorldFault("CommandConflict","Command ID reused with different hash");
     const next=nextHead(head,0);

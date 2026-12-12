@@ -21,8 +21,12 @@ The reader rederives the finite domain from the original outlet and approved goa
 and remeasures the recorded shape instead of choosing another one. A busy page
 refuses before claim. An ordinary negative measured trial terminates the
 one-shot claim with a cancellation receipt and no geometry event, so the
-checkpoint remains saveable. A stale writer never finalizes on behalf of
-its replacement.
+checkpoint remains saveable. Stopping a live claimed delivery also settles
+that exact attempt before publication, including a stop before solving or
+inside the commit barrier. A stop before any claim leaves no receipt; a stop
+after commitment retains the successful receipt. A stale writer never finalizes
+on behalf of its replacement. Read-only Continue forks can measure and review
+a request, but this root host will not apply it there.
 
 [Integration tests](../../../../tests/integration/spatial/reviewed-road-crossing.test.ts)
 generate the old streets and ground without authored heights, approve only the

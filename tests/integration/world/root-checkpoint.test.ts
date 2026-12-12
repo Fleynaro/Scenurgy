@@ -30,7 +30,8 @@ function claim(journal: WorldJournal, index: number) {
   if (admitted.kind !== "Attempt") throw new Error("Expected one fresh attempt");
   return {
     attempt: admitted.attempt,
-    finalize: () => journal.cancelCommand(command, { ...genesis, commandId, writerEpoch: 1 }),
+    finalize: (expected?: typeof admitted.attempt) =>
+      journal.cancelCommand(command, { ...genesis, commandId, writerEpoch: 1 }, expected),
   };
 }
 
@@ -84,4 +85,39 @@ it("captures a larger authorized receipt prefix without weakening the default or
   expect(cold.receipt(id("test:213"))?.kind).toBe("Cancelled");
   expect(cold.captureRootCheckpoint(214)).toEqual(archive);
   expect(() => cold.fork(id("child")).captureRootCheckpoint(214)).toThrow("ancestry");
+});
+
+it("never settles a replacement claim through an earlier exact attempt", () => {
+  let duringCancellation: (() => void) | undefined;
+  const journal = new WorldJournal(genesis, {
+    instrumentation: {
+      start(phase) {
+        if (phase === "world.command.cancel") duringCancellation?.();
+        return { finish: () => undefined };
+      },
+    },
+  });
+  const first = claim(journal, 9);
+  let replacement: typeof first | undefined;
+  duringCancellation = () => {
+    duringCancellation = undefined;
+    journal.cancel(first.attempt);
+    replacement = claim(journal, 9);
+  };
+  // Even after an instrumented handoff, the writer detects the replacement
+  // inside the synchronous barrier. Its revision, cursor, epoch and intent
+  // are indistinguishable except for the new attempt token.
+  expect(() => first.finalize(first.attempt)).toThrow("no longer owns");
+  const next = replacement;
+  if (!next) throw Error("The second attempt did not acquire the claim");
+  expect(first.attempt.head).toBe(next.attempt.head);
+  expect(first.attempt.intent).toEqual(next.attempt.intent);
+  expect(() => next.finalize({ ...next.attempt })).toThrow("no longer owns");
+  expect(journal.receipt(id("test:9"))).toBeUndefined();
+  expect(() => journal.captureRootCheckpoint()).toThrow("unresolved");
+  const terminal = next.finalize(next.attempt);
+  expect(terminal).toMatchObject({ kind: "Cancelled", cursor: 1 });
+  const checkpoint = journal.captureRootCheckpoint();
+  expect(checkpoint.batches).toEqual([]);
+  expect(WorldJournal.recover(genesis, checkpoint).receipt(id("test:9"))).toEqual(terminal);
 });

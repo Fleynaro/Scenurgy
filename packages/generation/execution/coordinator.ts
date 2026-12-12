@@ -121,6 +121,9 @@ export interface GenerationCoordinatorOptions {
   readonly trace?: (decision: GenerationDecision) => void;
   /** Total admitted attempts including refresh after a stale base. */
   readonly maxAttempts?: number;
+  /** Owner explicitly releases an unsuccessful single-use review as terminal.
+   * Requires an exact review; ordinary retryable deliveries keep their claim. */
+  readonly finalizeUnpublishedReview?: boolean;
   /** @param phase - Stable operation name. @returns Optional explicitly parented observation. */
   readonly observe?: (phase: "generation.execute") => OperationObservation;
 }
@@ -306,7 +309,32 @@ export class GenerationCoordinator {
     }
     const { attempt } = begun;
     const retire = () => {
-      this.journal.cancel(attempt);
+      try {
+        if (
+          this.options.finalizeUnpublishedReview &&
+          review &&
+          attempt.head === review.head &&
+          this.journal.head() === review.head &&
+          this.journal.read() === review.view
+        ) {
+          const { world, timeline, commandId } = attempt.intent;
+          this.protocol.cancelGeneration(
+            attempt.intent,
+            { world, timeline, commandId, writerEpoch: attempt.head.writerEpoch },
+            attempt,
+          );
+        }
+      } catch (error) {
+        // Re-entrant instrumentation can rotate the writer or the exact
+        // attempt at the cancellation barrier. Leave the replacement alone.
+        if (
+          !(error instanceof WorldFault) ||
+          !["StaleWriter", "StaleRevision", "StaleObservation"].includes(error.code)
+        )
+          throw error;
+      } finally {
+        this.journal.cancel(attempt);
+      }
     };
     signal.addEventListener("abort", retire, { once: true });
     try {
@@ -381,8 +409,9 @@ export class GenerationCoordinator {
       return { kind: "Committed", outcome };
     } finally {
       signal.removeEventListener("abort", retire);
-      // Publication removes the claim first. On an error or unresolved
-      // outcome this releases the handle while retaining the original hash.
+      // This covers cancellation even when a caller stopped during the
+      // claim barrier, before the solve callback acquired context. After
+      // successful publication the changed head keeps its receipt intact.
       retire();
     }
   }
