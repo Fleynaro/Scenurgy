@@ -97,8 +97,13 @@ export function selectSupportedSpan(
     signal?.throwIfAborted();
     const u = sign * (request.fromMm[axis] - a[axis]);
     const v = sign * (request.toMm[axis] - a[axis]);
-    const first = Math.min(u, v),
-      last = Math.max(u, v);
+    // Endpoints are *transverse* edge midpoints. A column whose own run
+    // is perpendicular to this chain occupies its full cap width along the
+    // chain, not a zero-width station. Keep overlapping caps and the
+    // overhanging edges of endpoint bearings out of the same witness.
+    const half = u === v ? request.widthMm / 2 : 0;
+    const first = Math.min(u, v) - half,
+      last = Math.max(u, v) + half;
     let stock: RoadBearing | undefined;
     if (request.deckId === deck.id && first >= 0 && last <= run) {
       try {

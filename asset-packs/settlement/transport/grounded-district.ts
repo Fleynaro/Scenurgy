@@ -37,8 +37,8 @@ const bedsPerSurface = 8;
 /**
  * Host-facing option: every chosen lane has one exact direct bed or the structural strip's
  * independent set of verified bearings. Every turning pad has a separately measured
- * direct bed across its complete footprint, not merely support at the attached limbs.
- * Suspended pads without direct bedding remain unresolved. Mesh ownership/land rights,
+ * direct bed across its complete footprint or an independently required bearing chain,
+ * not merely support at the attached limbs. Mesh ownership/land rights,
  * terminal joints and publication remain host duties.
  */
 export function proposeGroundedDistrictRoads(
@@ -59,9 +59,15 @@ export function proposeGroundedDistrictRoads(
     pinned.set(lane, bed);
   }
   const junctions = new Set(district.junctions.map(({ id }) => id));
+  const suspended = new Set(district.junctionGrounding?.map(({ junction }) => junction));
   const pinnedJunctions = new Map<DurableId, DurableId>();
   for (const { junction, bed } of junctionBedPins) {
-    if (!bed || !junctions.has(junction) || pinnedJunctions.has(junction))
+    if (
+      !bed ||
+      !junctions.has(junction) ||
+      suspended.has(junction) ||
+      pinnedJunctions.has(junction)
+    )
       return { kind: "Rejected", reason: "Topology", topologies: 0 };
     pinnedJunctions.set(junction, bed);
   }
@@ -140,6 +146,7 @@ export function proposeGroundedDistrictRoads(
         const junctionBeds: BedProof[] = [];
         for (const pad of network.junctions ?? []) {
           signal?.throwIfAborted();
+          if (suspended.has(pad.id)) continue;
           const {
             centreMm: [x, y, z],
             sideMm,
@@ -172,7 +179,8 @@ export function proposeGroundedDistrictRoads(
   if (
     !measured ||
     measured.beds.length + result.supports.length !== result.value.network.links.length ||
-    measured.junctionBeds.length !== (result.value.network.junctions?.length ?? 0)
+    measured.junctionBeds.length + result.junctionSupports.length !==
+      (result.value.network.junctions?.length ?? 0)
   )
     throw Error("Missing retained physical support for a district surface");
   return { ...result, ...measured };

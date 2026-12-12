@@ -143,3 +143,26 @@ it("cannot replace a pinned obstructing pier or cure missing terrain by finding 
     reason: "NoSupportedChain",
   });
 });
+
+it("uses the literal width of perpendicular bearings rather than treating them as points", () => {
+  const { demand, key } = survey("angular", 0, 0, 0);
+  const options = [3500, 4250].map((x, index): BearingCandidate => {
+    const sample = demand.candidates[index];
+    if (!sample) throw Error("Missing source identity");
+    return {
+      ...sample,
+      request: { ...sample.request, fromMm: [x, 5500, -500], toMm: [x, 5500, 500] },
+      foundation: {
+        ...sample.foundation,
+        geometry: ground([x, 0, 0], false),
+        collision: ground([x, 0, 0], true),
+      },
+    };
+  });
+  const strict = { ...demand, clearances: [], candidates: options, maxGapMm: 13000 };
+  expect(selectSupportedSpan(strict)).toEqual({ kind: "Unresolved", reason: "NoSupportedChain" });
+  expect(selectSupportedSpan({ ...strict, minCount: 1 })).toMatchObject({
+    kind: "Verified",
+    bearings: [{ evidence: { bearing: key("lower-traffic") } }],
+  });
+});

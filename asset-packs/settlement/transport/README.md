@@ -70,8 +70,10 @@ both road and land evidence. It admits every selected lane only with direct bedd
 complete line of its own bearings. It separately measures every junction's full square
 underside against an authorized direct bed. Connecting two grounded lanes cannot prove
 a floating turning pad. Fixed lane and junction bed pins bind the real surface to the
-requested source. Suspended turning pads without their own direct bed are unresolved in
-this profile. The component does not certify district terminal joins, obtain a grant or
+requested source. When the request delegates a suspended pad to a column chain, the
+same per-owner verifier uses its actual underside and rejects any column that would
+occupy other travel, bearings, or protected facilities. Component success is geometric
+only; it cannot certify strength, district terminal joins, obtain a grant or
 publish a World.
 
 Treat a terminal as immutable retained stock, not a road flag. [Terminal joins](terminal-joins.ts)

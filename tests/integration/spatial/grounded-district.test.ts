@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { withNativeContacts } from "../physics/native-contact-chamber";
 import { parseDurableId } from "@scenurgy/contracts";
 import type { Vec3 } from "@scenurgy/contracts";
 import type { RoadNetworkDemand } from "@scenurgy/generation/routes/road-network";
@@ -109,10 +110,10 @@ it("does not truncate a long list of registered sources into a false positive", 
 });
 
 it.each([false, true])(
-  "cannot ground a turning plaza using only the two backed streets (%s)",
-  (turned) => {
+  "grounds a turning plaza independently and protects its lower through-road (%s)",
+  async (turned) => {
     const frame = id("junction-bedding");
-    const upper = 3250;
+    const upper = 5750;
     const at = (x: number, y: number, z: number): Vec3 =>
       turned ? [z + 2375, y - 750, -x - 1125] : [x - 13250, y, z + 7750];
     const start = id("orchard-entry"),
@@ -220,5 +221,162 @@ it.each([false, true])(
       kind: "Unknown",
       reason: "SearchExhausted",
     });
+
+    // Remove the turning pad's continuous bed and require an actual lower road
+    // beneath it. The cheap centre column is mechanically valid on its own
+    // foundation but would occupy the real lower travel clearance.
+    const [cx, cy, cz] = at(0, upper, 0);
+    const bottom = cy - upper;
+    const floorA = id("lower-entry"),
+      floorB = id("lower-exit"),
+      floor = id("lower-route");
+    const point = (x: number, y: number, z: number): Vec3 => [cx + x, y, cz + z];
+    const ground = (name: string, x0: number, z0: number, x1: number, z1: number, y: number) => {
+      const positions = Float32Array.from(
+        [point(x0, y, z0), point(x0, y, z1), point(x1, y, z1), point(x1, y, z0)].flat(),
+        (mm) => mm / 1000,
+      );
+      return {
+        frame,
+        id: id(name),
+        kind: "foundation" as const,
+        geometry: { positions, indices: Uint16Array.of(0, 1, 2, 0, 2, 3) },
+        collision: { positions: positions.slice(), indices: Uint16Array.of(0, 1, 3, 1, 2, 3) },
+      };
+    };
+    const soilY = bottom - 750;
+    const footing = (suffix: string, x: number, cost: number) => {
+      const foundation = ground(suffix + "-ground", x, -500, x + 750, 500, soilY);
+      return {
+        cost,
+        foundation,
+        request: {
+          frame,
+          id: id(suffix),
+          deckId: hub,
+          foundationId: foundation.id,
+          kind: "column" as const,
+          fromMm: point(x, cy - 500, 0),
+          toMm: point(x + 750, cy - 500, 0),
+          groundMm: soilY,
+          widthMm: 1000,
+        },
+      };
+    };
+    const central = footing("pier-centre", -375, 0);
+    const left = footing("pier-left", -3000, 3);
+    const right = footing("pier-right", 2250, 4);
+    const floorBed = ground("underpass-bed", -1250, -8500, 1250, 8500, bottom - 500);
+    const interchange: GroundedDistrictRequest = {
+      ...request,
+      stations: [
+        ...request.stations,
+        { id: floorA, candidates: [{ atMm: point(0, bottom, -8500), cost: 0 }] },
+        { id: floorB, candidates: [{ atMm: point(0, bottom, 8500), cost: 0 }] },
+      ],
+      required: [...request.required, { from: floorA, to: floorB }],
+      corridors: [
+        ...request.corridors,
+        {
+          lane: { id: floor, from: floorA, to: floorB, mode: "level", traffic: "both" },
+          required: true,
+          cost: 0,
+        },
+      ],
+      junctionGrounding: [{ junction: hub, minCount: 2, maxGapMm: 4600 }],
+    };
+    const lowerSurvey = {
+      ...survey,
+      beds: (lane: RoadNetworkDemand["links"][number]) =>
+        lane.id === floor ? [floorBed] : survey.beds(lane),
+    };
+    const lowered = proposeGroundedDistrictRoads(interchange, {
+      ...lowerSurvey,
+      junctionCandidates: () => [right, central, left],
+    });
+    expect(lowered).toMatchObject({
+      kind: "Proposed",
+      junctionBeds: [],
+      junctionSupports: [
+        {
+          junction: hub,
+          proof: {
+            bearings: [
+              { evidence: { kind: "Verified", bearing: left.request.id } },
+              { evidence: { kind: "Verified", bearing: right.request.id } },
+            ],
+          },
+        },
+      ],
+      value: { evidence: { paths: [[id("street-a"), hub, id("street-b")], [floor]] } },
+    });
+    if (lowered.kind !== "Proposed") throw Error("No measured supported turning deck");
+    const network = lowered.value.network;
+    const columnStock = lowered.junctionSupports.flatMap(({ proof }) =>
+      proof.bearings.map(({ stock }) => stock),
+    );
+    const metres = (x: number, y: number, z: number): Vec3 => [
+      (cx + x) / 1000,
+      y / 1000,
+      (cz + z) / 1000,
+    ];
+    for (const materialization of ["geometry", "collision"] as const) {
+      await withNativeContacts(
+        {
+          frame,
+          covered: { min: [-40, -10, -40], max: [40, 15, 40] },
+          bodies: [
+            ...network.links.map(({ id, mesh }) => ({ owner: id, contact: mesh[materialization] })),
+            ...(network.junctions ?? []).map(({ id, mesh }) => ({
+              owner: id,
+              contact: mesh[materialization],
+            })),
+            ...columnStock.map((p) => ({ owner: p.id, contact: p[materialization] })),
+          ],
+          profile: { radius: 0.25, height: 2.5, maxDistance: 32, endpointError: 1e-5 },
+        },
+        ({ ray, sweep }) => {
+          const y = bottom + 1300;
+          for (const side of [-850, 0, 850])
+            expect(sweep(metres(side, y, -7500), metres(side, y, 7500))).toMatchObject({
+              kind: "Clear",
+            });
+          expect(ray(metres(0, bottom + 125, 0), metres(0, bottom - 125, 0))).toMatchObject({
+            kind: "Hit",
+            owner: floor,
+          });
+          expect(ray(metres(0, cy + 125, 0), metres(0, cy - 125, 0))).toMatchObject({
+            kind: "Hit",
+            owner: hub,
+          });
+          expect(ray(metres(-3200, y, 0), metres(-2000, y, 0))).toMatchObject({
+            kind: "Hit",
+            owner: left.request.id,
+          });
+          expect(ray(metres(3200, y, 0), metres(2000, y, 0))).toMatchObject({
+            kind: "Hit",
+            owner: right.request.id,
+          });
+        },
+      );
+    }
+    expect(
+      proposeGroundedDistrictRoads(
+        {
+          ...interchange,
+          junctionGrounding: [{ junction: hub, minCount: 2, maxGapMm: 4600, axis: "z" }],
+        },
+        { ...lowerSurvey, junctionCandidates: () => [left, central, right] },
+      ),
+    ).toMatchObject({
+      kind: "Unknown",
+      reason: "SearchExhausted",
+    });
+    expect(
+      proposeGroundedDistrictRoads(interchange, {
+        ...lowerSurvey,
+        junctionCandidates: () => [left, { ...central, pinned: true }, right],
+      }),
+    ).toMatchObject({ kind: "Unknown", reason: "SearchExhausted" });
   },
 );

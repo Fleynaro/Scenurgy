@@ -1,7 +1,7 @@
 import type { DurableId } from "@scenurgy/contracts";
 import type { RoadProposalRequest } from "./proposal";
 import { proposeSupportedRoadNetwork } from "./supported-proposal";
-import type { SupportedRoadChoice } from "./supported-proposal";
+import type { JunctionGrounding, SupportedRoadChoice } from "./supported-proposal";
 
 type Lane = RoadProposalRequest["lanes"][number];
 type Movement = RoadProposalRequest["required"][number];
@@ -21,6 +21,8 @@ export interface DistrictRoadRequest extends Omit<RoadProposalRequest, "lanes" |
   // All declared stations, junctions, movements and ports remain required; only corridors
   // explicitly marked optional are delegated. This cannot drop a difficult authored turn.
   readonly corridors: readonly Corridor[];
+  /** The selected turning pad must use its own measured structural supports. */
+  readonly junctionGrounding?: readonly JunctionGrounding[];
   /** Total placement attempts across all tried topologies, not a limit per topology. */
   readonly placementLimit: number;
   /** Total visits to a connectivity-compatible graph, irrespective of its geometry. */
@@ -75,7 +77,7 @@ export function proposeDistrictRoads(
   signal?: AbortSignal,
 ): DistrictRoadChoice {
   signal?.throwIfAborted();
-  const { corridors, topologyLimit, placementLimit, ...profile } = request;
+  const { corridors, junctionGrounding = [], topologyLimit, placementLimit, ...profile } = request;
   const rejected = (reason: "Topology" | "Profile") =>
     ({ kind: "Rejected", reason, topologies: 0 }) as const;
   let attempts = 0,
@@ -95,6 +97,7 @@ export function proposeDistrictRoads(
   if (
     corridors.length > laneLimit + optionalLimit ||
     profile.junctions.length > 4 ||
+    junctionGrounding.length > 4 ||
     profile.stations.length > 24 ||
     profile.required.length > 32
   )
@@ -111,6 +114,23 @@ export function proposeDistrictRoads(
     allStops.some((id) => !id || ids.has(id))
   )
     return rejected("Topology");
+  if (
+    new Set(junctionGrounding.map(({ junction }) => junction)).size !== junctionGrounding.length ||
+    junctionGrounding.some(({ junction }) => !ids.has(junction))
+  )
+    return rejected("Topology");
+  if (
+    junctionGrounding.some(
+      ({ minCount, maxGapMm, axis }) =>
+        (axis !== undefined && !["x", "z"].includes(axis)) ||
+        !Number.isSafeInteger(minCount) ||
+        minCount < 1 ||
+        minCount > 64 ||
+        !Number.isSafeInteger(maxGapMm) ||
+        maxGapMm < 1,
+    )
+  )
+    return rejected("Profile");
   if (
     !profile.required.length ||
     profile.required.some(({ from, to }) => !stops.has(from) || !stops.has(to) || from === to)
@@ -208,6 +228,7 @@ export function proposeDistrictRoads(
       ),
       survey,
       signal,
+      junctionGrounding,
     );
     // Rejected denotes a malformed declaration, not an unsupported candidate. Do not
     // reinterpret bad authored input as an invitation to choose a permissive branch.

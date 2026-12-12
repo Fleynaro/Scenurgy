@@ -6,30 +6,50 @@ import type { BearingClearance, RoadBearing } from "./bearing";
 import type { RoadChoice, RoadProposalRequest } from "./proposal";
 import { proposeRoadNetwork } from "./proposal";
 
-interface GroundingDemand {
-  readonly lane: DurableId;
+interface FootingProfile {
   readonly minCount: number;
   readonly maxGapMm: number;
 }
+interface GroundingDemand extends FootingProfile {
+  readonly lane: DurableId;
+}
+export interface JunctionGrounding extends FootingProfile {
+  readonly junction: DurableId;
+  readonly axis?: "x" | "z";
+}
 
 type Lane = RoadNetworkDemand["links"][number];
+type Junction = NonNullable<RoadNetworkDemand["junctions"]>[number];
 
 interface GroundingSurvey {
   /** Admits the draft frame and horizontal claims against its real local snapshot. */
   readonly admits: (network: RoadNetworkDemand) => boolean;
   /** Only measured, authority-filtered foundations for this actual proposed lane. */
   readonly candidates: (lane: Lane, network: RoadNetworkDemand) => readonly BearingCandidate[];
+  /** Independently measured candidates beneath the selected turning deck. */
+  readonly junctionCandidates?: (
+    pad: Junction,
+    network: RoadNetworkDemand,
+  ) => readonly BearingCandidate[];
   readonly protectedSpace?: readonly BearingClearance[];
 }
 
+type BearingProof = Extract<SupportedSpanSelection, { kind: "Verified" }>;
+interface SupportedJunction {
+  readonly junction: DurableId;
+  readonly proof: BearingProof;
+}
 interface SupportedLane {
   readonly lane: DurableId;
-  readonly proof: Extract<SupportedSpanSelection, { kind: "Verified" }>;
+  readonly proof: BearingProof;
 }
 
 export type SupportedRoadChoice =
   | Exclude<RoadChoice, { kind: "Proposed" }>
-  | (Extract<RoadChoice, { kind: "Proposed" }> & { readonly supports: readonly SupportedLane[] });
+  | (Extract<RoadChoice, { kind: "Proposed" }> & {
+      readonly supports: readonly SupportedLane[];
+      readonly junctionSupports: readonly SupportedJunction[];
+    });
 
 function passage(a: Vec3, b: Vec3, spanMm: number, heightMm: number): BearingClearance {
   // Superset of the actual drivable volume. Outward integer rounding is a
@@ -75,18 +95,27 @@ export function proposeSupportedRoadNetwork(
   grounding: readonly GroundingDemand[],
   survey: GroundingSurvey,
   signal?: AbortSignal,
+  junctionGrounding: readonly JunctionGrounding[] = [],
 ): SupportedRoadChoice {
   signal?.throwIfAborted();
-  if (grounding.length > 12 || (survey.protectedSpace?.length ?? 0) > 48)
+  if (
+    grounding.length > 12 ||
+    junctionGrounding.length > 4 ||
+    (survey.protectedSpace?.length ?? 0) > 48
+  )
     return { kind: "Unknown", reason: "BudgetExceeded", attempts: 0, backtracks: 0 };
   const laneIds = new Set(request.lanes.map((lane) => lane.id));
+  const junctionIds = new Set(request.junctions.map(({ id }) => id));
   if (
     new Set(grounding.map(({ lane }) => lane)).size !== grounding.length ||
-    grounding.some(({ lane }) => !laneIds.has(lane))
+    grounding.some(({ lane }) => !laneIds.has(lane)) ||
+    new Set(junctionGrounding.map(({ junction }) => junction)).size !== junctionGrounding.length ||
+    junctionGrounding.some(({ junction }) => !junctionIds.has(junction))
   )
     return { kind: "Rejected", reason: "Topology" };
   if (
-    grounding.some(
+    junctionGrounding.some(({ axis }) => axis !== undefined && !["x", "z"].includes(axis)) ||
+    [...grounding, ...junctionGrounding].some(
       ({ minCount, maxGapMm }) =>
         !Number.isSafeInteger(maxGapMm) ||
         maxGapMm <= 0 ||
@@ -97,7 +126,17 @@ export function proposeSupportedRoadNetwork(
   )
     return { kind: "Rejected", reason: "Profile" };
   const ordered = [...grounding].sort((a, b) => (a.lane < b.lane ? -1 : 1));
-  let measured: { network: RoadNetworkDemand; supports: readonly SupportedLane[] } | undefined;
+  const orderedJunctions = [...junctionGrounding].sort((a, b) =>
+    a.junction < b.junction ? -1 : 1,
+  );
+  let measured:
+    | {
+        network: RoadNetworkDemand;
+        supports: readonly SupportedLane[];
+        junctionSupports: readonly SupportedJunction[];
+      }
+    | undefined;
+  const budget: { exceeded: boolean } = { exceeded: false };
   const solved = proposeRoadNetwork(
     request,
     (network) => {
@@ -151,45 +190,87 @@ export function proposeSupportedRoadNetwork(
           ] as const;
         }),
       );
-      const pads = (network.junctions ?? []).map(({ demand }) =>
-        passage(demand.centreMm, demand.centreMm, demand.sideMm, network.headroomMm),
-      );
+      const pads = new Map((network.junctions ?? []).map((pad) => [pad.id, pad]));
+      for (const [id, { demand }] of pads)
+        spaces.set(
+          id,
+          passage(demand.centreMm, demand.centreMm, demand.sideMm, network.headroomMm),
+        );
       const supports: SupportedLane[] = [];
+      const junctionSupports: SupportedJunction[] = [];
       const priorBearings: BearingClearance[] = [];
-      for (const demand of ordered) {
-        signal?.throwIfAborted();
-        const lane = lanes.get(demand.lane);
-        if (!lane) throw Error("Missing authorized supported lane");
-        const [fromMm, toMm] = endpoints(lane);
+      // The same load path verifier takes the measured lane or measured pad, plus the
+      // exact foreign travel envelopes. A pad bears against its own underside, never
+      // an adjoining lane. Bearing bodies are protected against later support choices.
+      const support = (
+        surface: Lane | Junction,
+        fromMm: Vec3,
+        toMm: Vec3,
+        { minCount, maxGapMm }: FootingProfile,
+        candidates: readonly BearingCandidate[],
+      ): BearingProof | undefined => {
         const proof = selectSupportedSpan(
           {
-            deck: { ...lane.mesh, id: lane.id },
+            deck: { ...surface.mesh, id: surface.id },
             fromMm,
             toMm,
-            minCount: demand.minCount,
-            maxGapMm: demand.maxGapMm,
-            candidates: survey.candidates(lane, network),
+            minCount,
+            maxGapMm,
+            candidates,
             clearances: [
               ...(survey.protectedSpace ?? []),
-              ...pads,
               ...priorBearings,
               ...Array.from(spaces.entries())
-                .filter(([owner]) => owner !== lane.id)
+                .filter(([owner]) => owner !== surface.id)
                 .map(([, box]) => box),
             ],
           },
           signal,
         );
-        if (proof.kind !== "Verified") return false;
-        supports.push({ lane: lane.id, proof });
+        if (proof.kind !== "Verified") {
+          if (proof.reason === "BudgetExceeded") budget.exceeded = true;
+          return undefined;
+        }
         priorBearings.push(...proof.bearings.map(({ stock }) => bearingVolume(stock)));
+        return proof;
+      };
+      for (const demand of ordered) {
+        signal?.throwIfAborted();
+        const lane = lanes.get(demand.lane);
+        if (!lane) throw Error("Missing authorized supported lane");
+        const [a, b] = endpoints(lane);
+        const proof = support(lane, a, b, demand, survey.candidates(lane, network));
+        if (!proof) return false;
+        supports.push({ lane: lane.id, proof });
       }
-      measured = { network, supports };
+      for (const demand of orderedJunctions) {
+        signal?.throwIfAborted();
+        const pad = pads.get(demand.junction);
+        if (!pad) throw Error("Missing authorized supported junction");
+        const {
+          centreMm: [x, y, z],
+          sideMm,
+        } = pad.demand;
+        const half = sideMm / 2;
+        // The same square can be supported in either direction. An explicit
+        // chain direction is a firm requirement, otherwise try each legal axis.
+        const candidates = survey.junctionCandidates?.(pad, network) ?? [];
+        const alongX = () => support(pad, [x - half, y, z], [x + half, y, z], demand, candidates);
+        const alongZ = () => support(pad, [x, y, z - half], [x, y, z + half], demand, candidates);
+        const proof =
+          demand.axis === "z" ? alongZ() : (alongX() ?? (demand.axis ? undefined : alongZ()));
+        if (!proof) return false;
+        junctionSupports.push({ junction: pad.id, proof });
+      }
+      measured = { network, supports, junctionSupports };
       return true;
     },
     signal,
   );
-  if (solved.kind !== "Proposed") return solved;
+  if (solved.kind !== "Proposed")
+    return solved.kind === "Unknown" && budget.exceeded
+      ? { ...solved, reason: "BudgetExceeded" }
+      : solved;
   if (measured?.network !== solved.value.network) throw Error("Lost accepted bearing witness");
-  return { ...solved, supports: measured.supports };
+  return { ...solved, supports: measured.supports, junctionSupports: measured.junctionSupports };
 }
