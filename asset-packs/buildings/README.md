@@ -7,6 +7,9 @@ The workspace `@scenurgy/buildings-pack` groups procedural building families. Ea
 ## Families
 
 - [Houses](houses/README.md) builds private homes with optional wings and empty interiors. Open **Buildings → Houses** in the model library to try the [16 presets](houses/thumbnails.jpg).
+- [Apartment buildings](apartments/README.md) — planned multi-unit housing.
+- [Commercial buildings](commercial/README.md) — planned offices, retail and public buildings.
+- [Industrial buildings](industrial/README.md) — planned industrial and technical facilities.
 
 ## Registration and compatibility
 
