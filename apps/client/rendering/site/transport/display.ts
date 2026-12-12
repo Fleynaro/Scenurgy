@@ -125,7 +125,6 @@ function survey(host: RoadDisplayHost, anchor: SignedRoadAnchor, cell: Cell) {
       !native.useRightHandedSystem ||
       !scene.useRightHandedSystem ||
       native.getPhysicsEngine() !== backend ||
-      backend.getBodies().length ||
       scene.getPhysicsEngine() !== ground ||
       !belongsToSurvey(local, plan, original) ||
       !local.controller.snapshot()
@@ -146,7 +145,7 @@ function survey(host: RoadDisplayHost, anchor: SignedRoadAnchor, cell: Cell) {
       )
     );
   };
-  return { current, old, issued };
+  return { current, old, issued, vacant: () => current() && !backend.getBodies().length };
 }
 
 /** Prepare ONLY the nominated page at its own origin. No visibility,
@@ -164,12 +163,58 @@ export async function prepareRoadDisplay(
   signal: AbortSignal,
   limits: { readonly retained?: number; readonly signed?: number } = {},
 ) {
+  return (await assemble(host, anchor, cell, signal, limits)).standby;
+}
+
+/** @param host - Exact finite view. @param anchor - Paired registration.
+ * @param signal - Initial request only; no ownership after successful return.
+ * @param limits - Remaining allowances already net of the finite placement.
+ * @returns An internal disabled seed. The private window owner must check
+ * the actual native partition separately from its optical verification. */
+export async function takeHiddenSeed(
+  host: RoadDisplayHost,
+  anchor: SignedRoadAnchor,
+  signal: AbortSignal,
+  limits: { readonly retained: number; readonly signed: number },
+) {
+  signal.throwIfAborted();
+  const life = new AbortController();
+  const cancel = () => {
+    life.abort();
+  };
+  signal.addEventListener("abort", cancel, { once: true });
+  try {
+    const offer = await assemble(host, anchor, anchor.cell, life.signal, limits);
+    try {
+      signal.throwIfAborted();
+      return offer.take();
+    } catch (error) {
+      offer.standby.dispose();
+      throw error;
+    }
+  } finally {
+    signal.removeEventListener("abort", cancel);
+  }
+}
+
+/** @param host - Existing display. @param anchor - One exact journal.
+ * @param cell - Nomination. @param signal - Actual holder lifetime.
+ * @param limits - Independent ceilings. @returns One unbound stage.
+ * The one-way transfer stays private: standalone borrowers can only
+ * check a vacant backend; only the window owner receives the reader. */
+async function assemble(
+  host: RoadDisplayHost,
+  anchor: SignedRoadAnchor,
+  cell: Cell,
+  signal: AbortSignal,
+  limits: { readonly retained?: number; readonly signed?: number },
+) {
   signal.throwIfAborted();
   const { scene, native, original, plan, batches, finishes } = host;
-  const { current, old, issued } = survey(host, anchor, cell);
+  const { current, old, issued, vacant } = survey(host, anchor, cell);
   const check = () => {
     signal.throwIfAborted();
-    if (!current()) throw Error("Expired road display");
+    if (!vacant()) throw Error("Expired road display");
   };
   check();
   const retainedLimit = cap(limits.retained, siteOutputBytes),
@@ -294,10 +339,10 @@ export async function prepareRoadDisplay(
       applied(row, scene, false, cut ? offset : zero, cut);
     // Explicit preparation boundary only. Never scan a multi-MiB owner
     // every input tick, and never infer a window permit from this result.
+    let taken = false;
+    const live = () => !disposed && !signal.aborted && current();
     const verify = () =>
-      !disposed &&
-      !signal.aborted &&
-      current() &&
+      live() &&
       !!base &&
       !!page &&
       roadStageCurrent(base, native, anchor) &&
@@ -309,9 +354,30 @@ export async function prepareRoadDisplay(
         return old && sameDraw(r.batch, old.batch) && matches(r, true);
       }) &&
       rows.every((r) => matches(r, false));
-    if (!verify()) throw Error("Road display changed during preparation");
+    const standby = Object.freeze({
+      base,
+      page,
+      masks,
+      rows,
+      retainedBytes,
+      signedBytes,
+      verify: () => !taken && vacant() && verify(),
+      dispose,
+    });
+    if (!standby.verify()) throw Error("Road display changed during preparation");
     signal.addEventListener("abort", dispose, { once: true });
-    return Object.freeze({ base, page, masks, rows, retainedBytes, signedBytes, verify, dispose });
+    return {
+      standby,
+      take() {
+        if (!standby.verify()) throw Error("Expired road display transfer");
+        taken = true;
+        // Once transferred, a per-request cancellation must NEVER destroy
+        // shapes underneath a tentative bank. The new owner first unwinds
+        // the contact trial (or pins it through ambiguous native cleanup).
+        signal.removeEventListener("abort", dispose);
+        return Object.freeze({ ...standby, verify, live, read, geometry });
+      },
+    };
   } catch (error) {
     dispose();
     throw error;

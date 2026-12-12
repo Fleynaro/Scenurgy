@@ -30,7 +30,17 @@ export interface SiteGround {
   /** Dispose every owned native solid and the query capsule, leaving the caller's scene intact. */ dispose(): void;
 }
 
-const surveyGround = new WeakMap<SiteGround, { plan: SitePlan; surfaces: SiteSurfaces }>();
+const surveyGround = new WeakMap<
+  SiteGround,
+  { plan: SitePlan; surfaces: SiteSurfaces; bytes: number }
+>();
+/** @param lease - Exact installed local ground.
+ * @returns Original input cost captured at cook time. Not an approval to
+ * reuse the lease, nor a live measurement from now-mutable typed arrays. */
+export function surveyContactBytes(lease: SiteGround) {
+  return surveyGround.get(lease)?.bytes;
+}
+
 /** @param lease - Live, local controller. @param plan - Exact retained layout.
  * @param geometry - Same near-detail packet used for signed contacts.
  * @returns Whether this lease, not a clone of the same road, can transfer. */
@@ -108,6 +118,7 @@ export async function installSiteGround(
   };
   signal.addEventListener("abort", dispose, { once: true });
   try {
+    let bytes = 0;
     for (const p of surfaces.contacts) {
       signal.throwIfAborted();
       if (scene.isDisposed || scene.getPhysicsEngine() !== physics) {
@@ -116,6 +127,7 @@ export async function installSiteGround(
       }
       const root = new TransformNode("site contact owner", scene);
       roots.push(root);
+      bytes += p.positions.byteLength + p.indices.byteLength;
       const shape = bakeSiteShape(scene, p);
       shapes.push(shape);
       const body = new PhysicsBody(root, PhysicsMotionType.STATIC, false, scene);
@@ -138,7 +150,7 @@ export async function installSiteGround(
       },
       dispose,
     };
-    surveyGround.set(lease, { plan, surfaces });
+    surveyGround.set(lease, { plan, surfaces, bytes });
     return Object.freeze(lease);
   } catch (error) {
     dispose();

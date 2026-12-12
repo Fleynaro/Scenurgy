@@ -245,6 +245,30 @@ export async function withFramePages(
   scene: Scene,
   visit: (store: FramePages, physical: PhysicsEngine) => Promise<void>,
 ) {
+  await withPairedScene(source, scene, async (regional, local, physical, localBytes) => {
+    const store = await pages(source, scene, regional, local, localBytes);
+    try {
+      await visit(store, physical);
+    } finally {
+      store.dispose();
+    }
+  });
+}
+
+/** @param source - Cold survey and licensed installation.
+ * @param scene - Host of the original finite walker.
+ * @param visit - Exercise a candidate owner against one empty, real
+ * regional backend. Physical inventory is measured independently. */
+export async function withPairedScene(
+  source: Source,
+  scene: Scene,
+  visit: (
+    regional: Scene,
+    local: SiteGround,
+    physical: PhysicsEngine,
+    localBytes: number,
+  ) => Promise<void>,
+) {
   const { original, plan, owner } = source;
   const surfaces = await readSiteSurfaces(original, plan, owner.signal);
   if (!surfaces) throw Error("Missing survey");
@@ -267,12 +291,7 @@ export async function withFramePages(
       (n, s) => n + s.positions.byteLength + s.indices.byteLength,
       0,
     );
-    const store = await pages(source, scene, regional, local, localBytes);
-    try {
-      await visit(store, physical);
-    } finally {
-      store.dispose();
-    }
+    await visit(regional, local, physical, localBytes);
   } finally {
     regional.dispose();
     local.dispose();

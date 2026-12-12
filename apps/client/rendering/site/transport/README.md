@@ -373,3 +373,52 @@ Only one prospect may be held. Reentrant or competing demands are refused.
 [Interrupted retirement checks](../../../../../tests/integration/spatial/road-prospect.test.ts)
 fault the actual plugin after public row removal. The two phases must
 leave different selected banks with the correct lower and upper owners.
+
+## Hold a bounded private pair, without electing a frame
+
+[prepareRoadCustody](custody.ts) has **no** regular player or menu entry.
+This application-only step accepts C’s exact cold display host and paired
+nomination, its anchor as the first centre, and one preselected cardinal
+neighbour as the only other centre. The owner borrows the actual finite
+view, materials, actor, installation, trace, worker and private regional
+backend. It never constructs an alternative field or uses a new World.
+Opening two custodies against the same live view or backend is not allowed.
+
+* Standalone [display](display.ts) still requires a vacant backend. Under
+  private ownership its disabled seed, complete retained proof, signed page
+  and sole worker reader pass together once. When a prospective bank is
+  registered it is the physical owner's responsibility to prove *all*
+  those bodies; an occupied scene is not a general exception. Surface
+  copies use a single optical origin, even for the second native placement.
+  The fixed scope rejects nonzero phase, partial coverage, moved buffers,
+  missing finish or an incompatible journal, owner or generation.
+* The existing detail scheduler holds two overlapping radius-two demands,
+  one producer at a time, 25 roots per demand, 30 distinct addresses. No
+  parking. The 20 common addresses borrow identical receipts. The other 29
+  pages beyond the nomination, including empty addresses inside the retained
+  survey, use a real worker reply and a separately capped reconstruction
+  from the pinned field. Compare actual indexed Babylon inputs, including
+  normals, colors, attribution, placements and cuts, at the barrier only.
+* The original controller remains selected. A hidden window may request
+  the same [nonpublishing physical trial](../frontier-contact.ts); discard
+  it before another trial or before releasing its window. Cancelling a demand
+  cannot pull the floor out from under a prior or already transferred trial.
+  A failed second operation retains the first lease. After an interrupted
+  native removal, no further trial can start. A false close keeps the costs
+  and holders charged until the private regional scene is actually torn
+  down; retry close only after that teardown.
+* [Input charges](custody-bytes.ts) count the entire attributed draw and
+  comparison copies, additional optical placement of the surviving survey
+  and the collapsed index copy, the original local contact input and both
+  signed native inputs, SDK references and headers. Actual transferred
+  worker arrays are already **in** the optical charge. The transport's
+  separate reservation still includes unsettled work; it is a bound, not
+  measured heap usage. The preexisting recovery's metered terrain
+  sheets and raw published stock are a separate borrowed scope. The 5 MiB retained and 3 MiB per signed address
+  limits do not imply that a 90 MiB signed ceiling is a device target.
+
+The [two nested cold proofs](../../../../../tests/integration/spatial/road-custody.test.ts)
+use real Havok and disabled Babylon meshes. No opt-in frame selector,
+simultaneous camera/contact publication, pixel result or handheld benchmark
+is implied. Those require the consuming renderer and a separate end-to-end
+check before this can replace any live host.

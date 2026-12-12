@@ -1,6 +1,12 @@
 import type { Scene } from "@babylonjs/core/scene";
 import { freezeData } from "@scenurgy/contracts";
-import type { Cell, SiteGeometry, SitePlan, SiteRequest } from "@scenurgy/settlement-pack";
+import type {
+  Cell,
+  SiteBatch,
+  SiteGeometry,
+  SitePlan,
+  SiteRequest,
+} from "@scenurgy/settlement-pack";
 import { planSiteFrontier, type SiteFrontier } from "@scenurgy/settlement-pack/frontier";
 import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists/input";
 import type { WorldJournal } from "@scenurgy/world";
@@ -142,6 +148,19 @@ export function retainedContactLimit(geometry: SiteGeometry, requested?: number)
   return Math.min(requested ?? free, free);
 }
 
+// Accounting only. Keep the source/render split with the measured SDK
+// batch array, never with an owner string supplied by a consumer.
+const costs = new WeakMap<
+  readonly SiteBatch[],
+  { readonly reference: number; readonly headers: number }
+>();
+/** @param rows - Measured batches from the exact paired cook.
+ * @returns Non-native charges in addition to the visible SDK draw itself.
+ * The remaining measured lease bytes are the two native input copies. */
+export function roadStockCosts(rows: readonly SiteBatch[]) {
+  return costs.get(rows);
+}
+
 /** @param anchor - Exact host nomination. @param scene - Existing right-handed
  * unbound shape destination. @param field - Independently verified frame.
  * @param cell - Signed address, absent for retained survey. @param geometry -
@@ -194,6 +213,8 @@ export async function stageRoadMembers(
     if (!current()) throw Error("Revoked road page");
     const raw = page.visualBytes + page.contactBytes + header;
     const display = roadDraws(page, remaining - raw);
+    if (twins)
+      costs.set(display.batches, Object.freeze({ reference: page.visualBytes, headers: header }));
     return Object.freeze({
       bytes: raw + display.bytes,
       batches: display.batches,

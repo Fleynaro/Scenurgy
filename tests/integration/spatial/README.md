@@ -210,3 +210,17 @@ retirement **after** selecting the next channel. In both the native plugin
 throws after the final public row disappears. Check the actual selected
 actor, two-level rays and twenty shared identities against the exact held
 charges. No viewport changes or new release authority follow from this test.
+
+[Charged movement preparation](road-custody.test.ts) exercises only the
+private hidden window owner. Both independently rotated, cold surveys
+have 25 real replies and a five-reply clean shift, with 20 identical
+charges and a fixed optical origin. The finite actor remains selected.
+Check all 30 addresses against actual positions, indexed faces, opposite
+bearing choices and separate native input accounting. An interrupted mesh
+upload or a late reply to a cancelled transfer must leave the prior
+lease and provisional bodies intact. Corrupt an incoming normal after
+mounting. Then interrupt a real native removal or withdraw the source.
+A public count of zero is insufficient to reclaim a quarantined scope.
+Run `npm exec -- vitest run tests/integration/spatial/road-custody.test.ts`.
+The optional Vitest JSON reporter records per-case measured counters
+and the separate recovery lease (four issued sheet sizes and raw stock).
