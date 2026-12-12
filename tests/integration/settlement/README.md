@@ -2,6 +2,16 @@
 
 [Integration suite map](../README.md)
 
+[Under-specified retail activity](site-activity-composition.test.ts) asks for trade
+without naming a role. An independently registered rule and directed service
+contract link the existing Buildings and Vehicles factories. A surveyed footprint
+restriction exhausts the preferred railway candidate and the ordinary planner
+tries a road alternative. The test reopens both outputs under reversed installation
+order and submits their attributed near and far buffers to the production Babylon
+upload path in a headless scene. The original shipped catalog still serves trade
+without the extra obligation. This verifies placement and service proximity, not
+cargo transfer, loaded vehicle dynamics or pixels on a physical device.
+
 [Connected feeder and street](site-connector.test.ts) verifies an initially
 missing dry outlet and a necessarily wider signed district under independent
 grants. Neither an extension nor a few measured plots can replace a permit.
