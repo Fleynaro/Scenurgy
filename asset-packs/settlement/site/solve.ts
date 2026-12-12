@@ -37,7 +37,14 @@ import { gradeChannels } from "./flow";
 import { crossingScopes } from "./reaches";
 import { routeSite } from "./roads";
 import { riverBanks, contradictoryCrossing } from "./crossings";
-import { makeTerrain, readPaint, requiresCover, type Paint, type Terrain } from "./terrain";
+import {
+  freshTerrainTrials,
+  makeTerrain,
+  readPaint,
+  requiresCover,
+  type Paint,
+  type Terrain,
+} from "./terrain";
 import { verifySite } from "./verify";
 
 type Turn = SitePlacement["turn"];
@@ -730,7 +737,7 @@ export function solveSite(
       (plan) =>
         verifySite(request, plan, registry) &&
         (!observed || preservesSite(request, plan, observed, registry, budget)),
-      observed ? 1 : 6,
+      observed ? 1 : freshTerrainTrials,
       options.trace,
     );
     if (negotiated.kind === "Unresolved" && negotiated.reason === "SearchExhausted" && missing)

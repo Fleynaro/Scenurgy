@@ -17,6 +17,7 @@ import {
   type StreetPlot,
 } from "./contracts";
 import { verifyFeeders } from "./feeder-proof";
+import { recoverSurvey } from "./connection-recovery";
 import { verifyDistrictNetwork } from "./avenues";
 
 const list = (value: unknown): boolean => Array.isArray(value);
@@ -206,6 +207,11 @@ export function readConnection(source: ConnectionSource, value: Connection): Sit
     const plan = { ...next.plan, feeders: [feeder], districts, avenue };
     if (!verifyFeeders(request, { ...next, plan }, kit.stock, true)) return;
     if (!verifyDistrictNetwork({ field: next, kit, grant }, zones, districts, avenue)) return;
+    // Paving is not a licence to discard an unknown pre-existing surface.
+    // The inverse receives the result only, never the original survey or an
+    // asserted pair of deleted cover densities. Check the entire preimage.
+    const original = recoverSurvey(request, plan, kit.stock);
+    if (!original || canonicalJson(original) !== canonicalJson(source.survey)) return;
     return plan;
   } catch {
     return;

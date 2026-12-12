@@ -7,6 +7,7 @@ import {
   feederSitePack,
   avenueSitePack,
   connectorSitePack,
+  habitatSitePack,
 } from "@scenurgy/settlement-pack/specialists";
 import {
   avenueId,
@@ -278,4 +279,155 @@ it("grounds a longer arm and refuses missing interior stations or an entirely ba
   const blocked = { ...source, request };
   expect(planConnection(blocked)).toMatchObject({ kind: "Unresolved" });
   expect(readConnection(blocked, connection)).toBeUndefined();
+});
+
+/** Independently generate an actual local assignment before commissioning streets. */
+function revised(source: ConnectionSource, edit: Partial<SiteRequest>): ConnectionSource {
+  const request = { ...source.request, ...edit };
+  const before = solveSite(request, { stock: source.kit.stock });
+  if (before.kind !== "Witness") throw Error(before.detail);
+  return { ...source, request, survey: before.plan };
+}
+
+it.each([false, true])(
+  "refuses an erased edited cover pair even on a legal local plan (south=%s)",
+  async (south) => {
+    const { source } = await setup(south, true, 4);
+    const { connection, plan } = issue(source);
+    const { frontages, ...local } = source.request;
+    expect(frontages).toHaveLength(1);
+    const { kit } = source;
+    for (const i of connection.feeder.cells.slice(1)) {
+      const old = source.survey.tiles[i];
+      if (!old) throw Error("Missing dry arm");
+      for (const changed of [
+        { ...old, vegetation: old.vegetation === 0 ? 0.2 : 0 },
+        { ...old, rock: old.rock === 0 ? 0.03 : 0 },
+      ]) {
+        const tiles = source.survey.tiles.slice();
+        tiles[i] = changed;
+        const survey = { ...source.survey, tiles };
+        // Both edits fit the public V1 bounds and would yield the EXACT
+        // SAME paved tile. Neither can substitute for observed genesis.
+        expect(planSiteFrontier(local, survey, kit.stock, kit).kind).toBe("Planned");
+        expect({ ...changed, road: true, vegetation: 0, rock: 0 }).toEqual(plan.tiles[i]);
+        const snapshot = canonicalJson(survey);
+        expect(readConnection({ ...source, survey }, connection)).toBeUndefined();
+        expect(canonicalJson(survey)).toBe(snapshot);
+      }
+    }
+    const withBackup = { ...source.survey, cover: [[0, 0]] };
+    expect(readConnection({ ...source, survey: withBackup }, connection)).toBeUndefined();
+    const unsupported = await installSiteProviders([...providers, habitatSitePack]);
+    expect(
+      readConnection(
+        {
+          ...source,
+          kit: unsupported,
+          grant: { ...source.grant, catalog: unsupported.metadata.lock },
+        },
+        connection,
+      ),
+    ).toBeUndefined();
+  },
+);
+
+it("recovers exactly one erased field, even if the only matching legal trial is last", async () => {
+  const { source } = await setup();
+  const { size, seed } = source.request;
+  // Pin every elevation so swapping V1 terrain words affects only the
+  // independently sampled cover, not even one height or route constraint.
+  const level = Array.from({ length: size * size }, (_, i) => ({
+    at: [i % size, Math.floor(i / size)] as const,
+    layer: "height" as const,
+    value: 0.25,
+  }));
+  const control = revised(source, {
+    vegetation: 0.66,
+    samples: [...source.request.samples, ...level],
+  });
+  const { connection } = issue(control);
+  const end = connection.feeder.cells.at(-1);
+  if (end === undefined) throw Error("Missing new station");
+  const all = new Set<string>();
+  const proposals = new Set<string>();
+  for (let ordinal = 0; ordinal < 6; ordinal++) {
+    // Produce each word as a real first terrain under a different seed,
+    // independently of the new inverse or any published trial claim.
+    const word = (seed ^ Math.imul(ordinal, 0x9e3779b1)) >>> 0;
+    const solved = revised(control, { seed: word });
+    const survey = { ...solved.survey, seed };
+    const snapshot = canonicalJson(survey);
+    all.add(snapshot);
+    proposals.add(canonicalJson(survey.tiles[end]));
+    const cold = readConnection({ ...control, survey }, structuredClone(connection));
+    expect(cold?.feeders).toEqual([connection.feeder]);
+    expect(canonicalJson(survey)).toBe(snapshot);
+  }
+  expect(all.size).toBe(6);
+  expect(proposals.size).toBeGreaterThan(1);
+
+  // Mask all distinguishing observations away, except at the station
+  // about to be paved. There are now multiple compatible prior worlds.
+  const cleared = level.map(({ at }) => ({ at, layer: "clear" as const, value: 1 }));
+  const sparse = revised(control, {
+    samples: [...control.request.samples, ...cleared.filter((_, i) => i !== end)],
+  });
+  const alternatives = new Set<string>();
+  const paved = new Set<string>();
+  for (let ordinal = 0; ordinal < 6; ordinal++) {
+    const changed = revised(sparse, { seed: (seed ^ Math.imul(ordinal, 0x9e3779b1)) >>> 0 });
+    const survey = { ...changed.survey, seed };
+    const { frontages, ...local } = sparse.request;
+    expect(frontages).toHaveLength(1);
+    expect(planSiteFrontier(local, survey, sparse.kit.stock, sparse.kit).kind).toBe("Planned");
+    alternatives.add(canonicalJson(survey));
+    paved.add(
+      canonicalJson({
+        ...survey,
+        tiles: survey.tiles.map((t, i) =>
+          i === end ? { ...t, road: true, vegetation: 0, rock: 0 } : t,
+        ),
+      }),
+    );
+    expect(readConnection({ ...sparse, survey }, connection)).toBeUndefined();
+  }
+  expect(alternatives.size).toBeGreaterThan(1);
+  expect(paved.size).toBe(1);
+  // All field variants give identical erased bytes when the landing
+  // itself was ordered cleared. Refusing that case would be too strict.
+  const known = revised(control, { samples: [...control.request.samples, ...cleared] });
+  expect(readConnection(known, connection)?.feeders).toEqual([connection.feeder]);
+});
+
+it("respects the pre-existing house, its dry doorway and named patch without editing any of them", async () => {
+  const { source } = await setup();
+  const occupied = revised(source, {
+    vegetation: 0.8,
+    items: [
+      {
+        id: "porter",
+        form: "house",
+        width: 3,
+        depth: 3,
+        floors: 1,
+        style: source.request.style,
+        support: "land",
+        entrance: true,
+        pin: [10, 10],
+      },
+    ],
+    features: [{ id: "pine", kind: "forest", area: 1, allowedCells: [3 * 15 + 10] }],
+  });
+  const before = canonicalJson(occupied.survey);
+  const { connection, plan } = issue(occupied);
+  const received = readConnection(
+    { ...occupied, survey: structuredClone(occupied.survey) },
+    structuredClone(connection),
+  );
+  expect(received).toEqual(plan);
+  expect(received?.placed).toHaveLength(1);
+  expect(received?.placed).toEqual(occupied.survey.placed);
+  expect(received?.patches).toEqual([{ id: "pine", cells: [55] }]);
+  expect(canonicalJson(occupied.survey)).toBe(before);
 });

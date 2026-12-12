@@ -8,6 +8,17 @@ import { guideChannel, type ChannelGuide } from "./channel-guides";
 import { crossingScopes } from "./reaches";
 import { address, cell, directions, noise, itemKey } from "./lattice";
 
+/** Entire finite domain of fresh V1 terrain proposals. Both initial
+ * negotiation and the reversible cover reader must see exactly this set. */
+export const freshTerrainTrials = 6;
+
+/** @param r - Original seed (not a worker index or a page order).
+ * @param trial - Zero-based terrain proposal.
+ * @returns The original unsigned V1 field word, with 32-bit product wrapping. */
+export function terrainWord(r: SiteRequest, trial: number): number {
+  return (r.seed ^ Math.imul(trial, 2654435761)) >>> 0;
+}
+
 /** Painted controls remain separate from generated guesses throughout backtracking. */
 export type Paint = Partial<Record<SiteLayer, number>>;
 export type Tile = { -readonly [K in keyof SiteTile]: SiteTile[K] };
@@ -319,7 +330,7 @@ export function makeTerrain(
 ): Terrain | undefined {
   const { size } = r,
     count = size * size,
-    seed = (r.seed ^ Math.imul(trial, 2654435761)) >>> 0;
+    seed = terrainWord(r, trial);
   budget.spend(count);
   const dry = new Uint8Array(count),
     wet = new Uint8Array(count),

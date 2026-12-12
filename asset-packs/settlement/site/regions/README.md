@@ -241,4 +241,18 @@ the intervening grant refuses the whole extension; bounding the entire lane
 envelope conservatively avoids scanning a distant gap. Each of the new
 street and its parent must directly serve a verified premise. See the
 [tests](../../../../tests/integration/settlement/site-connector.test.ts).
+The [inverse](connection-recovery.ts) separately receives only the projected
+plan, ordinary fresh request and trusted stock. Paving clears vegetation
+and rock. A packet cannot supply their prior values, even for one station.
+The reader remeasures bodies, projecting stock and entrances, then tests
+**every** admissible V1 field word against unchanged cover. Graded heights
+and constrained patches are not evidence of a trial. Even two indistinguishable
+variants must agree exactly on all erased channels. With no match, a different
+possible prior surface or exceptional terrain shaping, admission fails.
+The independent original supplied by the host must match the reconstructed
+survey at canonical byte equality. The inverse alone gives no authority.
+
+The work ceiling is one bounded footprint pass and six passes over at
+most 48² cells (13,824 cover samples). Only two local tile vectors are
+needed. No spatial solver or retained-world mutation is part of inversion.
 This is a detached delta check, not a deployed writer, worker, or native walk.

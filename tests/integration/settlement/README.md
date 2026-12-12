@@ -5,6 +5,11 @@
 [Connected feeder and street](site-connector.test.ts) verifies an initially
 missing dry outlet and a necessarily wider signed district under independent
 grants. Neither an extension nor a few measured plots can replace a permit.
+The erased-cover controls measure all six field words independently with
+fixed heights, compare distinct prior surveys with identical paved surfaces,
+and require exact restoration of a house, its approach and a named forest.
+The [archived avenue](../assets/site-avenue.test.ts) still uses its separate
+installation, checkpoint and no-feeder reader.
 
 [Signed street installation](site-avenue-installation.test.ts) links measured
 courses, named crossings, regional fields and signed street planning in either

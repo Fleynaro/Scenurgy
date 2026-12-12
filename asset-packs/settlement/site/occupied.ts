@@ -92,7 +92,7 @@ export function lockObservedPaint(
  * @param ports - Recovered approaches for canonical extension replay.
  * @returns Whether the actual foundation,
  * overhangs and required front station avoid every independently reserved cell. */
-function unobstructed(
+export function unobstructed(
   piece: SitePlacement,
   request: SiteRequest,
   blocked: ReadonlySet<number>,
