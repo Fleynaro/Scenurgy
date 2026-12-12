@@ -31,7 +31,7 @@ export function reservations(plan: RailPlan, run: RailRun) {
  * inside distance. @returns The retained half, preserving winding. When
  * only one corner survives, compute both intersections on the original
  * edges; projecting the closest vertex instead would move a switch toe. */
-function clip(polygon: Point[], distance: (v: Point) => number) {
+export function clip(polygon: Point[], distance: (v: Point) => number) {
   let a = polygon.at(-1);
   if (!a) return [];
   const result: Point[] = [];

@@ -15,6 +15,7 @@ it("discovers route families and independent streetscape through the regular Mod
     "routes/interchange",
     "routes/bridges",
     "routes/rail",
+    "routes/level-crossing",
     "routes/pedestrian",
     "streetscape/fence",
     "streetscape/street-light",

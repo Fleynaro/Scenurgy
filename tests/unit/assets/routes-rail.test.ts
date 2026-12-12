@@ -1,4 +1,9 @@
 import { describe, expect, it } from "vitest";
+import {
+  buildLevelCrossing,
+  verifyLevelCrossing,
+  levelCrossingBuilder,
+} from "@scenurgy/routes-pack/rail/crossing";
 import { checkJoin, routeFrame } from "@scenurgy/routes-pack/core";
 import type { RoutePort } from "@scenurgy/routes-pack/core";
 import {
@@ -83,7 +88,11 @@ describe("Rail section and shared route planes", () => {
 /** @param model - Actual resident draws. @param x - Lateral probe, m.
  * @param z - Longitudinal station, m. @returns First hit from above across
  * ALL indexed triangles, independently of builder offsets and slot order. */
-function topHit(model: Awaited<ReturnType<typeof buildRail>>, x: number, z: number) {
+function topHit(
+  model: Pick<Awaited<ReturnType<typeof buildRail>>, "meshes">,
+  x: number,
+  z: number,
+) {
   let best = -Infinity;
   let part = "";
   for (const mesh of model.meshes) {
@@ -270,5 +279,195 @@ describe("Resident rail surfaces", () => {
     await expect(buildRail({}, {}, AbortSignal.abort())).rejects.toThrow();
     await expect(buildRail({ layout: "turnout", trestle: 8 })).rejects.toThrow(/bridge/u);
     await expect(buildRail({ trestle: 0.25 })).rejects.toThrow();
+  });
+});
+
+describe("Real transverse landings and open flange recesses", () => {
+  it.each(levelCrossingBuilder.presets)(
+    "shows $name from its four residents, not a proxy",
+    async ({ values }) => {
+      expect(Object.keys(values)).toHaveLength(levelCrossingBuilder.fields.length);
+      let previous = Infinity;
+      for (const lod of [0, 1, 2]) {
+        const m = await levelCrossingBuilder.build({ ...values, lod });
+        const parts = new Set(
+          m.meshes.flatMap((x) => x.surfaces?.map((s) => s.part.split(".")[0]) ?? []),
+        );
+        expect(parts).toEqual(new Set(["through", "deck", "east", "west"]));
+        const triangles = m.meshes.reduce((sum, mesh) => sum + mesh.indices.length / 3, 0);
+        expect(triangles).toBeLessThan(previous);
+        previous = triangles;
+      }
+    },
+  );
+  it.each([
+    { kind: "road", section: { walkLeft: 1.8, walkRight: 0.6, lanes: 2, laneWidth: 3.3 } },
+    {
+      kind: "road",
+      section: { walkLeft: 0, walkRight: 2.2, lanes: 1, laneWidth: 3.85, holes: 0.39 },
+    },
+    { kind: "walk", section: { width: 2.39, bond: 0.37, lift: 9, missing: 0.33 } },
+    { kind: "walk", section: { width: 2.51, tiled: false, stock: "earth" } },
+  ] as const)("reads back both emitted edges for $kind away from the origin", async (approach) => {
+    const input = {
+      approach,
+      placement: { origin: [41, 5, -37], heading: -39.2 },
+      station: 9.27,
+      lengths: [9.11, 10.22],
+      panel: "steel",
+    } as const;
+    let contacts: string[] | undefined;
+    for (const lod of [0, 1, 2]) {
+      const r = await buildLevelCrossing({
+        ...input,
+        rail: { length: 18.9, lod, seed: 58791, vegetation: 0.99, lighting: 2.35 },
+      });
+      const digests = Object.values(r.members).map((m) => m.digest);
+      contacts ??= digests;
+      expect(digests).toEqual(contacts);
+      let bytes = 0;
+      for (const piece of Object.values(r.members)) {
+        expect(piece.construction.attachments).toHaveLength(piece.ports.length);
+        const slots = new Map<string, string>(piece.construction.slots.map((s) => [s.id, s.part]));
+        for (const mesh of piece.meshes) {
+          expect(mesh.surfaces?.every((s) => slots.get(s.slot) === s.part)).toBe(true);
+          bytes +=
+            mesh.positions.byteLength + mesh.indices.byteLength + (mesh.normals?.byteLength ?? 0);
+        }
+      }
+      expect(bytes).toBe(r.cost.bytes);
+      expect(new Set(r.ports.map((p) => p.id)).size).toBe(r.ports.length);
+      expect(r.report.edgeGap).toBeLessThan(0.0001);
+      expect(r.report.railError).toBeLessThan(0.0001);
+      expect(at(r.ports, "west.start").surface).toBe(approach.kind);
+      expect(at(r.ports, "east.end").surface).toBe(approach.kind);
+      expect(r.ports.filter((p) => p.surface === "walk")).toHaveLength(
+        approach.kind === "road" && approach.section.walkLeft ? 4 : 2,
+      );
+      const half =
+        approach.kind === "road"
+          ? (approach.section.lanes * approach.section.laneWidth) / 2 + 0.25
+          : approach.section.width / 2;
+      expect(r.survey.lo).toBeCloseTo(
+        -half - (approach.kind === "road" ? approach.section.walkRight : 0),
+        8,
+      );
+      expect(r.survey.hi).toBeCloseTo(
+        half + (approach.kind === "road" ? approach.section.walkLeft : 0),
+        8,
+      );
+    }
+  });
+  it.each([0, 1, 2])(
+    "preserves both head ribbons and all four grooves even at LOD %s",
+    async (lod) => {
+      const { members, survey, report } = await buildLevelCrossing({
+        rail: { length: 16, gauge: 1.1, headWidth: 0.08, footRatio: 1.75, flangeway: 0.045, lod },
+        station: 8,
+        approach: { kind: "walk", section: { width: 2.6 } },
+      });
+      const { deck, west, through } = members;
+      const geometry = { meshes: Object.values(members).flatMap((m) => m.meshes) };
+      expect(topHit(geometry, 0, 8.07).part).toBe("insert.between.walk.panel");
+      for (const sign of [-1, 1]) {
+        expect(topHit(geometry, sign * 0.59, 8.07).part).toBe(
+          sign < 0 ? "rail.main.left.head" : "rail.main.right.head",
+        );
+        for (const x of [0.53, 0.65]) {
+          const floor = topHit(geometry, sign * x, 8.07).y;
+          expect(Number.isFinite(floor)).toBe(true);
+          expect(floor).toBeLessThan(-0.032);
+        }
+      }
+      expect(report.clearance).toBeCloseTo(0.045, 7);
+      expect(report.clearDepth).toBeCloseTo(0.032, 7);
+      // A small closed box hides below the insert top. All its vertices
+      // miss both grooves. Only clipping the full faces to the reserved
+      // volume, not sparse picks or a regenerated recipe, detects it.
+      const box = new Float32Array([
+        0.24, -0.01, 7.7, 0.24, -0.01, 8.3, 0.92, -0.01, 8.3, 0.92, -0.01, 7.7, 0.24, -0.08, 7.7,
+        0.24, -0.08, 8.3, 0.92, -0.08, 8.3, 0.92, -0.08, 7.7,
+      ]);
+      const faces = new Uint16Array([
+        0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6, 0, 3, 7, 0, 7, 4, 1, 0, 4, 1, 4, 5, 2, 1, 5, 2, 5, 6, 3,
+        2, 6, 3, 6, 7,
+      ]);
+      const obstructed = new Float32Array(deck.contact.length + faces.length * 3);
+      obstructed.set(deck.contact);
+      faces.forEach((f, i) => {
+        obstructed.set(box.subarray(3 * f, 3 * f + 3), deck.contact.length + 3 * i);
+      });
+      expect(() =>
+        verifyLevelCrossing({ ...members, deck: { ...deck, contact: obstructed } }, survey),
+      ).toThrow(/Blocked flangeway/u);
+      const original = deck.meshes[0];
+      if (!original) throw new Error("No optical crossing");
+      const extra = { ...original, positions: box, indices: faces };
+      expect(() =>
+        verifyLevelCrossing(
+          { ...members, deck: { ...deck, meshes: [...deck.meshes, extra] } },
+          survey,
+        ),
+      ).toThrow(/Blocked flangeway/u);
+      // Correct outer sockets cannot certify missing road contact or a
+      // vanished internal rail span. Break only the resident, not its port.
+      expect(() =>
+        verifyLevelCrossing({ ...members, west: { ...west, meshes: [] } }, survey),
+      ).toThrow(/Missing top edge/u);
+      const subsidence = through.contact.slice();
+      for (let i = 0; i < subsidence.length; i += 3) {
+        if (
+          Math.abs((subsidence[i + 2] ?? NaN) - 8) < 1 &&
+          Math.abs((subsidence[i] ?? NaN) - 0.59) < 0.05 &&
+          subsidence[i + 1] === 0
+        )
+          subsidence[i + 1] = -0.03;
+      }
+      expect(() =>
+        verifyLevelCrossing({ ...members, through: { ...through, contact: subsidence } }, survey),
+      ).toThrow(/Incomplete running head/u);
+      expect(() => verifyLevelCrossing(members, { ...survey, depth: Number.NaN })).toThrow(
+        /Invalid crossing survey/u,
+      );
+    },
+  );
+  it("charges two otherwise admissible detailed walks to one crossing budget", async () => {
+    const input = {
+      lengths: [25, 25],
+      approach: { kind: "walk", section: { width: 2.85, block: 0.18, course: 0.19 } },
+    } as const;
+    await expect(buildLevelCrossing(input)).rejects.toThrow(
+      /Combined crossing exceeds route budget/u,
+    );
+    const far = await buildLevelCrossing({ ...input, rail: { lod: 2 } });
+    expect(far.cost.triangles).toBeLessThan(150000);
+  }, 12000);
+  it("rejects incomplete fits, missing seats, raised landings and cancelled builds", async () => {
+    for (const rail of [
+      { rise: 0.18 },
+      { bend: -12 },
+      { bank: 3 },
+      { infill: 4 },
+      { trestle: 4 },
+      { layout: "turnout" as const },
+      { flangeway: 0.02 },
+    ]) {
+      await expect(buildLevelCrossing({ rail })).rejects.toThrow();
+    }
+    await expect(buildLevelCrossing({ lengths: [7, 0.01] })).rejects.toThrow(/lengths/u);
+    await expect(buildLevelCrossing({ station: 1 })).rejects.toThrow(/landing/u);
+    await expect(
+      buildLevelCrossing({ approach: { kind: "road", section: { curb: 0.14 } } }),
+    ).rejects.toThrow(/flush/u);
+    await expect(
+      buildLevelCrossing({ approach: { kind: "walk", section: { width: 0.51 } } }),
+    ).rejects.toThrow(/sleeper/u);
+    await expect(
+      buildLevelCrossing({ approach: { kind: "walk", section: { endWidth: 2.7 } } }),
+    ).rejects.toThrow(/constant-width/u);
+    await expect(
+      buildLevelCrossing({ approach: { kind: "walk", section: { steps: 3, rise: 0.6 } } }),
+    ).rejects.toThrow();
+    await expect(buildLevelCrossing({}, AbortSignal.abort())).rejects.toThrow();
   });
 });

@@ -90,7 +90,12 @@ function runningRail(layer: Formation, run: RailRun, frames: RouteFrame[], sign:
  * @param seed - Addressed random stream. A half-bay setback at each end
  * avoids double sleepers at a joined landing. Material tone, weathering
  * and clipped edges vary independently, never the rail seats. */
-function sleepers(layer: Formation, run: RailRun, seed: number) {
+function sleepers(
+  layer: Formation,
+  run: RailRun,
+  seed: number,
+  reserved?: readonly [number, number],
+) {
   const { skin, plan } = layer;
   const { p, d } = plan;
   const count = Math.max(1, Math.round(run.path.length / p.pitch));
@@ -125,7 +130,12 @@ function sleepers(layer: Formation, run: RailRun, seed: number) {
     const covered =
       p.infill > 0 &&
       Math.abs((i + 0.5) / count - 0.5) * run.path.length < (p.infill + p.sleeperWidth) / 2;
-    if (!covered) {
+    // A crossing insert owns the surface above ties, including its two
+    // flange recesses. Reserve a full projected bay so that a neighbouring
+    // marker, clip, grain or tuft cannot bleed into the cut.
+    const station = ((i + 0.5) * run.path.length) / count;
+    const masked = reserved && station >= reserved[0] - p.pitch && station <= reserved[1] + p.pitch;
+    if (!covered && !masked) {
       fittings(skin, plan, run, f, i, seed);
       ballastDetails(skin, plan, run, f, i, seed);
     }
@@ -168,7 +178,13 @@ function crossingBoards(skin: RouteSkin, plan: RailPlan) {
 /** @param skin - Shared static geometry sink. @param plan - All alignment
  * constraints resolved. @param run - One continuous member. @param seed -
  * Stream address. All structural stations use the shared analytic frame. */
-function trackwork(skin: RouteSkin, plan: RailPlan, run: RailRun, seed: number) {
+function trackwork(
+  skin: RouteSkin,
+  plan: RailPlan,
+  run: RailRun,
+  seed: number,
+  reserved?: readonly [number, number],
+) {
   const { d } = plan,
     cuts = reservations(plan, run);
   const bed = new Formation(skin, plan, cuts.bed);
@@ -197,7 +213,7 @@ function trackwork(skin: RouteSkin, plan: RailPlan, run: RailRun, seed: number) 
   }
   runningRail(rails, run, frames, -1);
   runningRail(rails, run, frames, 1);
-  sleepers(new Formation(skin, plan, cuts.ties), run, seed);
+  sleepers(new Formation(skin, plan, cuts.ties), run, seed, reserved);
 }
 /** @param edits - Bounded, sparse configuration. @param position - Local
  * top-of-track pose. @param signal - Optional caller cancellation fence.
@@ -209,8 +225,20 @@ export async function buildRail(
   signal?: AbortSignal,
 ) {
   signal?.throwIfAborted();
-  const plan = planRail(edits, position),
-    { p, d, runs, ports } = plan;
+  return buildRailMember(planRail(edits, position), signal);
+}
+/** @param plan - Admitted rail section. @param signal - Shared job fence.
+ * @param reserved - Optional longitudinal interval where the separate
+ * level-crossing insert owns all detail above sleeper seats. It is never
+ * applied to a standalone track and cannot be set by an inspector preset.
+ * @returns The same sealed and independently checked resident contract. */
+export async function buildRailMember(
+  plan: RailPlan,
+  signal?: AbortSignal,
+  reserved?: readonly [number, number],
+) {
+  signal?.throwIfAborted();
+  const { p, d, runs, ports } = plan;
   const structure = {
     footY: plan.base.center[1] - p.trestle,
     piers: p.piers,
@@ -232,11 +260,15 @@ export async function buildRail(
     // move a surviving stone, clip or individually addressed bearer.
     let seed = p.seed;
     for (const ch of run.id) seed = Math.imul(seed, 31) + ch.charCodeAt(0);
-    trackwork(skin, plan, run, seed);
+    trackwork(skin, plan, run, seed, reserved);
     if (p.trestle) addBridge(skin, "trestle", run.path, d.width, structure, d.depth);
   }
   crossingBoards(skin, plan);
-  const out = await skin.build(ports, { parameters: p, paths: runs.map((r) => r.path) }, signal);
+  const out = await skin.build(
+    ports,
+    { ...(reserved ? { reserved } : {}), parameters: p, paths: runs.map((r) => r.path) },
+    signal,
+  );
   const gaugeError = verifyRailEdges(out, ports);
   return { ...out, ports, gaugeError };
 }

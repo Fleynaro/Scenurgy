@@ -11,7 +11,8 @@
     "./bridges": "./bridges/index.ts",
     "./bridges/gallery": "./bridges/gallery.ts",
     "./roadway": "./roadway/index.ts",
-    "./roadway/gallery": "./roadway/gallery.ts"
+    "./roadway/gallery": "./roadway/gallery.ts",
+    "./rail/crossing": "./rail/crossing/index.ts"
   },
   "dependencies": {
     "@scenurgy/asset-sdk": "0.1.0",
