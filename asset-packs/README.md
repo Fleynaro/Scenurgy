@@ -12,9 +12,9 @@ The [Vehicles pack](vehicles/README.md) groups transport builders by family. Its
 
 The [Meridian pack](meridian/README.md) supplies a second, independently pinned civilian courier with its own setting-scoped alias.
 
-The [Star Wars pack](star-wars/README.md) supplies four configurable capital ships of type `star-wars:Cruiser`. [Arclight](star-wars/cruiser/README.md) has a split prow, [Venator](star-wars/venator/README.md) has twin bridges, and the Providence-class [Invisible Hand](star-wars/invisible-hand/README.md) has a lateral hangar beneath a tall command spire. The [Millennium Falcon](star-wars/millennium-falcon/README.md) uses the YT-1300 design of type `star-wars:Freighter`. The [LAAT/i](star-wars/laat/README.md) supplies a configurable troop transport of type `star-wars:Gunship`. The [Munificent-class star frigate](star-wars/munificent/README.md) introduces `star-wars:Frigate` with variable transverse wings and paired fins. The [Imperial Star Destroyer](star-wars/star-destroyer/README.md) has a single command tower above its wedge-shaped hull and a hangar opening on the underside. All seven ships serve both the model library and the runtime registry.
+The [Star Wars pack](star-wars/README.md) supplies four configurable capital ships of type `star-wars:Cruiser`. [Arclight](star-wars/spacecraft/ships/cruiser/README.md) has a split prow, [Venator](star-wars/spacecraft/ships/venator/README.md) has twin bridges, and the Providence-class [Invisible Hand](star-wars/spacecraft/ships/invisible-hand/README.md) has a lateral hangar beneath a tall command spire. The [Millennium Falcon](star-wars/spacecraft/ships/millennium-falcon/README.md) uses the YT-1300 design of type `star-wars:Freighter`. The [LAAT/i](star-wars/spacecraft/ships/laat/README.md) supplies a configurable troop transport of type `star-wars:Gunship`. The [Munificent-class star frigate](star-wars/spacecraft/ships/munificent/README.md) introduces `star-wars:Frigate` with variable transverse wings and paired fins. The [Imperial Star Destroyer](star-wars/spacecraft/ships/star-destroyer/README.md) has a single command tower above its wedge-shaped hull and a hangar opening on the underside. All seven ships serve both the model library and the runtime registry.
 
-The [Death Star](star-wars/death-star/README.md) adds a separate `star-wars:BattleStation` type to the same setting. Its two sliders vary the construction front and the dish position independently.
+The [Death Star](star-wars/spacecraft/stations/death-star/README.md) adds a separate `star-wars:BattleStation` type to the same setting. Its two sliders vary the construction front and the dish position independently.
 
 The [Cosmos pack](cosmos/README.md) supplies planets, rings, asteroids, comets, stars, star sky, galaxies, nebulae and editable space layouts in the Asset Browser. Ready-made space examples open without terrain or World mutation.
 
@@ -32,7 +32,7 @@ The [Buildings pack](buildings/README.md) groups architectural builders. [Houses
 
 The [Characters pack](characters/README.md) owns a continuous adult body and face schema with independent clothing choices. Motion and facial controls apply to a live preview instance.
 
-The [Wardrobe pack](wardrobe/README.md) adds independent everyday wearables. The [Star Wars patrol pack](star-wars/patrol/README.md) uses the same equipment contract for helmet and armour fitting, including compatible blended bodies.
+The [Wardrobe pack](wardrobe/README.md) adds independent everyday wearables. The [Star Wars patrol pack](star-wars/equipment/patrol/README.md) uses the same equipment contract for helmet and armour fitting, including compatible blended bodies.
 
 The [Atmosphere pack](atmosphere/README.md) supplies a read-only, time-seekable observer field. Unlike a physical builder it cannot manufacture a weather observation, contact surface or placement fact.
 

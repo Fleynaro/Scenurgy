@@ -1,32 +1,32 @@
 import { linkAssetProvider } from "@scenurgy/asset-sdk";
 import type { InstalledProvider } from "@scenurgy/asset-sdk";
 import type { PackPin } from "@scenurgy/contracts";
-import { ArclightBuilder, decodeArclightRecipe } from "./cruiser/builder";
-import { arclightDesign, starKey } from "./cruiser/identity";
+import { ArclightBuilder, decodeArclightRecipe } from "./spacecraft/ships/cruiser/builder";
+import { arclightDesign, starKey } from "./spacecraft/ships/cruiser/identity";
 import { deathStarStation, falcon, provider, providence, venator } from "./worker-assets";
-import { decodeArclightParameters } from "./cruiser/parameters";
-import { DeathStarBuilder, decodeDeathStarRecipe } from "./death-star/builder";
-import { decodeDeathStarParameters, deathStarDesign } from "./death-star/parameters";
-import { HandBuilder, decodeHandRecipe } from "./invisible-hand/builder";
-import { decodeHandParameters, providenceDesign } from "./invisible-hand/parameters";
-import { LaatBuilder, decodeLaatRecipe } from "./laat/builder";
-import { decodeLaatParameters, laatDesign, laatProvider } from "./laat/parameters";
-import { FalconBuilder, decodeFalconRecipe } from "./millennium-falcon/builder";
-import { decodeFalconParameters, falconDesign } from "./millennium-falcon/parameters";
-import { MunificentBuilder, decodeMunificentRecipe } from "./munificent/builder";
+import { decodeArclightParameters } from "./spacecraft/ships/cruiser/parameters";
+import { DeathStarBuilder, decodeDeathStarRecipe } from "./spacecraft/stations/death-star/builder";
+import { decodeDeathStarParameters, deathStarDesign } from "./spacecraft/stations/death-star/parameters";
+import { HandBuilder, decodeHandRecipe } from "./spacecraft/ships/invisible-hand/builder";
+import { decodeHandParameters, providenceDesign } from "./spacecraft/ships/invisible-hand/parameters";
+import { LaatBuilder, decodeLaatRecipe } from "./spacecraft/ships/laat/builder";
+import { decodeLaatParameters, laatDesign, laatProvider } from "./spacecraft/ships/laat/parameters";
+import { FalconBuilder, decodeFalconRecipe } from "./spacecraft/ships/millennium-falcon/builder";
+import { decodeFalconParameters, falconDesign } from "./spacecraft/ships/millennium-falcon/parameters";
+import { MunificentBuilder, decodeMunificentRecipe } from "./spacecraft/ships/munificent/builder";
 import {
   decodeMunificentParameters,
   munificentDesign,
   munificentProvider,
-} from "./munificent/parameters";
-import { ImperialBuilder, decodeImperialRecipe } from "./star-destroyer/builder";
+} from "./spacecraft/ships/munificent/parameters";
+import { ImperialBuilder, decodeImperialRecipe } from "./spacecraft/ships/star-destroyer/builder";
 import {
   decodeImperialParameters,
   imperialDesign,
   imperialProvider,
-} from "./star-destroyer/parameters";
-import { VenatorBuilder, decodeVenatorRecipe } from "./venator/builder";
-import { decodeVenatorParameters, venatorDesign } from "./venator/parameters";
+} from "./spacecraft/ships/star-destroyer/parameters";
+import { VenatorBuilder, decodeVenatorRecipe } from "./spacecraft/ships/venator/builder";
+import { decodeVenatorParameters, venatorDesign } from "./spacecraft/ships/venator/parameters";
 export {
   deathStar,
   invisibleHand,
@@ -137,28 +137,28 @@ export function linkImperial(pin: PackPin): InstalledProvider {
 }
 
 export { ArclightBuilder, arclightDesign, decodeArclightParameters, decodeArclightRecipe, starKey };
-export type { ArclightRecipe } from "./cruiser/builder";
-export type { ArclightParameters } from "./cruiser/parameters";
+export type { ArclightRecipe } from "./spacecraft/ships/cruiser/builder";
+export type { ArclightParameters } from "./spacecraft/ships/cruiser/parameters";
 export { VenatorBuilder, venatorDesign, decodeVenatorParameters, decodeVenatorRecipe };
-export { defaults as venatorDefaults } from "./venator/parameters";
-export type { VenatorRecipe } from "./venator/builder";
-export type { VenatorParameters } from "./venator/parameters";
+export { defaults as venatorDefaults } from "./spacecraft/ships/venator/parameters";
+export type { VenatorRecipe } from "./spacecraft/ships/venator/builder";
+export type { VenatorParameters } from "./spacecraft/ships/venator/parameters";
 export { HandBuilder, providenceDesign, decodeHandParameters, decodeHandRecipe };
-export { defaults as handDefaults } from "./invisible-hand/parameters";
-export type { HandRecipe } from "./invisible-hand/builder";
-export type { HandParameters } from "./invisible-hand/parameters";
+export { defaults as handDefaults } from "./spacecraft/ships/invisible-hand/parameters";
+export type { HandRecipe } from "./spacecraft/ships/invisible-hand/builder";
+export type { HandParameters } from "./spacecraft/ships/invisible-hand/parameters";
 export { FalconBuilder, falconDesign, decodeFalconParameters, decodeFalconRecipe };
-export { defaults as falconDefaults } from "./millennium-falcon/parameters";
-export type { FalconRecipe } from "./millennium-falcon/builder";
-export type { FalconParameters } from "./millennium-falcon/parameters";
+export { defaults as falconDefaults } from "./spacecraft/ships/millennium-falcon/parameters";
+export type { FalconRecipe } from "./spacecraft/ships/millennium-falcon/builder";
+export type { FalconParameters } from "./spacecraft/ships/millennium-falcon/parameters";
 export { DeathStarBuilder, deathStarDesign, decodeDeathStarParameters, decodeDeathStarRecipe };
-export { defaults as deathStarDefaults } from "./death-star/parameters";
-export type { DeathStarRecipe } from "./death-star/builder";
-export type { DeathStarParameters } from "./death-star/parameters";
+export { defaults as deathStarDefaults } from "./spacecraft/stations/death-star/parameters";
+export type { DeathStarRecipe } from "./spacecraft/stations/death-star/builder";
+export type { DeathStarParameters } from "./spacecraft/stations/death-star/parameters";
 export { LaatBuilder, laatDesign, laatProvider, decodeLaatParameters, decodeLaatRecipe };
-export { defaults as laatDefaults } from "./laat/parameters";
-export type { LaatRecipe } from "./laat/builder";
-export type { LaatParameters } from "./laat/parameters";
+export { defaults as laatDefaults } from "./spacecraft/ships/laat/parameters";
+export type { LaatRecipe } from "./spacecraft/ships/laat/builder";
+export type { LaatParameters } from "./spacecraft/ships/laat/parameters";
 export {
   MunificentBuilder,
   munificentDesign,
@@ -166,9 +166,9 @@ export {
   decodeMunificentParameters,
   decodeMunificentRecipe,
 };
-export { defaults as munificentDefaults } from "./munificent/parameters";
-export type { MunificentRecipe } from "./munificent/builder";
-export type { MunificentParameters } from "./munificent/parameters";
+export { defaults as munificentDefaults } from "./spacecraft/ships/munificent/parameters";
+export type { MunificentRecipe } from "./spacecraft/ships/munificent/builder";
+export type { MunificentParameters } from "./spacecraft/ships/munificent/parameters";
 export {
   ImperialBuilder,
   imperialDesign,
@@ -176,6 +176,6 @@ export {
   decodeImperialParameters,
   decodeImperialRecipe,
 };
-export { defaults as imperialDefaults } from "./star-destroyer/parameters";
-export type { ImperialRecipe } from "./star-destroyer/builder";
-export type { ImperialParameters } from "./star-destroyer/parameters";
+export { defaults as imperialDefaults } from "./spacecraft/ships/star-destroyer/parameters";
+export type { ImperialRecipe } from "./spacecraft/ships/star-destroyer/builder";
+export type { ImperialParameters } from "./spacecraft/ships/star-destroyer/parameters";

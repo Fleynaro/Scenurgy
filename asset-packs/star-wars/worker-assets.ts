@@ -1,22 +1,22 @@
 import type { AssetProviderPack } from "@scenurgy/asset-sdk";
 import type { PackPin, SymbolDefinition } from "@scenurgy/contracts";
 import type * as Providers from "./index";
-import { arclightDesign, starKey } from "./cruiser/identity";
-import { symbols } from "./cruiser/materials";
-import { extraSymbols as deathStarSymbols } from "./death-star/materials";
-import { deathStarDesign } from "./death-star/parameters";
-import { extraSymbols as providenceSymbols } from "./invisible-hand/materials";
-import { providenceDesign } from "./invisible-hand/parameters";
-import { extraSymbols as laatSymbols } from "./laat/materials";
-import { laatDesign, laatProvider } from "./laat/parameters";
-import { extraSymbols as falconSymbols } from "./millennium-falcon/materials";
-import { falconDesign } from "./millennium-falcon/parameters";
-import { extraSymbols as munificentSymbols } from "./munificent/materials";
-import { munificentDesign, munificentProvider } from "./munificent/parameters";
-import { extraSymbols as imperialSymbols } from "./star-destroyer/materials";
-import { imperialDesign, imperialProvider } from "./star-destroyer/parameters";
-import { venatorDesign } from "./venator/parameters";
-import { extraSymbols as venatorSymbols } from "./venator/materials";
+import { arclightDesign, starKey } from "./spacecraft/ships/cruiser/identity";
+import { symbols } from "./spacecraft/ships/cruiser/materials";
+import { extraSymbols as deathStarSymbols } from "./spacecraft/stations/death-star/materials";
+import { deathStarDesign } from "./spacecraft/stations/death-star/parameters";
+import { extraSymbols as providenceSymbols } from "./spacecraft/ships/invisible-hand/materials";
+import { providenceDesign } from "./spacecraft/ships/invisible-hand/parameters";
+import { extraSymbols as laatSymbols } from "./spacecraft/ships/laat/materials";
+import { laatDesign, laatProvider } from "./spacecraft/ships/laat/parameters";
+import { extraSymbols as falconSymbols } from "./spacecraft/ships/millennium-falcon/materials";
+import { falconDesign } from "./spacecraft/ships/millennium-falcon/parameters";
+import { extraSymbols as munificentSymbols } from "./spacecraft/ships/munificent/materials";
+import { munificentDesign, munificentProvider } from "./spacecraft/ships/munificent/parameters";
+import { extraSymbols as imperialSymbols } from "./spacecraft/ships/star-destroyer/materials";
+import { imperialDesign, imperialProvider } from "./spacecraft/ships/star-destroyer/parameters";
+import { venatorDesign } from "./spacecraft/ships/venator/parameters";
+import { extraSymbols as venatorSymbols } from "./spacecraft/ships/venator/materials";
 
 /** Shared setting for the pack's designs, named subjects and component vocabulary. */
 export const starWarsSetting = starKey("galaxy");

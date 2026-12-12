@@ -1,6 +1,6 @@
 import { defineWearable, type OutfitPreset, type WearableProvider } from "@scenurgy/asset-sdk";
-import { patrol, crestCarrier } from "./patrol/builder";
-import { classic } from "./classic/builder";
+import { patrol, crestCarrier } from "./equipment/patrol/builder";
+import { classic } from "./equipment/classic/builder";
 
 /** Independent of the ship catalog, character anatomy and renderer. */
 const providers: readonly WearableProvider[] = [...patrol, ...classic, crestCarrier].map(
