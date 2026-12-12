@@ -5,6 +5,7 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import type { Scene } from "@babylonjs/core/scene";
 import { surfaceCellMetres } from "@scenurgy/contracts";
 import type { SurfaceCell } from "@scenurgy/contracts";
+import type { VegetationTileBinding } from "@scenurgy/nature-pack";
 import type { OperationObservation } from "@scenurgy/telemetry";
 import type { ResidentFootprint } from "../../rendering/atmosphere/horizon";
 import { flightCellCount } from "../generation/flight-window";
@@ -17,7 +18,7 @@ import type { FlightGrove } from "./flight-grove";
 import type { FlightCover } from "./flight-cover";
 import type { CoverEntry } from "./cover-plan";
 import type { TreeGrowth } from "../generation/canopy-climate";
-import type { TreeTileExpectation, TreeTileLease } from "./tree-lease";
+import type { TreeTileLease } from "./tree-lease";
 
 // Rebased cell coordinates describe lower corners. The middle cell spans
 // [0,W] on both horizontal axes, not [-W/2,W/2].
@@ -48,7 +49,7 @@ export interface LandscapeResources {
 export async function uploadLandscape(
   host: LandscapeResources & { readonly grove?: FlightGrove; readonly understorey?: FlightCover },
   tile: LandscapeTile,
-  expectation: TreeTileExpectation | undefined,
+  expectation: VegetationTileBinding | undefined,
   signal: AbortSignal,
 ) {
   const meshes: Mesh[] = [];
@@ -105,6 +106,17 @@ export async function uploadLandscape(
     return mesh;
   }
   try {
+    signal.throwIfAborted();
+    const cave = tile.cave;
+    // Validate the forest namespace and the surviving entrance mask before any
+    // Babylon allocation. A coherent foreign stand must not stage even its bank.
+    const checked = expectation && decodeTreeTile(tile.forest, expectation);
+    if (checked) {
+      if (checked.owner.x !== tile.cell.x || checked.owner.z !== tile.cell.z)
+        throw Error("Foreign forest owner");
+      if (cave && checked.candidates.some((t) => !clearOfEntrance(cave.site, tile.cell, t)))
+        throw Error("Vegetation over landscape entrance");
+    } else if (tile.forest !== null) throw Error("Unexpected landscape vegetation");
     // One worker result per animation frame. Compiling a material before the whole window
     // is ready cannot expose an isolated island or replace the last valid inspector.
     await host.paint(signal);
@@ -124,17 +136,9 @@ export async function uploadLandscape(
       // program and uniforms fall within the existing cover pool allowance.
       bytes += 2 * climate.byteLength;
     }
-    const cave = tile.cave;
     if (cave) install(cave, "Cave", host.ground, cave.colors);
     if (tile.water) install(tile.water, "Surface water", host.water, undefined, tile.water.areaM2);
-    if (expectation) {
-      // Admission of a worker-owned site requires both an independent forest
-      // pin and surviving support; an uncut distribution could float on air.
-      const checked = decodeTreeTile(tile.forest, expectation);
-      if (checked.owner.x !== tile.cell.x || checked.owner.z !== tile.cell.z)
-        throw Error("Foreign forest owner");
-      if (cave && checked.candidates.some((t) => !clearOfEntrance(cave.site, tile.cell, t)))
-        throw Error("Vegetation over landscape entrance");
+    if (checked) {
       if (signed) {
         growth = await signed.stage(checked, tile.growth, signal);
         // >=22 out of 25 owners use this pool. Fixed range share covers
@@ -158,7 +162,7 @@ export async function uploadLandscape(
         // and the detached feature table. Native driver / shader overhead is measured separately.
         bytes += trees.drawMeshes * 8192 + trees.instanceCount * (2 * 16 * 4 + 512);
       }
-    } else if (tile.forest !== null) throw Error("Unexpected landscape vegetation");
+    }
     const deadline = performance.now() + 12000;
     while (meshes.some((mesh) => !mesh.isReady(true)) || (trees && !trees.isReady())) {
       if (performance.now() >= deadline) throw Error("Landscape shader unavailable");

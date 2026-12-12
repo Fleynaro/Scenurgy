@@ -51,7 +51,13 @@ bank with vertex reflectance, clipped water and stable vegetation proposals.
 A preserved bank must match the original geometry before using the original pond.
 The host checks tight allocations, winding, area, pins, normals, signed owner
 and colour domains before upload; tree attribution is checked separately against
-independent expectations. An unrecognised continuation does not widen the
+independent expectations. The prepared scatter binding includes the exact feature
+namespace, so a coherent relabelled stand cannot impersonate the adjacent retained
+distribution. This host-only check does not change any transferred field or historical
+v2/v3/v4 digest. The [mixed shore regression](../../../../tests/integration/nature/mixed-flight-habitat.test.ts)
+reuses the real indexed water seam, picks the same individual trees after rebasing
+and cold reopening, and refuses relabelled geometry before uploading the tile.
+An unrecognised continuation does not widen the
 original relief proof or authorize new collisions.
 
 [Transport tests](../../../../tests/integration/nature/landscape-worker.test.ts)

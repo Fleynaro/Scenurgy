@@ -22,7 +22,12 @@ it("preserves v2 bytes, old root grants and real cut gaps while transporting eac
   const a = await fixture();
   try {
     expect(a.land.recipe).toBe("dd7194c24a86a30684514a377af8f9a5fa0c78190cc2e978b7ef41cbd9d9523d");
-    expect(a.land.canopyRecipe).not.toBe(a.land.recipe);
+    expect(a.land.canopyRecipe).toBe(
+      "4d1329b5bd91482787fe3608c4d97a589b2379c53aa7c3207af167c11625d0d6",
+    );
+    expect(a.land.coverRecipe).toBe(
+      "053295d072b379d71c3319fbb93218a350260747282dec9993e4f0f294881a78",
+    );
     const forms = new Set<TreeSpecies>();
     const points = [
       { x: -1, z: 0 },

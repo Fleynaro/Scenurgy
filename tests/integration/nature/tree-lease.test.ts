@@ -20,7 +20,7 @@ async function fixture() {
     maxSlopePermille: 450,
   });
   const groundDigest = "a".repeat(64),
-    expected = { frame, owner, groundDigest, recipeDigest: d.digest };
+    expected = { frame, owner, groundDigest, recipeDigest: d.digest, featureScope: d.featureScope };
   const ground = {
     frame,
     digest: groundDigest,

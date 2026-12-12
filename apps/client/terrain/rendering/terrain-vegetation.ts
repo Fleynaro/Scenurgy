@@ -1,11 +1,12 @@
 import { canonicalHash, surfaceCellMetres } from "@scenurgy/contracts";
-import type { DurableId, SurfaceCell } from "@scenurgy/contracts";
+import type { SurfaceCell } from "@scenurgy/contracts";
 import { ReliefVegetationGround, VegetationDistribution } from "@scenurgy/nature-pack";
 import type {
   VegetationExclusion,
   VegetationGround,
   VegetationOptions,
   VegetationTile,
+  VegetationTileBinding,
 } from "@scenurgy/nature-pack";
 import { terrainDomain, terrainSampler } from "@scenurgy/nature-pack/elevation/terrain-design";
 import type { TerrainAuthority } from "../terrain-region";
@@ -27,17 +28,10 @@ export interface TerrainVegetationMask {
   readonly exclusions: readonly VegetationExclusion[];
 }
 
-/** Independently derived expectations for a materializer. None comes from the worker reply. */
-export interface TerrainVegetationBinding {
-  readonly frame: DurableId;
-  readonly owner: SurfaceCell;
-  readonly recipeDigest: string;
-  readonly groundDigest: string;
-}
-
 /** A pure CPU projection. The client host still has to fence installs against the live World. */
 export interface TerrainVegetationProjection {
-  expected(cell: SurfaceCell): TerrainVegetationBinding;
+  /** @param cell - Retained owner. @returns Exact host-derived recipe and feature scope. */
+  expected(cell: SurfaceCell): VegetationTileBinding;
   build(cell: SurfaceCell, options?: VegetationOptions): VegetationTile;
 }
 
@@ -119,13 +113,14 @@ export async function prepareTerrainVegetation(
       return known.sample(xM, zM, radiusMm);
     },
   };
-  const expected = (cell: SurfaceCell): TerrainVegetationBinding => {
+  const expected = (cell: SurfaceCell): VegetationTileBinding => {
     if (!inDomain(cell)) throw new RangeError("Vegetation owner outside committed terrain");
     return Object.freeze({
       frame: domain.frame,
       owner: Object.freeze({ x: cell.x || 0, z: cell.z || 0 }),
       recipeDigest: distribution.digest,
       groundDigest,
+      featureScope: distribution.featureScope,
     });
   };
   return Object.freeze({

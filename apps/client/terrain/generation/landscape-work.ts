@@ -2,6 +2,7 @@ import { canonicalHash, parseWorldSeed } from "@scenurgy/contracts";
 import type { SurfaceCell } from "@scenurgy/contracts";
 import type { Telemetry } from "@scenurgy/telemetry";
 import { TerrainTileBuilder, terrainMeshVersion, vegetationVersion } from "@scenurgy/nature-pack";
+import type { VegetationTileBinding } from "@scenurgy/nature-pack";
 import {
   terrainDomain,
   terrainRecipe,
@@ -27,6 +28,13 @@ import { flightCellBytes } from "./flight-window";
 
 type Parent = Pick<LandscapeWork, "seed" | "catalog" | "pin">;
 
+/** @param binding - Independently prepared forest, including host-only admission details.
+ * @returns Exactly the installed v2 hash fields. Validating the existing feature scope
+ * on delivery changes neither distribution nor any v2/v3/v4 bookmark identity. */
+function flightForestPin({ frame, owner, recipeDigest, groundDigest }: VegetationTileBinding) {
+  return { frame, owner, recipeDigest, groundDigest };
+}
+
 /** @param source - Checked World seed, catalog and immutable core pin.
  * @returns Versioned, deterministic visual continuation. It grants no new static facts,
  * collision, or implied changes to the area for which minimum relief was actually proved. */
@@ -48,8 +56,8 @@ async function prepare({ seed, catalog, pin }: Parent) {
     landscape.digest,
     terrainMeshVersion,
     vegetationVersion,
-    trees.expected(domain.min),
-    legacy?.expected(domain.min) ?? null,
+    flightForestPin(trees.expected(domain.min)),
+    legacy ? flightForestPin(legacy.expected(domain.min)) : null,
     16,
   ]);
   const canopyRecipe = await canonicalHash(["client:flight-range/v3", recipe, canopyVersion]);

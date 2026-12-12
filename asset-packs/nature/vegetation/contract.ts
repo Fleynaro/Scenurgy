@@ -61,6 +61,14 @@ export interface VegetationTile {
   readonly candidates: readonly VegetationCandidate[];
 }
 
+/** Host-reconstructed transport binding, never data supplied by the received tile. */
+export interface VegetationTileBinding
+  extends Pick<VegetationTile, "frame" | "owner" | "recipeDigest" | "groundDigest"> {
+  /** Exact distribution namespace. A different named distribution can produce a
+   * correctly shaped feature key with the same signed coordinates and ordinal. */
+  readonly featureScope: string;
+}
+
 /** Independent host caps; no failed job returns partial results or silently weakens spacing. */
 export interface VegetationOptions {
   /** Includes both accepted and ineligible attempts in the halo. Absolute v1 ceiling: 9 × 64. */

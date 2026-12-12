@@ -26,7 +26,9 @@ describe("committed terrain vegetation projection", () => {
     const owner = { x: 0, z: 0 };
     worker.build({ x: 1, z: 0 });
     const emitted = worker.build(owner);
-    expect(emitted).toMatchObject(host.expected(owner));
+    const { featureScope, ...legacyPin } = host.expected(owner);
+    expect(emitted).toMatchObject(legacyPin);
+    expect(emitted.candidates.every((site) => site.key.startsWith(featureScope + "/"))).toBe(true);
     expect(emitted).toEqual(host.build(owner));
     for (const tree of emitted.candidates) {
       expect(tree.xM).toBeGreaterThanOrEqual(0);

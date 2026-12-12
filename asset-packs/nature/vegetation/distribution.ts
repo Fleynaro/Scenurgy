@@ -47,7 +47,9 @@ export class VegetationDistribution {
   private constructor(
     private readonly recipe: VegetationRecipe,
     private readonly word: number,
-    private readonly scope: string,
+    /** Stable namespace of the feature keys, distinct from the versioned recipe digest.
+     * An independent receiver uses this value, never a worker's first candidate. */
+    public readonly featureScope: string,
     public readonly digest: string,
   ) {}
 
@@ -210,7 +212,7 @@ export class VegetationDistribution {
         if (!blocked)
           candidates.push(
             Object.freeze({
-              key: [this.scope, point.cell.x, point.cell.z, point.ordinal].join("/"),
+              key: [this.featureScope, point.cell.x, point.cell.z, point.ordinal].join("/"),
               ordinal: point.ordinal,
               xM: point.xM,
               zM: point.zM,

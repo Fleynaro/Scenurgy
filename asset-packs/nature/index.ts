@@ -29,6 +29,7 @@ export type {
   VegetationOptions,
   VegetationCandidate,
   VegetationTile,
+  VegetationTileBinding,
 } from "./vegetation/contract";
 export { solveRiverLevels } from "./hydrology/river-level";
 export type {

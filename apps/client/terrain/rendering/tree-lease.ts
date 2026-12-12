@@ -8,22 +8,19 @@ import "@babylonjs/core/Meshes/thinInstanceMesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import type { Scene } from "@babylonjs/core/scene";
 import { isSurfaceCell, surfaceCellMetres, surfaceGridVersion } from "@scenurgy/contracts";
-import type { DurableId, LocalId, SurfaceCell, Vec3 } from "@scenurgy/contracts";
+import type { LocalId, SurfaceCell, Vec3 } from "@scenurgy/contracts";
 import { buildCoarseTreePrototype, vegetationVersion } from "@scenurgy/nature-pack";
-import type { VegetationCandidate, VegetationTile } from "@scenurgy/nature-pack";
+import type {
+  VegetationCandidate,
+  VegetationTile,
+  VegetationTileBinding,
+} from "@scenurgy/nature-pack";
 import type { GeometryBatch } from "@scenurgy/asset-sdk";
 import type { OperationObservation } from "@scenurgy/telemetry";
 import { WindowHorizon } from "../../rendering/atmosphere/horizon";
 import type { ResidentFootprint } from "../../rendering/atmosphere/horizon";
 import { surfaceAtFace } from "../../rendering/preview-surfaces";
 
-/** Host-owned pins. A worker cannot authorize its own changed frame, recipe, ground or owner. */
-export interface TreeTileExpectation {
-  readonly frame: DurableId;
-  readonly owner: SurfaceCell;
-  readonly recipeDigest: string;
-  readonly groundDigest: string;
-}
 /** Admission is per owner tile. A streaming host must also bound simultaneous tile leases. */
 export interface TreeLeaseOptions {
   /** Frame origin represented by Babylon XYZ=0. Rebase before uploading distant cells. */
@@ -82,14 +79,15 @@ const pin = (v: unknown): v is string =>
 const integer = (v: unknown, min: number, max: number): v is number =>
   typeof v === "number" && Number.isSafeInteger(v) && v >= min && v <= max;
 /** @param input - Untrusted worker payload. @param expected - Independent approved projection.
- * @returns A detached, bounded copy with proven half-open ownership and unique ordered logical slots.
- * The decoder validates transport integrity, not server authority, procedural eligibility or terrain physics.
+ * @returns A detached, bounded copy with proven half-open ownership and unique ordered logical slots
+ * in the exact approved namespace. This is not a new scatter, support or collision proof.
  */
-export function decodeTreeTile(input: unknown, expected: TreeTileExpectation): VegetationTile {
+export function decodeTreeTile(input: unknown, expected: VegetationTileBinding): VegetationTile {
   if (
     !isSurfaceCell(expected.owner) ||
     !pin(expected.groundDigest) ||
     !pin(expected.recipeDigest) ||
+    !pin(expected.featureScope) ||
     !record(input) ||
     input.version !== vegetationVersion ||
     input.grid !== surfaceGridVersion ||
@@ -106,9 +104,9 @@ export function decodeTreeTile(input: unknown, expected: TreeTileExpectation): V
   const owner = Object.freeze({ x: expected.owner.x || 0, z: expected.owner.z || 0 }),
     sites: VegetationCandidate[] = [];
   const originX = owner.x * surfaceCellMetres,
-    originZ = owner.z * surfaceCellMetres;
-  let previous = -1,
-    scope: string | undefined;
+    originZ = owner.z * surfaceCellMetres,
+    address = [expected.featureScope, owner.x, owner.z, ""].join("/");
+  let previous = -1;
   for (const v of input.candidates as readonly unknown[]) {
     if (
       !record(v) ||
@@ -122,14 +120,8 @@ export function decodeTreeTile(input: unknown, expected: TreeTileExpectation): V
       v.key.length > 108
     )
       throw new Error("Invalid or unowned vegetation site");
-    const prefix = v.key.slice(0, 64);
-    if (
-      !pin(prefix) ||
-      (scope !== undefined && prefix !== scope) ||
-      v.key !== [prefix, owner.x, owner.z, v.ordinal].join("/")
-    )
+    if (v.key !== address + String(v.ordinal))
       throw new Error("Invalid vegetation feature address");
-    scope = prefix;
     previous = v.ordinal;
     sites.push(
       Object.freeze({
@@ -193,7 +185,7 @@ function writeMatrix(
 export function installTreeTile(
   scene: Scene,
   source: unknown,
-  expected: TreeTileExpectation,
+  expected: VegetationTileBinding,
   options: TreeLeaseOptions = {},
 ): TreeTileLease {
   let span: Pick<OperationObservation, "finish"> | undefined;

@@ -115,6 +115,16 @@ export async function range(
             if (receiptFault === "missing") Reflect.deleteProperty(reply, "growth");
             if (receiptFault === "owner" && reply.forest)
               Reflect.set(reply.forest.owner, "x", reply.forest.owner.x + 1);
+            if (receiptFault?.startsWith("scope:") && reply.forest)
+              // Keep the correct signed owner, ordinals and all geometry/growth.
+              // Only change the coherent feature namespace to another real one.
+              reply.forest = {
+                ...reply.forest,
+                candidates: reply.forest.candidates.map((tree) => ({
+                  ...tree,
+                  key: receiptFault.slice(6) + tree.key.slice(64),
+                })),
+              };
             return job.decode(reply);
           } finally {
             --terrainRunning;
@@ -177,8 +187,9 @@ export async function range(
     setFault: (value: string) => {
       fault = value;
     },
-    async close() {
-      flight.close(start);
+    /** @param bookmark - Actual last logical pose, defaults to the standard fixture entry. */
+    async close(bookmark: FlightEye = start) {
+      flight.close(bookmark);
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(active()).toHaveLength(0);
       expect(scene.meshes.filter((m) => m.name.startsWith("flight-cover:"))).toHaveLength(0);

@@ -3,7 +3,12 @@ import type { SurfaceCell } from "@scenurgy/contracts";
 import { TerrainTileBuilder, terrainMeshVersion } from "../builders/tile";
 import type { TerrainTile } from "../builders/tile";
 import { VegetationDistribution } from "../vegetation/distribution";
-import type { VegetationGround, VegetationOptions, VegetationTile } from "../vegetation/contract";
+import type {
+  VegetationGround,
+  VegetationOptions,
+  VegetationTile,
+  VegetationTileBinding,
+} from "../vegetation/contract";
 import type { LandscapeSampler } from "./sampler";
 
 const W = surfaceCellMetres;
@@ -58,13 +63,14 @@ export async function prepareLandscapeVegetation(s: LandscapeSampler) {
     },
   };
   /** @param cell - Cell identity, not residency. @returns Detached transport expectation. */
-  const expected = (cell: SurfaceCell) => {
+  const expected = (cell: SurfaceCell): VegetationTileBinding => {
     if (!isSurfaceCell(cell)) throw RangeError("Invalid landscape forest owner");
     return {
       frame: s.frame,
       owner: { x: cell.x, z: cell.z },
       recipeDigest: distribution.digest,
       groundDigest: ground.digest,
+      featureScope: distribution.featureScope,
     };
   };
   return Object.freeze({
