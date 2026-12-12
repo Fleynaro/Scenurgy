@@ -22,6 +22,7 @@ Use the pinned Node version with `npm ci`. This test-side harness runs existing 
     npm run test:builder -- --provider civil-aircraft
     npm run test:builder -- --provider modular-truck
     npm run test:builder -- --provider human
+    npm run test:builder -- --provider species
     npm run test:builder -- --provider house
     npm run test:builder -- --provider apartment
     npm run test:builder -- --provider industrial
@@ -72,6 +73,8 @@ Run `npm run test:builder -- --case house/openings` to inspect the [residential 
 Run `npm run test:builder -- --case apartment/openings` to inspect the [apartment entrances and glazing](../../tests/integration/assets/apartment-openings.test.ts). Seed 6521 generates an L-shaped block with two entrances facing perpendicular streets. The [fixture](../../tests/integration/assets/apartment-fixture.ts) installs a pinned Buildings catalog in a fresh district. The test compares required clearances with physical boxes and first triangle hits, checks the floor behind each door, reads glass and frame ownership from both sides of the façade and measures all three geometry levels. Removing the interior must close both entrances. Use a qualified case ID because houses and apartments share the local case name.
 
 Run `npm run test:builder -- --provider industrial` for the five [industrial building cases](../../tests/integration/assets/industrial.test.ts). The [district fixture](../../tests/integration/assets/industrial-fixture.ts) uses the installed Buildings catalog at seed 9197. `industrial/replay` compares cold worker geometry at each level and changes the seed to 9198. `industrial/editions` checks the published Buildings 1.0 through 1.2 digests and reopens their original providers. `industrial/admission` checks rejection and resource limits. The [physical and optical probes](../../tests/integration/assets/industrial-openings.test.ts) cover closed loading bays and missing panes in `industrial/loading`, then the elevated transfer and both shaft openings in `industrial/bridge`.
+
+The [species fixtures](../../tests/integration/assets/species.test.ts) register `species/hybrid-outfit` for clothed first-hit rays and `species/full-growth` for simultaneous trait extremes, LOD budgets and integrity checks.
 
 The [human fixture](../../tests/integration/assets/human.test.ts) registers `human/rig-lods`. The rehearsal setting exercises an independently chosen build, contact and indexed surface evidence, passive recipe restoration, skeleton identity and nonzero facial deltas on all three levels.
 

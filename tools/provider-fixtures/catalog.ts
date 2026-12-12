@@ -467,6 +467,25 @@ export const builderCases: readonly BuilderCase[] = [
       "Restore a short, strongly built figure in a mixed outfit. Measure actual buffers, material ownership, floor contacts and all 52 face channels across three levels.",
   },
   {
+    provider: "species",
+    name: "hybrid-outfit",
+    file: "tests/integration/assets/species.test.ts",
+    title:
+      "restores a clothed three-way hybrid with visible anatomy, moving tail and stable contacts",
+    seeds: [615],
+    probes:
+      "Cast first-hit rays at horns, lapels, nasal pad, soles and tail. Verify joint ownership, replay and facial streams after changing clothes across three levels.",
+  },
+  {
+    provider: "species",
+    name: "full-growth",
+    file: "tests/integration/assets/species.test.ts",
+    title: "checks the maximum simultaneous growth, admission, replay and cancellation boundaries",
+    seeds: [615],
+    probes:
+      "Set every specialization to one with exposed limbs and braided hair and check optical ranges, declining LODs, budget guards, forged recipes and cancellation.",
+  },
+  {
     provider: "house",
     name: "openings",
     file: "tests/integration/assets/house.test.ts",
