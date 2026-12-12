@@ -4,7 +4,24 @@
 
 **Fundamental director freedom requirement (MANDATORY): The director may specify any characteristics of the future world at any level of abstraction, from global distributions to precise details of individual objects. Everything left unspecified is chosen autonomously by the engine within the given context, rules and constraints.**
 
-**P20 remains in progress.** The site installation now combines bounded population, terrain, service and individual detail under one command. The [acceptance gates](GOAL_DRIVEN_GENERATION_PLAN.md#acceptance-gates) still require occupied and nested composition, independent extension across families and wider release evidence.
+**P20 remains in progress.** The site installation now combines bounded population, terrain, service and individual detail under one command. Occupied and nested composition now have production witnesses. The [acceptance gates](GOAL_DRIVEN_GENERATION_PLAN.md#acceptance-gates) also require an independent release audit.
+
+## Integrated recovery audit
+
+State through `7ddab89`. Reproduce each case with `npx vitest run <linked test path>` on Node 22.16. The [rendered comparisons](images/README.md#p20-engine-captures) show actual changes to two recovered worlds and the measured interior. These are incremental witnesses for the [acceptance gates](GOAL_DRIVEN_GENERATION_PLAN.md#acceptance-gates).
+
+| Gate | Production path and independent checks |
+| --- | --- |
+| GD01 | [Kit integration](../tests/integration/assets/site-stock-kit.test.ts) activates two independently linked rule programs. A request for water triggers observation, a new station, recording, a work surface and seating. [Local guards](../packages/solver/rules/constructive-goals.ts) only propagate established positive memberships. |
+| GD02 | [Site installation](../apps/client/composition/site-installation.ts) links named uses, builder methods, checks, rules and survey specialists under one pin. [Independent circulation](../tests/integration/generation/circulation-supplier.test.ts) varies a second domain. Unsupported, colliding and incomplete registrations must fail before publication. |
+| GD03 | [Interiors](../tests/integration/settlement/interior-services.test.ts) couple a measured support, aisle, obstacle faces, service contact and exterior road. [Occupied additions](../tests/integration/settlement/site-additions.test.ts) mix existing owners with fresh ones or add a single independently checked relation. [Floor](../tests/integration/generation/furnishing-occupied.test.ts) and [access](../tests/integration/generation/access-occupied.test.ts) also reserve previously committed space. |
+| GD04 | [Survey policies](../tests/integration/generation/site-assessments.test.ts) can invalidate an earlier placement or lack a conditional measurement. The search can revisit that choice. Invalid external measurements and constructor exceptions return failures without publishing unchecked geometry. |
+| GD05 | [Worker search](../tests/unit/specialist-negotiation.test.ts) compares the selected result with exhaustive small-domain feasibility. The cumulative node and operation budgets survive retries. [Portal intake](../tests/integration/generation/terrain-portals.test.ts) exercises the last two free physical records and a one-record shortage. |
+| GD06 | The [circulation installation](../asset-packs/settlement/specialists/circulation/README.md) accepts a storey and stairs, parcel frontage and wet or dry transport through registered operations. [Recovered browser case](../tests/browser/circulation-review.spec.ts) exercises picking. Historical hall, crossing and river-site fixtures stay isolated for regression and old data. |
+
+**What if a pack changes the topology?** A measuring specialist can move stock by rejecting an earlier column. Another supplier can install an indoor service on an independently measured floor. A folded floor, a divider across the aisle or a footprint outside its allowed mask invalidates the proposal even when the abstract roles match. Verification inspects both detail levels. A successful opening in one room supplies no evidence for its neighbor.
+
+**Boundary of the proof.** A journal selects a pinned installation. A shared installation composes many specialists. The registry cannot infer shared coordinate frames and publication authority between arbitrary independently pinned catalogs. Bundled trusted modules must supply projections and verifiers. Current indoor support assumes a flat rectangular surface with a clear longitudinal aisle. Retained circulation uses bounded axial surveys. A receipt without a new site record can confirm observed facts or add checked binary services. A new persistent unary obligation or population restriction still needs a durable carrier. Stage 1 target-device and complete release evidence remain separate.
 
 ## Recovery from ec971b2 · 2026-12-12
 
@@ -16,7 +33,7 @@ The branch now carries revision-bound occupancy queries, mixed floor owners in `
 
 [Local membership](../packages/solver/rules/constructive-goals.ts) can now trigger further positive requirements under lexical guards. Check the [survey extension tests](../tests/integration/generation/site-assessments.test.ts) for two independent specialist modules, missing evidence and downstream rejection driving a different placement. [Prompt discovery](../apps/world-host/director-translation/README.md) offers optional, scoped descriptions with one follow-up and an immutable host lock.
 
-Outstanding at this checkpoint are direct site SDK linking beyond physical suppliers, retained circulation, edge-only occupied site commands and full release evidence. Historical blockers farther down describe their own snapshots.
+The next checkpoint supersedes the earlier gaps in SDK linking, retained circulation and relation-only publication. Lower sections record historical snapshots.
 
 ### Physical feedback and installed stock
 
@@ -88,13 +105,13 @@ The goal is the set of conditions that must be true in the accepted world. Rules
 | R2 · Derived markers | [Positive entailment](../packages/solver/rules/positive-terms.ts) reads registered logical connectives. [Closure tests](../tests/unit/constructive-goals.test.ts) compare direct and inferred checks and their evidence. | Opaque constructive alternatives cannot safely imply both branches. |
 | R3 · Seated reach | [Functional ports](../asset-packs/interior/layout/seated-use.ts) check relative rise, reach, usable patch and actual triangles. A 2.20 m worktop cannot serve an ordinary chair. | One static seated profile, no articulated motion proof. |
 | R4 · Reused exceptions | [Station evidence](../asset-packs/interior/specialists/furnishing/membership.ts) preserves each authorized pair and default version. Rebinding does not infer permission from orientation. | Older membership-only evidence cannot prove multiple exceptions. |
-| R5 · Equivalent explicit predicates | [Local guards](../asset-packs/settlement/specialists/site/local-rules.ts) evaluate the actual directed assignment. Explicit access and usability demands run on the floor path too. | Unobserved predicates report incomplete context. A local effect creating a new role needs further planning. |
+| R5 · Equivalent explicit predicates | [Local guards](../asset-packs/settlement/specialists/site/local-rules.ts) evaluate the actual directed assignment. Explicit access and usability demands run on the floor path too. | Unobserved predicates report incomplete context. Positive local uses can now trigger further construction. Unknown predicates cannot authorize a new role. |
 | R6 · Missing candidates | [Symbolic choices](../packages/solver/rules/constructive-alternatives.ts) retain different eligible owners and peers. [Floor controls](../tests/integration/generation/furnishing-evidence.test.ts) cover seven available seats and an existing reservation. | Larger products may consume the budget. |
-| R7 · Occupied world | Draft completion and cold read-only reuse preserve the existing state. | Open. A new object cannot yet be added to a committed floor or site. A general solution needs observed free space and existing resource commitments under a new revision. |
+| R7 · Occupied world | Revision-bound occupancy and retained capacities feed mixed fresh and retained plans. See [current evidence](#integrated-recovery-audit). | Existing assets retain identity and physical pose. Unknown or insufficient occupancy evidence fails closed. |
 | R8 · Pedestrian crossing | [Slope](../asset-packs/settlement/site/road-profile.ts) uses the actual run between bearing edges. [Native traversal](../tests/integration/settlement/site-exploration.test.ts) checks both directions, including recovery. | A rise of 0.32 m at 1 m pitch is refused. A larger pitch can support a greater rise. |
 | R9 · Alternate bridge | [Transport](../asset-packs/settlement/site/roads.ts) preserves both eligible bearings for a painted crossing until route checks finish. | Unpainted route search remains bounded. |
 | R10 · Passive stock | [Access policy](../asset-packs/settlement/semantics/site-stock.ts) follows actual entrances, required uses and connections. A passive rock may be surrounded. | A requested path still needs a physical approach. |
-| R11 · Pack installation | [Trusted registrations](../apps/client/assets/committed/installed-packs.ts) feed the player and workers with pinned dependencies. A separate floor supplier survives a cold rebuild. | Trusted, bundled providers only. Site stock is still installation-specific. |
+| R11 · Pack installation | [Trusted registrations](../apps/client/assets/committed/installed-packs.ts) feed the player and workers with pinned dependencies. A separate floor supplier survives a cold rebuild. | Trusted, bundled providers only. Site kits can contribute their own named stock and rules under a new lock. |
 
 ### What if the request changes in 1.4?
 
@@ -124,7 +141,7 @@ With the same catalog and the same root goal, [the public tests](../tests/integr
 
 The [site host](../asset-packs/settlement/specialists/site/README.md) applies the same positive goal closure to several domain interfaces under one digest-checked catalog. Providers are ranked only after hard bounds have been intersected. A mixed-radix traversal spreads early trials across the product, including when the product exceeds the integer range. [Independent tests](../tests/unit/provider-alternatives.test.ts) enumerate an unequal 60-tuple product and exercise 100 binary decisions under a two-trial cap. An untried combination stays unknown.
 
-The [held-out probes](tests/GENERATION_GENERALIZATION.md) change role identities, styles, placements, graphs, samples and provider eligibility. A generic contact port ties the two participating service interfaces to physical reach. Fixed roles and shared ports cannot acquire a weaker obligation by skipping that check. The [older specialist inventory](#inventory-of-generation-paths) remains relevant to historical locks. Separate catalogs, measured interior integration and full GD01–GD06 evidence remain open.
+The [held-out probes](tests/GENERATION_GENERALIZATION.md) change role identities, styles, placements, graphs, samples and provider eligibility. A generic contact port ties the two participating service interfaces to physical reach. Fixed roles and shared ports cannot acquire a weaker obligation by skipping that check. The [older specialist inventory](#inventory-of-generation-paths) remains relevant to historical locks. For current interior support and the remaining cross-catalog boundary see the [integrated audit](#integrated-recovery-audit).
 
 ## Inventory of generation paths
 

@@ -2,7 +2,7 @@
 
 [Documentation index](../README.md) · [Repository root](../../README.md)
 
-This is the visual direction for the generator, not a collection of Scenurgy screenshots. Read this before implementing or reviewing a generation provider. The aim is believable, explorable, visually coherent 3D environments with actual semantic structure, not disconnected colored cuboids. Procedural output need not be a pixel-perfect copy of any scene. Some references are artist-authored, offline-rendered or AI-generated; they establish visual vocabulary only, not proof of real-time generation, physics, or achievable frame rate.
+The numbered references describe the visual direction. The separate P20 section contains actual engine captures. Read this before implementing or reviewing a generation provider. The aim is believable, explorable, visually coherent 3D environments with actual semantic structure, not disconnected colored cuboids. Procedural output need not be a pixel-perfect copy of any scene. Some references are artist-authored, offline-rendered or AI-generated; they establish visual vocabulary only, not proof of real-time generation, physics, or achievable frame rate.
 
 The [Stage 1 plan](../STAGE_1_WORLD_GENERATOR_PLAN.md) defines the mandatory release fixtures, G01–G19 and browser gates. The [engine plan](../IMPLEMENTATION_PLAN.md) defines the wider roadmap. Reference pictures never supersede those contracts, and aspirational examples do not move later-stage content or mechanics into Stage 1.
 
@@ -151,3 +151,15 @@ Read the destruction design in the engine plan before implementing damage. Chara
 ## Attribution and availability
 
 See [SOURCES.md](SOURCES.md) for local file provenance and licenses. The other images above are remote previews linked to their original publications; they are not vendored or licensed for incorporation into Scenurgy's runtime assets. If a host blocks hotlinking, open the source publication. Do not redistribute third-party models/textures or commercial screenshots without appropriate permission. The local images are unmodified documentation references, not runtime dependencies.
+
+
+## P20 engine captures
+
+These review sheets were captured in local Chromium with Babylon and software WebGL. Use them alongside the [integration checks](../GOAL_DRIVEN_MIGRATION.md#integrated-recovery-audit). Hiding enclosure faces for inspection has no effect on the generated journal.
+
+| Comparison | Review question |
+| --- | --- |
+| [Furnished floor before and after](p20-floor.webp) | Does a new seat leave the existing table and other seat in place? |
+| [Occupied survey before and after](p20-occupied.webp) | Can another customer use the same supply without a duplicate? |
+| [Interior near detail](p20-interior.webp) and [far detail](p20-far.webp) | Does the nested object stand on the support and leave a clear aisle in the cutaway? |
+| [Recovered circulation](../../asset-packs/settlement/specialists/circulation/recovered-circulation.webp) | Are the independently committed parts still visible after recovery? |

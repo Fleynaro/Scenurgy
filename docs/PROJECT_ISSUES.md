@@ -859,6 +859,8 @@ The [finite floor fixture](STAGE_1_IMPLEMENTATION_STATUS.md#t05-measured-static-
 
 ### P20
 
+**2026-12-12 · Integrated audit through `7ddab89` · IN_PROGRESS.** [Gate-by-gate evidence](GOAL_DRIVEN_MIGRATION.md#integrated-recovery-audit) supersedes the earlier R5, R7 and R11 checkpoints. The production site path now links cross-pack conditional derivation, independent measurements, retained services, nested physical support, aisle clearance and exterior access. Two recovered worlds have [visual comparisons](images/README.md#p20-engine-captures). Outstanding work includes a durable representation for new site obligations without fresh stock and release-wide GD06 verification. Do not infer an unrestricted cross-catalog merge from composable operations within a lock.
+
 **2026-12-12 · Occupied world checkpoint.** [Implementation and validation](GOAL_DRIVEN_MIGRATION.md#occupied-generation-and-policy-feedback) supersede the initial R7 and R11 inventory for floor, site, relief, portal and access commands. Additional domain verification and release evidence remain open. The historical checkpoints below record what was available at their respective commits.
 
 **2026-12-12 · Joint search.** [The recovery inventory](GOAL_DRIVEN_MIGRATION.md#physical-feedback-and-installed-stock) covers the shared search, production terrain coupling, third-party site recipes and occupied portal handling. Remaining gates include independent operation feedback, mixed additions and production circulation. No status transition.

@@ -6,6 +6,8 @@
 
 ## Recovery validation · 2026-12-12
 
+The [integrated P20 audit](GOAL_DRIVEN_MIGRATION.md#integrated-recovery-audit) maps executable evidence through `7ddab89`. The interior review inspected six views with and without the enclosure at two detail levels. [Captured views](images/README.md#p20-engine-captures) include retained furniture, additive survey stock and recovered circulation. The final provider fault and conditional assessment group passed 25 tests plus strict TypeScript and targeted lint. The preceding branch snapshot passed production build, full ESLint, documentation links and seven fixture-tool checks. A local Chromium run exercised positive and intentionally invalid replay evidence on both browser profiles. These checks use software rendering and do not certify a mobile frame budget.
+
 [Generation pack dependencies](GOAL_DRIVEN_MIGRATION.md#recovery-from-ec971b2--2026-12-12) passed 15 local tests in `pack-composition` and `furnishing-semantics` on Node 22.16.0. The checks cover module order, refusal before loading, type hierarchy, measured rejection, effective rules and cold reconstruction. This is incremental P20 evidence.
 
 [Physical feedback](GOAL_DRIVEN_MIGRATION.md#physical-feedback-and-installed-stock) passed 19 graph, scheduler and negotiation tests, with 160 exhaustive comparisons. A further 30 tests covered survey planning, independent custom stock and worker transport. An early negative fixture marked a mandatory road over water and correctly produced a crossing. The corrected input explicitly forbids road coverage on the cut. The geometric oracle checks 120 survey variants.
