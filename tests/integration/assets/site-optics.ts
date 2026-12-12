@@ -1,10 +1,13 @@
-import { expect } from "vitest";
+import { expect, vi } from "vitest";
+import { Ray } from "@babylonjs/core/Culling/ray";
+import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { Scene } from "@babylonjs/core/scene";
 import {
+  sitePartAtFace,
   sitePose,
   siteRangeBehavior,
   siteSurfaceBehavior,
@@ -15,6 +18,7 @@ import {
   type SitePoint,
 } from "@scenurgy/settlement-pack";
 import { upload } from "../../../apps/client/rendering/site/batch-upload";
+import { glassCoverage, retainedGlass } from "../../../apps/client/rendering/site/glass-ranges";
 import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
 import { inspectResident } from "../../../apps/client/rendering/site/resident-sight";
 
@@ -110,18 +114,90 @@ export async function inspectOptics(source: SiteGeometry, plan: SitePlan) {
   expect(terrain).toBeGreaterThan(0);
   expect(plant).toBeGreaterThan(0);
 
+  // A legacy draw is byte-identical but does not authorize a new finish.
+  expect(retainedGlass(legacy.batches, 0).extra).toBe(0);
+  expect(() => retainedGlass(live.batches, 0)).toThrow("glass draw budget");
+  const coverage = retainedGlass(live.batches);
+  expect(coverage.extra).toBeGreaterThan(0);
+  expect(coverage.extra).toBeLessThanOrEqual(2);
+  expect(retainedGlass(live.batches, coverage.extra).extra).toBe(coverage.extra);
+
   const engine = new NullEngine();
   try {
     const scene = new Scene(engine);
     const finish = new PBRMaterial("dry optical test", scene);
+    const fresh = () => {
+      const material = new PBRMaterial("glass", scene);
+      glassCoverage(material, false);
+      return material;
+    };
+    const common = fresh();
     const visuals = new Map<Mesh, SiteBatch>();
-    for (const b of live.batches) {
+    let draws = 0;
+    for (const [i, b] of live.batches.entries()) {
       const mesh = new Mesh("original", scene);
-      upload(mesh, b, finish);
+      const base = b.material === "glass" ? common : finish;
+      upload(mesh, b, base);
+      const tint = mesh.getVertexBuffer(VertexBuffer.ColorKind);
+      coverage.apply(b, mesh, fresh);
+      expect(mesh.getIndices()).toBe(b.indices);
+      expect(mesh.getVertexBuffer(VertexBuffer.ColorKind)).toBe(tint);
+      if (b !== glass) expect(mesh.material).toBe(base);
+      const untouched = legacy.batches[i];
+      if (!untouched) throw Error("Lost batch");
+      for (const key of ["positions", "normals", "indices", "colors"] as const)
+        expect(Buffer.from(b[key].buffer).equals(Buffer.from(untouched[key].buffer))).toBe(true);
+      let end = 0;
+      for (const slice of mesh.subMeshes) {
+        expect(slice.indexStart).toBe(end);
+        end += slice.indexCount;
+        draws++;
+      }
+      expect(end).toBe(b.indices.length);
       visuals.set(mesh, b);
     }
+    expect(draws).toBe(visuals.size + coverage.extra);
     expect(inspectResident(visuals, ...lens)).toEqual(plate);
     expect(inspectResident(visuals, ...street)).toBeNull();
+
+    // Physical sight ignores glazing, but the ordinary Babylon picker
+    // must still hit it and recover the same mesh-relative triangle ID.
+    const pick = ([origin, axis, length]: ReturnType<typeof probe>, wanted: SitePartRange) => {
+      const hit = scene.pickWithRay(new Ray(new Vector3(...origin), new Vector3(...axis), length));
+      if (!hit?.hit || !(hit.pickedMesh instanceof Mesh)) throw Error("Missing true surface");
+      const visible = hit.pickedMesh;
+      const section = visible.subMeshes[hit.subMeshId];
+      if (!section) throw Error("No selected subdraw");
+      expect(visuals.get(visible)).toBe(glass);
+      expect(hit.faceId).toBe(hit.subMeshFaceId + section.indexStart / 3);
+      expect(sitePartAtFace(glass, hit.faceId)).toEqual(wanted);
+      const active = section.getMaterial();
+      if (!(active instanceof PBRMaterial)) throw Error("Unbound PBR");
+      expect(active.needAlphaBlendingForMesh(visible)).toBe(wanted === pane);
+      return active;
+    };
+    const reflector = pick(lens, plate);
+    expect(reflector.alpha).toBe(1);
+    expect(reflector.transparencyMode).toBe(PBRMaterial.PBRMATERIAL_OPAQUE);
+    expect(reflector.disableDepthWrite).toBe(false);
+    expect(pick(street, pane)).toBe(common);
+    expect(common.alpha).toBe(0.68);
+    expect(common.transparencyMode).toBe(PBRMaterial.PBRMATERIAL_ALPHABLEND);
+
+    expect(scene.multiMaterials).toHaveLength(1);
+    const wrapper = scene.multiMaterials[0];
+    if (!wrapper) throw Error("No paired surface");
+    const pair = vi.spyOn(wrapper, "dispose");
+    const blended = vi.spyOn(common, "dispose");
+    const opaque = vi.spyOn(reflector, "dispose");
+    scene.dispose();
+    expect(pair).toHaveBeenCalledOnce();
+    expect(pair.mock.calls[0]?.[2]).not.toBe(true);
+    expect(blended).toHaveBeenCalledOnce();
+    expect(opaque).toHaveBeenCalledOnce();
+    pair.mockRestore();
+    blended.mockRestore();
+    opaque.mockRestore();
   } finally {
     engine.dispose();
   }

@@ -317,3 +317,22 @@ This avoids a native gap between separately quantized road owners. Matching
 indexed surfaces alone are not evidence that a cooked crossing is intact.
 No change is made to historical surveys without either route authority.
 See the [native two-way circuit](../../../../tests/integration/assets/site-avenue-walk.test.ts).
+
+### Retained Glass range presentation
+
+The [initial glass upload](glass-ranges.ts) uses the recovered stock
+[optical binding](../../../../asset-packs/settlement/builders/site/optics.ts)
+to choose between a fully opaque Site finish and the ordinary 0.68-alpha
+glass. Semantic transmission is not a shader opacity or a replication of
+the supplier's gallery PBR. No label is parsed. Legacy draws remain intact.
+
+Each transition costs one additional indexed subdraw. The original survey
+reserves twice the shared Site owner limit and refuses excessive transitions
+before allocating an engine. A mixed page keeps the original mesh, face
+order and vertex buffers. One scene-owned MultiMaterial borrows the two
+shared finishes. No change to contact meshes, signed shadow filtering,
+uploaded worker buffers or moving LOD handoffs is implied.
+
+The [cold lorry check](../../../../tests/integration/assets/site-optics.ts)
+uses Babylon NullEngine ray picks, verifies both material modes, original
+face IDs, source bytes and single disposal. It is not a GPU pixel test.

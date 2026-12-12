@@ -22,6 +22,7 @@ import type { AtmosphereOptions } from "../atmosphere";
 import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
 import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
 import { upload } from "./batch-upload";
+import { glassCoverage, retainedGlass } from "./glass-ranges";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { RenderTargetTexture } from "@babylonjs/core/Materials/Textures/renderTargetTexture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
@@ -99,10 +100,7 @@ function finish(slot: SiteMaterial, scene: Scene, frame: FinishFrame): PBRMateri
             : 0.91;
   m.environmentIntensity = 0.5;
   m.directIntensity = 1;
-  if (slot === "glass") {
-    m.alpha = 0.68;
-    m.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
-  }
+  if (slot === "glass") glassCoverage(m, false);
   if (slot === "light") m.emissiveColor = new Color3(0.2, 0.17, 0.085);
   if (slot === "leaf" || slot === "cloth" || slot === "wood") {
     m.backFaceCulling = false;
@@ -146,6 +144,7 @@ export async function openSiteView(
 ): Promise<SiteView> {
   const { signal, onPick } = options;
   signal?.throwIfAborted();
+  const glazing = retainedGlass(geometry.batches);
   const engine = new Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true }, false);
   let walk: ReturnType<typeof mountSiteTraversal> | undefined;
   let flight: ReturnType<typeof createFlightView<PlayerInspection>> | undefined;
@@ -236,19 +235,24 @@ export async function openSiteView(
     // newly discovered stock. Only a displayed window has an active mask.
     const footprint = () => (extension?.radius === undefined ? survey : extension.footprint);
     /** @param label - Shared material slot, independent of tile and source.
-     * @returns The single scene-owned finish for that slot. */
-    const material = (label: SiteMaterial) => {
-      const known = mats.get(label);
-      if (known) return known;
+     * @returns A fresh scene-owned finish with the ordinary readiness hooks. */
+    const createMaterial = (label: SiteMaterial) => {
       const mat = finish(label, world, frame);
       if (label === "water") atmosphere.reflectWater(mat);
       if (options.frontier || rim) new WindowHorizon(mat, footprint);
       mat.onError = (_effect, errors) => {
         rejectShader?.(new Error(errors));
       };
+      return mat;
+    };
+    const material = (label: SiteMaterial) => {
+      const known = mats.get(label);
+      if (known) return known;
+      const mat = createMaterial(label);
       mats.set(label, mat);
       return mat;
     };
+    const newGlass = () => createMaterial("glass");
     const sections: ((joined: boolean) => void)[] = [];
     const cuts =
       options.frontier?.rasterCuts && options.plan && options.stock
@@ -259,6 +263,7 @@ export async function openSiteView(
       const mat = material(batch.material);
       const mesh = new Mesh(batch.material, world);
       upload(mesh, batch, mat);
+      glazing.apply(source, mesh, newGlass);
       if (options.frontier) {
         const section = signedSections(mesh, batch);
         if (section) sections.push(section);
@@ -507,7 +512,7 @@ export async function openSiteView(
       flight,
       ...(walk?.road && { road: walk.road }),
       ...(extension && { viewpoint: extension.viewpoint }),
-      stats: { draws: batches.size, triangles },
+      stats: { draws: batches.size + glazing.extra, triangles },
       dispose,
       pick,
       enterWalk: () => walk?.enter() ?? Promise.resolve(false),
