@@ -91,6 +91,35 @@ export function euler([x, y, z]: V): Q {
   ];
 }
 
+/** @param q - Unit XYZW rotation. @param near - Expected unwrapped XYZ angles.
+ * @returns An equivalent local chart close to the authored rotation. Component
+ * wrapping alone makes 2 + 2 radians appear negative and would clamp the
+ * wrong side of a hinge. At gimbal lock keep the reference roll and recover
+ * the remaining independent angle from the quaternion. */
+export function localAngles([x, y, z, w]: Q, near: V): V {
+  /** @param v - Principal angle. @param ref - Reference turn.
+   * @returns Equivalent angle within half a turn of the reference. */
+  const unwrap = (v: number, ref: number) =>
+    v + 2 * Math.PI * Math.round((ref - v) / (2 * Math.PI));
+  const sine = clamp(2 * (w * y - x * z), -1, 1);
+  if (1 - Math.abs(sine) < 1e-12) {
+    const sign = Math.sign(sine);
+    const pitch = 2 * Math.atan2(x, w) + sign * near[2];
+    return [unwrap(pitch, near[0]), unwrap((sign * Math.PI) / 2, near[1]), near[2]];
+  }
+  const pitch = Math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y));
+  const yaw = Math.asin(sine);
+  const roll = Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z));
+  const first: V = [unwrap(pitch, near[0]), unwrap(yaw, near[1]), unwrap(roll, near[2])];
+  // The second valid chart allows the shoulder to turn beyond ±π/2.
+  const second: V = [
+    unwrap(pitch + Math.PI, near[0]),
+    unwrap(Math.PI - yaw, near[1]),
+    unwrap(roll + Math.PI, near[2]),
+  ];
+  return length(sub(first, near)) <= length(sub(second, near)) ? first : second;
+}
+
 /** @param a - Unit initial direction. @param b - Unit final direction.
  * @returns Shortest rotation, with reproducible half-turn at the antipode.
  * Since cos²(θ/2) = (1 + cosθ)/2, normalizing (a×b,1+a·b) halves the angle.

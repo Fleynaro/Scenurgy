@@ -13,6 +13,7 @@ import {
   clamp,
   euler,
   inverse,
+  localAngles,
   mix,
   multiply,
   rest,
@@ -64,6 +65,8 @@ export class Joint implements LocalPose {
   readonly role: string;
   /** Stable semantic role including laterality. */
   readonly id: string;
+  /** Unwrapped reference for local angle limits during this sample. */
+  angles: V = zero;
   /** Strongest fully weighted, hard local pose in this sample. */
   lock: Control | undefined;
   /** World centre, metres. */
@@ -132,28 +135,48 @@ export class Joint implements LocalPose {
     return blocked;
   }
 
+  /** @param v - Local XYZ radians. @returns Original tuple when in range. */
+  private constrain(v: V): V {
+    const { min, max } = this.limit;
+    const x = clamp(v[0], min[0], max[0]),
+      y = clamp(v[1], min[1], max[1]),
+      z = clamp(v[2], min[2], max[2]);
+    // An Euler round trip on the limit can overshoot by a few ulps.
+    return Math.max(Math.abs(x - v[0]), Math.abs(y - v[1]), Math.abs(z - v[2])) < 1e-10
+      ? v
+      : [x, y, z];
+  }
+
   /** @param angles - Desired local XYZ radians.
    * @param track - Source, mix weight and mask. @param diagnostics - Per-frame sink.
    * @param additive - Whether to compose onto the current pose.
-   * Limit direct rotations before converting to quaternions. */
+   * Bound the authored key and the actual composed local rotation.
+   * Analytic IK has its own sphere-space hinge limit. */
   pose(angles: V, track: Control, diagnostics: MotionDiagnostic[], additive = false) {
     if (track.mask && !track.mask.includes(this.id)) return;
     if (track.kind === "pose" && track.hard && (track.weight ?? 1) >= 1) this.lock = track;
     if (track.kind === "gaze" && this.protectedByPose(track, diagnostics)) return;
-    const { min: a, max: b } = this.limit;
-    const bounded: V = [
-      clamp(angles[0], a[0], b[0]),
-      clamp(angles[1], a[1], b[1]),
-      clamp(angles[2], a[2], b[2]),
-    ];
-    if (bounded.some((v, i) => v !== angles[i]))
+    const weight = track.weight ?? 1;
+    const bounded = this.constrain(angles);
+    const q = euler(bounded);
+    const combined = slerp(this.local, additive ? multiply(this.local, q) : q, weight);
+    let result = bounded;
+    if (weight < 1 || (additive && this.local !== rest)) {
+      // The summed channels only choose a branch. For noncommuting axes
+      // it is the quaternion product itself that must be tested.
+      const near = additive
+        ? add(this.angles, scale(bounded, weight))
+        : mix(this.angles, bounded, weight);
+      result = localAngles(combined, near);
+    }
+    this.angles = this.constrain(result);
+    this.local = this.angles === result ? combined : euler(this.angles);
+    if (bounded !== angles || this.angles !== result)
       diagnostics.push({
         code: "joint-limit",
         track: track.id,
         message: this.id + " exceeded its local angle range",
       });
-    const q = euler(bounded);
-    this.local = slerp(this.local, additive ? multiply(this.local, q) : q, track.weight ?? 1);
   }
 }
 

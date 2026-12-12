@@ -302,6 +302,63 @@ describe("coupled FK and IK", () => {
     expect(f.diagnostics.map((d) => d.code)).toContain("conflict");
   });
 
+  it("clamps accumulated flexion on the intended side of the hinge beyond a half-turn", () => {
+    const rig = fixture();
+    const solver = new Kinematics(rig);
+    const bend: Control = {
+      kind: "pose",
+      id: "bend",
+      additive: true,
+      rotations: { leftShin: [2, 0, 0], rightForearm: [-2, 0, 0] },
+    };
+    const frame = solver.solve({ time: 1, tracks: [bend, { ...bend, id: "extra" }] });
+    const shin = rig.joints.findIndex((j) => j.id === "leftShin");
+    const arm = rig.joints.findIndex((j) => j.id === "rightForearm");
+    expect(frame.rotations[shin]).toEqual(euler([2.59, 0, 0]));
+    expect(frame.rotations[arm]).toEqual(euler([-2.46, 0, 0]));
+    expect(frame.diagnostics.filter((d) => d.code === "joint-limit").map((d) => d.track)).toEqual([
+      "extra",
+      "extra",
+    ]);
+    const partial = solver.solve({
+      time: 0,
+      tracks: [bend, { ...bend, id: "light", weight: 0.2, mask: ["leftShin"] }],
+    });
+    expect(partial.diagnostics.filter((d) => d.code === "joint-limit")).toEqual([]);
+    expect(partial.rotations[shin]?.[0]).toBeCloseTo(Math.sin(1.2), 10);
+    expect(partial.rotations[arm]).toEqual(euler([-2, 0, 0]));
+  });
+
+  it("tests composed quaternion axes and keeps shoulder yaw continuous across a quarter-turn", () => {
+    const rig = fixture();
+    const solver = new Kinematics(rig);
+    const arm = rig.joints.findIndex((j) => j.id === "leftUpperArm");
+    for (const yaw of [1.56, Math.PI / 2, 1.64]) {
+      const f = solver.solve({
+        time: yaw,
+        tracks: [
+          {
+            kind: "pose",
+            id: "first",
+            rotations: { leftUpperArm: [0, 1.5, 0], leftShin: [1.52, 0, 0] },
+          },
+          {
+            kind: "pose",
+            id: "turn",
+            rotations: { leftUpperArm: [0, yaw - 1.5, 0], leftShin: [0, 0.21, 0] },
+            additive: true,
+          },
+        ],
+      });
+      expect(f.rotations[arm]?.[1]).toBeCloseTo(Math.sin(yaw / 2), 10);
+      // Local Y after the shin's first rotation lies almost along world Z,
+      // whose range is smaller. Neither individual key exceeds its limits.
+      expect(f.diagnostics.filter((d) => d.code === "joint-limit").map((d) => d.message)).toEqual([
+        "leftShin exceeded its local angle range",
+      ]);
+    }
+  });
+
   it("locks feet on three different proportions and preserves every parent-child distance", () => {
     const route = compileGait(4, (t) => ({
       speed: 0.88,

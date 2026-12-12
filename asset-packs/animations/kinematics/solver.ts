@@ -63,6 +63,7 @@ function compose(body: Skeleton, tracks: readonly Control[], messages: MotionDia
     j.local = rest;
     j.move = zero;
     j.lock = undefined;
+    j.angles = zero;
   }
   let base: LocalPose = { position: zero, rotation: rest };
   let walk: Extract<Control, { kind: "gait" }> | undefined;
