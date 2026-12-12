@@ -229,7 +229,9 @@ it.each([
     ).flat();
     const { journal: refused } = blank(kit, seed);
     const outcome = await run(refused, { ...sketch, samples: protectedRim });
-    expect(outcome).toMatchObject({ kind: "Unresolved", reason: "BudgetExceeded" });
+    // With every outward station forbidden, no alternate orientation can
+    // produce even the road prerequisite. This is a known refusal, not a cut-off search.
+    expect(outcome).toMatchObject({ kind: "Unresolved", reason: "RejectedAssignment" });
     expect(refused.batches(undefined, 2)).toEqual([]);
     expect(refused.commandReceipts(undefined, 2)).toEqual([]);
   },

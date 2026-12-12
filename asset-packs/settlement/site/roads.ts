@@ -1,12 +1,77 @@
 import { type SpatialBudget, latticePath } from "@scenurgy/spatial-solver";
 import type { SitePlan, SiteRequest } from "./model";
 import { address, cell, directions } from "./lattice";
-import { requiresCover, type Paint, type Tile } from "./terrain";
+import { readPaint, requiresCover, type Paint, type Tile } from "./terrain";
 
 import { siteBridgeLiftM, sitePathLiftM } from "./model";
 import { crossingScopes } from "./reaches";
 import { riverBanks } from "./crossings";
 import { roadRise } from "./road-profile";
+
+/** Conservative prerequisite for another signed frontage trial. A local
+ * road can open the rim through paint, routed links, or bridge bearings. The
+ * optional signed feeder adds a producer, but needs a real local road root.
+ * @param request - Hard survey input, before a free terrain or pose choice.
+ * @param transport - The separately granted approach and exterior paving producers.
+ * @param retained - Exact protected survey, when present.
+ * @returns False only when a required district cannot receive a road from
+ * any possible rim station. True leaves grade, contact and parcel feasibility
+ * to the search. */
+export function mayOpenRoadBoundary(
+  request: SiteRequest,
+  transport: { readonly feeders?: true; readonly avenues?: true; readonly connectors?: true },
+  retained?: SitePlan,
+): boolean {
+  const paint = readPaint(request);
+  if (typeof paint === "string") return true; // Let the survey report its own fault.
+  const n = request.size;
+  const hasRoad = paint.some((p) => (p.road ?? 0) > 0) || retained?.tiles.some((t) => t.road);
+  // A painted wet station can commission a bridge with a new dry bearing.
+  // Even without named crossings or links, leave those alternatives live.
+  const canWet =
+    request.rivers > 0 ||
+    request.lakes > 0 ||
+    request.items.some((item) => item.support === "water") ||
+    paint.some((p) => (p.water ?? 0) > 0) ||
+    retained?.tiles.some((t) => t.water);
+  const canRoute =
+    request.links.some((link) => link.kind === "connect") ||
+    crossingScopes(request).length > 0 ||
+    (hasRoad && (transport.feeders || canWet));
+  const closed = directions.map(([dx, dz]) => {
+    for (let k = 0; k < n; k++) {
+      const x = dx === 0 ? k : dx > 0 ? n - 1 : 0,
+        z = dz === 0 ? k : dz > 0 ? n - 1 : 0,
+        i = z * n + x;
+      const p = paint[i];
+      if (
+        retained?.tiles[i]?.road ||
+        (p && p.road !== 0 && !p.exclude && !requiresCover(p) && (canRoute || (p.road ?? 0) > 0))
+      )
+        return false;
+    }
+    return true;
+  });
+  if (closed.every(Boolean)) return false;
+  if (transport.avenues || transport.connectors) return true;
+  // In the ordinary signed field a street can continue along its own side,
+  // but never into a diagonal corner. A lane can bend across this full side;
+  // do not use its current offset as a proof that the requested band is shut.
+  return (
+    request.frontages?.every((zone) =>
+      directions.some(([dx, dz], i) => {
+        if (closed[i]) return false;
+        const axis = dx === 0 ? 1 : 0,
+          cross = dx === 0 ? 0 : 1;
+        return (
+          ((dx || dz) < 0 ? zone.min[axis] < 0 : zone.end[axis] > n) &&
+          zone.min[cross] < n &&
+          zone.end[cross] > 0
+        );
+      }),
+    ) ?? true
+  );
+}
 
 /** Grade the entire connected road graph, including every incidental at-grade junction.
  * Upper/lower distance envelopes preserve exact fixed elevations and share one work quota.

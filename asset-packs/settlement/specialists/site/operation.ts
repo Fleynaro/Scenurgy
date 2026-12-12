@@ -1,6 +1,8 @@
 import type { SiteRequest, SiteResult } from "../../site/model";
 import type { SiteObservation } from "../../site/occupied";
 import { populateDistricts } from "../../site/regions/binding";
+import { needsTributary } from "../../site/regions/tributary-grant";
+import { mayOpenRoadBoundary } from "../../site/roads";
 import { solveSite } from "../../site/solve";
 import type { SiteInstallation } from "./installation";
 
@@ -34,6 +36,7 @@ export async function executeSiteOperation(
 
   let attempts = 0;
   let rejectedDetail: string | undefined;
+  let canChangeFrontage: boolean | undefined;
   let terminal: Refusal | undefined;
   let extension: Assignment | undefined;
   const stop = Error("Signed continuation stopped");
@@ -65,6 +68,16 @@ export async function executeSiteOperation(
           return true;
         }
         if (result.reason === "RejectedAssignment" || result.reason === "SearchExhausted") {
+          if (request.frontages && !needsTributary(kit.stock)) {
+            canChangeFrontage ??= mayOpenRoadBoundary(request, kit, observation?.plan);
+            if (!canChangeFrontage) {
+              // A different local pose or terrain variant cannot open this hard
+              // boundary. Preserve the measured refusal instead of spending the
+              // rest of the allowance on equivalent candidates.
+              terminal = result;
+              throw stop;
+            }
+          }
           rejectedDetail = result.detail;
           return false;
         }

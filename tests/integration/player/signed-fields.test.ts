@@ -6,8 +6,17 @@ import {
   parseWorldSeed,
 } from "@scenurgy/contracts";
 import { WorldJournal } from "@scenurgy/world";
+import { InstalledLayoutRegistry } from "@scenurgy/generation";
+import { Telemetry } from "@scenurgy/telemetry";
 import { siteBuildings } from "@scenurgy/buildings-pack/site";
-import type { SiteSketch } from "@scenurgy/settlement-pack";
+import type { Cell, SiteSketch } from "@scenurgy/settlement-pack";
+import {
+  frontierSide,
+  planSiteFrontier,
+  supportsDryApproaches,
+  supportsFrontierArms,
+  verifyFrontierStock,
+} from "@scenurgy/settlement-pack/frontier";
 import {
   habitatSitePack,
   regionalSitePack,
@@ -19,6 +28,7 @@ import {
   siteDraft,
   siteAuthority,
   siteGeneration,
+  siteLayoutCapability,
   restoreSite,
 } from "@scenurgy/settlement-pack/specialists";
 import { siteForLock } from "../../../apps/client/composition/site-installation";
@@ -28,6 +38,10 @@ import { sketchVocabulary } from "../../../apps/client/player/site-editor/vocabu
 import { readSiteSketch } from "../../../apps/client/player/site-editor/read";
 import { sketchCandidate } from "../../../apps/client/player/site-editor/from-command";
 import { createSitePromptField } from "../../../apps/client/player/site-editor/prompt";
+import { siteAuthoring } from "../../../apps/client/player/capabilities/site.player";
+import { materializeSite, openFrontierReader, planSite } from "../../../apps/client/compute/site";
+import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
+import { transport } from "../assets/site-transport";
 
 const near = {
   id: "orchard",
@@ -206,28 +220,163 @@ const closed: SiteSketch = {
   samples: [...open.samples, { at: [0, 7], layer: "road", value: 0 }],
 };
 
-async function attempt(installation: SiteInstallation, sketch: SiteSketch) {
-  const root = {
-    world: parseDurableId("frame:street", ""),
-    timeline: parseDurableId("test:street", ""),
-    catalog: installation.metadata.lock,
-    seed: parseWorldSeed(127),
-    revision: 0,
-    writerEpoch: 1,
-    nextSequence: 1,
-  };
-  const writer = new WorldJournal(root),
-    host = await siteGeneration(writer, undefined, { installation });
-  const wire = canonicalJson(siteDraft(root, sketch));
-  const result = await host.handle(wire, new AbortController().signal);
-  if (result.kind !== "Committed") {
-    expect(result.kind).toBe("Unresolved");
-    expect(result).toEqual({ kind: "Unresolved", reason: "RejectedAssignment" });
-    expect(writer.head().revision).toBe(0);
-    return;
+/** Run the same Composer authoring and reviewed snapshot delivery as the player.
+ * The only local stand-in is Worker scheduling; hashes and transfers are real.
+ * @param installation - Trusted host edition, not a claim inside the form.
+ * @param sketch - The normal spatial editor input.
+ * @param reader - Independently reconstructed worker and archive reader edition.
+ * @returns The recovered signed survey or no publication at all. */
+async function attempt(installation: SiteInstallation, sketch: SiteSketch, reader = installation) {
+  const seed = parseWorldSeed(127),
+    suffix = "cf2d2461-0c65-4a6d-a3bb-5b964ea3606f",
+    editor = siteAuthoring(() => Promise.resolve(installation));
+  const draft = await editor.author(seed, suffix, new Map([["sketch", canonicalJson(sketch)]])),
+    root = await editor.genesis(draft),
+    writer = new WorldJournal(root),
+    before = writer.snapshot(),
+    signal = new AbortController().signal;
+  // The advanced review can assert revision zero. The ordinary sketch has no
+  // revision condition, so only this reviewed form can use the exact snapshot fence.
+  const approved = await editor.review(
+    draft,
+    draft.command.replace('"schemaVersion":1', '"schemaVersion":1,"expectedRevision":0'),
+  );
+  const telemetry = new Telemetry("test.signed.authoring", false),
+    span = telemetry.start("signed.review.delivery"),
+    trace = telemetry.inject(span),
+    channel = transport(telemetry, reader);
+  try {
+    const gateway = new InstalledLayoutRegistry([
+      siteLayoutCapability(installation, (r, stop, observation) =>
+        planSite(channel.pool, r, telemetry, trace, stop, observation, root.catalog),
+      ),
+    ]);
+    const result = await gateway.handle(writer, approved.command, signal, {
+      ...before,
+      hash: approved.hash,
+    });
+    expect(channel.sent.length, canonicalJson(result)).toBeGreaterThan(0);
+    expect(channel.detached()).toBe(true);
+    if (result.kind !== "Committed") {
+      expect(result).toEqual({ kind: "Unresolved", reason: "RejectedAssignment" });
+      expect(writer.head()).toBe(before.head);
+      expect(writer.read()).toBe(before.view);
+      expect(writer.batches(undefined, 2)).toEqual([]);
+      expect(writer.commandReceipts(undefined, 2)).toEqual([]);
+      return;
+    }
+    expect(result.outcome.hash).toBe(approved.hash);
+    const saved = structuredClone(writer.captureRootCheckpoint()),
+      historical = WorldJournal.recover(root, saved);
+    expect(saved.batches).toHaveLength(1);
+    expect(saved.batches[0]).toMatchObject({ priorRevision: 0, outcome: { hash: approved.hash } });
+    expect(saved.receipts[0]).toMatchObject({ kind: "Committed", writerEpoch: root.writerEpoch });
+    expect(historical.captureRootCheckpoint()).toEqual(saved);
+    const cold = historical.fork(parseDurableId("test:signed-authoring-cold", ""));
+    expect(cold.head()).toMatchObject({
+      world: root.world,
+      revision: saved.head.revision,
+      parent: { timeline: root.timeline, revision: saved.head.revision },
+    });
+    expect(cold.head().timeline).not.toBe(root.timeline);
+    for (const owner of Object.values(result.outcome.bindings)) {
+      const original = writer.read().asset(owner);
+      expect(original).toBeDefined();
+      expect(cold.read().asset(owner)).toEqual(original);
+    }
+    const recovered = await restoreSite(cold, undefined, reader);
+    const fields = await editor.editFields?.recover(draft);
+    if (!fields)
+      throw Error("The signed sketch cannot be reopened without reinterpreting its grant");
+    expect((await editor.author(seed, suffix, fields)).hash).toBe(draft.hash);
+    return { ...recovered, catalog: root.catalog };
+  } finally {
+    channel.pool.dispose();
+    span.end();
   }
-  const cold = WorldJournal.recover(root, structuredClone(writer.captureRootCheckpoint()));
-  return restoreSite(cold, undefined, installation);
+}
+
+/** Inspect the detached near road and parcel streams through the ordinary cold
+ * reader. Shapes and metadata alone cannot attest the seam or an exterior lot.
+ * @param saved - The replayed committed survey.
+ * @param kit - Exact independent owner of the cold projection. */
+async function checkColdSeam(
+  saved: NonNullable<Awaited<ReturnType<typeof attempt>>>,
+  kit: SiteInstallation,
+) {
+  const { request, plan, catalog } = saved,
+    field = planSiteFrontier(request, plan, kit.stock, kit),
+    plot = plan.districts?.[0],
+    stamp = plan.feeders?.[0];
+  if (!plot || !stamp || field.kind !== "Planned") throw Error("No checked signed assignment");
+  const port = field.ports.find((p) => p.id === stamp.port);
+  if (!port) throw Error("No retained feeder outlet");
+  const signal = new AbortController().signal,
+    telemetry = new Telemetry("test.signed.authoring.cold", false),
+    span = telemetry.start("signed.detached.read"),
+    trace = telemetry.inject(span),
+    channel = transport(telemetry, kit),
+    block = ([x, z]: Cell): Cell => [Math.floor(x / frontierSide), Math.floor(z / frontierSide)];
+  try {
+    const mouth: Cell = [port.at[0] + port.out[0], port.at[1] + port.out[1]];
+    expect(field.sample(...mouth)).toMatchObject({ road: true, water: false, port: stamp.port });
+    expect(field.sample(...plot.front)).toMatchObject({
+      road: true,
+      water: false,
+      port: stamp.port,
+    });
+    const retained = await materializeSite(
+      channel.pool,
+      request,
+      plan,
+      telemetry,
+      trace,
+      signal,
+      "near",
+      catalog,
+    );
+    const local = await readSiteSurfaces(retained, plan, signal);
+    expect(
+      supportsDryApproaches(
+        field,
+        retained,
+        local?.contacts.find((p) => p.owner === null),
+      ),
+    ).toBe(true);
+    const read = await openFrontierReader(channel.pool, request, field, telemetry, trace, catalog);
+    const addresses = [block(mouth), block(plot.front), block(plot.item.at)];
+    for (const at of new Map(addresses.map((cell) => [cell.join(":"), cell])).values()) {
+      const { geometry } = await read(at, signal);
+      if (!geometry) throw Error("Expected signed geometry, not a retained block");
+      expect(verifyFrontierStock(field, at, geometry)).toBe(true);
+      expect(supportsFrontierArms(field, at, geometry)).toBe(true);
+      const owner = field.growth?.at(at)?.item;
+      const contact = await readSiteSurfaces(
+        geometry,
+        { size: frontierSide, cellSize: plan.cellSize, placed: owner ? [owner] : [] },
+        signal,
+      );
+      expect(
+        supportsDryApproaches(
+          field,
+          geometry,
+          contact?.contacts.find((p) => p.owner === null),
+          at,
+        ),
+      ).toBe(true);
+      if (owner) {
+        expect(owner.id).toBe(plot.item.id);
+        expect(contact?.contacts.find((p) => p.owner === owner.id)?.indices.length).toBeGreaterThan(
+          0,
+        );
+      }
+    }
+    expect(channel.detached()).toBe(true);
+    expect(channel.packets.filter((n) => n > 0).length).toBeGreaterThan(1);
+  } finally {
+    channel.pool.dispose();
+    span.end();
+  }
 }
 
 it("ties hints to the installed solver, never edits an open outlet or upgrades the previous cold edition", async () => {
@@ -259,10 +408,20 @@ it("ties hints to the installed solver, never edits an open outlet or upgrades t
   expect(streetAdvice(open, review(open), true)).toContain("dry approach");
   expect(streetAdvice(closed, review(closed), true)).toContain("No roads allowed along: west");
   expect(await attempt(current, closed)).toBeUndefined();
-  const loaded = await attempt(current, fromPrompt);
-  expect(loaded?.plan.feeders).toHaveLength(1);
-  expect(loaded?.plan.feeders?.[0]?.port).toBe("road:0:7:-1:0");
-  expect(loaded?.request.samples.some((s) => s.at[0] === 0 && s.at[1] === 7)).toBe(false);
+  const independent = await installSiteProviders([feederSitePack, ...packs].reverse());
+  expect(independent).not.toBe(current);
+  expect(independent.metadata.lock).toBe(current.metadata.lock);
+  const withLocal: SiteSketch = {
+    ...fromPrompt,
+    items: [{ id: "watch", form: "light", pin: [10, 10] }],
+  };
+  const loaded = await attempt(current, withLocal, independent);
+  if (!loaded) throw Error("The authorized feeder did not publish its complete survey");
+  expect(loaded.plan.placed.map((p) => p.id)).toEqual(["watch"]);
+  expect(loaded.plan.feeders).toHaveLength(1);
+  expect(loaded.plan.feeders?.[0]?.port).toBe("road:0:7:-1:0");
+  expect(loaded.request.samples.some((s) => s.at[0] === 0 && s.at[1] === 7)).toBe(false);
+  await checkColdSeam(loaded, independent);
   expect(canonicalJson(open)).toBe(source);
   const ordinary = await attempt(prior, {
     ...open,

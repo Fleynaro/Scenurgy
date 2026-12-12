@@ -47,6 +47,14 @@ signed districts, exact older readers and refusal of changed grammar.
 
 [The hand-drawn valley](handmade-valley.test.ts) pairs [two original polygons](handmade-field.ts) with two independent samples, a variable group, a regional wooded patch, a named creek and a natural gallery in the public Standard edition. No positions, suppliers, channel path or deck station are supplied. The cold worker read is checked against the original corners, then each selected house needs a continuous native walk across the required deck, beneath the cave vault and back. Removing that channel station must disconnect every house. A separate control demonstrates why this is **not** a combined regional-default and gallery tool: Standard refuses a region field default, while Layered regions refuses this gallery request.
 
+[Signed frontage authoring](signed-fields.test.ts) supplies an independently linked feeder
+edition to the ordinary Composer. The exact reviewed revision and request hash publish one
+atomic batch. An independent cold World fork retains the local owners and rebuilds the indexed
+road seam and exterior lot through the real worker protocol. A namesake feeder and an older
+edition cannot infer the missing outlet. One otherwise legal local road with its only eligible
+side closed is a known refusal with no batch or terminal receipt, not a spent search budget.
+This headless test exercises the World archive format, not browser IndexedDB or a live rezone.
+
 ### A local exception in a public market
 
 [The market form](market-input.ts) supplies a trading district instead of
