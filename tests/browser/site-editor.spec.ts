@@ -689,3 +689,67 @@ test("site sketch links regional terrain, edits its crossing, and round-trips wi
   await expect(page.locator(".linked-requirements")).toContainText("chosen-span");
   expect(page.workers()).toHaveLength(0);
 });
+
+test("site links share a named crossing without pinning either bank", async ({ page }, info) => {
+  await page.goto("/world.html?type=site");
+  const action = (name: string) => page.getByRole("button", { name, exact: true });
+  await action("Start empty").click();
+  await action("Draw region").click();
+  await page.getByLabel("Shape name").fill("basin");
+  for (const [x, z] of [
+    [3, 5],
+    [19, 3],
+    [22, 21],
+    [4, 20],
+  ] as const)
+    await cell(page, x, z).click({ position: { x: 1, y: 1 } });
+  await action("Save shape").click();
+  for (const name of ["blue", "mint", "rose"]) {
+    await page.getByLabel("Goal or object").selectOption("light");
+    await page.getByLabel("New object name").fill(name);
+    await action("Add to sketch").click();
+  }
+  await page.getByText("Relationships (0)", { exact: true }).click();
+  await page.getByLabel("Relationship", { exact: true }).selectOption("connect");
+  const deck = page.getByLabel("Crossing on this route");
+  await expect(deck).toBeDisabled();
+  await page.getByText("Terrain features & groups", { exact: true }).click();
+  await page.getByLabel("Feature name").fill("runoff");
+  await page.getByLabel("Terrain kind").selectOption("river");
+  await action("Add terrain feature").click();
+  await action("Flow through region").click();
+  await action("Require a bridge").click();
+  await expect(deck).toBeEnabled();
+  await deck.selectOption("runoff");
+  for (const [a, b] of [
+    ["blue", "mint"],
+    ["mint", "rose"],
+    ["rose", "blue"],
+  ] as const) {
+    await page.getByLabel("From object").selectOption(a);
+    await page.getByLabel("To object").selectOption(b);
+    await action("Add relationship").click();
+  }
+  await expect(page.getByText(/cannot alternate banks/)).toBeVisible();
+  await expect(action("Remove crossing routes first")).toBeDisabled();
+  await action("Undo edit").click();
+  await expect(page.getByText(/cannot alternate banks/)).toHaveCount(0);
+  await expect(page.locator(".site-links").filter({ hasText: "blue" })).toContainText(
+    "across runoff",
+  );
+  await page.locator("#sketch").screenshot({ path: info.outputPath("route-bank.png") });
+  await page.getByText("Director JSON", { exact: true }).click();
+  await action("Build JSON draft").click();
+  const json = page.getByLabel("World.Generate JSON");
+  await expect(json).toBeEnabled();
+  const source = await json.inputValue();
+  expect(source.match(/"traverse:via"/g)).toHaveLength(2);
+  expect(source).not.toContain("site:at");
+  await json.fill(source + " ");
+  await reopenSketch(page);
+  await page.getByText("Relationships (2)", { exact: true }).click();
+  await expect(page.locator(".site-links").filter({ hasText: "blue" })).toContainText(
+    "across runoff",
+  );
+  expect(page.workers()).toHaveLength(0);
+});

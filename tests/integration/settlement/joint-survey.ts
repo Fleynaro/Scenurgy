@@ -16,19 +16,21 @@ import {
   siteGeneration,
   siteDraft,
   type SiteInstallation,
+  type SiteProviderPack,
 } from "@scenurgy/settlement-pack/specialists";
 import { siteWalker } from "../../../apps/client/rendering/site/native-ground";
 import { galleryRoutes, walkGalleries } from "./gallery-walk";
 
-const packs = [
-  siteBuildings,
-  regionalSitePack,
-  siteVehicles,
-  traverseSitePack,
-  habitatSitePack,
-  districtSitePack,
-  cavernSitePack,
-] as const;
+const packs = (landscape: SiteProviderPack) =>
+  [
+    siteBuildings,
+    regionalSitePack,
+    siteVehicles,
+    traverseSitePack,
+    landscape,
+    districtSitePack,
+    cavernSitePack,
+  ] as const;
 
 /** Independent field, not a menu file or an asserted solution. The only authored
  * road is a short west boundary opening. In particular there is no supplied
@@ -144,16 +146,17 @@ export async function issueSurvey(installation: SiteInstallation, sketch: SiteSk
   return { root, journal, host, draft: siteDraft(root, sketch) };
 }
 
-/** @returns A recovered survey to sample in a different signed origin. Both
+/** @param landscape - Explicit profile; earlier releases must retain their independent check.
+ * @returns A recovered survey to sample in a different signed origin. Both
  * this local native walk and the street-door walk consume this same checkpoint. */
-export async function acrossUpland() {
-  const installation = await installUpland();
+export async function acrossUpland(landscape: SiteProviderPack = habitatSitePack) {
+  const installation = await installUpland(landscape);
   const { root, journal, host, draft } = await issueSurvey(installation, upland);
   const result = await host.handle(canonicalJson(draft), signal);
   if (result.kind !== "Committed") throw Error(canonicalJson(result));
   const saved = journal.captureRootCheckpoint();
   const cold = WorldJournal.recover(root, structuredClone(saved));
-  const active = await installSiteProviders([...packs].reverse());
+  const active = await installSiteProviders([...packs(landscape)].reverse());
   expect(active.metadata.lock).toBe(installation.metadata.lock);
   const { plan, request } = await restoreSite(cold, undefined, active);
   const field = planSiteFrontier(request, plan, active.stock, active);
@@ -193,5 +196,7 @@ export async function acrossUpland() {
   return { saved, cold, active, request, plan, field, plot };
 }
 
-/** @returns A fresh full installation; the later reader deliberately reverses this order. */
-export const installUpland = () => installSiteProviders(packs);
+/** @param landscape - Pinned height and cover program.
+ * @returns A fresh full installation; the later reader deliberately reverses this order. */
+export const installUpland = (landscape: SiteProviderPack = habitatSitePack) =>
+  installSiteProviders(packs(landscape));

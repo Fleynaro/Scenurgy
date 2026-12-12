@@ -48,14 +48,14 @@ export const examples: readonly PlayerExample[] = [
     title: "Two roofs",
     description:
       "Exactly two houses in open country. No pins, no other buildings. Find where they settled.",
-    version: 3,
+    version: 4,
     source: roofs,
   },
   {
     id: "current",
     title: "Beside the current",
     description: "One house in an unmarked woodland glade, right on the bank of a winding river.",
-    version: 3,
+    version: 4,
     source: current,
   },
   {
@@ -63,7 +63,7 @@ export const examples: readonly PlayerExample[] = [
     title: "Sheltered cove",
     description:
       "A mooring on a lake and two to five places to stay within two cells of its shore.",
-    version: 3,
+    version: 4,
     source: cove,
   },
   {
@@ -71,7 +71,7 @@ export const examples: readonly PlayerExample[] = [
     title: "Orchard court",
     description:
       "One marked tree counts toward the orchard density. A central well and a reserved strip constrain the rest.",
-    version: 3,
+    version: 4,
     source: orchard,
   },
   {
@@ -79,7 +79,7 @@ export const examples: readonly PlayerExample[] = [
     title: "The last lantern",
     description:
       "Cool lights line a river. A single warm, traditional lamp marks an exact spot inland.",
-    version: 3,
+    version: 4,
     source: lanterns,
   },
   {
@@ -87,7 +87,7 @@ export const examples: readonly PlayerExample[] = [
     title: "Field school",
     description:
       "Three to five outdoor workstations share a forest clearing. The supply shelf has a fixed address.",
-    version: 3,
+    version: 4,
     source: school,
   },
   {
@@ -95,7 +95,7 @@ export const examples: readonly PlayerExample[] = [
     title: "Rock garden",
     description:
       "Rest beside a 26-cell outcrop and stay at least three steps from a grove of trees.",
-    version: 3,
+    version: 4,
     source: garden,
   },
   {
@@ -103,7 +103,7 @@ export const examples: readonly PlayerExample[] = [
     title: "Market day",
     description:
       "Market stalls need paths to one well. Keep the homes farther out among the trees.",
-    version: 3,
+    version: 4,
     source: market,
   },
   {
@@ -111,7 +111,7 @@ export const examples: readonly PlayerExample[] = [
     title: "Ridge district",
     description:
       "A three-storey district with a density target surrounds a single ten-storey landmark.",
-    version: 3,
+    version: 4,
     source: ridge,
   },
   {
@@ -119,7 +119,7 @@ export const examples: readonly PlayerExample[] = [
     title: "A forest port",
     description:
       "Moor a small fleet on the lake. Link lakeside storage and a riverside market to a meeting hall.",
-    version: 3,
+    version: 4,
     source: port,
   },
   {
@@ -127,28 +127,28 @@ export const examples: readonly PlayerExample[] = [
     title: "A place to make things",
     description:
       "With no objects specified, find somewhere to work and rest, with storage and a source of light.",
-    version: 7,
+    version: 8,
     source: makers,
   },
   {
     id: "coppice",
     title: "The woodland crossing",
     description: "A secluded cabin, a footpath over water and an old well in a clearing.",
-    version: 7,
+    version: 8,
     source: coppice,
   },
   {
     id: "divide",
     title: "High country",
     description: "Visit a lakeside camp and descend a gallery near the river and rocky ridge.",
-    version: 8,
+    version: 9,
     source: divide,
   },
   {
     id: "commons",
     title: "Market commons",
     description: "A group of seven shelters and three stalls need paths to a single well.",
-    version: 7,
+    version: 8,
     source: commons,
   },
   {
@@ -156,7 +156,7 @@ export const examples: readonly PlayerExample[] = [
     title: "City on two banks",
     description:
       "Eleven houses share one district and need paths to a hall. A lodge stands across the river.",
-    version: 7,
+    version: 8,
     source: quays,
   },
   {
@@ -164,14 +164,14 @@ export const examples: readonly PlayerExample[] = [
     title: "House on the hill",
     description:
       "Explore a two-storey hall, its approach, garden seats and a detached guest house.",
-    version: 7,
+    version: 8,
     source: estate,
   },
   {
     id: "hollows",
     title: "Three hollows",
     description: "Follow a loop of paths between three underground galleries and a field camp.",
-    version: 8,
+    version: 9,
     source: hollows,
   },
   {
@@ -179,7 +179,7 @@ export const examples: readonly PlayerExample[] = [
     title: "Glass and greenery",
     description:
       "A modern district with a protected park, a public hall and a cluster of high-rises.",
-    version: 7,
+    version: 8,
     source: terraces,
   },
   {
@@ -187,14 +187,14 @@ export const examples: readonly PlayerExample[] = [
     title: "Orbital relay",
     description:
       "A landing pad and work area share a technical outpost with a signal lamp and eight boulders.",
-    version: 7,
+    version: 8,
     source: station,
   },
   {
     id: "boundary",
     title: "The far bank",
     description: "Two outposts, a winding crossing, a reserve for future use and scattered woods.",
-    version: 7,
+    version: 8,
     source: boundary,
   },
   {
@@ -202,15 +202,15 @@ export const examples: readonly PlayerExample[] = [
     title: "Shift change",
     description:
       "Connect a production hall, shop and apartments to a loading bay, public bus and private parking.",
-    version: 2,
+    version: 3,
     source: shift,
   },
   {
     id: "reach",
     title: "Below the pines",
     description:
-      "A riverside hamlet, a crossing in the inner valley, and a walk to an underground chamber on the forest edge.",
-    version: 1,
+      "Every home needs a path over the same river bridge to an underground chamber by the trees.",
+    version: 2,
     source: reach,
   },
   {

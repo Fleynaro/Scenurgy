@@ -29,3 +29,10 @@ and atomic rejection of dangling references through the production gateway.
 [Example deliveries](example-delivery.test.ts) feed every menu input through the portable codec, exact-lock discovery, command review, physical generation and a second idempotent delivery. Headless joinery uses the production geometry over the CPU fixture. The [browser suite](../../browser/player-examples.spec.ts) separately exercises the player, WebGL, worker and teardown lifetimes.
 
 [Independent presentation discovery](pack-presentation.test.ts) builds an isolated player registry with a [pack-owned access survey](pack-presentation.fixture.ts). Its form reaches ordinary prompt admission and its projection reads the committed construction again on restore.
+
+The [archived valley](reach-v1.json) is an actual previously downloadable
+preset. The [two-edition walk](valley-example.test.ts) reopens each grant,
+checks the one deliberate relationship change, removes the bridge station
+from a fresh road graph, then walks a complete route and returns on
+native support. The [registration tests](site-editions.test.ts) also exercise
+signed districts, exact older readers and refusal of changed grammar.

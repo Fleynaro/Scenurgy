@@ -30,6 +30,7 @@ import {
   restoreSite,
   installSiteProviders,
   regionalSitePack,
+  riparianSitePack,
 } from "@scenurgy/settlement-pack/specialists";
 import {
   frontierContacts,
@@ -241,10 +242,25 @@ const cases: Trip[] = [
 // Reuse the exact native approach assertions for a signed block from the
 // larger survey: its near gallery and the outlying dwelling share one save.
 it.each([
-  ...cases.map((trip) => ({ ...trip, open: () => acquire(trip) })),
-  { seed: traverseSeed, sign: -1, pitch: upland.cellSize, split: false, open: acrossUpland },
+  ...cases.map((trip) => ({ ...trip, profile: "plain", open: () => acquire(trip) })),
+  {
+    seed: traverseSeed,
+    sign: -1,
+    pitch: upland.cellSize,
+    split: false,
+    profile: "woodland",
+    open: () => acrossUpland(),
+  },
+  {
+    seed: traverseSeed,
+    sign: -1,
+    pitch: upland.cellSize,
+    split: false,
+    profile: "riparian",
+    open: () => acrossUpland(riparianSitePack),
+  },
 ])(
-  "walks from a signed street to a closed door and back ($seed, sign $sign)",
+  "walks from a signed street to a closed door and back ($seed, sign $sign, $profile)",
   async (trip) => {
     const a = await trip.open();
     const { plan, active, field, plot } = a;

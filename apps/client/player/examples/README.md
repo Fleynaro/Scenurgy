@@ -22,11 +22,11 @@ The [reviewed two-station view](workshop.png) comes from the production browser 
 | ------------------------------------- | ------------------------------------------------------------------------------------ |
 | [A place to make things](makers.json) | Three functional requests with no declared stock. Inspect the additional seat.       |
 | [The woodland crossing](coppice.json) | Authored water, a cabin, a well and a bridge selected by routing.                    |
-| [High country](divide.json)           | Relief, lake, stream, painted stone, a walk-in gallery and a shelter.               |
+| [High country](divide.json)           | Relief, lake, stream, painted stone, a walk-in gallery and a shelter.                |
 | [Market commons](commons.json)        | Relationships between a meeting place, vendors, water and homes.                     |
 | [City on two banks](quays.json)       | Twelve urban buildings, a separate lodge, mooring, bounded plots and water crossing. |
 | [House on the hill](estate.json)      | A hall, detached accommodation and a single contrasting finish.                      |
-| [Three hollows](hollows.json)         | A cycle of exterior paths connecting three sloping underground galleries.           |
+| [Three hollows](hollows.json)         | A cycle of exterior paths connecting three sloping underground galleries.            |
 | [Glass and greenery](terraces.json)   | Tall buildings of different heights around a protected grove.                        |
 | [Orbital relay](station.json)         | A futuristic landing platform, technical buildings and an accent light.              |
 | [The far bank](boundary.json)         | An exclusion, two settlements and a long route within a 180 m survey.                |
@@ -59,4 +59,6 @@ Edition 8 of High country and Three hollows then narrows just the exploration go
 
 One 132 m survey, a six-sided district and a smaller crossing region. The request names a natural stream and a forest patch, but supplies neither a course nor a patch centre. Three or four shelters must stand near both. One member has an individual finish. Every shelter must have a walkable route to an underground destination directly beside the trees. One cell has a local rock override. No pins, supplier choices, asset recipes or bridge coordinates are supplied.
 
-The default seed (556) was chosen for a visible walk across the river. Removing the witnessed wet channel station from the final road graph disconnects at least one house from the cavern entrance. This is a measured consequence of that solution, not an implicit requirement imposed on every other seed. A separately required bridge can otherwise stand on a different part of the river from the path between two objects.
+The original seed (556) delivered one measured journey over the bridge, even though its connectivity and bridge requirements were independent. After moving to sloping rivers that was no longer guaranteed. Edition 2 therefore asks for a walk over that specific river using `traverse:via`. The solver still chooses the banks, deck, route, homes and gallery. [Both releases](../../../../tests/integration/player/valley-example.test.ts) are exercised through their own grants, with the same seed, local paint and unstated details. Removing the witnessed channel must cut off **every** household in edition 2.
+
+The other 21 Site examples kept all their requirements and seeds when re-admitted to this edition. They can still produce different scenery under the new watershed. The older galleries above are historical captures, not visual evidence for this release.

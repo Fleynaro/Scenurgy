@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
 import { parseWorldSeed, parseDurableId } from "@scenurgy/contracts";
-import { restoreSite } from "@scenurgy/settlement-pack/specialists";
+import { restoreSite, riparianSitePack } from "@scenurgy/settlement-pack/specialists";
 import { readGenerationPreset } from "@scenurgy/world-host/generation-presets";
+import { installUpland } from "../settlement/joint-survey";
 import { examples } from "../../../apps/client/player/examples/catalog";
 import { WorldJournal } from "@scenurgy/world";
 import { installedWorldGeneration } from "../../../apps/client/composition/installed";
@@ -213,3 +214,97 @@ it("retains the building/vehicle edition in authoring, dispatch, workers and rep
   expect(links.descriptors.map((d) => d.text)).toEqual([reference]);
   expect((await links.author(ctx.seed, id, links.fields)).hash).toBe(advanced.hash);
 }, 20000);
+
+it("keeps the retired district catalog exact while joining the signed street, watershed and crossing grants", async () => {
+  const regional = "abaeac005418eba2f603f21d04d2822d0684685f36caebd068ae0dba1f1fd840";
+  const previous = await siteForLock(regional);
+  const active = await bundledSite();
+  // Hand-linked in a different order, including exact signed authority.
+  expect((await installUpland(riparianSitePack)).metadata.lock).toBe(active.metadata.lock);
+  for (const edition of [historical, native, regional]) {
+    const grant = await siteForLock(edition);
+    expect(grant.metadata.lock).toBe(edition);
+    for (const name of ["traverse", "regional", "habitat"])
+      expect(grant.metadata.packPin(name)).toBeUndefined();
+  }
+  for (const name of ["district", "hollow", "built", "move"]) {
+    expect(previous.metadata.packPin(name)).toBeDefined();
+    expect(active.metadata.packPin(name)).toEqual(previous.metadata.packPin(name));
+  }
+  for (const name of ["traverse", "regional", "habitat"])
+    expect(active.metadata.packPin(name)).toBeDefined();
+  const id = "00000000-0000-4000-8000-000000000408";
+  const context = allocatePlayerDraft(parseWorldSeed(842710), id);
+  const { capability, genesis } = await resolvePlayerCatalog(active.metadata.lock, context);
+  const past = await resolvePlayerCatalog(regional, context);
+  const shape = {
+    size: 17,
+    cellSize: 4.2,
+    relief: 1.2,
+    vegetation: 0,
+    rivers: 0,
+    lakes: 0,
+    style: { period: 0.6, richness: 0.45, hue: 32 },
+    zones: [
+      {
+        id: "isle",
+        vertices: [
+          [2, 2],
+          [15, 3],
+          [15, 14],
+          [1, 15],
+        ],
+      },
+    ],
+    features: [{ id: "beck", kind: "river", crossing: true, zones: ["isle"] }],
+    items: [
+      { id: "out", form: "trade" },
+      { id: "back", form: "trade" },
+    ],
+    samples: [],
+    courses: [
+      {
+        id: "west",
+        layer: "road",
+        vertices: [
+          [0, 12],
+          [2, 12],
+        ],
+      },
+    ],
+    links: [{ from: "out", to: "back", kind: "connect", distance: 1, via: "beck" }],
+    frontages: [
+      {
+        id: "mill",
+        type: "built:Housing",
+        min: [-57, -12],
+        end: [-2, 24],
+        count: [1, 1],
+        floors: [1, 1],
+      },
+    ],
+  };
+  const fields = new Map([["sketch", JSON.stringify(shape)]]);
+  const signedOnly = new Map([["sketch", JSON.stringify({ ...shape, links: [] })]]);
+  await expect(past.capability.author(context.seed, id, signedOnly)).rejects.toThrow();
+  const assigned = await capability.author(context.seed, id, fields);
+  expect(assigned.command).toContain("regional:frontage");
+  expect(assigned.command).toContain("traverse:via");
+  const reopened = await capability.editFields?.recover(assigned);
+  if (!reopened) throw Error("Combined grant lost map controls");
+  expect((await capability.author(context.seed, id, reopened)).hash).toBe(assigned.hash);
+  const writer = new WorldJournal(genesis);
+  const host = await installedWorldGeneration();
+  const result = await host.handle(writer, assigned.command, new AbortController().signal);
+  expect(result.kind).toBe("Committed");
+  const cold = WorldJournal.recover(genesis, structuredClone(writer.captureRootCheckpoint()));
+  const { plan, request } = await restoreSite(
+    cold,
+    undefined,
+    await siteForLock(cold.head().catalog),
+  );
+  expect(request.frontages).toEqual(shape.frontages);
+  expect(request.links.filter((link) => link.via)).toEqual(shape.links);
+  expect(plan.districts).toHaveLength(1);
+  expect(plan.districts?.[0]?.front[0]).toBeLessThan(0);
+}, 30000);

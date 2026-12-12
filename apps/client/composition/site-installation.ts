@@ -36,13 +36,17 @@ export async function stockSite(): Promise<SiteInstallation> {
   return (await import("@scenurgy/settlement-pack/specialists/input")).installedSite();
 }
 
-// This deployment predated regional predicates and had no additional semantic programs.
+// These deployments had no additional semantic programs.
 // Namespace selection is only a build recipe. It does not prove compatibility. The
 // complete reconstituted catalog must match its released digest byte for byte.
 const historical = [
   {
     lock: "a12ef06018f1b3f9f7fd539d8e9e415c81e26f74a7aa95697fd079601001e5af",
     namespaces: ["built", "move"],
+  },
+  {
+    lock: "abaeac005418eba2f603f21d04d2822d0684685f36caebd068ae0dba1f1fd840",
+    namespaces: ["built", "move", "district", "hollow"],
   },
 ];
 let older: Promise<readonly SiteInstallation[]> | undefined;
