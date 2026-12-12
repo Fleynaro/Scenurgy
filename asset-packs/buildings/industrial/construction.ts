@@ -2,6 +2,7 @@ import type { AssetConstruction } from "@scenurgy/asset-sdk";
 import { compileBuilding } from "../construction";
 import { substances } from "./materials";
 import type { Industrial } from "./parameters";
+import { roofContacts } from "./roofContact";
 import { survey } from "./survey";
 
 /** @param p - Checked recipe. @param variation - Feature-local root seed.
@@ -14,7 +15,12 @@ export function construction(
   variation: number,
   signal?: AbortSignal,
 ): AssetConstruction {
-  return compileBuilding("IndustrialBuilding", { ...p, doorWidth: 1.5 }, substances(p), (level) =>
-    survey(p, variation, level, 0, signal),
-  );
+  // A gate always has a clear central pedestrian route, including the
+  // narrower door used when no vehicle entrances are requested.
+  return compileBuilding("IndustrialBuilding", { ...p, doorWidth: 1.5 }, substances(p), (level) => {
+    const stock = survey(p, variation, level, 0, signal);
+    // Add roof contacts once on preparation. Retained recipes keep their sealed
+    // table and all build calls bypass this compiler, even during a LOD swap.
+    return level ? stock : { ...stock, bearings: [...stock.bearings, ...roofContacts(stock.d)] };
+  });
 }

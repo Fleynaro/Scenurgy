@@ -47,7 +47,13 @@ export interface BuildingSurvey {
   readonly entries: readonly { readonly id: string; readonly position: V; readonly yaw: number }[];
   /** Gross usable floor area in square metres for nominal placement load. */ readonly area: number;
   /** Conservative contact strips, split before crossing vertical holes. */
-  readonly bearings: readonly { readonly id: string; readonly center: V; readonly size: V }[];
+  readonly bearings: readonly {
+    readonly id: string;
+    readonly center: V;
+    readonly size: V;
+    /** Optional stock orientation for pitched contacts. Horizontal strips keep identity. */
+    readonly orientation?: LocalPose["rotation"];
+  }[];
 }
 
 /** @param rootType - Registered local type of this complete building.
@@ -118,7 +124,7 @@ export function compileBuilding(
     }
     if (s.options.solid) solid(s.id, s.center, s.size, rotation(s.options));
   }
-  for (const b of bearings) solid(b.id, b.center, b.size, identity);
+  for (const b of bearings) solid(b.id, b.center, b.size, b.orientation ?? identity);
   for (const [id, g] of datums) {
     const at = g.parent === root ? origin : datums.get(g.parent)?.position;
     if (!at) throw Error("Missing owner " + g.parent + " of " + id);
