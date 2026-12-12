@@ -13,3 +13,9 @@ limits apply at all [detail levels](../anatomy/README.md).
 Open `/models.html?model=animals%2Fbird` and use Motion to compare the
 powered flight, banking glide, ground walk and takeoff scores. This is a
 kinematic presentation model; no fluid or per-feather contact simulation.
+
+## Gallery reference
+
+![Bird: actual Models capture](gallery-reference.jpg)
+
+Default editable preview rendered in Chromium/SwiftShader (`/models.html?model=animals%2Fbird`): 16,156 display triangles. This is reference imagery, not a mobile measurement.

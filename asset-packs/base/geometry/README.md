@@ -9,3 +9,9 @@ For nonzero radius the mesh samples six congruent cube-face grids with matching 
 The caller owns the emitted buffers. Each batch binds every triangle to the declared material slot, with triplanar scale in metres. Triangle and byte limits are checked before allocating the arrays. This module does not declare material appearance, physical capacity, collider approximation, independent parts or fracture policy. The calling provider decides those contracts and supplies the same persistent slot and pose at each level. The [independent oracle](../../../tests/unit/beveled-box.test.ts) measures closed seams, rounded-surface distance, contact extents, winding and buffer budget. Run `npm exec vitest run tests/unit/beveled-box.test.ts`.
 
 `beveledBoxVolume` uses the analytic sum of the inset core, six face slabs, edge cylinders and corner sphere. Furniture providers use the resulting cubic metres for density and inertia inputs independent of mesh refinement.
+
+## Gallery reference
+
+![Beveled box: actual Models capture](gallery-reference.jpg)
+
+Default editable preview rendered in Chromium/SwiftShader (`/models.html?model=base%2Fbeveled-box`): 588 display triangles. This is reference imagery, not a mobile measurement.

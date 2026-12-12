@@ -15,3 +15,9 @@ The finest LOD retains sampled bevels; the far LOD removes bevel curvature and k
 Run `npm exec vitest run tests/integration/assets/chair.test.ts` for the independent stock checks. Open [Studio](../../../../apps/studio/README.md), select **Joinery chair**, and use the five canonical camera choices. `npm run test:browser -- --grep "Studio reviews the actual chair"` produces a report and PNGs for both Chromium profiles. The seed is 1729. The ladder/oak and upholstered/walnut near variants and the upholstered far perspective were inspected. The review corrected repeating grain aliasing and an exposed floor edge. Furniture fit across rooms, certified load limits, articulated recline and soft dynamics remain separate capabilities.
 
 See the [parent module](../README.md) for the installation and responsibility boundaries.
+
+## Gallery reference
+
+![Joinery chair: actual Models capture](gallery-reference.jpg)
+
+Default editable preview rendered in Chromium/SwiftShader (`/models.html?model=interior%2Fjoinery-chair`): 8,232 display triangles. This is reference imagery, not a mobile measurement.

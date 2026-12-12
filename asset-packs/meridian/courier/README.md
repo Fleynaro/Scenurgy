@@ -9,3 +9,9 @@ The [reference model](tidemark-near.glb) and [coarse model](tidemark-far.glb) pr
 From the root run `node --experimental-strip-types tools/write-courier-glb.ts --meridian --check` to verify the shipped files without rewriting them. Run `npm exec vitest run tests/integration/assets/two-couriers.test.ts` to exercise both installed packs, measure actual hull geometry, verify paint isolation and check classified failures. Neither static construction nor the two-setting registry fixture proves flight, guest authorization, durable named-instance commitment or physical-device behavior.
 
 The Studio object chooser exposes Tidemark separately from Atlas Kestrel. The worker links only the exact approved manifest, loads the bundled near/far GLB on demand and uses the existing bounded import spans and diagnostic logs. Run `npm run test:browser -- --grep "Studio renders the Meridian"` to capture both finishes in all five views and verify measured triangle counts and disposal. This preview is isolated from the World writer.
+
+## Gallery reference
+
+![Tidemark courier: actual Models capture](gallery-reference.jpg)
+
+Default editable preview rendered in Chromium/SwiftShader (`/models.html?model=meridian%2Ftidemark`): 556 display triangles. This is reference imagery, not a mobile measurement.

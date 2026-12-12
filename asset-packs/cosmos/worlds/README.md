@@ -147,3 +147,9 @@ far. Only scalar presentation metadata changed. The CPU card check at azimuth
 glow. The tests separately inspect a cloudless model, an airless model and a
 thicker column. Inspection images are visual evidence only, not ground-truth
 astronomical photographs.
+
+## Gallery reference
+
+![Earth-like planet: actual Models capture](gallery-reference.jpg)
+
+Default editable preview rendered in Chromium/SwiftShader (`/models.html?model=cosmos%2Fplanet`): 53,840 display triangles. This is reference imagery, not a mobile measurement.

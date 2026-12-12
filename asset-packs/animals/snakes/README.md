@@ -15,3 +15,9 @@ in Motion. Near / mid / far reduce rings and samples and discard the fine
 rattle at distance; the axial skeleton and belly supports do not change.
 See [limits and coordinate frame](../anatomy/README.md). Collision is
 only a static trunk proxy; the solver does not prevent self-intersection.
+
+## Gallery reference
+
+![Snake: actual Models capture](gallery-reference.jpg)
+
+Default editable preview rendered in Chromium/SwiftShader (`/models.html?model=animals%2Fsnake`): 24,096 display triangles. This is reference imagery, not a mobile measurement.

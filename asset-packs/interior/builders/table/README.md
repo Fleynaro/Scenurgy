@@ -25,3 +25,9 @@ Each stock part owns an opaque finish and cut cap slot. Individual conservative 
 Run `npm exec vitest run tests/integration/assets/table.test.ts` for independent tabletop triangle intersections, floor contacts, a finite knee clearance prism against the actual box colliders, seed/budget boundaries and historical chair pin checks. Run `npm run test:browser -- --grep "reviews distinct joinery table"` for fixed-seed four-side and perspective evidence, far representation and the real semantic tabletop pick. The corresponding [Stage 1 evidence](../../../../docs/STAGE_1_IMPLEMENTATION_STATUS.md#t05-joinery-table) records current review scope.
 
 See the [parent module](../README.md) for the installation and responsibility boundaries.
+
+## Gallery reference
+
+![Joinery table: actual Models capture](gallery-reference.jpg)
+
+Default editable preview rendered in Chromium/SwiftShader (`/models.html?model=interior%2Fjoinery-table`): 5,292 display triangles. This is reference imagery, not a mobile measurement.

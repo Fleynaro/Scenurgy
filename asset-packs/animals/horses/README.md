@@ -23,3 +23,9 @@ checks skin, semantic verification, expression channels and decreasing
 triangle counts. A 20-frame diagonal-trot contact sheet was inspected
 on software Chromium. This is procedural art, not a veterinary simulation;
 the saddle frame is not rider balance or live cloth collision.
+
+## Gallery reference
+
+![Horse: actual Models capture](gallery-reference.jpg)
+
+Default editable preview rendered in Chromium/SwiftShader (`/models.html?model=animals%2Fhorse`): 20,660 display triangles. This is reference imagery, not a mobile measurement.
