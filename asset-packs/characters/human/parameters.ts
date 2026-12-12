@@ -13,8 +13,8 @@ export const outputType = key("Human");
 export const defaults = {
   height: 1.76,
   femininity: 0.24,
-  fat: 0.27,
-  muscle: 0.46,
+  fat: 0.25,
+  muscle: 0.36,
   headSize: 0.5,
   skinColor: 0xc48b6d,
   ...bodyDefaults,

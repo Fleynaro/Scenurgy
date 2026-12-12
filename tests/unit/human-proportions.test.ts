@@ -1,0 +1,130 @@
+import { expect, it } from "vitest";
+import type { GalleryModel } from "@scenurgy/asset-sdk";
+import gallery from "@scenurgy/characters-pack/gallery";
+
+/** @param model - Real gallery build. @param part - Construction owner.
+ * @returns Referenced triangles of this owner, even when the GPU draw
+ * includes neighbours with the same finish. Missing coverage is a fault. */
+function surface(model: GalleryModel, part: string) {
+  for (const mesh of model.meshes) {
+    if (!mesh.surfaces && mesh.part === part) return mesh;
+    const range = mesh.surfaces?.find((item) => item.part === part);
+    if (range)
+      return {
+        ...mesh,
+        indices: mesh.indices.subarray(range.firstIndex, range.firstIndex + range.indexCount),
+      };
+  }
+  throw Error("Missing human surface " + part);
+}
+
+/** @param model - Validated garment and rig. @param part - Named skin or cloth.
+ * @param y - Horizontal cut in asset metres. @returns Transverse extrema.
+ * Intersect actual triangle edges with the plane. A whole-arm bounding box
+ * would also measure the slope of the bone and hide a swollen elbow. */
+function cut(model: GalleryModel, part: string, y: number) {
+  const { positions, indices } = surface(model, part);
+  const xs: number[] = [];
+  for (let i = 0; i < indices.length; i++) {
+    const a = 3 * (indices[i] ?? NaN);
+    const b = 3 * (indices[i % 3 === 2 ? i - 2 : i + 1] ?? NaN);
+    const ay = positions[a + 1] ?? NaN,
+      by = positions[b + 1] ?? NaN;
+    if (ay > y === by > y) continue;
+    const t = (y - ay) / (by - ay);
+    xs.push((1 - t) * (positions[a] ?? NaN) + t * (positions[b] ?? NaN));
+  }
+  if (!xs.length) throw Error("Plane missed " + part);
+  const min = Math.min(...xs),
+    max = Math.max(...xs);
+  return { min, max, width: max - min };
+}
+
+/** @param model - Complete model. @param id - Stable anatomical joint.
+ * @returns Its absolute position, independent of garment or mesh order. */
+function joint(model: GalleryModel, id: string) {
+  const bone = model.rig?.joints.find((item) => item.id === id);
+  if (!bone) throw Error("Missing bone " + id);
+  return bone.at;
+}
+
+it("scales the forearm to the build and keeps relaxed wrists near the hips", async () => {
+  const card = gallery[0];
+  if (!card) throw Error("Missing human card");
+  // Independently chosen frames, including the narrow shoulder / broad
+  // pelvis combination. All measurements below are normalized by stature.
+  for (const shape of [
+    { height: 1.48, femininity: 1, muscle: 0.16, fat: 0.21, hipWidth: 0.85, shoulderWidth: 0.13 },
+    { height: 2.04, femininity: 0.1, muscle: 0.86, fat: 0.19 },
+    { height: 1.71, femininity: 0.44, muscle: 0.24, fat: 0.82 },
+  ]) {
+    const model = await card.build({ ...shape, top: "tank", bottom: "shorts", lod: "near" });
+    const shoulder = joint(model, "leftUpperArm");
+    const elbow = joint(model, "leftForearm");
+    const wrist = joint(model, "leftHand");
+    // Slice the belly of each muscle, then the radial narrowing above
+    // the palm. The relaxed hand stays within 16% of stature laterally.
+    const upper = cut(model, "leftUpperArm", 0.32 * shoulder[1] + 0.68 * elbow[1]);
+    const fore = cut(model, "leftForearm", 0.75 * elbow[1] + 0.25 * wrist[1]);
+    const distal = cut(model, "leftForearm", 0.09 * elbow[1] + 0.91 * wrist[1]);
+    expect(wrist[0] / shape.height).toBeLessThan(0.16);
+    expect(upper.width / shape.height).toBeLessThan(0.059);
+    expect(fore.width / shape.height).toBeLessThan(0.051);
+    expect(fore.width / upper.width).toBeLessThan(1.07);
+    expect(distal.width / fore.width).toBeLessThan(0.77);
+    expect(distal.width / shape.height).toBeGreaterThan(0.016);
+    expect(fore.min).toBeGreaterThan(cut(model, "abdomen", 0.75 * elbow[1] + 0.25 * wrist[1]).max);
+  }
+}, 15000);
+
+/** @param model - A fingerless build. @param id - Material interval.
+ * @returns Exact bind positions with their influence tuples. A coincident
+ * vertex alone would still allow the joint to open a crack in a fist. */
+function seam(model: GalleryModel, id: string) {
+  const { positions, indices, skin } = surface(model, id);
+  if (!skin) throw Error("Missing hand influences");
+  return new Set(
+    Array.from(new Set(indices), (i) =>
+      [
+        positions.subarray(3 * i, 3 * i + 3),
+        skin.indices.subarray(4 * i, 4 * i + 4),
+        skin.weights.subarray(4 * i, 4 * i + 4),
+      ].join("|"),
+    ),
+  );
+}
+
+it("retains the hand rig and joins each exposed fingertip to its own glove finger at every LOD", async () => {
+  const card = gallery[0];
+  if (!card) throw Error("Missing human card");
+  const body = { height: 1.92, handSize: 0.12, armLength: 0.8, fit: 0.93 };
+  const bare = await card.build({ ...body, top: "tee", lod: "near" });
+  const full = await card.build({ ...body, top: "suit", gloves: "full", lod: "mid" });
+  expect(full.rig?.joints).toEqual(bare.rig?.joints);
+  expect(() => surface(full, "leftIndex")).toThrow("Missing human surface");
+  expect(surface(full, "leftGloveIndex").material).toBe("characters:finish.glove");
+  let previous = Infinity;
+  for (const lod of ["near", "mid", "far"]) {
+    const model = await card.build({ ...body, top: "bomber", gloves: "fingerless", lod });
+    expect(model.rig?.joints).toEqual(bare.rig?.joints);
+    let triangles = 0;
+    for (const side of ["left", "right"]) {
+      expect(surface(model, side + "Glove.cuff").material).toBe("characters:finish.gloveTrim");
+      for (const name of ["Thumb", "Index", "Middle", "Ring", "Little"]) {
+        const leather = side + "Glove" + name;
+        const tip = side + name;
+        const a = seam(model, leather),
+          b = seam(model, tip);
+        expect(Array.from(a).filter((v) => b.has(v))).toHaveLength(
+          lod === "near" ? 8 : lod === "mid" ? 6 : 4,
+        );
+        expect(surface(model, tip).material).toBe("characters:finish.skin");
+        triangles +=
+          (surface(model, leather).indices.length + surface(model, tip).indices.length) / 3;
+      }
+    }
+    expect(triangles).toBeLessThan(previous);
+    expect(triangles).toBeLessThanOrEqual(1200);
+    previous = triangles;
+  }
+}, 15000);
