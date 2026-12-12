@@ -22,7 +22,10 @@ import { readIndexedRoadSite } from "./grade-replay";
  * installation. @returns Read-only compiled resolver shared by review, F11 and
  * cold replay. The literal registry authenticates complete occupied membership
  * and exact accepted historical receipts before calling it. */
-function indexedLiteralReader(journal: WorldJournal, kit: SiteInstallation): LiteralRoadPorts {
+export function indexedLiteralReader(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+): LiteralRoadPorts {
   return {
     permit: () => false,
     async observe(selection, origin, signal) {

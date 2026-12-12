@@ -80,8 +80,8 @@ the v2 policy does not change the separate literal connection operation.
 The client loads this contract through the exact Site edition lock; the
 recorded contact reader needs only the journal and retained owner, not the
 original host's callbacks. The legacy v1 reader and ordinary signed-road
-catalog are unchanged. The v2 backend and native handoff do not add an
-authoring menu, automatic approval or new navigation control.
+catalog are unchanged. The v2 host and native handoff do not add an authoring menu, automatic
+approval or new navigation control.
 
 [Signed terminal projection](site-terminal.ts) defines one explicit
 `site-free/1` nomination language for original closed Sites. It accepts
@@ -92,3 +92,23 @@ requires the bedding elevation on that lattice, measured before publication.
 It does not interpret historical aperture names or authorize anything.
 The [client host](../../../../apps/client/composition/transport/README.md)
 uses this nomination with independent indexed evidence for review and replay.
+
+[Indexed grade nomination](site-grade.ts) is a separate fresh-only planning
+input for this exact v2 host. A retained, verified cardinal apron supplies
+the heading, width, thickness, headroom and origin. The goal supplies a
+125 mm-grid rise (2.5–8 m), a maximum grade (per mille), and optionally
+one exact ramp run (12–36 m) and upper length (5–12 m). Omitted dimensions
+derive from a whole run-to-rise ratio and an 8 m upper platform. The proposed
+support caps are on the true slope: with integer lattice run and rise ticks,
+their station interval is `run / gcd(runTicks, riseTicks)`. At these
+stations, caps can touch without interpolating a rounded height or moving
+existing pavement. An independently measured complete footprint is still
+required for each seat. These four stock locations are a bounded candidate,
+not a search over all soil or a rejection of all other layouts.
+
+The probe and the ordinary writer use the same proposal construction.
+The issued review pins the exact selected physical plan; F11 and cold replay
+must independently measure that plan without running the fresh nomination.
+Existing v2 archives do not need the new token or reinterpret old inputs.
+See the [host proof](../../../../tests/integration/spatial/indexed-grade-author.test.ts)
+for two real rotated original providers and mismatched coverage.

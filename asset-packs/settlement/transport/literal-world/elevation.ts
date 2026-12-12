@@ -57,7 +57,14 @@ export {
   literalLiftDraft,
   literalLiftMembers,
 };
-export type { FixedGradeReader, FixedGradePlan } from "./replay-plan";
+export { fixedGradeDistrict, type FixedGradeReader, type FixedGradePlan } from "./replay-plan";
+export {
+  indexedGradeRoles,
+  normalizeIndexedSiteGrade,
+  projectIndexedSiteGrade,
+  type IndexedSiteGradeNomination,
+  type LiteralGradeRequirement,
+} from "./site-grade";
 export type { LiteralLiftRole, LiteralLiftSelection };
 
 type Confirmed = NonNullable<Awaited<ReturnType<typeof retainedLiteralForElevation>>>;
@@ -319,6 +326,58 @@ async function prepareLift(
   });
   canonicalJson(proposal); // Apply the aggregate journal limit, not just each asset's cap.
   return { proposal, stock, record, path: found.path };
+}
+
+/** Review the same registered grade proposal without claiming a command or
+ * consulting the permission port. Only the trusted root host calls this with
+ * its provider's finite role declaration; World write/F11 remain separate. */
+export async function probeLiteralElevation(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  command: string,
+  ports: LiteralLiftPorts,
+  nominated: readonly LiteralLiftRole[],
+  signal: AbortSignal,
+) {
+  const snapshot = journal.snapshot();
+  const { head } = snapshot;
+  signal.throwIfAborted();
+  if (!fixedGradeReader(kit) || head.parent || head.catalog !== kit.metadata.lock) return;
+  const admitted = await new GenerationGateway(kit.metadata, literalAuthority(head)).admit(command);
+  if (admitted.kind !== "Admitted" || admitted.ir.expectedRevision !== head.revision) return;
+  const selection = readLiftSelection(admitted.ir);
+  const roles = liftRoles(nominated);
+  if (!selection || !roles || !priorAt(journal, snapshot, kit, selection.wedge)) return;
+  const prior = await retainedLiteralForElevation(
+    journal,
+    kit,
+    selection.wedge,
+    ports.literal,
+    signal,
+    "exclusive",
+  );
+  if (
+    !prior ||
+    prior.original.snapshot.head !== head ||
+    prior.original.snapshot.view !== snapshot.view
+  )
+    return;
+  const fresh = await prepareLift(
+    journal,
+    kit,
+    ports,
+    prior,
+    selection,
+    roles,
+    admitted.hash,
+    head.revision + 1,
+    signal,
+  );
+  if (fresh?.record.version !== 2) return;
+  return Object.freeze({
+    approval: Object.freeze({ ...snapshot, hash: admitted.hash }),
+    fixed: freezeData(fresh.record.replay),
+  });
 }
 
 /** Actual opt-in installed append writer. No user draft can pass a provider, role table or survey. */

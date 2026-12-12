@@ -77,11 +77,41 @@ an unverified token grant nothing. Only the exact explicitly approved root
 review can run the installed write. A separate Continue read of the two exact
 owners re-derives the same local profile and both physical streams; it cannot
 apply a review. Historical opaque aperture names still use their original
-readers and no old save or catalog is reinterpreted. This is a supported
-prefix, not ordinary grade approval, a new Composer control or a connection
-to a road at another height.
+readers and no old save or catalog is reinterpreted. This step alone is
+not a connection to another height; it provides the exact source for a
+separate reviewed append.
 
 The [indexed prefix tests](../../../../tests/integration/spatial/indexed-literal-prefix.test.ts)
 exercise two real signed Worlds, native and visible geometry for both owners,
 exact cold readback, no copied authority, and through-mouth, junction and
 ambiguous declines. No visual or device performance result is claimed.
+
+## Review a supported grade from the literal apron
+
+[Grade authoring](grade-author.ts) is the exact v2 installed host entry,
+available only on a writable root with the immediately preceding indexed
+terminal pair. The director chooses a retained terminal, an exact rise and
+maximum grade. A run and upper length are optional pins; the pack derives
+an outward ramp, level upper lane and four support locations. The client
+takes its heights from both real indexed soil streams and reads the full
+bounded obstruction census before a review can be shown. The review has no
+claim or write grant. Explicit approval spends that exact immutable view
+once, not a copy, another World's review, a stale review or an inherited ID.
+
+The existing registered `gradejoin:extend` packet commits the exact six
+owners via the same coordinator and independent F11 source resolution. Cold
+Continue reconstructs the selected stock and exact forward route from its
+original retained inputs and existing v2 receipt, without the planner or
+author callback. Old editions and historical opaque nominations stay byte
+compatible. This local subset does not cross an independently retained
+lower road ahead of the literal rim, range outside the signed page or
+prove general interchange feasibility. It does not expose a Composer
+control, auto-approve a review or add a motion feature. Its non-UI
+measurement uses a bounded original Site read; separate performance
+and UI activation proof are still required.
+
+[Integration test](../../../../tests/integration/spatial/indexed-grade-author.test.ts):
+two real rotated and differently sized signed ground providers, explicit
+and automatic run choices, no writes on advisory review, exact route in
+a cold World, changed seat, occupied lower route and stale/wrong-host
+declines. Run this file with the normal local Vitest runner.

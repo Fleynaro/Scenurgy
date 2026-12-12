@@ -7,7 +7,9 @@ import type { BearingCandidate } from "@scenurgy/settlement-pack/transport/beari
 import { extractBearingSource } from "@scenurgy/settlement-pack/transport/bearing-source";
 import {
   restoreRecordedLiteralElevation,
+  type FixedGradePlan,
   type FixedGradeReader,
+  type IndexedSiteGradeNomination,
 } from "@scenurgy/settlement-pack/transport/literal-elevation";
 import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists/input";
 import { siteOutputBytes } from "../../compute/site/packet";
@@ -90,128 +92,149 @@ export async function readIndexedRoadSite(
   return { plan, near, obstructions, sheets };
 }
 
-/** Resolve one finite exact world frame, not an opaque review name. Both F11 and cold
- * recovery use this registered provider to derive land, road and footing data from
- * the same independently retained Site. This does not issue any mutation grant. */
+/** @param journal - Live or exact recovered Site. @param kit - Current
+ * compiled installation. @param captured - Immutable transaction snapshot.
+ * @param fixed - One bounded physical request: newly nominated feet can omit
+ * their ground plane; a fixed replay must reproduce the selected planes.
+ * @param prior - Complete retained owners. @param lifted - Exact append roles.
+ * @param signal - Shared measurement lifetime. @returns Fully re-observed
+ * source, exact feet and clearance data. It provides no mutation authority. */
+export async function measureIndexedGrade(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  captured: ReturnType<WorldJournal["snapshot"]>,
+  fixed: FixedGradePlan | IndexedSiteGradeNomination,
+  prior: readonly DurableId[],
+  lifted: readonly DurableId[],
+  signal: AbortSignal,
+) {
+  const { head, view } = captured;
+  const current = () => !signal.aborted && journal.head() === head && journal.read() === view;
+  if (!current()) return;
+  const [terrain, extra] = view.byType(siteRoot, undefined, 2);
+  const carrier = view.asset(fixed.source);
+  if (
+    !terrain ||
+    extra ||
+    terrain.id !== fixed.source ||
+    terrain.status !== "live" ||
+    !carrier ||
+    carrier.recipe.catalog !== head.catalog
+  )
+    return;
+  const frame = carrier.frame;
+  const append = new Set(lifted);
+  const allowed = new Set(prior);
+  const occupied = view.occupancy(frame, 15);
+  const completePrior = occupied.assets.length === allowed.size;
+  const completeAppended = occupied.assets.length === allowed.size + append.size;
+  if (
+    occupied.reservations.length ||
+    !(completePrior || completeAppended) ||
+    occupied.assets.some(
+      ({ owner }) => !allowed.has(owner) && !(completeAppended && append.has(owner)),
+    ) ||
+    prior.some((id) => !occupied.assets.some(({ owner }) => owner === id))
+  )
+    return;
+
+  const verified = await readIndexedRoadSite(journal, kit, current, signal);
+  if (!verified) return;
+  const { plan, near, obstructions, sheets } = verified;
+  const origin = fixed.literal;
+  const soil = { id: fixed.source, frame, kind: "soil" as const, ...sheets.ground };
+
+  // Observe the complete corridor plus both end collars and all requested
+  // support bodies. Only independently measured disjointness lets a full
+  // obstruction census become an empty list for the exact physical proof.
+  // A broad projected obstacle is not silently dropped by making it height-only.
+  let left = Infinity,
+    right = -Infinity,
+    rear = Infinity,
+    front = -Infinity;
+  const bounds = (x: number, z: number, radius: number) => {
+    left = Math.min(left, x - radius);
+    right = Math.max(right, x + radius);
+    rear = Math.min(rear, z - radius);
+    front = Math.max(front, z + radius);
+  };
+  // Literal endpoint collars are one eighth of a metre before/after the stations.
+  const width = 0.125 + fixed.profile.widthMm / 2000;
+  bounds(origin.fromM[0], origin.fromM[2], width);
+  bounds(origin.toMm[0] / 1000, origin.toMm[2] / 1000, width);
+  bounds(origin.landingEndMm[0] / 1000, origin.landingEndMm[2] / 1000, width);
+  for (const {
+    atMm: [x, , z],
+  } of fixed.stations)
+    bounds(x / 1000, z / 1000, width);
+
+  const byLane = new Map<string, BearingCandidate[]>();
+  const feet: FixedGradePlan["feet"][number][] = [];
+  for (const foot of fixed.feet) {
+    signal.throwIfAborted();
+    const crop = extractBearingSource(foot, soil);
+    if (crop.kind !== "Patch") return;
+    const measured = measureBearingSeat(foot, crop.foundation, signal);
+    if (
+      measured.kind !== "Measured" ||
+      ("groundMm" in foot && measured.request.groundMm !== foot.groundMm)
+    )
+      return;
+    const request = measured.request;
+    feet.push(request);
+    const stock = buildRoadBearing(request);
+    for (const mesh of [stock.geometry, stock.collision])
+      for (const index of mesh.indices) {
+        const x = mesh.positions[3 * index],
+          z = mesh.positions[3 * index + 2];
+        if (x === undefined || z === undefined) return;
+        bounds(x, z, 0);
+      }
+    const registered = byLane.get(foot.deckId) ?? [];
+    registered.push({ request, foundation: crop.foundation, cost: 0, pinned: true });
+    byLane.set(foot.deckId, registered);
+  }
+  const radius = (plan.size * plan.cellSize) / 2;
+  if (
+    !current() ||
+    left < -radius ||
+    right > radius ||
+    rear < -radius ||
+    front > radius ||
+    obstructions.some(
+      ({ span }) =>
+        span.min[0] <= right && span.max[0] >= left && span.min[2] <= front && span.max[2] >= rear,
+    )
+  )
+    return;
+  const optics = opticalReads.get(journal);
+  if (
+    optics?.signal === signal &&
+    optics.head === head &&
+    optics.view === view &&
+    optics.kit === kit &&
+    prior[1] === optics.wedge
+  )
+    optics.original = { near, frame, source: carrier.owner };
+  return {
+    fixed: { ...fixed, feet },
+    source: {
+      ...origin,
+      pavement: { id: fixed.source, frame, ...sheets.path },
+      soil,
+      obstacles: [],
+    },
+    survey: {
+      admits: () => current(),
+      beds: () => [],
+      candidates: ({ id }: { readonly id: DurableId }) => byLane.get(id) ?? [],
+    },
+  };
+}
+
+/** Resolve the retained exact plan without running any fresh-placement
+ * defaults or searching for a new footing. The edition keeps its version. */
 export const indexedGradeReader: FixedGradeReader = Object.freeze<FixedGradeReader>({
   version: "site-indexed-grade/v2",
-  async read(journal, kit, captured, fixed, prior, lifted, signal) {
-    const { head, view } = captured;
-    const current = () => !signal.aborted && journal.head() === head && journal.read() === view;
-    if (!current()) return;
-    const [terrain, extra] = view.byType(siteRoot, undefined, 2);
-    const carrier = view.asset(fixed.source);
-    if (
-      !terrain ||
-      extra ||
-      terrain.id !== fixed.source ||
-      terrain.status !== "live" ||
-      !carrier ||
-      carrier.recipe.catalog !== head.catalog
-    )
-      return;
-    const frame = carrier.frame;
-    const append = new Set(lifted);
-    const allowed = new Set(prior);
-    const occupied = view.occupancy(frame, 15);
-    const completePrior = occupied.assets.length === allowed.size;
-    const completeAppended = occupied.assets.length === allowed.size + append.size;
-    if (
-      occupied.reservations.length ||
-      !(completePrior || completeAppended) ||
-      occupied.assets.some(
-        ({ owner }) => !allowed.has(owner) && !(completeAppended && append.has(owner)),
-      ) ||
-      prior.some((id) => !occupied.assets.some(({ owner }) => owner === id))
-    )
-      return;
-
-    const verified = await readIndexedRoadSite(journal, kit, current, signal);
-    if (!verified) return;
-    const { plan, near, obstructions, sheets } = verified;
-    const origin = fixed.literal;
-    const soil = { id: fixed.source, frame, kind: "soil" as const, ...sheets.ground };
-
-    // Observe the complete corridor plus both end collars and all requested
-    // support bodies. Only independently measured disjointness lets a full
-    // obstruction census become an empty list for the exact physical proof.
-    // A broad projected obstacle is not silently dropped by making it height-only.
-    let left = Infinity,
-      right = -Infinity,
-      rear = Infinity,
-      front = -Infinity;
-    const bounds = (x: number, z: number, radius: number) => {
-      left = Math.min(left, x - radius);
-      right = Math.max(right, x + radius);
-      rear = Math.min(rear, z - radius);
-      front = Math.max(front, z + radius);
-    };
-    // Literal endpoint collars are one eighth of a metre before/after the stations.
-    const width = 0.125 + fixed.profile.widthMm / 2000;
-    bounds(origin.fromM[0], origin.fromM[2], width);
-    bounds(origin.toMm[0] / 1000, origin.toMm[2] / 1000, width);
-    bounds(origin.landingEndMm[0] / 1000, origin.landingEndMm[2] / 1000, width);
-    for (const {
-      atMm: [x, , z],
-    } of fixed.stations)
-      bounds(x / 1000, z / 1000, width);
-
-    const byLane = new Map<string, BearingCandidate[]>();
-    for (const foot of fixed.feet) {
-      signal.throwIfAborted();
-      const stock = buildRoadBearing(foot);
-      for (const mesh of [stock.geometry, stock.collision])
-        for (const index of mesh.indices) {
-          const x = mesh.positions[3 * index],
-            z = mesh.positions[3 * index + 2];
-          if (x === undefined || z === undefined) return;
-          bounds(x, z, 0);
-        }
-      const crop = extractBearingSource(foot, soil);
-      if (crop.kind !== "Patch") return;
-      const measured = measureBearingSeat(foot, crop.foundation, signal);
-      if (measured.kind !== "Measured" || measured.request.groundMm !== foot.groundMm) return;
-      const registered = byLane.get(foot.deckId) ?? [];
-      registered.push({ request: foot, foundation: crop.foundation, cost: 0, pinned: true });
-      byLane.set(foot.deckId, registered);
-    }
-    const radius = (plan.size * plan.cellSize) / 2;
-    if (
-      !current() ||
-      left < -radius ||
-      right > radius ||
-      rear < -radius ||
-      front > radius ||
-      obstructions.some(
-        ({ span }) =>
-          span.min[0] <= right &&
-          span.max[0] >= left &&
-          span.min[2] <= front &&
-          span.max[2] >= rear,
-      )
-    )
-      return;
-    const optics = opticalReads.get(journal);
-    if (
-      optics?.signal === signal &&
-      optics.head === head &&
-      optics.view === view &&
-      optics.kit === kit &&
-      prior[1] === optics.wedge
-    )
-      optics.original = { near, frame, source: carrier.owner };
-    return {
-      source: {
-        ...origin,
-        pavement: { id: fixed.source, frame, ...sheets.path },
-        soil,
-        obstacles: [],
-      },
-      survey: {
-        admits: () => current(),
-        beds: () => [],
-        candidates: (lane) => byLane.get(lane.id) ?? [],
-      },
-    };
-  },
+  read: measureIndexedGrade,
 });
