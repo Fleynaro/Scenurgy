@@ -111,7 +111,16 @@ export function scaffold(p: Growth): Bough[] {
     // Remaining height is split between a central leader and lateral lift.
     // A forked tree can still reach its target despite a short clear trunk.
     const target = f + (1 - f) * p.lift * (0.49 + 0.22 * rnd(7));
-    const rise = (p.crownBase + target * (1 - p.crownBase) - start) * p.height * extension;
+    // Loosen a needle-bearing skirt without moving the attachment or the
+    // clear-bole pin. Tying it to internode length avoids amplitude growing
+    // unbounded when callers switch from a broad to a tall crown.
+    const wind =
+      (rnd(26) - 0.57) *
+      Math.min(1, p.irregularity * 3.6) *
+      p.needle *
+      Math.min(0.14, (top - p.crownBase) / p.tiers) *
+      (1 - p.pinnate);
+    const rise = (p.crownBase + target * (1 - p.crownBase) - start + wind) * p.height * extension;
     const sag = length * p.droop * (0.36 + 0.49 * (1 - f));
     const phase = tau * rnd(8),
       kink = p.crooked * (0.048 + 0.044 * p.age);

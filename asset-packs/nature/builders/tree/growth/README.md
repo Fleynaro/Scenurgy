@@ -85,8 +85,12 @@ selects constrained numerical growth inputs **only at the stock boundary**,
 not a species-based construction path. Each accepted location contributes
 one 16-float transform plus four tint floats (80 bytes), not a vertex copy.
 The window uses inspection levels 1, 3 and 4. Its per-cell triangle
-allowances remain 52,544 / 10,752 / 7,680. A crowded cell steps down; even
+allowances remain 52,544 / 10,752 / 7,680. A crowded cell first steps down; even
 48 copies of the most expensive distant tier cost 7,296 triangles. The
+[bounded refinement](../../../../../apps/client/terrain/rendering/stock-groups.ts)
+then spends the remaining triangles on nearest sites in the full profile.
+A density spike need not knock the entire cell down to distant quality.
+This is a per-handoff priority, not a per-frame visibility claim. The
 compact profile uses the coarsest tier only. There are at most nine mesh
 groups in full quality, three in compact; shadow passes are extra.
 

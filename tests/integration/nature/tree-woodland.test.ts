@@ -1,3 +1,5 @@
+import { decodeTreeTile } from "../../../apps/client/terrain/rendering/tree-lease";
+import { terrainFrame } from "@scenurgy/nature-pack/elevation/terrain-design";
 import { it, expect } from "vitest";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Material } from "@babylonjs/core/Materials/material";
@@ -117,5 +119,57 @@ it("never upgrades a v3 saved witness when the fresh presentation flag is on", a
     expect(restored.active().every((m) => !m.isVerticesDataPresent("uv"))).toBe(true);
   } finally {
     await restored.close();
+  }
+}, 40000);
+
+it("pays for all roots before spending spare triangles on close branches and keeps the cover pin", async () => {
+  const env = await landscapeFixture(90711);
+  try {
+    const saved = {
+      frame: terrainFrame,
+      centre: [977, 30, -288],
+      yaw: 0,
+      pitch: -0.34,
+      witness: env.land.woodlandCoverRecipe,
+    } as const;
+    const first = await range("full", saved, undefined, false, undefined, undefined, env.journal);
+    try {
+      expect(await settle(first.flight)).toBe("streaming");
+      expect(first.dataset["flightRecipe"]).toBe(saved.witness);
+      expect(first.understorey().length).toBeGreaterThan(0);
+      const active = first.active();
+      expect(active.length).toBeLessThanOrEqual(9);
+      // The selected real cell exceeds 52,544 triangles by 1,504 if all
+      // roots receive the highest ring, but one downgrade is sufficient.
+      const cell = { x: 15, z: -5 };
+      const ref = await env.tile(cell);
+      const expected = env.land.forest(cell)?.expected(cell);
+      if (!expected) throw Error("Missing distribution pin");
+      const count = decodeTreeTile(ref.forest, expected).candidates.length;
+      expect(count).toBe(28);
+      let close = 0,
+        total = 0,
+        triangles = 0;
+      for (const mesh of active) {
+        const full = mesh.name.split(":")[2] === "0";
+        for (const matrix of mesh.thinInstanceGetWorldMatrices()) {
+          const p = matrix.getTranslation().add(mesh.position);
+          if (p.x < 0 || p.x >= 64 || p.z < -64 || p.z >= 0) continue;
+          total++;
+          triangles += mesh.getTotalIndices() / 3;
+          if (full) close++;
+          if (p.x === 17 && p.z === -32) expect(full).toBe(true);
+        }
+      }
+      expect(total).toBe(count);
+      expect(close).toBeGreaterThanOrEqual(26);
+      expect(close).toBeLessThan(total);
+      expect(triangles).toBeLessThanOrEqual(52544);
+      expect(Number(first.dataset["canopyTriangles"])).toBeLessThanOrEqual(fullCanopyTriangles);
+    } finally {
+      await first.close();
+    }
+  } finally {
+    await env.close();
   }
 }, 40000);

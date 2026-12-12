@@ -28,30 +28,44 @@ export function groupCanopy(
   stocks: ReadonlyMap<TreeSpecies, CanopyStock>,
   finest: TreeDetail,
 ): TreeGroup[] {
-  return groupStock(centre, eye, stands, finest, limit, ({ cell, growth }) => {
-    if (!growth?.length) return [];
-    if (growth.length > 48) throw Error("Excess tree population");
-    let previous = -1;
-    return growth.map((entry) => {
-      const { site, species, vigour } = entry;
-      if (
-        !Number.isInteger(site.ordinal) ||
-        site.ordinal <= previous ||
-        site.ordinal >= 48 ||
-        Math.floor(site.xM / W) !== cell.x ||
-        Math.floor(site.zM / W) !== cell.z ||
-        !Number.isInteger(vigour) ||
-        vigour < 0 ||
-        vigour > 255
-      )
-        throw Error("Stale tree address");
-      previous = site.ordinal;
-      const stock = stocks.get(species);
-      if (!stock || stock.species !== species || stock.finest !== finest)
-        throw Error("Missing stock");
-      return { entry, stock };
-    });
-  });
+  // Only the explicitly versioned atlas profile can split a busy tile.
+  // The only inputs to this projection are committed roots and local eye;
+  // it cannot advance a seed or alter the set of trees.
+  const refine = [...stocks.values()].every((stock) => "atlas" in stock)
+    ? ({ site }: TreeGrowth) => (site.xM - eye[0]) ** 2 + (site.zM - eye[1]) ** 2
+    : undefined;
+  return groupStock(
+    centre,
+    eye,
+    stands,
+    finest,
+    limit,
+    ({ cell, growth }) => {
+      if (!growth?.length) return [];
+      if (growth.length > 48) throw Error("Excess tree population");
+      let previous = -1;
+      return growth.map((entry) => {
+        const { site, species, vigour } = entry;
+        if (
+          !Number.isInteger(site.ordinal) ||
+          site.ordinal <= previous ||
+          site.ordinal >= 48 ||
+          Math.floor(site.xM / W) !== cell.x ||
+          Math.floor(site.zM / W) !== cell.z ||
+          !Number.isInteger(vigour) ||
+          vigour < 0 ||
+          vigour > 255
+        )
+          throw Error("Stale tree address");
+        previous = site.ordinal;
+        const stock = stocks.get(species);
+        if (!stock || stock.species !== species || stock.finest !== finest)
+          throw Error("Missing stock");
+        return { entry, stock };
+      });
+    },
+    refine,
+  );
 }
 
 /** @param entry - Surviving root. @returns A cosmetic development index.

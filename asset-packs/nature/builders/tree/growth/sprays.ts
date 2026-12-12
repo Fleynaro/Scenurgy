@@ -50,7 +50,14 @@ export function sprays(
     // Radiate in the lit half of the crown, or descend in a loose veil.
     const lateral = (1 - overhang * 0.85) * (0.57 + 0.45 * r);
     const vertical = (1.05 - 1.47 * f) * (1 - overhang) - overhang * (0.48 + 1.14 * p.pendant);
-    const distance = length * (0.74 + 0.52 * rnd(i * 4 + 3)) * (1 + 0.25 * level);
+    // Slender habits have longer vertical distances between buds than
+    // broad crowns. Use some of that interval to open out their branches.
+    const skinny =
+      sat(((p.height * (1 - p.crownBase)) / p.radius - 1.45) * 0.68) *
+      (1 - blade) *
+      (1 - p.pendant * 0.67);
+    const distance =
+      length * (0.74 + 0.52 * rnd(i * 4 + 3)) * (1 + 0.25 * level) * (1 + 0.42 * skinny);
     let start = mix(axis(0.43 + 0.56 * r), terminal, 0.14);
     let end = add(add(start, horizontal, distance * lateral), up, distance * vertical);
     let width = distance * (0.46 + 0.13 * r);
@@ -106,6 +113,33 @@ export function sprays(
       width =
         (1 - p.pinnate) * (1.39 + 0.39 * r + 1.07 * p.needle) * (length + 0.076 * b.length) +
         p.pinnate * width;
+    }
+    // A leader has short upright shoots *between* its primary boughs.
+    // Flattening every needle spray onto a whorl produces disconnected
+    // green rings and a conspicuously naked tip. Reassign some of the
+    // existing planes instead of adding triangles. Pitch is a vertical
+    // distance: using the crown radius alone breaks narrow conifers.
+    const upright = p.needle * (1 - p.pinnate) * p.leader;
+    if (upright > 0 && !bud) {
+      const pitch = Math.min(p.height * 0.29, (p.height * (1 - p.crownBase) * p.leader) / p.tiers);
+      const shoulder = axis(0.04);
+      if (i === 0) {
+        const tipRise = pitch * (1.23 + r * 0.41);
+        // Where a whorl survives only as one side shoot, project the
+        // missing shoots round the leader rather than using that narrow arc.
+        const reach = b.length * (level > 2 ? 0.42 : 0.24);
+        start = mix(start, axis(0.01), upright);
+        end = mix(end, add(add(shoulder, radial(b.angle), reach), up, tipRise), upright);
+        width += ((0.23 + (level > 2 ? 0.48 : 0.21)) * b.length + 0.13 * pitch - width) * upright;
+      } else {
+        // Vertical variation and the drooping lower surfaces break up
+        // equally spaced terraces. Keep the fan stem in the stem sleeve.
+        const weight = upright * (level > 2 ? 1 : 1 - f * 0.82);
+        const high = add(shoulder, up, pitch * (0.43 + 0.86 * r));
+        start = mix(start, high, weight);
+        end = add(end, up, -pitch * (0.34 + 0.26 * (1 - r)) * weight);
+        width *= 1 + weight * (level > 2 ? 0.01 : 0.35);
+      }
     }
     const tip: Vec3 = [end[0], Math.max(end[1], p.height * (0.018 + 0.104 * p.pendant)), end[2]];
     const along = unit(add(tip, start, -1));
