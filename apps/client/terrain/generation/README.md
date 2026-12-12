@@ -12,3 +12,14 @@ The player inspector receives the low and high elevations from the accepted refe
 verified water read for this reference edition. Legacy river-site consumers and the
 demand-led access composition use the same instrument. It does not know semantic owner roles,
 choose a passage provider or authorize World writes.
+
+[Directional flight demand](flight-window.ts) predicts one 64 m cell in the direction
+of motion, including reverse and strafe. It shares a five-by-five window through
+[DetailResidency](../../../../packages/generation/spatial/detail/README.md) with a hard
+limit of 25 visible units, 25 staging units and one retiring provider. A one-cell
+move replaces five units, or nine on a diagonal. Travel direction changes demand,
+never the recipe. The displayed footprint stays in place until all replacement
+resources are ready. The guard keeps a spectator inside that footprint; it does not
+authorize physical traversal or grant creation rights in a neighbouring region.
+[Signed-window tests](../../../../tests/unit/flight-window.test.ts) exercise overlap,
+order, byte ceilings, held inputs and publication fences with a detached host.
