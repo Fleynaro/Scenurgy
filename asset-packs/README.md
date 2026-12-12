@@ -14,6 +14,8 @@ The [Star Wars pack](star-wars/README.md) supplies four configurable capital shi
 
 The [Death Star](star-wars/death-star/README.md) adds a separate `star-wars:BattleStation` type to the same setting. Its two sliders vary the construction front and the dish position independently.
 
+The [Cosmos pack](cosmos/README.md) establishes renderer-neutral parameter and geometry kernels for planets, rings, asteroids, stars and galaxies. Its production Asset SDK providers, gallery and runtime registration remain pending.
+
 The [nature pack](nature/README.md) owns deterministic environment construction. Its first terrain kernel samples frame-space relief independently of chunk completion order.
 
 The [settlement pack](settlement/README.md) owns bounded single-frame ground-route alignment, including full-width protected areas and fixed approach headings.
