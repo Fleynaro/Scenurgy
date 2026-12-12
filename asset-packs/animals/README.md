@@ -13,6 +13,12 @@ skeletons and SDK motion requests, not these shapes or species names.
 - [Dogs](dogs/README.md): digitigrade limbs, optional integrated clothing and a shaped face.
 - [Horses](horses/README.md): equine anatomy, mane, tail, hooves, saddle and bridle.
 
+- [Felids](felids/README.md): padded feet, facial whiskers and a programmable coat.
+- [Ruminants](ruminants/README.md): split hooves, simple horns or branched antlers.
+- [Birds](birds/README.md): wings, fan feathers, beak and walking legs.
+- [Crocodilians](crocodilians/README.md): a broad stance, dorsal plates and a swimming tail.
+- [Snakes](snakes/README.md): an axial chain, optional hood and rattle, and a forked tongue.
+
 Use the ordinary models page and select **Animals**, then **Motion** for
 layered scores, or **Animate** for a short clip and independent face controls.
 For a local check use Node 22 and
@@ -21,12 +27,28 @@ Do not use a preview as evidence for World AI, collision in motion or mobile
 performance. The kinematic body is a static trunk proxy; optical IDs describe
 real draw ranges, not a new visibility solver.
 
-[Birds](./birds/README.md) support feather shaping and flight poses.
+## Reviewing the moving rigs
 
-[Snakes](./snakes/README.md) morphology and rigs.
+The [integration matrix](../../tests/integration/assets/animals.test.ts)
+discovers every registered builder and its compatible score provider.
+Local verification included 90 parameter assignments at three levels,
+four additional endpoint combinations per builder, repeated seek and
+fixed-link checks and a small orthographic visibility probe of the indexed
+bind surfaces. That independent probe tests range ownership and occlusion;
+it is not a perception or recognition model. A bounded camera survey also
+uses the indexed [skin envelope](../../apps/client/gallery/rendering/motion-bounds.ts)
+rather than assuming the last joint is the tip of a feather or the nose.
 
-[Crocodilians](./crocodilians/README.md) morphology and rigs.
+To regenerate a review sheet, open the ordinary client on
+`/models.html?model=animals%2Fbird&motion=1&capture=1`, then use
+`await window.motionPreview.load("flap")` followed by
+`await window.motionPreview.sheet("perspective")` in the browser console.
+The return value is a PNG data URL. Use `snake`, `slither` and `top`
+for a clear overhead view of the travelling wave.
 
-[Felids](./felids/README.md) morphology and rigs.
-
-[Ruminants](./ruminants/README.md) morphology and rigs.
+Reviewed on desktop software Chromium: the walking Shepherd and a panting
+close-up, a trotting bay, powered flight, the snake and low crocodilian
+walk, plus a stag and tiger. The chest silhouette, coat projection and
+overhead crop were revised after visual review. These are stylized assets.
+Not every combination, expression and LOD has had manual art review.
+Neither physically exact fur and clothing nor dynamic collisions are claimed.

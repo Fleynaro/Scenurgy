@@ -21,7 +21,9 @@ glints; far retains the silhouette, expression controls, all limb joints and
 sole frames while simplifying rings, toes and teeth. Limits are recorded in
 [anatomy](../anatomy/README.md).
 
-The local Gallery test builds all Shepherd LODs, checks complete presets and
+The local Gallery test builds all three LODs of 40 breed examples plus a
+fully outfitted working dog. It checks complete assignments and
 seeks each layered score twice. Desktop Chromium software rendering was used
 for an initial walking storyboard and panting portrait. Remaining validation
-includes extreme morphologies, precise fit through poses and physical devices.
+includes fine coat styling, precise fit through poses and physical devices.
+The catalogue is a starting set, not an exhaustive breed registry.

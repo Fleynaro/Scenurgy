@@ -1,3 +1,4 @@
+import type { GalleryModel } from "@scenurgy/asset-sdk";
 import { test, expect } from "vitest";
 import gallery from "@scenurgy/animals-pack/gallery";
 import { animalMotions } from "@scenurgy/animations-pack/animals";
@@ -192,3 +193,113 @@ for (const card of gallery)
       expect(error + box.size[i] * 0.5).toBeLessThanOrEqual(fitted.size[i] * 0.5 + 1e-6);
     }
   });
+
+// Independent raster oracle: cast parallel downward rays through an orthographic
+// 144×144 sample plane. A range is seen only if its triangle wins depth,
+// not merely because it appears in the construction inventory.
+function above(model: GalleryModel) {
+  const box = measureModel(model),
+    n = 144;
+  const pixel = (v: number, i: 0 | 2) => n * ((v - box.center[i]) / box.size[i] + 0.5);
+  const highest = new Float64Array(n * n).fill(-Infinity),
+    owner = Array<string>(n * n).fill("");
+  for (const m of model.meshes) {
+    const point = (i: number) => {
+      const offset = 3 * (m.indices[i] ?? NaN);
+      return {
+        x: pixel(m.positions[offset] ?? NaN, 0),
+        z: pixel(m.positions[offset + 2] ?? NaN, 2),
+        y: m.positions[offset + 1] ?? NaN,
+      };
+    };
+    for (const span of m.surfaces ?? [
+      { firstIndex: 0, indexCount: m.indices.length, part: m.part },
+    ]) {
+      for (let i = span.firstIndex; i < span.firstIndex + span.indexCount; i += 3) {
+        const a = point(i),
+          b = point(i + 1),
+          c = point(i + 2);
+        const bx = b.x - a.x,
+          bz = b.z - a.z,
+          cx = c.x - a.x,
+          cz = c.z - a.z,
+          det = bx * cz - bz * cx;
+        if (Math.abs(det) < 1e-10) continue;
+        for (
+          let z = Math.max(0, Math.ceil(Math.min(a.z, b.z, c.z) - 0.5));
+          z < n && z + 0.5 <= Math.max(a.z, b.z, c.z);
+          z++
+        ) {
+          for (
+            let x = Math.max(0, Math.ceil(Math.min(a.x, b.x, c.x) - 0.5));
+            x < n && x + 0.5 <= Math.max(a.x, b.x, c.x);
+            x++
+          ) {
+            const dx = x + 0.5 - a.x,
+              dz = z + 0.5 - a.z,
+              u = (dx * cz - dz * cx) / det,
+              v = (dz * bx - dx * bz) / det;
+            if (u < 0 || v < 0 || u + v > 1) continue;
+            const at = x + n * z,
+              h = a.y + u * (b.y - a.y) + v * (c.y - a.y);
+            if (h > (highest[at] ?? Infinity)) {
+              highest[at] = h;
+              owner[at] = span.part;
+            }
+          }
+        }
+      }
+    }
+  }
+  return new Set(owner);
+}
+for (const [id, features] of [
+  ["dog", ["leftEar", "rightEar", "nose", "coat"]],
+  ["horse", ["saddle", "leftEar", "rightEar"]],
+  ["bird", ["leftWing.primary4", "rightWing.primary4", "beak"]],
+  ["snake", ["section0", "section3", "section7", "head"]],
+  ["crocodilian", ["scute0.2", "scute3.4", "tail3", "head"]],
+  ["ruminant", ["leftBeam", "rightBeam", "head"]],
+  ["felid", ["rightEar", "leftEar", "tail"]],
+] as const)
+  test(id + " bind rays resolve repeated parts and only exposed layers", async () => {
+    const card = gallery.find((c) => c.id === id);
+    if (!card) throw Error("Unregistered " + id);
+    for (const lod of ["near", "mid", "far"]) {
+      const extras =
+        id === "dog"
+          ? { coat: true, collar: true }
+          : id === "horse"
+            ? { saddle: true, blanket: true }
+            : {};
+      const m = await card.build(
+          checkedValues(card, { ...card.presets[0]?.values, lod, ...extras }),
+        ),
+        visible = above(m);
+      for (const part of features)
+        expect(visible.has(part), id + " / " + lod + " / " + part).toBe(true);
+      expect(visible.has("tongue1")).toBe(false);
+      if (id === "dog") expect(visible.has("harness0")).toBe(false);
+    }
+  });
+for (const card of gallery)
+  test(
+    card.name + " survives held-out mixed limits, both end stops and out-of-range rejection",
+    async () => {
+      for (let sample = 0; sample < 4; sample++) {
+        const values: Record<string, string | number | boolean> = {};
+        for (const [i, f] of card.fields.entries()) {
+          const high = sample < 2 ? sample === 1 : (i + sample) % 2 === 1;
+          if (f.kind === "range") values[f.key] = high ? f.max : f.min;
+          if (f.kind === "toggle") values[f.key] = high;
+          if (f.kind === "select")
+            values[f.key] = (high ? f.options.at(-1) : f.options[0])?.value ?? "";
+        }
+        values.lod = sample < 2 ? "near" : "far";
+        const m = await card.build(checkedValues(card, values));
+        expect(measure(m).triangles).toBeLessThanOrEqual(values.lod === "near" ? 50000 : 12500);
+        expect(m.meshes.every((draw) => draw.positions.every(Number.isFinite))).toBe(true);
+        expect(() => checkedValues(card, { ...values, seed: -1 })).toThrow();
+      }
+    },
+  );
