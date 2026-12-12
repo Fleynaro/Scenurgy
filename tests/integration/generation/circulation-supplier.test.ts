@@ -167,3 +167,95 @@ it("discovers an independently pinned two-slab supplier, rejects false collision
   damaged[0] = 0;
   await expect(installCirculation(undefined, [{ ...pack, bytes: damaged }])).rejects.toBeDefined();
 });
+
+it.each([
+  { offset: 1250, seed: 33017 },
+  { offset: -1000, seed: 71031 },
+])(
+  "joins a real laterally displaced mouth in seed $seed and cold recovers its own datum",
+  async ({ offset, seed: seedValue }) => {
+    const installed = await installedCirculation();
+    const cabin = constructionParts.find((p) => p.id === "circulation:gable");
+    const paving = constructionParts.find((p) => p.id === "circulation:paving");
+    if (!cabin || !paving) throw Error("Missing shipped physical providers");
+    // This independent publisher measures an actual shell with its datum off the doorway.
+    // Declaring this number without moving the measured shell cannot certify the connection.
+    const displaced: PartProvider = {
+      ...cabin,
+      id: "civic:offset",
+      type: "civic:SideShelter",
+      version: "civic:side-shelter/v1",
+      ports: (size) => ({ ...cabin.ports(size), arrival: { x: 0, z: offset } }),
+      envelope: (at, size) => cabin.envelope({ ...at, z: at.z + offset }, size),
+      measure: (at, size, survey, signal, observe) =>
+        cabin.measure({ ...at, z: at.z + offset }, size, survey, signal, observe),
+    };
+    const pack = await prepareCirculationSupplier("civic", "1.0.0", installed.pin, [displaced]);
+    const kit = await installCirculation(undefined, [pack]);
+    expect(kit.pin).toEqual(installed.pin);
+    const signal = new AbortController().signal,
+      seed = parseWorldSeed(seedValue),
+      head = {
+        world: parseDurableId("test:offset-world", ""),
+        timeline: parseDurableId("test:today", ""),
+        seed,
+        catalog: kit.metadata.lock,
+        revision: 0,
+        writerEpoch: 1,
+        nextSequence: 1,
+      };
+    const journal = new WorldJournal(head);
+    const registry = await installedWorldGeneration({}, [circulationCapability(kit)]);
+    const datum = { x: 40000, z: 24000 };
+    const survey = await surveyConstruction(seed, signal);
+    const part = survey && paving.measure(datum, { width: 2000, length: 7750 }, survey, signal);
+    if (!part) throw Error("No road survey for the test request");
+    const draft = {
+      ...circulationDraft(head),
+      entities: [
+        { id: "path", type: "circulation:Pavement" },
+        { id: "shelter", type: "civic:SideShelter" },
+      ],
+      shapes: {
+        origin: { kind: "point" as const, position: [40, part.floor / 1000, 24] as const },
+      },
+      constraints: [
+        author.require("source", "circulation:at", author.ref("path"), author.shape("origin")),
+        author.require("length", "circulation:length", author.ref("path"), {
+          value: 7.75,
+          unit: "m",
+        }),
+        author.require(
+          "access",
+          "circulation:continues",
+          author.ref("path"),
+          author.ref("shelter"),
+        ),
+      ],
+    };
+    expect(await registry.handle(journal, draft, signal)).toMatchObject({ kind: "Committed" });
+    const cold = WorldJournal.recover(head, journal.captureRootCheckpoint());
+    const built = await restoreCirculation(cold, signal, kit);
+    expect(built?.edges).toEqual([{ from: "path", kind: "circulation:continues", to: "shelter" }]);
+    expect(built?.parts.find((p) => p.offer.role === "shelter")).toMatchObject({
+      at: { x: 47750, z: 24000 - offset },
+      physical: { pose: { centerZmm: 24000 } },
+    });
+    const incompatible = new WorldJournal(head);
+    const falseCentre = {
+      ...draft,
+      shapes: {
+        ...draft.shapes,
+        wrong: { kind: "point" as const, position: [47.75, part.floor / 1000, 24] as const },
+      },
+      constraints: [
+        ...draft.constraints,
+        author.require("wrong", "circulation:at", author.ref("shelter"), author.shape("wrong")),
+      ],
+    };
+    expect(await registry.handle(incompatible, falseCentre, signal)).toMatchObject({
+      kind: "Unresolved",
+    });
+    expect(incompatible.head().revision).toBe(0);
+  },
+);

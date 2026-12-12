@@ -28,4 +28,10 @@ The [Chromium inspection](../../../../tests/browser/circulation-review.spec.ts) 
 
 A separate publisher can call [`prepareCirculationSupplier`](suppliers.ts) with its own namespace, semantic version, exact circulation policy pin and locally registered part algorithms. Pass the resulting pin, manifest bytes and links to `installCirculation(undefined, [supplier])` and register `circulationCapability(installation)` with the ordinary installed-layout registry. A supplier may declare a concrete output under a stock interface. Its own provider and design live in its namespace. Changes to version, dimensions, interfaces or nominal ports change its design artifact. Installation checks the bytes, dependency pin, matching registered executable outputs and immutable design profile before granting a command.
 
+A provider can declare a planar port offset `{x, z}` in local millimetres when an
+opening is laterally displaced from its survey datum. The existing scalar X-only form
+still hashes to its original artifact. The layout propagates both coordinates through
+the requested component and reconstructs them on historical replay; the measured
+mouth and geometry, not the declaration, still decide physical acceptance.
+
 The [independent road regression](../../../../tests/integration/generation/circulation-supplier.test.ts) registers two externally owned techniques. Both advertise the same new type and 7.75 m by 2 m dimensions. One leaves half its contact mesh missing; the common verifier rejects the visible strip. The other builds and joins two separately supported pieces, then reaches the door of a stock cottage at a 47.75 m datum. Its own package digest, segmented material and contact triangles survive a cold read. Removing its exact catalog, corrupting the bytes, altering the linked recipe version or omitting a declared implementation is covered by the same test.

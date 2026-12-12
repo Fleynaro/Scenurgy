@@ -7,7 +7,8 @@ import { identity } from "./binding";
 import { neighbors, overlap, type MeasuredInventory } from "./inventory";
 import { joinPorts, measuredJoin } from "./joins";
 import { refusals, type Demand, type Edge, type Offer, type Plan } from "./demand";
-import type { PartPose, PartReadback } from "./parts";
+import { measuredPortOffset } from "./parts";
+import type { PartPose, PartReadback, PlanarPort } from "./parts";
 import { gapSquared, type ConstructionSurvey, type SurveyObserver } from "./survey";
 
 export interface Placed {
@@ -20,6 +21,7 @@ interface Member {
   readonly offer: Offer;
   readonly demand: Demand;
   readonly dx: number;
+  readonly dz: number;
 }
 interface Group {
   readonly members: readonly Member[];
@@ -36,7 +38,7 @@ function groups(
   plan: Pick<Plan, "demands" | "edges">,
   rows: readonly Offer[],
 ): Group[] | undefined {
-  const offsets = new Map<LocalId, { other: LocalId; dx: number }[]>();
+  const offsets = new Map<LocalId, { other: LocalId; dx: number; dz: number }[]>();
   const offers = new Map(rows.map((o) => [o.role, o]));
   const links = new Map(plan.demands.map((d) => [d.role, d]));
   const occupiedPorts = new Set<string>();
@@ -45,8 +47,8 @@ function groups(
       b = offers.get(edge.to);
     if (!a || !b) return;
     const [left, right] = joinPorts[edge.kind],
-      u = a.link.ports(a.size)[left],
-      v = b.link.ports(b.size)[right];
+      u = measuredPortOffset(a.link.ports(a.size)[left]),
+      v = measuredPortOffset(b.link.ports(b.size)[right]);
     if (u === undefined || v === undefined) return;
     // One mount/landing on this physical owner has capacity one. Reject an already
     // over-subscribed graph before measuring the same impossible join at every translation.
@@ -54,22 +56,22 @@ function groups(
       if (occupiedPorts.has(port)) return;
       occupiedPorts.add(port);
     }
-    for (const [from, other, dx] of [
-      [edge.from, edge.to, u - v],
-      [edge.to, edge.from, v - u],
+    for (const [from, other, dx, dz] of [
+      [edge.from, edge.to, u.x - v.x, u.z - v.z],
+      [edge.to, edge.from, v.x - u.x, v.z - u.z],
     ] as const) {
       const children = offsets.get(from) ?? [];
-      children.push({ other, dx });
+      children.push({ other, dx, dz });
       offsets.set(from, children);
     }
   }
-  const visited = new Map<LocalId, number>(),
+  const visited = new Map<LocalId, PlanarPort>(),
     result: Group[] = [];
   for (const root of rows) {
     if (visited.has(root.role)) continue;
     const stack = [root.role],
       members: Member[] = [];
-    visited.set(root.role, 0);
+    visited.set(root.role, { x: 0, z: 0 });
     let minX = -Infinity,
       maxX = Infinity,
       minZ = -Infinity,
@@ -79,10 +81,11 @@ function groups(
       if (!role) continue;
       const offer = offers.get(role),
         demand = links.get(role),
-        dx = visited.get(role);
-      if (!offer || !demand || dx === undefined) return;
-      members.push({ offer, demand, dx });
-      const b = offer.link.envelope({ x: dx, z: 0 }, offer.size);
+        delta = visited.get(role);
+      if (!offer || !demand || !delta) return;
+      const { x: dx, z: dz } = delta;
+      members.push({ offer, demand, dx, dz });
+      const b = offer.link.envelope(delta, offer.size);
       minX = Math.max(minX, demand.bounds.min[0] * 1000 - b.minXmm);
       maxX = Math.min(maxX, demand.bounds.max[0] * 1000 - b.maxXmm);
       minZ = Math.max(minZ, demand.bounds.min[2] * 1000 - b.minZmm);
@@ -90,22 +93,22 @@ function groups(
       if (offer.fixed) {
         minX = Math.max(minX, offer.fixed.x - dx);
         maxX = Math.min(maxX, offer.fixed.x - dx);
-        minZ = Math.max(minZ, offer.fixed.z);
-        maxZ = Math.min(maxZ, offer.fixed.z);
+        minZ = Math.max(minZ, offer.fixed.z - dz);
+        maxZ = Math.min(maxZ, offer.fixed.z - dz);
       }
       if (demand.point) {
         const x = demand.point[0] * 1000 - dx,
-          z = demand.point[2] * 1000;
+          z = demand.point[2] * 1000 - dz;
         minX = Math.max(minX, x);
         maxX = Math.min(maxX, x);
         minZ = Math.max(minZ, z);
         maxZ = Math.min(maxZ, z);
       }
       for (const neighbor of offsets.get(role) ?? []) {
-        const value = dx + neighbor.dx,
+        const value = { x: dx + neighbor.dx, z: dz + neighbor.dz },
           prev = visited.get(neighbor.other);
-        if (prev !== undefined) {
-          if (prev !== value) return;
+        if (prev) {
+          if (prev.x !== value.x || prev.z !== value.z) return;
           continue;
         }
         visited.set(neighbor.other, value);
@@ -230,11 +233,11 @@ function construct(
 ): readonly Placed[] | undefined {
   const jobs = new Map<string, SpecialistMethod<Value>>();
   const roleKey = (role: string) => "part/" + role;
-  for (const { offer, demand, dx } of group.members) {
+  for (const { offer, demand, dx, dz } of group.members) {
     const mounted = group.edges.find(
       (e) => e.from === offer.role && e.kind === "circulation:ascentIn",
     );
-    const at = { x: x + dx, z, ...(mounted && { mounted: true }) };
+    const at = { x: x + dx, z: z + dz, ...(mounted && { mounted: true }) };
     // Builders in this installation guarantee exact Float32 positions at 125 mm anchors.
     // A non-representable hard pin remains unsatisfied; never snap a requested pose.
     if (at.x % 125 || at.z % 125) return;
@@ -414,14 +417,15 @@ export function placeConstruction(
         const first = g.members[0],
           pose = first && fixed.find((p) => p.role === first.offer.role);
         if (!first || !pose) return;
-        const x = pose.x - first.dx;
+        const x = pose.x - first.dx,
+          z = pose.z - first.dz;
         if (
           !g.members.every((m) =>
-            fixed.some((p) => p.role === m.offer.role && p.x === x + m.dx && p.z === pose.z),
+            fixed.some((p) => p.role === m.offer.role && p.x === x + m.dx && p.z === z + m.dz),
           )
         )
           return;
-        yield { x, z: pose.z };
+        yield { x, z };
       } else {
         const step = survey.grid.spacingMm / 2,
           xs = axis(
@@ -430,7 +434,12 @@ export function placeConstruction(
             step,
             g.members.map((m) => m.dx),
           ),
-          zs = axis(g.minZ, g.maxZ, step);
+          zs = axis(
+            g.minZ,
+            g.maxZ,
+            step,
+            g.members.map((m) => m.dz),
+          );
         for (const z of zs) for (const x of xs) yield { x, z };
       }
     },

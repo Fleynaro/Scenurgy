@@ -22,7 +22,36 @@ export interface PartSize {
 /** Connection points are local offsets from the part's anchor. Solving a connection means
  * the corresponding offsets of the two independently chosen supplies agree after translation. */
 export type Port = "arrival" | "departure" | "mount" | "well" | "plot" | "foundation";
-export type Ports = Readonly<Partial<Record<Port, number>>>;
+export interface PlanarPort {
+  readonly x: number;
+  readonly z: number;
+}
+/** Historical providers specify only X, preserving their serialized catalog artifacts. New
+ * suppliers may offset the physical mouth laterally from the part's placement datum. */
+export type Ports = Readonly<Partial<Record<Port, number | PlanarPort>>>;
+
+export function measuredPortOffset(value: unknown): PlanarPort | undefined {
+  const x =
+    typeof value === "number"
+      ? value
+      : value !== null && typeof value === "object" && "x" in value
+        ? value.x
+        : undefined;
+  const z =
+    typeof value === "number"
+      ? 0
+      : value !== null && typeof value === "object" && "z" in value
+        ? value.z
+        : undefined;
+  if (
+    typeof x !== "number" ||
+    typeof z !== "number" ||
+    ![x, z].every((n) => Number.isSafeInteger(n * 2) && Math.abs(n) <= 128000)
+  )
+    return;
+  // The declaration is only a necessary placement equation, not physical proof.
+  return { x, z };
+}
 export interface PartReadback {
   readonly frame: DurableId;
   readonly footprint: ProtectedRect;

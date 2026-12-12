@@ -6,6 +6,7 @@ import type { GenerationUnresolved } from "@scenurgy/generation";
 import { circulationUses, q } from "../../semantics/rules/circulation.rules";
 import { joinPorts, type Join } from "./joins";
 import type { CirculationInstallation } from "./catalog";
+import { measuredPortOffset } from "./parts";
 import type { PartProvider, PartSize } from "./parts";
 
 /** Each dimension is in metres at the admission boundary; physical specialists use mm. */
@@ -166,8 +167,8 @@ export function projectConstruction(
       if (
         [...edges.values()].some(
           (e) =>
-            (e.from === role.id && ports[joinPorts[e.kind][0]] === undefined) ||
-            (e.to === role.id && ports[joinPorts[e.kind][1]] === undefined),
+            (e.from === role.id && measuredPortOffset(ports[joinPorts[e.kind][0]]) === undefined) ||
+            (e.to === role.id && measuredPortOffset(ports[joinPorts[e.kind][1]]) === undefined),
         )
       )
         continue;
