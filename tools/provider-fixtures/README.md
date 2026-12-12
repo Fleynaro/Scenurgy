@@ -98,3 +98,5 @@ The four [truck fixtures](../../tests/integration/assets/truck.test.ts) bring th
 Use `npm run test:builder -- --provider passenger-bus` for the [bus construction fixture](../../tests/integration/assets/bus.test.ts) and [entry, roof and window hit probes](../../tests/integration/assets/bus-openings.test.ts). The signed pivot case also checks tyre contacts, exact LOD owners and repeatable buffers.
 
 The [bus egress probes](../../tests/integration/assets/bus-egress.test.ts) expose `passenger-bus/exit` for the release window and `passenger-bus/leaves` for folded leaves and telescoping plug doors.
+
+Run `npm run test:builder -- --case passenger-bus/capacity` for [detached replay and inventory limits](../../tests/integration/assets/bus.test.ts) on a three-section vehicle with two passenger decks.

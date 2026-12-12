@@ -149,3 +149,69 @@ it("rejects stale bus recipes, cancellation, foreign pins and exhausted leases",
       await f.operation.build({ ...request, budget: { ...budget, ...guard } }, control),
     ).toMatchObject({ kind: "Unknown", reason: "BudgetExceeded" });
 }, 30000);
+
+it("replays a double-deck S bend and explicitly rejects an overfull construction", async () => {
+  const f = await fixture();
+  // Stress the cross-product, not just the fleet examples. Each level of the
+  // connected cabin needs its own pair of passages. Only one staircase is
+  // needed because those passages connect both decks end to end.
+  const params = {
+    sections: 3,
+    decks: 2,
+    doorSide: "both",
+    doorCount: 6,
+    firstAngle: 38,
+    secondAngle: -38,
+    emergencyExit: "both",
+  };
+  const prepared = await f.prepare(params);
+  const c = prepared.construction;
+  for (const [role, count] of [
+    ["BusSection", 3],
+    ["PassengerDeck", 6],
+    ["Aisle", 6],
+    ["Gangway", 4],
+    ["Staircase", 1],
+    ["ExitMarker", 2],
+    ["Door", 12],
+  ] as const)
+    expect(
+      c.parts.filter((p) => p.type === "buses:" + role),
+      role,
+    ).toHaveLength(count);
+  // Reopen the same pinned catalog with fresh provider instances. No
+  // renderer cache or preparer's plan survives the structured-clone boundary.
+  const cold = await fixture();
+  const transferred = structuredClone(prepared);
+  let last = Infinity;
+  for (const level of [0, 1, 2]) {
+    const built = await cold.build(transferred, level);
+    const { triangles } = validateBuiltAsset(transferred, built);
+    expect(triangles).toBeLessThan(last);
+    last = triangles;
+  }
+  expect(fingerprint(await cold.build(transferred, 2))).toBe(
+    fingerprint(await f.build(prepared, 2)),
+  );
+  // Keep each individual field legal while exceeding the bounded inventory.
+  // Silently dropping furniture to fit would leave a different physical bus.
+  const crowded = {
+    ...params,
+    length: 15,
+    secondLength: 11,
+    thirdLength: 11,
+    width: 3.5,
+    doorCount: 9,
+    seatPitch: 0.65,
+    seatsLeft: 3,
+    seatsRight: 3,
+    seatBelts: true,
+    seatPockets: true,
+    armrests: true,
+    headrests: true,
+  };
+  expect(await f.operation.prepare({ ...f.input, params: crowded }, control)).toMatchObject({
+    kind: "Unknown",
+    reason: "BudgetExceeded",
+  });
+}, 90000);

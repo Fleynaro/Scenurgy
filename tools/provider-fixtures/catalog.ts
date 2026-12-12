@@ -566,6 +566,14 @@ export const builderCases: readonly BuilderCase[] = [
   {
     provider: "passenger-bus",
     file: "tests/integration/assets/bus.test.ts",
+    seeds: [1729],
+    name: "capacity",
+    title: "replays a double-deck S bend and explicitly rejects an overfull construction",
+    probes: "Reopen six connected decks at both yaw stops and exceed the construction budget.",
+  },
+  {
+    provider: "passenger-bus",
+    file: "tests/integration/assets/bus.test.ts",
     seeds: [1729, 19],
     name: "pivots",
     title: "aligns both signed pivots and keeps semantic contacts at every bus LOD",
