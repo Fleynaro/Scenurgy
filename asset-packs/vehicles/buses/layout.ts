@@ -96,12 +96,15 @@ export function layout(p: Platform): readonly Unit[] {
     const earliest = index
       ? arch + 0.2
       : Math.max(lead + pitch, -front + (p.driverCab ? 1.36 : 0.22) + arch);
-    const overhang = Math.max(tail + arch + 0.14, p.rearOverhang);
+    // The last section keeps a full landing behind the final tyre. The
+    // stair flight rises on the left, leaving the opposite side usable.
+    const landing = last && p.decks === 2 ? 1.65 : 0;
+    const overhang = Math.max(tail + landing + arch + 0.14, p.rearOverhang);
     const stock = (count - 1) * pitch;
     const length = Math.max(
       target,
       -front + tail + (index ? 3.45 : 4.15),
-      earliest + stock + tail + arch + 0.14,
+      earliest + stock + tail + landing + arch + 0.14,
     );
     const lastStart = Math.max(earliest, length - stock - overhang);
     const start = earliest + ((lastStart - earliest) * p.wheelbase) / 100;
@@ -164,7 +167,12 @@ function allocate(units: readonly (Unit & { doors: Door[] })[], p: Platform, sid
       if (-z - pad > lo) bays.push({ lo, hi: -z - pad, unit, offset: total });
       lo = Math.max(lo, -z + pad);
     }
-    bays.push({ lo, hi: -unit.back - 0.1, unit, offset: total });
+    bays.push({
+      lo,
+      hi: -unit.back - 0.1 - (side === -1 && unit.last && p.decks === 2 ? 1.65 : 0),
+      unit,
+      offset: total,
+    });
     total += unit.length;
   }
   for (let i = 0; i < p.doorCount; i++) {

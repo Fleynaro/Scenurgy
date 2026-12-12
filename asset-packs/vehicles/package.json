@@ -9,6 +9,8 @@
     "./manifest": "./manifest.ts",
     "./buses/platform": "./buses/platform.ts",
     "./buses/layout": "./buses/layout.ts",
+    "./buses/parameters": "./buses/parameters.ts",
+    "./buses/mesh": "./buses/mesh.ts",
     "./trains/track": "./trains/track.ts",
     "./trucks": "./trucks/index.ts",
     "./trucks/parameters": "./trucks/parameters.ts",

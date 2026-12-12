@@ -1,3 +1,4 @@
+import { parameters, defaults, fields } from "@scenurgy/vehicles-pack/buses/parameters";
 import { it, expect } from "vitest";
 import { layout, place } from "@scenurgy/vehicles-pack/buses/layout";
 import { platformGroups, type Platform } from "@scenurgy/vehicles-pack/buses/platform";
@@ -76,5 +77,47 @@ it("keeps wheel arches, driving station, entries and consecutive decks disjoint"
         }
       }
     }
+  }
+});
+
+it("round trips passenger controls and reserves the last double-deck landing", () => {
+  expect(new Set(fields.map((f) => f.key)).size).toBe(fields.length);
+  expect(fields.length).toBeGreaterThan(160);
+  expect(parameters(defaults)).toEqual(defaults);
+  for (const field of fields)
+    for (const condition of field.visibleWhen ?? [])
+      for (const [name, values] of Object.entries(condition))
+        for (const value of values) parameters({ [name]: value });
+  for (const bad of [
+    { length: 4.81 },
+    { sections: 1.5 },
+    { axles: 0 },
+    { design: "other:pin" },
+    { driverCab: 1 },
+    { tint: NaN },
+    { noseDepth: Infinity },
+    { seatStyle: "missing" },
+    null,
+    [],
+  ])
+    expect(() => parameters(bad)).toThrow();
+  for (const sections of [1, 2, 3]) {
+    const unit = layout(
+      parameters({
+        sections,
+        driveSide: "right",
+        doorSide: "both",
+        doorCount: 9,
+        decks: 2,
+        axles: 4,
+        thirdLength: 3.8,
+        length: 4.8,
+        radius: 0.62,
+      }),
+    ).at(-1);
+    if (!unit) throw Error("Missing body");
+    for (const z of unit.axles) expect(z - unit.arch - unit.back).toBeGreaterThan(1.65);
+    for (const door of unit.doors)
+      if (door.side === -1) expect(door.z - door.width / 2 - unit.back).toBeGreaterThan(1.65);
   }
 });
