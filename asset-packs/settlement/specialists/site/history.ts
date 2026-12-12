@@ -312,7 +312,7 @@ export function siteHistory(view: WorldView, journal: WorldJournal) {
   // The first site command may follow unrelated authorized work. Receipts
   // without events and changes in other frames cannot determine its origin.
   const origin = journal.birthBatch(root.id);
-  if (!origin || origin.outcome.hash !== surface.recipe.dependencyFingerprint) return;
+  if (!origin) return;
   const entries: SiteEntry[] = [
     {
       revision: origin.revision,
