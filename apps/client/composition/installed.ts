@@ -26,7 +26,11 @@ export async function installedWorldGeneration(
     layouts.push({
       catalog: site.metadata.lock,
       open: (journal, tracing) =>
-        siteGeneration(journal, undefined, { ...tracing, installation: site }),
+        siteGeneration(journal, undefined, {
+          ...tracing,
+          installation: site,
+          recordConstraints: true,
+        }),
     });
   }
   return new InstalledLayoutRegistry([...layouts, ...links], options);

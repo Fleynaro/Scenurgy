@@ -148,6 +148,7 @@ export const site: PlayerCapability = {
           {
             observe,
             installation: kit,
+            recordConstraints: true,
             ...(reportDecision && { trace: reportDecision }),
             ...(collect && { inspect: collect }),
           },
