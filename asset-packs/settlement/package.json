@@ -26,6 +26,7 @@
     "./hall-stair": "./hall-stair/index.ts",
     "./transport/bearing": "./transport/bearing.ts",
     "./transport/bearing-chain": "./transport/bearing-chain.ts",
+    "./transport/bearing-source": "./transport/bearing-source.ts",
     "./transport/planar-deck": "./transport/planar-deck.ts",
     "./transport/proposal": "./transport/proposal.ts",
     "./transport/supported-proposal": "./transport/supported-proposal.ts",

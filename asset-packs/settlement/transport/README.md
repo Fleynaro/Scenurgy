@@ -53,3 +53,9 @@ Placement and topology budgets are shared over the whole search.
 
 This is a local geometric component. It does not grant World actions, infer arbitrary
 city-wide surveys, generate traffic, or claim civil strength.
+
+For larger registered land meshes, [bearing source excerpts](bearing-source.ts) copy the
+whole original faces overlapping the exact footing in each stream independently. The
+bounded broad phase does not sample heights, flatten a slope or attest placement.
+Ownership/authority remains a host duty and the full bearing verifier must still measure
+contact before a proposed corridor can use the result.

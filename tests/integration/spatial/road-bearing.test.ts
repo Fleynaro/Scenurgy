@@ -13,6 +13,7 @@ import {
   type RoadBearingRequest,
   type RoadBearingSurvey,
 } from "@scenurgy/settlement-pack/transport/bearing";
+import { extractBearingSource } from "@scenurgy/settlement-pack/transport/bearing-source";
 import { buildPlanarRoadDeck } from "@scenurgy/settlement-pack/transport/planar-deck";
 
 const key = (s: string) => parseDurableId("survey:" + s, "");
@@ -505,5 +506,99 @@ describe("frame-local structural road bearing", () => {
       kind: "Rejected",
       reason: "Structure",
     });
+  });
+});
+
+describe("registered road bearing landscape excerpts", () => {
+  function withRemote(mesh: RouteMesh): RouteMesh {
+    const offset = mesh.positions.length / 3;
+    return {
+      positions: Float32Array.from([...mesh.positions, 90, 8, 101, 90, 9, 103, 93, 10, 102]),
+      indices: Uint32Array.from([...mesh.indices, offset, offset + 1, offset + 2]),
+    };
+  }
+  it.each([true, false])(
+    "copies only near source faces, without replacing independently indexed streams (alongX=%s)",
+    (alongX) => {
+      const { request, survey, foundation } = fixture({
+        alongX,
+        reverse: true,
+        x: -10750,
+        z: 13625,
+        ground: 1375,
+      });
+      const source = {
+        ...foundation,
+        geometry: withRemote(foundation.geometry),
+        collision: withRemote(foundation.collision),
+      };
+      const patch = extractBearingSource(request, source);
+      if (patch.kind !== "Patch") throw Error(JSON.stringify(patch));
+      expect(patch.foundation.geometry.positions).toHaveLength(12);
+      expect(patch.foundation.collision.positions).toHaveLength(12);
+      expect(patch.foundation.geometry).not.toEqual(patch.foundation.collision);
+      const seal = [...patch.foundation.geometry.positions];
+      source.geometry.positions[1] = 25;
+      expect([...patch.foundation.geometry.positions]).toEqual(seal);
+      expect(
+        verifyRoadBearing(request, buildRoadBearing(request), {
+          ...survey,
+          foundation: patch.foundation,
+        }),
+      ).toMatchObject({ kind: "Verified", foundation: request.foundationId });
+    },
+  );
+  it("keeps slope and unsupported regions instead of assigning a synthetic flat bed", () => {
+    const { request, survey, foundation } = fixture({
+      alongX: false,
+      reverse: true,
+      x: -17500,
+      z: 9625,
+    });
+    const collision = {
+      ...foundation.collision,
+      positions: foundation.collision.positions.map((v, i) =>
+        i % 3 === 1 && i > 3 ? v + 0.25 : v,
+      ),
+    };
+    const patch = extractBearingSource(request, {
+      ...foundation,
+      geometry: withRemote(foundation.geometry),
+      collision: withRemote(collision),
+    });
+    if (patch.kind !== "Patch") throw Error(JSON.stringify(patch));
+    expect(
+      verifyRoadBearing(request, buildRoadBearing(request), {
+        ...survey,
+        foundation: patch.foundation,
+      }),
+    ).toMatchObject({ kind: "Rejected", stream: "collision" });
+    expect(
+      extractBearingSource(request, { ...foundation, collision: shift(collision, 0, -17) }),
+    ).toEqual({ kind: "Rejected", reason: "MissingTriangles", stream: "collision" });
+    expect(extractBearingSource(request, { ...foundation, id: key("adjacent-owner") })).toEqual({
+      kind: "Rejected",
+      reason: "Scope",
+    });
+  });
+  it("does not ignore malformed unrelated source triangles or saturate the excerpt budget", () => {
+    const { request, foundation } = fixture();
+    const invalid = withRemote(foundation.geometry);
+    invalid.indices[invalid.indices.length - 1] = 1_234;
+    expect(extractBearingSource(request, { ...foundation, geometry: invalid })).toEqual({
+      kind: "Rejected",
+      reason: "InvalidSource",
+      stream: "geometry",
+    });
+    const triangles = Uint32Array.from(
+      { length: 4097 * 3 },
+      (_, i) => foundation.geometry.indices[i % 3] ?? 0,
+    );
+    expect(
+      extractBearingSource(request, {
+        ...foundation,
+        geometry: { ...foundation.geometry, indices: triangles },
+      }),
+    ).toEqual({ kind: "Rejected", reason: "BudgetExceeded", stream: "geometry" });
   });
 });
