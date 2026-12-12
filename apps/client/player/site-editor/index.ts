@@ -1,3 +1,4 @@
+import { createStreetPanel } from "./streets";
 import { linkedScopes, type LinkedScopes } from "./linked-scopes";
 import { createComposition } from "./composition";
 import type { Cell, SiteSketch } from "@scenurgy/settlement-pack";
@@ -94,6 +95,7 @@ function mount(
       limits: [],
       zones: [],
       courses: [],
+      ...(vocabulary.streetTypes && { frontages: [] }),
     }));
   });
   const tools = element("div", undefined, "site-actions");
@@ -156,6 +158,8 @@ function mount(
     try {
       const next = operation(state);
       if (next === state) return;
+      if (next.frontages?.length && (next.size !== state.size || next.cellSize !== state.cellSize))
+        readSiteSketch(JSON.stringify(next), vocabulary);
       linked.protect(next);
       history.push(state);
       if (history.length > 32) history.shift();
@@ -181,6 +185,7 @@ function mount(
   );
   const composition = createComposition({ read, edit }, objects.selected, vocabulary, linked);
   const landscape = createLandscape({ read, edit });
+  const streets = createStreetPanel({ read, edit }, vocabulary);
   const apply = (cells: ReadonlyMap<string, Cell>, tool: Brush, strength: number) => {
     edit((sketch) => {
       if (tool === "region") {
@@ -234,6 +239,7 @@ function mount(
         brushLabel,
         objects.panel,
         composition.panel,
+        ...(streets ? [streets.panel] : []),
         landscape.panel,
       ])
         section.inert = busy;
@@ -260,11 +266,20 @@ function mount(
   grid.surface.append(vectors.overlay);
   left.append(brushLabel, palette, vectors.panel, grid.panel, vectors.warnings);
   columns.append(left, objects.panel);
-  root.append(heading, hint, columns, landscape.panel, composition.panel, status);
+  root.append(
+    heading,
+    hint,
+    columns,
+    landscape.panel,
+    composition.panel,
+    ...(streets ? [streets.panel] : []),
+    status,
+  );
 
   const refresh = (): void => {
     undo.disabled = !history.length;
     clear.disabled =
+      !state.frontages?.length &&
       !state.zones?.length &&
       !state.courses?.length &&
       !state.limits?.length &&
@@ -282,6 +297,7 @@ function mount(
     objects.refresh();
     composition.refresh();
     landscape.refresh();
+    streets?.refresh();
     vectors.refresh();
     grid.refresh();
   };

@@ -503,3 +503,36 @@
 .site-editor .site-fields [hidden] {
   display: none !important;
 }
+
+/* Outside the local map: a read-only preview, with exact keyboard-editable
+   coordinates beside it. Do not turn the original brush grid into a new scale. */
+.site-editor .street-edit {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  align-items: start;
+  gap: 1.15rem;
+}
+.site-editor .street-edit canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: auto;
+  border: 1px solid var(--edge);
+  border-radius: 0.55rem;
+}
+.site-editor .street-edit .site-fields,
+.site-editor .street-edit .site-actions {
+  margin-block: 0.6rem;
+}
+.site-editor .street-edit .site-fields[hidden] {
+  display: none;
+}
+.site-editor .street-size {
+  font-variant-numeric: tabular-nums;
+}
+.site-editor .site-streets .site-links li {
+  flex-wrap: wrap;
+}
+.site-editor .site-streets .site-links span {
+  overflow-wrap: anywhere;
+}

@@ -246,8 +246,33 @@ export function sketchCandidate(
       if (op === "site:floors") items.set(id, { ...item, floors: scalar(args[1]) });
       if (op === "site:finish") items.set(id, { ...item, style: palette(args.slice(1)) });
     }
+    // Decode sparse signed boxes separately. Never mistake the distance
+    // to a far district for the size of the local cell grid.
+    const frontages: NonNullable<SiteSketch["frontages"]>[number][] = [];
+    for (const { op, args } of wire.constraints) {
+      if (op !== "regional:frontage") continue;
+      const id = text(args[0]),
+        box = shape(args[2]);
+      if (box?.kind !== "volume" || frontages.length >= 16) return;
+      const extra = (key: string) =>
+        wire.constraints.find((c) => c.op === key && c.args[0] === id)?.args;
+      const levels = extra("regional:levels"),
+        colors = extra("regional:palette");
+      frontages.push({
+        id,
+        type: text(args[1]),
+        min: [grid(box.min[0] / step), grid(box.min[2] / step)],
+        end: [grid(box.max[0] / step), grid(box.max[2] / step)],
+        count: [scalar(args[3]), scalar(args[4])],
+        ...(levels && { floors: [scalar(levels[1]), scalar(levels[2])] as const }),
+        ...(colors && { style: palette(colors.slice(1)) }),
+      });
+    }
     const sketch: SiteSketch = {
-      size: grid(wire.scope.max[0] / step),
+      ...(frontages.length && { frontages }),
+      size: frontages.length
+        ? scalar(argsOf("regional:survey")[0])
+        : grid(wire.scope.max[0] / step),
       cellSize: step,
       style: palette(argsOf("site:palette")),
       relief: scalar(land[0]),

@@ -26,6 +26,8 @@ export interface SketchVocabulary {
   readonly uses: Readonly<Record<string, string>>;
   readonly items: Readonly<Record<string, string>>;
   readonly stockGuide: string;
+  /** Qualified types with an installed dry physical street facing. Absent on historical locks. */
+  readonly streetTypes?: Readonly<Record<string, string>>;
   /** Only an explicitly installed regional survey edition can accept these predicates. */
   readonly district: boolean;
   /** The stronger opposite-bank route relation is optional and separately pinned. */
@@ -128,7 +130,7 @@ export const standardVocabulary = describe(
 /** @param kit - Same digest-checked installation used for admission, construction and replay.
  * @returns UI field choices tied to that installation, with no executable provider data. */
 export function sketchVocabulary(kit: SiteInstallation): SketchVocabulary {
-  return describe(
+  const base = describe(
     kit.stock.rows,
     kit.stock.policy.uses,
     (id, kind) =>
@@ -136,4 +138,22 @@ export function sketchVocabulary(kit: SiteInstallation): SketchVocabulary {
     !!kit.metadata.packPin("district"),
     !!kit.metadata.packPin("district") && !!kit.metadata.packPin("traverse"),
   );
+  if (!kit.regional) return base;
+  // Only installed dry suppliers with their own approach can take these
+  // obligations. Keep qualified type names, independent of GUI captions.
+  const types = new Set<string>();
+  for (const row of kit.stock.rows) {
+    if (row.water || row.groundJoint || !(row.entrance || row.useApproach)) continue;
+    for (const type of [row.type, ...row.services])
+      if (type !== siteRoot && kit.metadata.isSubtype(row.type, type)) types.add(type);
+  }
+  const streetTypes = Object.fromEntries(
+    [...types]
+      .sort()
+      .map((type) => [
+        type,
+        kit.metadata.resolve(type, "type", { setting: "site:setting" }, "/sketch/streets").label,
+      ]),
+  );
+  return freezeData({ ...base, streetTypes });
 }

@@ -101,6 +101,7 @@ export function readSiteSketch(
       "zones",
       "courses",
       "limits",
+      ...(vocabulary.streetTypes ? ["frontages"] : []),
     ],
     "",
   );
@@ -252,13 +253,64 @@ export function readSiteSketch(
     const lo = number(pair[0], density ? 0 : 1, ceiling, path, !density);
     return [lo, number(pair[1], lo, ceiling, path, !density)];
   };
+  const cellSize = number(root.cellSize, 1, 10, "/cellSize");
+  const frontages: NonNullable<SiteSketch["frontages"]>[number][] = [];
+  let stations = 0,
+    premises = 0;
+  if (root.frontages !== undefined && vocabulary.streetTypes) {
+    const rows = list(root.frontages, 16, "/frontages");
+    for (const [index, input] of rows.entries()) {
+      const path = "/frontages/" + String(index);
+      const row = object(input, ["id", "type", "min", "end", "count", "floors", "style"], path);
+      const signed = (key: string): Cell => {
+        const point = path + "/" + key,
+          pair = list(row[key], 2, point);
+        const value = (v: unknown) => {
+          const station = number(v, -(2 ** 24), 2 ** 24, point, true);
+          if (Math.abs(station * cellSize) > 2 ** 24)
+            return invalid(point, "District exceeds the signed metric grant");
+          return station;
+        };
+        return [value(pair[0]), value(pair[1])];
+      };
+      const id = parseLocalId(row.id, path + "/id"),
+        min = signed("min"),
+        end = signed("end");
+      const intersects = (a: Cell, b: Cell) =>
+        a[0] < end[0] && a[1] < end[1] && b[0] > min[0] && b[1] > min[1];
+      if (id.length > 32 || id.includes(".") || frontages.some((z) => z.id === id))
+        return invalid(
+          path + "/id",
+          "Choose a unique district name: up to 32 letters, digits, hyphens or underscores",
+        );
+      if (min[0] >= end[0] || min[1] >= end[1])
+        return invalid(path, "District end must exceed its start along both axes");
+      if (intersects([0, 0], [size, size]) || frontages.some((z) => intersects(z.min, z.end)))
+        return invalid(path, "Street districts must not overlap the local map or each other");
+      const count = range(row.count, path + "/count", false, 48);
+      premises += count[1];
+      stations += (end[0] - min[0]) * (end[1] - min[1]);
+      if (stations > 16384 || premises > 48)
+        return invalid(path, "All signed districts share 16,384 stations and 48 new premises");
+      frontages.push({
+        id,
+        min,
+        end,
+        type: member(row.type, vocabulary.streetTypes, path + "/type"),
+        count,
+        ...(row.floors !== undefined && { floors: range(row.floors, path + "/floors", false, 12) }),
+        ...(row.style !== undefined && { style: style(row.style, path + "/style") }),
+      });
+    }
+  }
   return {
+    ...(frontages.length && { frontages }),
     ...(limits.length && { limits }),
     ...(features.length && { features }),
     ...(zones.length && { zones }),
     ...(courses.length && { courses }),
     size,
-    cellSize: number(root.cellSize, 1, 10, "/cellSize"),
+    cellSize,
     style: style(root.style, "/style"),
     relief: number(root.relief, 0, 40, "/relief"),
     vegetation: number(root.vegetation, 0, 1, "/vegetation"),

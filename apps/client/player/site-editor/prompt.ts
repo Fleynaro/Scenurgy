@@ -178,6 +178,11 @@ export function createSitePromptField(vocabulary: SketchVocabulary): PromptField
       "IDs [A-Za-z][A-Za-z0-9_.-]{0,127}; auto form-1, batches append -1 etc. ≤80 incl inferred. pin=[x,z] centre; region=[x0,z0,x1,z1] inclusive footprint. floors 1..12. Boats need water + dry landing.",
       "links[]:{from,to,kind,distance?}. Distinct IDs. Integer 0..96 (1); connect=walk (1), near/apart=max/min Manhattan centre distance, west/north=≥1 (swap for east/south), servedBy=dedicated within 5 steps; omit distance.",
       siteUsage["site:servedBy"],
+      ...(vocabulary.streetTypes
+        ? [
+            "Outside map only: frontages[]:{id,type (e.g. site:Shelter),min:[x,z],end:[x,z] exclusive,count:[lo,hi],floors?:[lo,hi],style?}. Disjoint signed cells. Need a road to that edge.",
+          ]
+        : []),
       "zones:[{id,vertices:[[x,z],...]}] simple polygons on 0..size corners; item zones intersect. courses:[{id,vertices,layer}] polylines on cell centres; water/road/clear/exclude. ≤16 each, ≤64 points, unique IDs ≤120.",
       "samples[]:{at:[x,z],layer,value?,lineTo?,fillTo?}: cell/cardinal line/inclusive box; value=1. Binary water/road/exclude(no stock/routes)/clear(1 forbids cover,0 requires); forest/rock density, height as share of relief: 0..1. Layers combine; dry bridge ends. ≤4096 visits and links.",
       'Example {"items":[{"id":"desk","form":"table","uses":["work"]}]}.',
@@ -202,6 +207,25 @@ export function createSitePromptField(vocabulary: SketchVocabulary): PromptField
         Survey: `${String(span)} × ${String(span)} m · ${String(s.size)} cells per side`,
         Terrain: `${String(s.relief)} m relief · ${String(Number((s.vegetation * 100).toFixed(2)))}% background vegetation`,
         "Generated water": `${String(rivers)} river${rivers === 1 ? "" : "s"} · ${String(lakes)} lake${lakes === 1 ? "" : "s"}`,
+        ...(s.frontages?.length && {
+          "Beyond the map": s.frontages
+            .map(
+              (f) =>
+                f.id +
+                ": " +
+                f.count.join("–") +
+                " × " +
+                f.type +
+                " [" +
+                f.min.join(",") +
+                "] to [" +
+                f.end.join(",") +
+                ")" +
+                (f.floors ? " · " + f.floors.join("–") + " storeys" : "") +
+                (f.style ? " · " + [f.style.period, f.style.richness, f.style.hue].join("/") : ""),
+            )
+            .join("; "),
+        }),
         ...(s.zones?.length && {
           Regions: s.zones
             .map(

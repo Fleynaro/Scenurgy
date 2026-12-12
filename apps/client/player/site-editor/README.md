@@ -169,3 +169,26 @@ The compact field accepts `zones` on named features. Only a river with a non-emp
 The map can rule out an empty intersection, insufficient patch capacity, a missing 2 × 2 lake nucleus or a bridge with no possible straight approaches. Feasibility still needs the world planner and measured witness. [Field integration tests](../../../../tests/integration/player/district-fields.test.ts) submit independently spelled provider and manual inputs, compare admitted command hashes, and verify the named bridge, patch and local paint after a cold restore.
 
 With the [travel supplier](../../../../asset-packs/settlement/specialists/site/traverse.ts) installed, choose a walking relationship and set **Crossing on this route** to the river you just marked for a bridge. The equivalent field is `{ "kind": "connect", "from": "inn", "to": "gallery", "via": "tributary" }`. The solver must find opposite dry approaches and a usable shared deck for every such pair on that river. A group link applies to every member. No bank or course is pinned by this request. An odd cycle of opposite-bank links is a contradiction, even before siting. Delete dependent links before releasing their bridge. Leaving the selector empty requests ordinary connectivity, which can use a different route.
+
+### Author a street district beyond the map
+
+With the [regional supplier](../../../../asset-packs/settlement/specialists/site/regional.ts) installed, paint a road to an edge or draw a course that reaches it. Open **Street districts beyond the map**. Choose a side, name a district and pick either a service such as shelter or a specific stock type. The preview shows the local survey, requested roads in gold, saved districts in green and the proposed bounds in dashes. Distant districts need not fit on the preview. The numeric bounds and the list remain authoritative.
+
+Coordinates are signed cells, not metres. The start is included; the end is excluded. West and north of the survey have negative coordinates. East and south start at the local grid width. For a 15-cell survey, the compact equivalent of one new dwelling west of the boundary is:
+
+```json
+{
+  "frontages": [
+    {
+      "id": "orchard",
+      "type": "built:Housing",
+      "min": [-14, 0],
+      "end": [0, 15],
+      "count": [1, 1],
+      "floors": [1, 1]
+    }
+  ]
+}
+```
+
+**Add district** saves the requirement, not a guaranteed placement. A storey range or a district palette is optional. Editing, deletion and undo use the same sketch history as local painting. The [planner](../../../../asset-packs/settlement/site/regions/README.md) must find dry land, grade, a working street connection and enough room for every minimum. Generation refuses an infeasible request instead of silently placing fewer premises. Enter **Free flight** and press **G** to see the accepted extensions as you travel. Without a district there is no permission to copy the original homes. The [field tests](../../../../tests/integration/player/signed-fields.test.ts) compare public command hashes and cold restore across manual, prompt and Director input.
