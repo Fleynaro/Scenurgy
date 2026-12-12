@@ -22,3 +22,16 @@ In PowerShell, set the environment variable with `$env:SCENURGY_ANGLE="left"` be
 Review at full resolution and in playback. Check the stance ankle against the tread, compare both palms near the greeting marker, look at the cup rim and jaw together, and inspect the handlebar and pedal strokes from the side. The first pass exposed stretched floor shadows, disconnected cycle tubing, a reversed painting wrist, gaps between hands and holds, and a camera losing one of the two performers. Recapture after changing pose data, rig, solver or camera. The default figure provides a stable reference across scores. Different body shapes and clothes can require fresh goal placement.
 
 The [catalog tests](../../../tests/integration/motion-catalog.test.ts) inspect the solved landmarks and independent FK between visual samples. A visible intersection on the skinned mesh may occur even when every landmark passes. The support polygon assumes foot contacts. A seated or falling figure can leave it.
+
+## Playback sample
+
+[Watch the 20.25 s capture](motion.mp4) at 24 frames/s. The six takes use the same browser API as the grids. At each time i/24 strictly before duration, await `frame` and read the 480 × 480 WebGL canvas. Encode those 486 successive painted frames at their sample rate. No interpolated pictures or wall-clock performance estimate are involved.
+
+| First frame | Score         | Watch for                                      |
+| ----------: | ------------- | ---------------------------------------------- |
+|           0 | staircase     | Feet on treads, both grips on the same crate   |
+|          96 | high-five     | Timing of the two open palms                   |
+|         156 | sip, portrait | Jaw opening, rim tilt and withdrawal           |
+|         252 | pedal         | Alternating legs with the torso supported      |
+|         324 | fall          | Pelvis, free arms and back approaching the mat |
+|         404 | wave          | Elbow and wrist recovery after the last beat   |

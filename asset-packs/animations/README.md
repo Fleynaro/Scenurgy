@@ -15,3 +15,47 @@ The lightweight [embedded clip adapter](clips.ts) bakes eight in-place examples 
 [Signal compilation](synthesis/README.md) validates a versioned score and separates authoring time from absolute playback time.
 
 [Visual review](previews/README.md) includes every preset and regeneration commands. Edit requirements in the [Asset Browser](../../apps/client/gallery/motion/README.md).
+
+## Run a take
+
+Use Node 22.16–22.x, `npm ci` and `npm run dev`. Open [the animation workspace](http://127.0.0.1:5173/models.html?model=characters%2Fhuman&motion=1). Choose a character or change its geometry in Parameters. Select a performance and use Play, a timeline marker, the frame buttons or a direct seek. Add another layer or score, edit its parameters, inspect the residuals and export the request. The [editor guide](../../apps/client/gallery/motion/README.md) covers target dragging, clipping, isolation and scrubbing. The [movie](previews/motion.mp4) shows six takes at their authored speed.
+
+Application hosts discover the lazy provider via [installation](manifest.ts). The following independent example uses the public SDK and an existing human-like asset rig. It deliberately combines a slow walk, asymmetric fingers and a response after a marker. A new take needs only these data. No preset lookup occurs during compilation.
+
+```ts
+import type { AssetRig, MotionProvider, MotionRequest } from "@scenurgy/asset-sdk";
+
+export function perform(provider: MotionProvider, rig: AssetRig) {
+  const request: MotionRequest = {
+    version: 1,
+    seed: 883,
+    duration: 3,
+    events: [{ id: "cue", time: 1.1 }],
+    tracks: [
+      { id: "travel", kind: "gait", speed: { range: [0.6, 0.8] }, cadence: 1.8, fadeOut: 0.4 },
+      { id: "air", kind: "breath", rate: 14 },
+      { id: "carry", kind: "grip", side: "left", curl: 0.64, fingers: { Thumb: 0.33 } },
+      {
+        id: "reply",
+        kind: "speech",
+        sync: "cue",
+        side: "right",
+        cues: [
+          { time: 0.2, viseme: "MBP" },
+          { time: 0.34, viseme: "AA" },
+        ],
+      },
+    ],
+  };
+  const take = provider.compile(rig, provider.decode(request));
+  return take.sample(1.44);
+}
+```
+
+The [parameter reference](synthesis/README.md) specifies units, ranges, defaults and compatibility. The [installation test](../../tests/unit/motion-registration.test.ts) exercises discovery without binding the host to one pack. The [composition regression](../../tests/integration/motion-catalog.test.ts) also constructs a fresh provider with no examples and uses a renamed palette.
+
+## Responsibilities and limits
+
+A future Director or semantic adapter can lower an intention into these tracks. An ECS presentation component can own a compiled program, driven by the Action clock. A physics or interaction adapter supplies observed world transforms for semantic part IDs, converted to the score's origin and axes. Pass measured transforms at each tick including seeks. The output supplies target errors, attachment transforms and markers. Only an authoritative action can decide success or move inventory. Restoring a [checkpoint](../../packages/asset-runtime/motion.ts) neither issues a command nor advances simulation. Save the provider edition, exact rig recipe, request including seed, origin, clock and observed inputs in the host's existing timeline.
+
+Role mapping transfers a compatible parent chain with common bind axes. A differently oriented rest basis or a different limb topology needs a rig adapter. There is no automatic physical balancing of two actors, arbitrary mesh grasp planner, muscle model, motion matching library, collision-free route planner, cloth solver or ragdoll simulation. Obstacles are explicit proxies. Mat contact, load and fall recovery are authored kinematics. The model can show skinned surface intersections despite good pivot errors. For a difficult grip inspect the deformed vertices, as the fruit regression does for all five fingers. Terrain changes require current support data or a revised gait profile. Closed contacts take priority over secondary movement, subject to reachability and stronger hard pins. These limits are tracked in [P02](../../docs/PROJECT_ISSUES.md#p02) and [P06](../../docs/PROJECT_ISSUES.md#p06).
