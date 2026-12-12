@@ -23,7 +23,7 @@ function field(value: unknown) {
 const legend =
   "Form=[title,hint,fields,extensions?]. Field=[label,default,options?] (numeric without options) or a required object's guide string.";
 /** @param data - Decoded compact request. @param input - Original relay bytes.
- * @returns A reversible key table only for large form sets and only if it
+ * @returns A reversible key table only for large multi-form requests and only if it
  * saves provider request bytes including the extra notation guide. */
 export function formTable(data: Input, input: string) {
   if (
@@ -37,7 +37,10 @@ export function formTable(data: Input, input: string) {
   // A selected-only form keeps its exact existing provider text.
   if (Object.keys(data.forms).length < 2) return;
   const utf8 = new TextEncoder();
-  if (utf8.encode(JSON.stringify(data.forms)).length <= 8 * 1024) return;
+  // A long multilingual description can push discovery across the budget
+  // even when the installed controls alone are small. Measure the exact
+  // relay once, without reserializing the form tree to estimate its size.
+  if (utf8.encode(input).length <= 8 * 1024) return;
   const forms = new Map<string, unknown[]>();
   for (const [name, entry] of Object.entries(data.forms)) {
     if (!record(entry)) return;

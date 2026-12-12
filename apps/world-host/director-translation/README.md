@@ -119,7 +119,8 @@ additive table. Its 21,000-byte check covers joined system and user content for
 that request, not a guarantee for every possible extension, description or
 4 KiB prompt. It does not raise the 64 KiB input limit or register a new catalog.
 
-A multi-form discovery over 8 KiB of UTF-8 **form metadata** can use a separate
+A multi-form discovery over 8 KiB of UTF-8 **complete relay data** (including
+the user’s description) can use a separate
 [form table](form-table.ts). The host describes each form as title, hint, fields
 and optional extension labels. A scalar keeps its label, string default and all
 options (omitting options for numeric inputs); a required compound keeps its

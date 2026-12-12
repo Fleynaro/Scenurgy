@@ -69,9 +69,10 @@ The [Russian description](valley.ts) is 666 UTF-8 bytes. [The parity test](valle
 
 Sample byte measurements for this exact deployment (full / without the single user description):
 
-| Stage            | Raw client relay | Joined message content | Serialized message array |
-| ---------------- | ---------------: | ---------------------: | -----------------------: |
-| Automatic        |    8,644 / 7,978 |          9,651 / 8,985 |           10,276 / 9,610 |
-| Scoped follow-up |  24,203 / 23,537 |        17,501 / 16,835 |          19,075 / 18,409 |
+| Stage                                       | Raw client relay | Joined message content | Serialized message array |
+| ------------------------------------------- | ---------------: | ---------------------: | -----------------------: |
+| Automatic before complete-relay measurement |    8,644 / 7,978 |          9,651 / 8,985 |           10,276 / 9,610 |
+| Automatic with form table                   |    8,644 / 7,978 |          9,119 / 8,453 |            9,606 / 8,940 |
+| Scoped follow-up                            |  24,203 / 23,537 |        17,501 / 16,835 |          19,075 / 18,409 |
 
-The automatic envelope **exceeds** the earlier 10,000-byte short-prompt sample target. That separate check has not changed. Neither envelope is a token count or a complete provider HTTP request. The raw relay has a different 65,536-byte limit.
+The original automatic envelope exceeded the earlier 10,000-byte short-prompt sample target. [The form-table regression](broad-forms.test.ts) keeps that short sample unchanged and checks the complete, losslessly compressed long request against the same target. This is not a guarantee for arbitrary descriptions. Neither envelope is a token count or a complete provider HTTP request. The raw relay has a different 65,536-byte limit.

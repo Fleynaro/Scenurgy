@@ -61,9 +61,9 @@ async function ask(...replies: readonly object[]) {
         expect(relay).toBeLessThanOrEqual(65536);
         const sample = n === 0 ? 10000 : 21000;
         expect(visible).toBeLessThan(sample);
-        // The 10k short-sample check remains in broad-forms. The full
-        // 666-byte description can put the serialized envelope above it.
+        // Include the actual description and both JSON wrappers as well as the fixed vocabulary.
         expect(fixed(serialized)).toBeLessThan(sample);
+        expect(envelope).toBeLessThan(sample);
         if (n === 0) {
           for (const tag of requestCatalog.packs) expect(guide).toContain(tag);
         } else {
