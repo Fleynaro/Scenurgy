@@ -1,6 +1,11 @@
-import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { PhysicsEngine } from "@babylonjs/core/Physics/v2/physicsEngine";
 import type { Scene } from "@babylonjs/core/scene";
+import type { RenderTargetTexture } from "@babylonjs/core/Materials/Textures/renderTargetTexture";
+import type { Vec2, Vec3 } from "@scenurgy/contracts";
+import { createSolidRayQuery } from "../../../physics/physical-ray";
+import { siteWalker } from "../native-ground";
+import { RoadTurnScene, roadTurnLens, roadVisibility, standbyMesh } from "./turn";
 import { canonicalHash, parseDurableId, type DurableId } from "@scenurgy/contracts";
 import { DetailResidency, type DetailUnit, type DetailLease } from "@scenurgy/generation";
 import { siteFrame } from "@scenurgy/settlement-pack/specialists";
@@ -32,7 +37,7 @@ const blockBytes = 3 * 1024 * 1024;
 function place(host: RoadDisplayHost, at: Cell, owned: Mesh[], batch: SiteBatch): DisplayRow {
   const finish = host.finishes.get(batch.material);
   if (!finish || finish.getScene() !== host.scene) throw Error("Missing road finish");
-  const mesh = new Mesh("standby:" + batch.material, host.scene);
+  const mesh = standbyMesh(host.scene, "standby:" + batch.material);
   owned.push(mesh);
   mesh.setEnabled(false);
   mesh.position.set(at[0], 0, at[1]);
@@ -58,13 +63,14 @@ function matches(
         !host.batches.has(row.mesh) &&
         host.finishes.get(row.batch.material) === row.finish &&
         sameDraw(row.batch, expected) &&
-        applied(row, host.scene, false, offset)
+        applied(row, host.scene, roadVisibility(row.mesh, false), offset)
       );
     })
   );
 }
 
 interface PaidPage {
+  readonly rows: readonly DisplayRow[];
   readonly solids: FrontierSolids;
   readonly cost: Cost;
   valid(): boolean;
@@ -121,7 +127,7 @@ async function prepareRoadPages(
     const placed = uncut.map((batch) => place(host, offset, owned, copyDraw(batch)));
     const valid = () => seed.verify() && matches(host, offset, placed, uncut);
     if (!valid()) throw Error("Stale retained road placement");
-    const first: PaidPage = { solids: page, cost: nominated, valid, dispose };
+    const first: PaidPage = { rows: seed.rows, solids: page, cost: nominated, valid, dispose };
     const check = (lease: AbortSignal) => {
       lease.throwIfAborted();
       if (!seed.live()) throw Error("Expired road custody");
@@ -184,13 +190,13 @@ async function prepareRoadPages(
           roadStageCurrent(solids, native, anchor) && matches(host, delta, drawn, reference);
         check(lease);
         if (!current()) throw Error("Stale road peer");
-        return { solids, cost: measured, valid: current, dispose: release };
+        return { rows: drawn, solids, cost: measured, valid: current, dispose: release };
       } catch (error) {
         release();
         throw error;
       }
     }
-    return { base, retained, load, dispose };
+    return { base, retained, load, dispose, origin, fixed: [...masks, ...placed] };
   } catch (error) {
     dispose();
     throw error;
@@ -221,6 +227,37 @@ export async function prepareRoadCustody(
   target: Cell,
   signal: AbortSignal,
   limits: { readonly retained?: number; readonly page?: number } = {},
+) {
+  return (await own(host, anchor, target, signal, limits)).custody;
+}
+
+/** @param host - Same real finite view required by the hidden preparation.
+ * @param anchor - Live paired nomination. @param target - Sole permitted neighbour.
+ * @param signal - Initial operation only. @param shadow - Actual private map.
+ * @returns A bounded turn owner. Never expose leases, journal, field,
+ * mutable draw tables, native body map, controller or promotion callback. */
+export async function openRoadTurns(
+  host: RoadDisplayHost,
+  anchor: SignedRoadAnchor,
+  target: Cell,
+  signal: AbortSignal,
+  shadow: RenderTargetTexture,
+) {
+  const result = await own(host, anchor, target, signal, {}, shadow);
+  if (!result.turn) {
+    await result.custody.close();
+    throw Error("No road turn");
+  }
+  return result.turn;
+}
+
+async function own(
+  host: RoadDisplayHost,
+  anchor: SignedRoadAnchor,
+  target: Cell,
+  signal: AbortSignal,
+  limits: { readonly retained?: number; readonly page?: number },
+  shadow?: RenderTargetTexture,
 ) {
   signal.throwIfAborted();
   const { scene, native, journal, kit, pool, local } = host;
@@ -255,6 +292,7 @@ export async function prepareRoadCustody(
   let first: Window | undefined, second: Window | undefined;
   let mounted: { window: Window; trial: Review } | undefined;
   let physics: Physical | undefined;
+  let lens: ReturnType<typeof roadTurnLens> | undefined;
   let store: Awaited<ReturnType<typeof prepareRoadPages>> | undefined;
   let finishing: Promise<boolean> | undefined;
 
@@ -330,6 +368,7 @@ export async function prepareRoadCustody(
    * A disappeared public row does not overrule a P1 quarantine. */
   function nativeIntact() {
     if (mounted && !mounted.trial.current()) mounted = undefined;
+    if (lens?.selected()) return !physics?.paired?.quarantine && !!physics?.ready;
     return !physics?.paired?.quarantine && (!!mounted || backend.getBodies().length === 0);
   }
 
@@ -438,6 +477,7 @@ export async function prepareRoadCustody(
     closed = true;
     return (finishing ??= Promise.resolve().then(async () => {
       mounted = undefined;
+      lens?.close();
       physics?.dispose();
       if (physics?.paired?.quarantine && !native.isDisposed) {
         finishing = undefined;
@@ -453,6 +493,179 @@ export async function prepareRoadCustody(
       held.delete(native);
       return true;
     }));
+  }
+
+  /** The private adapter owns both leases. A second reservation reads
+   * through the overlap; it cannot acquire the same cook via another host. */
+  function turns(
+    optical: ReturnType<typeof roadTurnLens>,
+    pages: Awaited<ReturnType<typeof prepareRoadPages>>,
+    contact: Physical,
+    surveyed: Window,
+    stats: () => {
+      readonly chargedBytes: number;
+      readonly pendingTeardown: number;
+      readonly units: number;
+      readonly leases: number;
+    },
+  ) {
+    const basis = pages.origin;
+    let ticket: object | undefined;
+    const selected = () => {
+      if (!live() || closed) return;
+      const row = contact.ready;
+      const id = optical.selected();
+      if (id && !row) return;
+      const ground = row?.ground ?? local;
+      const pose = ground.controller.snapshot();
+      const domain = ground.current();
+      if (
+        !pose ||
+        !domain.covered ||
+        pose.frame !== domain.frame ||
+        pose.epoch !== domain.epoch ||
+        pose.tick > domain.tick ||
+        (id && domain.epoch !== id.epoch) ||
+        optical.selected() !== id ||
+        retired()
+      )
+        return;
+      const origin = row?.origin ?? ([0, 0] as const);
+      const offset = row ? basis : ([0, 0] as const);
+      return { id, row, pose, domain, ground, offset, origin };
+    };
+
+    /** @param demand - One offer only; cannot revoke an elected handle.
+     * @returns The newest attempt's single-use synchronous barrier.
+     * Staging may yield, but the definitive carry is measured at election,
+     * not when the worker started or when its arrays arrived. */
+    async function request(demand: AbortSignal) {
+      demand.throwIfAborted();
+      const previous = optical.selected();
+      if (
+        closed ||
+        locked ||
+        preparing ||
+        contact.paired?.quarantine ||
+        !optical.idle() ||
+        (previous && previous.epoch !== 1)
+      )
+        throw Error("Unavailable road turn");
+      const attempt = {};
+      ticket = attempt;
+      if (previous && !second) {
+        preparing = true;
+        let candidate: Window | undefined;
+        try {
+          candidate = await acquire(next, demand);
+          demand.throwIfAborted();
+          if (retired() || previous !== optical.selected()) throw Error("Retired road turn");
+          second = candidate;
+        } catch (error) {
+          candidate?.lease.release();
+          throw error;
+        } finally {
+          preparing = false;
+        }
+      }
+      const window = previous ? second : surveyed;
+      if (!window || !intact(window)) throw Error("Unmeasured road turn");
+      return Object.freeze({
+        elect: () =>
+          inspect(() => {
+            if (ticket !== attempt || !optical.idle() || previous !== optical.selected())
+              return false;
+            ticket = undefined;
+            // A synchronous host validator may cancel this attempt.
+            const wanted = () => !demand.aborted;
+            const verify = () =>
+              wanted() &&
+              intact(surveyed) &&
+              (window === surveyed || intact(window)) &&
+              previous === optical.selected() &&
+              !retired() &&
+              wanted()
+                ? demand
+                : undefined;
+            if (!verify()) return false;
+            const rows = [...pages.fixed, ...window.pages.flatMap((p) => p.rows)];
+            try {
+              return optical.stage(rows, verify, () =>
+                contact.admit(
+                  window.centre,
+                  window.pages.map((p) => p.solids),
+                ),
+              );
+            } catch {
+              // Only the election reaches native publication. A failed
+              // setEnabled observer can leave its local bit set, but not
+              // transfer effective membership to that candidate.
+              return false;
+            }
+          }) ?? false,
+      });
+    }
+    return Object.freeze({
+      request,
+      stats,
+      close,
+      accepts: optical.accepts,
+      inspect: optical.inspect,
+      /** Detached in both coordinate systems; never move the original
+       * walker, nor expose the new one, to synchronize a camera. */
+      sample() {
+        const state = selected();
+        if (!state) return;
+        const { pose, domain, origin, offset, id } = state;
+        const [x, y, z] = pose.centre;
+        return {
+          turn: id?.epoch ?? 0,
+          painted: optical.painted(),
+          frozen: optical.frozen(),
+          tick: domain.tick,
+          support: pose.support,
+          logical: [x + origin[0], y, z + origin[1]] as const,
+          local: [x + (origin[0] - offset[0]), y, z + (origin[1] - offset[1])] as const,
+        };
+      },
+      /** Explicit physical query in the same optical coordinates as inspect.
+       * A real read uses the selected owner table, never the caller's IDs. */
+      ray(from: Vec3, to: Vec3) {
+        const state = selected();
+        if (!state) return;
+        const { row, ground, domain, origin, offset } = state;
+        const map = ([x, y, z]: Vec3): Vec3 => [
+          x + (offset[0] - origin[0]),
+          y,
+          z + (offset[1] - origin[1]),
+        ];
+        const cast = createSolidRayQuery(
+          row ? native : scene,
+          () => ground.current(),
+          512,
+          siteWalker.endpointError,
+        );
+        return cast({
+          frame: domain.frame,
+          tick: domain.tick,
+          epoch: domain.epoch,
+          from: map(from),
+          to: map(to),
+        });
+      },
+      /** Movement only between completed draws, never from a callback
+       * during admission, shadow rendering or interrupted retirement. */
+      advance(axes?: Vec2) {
+        return inspect(() => {
+          if (!optical.idle()) return;
+          const state = selected();
+          if (!state) return;
+          state.ground.advance();
+          if (axes) return state.ground.controller.step(state.ground.current(), axes);
+          return;
+        });
+      },
+    });
   }
 
   const key = (at: Cell) => parseDurableId(["road", ...at].join(":"), "/road/cell");
@@ -492,11 +705,22 @@ export async function prepareRoadCustody(
       ceiling,
     );
     const { base, retained } = store;
-    physics = frontierContacts(native, field, base, live, local, anchor);
+    if (!shadow) physics = frontierContacts(native, field, base, live, local, anchor);
     first = await acquire(cell, signal);
     signal.throwIfAborted();
-    if (!live() || !physics.paired) throw Error("Expired road custody");
-    return Object.freeze({
+    if (shadow) {
+      if (!(scene instanceof RoadTurnScene)) throw Error("Private road scene required");
+      lens = roadTurnLens(
+        scene,
+        shadow,
+        host.batches,
+        () => live() && (lens?.selected() ? !!physics?.ready : !!local.current().covered),
+        (id) => physics?.paired?.rendered(id) ?? false,
+      );
+      physics = frontierContacts(native, field, base, live, local, anchor, lens.veto);
+    }
+    if (!live() || !physics?.paired) throw Error("Expired road custody");
+    const custody = Object.freeze({
       prior: snapshot(first),
       /** @param demand - One attempt only; after success the handle owns
        * release. A delayed caller abort cannot tear out a mounted input. */
@@ -551,6 +775,8 @@ export async function prepareRoadCustody(
       },
       close,
     });
+    const turn = lens && turns(lens, store, physics, first, custody.stats);
+    return { custody, turn };
   } catch (error) {
     await close();
     throw error;

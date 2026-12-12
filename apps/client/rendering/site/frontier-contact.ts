@@ -349,6 +349,16 @@ export interface FrontierReady {
 interface Reservation {
   readonly epoch: number;
 }
+// Only an owner formed by the actual native service can resolve its
+// display key. A callback returning a stamp, or a stamp copied from an
+// earlier attempt, cannot claim a visual handoff.
+type Restriction = (identity: Reservation) => AbortSignal | undefined;
+const selections = new WeakMap<Restriction, () => Reservation | undefined>();
+/** @param veto - Extra frame fence of an installed physical pair.
+ * @returns Current identity only. There is no setter or promotion here. */
+export function selectedRoadTurn(veto: Restriction) {
+  return selections.get(veto)?.();
+}
 interface Resident {
   readonly ready: FrontierReady;
   readonly blocks: readonly FrontierSolids[];
@@ -397,6 +407,9 @@ function accept(ground: SiteGround, origin: Cell, anchor: Carry): boolean {
  * exact live walker and a complete candidate containing that cell. Both banks
  * stay isolated through native and draw challenges; no earlier body is
  * withdrawn before the new pose and epoch can be published together.
+ * @param election - Optional ADDITIONAL restriction for the owner of a
+ * private two-window display. Receives only an inert identity, never a
+ * prospect or a callable promotion. It can veto, not grant coverage.
  * @returns A synchronous physical handoff: bind, measure and only then publish. Failed
  * ordinary candidates restore their previous contacts before returning.
  * The scene is never shared with the orbit walker. */
@@ -407,6 +420,7 @@ export function frontierContacts(
   current: () => boolean,
   local?: SiteGround,
   nomination?: SignedRoadAnchor,
+  election?: Restriction,
 ) {
   const backend = scene.getPhysicsEngine();
   if (!(backend instanceof PhysicsEngine)) throw Error("Missing Havok V2 scene");
@@ -443,8 +457,17 @@ export function frontierContacts(
   let epoch = 0,
     changing = false,
     closed = false;
+  if (election && !nomination) throw Error("Unpaired road election");
   let active: Resident | undefined;
+  // The optional renderer holds its outgoing bank through the first
+  // complete render. This is NOT a third placement or a reusable permit.
+  let retiring: Resident | undefined;
+  let awaiting: Reservation | undefined;
   let reserved: Reservation | undefined;
+  if (election) {
+    if (selections.has(election)) throw Error("Duplicate frame restriction");
+    selections.set(election, () => active?.reservation);
+  }
   let pending: Prospect | undefined;
   let held: Set<FrontierSolids> | undefined;
 
@@ -795,6 +818,8 @@ export function frontierContacts(
       active = undefined;
       discard();
       retire(departing);
+      retire(retiring);
+      retiring = awaiting = undefined;
     }
   }
 
@@ -929,7 +954,17 @@ export function frontierContacts(
        * @returns Nonpublishing preflight, or nothing. Discard before another
        * demand. Existing admission always performs its own full fresh bind. */
       prepare: (centre: Cell, blocks: readonly FrontierSolids[]) =>
-        guarded(() => (pending ? undefined : observation(prepare(centre, blocks)))),
+        guarded(() => (pending || election ? undefined : observation(prepare(centre, blocks)))),
+      /** @param identity - Actual selected turn, not an older paint event.
+       * @returns False on ambiguous retirement. Never undo the election. */
+      rendered: (identity: object) =>
+        guarded(() => {
+          if (!election || identity !== awaiting || identity !== active?.reservation) return false;
+          const previous = retiring;
+          retiring = awaiting = undefined;
+          retire(previous);
+          return !held;
+        }) ?? false,
       /** Existing page charges to KEEP until native scene teardown. Includes
        * the retained input, and counts each exact shared lease only once. */
       get quarantine() {
@@ -950,14 +985,22 @@ export function frontierContacts(
       if (nomination)
         return (
           guarded(() => {
-            if (pending) return false;
-            const { prior, next } = prepare(centre, blocks);
-            // This existing physical-only dispatcher consumes its private
-            // trial immediately. One pointer selects the row AND its epoch.
+            if (pending || awaiting) return false;
+            const trial = prepare(centre, blocks);
+            const { prior, next, reservation } = trial;
+            if (election) {
+              const demand = election(reservation);
+              if (!demand || !intact(trial) || demand.aborted || closed || held)
+                throw Error("Retired joined display");
+              retiring = prior;
+              awaiting = reservation;
+            }
+            // This is a local binding, not an observable setter. It elects
+            // the owner, support, pose and previously sealed draw key together.
             // No caller can publish an earlier inspection result.
             active = next;
             pending = reserved = undefined;
-            retire(prior);
+            if (!election) retire(prior);
             return true;
           }) ?? false
         );
@@ -989,7 +1032,8 @@ export function frontierContacts(
      * lease has been remeasured. On success retire this window immediately.
      * An unavailable floor leaves both controllers at their prior poses. */
     returnToSurvey(): boolean {
-      if (!local || !active || closed || changing || pending || held || !authority()) return false;
+      if (election || !local || !active || closed || changing || pending || held || !authority())
+        return false;
       const anchor = capture(active.ready.ground, active.ready.origin);
       if (!anchor || !accept(local, [0, 0], anchor)) return false;
       release();

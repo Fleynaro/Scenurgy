@@ -422,3 +422,45 @@ use real Havok and disabled Babylon meshes. No opt-in frame selector,
 simultaneous camera/contact publication, pixel result or handheld benchmark
 is implied. Those require the consuming renderer and a separate end-to-end
 check before this can replace any live host.
+
+## Pin a paired scene through one real render call
+
+[openRoadTurns](custody.ts) is a **private** consumer of the charged
+two-window owner, not another World grant, an option on a saved command
+or an ordinary player registration. It requires the exact restored group,
+the matching near survey and actual survey walker, a second, private
+native backend on the same engine, the [turn scene](turn.ts), one fixed
+camera and its actual depth target. It does not infer authorization from
+the lock alone. A different journal, even with the same payload, does not
+issue this mount.
+
+* The renderer can hold off-list uploads in Babylon's administrative
+  `scene.meshes` list. An enabled bit alone cannot display one. The elected
+  identity also gates each mesh's effective enablement, predicate-free ray
+  picks, pointer filters, normal camera candidates and caster membership.
+  A requested shift keeps the first optical basis. Native input retains
+  the independently measured current basis. The two origins' difference
+  is applied only at the camera / ray boundary.
+* The only election is the [physical owner's](../frontier-contact.ts)
+  existing guarded admission. Its extra veto checks the paid display
+  after Havok callbacks and binds immutable membership to that exact
+  attempt, never a reusable epoch number. The final carry checks remain.
+  A single lexical reference selects that row. There is no listener,
+  Babylon call, observable property assignment or disposal in the swap.
+* A complete call to Babylon's scene render, not one of its callbacks,
+  pins the choice. An early reentrant observer cannot elect a second
+  window. The old active cache is cleared before a changed turn's
+  callbacks. Depth rendering is not separately callable; a missing
+  depth pass, stale source, changed camera, unsupported cache mode or
+  thrown render cannot silently acknowledge the new turn. Movement
+  remains paused until completion.
+* Both optical leases stay charged to the host until close. The outgoing
+  physical bank is retired only after the first returned replacement
+  render. Ambiguous old native disposal freezes the selected replacement
+  and holds the resources to actual scene teardown. Never reconstruct
+  the displaced actor or report that an interrupted render was displayed.
+
+[Two independent crossing tests](../../../../../tests/integration/spatial/road-turn.test.ts)
+exercise real Babylon and Havok callbacks with a NullEngine. They do
+**not** certify GPU submission, visible pixels, a production camera/input
+handoff, multiple cameras, a free-flight mode or live player deployment.

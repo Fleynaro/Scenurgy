@@ -1,6 +1,7 @@
 import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { roadVisibility, standbyMesh } from "./turn";
 import type { Scene } from "@babylonjs/core/scene";
 import { PhysicsEngine } from "@babylonjs/core/Physics/v2/physicsEngine";
 import type {
@@ -141,7 +142,7 @@ function survey(host: RoadDisplayHost, anchor: SignedRoadAnchor, cell: Cell) {
           batches.get(row.mesh) === row.batch &&
           finishes.get(row.batch.material) === row.finish &&
           original.batches.includes(row.batch) &&
-          applied(row, scene, true, zero),
+          applied(row, scene, roadVisibility(row.mesh, true), zero),
       )
     );
   };
@@ -273,7 +274,7 @@ async function assemble(
   const create = (batch: SiteBatch, cut: boolean): DisplayRow => {
     const finish = finishes.get(batch.material);
     if (!finish || finish.getScene() !== scene) throw Error("Missing road finish");
-    const mesh = new Mesh("standby:" + batch.material, scene);
+    const mesh = standbyMesh(scene, "standby:" + batch.material);
     allocated.push(mesh);
     mesh.setEnabled(false);
     if (cut) mesh.position.set(offset[0], 0, offset[1]);
@@ -336,7 +337,7 @@ async function assemble(
     const matches = (row: DisplayRow, cut: boolean) =>
       !batches.has(row.mesh) &&
       finishes.get(row.batch.material) === row.finish &&
-      applied(row, scene, false, cut ? offset : zero, cut);
+      applied(row, scene, roadVisibility(row.mesh, false), cut ? offset : zero, cut);
     // Explicit preparation boundary only. Never scan a multi-MiB owner
     // every input tick, and never infer a window permit from this result.
     let taken = false;

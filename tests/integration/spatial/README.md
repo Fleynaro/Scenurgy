@@ -256,3 +256,13 @@ A public count of zero is insufficient to reclaim a quarantined scope.
 Run `npm exec -- vitest run tests/integration/spatial/road-custody.test.ts`.
 The optional Vitest JSON reporter records per-case measured counters
 and the separate recovery lease (four issued sheet sizes and raw stock).
+
+[Paired scene turns](road-turn.test.ts) restore independent signed
+crossings under a deck on two orientations. A real finite actor walks
+to the crossing, a wrong cold issuer is refused, and disjoint edge rays
+distinguish entering from leaving pages. Observe actual Babylon callback
+order through the depth target and camera, plus the old and new Havok
+owner channels. A fault after local enable must leave even an ordinary
+predicate-free pick on the old frame. A fault after public body removal
+must instead preserve the already elected replacement and all charges.
+This is a NullEngine turn-mechanics check, not a screenshot test.
