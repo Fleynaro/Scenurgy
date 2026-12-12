@@ -33,6 +33,18 @@ withdraws the candidate and rebinds the previous set before returning. Stamps ex
 handoff and shutdown. Exposed coverage describes a static contact query, not a guarantee
 of arbitrary route reachability.
 
+A dry seam also checks the exact terrain owner at the old station and the correct signed
+block on both missing half-arms and the new station. Up to eight extra native rays straddle
+the centreline and the outer lane rims at the two arm midpoints, only on handoff and only
+for fully covered road seams. This finite check detects lost native triangles of the current
+stock, not an arbitrary sub-triangle crack or a guarantee about a moving body.
+
+[Cold district regressions](../../../../tests/integration/settlement/site-holdout-seam.test.ts)
+open four independently generated river districts with installed transport and buildings.
+Removing one half-arm triangle from physical contact while retaining its exact visible
+positions and indices must retire the new binding and restore the old one. A complete road
+with the wrong owner is rejected too.
+
 [Havok checks](../../../../tests/integration/settlement/site-frontier.test.ts) take a real
 upright sweep from the old road onto the new arm and back in both axis orientations, reject
 a flooded placement, deliberately reclassify the path as non-solid paint, then check denial,

@@ -10,6 +10,7 @@ import {
   frontierOrigin,
   frontierSide as side,
   insideFrontier,
+  roadSection,
   roadSurface,
   type SiteFrontier,
 } from "@scenurgy/settlement-pack/frontier";
@@ -17,6 +18,9 @@ import { createSolidRayQuery, type SolidRayDomain } from "../../physics/physical
 import { createGroundedTraversal } from "../../physics/traversal";
 import { bakeSiteShape, siteWalker, type SiteGround } from "./native-ground";
 import { readSiteSurfaces } from "./physical-surfaces";
+
+const blockOwner = (x: number, z: number) => ["frontier", x, z].join(":");
+const retainedOwner = "survey:land";
 
 interface Solid {
   readonly shape: PhysicsShapeMesh;
@@ -63,9 +67,9 @@ export async function prepareFrontierSolids(
       if (!measured || scene.isDisposed) throw Error("Unverified continuation contacts");
       for (const p of measured.contacts) {
         const name = cell
-          ? ["frontier", ...cell].join(":")
+          ? blockOwner(...cell)
           : p.owner === null
-            ? "survey:land"
+            ? retainedOwner
             : "site:" + p.owner;
         const owner = parseDurableId(name, "");
         solids.push({ owner, shape: bakeSiteShape(scene, p) });
@@ -201,14 +205,15 @@ export function frontierContacts(
         joined = 0;
       // The 3 cm half-ray is shorter than the 4.5 cm path lift. Bare soil exposed
       // by a missing road therefore cannot pass as coverage for the actual path.
-      const probe = (x: number, z: number, y: number, dry: boolean) => {
+      const probe = (x: number, z: number, y: number, owner?: string) => {
         if (Math.max(Math.abs(x), Math.abs(z)) >= extent) return false;
         const result = ray({ ...now(), from: [x, y + 0.03, z], to: [x, y - 0.03, z] });
-        if (dry) {
+        if (owner !== undefined) {
           // Havok quantizes cooked triangle vertices. Four millimetres covers that
           // local-grid error but is still under one tenth of the road lift.
           if (
             result.kind !== "Hit" ||
+            result.owner !== owner ||
             Math.abs(result.position[1] - y) > 0.004 ||
             result.normal[1] < 0.85
           )
@@ -222,6 +227,7 @@ export function frontierContacts(
       };
       for (const b of blocks) {
         if (!b.cell || !b.solids.length) continue;
+        const owner = blockOwner(...b.cell);
         for (let j = 0; j < side; j++)
           for (let i = 0; i < side; i++) {
             const u = b.cell[0] * side + i,
@@ -231,19 +237,44 @@ export function frontierContacts(
             // Subtract integer origins before multiplying to retain sub-metre precision.
             const x = (u + 0.5 - (centre[0] + 0.5) * side) * pitch,
               z = (v + 0.5 - (centre[1] + 0.5) * side) * pitch;
-            probe(x, z, t.road ? roadSurface(t.y, false) : 0, t.road);
+            probe(x, z, t.road ? roadSurface(t.y, false) : 0, t.road ? owner : undefined);
           }
       }
+      // The two approach halves meet one half-pitch from the old hub. Each
+      // half is split down the middle into two lanes, each triangulated on a
+      // diagonal. Probe inside both triangles at mid-run: one point toward the
+      // centreline and one just inside the outer rim. A lost triangle can
+      // otherwise leave the centreline intact but drop a walker's shoulder.
+      const { pathHalf } = roadSection(pitch);
+      const inner = Math.min(siteWalker.radius + siteWalker.skinMetres, pathHalf / 3),
+        outer = pathHalf - siteWalker.skinMetres,
+        middle = (pathHalf + pitch / 2) / 2;
+      const rails = [-outer, -inner, inner, outer];
       for (const p of field.ports) {
         const x = (p.at[0] + 0.5 - (centre[0] + 0.5) * side) * pitch,
           z = (p.at[1] + 0.5 - (centre[1] + 0.5) * side) * pitch;
         const dry = p.kind === "road",
           y = dry ? roadSurface(p.y, false) : 0;
-        // Straddle both sides of the clipped boundary and the old hub. The old
-        // survey's open arm alone or a disconnected new station cannot pass.
-        const crossing = [0, 0.42, 0.49, 0.51, 0.58, 1].every((t) =>
-          probe(x + p.out[0] * pitch * t, z + p.out[1] * pitch * t, y, dry),
+        // The old hub remains on the survey. The block containing the first
+        // exterior station owns BOTH missing half-arms, even on a negative
+        // boundary. A neighbouring piece at the same height cannot lend them.
+        const [dx, dz] = p.out;
+        const owner = dry
+          ? blockOwner(Math.floor((p.at[0] + dx) / side), Math.floor((p.at[1] + dz) / side))
+          : undefined;
+        let crossing = [0, 0.42, 0.49, 0.51, 0.58, 1].every((t) =>
+          probe(x + dx * pitch * t, z + dz * pitch * t, y, t === 0 && dry ? retainedOwner : owner),
         );
+        // Eight extra contact rays per fully visible dry seam, not per
+        // station, terrain triangle or frame. These are bounded probes of
+        // the signed stock, not a proof of arbitrary continuous geometry.
+        if (crossing && dry)
+          for (const distance of [middle, pitch - middle])
+            for (const offset of rails)
+              if (
+                !probe(x + dx * distance + dz * offset, z + dz * distance - dx * offset, y, owner)
+              )
+                crossing = false;
         if (crossing) joined++;
       }
       controller = createGroundedTraversal(scene, now, siteWalker);
