@@ -81,6 +81,15 @@ export const avenueSitePack: SiteProviderPack = freezeData({
   recipes: [],
 });
 
+/** Explicit permission to join two independent derivations. Merely linking
+ * the feeder and avenue implementations never creates this authority. */
+export const connectorSitePack: SiteProviderPack = freezeData({
+  namespace: "connector",
+  version: "1.0.0",
+  symbols: [],
+  recipes: [],
+});
+
 /** @param size - Original side, never derived from the distance to a remote zone.
  * @param step - Metres per station. @param zones - Bounded independent additions.
  * @returns Tight envelope, not permission to fill the empty interval between regions. */

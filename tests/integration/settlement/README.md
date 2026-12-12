@@ -2,6 +2,10 @@
 
 [Integration suite map](../README.md)
 
+[Connected feeder and street](site-connector.test.ts) verifies an initially
+missing dry outlet and a necessarily wider signed district under independent
+grants. Neither an extension nor a few measured plots can replace a permit.
+
 [Signed street installation](site-avenue-installation.test.ts) links measured
 courses, named crossings, regional fields and signed street planning in either
 registration order. The chamber and branching passage variants add distinct

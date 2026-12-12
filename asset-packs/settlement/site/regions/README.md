@@ -218,3 +218,27 @@ spurious local feeder, or an inherited plan cannot commission a road.
 See the [cold World and worker controls](../../../../tests/integration/assets/site-avenue.test.ts).
 This is an explicit provider contract, not a public edition or a certificate
 of signed street collision coverage.
+
+## Optional connection proof
+
+The [joint planner](connection-search.ts) takes an untouched fresh survey, not
+a previously inhabited World. The trusted host must separately install
+`regionalSitePack`, `feederSitePack`, `avenueSitePack` and `connectorSitePack`
+and grant both `avenueVersion` and `connectorVersion`. No flag in author data
+can commission a connection. Existing editions still reject a combined delta.
+
+One district must have no road at all. The planner takes a legal dry approach
+from existing interior circulation and checks the resulting dry street
+capacity **before** attempting a second axis. The count must exceed even
+the optimistic bound for this bearing. It tries at most eight local paths
+under 120,000 approach work units and calls the existing bounded avenue
+search at most once. This is not an infeasibility proof about other bearings.
+
+The [independent reader](connection-reading.ts) applies only the ordered road
+flags to the original tiles and rechecks their grades, the untouched old
+ports, the full connecting band and the two stationary junctions. A hole in
+the intervening grant refuses the whole extension; bounding the entire lane
+envelope conservatively avoids scanning a distant gap. Each of the new
+street and its parent must directly serve a verified premise. See the
+[tests](../../../../tests/integration/settlement/site-connector.test.ts).
+This is a detached delta check, not a deployed writer, worker, or native walk.

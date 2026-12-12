@@ -1,6 +1,6 @@
 import { layeredRoadSitePack } from "./roads";
 import { strataSitePack } from "./strata";
-import { avenueSitePack, feederSitePack, regionalSitePack } from "./regional";
+import { avenueSitePack, connectorSitePack, feederSitePack, regionalSitePack } from "./regional";
 import { packedVenueSitePack } from "./venue";
 import { promenadeSitePack } from "../course/demand";
 import { reachSitePack } from "./reach";
@@ -63,6 +63,8 @@ export interface SiteInstallation {
   readonly feeders?: true;
   /** Separate capability for bounded transverse streets, never a legacy default. */
   readonly avenues?: true;
+  /** Additional consent to prove one connected interior and exterior road. */
+  readonly connectors?: true;
   /** Only the reach edition can interpret independent deck scopes. */
   readonly reaches?: true;
   /** A linked genesis-only host with live course verification, never inferred from an input key. */
@@ -156,6 +158,11 @@ export async function installSiteProviders(
   const feeders = paths.includes(feederSitePack);
   if (feeders && !paths.includes(regionalSitePack))
     fault("Dry approaches require signed land authority");
+  const connectors = paths.includes(connectorSitePack);
+  if (paths.some((p) => p.namespace === connectorSitePack.namespace && p !== connectorSitePack))
+    fault("Road connection requires the exact installed reader");
+  if (connectors && (!feeders || !avenues))
+    fault("Road connection requires both dry approaches and signed avenues");
   const extensions = [...paths]
     .sort((a, b) => (a.namespace < b.namespace ? -1 : a.namespace > b.namespace ? 1 : 0))
     .map((p) => ({
@@ -402,6 +409,7 @@ export async function installSiteProviders(
     ...(paths.includes(regionalSitePack) && { regional: true as const }),
     ...(feeders && { feeders: true as const }),
     ...(avenues && { avenues: true as const }),
+    ...(connectors && { connectors: true as const }),
     ...(paths.includes(strataSitePack) && { strata: true as const }),
     ...(layeredRoads && { layeredRoads: true as const }),
     ...(paths.includes(reachSitePack) && { reaches: true as const }),

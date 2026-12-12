@@ -20,3 +20,10 @@ export {
   verifyDistrictNetwork,
   type DistrictNetwork,
 } from "./site/regions/avenues";
+export {
+  connectorVersion,
+  readConnection,
+  type Connection,
+  type ConnectionSource,
+} from "./site/regions/connection-reading";
+export { planConnection, type ConnectionResult } from "./site/regions/connection-search";
