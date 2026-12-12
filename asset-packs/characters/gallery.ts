@@ -1,4 +1,4 @@
-import type { GalleryBuilder, GalleryPreset } from "@scenurgy/asset-sdk";
+import type { GalleryBuilder, GalleryField, GalleryPreset } from "@scenurgy/asset-sdk";
 import { defaults, fields, type Human } from "./human/parameters";
 
 /** @param name - Gallery title. @param description - Focus for comparison.
@@ -7,6 +7,40 @@ import { defaults, fields, type Human } from "./human/parameters";
 function example(name: string, description: string, patch: Partial<Human>): GalleryPreset {
   return { name, description, values: { lod: "near", ...defaults, ...patch } };
 }
+
+/** Return a selector's existing options without the explicit omission.
+ * @param key - Independent selector driving a garment or grooming choice.
+ * @param exclude - IDs whose surfaces do not consume this particular control.
+ * @returns A serializable visibility clause, also valid for future cuts.
+ */
+function present(key: keyof Human, ...exclude: string[]) {
+  const selector = fields.find((f) => f.key === key);
+  if (selector?.kind !== "select") throw Error("Expected a style selector");
+  return {
+    [key]: selector.options.map((o) => o.value).filter((value) => !exclude.includes(value)),
+  };
+}
+
+const hair = present("hair", "bald");
+const footwear = present("shoes", "none");
+const top = present("top", "none");
+const bottom = present("bottom", "none");
+/** Visibility is a view of the current draft. Retain inactive values so a user
+ * can try a shaved head or take off a jacket without losing a carefully set
+ * dye. A beard consumes hair pigment even when no scalp hair is present. */
+const visibility: Readonly<Record<string, GalleryField["visibleWhen"]>> = {
+  hairColor: [hair, present("beard", "none")],
+  hairLength: [hair],
+  hairVolume: [present("hair", "bald", "buzz")],
+  hairWave: [hair],
+  hairPart: [{ hair: ["swept", "bob", "long"] }],
+  beardLength: [present("beard", "none", "stubble")],
+  fit: [top, bottom],
+  topColor: [top],
+  bottomColor: [bottom],
+  shoeColor: [footwear],
+  trimColor: [footwear],
+};
 
 /** Every example exercises the same worker provider. No geometry code is
  * needed for catalog discovery, filtering, settings or model prompts. */
@@ -23,7 +57,7 @@ export default [
       aspect: 1,
     },
     description:
-      "Build an adult figure, face, hair and outfit. Open Animate for skeletal motion and ARKit 52 expressions. Choose None in each wardrobe slot for an unclothed mannequin.",
+      "Build an adult figure, face, hair and outfit. Open Animate for skeletal motion and ARKit 52 expressions. Choose None for both garments and Bare feet for footwear for an unclothed mannequin.",
     tags: [
       "Human",
       "Character",
@@ -51,7 +85,10 @@ export default [
           { value: "far", label: "Far" },
         ],
       },
-      ...fields,
+      ...fields.map((field) => {
+        const visibleWhen = visibility[field.key];
+        return visibleWhen ? { ...field, visibleWhen } : field;
+      }),
     ],
     presets: [
       example("Rowan", "Short swept hair, stubble, terracotta jacket and dark trousers.", {

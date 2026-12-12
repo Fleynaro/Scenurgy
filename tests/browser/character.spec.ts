@@ -153,4 +153,26 @@ test("a built human combines motion and expression and keeps both across detail 
   expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(390);
   await page.screenshot({ path: info.outputPath("mid-mobile.png") });
   expect(await builds()).toBe(initialBuilds + 1);
+
+  // Restoring every edited scalar should clear the dirty status without a build.
+  await button("Parameters").click();
+  // A shared dye still affects stubble after the scalp is shaved. Switching
+  // footwear off and back on must preserve its hidden settings.
+  const part = await field("Parting position value").inputValue();
+  await page.getByRole("combobox", { name: /^Hairstyle/ }).selectOption("bald");
+  await expect(status).toHaveText("Draft not applied");
+  await expect(field("Parting position value")).toHaveCount(0);
+  await expect(field("Hair colour hex")).toBeVisible();
+  await page.getByRole("combobox", { name: /^Facial hair/ }).selectOption("none");
+  await expect(field("Hair colour hex")).toHaveCount(0);
+  await page.getByRole("combobox", { name: /^Hairstyle/ }).selectOption("swept");
+  await page.getByRole("combobox", { name: /^Facial hair/ }).selectOption("stubble");
+  await expect(field("Parting position value")).toHaveValue(part);
+  const dye = await field("Footwear colour hex").inputValue();
+  await page.getByRole("combobox", { name: /^Footwear/ }).selectOption("none");
+  await expect(field("Footwear colour hex")).toHaveCount(0);
+  await page.getByRole("combobox", { name: /^Footwear/ }).selectOption("boots");
+  await expect(field("Footwear colour hex")).toHaveValue(dye);
+  await expect(status).toContainText("triangles");
+  expect(await builds()).toBe(initialBuilds + 1);
 });

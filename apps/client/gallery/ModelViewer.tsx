@@ -84,8 +84,18 @@ export default function ModelViewer({
   const scroll = useRef<HTMLDivElement>(null);
   const lastEdit = useRef({ key: "", time: 0 });
   const original = useRef(true);
-  const pending = target.values !== edit.values;
-  const dirty = displayed?.values !== edit.values;
+  /** @param values - A complete worker request or displayed result.
+   * @returns Whether the current draft describes that exact appearance.
+   * Reverting a style selector creates a new record even when every scalar
+   * matches. Include hidden values so restoring a layer cannot lose its dye.
+   * The identity fast path avoids scanning a clean draft during playback. */
+  function matchesDraft(values: GalleryValues): boolean {
+    return (
+      values === edit.values || item.fields.every(({ key }) => values[key] === edit.values[key])
+    );
+  }
+  const pending = !matchesDraft(target.values);
+  const dirty = !displayed || !matchesDraft(displayed.values);
 
   /** @param next - Complete values admitted by the shared gallery validator.
    * @param regenerate - A submitted prompt explicitly requests geometry even in manual mode.
