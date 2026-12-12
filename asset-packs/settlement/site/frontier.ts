@@ -13,6 +13,8 @@ import { verifySite } from "./verify";
 export const siteFrontierVersion = "site:frontier/v1";
 /** Local station blocks, not a new scale for the signed global surface grid. */
 export const frontierSide = 8;
+/** Bounded owner count for the separately installed dense-page reader only. */
+export const densePageOwnerLimit = 2;
 
 /** Both river ends are continuations of the same feature, but distinct boundary ports. */
 export interface FrontierPort {

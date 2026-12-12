@@ -72,6 +72,15 @@ export const feederSitePack: SiteProviderPack = freezeData({
   recipes: [],
 });
 
+/** Separately pinned readback of at most two independent premises on one
+ * signed page. It introduces no new request vocabulary or generation writer. */
+export const densePageSitePack: SiteProviderPack = freezeData({
+  namespace: "densepages",
+  version: "1.0.0",
+  symbols: [],
+  recipes: [],
+});
+
 /** New exterior circulation is a capability of this specific implementation.
  * It does not loosen earlier dry frontage grants or reinterpret stored roads. */
 export const avenueSitePack: SiteProviderPack = freezeData({

@@ -11,6 +11,8 @@ import type { Cell, SiteBatch, SiteGeometry, SiteSketch } from "@scenurgy/settle
 import {
   buildFrontierBlock,
   indexSignedPlots,
+  issuedDensePages,
+  executeSiteOperation,
   planDistricts,
   planSiteFrontier,
   regionalVersion,
@@ -19,13 +21,31 @@ import {
   visitPad,
   type FrontageZone,
   type RegionContext,
+  type StreetPlot,
 } from "@scenurgy/settlement-pack/frontier";
-import { restoreSite, siteDraft } from "@scenurgy/settlement-pack/specialists";
+import {
+  densePageSitePack,
+  installSiteProviders,
+  regionalSitePack,
+  restoreSite,
+  siteDraft,
+} from "@scenurgy/settlement-pack/specialists";
 import { WorldJournal } from "@scenurgy/world";
 import { expect, it } from "vitest";
 import { siteForLock } from "../../../apps/client/composition/site-installation";
 import { installedWorldGeneration } from "../../../apps/client/composition/installed";
-import { frontierPacketBytes, frontierReply } from "../../../apps/client/compute/site/packet";
+import {
+  densePageBytes,
+  frontierOwnerHeaderBytes,
+  frontierPacketBytes,
+  frontierReply,
+  siteOutputBytes,
+} from "../../../apps/client/compute/site/packet";
+import { openFrontierReader } from "../../../apps/client/compute/site";
+import { Telemetry } from "@scenurgy/telemetry";
+import { siteBuildings } from "@scenurgy/buildings-pack/site";
+import { densePageCatalog } from "../../../apps/client/composition/site/dense-page.edition";
+import { transport } from "../assets/site-transport";
 import { prepareFrontierSolids } from "../../../apps/client/rendering/site/frontier-contact";
 import { installSiteGround } from "../../../apps/client/rendering/site/native-ground";
 import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
@@ -93,96 +113,105 @@ function ownerFaces(geometry: SiteGeometry, id: string): SiteBatch[] {
   });
 }
 
+/** Start with an actual legacy World and ask its verified public renderer
+ * source for two independently permitted plots in disjoint reservations. */
+async function detachedDwellings({ seed, transpose, pitch }: (typeof sample)[number]) {
+  const turn = ([x, z]: Cell): Cell => (transpose ? [z, x] : [x, z]);
+  const courses = [
+    [
+      [16, 1],
+      [16, 17],
+    ],
+    [
+      [16, 5],
+      [18, 5],
+    ],
+    [
+      [16, 8],
+      [18, 8],
+    ],
+  ] as const;
+  const zone: FrontageZone = {
+    id: "quarters",
+    type: "built:Dwelling",
+    min: turn([23, 8]),
+    end: turn([33, 13]),
+    count: [1, 1],
+  };
+  const simple: SiteSketch = {
+    size: 19,
+    cellSize: pitch,
+    relief: 0,
+    vegetation: 0,
+    rivers: 0,
+    lakes: 0,
+    style: { period: 0.44, richness: 0.31, hue: 145 },
+    items: [],
+    links: [],
+    samples: [],
+    courses: courses.map((line, i) => ({
+      id: `lane${String(i)}`,
+      layer: "road",
+      vertices: line.map(turn),
+    })),
+  };
+  const kit = await siteForLock(singletonStandard);
+  const root = {
+    world: id("page:density"),
+    timeline: id("page:root"),
+    catalog: kit.metadata.lock,
+    writerEpoch: 1,
+    revision: 0,
+    nextSequence: 1,
+    seed: parseWorldSeed(seed),
+  };
+  const host = await installedWorldGeneration();
+  const one = new WorldJournal(root);
+  const result = await host.handle(
+    one,
+    canonicalJson(siteDraft(root, { ...simple, frontages: [zone] })),
+    signal,
+  );
+  expect(result, canonicalJson(result)).toMatchObject({ kind: "Committed" });
+  const { request, plan } = await restoreSite(one, undefined, kit);
+  const source = planSiteFrontier(request, plan, kit.stock, kit);
+  if (source.kind !== "Planned") throw Error(source.detail);
+  const authority: RegionContext = {
+    field: source,
+    kit,
+    grant: {
+      min: [-100, -100],
+      end: [100, 100],
+      catalog: root.catalog,
+      generation: regionalVersion,
+      excluded: [],
+    },
+  };
+  const apart: StreetPlot[] = [];
+  for (const [x, y] of [
+    [28, 33],
+    [23, 28],
+  ] as const) {
+    const one = planDistricts(
+      {
+        ...authority,
+        grant: { ...authority.grant, excluded: [{ min: turn([x, 8]), end: turn([y, 13]) }] },
+      },
+      [zone],
+    );
+    if (one.kind !== "Planned" || !one.plots[0])
+      throw Error("Individually infeasible: " + canonicalJson(one));
+    apart.push(one.plots[0]);
+  }
+  return { turn, zone, simple, kit, root, host, request, plan, source, authority, apart };
+}
+
 it.each(sample)(
   "indexes two disjoint native dwellings but preserves the historical singleton admission, transpose=$transpose",
-  async ({ seed, transpose, pitch, baseline }) => {
-    const turn = ([x, z]: Cell): Cell => (transpose ? [z, x] : [x, z]);
-    const courses = [
-      [
-        [16, 1],
-        [16, 17],
-      ],
-      [
-        [16, 5],
-        [18, 5],
-      ],
-      [
-        [16, 8],
-        [18, 8],
-      ],
-    ] as const;
-    const zone: FrontageZone = {
-      id: "quarters",
-      type: "built:Dwelling",
-      min: turn([23, 8]),
-      end: turn([33, 13]),
-      count: [1, 1],
-    };
-    const simple: SiteSketch = {
-      size: 19,
-      cellSize: pitch,
-      relief: 0,
-      vegetation: 0,
-      rivers: 0,
-      lakes: 0,
-      style: { period: 0.44, richness: 0.31, hue: 145 },
-      items: [],
-      links: [],
-      samples: [],
-      courses: courses.map((line, i) => ({
-        id: `lane${String(i)}`,
-        layer: "road",
-        vertices: line.map(turn),
-      })),
-    };
-    const kit = await siteForLock(singletonStandard);
-    const root = {
-      world: id("page:density"),
-      timeline: id("page:root"),
-      catalog: kit.metadata.lock,
-      writerEpoch: 1,
-      revision: 0,
-      nextSequence: 1,
-      seed: parseWorldSeed(seed),
-    };
-    const host = await installedWorldGeneration();
-    const one = new WorldJournal(root);
-    const result = await host.handle(
-      one,
-      canonicalJson(siteDraft(root, { ...simple, frontages: [zone] })),
-      signal,
-    );
-    expect(result, canonicalJson(result)).toMatchObject({ kind: "Committed" });
-    const { request, plan } = await restoreSite(one, undefined, kit);
-    const source = planSiteFrontier(request, plan, kit.stock, kit);
-    if (source.kind !== "Planned") throw Error(source.detail);
-    const authority: RegionContext = {
-      field: source,
-      kit,
-      grant: {
-        min: [-100, -100],
-        end: [100, 100],
-        catalog: root.catalog,
-        generation: regionalVersion,
-        excluded: [],
-      },
-    };
-    const apart = [];
-    for (const [x, y] of [
-      [28, 33],
-      [23, 28],
-    ] as const) {
-      const one = planDistricts(
-        {
-          ...authority,
-          grant: { ...authority.grant, excluded: [{ min: turn([x, 8]), end: turn([y, 13]) }] },
-        },
-        [zone],
-      );
-      if (one.kind !== "Planned" || !one.plots[0])
-        throw Error("Individually infeasible: " + canonicalJson(one));
-      apart.push(one.plots[0]);
-    }
+  async (fixture) => {
+    const { pitch, baseline } = fixture;
+    const { turn, zone, simple, kit, root, host, request, plan, source, authority, apart } =
+      await detachedDwellings(fixture);
     const charged = new Set<string>();
     const page = turn([3, 1]);
     const [a, b] = apart;
@@ -356,3 +385,174 @@ it.each(sample)(
   },
   25000,
 );
+
+it("transfers both real signed owners through the exact reader-only edition and the existing worker", async () => {
+  const legacy = await detachedDwellings(sample[0]);
+  const kit = await installSiteProviders([siteBuildings, regionalSitePack, densePageSitePack]);
+  expect(kit.metadata.lock).toBe(densePageCatalog);
+  expect(kit.densePages).toBe(true);
+  // The transfer lane independently looks up the shipped edition, not this host installation.
+  expect(await siteForLock(densePageCatalog)).not.toBe(kit);
+  const requested = { ...legacy.request, frontages: [{ ...legacy.zone, count: [2, 2] as const }] };
+  const proposed = { ...legacy.plan, districts: [...legacy.apart].reverse() };
+  const address = legacy.turn([3, 1]);
+  const expected = legacy.apart.map((p) => p.item.id).sort();
+  const field = planSiteFrontier(requested, proposed, kit.stock, kit);
+  if (field.kind !== "Planned") throw Error(field.detail);
+  expect(issuedDensePages(field)).toBe(true);
+  expect(issuedDensePages({ ...field })).toBe(false);
+  expect(field.growth?.plots(address).map((p) => p.item.id)).toEqual(expected);
+  expect(planSiteFrontier(requested, proposed, kit.stock, { ...kit }).kind).toBe("Unresolved");
+  expect(planSiteFrontier(requested, proposed, legacy.kit.stock, legacy.kit).kind).toBe(
+    "Unresolved",
+  );
+  await expect(
+    installSiteProviders([siteBuildings, regionalSitePack, { ...densePageSitePack }]),
+  ).rejects.toThrow("exact installed reader");
+  expect(await executeSiteOperation(kit, requested, signal)).toMatchObject({
+    kind: "Unresolved",
+    reason: "Unsupported",
+  });
+  const readOnlyRoot = { ...legacy.root, catalog: kit.metadata.lock };
+  const journal = new WorldJournal(readOnlyRoot),
+    before = journal.snapshot();
+  await expect(
+    legacy.host.handle(journal, canonicalJson(siteDraft(readOnlyRoot, legacy.simple)), signal),
+  ).resolves.toMatchObject({ kind: "Unresolved", reason: "Unsupported" });
+  expect(journal.head()).toBe(before.head);
+  expect(journal.batches(undefined, 1)).toEqual([]);
+
+  const t = new Telemetry("dense.page", false),
+    span = t.start("dense.verified.reader");
+  const stream = transport(t);
+  let ok = false;
+  try {
+    const reader = await openFrontierReader(
+      stream.pool,
+      requested,
+      field,
+      t,
+      t.inject(span),
+      kit.metadata.lock,
+      {
+        maxPageBytes: densePageBytes,
+        onDispatch() {},
+      },
+    );
+    await reader(legacy.turn([3, 0]), signal); // admit one source, then issue one grouped transfer
+    const oldJobs = stream.sent.length;
+    const [block, neighbor] = await Promise.all([
+      reader(address, signal),
+      reader(legacy.turn([3, 2]), signal),
+    ]);
+    expect(stream.sent.length - oldJobs).toBe(1);
+    expect(neighbor.cell).toEqual(legacy.turn([3, 2]));
+    expect(stream.detached()).toBe(true);
+    expect(stream.packets.every((bytes) => bytes <= siteOutputBytes)).toBe(true);
+    const geometry = block.geometry;
+    if (!geometry) throw Error("Missing actual multi-owner worker geometry");
+    expect(geometry.owners.map((p) => p.id)).toEqual(expected);
+    expect(verifyFrontierStock(field, address, geometry)).toBe(true);
+    const ordered = planSiteFrontier(
+      requested,
+      { ...proposed, districts: legacy.apart },
+      kit.stock,
+      kit,
+    );
+    if (ordered.kind !== "Planned") throw Error(ordered.detail);
+    const reference = buildFrontierBlock(ordered, address).geometry;
+    if (!reference) throw Error("Missing independent ordered geometry");
+    expect(await fingerprint(geometry)).toBe(await fingerprint(reference));
+    expect(frontierOwnerHeaderBytes(2) - frontierOwnerHeaderBytes(1)).toBe(1152);
+    const used = frontierPacketBytes(geometry);
+    expect(used).toBeLessThan(densePageBytes);
+    expect(frontierReply(block, field, address, used).geometry?.owners).toEqual(geometry.owners);
+    expect(() => frontierReply(block, field, address, used - 1)).toThrow("exceeds its allowance");
+    expect(() => frontierReply(block, { ...field }, address)).toThrow(
+      "Legacy signed packet requires a single owner",
+    );
+    expect(() =>
+      frontierReply(
+        { ...block, geometry: { ...geometry, owners: [...geometry.owners].reverse() } },
+        field,
+        address,
+      ),
+    ).toThrow("Incomplete continuation block");
+    expect(() =>
+      frontierReply(
+        {
+          ...block,
+          geometry: {
+            ...geometry,
+            batches: geometry.batches.map((b) => ({
+              ...b,
+              parts: b.parts.map((p) =>
+                p.owner === null
+                  ? p
+                  : { ...p, owner: p.owner === expected[0] ? expected[1] : expected[0] },
+              ),
+            })),
+          },
+        },
+        field,
+        address,
+      ),
+    ).toThrow("Unverified plural signed stock geometry");
+    ok = true;
+  } finally {
+    stream.pool.dispose();
+    t.finish(span, ok ? "ok" : "error");
+  }
+}, 30_000);
+
+it("refuses a third distinct native footprint on one page even when all three aprons fit", async () => {
+  const legacy = await detachedDwellings(sample[0]);
+  const kit = await siteForLock(densePageCatalog);
+  const zone: FrontageZone = { ...legacy.zone, type: "site:Tent" };
+  const address: Cell = [3, 1];
+  const tents: StreetPlot[] = [];
+  const pads = new Set<string>();
+  for (const [from, to] of [
+    [23, 26],
+    [26, 29],
+    [29, 32],
+  ] as const) {
+    const draft = planDistricts(
+      {
+        ...legacy.authority,
+        grant: {
+          ...legacy.authority.grant,
+          excluded: [
+            ...(from === 23 ? [] : [{ min: [23, 8] as const, end: [from, 13] as const }]),
+            { min: [to, 8], end: [33, 13] },
+          ],
+        },
+      },
+      [zone],
+    );
+    const tent = draft.kind === "Planned" && draft.plots[0];
+    if (!tent) throw Error("One cover is not independently valid");
+    expect(tent.item.at.map((i) => Math.floor(i / 8))).toEqual(address);
+    expect(
+      visitPad(tent.item, (x, z) => {
+        const key = [x, z].join(":");
+        if (pads.has(key)) return false;
+        pads.add(key);
+        return true;
+      }),
+    ).toBe(true);
+    tents.push(tent);
+  }
+  expect(pads.size).toBe(27);
+  const forCount = (count: number) => ({
+    ...legacy.request,
+    frontages: [{ ...zone, count: [count, count] as const }],
+  });
+  expect(
+    planSiteFrontier(forCount(2), { ...legacy.plan, districts: tents.slice(0, 2) }, kit.stock, kit)
+      .kind,
+  ).toBe("Planned");
+  expect(
+    planSiteFrontier(forCount(3), { ...legacy.plan, districts: tents }, kit.stock, kit),
+  ).toMatchObject({ kind: "Unresolved", reason: "InvalidSource" });
+}, 25_000);

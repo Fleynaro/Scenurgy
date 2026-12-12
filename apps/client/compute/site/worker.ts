@@ -1,5 +1,6 @@
 import {
   fitFrontierBlocks,
+  issuedDensePages,
   executeSiteOperation,
   checkDistricts,
   planSiteFrontier,
@@ -18,7 +19,8 @@ import {
   siteOutputBytes,
   frontierSource,
   frontierPacketBytes,
-  frontierHeaderBytes,
+  frontierOwnerHeaderBytes,
+  densePageBytes,
 } from "./packet";
 
 // One digest per immutable, deployment-owned installation in this worker.
@@ -46,13 +48,16 @@ function groupPages(
   transfer: ArrayBuffer[],
   signal: AbortSignal,
 ) {
-  const allowance = Math.floor(siteOutputBytes / cells.length);
-  const blocks = fitFrontierBlocks(
-    scope.field,
-    cells,
-    siteOutputBytes - cells.length * frontierHeaderBytes,
-    signal,
+  const { field } = scope;
+  const unshared = issuedDensePages(field) ? densePageBytes : siteOutputBytes;
+  const allowance = Math.min(unshared, Math.floor(siteOutputBytes / cells.length));
+  // Every block reserves the largest exact header in this job before any
+  // indexed geometry is allocated. The old uniform share is unchanged;
+  // a tightly packed mixed group may take the existing split path instead.
+  const header = Math.max(
+    ...cells.map((cell) => frontierOwnerHeaderBytes(field.growth?.plots(cell).length ?? 0)),
   );
+  const blocks = fitFrontierBlocks(field, cells, cells.length * (allowance - header), signal);
   if (!blocks) return;
   const pages = blocks.map((block) => {
     if (frontierPacketBytes(block.geometry) > allowance)

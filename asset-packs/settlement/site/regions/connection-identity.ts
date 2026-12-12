@@ -5,13 +5,28 @@ import type { RegionKit } from "./contracts";
 // identifies the sender's bytes, never a receiver's right to interpret them.
 // Catalog.lock is read-only in TypeScript. Remember its admission value
 // as well: equality against a subsequently edited property is not a pin.
-const linked = new WeakMap<RegionKit, string>();
+type Capability = "paired" | "dense-pages";
+interface Identity {
+  readonly lock: string;
+  readonly capability: Capability;
+}
+const linked = new WeakMap<RegionKit, Identity>();
+
+function note(kit: RegionKit, capability: Capability) {
+  if (!Object.isFrozen(kit) || linked.has(kit)) throw Error("Regional installation is not sealed");
+  linked.set(kit, Object.freeze({ lock: kit.metadata.lock, capability }));
+}
+
+function installed(kit: RegionKit | undefined, catalog: unknown, capability: Capability) {
+  if (!kit || typeof catalog !== "string" || kit.metadata.lock !== catalog) return false;
+  const permit = linked.get(kit);
+  return permit?.lock === catalog && permit.capability === capability;
+}
 
 /** @param kit - Just-frozen result of the local installer, *after* verifying
  * all four providers by implementation identity. Not a public pack export. */
 export function noteConnector(kit: RegionKit): void {
-  if (!Object.isFrozen(kit)) throw Error("Connector installation is not sealed");
-  linked.set(kit, kit.metadata.lock);
+  note(kit, "paired");
 }
 
 /** @param kit - Realm-local installed implementation, not part of the DTO.
@@ -20,10 +35,16 @@ export function noteConnector(kit: RegionKit): void {
  * Even a shallow spread of a real installation is not that installation.
  * This does not attest to any survey, contact or generated geometry. */
 export function installedConnector(kit: RegionKit | undefined, catalog: unknown): boolean {
-  return (
-    !!kit &&
-    typeof catalog === "string" &&
-    linked.get(kit) === catalog &&
-    kit.metadata.lock === catalog
-  );
+  return installed(kit, catalog, "paired");
+}
+
+/** @param kit - Installer-sealed reader edition. No authority to publish a World. */
+export function noteDensePages(kit: RegionKit): void {
+  note(kit, "dense-pages");
+}
+
+/** @returns Whether this exact kit owns the bounded multi-premise read format.
+ * A copied pin, flag or packet never enables the decoder in another realm. */
+export function installedDensePages(kit: RegionKit | undefined, catalog: unknown): boolean {
+  return installed(kit, catalog, "dense-pages");
 }

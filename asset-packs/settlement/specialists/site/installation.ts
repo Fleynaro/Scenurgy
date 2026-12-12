@@ -1,7 +1,13 @@
 import { layeredRoadSitePack } from "./roads";
 import { strataSitePack } from "./strata";
 import { walkNetworkSitePack } from "./walk-network";
-import { avenueSitePack, connectorSitePack, feederSitePack, regionalSitePack } from "./regional";
+import {
+  avenueSitePack,
+  connectorSitePack,
+  densePageSitePack,
+  feederSitePack,
+  regionalSitePack,
+} from "./regional";
 import { foothillSitePack } from "./habitat";
 import { tributaryPermit } from "./tributary";
 import { bindTributary } from "../../site/regions/tributary-grant";
@@ -9,7 +15,7 @@ import { packedVenueSitePack } from "./venue";
 import { promenadeSitePack } from "../course/demand";
 import { reachSitePack } from "./reach";
 import { validParcel } from "../../site/parcel";
-import { noteConnector } from "../../site/regions/connection-identity";
+import { noteConnector, noteDensePages } from "../../site/regions/connection-identity";
 import type { LinkedSemantics } from "@scenurgy/generation/planning";
 import { standardServices, type SiteUse, type ServiceContact } from "../../semantics/services";
 import type { SiteSurveySpecialist } from "../../site/assessment";
@@ -79,6 +85,8 @@ export interface SiteInstallation {
   readonly layeredRoads?: true;
   /** Only the explicitly installed extension grants signed stock placement. */
   readonly regional?: true;
+  /** Exact independently installed multi-premise page reader, never an authoring grant. */
+  readonly densePages?: true;
   /** Independently installed access derivation, only in a new survey. */
   readonly feeders?: true;
   /** Separate capability for bounded transverse streets, never a legacy default. */
@@ -197,6 +205,14 @@ export async function installSiteProviders(
     fault("Road connection requires the exact installed reader");
   if (connectors && (!feeders || !avenues))
     fault("Road connection requires both dry approaches and signed avenues");
+  const densePages = paths.includes(densePageSitePack);
+  if (paths.some((p) => p.namespace === densePageSitePack.namespace && p !== densePageSitePack))
+    fault("Dense pages require the exact installed reader");
+  if (
+    densePages &&
+    (!paths.includes(regionalSitePack) || avenues || feeders || layeredRoads || spring)
+  )
+    fault("Dense pages read ordinary signed stock only");
   const extensions = [...paths]
     .sort((a, b) => (a.namespace < b.namespace ? -1 : a.namespace > b.namespace ? 1 : 0))
     .map((p) => ({
@@ -474,6 +490,7 @@ export async function installSiteProviders(
     pin: core.pin,
     ...(paths.includes(regionalSitePack) && { regional: true as const }),
     ...(feeders && { feeders: true as const }),
+    ...(densePages && { densePages: true as const }),
     ...(avenues && { avenues: true as const }),
     ...(connectors && { connectors: true as const }),
     ...(paths.includes(strataSitePack) && { strata: true as const }),
@@ -492,6 +509,7 @@ export async function installSiteProviders(
     ),
   });
   if (connectors) noteConnector(installation);
+  if (densePages) noteDensePages(installation);
   if (spring) bindTributary(installation, spring);
   return installation;
 }

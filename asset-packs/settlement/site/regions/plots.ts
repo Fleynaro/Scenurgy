@@ -1,6 +1,7 @@
+import { installedDensePages } from "./connection-identity";
 import { stockExtents, type SiteStockRecipe } from "../../builders/site/stock";
 import { directions } from "../lattice";
-import { frontierSide } from "../frontier";
+import { densePageOwnerLimit, frontierSide } from "../frontier";
 import { matchesParcel } from "../parcel";
 import { sitePathLiftM, sitePedestrian, type Cell, type SitePlacement } from "../model";
 import {
@@ -120,15 +121,21 @@ export function fitsDistrict(context: RegionContext, zone: FrontageZone, lot: St
   });
 }
 
+// This stock allowance already covered one complete page. A second owner
+// shares it instead of doubling geometry or the native reservation.
+const stockPageBytes = 1536 * 1024;
+
 /** Per-candidate physical verification. Both emitted tiers must fit the same
  * rotated parcel. A recipe does not pass merely because its descriptor does.
  * @param context - Verified pitch, seed and installed construction functions.
  * @param p - Checked plot entry. @param spend - Independent bounded face charge.
+ * @param size - Observe the conservative near charge, never a transport promise.
  * @returns True when all emitted vertices and the detail input fit the reservation. */
 export function measuredDistrict(
   context: RegionContext,
   p: SitePlacement,
   spend: () => void,
+  size?: (nearBytes: number) => void,
 ): boolean {
   const { field, kit } = context,
     { cellSize, seed } = field.plan;
@@ -161,7 +168,8 @@ export function measuredDistrict(
     }
     if (detail === "near") charge += 52 * points.length + 24 * (points.length - 2);
   });
-  if (!bounds || !check.safe || charge > 1536 * 1024) return false;
+  if (!bounds || !check.safe || charge > stockPageBytes) return false;
+  size?.(charge);
   const eps = cellSize * 0.2;
   return (
     bounds.min[0] >= -x - eps &&
@@ -199,7 +207,10 @@ export function verifyDistricts(
   try {
     const list = (x: unknown): boolean => Array.isArray(x);
     if (regionIssue(context, zones) || !list(plots) || plots.length > 48) return false;
-    const owned = new Set<string>(),
+    const capacity = installedDensePages(context.kit, context.kit.metadata.lock)
+      ? densePageOwnerLimit
+      : 1;
+    const owned = new Map<string, { count: number; bytes: number }>(),
       locks = new Set<string>(),
       counts = new Map<string, number>();
     let faces = 0;
@@ -235,8 +246,8 @@ export function verifyDistricts(
       )
         return false;
       const b = districtBlock(p.at);
-      if (owned.has(b)) return false;
-      owned.add(b);
+      const page = owned.get(b) ?? { count: 0, bytes: 0 };
+      if (page.count >= capacity) return false;
       if (
         !visitPad(p, (x, z) => {
           const key = [x, z].join(":");
@@ -247,11 +258,21 @@ export function verifyDistricts(
       )
         return false;
       if (
-        !measuredDistrict(context, p, () => {
-          if (++faces > 300_000) throw Error("Exceeded readback");
-        })
+        !measuredDistrict(
+          context,
+          p,
+          () => {
+            if (++faces > 300_000) throw Error("Exceeded readback");
+          },
+          (size) => {
+            page.bytes += size;
+          },
+        ) ||
+        page.bytes > stockPageBytes
       )
         return false;
+      page.count++;
+      owned.set(b, page);
       counts.set(zone.id, (counts.get(zone.id) ?? 0) + 1);
     }
     return (

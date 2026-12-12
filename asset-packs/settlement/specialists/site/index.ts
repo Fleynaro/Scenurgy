@@ -28,7 +28,13 @@ export {
   evergreenSitePack,
   foothillSitePack,
 } from "./habitat";
-export { avenueSitePack, connectorSitePack, feederSitePack, regionalSitePack } from "./regional";
+export {
+  avenueSitePack,
+  connectorSitePack,
+  densePageSitePack,
+  feederSitePack,
+  regionalSitePack,
+} from "./regional";
 export { tributarySitePack, type TributaryGrant } from "./tributary";
 export { siteLayoutCapability } from "./recipient";
 

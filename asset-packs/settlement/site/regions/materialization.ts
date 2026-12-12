@@ -1,5 +1,5 @@
 import { canonicalJson, freezeData } from "@scenurgy/contracts";
-import { installedConnector } from "./connection-identity";
+import { installedConnector, installedDensePages } from "./connection-identity";
 import type { SiteStockRegistry } from "../../builders/site/stock";
 import type { Cell, SitePlan, SiteRequest } from "../model";
 import {
@@ -71,12 +71,19 @@ export function indexSignedPlots(input: readonly StreetPlot[]) {
 
 // Mark the projection only *after* independent proof. This capability
 // cannot cross a transfer: a receiving realm must measure its own field.
-const connections = new WeakMap<SiteFrontier, RegionKit>();
+const signedSources = new WeakMap<SiteFrontier, RegionKit>();
 /** @param field - Original object returned to the resident.
  * @returns Whether this exact local field, not a spread, owns a paired route. */
 export function issuedConnection(field: SiteFrontier) {
-  const kit = connections.get(field);
+  const kit = signedSources.get(field);
   return !!kit && installedConnector(kit, kit.metadata.lock);
+}
+
+/** @param field - Exact independently issued projection, not serialized bits.
+ * @returns Whether this source may deliver the bounded multi-premise format. */
+export function issuedDensePages(field: SiteFrontier): boolean {
+  const kit = signedSources.get(field);
+  return !!kit && installedDensePages(kit, kit.metadata.lock);
 }
 
 /** @param request - Retained joint demand. @param plan - Exact surface recipe.
@@ -101,14 +108,17 @@ export function planSiteFrontier(
     );
   }
   const paired = plan.avenue !== undefined && plan.feeders !== undefined;
-  if (paired) {
+  const dense = installedDensePages(kit, kit?.metadata.lock);
+  if (paired || dense) {
     const refusal: FrontierRefusal = {
       kind: "Unresolved",
       reason: "InvalidSource",
-      detail: "Unlinked or invalid paired road projection.",
+      detail: paired
+        ? "Unlinked or invalid paired road projection."
+        : "Unlinked or invalid dense signed page projection.",
     };
     try {
-      if (!kit || kit.stock !== stock || !installedConnector(kit, kit.metadata.lock))
+      if (!kit || kit.stock !== stock || (paired && !installedConnector(kit, kit.metadata.lock)))
         return refusal;
       // The public entry can also be called in process. Apply the same
       // canonical input ceiling *before* copying. Never freeze a caller.
@@ -166,12 +176,12 @@ export function planSiteFrontier(
         : { ...sample, y: grade, vegetation: 0, rock: 0 };
     },
   };
-  if (!paired) return result;
+  if (!paired && !dense) return result;
   // Port vectors may otherwise alias the shared cardinal directions.
   const owned = Object.freeze({
     ...result,
     ports: freezeData(structuredClone(field.ports)),
   });
-  connections.set(owned, kit);
+  signedSources.set(owned, kit);
   return owned;
 }

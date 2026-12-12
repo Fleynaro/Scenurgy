@@ -1,7 +1,11 @@
 /** Public signed continuation API, distinct from closed-survey authoring and mutation. */
 export * from "./site/frontier";
 // The public entry point includes mandatory grant and signed-detail verification.
-export { indexSignedPlots, planSiteFrontier } from "./site/regions/materialization";
+export {
+  indexSignedPlots,
+  issuedDensePages,
+  planSiteFrontier,
+} from "./site/regions/materialization";
 export { needsTributary, installedTributary } from "./site/regions/tributary-grant";
 export { tributaryShape } from "./site/regions/tributary-reading";
 export { supportsTributary, tributaryBanks } from "./builders/site/tributary-support";

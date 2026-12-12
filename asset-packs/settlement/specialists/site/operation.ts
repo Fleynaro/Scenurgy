@@ -5,6 +5,7 @@ import { needsTributary } from "../../site/regions/tributary-grant";
 import { mayOpenRoadBoundary } from "../../site/roads";
 import { solveSite } from "../../site/solve";
 import type { SiteInstallation } from "./installation";
+import { installedDensePages } from "../../site/regions/connection-identity";
 
 type Assignment = Extract<SiteResult, { kind: "Witness" }>;
 type Refusal = Extract<SiteResult, { kind: "Unresolved" }>;
@@ -33,6 +34,12 @@ export async function executeSiteOperation(
   // same compute slot. An already retired job never begins local work.
   await Promise.resolve();
   signal.throwIfAborted();
+  if (installedDensePages(kit, kit.metadata.lock))
+    return {
+      kind: "Unresolved",
+      reason: "Unsupported",
+      detail: "Signed page edition is read-only",
+    };
 
   let attempts = 0;
   let rejectedDetail: string | undefined;

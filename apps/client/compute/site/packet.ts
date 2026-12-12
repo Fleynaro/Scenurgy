@@ -3,7 +3,10 @@ import { pairedReaches, reachPacket } from "./reaches";
 import { canonicalHash } from "@scenurgy/contracts";
 import {
   frontierSide,
+  densePageOwnerLimit,
   insideFrontier,
+  issuedDensePages,
+  verifyFrontierStock,
   installedConnector,
   siteFrontierVersion,
   tributaryShape,
@@ -499,16 +502,30 @@ export async function packetHash(packet: ArrayBuffer): Promise<string> {
   return Array.from(new Uint8Array(hash), (v) => v.toString(16).padStart(2, "0")).join("");
 }
 
-/** Count the signed address, source, profile, absolute and owner bounds,
- * coverage and up to ten draw headers. A complete signed packet carries
- * at most one 512-character owner ID. This is an encoded-field allowance,
- * not an estimate of JS object headers, driver storage or Wasm heaps. */
+/** Base allowance for the signed address, source, profile, bounds, one
+ * owner and up to ten draw headers. Its value is unchanged for old readers. */
 export const frontierHeaderBytes = 4096;
+/** Keep the v2 visible page under the existing resident page reservation.
+ * A later native consumer must charge its own attributed buffers as well. */
+export const densePageBytes = 3 * 1024 * 1024;
+// Owner IDs are limited to 512 UTF-16 units by geometryReply. Add six
+// number slots for its box and a full descriptor allowance before any draw
+// is built, even if the actual synthesized ID is much shorter.
+const extraOwnerHeaderBytes = 2 * 512 + 6 * 8 + 80;
+
+/** @param owners - Exact signed page owner count. @returns Conservative
+ * encoded-field charge, separate from buffers, JS objects and driver heaps. */
+export function frontierOwnerHeaderBytes(owners: number): number {
+  return frontierHeaderBytes + Math.max(0, owners - 1) * extraOwnerHeaderBytes;
+}
 
 /** @param geometry - Complete signed block; omitted for all-retained pages.
- * @returns Charged fields including the fixed page envelope. */
+ * @returns Actual field charge, including space reserved for each bound owner. */
 export function frontierPacketBytes(geometry: SiteGeometry | undefined): number {
-  return frontierHeaderBytes + (geometry ? geometryBytes(geometry.batches) : 0);
+  return (
+    frontierOwnerHeaderBytes(geometry?.owners.length ?? 0) +
+    (geometry ? geometryBytes(geometry.batches) : 0)
+  );
 }
 
 function ownedBounds({ min, max }: SiteBounds): SiteBounds {
@@ -546,11 +563,11 @@ export function frontierReply(
     if (raw.geometry !== undefined) throw Error("Unexpected geometry over retained survey");
     return { cell: [cell[0], cell[1]] };
   }
-  const owners = frontier.growth?.plots(cell);
-  // The current wire layout prepays a single owner header. Reject a wider
-  // issued group rather than checking just one or trusting the worker count.
-  if (owners && owners.length > 1) throw Error("Legacy signed packet requires a single owner");
-  const plot = owners?.[0];
+  const owners = frontier.growth?.plots(cell),
+    count = owners?.length ?? 0;
+  const dense = issuedDensePages(frontier);
+  if (count > 1 && !dense) throw Error("Legacy signed packet requires a single owner");
+  if (count > densePageOwnerLimit) throw Error("Signed page owner allowance exceeded");
   const geometry = geometryReply(raw.geometry);
   if (
     geometry === "split" ||
@@ -560,22 +577,20 @@ export function frontierReply(
     geometry.coverage.firstRow !== 0 ||
     geometry.coverage.endRow !== frontierSide ||
     geometry.coverage.cellSize !== frontier.plan.cellSize ||
-    geometry.owners.length !== (plot ? 1 : 0) ||
-    geometry.owners[0]?.id !== plot?.item.id ||
+    geometry.owners.length !== count ||
+    !geometry.owners.every((o, i) => o.id === owners?.[i]?.item.id) ||
     !geometry.batches.length
   )
     throw Error("Incomplete continuation block");
-  if (frontierPacketBytes(geometry) > maxBytes)
+  if (frontierPacketBytes(geometry) > (dense ? Math.min(maxBytes, densePageBytes) : maxBytes))
     throw Error("Signed envelope exceeds its allowance");
-  // Only the exact granted owner can be staged for indexed native readback.
-  // One pitch of slack covers the last
-  // half quad, signed collar arms and scatter crowns beyond a station centre.
+  // Only exact granted owners can be staged. One pitch of slack covers the
+  // last half quad, signed collar arms and scatter crowns at a station edge.
   const reach = (frontierSide / 2 + 1) * frontier.plan.cellSize;
+  const contains = (id: string) => owners?.some(({ item }) => item.id === id) ?? false;
   for (const b of geometry.batches) {
     if (
-      b.parts.some(
-        (p) => (p.owner !== null && p.owner !== plot?.item.id) || p.part === "geologic-section",
-      )
+      b.parts.some((p) => (p.owner !== null && !contains(p.owner)) || p.part === "geologic-section")
     )
       throw Error("Undeclared continuation owner");
     for (let i = 0; i < b.positions.length; i++) {
@@ -584,6 +599,8 @@ export function frontierReply(
         throw Error("Continuation exceeds its frame");
     }
   }
+  if (dense && !verifyFrontierStock(frontier, cell, geometry))
+    throw Error("Unverified plural signed stock geometry");
   // A missing channel mesh also gives a negative solid ray. Require an actual
   // indexed wet vertex at each declared station independently of native readback.
   const wet = new Map<number, number>(),

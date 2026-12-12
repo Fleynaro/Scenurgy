@@ -336,7 +336,13 @@ export {
   evergreenSitePack,
   foothillSitePack,
 } from "./habitat";
-export { avenueSitePack, connectorSitePack, feederSitePack, regionalSitePack } from "./regional";
+export {
+  avenueSitePack,
+  connectorSitePack,
+  densePageSitePack,
+  feederSitePack,
+  regionalSitePack,
+} from "./regional";
 export { tributarySitePack, type TributaryGrant } from "./tributary";
 // Worker readers need the exact stock registration, not the World writer.
 export { layeredRoadSitePack } from "./roads";
