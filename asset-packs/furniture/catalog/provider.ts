@@ -1,0 +1,242 @@
+import {
+  checkedGalleryValues,
+  hashAssetRecipe,
+  linkAssetProvider,
+  sealAssetRecipe,
+  validatePreparedAsset,
+  type BuildRequest,
+  type BuiltAsset,
+  type GalleryBuilder,
+  type GalleryField,
+  type GalleryValues,
+  type PreparedAsset,
+  type Provider,
+  type ProviderControl,
+  type ProviderInput,
+  type ProviderResult,
+} from "@scenurgy/asset-sdk";
+import {
+  canonicalJson,
+  ContractFault,
+  type PackPin,
+  type SymbolDefinition,
+} from "@scenurgy/contracts";
+import { key, palette, type Dials, type Inputs, type Studio, type Lod } from "./stock";
+import { Workshop } from "./workshop";
+
+/** Every item has a typed, discoverable physical domain, never a style selector. */
+export abstract class FurnitureBuilder<S extends Dials> {
+  /** @param controls - Shared and item-specific physical controls. */
+  constructor(readonly controls: S) {}
+  /** @param work - Blank workshop. @param p - Admitted physical controls.
+   * @returns The part inventory indirectly via the supplied workshop. */
+  abstract compose(work: Workshop, p: Inputs<S>): void;
+}
+/** Complete parameters, not a preset name, travel with the authenticated recipe. */
+type Recipe = PreparedAsset & { readonly parameters: GalleryValues };
+interface Piece {
+  readonly operation: ReturnType<typeof key>;
+  readonly output: ReturnType<typeof key>;
+  readonly parse: (input: unknown, complete?: boolean) => GalleryValues;
+  readonly plan: (params: GalleryValues) => Workshop;
+  readonly wall: boolean;
+  readonly mass: number;
+}
+/** @param item - Registry metadata. @param record - Externally restored recipe.
+ * @returns Exact admitted parameters without supplying defaults to replay. */
+function unpack(item: Piece, record: PreparedAsset): Recipe {
+  if (
+    record.provider !== item.operation ||
+    record.outputType !== item.output ||
+    record.recipeVersion !== 1 ||
+    !("parameters" in record)
+  ) {
+    throw new ContractFault("InvalidAsset", "/furniture", "Wrong furniture operation");
+  }
+  return { ...record, parameters: item.parse(record.parameters, true) };
+}
+/** Preparation stays analytical and cheap. Every build checks the pins and
+ * recomputes the logical inventory before allocating a single vertex buffer. */
+class FurnitureOperation implements Provider<GalleryValues, Recipe, BuiltAsset> {
+  /** @param item - Admitted blueprint. @param pin - Installed immutable pack. */
+  constructor(
+    private readonly item: Piece,
+    private readonly pin: PackPin,
+  ) {}
+  /** @param input - Sparse request. @param control - Host lease and cancellation. */
+  async prepare(
+    input: ProviderInput<GalleryValues>,
+    control: ProviderControl,
+  ): Promise<ProviderResult<Recipe>> {
+    control.signal.throwIfAborted();
+    const { operation, output, parse, plan, wall, mass } = this.item;
+    if (input.outputType !== undefined && input.outputType !== output)
+      return { kind: "Unknown", reason: "Unsupported" };
+    if (input.budget.work < 2 || input.budget.bytes < 1200000 || input.budget.triangles < 9000)
+      return { kind: "Unknown", reason: "BudgetExceeded" };
+    const parameters = parse(input.params);
+    const value = await sealAssetRecipe({
+      provider: operation,
+      outputType: output,
+      parameters,
+      recipeVersion: 1,
+      packageDigest: this.pin.digest,
+      catalog: input.catalog,
+      dependencyFingerprint: input.dependencyFingerprint,
+      construction: plan(parameters).declare(wall, mass),
+    });
+    control.signal.throwIfAborted();
+    return { kind: "Witness", value };
+  }
+  /** @param request - Pinned prepared state, LOD and budget. @param control - Cancellation.
+   * @returns Transferable geometry, or an explicit refusal instead of a silent downgrade. */
+  async build(
+    request: BuildRequest<Recipe>,
+    control: ProviderControl,
+  ): Promise<ProviderResult<BuiltAsset>> {
+    control.signal.throwIfAborted();
+    const { level, budget } = request;
+    if (level !== 0 && level !== 1 && level !== 2)
+      return { kind: "Unknown", reason: "Unsupported" };
+    const { digest, ...record } = unpack(this.item, validatePreparedAsset(request.prepared));
+    const work = this.item.plan(record.parameters),
+      inventory = work.declare(this.item.wall, this.item.mass);
+    if (
+      record.packageDigest !== this.pin.digest ||
+      (await hashAssetRecipe(record)) !== digest ||
+      canonicalJson(record.construction) !== canonicalJson(inventory)
+    )
+      throw new ContractFault("InvalidAsset", "/furniture", "Wrong furniture inventory");
+    const lease = inventory.lods[level];
+    if (
+      !lease ||
+      budget.work < 3 ||
+      budget.bytes < lease.maxBytes ||
+      budget.triangles < lease.maxTriangles
+    )
+      return { kind: "Unknown", reason: "BudgetExceeded" };
+    return {
+      kind: "Witness",
+      value: {
+        schemaVersion: 1,
+        recipe: digest,
+        level,
+        geometry: work.render(level, control.signal),
+      },
+    };
+  }
+}
+/** @param builder - One item-specific class. @param descriptor - Gallery metadata
+ * and sparse demonstrations. @returns Versioned SDK installation and a Gallery
+ * card; the two paths share recipe validation, geometry and optical semantics. */
+export function register<S extends Dials>(
+  builder: FurnitureBuilder<S>,
+  descriptor: {
+    id: string;
+    name: string;
+    category: string;
+    description: string;
+    mass: number;
+    wall?: boolean;
+    examples: readonly (readonly [string, string, Partial<Inputs<S>>])[];
+  },
+) {
+  const { id, name, category, description, examples, mass, wall = false } = descriptor;
+  const operation = key("make." + id),
+    output = key("kind." + id);
+  const entries = Object.entries(builder.controls);
+  const fields = entries.map(([k, v]) => v.field(k));
+  const defaults = Object.fromEntries(entries.map(([k, v]) => [k, v.initial]));
+  function parse(input: unknown, complete = false): Inputs<S> {
+    if (
+      !input ||
+      typeof input !== "object" ||
+      Array.isArray(input) ||
+      Object.keys(input).some((k) => !Object.hasOwn(builder.controls, k))
+    ) {
+      throw new ContractFault("InvalidAsset", "/furniture", "Unknown furniture control");
+    }
+    try {
+      return checkedGalleryValues(
+        { fields },
+        complete ? input : { ...defaults, ...input },
+      ) as Inputs<S>;
+    } catch {
+      throw new ContractFault(
+        "InvalidAsset",
+        "/furniture/" + id,
+        "Out-of-range or missing parameter",
+      );
+    }
+  }
+  const piece: Piece = {
+    operation,
+    output,
+    parse,
+    wall,
+    mass,
+    plan(params) {
+      const p = parse(params, true),
+        work = new Workshop(p as Studio);
+      builder.compose(work, p);
+      return work;
+    },
+  };
+  const link = (pin: PackPin) =>
+    linkAssetProvider({
+      pin,
+      id: operation,
+      params: parse,
+      prepared: (record) => unpack(piece, record),
+      create: () => new FurnitureOperation(piece, pin),
+    });
+  const symbols: SymbolDefinition[] = [
+    { id: output, kind: "type", label: name },
+    { id: operation, kind: "provider", label: "Construct " + name, outputs: [output] },
+  ];
+  const detail: GalleryField = {
+    key: "lod",
+    label: "Geometry detail",
+    kind: "select",
+    group: "Representation",
+    options: ["near", "mid", "far"].map((value) => ({ value, label: value })),
+  };
+  function card(manifest: { namespace: string; version: string }): GalleryBuilder {
+    return {
+      id,
+      name,
+      description,
+      category,
+      tags: ["furniture", category.toLowerCase(), ...id.split("-")],
+      fields: [detail, ...fields],
+      presets: examples.map(([name, description, sample]) => ({
+        name,
+        description,
+        values: { ...parse(sample), lod: "near" },
+      })),
+      async build({ lod, ...raw }) {
+        const level: Lod =
+          lod === "near"
+            ? 0
+            : lod === "mid"
+              ? 1
+              : lod === "far"
+                ? 2
+                : (() => {
+                    throw Error("Unknown LOD");
+                  })();
+        const params = parse(raw, true);
+        const { buildGalleryProvider } = await import("@scenurgy/asset-sdk/gallery-provider");
+        return buildGalleryProvider(
+          manifest,
+          link,
+          params,
+          level,
+          0,
+          palette(params as Studio, level),
+        );
+      },
+    };
+  }
+  return { id, link, symbols, card };
+}

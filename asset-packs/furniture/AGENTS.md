@@ -1,0 +1,7 @@
+# Furniture — builder requirements
+
+Inherits [repository AGENTS.md](../../AGENTS.md) and [all shared asset acceptance gates](../AGENTS.md).
+
+Follow the [shared variation and screenshot requirements](../AGENTS.md#4-maximum-composable-variation-and-reproducible-examples). Independently parameterize parts, materials, dimensions and construction choices. Styles are editable data presets, not global style enums. Every builder's own README must cover its parameter surface and embed actual generated images.
+
+Use meaningful near, medium and far construction. Preserve surviving part identities, support and attachment frames across render LOD; verify actual geometry, budgets and held-out combinations independently. Do not duplicate or reroute historic Interior providers.

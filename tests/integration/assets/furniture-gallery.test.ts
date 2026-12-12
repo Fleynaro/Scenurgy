@@ -1,0 +1,150 @@
+import { createHash } from "node:crypto";
+import { it, expect } from "vitest";
+import { furnitureManifest } from "@scenurgy/furniture-pack";
+import cards from "@scenurgy/furniture-pack/gallery";
+import type { GalleryModel } from "@scenurgy/asset-sdk";
+
+const roles = new Set<string>(furnitureManifest.symbols.map((s) => s.id));
+/** @param model - Actual SDK projection.
+ * @returns Geometry-only fingerprint, costs and visible components. Finishes
+ * are excluded deliberately: a recolour must not count as a geometric variant. */
+function inspect(model: GalleryModel) {
+  let triangles = 0,
+    bytes = 0,
+    base = Infinity;
+  const hash = createHash("sha256"),
+    owners = new Set<string>();
+  for (const m of model.meshes) {
+    const n = m.normals;
+    if (!n || n.length !== m.positions.length || !roles.has(m.material))
+      throw Error("Unmapped finish or normal");
+    hash.update(m.positions).update(n).update(m.indices);
+    triangles += m.indices.length / 3;
+    bytes += m.positions.byteLength + n.byteLength + m.indices.byteLength;
+    let first = 0;
+    for (const part of m.surfaces ?? [
+      { part: m.part, firstIndex: 0, indexCount: m.indices.length, slot: m.part },
+    ]) {
+      if (
+        part.slot !== part.part ||
+        part.firstIndex !== first ||
+        !part.indexCount ||
+        part.indexCount % 3 !== 0
+      )
+        throw Error("Ambiguous hit interval");
+      first += part.indexCount;
+      const role = part.part.split(".")[0];
+      if (!role || !roles.has("furniture:part." + role) || owners.has(part.part))
+        throw Error("Unregistered or duplicated " + part.part);
+      owners.add(part.part);
+    }
+    if (first !== m.indices.length) throw Error("Unattributed triangles");
+    for (let i = 1; i < m.positions.length; i += 3) base = Math.min(base, m.positions[i] ?? NaN);
+  }
+  return { hash: hash.digest("hex"), owners, triangles, bytes, base };
+}
+/** @param model - Geometry to query independently of the declared part centre.
+ * @param x - Ray offset in metres. @param z - Ray depth in metres.
+ * @returns First visible hit from above. Project each face to XZ, interpolate
+ * Y barycentrically, skip edge-on projections and choose the nearest surface. */
+function top(model: GalleryModel, x: number, z: number) {
+  let highest = -Infinity,
+    owner = "";
+  for (const { positions: p, indices: t, surfaces, part } of model.meshes) {
+    const q = (i: number, k: number) => p[(t[i] ?? NaN) * 3 + k] ?? NaN;
+    for (let i = 0; i < t.length; i += 3) {
+      const x0 = q(i, 0),
+        z0 = q(i, 2),
+        ux = q(i + 1, 0) - x0,
+        uz = q(i + 1, 2) - z0,
+        vx = q(i + 2, 0) - x0,
+        vz = q(i + 2, 2) - z0;
+      const area = ux * vz - uz * vx;
+      if (Math.abs(area) < 1e-12) continue;
+      const s = ((x - x0) * vz - (z - z0) * vx) / area,
+        r = (ux * (z - z0) - uz * (x - x0)) / area;
+      if (s < 0 || r < 0 || s + r > 1) continue;
+      const y = (1 - s - r) * q(i, 1) + s * q(i + 1, 1) + r * q(i + 2, 1);
+      if (y > highest) {
+        highest = y;
+        owner =
+          surfaces?.find((k) => k.firstIndex <= i && i < k.firstIndex + k.indexCount)?.part ?? part;
+      }
+    }
+  }
+  return owner;
+}
+
+it("registers a furniture operation for every distinct editor entry", () => {
+  expect(cards).toHaveLength(10);
+  expect(new Set(cards.map((c) => c.id)).size).toEqual(cards.length);
+  for (const { id, fields, presets } of cards) {
+    expect(roles.has("furniture:make." + id)).toBe(true);
+    expect(fields.filter((f) => f.kind === "select").map((f) => f.key)).toEqual(["lod"]);
+    expect(fields.length).toBeGreaterThanOrEqual(13);
+    expect(presets.length).toBeGreaterThanOrEqual(3);
+  }
+});
+for (const card of cards) {
+  it(card.id + " preserves picked parts and floor contacts through three real LODs", async () => {
+    const base = card.presets[0]?.values;
+    if (!base) throw Error("Missing default");
+    const extremes = ["min", "max"].map((_, i) =>
+      Object.fromEntries(
+        card.fields.flatMap((f, j) =>
+          f.kind === "range" ? [[f.key, (j + i) % 2 === 0 ? f.min : f.max]] : [],
+        ),
+      ),
+    );
+    const shapes = new Set<string>();
+    for (const [index, params] of [...card.presets.map((p) => p.values), ...extremes].entries()) {
+      let previous: ReturnType<typeof inspect> | undefined, reference: GalleryModel["facts"];
+      for (const [level, lod] of ["near", "mid", "far"].entries()) {
+        const model = await card.build({ ...params, lod }),
+          m = inspect(model);
+        expect(model.facts?.LOD).toEqual(level);
+        if (!["wall-shelf", "coat-rail"].includes(card.id))
+          expect(Math.abs(m.base)).toBeLessThan(0.002);
+        expect(model.meshes.length).toBeLessThanOrEqual(7);
+        expect(m.triangles).toBeLessThan(48001);
+        expect(m.bytes).toBeLessThan(6000000);
+        if (previous) {
+          expect(m.triangles).toBeLessThan(previous.triangles);
+          expect(m.bytes).toBeLessThan(previous.bytes);
+          for (const id of m.owners)
+            if (!previous.owners.has(id)) throw Error("Part appeared only at lower detail: " + id);
+          for (const key of ["Parts", "Attachments", "Supports", "Colliders"])
+            expect(model.facts?.[key]).toEqual(reference?.[key]);
+        } else {
+          reference = model.facts;
+          if (index < card.presets.length) shapes.add(m.hash);
+          if (index === 0) expect(inspect(await card.build(base)).hash).toEqual(m.hash);
+        }
+        previous = m;
+      }
+    }
+    expect(shapes.size).toEqual(card.presets.length);
+    await expect(card.build({ ...base, width: Number.NaN })).rejects.toThrow();
+    await expect(card.build({ ...base, style: "royal" })).rejects.toThrow();
+  });
+}
+it("resolves the seat before its frame, independent of tint, and removes disabled hardware", async () => {
+  const chair = cards.find((c) => c.id === "armchair");
+  if (!chair) throw Error("Unknown armchair");
+  const preset = chair.presets[0]?.values;
+  for (const lod of ["near", "mid", "far"]) {
+    const model = await chair.build({
+      ...preset,
+      lod,
+      wood: 0x101010,
+      trim: 0x101010,
+      fabric: 0x101010,
+    });
+    expect(top(model, 0.02, 0.09)).toBe("seat.cushion");
+    expect(top(model, 0.02, -0.34)).toBe("back.panel");
+    expect(top(model, 3, 3)).toBe("");
+    expect([...inspect(model).owners].some((id) => id.startsWith("button."))).toBe(lod === "near");
+  }
+  const untrimmed = await chair.build({ ...preset, buttons: 0 });
+  expect([...inspect(untrimmed).owners].some((id) => id.startsWith("button."))).toBe(false);
+});
