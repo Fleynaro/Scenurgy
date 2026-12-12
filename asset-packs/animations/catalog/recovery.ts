@@ -107,12 +107,15 @@ export const recovery = group("Effort and recovery", [
           rightFoot: [0.28, 0, 0],
         },
       },
-      face({
-        eyeBlinkLeft: close,
-        eyeBlinkRight: close,
-        jawOpen: arc([0, 0.06], [0.47, 0.06], [0.77, 0.63], [1, 0.047]),
-        browInnerUp: 0.2,
-      }),
+      face(
+        {
+          eyeBlinkLeft: close,
+          eyeBlinkRight: close,
+          jawOpen: arc([0, 0.06], [0.47, 0.06], [0.77, 0.63], [1, 0.047]),
+          browInnerUp: 0.2,
+        },
+        { priority: 3 },
+      ),
       grip("right", arc([0, 0.277], [0.5, 0.231], [0.83, 0.035], [1, 0.183]), { spread: 0.22 }),
       { kind: "breath", id: "sleep", rate: 10, depth: 0.67, blink: 0 },
     ],

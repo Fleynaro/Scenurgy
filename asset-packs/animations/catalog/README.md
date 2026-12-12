@@ -22,3 +22,37 @@ These are authoring and review questions. They identify the minimum reusable mec
 A moving frame can be a wheel, a tray or a handhold. Changing the frame path should carry every local anchor through the same rigid transform. Replacing the surrounding gait or speech should leave feasible hard constraints intact. A far-away anchor must remain visibly unresolved and produce a diagnostic. An independent test combines carrying a moving fixture with a spoken reprimand and renames the anchors. A new compatible provider needs its own registration and numerical review, without any catalog dispatch in the solver.
 
 The playable studies are scoped visual interactions. They have no dependency on director planning or semantic inference. In particular, choreographed contact is only intended contact. Physical friction, object ownership and action success require separate World observations.
+
+## Authoring and replay
+
+[The index](index.ts) joins six independent arrays, eight scores each. Open [traversal](traversal.ts), [conversation](conversation.ts), [handwork](handwork.ts), [controls](controls.ts), [sport and rhythm](rhythm.ts) or [recovery](recovery.ts) for the exact inputs. The [authoring helpers](authoring.ts) only construct plain records. No callback, reference to a browser object or compiled state is stored in a preset. The arrays are shared throughout the page lifetime. Decode a private copy before making editor changes.
+
+```ts
+import { humanMotion } from "@scenurgy/animations-pack";
+import type { AssetRig } from "@scenurgy/asset-sdk";
+
+function replay(rig: AssetRig, selected: number) {
+  const study = humanMotion.presets[selected];
+  if (!study) throw Error("Select an installed motion study");
+  const request = humanMotion.decode(JSON.parse(JSON.stringify(study.request)));
+  const program = humanMotion.compile(rig, { ...request, seed: 508 });
+  return program.sample(request.duration * 0.5);
+}
+```
+
+Durations, event positions, starts, fades and speech cues are in seconds. Curve phases range from 0 to 1 within a pass. The catalog's `arc` uses cubic eased intervals. Use `line` to cross a sequence of evenly spaced points without coming to rest at every sample. A prop's clock defaults to the whole score. See [timed signals](../synthesis/README.md) for validation, repetition and dependency rules.
+
+All dimensions refer to a 1.76 m rehearsal rig unless marked relative. Positive X is anatomical left, Y is up and +Z is forward. Rotations use radians. A wrist target denotes the wrist joint, usually several centimetres behind a handle or fingertip. A foot target denotes the ankle, about 75 mm above a flat sole on this rig. The origin for a standing actor is on the floor. The `root.move` field offsets the pelvis from bind. The actor frame follows this displacement, so a crouch also lowers targets expressed in that frame. Use a world target for a floor anchor that must stay fixed.
+
+- In the stair study the crate sits in the actor frame. Both hands address different local offsets on the same prop, independent of shoulder sway. At 1.5 steps/s the speed of 0.525 m/s yields 0.35 m between consecutive mid-stance samples. Changing tread pitch requires changing speed or cadence as well.
+- The crank rotates through two turns. Each pedal counter-rotates by the same amount to keep its surface level. The foot target sits above the pedal in its own coordinates. The same rule lets a spoon move around a bowl without accumulating twist in the wrist.
+- An object attached to a joint, such as the conductor's baton, reads the final joint pose. A wrist following a moving handle uses an independent frame. A target cannot be driven by its own follower.
+- In the high-five, the second actor has an independent score and a stage placement. A test composes both hierarchies and compares points on the palm pads at the shared instant. The other actor inherits the same rig and appearance. There is no automatic negotiation between performers.
+
+## Inspecting a change
+
+Run `npx vitest run tests/integration/motion-catalog.test.ts` at the repository root. The [integration fixture](../../../tests/integration/motion-catalog.test.ts) decodes JSON, removes the provider catalog, reconstructs world poses from parent-relative deltas and checks the visible changes specific to each score. It samples at least 30 times per second and tests a backward seek. Contact tolerance is 3 mm at a solved pivot. The 11 m/s positional and 27 rad/s angular limits flag discontinuities in this bounded fixture. They are regression alarms, not universal biological limits.
+
+Use `node tools/provider-fixtures/storyboards.mjs sip pedal high-five` for a short capture pass or omit the IDs to regenerate every sheet with the [browser runner](../../../tools/provider-fixtures/storyboards.mjs). Inspect both endpoints, release and contact frames and playback between them. The integration checks detected a disappearing eyelid hold and protect against an abrupt brush-hand turn and feet moving below the rehearsal floor. Geometry at the skin surface needs separate visual checks.
+
+The set uses authored contact frames. Extreme stature or limb length may require moving a fixed prop or selecting a different approach. A joint meeting a target does not prove that all the fingers clear a solid or that a plantar surface supports a load. The handwork examples animate tools and facial response without changing liquid, ink, paper or food. Ball trajectories, steps and falls are choreographed. The static support projection can be outside the footprint during transfer to a seat or mat. These limits are particularly important when using a study as a starting point for an interactive scene.
