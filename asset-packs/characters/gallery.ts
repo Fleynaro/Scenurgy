@@ -17,6 +17,11 @@ export default [
     category: "Characters",
     heavy: true,
     featured: true,
+    presetSheet: {
+      url: new URL("./portraits.jpg", import.meta.url).href,
+      columns: 5,
+      aspect: 1,
+    },
     description:
       "Build an adult figure, face, hair and outfit. Open Animate for skeletal motion and ARKit 52 expressions. Choose None in each wardrobe slot for an unclothed mannequin.",
     tags: [

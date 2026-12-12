@@ -52,6 +52,20 @@ test("a built human combines motion and expression and keeps both across detail 
   await page.goto("/models.html?model=characters%2Fhuman");
   const near = await ready();
   const initialBuilds = await builds();
+  await button("Browse 10 presets").click();
+  const previews = page.getByRole("group", { name: "Preset previews" });
+  await expect(previews.getByRole("button")).toHaveCount(10);
+  await expect(previews.locator("img").first()).toHaveJSProperty("complete", true);
+  await expect
+    .poll(() =>
+      previews
+        .locator("img")
+        .first()
+        .evaluate((img: HTMLImageElement) => img.naturalWidth),
+    )
+    .toBeGreaterThan(0);
+  await button("Hide previews").click();
+  expect(await builds()).toBe(initialBuilds);
   expect(initialBuilds).toBeGreaterThan(0);
   await expect(page.getByLabel("Geometry detail")).toHaveValue("near");
   await expect(field("Live update")).not.toBeChecked();

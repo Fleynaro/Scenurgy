@@ -25,8 +25,9 @@ The rig exposes the 52 [ARFaceAnchor coefficients](https://developer.apple.com/d
 ```ts
 const player = viewer.setModel(model, true);
 player?.set({
-  clip: "walk", playing: true,
-  weights: { mouthSmileLeft: 0.8, mouthSmileRight: 0.8, cheekSquintLeft: 0.35 }
+  clip: "walk",
+  playing: true,
+  weights: { mouthSmileLeft: 0.8, mouthSmileRight: 0.8, cheekSquintLeft: 0.35 },
 });
 ```
 
