@@ -191,6 +191,28 @@ describe("interior fabric", () => {
       if (Math.abs(m - 1) > 0.0001) throw Error("Unnormalized normal");
     }
   });
+  it("can turn off mineral bands without turning off the eroded collision surface", async () => {
+    const plan = planLevel({
+      seed: 1996,
+      rooms: [{ id: "u", shape: "box", width: 7, height: 4, depth: 6 }],
+      finish: { erosion: 0.74, windows: 0, strata: 0, panels: 0, pipes: 0, ribs: 0 },
+    });
+    const room = plan.rooms[0];
+    if (!room) throw Error();
+    for (const lod of [0, 2] as const) {
+      const a = await buildModule(room, plan.seed, lod);
+      const b = await buildModule(
+        { ...room, finish: { ...room.finish, strata: 1 } },
+        plan.seed,
+        lod,
+      );
+      const pigments = (mesh: typeof a.mesh) =>
+        mesh.filter((m) => m.material === "levels:basalt" || m.material === "levels:calcite");
+      expect(pigments(a.mesh)).toHaveLength(0);
+      expect(pigments(b.mesh)).toHaveLength(2);
+      expect(a.digest).toBe(b.digest);
+    }
+  });
   it("migrates both exact historical files; arbitrary style tokens and fractional counts stay rejected", async () => {
     const { catalog } = await discover({
       "asset-packs/levels/gallery.ts": () => import("@scenurgy/levels-pack/gallery"),

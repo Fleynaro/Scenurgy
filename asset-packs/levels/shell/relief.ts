@@ -5,10 +5,20 @@ import type { Paint, Skin } from "./surface";
 import { mix, shift, up } from "./surface";
 import type { WallMap } from "./window";
 
+/** @param s - Finish scope. @param id - Facet or fracture address.
+ * @returns Whether mineral paint can appear here. Grow the distribution
+ * from a monochrome host to full coverage before strengthening individual
+ * veins. The field is stable when a neighbouring tile or LOD disappears. */
+function mineralAt(s: Skin, id: string) {
+  const spread = 2 * s.style.strata;
+  return spread >= 1 || (spread > 0 && fraction(s.seed, id + "inclusion") < spread);
+}
+
 /** @param s - Scope. @param id - Address of a solid facet.
  * @param h - Relative bed height. @returns A deterministic mineral streak
  * with a coarse, wavy bedding direction instead of white-noise speckle. */
 function layer(s: Skin, id: string, h: number): Paint {
+  if (!mineralAt(s, id)) return "wall";
   const n = fraction(s.seed, id + "vein");
   // Fold normals and exposure vary locally. Sampling only the row index
   // made a circular cavern look striped even after physical displacement.
@@ -173,7 +183,8 @@ export function relief(
         const tip = shift(mix(mix(A, C, 0.5), B, 0.35), up, -0.08 * f.erosion);
         const q = label + ".flake." + String(i);
         s.tri(q, paint, mix(A, B, 0.45), end, tip);
-        if (!s.lod) s.tri(q, "basalt", tip, end, mix(A, C, 0.75));
+        if (!s.lod)
+          s.tri(q, mineralAt(s, s.prefix + q) ? "basalt" : paint, tip, end, mix(A, C, 0.75));
       }
     }
     a = b;

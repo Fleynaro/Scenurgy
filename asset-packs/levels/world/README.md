@@ -17,3 +17,16 @@ The [pack manifest](../manifest.ts) registers the **same catalog** in the [aggre
 The source grammar admits at most 32 KiB, 32 rooms, 48 passages and eight different floor heights. Aggregate counts are **totals**, including exact pins. The search budget is 1,536 trials. At the installed detail, the assembly is limited to 390,000 triangles and 32 MiB of position, normal and index data. Additional command, recipe and worker budgets still apply. These are refusal limits, not a promise that every combination fits. Production uses one provisional geometry worker; the fresh authoritative check also does CPU work on the host. No streaming or mobile performance claim is implied.
 
 Run `npx vitest run tests/unit/assets/levels.test.ts tests/unit/assets/levels-shell.test.ts tests/integration/player/levels.test.ts --minWorkers=1 --maxWorkers=1`. Coverage includes all nine portable examples, a non-stock hand-authored flight, independent low-detail collider reconstruction, a 5 mm worker distortion, a conflicting pin, a wrong request hash, missing receipt and unchanged historical prefix.
+
+## Four generated Worlds
+
+![Room and first passage in a limestone cavern, cloister, medical wing and converted mill](world-interiors.jpg)
+
+Each row is one fresh **World → Ready-made examples → Generate world** session. Left: the starting room. Right: the same generated assembly after **Next viewpoint**. From top to bottom:
+
+- **Karst descent**, 71706: a limestone hub with a separate ice stair and a bending passage.
+- **Under the cloister**, 71707: a tall hall and the first flight into the stone galleries.
+- **North ward**, 71708: a hospital entry with a glazed link to a work area.
+- **Converted mill**, 71709: an industrial shell retaining its services on the way to a second level.
+
+To inspect the other rooms and junctions, advance through the next three viewpoints. The [browser checks](../../../tests/browser/levels-world.spec.ts) assert the visible canvas, World revision, initial room, nonempty contact and unchanged recipe between viewpoints. These are local Chromium / SwiftShader canvas captures from the ordinary Player, not Models cutaways. No exterior scenery or furniture is assumed.
