@@ -231,10 +231,18 @@ export function fits(
   return survey.grid.protected.every((w) => gapSquared(b, w) >= d.setback * d.setback);
 }
 
-/** A component of touching parts has one independently measured job per selected role. A
- * mount dynamically reads the assigned enclosure, and each join requests the two actual
- * owners' results. Shared port capacity prevents two callers spending the same opening.
- * Independent roles in different components still collide in the same horizontal survey. */
+/** A component of touching parts has one independently measured job per selected role.
+ * Mounts declare the enclosure they read, and joins declare the two participating owners.
+ * Shared capacity prevents two callers spending the same opening.
+ * @param group - Assigned parts and directed joins in one connected component.
+ * @param x - Candidate X coordinate in survey millimetres.
+ * @param z - Candidate Z coordinate in survey millimetres.
+ * @param survey - Measured frame and protected land used for all parts.
+ * @param signal - Lifetime of the placement attempt.
+ * @param observe - Optional scoped measurement diagnostics.
+ * @param previous - Placements of earlier components that occupy this survey.
+ * @param inventory - Committed owners and obstacles that candidates must respect.
+ * @returns Independently joined parts or undefined when this translation has no witness. */
 function construct(
   group: Group,
   x: number,
@@ -267,9 +275,8 @@ function construct(
     jobs.set(roleKey(offer.role), {
       id: offer.provider,
       cost: offer.cost,
-      propose(inputs) {
-        if (mounted && !inputs.has(roleKey(mounted.to)))
-          return { kind: "Needs", reads: [roleKey(mounted.to)] };
+      ...(mounted && { reads: [roleKey(mounted.to)] }),
+      propose() {
         const physical = offer.fixed
           ? inventory.parts.find((p) => identity(p.offer) === identity(offer))?.physical
           : offer.link.measure(at, offer.size, survey, signal, observe);
@@ -288,8 +295,8 @@ function construct(
     const method: SpecialistMethod<Value> = {
       id: e.kind,
       cost: 0,
-      propose(inputs) {
-        if (keys.some((k) => !inputs.has(k))) return { kind: "Needs", reads: keys };
+      reads: keys,
+      propose() {
         const [left, right] = joinPorts[e.kind];
         return {
           kind: "Produced",

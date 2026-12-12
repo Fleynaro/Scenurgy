@@ -56,10 +56,10 @@ export function negotiateSite(
   const parcels: SpecialistMethod<Evidence> = {
     id: "site:gradedFootprints",
     cost: 0,
+    reads: [surface],
     propose(inputs) {
       const measured = inputs.get(surface);
-      if (!measured) return { kind: "Needs", reads: [surface] };
-      if (measured.kind !== "surface") return failed;
+      if (measured?.kind !== "surface") return failed;
       const until = Math.ceil((max * (measured.variant + 1)) / variants);
       const plan = place(measured.field, measured.variant, until);
       return plan ? { kind: "Produced", value: { kind: "layout", plan } } : failed;

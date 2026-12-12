@@ -59,6 +59,61 @@ it("charges the same measured resource across multiple consumers and drops provi
   ]);
 });
 
+it("resolves each method's declared reads before probing conditional evidence", () => {
+  const probes: string[] = [];
+  const unusable: SpecialistMethod<number> = {
+    id: "imported",
+    cost: 0,
+    reads: ["outside"],
+    propose() {
+      throw Error("A method ran without its declared observation");
+    },
+    verify: () => rejected,
+  };
+  const adaptive: SpecialistMethod<number> = {
+    id: "surveyed",
+    cost: 1,
+    reads: ["surface"],
+    propose(inputs) {
+      expect([...inputs.keys()]).toEqual(
+        inputs.has("clearance") ? ["surface", "clearance"] : ["surface"],
+      );
+      probes.push("adaptive");
+      return inputs.get("clearance") === 3
+        ? { kind: "Produced", value: 7 }
+        : { kind: "Needs", reads: ["clearance"] };
+    },
+    verify: (value) => value === 7 || rejected,
+  };
+  const methods = new Map<string, readonly SpecialistMethod<number>[]>([
+    ["destination", [adaptive, unusable]],
+    ["neighbour", [{ ...row("independent", 0, 2), reads: ["surface"] }]],
+    ["surface", [row("measured", 0, 4)]],
+    ["clearance", [row("scanned", 0, 3)]],
+  ]);
+  const result = negotiateSpecialists({
+    ...base,
+    goals: ["neighbour", "destination"],
+    methods: (key) => methods.get(key) ?? [],
+  });
+  expect(result).toMatchObject({ kind: "Witness", branches: 2 });
+  if (result.kind !== "Witness") throw Error("Missing measured realization");
+  expect(Object.fromEntries(result.value.values)).toEqual({
+    surface: 4,
+    clearance: 3,
+    destination: 7,
+    neighbour: 2,
+  });
+  expect(probes).toEqual(["adaptive", "adaptive"]);
+  expect(
+    negotiateSpecialists({
+      ...base,
+      goals: ["destination"],
+      methods: (key) => (key === "destination" ? [unusable] : []),
+    }),
+  ).toMatchObject({ kind: "Unresolved", reason: "Unsupported" });
+});
+
 it("matches independent exhaustive integer search on 160 different budgets and coupled inequalities", () => {
   for (let seed = 0; seed < 160; seed++) {
     const cap = 1 + (seed % 13),

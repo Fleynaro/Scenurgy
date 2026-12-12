@@ -25,7 +25,10 @@ export interface SpecialistMethod<Value> {
   readonly id: string;
   /** Prefer lower costs. Cost cannot override an unmet hard demand. */
   readonly cost: number;
-  /** @param inputs - Direct witnesses obtained so far. Request any missing prerequisite by key.
+  /** Direct, scoped producer keys required by this method before it can run.
+   * Other alternatives for the same goal may have different prerequisites. */
+  readonly reads?: readonly string[];
+  /** @param inputs - Declared witnesses and any additional reads obtained during this branch.
    * @returns A detached result, a demand for further evidence or an exact branch refusal. */
   readonly propose: (inputs: ReadonlyMap<string, Value>) => SpecialistFeedback<Value>;
   /** @param value - Selected output. @param inputs - Direct evidence for this specific branch.
@@ -125,6 +128,17 @@ export function negotiateSpecialists<Value>(
     work += units;
     network.debit?.(units);
   }
+  /** @param reads - Declared or newly requested producer keys.
+   * @param known - This consumer's verified direct inputs.
+   * @returns New keys in reverse canonical order for the traversal stack.
+   * Charge duplicate reads before deduplication to bound provider declarations. */
+  function unread(reads: readonly string[], known: ReadonlyMap<string, Value>): string[] {
+    spend(reads.length);
+    return [...new Set(reads)]
+      .filter((key) => !known.has(key))
+      .sort()
+      .reverse();
+  }
   /** @param job - Selected effect. @param method - Chosen operation. @param reason - Optional rejection. */
   function report(job: string, method?: string, reason?: Reason) {
     try {
@@ -182,20 +196,16 @@ export function negotiateSpecialists<Value>(
         radices.push(methods.length);
         report(key, method.id);
         choices.set(key, method.id);
-        stack.push({ key, method, inputs: new Map(), pending: [] });
+        const inputs = new Map<string, Value>();
+        stack.push({ key, method, inputs, pending: unread(method.reads ?? [], inputs) });
         continue;
       }
       if (!frame) throw Error("Missing job");
       const output = frame.method.propose(frame.inputs);
       if (output.kind === "Unresolved") return reject(frame.key, output);
       if (output.kind === "Needs") {
-        spend(output.reads.length);
-        // Consume in key order, independent of provider map order. A producer
-        // repeating only known inputs cannot make progress under this prefix.
-        frame.pending = [...new Set(output.reads)]
-          .filter((k) => !frame.inputs.has(k))
-          .sort()
-          .reverse();
+        // A producer repeating only known inputs cannot advance this branch.
+        frame.pending = unread(output.reads, frame.inputs);
         if (!frame.pending.length) return reject(frame.key, failure("IncompleteContext"));
         continue;
       }

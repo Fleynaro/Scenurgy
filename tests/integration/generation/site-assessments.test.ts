@@ -80,8 +80,8 @@ function policy(target: number, observations: number[]): SiteProviderPack {
                   {
                     id: "care:line",
                     cost: 0,
+                    reads: [key],
                     propose(inputs) {
-                      if (!inputs.has(key)) return { kind: "Needs", reads: [key] };
                       observations.push(station.at[0]);
                       return { kind: "Produced", value: inputs.get(key) === target };
                     },
@@ -147,7 +147,9 @@ it.each([17, 253, 2219])(
     expect(solveSite(restored.request, { stock: installation.stock, maxWork: 1 })).toMatchObject({
       reason: "BudgetExceeded",
     });
+    const verifiedCount = observations.length;
     const absent = await run([rule]);
+    expect(observations).toHaveLength(verifiedCount);
     expect(absent.result).toMatchObject({ kind: "Unresolved", reason: "Unsupported" });
     expect(absent.journal.head().revision).toBe(0);
   },
