@@ -25,6 +25,7 @@
     "./apartments/crown": "./apartments/crown.ts",
     "./apartments/massing": "./apartments/massing.ts",
     "./houses/mesh": "./houses/mesh.ts",
+    "./commercial": "./commercial/index.ts",
     "./commercial/parameters": "./commercial/parameters.ts",
     "./commercial/interior": "./commercial/interior/index.ts",
     "./commercial/roof": "./commercial/roof/index.ts",

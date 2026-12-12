@@ -1,3 +1,8 @@
+import { facadeTypes as commercialFronts } from "./commercial/facade";
+import { roofTypes as commercialRoofs } from "./commercial/roof";
+import { interiorTypes as commercialRooms } from "./commercial/interior";
+import { linkTypes } from "./commercial/links";
+import { wingTypes as commercialUses } from "./commercial/survey";
 import { facadeTypes as apartmentWalls } from "./apartments/facade";
 import { interiorTypes as apartmentInterior } from "./apartments/interior";
 import { annexTypes as apartmentWings } from "./apartments/annex";
@@ -86,7 +91,7 @@ const additions = new Set([
   ...crownTypes,
 ]);
 const { key } = houses;
-export const buildingsManifest: typeof legacyBuildingsManifest1_0 = {
+export const legacyBuildingsManifest1_1: typeof legacyBuildingsManifest1_0 = {
   ...legacyBuildingsManifest1_0,
   version: "1.1.0",
   symbols: [
@@ -110,17 +115,58 @@ export const buildingsManifest: typeof legacyBuildingsManifest1_0 = {
   ],
 };
 
-/** @param pin - Exact digest verified by the worker. @returns Only the installed house operation. */
+// Retained editions are exact inventories. Add shared construction types
+// only once even when a roof and a stair both contain the same handrail.
+const housingSymbols = new Set(legacyBuildingsManifest1_1.symbols.map((s) => s.id));
+const publicTypes = new Set([
+  ...Object.values(commercialUses),
+  "CommercialWing",
+  "TerraceFascia",
+  ...linkTypes,
+  ...commercialFronts,
+  ...commercialRooms,
+  ...commercialRoofs,
+]);
+export const buildingsManifest: typeof legacyBuildingsManifest1_1 = {
+  ...legacyBuildingsManifest1_1,
+  version: "1.2.0",
+  symbols: [
+    ...legacyBuildingsManifest1_1.symbols,
+    {
+      id: key("CommercialBuilding"),
+      kind: "type",
+      label: "Commercial and public building",
+      aliases: ["commercial building", "public building"],
+    },
+    {
+      id: key("commercial"),
+      kind: "provider",
+      label: "Commercial and public building builder",
+      outputs: [key("CommercialBuilding")],
+    },
+    ...Array.from(publicTypes)
+      .filter((label) => !housingSymbols.has(key(label)))
+      .map((label): SymbolDefinition => ({ id: key(label), kind: "type", label })),
+  ],
+};
+
+/** @param pin - Exact digest verified by the worker. @returns The original operation. */
 const link = async (pin: PackPin) => [(await import("./houses")).linkHouse(pin)];
+/** @param pin - Verified catalog. @returns Both operations present since edition 1.1. */
+const housing = async (pin: PackPin) => [
+  ...(await link(pin)),
+  (await import("./apartments")).linkApartment(pin),
+];
 export default {
   current: {
     manifest: buildingsManifest,
     link: async (pin: PackPin) => [
-      ...(await link(pin)),
-      (await import("./apartments")).linkApartment(pin),
+      ...(await housing(pin)),
+      (await import("./commercial")).linkCommercial(pin),
     ],
   },
   retained: [
+    { manifest: legacyBuildingsManifest1_1, link: housing },
     { manifest: legacyBuildingsManifest1_0, link },
     { manifest: legacyHousesManifest1_1, link },
     { manifest: legacyHousesManifest1_0, link },

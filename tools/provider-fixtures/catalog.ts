@@ -476,6 +476,15 @@ export const builderCases: readonly BuilderCase[] = [
       "Read indexed window and door hits in both directions, compare open and shut contact boxes, and measure foundation support, retained ports and actual mesh costs.",
   },
   {
+    provider: "commercial",
+    name: "storefront",
+    file: "tests/integration/assets/commercial.test.ts",
+    title: "picks commercial storefronts and checks the public threshold at every level",
+    seeds: [6521],
+    probes:
+      "Open a public shopping gallery in a cold worker. Check the real display pane, threshold, closed leaf and selective interior geometry against the sealed construction.",
+  },
+  {
     provider: "apartment",
     name: "openings",
     file: "tests/integration/assets/apartment-openings.test.ts",

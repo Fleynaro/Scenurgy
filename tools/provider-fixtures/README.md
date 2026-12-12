@@ -100,3 +100,5 @@ Use `npm run test:builder -- --provider passenger-bus` for the [bus construction
 The [bus egress probes](../../tests/integration/assets/bus-egress.test.ts) expose `passenger-bus/exit` for the release window and `passenger-bus/leaves` for folded leaves and telescoping plug doors.
 
 Run `npm run test:builder -- --case passenger-bus/capacity` for [detached replay and inventory limits](../../tests/integration/assets/bus.test.ts) on a three-section vehicle with two passenger decks.
+
+Run `npm run test:builder -- --provider commercial` for the [commercial storefront probe](../../tests/integration/assets/commercial.test.ts). The worker restores the exterior, street openings and atrium from the pinned building recipe and tests the same shot against a closed entrance.

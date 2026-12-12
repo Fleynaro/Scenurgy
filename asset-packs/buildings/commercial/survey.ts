@@ -9,6 +9,25 @@ import { towers } from "./massing";
 import { connect } from "./links";
 import type { Commercial } from "./parameters";
 
+/** Functional labels are attached to occupied and closed shells alike.
+ * Recognising use in an observation remains the responsibility of vision.
+ * Never infer access or a particular tenant solely from an exterior hit. */
+export const wingTypes = {
+  office: "OfficeWing",
+  bank: "BankBranch",
+  mall: "ShoppingCentre",
+  shop: "RetailUnit",
+  hotel: "HotelWing",
+  civic: "AdministrationWing",
+  museum: "MuseumWing",
+  market: "MarketHall",
+  station: "StationHall",
+  library: "LibraryWing",
+  exhibition: "ExhibitionHall",
+  theatre: "TheatreWing",
+  laboratory: "LaboratoryWing",
+} as const satisfies Record<Commercial["purpose"], string>;
+
 /** @param target - Site draft. @param local - One complete tower before siting.
  * @param x - Translation in metres. The geometry, assembly datums and contacts
  * translate together. Pure translation leaves sheet normals and yaw unchanged. */
@@ -87,12 +106,13 @@ export function survey(p: Commercial, seed: number, level: number, cut = 0, sign
       records: Bearing[] = [],
       q = w.p;
     local.group(w.id, "CommercialWing", [0, 0, 0], "building");
+    local.group(w.id + ".use", wingTypes[p.purpose], [0, 0, 0], w.id);
     for (const [i, ring] of w.rings.entries()) {
       signal?.throwIfAborted();
       if (ceiling && i >= ceiling) break;
       const parent = w.id + ".f" + String(i),
         y = i * q.storeyHeight;
-      local.group(parent, "Storey", [0, y, 0], w.id);
+      local.group(parent, "Storey", [0, y, 0], w.id + ".use");
       const plan = floorPlan(q, i, ring, w.core);
       const last = w.rings[i - 1];
       // The union deck covers both the room above and the ceiling below even
