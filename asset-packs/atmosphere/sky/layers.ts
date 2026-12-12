@@ -4,6 +4,20 @@ import type { Atmosphere } from "./parameters";
 /** Shared geometry of the two thin-deck approximations. Application code,
  * the camera's fog and optical shading must not assume different altitudes. */
 export const cloudLayers = Object.freeze({
+  /** Stretch factors for ice. UV frequency below one elongates the wisps
+   * along the wind; above one narrows them across the wind. These factors
+   * must be applied both to the advected origin and to the ray intersection. */
+  along: 0.56,
+  across: 1.85,
+  /** Warp amplitudes in lattice cells. Water banks retain a rounder outline. */
+  iceWarp: 1.36,
+  waterWarp: 0.86,
+  /** Octave amplitude and persistence; match the first three angular bands. */
+  amplitude: 0.55,
+  persistence: 0.51,
+  /** Incommensurate offsets between octaves, in texture turns. */
+  stepU: 0.31,
+  stepV: 0.17,
   /** Thickness of the transition on each side of a sheet, in metres. */
   feather: 56,
   /** Nominal separation between low water droplets and high ice, in metres. */

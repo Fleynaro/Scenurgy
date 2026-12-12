@@ -7,7 +7,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Scene } from "@babylonjs/core/scene";
-import { CanopyBuilder, daylight, observerVisibility } from "@scenurgy/atmosphere-pack";
+import { CanopyBuilder, daylight, directBeam, observerVisibility } from "@scenurgy/atmosphere-pack";
 import type { Atmosphere, SkyFrame } from "@scenurgy/atmosphere-pack";
 import type { Vec3, WorldSeed } from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
@@ -104,6 +104,9 @@ export function mountAtmosphere(scene: Scene, options: AtmosphereOptions): Atmos
     let field = daylight.prepare(options.settings);
     let frame = field.sample(0);
     const asset = new CanopyBuilder().build(options.seed, level);
+    // Only the borrowed noise needs to stay readable for the light probe,
+    // not the original CPU normals or screen mesh descriptor.
+    const lattice = { noise: asset.noise, size: asset.size };
     const texture = RawTexture.CreateRGBATexture(
       asset.noise,
       asset.size,
@@ -208,7 +211,7 @@ export function mountAtmosphere(scene: Scene, options: AtmosphereOptions): Atmos
       const origin = options.origin?.();
       const altitude = (eye?.y ?? 0) + (origin?.[1] ?? 0);
       const visibility = observerVisibility(p, altitude);
-      bind(p, frame, {
+      const deck = bind(p, frame, {
         visibility,
         position: [
           (eye?.x ?? 0) + (origin?.[0] ?? 0),
@@ -223,9 +226,10 @@ export function mountAtmosphere(scene: Scene, options: AtmosphereOptions): Atmos
       // of the angular vectors used by reflection, highlights and disk masks.
       sun.direction.set(-frame.sun[0], -frame.sun[1], -frame.sun[2]);
       sun.diffuse.set(...frame.sunColour);
-      sun.intensity = frame.sunPower;
+      // Consume the actual advected phases, never a second wind clock.
+      sun.intensity = directBeam(lattice, deck, p, frame.sun, frame.sunPower);
       moon.direction.set(-frame.moon[0], -frame.moon[1], -frame.moon[2]);
-      moon.intensity = frame.moonPower;
+      moon.intensity = directBeam(lattice, deck, p, frame.moon, frame.moonPower);
       ambient.diffuse.set(...frame.skyColour);
       ambient.intensity = frame.skyPower;
       tint.set(...frame.horizon).toGammaSpaceToRef(scene.fogColor);

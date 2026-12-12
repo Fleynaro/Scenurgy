@@ -56,7 +56,8 @@ export function opticalUniforms(material: ShaderMaterial, size: number, phase: n
   const motion = cloudMotion(size);
 
   /** @param p - Admitted projection profile. @param frame - Current illumination.
-   * @param view - Actual camera measurement. */
+   * @param view - Actual camera measurement.
+   * @returns Borrowed projection for this frame, including integrated wind. */
   return (p: Atmosphere, frame: SkyFrame, view: OpticalView) => {
     molecular.set(...frame.molecular);
     sun.set(...frame.sun);
@@ -84,5 +85,6 @@ export function opticalUniforms(material: ShaderMaterial, size: number, phase: n
       p.clouds === "storm" ? 1 : 0,
     );
     detail.set(p.clouds === "stratus" ? 1 : 0, view.visibility, view.pixel, phase);
+    return deck;
   };
 }

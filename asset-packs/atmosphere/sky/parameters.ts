@@ -25,6 +25,8 @@ export const skyRanges = {
   visibility: [15, 100000, 4200],
   /** Fractional sky cover, zero disables all layers. */
   cover: [0, 1, 0.43],
+  /** Fraction of measured local cloud modulation on the direct beams. Zero keeps mean illumination. */
+  cloudResponse: [0, 1, 0],
   /** Horizontal correlation length of the low deck in metres. */
   cloudScale: [50, 10000, 1100],
   /** Height of the nominal low cloud deck above datum, in metres. */

@@ -1,3 +1,4 @@
+import { cloudLayers } from "@scenurgy/atmosphere-pack";
 import type { Atmosphere } from "@scenurgy/atmosphere-pack";
 import type { Vec3 } from "@scenurgy/contracts";
 
@@ -25,8 +26,8 @@ export function cloudMotion(size: number) {
   // two anisotropic scales also used on the projected ray in radiance.ts.
   const scale = 1.7,
     speed = 1.6,
-    along = 0.56,
-    across = 1.85;
+    along = cloudLayers.along,
+    across = cloudLayers.across;
   let period = 0,
     u = 0,
     v = 0,

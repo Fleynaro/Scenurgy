@@ -9,5 +9,7 @@ export { cloudLayers, observerVisibility } from "./sky/layers";
 /** Trusted projection entry point. Importers supply the time, never a scene ID. */
 export const daylight = new SkyBuilder();
 
+export { directBeam } from "./canopy/beams";
+export type { DeckFrame } from "./canopy/beams";
 export { CanopyBuilder } from "./canopy";
 export type { Canopy } from "./canopy";

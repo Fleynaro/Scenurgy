@@ -9,7 +9,7 @@ import {
 
 describe("camera-local cloud immersion", () => {
   it("matches both edges of each layer, under an arbitrary datum and range", () => {
-    expect(daylight.version).toBe(2);
+    expect(daylight.version).toBe(3);
     for (const clouds of cloudTypes) {
       for (const cloudBase of [100, 2317, 12000]) {
         for (const visibility of [15, 717, 100000]) {

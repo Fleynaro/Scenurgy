@@ -255,6 +255,20 @@ test("canopy lights the PBR ground through a complete day at every real LOD", as
     }
     expect(trial.unrelated.mean).toBeGreaterThan(0.3);
   }
+  const beams = await page.evaluate(() => window.skyReview.beams());
+  await info.attach("cloud-light-response.json", {
+    body: JSON.stringify(beams),
+    contentType: "application/json",
+  });
+  expect(beams.error).toBe(0);
+  const open = beams.records.filter((r) => r.disk > 750);
+  const bank = beams.records.filter((r) => r.disk < 700);
+  expect(open.length).toBeGreaterThan(1);
+  expect(bank.length).toBeGreaterThan(1);
+  const average = (group: typeof open, key: "direct" | "ground") =>
+    group.reduce((n, r) => n + r[key], 0) / group.length;
+  expect(average(open, "direct")).toBeGreaterThan(average(bank, "direct") + 0.6);
+  expect(average(open, "ground")).toBeGreaterThan(average(bank, "ground") + 20);
   expect(await page.evaluate(() => window.skyReview.close())).toEqual({
     meshes: 1,
     lights: 0,

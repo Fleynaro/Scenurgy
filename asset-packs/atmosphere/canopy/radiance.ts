@@ -63,7 +63,7 @@ uniform vec3 streak; // XY wind axis. Z active octaves, at most BANDS.
 // frequency by sqrt(5). An integer shift remains an integer under every
 // octave, including across the negative-world modulo boundary.
 float field(vec2 p) {
-  float sum = 0.0, weight = 0.55;
+  float sum = 0.0, weight = ${String(cloudLayers.amplitude)};
   for (int i = 0; i < BANDS; ++i) {
     // The budget is uniform across fragments. Never force divergent
     // derivatives inside a texture lookup and never shift the base lattice.
@@ -75,8 +75,8 @@ float field(vec2 p) {
     // single cell. Mipmaps remove unresolved high frequencies at grazing angles.
     vec2 uv = (floor(cell) + f*f*(3.0-2.0*f) + 0.5)/64.0;
     sum += contribution * weight * (texture2D(lattice,uv).r - 0.5);
-    weight *= 0.51;
-    p = mat2(2.0,1.0,-1.0,2.0) * p + vec2(0.31,0.17);
+    weight *= ${String(cloudLayers.persistence)};
+    p = mat2(2.0,1.0,-1.0,2.0) * p + vec2(${String(cloudLayers.stepU)},${String(cloudLayers.stepV)});
   }
   return sum;
 }
@@ -106,12 +106,12 @@ float coverage(vec3 rd, vec4 deck, bool wisps, out float sunEdge, out float cont
   // transformed before wrapping so camera translations preserve continuity.
   if (wisps) {
     vec2 side = vec2(-streak.y,streak.x);
-    uv = deck.xy + vec2(dot(projected,streak.xy)*0.56, dot(projected,side)*1.85);
+    uv = deck.xy + vec2(dot(projected,streak.xy)*${String(cloudLayers.along)}, dot(projected,side)*${String(cloudLayers.across)});
   }
   // Vector warping breaks up regular lattice alignment without disturbing
   // repeatability. Keep the offset below one base cell to avoid folded stripes.
   vec2 warp = texture2D(lattice,uv).gb - 0.5;
-  uv += warp * (wisps ? 1.36 / 64.0 : 0.86 / 64.0);
+  uv += warp * (wisps ? ${String(cloudLayers.iceWarp)} / 64.0 : ${String(cloudLayers.waterWarp)} / 64.0);
   float cloud = field(uv);
   // A second, short sample toward the light gives the side of a billow
   // facing the sun a silver lining and leaves a darker self-shadow on the lee side.

@@ -460,6 +460,59 @@ function openReview() {
         floor.setEnabled(true);
       }
     },
+    /** @returns A moving column survey at a fixed hour, without relocating the
+     * ground. The shape of the active cloud deck is not known to the test. */
+    async beams() {
+      sky?.dispose();
+      let x = 0,
+        z = 0;
+      const scale = 410;
+      const lease = mountAtmosphere(scene, {
+        seed: parseWorldSeed(18617),
+        level: 2,
+        origin: () => [x, 0, z],
+        // At the equator and equinox the 10:00 sun lies 60 degrees
+        // above the eastern horizon. Make the disk clearly resolved.
+        settings: {
+          latitude: 0,
+          declination: 0,
+          hour: 10,
+          daySeconds: 0,
+          cover: 0.48,
+          clouds: "cumulus",
+          cloudScale: scale,
+          cloudBase: 760,
+          sunDiameter: 1.8,
+          wind: 0,
+          cloudResponse: 1,
+        },
+      });
+      sky = lease;
+      camera.position.set(0, 1, 0);
+      await ready();
+      const records = [];
+      for (let i = -8; i <= 8; i++) {
+        x = i * scale * 0.83;
+        z = i * scale * 0.51;
+        // Identify exposed and occulted positions from native pixels. Then
+        // turn to inspect the same matte ground, keeping direction and origin.
+        camera.setTarget(new Vector3(0.5, 1 + Math.sqrt(3) / 2, 0));
+        scene.render();
+        const disk = sample(0.5);
+        const direct = lease.sun.intensity;
+        camera.setTarget(new Vector3(0, 0, -1));
+        scene.render();
+        const ground = sample(0.5);
+        records.push({
+          x,
+          z,
+          disk: Number(disk[0]) + Number(disk[1]) + Number(disk[2]),
+          direct,
+          ground: Number(ground[0]) + Number(ground[1]) + Number(ground[2]),
+        });
+      }
+      return { records, error: gl.getError() };
+    },
     /** @returns Remaining resources after explicit lease release and then full shutdown. */
     close() {
       sky?.dispose();

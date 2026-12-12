@@ -150,6 +150,7 @@ export default function SkyPanel({
           {slider("visibility", "Visibility", " m")}
           <details>
             <summary>Light and mist</summary>
+            {slider("cloudResponse", "Passing cloud shade")}
             {slider("haze", "Haze")}
             {slider("rayleigh", "Molecular scattering")}
             {slider("exposure", "Exposure", "×")}

@@ -32,12 +32,19 @@ export interface SkyFrame extends CelestialFrame {
 /**
  * @param low - Beginning of the transition.
  * @param high - End of the transition, above low.
- * @param value - Dot product with local up (sine of altitude).
+ * @param value - Quantity being eased from low to high, e.g. sine of altitude.
  * @returns Smoothstep with zero derivatives at both edges. No hour-based thresholds.
  */
-function ramp(low: number, high: number, value: number): number {
+export function ramp(low: number, high: number, value: number): number {
   const t = Math.min(1, Math.max(0, (value - low) / (high - low)));
   return t * t * (3 - 2 * t);
+}
+
+/** @param kind - Admitted cloud morphology.
+ * @returns Fraction of direct irradiance lost to a filled column. Thin
+ * cirrus passes more light, a storm retains only a small diffuse leak. */
+export function directOpacity(kind: Atmosphere["clouds"]): number {
+  return kind === "cirrus" ? 0.37 : kind === "storm" ? 0.98 : 0.82;
 }
 
 /**
@@ -79,7 +86,7 @@ export function illuminate(p: Atmosphere, sky: CelestialFrame): SkyFrame {
   const moonDisk = Math.sin(0.5 * p.moonDiameter * degree);
   // Approximate direct attenuation by area average rather than a second
   // per-frame procedural cloud integration. Thin cirrus passes more light.
-  const thickness = p.clouds === "cirrus" ? 0.37 : p.clouds === "storm" ? 0.98 : 0.82;
+  const thickness = directOpacity(p.clouds);
   const clear = 1 - thickness * p.cover ** 2;
   // Dense local fog suppresses directional contrast; visibility is metres.
   const clarity = p.visibility / (p.visibility + 130);
