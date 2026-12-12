@@ -125,7 +125,9 @@ export function siteAuthoring(
         const head = await genesis(request);
         // Identify candidate ownership by asking the actual compiler, never by guessing
         // constraint ID prefixes. Even an extra supported operation can have its own ID.
-        const first = sketchCandidate(request.command, vocabulary);
+        // Only this ownership probe may leave non-sketch geometry in the
+        // raw layer. Rejoin and admit the entire original before activating fields.
+        const first = sketchCandidate(request.command, vocabulary, "linkable-geometry");
         if (!first) return;
         const candidate = siteDraft(head, first);
         const layer = linkRequirements(

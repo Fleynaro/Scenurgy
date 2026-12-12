@@ -2,6 +2,7 @@ import { decodeStrictJson } from "@scenurgy/contracts";
 import { siteType } from "@scenurgy/settlement-pack";
 import type { GenerationDraft, OperandDraft, ShapeDraft } from "@scenurgy/contracts";
 import type {
+  Cell,
   ZoneField,
   SketchFeature,
   SketchCrossing,
@@ -18,13 +19,18 @@ import { layers, relations } from "./sketch";
 import { standardVocabulary, type SketchVocabulary } from "./vocabulary";
 import { readSiteSketch } from "./read";
 
+class OffGridSketchCoordinate extends Error {}
+
 /** @param command - Already admitted wire bytes from the local installation. Returns only
  * a candidate form projection. The caller must recompile and readmit it under the original
  * root and compare the entire semantic hash before offering the user an editable sketch.
- * @param vocabulary - Constructors and activities published by this installation. */
+ * @param vocabulary - Constructors and activities published by this installation.
+ * @param mode - Only linkage may leave exact non-sketch geometry to the raw
+ * wire. A complete field round-trip and a compiled linked subset stay strict. */
 export function sketchCandidate(
   command: string,
   vocabulary: SketchVocabulary = standardVocabulary,
+  mode: "complete" | "linkable-geometry" = "complete",
 ): SiteSketch | undefined {
   // Only inspect this shape after authoritative admission. Non-basic operand representations
   // (including registered aliases or alternate geometry) may have no lossless form view.
@@ -53,8 +59,32 @@ export function sketchCandidate(
     const grid = (v: number) => {
       const index = Math.round(v);
       if (Math.abs(v - index) > 4 * Number.EPSILON * Math.max(1, Math.abs(index)))
-        throw Error("Off-grid coordinate");
+        throw new OffGridSketchCoordinate("Off-grid coordinate");
       return index;
+    };
+    const retained = new Set<string>();
+    const linked = mode === "linkable-geometry";
+    /** Only the actual field-owned coordinate lattice is editable. Keep
+     * foreign names and off-grid SI vertices out of this probe entirely:
+     * the linker will keep their untouched bytes, not a snapped polygon. */
+    const keep = (operand: OperandDraft | undefined, prefix: string) =>
+      linked &&
+      !!operand &&
+      typeof operand === "object" &&
+      "shape" in operand &&
+      (!operand.shape.startsWith(prefix) || retained.has(operand.shape));
+    const vertices = (
+      key: string,
+      points: readonly (readonly [number, number])[],
+      bias: number,
+    ): readonly Cell[] | undefined => {
+      try {
+        return points.map(([x, z]) => [grid(x / step - bias), grid(z / step - bias)] as const);
+      } catch (error) {
+        if (!linked || !(error instanceof OffGridSketchCoordinate)) throw error;
+        retained.add(key);
+        return undefined;
+      }
     };
     const limits: NonNullable<SiteSketch["limits"]>[number][] = [];
     const features = new Map<string, SketchFeature>(),
@@ -73,12 +103,19 @@ export function sketchCandidate(
       courses: SketchCourse[] = [];
     // Keep standalone regions too. Names, not shape-table enumeration order, connect a
     // role to a region. Refuse off-grid edits instead of moving an author's vertices.
-    for (const [key, geometry] of Object.entries(wire.shapes ?? {}))
-      if (geometry.kind === "region" && key.startsWith("zone."))
-        zones.push({
-          id: key.slice(5),
-          vertices: geometry.vertices.map(([x, z]) => [grid(x / step), grid(z / step)]),
-        });
+    for (const [key, geometry] of Object.entries(wire.shapes ?? {})) {
+      if (geometry.kind !== "region" || !key.startsWith("zone.")) continue;
+      const cells = vertices(key, geometry.vertices, 0);
+      if (cells) zones.push({ id: key.slice(5), vertices: cells });
+    }
+    // Paths can be referenced by both a course and a later journey; classify
+    // their geometry independently of the wire row order before projecting either.
+    const pathCells = new Map<string, readonly Cell[]>();
+    for (const [key, geometry] of Object.entries(wire.shapes ?? {})) {
+      if (!linked || geometry.kind !== "path" || !key.startsWith("course.")) continue;
+      const cells = vertices(key, geometry.vertices, 0.5);
+      if (cells) pathCells.set(key, cells);
+    }
     const samples: SiteSample[] = [],
       links: SketchLink[] = [],
       items = new Map<string, SketchItem>();
@@ -90,6 +127,7 @@ export function sketchCandidate(
     }
     for (const { op, args } of wire.constraints) {
       if (op === "strata:field") {
+        if (keep(args[0], "zone.")) continue;
         const region = args[0],
           name = text(args[1]);
         const layer = (Object.keys(layers) as ZoneField["layer"][]).find((key) => key === name);
@@ -107,6 +145,7 @@ export function sketchCandidate(
         continue;
       }
       if (op === "site:course") {
+        if (keep(args[0], "course.")) continue;
         const target = args[0],
           geometry = shape(target),
           layer = text(args[1]);
@@ -119,14 +158,12 @@ export function sketchCandidate(
           (layer !== "water" && layer !== "road" && layer !== "clear" && layer !== "exclude")
         )
           return;
-        courses.push({
-          id: target.shape.slice(7),
-          layer,
-          vertices: geometry.vertices.map(([x, z]) => [grid(x / step - 0.5), grid(z / step - 0.5)]),
-        });
+        const cells = pathCells.get(target.shape) ?? vertices(target.shape, geometry.vertices, 0.5);
+        if (cells) courses.push({ id: target.shape.slice(7), layer, vertices: cells });
         continue;
       }
       if (op === "reach:cross") {
+        if (keep(args[2], "zone.")) continue;
         const id = text(args[0]),
           river = text(args[1]),
           region = args[2],
@@ -148,6 +185,7 @@ export function sketchCandidate(
         continue;
       }
       if (op === "district:contains" || op === "district:through" || op === "district:cross") {
+        if (keep(args[1], "zone.")) continue;
         const f = features.get(text(args[0])),
           target = args[1];
         if (
@@ -261,6 +299,7 @@ export function sketchCandidate(
           pin: [grid(geometry.position[0] / step - 0.5), grid(geometry.position[2] / step - 0.5)],
         });
       if (op === "site:inside" && geometry?.kind === "region") {
+        if (keep(args[1], "zone.")) continue;
         const target = args[1];
         if (
           !target ||
@@ -286,7 +325,9 @@ export function sketchCandidate(
     }
     // A journey is an independent obligation on exactly one directed link.
     // Decode it after the full link list: the IR need not put the pair first.
-    const journeys = wire.constraints.filter((c) => c.op === "promenade:along");
+    const journeys = wire.constraints.filter(
+      (c) => c.op === "promenade:along" && !keep(c.args[2], "course."),
+    );
     const journey = journeys[0];
     if (journey) {
       const [a, b, road, first, last] = journey.args;
