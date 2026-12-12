@@ -163,7 +163,7 @@ export function createSitePromptField(vocabulary: SketchVocabulary): PromptField
       "size=25 (5..48 whole cells/side), cellSize=4 (1..10 m/cell), relief=0 (0..40 m), vegetation=0 (0..1 density), rivers=0, lakes=0 (0..3 extra generated courses/basins each). For a river in a specific position paint a continuous water line and leave rivers=0 to avoid another course. [x,z] are integer cells 0..size-1, east +x, south +z.",
       "features[] are {id,kind,area?,near?:{feature,distance?}}. Named river (continuous stream), lake, clearing, forest or rock, auto located. area=exact cell count for dry patches only. near bounds minimum cell distance to another named feature. Named waters add to anonymous rivers/lakes, max 3 per kind. Use vegetation for widespread woodland.",
       "style={period,richness,hue}. Defaults 0.2,0.58,28. Period 0..1 traditional→advanced, richness 0..1 plain→ornate, hue 0..360 degrees. Item style overrides individual site values.",
-      "items[] take a form string or {form,id?,amount?,density?,coverage?,include?,terrain?,count?,uses?,pin?,region?,floors?,style?}. A goal used as form activates its function and inferred supports. Concrete stock alone stays idle. uses lists distinct goals on this item. Installed form[width x depth in cells,default/max floors]=goals (unmarked 1x1,1 floor). Use qualified external type IDs as form and registered unary operation IDs in uses. Additional entries are discoverable through the catalog. " +
+      "items[] take a form string or {form,id?,amount?,density?,coverage?,include?,terrain?,count?,uses?,pin?,region?,zones?,floors?,style?}. A goal used as form activates its function and inferred supports. Concrete stock alone stays idle. uses lists distinct goals on this item. Installed form[width x depth in cells,default/max floors]=goals (unmarked 1x1,1 floor). Use qualified external type IDs as form and registered unary operation IDs in uses. Additional entries are discoverable through the catalog. " +
         vocabulary.stockGuide +
         ".",
       "Prefer amount:[min,max] for a population, [n,n] for exact. density:[min,max] is objects per hectare of site or region. coverage:[min,max] is foundation area fraction 0..1 (e.g. 0.25..0.4 for a dense district). Top-level limits:[{form,max}] caps all providers of that form or use, even inferred ones. Zero forbids. Group bounds require at least one member. All constraints and links apply to EACH member. include:[item IDs] counts named compatible members in that total. Use count only for individually numbered copies.",
@@ -171,6 +171,7 @@ export function createSitePromptField(vocabulary: SketchVocabulary): PromptField
       "count=1. Omitted id generates form-1, form-2, etc. Qualified names use a dot in local IDs. A named batch generates id-1..id-count. Unique IDs start with an ASCII letter, then letters/digits/_.-, max 128 characters. Max 80 items including inferred supports. pin=[x,z] fixes centre. region=[minX,minZ,maxX,maxZ] contains entire footprint, inclusive. floors is whole 1..12 within stock capacity. Leave footprint and access space. Stock boats need water and a dry landing. Other providers declare their own surface requirements. Delegate positions unless required.",
       "links[] use {from,to,kind,distance?} between distinct item IDs. connect requests a walkable route, distance=1. near/apart are maximum/minimum Manhattan centre distances. west/north place from at least that many cells west/north of to, minimum one. Reverse endpoints for east/south. distance=1 by default, integer 0..96. For servedBy omit distance. Services must fit within five cell steps. Each working surface needs its own reachable seat.",
       siteUsage["site:servedBy"],
+      "Optional zones:[{id,vertices:[[x,z],...]}] are simple polygons of integer grid CORNERS 0..size, implicit closure. Set item zones:[id,...] to constrain all footprint cells to every named zone including nested parents. courses:[{id,layer,vertices:[[x,z],...]}] are ordered water/road/clear/exclude lines through cell centres 0..size-1. Max 16 of each, 64 vertices each, unique names up to 120 characters.",
       "samples[] use {at:[x,z],layer,value?,lineTo?:[x,z],fillTo?:[x,z]}. Choose one point, cardinal line to endpoint, or inclusive rectangle to opposite corner. value=1. water/road/exclude/clear take 0 or 1 for absence/presence. Exclusion blocks routes and objects. clear=1 forbids forest and rock, clear=0 requires some cover. forest/rock fix density 0..1. height=0..1 times relief. Missing samples are free, zero is explicit. Layers coexist. Leave dry approaches for crossings. Max 4096 painted cell visits and 4096 links.",
       'Example {"items":[{"id":"desk","form":"table","uses":["work"]}]}.',
     ].join("\n"),
@@ -194,6 +195,27 @@ export function createSitePromptField(vocabulary: SketchVocabulary): PromptField
         Survey: `${String(span)} × ${String(span)} m · ${String(s.size)} cells per side`,
         Terrain: `${String(s.relief)} m relief · ${String(Number((s.vegetation * 100).toFixed(2)))}% background vegetation`,
         "Generated water": `${String(rivers)} river${rivers === 1 ? "" : "s"} · ${String(lakes)} lake${lakes === 1 ? "" : "s"}`,
+        ...(s.zones?.length && {
+          Regions: s.zones
+            .map(
+              (z) =>
+                z.id +
+                " · " +
+                (s.items
+                  .filter((i) => i.zones?.includes(z.id))
+                  .map((i) => i.id)
+                  .join(", ") || "unassigned"),
+            )
+            .join("; "),
+        }),
+        ...(s.courses?.length && {
+          Courses: s.courses
+            .map(
+              (c) =>
+                c.id + " · " + layers[c.layer] + " · " + String(c.vertices.length) + " vertices",
+            )
+            .join("; "),
+        }),
         ...(s.limits?.length && {
           "Maximum totals": s.limits.map((l) => l.form + " ≤ " + String(l.max)).join(", "),
         }),

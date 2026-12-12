@@ -19,7 +19,7 @@ export type { OperandKind, OperandDomain, OperandSchema, DomainVariable, Operati
 export { GenerationGateway, packExpressions } from "./admission/gateway";
 export type { GenerationAuthority, GenerationIR, Admission, Role, Constraint, Term, CollectionTerm, LocalRule, RuleOverride } from "./admission/gateway";
 export type { RequestShape, Vec2, Vec3, SparseField, BoundedGraph } from "./spatial/shape";
-export { binaryCoordinate } from "./spatial/polygon";
+export { binaryCoordinate, GeometryBudget, validatePolygon } from "./spatial/polygon";
 export { scanSparseField } from "./spatial/field-read";
 export type { SparseFieldGeometry, SparseFieldRead, SparseFieldReadOptions } from "./spatial/field-read";
 export { planarContains, planarOverlaps, planarTicks } from "./spatial/planar";

@@ -45,7 +45,7 @@ export const site: PlayerCapability = {
     return promptExtensions(active.metadata, (await installedSite()).metadata, siteContext.setting);
   },
   promptHint:
-    "Landscapes, buildings, services, paths, named rivers, lakes, forests, clearings, proximity, groups and densities. Use sketch features and item terrain for relative location. Request catalog for graphs, polygons or explicit courses.",
+    "Landscapes, buildings, services, paths, named rivers, lakes, forests, clearings, proximity, groups and densities. Use sketch features and item terrain for relative location. Use zones for polygons, courses for polylines; request catalog for graphs.",
   requirementsHint: "Choose the goals, landscape and spatial relationships for this world.",
   cameraHint:
     "Drag to orbit, scroll or pinch to zoom, and select a part to inspect it. Choose Walk on ground to explore on foot.",

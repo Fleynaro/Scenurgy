@@ -400,3 +400,211 @@ describe("world composer prompt field", () => {
     expect(journal.head().revision).toBe(0);
   });
 });
+
+describe("vector scopes in the ordinary site request", () => {
+  const zones = [
+    {
+      id: "bank",
+      vertices: [
+        [1, 1],
+        [12, 1],
+        [12, 5],
+        [6, 5],
+        [6, 12],
+        [1, 12],
+      ],
+    },
+    {
+      id: "inner",
+      vertices: [
+        [3, 3],
+        [8, 3],
+        [8, 8],
+        [3, 8],
+      ],
+    },
+  ];
+  const courses = [
+    {
+      id: "bend",
+      layer: "water",
+      vertices: [
+        [14, 0],
+        [14, 11],
+        [16, 11],
+        [16, 17],
+      ],
+    },
+  ];
+
+  it("intersects nested regions, a population and sparse exceptions, round trips signed geometry and cold recovers", async () => {
+    const field = {
+      size: 18,
+      cellSize: 2.7,
+      zones,
+      courses,
+      style: { hue: 43 },
+      samples: [{ layer: "forest", value: 0.6, at: [1, 14] }],
+      items: [
+        {
+          id: "lights",
+          form: "light",
+          amount: [2, 2],
+          zones: ["inner", "bank"],
+          include: ["focal"],
+        },
+        { id: "focal", form: "lamp", pin: [3, 4], style: { hue: 143 } },
+      ],
+    };
+    const { result, journal, root, command, hash } = await submit(field, "4062");
+    expect(result).toMatchObject({ kind: "Committed" });
+    const editable = await site.editFields?.recover({
+      command,
+      hash,
+      seed: root.seed,
+      identity: { world: root.world, timeline: root.timeline },
+    });
+    const sketch = readSiteSketch(editable?.get("sketch") ?? "{}");
+    expect(sketch).toEqual(read(field));
+    expect(canonicalJson(siteDraft(root, sketch))).toBe(command);
+    const summary = sitePromptField.summary(encode(field));
+    expect(summary).toMatchObject({
+      Regions: "bank · lights; inner · lights",
+      Courses: "bend · Water · 4 vertices",
+    });
+    const cold = WorldJournal.recover(root, {
+      head: journal.head(),
+      batches: journal.batches(undefined, 100),
+      receipts: journal.commandReceipts(undefined, 100),
+    });
+    const { plan, request } = await restoreSite(cold);
+    expect(verifySite(request, plan)).toBe(true);
+    expect(plan.placed).toHaveLength(2);
+    // This oracle is a union of rectangles, independent of the polygon parity algorithm.
+    for (const {
+      at: [x, z],
+      style,
+      id,
+    } of plan.placed) {
+      expect(x >= 3 && x < 8 && z >= 3 && z < 8 && (z < 5 || x < 6)).toBe(true);
+      expect(style.hue).toBe(id === "focal" ? 143 : 43);
+    }
+    for (let z = 0; z < 18; z++) expect(plan.tiles[18 * z + (z <= 11 ? 14 : 16)]?.water).toBe(true);
+    expect(plan.tiles[11 * 18 + 15]?.water).toBe(true);
+    expect(plan.tiles[14 * 18 + 1]?.vegetation).toBeCloseTo(0.6);
+  });
+
+  it("keeps a free multi-cell shelter inside a concave footprint, not inside its envelope", async () => {
+    const { result, journal } = await submit(
+      {
+        size: 18,
+        cellSize: 3,
+        zones,
+        items: [{ id: "hostel", form: "shelter", zones: ["bank"], floors: 6 }],
+      },
+      "4063",
+    );
+    expect(result).toMatchObject({ kind: "Committed" });
+    const { plan } = await restoreSite(journal);
+    const house = plan.placed[0];
+    if (!house) throw Error("No shelter");
+    expect(house).toMatchObject({ width: 3, depth: 3 });
+    for (let z = house.at[1] - 1; z <= house.at[1] + 1; z++)
+      for (let x = house.at[0] - 1; x <= house.at[0] + 1; x++)
+        expect(x >= 1 && x < 12 && z >= 1 && z < 12 && (z < 5 || x < 6)).toBe(true);
+  });
+
+  it("never publishes a conflicting hard pin, course or footprint corner", async () => {
+    for (const field of [
+      { zones, items: [{ form: "light", zones: ["inner", "bank"], pin: [7, 6] }] },
+      { courses, samples: [{ layer: "water", value: 0, at: [14, 5] }] },
+      { zones, items: [{ form: "tower", zones: ["bank"], pin: [5, 4] }] },
+    ]) {
+      const { result, journal } = await submit({ size: 18, ...field }, "4064");
+      expect(result.kind).toBe("Unresolved");
+      expect(journal.head().revision).toBe(0);
+    }
+  });
+
+  it("rejects duplicate, unbounded, self-crossing and unbound vector intent before authoring", () => {
+    for (const field of [
+      { zones: [...zones, ...zones] },
+      { courses: [...courses, ...courses] },
+      {
+        zones: [
+          {
+            id: "crossing",
+            vertices: [
+              [1, 1],
+              [6, 6],
+              [6, 1],
+              [1, 6],
+            ],
+          },
+        ],
+      },
+      {
+        zones: [
+          {
+            id: "bad",
+            vertices: [
+              [1, 1],
+              [6, 6],
+            ],
+          },
+        ],
+      },
+      {
+        zones: [
+          {
+            id: "x".repeat(121),
+            vertices: [
+              [1, 1],
+              [6, 6],
+              [1, 6],
+            ],
+          },
+        ],
+      },
+      {
+        courses: [
+          {
+            id: "edge",
+            layer: "water",
+            vertices: [
+              [1, 1],
+              [25, 1],
+            ],
+          },
+        ],
+      },
+      {
+        courses: [
+          {
+            id: "loop",
+            layer: "road",
+            vertices: [
+              [1, 1],
+              [1, 1],
+            ],
+          },
+        ],
+      },
+      {
+        courses: [
+          {
+            id: "bad",
+            layer: "forest",
+            vertices: [
+              [1, 1],
+              [2, 2],
+            ],
+          },
+        ],
+      },
+      { zones, items: [{ form: "trade", zones: ["missing"] }] },
+      { zones, items: [{ form: "trade", zones: ["bank", "bank"] }] },
+    ])
+      expect(() => encode(field)).toThrow();
+  });
+});

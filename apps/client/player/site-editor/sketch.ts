@@ -167,6 +167,8 @@ export function resizeSketch(sketch: SiteSketch, size: number): SiteSketch {
   const outside = ([x, z]: Cell) => x >= size || z >= size;
   if (
     sketch.samples.some((s) => outside(s.at)) ||
+    sketch.courses?.some((c) => c.vertices.some(outside)) ||
+    sketch.zones?.some((p) => p.vertices.some(([x, z]) => x > size || z > size)) ||
     sketch.items.some(
       (i) => (i.pin && outside(i.pin)) || (i.region && outside([i.region[2], i.region[3]])),
     )

@@ -89,3 +89,27 @@ A second independent example asks for two to four useful work surfaces, includin
 | `terrain`              | For `near` and `apart`, an upper or lower bound on minimum four-neighbour distance in cells, default 1. For `inside`, every occupied cell must belong to the named feature. |
 
 The measures intersect. Narrowing one cannot erase another. Every group member inherits its hard predicates. Use the site palette for a replaceable default. A finish required on the whole group also applies to named members. Links across two populations require every pair. Numeric `count` remains a convenience for separately addressable numbered copies. Prefer a single group if members are interchangeable. See [ten editable examples](../examples/mixed-intent.md) and the [control implementation](composition.ts).
+
+## Shared polygons and courses
+
+A sketch can include named vector geometry alongside global goals, per-cell fields, local finishes and object relationships. The manual field and optional translator accept the same values. For example:
+
+```json
+{
+  "size": 18,
+  "cellSize": 2.7,
+  "zones": [
+    { "id": "bank", "vertices": [[1,1],[12,1],[12,5],[6,5],[6,12],[1,12]] },
+    { "id": "inner", "vertices": [[3,3],[8,3],[8,8],[3,8]] }
+  ],
+  "courses": [{ "id": "bend", "layer": "water", "vertices": [[14,0],[14,11],[16,11],[16,17]] }],
+  "items": [{ "id": "lights", "form": "light", "amount": [2,2], "zones": ["inner","bank"] }],
+  "samples": [{ "at": [1,14], "layer": "forest", "value": 0.6 }]
+}
+```
+
+- Zone vertices are ordered grid **corners** in 0…size, with implicit closure. Self-intersections, touching rings and degenerate edges fail the [shared exact polygon check](../../../../packages/contracts/spatial/polygon.ts). A region without an assignment is just a shape. Assign its name to an item, functional goal or population to constrain every occupied cell centre via `site:inside`. Nested and overlapping assignments, rectangular bounds and pins all intersect. No region is reduced to its bounding box.
+- Course vertices identify **cell centres** in 0…size−1. Two vertices make a segment; additional vertices define bends. Each `site:course` requires water, road, clearing (`clear`) or exclusion (`exclude`) over a face-connected track. It does not generate a hydrological watershed. An explicit negative mark along the same track remains a conflict.
+- Each kind permits 16 shapes of 64 vertices apiece, with unique local identifiers up to 120 characters. Topology is checked before submission, then again over actual metres at admission. The [compiler](../../../../asset-packs/settlement/specialists/site/catalog.ts) retains vector identity, order and units in `World.Generate` instead of generating a separate scene or substituting brush pixels. [Review](from-command.ts) refuses to change the semantic hash.
+
+**What if?** [Public input checks](../../../../tests/unit/site-prompt.test.ts) exercise a light population with a named finish exception and a multi-cell shelter, then reject a pin in the cut-out, an escaping corner and a negative water mark. The editor neither selects a supplier nor infers a footprint. Any installed implementation of a requested function must still fit the selected masks. Run `npx vitest run tests/unit/site-prompt.test.ts tests/integration/player/site-sketch.test.ts`. These checks cover a bounded survey, not arbitrary volumes or unbounded world streaming.

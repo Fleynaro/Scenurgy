@@ -1,8 +1,16 @@
-import { ContractFault, decodeStrictJson, parseLocalId } from "@scenurgy/contracts";
+import {
+  ContractFault,
+  decodeStrictJson,
+  parseLocalId,
+  validatePolygon,
+  GeometryBudget,
+} from "@scenurgy/contracts";
 import { siteFeatureKinds } from "@scenurgy/settlement-pack";
 import type {
   Cell,
   SiteSketch,
+  SketchZone,
+  SketchCourse,
   SketchItem,
   SketchUse,
   SiteStyle,
@@ -90,6 +98,8 @@ export function readSiteSketch(
       "items",
       "links",
       "features",
+      "zones",
+      "courses",
       "limits",
     ],
     "",
@@ -101,6 +111,58 @@ export function readSiteSketch(
     if (pair.length !== 2) return invalid(path, "Expected an X/Z grid coordinate");
     return [coordinate(pair[0], path + "/0"), coordinate(pair[1], path + "/1")];
   };
+  // A bounded, exact preflight for local edits and text translations. The gateway still
+  // revalidates the final metre geometry. A course visits cells; polygons use cell edges.
+  const shapes = new GeometryBudget(32768);
+  const vertices = (value: unknown, path: string, polygon: boolean): Cell[] => {
+    const points = list(value, 64, path).map((v, i): Cell => {
+      const at = path + "/" + String(i);
+      if (!polygon) return cell(v, at);
+      const pair = list(v, 2, at);
+      return [number(pair[0], 0, size, at + "/0", true), number(pair[1], 0, size, at + "/1", true)];
+    });
+    if (points.length < (polygon ? 3 : 2)) return invalid(path, "Not enough vertices");
+    if (polygon) validatePolygon(points, path, shapes);
+    else if (points.some(([x, z], i) => points[i - 1]?.[0] === x && points[i - 1]?.[1] === z))
+      return invalid(path, "A course needs distinct consecutive vertices");
+    return points;
+  };
+  const zoneIds = new Set<string>(),
+    courseIds = new Set<string>();
+  const vectorId = (value: unknown, seen: Set<string>, path: string) => {
+    const id = parseLocalId(value, path);
+    // The shape prefix and name share the 128-character command-local identity budget.
+    if (id.length > 120 || seen.has(id))
+      return invalid(path, "Expected a unique shape name, up to 120 characters");
+    seen.add(id);
+    return id;
+  };
+  const zones: SketchZone[] =
+    root.zones === undefined
+      ? []
+      : list(root.zones, 16, "/zones").map((input, i) => {
+          const path = "/zones/" + String(i),
+            row = object(input, ["id", "vertices"], path);
+          return {
+            id: vectorId(row.id, zoneIds, path + "/id"),
+            vertices: vertices(row.vertices, path + "/vertices", true),
+          };
+        });
+  const courses: SketchCourse[] =
+    root.courses === undefined
+      ? []
+      : list(root.courses, 16, "/courses").map((input, i) => {
+          const path = "/courses/" + String(i),
+            row = object(input, ["id", "vertices", "layer"], path);
+          const layer = row.layer;
+          if (layer !== "water" && layer !== "road" && layer !== "clear" && layer !== "exclude")
+            return invalid(path + "/layer", "Unknown course layer");
+          return {
+            id: vectorId(row.id, courseIds, path + "/id"),
+            layer,
+            vertices: vertices(row.vertices, path + "/vertices", false),
+          };
+        });
   const features: SiteFeature[] =
     root.features === undefined
       ? []
@@ -171,6 +233,8 @@ export function readSiteSketch(
   return {
     ...(limits.length && { limits }),
     ...(features.length && { features }),
+    ...(zones.length && { zones }),
+    ...(courses.length && { courses }),
     size,
     cellSize: number(root.cellSize, 1, 10, "/cellSize"),
     style: style(root.style, "/style"),
@@ -204,6 +268,7 @@ export function readSiteSketch(
             "uses",
             "pin",
             "region",
+            "zones",
             "floors",
             "style",
             "amount",
@@ -223,6 +288,12 @@ export function readSiteSketch(
             );
       if (new Set(uses).size !== uses.length)
         return invalid(path + "/uses", "Duplicate functional use");
+      const within =
+        row.zones === undefined
+          ? []
+          : list(row.zones, 16, path + "/zones").map((id) => parseLocalId(id, path + "/zones"));
+      if (new Set(within).size !== within.length || within.some((id) => !zoneIds.has(id)))
+        return invalid(path + "/zones", "Choose distinct named zones on this survey");
       let region: readonly [number, number, number, number] | undefined;
       if (row.region !== undefined) {
         const values = list(row.region, 4, path + "/region");
@@ -284,6 +355,7 @@ export function readSiteSketch(
         ...(uses.length && { uses }),
         ...(row.pin !== undefined && { pin: cell(row.pin, path + "/pin") }),
         ...(region && { region }),
+        ...(within.length && { zones: within }),
         ...(row.floors !== undefined && {
           floors: number(row.floors, 1, 12, path + "/floors", true),
         }),

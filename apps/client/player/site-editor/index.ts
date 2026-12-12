@@ -77,7 +77,16 @@ function mount(root: HTMLElement, initial: string, vocabulary: SketchVocabulary)
     changed("Edit undone.");
   });
   const clear = button("Start empty", () => {
-    edit((s) => ({ ...s, samples: [], items: [], links: [], features: [], limits: [] }));
+    edit((s) => ({
+      ...s,
+      samples: [],
+      items: [],
+      links: [],
+      features: [],
+      limits: [],
+      zones: [],
+      courses: [],
+    }));
   });
   const tools = element("div", undefined, "site-actions");
   tools.append(undo, clear);
@@ -213,6 +222,8 @@ function mount(root: HTMLElement, initial: string, vocabulary: SketchVocabulary)
   const refresh = (): void => {
     undo.disabled = !history.length;
     clear.disabled =
+      !state.zones?.length &&
+      !state.courses?.length &&
       !state.limits?.length &&
       !state.features?.length &&
       !state.items.length &&

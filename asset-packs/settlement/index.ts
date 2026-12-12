@@ -96,7 +96,15 @@ export type {
   SiteResult,
 } from "./site/model";
 export { siteFeatureKinds, sitePedestrian } from "./site/model";
-export type { SiteSketch, SiteGoal, SketchUse, SketchItem, SketchLink } from "./site/sketch";
+export type {
+  SiteSketch,
+  SiteGoal,
+  SketchUse,
+  SketchItem,
+  SketchLink,
+  SketchZone,
+  SketchCourse,
+} from "./site/sketch";
 export {
   siteStock,
   siteApproach,

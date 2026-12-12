@@ -196,6 +196,7 @@ export function createObjects(
           id: name,
           form: current.form,
           ...(current.terrain && { terrain: current.terrain }),
+          ...(current.zones && { zones: current.zones }),
           ...(current.amount && { amount: current.amount }),
           ...(current.coverage && { coverage: current.coverage }),
           ...(current.density && { density: current.density }),

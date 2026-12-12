@@ -3,6 +3,8 @@ import { siteType } from "@scenurgy/settlement-pack";
 import type { GenerationDraft, OperandDraft, ShapeDraft } from "@scenurgy/contracts";
 import type {
   SiteFeature,
+  SketchZone,
+  SketchCourse,
   SketchLink,
   SiteSample,
   SiteSketch,
@@ -63,6 +65,16 @@ export function sketchCandidate(
         const id = text(args[0]);
         features.set(id, { id, kind: text(args[1]) as SiteFeature["kind"] });
       }
+    const zones: SketchZone[] = [],
+      courses: SketchCourse[] = [];
+    // Keep standalone regions too. Names, not shape-table enumeration order, connect a
+    // role to a region. Refuse off-grid edits instead of moving an author's vertices.
+    for (const [key, geometry] of Object.entries(wire.shapes ?? {}))
+      if (geometry.kind === "region" && key.startsWith("zone."))
+        zones.push({
+          id: key.slice(5),
+          vertices: geometry.vertices.map(([x, z]) => [grid(x / step), grid(z / step)]),
+        });
     const samples: SiteSample[] = [],
       links: SketchLink[] = [],
       items = new Map<string, SketchItem>();
@@ -73,6 +85,26 @@ export function sketchCandidate(
       items.set(entity.id, { id: entity.id, form });
     }
     for (const { op, args } of wire.constraints) {
+      if (op === "site:course") {
+        const target = args[0],
+          geometry = shape(target),
+          layer = text(args[1]);
+        if (
+          !target ||
+          typeof target !== "object" ||
+          !("shape" in target) ||
+          !target.shape.startsWith("course.") ||
+          geometry?.kind !== "path" ||
+          (layer !== "water" && layer !== "road" && layer !== "clear" && layer !== "exclude")
+        )
+          return;
+        courses.push({
+          id: target.shape.slice(7),
+          layer,
+          vertices: geometry.vertices.map(([x, z]) => [grid(x / step - 0.5), grid(z / step - 0.5)]),
+        });
+        continue;
+      }
       if (op === "site:limit") {
         limits.push({ form: text(args[0]) as SketchItem["form"], max: scalar(args[1]) });
         continue;
@@ -160,6 +192,17 @@ export function sketchCandidate(
           ...item,
           pin: [grid(geometry.position[0] / step - 0.5), grid(geometry.position[2] / step - 0.5)],
         });
+      if (op === "site:inside" && geometry?.kind === "region") {
+        const target = args[1];
+        if (
+          !target ||
+          typeof target !== "object" ||
+          !("shape" in target) ||
+          !target.shape.startsWith("zone.")
+        )
+          return;
+        items.set(id, { ...item, zones: [...(item.zones ?? []), target.shape.slice(5)] });
+      }
       if (op === "site:inside" && geometry?.kind === "volume")
         items.set(id, {
           ...item,
@@ -183,6 +226,8 @@ export function sketchCandidate(
       lakes: scalar(land[3]),
       ...(limits.length && { limits }),
       ...(features.size && { features: [...features.values()] }),
+      ...(zones.length && { zones }),
+      ...(courses.length && { courses }),
       samples,
       items: [...items.values()],
       links,

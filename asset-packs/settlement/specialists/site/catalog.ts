@@ -49,6 +49,24 @@ export function siteDraft(head: WorldGenesis, sketch: SiteSketch): GenerationDra
     ),
     author.require("style", "site:palette", style.period, style.richness, style.hue),
   ];
+  // Retain reusable shape identities in the command, even before any role references
+  // them. A polygon is data: only an explicit site:inside predicate constrains placement.
+  for (const zone of sketch.zones ?? []) {
+    const key = "zone." + zone.id;
+    if (Object.hasOwn(shapes, key)) throw RangeError("Duplicate zone name");
+    shapes[key] = { kind: "region", vertices: zone.vertices.map(([x, z]) => [x * step, z * step]) };
+  }
+  for (const course of sketch.courses ?? []) {
+    const key = "course." + course.id;
+    if (Object.hasOwn(shapes, key)) throw RangeError("Duplicate course name");
+    // The site specialist traverses cell boundaries from the first to the last station.
+    // Do not flatten this to anonymous samples: editing a bend must retain the path.
+    shapes[key] = {
+      kind: "path",
+      vertices: course.vertices.map(([x, z]) => [(x + 0.5) * step, (z + 0.5) * step]),
+    };
+    constraints.push(author.require(key, "site:course", author.shape(key), course.layer));
+  }
   if (sketch.samples.some((sample) => !siteLayers.includes(sample.layer)))
     throw RangeError("Unknown paint layer");
   for (const layer of siteLayers) {
@@ -132,6 +150,15 @@ export function siteDraft(head: WorldGenesis, sketch: SiteSketch): GenerationDra
       };
       constraints.push(author.require(key, "site:at", role, author.shape(key)));
     }
+    for (const [i, zone] of (item.zones ?? []).entries())
+      constraints.push(
+        author.require(
+          "inside." + suffix + "." + String(i),
+          "site:inside",
+          role,
+          author.shape("zone." + zone),
+        ),
+      );
     if (item.region) {
       const key = "area" + suffix,
         [x, z, right, bottom] = item.region;

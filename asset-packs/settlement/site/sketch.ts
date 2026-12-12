@@ -26,6 +26,23 @@ export type SiteGoal =
 /** Existing sketches use short names for built-in services. Other packages own qualified
  * activity operation IDs and catalog type IDs, both resolved against the admitted lock. */
 export type SketchUse = SiteGoal | `${string}:${string}`;
+/** An authoring layer, not a second spatial model. The compiler converts grid corners
+ * to a named region in the common metre frame; implicit closure preserves the winding. */
+export interface SketchZone {
+  /** User-owned name, independent of the order in which drawing layers appear. */
+  readonly id: string;
+  /** X/Z grid intersections, including the far edge of the survey. */
+  readonly vertices: readonly Cell[];
+}
+/** A coverage obligation along a centreline, not a suggestion for procedural hydrology. */
+export interface SketchCourse {
+  readonly id: string;
+  /** Only the installed course operation's binary layers are meaningful here. */
+  readonly layer: "water" | "road" | "clear" | "exclude";
+  /** Ordered X/Z cell indices. Each vertex lies at the centre of that cell. */
+  readonly vertices: readonly Cell[];
+}
+
 export interface SketchItem {
   readonly id: string;
   readonly form: SiteForm | SiteGoal | `${string}:${string}`;
@@ -42,6 +59,9 @@ export interface SketchItem {
   readonly pin?: Cell;
   readonly style?: SiteStyle;
   readonly floors?: number;
+  /** Every occupied cell must satisfy every named polygon, in addition to any rectangle.
+   * A nested scope is an intersection, not a replacement of the outer obligation. */
+  readonly zones?: readonly string[];
   readonly region?: readonly [number, number, number, number];
 }
 /** Service identity is directed. The stock interface supplies any required working
@@ -65,6 +85,9 @@ export interface SiteSketch {
   readonly lakes: number;
   readonly features?: readonly SiteFeature[];
   readonly limits?: readonly { readonly form: SketchItem["form"]; readonly max: number }[];
+  /** Optional vector shapes coexist with sparse samples; neither silently erases the other. */
+  readonly zones?: readonly SketchZone[];
+  readonly courses?: readonly SketchCourse[];
   readonly samples: readonly SiteSample[];
   readonly items: readonly SketchItem[];
   readonly links: readonly SketchLink[];
