@@ -17,7 +17,7 @@ release closes the realm; no worker starts just to hold a port.
 This is not cross-tab sharing. Resident optical state and other dedicated owners
 still use their own lifetimes.
 
-Submodules: [logic](logic/README.md).
+Submodules: [logic](logic/README.md) and [bounded road-footing trials](road-seats/README.md).
 
 [Static optical snapshots](../perception/README.md#shared-worker-execution) use one bounded realm-local index. Installing, casting and releasing are ordinary read-only compute jobs with explicit trace context.
 

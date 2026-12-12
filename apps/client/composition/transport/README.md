@@ -34,6 +34,14 @@ outlet/grade goal, measure real deck and lower road overlap on both streams,
 and compare all three recovered meshes. A physically unmeasurable crop remains
 unresolved, rather than acquiring a substitute foundation.
 
+An active editor can lend its [existing Site ComputePool](../../compute/road-seats/README.md)
+to measure prospective ground seats from a single bounded packet. This is
+auxiliary preparation only: the independent World verifier and cold replay
+still open the real indexed streams and measure the chosen stock without
+consuming the Worker result. Headless execution keeps the same direct path.
+Neither a missing Worker row nor a falsely plausible elevation certifies
+physical support.
+
 This is the fixed v1 profile for the linked crossing operation. A change
 to its lattice, dimensions, role identity or candidate policy must link a new
 version and preserve this reader; do not reinterpret earlier approved receipts.

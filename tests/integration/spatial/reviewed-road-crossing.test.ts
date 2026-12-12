@@ -11,6 +11,11 @@ import type { RouteMesh } from "@scenurgy/generation/routes/mesh";
 import { sealMeshLayer } from "@scenurgy/generation";
 import { WorldJournal, type WorldJournalOptions } from "@scenurgy/world";
 import { expect, it } from "vitest";
+import { Telemetry } from "@scenurgy/telemetry";
+import { ComputePool } from "../../../apps/client/compute/compute-pool";
+import { workerRoadSeats } from "../../../apps/client/compute/road-seats";
+import { isRoadSeatWork } from "../../../apps/client/compute/road-seats/wire";
+import { executeRoadSeatWork } from "../../../apps/client/compute/road-seats/worker";
 import { discoverInstalledRoadOutlets } from "../../../apps/client/composition/road-sources";
 import { roadPageSite } from "../../../apps/client/composition/site-installation";
 import {
@@ -348,3 +353,145 @@ it("continues to provide a pure review on a saved fork without handing it root w
   expect(fork.receipt(key)).toBeUndefined();
   expect(journal.captureRootCheckpoint()).toEqual(saved);
 });
+
+type FootReply = Awaited<ReturnType<typeof executeRoadSeatWork>>;
+/** Use the actual task and decoder with the repository's transfer-equivalent
+ * transport style. No Babylon globals, trusted observer or writer enters it. */
+function footingTransport(change?: (reply: FootReply) => unknown) {
+  const telemetry = new Telemetry("test.road-seats", false);
+  const span = telemetry.start("test.road-seats");
+  let receive: ((output: unknown) => void) | undefined;
+  let running: AbortController | undefined;
+  const bytes: number[] = [],
+    trialCounts: number[] = [];
+  let detached = true;
+  const pool = new ComputePool(() => ({
+    listen(callback) {
+      receive = callback;
+    },
+    send(command, transfers) {
+      if (command.kind === "compute.cancel") {
+        running?.abort();
+        return;
+      }
+      expect(running).toBeUndefined();
+      const moved: unknown = structuredClone(command.input, { transfer: [...transfers] });
+      if (!isRoadSeatWork(moved)) throw Error("Expected real road seat work");
+      bytes.push(moved.packet.byteLength);
+      detached &&= transfers.length === 1 && transfers[0]?.byteLength === 0;
+      const owner = new AbortController();
+      running = owner;
+      void executeRoadSeatWork(moved, telemetry, owner.signal).then(
+        (result) => {
+          running = undefined;
+          trialCounts.push(result.rows.reduce((sum, row) => sum + row.length, 0));
+          receive?.({
+            kind: "compute.completed",
+            version: 1,
+            id: command.id,
+            output: structuredClone(change ? change(result) : result),
+          });
+        },
+        () => {
+          running = undefined;
+          receive?.({
+            kind: owner.signal.aborted ? "compute.cancelled" : "compute.failed",
+            version: 1,
+            id: command.id,
+          });
+        },
+      );
+    },
+    dispose() {
+      running?.abort();
+    },
+  }));
+  return {
+    prepareSeats: workerRoadSeats(pool, telemetry, telemetry.inject(span)),
+    bytes,
+    trialCounts,
+    detached: () => detached,
+    close() {
+      pool.dispose();
+      telemetry.finish(span, "ok");
+    },
+  };
+}
+
+async function approveForWorker(journal: WorldJournal) {
+  const outlet = await nominate(journal);
+  const key = id("prepared-crossing");
+  const draft = roadCrossingDraft(journal, outlet, key, 44);
+  if (!draft) throw Error("No installed crossing equation");
+  const reviewed = await reviewLayeredRoadCrossing(journal, outlet, canonicalJson(draft), live);
+  if (reviewed.kind !== "Reviewed") throw Error(canonicalJson(reviewed));
+  return { key, reviewed };
+}
+
+it("publishes byte-identical verified stock through one bounded detached seat task", async () => {
+  const { journal } = await ordinarySurface(profiles[0]);
+  const direct = await ordinarySurface(profiles[0]);
+  const transport = footingTransport();
+  try {
+    const { reviewed } = await approveForWorker(journal);
+    const control = await approveForWorker(direct.journal);
+    expect(
+      await applyReviewedLayeredRoadCrossing(journal, reviewed, live, transport),
+    ).toMatchObject({ kind: "Committed", outcome: { revision: 2 } });
+    expect(
+      await applyReviewedLayeredRoadCrossing(direct.journal, control.reviewed, live),
+    ).toMatchObject({ kind: "Committed", outcome: { revision: 2 } });
+    expect(journal.captureRootCheckpoint()).toEqual(direct.journal.captureRootCheckpoint());
+    expect(transport.bytes).toHaveLength(1);
+    expect(transport.bytes[0]).toBeGreaterThan(256);
+    expect(transport.bytes[0]).toBeLessThan(128 * 1024);
+    expect(transport.trialCounts).toHaveLength(1);
+    expect(transport.trialCounts[0]).toBeGreaterThan(4);
+    expect(transport.trialCounts[0]).toBeLessThanOrEqual(32);
+    expect(transport.detached()).toBe(true);
+  } finally {
+    transport.close();
+  }
+});
+
+it.each(["malformed", "false-contact", "stale"] as const)(
+  "refuses a %s Worker reply without publishing a crossing",
+  async (condition) => {
+    const { journal } = await ordinarySurface(profiles[0]);
+    const { key, reviewed } = await approveForWorker(journal);
+    const source = journal.snapshot();
+    const transport = footingTransport((reply) => {
+      if (condition === "malformed") return { ...reply, rows: [[], []] };
+      if (condition === "false-contact")
+        // Valid wire ticks but no dual-stream ground at this altitude.
+        return { ...reply, rows: reply.rows.map((row) => row.map(() => -64000)) };
+      journal.acquireWriter();
+      return reply;
+    });
+    try {
+      const done = applyReviewedLayeredRoadCrossing(journal, reviewed, live, transport);
+      if (condition === "malformed") await expect(done).rejects.toThrow("Invalid compute result");
+      else
+        await expect(done).resolves.toMatchObject({
+          kind: "Unresolved",
+          ...(condition === "stale" && { reason: "Stale" }),
+        });
+      expect(transport.bytes).toHaveLength(1);
+      expect(transport.detached()).toBe(true);
+      expect(journal.read()).toBe(source.view);
+      expect(journal.head().revision).toBe(source.head.revision);
+      expect(journal.batchAtRevision(2)).toBeUndefined();
+      if (condition === "stale") {
+        expect(journal.head().writerEpoch).toBe(source.head.writerEpoch + 1);
+        expect(journal.receipt(key)).toBeUndefined();
+      } else {
+        expect(journal.captureRootCheckpoint().receipts.at(-1)).toMatchObject({
+          kind: "Cancelled",
+          outcome: { commandId: key, hash: reviewed.hash },
+        });
+      }
+    } finally {
+      transport.close();
+    }
+  },
+);

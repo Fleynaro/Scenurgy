@@ -42,6 +42,12 @@ export interface LayeredRoadPorts {
     demand: GroundedDistrictRequest,
     signal: AbortSignal,
   ): GroundedDistrictSurvey | undefined;
+  /** Optional one-way planner preparation, never used during independent readback. */
+  prepareSurvey?(
+    source: RoadSource,
+    demand: GroundedDistrictRequest,
+    signal: AbortSignal,
+  ): Promise<GroundedDistrictSurvey | undefined>;
 }
 
 /** Normal bounded generation execution, with independent source renewal and
@@ -92,7 +98,11 @@ export function layeredRoadExecution(
       if (source.frame !== plan.demand.frame)
         return { kind: "Unresolved", reason: "RejectedAssignment" };
       try {
-        const survey = ports.survey(source, plan.demand, context.signal);
+        const survey = ports.prepareSurvey
+          ? await ports.prepareSurvey(source, plan.demand, context.signal)
+          : ports.survey(source, plan.demand, context.signal);
+        if (!roadSourceCurrent(source, journal, ports.site))
+          return { kind: "Unresolved", reason: "Stale" };
         if (!survey) return { kind: "Unresolved", reason: "IncompleteContext" };
         const found = proposeGroundedDistrictRoads(plan.demand, survey, context.signal);
         if (!roadSourceCurrent(source, journal, ports.site))
@@ -115,6 +125,9 @@ export function layeredRoadExecution(
           ? { kind: "Candidate", proposal: ready }
           : { kind: "Unresolved", reason: "RejectedAssignment" };
       } catch (error) {
+        context.signal.throwIfAborted();
+        if (!roadSourceCurrent(source, journal, ports.site))
+          return { kind: "Unresolved", reason: "Stale" };
         if (error instanceof ContractFault && error.code === "BudgetExceeded")
           return { kind: "Unresolved", reason: "BudgetExceeded" };
         throw error;

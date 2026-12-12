@@ -8,6 +8,7 @@ import type {
 } from "@scenurgy/generation";
 import { siteAuthority, siteContext } from "@scenurgy/settlement-pack/specialists";
 import { WorldFault, WorldProtocol, type WorldJournal } from "@scenurgy/world";
+import type { PrepareRoadSeats } from "../../compute/road-seats";
 import { layeredRoadExecution } from "../../rendering/site/transport/execute";
 import type { RoadRecoveryPorts } from "../../rendering/site/transport/road-group";
 import { restoreRoadGroup, type RoadGroupScope } from "../../rendering/site/transport/source";
@@ -18,6 +19,7 @@ import {
 } from "../road-sources";
 import {
   crossingRequirement,
+  prepareCrossingSurvey,
   projectCrossing,
   surveyCrossing,
   type CrossingProjection,
@@ -142,6 +144,11 @@ export async function reviewLayeredRoadCrossing(
   }
 }
 
+/** The active editor's optional bounded, submit-only seat preparation. */
+export interface ReviewedLayeredRoadOptions extends InstalledLayoutRegistryOptions {
+  readonly prepareSeats?: PrepareRoadSeats;
+}
+
 /** Call only after the host obtains approval of the reviewed bytes. Admission,
  * physical proposals and independent World publication still run through the
  * ordinary installed registry and coordinator, not through the selection UI. */
@@ -149,7 +156,7 @@ export async function applyReviewedLayeredRoadCrossing(
   journal: WorldJournal,
   approved: ReviewedLayeredRoadCrossing,
   signal: AbortSignal,
-  options: InstalledLayoutRegistryOptions = {},
+  { prepareSeats, ...options }: ReviewedLayeredRoadOptions = {},
 ) {
   signal.throwIfAborted();
   const issued = approvals.get(approved);
@@ -197,6 +204,10 @@ export async function applyReviewedLayeredRoadCrossing(
         site: kit,
         project: (ticket) => (ticket.intent.hash === review.hash ? projection.plan : undefined),
         survey: (source, demand, stop) => surveyCrossing(projection, source, demand, stop),
+        ...(prepareSeats && {
+          prepareSurvey: (source, demand, stop) =>
+            prepareCrossingSurvey(projection, source, demand, stop, prepareSeats),
+        }),
       });
       return new GenerationCoordinator(
         protocol,

@@ -9,6 +9,7 @@ import { isTerrainWork } from "../terrain/generation/terrain-work";
 import { isComputeCommand } from "./compute-protocol";
 import type { ComputeReply } from "./compute-protocol";
 import { isSiteJob } from "./site/wire";
+import { isRoadSeatWork } from "./road-seats/wire";
 import { isOpticalWork } from "../perception/worker/wire";
 import { isLogicalWork } from "./logic/logic-protocol";
 import { isAssetPreviewWork } from "../assets/preview/asset-preview-protocol";
@@ -69,6 +70,9 @@ async function handle(id: number, input: unknown, controller: AbortController): 
     } else if (isSiteJob(input)) {
       const { executeSiteWork } = await import("./site/worker");
       ({ output, transfer } = await executeSiteWork(input, telemetry, controller.signal));
+    } else if (isRoadSeatWork(input)) {
+      const { executeRoadSeatWork } = await import("./road-seats/worker");
+      output = await executeRoadSeatWork(input, telemetry, controller.signal);
     } else if (isOpticalWork(input)) {
       const { executeOpticalWork } = await import("../perception/worker/kernel");
       output = await executeOpticalWork(input, telemetry, controller.signal);

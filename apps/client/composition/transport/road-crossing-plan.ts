@@ -30,7 +30,9 @@ import type { RoadClearanceProfile } from "../../rendering/site/transport/cleara
 import type { LayeredRoadPlan } from "../../rendering/site/transport/execute";
 import type { TransportGrant } from "../../rendering/site/transport/publication";
 import type { RoadRecoveryPorts } from "../../rendering/site/transport/road-group";
-import type { RoadSource } from "../../rendering/site/transport/source";
+import { roadSourceLeaseCurrent, type RoadSource } from "../../rendering/site/transport/source";
+import type { PrepareRoadSeats } from "../../compute/road-seats";
+import type { RoadSeat } from "../../compute/road-seats/wire";
 
 type Nomination = NonNullable<ReturnType<typeof inspectInstalledRoadOutlet>>;
 type Window = Pick<RoadClearanceProfile, "minMm" | "maxMm">;
@@ -45,6 +47,8 @@ type Foot = {
   >["alternatives"][number]["seat"];
 };
 type Foundation = RoadBearingSurvey["foundation"];
+type Observation = { readonly foot: Foot; readonly foundation: Foundation };
+type PreparedSeat = (foot: number, capMm: number) => RoadSeat;
 export type CrossingCommand = Parameters<RoadRecoveryPorts["project"]>[0];
 export interface CrossingProjection {
   readonly plan: LayeredRoadPlan;
@@ -297,15 +301,13 @@ function pavedAt(mesh: RouteMesh, xM: number, zM: number) {
   return false;
 }
 
-/** Read the issued real traffic/terrain envelope and only metered stock-foot
- * crops of this plan. The source, both indexed streams and the finished
- * candidate still get checked independently under the same F11 path. */
-export function surveyCrossing(
+/** Read the existing pavement and only metered stock-foot crops. These
+ * actual two-stream observations remain in the World host after preparation. */
+function crossingObservations(
   projection: CrossingProjection,
   source: RoadSource,
-  demand: GroundedDistrictRequest,
   signal: AbortSignal,
-): GroundedDistrictSurvey | undefined {
+): readonly Observation[] | undefined {
   const { window, supports, foundationId } = projection;
   if (source.landId !== foundationId || source.port !== projection.plan.source.port) return;
   const lower = source.surface(source.landId, "path");
@@ -322,7 +324,7 @@ export function surveyCrossing(
   // The crop depends only on XZ, not the height of its prospective column.
   // Up to eight disjoint candidate reads per issuance. Unreadable local crops
   // do not supply a seat and do not invalidate independently proven siblings.
-  const observed: { readonly foot: Foot; readonly foundation: Foundation }[] = [];
+  const observed: Observation[] = [];
   for (const side of supports) {
     const before = observed.length;
     for (const foot of side) {
@@ -334,6 +336,19 @@ export function surveyCrossing(
     }
     if (observed.length === before) return undefined;
   }
+  return observed;
+}
+
+/** Use auxiliary seats to visit existing stock candidates, never as proof.
+ * The host's ordinary solver still checks the real geometry and collision. */
+function crossingSurvey(
+  projection: CrossingProjection,
+  source: RoadSource,
+  demand: GroundedDistrictRequest,
+  signal: AbortSignal,
+  observed: readonly Observation[],
+  prepared?: PreparedSeat,
+): GroundedDistrictSurvey | undefined {
   const measured = new Map<number, readonly BearingCandidate[]>();
   const checked = withMeasuredRoadClearance(
     source,
@@ -351,32 +366,101 @@ export function surveyCrossing(
         const rows: BearingCandidate[] = [];
         const midpoint = Math.abs(a[0] - b[0]) / 2 + Math.abs(a[2] - b[2]) / 2;
         const atHeight = (p: Vec3): Vec3 => [p[0], y, p[2]];
-        for (const { foot, foundation } of observed) {
+        for (const [index, { foot, foundation }] of observed.entries()) {
           const request = {
             ...foot.seat,
             id: foot.slot.owner,
             fromMm: atHeight(foot.seat.fromMm),
             toMm: atHeight(foot.seat.toMm),
           };
-          const result = measureBearingSeat(request, foundation, signal);
-          if (result.kind === "Measured")
+          const result = prepared ? undefined : measureBearingSeat(request, foundation, signal);
+          const ground = prepared
+            ? prepared(index, y)
+            : result?.kind === "Measured"
+              ? result.request.groundMm
+              : result?.reason === "BudgetExceeded"
+                ? "BudgetExceeded"
+                : null;
+          if (typeof ground === "number")
             rows.push({
-              request: result.request,
+              request: { ...request, groundMm: ground },
               foundation,
               cost: Math.abs(foot.firstMm - midpoint),
             });
-          else if (result.reason === "BudgetExceeded")
+          if (ground === "BudgetExceeded")
             throw new ContractFault("BudgetExceeded", "", "Road seat envelope exhausted");
         }
         measured.set(y, rows);
         return rows;
       },
     },
-    window,
+    projection.window,
     signal,
   );
   if (checked.kind === "Prepared") return checked.survey;
   if (checked.reason === "BudgetExceeded")
     throw new ContractFault("BudgetExceeded", "", "Road clearance envelope exhausted");
   return undefined;
+}
+
+/** Independent read, used by F11 and cold recovery as well as headless solve.
+ * It never consumes a residency or Worker result from the preceding trial. */
+export function surveyCrossing(
+  projection: CrossingProjection,
+  source: RoadSource,
+  demand: GroundedDistrictRequest,
+  signal: AbortSignal,
+) {
+  const observed = crossingObservations(projection, source, signal);
+  return observed && crossingSurvey(projection, source, demand, signal, observed);
+}
+
+/** Only the pure footing search borrows a Worker. The current signed source,
+ * both cropped original streams and all clearance rules remain with the host. */
+export async function prepareCrossingSurvey(
+  projection: CrossingProjection,
+  source: RoadSource,
+  demand: GroundedDistrictRequest,
+  signal: AbortSignal,
+  prepare: PrepareRoadSeats,
+): Promise<GroundedDistrictSurvey | undefined> {
+  const observed = crossingObservations(projection, source, signal);
+  const [from, to] = demand.stations;
+  if (!observed || !from || !to || demand.stations.length !== 2) return;
+  const endings = new Set(to.candidates.map(({ atMm }) => atMm[1]));
+  const capsMm = [
+    ...new Set(
+      from.candidates
+        .filter(({ atMm }) => endings.has(atMm[1]))
+        .map(({ atMm }) => atMm[1] - demand.thicknessMm),
+    ),
+  ];
+  if (!capsMm.length) return;
+  const columns = new Map(capsMm.map((height, i) => [height, i]));
+  // Certify source clearance before sending work. Neither the planner nor the
+  // optional lookup can observe this closure until its complete reply arrives.
+  const prepared: { rows?: Awaited<ReturnType<PrepareRoadSeats>> } = {};
+  const survey = crossingSurvey(projection, source, demand, signal, observed, (index, height) => {
+    const column = columns.get(height);
+    const ground = column === undefined ? undefined : prepared.rows?.[index]?.[column];
+    if (ground === undefined) throw Error("Missing prepared road seat");
+    return ground;
+  });
+  if (!survey) return;
+  const current = () => roadSourceLeaseCurrent(source);
+  prepared.rows = await prepare(
+    {
+      catalog: source.catalog,
+      survey: source.survey,
+      capsMm,
+      feet: observed.map(({ foot, foundation }) => ({
+        seat: { ...foot.seat, id: foot.slot.owner },
+        foundation,
+      })),
+    },
+    signal,
+    current,
+  );
+  signal.throwIfAborted();
+  return current() ? survey : undefined;
 }
