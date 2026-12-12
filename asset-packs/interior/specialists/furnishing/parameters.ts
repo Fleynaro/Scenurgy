@@ -1,5 +1,5 @@
 import type { Catalog, Constraint, GenerationIR, LocalId } from "@scenurgy/contracts";
-import { floorPolicy as p, joineryStockParameters } from "@scenurgy/interior-pack";
+import { floorPolicy as p } from "@scenurgy/interior-pack";
 import { directRelation, expandLocalRules, ExpressionEvaluator, unknown } from "@scenurgy/solver";
 import type { FloorCatalog } from "./catalog";
 import type { FurnishingOffer, FurnishingPlan } from "./demand";
@@ -67,9 +67,7 @@ export function stockParameters(
   const cases = new Map<string, ConstructionChoice>();
   for (const rows of domains) {
     for (const row of rows) {
-      const fields = joineryStockParameters.find(
-        (entry) => entry.provider === row.provider && entry.type === row.type,
-      )?.fields;
+      const fields = edition.parameterDomain(row.provider, row.type);
       cases.set(caseKey(row), { role: row.role, type: row.type, fields, params: {} });
     }
   }
@@ -109,10 +107,7 @@ export function stockParameters(
         item.target.kind !== "variable" ||
         item.target.path.length ||
         item.target.binding !== rule.binding ||
-        !joineryStockParameters.some(
-          ({ type, fields }) =>
-            metadata.isSubtype(type, scope.type) && fields[item.field]?.includes(item.value),
-        )
+        !edition.supportsParameter(scope.type, item.field, item.value)
       )
         return "Unsupported";
     }

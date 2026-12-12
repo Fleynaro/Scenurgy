@@ -14,6 +14,7 @@ export type { QualifiedSymbol, LocalId, DurableId } from "./values/identity";
 export { normalizeLengthTicks, normalizeQuantity, quantityUnits } from "./values/units";
 export type { Dimension, Quantity } from "./values/units";
 export { Catalog } from "./catalogue/catalog";
+export type { ProviderParameterChoice } from "./catalogue/provider-parameters";
 export type { SymbolKind, SymbolDefinition, RuleEffectSchema, DesignSchema, SubjectSchema, CatalogPack, PackPin, CatalogScope, DiscoveryQuery, DiscoveryPage } from "./catalogue/catalog";
 export type { OperandKind, OperandDomain, OperandSchema, DomainVariable, OperationSignature, PropertySchema, PropertyOwner, RelationSchema, MetricSchema, FieldChannelSchema } from "./admission/schema";
 export { GenerationGateway, packExpressions } from "./admission/gateway";

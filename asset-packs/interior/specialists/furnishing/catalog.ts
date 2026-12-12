@@ -22,6 +22,7 @@ import {
   historicalPolicy,
   functionalInteriorManifest,
   interiorManifest,
+  joineryStockParameters,
   layoutSymbols,
 } from "@scenurgy/interior-pack";
 import type { LinkedSemantics, RuleInspection } from "@scenurgy/generation/planning";
@@ -148,7 +149,7 @@ async function install(
       interfaces.get(match.requestedBy) !== match.type
     )
       throw RangeError("Missing or conflicting floor use " + match.requestedBy);
-  const stock = floorStock(metadata, station, member);
+  const stock = floorStock(metadata, objects.pin, station, member);
   return Object.freeze({
     metadata,
     manifests,
@@ -160,17 +161,50 @@ async function install(
     predicates,
     station,
     member,
-    stock,
+    ...stock,
   });
 }
 
-/** @param metadata - Independent catalog with validated output types.
+/** @param metadata - Exact catalog with validated output types and finite choices.
+ * @param stockPin - Unmodified historical stock manifest for this installed edition.
  * @param station - Interface that owns outgoing uses. @param member - Interface using one station.
- * @returns Only concrete stock with one unambiguous membership direction. */
-function floorStock(metadata: Catalog, station: string, member: string) {
+ * @returns One immutable survey index and exact output parameter capabilities, derived once at installation. */
+function floorStock(metadata: Catalog, stockPin: PackPin, station: string, member: string) {
   const types = new Set<string>();
+  const domains = new Map<string, Readonly<Record<string, readonly string[]>>>();
+  const byValue = new Map<string, Set<string>>();
+  // Keys are unambiguous: symbol and parameter names cannot contain these separators.
+  const offer = (provider: string, type: string) => provider + "/" + type;
+  const choice = (field: string, value: string) => field + "\0" + value;
   for (const parent of [station, member]) {
-    for (const { type } of metadata.providerOutputsForType(parent, floorContext)) types.add(type);
+    for (const { type, provider } of metadata.providerOutputsForType(parent, floorContext)) {
+      types.add(type);
+      const key = offer(provider.id, type);
+      if (domains.has(key)) continue;
+      // The exact unchanged stock editions predate the optional manifest field.
+      // An independent implementation or changed edition cannot inherit this decoder contract.
+      const legacy =
+        metadata.packPin(provider.id.split(":")[0] ?? "")?.digest === stockPin.digest
+          ? joineryStockParameters.find((row) => row.provider === provider.id && row.type === type)
+          : undefined;
+      const declaration = provider.parameterChoices?.filter((row) => row.outputType === type);
+      const exposed = declaration
+        ? declaration.map(({ parameter, values }) => [parameter, values] as const)
+        : Object.entries(legacy?.fields ?? {});
+      // The current floor only knows these two projections. Other advertised inputs
+      // remain available to a host that actually understands their semantic binding.
+      const applicable = exposed.filter(([field]) => field === "wood" || field === "style");
+      if (!applicable.length) continue;
+      domains.set(key, Object.freeze(Object.fromEntries(applicable)));
+      for (const [field, values] of applicable) {
+        for (const value of values) {
+          const key = choice(field, value);
+          const candidates = byValue.get(key);
+          if (candidates) candidates.add(type);
+          else byValue.set(key, new Set([type]));
+        }
+      }
+    }
   }
   if (types.size > 128) throw new RangeError("Floor survey type budget exceeded");
   const stock = [...types].sort().map((type) => {
@@ -179,7 +213,21 @@ function floorStock(metadata: Catalog, station: string, member: string) {
       throw new RangeError("Ambiguous floor assignment direction");
     return { type, outgoing };
   });
-  return freezeData(stock);
+  return {
+    stock: freezeData(stock),
+    /** @param provider - Admitted exact operation. @param type - Its selected output.
+     * @returns The finite input domain or no supported construction projection. */
+    parameterDomain: (provider: string, type: string) => domains.get(offer(provider, type)),
+    /** @param type - Scope member requirement. @param field - Known projection key.
+     * @param value - Requested literal. @returns Whether any compatible installed output advertises it.
+     * This checks the vocabulary of a vacuous rule without asserting any member exists. */
+    supportsParameter(type: string, field: string, value: string): boolean {
+      const candidates = byValue.get(choice(field, value));
+      if (candidates)
+        for (const output of candidates) if (metadata.isSubtype(output, type)) return true;
+      return false;
+    },
+  };
 }
 
 export type FloorCatalog = Awaited<ReturnType<typeof install>>;

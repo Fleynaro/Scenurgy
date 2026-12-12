@@ -2,6 +2,8 @@ import { canonicalHash, canonicalJson } from "../values/canonical";
 import { ContractFault, childPath } from "../values/fault";
 import { exportOperationSchema } from "../admission/wire-schema";
 import type { DirectorSchema } from "../admission/wire-schema";
+import { decodeProviderParameterChoices } from "./provider-parameters";
+import type { ProviderParameterChoice } from "./provider-parameters";
 import { parseLocalId, parseSymbol } from "../values/identity";
 import type { FieldChannelSchema, MetricSchema, OperandSchema, OperationSignature, PropertySchema } from "../admission/schema";
 
@@ -47,6 +49,8 @@ export interface SymbolDefinition {
   readonly parents?: readonly string[];
   /** Provider output types; claims are metadata, not verified evidence. */
   readonly outputs?: readonly string[];
+  /** Optional, finite construction inputs explicitly supported on exact provider outputs. */
+  readonly parameterChoices?: readonly ProviderParameterChoice[];
   /** Typed operation metadata, with ordered arguments. */
   readonly signature?: OperationSignature;
   /** Property applicability, domain and owner. */
@@ -194,6 +198,9 @@ export class Catalog {
         if (definition.label.trim().length === 0) invalid("Missing discovery label", source + "/label");
         if (definition.parents !== undefined && definition.kind !== "type") invalid("Only types may have parents", source + "/parents");
         if (definition.outputs !== undefined && definition.kind !== "provider") invalid("Only providers declare outputs", source + "/outputs");
+        if (definition.parameterChoices !== undefined && definition.kind !== "provider") invalid("Only providers declare input choices", source + "/parameterChoices");
+        const parameterChoices = definition.parameterChoices === undefined ? undefined :
+          decodeProviderParameterChoices(definition.parameterChoices, definition.outputs, source + "/parameterChoices");
         if (definition.signature !== undefined && definition.kind !== "operation") invalid("Signature requires an operation", source + "/signature");
         if (definition.property !== undefined && definition.kind !== "property") invalid("Property schema requires a property", source + "/property");
         const signature = definition.signature;
@@ -229,6 +236,7 @@ export class Catalog {
           ...(definition.settings === undefined ? {} : { settings: sortedSet(definition.settings, source + "/settings") }),
           ...(definition.parents === undefined ? {} : { parents: sortedSet(definition.parents, source + "/parents") }),
           ...(definition.outputs === undefined ? {} : { outputs: sortedSet(definition.outputs, source + "/outputs") }),
+          ...(parameterChoices === undefined ? {} : { parameterChoices }),
           ...(signature === undefined ? {} : { signature: Object.freeze({
             args: Object.freeze(signature.args.map((domain) => freezeOperand(domain, source + "/signature/args"))),
             result: freezeOperand(signature.result, source + "/signature/result"),

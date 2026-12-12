@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
-import { linkAssetProvider, sealAssetRecipe } from "@scenurgy/asset-sdk";
-import type { AssetProviderPack, BuiltAsset } from "@scenurgy/asset-sdk";
+import { AssetRegistry } from "@scenurgy/asset-runtime";
+import { linkAssetProvider, sealAssetRecipe, validatePreparedAsset } from "@scenurgy/asset-sdk";
+import type { AssetProviderPack, AssetRecipeRecord, BuiltAsset } from "@scenurgy/asset-sdk";
 import {
   author,
   canonicalJson,
@@ -21,6 +22,7 @@ import {
 } from "@scenurgy/interior-pack";
 import interior from "@scenurgy/interior-pack/manifest";
 import {
+  floorContext,
   furnishingCapability,
   installedFurnishing,
   restoreFurnishing,
@@ -396,3 +398,197 @@ it.each(["raised", "shifted", "belowTop", "aboveTop", "absentTop", "partialTop"]
     }
   },
 );
+
+/** @param pack - Unchanged base fixture, including its validated executable links.
+ * @param provider - Operation this new exact edition declares. @param outputType - Product that accepts the input.
+ * @returns Opt-in edition without changing the historical support test manifests. */
+function woodChoices(
+  pack: AssetProviderPack,
+  provider: string,
+  outputType: string,
+): AssetProviderPack {
+  const { current } = pack;
+  return {
+    current: {
+      ...current,
+      manifest: {
+        ...current.manifest,
+        version: current.manifest.version + "-choices",
+        symbols: current.manifest.symbols.map((symbol) =>
+          symbol.id === provider
+            ? {
+                ...symbol,
+                parameterChoices: [{ outputType, parameter: "wood", values: ["oak", "walnut"] }],
+              }
+            : symbol,
+        ),
+      },
+    },
+  };
+}
+
+/** @param registry - Exact operation links for this catalog.
+ * @param job - Real floor probe using independently supplied parameters.
+ * @param record - Reference or committed recipe to rebuild. @returns Whether indexed triangles bind walnut. */
+async function drawsWalnut(
+  registry: AssetRegistry,
+  job: Parameters<FloorOperations["measure"]>[0],
+  record: AssetRecipeRecord,
+) {
+  const operation = registry.open(job.type, job.provider, floorContext);
+  const recipe = validatePreparedAsset(record);
+  const built = await operation.build(
+    {
+      prepared: recipe,
+      level: 0,
+      token: job.operation.token,
+      budget: job.operation.budget,
+    },
+    { signal: stop },
+  );
+  if (built.kind !== "Witness") throw Error("No real walnut draw");
+  const slots = new Set(
+    recipe.construction.slots
+      .filter(({ appearance }) => appearance === "interior:walnutOil")
+      .map(({ id }) => id),
+  );
+  return built.value.geometry.some((g) => g.surfaces.some((surface) => slots.has(surface.slot)));
+}
+
+it("assigns a direct and a member-scoped finish across independently installed providers", async () => {
+  const stock = await installedFurnishing();
+  const table = tablePack(stock.pin, "grounded").pack;
+  const seat = settlePack(stock.pin);
+  const basePack = await interior.assets();
+  const pair = [
+    [builder, work, "counter"],
+    [settleProvider, settleType, "visitor"],
+  ] as const;
+  const entities = pair.map(([, type, id]) => ({ id, type, reuse: "new" as const }));
+  const assignment = author.require(
+    "assignment",
+    p.assigned,
+    author.ref("counter"),
+    author.ref("visitor"),
+  );
+  const constraint = (finish: string) =>
+    author.require("counterWood", p.wood, author.ref("counter"), finish);
+  const rules = [
+    {
+      id: "local:visitorFinish",
+      match: { within: { ref: "counter" }, via: p.assigned, type: settleType, as: "guest" },
+      derive: [{ id: "finish", op: p.wood, args: [{ var: "guest" }, "walnut"] }],
+    },
+  ];
+  // The exact same trusted implementations are installed for each edition. The
+  // only change is supplying verified opt-in finite domains in the two manifests.
+  for (const advertised of [false, true]) {
+    const tablePack = advertised ? woodChoices(table, builder, work) : table;
+    const seatPack = advertised ? woodChoices(seat, settleProvider, settleType) : seat;
+    const edition = await installPlayerFloor([basePack, seatPack, tablePack]);
+    const tablePin = edition.metadata.packPin("workshop"),
+      seatPin = edition.metadata.packPin("guild");
+    if (!tablePin || !seatPin) throw Error("Missing independent stock");
+    const links = [
+      ...(await tablePack.current.link(tablePin)),
+      ...(await seatPack.current.link(seatPin)),
+    ];
+    const { operations: actual } = await floorFixture(edition, links);
+    const placed = new Map<string, Parameters<FloorOperations["measure"]>[0]>();
+    let measurements = 0;
+    const operations: FloorOperations = {
+      ...actual,
+      measure(job, signal) {
+        measurements++;
+        if (job.placement.samples?.length) placed.set(job.provider, job);
+        return actual.measure(job, signal);
+      },
+    };
+    const generate = new InstalledLayoutRegistry([furnishingCapability(edition, operations)]);
+    const registry = new AssetRegistry(edition.metadata, links);
+    if (!advertised) {
+      const { base, journal } = await floorFixture(edition, links);
+      expect(
+        await generate.handle(journal, { ...base, entities, constraints: [assignment] }, stop),
+      ).toMatchObject({ kind: "Committed" });
+      // Before the repair these valid registered operations could already
+      // produce the actual requested walnut meshes outside the projection.
+      for (const [provider] of pair) {
+        const job = placed.get(provider);
+        if (!job) throw Error("No physical stock under the independent provider");
+        const request = { ...job, operation: { ...job.operation, params: { wood: "walnut" } } };
+        const result = await actual.measure(request, stop);
+        if (result.kind !== "Witness") throw Error(canonicalJson(result));
+        expect(await drawsWalnut(registry, job, result.recipe)).toBe(true);
+      }
+    }
+
+    const { base, genesis, journal } = await floorFixture(edition, links);
+    measurements = 0;
+    placed.clear();
+    const result = await generate.handle(
+      journal,
+      { ...base, entities, constraints: [assignment, constraint("walnut")], rules },
+      stop,
+    );
+    if (!advertised) {
+      expect(result).toEqual({ kind: "Unresolved", reason: "Unsupported" });
+      expect(measurements).toBe(0);
+      expect(journal.batches(undefined, 2)).toEqual([]);
+      continue;
+    }
+    expect(result, canonicalJson(result)).toMatchObject({
+      kind: "Committed",
+      outcome: { revision: 1 },
+    });
+    expect(measurements).toBe(4);
+    const archive = journal.captureRootCheckpoint();
+    const recovered = WorldJournal.recover(genesis, structuredClone(archive));
+    const display = await restoreFurnishing(
+      recovered,
+      {
+        ...actual,
+        measure(job, signal) {
+          expect(job.retained).toBeDefined();
+          return actual.measure(job, signal);
+        },
+        propose() {
+          throw Error("A choice in a retained recipe cannot replan the floor");
+        },
+      },
+      stop,
+      edition,
+    );
+    for (const [provider, type, key] of pair) {
+      const owner = parseDurableId("layout:" + key, "");
+      const job = placed.get(provider),
+        binding = recovered.read().asset(owner);
+      if (!job || !binding) throw Error("Missing independently bound stock");
+      expect(job.operation.params).toEqual({ wood: "walnut" });
+      expect(binding.recipe.provider).toBe(provider);
+      expect(display.find((row) => row.owner === owner)).toMatchObject({
+        provider,
+        type,
+        params: { wood: "walnut" },
+      });
+      expect(await drawsWalnut(registry, job, binding.recipe)).toBe(true);
+    }
+    expect(recovered.captureRootCheckpoint()).toEqual(archive);
+
+    const refused = await floorFixture(edition, links);
+    measurements = 0;
+    expect(
+      await generate.handle(
+        refused.journal,
+        { ...refused.base, entities, constraints: [assignment, constraint("maple")], rules },
+        stop,
+      ),
+    ).toEqual({
+      kind: "Unresolved",
+      reason: "Unsupported",
+    });
+    expect(measurements).toBe(0);
+    expect(refused.journal.batches(undefined, 2)).toEqual([]);
+    expect(refused.journal.commandReceipts(undefined, 2)).toEqual([]);
+  }
+});

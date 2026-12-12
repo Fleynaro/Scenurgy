@@ -48,3 +48,43 @@ it("loads the declared boolean connective from a digest-checked manifest", async
   const catalog = await loadCatalog([base.pin, extension.pin], { read: (pin) => Promise.resolve(pin.namespace === "base" ? base.bytes : extension.bytes) });
   expect(catalog.resolve("ext:joint", "operation", { setting: "base:setting" }, "").signature?.connective).toBe("and");
 });
+
+it("exposes finite input choices only for the declaring operation's exact output", async () => {
+  const provider = {
+    id: "ext:builder", kind: "provider", label: "Builder", outputs: ["base:Actor", "ext:Courier"],
+    parameterChoices: [{ outputType: "ext:Courier", parameter: "finish", values: ["plain", "dark"] }],
+  };
+  const courier = { id: "ext:Courier", kind: "type", label: "Courier", parents: ["base:Actor"] };
+  const load = (variant: unknown) => {
+    const artifact = encoded("ext", [courier, variant], [base.pin]);
+    return loadCatalog([base.pin, artifact.pin], {
+      read: (pin) => Promise.resolve(pin.namespace === "base" ? base.bytes : artifact.bytes),
+    });
+  };
+  const scope = { setting: "base:setting" };
+  const catalog = await load(provider);
+  const found = catalog.resolve(provider.id, "provider", scope, "");
+  expect(found.parameterChoices).toEqual([{ outputType: courier.id, parameter: "finish", values: ["dark", "plain"] }]);
+  expect(catalog.packPin("ext")?.digest).toBe(encoded("ext", [courier, provider], [base.pin]).pin.digest);
+  expect(catalog.packPin("ext")?.digest).not.toBe((await load({ ...provider, parameterChoices: undefined })).packPin("ext")?.digest);
+  expect(Object.isFrozen(found.parameterChoices?.[0]?.values)).toBe(true);
+
+  const first = provider.parameterChoices[0];
+  for (const parameterChoices of [
+    [{ ...first, outputType: "base:Unknown" }],
+    [{ ...first, parameter: "finish.path[0]" }],
+    [{ ...first, values: ["dark", "dark"] }],
+    [{ ...first, values: ["dark", 1] }],
+    [{ ...first, values: [" "] }],
+    [{ ...first, values: [] }],
+    [{ ...first, transform: "runtime-code" }],
+    [first, first],
+  ]) {
+    await expect(load({ ...provider, parameterChoices })).rejects.toMatchObject({ code: "InvalidRequirement" });
+  }
+  await expect(load({ ...provider, kind: "type", outputs: undefined })).rejects.toMatchObject({ code: "InvalidRequirement" });
+  for (const parameterChoices of [Array.from({ length: 65 }, () => first),
+    [{ ...first, values: Array.from({ length: 65 }, (_, i) => String(i)) }]]) {
+    await expect(load({ ...provider, parameterChoices })).rejects.toMatchObject({ code: "BudgetExceeded" });
+  }
+});
