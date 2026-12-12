@@ -1,3 +1,4 @@
+import { frontage } from "./frontage";
 import { rotateVector } from "@scenurgy/asset-sdk";
 import type {
   AssetBounds,
@@ -18,13 +19,15 @@ import { budget, local, rotation, slot, sub } from "./mesh";
 import type { House } from "./parameters";
 
 /** @param p - Resolved controls. @param variation - Addressable decoration seed.
+ * @param extended - False only for the original pinned 1.0 envelope.
  * @param level - Only this representation is emitted. @returns One transient measured draft. */
-export function survey(p: House, variation: number, level: number) {
+export function survey(p: House, variation: number, level: number, extended = true) {
   const d = new Draft(level, variation);
   terraces(d, p);
   annex(d, p);
   facade(d, p);
   roof(d, p);
+  if (extended) frontage(d, p);
   if (p.interior && level === 0) interior(d, p);
   return d;
 }
@@ -58,11 +61,12 @@ function include(d: Draft, min: number[], max: number[]) {
 }
 
 /** @param p - Complete normalized controls. @param variation - Feature-keyed variation.
+ * @param extended - Use the same pinned frontage algorithm for every measured LOD.
  * @returns A stable description shared by all residency levels. The survey records
  * possible optical targets and static stock once. No positions/normals/index streams
  * or renderer resources are built until the worker receives a specific demand. */
-export function construction(p: House, variation: number): AssetConstruction {
-  const near = survey(p, variation, 0);
+export function construction(p: House, variation: number, extended = true): AssetConstruction {
+  const near = survey(p, variation, 0, extended);
   const material = substances(p);
   const parts: AssetPart[] = [
     { id: local("house"), type: key("House"), pose: { position: origin, rotation: identity } },
@@ -125,7 +129,7 @@ export function construction(p: House, variation: number): AssetConstruction {
   const min: [number, number, number] = [Infinity, Infinity, Infinity],
     max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
   const lods = [0, 1, 2].map((level) => {
-    const d = level === 0 ? near : survey(p, variation, level);
+    const d = level === 0 ? near : survey(p, variation, level, extended);
     include(d, min, max);
     const exact = new Set<string>();
     for (const shape of d.shapes) {

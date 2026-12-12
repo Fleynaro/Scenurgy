@@ -44,8 +44,12 @@ const exhausted = { kind: "Unknown", reason: "BudgetExceeded" } as const;
 
 /** Installed once per worker. No mutable geometry, placement, or World state is retained. */
 export class ResidentialHouseBuilder implements Provider<House, HouseRecipe, BuiltAsset> {
-  /** @param packageDigest - Host-verified catalog pin, never chosen by the request. */
-  constructor(private readonly packageDigest: string) {}
+  /** @param packageDigest - Host-verified catalog pin, never chosen by the request.
+   * @param extended - Keep the original survey for catalogues pinned to version 1.0. */
+  constructor(
+    private readonly packageDigest: string,
+    private readonly extended = true,
+  ) {}
   /** @param input - Admitted local house controls and scope. @param control - Worker observation and cancellation.
    * @returns A sealed construction, a scoped placement rejection, or an explicit resource shortfall. */
   async prepare(
@@ -54,12 +58,12 @@ export class ResidentialHouseBuilder implements Provider<House, HouseRecipe, Bui
   ): Promise<ProviderResult<HouseRecipe>> {
     control.signal.throwIfAborted();
     const parameters = decodeHouse(input.params);
-    // The three descriptor surveys each visit five bounded construction passes.
+    // The three descriptor surveys each budget five stages. Frontage relief is part of the roof and facade stage.
     if (input.budget.work < 15 || input.budget.bytes < 1 || input.budget.triangles < 1)
       return exhausted;
     const variation = await variationKey(input.seed, input.feature);
     control.signal.throwIfAborted();
-    const data = construction(parameters, variation);
+    const data = construction(parameters, variation, this.extended);
     if (
       data.bounds.min.some((v, i) => v < (input.scope.min[i] ?? 0)) ||
       data.bounds.max.some((v, i) => v > (input.scope.max[i] ?? 0))
@@ -98,7 +102,7 @@ export class ResidentialHouseBuilder implements Provider<House, HouseRecipe, Bui
     if (!limit || !Number.isInteger(level)) return { kind: "Unknown", reason: "Unsupported" };
     if (budget.work < 5 || budget.triangles < limit.maxTriangles || budget.bytes < limit.maxBytes)
       return exhausted;
-    const d = survey(prepared.parameters, prepared.variation, level);
+    const d = survey(prepared.parameters, prepared.variation, level, this.extended);
     return {
       kind: "Witness",
       value: {
