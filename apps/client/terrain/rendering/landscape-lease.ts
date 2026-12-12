@@ -1,0 +1,129 @@
+import { Material } from "@babylonjs/core/Materials/material";
+import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
+import type { Scene } from "@babylonjs/core/scene";
+import { surfaceCellMetres } from "@scenurgy/contracts";
+import type { SurfaceCell } from "@scenurgy/contracts";
+import type { OperationObservation } from "@scenurgy/telemetry";
+import type { LandscapeTile } from "../generation/landscape-wire";
+import type { terrainInspector } from "./inspection";
+import { installTreeTile } from "./tree-lease";
+import type { TreeTileExpectation, TreeTileLease } from "./tree-lease";
+
+/** Borrowed, range-wide display resources. A single range shares its two PBR materials. */
+export interface LandscapeResources {
+  readonly scene: Scene;
+  readonly ground: PBRMaterial;
+  readonly water: PBRMaterial;
+  readonly inspection: ReturnType<typeof terrainInspector>;
+  /** @param signal - Lifetime of this upload. @returns Next browser frame or cancellation. */
+  paint(signal: AbortSignal): Promise<void>;
+  /** @param name - Bounded diagnostic operation. @returns Parented timing observation. */
+  observe(name: string): Pick<OperationObservation, "finish">;
+}
+
+/** @param host - Trusted scene and reusable materials. @param tile - Already decoded tight arrays.
+ * @param expectation - Forest pin from independently prepared inputs, never the reply itself.
+ * @param signal - Current detail job. @returns A hidden lease ready for atomic activation.
+ * Partial allocation, rejected pins, missing shaders and retirement all return their resources. */
+export async function uploadLandscape(
+  host: LandscapeResources,
+  tile: LandscapeTile,
+  expectation: TreeTileExpectation | undefined,
+  signal: AbortSignal,
+) {
+  const meshes: Mesh[] = [];
+  let trees: TreeTileLease | undefined;
+  const dispose = () => {
+    for (const mesh of meshes.splice(0)) mesh.dispose();
+    trees?.dispose();
+  };
+  let bytes = 0;
+  /** @param geometry - One full bank or its clipped water. @param title - Surface attribution.
+   * @param material - Borrowed material. @param colors - Optional linear RGBA stream.
+   * @param areaM2 - Water XZ area measured by the transport decoder. */
+  function install(
+    geometry: Pick<LandscapeTile, "positions" | "normals"> & {
+      readonly indices: Uint16Array | Uint32Array;
+    },
+    title: string,
+    material: PBRMaterial,
+    colors?: Float32Array,
+    areaM2?: number,
+  ) {
+    const mesh = new Mesh(["flight", title, tile.cell.x, tile.cell.z].join(":"), host.scene);
+    meshes.push(mesh);
+    mesh.setEnabled(false);
+    const data = new VertexData();
+    data.positions = geometry.positions;
+    data.normals = geometry.normals;
+    data.indices = geometry.indices;
+    if (colors) data.colors = colors;
+    data.applyToMesh(mesh, false);
+    mesh.sideOrientation = Material.CounterClockWiseSideOrientation;
+    mesh.material = material;
+    bytes +=
+      geometry.indices.byteLength +
+      geometry.positions.byteLength +
+      geometry.normals.byteLength +
+      (colors?.byteLength ?? 0);
+    host.inspection.layers.set(mesh, {
+      title,
+      material: material.name,
+      cell: tile.cell,
+      ...(areaM2 !== undefined && { areaM2 }),
+    });
+  }
+  try {
+    // One worker result per animation frame. Compiling a material before the whole window
+    // is ready cannot expose an isolated island or replace the last valid inspector.
+    await host.paint(signal);
+    signal.throwIfAborted();
+    install(tile, "Terrain surface", host.ground, tile.colors);
+    if (tile.water) install(tile.water, "Surface water", host.water, undefined, tile.water.areaM2);
+    if (expectation) {
+      trees = installTreeTile(host.scene, tile.forest, expectation, {
+        originCell: tile.cell,
+        observe: (name) => host.observe(name),
+      });
+      // Include both thin matrices plus a conservative charge for two prototype meshes
+      // and the detached feature table. Native driver / shader overhead is measured separately.
+      bytes += trees.drawMeshes * 8192 + trees.instanceCount * (2 * 16 * 4 + 512);
+    } else if (tile.forest !== null) throw Error("Unexpected landscape vegetation");
+    const deadline = performance.now() + 12000;
+    while (meshes.some((mesh) => !mesh.isReady(true)) || (trees && !trees.isReady())) {
+      if (performance.now() >= deadline) throw Error("Landscape shader unavailable");
+      await host.paint(signal);
+      signal.throwIfAborted();
+    }
+    const cell = tile.cell;
+    return {
+      bytes,
+      value: {
+        cell,
+        trees,
+        triangles: tile.indices.length / 3,
+        waterTriangles: (tile.water?.indices.length ?? 0) / 3,
+        /** @param origin - Nearby signed frame address. Rebase only complete meshes, not vertices. */
+        show(origin: SurfaceCell) {
+          for (const mesh of meshes) {
+            mesh.position.set(
+              (cell.x - origin.x) * surfaceCellMetres,
+              0,
+              (cell.z - origin.z) * surfaceCellMetres,
+            );
+            mesh.setEnabled(true);
+          }
+          trees?.rebase(origin);
+          trees?.setEnabled(true);
+        },
+        dispose,
+      },
+    };
+  } catch (error) {
+    dispose();
+    throw error;
+  }
+}
+export type LandscapeLease = Awaited<ReturnType<typeof uploadLandscape>>["value"];

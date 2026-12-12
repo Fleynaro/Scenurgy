@@ -1,0 +1,284 @@
+import { surfaceCellMetres } from "@scenurgy/contracts";
+import type { SurfaceCell, Vec2 } from "@scenurgy/contracts";
+import { terrainFrame, terrainOwner } from "@scenurgy/nature-pack/elevation/terrain-design";
+import type { GroundViewpoint } from "@scenurgy/player-sdk";
+import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
+import type { ComputePool } from "../../compute/compute-pool";
+import type { FlightEye, FlightRange } from "../../rendering/flight";
+import {
+  flightCellBytes,
+  flightCentre,
+  flightWindow,
+  guardFlight,
+} from "../generation/flight-window";
+import { decodeLandscapeTile } from "../generation/landscape-wire";
+import type { LandscapeWork } from "../generation/landscape-wire";
+import type { FlightLandscape } from "../generation/landscape-work";
+import type { TerrainAuthority } from "../terrain-region";
+import { terrainInspector } from "./inspection";
+import { uploadLandscape } from "./landscape-lease";
+import type { LandscapeLease, LandscapeResources } from "./landscape-lease";
+import type { TreeTileLease } from "./tree-lease";
+
+/** Per-World projection context; owned by the original terrain viewer. */
+interface RangeHost extends Omit<LandscapeResources, "inspection" | "observe"> {
+  readonly source: TerrainAuthority;
+  readonly landscape: FlightLandscape;
+  readonly compute: ComputePool;
+  readonly telemetry: Telemetry;
+  readonly trace: TraceCarrier;
+  readonly status: HTMLElement;
+  readonly saved?: GroundViewpoint;
+  /** @returns Whether this exact World, timeline, writer, catalog and revision remain live. */
+  current(): boolean;
+  /** Stop scheduling orbit work before expansion requests the same worker. */
+  pause(): void;
+  /** Withdraw the physical and visual claims of the old window when the first full set is ready. */
+  hide(): void;
+  /** Re-enter ordinary projection, rebuilding and re-verifying native contact. */
+  restore(): void;
+  /** Retire a highlighted surface before translating its source mesh. */
+  clearSelection(): void;
+}
+
+const zero: SurfaceCell = { x: 0, z: 0 };
+const same = (a: SurfaceCell | undefined, b: SurfaceCell) => a?.x === b.x && a.z === b.z;
+const W = surfaceCellMetres;
+
+/** @param saved - Optional camera metadata; not an actor or a demand for world mutation.
+ * @param recipe - Independently resolved recipe of the restored parent.
+ * @returns A valid logical camera. Reject unsupported witnesses and numeric extremes before
+ * any range activation, rather than teleport to the nearest representable position. */
+export function flightBookmark(
+  saved: GroundViewpoint | undefined,
+  recipe: string,
+): GroundViewpoint | undefined {
+  if (!saved || saved.witness !== recipe || saved.frame !== terrainFrame) return;
+  const [x, y, z] = saved.centre;
+  if (
+    ![x, y, z, saved.yaw, saved.pitch].every(Number.isFinite) ||
+    Math.abs(y) > 100000 ||
+    Math.abs(saved.yaw) > Math.PI ||
+    Math.abs(saved.pitch) > Math.PI / 2 ||
+    Math.max(Math.abs(x), Math.abs(z)) > (2 ** 31 - 4) * W
+  )
+    return;
+  if (saved.focus) {
+    const guarded = guardFlight(saved.focus, [x, z]);
+    if (
+      guarded[0] !== x ||
+      guarded[1] !== z ||
+      !same(saved.focus, flightCentre([saved.focus.x * W, saved.focus.z * W], [0, 0]))
+    )
+      return;
+  }
+  return { ...saved, centre: [x, y, z], ...(saved.focus && { focus: { ...saved.focus } }) };
+}
+
+/** @param host - One pinned continuation and its original browser session.
+ * @returns Optional flight control, inspector and compact checkpoint bookmark. The last
+ * validated eye is portable to a fresh continuation timeline; no GPU, mesh or tile history
+ * is retained. Loading a save alone never allocates the expansion or moves a camera. */
+export function terrainRange(host: RangeHost) {
+  const { source, landscape, telemetry, status } = host;
+  const parent = telemetry.extract(host.trace);
+  const forests: TreeTileLease[] = [];
+  let origin = zero;
+  let active = false;
+  let saved = flightBookmark(host.saved, landscape.recipe);
+  const inspection = terrainInspector(forests, () => origin);
+  const observe = (name: string) => telemetry.observe(name, parent);
+  const resources = { ...host, inspection, observe };
+
+  /** @param entry - Camera at explicit activation. @returns A session with one desired centre,
+   * one outstanding transfer and one active display, independent of input rate. */
+  function expand(entry: FlightEye): FlightRange {
+    active = true;
+    host.pause();
+    const resume = saved && { position: saved.centre, yaw: saved.yaw, pitch: saved.pitch };
+    const start = resume ?? entry;
+    let live = true,
+      blocked = false;
+    let visible: SurfaceCell | undefined;
+    let pending: SurfaceCell | undefined;
+    let wanted =
+      saved?.focus ??
+      flightCentre(
+        [start.position[0], start.position[2]],
+        [Math.sin(start.yaw), Math.cos(start.yaw)],
+      );
+    let windows = 0;
+    const current = () => live && host.current();
+    const stream = flightWindow<LandscapeLease>({
+      owner: terrainOwner,
+      frame: terrainFrame,
+      recipe: landscape.recipe,
+      current,
+      observe,
+      async load(cell, signal) {
+        if (!current()) throw Error("Retired landscape source");
+        const input: LandscapeWork = {
+          kind: "terrain.landscape",
+          version: 1,
+          seed: source.seed,
+          catalog: source.catalog,
+          pin: source.pin,
+          recipe: landscape.recipe,
+          cell,
+          trace: host.trace,
+        };
+        const tile = await host.compute.submit({
+          key: ["flight", landscape.recipe, cell.x, cell.z].join("/"),
+          priority: 10,
+          input,
+          signal,
+          reserveBytes: flightCellBytes,
+          decode: (value) => decodeLandscapeTile(value, input),
+          observe: () => observe("terrain.flight.dispatch"),
+        });
+        if (!current()) throw Error("Retired landscape transfer");
+        return uploadLandscape(resources, tile, landscape.forest(cell)?.expected(cell), signal);
+      },
+      show(centre, tiles) {
+        host.clearSelection();
+        if (!visible) host.hide();
+        origin = visible = centre;
+        forests.length = 0;
+        let triangles = 0,
+          waterTriangles = 0,
+          waterMeshes = 0;
+        for (const tile of tiles) {
+          tile.show(centre);
+          if (tile.trees) forests.push(tile.trees);
+          triangles += tile.triangles;
+          waterTriangles += tile.waterTriangles;
+          if (tile.waterTriangles > 0) waterMeshes++;
+        }
+        // Status is derived from installed leases, never from how many jobs were requested.
+        Object.assign(status.dataset, {
+          flightStreaming: "true",
+          flightWindows: String(++windows),
+          flightRecipe: landscape.recipe,
+          flightX: String(centre.x),
+          flightZ: String(centre.z),
+          residentTiles: String(tiles.length),
+          visualReady: "true",
+          triangles: String(triangles),
+          treeInstances: String(forests.reduce((n, t) => n + t.instanceCount, 0)),
+          treeTriangles: String(forests.reduce((n, t) => n + t.triangles, 0)),
+          treeDrawMeshes: String(forests.reduce((n, t) => n + t.drawMeshes, 0)),
+          waterMeshes: String(waterMeshes),
+          waterTriangles: String(waterTriangles),
+        });
+        status.textContent = "Terrain streaming · spectator view";
+      },
+      dispose: (tile) => {
+        tile.dispose();
+      },
+    });
+    /** Drain one scalar, never an unbounded FIFO of pointer/key events. A moving camera
+     * does not cancel every partly ready strip; non-preemptive work ensures progress. */
+    async function reconcile() {
+      if (!current() || pending || blocked) return;
+      while (current() && !same(visible, wanted)) {
+        pending = wanted;
+        const span = telemetry.start(
+          "terrain.flight.handoff",
+          { "scenurgy.tile.x": pending.x, "scenurgy.tile.z": pending.z },
+          parent,
+        );
+        let ok = false;
+        try {
+          const result = await stream.shift(pending);
+          if (!current()) return;
+          if (result !== "Ready") throw Error("Incomplete landscape window");
+          const stats = stream.stats();
+          status.dataset.flightLoads = String(stats.providerCalls);
+          status.dataset.flightBytes = String(stats.residentBytes);
+          status.dataset.flightUnits = String(stats.units);
+          span.setAttribute("scenurgy.terrain.resident_tiles", stats.units);
+          span.setAttribute("scenurgy.terrain.resident_bytes", stats.residentBytes);
+          telemetry.log("debug", "terrain.flight.window-ready", span);
+          ok = true;
+        } catch {
+          if (current()) {
+            blocked = true;
+            status.textContent = "Terrain extension unavailable";
+            telemetry.log("warn", "terrain.flight.unavailable", span);
+          }
+          return;
+        } finally {
+          pending = undefined;
+          telemetry.finish(span, !current() ? "cancelled" : ok ? "ok" : "error");
+        }
+      }
+    }
+    void reconcile();
+    return {
+      ...(resume && { resume }),
+      status: () =>
+        blocked || !current() ? "blocked" : pending || !visible ? "loading" : "streaming",
+      project(proposed, travel) {
+        if (!visible) {
+          // Hold the initial pose until a complete neighbourhood arrives. Even when resuming
+          // at a distant bookmark, leave the original orbit film in its old local frame.
+          return {
+            position: start.position,
+            origin: [start.position[0] - entry.position[0], start.position[2] - entry.position[2]],
+          };
+        }
+        let eye: Vec2 = guardFlight(visible, [proposed[0], proposed[2]]);
+        if (pending) eye = guardFlight(pending, eye);
+        // While stationary a resumed strafe must not be replaced by the gaze direction.
+        // It is the last displayed centre, not the command in flight, that was archived.
+        const next =
+          travel[0] === 0 && travel[1] === 0 ? wanted : flightCentre(eye, travel, wanted);
+        if (!same(wanted, next)) {
+          wanted = next;
+          void reconcile();
+        }
+        return { position: [eye[0], proposed[1], eye[1]], origin: [origin.x * W, origin.z * W] };
+      },
+      close(bookmark) {
+        if (!live) return;
+        if (!bookmark) saved = undefined;
+        else if (visible && current())
+          saved = flightBookmark(
+            {
+              frame: terrainFrame,
+              witness: landscape.recipe,
+              centre: bookmark.position,
+              focus: visible,
+              yaw: Math.atan2(Math.sin(bookmark.yaw), Math.cos(bookmark.yaw)),
+              pitch: bookmark.pitch,
+            },
+            landscape.recipe,
+          );
+        live = active = false;
+        origin = zero;
+        forests.length = 0;
+        void stream.close();
+        status.dataset.flightStreaming = "false";
+        for (const key of [
+          "flightWindows",
+          "flightX",
+          "flightZ",
+          "flightRecipe",
+          "flightBytes",
+          "flightLoads",
+          "flightUnits",
+        ])
+          Reflect.deleteProperty(status.dataset, key);
+        host.restore();
+      },
+    };
+  }
+  return {
+    expand,
+    inspection,
+    get active() {
+      return active;
+    },
+    viewpoint: () => saved,
+  };
+}

@@ -21,3 +21,9 @@ Old immutable versions remain readable by their original digests. This is a boun
 A slot can additionally hold a local grounded observer bookmark (witness, frame, capsule centre, yaw and pitch). Save captures this optional presentation preference at the same barrier and attaches it in the same compare-and-swap transaction. Older rows omit it. A missing or malformed preference leaves the World readable. The player must independently match the witness and verify the capsule against fresh native contacts before using the saved position. Camera input creates no World events.
 
 [World asset detail](world-asset-view.ts) supplies optional view-only level changes to a displayed group. The initial owner, recipe, writer and revision remain fenced through the replacement. The current inspection policy requires all reference pick parts and ports and admits at most 12,000 triangles and 1 MiB per incoming owner before [display installation](../assets/preview/README.md). A changed binding needs a new display. Neither camera movement nor a worker completion edits the World journal.
+
+The terrain spectator can use the same optional row for a recipe-bound eye and focus
+cell. [Flight range](../terrain/rendering/flight-range.ts) checks the resolved recipe,
+frame, coordinate bounds and sight window before reuse on explicit activation. Keeping
+the focus matters after strafing: gaze alone need not describe the loaded window. The
+bookmark grants no physical occupancy and is not part of the authoritative journal.

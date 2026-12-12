@@ -11,7 +11,7 @@ export const elevation: PlayerCapability = {
   requirementsHint:
     "Minimum difference between high and low ground. One metre is 100 cm or 1000 mm.",
   cameraHint:
-    "Focus the terrain and hold A or D to move the camera. Drag to orbit; scroll to zoom.",
+    "Focus the terrain and hold A or D to move the camera. Drag to orbit; scroll to zoom. In free flight, press G to extend terrain.",
   viewportLabel: "Generated terrain window",
   parameters: [
     { id: "world-relief", label: "Minimum terrain relief", initial: "0.001" },
@@ -64,6 +64,7 @@ export const elevation: PlayerCapability = {
       return {
         journal: view.journal,
         flight: view.flight,
+        viewpoint: view.viewpoint,
         dispose: () => {
           try {
             view.dispose();

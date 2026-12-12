@@ -12,6 +12,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Scene } from "@babylonjs/core/scene";
 import { surfaceCellMetres } from "@scenurgy/contracts";
+import type { GroundViewpoint } from "@scenurgy/player-sdk";
 import type { WorldSeed } from "@scenurgy/contracts";
 import type { WorldJournal } from "@scenurgy/world";
 import { planSurfaceDemand } from "@scenurgy/generation";
@@ -19,6 +20,8 @@ import type { Telemetry } from "@scenurgy/telemetry";
 import type { ComputePool } from "../compute/compute-pool";
 import { createFlightView } from "../rendering/flight";
 import { terrainInspector } from "./rendering/inspection";
+import { terrainRange } from "./rendering/flight-range";
+import { prepareFlightLandscape } from "./generation/landscape-work";
 import { bindTerrainCameraInput } from "./rendering/terrain-camera-input";
 import { clampTerrainFocus, terrainWindowAt } from "./rendering/terrain-camera";
 import type { TerrainWindowX } from "./rendering/terrain-camera";
@@ -140,7 +143,11 @@ export interface TerrainControls {
 /** A browser entry can supply a recovered journal, or allocate a new root before admission. */
 export type TerrainWindowSource =
   | { readonly kind: "fresh"; readonly identity?: TerrainRootIdentity; readonly command?: string }
-  | { readonly kind: "restored"; readonly journal: WorldJournal };
+  | {
+      readonly kind: "restored";
+      readonly journal: WorldJournal;
+      readonly viewpoint?: GroundViewpoint;
+    };
 
 /**
  * Create one World-backed surface window. Visual readiness is independent from
@@ -256,14 +263,49 @@ export async function openTerrainWindow(
     const forests: TreeTileLease[] = [];
     const inspection = terrainInspector(forests),
       domain = terrainDomain();
+    const landscape = await prepareFlightLandscape(a);
+    signal.throwIfAborted();
+    status.dataset.flightStreaming = "false";
+    const range = terrainRange({
+      scene,
+      ground: finish,
+      water: waterFinish,
+      source: a,
+      landscape,
+      compute,
+      telemetry,
+      trace,
+      status,
+      ...(source.kind === "restored" && source.viewpoint && { saved: source.viewpoint }),
+      current: () => !disposed && !signal.aborted && terrainCurrent(journal, a),
+      paint: nextPaint,
+      pause: () => {
+        flight?.abort();
+      },
+      hide: () => {
+        clearContacts();
+        baseVisible(false);
+      },
+      restore: () => {
+        if (disposed) return;
+        baseVisible(true);
+        status.dataset.residentTiles = String(active.length);
+        settled = undefined;
+        requestWindow(wanted);
+      },
+      clearSelection: () => {
+        freeCamera.clearSelection();
+      },
+    });
     const freeCamera = createFlightView({
       scene,
       canvas,
       span:
         Math.max(domain.maxExclusive.x - domain.min.x, domain.maxExclusive.z - domain.min.z) *
         surfaceCellMetres,
-      accepts: inspection.accepts,
-      resolve: inspection.resolve,
+      accepts: (mesh) => inspection.accepts(mesh) || range.inspection.accepts(mesh),
+      resolve: (hit) => range.inspection.resolve(hit) ?? inspection.resolve(hit),
+      expand: range.expand,
       observe: (phase) => telemetry.observe(phase, parent),
     });
     let ecology: ReturnType<typeof prepareUplandEcology> | undefined;
@@ -320,6 +362,13 @@ export async function openTerrainWindow(
     const mark = (text: string) => {
       status.textContent = text;
     };
+    // Keep the two source leases available for an immediate reset, but never display
+    // or pick them in the rebased frame. Held contacts cannot follow a floating origin.
+    function baseVisible(enabled: boolean) {
+      for (const m of active) m.setEnabled(enabled);
+      for (const m of waters) m.setEnabled(enabled);
+      for (const f of forests) f.setEnabled(enabled);
+    }
     const report = () => ({
       residentTiles: active.length,
       waterMeshes: waters.length,
@@ -593,7 +642,7 @@ export async function openTerrainWindow(
      * the live desired window are checked around each async boundary. */
     async function reconcile(): Promise<void> {
       if (flight || disposed) return;
-      while (!isDisposed() && settled !== wanted) {
+      while (!isDisposed() && !range.active && settled !== wanted) {
         const x = wanted;
         const ticket = new AbortController();
         flight = ticket;
@@ -637,7 +686,7 @@ export async function openTerrainWindow(
     signal.throwIfAborted();
     engine.runRenderLoop(() => {
       if (!disposed && shouldPresent(canvas)) {
-        if (freeCamera.active && scene.activeCamera) {
+        if (freeCamera.active && scene.activeCamera && !range.active) {
           const next = terrainWindowAt(scene.activeCamera.position.x, wanted);
           if (next !== wanted) requestWindow(next);
         } else input.frame(engine.getDeltaTime());
@@ -645,7 +694,7 @@ export async function openTerrainWindow(
       }
     });
     result = "ok";
-    return { dispose, snapshot: report, journal, flight: freeCamera };
+    return { dispose, snapshot: report, journal, flight: freeCamera, viewpoint: range.viewpoint };
   } catch (error) {
     shut();
     throw error;

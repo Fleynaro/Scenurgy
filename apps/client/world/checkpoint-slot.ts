@@ -1,4 +1,4 @@
-import { parseDurableId, parseLocalId, parseWorldSeed } from "@scenurgy/contracts";
+import { isSurfaceIndex, parseDurableId, parseLocalId, parseWorldSeed } from "@scenurgy/contracts";
 import type { Vec3 } from "@scenurgy/contracts";
 import type { GroundViewpoint } from "@scenurgy/player-sdk";
 import type { WorldHead } from "@scenurgy/world";
@@ -35,7 +35,16 @@ export function readGroundViewpoint(raw: unknown): GroundViewpoint | undefined {
     return;
   try {
     const centre: Vec3 = [Number(raw.centre[0]), Number(raw.centre[1]), Number(raw.centre[2])];
+    const focus =
+      fields(raw.focus) &&
+      typeof raw.focus.x === "number" &&
+      typeof raw.focus.z === "number" &&
+      isSurfaceIndex(raw.focus.x) &&
+      isSurfaceIndex(raw.focus.z)
+        ? Object.freeze({ x: raw.focus.x, z: raw.focus.z })
+        : undefined;
     return Object.freeze({
+      ...(focus && { focus }),
       witness: raw.witness,
       frame: parseDurableId(raw.frame, "/checkpoint/viewpoint/frame"),
       centre: Object.freeze(centre),

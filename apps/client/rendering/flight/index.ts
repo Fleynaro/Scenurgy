@@ -273,7 +273,10 @@ export function createFlightView<T>(options: FlightOptions<T>): FlightView<T> {
       const lift = Number(held.has("up")) - Number(held.has("down"));
       if (!(forward || side || lift)) {
         // An asynchronous handoff can change origin under an idle camera.
-        if (range) project();
+        if (range) {
+          travel = [0, 0];
+          project();
+        }
         return;
       }
       const sin = Math.sin(yaw),
@@ -289,7 +292,7 @@ export function createFlightView<T>(options: FlightOptions<T>): FlightView<T> {
       const seconds = Math.min(0.05, Math.max(0, engine.getDeltaTime() / 1000));
       const distance = seconds * span * 0.35 * (held.has("boost") ? 4 : 1);
       velocity.scaleInPlace(distance / Math.max(1, velocity.length()));
-      if (range && (forward || side)) travel = [velocity.x, velocity.z];
+      if (range) travel = [velocity.x, velocity.z];
       logical.addInPlace(velocity);
       project();
     });

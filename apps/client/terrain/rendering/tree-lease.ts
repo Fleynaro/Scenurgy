@@ -39,6 +39,9 @@ export interface TreeTileLease {
   readonly drawMeshes: number;
   /** Polls both native instanced material variants, even while disabled. No implicit visibility change. */
   isReady(): boolean;
+  /** @param cell - Nearby display origin. Translate the two prototypes, never rewrite all
+   * instance buffers or alter the stable logical feature addresses. */
+  rebase(cell: SurfaceCell): void;
   /** @param enabled - Present or hide whole tile; a disposed lease cannot be resurrected. */
   setEnabled(enabled: boolean): void;
   /** @param index - Babylon thin-instance index from either mesh. @returns Its original site key if live. */
@@ -283,6 +286,25 @@ export function installTreeTile(
         let ready = true;
         for (const mesh of meshes) ready = mesh.isReady(true, true) && ready;
         return ready;
+      },
+      rebase(next: SurfaceCell) {
+        if (disposed) return;
+        if (
+          !isSurfaceCell(next) ||
+          Math.abs(cell.x - next.x) > 128 ||
+          Math.abs(cell.z - next.z) > 128
+        )
+          throw Error("Tree origin outside display precision envelope");
+        origin.x = next.x;
+        origin.z = next.z;
+        for (const mesh of meshes) {
+          mesh.position.set(
+            (cell.x - origin.x) * surfaceCellMetres,
+            0,
+            (cell.z - origin.z) * surfaceCellMetres,
+          );
+          mesh.computeWorldMatrix(true);
+        }
       },
       setEnabled(enabled: boolean) {
         if (!disposed) for (const mesh of meshes) mesh.setEnabled(enabled);

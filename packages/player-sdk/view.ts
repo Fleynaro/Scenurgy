@@ -1,4 +1,4 @@
-import type { DurableId, Vec3 } from "@scenurgy/contracts";
+import type { DurableId, SurfaceCell, Vec3 } from "@scenurgy/contracts";
 
 /** Continuous camera actions shared by physical keys and the on-screen movement pad. */
 export type FlightAction = "forward" | "back" | "left" | "right" | "up" | "down" | "boost";
@@ -49,11 +49,14 @@ export interface PlayerInspection {
   readonly point: Vec3;
 }
 
-/** Optional presentation bookmark for a grounded observer. This is never a native pose grant. */
+/** Optional presentation bookmark for an observer. This is never a native pose grant. */
 export interface GroundViewpoint {
   /** Digest of the recovered mechanical/visual witness. */ readonly witness: string;
   /** Right-handed local metric frame. */ readonly frame: DurableId;
-  /** Accepted upright capsule centre in metres. */ readonly centre: Vec3;
+  /** Logical eye, or accepted upright capsule centre for grounded observers. */ readonly centre: Vec3;
+  /** Optional signed display focus. A camera may strafe without changing its gaze, so
+   * orientation alone cannot recover the same resident window on a cold load. */
+  readonly focus?: SurfaceCell;
   /** Heading around +Y and elevation above horizontal, in radians. */ readonly yaw: number;
   readonly pitch: number;
 }
