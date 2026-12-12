@@ -20,6 +20,7 @@ import { discoverInstalledRoadOutlets } from "../../../apps/client/composition/r
 import { roadPageSite } from "../../../apps/client/composition/site-installation";
 import {
   applyReviewedLayeredRoadCrossing,
+  probeReviewedLayeredRoadCrossing,
   restoreInstalledRoadCrossing,
   reviewLayeredRoadCrossing,
   roadCrossingDraft,
@@ -236,6 +237,11 @@ it("refuses forged selections, stale approvals, and busy pages without publishin
   if (!next) throw Error("No command for advisory option");
   const approved = await reviewLayeredRoadCrossing(journal, selected, canonicalJson(next), live);
   if (approved.kind !== "Reviewed") throw Error(canonicalJson(approved));
+  expect(await probeReviewedLayeredRoadCrossing(journal, approved, live)).toEqual({
+    kind: "Unresolved",
+    reason: "IncompleteContext",
+  });
+  expect(journal.captureRootCheckpoint()).toEqual(busy);
   const refused = await applyReviewedLayeredRoadCrossing(journal, approved, live);
   expect(refused).toEqual({ kind: "Unresolved", reason: "IncompleteContext" });
   expect(journal.captureRootCheckpoint()).toEqual(busy);
@@ -256,6 +262,11 @@ it("keeps an unmeasurable pair unresolved without geometry and leaves the one-sh
   if (!draft) throw Error("No exact review input");
   const reviewed = await reviewLayeredRoadCrossing(journal, outlet, canonicalJson(draft), live);
   if (reviewed.kind !== "Reviewed") throw Error(canonicalJson(reviewed));
+  expect(await probeReviewedLayeredRoadCrossing(journal, reviewed, live)).toEqual({
+    kind: "Unresolved",
+    reason: "SearchExhausted",
+  });
+  expect(journal.captureRootCheckpoint()).toEqual(before);
   expect(await applyReviewedLayeredRoadCrossing(journal, reviewed, live)).toEqual({
     kind: "Unresolved",
     reason: "SearchExhausted",
@@ -495,3 +506,55 @@ it.each(["malformed", "false-contact", "stale"] as const)(
     }
   },
 );
+
+it("probes real candidate seats without claiming or consuming the reviewed command", async () => {
+  const { journal } = await ordinarySurface(profiles[0]);
+  const before = journal.captureRootCheckpoint();
+  const { reviewed, key } = await approveForWorker(journal);
+  const transport = footingTransport();
+  try {
+    expect(await probeReviewedLayeredRoadCrossing(journal, { ...reviewed }, live)).toEqual({
+      kind: "Unresolved",
+      reason: "Unsupported",
+    });
+    expect(await probeReviewedLayeredRoadCrossing(journal, reviewed, live)).toEqual({
+      kind: "Feasible",
+    });
+    expect(
+      await probeReviewedLayeredRoadCrossing(journal, reviewed, live, transport.prepareSeats),
+    ).toEqual({ kind: "Feasible" });
+    expect(transport.bytes).toHaveLength(1);
+    expect(journal.receipt(key)).toBeUndefined();
+    expect(journal.captureRootCheckpoint()).toEqual(before);
+
+    // Apply is still a completely new physical attempt, verified before writing.
+    expect(await applyReviewedLayeredRoadCrossing(journal, reviewed, live)).toMatchObject({
+      kind: "Committed",
+      outcome: { revision: 2 },
+    });
+  } finally {
+    transport.close();
+  }
+});
+
+it("discards a superseded advisory completion without creating even a command claim", async () => {
+  const { journal } = await ordinarySurface(profiles[0]);
+  const before = journal.captureRootCheckpoint();
+  const { reviewed, key } = await approveForWorker(journal);
+  const transport = footingTransport((reply) => {
+    journal.acquireWriter();
+    return reply;
+  });
+  try {
+    expect(
+      await probeReviewedLayeredRoadCrossing(journal, reviewed, live, transport.prepareSeats),
+    ).toEqual({ kind: "Unresolved", reason: "Stale" });
+    expect(journal.receipt(key)).toBeUndefined();
+    const after = journal.captureRootCheckpoint();
+    expect(after.head.writerEpoch).toBe(before.head.writerEpoch + 1);
+    expect(after.batches).toEqual(before.batches);
+    expect(after.receipts).toEqual(before.receipts);
+  } finally {
+    transport.close();
+  }
+});

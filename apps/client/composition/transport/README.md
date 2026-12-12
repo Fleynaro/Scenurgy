@@ -40,7 +40,12 @@ auxiliary preparation only: the independent World verifier and cold replay
 still open the real indexed streams and measure the chosen stock without
 consuming the Worker result. Headless execution keeps the same direct path.
 Neither a missing Worker row nor a falsely plausible elevation certifies
-physical support.
+physical support. The optional advisory probe can check one exact review
+against the original occupied or free page before asking for approval.
+A feasible result consumes no claim, never guarantees an unchanged page,
+and is never reused as publication evidence. Occupancy, missing evidence
+and exhausted search remain unresolved; they are not proofs that every
+other outlet or geometry must fail.
 
 This is the fixed v1 profile for the linked crossing operation. A change
 to its lattice, dimensions, role identity or candidate policy must link a new

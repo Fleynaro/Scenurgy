@@ -7,14 +7,20 @@ import type {
   InstalledLayoutRegistryOptions,
 } from "@scenurgy/generation";
 import { siteAuthority, siteContext } from "@scenurgy/settlement-pack/specialists";
+import { proposeGroundedDistrictRoads } from "@scenurgy/settlement-pack/transport/grounded-district";
 import { WorldFault, WorldProtocol, type WorldJournal } from "@scenurgy/world";
 import type { PrepareRoadSeats } from "../../compute/road-seats";
 import { layeredRoadExecution } from "../../rendering/site/transport/execute";
 import type { RoadRecoveryPorts } from "../../rendering/site/transport/road-group";
-import { restoreRoadGroup, type RoadGroupScope } from "../../rendering/site/transport/source";
+import {
+  restoreRoadGroup,
+  roadSourceLeaseCurrent,
+  type RoadGroupScope,
+} from "../../rendering/site/transport/source";
 import {
   discoverInstalledRoadOutlets,
   inspectInstalledRoadOutlet,
+  openInstalledRoadOutlet,
   type InstalledRoadOutlet,
 } from "../road-sources";
 import {
@@ -140,6 +146,63 @@ export async function reviewLayeredRoadCrossing(
   } catch (error) {
     if (error instanceof ContractFault)
       return refusals(error.code === "BudgetExceeded" ? "BudgetExceeded" : "Unsupported");
+    throw error;
+  }
+}
+
+/** Advisory stock feasibility for one existing exact review. It does not
+ * establish a grant, hold the page, publish or supply a durable witness. */
+export type RoadCrossingProbe = { readonly kind: "Feasible" } | GenerationUnresolved;
+
+/** Observe the currently reviewed outlet on the exact immutable World before
+ * asking a director to select or approve it. Uses the ordinary fixed-scope
+ * planning algorithm and present both-stream geometry, but never begins a
+ * command or changes what the later independent World barrier must verify. */
+export async function probeReviewedLayeredRoadCrossing(
+  journal: WorldJournal,
+  approved: ReviewedLayeredRoadCrossing,
+  signal: AbortSignal,
+  prepareSeats?: PrepareRoadSeats,
+): Promise<RoadCrossingProbe> {
+  signal.throwIfAborted();
+  const issued = approvals.get(approved);
+  if (issued?.journal !== journal) return refusals("Unsupported");
+  const { review, projection, outlet } = issued;
+  const stop = AbortSignal.any([signal, issued.lifetime]);
+  const current = () =>
+    !stop.aborted &&
+    approvals.get(approved) === issued &&
+    journal.head() === review.head &&
+    journal.read() === review.view;
+  if (!current()) return refusals("Stale");
+  try {
+    // This existing reader observes real occupancy, original lineage and the
+    // signed road/soil streams. Do not use the outlet's mere coordinates.
+    const opened = await openInstalledRoadOutlet(journal, outlet, stop);
+    if (!current()) return refusals("Stale");
+    if (opened.kind === "Rejected") {
+      const { reason } = opened;
+      return refusals(
+        reason === "Stale" || reason === "BudgetExceeded" ? reason : "IncompleteContext",
+      );
+    }
+    const { source } = opened;
+    const { demand } = projection.plan;
+    const survey = prepareSeats
+      ? await prepareCrossingSurvey(projection, source, demand, stop, prepareSeats)
+      : surveyCrossing(projection, source, demand, stop);
+    if (!current() || !roadSourceLeaseCurrent(source)) return refusals("Stale");
+    if (!survey) return refusals("IncompleteContext");
+    const found = proposeGroundedDistrictRoads(demand, survey, stop);
+    if (!current() || !roadSourceLeaseCurrent(source)) return refusals("Stale");
+    return found.kind === "Proposed"
+      ? { kind: "Feasible" }
+      : refusals(found.kind === "Unknown" ? found.reason : "RejectedAssignment");
+  } catch (error) {
+    signal.throwIfAborted();
+    if (!current()) return refusals("Stale");
+    if (error instanceof ContractFault && error.code === "BudgetExceeded")
+      return refusals("BudgetExceeded");
     throw error;
   }
 }
