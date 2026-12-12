@@ -47,6 +47,12 @@ fit for a visible or 0×0 attachment, no refit for an unchanged observer,
 and one refit for changed dimensions. Set `SCEN_PROFILE_SITE=1` for the
 existing operation durations and local work counts. NullEngine exercises
 CPU submission only; the GPU readiness wait is stubbed.
+Its independent Worker split measurement sends that same oversized
+near survey and checks no packed prefix survives the decision. Formerly
+4,851,316 bytes of typed streams were built for that zero-transfer reply.
+The two completed half-bands, a direct fitting row and a small-cap
+single-row cursor retain exact typed bytes and material ranges. Verify
+that a shape-valid removed road still refuses the whole survey.
 
 [Site composition](site-composition.test.ts) drives the twenty [director requests](../../../docs/tests/GENERATION_GENERALIZATION.md) through typed admission, service rules, alternative search, publication and cold readback. [Reviewed additions](director-translation/site.test.ts) use the same catalog under a scripted read-only translation transport.
 

@@ -218,9 +218,27 @@ export class SiteMesh {
     if (last && last.owner === owner && last.part === part) last.faceCount += points.length - 2;
     else s.parts.push({ owner, part, firstFace: first, faceCount: points.length - 2 });
   }
-  /** @returns Independent transferable buffers and extents derived from these exact vertices. */
-  finish(coverage: SiteGeometry["coverage"]): SiteGeometry {
+  /** Keep empty/invalid continuations distinct from a legitimate band split. */
+  private requireOutput(): void {
     if (!this.streams.size) throw RangeError("Geometry page starts outside emitted stock");
+  }
+  /**
+   * @param coverage - Exact half-open row band. @returns A complete band,
+   * one packed row with its surface cursor, or a zero-transfer split.
+   */
+  finishRowPage(coverage: SiteGeometry["coverage"]): SiteGeometry | "split" {
+    if (!this.full || coverage.endRow - coverage.firstRow <= 1) return this.finish(coverage);
+    this.requireOutput();
+    // A clipped multi-row prefix never crosses the worker boundary. Each
+    // written face already paid 40 bytes per vertex, worst-case 32-bit
+    // indices and a conservative part header in face(). Packing again can
+    // neither increase that charge nor make this band complete.
+    return "split";
+  }
+  /** @param coverage - Measured row bounds.
+   * @returns Independent transferable buffers and extents derived from these exact vertices. */
+  finish(coverage: SiteGeometry["coverage"]): SiteGeometry {
+    this.requireOutput();
     return {
       ...(this.resume === undefined ? {} : { nextSurface: this.resume }),
       coverage,

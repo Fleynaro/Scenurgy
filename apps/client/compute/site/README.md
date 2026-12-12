@@ -46,6 +46,14 @@ the host still verifies the complete physical survey before publication.
 
 Each transfer fits the 8 MiB pool, including its encoded request and an allowance of 5 MiB for geometry. Large surveys start in strips. Dense geometry can subdivide a strip at exact row boundaries. The renderer retains these independently owned batches without copying the combined mesh. Splits preserve both requested detail and geometry by using global survey coordinates and stable owner seeds. Dense individual rows instead resume at exact polygon boundaries. Partial owner extents are merged when pages are joined.
 
+Geometry replies still carry exact covered rows and at most 5 MiB of
+arrays and part metadata. A verified multi-row band with an exhausted
+face ledger returns a control-only `split` before typed-array packing.
+The host retries the two original row ranges, not a smaller construction
+or lower detail. Keep full validation for accepted geometry, including
+a single row that must carry its exact surface cursor. The worker marks
+the control reply with `scenurgy.site.geometry_split`; it cannot make a
+view ready or skip independent request, plan, or installation checks.
 
 ## Standard initial preparation
 

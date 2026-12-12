@@ -25,20 +25,18 @@ export type {
 } from "./stream";
 export { sitePartAtFace } from "./stream";
 
-/** Build a closed, checked survey or a half-open strip of it. Separate strips share edge
- * coordinates and emit each stock instance exactly once, according to its centre station.
- * @param plan - Independently verified placement and terrain, in signed world metres.
- * @param detail - Construction LOD. Near also emits individual rafters, shingles and contact fittings.
- * @param begin - Inclusive station row. @param end - Exclusive station row. @param page - Optional byte-bounded projection window.
- * @returns Flat material streams with exact construction attribution and measured extents. */
-export function buildSiteGeometry(
+/** @param plan - Verified terrain and placements. @param detail - Requested construction detail.
+ * @param begin - First selected station row. @param end - Exclusive station row.
+ * @param page - Optional bounded window. @param registry - Exact installed stock.
+ * @returns The same measured, charged emitter for direct geometry and worker bands. */
+function emitRows(
   plan: SitePlan,
-  detail: SiteDetail = "near",
-  begin = 0,
-  end = plan.size,
-  page?: MeshPage,
-  registry: SiteStockRegistry = defaultSiteStock,
-): SiteGeometry {
+  detail: SiteDetail,
+  begin: number,
+  end: number,
+  page: MeshPage | undefined,
+  registry: SiteStockRegistry,
+) {
   if (
     !Number.isSafeInteger(plan.size) ||
     plan.size < 5 ||
@@ -79,7 +77,44 @@ export function buildSiteGeometry(
       hasFrontage(item, plan),
     );
   }
-  return mesh.finish({ size: plan.size, cellSize: plan.cellSize, firstRow: begin, endRow: end });
+  return {
+    mesh,
+    coverage: { size: plan.size, cellSize: plan.cellSize, firstRow: begin, endRow: end },
+  };
+}
+
+/** Build a complete survey or transfer a deterministic prefix, with original face ordinals.
+ * @param plan - Independently verified placement and terrain in signed world metres.
+ * @param detail - Construction LOD. Near includes finer rafters, shingles and fittings.
+ * @param begin - Inclusive station row. @param end - Exclusive station row.
+ * @param page - Optional byte-bounded projection window. @param registry - Installed stock.
+ * @returns Owned material streams with exact attribution, measured extents and optional cursor. */
+export function buildSiteGeometry(
+  plan: SitePlan,
+  detail: SiteDetail = "near",
+  begin = 0,
+  end = plan.size,
+  page?: MeshPage,
+  registry: SiteStockRegistry = defaultSiteStock,
+): SiteGeometry {
+  const { mesh, coverage } = emitRows(plan, detail, begin, end, page, registry);
+  return mesh.finish(coverage);
+}
+
+/** @param plan - Verified terrain and placements. @param detail - Requested construction detail.
+ * @param begin - First selected station row. @param end - Exclusive station row.
+ * @param page - Bounded transfer window. @param registry - Exact installed stock.
+ * @returns An intact band, one row's cursor page, or a split without an allocated transfer. */
+export function buildSiteRowPage(
+  plan: SitePlan,
+  detail: SiteDetail,
+  begin: number,
+  end: number,
+  page: MeshPage,
+  registry: SiteStockRegistry = defaultSiteStock,
+): SiteGeometry | "split" {
+  const { mesh, coverage } = emitRows(plan, detail, begin, end, page, registry);
+  return mesh.finishRowPage(coverage);
 }
 
 /** Thin paint, water and crowns provide optical surfaces without rigid-body support. The

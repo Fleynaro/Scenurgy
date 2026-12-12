@@ -32,6 +32,15 @@ The visual matrix uses house stock at 3.5 m per cell, seed 19 and richness 0.75.
 
 ![Recovered crossing and pitched hall in perspective, four orthographic elevations and plan](reservations.webp)
 
+The [row-transfer entry point](index.ts) and direct construction share
+one emitter and face ledger. Each written polygon reserves 40 bytes per
+corner, worst-case 32-bit indices and a conservative part header. A
+nonempty prefix that fills a multi-row band already proves that band
+needs splitting. It is not packed into typed arrays: no consumer will
+read those discarded vertices or part metadata. An empty/out-of-range
+cursor is still invalid; an accepted band or a partial single row keeps
+the same arrays, ordinals, bounds and decoder.
+
 The upper row follows the 11 × 11 crossing in the [native traversal suite](../../../../tests/integration/settlement/site-exploration.test.ts) at one metre per cell. Both dry banks have an exact 0.15 m height, the water occupies columns 4–6, and the two lights at (1,5) and (9,5) require a connection across row 5. The lower row shows a two-storey hall centred at (4,4) in the inclusive parcel (3,2)–(5,6) on a 9 × 9 survey with 1.1 m cells. Its roof boards align with the finished roof edge. Both captures use seed 42, near detail and the [player’s canonical cameras](../../../../apps/client/rendering/site/index.ts) after restoring the committed survey. The hall camera frames its owner.
 
 See the [parent module](../README.md) for the installation and responsibility boundaries.

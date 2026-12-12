@@ -10,7 +10,7 @@ import { siteForLock } from "../../composition/site-installation";
 import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists/input";
 import { record, type SiteJob } from "./wire";
 import { canonicalHash, canonicalJson, decodeBoundedJson } from "@scenurgy/contracts";
-import { buildSiteGeometry, verifySite, type Cell } from "@scenurgy/settlement-pack";
+import { buildSiteRowPage, verifySite, type Cell } from "@scenurgy/settlement-pack";
 import type { Telemetry } from "@scenurgy/telemetry";
 import {
   geometryBytes,
@@ -177,7 +177,7 @@ export async function executeSiteWork(
           throw Error("Unverified site recipe");
         if (proof !== undefined) verified.set(kit, proof);
       }
-      const geometry = buildSiteGeometry(
+      const geometry = buildSiteRowPage(
         input.plan,
         input.detail,
         input.begin,
@@ -188,11 +188,12 @@ export async function executeSiteWork(
         },
         kit.stock,
       );
-      if (geometryBytes(geometry.batches) > siteOutputBytes)
-        throw Error("Geometry page charge exceeded");
-      if (geometry.nextSurface !== undefined && input.end - input.begin > 1) {
-        value = "split";
+      if (geometry === "split") {
+        span.setAttribute("scenurgy.site.geometry_split", true);
+        value = geometry;
       } else {
+        if (geometryBytes(geometry.batches) > siteOutputBytes)
+          throw Error("Geometry page charge exceeded");
         // This content address authenticates a transfer, not a route. The host
         // still has to extract its own physical contact, measure and walk it.
         if (input.passage) {

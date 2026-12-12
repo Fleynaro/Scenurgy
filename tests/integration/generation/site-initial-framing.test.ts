@@ -1,14 +1,22 @@
+import { createHash } from "node:crypto";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import type * as BabylonEngineModule from "@babylonjs/core/Engines/engine";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
-import { siteDraft, siteGeneration } from "@scenurgy/settlement-pack/specialists";
+import { buildSiteGeometry, buildSiteRowPage, type SiteGeometry } from "@scenurgy/settlement-pack";
+import { restoreSite, siteDraft, siteGeneration } from "@scenurgy/settlement-pack/specialists";
 import { Telemetry } from "@scenurgy/telemetry";
 import { WorldJournal } from "@scenurgy/world";
 import { expect, it, vi } from "vitest";
+import { SiteMesh } from "../../../asset-packs/settlement/builders/site/stream";
 import { bundledSite } from "../../../apps/client/composition/site-installation";
 import type { ComputeCommand } from "../../../apps/client/compute/compute-protocol";
+import {
+  geometryReply,
+  packetHash,
+  siteOutputBytes,
+} from "../../../apps/client/compute/site/packet";
 import { isSiteJob } from "../../../apps/client/compute/site/wire";
 import { executeSiteWork } from "../../../apps/client/compute/site/worker";
 import { site } from "../../../apps/client/player/capabilities/site.player";
@@ -318,3 +326,143 @@ it.each(["visible", "initially hidden"] as const)(
   },
   15000,
 );
+
+/** @param geometry - One exact materialization. @returns Content identity
+ * of all typed streams, row/owner bounds, and material-local ranges. */
+function meshIdentity(geometry: SiteGeometry): string {
+  const hash = createHash("sha256");
+  const { batches, ...header } = geometry;
+  hash.update(canonicalJson(header));
+  for (const { material, parts, positions, normals, colors, indices } of batches) {
+    hash.update(canonicalJson([material, parts]));
+    for (const view of [positions, normals, colors, indices]) {
+      hash.update(String(view.byteLength) + ":");
+      hash.update(new Uint8Array(view.buffer, view.byteOffset, view.byteLength));
+    }
+  }
+  return hash.digest("hex");
+}
+
+/** @param geometry - Actual final typed arrays only, not temporary JS, heap or GPU.
+ * @returns Bytes allocated by the final packing pass, including discarded pages. */
+function typedBytes({ batches }: SiteGeometry) {
+  return batches.reduce(
+    (n, b) =>
+      n +
+      b.positions.byteLength +
+      b.normals.byteLength +
+      b.colors.byteLength +
+      b.indices.byteLength,
+    0,
+  );
+}
+
+it("does not pack discarded wooded Standard bands before a zero-transfer split", async () => {
+  const signal = new AbortController().signal;
+  const journal = await mixedSurvey(signal);
+  const exactHead = journal.head();
+  const kit = await bundledSite();
+  const { plan, request } = await restoreSite(journal, undefined, kit);
+  const log = new HeadlessTelemetry("test.site-split-packing", false);
+  const parent = log.start("test.site-row-packet"),
+    trace = log.inject(parent);
+  const packed = vi.spyOn(SiteMesh.prototype, "finish");
+  /** @param begin - First selected row. @param end - Exclusive row.
+   * @param candidate - Exact plan or a shape-valid hard-road counterexample.
+   * @returns Genuine installed Worker result after detached input encoding. */
+  async function issue(begin: number, end: number, candidate = plan) {
+    const packet = new TextEncoder().encode(
+      canonicalJson({
+        op: "geometry",
+        catalog: exactHead.catalog,
+        request,
+        plan: candidate,
+        detail: "near",
+        begin,
+        end,
+        firstSurface: 0,
+      }),
+    ).buffer;
+    const hash = await packetHash(packet);
+    const job = structuredClone(
+      { kind: "site.work" as const, version: 1 as const, trace, hash, packet },
+      { transfer: [packet] },
+    );
+    expect(packet.byteLength).toBe(0);
+    return executeSiteWork(job, log, signal);
+  }
+  try {
+    const split = await issue(0, plan.size);
+    expect(split.output.value).toBe("split");
+    expect(split.transfer).toHaveLength(0);
+    // Installed stock verification may make tiny direct meshes of its own.
+    // Count only this actual discarded survey band's typed arrays.
+    const rejectedBytes = packed.mock.results.reduce(
+      (n, result) =>
+        n +
+        (result.type === "return" && result.value.coverage.size === plan.size
+          ? typedBytes(result.value)
+          : 0),
+      0,
+    );
+    if (process.env["SCEN_PROFILE_SITE"] === "1")
+      console.info("headless-site-row-split", {
+        rejectedBytes,
+        workerMs: log.durations.get("site.worker"),
+      });
+    expect(rejectedBytes).toBe(0);
+
+    const mid = plan.size >>> 1;
+    for (const [begin, end] of [
+      [0, mid],
+      [mid, plan.size],
+      [5, 6],
+    ] as const) {
+      const expected = buildSiteGeometry(
+        plan,
+        "near",
+        begin,
+        end,
+        { firstSurface: 0, maxBytes: siteOutputBytes },
+        kit.stock,
+      );
+      expect(expected.nextSurface).toBeUndefined();
+      const worker = await issue(begin, end);
+      expect(worker.transfer.reduce((sum, buffer) => sum + buffer.byteLength, 0)).toBe(
+        typedBytes(expected),
+      );
+      const reply: unknown = structuredClone(worker.output.value, { transfer: worker.transfer });
+      expect(worker.transfer.every((a) => !a.byteLength)).toBe(true);
+      const geometry = geometryReply(reply);
+      if (geometry === "split") throw Error("Fitting band did not arrive");
+      expect(meshIdentity(geometry)).toBe(meshIdentity(expected));
+    }
+
+    // A single row must still produce its exact continuation cursor and
+    // typed prefix under a smaller legal cap instead of reporting a split.
+    const cap = { firstSurface: 0, maxBytes: 4096 };
+    const legacy = buildSiteGeometry(plan, "near", 5, 6, cap, kit.stock);
+    expect(legacy.nextSurface).toBeGreaterThan(0);
+    const continued = buildSiteRowPage(plan, "near", 5, 6, cap, kit.stock);
+    if (continued === "split") throw Error("Single-row cursor was discarded");
+    expect(meshIdentity(continued)).toBe(meshIdentity(legacy));
+    expect(() =>
+      buildSiteRowPage(plan, "near", 0, 2, { firstSurface: 20_000_000, maxBytes: 4096 }, kit.stock),
+    ).toThrow("Geometry page starts outside emitted stock");
+
+    const station = 16 * plan.size;
+    expect(plan.tiles[station]?.road).toBe(true);
+    const invalid = {
+      ...plan,
+      tiles: plan.tiles.map((tile, i) => (i === station ? { ...tile, road: false } : tile)),
+    };
+    const before = packed.mock.calls.length;
+    await expect(issue(0, plan.size, invalid)).rejects.toThrow("Unverified site recipe");
+    expect(packed.mock.calls).toHaveLength(before);
+    expect(journal.head()).toBe(exactHead);
+  } finally {
+    packed.mockRestore();
+    log.finish(parent, "ok");
+    await log.shutdown();
+  }
+}, 15000);
