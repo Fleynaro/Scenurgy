@@ -4,7 +4,12 @@ export * from "./site/frontier";
 export { planSiteFrontier } from "./site/regions/materialization";
 export { verifyFrontierStock } from "./builders/site/frontier-stock";
 export * from "./builders/site/frontier";
-export { supportsFrontierArms } from "./builders/site/frontier-support";
+export {
+  observeFrontierRoadMouth,
+  supportsFrontierArms,
+  type FrontierMouth,
+  type FrontierMouthContact,
+} from "./builders/site/frontier-support";
 export { roadSection, roadSurface } from "./site/road-profile";
 export * from "./site/regions";
 export { checkDistricts, populateDistricts } from "./site/regions/binding";

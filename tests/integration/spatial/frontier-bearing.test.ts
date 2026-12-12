@@ -16,6 +16,7 @@ import {
   frontierSide,
   planSiteFrontier,
   supportsFrontierArms,
+  observeFrontierRoadMouth,
 } from "@scenurgy/settlement-pack/frontier";
 import {
   buildRoadBearing,
@@ -91,7 +92,7 @@ function visible(geometry: SiteGeometry): RouteMesh {
  * @param tilt - Opposite height edits (metres) at the ends of one 6 m interval.
  * @returns The registered signed block containing the footprints. The three
  * existing path mouths remain real, dry and unchanged, even in the failing cases. */
-async function generate(turn: Turn, tilt: number): Promise<Land> {
+async function generate(turn: Turn, tilt: number, measureMouth = false): Promise<Land> {
   const { grid } = turn;
   const kit = await installSiteProviders([habitatSitePack]);
   const samples: SiteSample[] = [];
@@ -156,6 +157,64 @@ async function generate(turn: Turn, tilt: number): Promise<Land> {
     const { geometry } = buildFrontierBlock(field, cell);
     if (!geometry) throw Error("Missing signed street");
     expect(supportsFrontierArms(field, cell, geometry)).toBe(true);
+    if (measureMouth && x === 10) {
+      const streams = await readSiteSurfaces(
+        geometry,
+        { size: frontierSide, cellSize: pitch, placed: [] },
+        signal,
+      );
+      const source = streams?.contacts.find((o) => o.owner === null);
+      if (!source) throw Error("Missing indexed ownerless contacts");
+      const contact = { ...source, owner: null };
+      const mouth = observeFrontierRoadMouth(field, cell, port.id, geometry, contact);
+      if (!mouth) throw Error("The admitted signed road lacks a literal two-stream mouth");
+      expect(mouth).toMatchObject({ id: port.id, cell, station: port.at, out: port.out });
+      const [left, , right] = mouth.retainedRim;
+      const exactWidthMm = 1000 * Math.hypot(right[0] - left[0], right[2] - left[2]);
+      expect(exactWidthMm).toBeCloseTo(2964, 1);
+      expect(exactWidthMm).not.toBe(2964);
+      const faces = [];
+      for (let i = 0; i < source.indices.length; i += 3) {
+        const face = [...source.indices.subarray(i, i + 3)];
+        if (
+          face.some((v) => [0, 1, 2].every((axis) => source.positions[v * 3 + axis] === left[axis]))
+        )
+          continue;
+        faces.push(...face);
+      }
+      expect(faces.length).toBeLessThan(contact.indices.length);
+      expect(
+        observeFrontierRoadMouth(field, cell, port.id, geometry, {
+          ...contact,
+          indices: Uint32Array.from(faces),
+        }),
+      ).toBeUndefined();
+      // Conversely keep the original physical layer and move a literal displayed
+      // corner. A valid collider alone cannot attest visible approach geometry.
+      let changed = 0;
+      const displaced = {
+        ...geometry,
+        batches: geometry.batches.map((batch) => {
+          const positions = batch.positions.slice();
+          for (let i = 0; i < positions.length; i += 3) {
+            if (
+              positions[i] === left[0] &&
+              positions[i + 1] === left[1] &&
+              positions[i + 2] === left[2]
+            ) {
+              positions[i + 1] = left[1] + 0.125;
+              changed++;
+            }
+          }
+          return { ...batch, positions };
+        }),
+      };
+      expect(changed).toBeGreaterThan(0);
+      expect(observeFrontierRoadMouth(field, cell, port.id, displaced, contact)).toBeUndefined();
+      expect(
+        observeFrontierRoadMouth(field, cell, port.id + "-foreign", geometry, contact),
+      ).toBeUndefined();
+    }
   }
   // The first exterior half-quad spans z=-1..-0.5. Both shoes lie
   // completely within it, 1.5 m from either rim at their centres.
@@ -329,5 +388,12 @@ it.each([0, 1, 2, 3])(
         topologies: 1,
       });
     }
+  },
+);
+
+it.each([0, 1, 2, 3])(
+  "reads the actual signed retained rim without rounding its width, yaw %s",
+  async (yaw) => {
+    await generate(orientation(yaw), 0, true);
   },
 );

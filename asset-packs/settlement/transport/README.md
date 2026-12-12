@@ -80,3 +80,8 @@ publication or give a new traffic right.
 evidence obligations. The cheapest self-supporting detached candidate is rejected when its
 actual terminal stubs cannot join. Ground and terminal evidence refer to the same accepted
 candidate; neither can move an authored pin or confer an installation grant.
+
+A nominated ordinary Site port can be [read as a literal rim](../builders/site/frontier-support.ts)
+from its retained and first exterior rows in both visual and physical streams. The measured
+vertices preserve their block-local Float32 coordinates. An exact planar connector must
+not round them; use a separately verified transition if they differ from its profile.
