@@ -1,0 +1,202 @@
+import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
+import { Scene } from "@babylonjs/core/scene";
+import type { AssetRig, GalleryMesh } from "@scenurgy/asset-sdk";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { RigPlayer } from "../../apps/client/gallery/rendering/rig";
+import type { PreviewPose } from "../../apps/client/gallery/rendering/rig";
+
+/** A translated hinge, deliberately unrelated to human anatomy or the clip catalog. */
+const rig: AssetRig = {
+  joints: [
+    { id: "base", parent: -1, at: [2, 2, 0] },
+    { id: "hinge", parent: 0, at: [2, 3, 0] },
+  ],
+  clips: [
+    {
+      id: "fold",
+      label: "Fold",
+      duration: 2,
+      tracks: [
+        {
+          joint: 1,
+          rotations: Float32Array.of(0, 0, 0, 1, 0, 0, Math.SQRT1_2, Math.SQRT1_2, 0, 0, 0, 1),
+        },
+      ],
+    },
+    {
+      id: "lift",
+      label: "Lift",
+      duration: 1,
+      tracks: [
+        {
+          joint: 0,
+          rotations: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1),
+          translations: Float32Array.of(0, 0, 0, 0, 0, 1, 0, 0, 0),
+        },
+      ],
+    },
+  ],
+  channels: ["bend", "brace"],
+  expressions: [{ label: "Warp", values: { bend: 0.8 } }],
+  focus: { at: [2, 3, 0], radius: 1 },
+};
+const engines: NullEngine[] = [];
+afterEach(() => {
+  for (const engine of engines.splice(0)) engine.dispose();
+});
+
+/** @param previous - Optional snapshot to resume on a fresh scene and reordered draws.
+ * @param data - Independent capability set.
+ * @returns A fully weighted plate and a second material split with blended weights. */
+function preview(previous?: PreviewPose, data: AssetRig = rig) {
+  const engine = new NullEngine();
+  engines.push(engine);
+  const scene = new Scene(engine);
+  scene.useRightHandedSystem = true;
+  const draw = (fraction: number) => {
+    const mesh = new Mesh("plate", scene);
+    const source: GalleryMesh = {
+      part: mesh.name,
+      material: "paint",
+      color: [1, 1, 1],
+      positions: Float32Array.of(3, 3, 0, 2, 4, 0, 2, 3, 0),
+      normals: Float32Array.of(0, 0, 1, 0, 0, 1, 0, 0, 1),
+      indices: Uint16Array.of(0, 1, 2),
+      skin: {
+        indices: Float32Array.of(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0),
+        weights: Float32Array.from(
+          { length: 12 },
+          (_, i) => [fraction, 1 - fraction, 0, 0][i % 4] ?? 0,
+        ),
+        morphs: [
+          { channel: "bend", vertices: Uint32Array.of(0), deltas: Float32Array.of(1, 0, 1) },
+          {
+            channel: "bend",
+            modulator: "brace",
+            vertices: Uint32Array.of(0),
+            deltas: Float32Array.of(-1, 0, 0),
+          },
+        ],
+      },
+    };
+    const geometry = new VertexData();
+    geometry.positions = source.positions;
+    geometry.indices = source.indices;
+    geometry.normals = source.normals ?? null;
+    geometry.applyToMesh(mesh, true);
+    return { source, mesh };
+  };
+  const plate = draw(1),
+    seam = draw(0.5);
+  const wake = vi.fn();
+  const player = new RigPlayer(
+    scene,
+    data,
+    previous ? [seam, plate] : [plate, seam],
+    wake,
+    previous,
+  );
+  return { scene, player, plate, seam, wake };
+}
+
+/** @param mesh - Native mesh.
+ * @returns Actual deformed vertex zero after Babylon applies the inverse bind and skin weights. */
+function point(mesh: Mesh) {
+  mesh.skeleton?.prepare(true);
+  return Array.from(mesh.getPositionData(true) ?? []).slice(0, 3);
+}
+
+describe("isolated gallery rig", () => {
+  it("uses native shared skinning, exact local pivots, shortest-arc interpolation and weighted blends", () => {
+    const { player, plate, seam, scene } = preview();
+    expect(scene.skeletons).toHaveLength(1);
+    expect(plate.mesh.skeleton).toBe(seam.mesh.skeleton);
+    expect(point(plate.mesh)).toEqual([3, 3, 0]);
+    player.set({ clip: "fold", playing: true });
+    expect(scene.animationGroups).toHaveLength(1);
+    for (let i = 0; i <= 100; i++) {
+      const phase = i / 100;
+      player.set({ phase });
+      const theta = Math.PI * Math.min(phase, 1 - phase);
+      expect(point(plate.mesh)).toEqual([
+        expect.closeTo(2 + Math.cos(theta), 5),
+        expect.closeTo(3 + Math.sin(theta), 5),
+        0,
+      ]);
+    }
+    player.set({ phase: 0.5 });
+    expect(point(seam.mesh)).toEqual([expect.closeTo(2.5), expect.closeTo(3.5), 0]);
+    player.set({ clip: "lift", phase: 0.25 });
+    expect(point(plate.mesh)).toEqual([3, 3, 0.5]);
+    player.set({ clip: null });
+    expect(point(plate.mesh)).toEqual([3, 3, 0]);
+    expect(player.playing).toBe(false);
+    expect(scene.animationGroups).toHaveLength(0);
+  });
+
+  it("adds sparse offsets and pair correctives from rest before skinning, including across splits", () => {
+    const { player, plate, seam } = preview();
+    player.set({ weights: { bend: 0.5 } });
+    expect(point(plate.mesh)).toEqual([3.5, 3, 0.5]);
+    expect(point(seam.mesh)).toEqual([3.5, 3, 0.5]);
+    expect(plate.mesh.getNormalsData()?.[0]).toBeLessThan(0);
+    player.set({ weights: { bend: 0.5, brace: 0.5 } });
+    expect(point(plate.mesh)).toEqual([3.25, 3, 0.5]);
+    player.set({ clip: "fold", phase: 0.5 });
+    expect(point(plate.mesh)).toEqual([expect.closeTo(2), expect.closeTo(4.25), 0.5]);
+    player.set({ weights: {} });
+    expect(point(plate.mesh)).toEqual([expect.closeTo(2), expect.closeTo(4), 0]);
+    expect(plate.mesh.getNormalsData()).toEqual(plate.source.normals);
+    expect(plate.source.positions.slice(0, 3)).toEqual(Float32Array.of(3, 3, 0));
+  });
+
+  it("seeks, wraps, pauses and rebinds controls by identity on replacement without leaking tracks", () => {
+    const { player, scene, wake } = preview();
+    const frames = vi.fn();
+    const close = player.watch(frames);
+    player.set({ clip: "fold", playing: true, speed: 2, weights: { bend: 1 } });
+    player.advance(1.5);
+    expect(frames).toHaveBeenLastCalledWith(0.5);
+    player.set({ playing: false });
+    close();
+    frames.mockClear();
+    player.advance(0.1);
+    expect(frames).not.toHaveBeenCalled();
+    expect(player.pose.phase).toBe(0.5);
+    expect(wake).toHaveBeenCalledTimes(2);
+    const saved = player.pose;
+    player.dispose();
+    expect(scene.animationGroups).toHaveLength(0);
+    expect(scene.skeletons).toHaveLength(0);
+    expect(scene.animatables).toHaveLength(0);
+    const another = preview(saved, { ...rig, clips: [...rig.clips].reverse() });
+    expect(another.player.pose).toEqual(saved);
+    expect(point(another.plate.mesh)).toEqual([expect.closeTo(2), expect.closeTo(5), 1]);
+    const stripped = preview(saved, { ...rig, clips: [], channels: [] });
+    expect(stripped.player.pose).toMatchObject({
+      clip: null,
+      phase: 0,
+      playing: false,
+      weights: {},
+    });
+  });
+
+  it("refuses invalid playback requests before changing pose", () => {
+    const { player, wake } = preview();
+    const original = player.pose;
+    for (const next of [
+      { clip: "absent" },
+      { phase: -1 },
+      { speed: Infinity },
+      { weights: { bend: 1.1 } },
+      { weights: { unknown: 0.5 } },
+    ])
+      expect(() => {
+        player.set(next);
+      }).toThrow(RangeError);
+    expect(player.pose).toEqual(original);
+    expect(wake).not.toHaveBeenCalled();
+  });
+});
