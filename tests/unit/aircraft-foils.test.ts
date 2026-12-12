@@ -212,3 +212,89 @@ it("moves the boom socket onto a forward spar when wing and tail seats coincide"
     }
   }
 });
+
+it("fits only crossing tail surfaces and preserves overlapping plans with clear vertical spacing", () => {
+  // A rectangular wing spans stations 35–70%. A stabiliser starting at
+  // 60% would emerge through the exposed trailing edge on both sides.
+  const input = {
+    wingStation: 35,
+    rootChord: 35,
+    tipChord: 100,
+    wingIncidence: 0,
+    wingTwist: 0,
+    wingCamber: 0,
+    sweep: 0,
+    dihedral: 0,
+    wingHeight: 0,
+    tailHeight: 0,
+    tailStation: 60,
+    tailSweep: 0,
+    tailDihedral: 0,
+    tailChord: 15,
+    tailTaper: 100,
+  };
+  const crossing = plan(input),
+    high = plan({ ...input, wingHeight: 100 });
+  for (const level of [0, 1, 2]) {
+    const fitted = inspect(crossing, level),
+      clear = inspect(high, level);
+    for (const id of ["lefttail", "righttail"]) {
+      const front = (m: typeof fitted) =>
+        Math.max(...(m.points.get(id) ?? []).map((v) => Number(v[2])));
+      expect(front(fitted)).toBeLessThan(crossing.d.z(0.7));
+      expect(front(clear)).toBeCloseTo(high.d.z(0.6), 5);
+    }
+  }
+});
+
+it("keeps a central fin and its rudder clear of a transverse rotor duct", () => {
+  const a = plan({
+    family: "rotorcraft",
+    wingLayout: "none",
+    tailType: "fin",
+    tailRotor: "fenestron",
+    tailDiameter: 2,
+    tailPosition: 95,
+    finStation: 90,
+    finChord: 12,
+    finSweep: 0,
+    finTaper: 100,
+  });
+  for (const level of [0, 1, 2]) {
+    const mesh = inspect(a, level);
+    for (const [id, points] of mesh.points) {
+      if (id === "fin" || id.startsWith("fin."))
+        expect(Math.min(...points.map((v) => Number(v[2])))).toBeGreaterThan(a.d.z(0.95) + 1.17);
+    }
+  }
+});
+
+it("keeps the authored station and adds an upright if a long wing leaves no aft travel", () => {
+  const a = plan({
+    length: 50,
+    width: 2,
+    height: 2,
+    span: 25,
+    wingStation: 30,
+    rootChord: 74,
+    tipChord: 100,
+    sweep: 0,
+    dihedral: 0,
+    wingHeight: 0,
+    wingIncidence: 0,
+    wingTwist: 0,
+    wingCamber: 0,
+    tailHeight: 0,
+    tailStation: 88,
+    tailChord: 20,
+    tailTaper: 100,
+    tailSweep: 0,
+    tailDihedral: 0,
+  });
+  const mesh = inspect(a, 2);
+  const tail = mesh.points.get("righttail");
+  if (!tail) throw Error("Missing stabiliser");
+  expect(Math.max(...tail.map((v) => Number(v[2])))).toBeCloseTo(a.d.z(0.88), 5);
+  expect(Math.min(...tail.map((v) => Number(v[1])))).toBeGreaterThan(a.d.cy);
+  expect(mesh.points.has("tailpost")).toBe(true);
+});

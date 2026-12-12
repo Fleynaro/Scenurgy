@@ -1,6 +1,7 @@
 import type { Aircraft, V } from "../mesh";
 import { axis, loft, point, type Bay, type Foil } from "./loft";
-import { rad, wingPoint } from "./profile";
+import { ordinate, rad, wingPoint } from "./profile";
+import { tailDrive } from "../power/layout";
 
 /** @param a - Aircraft receiving the surface.
  * @param root - Absolute leading-edge datum.
@@ -58,18 +59,47 @@ function fin(a: Aircraft, id: string, root: V, side: number): Foil {
   const p = a.p,
     height = (p.height * p.finHeight) / 100,
     cant = side * p.finCant * rad;
-  const shape = plane(
-    a,
-    root,
-    height * Math.sin(cant),
-    height * Math.cos(cant),
-    height * Math.tan(rad * p.finSweep),
-    (p.length * p.finChord) / 100,
-    p.finTaper / 100,
-    0,
-    [Math.cos(cant), -Math.sin(cant), 0],
-    true,
-  );
+  const surface = (base: V) =>
+    plane(
+      a,
+      base,
+      height * Math.sin(cant),
+      height * Math.cos(cant),
+      height * Math.tan(rad * p.finSweep),
+      (p.length * p.finChord) / 100,
+      p.finTaper / 100,
+      0,
+      [Math.cos(cant), -Math.sin(cant), 0],
+      true,
+    );
+  let shape = surface(root);
+  if (p.family === "rotorcraft" && p.tailRotor === "fenestron") {
+    // A duct occupies a cylinder parallel to X. Intersect each rib with
+    // its YZ circle and the short axial interval. The 1.17 radius and
+    // 0.2 half-depth include the outer lip of the drive. Some fins lie
+    // entirely ahead of, behind, or outboard of the duct.
+    const { hub, r } = tailDrive(p, a.d.cy);
+    let contact = false,
+      trailing = Infinity;
+    for (let i = 0; i <= 48; i++) {
+      const q = shape(i / 48);
+      const aft = q.z - q.chord;
+      trailing = Math.min(trailing, aft);
+      if (Math.abs(q.x) > 0.2 * r + q.thickness / 2) continue;
+      const dz = Math.max(aft - hub[2], hub[2] - q.z, 0);
+      if (Math.hypot(q.y - hub[1], dz) <= 1.17 * r + (q.thickness * Math.abs(q.ny)) / 2)
+        contact = true;
+    }
+    if (contact) {
+      // The trailing station of the tapered fin is affine even across
+      // the fillet. Translate the whole fin until its rearmost edge is
+      // 3% of a rotor radius forward of the lip. Reseat the centre fin
+      // on the local body before a high tail samples its new cap.
+      const z = root[2] + hub[2] + 1.2 * r - trailing;
+      const seat = a.d.section(0.5 - z / p.length);
+      shape = surface([root[0], side === 0 ? seat.y + seat.ry * 0.5 : root[1], z]);
+    }
+  }
   // Leave the root fairing and top cap fixed. The stripe belongs to
   // the material of the fin and therefore survives all three levels.
   const bays: Bay[] = [
@@ -158,6 +188,59 @@ function foreplane(a: Aircraft, side: number) {
   a.joint(id, pivot, axis(pivot, point(planeShape(1), 0.25)));
 }
 
+/** @param a - Aircraft with its neutral wing stations.
+ * @param shape - Requested right stabiliser before fitting, in metres.
+ * @returns Required rearward or upward translation of both stabilisers.
+ * Inspect the actual exposed section intervals, including all tiers and
+ * the precise crank. A bounding box alone moves widely separated wings
+ * when the projected outlines overlap. Fully buried sockets can share
+ * volume without an exposed crossing, e.g. a common spar on a twin boom.
+ */
+function clearance(a: Aircraft, shape: Foil) {
+  const { p, d } = a;
+  const tiers = { none: 0, single: 1, biplane: 2, triplane: 3 }[p.wingLayout];
+  let crossing = false,
+    exposed = false,
+    aft = 0,
+    rise = 0;
+  const tip = shape(1).x;
+  // The last rib is included. A 32-interval inspection also catches
+  // narrow overlap near a tip without constructing a second triangle mesh.
+  const stations = Array.from({ length: 33 }, (_, i) => i / 32);
+  if (p.wingShape === "cranked")
+    stations.push(Math.min(1, (p.span * p.crankStation) / (200 * tip)));
+  for (const s of stations) {
+    const t = shape(s);
+    if (t.x < d.section(0.5 - t.z / p.length).rx) continue;
+    const w = d.wing((2 * t.x) / p.span);
+    for (let tier = 0; tier < tiers; tier++) {
+      const z = w.z + (tier * p.stagger * p.rootChord * p.length) / 10000;
+      const low = Math.max(t.z - t.chord, z - w.chord);
+      const high = Math.min(t.z, z);
+      if (high <= low) continue;
+      const y = w.y + (tier * p.height * p.tierGap) / 100;
+      // Derive a common displacement over the full footprint. Aft
+      // clearance remains valid when the local body radius changes.
+      aft = Math.max(aft, t.z - (z - w.chord));
+      exposed ||= t.z > z || t.z - t.chord < z - w.chord;
+      for (let j = 0; j <= 12; j++) {
+        const at = low + ((high - low) * j) / 12;
+        const u = Math.max(0, Math.min(1, (z - at) / w.chord));
+        const v = Math.max(0, Math.min(1, (t.z - at) / t.chord));
+        const top = y + ordinate(w, u, 1),
+          bottom = y + ordinate(w, u, -1);
+        const half = ordinate(t, v, 1) * t.ny;
+        rise = Math.max(rise, top - t.y + half);
+        crossing ||= top > t.y - half && bottom < t.y + half;
+        exposed ||= t.y + half > top || t.y - half < bottom;
+      }
+    }
+  }
+  // One percent of body height separates the skins after coarse sampling.
+  const pad = p.height * 0.01;
+  return crossing && exposed ? { aft: aft + pad, rise: rise + pad } : undefined;
+}
+
 /** @param a - Worker-local aircraft. Build forward and aft lifting surfaces
  * independently. A V tail mixes equal elevator and opposite rudder signals.
  * Twin fins attach to their local tailplane sections, while a T or high
@@ -191,11 +274,10 @@ export function tail(a: Aircraft) {
     y = seat.y;
     z = Math.max(seat.z - 0.75 * seat.chord, Math.min(seat.z + 0.75 * chord, z));
   }
-  for (const side of [-1, 1]) {
-    const id = (side < 0 ? "left" : "right") + "tail",
-      // Tail span describes projected width on horizontal tails and
-      // developed length on a V tail to avoid unbounded tangent growth.
-      dx = side * halfSpan * (vee ? Math.cos(angle) : 1),
+  const stabiliser = (side: number): Foil => {
+    // Tail span describes projected width on horizontal tails and
+    // developed length on a V tail to avoid unbounded tangent growth.
+    const dx = side * halfSpan * (vee ? Math.cos(angle) : 1),
       dy = vee ? halfSpan * Math.sin(angle) : Math.max(halfSpan * Math.tan(angle), -y * 0.72),
       normal: V = vee ? [-side * Math.sin(angle), Math.cos(angle), 0] : [0, 1, 0],
       shape = plane(
@@ -209,6 +291,51 @@ export function tail(a: Aircraft) {
         0,
         normal,
       );
+    return shape;
+  };
+  const fit = p.wingLayout !== "none" && clearance(a, stabiliser(1));
+  if (fit) {
+    // Keep the requested incidence, taper and sweep. A conventional
+    // stabiliser can slide aft on the afterbody up to its last solid
+    // station. A raised tail must remain seated on its existing fin.
+    const seat = raised && spine ? spine(type === "tee" ? 0.97 : 0.6) : undefined;
+    const limit = seat ? seat.z - 0.75 * seat.chord : d.z(0.97);
+    if (z - fit.aft >= limit) {
+      z -= fit.aft;
+      if (!seat) {
+        const local = d.section(0.5 - z / p.length);
+        y = local.y + (local.ry * p.tailHeight) / 100;
+      }
+    } else {
+      // A raised tail can run out of spar before it clears a long
+      // delta. Bridge the original seat to the raised one with a
+      // streamlined upright when the root would leave its support.
+      // Use the common portion of the two chords on a high tail.
+      if (seat || (type !== "twinBoom" && y + fit.rise > q.y + q.ry)) {
+        const front = seat ? Math.min(z, seat.z) : z;
+        const back = seat ? Math.max(z - chord, seat.z - seat.chord) : z - chord;
+        // Keep half of the common run fixed for the forward support.
+        const post = plane(
+          a,
+          [0, y, front],
+          0,
+          fit.rise,
+          0,
+          (front - back) * 0.5,
+          0.7,
+          0,
+          [1, 0, 0],
+        );
+        loft(a, seat ? "fin.tailpost" : "tailpost", "TailBoom", post, -1, "skin", [
+          { start: 0, end: 1 },
+        ]);
+      }
+      y += fit.rise;
+    }
+  }
+  for (const side of [-1, 1]) {
+    const id = (side < 0 ? "left" : "right") + "tail",
+      shape = stabiliser(side);
     const parent = raised ? "fin." + id : id;
     loft(a, parent, "Tailplane", shape, side, "wing", [
       { start: 0, end: 0.12 },
