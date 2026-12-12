@@ -48,3 +48,21 @@ it.each(card.presets)(
   },
   30000,
 );
+
+it("can inspect all hundred occupied floors eagerly and drops their room geometry at distance", async () => {
+  const values = {
+    ...card.presets[0]?.values,
+    sections: 1,
+    floors: 100,
+    interior: true,
+    roomsPerApartment: 2,
+    apartmentsPerFloor: 4,
+  };
+  for (const lod of ["near", "mid", "far"]) {
+    const model = await card.build(checkedValues(card, { ...values, lod }));
+    const costs = measure(model);
+    expect(model.facts?.Rooms).toBe(lod === "near" ? 800 : 0);
+    expect(model.facts?.Apartments).toBe(lod === "near" ? 400 : 0);
+    expect(costs.bytes).toBeLessThan(32 * 1024 * 1024);
+  }
+}, 30000);

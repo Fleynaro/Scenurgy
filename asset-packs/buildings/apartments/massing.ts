@@ -43,9 +43,23 @@ function profile(p: Apartment): Point[] {
   // ellipse. At 0.25 exponent the corners still have finite ledges and useful bays.
   const exponent = soft ? 0.25 + 0.75 * p.roundness : 1;
   const power = (v: number) => Math.sign(v) * Math.abs(v) ** exponent;
-  const scale = power(Math.cos(Math.PI / n));
+  // With many facets the street edge can become narrower than an entrance.
+  // Its width is frontage * tan(halfAngle)^exponent. Invert that relation
+  // to admit both parked leaves and piers. Redistribute the angular samples
+  // within each quadrant so the revised polygon remains strictly convex.
+  const frontage = p.footprint === "round" ? Math.max(p.width, p.depth) : p.width;
+  const required = p.doorWidth * (p.interior ? 2 : 1) + 0.36;
+  const halfAngle = Math.max(Math.PI / n, Math.atan((required / frontage) ** (1 / exponent)));
+  const scale = power(Math.cos(halfAngle));
   return Array.from({ length: n }, (_, i) => {
-    const angle = (2 * Math.PI * (i - 0.5)) / n;
+    const quarter = Math.floor((i - 1) / p.facets);
+    const j = i - 1 - quarter * p.facets;
+    const angle =
+      halfAngle === Math.PI / n
+        ? (2 * Math.PI * (i - 0.5)) / n
+        : (quarter * Math.PI) / 2 +
+          halfAngle +
+          (j * (Math.PI / 2 - 2 * halfAngle)) / (p.facets - 1);
     return [power(Math.sin(angle)) / scale, power(Math.cos(angle)) / scale];
   });
 }
@@ -70,7 +84,7 @@ export function outlines(p: Apartment): Point[][] {
     const base = unit.map(([x, z]) => place([(x * w) / 2, (z * d) / 2], yaw, [0, 0]));
     let scale = (1 - p.taper * k) * pulse;
     // Exterior-only towers may pinch further without cutting into occupied space.
-    if (p.interior || !i)
+    if (p.interior)
       for (const [a, b] of edges(base)) {
         const nx = a[1] - b[1],
           nz = b[0] - a[0];

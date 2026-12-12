@@ -42,3 +42,33 @@ it("turns each entrance away from a courtyard and preserves its clear span", () 
     Math.min(...sections.map((w) => w.p.floors)),
   );
 });
+
+it("fits folded doors on finely sampled fronts without inventing a wider first floor", () => {
+  for (const footprint of ["oval", "soft", "round"])
+    for (const interior of [true, false]) {
+      const [wing] = wings(
+        decodeApartment({
+          footprint,
+          interior,
+          facets: 7,
+          width: 17,
+          depth: 13,
+          roundness: 1,
+          doorWidth: 1.85,
+        }),
+      );
+      const ring = wing?.rings[0];
+      if (!ring?.[0] || !ring[1]) throw Error("No street elevation");
+      expect(ring[1][0] - ring[0][0]).toBeGreaterThanOrEqual(
+        1.85 * (interior ? 2 : 1) + 0.36 - 1e-7,
+      );
+      expect(wing?.rings[1]).toEqual(ring);
+      for (const [a, b] of edges(ring)) {
+        // Every other point sits to the right of this directed wall.
+        for (const [x, z] of ring) {
+          if ((b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0]) > 1e-9)
+            throw Error("Concave entrance pier");
+        }
+      }
+    }
+});
