@@ -26,7 +26,7 @@ Normalized appearance controls never change physical quantities. Cloud coverage 
 - Seed-addressed galaxy populations supporting spiral, barred-spiral, elliptical, lenticular, irregular, ring and dwarf distributions.
 - Bounded orbital and astrophysical relations: Kepler periods, vis-viva velocity, circular speed, Hill and Roche limits, equilibrium temperature, habitable-zone estimates, stellar mass/luminosity, Stefan–Boltzmann scaling and Schwarzschild radius.
 
-The stellar surface map is scalar field data, not a complete radiative-transfer shader. Planetary climate/biome maps are normalized procedural fields, not a coupled climate simulation or geochemical model. Spectral emission, limb darkening, time-evolving spots, corona volumes, flare arcs and prominences still need dedicated material/volume builders. Galaxy point populations are not yet volumetric gas/dust rendering; their morphology-specific distributions are suitable as deterministic inputs for a later volumetric renderer.
+The stellar surface map is scalar field data, not a complete radiative-transfer shader. Planetary climate/biome maps are normalized procedural fields, not a coupled climate simulation or geochemical model. Spectral emission, limb darkening, time-evolving spots, corona volumes, flare arcs and prominences still need dedicated material/volume builders. Galaxy point populations are not yet volumetric gas/dust rendering; their morphology-specific distributions are suitable as deterministic inputs for a later volumetric renderer. Nebula filament samples are volume data for a future renderer, not a finished emission/reflection shader or ray-marched volume.
 
 ## Explicit integration status
 

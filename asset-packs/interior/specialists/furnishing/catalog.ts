@@ -132,13 +132,30 @@ async function install(
     return projection;
   });
   const predicates = Object.freeze(semantics.flatMap((link) => link.predicates));
+  // Use only linked declarations, never the type a consumer happens to request.
+  // Multiple measured uses can require one interface; no use can change its meaning.
+  const interfaces = new Map<string, string>([[p.seatedUse, station]]);
+  for (const { symbol, requiresType } of predicates) {
+    if (requiresType === undefined) continue;
+    if (interfaces.has(symbol.id)) throw RangeError("Duplicate floor use " + symbol.id);
+    interfaces.set(symbol.id, requiresType);
+  }
+  const activeGoals = freezeData([...goals, ...contributions.flatMap((p) => p.constructive ?? [])]);
+  for (const { match } of activeGoals)
+    if (
+      match.kind === "role" &&
+      match.requestedBy !== undefined &&
+      interfaces.get(match.requestedBy) !== match.type
+    )
+      throw RangeError("Missing or conflicting floor use " + match.requestedBy);
   const stock = floorStock(metadata, station, member);
   return Object.freeze({
     metadata,
     manifests,
     pin: objects.pin,
     rules,
-    goals: freezeData([...goals, ...contributions.flatMap((p) => p.constructive ?? [])]),
+    goals: activeGoals,
+    requiredInterfaces: freezeData([...interfaces]),
     contributions: Object.freeze(contributions),
     predicates,
     station,

@@ -194,7 +194,7 @@ export function createCosmosPlanetSurface(o:{
   const latitude=Math.PI*(0.5-y/rows),cosLat=Math.cos(latitude);
   for(let x=0;x<=segments;x++){
    const longitude=TAU*x/segments,d:CosmosVec3=[cosLat*Math.cos(longitude),Math.sin(latitude),cosLat*Math.sin(longitude)];
-   const continental=noise3(d[0],d[1],d[2],o.seed,continentScale),threshold=(0.5-coverage)*1.6;
+   const continental=noise3(d[0],d[1],d[2],o.seed,continentScale),threshold=(coverage-0.5)*1.6;
    const land=smooth(threshold-0.12,threshold+0.12,continental);
    const ridge=1-Math.abs(noise3(d[0],d[1],d[2],o.seed^0x2c9277b5,18));
    const crater=Math.pow(Math.max(0,noise3(d[0],d[1],d[2],o.seed^0x51ed,29)),10)*craters;
@@ -262,7 +262,10 @@ export function createCosmosGalaxy(o:{count:number;seed:number;radius:number;thi
  if(level!==0&&level!==1&&level!==2)throw new RangeError("galaxy LOD must be 0, 1 or 2");
  const populationScale=level===0?1:level===1?0.35:0.1,count=Math.max(1,Math.floor(baseCount*populationScale)),arms=assertCosmosCount("galaxy arms",o.arms,1,12),radius=assertCosmosRange("galaxy radius",o.radius,0.01,1_000_000),thickness=assertCosmosRange("galaxy thickness",o.thickness,0.0001,radius),tight=assertCosmosRange("arm tightness",o.tightness,0,1),bulge=assertCosmosRange("bulge",o.bulge,0,1),dust=assertCosmosRange("dust",o.dust,0,1);
  validateSeed(o.seed);
- const morphology=o.morphology??"spiral",bar=assertCosmosRange("bar length",o.barLength??0.35,0,1);
+ const morphology=o.morphology??"spiral";
+ if(!["spiral","barred-spiral","elliptical","lenticular","irregular","ring","dwarf"].includes(morphology))
+  throw new RangeError("Unsupported galaxy morphology");
+ const bar=assertCosmosRange("bar length",o.barLength??0.35,0,1);
  const positions=new Float32Array(count*3),sizes=new Float32Array(count),colours=new Float32Array(count*3);
  for(let i=0;i<count;i++){
   const u=cosmosHash(o.seed,i,1),v=cosmosHash(o.seed,i,2),w=cosmosHash(o.seed,i,3);

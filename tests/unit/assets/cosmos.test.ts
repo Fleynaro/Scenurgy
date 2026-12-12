@@ -33,6 +33,7 @@ describe("cosmos geometry kernels",()=>{
     const count=planet.positions.length/3;
     expect(planet.elevation.length).toBe(count);
     expect(planet.oceanMask.every(v=>v>=0&&v<=1)).toBe(true);
+    expect(planet.oceanMask.reduce((sum,value)=>sum+value,0)/planet.oceanMask.length).toBeGreaterThan(0.5);
     expect(planet.iceMask.some(v=>v>0.5)).toBe(true);
     expect(planet.temperature.every(v=>v>=0&&v<=1)).toBe(true);
     expect(planet.biomeIndex.every(v=>v<=7)).toBe(true);
@@ -56,6 +57,17 @@ describe("cosmos geometry kernels",()=>{
     const a=createCosmosGalaxy(options),b=createCosmosGalaxy(options);
     expect(Array.from(a.positions)).toEqual(Array.from(b.positions));
     expect(a.positions.length).toBe(600);
+  });
+  it("reduces real geometry and population costs across three LODs",()=>{
+    const sphere=(lod:0|1|2)=>createCosmosSphere({segments:64,seed:2,relief:0.02,frequency:5,lod}).indices.length;
+    const planet=(lod:0|1|2)=>createCosmosPlanetSurface({segments:64,seed:2,relief:0.04,continentScale:2,oceanCoverage:0.6,mountainRuggedness:0.5,volcanism:0.1,craterDensity:0.2,polarIce:0.6,climateContrast:1,moisture:0.5,lod}).indices.length;
+    const ring=(lod:0|1|2)=>createCosmosRing({innerRadius:1.2,outerRadius:2.4,segments:128,bands:16,seed:2,thickness:0.2,lod}).indices.length;
+    const asteroid=(lod:0|1|2)=>createCosmosAsteroid({segments:96,seed:2,irregularity:0.2,elongation:[1,1,1],craterDensity:0.4,lod}).indices.length;
+    const galaxy=(lod:0|1|2)=>createCosmosGalaxy({count:1000,seed:2,radius:100,thickness:3,arms:3,tightness:0.5,bulge:0.2,dust:0.1,lod}).positions.length;
+    for(const cost of [sphere,planet,ring,asteroid,galaxy]){
+      expect(cost(0)).toBeGreaterThan(cost(1));
+      expect(cost(1)).toBeGreaterThan(cost(2));
+    }
   });
   it("rejects invalid tessellation and unbounded particle budgets",()=>{
     expect(()=>createCosmosSphere({segments:2,seed:1,relief:0.1,frequency:2})).toThrow();

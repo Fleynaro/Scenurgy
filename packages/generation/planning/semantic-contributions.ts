@@ -1,4 +1,4 @@
-import { canonicalHash, freezeData, packExpressions } from "@scenurgy/contracts";
+import { canonicalHash, freezeData, packExpressions, parseSymbol } from "@scenurgy/contracts";
 import type { Catalog, PackPin, SymbolDefinition } from "@scenurgy/contracts";
 import type { AssetBounds, LocalPose } from "@scenurgy/asset-sdk";
 import { ruleGuide } from "@scenurgy/rule-sdk";
@@ -25,6 +25,9 @@ export interface MeasuredPredicate {
   readonly symbol: SymbolDefinition;
   /** Stable implementation identity supplied by the author and included in the lock. */
   readonly version: string;
+  /** Positive use of this unary predicate requires a physical implementation
+   * of this interface. It cannot establish the predicate itself or grant creation. */
+  readonly requiresType?: string;
   /** @param args - Known, admitted operands, in signature order.
    * @param observation - Measurement at the corresponding entity argument position.
    * @returns Truth, or undefined for incomplete evidence. */
@@ -63,7 +66,7 @@ export async function prepareSemantics(contribution: SemanticContribution, setti
   const { namespace, version, pack, source } = contribution;
   const dependencies = structuredClone(contribution.dependencies);
   const rules = freezeData(structuredClone(contribution.rules));
-  const predicates = contribution.predicates.map(({ symbol, version, evaluate }) => {
+  const predicates = contribution.predicates.map(({ symbol, version, requiresType, evaluate }) => {
     if (
       symbol.kind !== "operation" ||
       symbol.signature?.result.kind !== "boolean" ||
@@ -74,7 +77,24 @@ export async function prepareSemantics(contribution: SemanticContribution, setti
       typeof evaluate !== "function"
     )
       throw RangeError("Invalid measured predicate " + symbol.id);
-    return Object.freeze({ symbol: freezeData(structuredClone(symbol)), version, evaluate });
+    if (requiresType !== undefined) {
+      const type = parseSymbol(requiresType, "/requiresType");
+      if (
+        symbol.signature.args.length !== 1 ||
+        symbol.signature.args[0]?.kind !== "entity" ||
+        !(
+          type.startsWith(namespace + ":") ||
+          dependencies.some((pin) => type.startsWith(pin.namespace + ":"))
+        )
+      )
+        throw RangeError("Unlinked or non-unary measured interface " + symbol.id);
+    }
+    return Object.freeze({
+      symbol: freezeData(structuredClone(symbol)),
+      version,
+      evaluate,
+      ...(requiresType !== undefined && { requiresType }),
+    });
   });
   const types = freezeData(structuredClone(contribution.types ?? []));
   if (types.some((t) => t.kind !== "type")) throw RangeError("Expected abstract type definitions");
@@ -94,7 +114,12 @@ export async function prepareSemantics(contribution: SemanticContribution, setti
     programs: rules.map((r) =>
       "constructive" in r ? r.constructive : [r.relational, r.metadata.owners],
     ),
-    implementations: predicates.map((p) => [p.symbol.id, p.version]),
+    // Unmarked policies retain their exact historical implementation tuples.
+    implementations: predicates.map((p) =>
+      p.requiresType === undefined
+        ? [p.symbol.id, p.version]
+        : [p.symbol.id, p.version, p.requiresType],
+    ),
   });
   const manifest = freezeData({
     schemaVersion: 1,
@@ -115,6 +140,9 @@ export async function prepareSemantics(contribution: SemanticContribution, setti
     project(metadata: Catalog): RuleInspection | undefined {
       const current = metadata.packPin(namespace);
       if (current?.digest !== pin.digest || current.version !== pin.version) return undefined;
+      for (const predicate of predicates)
+        if (predicate.requiresType !== undefined)
+          metadata.resolve(predicate.requiresType, "type", { setting }, "/requiresType");
       for (const symbol of symbols)
         metadata.resolve(symbol.id, symbol.kind, { setting }, "/semantics");
       const relational = rules.flatMap((r) => {

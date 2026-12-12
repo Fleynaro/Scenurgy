@@ -133,7 +133,7 @@ export function bindFloor(
   ]);
   // Only measured entity operands of this invocation cross the pack boundary.
   // Recreate the same read port at F11. Unknown inputs cannot certify a goal.
-  for (const { symbol, evaluate } of edition.predicates) {
+  for (const { symbol, evaluate, requiresType } of edition.predicates) {
     if (operations.has(symbol.id)) throw RangeError("Duplicate floor predicate " + symbol.id);
     operations.set(symbol.id, (args) => {
       if (args.some((a) => a.kind !== "known")) return missing();
@@ -149,6 +149,13 @@ export function bindFloor(
       });
       if (symbol.signature?.args.some((arg, i) => arg.kind === "entity" && !observations[i]))
         return missing();
+      // A symbolic use can activate another pack before stock is chosen. It
+      // cannot turn an incompatible measured body into the promised interface.
+      if (requiresType !== undefined) {
+        const actual = observations[0];
+        if (!actual) return missing();
+        if (!metadata.isSubtype(actual.type, requiresType)) return known(false);
+      }
       const check = evaluate(freezeData(structuredClone(args)), (i) => observations[i]);
       return typeof check === "boolean" ? known(check) : missing();
     });

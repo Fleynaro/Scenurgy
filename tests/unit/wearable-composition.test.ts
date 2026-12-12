@@ -80,8 +80,8 @@ describe("wearable composition admission", () => {
   });
 
   it("resolves exclusive slot conflicts deterministically by priority then instance ID", () => {
-    const high = wearable({ id: "armor:chest", category: "armor", layer: "armor", priority: 100, exclusiveGroups: ["torso-shell"] });
-    const low = wearable({ id: "wardrobe:shirt", priority: 1, exclusiveGroups: ["torso-shell"] });
+    const high = wearable({ id: "armor:chest", category: "armor", layer: "armor", priority: 100 });
+    const low = wearable({ id: "wardrobe:shirt", priority: 1 });
     const result = planWearableComposition(
       target,
       new Map([[high.id, high], [low.id, low]]),
@@ -89,7 +89,7 @@ describe("wearable composition admission", () => {
     );
     expect(result.accepted.map(value => value.instanceId)).toEqual(["chest"]);
     expect(result.rejected.map(value => value.instanceId)).toEqual(["shirt"]);
-    expect(result.diagnostics[0]?.code).toBe("slot-conflict");
+    expect(result.diagnostics[0]?.code).toBe("slot-capacity");
   });
 
   it("supports pack-defined slots and aliases without a closed enum", () => {

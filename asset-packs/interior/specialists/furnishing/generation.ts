@@ -153,7 +153,7 @@ export async function furnishingGeneration(
     throw new RangeError("Invalid floor trial allowance");
   const programs = await floorPrograms(head, edition);
   const planGoals = goalAlternativesPlanner(metadata, edition.goals, capacity, 4096, {
-    requiredInterfaces: new Map([[p.seatedUse, edition.station]]),
+    requiredInterfaces: new Map(edition.requiredInterfaces),
   });
   const protocol = new WorldProtocol(
     journal,
