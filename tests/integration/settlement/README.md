@@ -51,6 +51,17 @@ the authored road. The rail and lorry are stationary access destinations,
 not a train simulation or a claim of drivable road capacity. Reducing the
 freight limit to one must not create even a partial durable district.
 
+[Wet-country footpaths](site-wet-traverse.test.ts) explicitly link the
+woodland, district and named-crossing providers. A single trip must cross
+both streams. Three cold scenes vary the pitch, relief, reach and outlets.
+The [independent walk](site-footpath.ts) also powers the freight test above:
+it reconstructs a route from occupied tiles, spawns once on real Havok
+geometry and walks the entire route including the return. Here the controller
+travels slightly off centre, climbs graded approaches, stops at a real rail
+on each span and checks the sight lines from eye height. Worker transfers
+and native/optical probes do not measure GPU frame time or guarantee that
+the optional installation is enabled in the player.
+
 [Watershed relief](site-habitat.test.ts) checks 96 held-out wet landscapes
 and their signed continuations, independent cold binding to the installed
 surface, transposed narrow passages with exact pinned cover, actual native

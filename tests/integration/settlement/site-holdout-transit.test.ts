@@ -1,13 +1,5 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import HavokPhysics from "@babylonjs/havok";
-import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
-import { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin";
-import "@babylonjs/core/Physics/v2/physicsEngineComponent";
-import { Scene } from "@babylonjs/core/scene";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
-import { installSiteGround, siteWalker } from "../../../apps/client/rendering/site/native-ground";
+import { excursion, front, route, dirs } from "./site-footpath";
 import { Telemetry } from "@scenurgy/telemetry";
 import { transport } from "../assets/site-transport";
 import { siteOutputBytes } from "../../../apps/client/compute/site/packet";
@@ -17,8 +9,6 @@ import { expect, it } from "vitest";
 import { canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import { WorldJournal } from "@scenurgy/world";
 import {
-  type SitePlacement,
-  type SitePlan,
   observeRiverSpans,
   verifySite,
   type SiteSketch,
@@ -181,57 +171,7 @@ async function trial(seed: number, pitch: number, flip: boolean) {
     t.finish(span, verified ? "ok" : "error");
   }
 }
-const dirs = [
-  [0, 1],
-  [1, 0],
-  [0, -1],
-  [-1, 0],
-] as const;
-/** @param p - Unpinned chosen stock. @returns The first station beyond the
- * whole rotated reservation, not the nominal centre of the supplier. */
-function front(p: SitePlacement): Cell {
-  const [dx, dz] = dirs[p.turn];
-  return [p.at[0] + (dx * (p.depth + 1)) / 2, p.at[1] + (dz * (p.depth + 1)) / 2];
-}
 const index = ([x, z]: Cell) => x + size * z;
-/** Reconstruct an actual walk from the cold tiles. Do not consume an
- * internal route witness, join a diagonal or step onto water without a deck.
- * @param plan - Checked survey. @param from - Current station. @param to - Destination. */
-function route(plan: SitePlan, from: Cell, to: Cell) {
-  if (!plan.tiles[index(from)]?.road) throw Error("Missing departure road");
-  const queue = [from],
-    prev = new Map<number, Cell>();
-  prev.set(index(from), from);
-  for (const here of queue) {
-    if (index(here) === index(to)) {
-      const back = [to];
-      let step = here;
-      while (index(step) !== index(from)) {
-        const parent = prev.get(index(step));
-        if (!parent) throw Error("Missing predecessor");
-        back.push(parent);
-        step = parent;
-      }
-      return back.reverse().slice(1);
-    }
-    for (const [dx, dz] of dirs) {
-      const at: Cell = [here[0] + dx, here[1] + dz];
-      const id = index(at),
-        tile = plan.tiles[id];
-      if (
-        at.some((v) => v < 0 || v >= size) ||
-        !tile?.road ||
-        tile.water !== tile.bridge ||
-        prev.has(id)
-      )
-        continue;
-      prev.set(id, here);
-      queue.push(at);
-    }
-  }
-  throw Error("No continuous path " + JSON.stringify({ from, to }));
-}
-
 /** One player from the first forecourt to the vault and back. All Y
  * coordinates after the initial spawn come from actual native support. */
 async function travel({ scenario: s, plan, mesh }: Awaited<ReturnType<typeof trial>>) {
@@ -263,115 +203,67 @@ async function travel({ scenario: s, plan, mesh }: Awaited<ReturnType<typeof tri
     const crossed = new Set(path.filter((p) => plan.tiles[index(p)]?.bridge).map(index));
     for (const river of plan.rivers) expect(river.some((p) => crossed.has(index(p)))).toBe(true);
   }
-  const binary = await readFile(
-    join(process.cwd(), "node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm"),
-  );
-  const native = await HavokPhysics({ wasmBinary: new Uint8Array(binary).buffer });
-  const engine = new NullEngine(),
-    scene = new Scene(engine);
-  scene.useRightHandedSystem = true;
-  scene.enablePhysics(Vector3.Zero(), new HavokPlugin(false, native));
-  let count = 0;
-  try {
-    const ground = await installSiteGround(scene, plan, surfaces, signal);
-    if (!ground) throw Error("No ground");
-    try {
-      const position = (i: number) => (i + 0.5 - size / 2) * plan.cellSize;
-      const point = (p: Cell): Cell => [position(p[0]), position(p[1])];
-      const [startX, startZ] = point(train);
-      const y = plan.tiles[index(train)]?.y;
-      if (y === undefined) throw Error("No first contact");
-      const placed = ground.controller.reset(ground.current(), [startX, y + 1.15, startZ]);
-      if (placed.kind !== "Placed") throw Error(JSON.stringify(placed));
-      let pose = placed.pose;
-      // Use equal legal analogue ticks per segment, avoiding a tiny final
-      // residual tick that could lose Float32 motion near the far corner.
-      const move = ([x, z]: Cell) => {
-        const dx = x - pose.centre[0],
-          dz = z - pose.centre[2];
-        const n = Math.ceil(Math.hypot(dx, dz) / siteWalker.stepMetres);
-        for (let i = 0; i < n; i++) {
-          ground.advance();
-          const step = ground.controller.step(ground.current(), [
-            dx / (n * siteWalker.stepMetres),
-            dz / (n * siteWalker.stepMetres),
-          ]);
-          if (step.kind !== "Moved") throw Error(JSON.stringify({ count, x, z, i, n, pose, step }));
-          pose = step.pose;
-          count++;
+  await excursion(plan, surfaces, signal, train, 0, ({ point, move, pose }) => {
+    const walk = (path: Cell[]) => {
+      for (const p of path) {
+        move(point(p));
+        expect(pose().support).toBe("survey:land");
+        if (plan.tiles[index(p)]?.bridge) {
+          const item = surfaces.inspect(pose().centre, [0, -1, 0], 1.4);
+          if (!item || item.owner !== null || !["bridge-deck", "deck-plank"].includes(item.part))
+            throw Error(JSON.stringify({ item, p }));
         }
-        if (Math.hypot(pose.centre[0] - x, pose.centre[2] - z) > 0.00001) throw Error("Lost path");
-      };
-      const walk = (path: Cell[]) => {
-        for (const p of path) {
-          move(point(p));
-          expect(pose.support).toBe("survey:land");
-          if (plan.tiles[index(p)]?.bridge) {
-            const item = surfaces.inspect(pose.centre, [0, -1, 0], 1.4);
-            if (!item || item.owner !== null || !["bridge-deck", "deck-plank"].includes(item.part))
-              throw Error(JSON.stringify({ item, p }));
+      }
+    };
+    // The supplier decides the size of its door or bay apron. Actually
+    // step onto the indexed slab, recheck native and optical attribution,
+    // then return to the street. A centreline-only walk would miss a gap.
+    const visit = (id: string, street: Cell) => {
+      const xs: number[] = [],
+        zs: number[] = [];
+      for (const b of mesh.batches)
+        for (const p of b.parts) {
+          if (p.owner !== id || p.part !== "frontage.walk") continue;
+          for (let k = 3 * p.firstFace; k < 3 * (p.firstFace + p.faceCount); k++) {
+            const vi = 3 * Number(b.indices[k]);
+            xs.push(Number(b.positions[vi]));
+            zs.push(Number(b.positions[vi + 2]));
           }
         }
-      };
-      // The supplier decides the size of its door or bay apron. Actually
-      // step onto the indexed slab, recheck native and optical attribution,
-      // then return to the street. A centreline-only walk would miss a gap.
-      const visit = (id: string, street: Cell) => {
-        const xs: number[] = [],
-          zs: number[] = [];
-        for (const b of mesh.batches)
-          for (const p of b.parts) {
-            if (p.owner !== id || p.part !== "frontage.walk") continue;
-            for (let k = 3 * p.firstFace; k < 3 * (p.firstFace + p.faceCount); k++) {
-              const vi = 3 * Number(b.indices[k]);
-              xs.push(Number(b.positions[vi]));
-              zs.push(Number(b.positions[vi + 2]));
-            }
-          }
-        expect(xs).toHaveLength(6);
-        const mid = (v: number[]) => (Math.max(...v) + Math.min(...v)) / 2;
-        move([mid(xs), mid(zs)]);
-        expect(pose.support).toBe("site:" + id);
-        expect(surfaces.inspect(pose.centre, [0, -1, 0], 1.4)).toMatchObject({
-          owner: id,
-          part: "frontage.walk",
-        });
-        move(point(street));
-        expect(pose.support).toBe("survey:land");
-      };
-      visit(s.train, train);
-      walk(first);
-      visit(s.works, works);
-      walk(second);
-      visit(s.van, van);
-      walk(final);
-      const [x, z] = point(cave.at);
-      const [dx, dz] = dirs[cave.turn];
-      const below = 0.67 * (((cave.depth - 1) * plan.cellSize) / 2 - 0.5);
-      move([x - dx * below, z - dz * below]);
-      expect(pose.support).toBe("site:" + s.rock);
-      expect(pose.centre[1]).toBeLessThan(cave.y - 1.5);
-      expect(surfaces.inspect(pose.centre, [0, -1, 0], 3)).toMatchObject({
-        owner: s.rock,
-        part: "floor",
+      expect(xs).toHaveLength(6);
+      const mid = (v: number[]) => (Math.max(...v) + Math.min(...v)) / 2;
+      move([mid(xs), mid(zs)]);
+      expect(pose().support).toBe("site:" + id);
+      expect(surfaces.inspect(pose().centre, [0, -1, 0], 1.4)).toMatchObject({
+        owner: id,
+        part: "frontage.walk",
       });
-      expect(surfaces.inspect(pose.centre, [0, 1, 0], 4)).toMatchObject({
-        owner: s.rock,
-        part: "vault",
-      });
-      move(point(mouth));
-      walk(inbound);
-      expect(pose.centre[0]).toBeCloseTo(startX, 5);
-      expect(pose.centre[2]).toBeCloseTo(startZ, 5);
-      expect(pose.centre[1]).toBeCloseTo(placed.pose.centre[1], 4);
-      expect(ground.current().tick).toBe(count);
-    } finally {
-      ground.dispose();
-    }
-  } finally {
-    scene.dispose();
-    engine.dispose();
-  }
+      move(point(street));
+      expect(pose().support).toBe("survey:land");
+    };
+    visit(s.train, train);
+    walk(first);
+    visit(s.works, works);
+    walk(second);
+    visit(s.van, van);
+    walk(final);
+    const [x, z] = point(cave.at);
+    const [dx, dz] = dirs[cave.turn];
+    const below = 0.67 * (((cave.depth - 1) * plan.cellSize) / 2 - 0.5);
+    move([x - dx * below, z - dz * below]);
+    expect(pose().support).toBe("site:" + s.rock);
+    expect(pose().centre[1]).toBeLessThan(cave.y - 1.5);
+    expect(surfaces.inspect(pose().centre, [0, -1, 0], 3)).toMatchObject({
+      owner: s.rock,
+      part: "floor",
+    });
+    expect(surfaces.inspect(pose().centre, [0, 1, 0], 4)).toMatchObject({
+      owner: s.rock,
+      part: "vault",
+    });
+    move(point(mouth));
+    walk(inbound);
+  });
 }
 // Drawn before authoring. Preserve both identities and all failed cases.
 it.each([
