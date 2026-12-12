@@ -33,7 +33,7 @@ function position(target: MotionTarget, a: ReturnType<typeof author>) {
  * @returns A clocked frame. An observation replaces the authored reference
  * at this instant. Descendant transforms still use their own local offsets. */
 function attachment(prop: MotionProp, seed: number, duration: number) {
-  const { target, turn, opacity, emission, end, ...meta } = prop,
+  const { target, turn, pivot, opacity, emission, end, ...meta } = prop,
     a = author(seed, "prop/" + prop.id);
   const alpha = opacity === undefined ? undefined : a.scalar("opacity", opacity, 1),
     gain = emission === undefined ? undefined : a.scalar("emission", emission),
@@ -50,6 +50,8 @@ function attachment(prop: MotionProp, seed: number, duration: number) {
       ...meta,
       target: live ? { space: "world", at: live.at } : at(u),
       ...(live ? { turn: live.turn } : angles ? { turn: angles(u) } : {}),
+      // A measured transform is already centred. Never offset it a second time.
+      ...(!live && pivot && { pivot }),
       ...(other && { end: other(u) }),
       ...(alpha && { opacity: alpha(u) }),
       ...(gain && { emission: gain(u) }),

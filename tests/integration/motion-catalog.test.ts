@@ -793,3 +793,41 @@ it.each([1.55, 1.96])(
     expect([...failures]).toEqual([]);
   },
 );
+
+it("keeps five digits on the moving loop, outside the ceramic, and the rim at the lower lip", () => {
+  const score = humanMotion.presets.find((p) => p.id === "sip")?.request;
+  if (!score) throw Error("Missing mug");
+  const program = humanMotion.compile(rig, score);
+  // Probe in the moving cup frame. The renderer's torus has major radius
+  // 0.275 times the 115 mm height and a 10.1 mm diameter section.
+  for (const phase of [0, 0.19, 0.38, 0.42, 0.48, 0.54, 0.59, 0.61, 0.78, 1]) {
+    const frame = program.sample(score.duration * phase);
+    const cup = frame.props.find((p) => p.id === "mug");
+    if (!cup) throw Error("Missing rigid transform");
+    const [a, b, c, d] = cup.rotation;
+    for (const [part, vertices] of skinPoints(frame, [...handParts("right"), "mouth.lower"])) {
+      const points = vertices.map(([x, y, z]) =>
+        rotateVector([x - cup.at[0], y - cup.at[1], z - cup.at[2]], [-a, -b, -c, d]),
+      );
+      if (part === "mouth.lower") {
+        // Base skin only. The small lip-purse morph is applied by Babylon.
+        const lip = Math.min(
+          ...points.map(([x, y, z]) => Math.hypot(Math.hypot(x, z) - 0.0505, y - 0.0575) - 0.00303),
+        );
+        if (phase >= 0.38 && phase <= 0.61) expect(Math.abs(lip)).toBeLessThan(0.002);
+        else expect(lip).toBeGreaterThan(0.04);
+      } else {
+        const wall = Math.min(
+          ...points.map(([x, y, z]) => Math.max(Math.hypot(x, z) - 0.0505, Math.abs(y) - 0.0575)),
+        );
+        const loop = Math.min(
+          ...points.map(
+            ([x, y, z]) => Math.hypot(Math.hypot(x + 0.0505, y) - 0.031625, z) - 0.00505,
+          ),
+        );
+        expect(wall, part).toBeGreaterThan(0);
+        expect(Math.abs(loop), part).toBeLessThan(0.002);
+      }
+    }
+  }
+});

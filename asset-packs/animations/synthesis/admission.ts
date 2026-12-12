@@ -181,6 +181,7 @@ const prop = z
     duration: scalar(0.001, 600).optional(),
     shape: z.enum(["box", "sphere", "cylinder", "cup", "ring", "actor"]),
     size: vec(0.0001, 10000),
+    pivot: vec(-10000, 10000).optional(),
     color: z.string().regex(/^#[a-f0-9]{6}$/iu),
     target,
     turn: turn.optional(),
@@ -284,6 +285,7 @@ function check(score: MotionRequest) {
       throw Error("Stage effects require a non-solid proxy");
     // Endpoints are display consumers sampled after FK. They cannot
     // move the frame used by an IK target or introduce a solver cycle.
+    if (p.end && p.pivot) throw Error("A span already has two endpoint anchors");
     if (p.end && (p.shape !== "cylinder" || p.solid || p.turn))
       throw Error("A span needs a non-solid cylinder without an authored rotation");
     if (p.end?.space === "prop" && !lookup.has(p.end.id ?? ""))

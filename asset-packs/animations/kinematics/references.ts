@@ -42,7 +42,14 @@ export class References {
     const spec = this.props.get(id);
     if (!spec || this.active.has(id) || this.active.size >= 128) return;
     this.active.add(id);
-    const frame = this.target(spec.target, spec.turn);
+    const pin = this.target(spec.target, spec.turn);
+    // A point p on the rigid body must satisfy centre + R p = pin.
+    // Invert only that last offset, after composing the parent's rotation.
+    // This keeps the body rigid even if its carrier is stature-relative.
+    const frame =
+      pin && spec.pivot
+        ? { position: applyPose(scale(spec.pivot, -1), pin), rotation: pin.rotation }
+        : pin;
     this.active.delete(id);
     if (frame) this.cache.set(id, frame);
     return frame;

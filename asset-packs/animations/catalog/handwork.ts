@@ -7,6 +7,7 @@ import {
   gaze,
   grip,
   group,
+  joint,
   line,
   local,
   paint,
@@ -61,28 +62,39 @@ export const handwork = group("Handwork", [
       { id: "swallow", time: 2.42 },
     ],
     props: [
-      prop(
-        "mug",
-        "cup",
-        [0.101, 0.115, 0.101],
-        paint.teal,
-        fit(
-          world(
-            arc([0, -0.134], [0.38, -0.012], [0.63, -0.012], [1, -0.134]),
-            arc([0, 1.105], [0.38, 1.513], [0.59, 1.544], [1, 1.105]),
-            arc([0, 0.312], [0.25, 0.258], [0.38, 0.156], [0.61, 0.164], [1, 0.312]),
+      {
+        // Drive the lip-side point of the rim in head space. The terminal
+        // offset includes the 3 mm rim bead. While the head tips back the
+        // ceramic rotates about this contact, not about the cup's centre.
+        ...prop(
+          "mug",
+          "cup",
+          [0.101, 0.115, 0.101],
+          paint.teal,
+          fit(
+            joint(
+              "head",
+              arc([0, -0.134], [0.38, 0], [0.62, 0], [1, -0.134]),
+              arc([0, -0.38], [0.38, -0.018], [0.61, -0.018], [1, -0.38]),
+              arc([0, 0.36], [0.25, 0.214], [0.38, 0.118], [0.61, 0.118], [1, 0.36]),
+            ),
           ),
+          // A small yaw opens the elbow on shorter arms without shifting the rim.
+          [arc([0, -0.21], [0.37, -0.04], [0.58, -0.39], [0.74, -0.08], [1, -0.21]), 0.16, 0],
         ),
-        [arc([0, 0], [0.37, -0.04], [0.58, -0.54], [0.74, 0], [1, 0]), 0, 0],
-      ),
+        pivot: [0, 0.0575, -0.0505],
+      },
     ],
     tracks: [
-      reach("handle", "rightHand", local("mug", -0.112, -0.011, -0.018), {
-        turn: [-1.79, 0.48, 0],
+      // Fitted against the deformed palm and five digit surfaces. The
+      // handle is a curved 10.1 mm tube, narrower than a straight rail.
+      reach("handle", "rightHand", local("mug", -0.1076, -0.0082, -0.0556), {
+        turn: [-1.482, 0.033, 0.049],
         contact: true,
         hard: true,
       }),
-      grip("right", 0.67, { fingers: { Thumb: 0.46, Little: 0.41 } }),
+      grip("right", 0.88, { fingers: { Thumb: 0.392, Middle: 0.939, Ring: 0.855, Little: 0.7 } }),
+      { kind: "breath", id: "pause", depth: arc([0, 0.48], [0.36, 0.08], [0.63, 0.08], [1, 0.64]) },
       gaze(fit(actor(0, arc([0, 1.05], [0.39, 1.54], [0.64, 1.69], [1, 1.1]), 1)), { head: 0.43 }),
       face({
         jawOpen: arc([0, 0], [0.26, 0], [0.38, 0.24], [0.58, 0.13], [0.65, 0], [1, 0]),

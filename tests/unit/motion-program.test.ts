@@ -265,3 +265,73 @@ it("joins a moving observation to a solved bone without feeding the span back in
   ])
     expect(() => humanMotion.decode({ ...request, props: [{ ...tether, ...bad }, p] })).toThrow();
 });
+
+it("pins an off-centre point in a rotated parent frame and accepts measured centres", () => {
+  // Hang a panel by its left edge under a turning mount. A child on the
+  // right edge must turn about the hinge even when declared before it.
+  const panel = {
+    id: "panel",
+    shape: "box",
+    color: "#552299",
+    size: [0.8, 0.2, 0.1],
+    target: { space: "prop", id: "stand", at: [0, 0.4, 0] },
+    pivot: [-0.4, 0, 0],
+    turn: [
+      0,
+      0,
+      {
+        keys: [
+          [0, 0],
+          [1, Math.PI / 2],
+        ],
+      },
+    ],
+  } as const;
+  const score: MotionRequest = {
+    version: 1,
+    duration: 1,
+    seed: 78,
+    roles,
+    tracks: [],
+    props: [
+      {
+        ...panel,
+        id: "tab",
+        pivot: [0, 0, 0],
+        turn: [0, 0, 0],
+        target: { space: "prop", id: "panel", at: [0.4, 0, 0] },
+      },
+      panel,
+      {
+        ...panel,
+        id: "stand",
+        pivot: [0, 0, 0],
+        turn: [0, Math.PI / 2, 0],
+        target: { space: "world", at: [1, 1, 1] },
+      },
+    ],
+  };
+  const program = new HumanMotionBuilder().compile(rig, score);
+  const open = program.sample(1);
+  expect(open.props[0]?.at[1]).toBeCloseTo(2.2, 8);
+  expect(open.props[0]?.at[2]).toBeCloseTo(1, 8);
+  expect(program.sample(0).props[0]?.at[2]).toBeCloseTo(0.2, 8);
+  const measured = program.sample(1, 0, [{ id: "panel", at: [1, 1, 1], turn: [0, 0, 0] }]);
+  expect(measured.props[0]?.at).toEqual([1.4, 1, 1]);
+  expect(program.sample(1)).toEqual(open);
+  for (const pivot of [
+    [1, 0],
+    [0, Infinity, 0],
+    [0, 0, 10001],
+  ]) {
+    expect(() =>
+      humanMotion.decode({ ...score, props: [{ ...panel, pivot }, score.props?.[2]] }),
+    ).toThrow();
+  }
+  expect(() =>
+    humanMotion.decode({
+      ...score,
+      props: [{ ...panel, shape: "cylinder", end: panel.target }, score.props?.[2]],
+    }),
+  ).toThrow(/span/i);
+});

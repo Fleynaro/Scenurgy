@@ -117,6 +117,9 @@ export interface MotionProp {
   color: string;
   target: MotionTarget;
   turn?: MotionPath;
+  /** Local point in rigid metres placed at target. The returned transform,
+   * child anchors and live observations always refer to the original centre. */
+  pivot?: MotionVec;
   solid?: boolean;
   /** Stretch a non-solid cylinder from target to this second anchor.
    * Only the visual spans the interval. The reference stays at target. */
