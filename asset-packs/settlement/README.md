@@ -43,3 +43,5 @@ The pack's [optional viewer module](gallery.ts) exposes 18 individual [site stoc
 The [cottage](cottage/gallery.ts), [hall](hall-shell/gallery.ts), [stair](hall-stair/gallery.ts) and [crossing](crossing-deck/gallery.ts) entries can show the complete edition, one material group or its welded contact mesh. Site previews retain the original metre coordinates, part attribution and linear vertex colours. The [gallery tests](../../tests/unit/settlement-gallery.test.ts) construct every example and compare emitted stock facets with the production survey output.
 
 [Registration](manifest.ts) exposes lazy contributions to the [installed pack registry](../../packages/generation/planning/README.md). [Specialists](specialists/README.md) translate admitted obligations and independently check evidence. [Builders](builders/README.md) own physical outputs. [Inspection](inspection.ts) exposes declarations for a verified edition.
+
+[Road structures](transport/README.md) build measured-level and inclined native deck stock.
