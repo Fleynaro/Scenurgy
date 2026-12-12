@@ -3,6 +3,7 @@ import type { Telemetry } from "@scenurgy/telemetry";
 import { parseLocalId } from "@scenurgy/contracts";
 import type { DurableId, GenerationIR } from "@scenurgy/contracts";
 import { validatePreparedAsset } from "@scenurgy/asset-sdk";
+import type { AssetProviderPack } from "@scenurgy/asset-sdk";
 import { floorContext } from "@scenurgy/interior-pack/specialists";
 import type { FloorCatalog, restoreFurnishing } from "@scenurgy/interior-pack/specialists";
 import { occupiedAssetBounds } from "@scenurgy/world";
@@ -16,8 +17,15 @@ import { ComputePool } from "../../../apps/client/compute/compute-pool";
 
 /** @param telemetry - Instrumentation of the in-process worker boundary.
  * @param signal - Lease shared by both operation kernels.
+ * @param packs - Optional local installation matched against the incoming job's exact pins.
+ * @param failed - Observe the original failed worker operation before the generic pool notice.
  * @returns Ordinary pool with scheduling replaced, not proposal or measurement. */
-export function worker(telemetry: Telemetry, signal: AbortSignal) {
+export function worker(
+  telemetry: Telemetry,
+  signal: AbortSignal,
+  packs?: readonly AssetProviderPack[],
+  failed?: (cause: unknown) => void,
+) {
   let receive: (value: unknown) => void = () => {};
   return new ComputePool(() => ({
     listen(callback) {
@@ -32,7 +40,7 @@ export function worker(telemetry: Telemetry, signal: AbortSignal) {
       const reply = isFloorWork(job)
         ? executeFloorWork(job, telemetry, signal)
         : isStaticAssetWork(job)
-          ? executeStaticAsset(job, telemetry, signal)
+          ? executeStaticAsset(job, telemetry, signal, packs)
           : Promise.reject(new Error("Unexpected floor job"));
       void reply.then(
         (output) => {
@@ -43,7 +51,8 @@ export function worker(telemetry: Telemetry, signal: AbortSignal) {
             output: structuredClone(output),
           });
         },
-        () => {
+        (cause: unknown) => {
+          failed?.(cause);
           receive({ kind: "compute.failed", version: 1, id: command.id });
         },
       );

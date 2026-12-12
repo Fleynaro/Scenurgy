@@ -33,11 +33,7 @@ export default {
     return [
       ...[previous, current].map(access.accessLayoutCapability),
       ...[ordinary, terrace].map(circulation.circulationCapability),
-      {
-        catalog: survey.metadata.lock,
-        open: (journal, tracing) =>
-          site.siteGeneration(journal, undefined, { ...tracing, recordConstraints: true }),
-      },
+      site.siteLayoutCapability(survey),
     ];
   },
   references: async () => (await import("./inspection")).references(),

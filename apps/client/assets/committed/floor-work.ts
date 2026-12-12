@@ -84,10 +84,12 @@ function readPorts(value: unknown): FloorUsePort[] {
 /** @param raw - Detached construction envelope and optional functional owner.
  * @returns Decoded numeric inputs. The pack owns ranges and geometric constraints. */
 function item(raw: unknown): FloorItem {
-  const row = logicalFields(raw, ["key", "bounds"], ["use", "ports"]);
+  const row = logicalFields(raw, ["key", "bounds"], ["use", "ports", "fixed"]);
   const box = logicalFields(row.bounds, ["min", "max"]);
   const base = {
     key: parseLocalId(row.key, ""),
+    // Keep occupied poses exact even on anchors with no dependent use of their own.
+    ...(row.fixed === undefined ? {} : { fixed: localPose(row.fixed) }),
     ...(row.ports === undefined ? {} : { ports: readPorts(row.ports) }),
     bounds: { min: workerVec3(box.min), max: workerVec3(box.max) },
   };
@@ -109,7 +111,11 @@ function item(raw: unknown): FloorItem {
  * @returns A correlated, data-only answer with no journal authority. */
 export async function executeFloorWork(task: FloorWork, telemetry: Telemetry, signal: AbortSignal) {
   const decoded = decodeStrictJson(new TextDecoder("utf-8", { fatal: true }).decode(task.packet));
-  const fields = logicalFields(decoded, ["height", "turn", "items", "floor"], ["protected"]);
+  const fields = logicalFields(
+    decoded,
+    ["height", "turn", "items", "floor"],
+    ["protected", "placement"],
+  );
   const zones = fields.protected;
   if (
     !Array.isArray(fields.items) ||
@@ -121,6 +127,9 @@ export async function executeFloorWork(task: FloorWork, telemetry: Telemetry, si
     height: metric(fields.height),
     turn: metric(fields.turn),
     floor: area(fields.floor),
+    // Only new bodies must fit the requested subset. Fixed neighbours still
+    // reserve their footprints in the full survey, including outside that subset.
+    ...(fields.placement === undefined ? {} : { placement: area(fields.placement) }),
     items: fields.items.map(item),
     ...(zones !== undefined && { protected: zones.map(area) }),
   };

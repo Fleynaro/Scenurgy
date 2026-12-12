@@ -26,6 +26,16 @@ The [integration tests](../../../tests/integration/crossing/crossing-generation.
 the same installed dispatcher for the two genuinely different recipes and retain negative
 tests for unproved role associations, optimistic worker values and failed publication.
 
+## Aggregate layout deployments
+
+An aggregate host can add a trusted `*.deployment.ts` default export under this directory or
+pass a lazy `LayoutDeployment` loader to [deploymentHost](installed.ts). The [pack graph](../../../packages/generation/planning/installation.ts)
+validates names and dependencies before asking for layouts. A missing dependency or two
+links for one catalog are errors, never a precedence rule. The [Site deployment](site.deployment.ts)
+links ordinary bundled and retained editions; the original stock object already belongs to
+the settlement manifest. Neither optional measurement grants nor worker-only readers are
+inferred from that list. A player with a single recipient can still open just its own registry.
+
 ## Demand-led access
 
 The browser links exact installed editions. The [settlement access specialist](../../../asset-packs/settlement/specialists/access/README.md) owns its scoped observations, solver projection, provider evidence, proposal and restoration. See [physical verification](../../../asset-packs/settlement/specialists/access/geometry/README.md) for dry support, free spans and exact coverage.

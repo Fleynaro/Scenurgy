@@ -15,7 +15,6 @@ import {
   JoineryChairProvider,
   linkInteriorChair,
 } from "@scenurgy/interior-pack";
-import type { ChairParameters } from "@scenurgy/interior-pack";
 import { WorldJournal } from "@scenurgy/world";
 import type { GenerationEvidence } from "@scenurgy/generation/planning";
 import {
@@ -26,83 +25,19 @@ import {
 } from "@scenurgy/interior-pack/specialists";
 import type { FloorOperations } from "@scenurgy/interior-pack/specialists";
 import { floorFixture } from "./floor-fixture";
+import { settlePack, settleProvider as provider, settleType as type } from "./reading-settle";
 
-const type = "guild:ReadingSettle";
-const provider = parseSymbol("guild:highBack", "");
 const stop = new AbortController().signal;
 const desk = parseDurableId("layout:desk", "");
-
-/** A separately registered wide high-backed settle, sharing only the underlying public
- * stock construction algorithm. Both streams contain the taller timber and the actual
- * preparation has its own operation, manifest digest and reconstructed durable recipe. */
-class ReadingSettleProvider extends JoineryChairProvider {
-  /** @param input - Fresh validated stock choices, further constrained by this authored design.
-   * @param control - Real compute lifetime and work budget. @returns Actual independently pinned construction. */
-  public override async prepare(input: ProviderInput<ChairParameters>, control: ProviderControl) {
-    const result = await super.prepare(
-      { ...input, params: { ...input.params, width: 0.69, seatHeight: 0.56, backHeight: 0.58 } },
-      control,
-    );
-    if (result.kind !== "Witness") return result;
-    const {
-      packageDigest,
-      catalog,
-      dependencyFingerprint,
-      recipeVersion,
-      construction,
-      parameters,
-      trim,
-    } = result.value;
-    return {
-      kind: "Witness" as const,
-      value: await sealAssetRecipe({
-        provider,
-        packageDigest,
-        catalog,
-        dependencyFingerprint,
-        recipeVersion,
-        construction,
-        parameters,
-        trim,
-      }),
-    };
-  }
-}
-
-/** @param pin - Own verified manifest. @param dependency - Pinned public construction codec.
- * @returns A normal SDK installation link. The decoder and mesher validate the actual chosen recipe on cold reads. */
-function linkSettle(pin: PackPin, dependency: PackPin) {
-  return linkAssetProvider({
-    id: provider,
-    pin,
-    params: decodeChairParameters,
-    prepared: (recipe: PreparedAsset) => recipe,
-    create: () => {
-      const settle = new ReadingSettleProvider(pin.digest);
-      const geometry = linkInteriorChair(dependency).open();
-      return { prepare: settle.prepare.bind(settle), build: geometry.build.bind(geometry) };
-    },
-  });
-}
 
 /** @returns Linked extension, a real reference-geometry probe and its observed (not predicted) heights. */
 async function fixture() {
   const original = await installedFurnishing();
-  const edition = await extendFurnishing([
-    {
-      namespace: "guild",
-      version: "1.0.0",
-      schemaVersion: 1,
-      dependencies: [original.pin],
-      symbols: [
-        { id: type, label: "Reading settle", kind: "type", parents: [p.seating] },
-        { id: provider, label: "High-backed timber settle", kind: "provider", outputs: [type] },
-      ],
-    },
-  ]);
+  const { current } = settlePack(original.pin);
+  const edition = await extendFurnishing([current.manifest]);
   const pin = edition.metadata.packPin("guild");
   if (!pin) throw Error("Missing independent furniture pin");
-  const world = await floorFixture(edition, [linkSettle(pin, original.pin)]);
+  const world = await floorFixture(edition, await current.link(pin));
   const measured: { readonly type: string; readonly height: number }[] = [];
   const operations: FloorOperations = {
     ...world.operations,
