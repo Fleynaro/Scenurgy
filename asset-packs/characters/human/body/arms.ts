@@ -106,12 +106,76 @@ export function section(r: Frame, s: Side, u: number, t: number, ease: number): 
   ];
 }
 
+/** @param a - Triangle origin. @param b - First edge. @param c - Second edge.
+ * @param d - Witness. @returns Six times the signed tetrahedral volume.
+ * Only signs matter; do not normalize the short edges of a creased axilla. */
+function volume(a: V, b: V, c: V, d: V) {
+  const x = b[0] - a[0],
+    y = b[1] - a[1],
+    z = b[2] - a[2];
+  const u = c[0] - a[0],
+    v = c[1] - a[1],
+    w = c[2] - a[2];
+  return (
+    (y * w - z * v) * (d[0] - a[0]) +
+    (z * u - x * w) * (d[1] - a[1]) +
+    (x * v - y * u) * (d[2] - a[2])
+  );
+}
+
+/** @param a - Triangle origin. @param b - Second vertex. @param c - Third vertex.
+ * @param p - Rib edge start. @param q - Rib edge end.
+ * @returns Whether the edge passes through the face (either winding).
+ * Reject a tangent or coplanar edge; mere contact is not a crossing. */
+function pierces(a: V, b: V, c: V, p: V, q: V) {
+  if (volume(a, b, c, p) * volume(a, b, c, q) >= 0) return false;
+  const u = volume(p, q, a, b),
+    v = volume(p, q, b, c),
+    w = volume(p, q, c, a);
+  return u * v > 0 && v * w > 0;
+}
+
+/** @param sides - Current shoulder ring tessellation.
+ * @param edge - Exact lower armhole boundary shared with the chest.
+ * @param first - First interior shoulder ring.
+ * @param next - Second interior shoulder ring.
+ * @returns Whether a nonadjacent inner face cuts through a real rib edge. */
+function medialCrossing(
+  sides: number,
+  edge: (u: number) => readonly [V, Skin],
+  first: (u: number) => readonly [V, Skin],
+  next: (u: number) => readonly [V, Skin],
+) {
+  // 5/8..7/8 turns from posterior to anterior across the top row of the ribs.
+  // This is a sampled polyline, not a continuous ellipse. Test the same diagonal
+  // used by loft, on at most eight quads. Never intersect the welded first strip.
+  const row = (sample: typeof edge) =>
+    Array.from({ length: sides / 4 + 1 }, (_, i) => sample(5 / 8 + i / sides)[0]);
+  const rim = row(edge),
+    start = row(first),
+    end = row(next);
+  for (let i = 1; i < start.length; i++) {
+    const a = start[i - 1],
+      b = start[i],
+      c = end[i],
+      d = end[i - 1];
+    if (!a || !b || !c || !d) throw Error("Incomplete shoulder strip");
+    for (let j = 1; j < rim.length; j++) {
+      const p = rim[j - 1],
+        q = rim[j];
+      if (p && q && (pierces(a, b, c, p, q) || pierces(a, c, d, p, q))) return true;
+    }
+  }
+  return false;
+}
+
 /** @param r - Rest frame. @param s - Side. @param ease - Sleeve thickness in mm.
+ * @param lod - Actual tessellation of the shoulder and the trunk.
  * @returns Sampling functions for the shoulder and the exposed armhole.
  * A shoulder turns the section plane through nearly 90 degrees. Its upper
  * edge travels out over the deltoid while the lower edge descends just a
  * few millimetres into the inside of the arm. Solve this once per draw. */
-function shoulderChart(r: Frame, s: Side, ease: number) {
+function shoulderChart(r: Frame, s: Side, ease: number, lod: Level) {
   const { armRoot, elbow, biceps: b } = r;
   const id = prefix(s);
   const radius = b + ease;
@@ -228,7 +292,33 @@ function shoulderChart(r: Frame, s: Side, ease: number) {
     const allowance = r.point([8, 0, 0])[0];
     return [along(a, b, Math.min(0.5, allowance / length)), skin];
   };
-  return { ring, boundEdge };
+  // Dressed and retained charts, and openings without an actual piercing,
+  // keep their original samples. At far distance the sweep omits station 1.
+  if (
+    r.legacyRig ||
+    r.p.top !== "none" ||
+    !medialCrossing(4 * panel(lod), boundEdge, lod === 2 ? ring(2) : first, ring(lod === 2 ? 3 : 2))
+  )
+    return { ring, boundEdge };
+
+  // Reserve two opposing 4 reference mm bound edges plus 2 mm for an oblique chord.
+  // Limit the sculpt to a sixth of the limb diameter even on tiny frames.
+  const relief = Math.min(10, b / 3) * scale;
+  /** @param index - Actual shoulder station; the sewn rim is not a station.
+   * @returns Original weights and a locally relieved medial rail. A quartic
+   * lobe leaves the outer deltoid unchanged. Taper to zero with zero slope
+   * before the unchanged biceps sweep. Displace after interpolation: the
+   * first station only reaches 37% of its target. */
+  const adjusted = (index: number) => {
+    const sample = ring(index);
+    const shift = s * relief * smooth(6, 1, index);
+    return (u: number): readonly [V, Skin] => {
+      const [[x, y, z], skin] = sample(u);
+      const medial = (1 - Math.sin(u * 2 * Math.PI)) / 2;
+      return [[x + shift * medial ** 4, y, z], skin];
+    };
+  };
+  return { ring: adjusted, boundEdge };
 }
 
 /** @param d - Semantic inventory. @param r - Rest frame. @param s - Side.
@@ -253,7 +343,7 @@ export function arms(d: Draft, r: Frame, s: Side) {
   const upper = id + (sleeve ? "Sleeve" : "UpperArm");
   if (p.top === "tank") {
     d.part(id + "Armhole", "Hem", "top", armhole(r, s, 0.25)[0], "shirtTrim", 2, (m, l) => {
-      const { boundEdge } = shoulderChart(r, s, ease);
+      const { boundEdge } = shoulderChart(r, s, ease, l);
       loft(
         m,
         4 * panel(l),
@@ -271,7 +361,7 @@ export function arms(d: Draft, r: Frame, s: Side) {
     sleeve ? "shirt" : "skin",
     2,
     (m, l) => {
-      const { ring, boundEdge } = shoulderChart(r, s, ease);
+      const { ring, boundEdge } = shoulderChart(r, s, ease, l);
       const steps =
         l === 0 ? [1, 2, 2.5, 3, 3.5, 4, 4.5, 5, 6] : l === 1 ? [1, 2, 3, 4, 5, 6] : [2, 3, 4.5, 6];
       const rows = short ? [0.6] : l === 2 ? [0.6, 0.82, 1] : [0.6, 0.69, 0.78, 0.87, 0.94, 1];

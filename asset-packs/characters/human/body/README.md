@@ -87,6 +87,16 @@ second skin hiding inside a garment.
   extra 4–13 reference mm accounts for binding and loose fabric folds.
   A tight medial arc compresses towards the outside of the sleeve, then
   shifts the whole section if needed. This correction fades at the wrist.
+  On current bare bodies, a short axillary sweep can put an interior
+  shoulder face through the polygonal rib edge before a garment is fitted.
+  The builder tests that edge against the second strip at the requested
+  detail. Only a piercing activates the medial relief: at most 10 reference
+  mm or one third of the local radius, whichever is less. It fades to zero
+  at the ordinary upper arm. It never moves the welded rim, discards faces
+  or changes the skeleton. Existing sharp-normal splitting can now require
+  fewer duplicate corners. Retained rigs and dressed charts bypass the
+  correction. The [sleeve checks](../../../../tests/integration/assets/equipment-tee.test.ts)
+  measure the first two strips in bind pose, not a whole-body collision guarantee.
   A short arm on a long trunk also needs room for the thumb at the hip.
   That allowance depends on the height of the wrist relative to the fork
   and preserves the same skeleton across all outfits.
