@@ -90,3 +90,29 @@ it("adapts independent residents without freezing critical actors or corrupting 
   batch.dispose();
   expect(batch.sample(actors).evaluated).toBe(32);
 });
+
+it("resamples seeks inside a skipped interval and preserves partner attachments", () => {
+  const batch = new MotionBatch();
+  const actor = { id: "a", program: humanMotion.compile(rig, score), lod: 2 as const, time: 0 };
+  batch.sample([actor]);
+  expect(batch.sample([{ ...actor, time: 0.05 }]).evaluated).toBe(0);
+  expect(batch.sample([{ ...actor, time: 0.03 }]).frames.get("a")?.time).toBe(0.03);
+  const pair = {
+    ...actor,
+    program: humanMotion.compile(rig, {
+      ...score,
+      props: [
+        {
+          id: "b",
+          shape: "actor",
+          size: [1, 1, 1],
+          color: "#432155",
+          target: { space: "world", at: [1, 0, 0] },
+          actor: score,
+        },
+      ],
+    }),
+  };
+  batch.sample([pair]);
+  expect(batch.sample([{ ...pair, time: 0.01 }], 1).evaluated).toBe(1);
+});

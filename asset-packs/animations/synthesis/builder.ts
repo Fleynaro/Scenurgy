@@ -242,6 +242,7 @@ function program(rig: AssetRig, score: MotionRequest): MotionProgram {
   const channels = new Set(rig.channels);
   const markers = [...(score.events ?? [])].sort((a, b) => a.time - b.time);
   return {
+    requiresExactSampling: partners.size > 0,
     joints: kinematics.joints,
     intervals,
     sample(cursor, lod = 0, observations = []): MotionFrame {

@@ -172,6 +172,8 @@ export interface MotionObservation {
   readonly turn: MotionVec;
 }
 export interface MotionProgram {
+  /** Opt out of display-rate reduction for constraints hidden inside subprograms. */
+  requiresExactSampling?: boolean;
   /** Absolute scheduling metadata for editors, independent of the display FPS. */
   intervals?: readonly { track: MotionTrack; start: number; duration: number }[];
   /** Local XYZ radian bounds and approximate link capsule radii in metres. */

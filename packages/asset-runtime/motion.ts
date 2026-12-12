@@ -101,9 +101,11 @@ export interface MotionActor {
  * the current tick. Unknown providers are never silently decimated. */
 function protectedMotion(program: MotionProgram) {
   return (
-    program.intervals?.some(
+    program.requiresExactSampling ||
+    (program.intervals?.some(
       ({ track: t }) => t.kind === "gait" || t.kind === "reach" || t.kind === "grip" || t.hard,
-    ) ?? true
+    ) ??
+      true)
   );
 }
 
@@ -113,7 +115,7 @@ function protectedMotion(program: MotionProgram) {
 export class MotionBatch {
   private previous = new Map<
     string,
-    { program: MotionProgram; lod: number; frame: MotionFrame; exact: boolean }
+    { program: MotionProgram; lod: number; frame: MotionFrame; exact: boolean; requested: number }
   >();
   /** @param actors - Current residents, uniquely named within this batch.
    * @param pressure - [0,1] fraction of display budget under contention.
@@ -142,6 +144,7 @@ export class MotionBatch {
         !old.exact &&
         old.program === program &&
         old.lod === lod &&
+        time >= old.requested &&
         time >= old.frame.time &&
         time - old.frame.time < 1 / hz
       )
@@ -150,7 +153,7 @@ export class MotionBatch {
         frame = program.sample(time, lod, observations);
         evaluated++;
       }
-      next.set(id, { program, lod, frame, exact });
+      next.set(id, { program, lod, frame, exact, requested: time });
       frames.set(id, frame);
     }
     this.previous = next;

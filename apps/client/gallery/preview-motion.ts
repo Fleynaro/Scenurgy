@@ -49,6 +49,7 @@ export function previewMotion(
     },
   );
   return {
+    requiresExactSampling: program.requiresExactSampling ?? false,
     ...(program.joints ? { joints: program.joints } : {}),
     ...(program.intervals ? { intervals: program.intervals } : {}),
     sample(time, lod = 0, observations) {
