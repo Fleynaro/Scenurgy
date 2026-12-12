@@ -65,8 +65,10 @@ export function cosmosRelief(d:CosmosVec3,seed:number,amplitude:number,frequency
  return amplitude*total/weight;
 }
 /** Indexed displaced sphere with direction-space relief and bounded tessellation. */
-export function createCosmosSphere(o:{segments:number;seed:number;relief:number;frequency:number}):CosmosMesh {
- const s=assertCosmosCount("segments",o.segments,8,512),rows=Math.max(4,Math.floor(s/2)),count=(s+1)*(rows+1);
+export function createCosmosSphere(o:{segments:number;seed:number;relief:number;frequency:number;lod?:0|1|2}):CosmosMesh {
+ const base=assertCosmosCount("segments",o.segments,8,512),level=o.lod??0;
+ if(level!==0&&level!==1&&level!==2)throw new RangeError("sphere LOD must be 0, 1 or 2");
+ const s=Math.max(8,Math.floor(base*[1,0.5,0.25][level])),rows=Math.max(4,Math.floor(s/2)),count=(s+1)*(rows+1);
  validateSeed(o.seed);assertCosmosRange("relief",o.relief,0,0.35);assertCosmosRange("frequency",o.frequency,0.01,512);
  const positions=new Float32Array(count*3),normals=new Float32Array(count*3),uvs=new Float32Array(count*2),indices=new Uint32Array(s*rows*6);let p=0,t=0;
  for(let y=0;y<=rows;y++){const lat=Math.PI*(0.5-y/rows),cl=Math.cos(lat);for(let x=0;x<=s;x++){
@@ -77,9 +79,11 @@ export function createCosmosSphere(o:{segments:number;seed:number;relief:number;
  return {positions,normals:deriveNormals(positions,indices,s,rows),uvs,indices};
 }
 /** Annular ribbon in XZ plane; ring radii are multiples of the primary radius. */
-export function createCosmosRing(o:{innerRadius:number;outerRadius:number;segments:number;bands:number;seed:number;thickness:number}):CosmosMesh {
+export function createCosmosRing(o:{innerRadius:number;outerRadius:number;segments:number;bands:number;seed:number;thickness:number;lod?:0|1|2}):CosmosMesh {
  const inner=assertCosmosRange("ring inner radius",o.innerRadius,1.001,8),outer=assertCosmosRange("ring outer radius",o.outerRadius,inner+0.001,12);
- const s=assertCosmosCount("ring segments",o.segments,16,1024),bands=assertCosmosCount("ring bands",o.bands,1,128),count=(s+1)*(bands+1);
+ const baseSegments=assertCosmosCount("ring segments",o.segments,16,1024),baseBands=assertCosmosCount("ring bands",o.bands,1,128),level=o.lod??0;
+ if(level!==0&&level!==1&&level!==2)throw new RangeError("ring LOD must be 0, 1 or 2");
+ const s=Math.max(16,Math.floor(baseSegments*[1,0.5,0.25][level])),bands=Math.max(1,Math.floor(baseBands*[1,0.5,0.25][level])),count=(s+1)*(bands+1);
  validateSeed(o.seed);assertCosmosRange("ring thickness",o.thickness,0,0.2);
  const positions=new Float32Array(count*3),normals=new Float32Array(count*3),uvs=new Float32Array(count*2),indices=new Uint32Array(s*bands*6);let p=0,t=0;
  for(let r=0;r<=bands;r++)for(let a=0;a<=s;a++){const radius=inner+(outer-inner)*r/bands,angle=TAU*a/s,ripple=(cosmosHash(o.seed,r,a)-0.5)*o.thickness*0.015;
@@ -89,10 +93,10 @@ export function createCosmosRing(o:{innerRadius:number;outerRadius:number;segmen
 }
 /** Ellipsoidal asteroid with multi-scale roughness and a crater-like scalar field. */
 export function createCosmosAsteroid(o:{segments:number;seed:number;irregularity:number;elongation:CosmosVec3;craterDensity:number;lod:0|1|2}):CosmosMesh {
- const s=assertCosmosCount("asteroid segments",o.segments,8,384),rough=assertCosmosRange("irregularity",o.irregularity,0,0.45),craters=assertCosmosRange("crater density",o.craterDensity,0,1);
+ const base=assertCosmosCount("asteroid segments",o.segments,8,384),rough=assertCosmosRange("irregularity",o.irregularity,0,0.45),craters=assertCosmosRange("crater density",o.craterDensity,0,1);
  validateSeed(o.seed);for(const [axis,value] of o.elongation.entries())assertCosmosRange("elongation "+axis,value,0.1,10);
  if(o.lod!==0&&o.lod!==1&&o.lod!==2)throw new RangeError("asteroid LOD must be 0, 1 or 2");
- const lodScale=o.lod===0?1:o.lod===1?0.62:o.lod===2?0.3:(()=>{throw new RangeError("asteroid LOD must be 0, 1 or 2");})();
+ const lodScale=[1,0.62,0.3][o.lod],s=Math.max(8,Math.floor(base*[1,0.66,0.33][o.lod]));
  const rows=Math.floor(s/2),count=(s+1)*(rows+1),positions=new Float32Array(count*3),normals=new Float32Array(count*3),uvs=new Float32Array(count*2),indices=new Uint32Array(s*rows*6);let p=0,t=0;
  for(let y=0;y<=rows;y++){const lat=Math.PI*(0.5-y/rows),cl=Math.cos(lat);for(let x=0;x<=s;x++){
   const lon=TAU*x/s,d:CosmosVec3=[cl*Math.cos(lon),Math.sin(lat),cl*Math.sin(lon)],n=cosmosRelief(d,o.seed,rough*lodScale,3.5);
@@ -112,17 +116,18 @@ export interface CosmosStarSurface extends CosmosMesh {
 }
 
 /** Photosphere surface fields for a star; corona and prominence volumes are separate assets. */
-export function createCosmosStarSurface(o:{segments:number;seed:number;granulation:number;spotCoverage:number;magneticComplexity:number}):CosmosStarSurface {
+export function createCosmosStarSurface(o:{segments:number;seed:number;granulation:number;spotCoverage:number;magneticComplexity:number;lod?:0|1|2}):CosmosStarSurface {
  validateSeed(o.seed);
  const granulation=assertCosmosRange("stellar granulation",o.granulation,0,1);
  const coverage=assertCosmosRange("star spot coverage",o.spotCoverage,0,0.8);
  const magnetic=assertCosmosRange("magnetic complexity",o.magneticComplexity,0,1);
- const mesh=createCosmosSphere({segments:o.segments,seed:o.seed,relief:granulation*0.002,frequency:22});
- const count=mesh.positions.length/3,spotCount=Math.round(coverage*180),spots:Array<{x:number;y:number;z:number;radius:number;strength:number}>=[];
+ const mesh=createCosmosSphere({segments:o.segments,seed:o.seed,relief:granulation*0.002,frequency:22,lod:o.lod});
+ const count=mesh.positions.length/3,spotCount=coverage===0?0:Math.round(24+coverage*96),targetSpotArea=spotCount?coverage/spotCount:0;
+ const baseSpotRadius=spotCount?Math.acos(1-2*targetSpotArea):0,spots:Array<{x:number;y:number;z:number;radius:number;strength:number}>=[];
  // Uniform sphere directions use a uniform polar cosine and azimuth, not uniform latitude.
  for(let i=0;i<spotCount;i++){
   const y=cosmosHash(o.seed,i,31)*2-1,angle=TAU*cosmosHash(o.seed,i,32),radial=Math.sqrt(Math.max(0,1-y*y));
-  spots.push({x:radial*Math.cos(angle),y,z:radial*Math.sin(angle),radius:0.025+cosmosHash(o.seed,i,33)*0.11,strength:0.25+cosmosHash(o.seed,i,34)*0.45});
+  spots.push({x:radial*Math.cos(angle),y,z:radial*Math.sin(angle),radius:baseSpotRadius*(0.75+cosmosHash(o.seed,i,33)*0.5),strength:0.25+cosmosHash(o.seed,i,34)*0.45});
  }
  const temperatureFactor=new Float32Array(count),magneticMask=new Float32Array(count);
  for(let i=0;i<count;i++){
@@ -142,8 +147,10 @@ export function createCosmosStarSurface(o:{segments:number;seed:number;granulati
 
 export type CosmosGalaxyMorphology="spiral"|"barred-spiral"|"elliptical"|"lenticular"|"irregular"|"ring"|"dwarf";
 /** Seeded galaxy population with morphology-specific spatial distributions; distances share caller units (ly or pc). */
-export function createCosmosGalaxy(o:{count:number;seed:number;radius:number;thickness:number;arms:number;tightness:number;bulge:number;dust:number;morphology?:CosmosGalaxyMorphology;barLength?:number}):CosmosPointCloud {
- const count=assertCosmosCount("galaxy population",o.count,1,250_000),arms=assertCosmosCount("galaxy arms",o.arms,1,12),radius=assertCosmosRange("galaxy radius",o.radius,0.01,1_000_000),thickness=assertCosmosRange("galaxy thickness",o.thickness,0.0001,radius),tight=assertCosmosRange("arm tightness",o.tightness,0,1),bulge=assertCosmosRange("bulge",o.bulge,0,1),dust=assertCosmosRange("dust",o.dust,0,1);
+export function createCosmosGalaxy(o:{count:number;seed:number;radius:number;thickness:number;arms:number;tightness:number;bulge:number;dust:number;morphology?:CosmosGalaxyMorphology;barLength?:number;lod?:0|1|2}):CosmosPointCloud {
+ const baseCount=assertCosmosCount("galaxy population",o.count,1,250_000),level=o.lod??0;
+ if(level!==0&&level!==1&&level!==2)throw new RangeError("galaxy LOD must be 0, 1 or 2");
+ const count=Math.max(1,Math.floor(baseCount*[1,0.35,0.1][level])),arms=assertCosmosCount("galaxy arms",o.arms,1,12),radius=assertCosmosRange("galaxy radius",o.radius,0.01,1_000_000),thickness=assertCosmosRange("galaxy thickness",o.thickness,0.0001,radius),tight=assertCosmosRange("arm tightness",o.tightness,0,1),bulge=assertCosmosRange("bulge",o.bulge,0,1),dust=assertCosmosRange("dust",o.dust,0,1);
  validateSeed(o.seed);
  const morphology=o.morphology??"spiral",bar=assertCosmosRange("bar length",o.barLength??0.35,0,1);
  const positions=new Float32Array(count*3),sizes=new Float32Array(count),colours=new Float32Array(count*3);
