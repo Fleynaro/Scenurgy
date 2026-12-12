@@ -1,5 +1,8 @@
 import {
   applyPose,
+  composePoses,
+  type AssetRig,
+  type GalleryMesh,
   type MotionFrame,
   type LocalPose,
   type MotionProp,
@@ -29,9 +32,63 @@ export function trackingPoint(frame: MotionFrame): MotionVec {
   return count === 1 ? root : [x / count, root[1], z / count];
 }
 
+/** Short-lived per-model proxy in joint-local metres. No extra workers or
+ * per-frame GPU readback. A positive skin weight makes a bone an owner of
+ * that vertex, even if it is not the dominant influence. */
+export type MotionEnvelope = readonly { parent: number; corners: readonly MotionVec[] }[];
+/** @param rig - Admitted parent-first bind pose. @param items - Visible model
+ * streams. @returns Per-joint corners. A wingtip can extend much farther
+ * than the final bone; skinning the centres alone clips that entire fan.
+ * A linear skin blend is a convex combination, so the union AABB of the
+ * transformed source boxes encloses the sampled neutral skin as well. */
+export function skinEnvelope(
+  rig: AssetRig,
+  items: readonly { source: GalleryMesh }[],
+): MotionEnvelope {
+  const boxes = rig.joints.map(({ at, parent }) => ({
+    at,
+    parent,
+    low: [Infinity, Infinity, Infinity],
+    high: [-Infinity, -Infinity, -Infinity],
+  }));
+  for (const {
+    source: { skin, positions, indices, background },
+  } of items) {
+    if (!skin || background) continue;
+    // Visit indexed vertices once. Artist buffers sometimes include spare
+    // vertices from another part which must not enlarge the camera fit.
+    const seen = new Uint8Array(positions.length / 3);
+    for (const i of indices) {
+      if (seen[i]) continue;
+      seen[i] = 1;
+      for (let lane = 4 * i; lane < 4 * i + 4; lane++) {
+        if ((skin.weights[lane] ?? 0) <= 0) continue;
+        const b = boxes[skin.indices[lane] ?? -1];
+        if (!b) continue;
+        for (const k of [0, 1, 2] as const) {
+          const v = (positions[3 * i + k] ?? 0) - b.at[k];
+          b.low[k] = Math.min(b.low[k] ?? Infinity, v);
+          b.high[k] = Math.max(b.high[k] ?? -Infinity, v);
+        }
+      }
+    }
+  }
+  return boxes.map(({ parent, low, high }) => {
+    const corners: MotionVec[] = [];
+    if (Number.isFinite(low[0]))
+      for (let i = 0; i < 8; i++) {
+        // Three bits select the lower/upper bound of each axis.
+        const at = (k: number) => (i & (1 << k) ? high[k] : low[k]) ?? 0;
+        corners.push([at(0), at(1), at(2)]);
+      }
+    return { parent, corners };
+  });
+}
+
 /** @param frames - Bounded survey of the score including both endpoints.
  * @param props - Preview descriptors, used to include scene partners in the fit.
  * @param stature - Height of the built model in metres.
+ * @param envelope - Optional measured bind skin to include long extremities.
  * @returns A fixed aperture about the moving root. Ignore distant scenery when framing
  * a person. Include all joint centres, head/foot margins and partner origins. The
  * floor stays in scene coordinates even as the aperture follows long paths. */
@@ -39,6 +96,7 @@ export function motionBounds(
   frames: readonly MotionFrame[],
   props: MotionRequest["props"],
   stature: number,
+  envelope?: MotionEnvelope,
 ): ModelBounds {
   const min: [number, number, number] = [Infinity, Infinity, Infinity];
   const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
@@ -82,6 +140,26 @@ export function motionBounds(
       include(x + r, y + r, z + r);
     }
     for (const point of positions) include(...point);
+    if (envelope) {
+      const world: LocalPose[] = [];
+      for (const [i, { parent, corners }] of envelope.entries()) {
+        const position = positions[i],
+          rotation = frame.rotations[i],
+          ancestor = world[parent];
+        if (!position || !rotation) throw Error("Incomplete motion survey");
+        // Positions are absolute from the solver. Only angular deltas
+        // require composition; accumulating translations again would cause
+        // a view zooming out as the performer moves.
+        const transform = {
+          position,
+          rotation: ancestor
+            ? composePoses(ancestor, { position: [0, 0, 0], rotation }).rotation
+            : rotation,
+        };
+        world.push(transform);
+        for (const v of corners) include(...applyPose(v, transform));
+      }
+    }
     for (const { id, at, rotation, actorPose } of poses) {
       const [x, y, z] = at;
       const prop = lead.get(id);

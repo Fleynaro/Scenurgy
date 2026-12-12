@@ -157,3 +157,38 @@ for (const card of gallery)
       }
     },
   );
+
+import { skinEnvelope, motionBounds } from "../../../apps/client/gallery/rendering/motion-bounds";
+import { measureModel } from "../../../apps/client/gallery/rendering/bounds";
+// At bind, the measured indexed skin has to fit even when the final
+// articulation is far from the painted extremity. Solve a neutral request
+// instead of asserting on a particular implementation of the box corners.
+for (const card of gallery)
+  test(card.name + " extended skin remains inside the motion survey", async () => {
+    const m = await card.build(checkedValues(card, { ...card.presets[0]?.values, lod: "mid" })),
+      rig = m.rig;
+    if (!rig) throw Error("Missing rig");
+    const solver = animalMotions.find((s) => s.supportsRig(rig));
+    if (!solver) throw Error("No matching solver");
+    const frame = solver
+      .compile(rig, {
+        version: 1,
+        seed: 1,
+        duration: 1,
+        tracks: [{ id: "neutral", kind: "root", move: [0, 0, 0] }],
+      })
+      .sample(0);
+    const box = measureModel(m),
+      env = skinEnvelope(
+        rig,
+        m.meshes.map((source) => ({ source })),
+      ),
+      fitted = motionBounds([frame], [], box.size[1], env);
+    const root = frame.positions[0];
+    if (!root) throw Error("Missing root");
+    for (const i of [0, 1, 2] as const) {
+      const offset = i === 1 ? 0 : root[i],
+        error = Math.abs(box.center[i] - offset - fitted.center[i]);
+      expect(error + box.size[i] * 0.5).toBeLessThanOrEqual(fitted.size[i] * 0.5 + 1e-6);
+    }
+  });

@@ -28,7 +28,13 @@ import { PanelPatina } from "./patina";
 import { RigPlayer } from "./rig";
 import { influenced } from "./isolation";
 import { createProps } from "./props";
-import { motionBounds, ensembleAngle, trackingPoint } from "./motion-bounds";
+import {
+  skinEnvelope,
+  type MotionEnvelope,
+  motionBounds,
+  ensembleAngle,
+  trackingPoint,
+} from "./motion-bounds";
 import { createStage } from "./stage";
 import type { GalleryLight } from "./stage";
 
@@ -137,6 +143,7 @@ export function createViewer(
   const listeners = new AbortController();
   let items: { source: GalleryMesh; mesh: Mesh }[] = [];
   let player: RigPlayer | undefined;
+  let envelope: MotionEnvelope | undefined;
   let backgroundRadius = 1;
   const backdrop: Mesh[] = [];
   const finishes = new Map<string, PBRMaterial>();
@@ -444,6 +451,7 @@ export function createViewer(
       mesh.dispose();
     }
     items = [];
+    envelope = undefined;
     backdrop.length = 0;
     player?.dispose();
     player = undefined;
@@ -701,7 +709,10 @@ export function createViewer(
     motion(request, survey, tight) {
       const owner = player;
       if (!owner || !alive) throw Error("A live rig is required.");
-      const bounds = motionBounds(survey, request.props, box.size[1]);
+      // Measure once per build. Subsequent score changes cost O(joints ×
+      // survey samples), not O(vertices × survey samples).
+      envelope ??= skinEnvelope(owner.rig, items);
+      const bounds = motionBounds(survey, request.props, box.size[1], envelope);
       const props = createProps(scene, stage.shadows, owner.rig, items, request.props ?? []);
       layer?.dispose();
       let active = true;
