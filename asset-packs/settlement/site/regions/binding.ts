@@ -174,14 +174,29 @@ export function populateDistricts(
     );
     let trials = 0;
     try {
-      for (const candidate of feederTrials(request, field, budget, context, shortfall, branches)) {
+      const alternatives = feederTrials(request, field, budget, context, shortfall, branches);
+      const needsFeedback = branches && request.frontages.length > 1;
+      let feedback: readonly string[] | undefined;
+      for (let step = alternatives.next(); !step.done; step = alternatives.next(feedback)) {
+        const candidate = step.value;
+        feedback = undefined;
         if (++trials > 8) throw budget.exhausted;
         budget.spend(area);
         const next = planSiteFrontier(request, candidate, kit.stock);
         if (next.kind !== "Planned") continue;
-        const solved = planDistricts(authorized(kit, next), request.frontages);
+        const missing: string[] = [];
+        const solved = planDistricts(
+          authorized(kit, next),
+          request.frontages,
+          needsFeedback
+            ? (zone) => {
+                missing.push(zone);
+              }
+            : undefined,
+        );
         if (solved.kind !== "Planned") {
           if (solved.reason === "BudgetExceeded") throw budget.exhausted;
+          if (solved.reason === "NoFrontage") feedback = missing;
           continue;
         }
         const plan = { ...candidate, districts: solved.plots };

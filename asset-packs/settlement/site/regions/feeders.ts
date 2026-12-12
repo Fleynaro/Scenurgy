@@ -415,6 +415,29 @@ function splitClosedMouth(
   return result;
 }
 
+/** Exact feedback from the parcel search on the most recently emitted field.
+ * A geometry/authority refusal, a heuristic score or an exhausted account
+ * must not grant a new group of approaches. */
+type MeasuredShortage = readonly string[] | undefined;
+
+/** @param original - Ordered demands and routes from the original shared mouth.
+ * @param separated - Member with too few fit-capable pages on that field.
+ * @param n - Original survey side. @returns A separate band for that member
+ * and the still-shared range of the others. Their full zoning boxes are unchanged. */
+function separateBand(original: Outlet, separated: FrontageZone, n: number) {
+  const rest = original.zones.filter((zone) => zone !== separated);
+  const bands = rest.map((zone) => outletFor(zone, original.out, n));
+  return [
+    outletFor(separated, original.out, n),
+    {
+      ...original,
+      zones: rest,
+      first: Math.max(...bands.map((b) => b.first)),
+      end: Math.min(...bands.map((b) => b.end)),
+    },
+  ] as const;
+}
+
 /**
  * @param request - Unmodified author demand, never a set of synthetic road marks.
  * @param field - First verified, uncommitted local witness.
@@ -424,8 +447,10 @@ function splitClosedMouth(
  * @param branches - Exact current feeder edition, including reachable splits
  * and shared predecessor trunks. The earlier disjoint path is kept intact.
  * @returns Detached candidate layouts only. The caller must validate the
- * physical network and solve the complete set of signed goals anew. Nothing
- * from a failed branch is written to the original survey or to a World.
+ * physical network and solve the complete set of signed goals anew. Send only
+ * zone keys with an observed footprint shortfall after classified NoFrontage
+ * to resume a reachable shared band with more than one mouth. Nothing from a
+ * failed branch is written to the original survey or to a World.
  */
 export function* feederTrials(
   request: SiteRequest,
@@ -434,7 +459,7 @@ export function* feederTrials(
   context?: RegionContext,
   shortfall?: ReadonlyMap<string, number>,
   branches = false,
-): Generator<SitePlan> {
+): Generator<SitePlan, void, MeasuredShortage> {
   const nominal = needs(field, request.frontages ?? [], budget, shortfall);
   if (!nominal.length) return;
   const find = wave(request, field.plan, budget);
@@ -496,23 +521,23 @@ export function* feederTrials(
       return missing !== undefined && missing < z.count[0];
     }),
   );
-  if (context && (options.length > 1 || partlyServed)) {
-    const first = options.map((group) => entry(group, 0));
-    const former = assemble(first);
-    if (former) yield former;
+  const hintLimit = 24_000;
+  let hintSpent = 0;
+  /** Hints preserve old trial order and cost. Refined mouths may use only
+   * the remainder of the same advisory allowance, never a fresh quota. */
+  const rank = (groups: readonly MouthOptions[], trusted: RegionContext) => {
     const noHint = Error("Advisory footprint allowance exhausted");
-    // Hints consume the same work account and have their own small share per
-    // arm. A long or unsupported district cannot spend the entire search on
-    // advisory reads, nor erase another branch when it runs out of hints.
-    const ranked = options.map((group, i) => {
-      let remaining = Math.floor(24_000 / options.length);
+    const share = Math.floor((hintLimit - hintSpent) / groups.length);
+    return groups.map(({ mouth, routes }) => {
+      let remaining = share;
       const spend = () => {
         if (remaining-- <= 0) throw noHint;
         budget.spend();
+        hintSpent++;
       };
-      const scored = group.map((arm) => {
+      const scored = routes.map((arm) => {
         try {
-          return { arm, rank: likelyCapacity(context, entry(demand, i), arm, spend, shortfall) };
+          return { arm, rank: likelyCapacity(trusted, mouth, arm, spend, shortfall) };
         } catch (error) {
           if (error !== noHint) throw error;
           return { arm, rank: 1 };
@@ -520,13 +545,31 @@ export function* feederTrials(
       });
       return scored.sort((a, b) => a.rank - b.rank).map(({ arm }) => arm);
     });
-    for (const ranks of fairRanks(ranked, budget)) {
-      const combination = ranked.map((group, i) => entry(group, entry(ranks, i)));
-      if (combination.every((arm, i) => arm === first[i])) continue;
+  };
+  const refined = new Set<string>();
+  /** @param groups - Stable sorted physical possibilities for each arm.
+   * @param first - Already emitted primary tuple; absence denotes refinement.
+   * @returns Detached layouts in fair rank order, never two claims on one new mouth. */
+  function* combine(
+    groups: readonly (readonly DryFeeder[])[],
+    first?: readonly DryFeeder[],
+  ): Generator<SitePlan> {
+    for (const ranks of fairRanks(groups, budget)) {
+      const combination = groups.map((group, i) => entry(group, entry(ranks, i)));
+      if (first) {
+        if (combination.every((arm, i) => arm === first[i])) continue;
+      } else {
+        // Every mouth has exactly one path in this predecessor wave. Two
+        // partitions which choose the same ports are the same physical trial.
+        const ports = combination.map(({ port }) => port).sort();
+        if (ports.some((port, i) => port === ports[i - 1])) continue;
+        const key = ports.join("|");
+        if (refined.has(key)) continue;
+        refined.add(key);
+      }
       const candidate = assemble(combination);
       if (candidate) yield candidate;
     }
-    return;
   }
   function* choose(depth: number): Generator<SitePlan> {
     const group = options[depth];
@@ -545,5 +588,60 @@ export function* feederTrials(
       for (const i of added) used.delete(i);
     }
   }
-  yield* choose(0);
+  /** Exhaust the old grouping first: if any exact older solution succeeds,
+   * its preserved order and complete checkpoint bytes are unaffected. */
+  function* primary(): Generator<SitePlan> {
+    if (context && (options.length > 1 || partlyServed)) {
+      const first = options.map((group) => entry(group, 0));
+      const former = assemble(first);
+      if (former) yield former;
+      yield* combine(rank(offered, context), first);
+    } else yield* choose(0);
+  }
+  const shortage = new Set<string>();
+  for (const candidate of primary()) {
+    const measured: MeasuredShortage = yield candidate;
+    if (measured) for (const zone of measured) shortage.add(zone);
+  }
+  if (!branches || !context || !shortage.size || offered.length >= armLimit) return;
+
+  // Reopen only a band which the actual parcel pass found too small. A
+  // detached alternative retains the other common mouths and adds exactly
+  // one. Retain the common range for the companion group, not each
+  // individual zone, so an extra approach cannot be manufactured needlessly.
+  const possible: Generator<SitePlan>[] = [];
+  for (const [i, { mouth }] of offered.entries()) {
+    if (mouth.zones.length < 2) continue;
+    for (const zone of mouth.zones) {
+      budget.spend();
+      if (!shortage.has(zone.id)) continue;
+      const axes = separateBand(mouth, zone, field.plan.size);
+      const trusted = context;
+      const branch = function* (): Generator<SitePlan> {
+        const divided = axes.map((band) => ({ mouth: band, routes: read(band, true) }));
+        if (divided.some(({ routes }) => routes.length === 0)) return;
+        yield* combine([
+          ...options.slice(0, i),
+          ...rank(divided, trusted),
+          ...options.slice(i + 1),
+        ]);
+      };
+      possible.push(branch());
+      // Removing either member of a two-region group gives the same pair.
+      if (mouth.zones.length === 2) break;
+    }
+  }
+  // One page/stock check per available partition before another is tried.
+  // The caller retains the single earlier 8-trial and work account.
+  while (possible.length) {
+    for (let i = 0; i < possible.length; ) {
+      budget.spend();
+      const step = entry(possible, i).next();
+      if (step.done) possible.splice(i, 1);
+      else {
+        yield step.value;
+        i++;
+      }
+    }
+  }
 }

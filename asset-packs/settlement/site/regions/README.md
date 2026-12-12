@@ -174,10 +174,18 @@ without changing any original district's parcel geometry. The
 [ordinary mixed-city proof](../../../../tests/integration/player/metro-mouth-refinement.test.ts)
 uses four exits for all eight required lots across three directions, while a
 still-usable shared mouth keeps byte-identical earlier results. An individually
-blocked band or a required fifth arm refuses. This does not split an already
-reachable mouth on the basis of an optimistic stock hint. Missing circulation
-and exhausted searches remain unresolved. No failed branch publishes any
-new street station or exterior plot.
+blocked band or a required fifth arm refuses. A reachable shared mouth
+can also fail the real parcel pass. If all primary choices finish and the
+parcel pass reports `NoFrontage` with a shortage of eligible foundation pages
+for a member, the same wave may separate that member while its peers keep
+their common band. These alternatives share the leftover layout, approach
+and advisory limits. Different partitions that choose the same mouths do
+not consume another parcel trial. The [measured district proof](../../../../tests/integration/player/metro-measured-mouths.test.ts)
+checks two such choices with different suppliers and bearings, an unchanged
+useful one-mouth result, and an open common mouth whose unavailable
+alternatives leave the World untouched. Hints only rank routes and cannot
+trigger this refinement. Missing circulation and exhausted searches remain
+unresolved. No failed branch publishes any new street station or exterior plot.
 
 On the host, during cold recovery and before signed materialization, the
 [independent readback](feeder-proof.ts) measures the actual walk and requires
