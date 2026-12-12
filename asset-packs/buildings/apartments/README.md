@@ -13,3 +13,5 @@ Run `npx vitest run tests/unit/apartment-parameters.test.ts` to check the [admis
 [Facade](facade/README.md) builds the outside wall from the complement of its apertures. Partition stops and entrance clearances take precedence over decorative spacing.
 
 [Materials](materials.ts) selects automatic cladding by its strongest influence over 0.5, defaulting to plaster. Six sRGB paint roles blend before surface wear. Roughness increases as lights dim, independently of optical glass transmission.
+
+[Massing](massing.ts) arranges individually entered sections. A clockwise superellipse supports softly rounded and circular plans. A half-space fit expands occupied floors where taper or rotation would otherwise clip a stair or private hall.
