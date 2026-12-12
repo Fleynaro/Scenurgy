@@ -869,6 +869,8 @@ The [finite floor fixture](STAGE_1_IMPLEMENTATION_STATUS.md#t05-measured-static-
 
 **Static primitive placement, 2026-12-12.** The [placement probe](../packages/generation/spatial/primitive-placement.ts) separately checks collider geometry in the authorized frame. An independently installed provider could previously publish a sealed foot collider 35 mm below the floor while its visual triangles and support ports still passed. The [real worker/World regression](../tests/integration/generation/furnishing-evidence.test.ts) retains unchanged visual bytes, rejects the solid without a write, and restores the valid sibling.
 
+**Same-owner load-bearing point, 2026-12-12.** The [common static probe](../packages/generation/spatial/README.md) now measures the declared floor point against both the actual underside and a solid owned by its part. [Independent seat and table cases](../tests/integration/generation/furnishing-solid-support.test.ts) refuse unchanged render stock with one raised or sideways solid, restore the supported pair exactly and deny new display readiness for the original unsupported archive without rewriting it. This is static geometry, not a native load test.
+
 ### P19
 
 **Equivalent units change admission and command identity**

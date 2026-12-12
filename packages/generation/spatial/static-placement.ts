@@ -58,7 +58,7 @@ export type PlacementEvidence =
       readonly bounds: AssetBounds;
       /** Positive and negative reference-face observations, one per requested sample. */
       readonly sampled?: readonly boolean[];
-      /** Required interfaces whose declared point contacts have mesh witnesses. */
+      /** Required interfaces with both emitted underside and same-part solid contact. */
       readonly contacts: readonly LocalId[];
     }
   | { readonly kind: "Unknown"; readonly reason: "BudgetExceeded" | "IncompleteContext" }
@@ -89,8 +89,9 @@ const contactEpsilon = 1e-7;
 /**
  * Measure a reference representation against a finite horizontal floor.
  * The actual triangles and exact prepared owner bindings supply support
- * evidence. A valid visible face cannot excuse a solid primitive that
- * violates the physical placement. The solver still needs other evidence
+ * evidence. An exact underside cannot excuse a solid primitive that
+ * penetrates the floor or leaves that specific support point unsupported.
+ * The solver still needs other evidence
  * for load, native activation and neighboring objects.
  * @param prepared - Verified recipe providing immutable part hierarchy and mappings.
  * @param built - Actual CPU reference representation emitted by the selected provider.
@@ -187,17 +188,10 @@ function measure(
     return false;
   });
   const partById = new Map(parts.map((part) => [part.id, part]));
-  const solidRefusal = checkPrimitivePlacement(
-    partById,
-    prepared.construction.colliders,
-    { frame, pose, scope, ...(floor && { floor }) },
-    contactEpsilon,
-    spend,
-  );
-  if (solidRefusal?.kind === "RejectedAssignment" || solidRefusal?.reason === "BudgetExceeded")
-    return solidRefusal;
   const slotById = new Map(slots.map((slot) => [slot.id, slot.part]));
   const contacts = new Map<LocalId, ContactCheck[]>();
+  const supportPoints = new Map<LocalId, Vec3[]>();
+  let missingPort = false;
   if (floor !== undefined) {
     for (const port of required) {
       let point = port.pose.position;
@@ -213,13 +207,31 @@ function measure(
       // A valid part can export a port high above the floor or outside
       // the observed plane. A corner of the asset touching elsewhere
       // cannot certify the specific required port.
-      if (!withinFloor(point, floor) || Math.abs(point[1] - floor.height) > port.tolerance)
-        return { kind: "RejectedAssignment", reason: "MissingContact" };
+      if (!withinFloor(point, floor) || Math.abs(point[1] - floor.height) > port.tolerance) {
+        missingPort = true;
+        continue;
+      }
       const checks = contacts.get(port.part) ?? [];
       checks.push({ port, point, verified: false });
       contacts.set(port.part, checks);
+      const points = supportPoints.get(port.part) ?? [];
+      // Unlike the port's tolerance, a visible ground plane lets us test the
+      // physical contact point at its actual Y rather than the declared centre.
+      points.push([point[0], floor.height, point[2]]);
+      supportPoints.set(port.part, points);
     }
   }
+  const solidRefusal = checkPrimitivePlacement(
+    partById,
+    prepared.construction.colliders,
+    { frame, pose, scope, ...(floor && { floor }) },
+    contactEpsilon,
+    spend,
+    supportPoints,
+  );
+  if (solidRefusal?.kind === "RejectedAssignment" || solidRefusal?.reason === "BudgetExceeded")
+    return solidRefusal;
+  if (missingPort) return { kind: "RejectedAssignment", reason: "MissingContact" };
   const min: [number, number, number] = [Infinity, Infinity, Infinity];
   const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
   for (const batch of built.geometry) {

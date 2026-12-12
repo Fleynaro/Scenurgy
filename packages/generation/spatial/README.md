@@ -24,9 +24,14 @@ authorized volume. A proven lowest point in the measured floor rules out
 penetrating primitives, even when the visible stock is unchanged. An ambiguous
 partial bounding overlap stays unknown, and a mesh digest without its indexed
 contact resource never substitutes for the missing physical measurement.
-Triggers do not occupy solid space. The same probe budget covers both checks.
-This is static geometric evidence, not native activation or a load test; it
-does not measure inter-asset contact or other unobserved floors.
+Triggers do not occupy solid space. A required ground support also needs an
+independent downward reference triangle and an analytic solid of its **own
+part** reaching the same measured XZ point at the floor height. A raised or
+laterally displaced solid does not share the visible witness. Missing same-part
+solid data or an opaque mesh stays unresolved rather than borrowing a neighbor.
+The same probe budget and geometric tolerance cover all measurements. This is
+static contact evidence, not native activation, load capacity, inter-asset
+collision or a claim about unobserved floors.
 
 [Joined route evidence](routes/README.md) reads final indexed geometry on the half-millimetre
 lattice, clips clearance volumes and proves complete coplanar coverage. The same exported

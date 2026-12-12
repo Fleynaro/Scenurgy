@@ -93,3 +93,81 @@ it("bounds horizontal capsule ends, ignores triggers, and does not infer a pinne
     reason: "BudgetExceeded",
   });
 });
+
+it("requires the same part's analytic solid at the exact floor point, not a touching neighbor", () => {
+  const floor = { frame, min: [-1, -1], max: [1, 1], height: 0 } as const;
+  const place = { ...base, floor };
+  const owners = new Map([...actual, [child, { id: child, type: kind, pose: zero }]]);
+  const point = [0, 0, 0] as const;
+  const contacts = new Map([[parent, [point]]]);
+  const sphere = {
+    id: colliderId,
+    part: parent,
+    response: "solid",
+    pose: { ...zero, position: [0, 0.2, 0] },
+    shape: { kind: "sphere", radius: 0.2 },
+  } as const satisfies ColliderRecipe;
+  const neighbor = { ...sphere, id: parseLocalId("otherSolid", ""), part: child };
+  const moved = { ...sphere, pose: { ...zero, position: [0.12, 0.2, 0] } } as const;
+  expect(checkPrimitivePlacement(owners, [sphere], place, epsilon, free, contacts)).toBeUndefined();
+  // Overlapping projected bounds and another solid through the target do not make
+  // a horizontally displaced spherical tangent support the first owner.
+  expect(
+    checkPrimitivePlacement(owners, [moved, neighbor], place, epsilon, free, contacts),
+  ).toEqual({
+    kind: "RejectedAssignment",
+    reason: "MissingContact",
+  });
+  expect(checkPrimitivePlacement(owners, [neighbor], place, epsilon, free, contacts)).toEqual({
+    kind: "Unknown",
+    reason: "IncompleteContext",
+  });
+  const opaque = {
+    ...sphere,
+    id: parseLocalId("pinnedMesh", ""),
+    shape: { kind: "mesh", digest: "a".repeat(64) },
+  } as const;
+  expect(
+    checkPrimitivePlacement(owners, [moved, neighbor, opaque], place, epsilon, free, contacts),
+  ).toEqual({
+    kind: "Unknown",
+    reason: "IncompleteContext",
+  });
+  expect(checkPrimitivePlacement(owners, [moved, neighbor], place, epsilon, free)).toBeUndefined();
+});
+
+it("tests the rotated capsule's local segment at the floor with the actual contact tolerance and budget", () => {
+  const floor = { frame, min: [2, -2], max: [4, 0], height: 0 } as const;
+  const place = { ...base, floor, pose: { position: [3, 0, -1], rotation: quarterY } } as const;
+  const contact = [3, 0, -1.25] as const; // Along the transformed capsule segment, but not its centre.
+  const contacts = new Map([[parent, [contact]]]);
+  const build = (gap: number): ColliderRecipe => ({
+    id: colliderId,
+    part: parent,
+    response: "solid",
+    pose: {
+      position: [0, 0.2 + gap, 0],
+      rotation: [0, 0, Math.SQRT1_2, Math.SQRT1_2],
+    },
+    shape: { kind: "capsule", radius: 0.2, segmentLength: 0.8 },
+  });
+  expect(
+    checkPrimitivePlacement(actual, [build(0)], place, epsilon, free, contacts),
+  ).toBeUndefined();
+  expect(
+    checkPrimitivePlacement(actual, [build(epsilon / 4)], place, epsilon, free, contacts),
+  ).toBeUndefined();
+  expect(
+    checkPrimitivePlacement(actual, [build(4 * epsilon)], place, epsilon, free, contacts),
+  ).toEqual({
+    kind: "RejectedAssignment",
+    reason: "MissingContact",
+  });
+  let units = 2; // The collider and ancestry fit; the new analytical port test is not free.
+  expect(
+    checkPrimitivePlacement(actual, [build(0)], place, epsilon, () => units-- > 0, contacts),
+  ).toEqual({
+    kind: "Unknown",
+    reason: "BudgetExceeded",
+  });
+});

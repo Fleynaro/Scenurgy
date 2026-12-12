@@ -20,6 +20,8 @@ requirement and a soft preference to actual candidate footprint projections. Rea
 
 [Functional furnishing](furnishing.test.ts) checks the public multi-object transaction and actual joinery reference measurements, scoped exceptions, replay without replanning and forged spatial proposals.
 
+[Solid support](furnishing-solid-support.test.ts) runs the ordinary two-provider floor operation, varying only the solid of one painted foot. The [compact legacy fixture](furnishing-solid-support-legacy.json) contains the original accepted published root checkpoint, captured by the same raised-foot command on the pinned base before the fix. Its gzip stream expands under the test's fixed bound and matches an independent byte digest; cold verification refuses the unsafe geometry without replacing the stored binding. The fixture is synthetic test data, not a supported provider edition or recovery fallback.
+
 [Shared browser compute](shared-compute.test.ts) overlaps a real floor proposal
 and terrain survey through the production broker, with a controlled in-process
 transport. A late cancelled result must hold its reservation without disturbing

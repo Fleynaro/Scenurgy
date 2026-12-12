@@ -80,11 +80,32 @@ function primitiveExtents(geometry: PrimitiveShape, pose: LocalPose): PrimitiveE
   return { half, lowest };
 }
 
+/** @param p - Specific support point projected to the independently measured floor.
+ * @param shape - One explicit solid primitive of that same construction part.
+ * @param pose - Collider-to-floor transform after the full ancestry.
+ * @param epsilon - Static-measurement numerical tolerance, not the port's logical tolerance.
+ * @returns Whether the analytic solid reaches that point. With nonpenetration
+ * independently established, containment on the floor is a contact witness. */
+function reachesPoint(p: Vec3, shape: PrimitiveShape, pose: LocalPose, epsilon: number): boolean {
+  const [x, y, z] = pose.position;
+  const [qx, qy, qz, qw] = pose.rotation;
+  const local = rotateVector([p[0] - x, p[1] - y, p[2] - z], [-qx, -qy, -qz, qw]);
+  if (shape.kind === "box")
+    return axes.every((axis) => Math.abs(local[axis]) <= shape.size[axis] / 2 + epsilon);
+  // A capsule is a distance from its local Y centre segment; a sphere is the
+  // same calculation with a zero-length segment. No rounded AABB authority.
+  const half = shape.kind === "capsule" ? shape.segmentLength / 2 : 0;
+  const vertical = Math.max(0, Math.abs(local[1]) - half);
+  return Math.hypot(local[0], vertical, local[2]) <= shape.radius + epsilon;
+}
+
 /** @param parts - Known part frames of the verified retained construction.
  * @param colliders - Exact colliders authorized by its recipe.
  * @param placement - Host's finite world box and optional covered floor.
  * @param epsilon - Tolerance used at the visible contact boundary.
  * @param spend - Shared bounded evidence work and cancellation point.
+ * @param supportPoints - Required floor points grouped by their exact construction part.
+ * An absent entry does not add a support requirement to visual-only stock.
  * @returns A physical refusal, or undefined when no unchecked primitive remains.
  * Trigger and explicit non-solid recipes do not occupy solid space. An opaque
  * mesh digest needs its own indexed-resource reader; a merely intersecting XZ
@@ -95,13 +116,20 @@ export function checkPrimitivePlacement(
   { floor, scope, pose }: StaticPlacement,
   epsilon: number,
   spend: () => boolean,
+  supportPoints?: ReadonlyMap<LocalId, readonly Vec3[]>,
 ): PrimitiveRefusal | undefined {
   const cached = new Map<LocalId, LocalPose>();
+  const pending = new Map(
+    [...(supportPoints ?? [])].map(([part, points]) => [part, new Set(points)]),
+  );
+  const measured = new Set<LocalId>();
+  const unmeasured = new Set<LocalId>();
   let incomplete = false;
   for (const collider of colliders) {
     if (!spend()) return exhausted;
     if (collider.response !== "solid") continue;
     if (collider.shape.kind === "mesh") {
+      unmeasured.add(collider.part);
       incomplete = true;
       continue;
     }
@@ -111,6 +139,7 @@ export function checkPrimitivePlacement(
     const { half, lowest } = primitiveExtents(collider.shape, world);
     const [x, y, z] = world.position;
     if (![...world.position, ...half, ...lowest].every(Number.isFinite)) {
+      unmeasured.add(collider.part);
       incomplete = true;
       continue;
     }
@@ -140,6 +169,20 @@ export function checkPrimitivePlacement(
       )
     )
       return { kind: "RejectedAssignment", reason: "OutsideScope" };
+    const probes = pending.get(collider.part);
+    if (!probes?.size) continue;
+    measured.add(collider.part);
+    for (const point of probes) {
+      if (!spend()) return exhausted;
+      if (reachesPoint(point, collider.shape, world, epsilon)) probes.delete(point);
+    }
+  }
+  for (const [part, points] of pending) {
+    if (!points.size) continue;
+    // A definite miss requires available solid evidence for this exact owner.
+    // Unknown mesh support or no solid data cannot be borrowed from neighbors.
+    if (!measured.has(part) || unmeasured.has(part)) incomplete = true;
+    else return { kind: "RejectedAssignment", reason: "MissingContact" };
   }
   return incomplete ? { kind: "Unknown", reason: "IncompleteContext" } : undefined;
 }
