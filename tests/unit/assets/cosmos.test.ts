@@ -1,0 +1,36 @@
+import {describe,expect,it} from "vitest";
+import {createCosmosAsteroid,createCosmosGalaxy,createCosmosRing,createCosmosSphere,cosmosHash} from "../../../asset-packs/cosmos";
+
+describe("cosmos geometry kernels",()=>{
+  it("rebuilds a planet deterministically with bounded topology",()=>{
+    const a=createCosmosSphere({segments:32,seed:17,relief:0.04,frequency:5});
+    const b=createCosmosSphere({segments:32,seed:17,relief:0.04,frequency:5});
+    expect(Array.from(a.positions)).toEqual(Array.from(b.positions));
+    expect(a.indices.length).toBe(32*16*6);
+    expect(a.normals.length).toBe(a.positions.length);
+  });
+  it("keeps ring indices inside the generated annulus",()=>{
+    const ring=createCosmosRing({innerRadius:1.2,outerRadius:2.4,segments:64,bands:8,seed:3,thickness:1});
+    expect(ring.positions.length/3).toBe(65*9);
+    expect(ring.indices.every(i=>i<ring.positions.length/3)).toBe(true);
+  });
+  it("produces finite irregular asteroid geometry",()=>{
+    const mesh=createCosmosAsteroid({segments:48,seed:8,irregularity:0.2,elongation:[1.3,0.8,1],craterDensity:0.6,lod:2});
+    expect(mesh.positions.every(Number.isFinite)).toBe(true);
+    expect(mesh.indices.length).toBe(48*24*6);
+  });
+  it("creates deterministic galaxy populations",()=>{
+    const options={count:200,seed:91,radius:100,thickness:4,arms:3,tightness:0.7,bulge:0.3,dust:0.2};
+    const a=createCosmosGalaxy(options),b=createCosmosGalaxy(options);
+    expect(Array.from(a.positions)).toEqual(Array.from(b.positions));
+    expect(a.positions.length).toBe(600);
+  });
+  it("rejects invalid tessellation and unbounded particle budgets",()=>{
+    expect(()=>createCosmosSphere({segments:2,seed:1,relief:0.1,frequency:2})).toThrow();
+    expect(()=>createCosmosGalaxy({count:300_000,seed:1,radius:10,thickness:1,arms:2,tightness:0.5,bulge:0.2,dust:0})).toThrow();
+  });
+  it("hashes by address rather than call order",()=>{
+    expect(cosmosHash(1,9,4)).toBe(cosmosHash(1,9,4));
+    expect(cosmosHash(1,9,4)).not.toBe(cosmosHash(1,9,5));
+  });
+});
