@@ -62,8 +62,9 @@ async function openReview() {
         slopePermille: 37,
       }),
     };
+  const binding = { frame, owner, recipeDigest: dist.digest, featureScope: dist.featureScope };
   const tile = dist.distribute(owner, ground),
-    lease = installTreeTile(scene, tile, { frame, owner, recipeDigest: dist.digest, groundDigest });
+    lease = installTreeTile(scene, tile, { ...binding, groundDigest });
   // A separate one-attempt projection supplies an unobstructed subject for each orthographic
   // view. Never compare a silhouette against foreground branches from other members of the grove.
   const heroGround = {
@@ -73,9 +74,7 @@ async function openReview() {
   };
   const hero = dist.distribute(owner, heroGround),
     heroLease = installTreeTile(scene, hero, {
-      frame,
-      owner,
-      recipeDigest: dist.digest,
+      ...binding,
       groundDigest: heroGround.digest,
     });
   // Give the contact location a visible horizon and a physical surface. This inclined plane uses

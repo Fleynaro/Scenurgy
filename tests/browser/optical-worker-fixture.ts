@@ -32,7 +32,7 @@ export async function exerciseOpticalWorker() {
     const authority = { stamp, covered: full, instances };
     const reference = createStaticOpticalRays(stamp, full, instances);
     const rays = [segment(), segment(1.5), segment(-1.5)];
-    const expected = rays.map(reference);
+    const expected = rays.map((query) => reference(query));
     const segments = rays.map(({ from, to }) => ({ from, to }));
     const central = segments[0];
     if (!central) throw Error("Missing central test ray");

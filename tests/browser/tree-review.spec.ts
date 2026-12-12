@@ -7,6 +7,8 @@ import type { TreeReview } from "./tree-review-scene";
 test("coarse evergreen uses real instanced draws and picks across six review views", async ({
   page,
 }, info) => {
+  if (process.env.SCENURGY_NO_GAMEPADS === "1")
+    await page.context().addInitScript({ path: "tools/provider-fixtures/no-gamepads.js" });
   const entry = fileURLToPath(new URL("./tree-review-scene.ts", import.meta.url));
   const production = info.project.name === "chromium-production";
   const script = production ? "/__tree-review.js" : "/@fs/" + entry;
