@@ -109,6 +109,58 @@ export function createCosmosAsteroid(o:{segments:number;seed:number;irregularity
 }
 
 
+
+export interface CosmosNebulaCloud extends CosmosPointCloud {
+ readonly density:Float32Array;
+ readonly temperatureK:Float32Array;
+ readonly ionization:Float32Array;
+}
+
+/** Deterministic filament-and-clump point field for emission, reflection and dark nebula volumes. */
+export function createCosmosNebulaCloud(o:{
+ count:number;seed:number;radius:number;thickness:number;filaments:number;
+ clumpiness:number;turbulence:number;dustOpacity:number;ionization:number;temperatureK:number;lod?:0|1|2;
+}):CosmosNebulaCloud {
+ validateSeed(o.seed);
+ const baseCount=assertCosmosCount("nebula sample count",o.count,1,250_000),level=o.lod??0;
+ if(level!==0&&level!==1&&level!==2)throw new RangeError("nebula LOD must be 0, 1 or 2");
+ const scale=level===0?1:level===1?0.35:0.1,count=Math.max(1,Math.floor(baseCount*scale));
+ const radius=assertCosmosRange("nebula radius",o.radius,0.01,1e6),thickness=assertCosmosRange("nebula thickness",o.thickness,0.0001,radius);
+ const filaments=assertCosmosCount("nebula filaments",o.filaments,1,128),clump=assertCosmosRange("nebula clumpiness",o.clumpiness,0,1);
+ const turbulence=assertCosmosRange("nebula turbulence",o.turbulence,0,1),dust=assertCosmosRange("nebula dust opacity",o.dustOpacity,0,1);
+ const ionization=assertCosmosRange("nebula ionization",o.ionization,0,1),temperature=assertCosmosRange("nebula temperature",o.temperatureK,2.7,1e7);
+ const positions=new Float32Array(count*3),sizes=new Float32Array(count),colours=new Float32Array(count*3);
+ const density=new Float32Array(count),temperatureK=new Float32Array(count),ionField=new Float32Array(count);
+ const bases=Array.from({length:filaments},(_,i)=>{
+  const y=cosmosHash(o.seed,i,71)*2-1,phi=TAU*cosmosHash(o.seed,i,72),r=Math.sqrt(1-y*y);
+  const axis:CosmosVec3=[r*Math.cos(phi),y,r*Math.sin(phi)];
+  const helper:CosmosVec3=Math.abs(axis[1])<0.85?[0,1,0]:[1,0,0];
+  const ux=axis[1]*helper[2]-axis[2]*helper[1],uy=axis[2]*helper[0]-axis[0]*helper[2],uz=axis[0]*helper[1]-axis[1]*helper[0];
+  const ul=Math.hypot(ux,uy,uz)||1,u:CosmosVec3=[ux/ul,uy/ul,uz/ul];
+  const v:CosmosVec3=[axis[1]*u[2]-axis[2]*u[1],axis[2]*u[0]-axis[0]*u[2],axis[0]*u[1]-axis[1]*u[0]];
+  return {axis,u,v,phase:TAU*cosmosHash(o.seed,i,73)};
+ });
+ for(let i=0;i<count;i++){
+  const filament=Math.floor(cosmosHash(o.seed,i,74)*filaments),basis=bases[filament]!;
+  const along=cosmosHash(o.seed,i,75)*2-1,angle=TAU*cosmosHash(o.seed,i,76);
+  // Rayleigh-distributed offsets concentrate samples near each filament axis; clumpiness widens its envelope.
+  const gaussian=Math.sqrt(-2*Math.log(Math.max(1e-9,cosmosHash(o.seed,i,77))));
+  const sigma=thickness*(0.008+clump*0.11),radial=gaussian*sigma;
+  const wave=along*TAU*2+basis.phase,curve=Math.sin(wave)*radius*0.035*turbulence;
+  const ca=Math.cos(angle)*radial,sa=Math.sin(angle)*radial;
+  const x=basis.axis[0]*along*radius+basis.u[0]*(curve+ca)+basis.v[0]*sa;
+  const y=basis.axis[1]*along*radius+basis.u[1]*(curve+ca)+basis.v[1]*sa;
+  const z=basis.axis[2]*along*radius+basis.u[2]*(curve+ca)+basis.v[2]*sa;
+  const localDensity=Math.exp(-(radial*radial)/(2*sigma*sigma))*(0.45+cosmosHash(o.seed,i,78)*0.55)*(1-dust*0.35);
+  const thermal=temperature*(0.8+cosmosHash(o.seed,i,79)*0.4),ion=ionization*localDensity*(0.6+cosmosHash(o.seed,i,80)*0.4);
+  positions[i*3]=x;positions[i*3+1]=y;positions[i*3+2]=z;sizes[i]=sigma*(1+cosmosHash(o.seed,i,81)*4);
+  density[i]=localDensity;temperatureK[i]=thermal;ionField[i]=ion;
+  const hot=Math.max(0,Math.min(1,thermal/30000)),warm=Math.max(0,Math.min(1,ion));
+  colours[i*3]=0.35+0.65*hot;colours[i*3+1]=0.18+0.55*warm;colours[i*3+2]=0.32+0.68*(1-hot*0.5);
+ }
+ return {positions,sizes,colours,density,temperatureK,ionization:ionField};
+}
+
 export interface CosmosPlanetSurface extends CosmosMesh {
  readonly elevation:Float32Array;
  readonly temperature:Float32Array;
