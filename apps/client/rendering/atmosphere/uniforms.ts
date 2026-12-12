@@ -28,6 +28,7 @@ export function opticalUniforms(material: ShaderMaterial, size: number, phase: n
   const molecular = new Vector3(),
     sun = new Vector3(),
     moon = new Vector3(),
+    lunarPole = new Vector3(),
     beam = new Vector3(),
     horizon = new Vector3(),
     rotation = new Vector4(),
@@ -42,6 +43,7 @@ export function opticalUniforms(material: ShaderMaterial, size: number, phase: n
     .setVector3("molecular", molecular)
     .setVector3("sunDir", sun)
     .setVector3("moonDir", moon)
+    .setVector3("lunarPole", lunarPole)
     .setVector3("beam", beam)
     .setVector3("horizon", horizon)
     .setVector4("sidereal", rotation)
@@ -62,6 +64,7 @@ export function opticalUniforms(material: ShaderMaterial, size: number, phase: n
     molecular.set(...frame.molecular);
     sun.set(...frame.sun);
     moon.set(...frame.moon);
+    lunarPole.set(...frame.lunarPole);
     beam.set(...frame.sunColour);
     horizon.set(...frame.horizon);
     rotation.set(...frame.pole, frame.angle);

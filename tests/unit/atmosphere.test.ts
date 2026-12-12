@@ -25,15 +25,29 @@ describe("observer sky, independent of World facts and camera history", () => {
         for (const hour of [0, 5.999, 12, 18, 23.99])
           for (const phase of [0, 0.25, 0.5, 0.87]) {
             const f = daylight.prepare({ latitude, declination, phase, hour, north: 37 }).sample(0);
-            for (const direction of [f.sun, f.moon, f.pole]) {
+            for (const direction of [f.sun, f.moon, f.pole, f.lunarPole]) {
               expect(Math.hypot(...direction)).toBeCloseTo(1, 13);
             }
+            expect(dot(f.lunarPole, f.sun)).toBeCloseTo(0, 13);
+            expect(dot(f.lunarPole, f.moon)).toBeCloseTo(0, 13);
             expect(dot(f.sun, f.pole)).toBeCloseTo(Math.sin((declination * Math.PI) / 180), 13);
             expect(dot(f.sun, f.moon)).toBeCloseTo(Math.cos(phase * 2 * Math.PI), 13);
             expect(Object.values(f).flat().every(Number.isFinite)).toBe(true);
             cases++;
           }
     expect(cases).toBe(500);
+  });
+
+  it("keeps the satellite's orientation through conjunction and opposition", () => {
+    for (const latitude of [-90, -38, 0, 72, 90]) {
+      for (const declination of [-90, 0, 19.4, 90]) {
+        const at = (phase: number) =>
+          daylight.prepare({ latitude, declination, north: -94, hour: 4.2, phase }).sample(0);
+        const ref = at(0);
+        for (const phase of [1e-9, 0.499999999, 0.5, 0.500000001, 0.999999999, 1])
+          expect(at(phase).lunarPole).toEqual(ref.lunarPole);
+      }
+    }
   });
 
   it("allows polar day and night and moves the direct source below the horizon", () => {

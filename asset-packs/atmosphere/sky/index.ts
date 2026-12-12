@@ -14,7 +14,7 @@ export class SkyBuilder implements EnvironmentProvider<Atmosphere, SkyFrame> {
   /** Public installation identity, not an entity or visible surface ID. */
   public readonly id = parseSymbol("atmosphere:Daylight", "/environment");
   /** Changes to defaults or optical interpretation require a new edition. */
-  public readonly version = 3;
+  public readonly version = 4;
 
   /**
    * @param input - Optional presentation overrides admitted once per edit.

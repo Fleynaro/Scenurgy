@@ -48,7 +48,7 @@ export function fragmentSource(octaves: number): string {
 precision highp float;
 varying vec3 ray, scatter, starsRay;
 uniform sampler2D lattice;
-uniform vec3 sunDir, moonDir, beam, horizon;
+uniform vec3 sunDir, moonDir, lunarPole, beam, horizon;
 // Local light: daylight, twilight, exposure, aerosol extinction.
 uniform vec4 light;
 // Disks use chord radii, then lunar illuminated area and star brightness.
@@ -93,6 +93,23 @@ float stars(vec3 rd) {
   float size = clamp(136.0 * detail.z, 0.12, 0.36);
   float dotLight = 1.0 - smoothstep(0.0, size, length(offset));
   return dotLight * smoothstep(0.89,1.0,value.z) * (0.4+1.6*value.x);
+}
+
+// One potential hollow per seeded cell; skip neighbours because
+// jitter (<=0.13) + rim extent (<=1.25*0.28) < half a cell. The inner
+// wall faces back toward the centre, so illumination at quadrature
+// highlights one side while the smaller outer lip catches the other.
+float impact(vec2 position, float pixels, float incidence) {
+  vec4 key = texture2D(lattice,(floor(position)+0.5)/64.0);
+  vec2 delta = fract(position)-0.5-0.26*(key.xy-0.5);
+  float radius = 0.08 + 0.20*key.z*key.z;
+  float amount = smoothstep(0.43,0.82,key.w) * smoothstep(1.0,3.6,radius*pixels);
+  vec2 p = delta / radius;
+  float r = length(p);
+  float bowl = 1.0-smoothstep(0.46,0.87,r);
+  float wall = 1.0-smoothstep(0.04,0.36,abs(r-0.68));
+  float rim = 1.0-smoothstep(0.03,0.27,abs(r-0.97));
+  return amount * (0.045*rim - 0.092*bowl + p.x*incidence*(0.095*rim-0.26*wall));
 }
 
 // Take the intersection with an advected layer above or below the camera.
@@ -188,8 +205,40 @@ void main() {
     vec3 offset = (rd - moonDir) / bodies.y;
     vec3 normal = normalize(offset - moonDir*sqrt(max(0.0,1.0-dot(offset,offset))));
     float shade = max(0.0,dot(normal,sunDir));
-    float albedo = 0.66 + 0.34*texture2D(lattice,normal.xy*0.11).a;
-    vec3 moon = light.z * (vec3(0.007,0.01,0.016) + 1.9*sqrt(shade)*albedo);
+    // A synchronous satellite turns with the observer's compass. Mapping
+    // the normal's world X/Y made the markings slide, and collapsed a
+    // dimension whenever the observer looked along the horizon to the west.
+    // Resolve dark plains and brighter highlands only when large enough.
+    float radius = bodies.y/detail.z;
+    float resolved = smoothstep(2.0,10.0,radius);
+    float albedo = 0.84;
+    if (resolved > 0.0) {
+      vec3 east = cross(lunarPole,moonDir);
+      vec2 face = vec2(dot(normal,east),dot(normal,lunarPole));
+      // Stereographic coordinates compress radial surface features at
+      // the limb. The fixed offset of one prevents a polar singularity.
+      face *= 1.65 / (1.0 + max(0.0,-dot(normal,moonDir)));
+      float basin = texture2D(lattice,face*0.049 + vec2(0.61,0.27)).a;
+      vec2 rock = texture2D(lattice,face*0.284 + vec2(0.065,0.16)).gb;
+      float highlands = smoothstep(0.36,0.67,0.74*basin + 0.26*rock.x);
+      albedo = mix(albedo,0.50 + 0.34*highlands + 0.13*rock.y,resolved);
+      // No impact sampling for an ordinary small moon. Density fades
+      // with pixel size, not camera distance or an abrupt tier change.
+      if (radius > 10.0) {
+        float incidence = dot(east,sunDir);
+        // Slightly irregular rims share the same grain as the plateaus.
+        face += 0.014 * (rock-0.5);
+        albedo += impact(face*3.3 + vec2(0.1,0.5),radius/3.3,incidence);
+        if (radius > 27.0)
+          albedo += impact(face*8.2 + vec2(7.3,3.2),radius/8.2,incidence);
+        albedo = clamp(albedo,0.24,0.98);
+      }
+    }
+    // The previous 1.9 gain clipped nearly the entire illuminated face to
+    // white. Keep the unit-exposure peak within range even directly opposite
+    // the sun, warming a low disk through the longer atmospheric column.
+    vec3 tint = mix(vec3(1.0,0.765,0.503),vec3(1.0,0.976,0.946),smoothstep(0.0,0.26,moonDir.y));
+    vec3 moon = light.z * (vec3(0.007,0.01,0.016) + tint*sqrt(shade)*albedo);
     color = mix(color,moon,lunarMask*above*(0.32+0.68*night)*smoothstep(0.0,0.025,bodies.z));
   }
   float disk = 1.0 - smoothstep(bodies.x-softness,bodies.x+softness,length(rd-sunDir));

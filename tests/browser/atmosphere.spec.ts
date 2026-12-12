@@ -167,6 +167,72 @@ test("canopy lights the PBR ground through a complete day at every real LOD", as
     expect(ray.inside.density).toBeGreaterThan(ray.low.density);
     expect(ray.high.density).toBeCloseTo(ray.low.density, 9);
   }
+  // Elevation 45° on the equator at equinox. First quarter at 21h is
+  // in the west; full and last quarter at 03h are west and east. Rotating
+  // map north and the observer together should not move the lunar markings.
+  const lunar = async (phase: number, north: number, seed: number, level: 0 | 1 | 2) => {
+    const frame = await render({
+      level,
+      seed,
+      elevation: Math.PI / 4,
+      yaw: (phase === 0.75 ? Math.PI / 2 : -Math.PI / 2) + (north * Math.PI) / 180,
+      fov: 0.28,
+      settings: {
+        hour: phase === 0.25 ? 21 : 3,
+        latitude: 0,
+        declination: 0,
+        north,
+        phase,
+        moonDiameter: 6,
+        cover: 0,
+        stars: 0,
+      },
+    });
+    expect(frame.error).toBe(0);
+    const patch = await page.evaluate(() => window.skyReview.lunarPatch());
+    const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length;
+    const centre = mean(patch);
+    const metrics = {
+      phase,
+      north,
+      seed,
+      level,
+      centre,
+      bottom: mean(patch.slice(0, 1600)),
+      top: mean(patch.slice(-1600)),
+      clipped: patch.filter((v) => v >= 254).length,
+      deviation: Math.sqrt(mean(patch.map((v) => (v - centre) ** 2))),
+    };
+    return { patch, metrics };
+  };
+  const full = await lunar(0.5, 0, 9217, 0);
+  const turned = await lunar(0.5, 131, 9217, 2);
+  const other = await lunar(0.5, 0, 173, 0);
+  const first = await lunar(0.25, -43, 9217, 1);
+  const last = await lunar(0.75, 106, 9217, 2);
+  const difference = (other: number[]) =>
+    full.patch.reduce((total, v, i) => total + Math.abs(v - Number(other[i])), 0) /
+    full.patch.length;
+  const lunarReport = {
+    disks: [full, turned, other, first, last].map((s) => s.metrics),
+    rotation: difference(turned.patch),
+    newSeed: difference(other.patch),
+  };
+  await info.attach("moon-detail.json", {
+    body: JSON.stringify(lunarReport),
+    contentType: "application/json",
+  });
+  for (const face of [full, turned, other]) {
+    expect(face.metrics.centre).toBeGreaterThan(155);
+    expect(face.metrics.clipped).toBeLessThan(64);
+    expect(face.metrics.deviation).toBeGreaterThan(7);
+  }
+  expect(lunarReport.rotation).toBeLessThan(0.7);
+  expect(lunarReport.newSeed).toBeGreaterThan(6);
+  for (const half of [first, last]) {
+    expect(half.metrics.top).toBeLessThan(55);
+    expect(half.metrics.bottom).toBeGreaterThan(95);
+  }
   // A high view removes the ground from the framebuffer; shifting origin
   // instead of camera must preserve every sky pixel even on a signed tile.
   const shot: Input = { settings: { hour: 10, clouds: "mixed" }, yaw: 0, elevation: 0.9, level: 1 };

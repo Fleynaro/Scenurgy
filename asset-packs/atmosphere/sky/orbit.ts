@@ -15,6 +15,8 @@ export interface CelestialFrame {
   readonly sun: Vec3;
   /** Unit vector to the satellite; its offset also controls the visual terminator. */
   readonly moon: Vec3;
+  /** Satellite orbital normal. A stable up-axis for a synchronous visible face. */
+  readonly lunarPole: Vec3;
   /** Northern celestial pole for the stellar field, independent of hour. */
   readonly pole: Vec3;
   /** Projected illuminated lunar area, in [0,1]. */
@@ -59,6 +61,14 @@ export function celestial(p: Atmosphere, seconds: number): CelestialFrame {
   // every declination. Mixing this orthonormal pair by phase yields an exact
   // great-circle offset even when a cross product with 'up' would be zero.
   const tangent = rotate(cosH, cosLat * sinH, sinLat * sinH);
+  // Cross the two *basis* vectors, not sun and moon. The latter pair
+  // goes parallel at both full and new moon, precisely when even a tiny
+  // phase edit would otherwise flip a surface texture by a half-turn.
+  const lunarPole: Vec3 = [
+    sun[1] * tangent[2] - sun[2] * tangent[1],
+    sun[2] * tangent[0] - sun[0] * tangent[2],
+    sun[0] * tangent[1] - sun[1] * tangent[0],
+  ];
   const offset = p.phase * turn,
     along = Math.cos(offset),
     across = Math.sin(offset);
@@ -67,5 +77,13 @@ export function celestial(p: Atmosphere, seconds: number): CelestialFrame {
     along * sun[1] + across * tangent[1],
     along * sun[2] + across * tangent[2],
   ];
-  return { hour, angle, sun, moon, pole: rotate(0, sinLat, -cosLat), illuminated: (1 - along) / 2 };
+  return {
+    hour,
+    angle,
+    sun,
+    moon,
+    lunarPole,
+    pole: rotate(0, sinLat, -cosLat),
+    illuminated: (1 - along) / 2,
+  };
 }

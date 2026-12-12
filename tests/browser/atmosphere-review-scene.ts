@@ -161,6 +161,24 @@ function openReview() {
         time: sky.frame.hour,
       };
     },
+    /** @returns The middle 80 × 80 lower-origin green channel samples.
+     * At a 0.28-radian field of view on the 440 px reference canvas, a
+     * six-degree body is 164 px across. This patch excludes the soft limb. */
+    lunarPatch() {
+      const side = 80,
+        data = new Uint8Array(side * side * 4);
+      gl.readPixels(
+        Math.floor((gl.drawingBufferWidth - side) / 2),
+        Math.floor((gl.drawingBufferHeight - side) / 2),
+        side,
+        side,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        data,
+      );
+      if (gl.getError()) throw Error("Cannot sample lunar surface");
+      return Array.from(data.filter((_, i) => i % 4 === 1));
+    },
     /** @returns Atomic rejection and changed-light evidence from the same lease.
      * No scene reload or second mesh is involved in a weather edit. */
     edit() {
