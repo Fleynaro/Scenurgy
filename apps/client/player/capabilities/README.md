@@ -29,3 +29,26 @@ Each of the four installed projections exposes a [free camera](../../rendering/f
 The optional inspection sink in the [player contract](contract.ts) carries detached, verified data for the current attempt. [The report](../inspector/README.md) joins this data to the normalized request retained at review. Draft state, diagnostic text and renderer state are never used for publication. An unavailable trace leaves the verified World usable.
 
 The player also asks the [pack registry](../../composition/installed-packs.ts) for [semantic extensions](../../../../packages/generation/planning/semantic-contributions.ts) in the active floor setting. Each participating policy is pinned independently. Asset-only providers need no new declarations. The built-in current and historical catalogs remain unchanged when no policies contribute. [Inspection](../../composition/rule-catalog.ts) follows the active catalog and excludes programs from other editions.
+
+### Terraced passages
+
+The optional [terrace form](terrace.player.ts) selects the [separately
+installed circulation edition](../../../../asset-packs/settlement/specialists/circulation/README.md#two-independently-installed-recipients).
+Street or upper access and the path's dimensions are public requirements,
+not builder commands. The regular registry also accepts advanced Director
+JSON without the form's roles. A fresh launch and a recovered continuation
+both remeasure every live binding and can only use this exact catalog.
+
+The [projection](terrace-projection.ts) displays indexed, frame-local
+surfaces with review swatches, not a PBR material or optical guarantee.
+Overview, stair, landing and underground angles come from actual placements
+and disappear when their subjects are absent. The ordinary orbit and flight
+controls advertise **no** grounded movement. A parcel describes measured
+ground and has no fabricated mesh. The caller gets a partial owner/recipe
+report rather than invented rule trace data. This is a bounded static
+survey, not a streamable district or an assertion of mobile timing.
+
+[Player tests](../../../../tests/integration/player/terrace-edition.test.ts)
+compare individual contact and viewport hashes through a cold fork. The
+[browser journey](../../../../tests/browser/player-terrace.spec.ts) uses the
+normal menu, off-centre upper doorway, saved checkpoint and a fresh page.

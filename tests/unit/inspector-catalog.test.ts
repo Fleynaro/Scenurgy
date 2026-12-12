@@ -4,6 +4,10 @@ import { bundledSite } from "../../apps/client/composition/site-installation";
 import { siteContext } from "@scenurgy/settlement-pack/specialists/input";
 import { installedFurnishing, floorContext } from "@scenurgy/interior-pack/specialists";
 import { parseLocalId } from "@scenurgy/contracts";
+import {
+  circulationContext,
+  installedTerraceCirculation,
+} from "@scenurgy/settlement-pack/specialists/circulation";
 import { floorGoals, floorPolicy } from "@scenurgy/interior-pack";
 import {
   accessGoals,
@@ -40,7 +44,28 @@ it("discovers every declared shipped policy, preserving its actual executable bo
     ...accessPrograms(owner),
     ...frontage,
   ];
-  expect(catalog.rules.map((r) => r.id).sort()).toEqual(known.map((r) => r.id).sort());
+  expect(
+    catalog.rules
+      .filter((r) => r.installation !== "terraces")
+      .map((r) => r.id)
+      .sort(),
+  ).toEqual(known.map((r) => r.id).sort());
+  const terrace = await installedTerraceCirculation();
+  const terraceRules: string[] = [];
+  let terraceCursor: string | undefined;
+  do {
+    const page = await terrace.metadata.discover(circulationContext, {
+      limit: 100,
+      ...(terraceCursor ? { cursor: terraceCursor } : {}),
+    });
+    terraceRules.push(...page.symbols.filter((row) => row.kind === "rule").map((row) => row.id));
+    terraceCursor = page.next;
+  } while (terraceCursor);
+  expect(terraceRules).toContain("circulation:derive.provideUpperAccess");
+  const terraceRows = catalog.rules.filter((r) => r.installation === "terraces");
+  expect(terraceRows.map((row) => row.id).sort()).toEqual(terraceRules.sort());
+  expect(terraceRows.every((row) => row.kind === "Constructive")).toBe(true);
+  expect(terraceRows.map((row) => row.definition)).not.toContain(undefined);
   expect(
     catalog.rules.every(
       (r) =>
