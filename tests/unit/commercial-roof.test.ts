@@ -89,6 +89,9 @@ it("fits and progressively simplifies all profiles on 108 independent moving ter
       scifi: 0.73,
       plant: 1,
       solar: 1,
+      lantern: i % 3 ? 0.82 : 0,
+      rooftopTerrace: (i % 8) / 7,
+      antenna: i % 4 ? 1 : 0,
     });
     expect(form(p)).toBe(roof);
     const ring = towers(p)[0]?.rings.at(-1);
@@ -131,6 +134,11 @@ it("spans a real displaced opening with contact glass, clear of opaque slab or s
     atriumSize: 1,
     twist: 72,
     driftX: 5,
+    rooftopTerrace: 1,
+    lantern: 1,
+    plant: 1,
+    solar: 1,
+    antenna: 1,
   });
   const wing = towers(p)[0],
     ring = wing?.rings.at(-1);
@@ -186,4 +194,76 @@ it("retains a named roof over any automatic influence and does not create a phan
   expect(() => {
     crown(new Draft(0), p, "roof", [...ring].reverse());
   }).toThrow(/clockwise/u);
+});
+
+it("seats each lantern on the roof and its aerial on the lantern, even on a displaced lens", () => {
+  for (const roof of profiles) {
+    const p = decodeCommercial({
+      roof,
+      footprint: "lens",
+      facets: 6,
+      interior: false,
+      floors: 19,
+      depth: 18,
+      width: 22,
+      taper: 0.58,
+      twist: 116,
+      driftX: 17,
+      driftZ: -21,
+      roofTiers: 5,
+      rooftopTerrace: 1,
+      solar: 1,
+      plant: 1,
+      antenna: 1,
+      lantern: 1,
+      crownSpan: 0.07,
+    });
+    const ring = towers(p)[0]?.rings.at(-1);
+    if (!ring) throw Error("No roof plate");
+    const y = p.floors * p.storeyHeight;
+    let mastTop = 0;
+    for (const level of [0, 1, 2]) {
+      const d = new Draft(level, 119);
+      crown(d, p, "roof", ring);
+      const base = d.shapes.filter((s) => s.type === "LanternBase");
+      const mast = d.shapes.find((s) => s.type === "Aerial");
+      const lampCap = d.shapes.find((s) => s.id === "roof.lantern.cap")?.points;
+      const mounting =
+        roof === "flat"
+          ? ring.map(([x, z]) => [x, y, z] as const)
+          : d.shapes.find((s) => s.id === "roof.cap")?.points;
+      if (!mast || !lampCap || !mounting || !base.length) throw Error("Missing bearing");
+      // The base of every sill must touch the top plane and stay strictly
+      // inside each edge. Convexity extends that check to all eight panels.
+      for (const s of base) {
+        const foot = s.points?.[0];
+        if (!foot) throw Error("Missing lantern sill");
+        let a = mounting.at(-1);
+        if (!a) throw Error("Missing lantern deck");
+        for (const b of mounting) {
+          if (
+            Math.abs(foot[1] - b[1]) > 1e-9 ||
+            (foot[0] - a[0]) * (b[2] - a[2]) - (foot[2] - a[2]) * (b[0] - a[0]) <= 0
+          )
+            throw Error("Lantern hangs off its " + roof + " support");
+          a = b;
+        }
+      }
+      const foot = mast.center[1] - mast.size[1] / 2;
+      expect(lampCap[0]?.[1]).toBeCloseTo(foot, 8);
+      if (!level) mastTop = foot + mast.size[1];
+      else expect(foot + mast.size[1]).toBeCloseTo(mastTop, 8);
+      const cases = d.shapes.filter((s) => s.type === "MechanicalPlant");
+      const racks = d.shapes.filter((s) => s.type === "CollectorRack");
+      expect(cases.length).toBe(3);
+      expect(racks.length).toBe(8);
+      for (const item of [...cases, ...racks])
+        expect(item.center[1] - item.size[1] / 2).toBeCloseTo(y, 8);
+      if (!level) {
+        const repeat = new Draft(0, 119);
+        crown(repeat, p, "roof", ring);
+        expect(repeat.shapes).toEqual(d.shapes);
+      }
+    }
+  }
 });

@@ -6,6 +6,7 @@ import type { Commercial } from "../parameters";
 import { fit, rim, skylight } from "./frame";
 import { barrel, dome } from "./curved";
 import { shell } from "./shell";
+import { bearing, equipment, summit, terrace } from "./fittings";
 
 /** Construction types for the current buildings pack. Surface roles live in
  * the shared stock compiler. A glass roof retains its own physical identity. */
@@ -32,6 +33,25 @@ export const roofTypes = [
   "Skylight",
   "SkylightPane",
   "SkylightFrame",
+  "Lantern",
+  "LanternBase",
+  "LanternPane",
+  "LanternPost",
+  "LanternCap",
+  "Aerial",
+  "AerialTip",
+  "Beacon",
+  "AerialElement",
+  "TerraceDeck",
+  "TerraceRail",
+  "Handrail",
+  "MechanicalPlant",
+  "IntakeGrille",
+  "Ventilator",
+  "RoofLouvre",
+  "SolarCollector",
+  "CollectorRack",
+  "CollectorBus",
 ] as const;
 
 /** A shape is either explicitly pinned or the strongest structural influence.
@@ -93,9 +113,15 @@ export function crown(
           ? 1.35
           : 1;
   const rise = proportion * Math.min(f.radius, 22) * (0.36 + 0.88 * p.pitch);
-  const seat = 0;
-  if (shape === "dome") dome(d, p, parent, f, rise, seat);
+  terrace(d, p, parent, f, ring, wall, h, well);
+  equipment(d, p, parent, f);
+  // A zero seat keeps a pointed apex. Nonzero mounts truncate the whole
+  // profile at the bearing, including the coarsest view of a round dome.
+  const seat = bearing(p, f);
+  let peak = f.y;
+  if (shape === "dome") peak = dome(d, p, parent, f, rise, seat);
   else if (shape === "vault" || shape === "pediment")
-    barrel(d, p, parent, f, rise, seat, shape === "vault");
-  else if (shape !== "flat") shell(d, p, parent, f, shape, rise, seat);
+    peak = barrel(d, p, parent, f, rise, seat, shape === "vault");
+  else if (shape !== "flat") peak = shell(d, p, parent, f, shape, rise, seat);
+  summit(d, p, parent, f, peak, seat);
 }
