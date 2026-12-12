@@ -21,19 +21,22 @@ holds an actual terrain receipt, exercises shared resource pressure, retries an
 unavailable optical batch and drains the exact token release on the same worker.
 This is not cross-tab sharing or migration of other dedicated deployments.
 
-`submitDeferred` is the opt-in backpressure path. It accepts a single metadata
-waiter per pool, with a declared credit at or below the existing byte cap and
-no transfer payload. While waiting, already admitted jobs continue to dispatch
-and no later direct request can take the credit the waiter needs. A release or
-decoder settlement can admit the factory; it then accounts as an ordinary job
-and owns its full credit before any encoding/allocation. Conversion to the
-existing queue keeps that exact credit. Once prepared it also protects its
-eventual dispatch from later admissions, without jumping already queued
-priorities. A second waiter is refused explicitly.
+`submitDeferred` is the opt-in backpressure path. The pool accepts one ordinary
+metadata waiter and one optional `small` metadata waiter, in their arrival
+order, without any allocated wire input. The small class has a 512 KiB maximum
+and cannot transfer input buffers. Neither slot changes the shared 8 MiB total.
+While waiting, earlier admitted jobs continue to dispatch; a late direct job
+cannot take needed credit. Only the head reserves bytes and prepares. Conversion
+to the existing worker queue keeps its credit and protects dispatch from later
+admission without jumping already queued priorities. A second waiter of either
+class is refused explicitly.
 Cancellation drops a waiter or revokes the active result; uncooperative async
 preparation remains charged until it settles. Only bounded cooperative factories
 are supported; the pool cannot reclaim buffers held by a never-settling caller.
 Direct `submit` behavior is unchanged outside this opt-in admission fence.
+[Ordinary landscape flight](../terrain/generation/README.md) applies the small
+class to its existing serial cell and stock producer. A blocked Site bind can
+no longer permanently refuse the next valid terrain window.
 Dispatch latches the running slot before invoking diagnostics so reentrant
 observers cannot launch a parallel worker request.
 

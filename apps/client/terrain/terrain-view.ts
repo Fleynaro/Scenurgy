@@ -17,13 +17,12 @@ import type { WorldSeed } from "@scenurgy/contracts";
 import type { WorldJournal } from "@scenurgy/world";
 import { planSurfaceDemand } from "@scenurgy/generation";
 import type { OperationObservation, Telemetry } from "@scenurgy/telemetry";
-import type { ComputePool } from "../compute/compute-pool";
 import { createFlightView } from "../rendering/flight";
 import { publishExtensionChoice } from "../rendering/flight/extension-choice";
 import { terrainInspector } from "./rendering/inspection";
 import { landscapeFootprint } from "./rendering/landscape-lease";
 import { WindowHorizon } from "../rendering/atmosphere/horizon";
-import { terrainRange } from "./rendering/flight-range";
+import { terrainRange, type TerrainFlightCompute } from "./rendering/flight-range";
 import { prepareFlightLandscape } from "./generation/landscape-work";
 import { bindTerrainCameraInput } from "./rendering/terrain-camera-input";
 import { clampTerrainFocus, terrainWindowAt } from "./rendering/terrain-camera";
@@ -156,7 +155,7 @@ export type TerrainWindowSource =
  * the optional local Havok bodies; neither flag is a navigable-area certificate.
  * @param controls - Existing browser probe DOM owners.
  * @param seed - Seed admitted by the host's new-World form.
- * @param compute - Submit-only access to the page's stateless worker budget.
+ * @param compute - Scoped worker port with optional bounded metadata backpressure.
  * @param telemetry - Common OpenTelemetry facade for worker and renderer spans.
  * @param signal - Page lifetime; also fences an in-flight upload or window swap.
  * @param source - A fresh root request, or a journal independently recovered before this call.
@@ -164,7 +163,7 @@ export type TerrainWindowSource =
 export async function openTerrainWindow(
   { canvas, status, step, inspect, trace: reportDecision }: TerrainControls,
   seed: WorldSeed,
-  compute: Pick<ComputePool, "submit">,
+  compute: TerrainFlightCompute,
   telemetry: Telemetry,
   signal: AbortSignal,
   source: TerrainWindowSource = { kind: "fresh" },

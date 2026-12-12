@@ -25,6 +25,11 @@ import { uploadLandscape } from "./landscape-lease";
 import type { LandscapeLease, LandscapeResources } from "./landscape-lease";
 import type { TreeTileLease } from "./tree-lease";
 
+/** A linked flight can use the small credit lane. Legacy/independent ports
+ * retain direct submissions until they implement that contract. */
+export type TerrainFlightCompute = Pick<ComputePool, "submit"> &
+  Partial<Pick<ComputePool, "submitDeferred">>;
+
 /** Per-World projection context; owned by the original terrain viewer. */
 interface RangeHost extends Omit<LandscapeResources, "inspection" | "observe"> {
   readonly source: TerrainAuthority;
@@ -32,7 +37,7 @@ interface RangeHost extends Omit<LandscapeResources, "inspection" | "observe"> {
   /** Explicit projection edition for fresh visits only. */ readonly canopy?: CanopyQuality;
   /** Fresh opt-in. A real older bookmark always retains that earlier contract. */
   readonly cover?: boolean;
-  readonly compute: Pick<ComputePool, "submit">;
+  readonly compute: TerrainFlightCompute;
   readonly telemetry: Telemetry;
   readonly trace: TraceCarrier;
   readonly status: Pick<HTMLElement, "dataset" | "textContent">;
@@ -128,6 +133,8 @@ export function terrainRange(host: RangeHost) {
    * one outstanding transfer and one active display, independent of input rate. */
   function expand(entry: FlightEye): FlightRange {
     active = true;
+    let live = true;
+    const current = () => live && host.current();
     // Pin the choice once. A retained UI callback cannot change an
     // in-flight job, a validated projection or its eventual bookmark.
     const quality = old ? undefined : (host.canopy ?? (modern || occupied ? "compact" : undefined));
@@ -140,21 +147,51 @@ export function terrainRange(host: RangeHost) {
     const resume = saved && { position: saved.centre, yaw: saved.yaw, pitch: saved.pitch };
     const start = resume ?? entry;
     let position: Vec2 = [start.position[0], start.position[2]];
-    const grove = quality ? flightGrove(resources, quality) : undefined;
-    const understorey = occupied && quality ? flightCover(resources, quality) : undefined;
+    const compute: Pick<ComputePool, "submit"> = {
+      /** @param job - A single signed cell or one of its serial stock proofs.
+       * @returns The typed worker result, waiting for shared credit without
+       * misclassifying transient saturation as invalid terrain. */
+      submit(job) {
+        const { key, priority, reserveBytes, signal, transfer, ...work } = job;
+        if (
+          !host.compute.submitDeferred ||
+          !signal ||
+          transfer?.length ||
+          reserveBytes > flightCellBytes
+        )
+          return host.compute.submit(job);
+        // No detached inputs are owned here: the ordinary cell, tree and
+        // cover requests carry metadata only. Count against the same CPU/
+        // byte envelope and one local producer, even during recipe changes.
+        return host.compute.submitDeferred({
+          key,
+          priority,
+          reserveBytes,
+          signal,
+          small: true,
+          prepare(credit) {
+            credit.throwIfAborted();
+            if (!current()) throw Error("Retired landscape source");
+            return work;
+          },
+        });
+      },
+    };
+    const flightResources = { ...resources, compute };
+    const grove = quality ? flightGrove(flightResources, quality) : undefined;
+    const understorey = occupied && quality ? flightCover(flightResources, quality) : undefined;
     const authority = understorey && {
       landscape: landscape.landscape,
       coverRecipe: landscape.coverRecipe,
       observe,
     };
     const projection = {
-      ...resources,
+      ...flightResources,
       ...(grove && { grove }),
       ...(understorey && { understorey }),
     };
     const overview = flightOverview(start, resume !== undefined);
-    let live = true,
-      blocked = false;
+    let blocked = false;
     let visible: SurfaceCell | undefined;
     let pending: { readonly centre: SurfaceCell; retired: boolean } | undefined;
     let wanted =
@@ -164,7 +201,6 @@ export function terrainRange(host: RangeHost) {
         [Math.sin(start.yaw), Math.cos(start.yaw)],
       );
     let windows = 0;
-    const current = () => live && host.current();
     const stream = flightWindow<LandscapeLease>({
       owner: terrainOwner,
       frame: terrainFrame,
@@ -184,7 +220,7 @@ export function terrainRange(host: RangeHost) {
           ...(understorey && !landscape.retained(cell) && { soilVersion: 1 as const }),
           trace: host.trace,
         };
-        const tile = await host.compute.submit({
+        const tile = await compute.submit({
           key: landscapeJobKey(input),
           priority: 10,
           input,

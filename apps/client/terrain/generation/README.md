@@ -160,3 +160,20 @@ independently recomputes all four bytes and checks every station height
 once before binding, never per frame. The [tests](../../../../tests/integration/nature/soil-worker.test.ts)
 also compare both old and new requests, shared high-address fan vertices,
 missing, injected, padded and forged responses, real surveyed banks and cuts.
+
+## Shared flight credits
+
+The [ordinary landscape range](../rendering/flight-range.ts) uses the
+[common small metadata waiter](../../compute/README.md) for its one sequential
+cell and signed tree/ground-stock producer. These descriptors have no input
+transfers and preserve their existing reservations; a held large Site request
+must finish before newer small work can borrow credit. The previous window
+remains installed while it waits. Returning to already covered ground cancels
+that desire without submitting it. Malformed results still end the attempted
+continuation, rather than obtaining an automatic retry.
+
+The [mixed transfer control](../../../../tests/integration/nature/flight-compute-pressure.test.ts)
+holds an actual survey ahead of restored Site geometry and both a compact tree
+stock request and a later landscape demand. The 25 displayed tiles remain
+complete; the successful shift preserves 20 and admits five new tiles on the
+same worker. This is measured dispatch/resource evidence, not phone or GPU timing.

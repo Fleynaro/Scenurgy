@@ -17,3 +17,8 @@ Actual terrain tile windows, elevation and water surfaces, deterministic distrib
 [Subtractive gallery probes](landscape-cave.test.ts) measure real sculpted ground and an
 underground void at the same coordinates. The [independent triangle ray](landscape-ray.ts)
 is also used by the layer tests; it is deliberately separate from placement and rendering.
+
+[Mixed flight pressure](flight-compute-pressure.test.ts) runs the ordinary
+landscape renderer against actual shared Site, survey and canopy worker
+receipts. It distinguishes progression after charged work, a reversed
+waiting cell, and a malformed transferred pin that must remain blocked.

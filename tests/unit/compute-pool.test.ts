@@ -512,3 +512,93 @@ it("never delivers a decoded result after the shared pool is synchronously close
     pool.dispose();
   }
 });
+
+it("runs the bounded small waiter in accepted order without admitting a second of either class", async () => {
+  const worker = new FakeWorker(),
+    pool = new ComputePool(() => worker, { jobs: 3, bytes: 24, watchdogMs: 1000 });
+  const life = new AbortController();
+  /** @param key - Distinct order witness. @param bytes - Existing logical credit. */
+  const request = (key: string, bytes: number) => ({
+    key,
+    priority: 10,
+    reserveBytes: bytes,
+    signal: life.signal,
+    prepare: () => job(key),
+  });
+  try {
+    const held = pool.submit(job("held", 0, life.signal));
+    const heavy = pool.submitDeferred(request("heavy", 24));
+    const small = pool.submitDeferred({ ...request("small", 8), small: true });
+    await expect(pool.submitDeferred(request("second-heavy", 10))).rejects.toThrow("occupied");
+    await expect(
+      pool.submitDeferred({ ...request("second-small", 8), small: true }),
+    ).rejects.toThrow("occupied");
+    await expect(pool.submit(job("late-raw", 100))).rejects.toThrow("budget exceeded");
+    expect(worker.sent).toHaveLength(1);
+    complete(worker, 0, "held");
+    await held;
+    await expect.poll(() => worker.sent.length).toBe(2);
+    expect(worker.sent[1]).toMatchObject({ input: "heavy" });
+    const later = pool.submitDeferred({ ...request("later-heavy", 24), priority: 500 });
+    await expect(pool.submit(job("late-raw-again", 900))).rejects.toThrow("budget exceeded");
+    complete(worker, 1, "heavy");
+    await heavy;
+    await expect.poll(() => worker.sent.length).toBe(3);
+    expect(worker.sent[2]).toMatchObject({ input: "small" });
+    complete(worker, 2, "small");
+    await expect(small).resolves.toBe("small");
+    await expect.poll(() => worker.sent.length).toBe(4);
+    expect(worker.sent[3]).toMatchObject({ input: "later-heavy" });
+    complete(worker, 3, "later-heavy");
+    await later;
+  } finally {
+    life.abort();
+    pool.dispose();
+  }
+});
+
+it("does not prepare a retired small waiter or retain a forbidden small input transfer", async () => {
+  const worker = new FakeWorker(),
+    pool = new ComputePool(() => worker, { jobs: 2, bytes: 1024 * 1024, watchdogMs: 1000 });
+  const life = new AbortController(),
+    retired = new AbortController();
+  const prepare = vi.fn(() => job("retired"));
+  try {
+    const held = pool.submit({ ...job("held"), reserveBytes: 1024 * 1024 });
+    const small = {
+      key: "small",
+      priority: 0,
+      reserveBytes: 512 * 1024,
+      small: true as const,
+      signal: retired.signal,
+      prepare,
+    };
+    await expect(
+      pool.submitDeferred({ ...small, reserveBytes: small.reserveBytes + 1 }),
+    ).rejects.toThrow("Invalid deferred compute job");
+    const abandoned = pool.submitDeferred(small);
+    retired.abort();
+    await expect(abandoned).rejects.toMatchObject({ name: "AbortError" });
+    expect(prepare).not.toHaveBeenCalled();
+    const payload = new ArrayBuffer(16);
+    const malformed = pool.submitDeferred({
+      ...small,
+      signal: life.signal,
+      prepare: () => ({ ...job("wrong-packet"), transfer: [payload] }),
+    });
+    void malformed.catch(() => {});
+    complete(worker, 0, "held");
+    await held;
+    await expect(malformed).rejects.toThrow("Small compute input cannot transfer");
+    expect(payload.byteLength).toBe(16);
+    expect(prepare).not.toHaveBeenCalled();
+    const entire = pool.submit({ ...job("entire"), reserveBytes: 1024 * 1024 });
+    expect(worker.sent).toHaveLength(2);
+    complete(worker, 1, "entire");
+    await entire;
+  } finally {
+    life.abort();
+    retired.abort();
+    pool.dispose();
+  }
+});

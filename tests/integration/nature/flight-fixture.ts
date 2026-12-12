@@ -22,7 +22,10 @@ import {
 import { isLandscapeWork } from "../../../apps/client/terrain/generation/landscape-wire";
 import { runCanopyWork, runCoverWork } from "../../../apps/client/terrain/generation/stock-work";
 import { isCanopyWork, isCoverWork } from "../../../apps/client/terrain/generation/stock-wire";
-import { terrainRange } from "../../../apps/client/terrain/rendering/flight-range";
+import {
+  terrainRange,
+  type TerrainFlightCompute,
+} from "../../../apps/client/terrain/rendering/flight-range";
 import type { CanopyQuality } from "../../../apps/client/terrain/rendering/flight-grove";
 
 import type { FlightEye, FlightRange } from "../../../apps/client/rendering/flight";
@@ -41,6 +44,7 @@ export async function settle(flight: FlightRange) {
  * @param cover - Fresh opt-in only, never override a recovered flight.
  * @param receive - Optional transport barrier after actual transfer, before decode.
  * May inject a receipt-local fault even after the consumer aborts the request.
+ * @param compute - Optionally send the actual production flight work through a shared pool.
  * @returns An admitted flight through the real worker functions, transfer
  * list, host decoder, residency and Babylon. Only transport timing is local. */
 export async function range(
@@ -49,6 +53,7 @@ export async function range(
   error?: string,
   cover = false,
   receive?: (cell: SurfaceCell, signal: AbortSignal) => Promise<string | undefined>,
+  compute?: TerrainFlightCompute,
 ) {
   const { journal } = await createTerrainRegion(parseWorldSeed(41017));
   const source = await readTerrainRegion(journal),
@@ -92,7 +97,7 @@ export async function range(
     paint: async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     },
-    compute: {
+    compute: compute ?? {
       async submit<R>(job: ComputeJob<R>) {
         const { input, signal } = job;
         if (!signal) throw Error("Unscoped flight job");

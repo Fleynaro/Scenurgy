@@ -53,6 +53,9 @@ export interface DeferredComputeJob<Result>
   extends Pick<ComputeJob<Result>, "key" | "priority" | "reserveBytes"> {
   /** Owning caller; waiting is never independent of its scope. */
   readonly signal: AbortSignal;
+  /** Use the single small metadata slot alongside the normal slot. This
+   * class reserves at most 512 KiB and never transfers prepared inputs. */
+  readonly small?: true;
   /** @param signal - Combined caller/pool lifetime. @returns A regular job's inputs and
    * decoder, prepared only after its full declared credit is charged. Asynchronous hashing
    * is allowed, but preparation must cooperate with cancellation and settle promptly. */
@@ -67,6 +70,7 @@ type DeferredInput<Result> = Omit<
 /** One metadata-only admission hold. Once started its charge is part of the ordinary ledger. */
 interface DeferredAdmission {
   readonly bytes: number;
+  readonly small: boolean;
   started: boolean;
   run(): void;
   cancel(): void;
@@ -120,6 +124,9 @@ interface Running {
   interruption?: { readonly outcome: Outcome; readonly reason: string };
 }
 
+/** Hard upper bound of a single opt-in small request, not additional pool bytes. */
+const smallReservationBytes = 512 * 1024;
+
 const defaultLimits: ComputePoolLimits = Object.freeze({
   jobs: 16,
   bytes: 8 * 1024 * 1024,
@@ -147,11 +154,12 @@ export class ComputePool {
   private running: Running | undefined;
   /** Bytes charged to preparing, queued and running work. */
   private reserved = 0;
-  /** At most one opt-in request before it becomes an ordinary queued job. */
-  private deferred: DeferredAdmission | undefined;
+  /** Metadata only: at most one normal and one small request in arrival order.
+   * Only the head can prepare and only after acquiring the ordinary credit. */
+  private readonly deferred: DeferredAdmission[] = [];
   /** One converted head in the existing priority queue. Protect its eventual dispatch
    * from an endless stream of later jobs while allowing already accepted work to finish. */
-  private deferredPending: Pending | undefined;
+  private deferredPending: { readonly entry: Pending; readonly small: boolean } | undefined;
   /** Monotonic dispatch ID allocation. */
   private nextId = 1;
   /** Closing is permanent for this owner. */
@@ -211,7 +219,7 @@ export class ComputePool {
     // admitted with that waiter; the job scheduler is still this one queue.
     if (admission) {
       if (
-        this.deferred !== admission ||
+        this.deferred[0] !== admission ||
         !admission.started ||
         admission.bytes !== job.reserveBytes ||
         this.retired(job.signal)
@@ -219,7 +227,7 @@ export class ComputePool {
         return Promise.reject(new DOMException("Compute job cancelled", "AbortError"));
     } else if (
       this.deferredPending ||
-      (this.deferred && !this.deferred.started) ||
+      this.deferred.some((waiting) => !waiting.started) ||
       !this.fits(job.reserveBytes)
     )
       return Promise.reject(new Error("Compute pool budget exceeded"));
@@ -249,7 +257,7 @@ export class ComputePool {
         cancelled: false,
       };
       entry.signal?.addEventListener("abort", entry.onAbort, { once: true });
-      if (admission) this.deferredPending = entry;
+      if (admission) this.deferredPending = { entry, small: admission.small };
       this.queue.push(entry);
       this.dispatch();
     });
@@ -258,11 +266,13 @@ export class ComputePool {
   /**
    * @param request - One metadata-only deferred preparation, within the same byte ceiling.
    * @returns The ordinary typed result after credit, preparation, worker and decoder settle.
-   * Refuses a second pre-queue request. A cancelled factory remains charged until it settles.
+   * Refuses a second pre-queue request of the same class. A cancelled factory stays charged
+   * until it settles; both accepted classes respect arrival order.
    */
   public submitDeferred<Result>(request: DeferredComputeJob<Result>): Promise<Result> {
     if (this.closed) return Promise.reject(new Error("Compute pool closed"));
     const { key, priority, reserveBytes: bytes, signal: owner, prepare } = request;
+    const small = request.small === true;
     if (owner.aborted)
       return Promise.reject(new DOMException("Compute job cancelled", "AbortError"));
     if (
@@ -272,10 +282,14 @@ export class ComputePool {
       !Number.isSafeInteger(bytes) ||
       bytes < 1 ||
       bytes > this.limits.bytes ||
+      (small && bytes > smallReservationBytes) ||
       typeof prepare !== "function"
     )
       return Promise.reject(new RangeError("Invalid deferred compute job"));
-    if (this.deferred || this.deferredPending)
+    if (
+      this.deferredPending?.small === small ||
+      this.deferred.some((entry) => entry.small === small)
+    )
       return Promise.reject(new Error("Deferred compute admission occupied"));
 
     const stop = new AbortController();
@@ -283,6 +297,7 @@ export class ComputePool {
     return new Promise<Result>((resolve, reject) => {
       const admission: DeferredAdmission = {
         bytes,
+        small,
         started: false,
         run: () => {
           void build();
@@ -295,10 +310,14 @@ export class ComputePool {
         },
       };
       const finish = (moved = false) => {
-        if (this.deferred !== admission) return;
-        this.deferred = undefined;
+        const index = this.deferred.indexOf(admission);
+        if (index < 0) return;
+        this.deferred.splice(index, 1);
         signal.removeEventListener("abort", cancel);
         if (admission.started && !moved) this.reserved -= bytes;
+        // Conversion transfers the same credit and is about to install the
+        // pending-queue fence. Only real release can wake here.
+        if (!moved) this.wakeDeferred();
       };
       const cancel = () => {
         // Waiting did not allocate. A running factory may still own its
@@ -311,6 +330,8 @@ export class ComputePool {
           signal.throwIfAborted();
           const input = await prepare(signal);
           signal.throwIfAborted();
+          if (small && input.transfer?.length)
+            throw RangeError("Small compute input cannot transfer");
           void this.enqueue(
             { ...input, key, priority, reserveBytes: bytes, signal },
             admission,
@@ -321,7 +342,7 @@ export class ComputePool {
           finish();
         }
       };
-      this.deferred = admission;
+      this.deferred.push(admission);
       signal.addEventListener("abort", cancel, { once: true });
       this.wakeDeferred();
     });
@@ -337,7 +358,7 @@ export class ComputePool {
     return (
       this.queue.length +
         Number(this.running !== undefined) +
-        Number(this.deferred?.started === true) <
+        Number(this.deferred[0]?.started === true) <
         this.limits.jobs && bytes <= this.limits.bytes - this.reserved
     );
   }
@@ -345,8 +366,17 @@ export class ComputePool {
   /** Promote the existing waiter at a real capacity boundary only. The microtask
    * runs user preparation outside a decoder, abort callback or worker event. */
   private wakeDeferred(): void {
-    const admission = this.deferred;
-    if (this.closed || !admission || admission.started || !this.fits(admission.bytes)) return;
+    const admission = this.deferred[0];
+    // Do not let a newer high-priority factory jump an earlier converted
+    // head while the existing queue still owns the worker slot.
+    if (
+      this.closed ||
+      this.deferredPending ||
+      !admission ||
+      admission.started ||
+      !this.fits(admission.bytes)
+    )
+      return;
     admission.started = true;
     this.reserved += admission.bytes;
     queueMicrotask(() => {
@@ -362,7 +392,7 @@ export class ComputePool {
   public dispose(): void {
     if (this.closed) return;
     this.closed = true;
-    this.deferred?.cancel();
+    for (const waiter of [...this.deferred]) waiter.cancel();
     this.dropWorker();
     const error = new DOMException("Compute pool released", "AbortError");
     while (this.queue.length !== 0) {
@@ -379,7 +409,7 @@ export class ComputePool {
   /** @param job - Settled entry whose listener and admission accounting must be released exactly once. */
   private release(job: Pending): void {
     job.signal?.removeEventListener("abort", job.onAbort);
-    if (this.deferredPending === job) this.deferredPending = undefined;
+    if (this.deferredPending?.entry === job) this.deferredPending = undefined;
     this.reserved -= job.bytes;
     this.wakeDeferred();
   }
@@ -441,7 +471,10 @@ export class ComputePool {
       // callbacks can synchronously submit, cancel or close the pool.
       const run: Running = { job, timer, span: undefined, posted: false, receiving: false };
       this.running = run;
-      if (this.deferredPending === job) this.deferredPending = undefined;
+      if (this.deferredPending?.entry === job) {
+        this.deferredPending = undefined;
+        this.wakeDeferred();
+      }
       try {
         run.span = job.observe?.();
       } catch {
