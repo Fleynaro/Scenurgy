@@ -33,6 +33,22 @@ import { inspectBank, signedWindowCentre } from "./transport/window";
 
 const blockOwner = (x: number, z: number) => ["frontier", x, z].join(":");
 const retainedOwner = "survey:land";
+
+/** @param field - Independently checked signed survey. @param staged -
+ * Whether this is a private transport bank with its own fixed frame.
+ * @returns Whether ordinary drawn roads must share the native page phase.
+ * Derived streets already have that phase. Neither a paired bank nor a
+ * spring may borrow this ordinary dry-road contact policy. */
+function ordinaryRoadCuts(field: SiteFrontier, staged: boolean) {
+  const { plan, ports } = field;
+  return (
+    !staged &&
+    !plan.tributary &&
+    !plan.feeders &&
+    !plan.avenue &&
+    ports.some(({ kind }) => kind === "road")
+  );
+}
 const districtOwner = (name: string) => "district:" + name;
 
 interface Solid {
@@ -181,8 +197,11 @@ export async function prepareFrontierSolids(
   let bytes = 0,
     armsCovered = true;
   let lease: FrontierSolids | undefined;
+  const dryCuts = ordinaryRoadCuts(field, !!roads);
   const basis =
-    cell && (field.plan.feeders || field.plan.avenue) ? frontierBasis(field.plan, cell) : undefined;
+    cell && (field.plan.feeders || field.plan.avenue || dryCuts)
+      ? frontierBasis(field.plan, cell, dryCuts)
+      : undefined;
   let retired = false;
   const dispose = () => {
     if (retired) return;
@@ -317,7 +336,11 @@ export async function prepareFrontierSolids(
               ? districtOwner(p.owner)
               : "site:" + p.owner;
         const owner = parseDurableId(name, "");
-        const source = basis ? inFrontierBasis(p, basis) : p;
+        // Plain dry pages just decoded exclusive native buffers. No paired
+        // attachment, bank reader or subsequent witness keeps those vertices.
+        const source = basis
+          ? inFrontierBasis(p, basis, dryCuts ? "native-scratch" : "preserve")
+          : p;
         const cook = () => bakeSiteShape(scene, source);
         const shape = twins ? cookPair(scene, twins, owner, cook) : cook();
         solids.push(Object.freeze({ owner, shape }));
@@ -491,6 +514,7 @@ export function frontierContacts(
     (!nomination || roadStageCurrent(base, scene, nomination)) &&
     (!local || (!!original && belongsToSurvey(local, field.plan, original)));
   if (local && !authority()) throw Error("Foreign survey walker");
+  const dryCuts = ordinaryRoadCuts(field, !!nomination);
   let rejection: string | undefined;
   let epoch = 0,
     changing = false,
@@ -578,7 +602,7 @@ export function frontierContacts(
     )
       throw Error("Expired physical window");
     verifyWindow(centre, blocks);
-    const { origin, shift } = frontierBasis(field.plan, centre),
+    const { origin, shift } = frontierBasis(field.plan, centre, dryCuts),
       version = reservation?.epoch ?? ++epoch;
     if (nomination) {
       Object.freeze(origin);
@@ -710,9 +734,9 @@ export function frontierContacts(
       };
       const { pathHalf } = roadSection(pitch);
       const inner = Math.min(siteWalker.radius + siteWalker.skinMetres, pathHalf / 3);
-      // Only crossings between two independently cooked signed blocks need
-      // this backend test. The pre-cook indexed proof still rejects any real
-      // source gap, even one too small for the native backend to preserve.
+      // The backend can open a gap between independently cooked signed
+      // blocks even if the indexed stock looks joined. Derived approaches
+      // additionally require their full indexed halves before cooking.
       const approaches = field.plan.feeders || field.plan.avenue;
       for (const b of blocks) {
         if (!b.cell || !b.solids.length) continue;
@@ -741,15 +765,27 @@ export function frontierContacts(
             const x = (u + 0.5 - (centre[0] + 0.5) * side) * pitch + shift[0],
               z = (v + 0.5 - (centre[1] + 0.5) * side) * pitch + shift[1];
             probe(x, z, t.road ? roadSurface(t.y, false) : t.y, t.road ? owner : undefined);
-            if (!approaches || (i !== side - 1 && j !== side - 1)) continue;
+            if ((!approaches && !dryCuts) || (i !== side - 1 && j !== side - 1)) continue;
             // East and south only: every visible block edge is visited once.
             for (const [dx, dz] of [
               [1, 0],
               [0, 1],
             ] as const) {
+              if ((dx ? i : j) !== side - 1) continue;
+              const peer = field.sample(u + dx, v + dz);
+              // Plain stations share an issued dry outlet ID and grade, not
+              // just two adjacent road flags. A different port never gains a
+              // junction through this handoff. Derived arms keep their own
+              // checked connection policy, including a legitimate avenue turn.
               if (
-                (dx ? i : j) !== side - 1 ||
-                !dryConnection(field.plan, t.port, field.sample(u + dx, v + dz).port)
+                !(approaches
+                  ? dryConnection(field.plan, t.port, peer.port)
+                  : t.road &&
+                    peer.road &&
+                    !t.water &&
+                    !peer.water &&
+                    t.port === peer.port &&
+                    t.y === peer.y)
               )
                 continue;
               const other = blockOwner(b.cell[0] + dx, b.cell[1] + dz);

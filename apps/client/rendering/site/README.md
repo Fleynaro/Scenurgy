@@ -98,6 +98,18 @@ covers both lanes of each dry approach from the old hub rim to the new one. Its 
 is computed once per newly prepared signed block and required alongside the native
 measurements before admission. Neither check promises arbitrary moving-body clearance.
 
+Ordinary drawn streets also keep their real through-edge at a cut between two
+independently supplied exterior pages. In an unpaired, dry signed window, the
+[native basis](frontier-basis.ts) applies the derived street's existing integral
+metre phase to both exact contact streams. It reuses the newly decoded native
+scratch and leaves the signed transfer, indexed display and World archive
+unchanged. Only a common issued road outlet and the same dry grade admit the
+extra owned probes. The old bank, spring and derived avenue policies remain
+unchanged; no new connection between different ports or route permission is
+inferred. The [native cut regression](../../../../tests/integration/spatial/ordinary-road-page-seam.test.ts)
+tests both origins and both signed axes, and checks that a missing half on
+one page rolls back without losing the previous independent owners.
+
 [Cold district regressions](../../../../tests/integration/settlement/site-holdout-seam.test.ts)
 open four independently generated river districts with installed transport and buildings.
 Removing one half-arm triangle from physical contact while retaining its exact visible

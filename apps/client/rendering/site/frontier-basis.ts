@@ -10,14 +10,17 @@ export interface FrontierBasis {
 }
 
 /** @param plan - Verified survey (pitch 1..10 m). @param cell - Signed block.
- * @returns The nearest integral-metre basis for a derived street, or the
- * historical centre otherwise. Adjacent stock can be cooked weeks apart.
- * Independently rounding local coordinates and translating the two native
- * meshes by e.g. 30.4 m leaves a sub-millimetre slot exposing lower soil.
- * Use the same metre phase everywhere, without merging bodies or changing
- * the path, camera, station coordinates, coverage, or walker policy. */
-export function frontierBasis(plan: SitePlan, cell: Cell): FrontierBasis {
-  if (!plan.feeders && !plan.avenue) return { origin: frontierOrigin(plan, cell), shift: [0, 0] };
+ * @param nativeRoadCuts - Existing normal dry-road window that needs a common
+ * native basis for independently cooked adjacent pages. It does not change the
+ * stored stock coordinates or opt an exact paired/archived road into a new frame.
+ * @returns The shared integral-metre basis for those cuts and derived streets,
+ * or the historical centre otherwise. Adjacent shapes can be cooked weeks
+ * apart. Independent rounding followed by a fractional body translation leaves
+ * a sub-millimetre slot exposing lower soil. Assign both bodies the same
+ * quantization phase without merging their actual owners or changing the road. */
+export function frontierBasis(plan: SitePlan, cell: Cell, nativeRoadCuts = false): FrontierBasis {
+  if (!nativeRoadCuts && !plan.feeders && !plan.avenue)
+    return { origin: frontierOrigin(plan, cell), shift: [0, 0] };
   // The accepted pitch is a binary64 >= 1. Scaling by 2^52 therefore leaves
   // an exact integer. Multiply doubled station addresses before division so
   // even cells near +/-2^31 keep the full fractional metre of the pitch.
@@ -35,18 +38,25 @@ export function frontierBasis(plan: SitePlan, cell: Cell): FrontierBasis {
   return { origin: [x, z], shift: [dx, dz] };
 }
 
-/** @param source - Verified original physical receipt, never mutated.
- * @param basis - Block-local basis. @returns Precisely the same indexed
+/** @param source - Verified physical receipt
+ * @param basis - Block-local basis.
+ * @param storage - Preserve reusable receipt storage by default. The caller
+ * may instead offer its freshly decoded, unshared native scratch, only after
+ * all source-frame checks have finished and before cooking.
+ * @returns Precisely the same indexed
  * faces in the common quantization phase. No extra apron, cut, normal or
  * collision proxy is inserted. The temporary vertex stream can die as soon
  * as the native shape is cooked; its integer origin remains with the lease. */
 export function inFrontierBasis(
   source: SiteContactSource,
   basis: FrontierBasis,
+  storage: "preserve" | "native-scratch" = "preserve",
 ): SiteContactSource {
   const [x, z] = basis.shift;
   if (!x && !z) return source;
-  const positions = source.positions.slice();
+  // Do not add a second vertex allocation to an already charged ordinary
+  // page. Native scratch is independent of the unchanged Worker/display bytes.
+  const positions = storage === "native-scratch" ? source.positions : source.positions.slice();
   for (let i = 0; i < positions.length; i += 3) {
     positions[i] = Number(positions[i]) + x;
     positions[i + 2] = Number(positions[i + 2]) + z;
