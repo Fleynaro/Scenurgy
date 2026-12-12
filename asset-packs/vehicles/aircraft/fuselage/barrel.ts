@@ -4,6 +4,38 @@ import { belly, crown, lod, mix, point, sheet, sill } from "./skin";
 import type { Side } from "./skin";
 import { colours } from "./ends";
 
+/** @param a - Admitted layout. @returns Granularity of repeated upholstery
+ * and window mouldings for this entire drawing. The same ids survive for
+ * every seat, pane and frame at every density. Visibility never drives this.
+ *
+ * The SDK's one MiB canonical limit includes poses, appearance, optics and
+ * repeated ids in the three exact-part lists. A development sample measured
+ * 1,333 bytes per three-part window and 689 per three-stock seat. Round up
+ * to allow for ordinal width and non-integer relative coordinates. Sharing
+ * a trim owner with the frame keeps both finishes while saving its pose and
+ * LOD lists. Reserve about 200 kB for individual trim before sharing it.
+ * Allow 640 kB in total for repeated records. The balance covers the rest
+ * of a normal aircraft, including all exits. This is a representation choice,
+ * never a substitute for checking the final recipe against the SDK lease. */
+export function packing(a: Aircraft) {
+  const { decks, windows, rows, seatsAcross } = a.p;
+  const panes = decks * windows * 2,
+    places = decks * rows * seatsAcross;
+  const joined = panes * 1350 > 200_000;
+  const remaining = 640_000 - panes * (joined ? 1100 : 1350);
+  // Four independent parts take about 1.6 kB per chair and consume four
+  // inventory entries. Retain at most 800 such entries, then use a single
+  // seat assembly. Where separate stock records also exceed the estimate,
+  // a fully upholstered shell still has all of its physical pieces.
+  const seats =
+    places * 4 <= 800 && places * 1600 <= remaining
+      ? "parts"
+      : places * 710 <= remaining
+        ? "assembly"
+        : "upholstered";
+  return { joined, seats } as const;
+}
+
 /** @param a - Layout. @param deck - Zero-based storey.
  * @returns Bottom and top skin angles, usable floor and ceiling metres.
  * Land the floor on the door threshold, leaving 5% of each band as
@@ -127,12 +159,18 @@ function aperture(a: Aircraft, row: number, side: Side, bay: ReturnType<typeof b
         );
       }
   }
-  a.add(prefix, door ? "DoorFrame" : "WindowFrame", center, ["skin"], (m) => {
+  // On a dense bank the moulding is integrated in its own frame.
+  // A separate pane is always necessary for the transmissive hit.
+  const joined = !door && packing(a).joined;
+  const paints: Paint[] = joined && trim !== "skin" ? ["skin", trim] : ["skin"];
+  a.add(prefix, door ? "DoorFrame" : "WindowFrame", center, paints, (m) => {
     annulus(m, "skin", false);
+    if (joined) annulus(m, trim, true);
   });
-  a.add(prefix + ".seal", door ? "DoorSeal" : "WindowSeal", ring(1, 0), [trim], (m) => {
-    annulus(m, trim, true);
-  });
+  if (!joined)
+    a.add(prefix + ".seal", door ? "DoorSeal" : "WindowSeal", ring(1, 0), [trim], (m) => {
+      annulus(m, trim, true);
+    });
   const id = prefix + (door ? ".leaf" : ".pane");
   if (!door) {
     a.add(id, "SideWindow", center, ["glass"], (m) => {

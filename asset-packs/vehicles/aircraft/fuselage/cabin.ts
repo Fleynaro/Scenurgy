@@ -1,17 +1,25 @@
 import type { Aircraft, Paint, V } from "../mesh";
-import { bays, floor } from "./barrel";
+import { bays, floor, packing } from "./barrel";
 import { stations } from "./profile";
 import { mix, point } from "./skin";
 
 /** @param a - Assembly. @param id - Fully qualified seat path.
  * @param at - Centre of mounting footprint in metres.
  * @param w - Available seat width. @param h - Overall upholstery height.
- * @param l - Allocated longitudinal depth. @param compact - Share slot
- * owner for all constituent pieces in high-occupancy saloons.
+ * @param l - Allocated longitudinal depth. @param mode - Stock and part
+ * ownership for this deck. Crew always retain independent components.
  * The base and cushion occupy the lower third. The shoulder back
  * leans aft by one tenth of the seat depth. Crew stations always
  * keep their separate cushion and mounting components. */
-function seat(a: Aircraft, id: string, at: V, w: number, h: number, l: number, compact = false) {
+function seat(
+  a: Aircraft,
+  id: string,
+  at: V,
+  w: number,
+  h: number,
+  l: number,
+  mode: ReturnType<typeof packing>["seats"] = "parts",
+) {
   const [x, y, z] = at;
   const stock: { name: string; type: string; paint: Paint; center: V; size: V }[] = [
     {
@@ -37,6 +45,8 @@ function seat(a: Aircraft, id: string, at: V, w: number, h: number, l: number, c
       center: [x, y + 0.925 * h, z - 0.38 * l],
       size: [w * 0.72, 0.15 * h, 0.21 * l],
     });
+  const compact = mode !== "parts";
+  if (mode === "upholstered") for (const part of stock) part.paint = "seat";
   const paints: Paint[] = compact ? [...new Set(stock.map((s) => s.paint))] : ["seat"];
   a.add(
     id,
@@ -47,7 +57,7 @@ function seat(a: Aircraft, id: string, at: V, w: number, h: number, l: number, c
       if (m.level === 1) {
         // A single backing prism is sufficient through a medium-distance
         // pane. Its upper and lower caps retain head and foot stock.
-        if (!compact) {
+        if (mode !== "assembly") {
           m.box("seat", [x, y + 0.45 * h, z], [w, 0.9 * h, l * 0.74]);
           return;
         }
@@ -152,6 +162,7 @@ export function interior(a: Aircraft, index: number) {
   if (p.interior === "passenger" || p.interior === "combi") {
     // Reserve aisle widths in seat-width units first. The outermost back
     // has to fit at shoulder height even on the upper, narrowing deck.
+    const mode = packing(a).seats;
     const aisles = Math.min(p.aisles, p.seatsAcross - 1),
       gap = 0.5 + 0.013 * p.aisleWidth;
     const width = 2 * Math.min(half * 0.95, d.r * (index === 0 ? 0.9 : 0.75));
@@ -174,10 +185,7 @@ export function interior(a: Aircraft, index: number) {
           pitch * 0.94,
           height,
           run * (0.45 + 0.0047 * p.seatPitch),
-          // At 200 seats four child records per place already consume
-          // 800 inventory entries. Keep each chair addressable while
-          // sharing just its subordinate stock on denser decks.
-          p.rows * p.seatsAcross * p.decks > 200,
+          mode,
         );
       }
     });

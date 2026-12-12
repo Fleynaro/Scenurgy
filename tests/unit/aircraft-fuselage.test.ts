@@ -1,4 +1,6 @@
 import { expect, it } from "vitest";
+import { canonicalHash, parseDurableId, parseLocalId, parseWorldSeed } from "@scenurgy/contracts";
+import { aircraftManifest, linkAircraft } from "@scenurgy/vehicles-pack/aircraft";
 import type { GeometryBatch } from "@scenurgy/asset-sdk";
 import { Aircraft, Pen } from "@scenurgy/vehicles-pack/aircraft/mesh";
 import { assemble, types } from "@scenurgy/vehicles-pack/aircraft/fuselage";
@@ -172,5 +174,58 @@ it("retains each high-density seat and all of its stock in the reduced inventory
   for (const level of [0, 1]) {
     const slots = new Set<string>(draw(a, level).flatMap((b) => b.surfaces.map((s) => s.slot)));
     expect(seats.every((x) => x.paints.every((paint) => slots.has(x.id + "." + paint)))).toBe(true);
+  }
+});
+it("seals the full airframe with every seat and pane address intact in a dense window bank", async () => {
+  // Measuring the isolated hull buffers misses the cost of serialising
+  // a seat path in its part, every slot and each exact-coverage list.
+  const digest = await canonicalHash(aircraftManifest);
+  const link = linkAircraft({
+    namespace: aircraftManifest.namespace,
+    version: aircraftManifest.version,
+    digest,
+  });
+  const op = link.open();
+  const frame = parseDurableId("fixture:terminal", "");
+  const token = {
+    world: frame,
+    timeline: frame,
+    session: frame,
+    revision: 0,
+    writerEpoch: 1,
+    branch: parseLocalId("base", ""),
+    job: parseLocalId("verify", ""),
+  };
+  for (const rows of [10, 45]) {
+    const result = await op.prepare(
+      {
+        token,
+        frame,
+        seed: parseWorldSeed(42),
+        catalog: await canonicalHash([digest]),
+        dependencyFingerprint: await canonicalHash([]),
+        reads: [],
+        feature: link.id,
+        budget: { work: 128, triangles: 250000, bytes: 16 * 1024 * 1024 },
+        scope: { min: [-500, -500, -500], max: [500, 500, 500] },
+        params: parameters({ decks: 2, windows: 80, doors: 6, rows, seatsAcross: 10 }),
+      },
+      { signal: new AbortController().signal },
+    );
+    if (result.kind !== "Witness") throw Error("Dense aircraft failed recipe admission");
+    // 900 kB leaves explicit room for transport metadata under the
+    // one-MiB canonical limit. Count the entire sealed SDK descriptor.
+    expect(new TextEncoder().encode(JSON.stringify(result.value)).byteLength).toBeLessThan(900_000);
+    const { parts, slots } = result.value.construction;
+    const chairs = parts.filter((x) => x.type === "aircraft:Seat" && x.id.startsWith("body.deck"));
+    const panes = parts.filter((x) => x.type === "aircraft:SideWindow");
+    expect(new Set(chairs.map((x) => x.id)).size).toEqual(rows * 20);
+    expect(new Set(panes.map((x) => x.id)).size).toEqual(320);
+    const transparent = new Set(
+      slots.filter((s) => s.optical.kind === "transmissive").map((s) => s.part),
+    );
+    expect(panes.every((part) => transparent.has(part.id))).toBe(true);
+    expect(chairs.some((part) => part.id === "body.deck1.row9.seat9")).toBe(true);
+    expect(panes.some((part) => part.id === "body.deck1.rightWindow79.pane")).toBe(true);
   }
 });
