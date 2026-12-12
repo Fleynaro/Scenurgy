@@ -6,6 +6,7 @@ import {
   mix,
   pair,
   panel,
+  rollSkin,
   prefix,
   smooth,
   type Frame,
@@ -115,7 +116,7 @@ export function legSection(
         ? pair(id + "Thigh", id + "Shin", smooth(0.86, 1.14, t))
         : pair(id + "Shin", id + "Foot", smooth(1.84, 2.12, t));
   const regular = r.point([x, y, z], s);
-  if (t >= 0.36) return [regular, joint];
+  if (t >= 0.36) return [regular, rollSkin(joint, id + (t < 1 ? "Thigh" : "Shin"), t % 1)];
   // Blend each meridian away from the actual pelvis boundary. This keeps
   // the silhouette tangent through the trochanter and the centre seam
   // continuous for wide hips with slender thighs or the reverse.

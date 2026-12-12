@@ -49,6 +49,7 @@ export function rigBuffers(
   }
   const channels = new Set<string>();
   if (rig) {
+    if (rig.stature !== undefined) positive(rig.stature, path);
     charge(rig.joints.length + rig.clips.length + rig.channels.length + rig.expressions.length);
     if (!rig.joints.length) invalid(path, "Missing bind skeleton");
     indexIds(rig.joints, path);

@@ -180,9 +180,13 @@ export function joints(d: Draft, r: Frame) {
   const chest = point([0, y(383), -15]);
   d.joint("hips", null, hips);
   d.joint("spine", "hips", point([0, y(212), -18]));
-  d.joint("chest", "spine", chest);
+  // Share long torso arcs across the waist and rib cage. A split neck
+  // keeps eye direction decoupled from the lower cervical attachment.
+  d.joint("lumbar", "spine", point([0, y(299), -17]));
+  d.joint("chest", "lumbar", chest);
   d.joint("neck", "chest", point([0, y(665), -25]));
-  d.joint("head", "neck", point([0, chin + 59, -16]));
+  d.joint("cervical", "neck", point([0, chin, -21]));
+  d.joint("head", "cervical", point([0, chin + 59, -16]));
   d.group("body", "Body", null, hips);
   d.group("torso", "Torso", "body", chest);
   for (const s of [1, -1] as const) {
@@ -195,6 +199,16 @@ export function joints(d: Draft, r: Frame) {
     d.joint(id + "Shin", id + "Thigh", point(r.knee, s));
     d.joint(id + "Foot", id + "Shin", point(r.ankle, s));
     d.joint(id + "Toes", id + "Foot", point(r.ball, s));
+    // Side branches on the segment axes rotate skin without rotating
+    // the next pivot. Inserting a roll into the chain instead would feed
+    // pronation back into the elbow pole and move a previously locked grip.
+    for (const [bone, start, end] of [
+      ["UpperArm", r.armRoot, r.elbow],
+      ["Forearm", r.elbow, r.wrist],
+      ["Thigh", r.hipJoint, r.knee],
+      ["Shin", r.knee, r.ankle],
+    ] as const)
+      d.joint(id + bone + "Roll", id + bone, point(along(start, end, 0.5), s));
   }
 }
 
@@ -255,4 +269,24 @@ export function cap(
     else m.tri(centre, a, b);
     a = b;
   }
+}
+
+/** Distribute roll around the segment centre, fading at both bends.
+ * @param skin - Weights along one limb, including its joint transitions.
+ * @param bone - Main member owning the helper.
+ * @param t - Fractional travel on this member.
+ * @returns The same weight sum on a maximum of three influences. The
+ * plateau spans the muscle belly. Both endpoints remain rigid to avoid opening a seam. */
+export function rollSkin(skin: Skin, bone: string, t: number): Skin {
+  const fraction = smooth(0.08, 0.57, t) * smooth(1, 0.77, t);
+  if (!fraction) return skin;
+  const base: Exclude<Skin, string> = typeof skin === "string" ? [[skin, 1]] : skin;
+  return base.flatMap(([id, w]): [string, number][] =>
+    id !== bone
+      ? [[id, w]]
+      : [
+          [id, w * (1 - fraction)],
+          [id + "Roll", w * fraction],
+        ],
+  );
 }

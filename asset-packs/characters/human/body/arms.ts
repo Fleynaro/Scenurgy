@@ -7,6 +7,7 @@ import {
   mix,
   pair,
   panel,
+  rollSkin,
   prefix,
   smooth,
   type Frame,
@@ -97,7 +98,7 @@ function section(r: Frame, s: Side, u: number, t: number, ease: number): readonl
     t < 1.5
       ? pair(id + "UpperArm", id + "Forearm", smooth(0.81, 1.17, t))
       : pair(id + "Forearm", id + "Hand", smooth(1.86, 2.14, t));
-  return [r.point(pos, s), skin];
+  return [r.point(pos, s), rollSkin(skin, id + (t < 1 ? "UpperArm" : "Forearm"), t % 1)];
 }
 
 /** @param r - Rest frame. @param s - Side. @param ease - Sleeve thickness in mm.

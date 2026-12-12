@@ -11,7 +11,7 @@ import { key, operation, outputType } from "./human/parameters";
 export const charactersManifest = {
   schemaVersion: 1,
   namespace: "characters",
-  version: "1.1.0",
+  version: "1.2.0",
   dependencies: [],
   symbols: [
     { id: outputType, kind: "type", label: "Human", aliases: ["human", "person"] },

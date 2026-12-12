@@ -139,6 +139,7 @@ export function motion(p: Human, joints: readonly RigJoint[]): AssetRig {
   if (joint < 0) throw Error("Missing portrait joint");
   return {
     joints,
+    stature: p.height,
     channels: faceChannels,
     channelSet: "ARKit",
     expressions,

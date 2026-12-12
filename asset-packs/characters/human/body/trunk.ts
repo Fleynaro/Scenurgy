@@ -44,7 +44,8 @@ export function hipSkin(s: Side, u: number, t: number): Skin {
 function axialSkin(t: number, u: number, s: Side): Skin {
   if (t < 134) return hipSkin(s, u, t);
   if (t < 250) return pair("hips", "spine", smooth(134, 250, t));
-  if (t < 432) return pair("spine", "chest", smooth(260, 432, t));
+  if (t < 330) return pair("spine", "lumbar", smooth(250, 330, t));
+  if (t < 432) return pair("lumbar", "chest", smooth(330, 432, t));
   const load =
     smooth(420, 596, t) * smooth(680, 638, t) * smooth(0.21, 0.94, Math.sin(u * Math.PI));
   return load > 0
@@ -546,9 +547,11 @@ export function trunk(d: Draft, r: Frame) {
         mix(-22, -12, t) + 1.03 * (radius + ridge) * cs * (1 + 0.18 * sn * sn),
       ];
       const skin =
-        t < 0.5
-          ? pair("chest", "neck", smooth(0, 0.39, t))
-          : pair("neck", "head", smooth(0.51, 1, t));
+        t < 0.28
+          ? pair("chest", "neck", smooth(0, 0.28, t))
+          : t < 0.68
+            ? pair("neck", "cervical", smooth(0.28, 0.68, t))
+            : pair("cervical", "head", smooth(0.68, 1, t));
       return m.weld(point(pos), skin);
     });
   });

@@ -182,7 +182,25 @@ it("preserves semantic ownership, measurable contacts and all facial controls at
     triangles = measured.triangles;
     bytes = measured.bytes;
     expect(built.rig?.joints).toEqual(near.rig?.joints);
-    expect(built.rig?.joints.length).toBe(51);
+    expect(built.rig?.joints.length).toBe(61);
+    // Palette growth must buy real deforming vertices at every LOD.
+    const palette = built.rig?.joints ?? [];
+    const influences = new Set<number>();
+    for (const mesh of built.geometry) {
+      const skin = mesh.skin;
+      if (skin)
+        for (const v of mesh.indices)
+          for (let lane = 0; lane < 4; lane++) {
+            const i = v * 4 + lane;
+            if ((skin.weights[i] ?? 0) > 0.001) influences.add(skin.indices[i] ?? -1);
+          }
+    }
+    const helpers = palette.filter(
+      (j) => j.id.endsWith("Roll") || j.id === "lumbar" || j.id === "cervical",
+    );
+    expect(helpers).toHaveLength(10);
+    for (const helper of helpers)
+      expect(influences.has(palette.indexOf(helper)), helper.id).toBe(true);
     expect(built.rig?.channels).toEqual(faceChannels);
     expect(faceChannels).toHaveLength(52);
     assertFootContacts(built);

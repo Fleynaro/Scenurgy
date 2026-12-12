@@ -35,6 +35,7 @@ export interface RigExpression {
 /** Ephemeral, structured-cloneable capabilities. Playback time and current
  * coefficients belong to each live instance, never to the immutable recipe. */
 export interface AssetRig {
+  /** Standing height in metres for normalized paths on proportioned rigs. */ readonly stature?: number;
   /** Shared skeleton for all body and equipment draws. */ readonly joints: readonly RigJoint[];
   /** Available movement library. */ readonly clips: readonly MotionClip[];
   /** Optional local identifier for the coefficient convention. */ readonly channelSet?: string;
