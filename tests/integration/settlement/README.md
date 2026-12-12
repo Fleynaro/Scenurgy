@@ -17,6 +17,14 @@ capsule makes each return journey over its assigned deck. Controls permute
 declarations, expand the group by hand, change valid deck and user pairs
 under the original receipt, and distinguish two hard conflicts from low work.
 
+[Signed through walks](site-through.test.ts) combine two automatic dry
+approaches with a named crossing. At two scales on different axes, an
+independently reopened 25-page window supports a single capsule from one
+outlying doorstep apron, across both seams and the assigned deck, to the
+opposite apron and back. No road is painted. The original local assignment
+can change only at new dry stations. A wet but walkable route cannot certify
+a dry extension, and a wider grant cannot replace the original survey ticket.
+
 Ground survey, frontage, paving, geometry readback and atomic river/named-cottage proofs. The two-bank crossing has a separate folder; it is not required to validate the cottage.
 
 **Representative test:** [semantic-river-site.test.ts](semantic-river-site.test.ts). Run the group from the repository root with `npm exec vitest run tests/integration/settlement`.
