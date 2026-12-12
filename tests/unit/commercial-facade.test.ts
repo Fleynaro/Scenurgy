@@ -158,3 +158,67 @@ it("distinguishes a deliberately blank room from broken glazing and lost contact
     intact.shapes.filter((s) => s.type === "WallPier").map((s) => s.size),
   );
 });
+
+it("supports a tapered colonnade clear of both leaves with the same bases at each level", () => {
+  const p = decodeCommercial({
+    roman: 1,
+    columns: 1,
+    interior: true,
+    doorWidth: 3.2,
+    storeyHeight: 3.2,
+    ornament: 1,
+  });
+  const near = build(p);
+  const shafts = near.shapes.filter((s) => s.type === "Column" && s.options.solid);
+  expect(shafts.length).toBeGreaterThan(2);
+  const top = near.shapes.find((s) => s.type === "Entablature" && s.finish === "stone");
+  if (!top) throw Error("Missing portico");
+  for (const shaft of shafts) {
+    const base = near.shapes.find(
+      (s) => s.options.parent === shaft.id && s.type === "ColumnBase" && s.options.solid,
+    );
+    const cap = near.shapes.find(
+      (s) => s.options.parent === shaft.id && s.type === "Capital" && s.finish === "stone",
+    );
+    if (!base || !cap) throw Error("Column lacks a bearing");
+    expect(base.center[1] - base.size[1] / 2).toBeCloseTo(0);
+    expect(Math.abs(base.center[0]) - base.size[0] / 2).toBeGreaterThan(p.doorWidth / 2);
+    expect(cap.center[1] + cap.size[1] / 2).toBeCloseTo(top.center[1] - top.size[1] / 2);
+  }
+  const slots = new Set(near.shapes.map(slot));
+  for (const level of [1, 2]) {
+    const draft = build(p, street, level);
+    expect(draft.shapes.every((s) => slots.has(slot(s)))).toBe(true);
+    expect(draft.shapes.filter((s) => s.options.solid)).toEqual(
+      near.shapes.filter((s) => s.options.solid),
+    );
+  }
+});
+
+it("keeps the title clear of projecting awnings even at the shortest storefront", () => {
+  const p = decodeCommercial({
+    purpose: "exhibition",
+    storeyHeight: 3.2,
+    signage: 1,
+    storefront: 1,
+    canopy: 0.28,
+    technology: 0.7,
+    awnings: 0.74,
+  });
+  const d = build(p);
+  const sign = d.shapes.find((s) => s.type === "Sign");
+  if (!sign) throw Error("Missing sign");
+  const text = d.shapes.filter((s) => s.type === "SignLetter");
+  expect(new Set(text.map((s) => s.id)).size).toBe(p.purpose.length);
+  expect(text.every((s) => s.options.parent === sign.id)).toBe(true);
+  const valances = d.shapes.filter((s) => s.type === "Valance");
+  expect(valances.length).toBeGreaterThan(1);
+  for (const s of valances) {
+    expect(Math.abs(s.center[0] - sign.center[0])).toBeGreaterThan((sign.size[0] + s.size[0]) / 2);
+    expect(s.center[1] - s.size[1] / 2).toBeGreaterThan(2.25);
+  }
+  const dark = build({ ...p, abandonment: 1, signage: 0 });
+  expect(
+    dark.shapes.some((s) => s.type === "Sign" || s.type === "EntranceLamp" || s.type === "Awning"),
+  ).toBe(false);
+});

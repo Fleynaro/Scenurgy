@@ -6,7 +6,6 @@ import type { Elevation, Opening } from "./wall";
  * opening. A public entrance has two independently hinged leaves, either both closed
  * on an exterior-only recipe or both turned out through a right angle for access. */
 export function entrance(wall: Elevation, door: Opening): void {
-  if (door.kind === "link") return;
   const { d, edge, p } = wall;
   const { u, width, head } = door;
   const id = edge.id + ".entry";

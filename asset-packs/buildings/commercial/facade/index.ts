@@ -1,6 +1,7 @@
 import type { Draft, V } from "../../houses/draft";
 import type { Commercial } from "../parameters";
 import { entrance } from "./entrance";
+import { awning, frontage } from "./frontage";
 import { glazing } from "./glazing";
 import { Elevation, openings, type Wall } from "./wall";
 
@@ -59,7 +60,11 @@ export function facade(d: Draft, p: Commercial, edge: Wall): void {
     if (cut.kind === "window") {
       backing(wall, "base" + key, "Spandrel", lo, hi, 0, cut.sill);
       glazing(wall, cut, i);
-    } else entrance(wall, cut);
+      awning(wall, cut, i);
+    } else if (cut.kind === "door") {
+      entrance(wall, cut);
+      frontage(wall, cut);
+    }
     cursor = hi;
   }
   backing(wall, "end", "WallPier", cursor, wall.length + p.wallThickness, 0, wall.height);

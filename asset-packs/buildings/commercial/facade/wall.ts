@@ -1,6 +1,6 @@
 import type { Point } from "../../apartments/massing";
 import type { Draft, Finish, V } from "../../houses/draft";
-import { deck } from "../../apartments/interior/plan";
+import { deck } from "../interior/plan";
 import type { Commercial } from "../parameters";
 
 /** Actual construction classes for the pack manifest. Reuse the house vocabulary
@@ -24,6 +24,18 @@ export const facadeTypes = [
   "Mullion",
   "Transom",
   "BoardedWindow",
+  "EntranceCanopy",
+  "EntranceLamp",
+  "LightStrip",
+  "CanopyStrut",
+  "Column",
+  "Capital",
+  "ColumnBase",
+  "Entablature",
+  "Sign",
+  "SignLetter",
+  "Awning",
+  "Valance",
 ] as const;
 
 /** Members emitted by the facade must be present in the prepared pack vocabulary. */
