@@ -27,3 +27,74 @@ independent choices. Unsupported cuts must fail recipe validation. Cloth
 simulation, anatomical simulation and independent runtime wardrobe objects
 are outside this geometry helper's scope. See the parent for integration
 status and checks.
+
+## Construction
+
+[body](index.ts) accepts a new [draft](../mesh.ts) and a decoded human. It
+declares the parent-first rig, semantic parts and deferred surface callbacks.
+The caller requests a single detail level from the draft. There are no jobs,
+renderer objects, time-dependent choices or persistent caches inside this
+module. The optional surfaces are omitted at construction, so there is no
+second skin hiding inside a garment.
+
+- [Frame](frame.ts) uses authored millimetre stations on a 1760 mm adult.
+  The final scale factor is stature in metres divided by 1760. The feet
+  remain on Y = 0, X points to anatomical left and Z points forward. Shoulder,
+  elbow and wrist pivots form a low A-pose. Every occurrence on the opposite
+  side reflects X and reverses winding.
+- [Trunk](trunk.ts) interpolates transverse, anterior and posterior dimensions
+  separately between pelvis, lumbar region, rib cage and neck. Broad volumes
+  are combined with localized pectoral, abdominal and back contours. Fat
+  contributes most to waist depth, muscle to the shoulder girdle and limbs.
+  This is an artistic adult shape model, with no clinical interpretation.
+- [Arms](arms.ts) join a four-sided opening in each half-trunk. The upper
+  arc sweeps over the deltoid and the lower arc enters the axilla. Each
+  palm supports four curled fingers and an opposing thumb. Each digit owns
+  a surface and three joints, with smooth transitions across knuckles.
+- [Legs](legs.ts) share the pelvis boundary and a curved central saddle.
+  Lateral vertices follow the femur across the hip joint. Midline vertices
+  carry both thigh influences to prevent a split when one leg moves.
+- [Feet](feet.ts) continue the last shin ring onto the instep or the shoe
+  shaft. Bare feet have five named toes per side. A common ball pivot
+  deforms the forefoot. Outsoles have hard lower edges, and the six exposed
+  lace crossings on each shoe follow the curved upper.
+
+The `body` and `torso` group nodes survive clothing changes. Visible torso,
+sleeves, cuffs, upper and lower limbs, waistband, pockets, zipper, pull and
+foot surfaces have individual slot owners. A covered area yields the
+garment's slot. The hand, foot and neck references survive at all levels.
+Changing cuts rebuilds the asset. Independent undressing during playback,
+free skirts, simulated fabric folds and guaranteed collision-free contacts
+during arbitrary joint rotations are unsupported. Digits enter the palm
+and forefoot through overlapping roots. The mesh is intended for rendering,
+not watertight solid modelling.
+
+## Detail and verification
+
+The trunk has six circumferential panels. Arms and legs each use four.
+Every panel has 8, 6 or 4 edges at levels 0, 1 or 2 respectively. The exact
+boundary sampling and joint assignments agree across adjoining sections.
+The lower levels also thin the station sequences, simplify the fingers and
+toes and drop the pocket welts, zipper pull and laces at level 2. Work and
+storage grow linearly with emitted vertices and triangles.
+
+An isolated body sweep of 120 deterministic dimension combinations including
+all 60 clothing combinations at each level checked finite positions, unit
+weight sums, known part types and a minimum height of exactly zero. Maximum
+observed costs for the body alone were as follows. Byte counts include
+position, normal, triangle, joint and weight arrays. The head, rig clips
+and metadata are additional. See the [parent](../README.md) for whole-model
+budgets and integration evidence.
+
+| Level | Triangles |   Bytes |
+| ----- | --------: | ------: |
+| 0     |    17,156 | 620,544 |
+| 1     |     9,712 | 359,216 |
+| 2     |     4,476 | 174,736 |
+
+Reproduce the [parameter checks](../../../../tests/unit/human-parameters.test.ts)
+from the repository root with `npm exec vitest run tests/unit/human-parameters.test.ts`.
+In the gallery, compare the front, back, both sides and perspective at each
+level. The squat tests hip blending, T-pose tests the shoulder seams and
+the hand-clench cycle tests the smallest articulated components. These
+desktop checks do not establish mobile performance or solve the full P02 risk.
