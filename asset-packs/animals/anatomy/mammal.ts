@@ -79,16 +79,23 @@ export function mammal(
     "fur",
     (t, x, y) => mix(paint(t, x, y), light, p.undercoat * fade((-y - 0.25) * 1.63)),
     [
-      [atBody(0, -1.58), 0, 0, "root"],
+      // A single straight taper to the pole produced a pointed chest on
+      // long-backed animals. Round each end with quarter-ellipse sections
+      // in rib radii rather than stretching the tip with the back length.
+      [add(hind, [0, 0, -1.02 * r]), 0, 0, "root"],
+      [add(hind, [0, 0, -0.91 * r]), r * 0.45, v * 0.46, "root"],
+      [add(hind, [0, 0, -0.65 * r]), r * 0.78, v * 0.82, "root"],
       [hind, r * 0.96, v, "root"],
       [atBody(0.21 * p.waist, -0.46), r * (1 - 0.29 * p.waist), v * (1 - 0.28 * p.waist), "root"],
       [atBody(-0.055, 0.31), r * 1.03, v * 1.05, "root"],
       [fore, r * 0.91, v, "root"],
-      [atBody(0.04, 1.54), 0, 0, "root"],
+      [add(fore, [0, -0.071 * v, 0.59 * r]), 0.75 * r, 0.85 * v, "root"],
+      [add(fore, [0, -0.09 * v, 0.88 * r]), 0.42 * r, 0.49 * v, "root"],
+      [add(fore, [0, -0.12 * v, 0.96 * r]), 0, 0, "root"],
     ],
-    { sides: [38, 20, 9], steps: [16, 7, 3], axis: [0, 0, 1] },
+    { sides: [38, 20, 9], steps: [12, 5, 2], axis: [0, 0, 1] },
   );
-  const limb = H * ((cat ? 0.057 : 0.041) + 0.047 * p.limb);
+  const limb = H * ((cat ? 0.077 : 0.045) + 0.047 * p.limb);
   legs(d, {
     fore,
     hind,
@@ -98,6 +105,14 @@ export function mammal(
     stance: 0.14,
     bend: cat ? 0.171 : 0.11,
     foot,
+    // Map the same field along the two leg pairs. Proximal bars give
+    // way to plain socks, rather than cutting off at the shoulder.
+    ...(cat
+      ? {
+          pattern: (t: number, x: number, y: number, front: boolean) =>
+            mix(paint((front ? 0.62 : 0.19) + 0.48 * t, x, 0.6 * y), base, fade(t * 2 - 0.51)),
+        }
+      : {}),
     upper: base,
     lower: mix(base, dark, p.socks),
     toes: cat ? mix(base, light, p.socks) : dark,
@@ -110,7 +125,7 @@ export function mammal(
     const vertical = reach * ((1.78 * p.tailLift - 1.05) * f - 0.29 * Math.sin(Math.PI * f));
     return [0, Math.max(H * 0.082, h + v * 0.48 + vertical), -1.16 * z - f * reach * 0.88];
   });
-  tail(d, points, H * (cat ? 0.041 : 0.056), [base, rgb(p.tip)]);
+  tail(d, points, H * (cat ? 0.049 : 0.056), [base, rgb(p.tip)], cat ? paint : undefined);
   const neck = atBody(0.22, 0.83),
     length = H * (0.244 + p.neck * 0.59),
     angle = 0.31 + p.pitch * 0.94;
@@ -124,7 +139,12 @@ export function mammal(
     "neck",
     "trunk",
     "fur",
-    (_, x, y) => mix(base, light, p.throat * fade(-2 * y - 0.31 - 0.36 * x * x)),
+    (t, x, y) =>
+      mix(
+        cat ? paint(0.72 + 0.39 * t, x, y) : base,
+        light,
+        p.throat * fade(-2 * y - 0.31 - 0.36 * x * x),
+      ),
     [
       [atBody(0.02, 0.36), 0, 0, "root"],
       [neck, 0.81 * r, v, "neck"],
@@ -139,11 +159,17 @@ export function mammal(
     "head",
     "neck",
     "fur",
-    (_, x, y) => mix(base, light, fade(-y - 0.12) * p.throat + 0.05 * x * x),
+    (t, x, y, point) => {
+      // Centre the pattern on the sagittal plane. The snout is pale,
+      // leaving the bright pads and the eyes readable through a head turn.
+      const mask = cat ? paint(t * 0.49 + 0.11 * Math.abs(x), Math.abs(x), y) : base;
+      const brow = fade(((point[1] - head[1]) / R) * 4) + fade(0.84 - t);
+      return mix(mix(base, mask, Math.min(1, brow)), light, fade(-y - 0.12) * p.throat);
+    },
     head,
     [W, R, 1.13 * R],
     "head",
-    { sides: [30, 16, 8], steps: [5, 2, 1] },
+    { sides: [36, 16, 8], steps: [8, 3, 1] },
   );
   const span = R * ((cat ? 0.73 : 1.07) + p.muzzle * 0.83),
     width = W * (cat ? 0.52 : 0.47);
@@ -193,8 +219,8 @@ export function mammal(
       (_, x, y) => mix(dark, base, fade(-y + 0.22 * x)),
       [
         [at(s * 0.29, 0.39, -0.16), 0, 0, "head"],
-        [root, size * 0.38, size * 0.21, id],
-        [mix(root, end, 0.67), size * (cat ? 0.36 : 0.29), size * 0.15, id],
+        [root, size * 0.21, size * 0.39, id],
+        [mix(root, end, 0.67), size * 0.15, size * (cat ? 0.31 : 0.27), id],
         [end, 0, 0, id],
       ],
       { width: [0, 0, 1], steps: [4, 2, 1] },
@@ -215,7 +241,7 @@ export function mammal(
   eyes(
     d,
     at(0.958 * p.eyeSpacing * Math.sin(eye), 0.142, 1.06 * Math.cos(eye)),
-    R * (cat ? 0.193 : 0.164) * p.eyeSize,
+    R * (cat ? 0.155 : 0.148) * p.eyeSize,
     rgb(p.iris),
     dark,
     "fur",

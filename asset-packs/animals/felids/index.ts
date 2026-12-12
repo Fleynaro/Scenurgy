@@ -7,6 +7,14 @@ const coat = "Coat",
   face = "Face";
 const schema = {
   ...mammalControls,
+  back: slider("Skeleton", "Hip to shoulder", 0.98, 0.61, 1.22),
+  neck: slider("Skeleton", "Neck length", 0.17),
+  pitch: slider("Skeleton", "Neck elevation", 0.24),
+  headSize: slider(face, "Skull size", 1.14, 0.71, 1.27),
+  chest: slider("Skeleton", "Chest breadth", 0.76),
+  limb: slider("Skeleton", "Leg thickness", 0.79),
+  foot: slider("Skeleton", "Foot size", 0.86),
+  undercoat: slider(coat, "Undercoat", 0.76),
   base: dye("Ground", 0xd67a2f),
   dark: dye("Marking", 0x241f19),
   light: dye("Bib", 0xfce3be),
@@ -150,7 +158,7 @@ export class FelidBuilder extends AnimalBuilder<Felid> {
     });
     for (const [s, side] of sides) {
       const c = add(at(s * 0.33, -0.34, 0.49), [0, 0, span * 0.76]);
-      d.oval(side + "Pad", "cheek", "muzzle", "fur", light, c, mul([0.33, 0.266, 0.31], R), "head");
+      d.oval(side + "Pad", "cheek", "muzzle", "fur", light, c, mul([0.37, 0.266, 0.31], R), "head");
       for (let i = 0; i < p.whiskers; i++) {
         const f = (i + 0.5) / p.whiskers - 0.5,
           start = add(c, mul([s * 0.13, f * 0.27, 0.18], R));

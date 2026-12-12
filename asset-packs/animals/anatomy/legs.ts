@@ -1,6 +1,8 @@
 import type { V } from "@scenurgy/asset-sdk/skinned-mesh";
 import { add, type Anatomy, fade, mix, rgb, type Ring, sides } from "./shape";
 export interface Frame {
+  /** Optional coat field at longitudinal and two radial coordinates; last argument identifies forelimbs. */
+  pattern?: (t: number, x: number, y: number, fore: boolean) => V;
   /** Before mirroring. */ fore: V;
   hind: V;
   /** Joint lanes, leg thickness, terminal volume (m). */ lane: number;
@@ -54,7 +56,7 @@ export function legs(d: Anatomy, f: Frame) {
           type,
           id,
           "fur",
-          (t) => mix(f.upper, f.lower, fade((t - 0.3) * 3.1)),
+          (t, x, y) => mix(f.pattern?.(t, x, y, fore) ?? f.upper, f.lower, fade((t - 0.3) * 3.1)),
           rings,
           { segment: [a, b], axis: [0, -1, 0] },
         );
@@ -114,9 +116,16 @@ export function legs(d: Anatomy, f: Frame) {
     }
 }
 /** @param d - Body. @param points - Neutral centreline. @param radius - Half
- * width. @param color - Proximal and tip pigments. A delayed wave can use the
+ * width. @param color - Proximal and tip pigments. @param pattern - Optional
+ * coat in bind space. A delayed wave can use the
  * same palette whether the neutral curve hangs straight down or curls up. */
-export function tail(d: Anatomy, points: V[], radius: number, color: [V, V]) {
+export function tail(
+  d: Anatomy,
+  points: V[],
+  radius: number,
+  color: [V, V],
+  pattern?: (t: number, x: number, y: number) => V,
+) {
   const rings: Ring[] = points.map((p, i) => {
     const k = i / (points.length - 1),
       joint = "tail" + String(i);
@@ -129,8 +138,9 @@ export function tail(d: Anatomy, points: V[], radius: number, color: [V, V]) {
     "tail",
     "body",
     "fur",
-    (t, _, y) => mix(color[0], color[1], fade(t * 3 - 1.94 + y * 0.44)),
+    (t, x, y) =>
+      mix(pattern?.(t * 0.63, x, y) ?? color[0], color[1], fade(t * 3 - 1.94 + y * 0.44)),
     rings,
-    { sides: [18, 10, 6] },
+    { sides: [18, 10, 6], steps: pattern ? [8, 4, 2] : [3, 2, 1] },
   );
 }
