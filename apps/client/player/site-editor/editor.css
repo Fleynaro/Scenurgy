@@ -324,7 +324,7 @@
 .site-editor .site-links li > button {
   flex-shrink: 0;
 }
-.site-editor .site-landscape > .site-vector-manage {
+.site-editor .site-landscape > .site-district-panel {
   margin-block: 0.85rem;
 }
 #world-parameters .site-editor .site-feedback {
@@ -467,6 +467,7 @@
   border-top: 1px solid var(--edge);
   padding: 0.65rem 0 0.2rem;
 }
+.site-editor .site-district-panel,
 .site-editor .site-vector-manage,
 .site-editor .site-vector-stage,
 .site-editor .site-conflicts {

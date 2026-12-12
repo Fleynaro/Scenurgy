@@ -4,25 +4,28 @@ import type {
   SiteProviderPack,
 } from "@scenurgy/settlement-pack/specialists/input";
 
-/** Build-time registration points. Only checked-in package exports are linked; a request or
- * save contains a catalog digest and can never contribute an executable path. The worker
- * and the player independently resolve the same bundle in their own realm. */
+/** Build-time registration points. One package can distribute several independently
+ * pinned contracts. Archive, Director and prompt data never reach these module paths. */
+type Contribution = SiteProviderPack | readonly SiteProviderPack[];
 const modules = Object.values(
-  import.meta.glob<SiteProviderPack>("../../../asset-packs/*/site-stock.ts", { import: "default" }),
+  import.meta.glob<Contribution>("../../../asset-packs/*/site-stock.ts", { import: "default" }),
 );
-let cached: Promise<SiteInstallation> | undefined;
+let stock: Promise<readonly SiteProviderPack[]> | undefined;
+const suppliers = () =>
+  (stock ??= Promise.all(modules.map((load) => load())).then((items) => items.flat()));
+let current: Promise<SiteInstallation> | undefined;
 /** @returns The completely linked, verified edition for this deployment. */
 export function bundledSite(): Promise<SiteInstallation> {
-  return (cached ??= (async () => {
+  return (current ??= (async () => {
     const { installedSite, installSiteProviders, siteContext } = await import(
       "@scenurgy/settlement-pack/specialists/input"
     );
-    const [stock, programs] = await Promise.all([
-      Promise.all(modules.map((load) => load())),
+    const [packs, programs] = await Promise.all([
+      suppliers(),
       installation.semantics(siteContext.setting),
     ]);
-    return stock.length || programs.length
-      ? installSiteProviders(stock, programs)
+    return packs.length || programs.length
+      ? installSiteProviders(packs, programs)
       : installedSite();
   })());
 }
@@ -33,6 +36,40 @@ export async function stockSite(): Promise<SiteInstallation> {
   return (await import("@scenurgy/settlement-pack/specialists/input")).installedSite();
 }
 
+// This deployment predated regional predicates and had no additional semantic programs.
+// Namespace selection is only a build recipe. It does not prove compatibility. The
+// complete reconstituted catalog must match its released digest byte for byte.
+const historical = [
+  {
+    lock: "a12ef06018f1b3f9f7fd539d8e9e415c81e26f74a7aa95697fd079601001e5af",
+    namespaces: ["built", "move"],
+  },
+];
+let older: Promise<readonly SiteInstallation[]> | undefined;
+/** @returns Verified older deployments, excluding the active lock. Both host dispatch
+ * and menu resolution use this same list. Missing packages make a historical catalog
+ * unavailable; they never authorize substitution of a newer implementation. */
+export function retainedSites(): Promise<readonly SiteInstallation[]> {
+  return (older ??= (async () => {
+    const [active, original, packs, { installSiteProviders }] = await Promise.all([
+      bundledSite(),
+      stockSite(),
+      suppliers(),
+      import("@scenurgy/settlement-pack/specialists/input"),
+    ]);
+    const editions = new Map([[original.metadata.lock, original]]);
+    for (const { lock, namespaces } of historical) {
+      if (lock === active.metadata.lock) continue;
+      const selection = packs.filter((pack) => namespaces.includes(pack.namespace));
+      if (selection.length !== namespaces.length) continue;
+      const kit = await installSiteProviders(selection);
+      if (kit.metadata.lock === lock) editions.set(lock, kit);
+    }
+    editions.delete(active.metadata.lock);
+    return Object.freeze([...editions.values()]);
+  })());
+}
+
 /** @param lock - Content identity from an authorized host or decoded worker packet.
  * @returns The linked installation at that lock. The initial packet version did not
  * carry a digest and can select only the original stock, never an extension. */
@@ -41,5 +78,7 @@ export async function siteForLock(lock: unknown): Promise<SiteInstallation> {
   if (lock === undefined || lock === original.metadata.lock) return original;
   const active = await bundledSite();
   if (lock === active.metadata.lock) return active;
+  const prior = (await retainedSites()).find((kit) => kit.metadata.lock === lock);
+  if (prior) return prior;
   throw Error("Unlinked site packet edition");
 }

@@ -134,3 +134,82 @@ it.each(["market", "shift"])(
   },
   30000,
 );
+
+it("retains the building/vehicle edition in authoring, dispatch, workers and replay without widening its field grammar", async () => {
+  const active = await bundledSite(),
+    previous = await siteForLock(native);
+  expect(active.metadata.lock).not.toBe(native);
+  for (const namespace of ["district", "hollow"]) {
+    expect(active.metadata.packPin(namespace)).toBeDefined();
+    expect(previous.metadata.packPin(namespace)).toBeUndefined();
+  }
+  const id = "00000000-0000-4000-8000-000000000052";
+  const ctx = allocatePlayerDraft(parseWorldSeed(173), id);
+  const { capability, genesis } = await resolvePlayerCatalog(native, ctx);
+  const next = await resolvePlayerCatalog(active.metadata.lock, ctx);
+  expect((await next.capability.promptExtensions?.())?.packs.hollow).toContain(
+    "Underground exploration",
+  );
+  expect((await capability.promptExtensions?.())?.packs.hollow).toBeUndefined();
+  const base = {
+    size: 21,
+    cellSize: 4,
+    relief: 0,
+    vegetation: 0,
+    lakes: 0,
+    rivers: 0,
+    style: { period: 0.67, richness: 0.45, hue: 70 },
+    items: [{ id: "eaves", form: "built:Housing" }],
+    links: [],
+    samples: [],
+  };
+  const field = (value: unknown) => new Map([["sketch", JSON.stringify(value)]]);
+  const regional = {
+    ...base,
+    zones: [
+      {
+        id: "valley",
+        vertices: [
+          [3, 3],
+          [18, 3],
+          [18, 18],
+          [3, 18],
+        ],
+      },
+    ],
+    features: [{ id: "arc", kind: "river", zones: ["valley"], crossing: true }],
+  };
+  await expect(capability.author(ctx.seed, id, field(regional))).rejects.toThrow();
+  const issued = await capability.author(ctx.seed, id, field(base));
+  const recovered = await capability.editFields?.recover(issued);
+  if (!recovered) throw Error("Lost native edition");
+  expect((await capability.author(ctx.seed, id, recovered)).hash).toBe(issued.hash);
+  const journal = new WorldJournal(genesis),
+    host = await installedWorldGeneration();
+  expect(await host.handle(journal, issued.command, new AbortController().signal)).toMatchObject({
+    kind: "Committed",
+  });
+  const cold = WorldJournal.recover(genesis, structuredClone(journal.captureRootCheckpoint()));
+  expect(cold.head().catalog).toBe(native);
+  const restored = await restoreSite(cold, undefined, await siteForLock(cold.head().catalog));
+  expect(restored.plan.placed.find((p) => p.id === "eaves")?.form).toMatch(/^built:/u);
+  const modern = await next.capability.author(ctx.seed, id, field(regional));
+  expect(modern.command).toContain("district:cross");
+  await expect(capability.review(ctx, modern.command)).rejects.toThrow();
+  // Prepending an advanced row is normal. Its feature declaration may come later
+  // in the wire, and the map must never rewrite the user's requirement identity.
+  const unbound = await next.capability.author(
+    ctx.seed,
+    id,
+    field({ ...regional, features: [{ id: "arc", kind: "river" }] }),
+  );
+  const reference = '{"id":"landing","op":"district:cross","args":["arc",{"shape":"zone.valley"}]}';
+  const advanced = await next.capability.review(
+    ctx,
+    unbound.command.replace('"constraints":[', '"constraints":[' + reference + ","),
+  );
+  const links = await next.capability.editFields?.link?.(advanced);
+  if (!links) throw Error("Missing linked regional assignment");
+  expect(links.descriptors.map((d) => d.text)).toEqual([reference]);
+  expect((await links.author(ctx.seed, id, links.fields)).hash).toBe(advanced.hash);
+}, 20000);

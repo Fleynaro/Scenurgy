@@ -12,7 +12,7 @@ export function createDistrictControls(
   update: (edit: (s: SiteSketch) => SiteSketch) => void,
   linked: LinkedScopes,
 ) {
-  const panel = element("section", undefined, "site-vector-manage");
+  const panel = element("section", undefined, "site-district-panel");
   const fields = element("div", undefined, "site-fields");
   const feature = element("select"),
     zone = element("select");

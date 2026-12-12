@@ -1,4 +1,4 @@
-import { bundledSite, stockSite, siteForLock } from "../../composition/site-installation";
+import { bundledSite, retainedSites, siteForLock } from "../../composition/site-installation";
 import { installation } from "../../composition/installed-packs";
 import { siteModule } from "@scenurgy/settlement-pack/manifest";
 import { canonicalJson, GenerationGateway, parseWorldSeed } from "@scenurgy/contracts";
@@ -354,10 +354,11 @@ export const registration = {
   order: 40,
   capability: site,
   async retained(): Promise<readonly PlayerCapability[]> {
-    const [stock, current] = await Promise.all([stockSite(), bundledSite()]);
-    // No second menu entry and never two recipients for one exact catalog.
-    return stock.metadata.lock === current.metadata.lock
-      ? []
-      : [{ ...site, ...authoring(stockSite) }];
+    // Older commands, fields and catalogs stay bound to the same grant without
+    // multiplying top-level menu entries or borrowing the active vocabulary.
+    return (await retainedSites()).map((kit) => ({
+      ...site,
+      ...authoring(() => Promise.resolve(kit)),
+    }));
   },
 };

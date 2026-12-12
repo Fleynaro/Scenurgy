@@ -591,3 +591,101 @@ test("site sketch and structured requirements stay live together after adding lo
   await expect(page.locator(".linked-requirements")).toHaveCount(0);
   expect(page.workers()).toHaveLength(0);
 });
+
+test("site sketch links regional terrain, edits its crossing, and round-trips without assigning the course", async ({
+  page,
+}, info) => {
+  await page.goto("/world.html?type=site");
+  const action = (name: string) => page.getByRole("button", { name, exact: true });
+  await action("Start empty").click();
+  await action("Draw region").click();
+  await page.getByLabel("Shape name").fill("pass");
+  for (const [x, z] of [
+    [3, 4],
+    [21, 4],
+    [18, 19],
+    [3, 19],
+  ] as const)
+    await cell(page, x, z).click({ position: { x: 2, y: 2 } });
+  await action("Save shape").click();
+  await page.getByLabel("Goal or object").selectOption("light");
+  await page.getByLabel("Add within").selectOption("pass");
+  await page.getByLabel("New object name").fill("beacon");
+  await action("Add to sketch").click();
+  const terrain = page.getByText("Terrain features & groups", { exact: true });
+  await terrain.click();
+  await page.getByLabel("Feature name").fill("opal");
+  await page.getByLabel("Terrain kind").selectOption("river");
+  await action("Add terrain feature").click();
+  await expect(action("Require a bridge")).toBeDisabled();
+  await action("Flow through region").click();
+  await action("Require a bridge").click();
+  await action("Release terrain region").click();
+  await expect(page.getByText(/Release the bridge requirement/)).toBeVisible();
+  await action("Release bridge").click();
+  await expect(action("Require a bridge")).toBeEnabled();
+  await action("Undo edit").click();
+  await expect(action("Release bridge")).toBeEnabled();
+  await page.getByLabel("Feature name").fill("canopy");
+  await page.getByLabel("Terrain kind").selectOption("forest");
+  await page.getByLabel("Patch area (cells)").fill("18");
+  await page.getByLabel("Near another feature").selectOption("opal");
+  await action("Add terrain feature").click();
+  await expect(page.getByLabel("Terrain to locate")).toHaveValue("canopy");
+  await action("Contain in region").click();
+  await action("Edit shape").click();
+  await page.getByLabel("Shape name").fill("gorge");
+  await action("Save shape").click();
+  await expect(page.getByLabel("Terrain region")).toHaveValue("gorge");
+  await expect(page.getByText("Whole feature inside gorge.", { exact: true })).toBeVisible();
+  await page.getByLabel("Terrain to locate").selectOption("opal");
+  await expect(
+    page.getByText("Bridge with both dry supports in gorge.", { exact: true }),
+  ).toBeVisible();
+  await page.locator("#sketch").screenshot({ path: info.outputPath("regional-terrain.png") });
+  await page.getByText("Director JSON", { exact: true }).click();
+  await action("Build JSON draft").click();
+  const input = page.getByLabel("World.Generate JSON");
+  await expect(input).toBeEnabled();
+  const command = await input.inputValue();
+  expect(JSON.parse(command)).toMatchObject({
+    constraints: expect.arrayContaining([
+      expect.objectContaining({ op: "district:cross", args: ["opal", { shape: "zone.gorge" }] }),
+      expect.objectContaining({
+        op: "district:contains",
+        args: ["canopy", { shape: "zone.gorge" }],
+      }),
+      expect.objectContaining({
+        op: "site:inside",
+        args: [{ ref: "beacon" }, { shape: "zone.gorge" }],
+      }),
+    ]),
+  });
+  expect(command).not.toContain("site:at");
+  expect(command).not.toContain("site:course");
+  await input.fill(command + " ");
+  await reopenSketch(page);
+  await terrain.click();
+  await expect(action("Release bridge")).toBeEnabled();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await page.locator("#sketch").screenshot({ path: info.outputPath("regional-phone.png") });
+  // Change only a row identity. Recompiling it as a private field ID would lose
+  // the Director's named requirement, so this edit must reopen a linked view.
+  if (!(await action("Build JSON draft").isVisible()))
+    await page.getByText("Director JSON", { exact: true }).click();
+  await action("Build JSON draft").click();
+  await expect(input).toBeEnabled();
+  const raw = await input.inputValue();
+  expect(raw).toContain("feature.0.zone.0");
+  await input.fill(raw.replace("feature.0.zone.0", "chosen-span"));
+  await action("Edit spatial sketch").click();
+  await expect(page.getByRole("status", { name: "World status" })).toHaveText(
+    "Spatial sketch and linked requirements are both active.",
+  );
+  await terrain.click();
+  await expect(action("Bridge linked in catalog")).toBeDisabled();
+  await expect(action("Region linked in catalog")).toBeDisabled();
+  await expect(page.locator(".linked-requirements")).toContainText("chosen-span");
+  expect(page.workers()).toHaveLength(0);
+});
