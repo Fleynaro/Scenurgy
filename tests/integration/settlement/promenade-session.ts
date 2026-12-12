@@ -12,6 +12,7 @@ import {
   districtSitePack,
   installSiteProviders,
   reachSitePack,
+  type SiteProviderPack,
 } from "@scenurgy/settlement-pack/specialists";
 import { promenadeSitePack, type CourseReader } from "@scenurgy/settlement-pack/specialists/course";
 import { Telemetry } from "@scenurgy/telemetry";
@@ -25,7 +26,10 @@ export function bodies(scene: Scene) {
 export const packs = [promenadeSitePack, districtSitePack, reachSitePack];
 
 /** A real fresh controller, empty right-handed frame and separately linked
- * worker, discarded after each challenge including rejected proposals. */
+ * worker, discarded after each challenge including rejected proposals.
+ * @param run - Consumer of this isolated frame and its worker telemetry.
+ * @param providers - Optional exact edition. Worker registration is reversed
+ * so that a passing test cannot rely on the caller's insertion order. */
 export async function session(
   run: (
     reader: CourseReader,
@@ -33,6 +37,7 @@ export async function session(
     log: Telemetry,
     scene: Scene,
   ) => Promise<void>,
+  providers: readonly SiteProviderPack[] = packs,
 ) {
   const bytes = await readFile(
     join(process.cwd(), "node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm"),
@@ -44,7 +49,7 @@ export async function session(
   scene.enablePhysics(Vector3.Zero(), new HavokPlugin(false, native));
   const log = new Telemetry("test.prom", false);
   const span = log.start("test.prom.scene");
-  const worker = transport(log, await installSiteProviders([...packs].reverse()));
+  const worker = transport(log, await installSiteProviders([...providers].reverse()));
   let ok = false;
   try {
     await run(courseReader(scene, worker.pool, log, log.inject(span)), worker, log, scene);

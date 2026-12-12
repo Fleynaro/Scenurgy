@@ -33,6 +33,17 @@ indexes, bent routes, disjoint obligations, stale proposals, and all
 possible straight intervals within 72 directed switchback slices. The
 worker search mask is not a substitute for the original saved grant.
 
+[Bridge to workshop](site-bridge-venue.test.ts) links one advanced service
+to a bent walk across a named deck. In one held-out district, the shortest
+path uses the right deck but cuts a corner; in another it uses the wrong
+deck. The independent [native host](promenade-session.ts) measures the
+entrance-to-entrance route on publication and recovery. Only then does the
+test walk the reopened geometry, cross the actual sill, sight and collide
+with the worktop, return, and walk the competing span in the same frame.
+Assigning the deck elsewhere or replacing an entrance with a connected
+light cannot publish. This is an explicit four-pack installation, not a
+default player edition or a contract for automatic indoor navigation.
+
 Ground survey, frontage, paving, geometry readback and atomic river/named-cottage proofs. The two-bank crossing has a separate folder; it is not required to validate the cottage.
 
 **Representative test:** [semantic-river-site.test.ts](semantic-river-site.test.ts). Run the group from the repository root with `npm exec vitest run tests/integration/settlement`.
