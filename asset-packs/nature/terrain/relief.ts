@@ -43,6 +43,26 @@ function corner(seed: number, band: number, x: number, z: number): number {
 const smooth = (t: number): number => t * t * (3 - 2 * t);
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
+/**
+ * Worker-private C1 noise shared by relief and climate. Form remainders before dividing:
+ * a far signed lattice point must round like the same sample on its neighbour's halo.
+ * @param seed - Prepared unsigned stream word, not an identity.
+ * @param lane - Independent draw index within this stream.
+ * @param xM - Frame abscissa or a bounded warped coordinate in metres.
+ * @param zM - Frame ordinate or a bounded warped coordinate in metres.
+ * @param w - Positive validated wavelength in metres.
+ * @returns Smooth signed field in [-1,1], four hashed corners, no cache or allocation.
+ */
+export function signedNoise(seed: number, lane: number, xM: number, zM: number, w: number): number {
+  const x = Math.floor(xM / w),
+    z = Math.floor(zM / w);
+  const u = smooth((xM - x * w) / w),
+    v = smooth((zM - z * w) / w);
+  const near = lerp(corner(seed, lane, x, z), corner(seed, lane, x + 1, z), u);
+  const far = lerp(corner(seed, lane, x, z + 1), corner(seed, lane, x + 1, z + 1), u);
+  return 2 * lerp(near, far, v) - 1;
+}
+
 /** Immutable worker-local sampler. Preparation pins complete input; sampling is synchronous and side-effect free. */
 export class ReliefSampler {
   private constructor(
@@ -152,18 +172,7 @@ export class ReliefSampler {
     for (let i = 0; i < this.bands.length; i++) {
       const b = this.bands[i];
       if (!b) throw new Error("Missing prepared relief band");
-      const w = b.wavelengthM,
-        x = Math.floor(xM / w),
-        z = Math.floor(zM / w);
-      const u = smooth((xM - x * w) / w),
-        v = smooth((zM - z * w) / w);
-      const near = lerp(corner(this.seedWord, i, x, z), corner(this.seedWord, i, x + 1, z), u);
-      const far = lerp(
-        corner(this.seedWord, i, x, z + 1),
-        corner(this.seedWord, i, x + 1, z + 1),
-        u,
-      );
-      const centered = 2 * lerp(near, far, v) - 1;
+      const centered = signedNoise(this.seedWord, i, xM, zM, b.wavelengthM);
       value += (b.kind === "smooth" ? centered : 1 - Math.abs(centered)) * b.amplitudeMm;
     }
     return Math.round(value) || 0;
