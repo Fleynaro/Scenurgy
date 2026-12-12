@@ -131,8 +131,15 @@ export interface PlayerControls {
   readonly canvas: HTMLCanvasElement;
   readonly step: HTMLButtonElement;
 }
-/** Terminal publication and transient retry are intentionally different capabilities.
- * A failed display is not a new authorization to execute World.Generate. */
+interface PlayerReadback {
+  /** @param open - Project the exact terminal journal without running the command again.
+   * @returns A verified replacement, or reject so only display can be retried. */
+  display(open: () => Promise<PlayerView>): Promise<PlayerView>;
+}
+
+/** Publication, terminal refusal and transient retry are intentionally different.
+ * Only the installed writer can prove that its claim closed without changing
+ * the World. The shell separately checks that fact before restoring Save. */
 export type PlayerDelivery =
   | { readonly kind: "Stale" }
   | {
@@ -141,21 +148,20 @@ export type PlayerDelivery =
       /** @param signal - One explicitly requested retry of the same bytes. */
       retry(signal: AbortSignal): Promise<PlayerDelivery>;
     }
-  | {
-      readonly kind: "Committed";
-      /** @param open - Project the committed journal without writer access.
-       * @returns A verified replacement, or reject so only display can be retried. */
-      display(open: () => Promise<PlayerView>): Promise<PlayerView>;
-    };
+  | (PlayerReadback & { readonly kind: "Committed" })
+  | (PlayerReadback & { readonly kind: "Refused"; readonly reason: string });
 
 /** Approval port for one edit at the displayed revision. A verified replacement can
  * issue its own port while the same live player session retains write authority. */
 export interface PlayerAmendment {
   readonly title: string;
+  /** Localized singular subject for the shared controls, such as "crossing". */
+  readonly subject?: string;
   /** @param container - Session-local form. @returns A reader of its current choices. */
   controls(container: HTMLElement): () => PlayerFields;
-  /** @param fields - Requested changes. @returns Strictly admitted, inert data for review. */
-  review(fields: PlayerFields): Promise<ReviewedPlayerRequest>;
+  /** @param fields - Requested changes. @param signal - Current review until edited or delivered.
+   * @returns Strictly admitted, inert data for review. */
+  review(fields: PlayerFields, signal?: AbortSignal): Promise<ReviewedPlayerRequest>;
   /** @param request - Only the current review object, consumed synchronously.
    * @param signal - Retire this attempt only. @returns One exact next step. */
   submit(request: ReviewedPlayerRequest, signal: AbortSignal): Promise<PlayerDelivery>;

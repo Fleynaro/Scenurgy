@@ -10,7 +10,21 @@ Choose **World composer** under World type. The [requirements form](form.ts) sta
 
 Switching tools parks the previous field controls, undo history and any linked requirements for this editing session. The drafts share the visible seed, but only the active one submits. Nothing is copied between incompatible catalogs. A new file, prompt handoff or world type replaces the session. Historical imports reopen on their original grant without a migration selector. For new prompts the [selection](capabilities/registry.ts) replaces only the chosen type's grammar; other world types keep their normal entry. A prompt proposal still needs explicit handoff.
 
-## Review a signed road outlet in a checkpoint
+## Build or inspect one signed upper crossing
+
+Choose **Signed road survey**, draw a paved course that reaches the map boundary,
+and generate. When the survey has a signed outlet, open **Plan an upper road
+crossing**, choose the outlet and maximum grade, then select **Review crossing**
+and read the exact request. Editing a field retires it. **Apply reviewed crossing**
+uses the installed transport writer once; a candidate is not visible or saveable
+until the journal and the new optical view both verify. Save or replace the
+checkpoint explicitly. If the solver cannot verify a span, the original survey is
+reopened only after the command is closed, with no new geometry. It can then be
+saved or reviewed again. This is one elevated span, not ramps, walking or traffic.
+[Browser coverage](../../../tests/browser/road-crossing-authoring.spec.ts) starts
+from the ordinary Composer controls without injecting a journal.
+
+### Review a signed road outlet in a checkpoint
 
 **Continue** can open an original road survey saved under the exact measured-road
 reader. If that survey has a published boundary road, open **Review a signed road
@@ -21,8 +35,8 @@ observations, not a crossing fit or approval. When review succeeds, the panel sh
 the exact admitted request and hash as text. Changing the outlet or grade retires
 that review; closing the world cancels the read.
 
-The tool cannot start a new road survey, apply a crossing, or modify a save. No panel
-appears on Standard or other editions, or on a survey without a signed outlet.
+The checkpoint view cannot start a new road survey, apply a crossing, or modify a save.
+No crossing panel appears on Standard, other editions, or a survey without a signed outlet.
 
 **Continue** can also show one already published crossing on that exact survey.
 It independently reopens the original receipt and every bound owner, then frames

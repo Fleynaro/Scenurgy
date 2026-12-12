@@ -333,12 +333,36 @@ export function wirePlayer(
         if (intent.kind !== "new" || !displayed.amendment || !step.parentElement) return;
         const { journal } = displayed;
         let readback: GenerationEvidence | undefined;
+        let before: ReturnType<typeof journal.snapshot> | undefined,
+          previousReport: InspectionRun | undefined,
+          previousSource: string | undefined,
+          previousHash: string | undefined;
+        // Receipts can advance without a geometric change. Compare the entire
+        // original read view and writer/semantic coordinates, not cursor equality.
+        const unchanged = () => {
+          const { head, view } = journal.snapshot();
+          const prior = before?.head;
+          return (
+            prior &&
+            view === before?.view &&
+            head.world === prior.world &&
+            head.timeline === prior.timeline &&
+            head.catalog === prior.catalog &&
+            head.writerEpoch === prior.writerEpoch &&
+            head.revision === prior.revision &&
+            head.nextSequence === prior.nextSequence
+          );
+        };
         bindAmendment(displayed.amendment, {
           parent: step.parentElement,
           signal,
           reserve() {
             if (active !== state || state.saving || state.amending || state.view !== displayed)
               return false;
+            before = journal.snapshot();
+            previousReport = state.report;
+            previousSource = status.dataset.worldSource;
+            previousHash = status.dataset.requestHash;
             state.amending = true;
             save.disabled = true;
             storageStatus.textContent = "";
@@ -360,7 +384,8 @@ export function wirePlayer(
             canvas.style.visibility = "hidden";
             hint.hidden = true;
           },
-          project() {
+          project(refusal) {
+            if (refusal && !unchanged()) throw Error("Refusal changed the World");
             // Verify the same journal using the recovery path. This route still
             // owns the live writer and can offer a new review after display succeeds.
             readback = undefined;
@@ -381,24 +406,36 @@ export function wirePlayer(
               signal,
             );
           },
-          install(next, request) {
+          install(next, request, refusal) {
+            if (refusal && !unchanged()) {
+              next.dispose();
+              close(state, "The World changed. Close without replacing the saved checkpoint.");
+              return;
+            }
             const updated = journal.head();
             state.view = next;
-            status.dataset.worldSource = "amended";
-            status.dataset.requestHash = request.hash;
+            status.dataset.worldSource = refusal ? (previousSource ?? "fresh") : "amended";
+            if (!refusal) status.dataset.requestHash = request.hash;
+            else if (previousHash) status.dataset.requestHash = previousHash;
             canvas.style.removeProperty("visibility");
             hint.hidden = false;
-            state.report = {
-              installation: capability.id,
-              title: capability.title,
-              phase: "Committed",
-              trace: decisions.slice(),
-              seed: updated.seed,
-              revision: updated.revision,
-              lock: updated.catalog,
-              request,
-              evidence: readEvidence(journal, readback, false),
-            };
+            if (refusal) {
+              // Keep the committed request; a classified rejection is never an
+              // installed result or a replacement command in the inspector.
+              if (previousReport) state.report = previousReport;
+              status.textContent = refusal + " No change committed.";
+            } else
+              state.report = {
+                installation: capability.id,
+                title: capability.title,
+                phase: "Committed",
+                trace: decisions.slice(),
+                seed: updated.seed,
+                revision: updated.revision,
+                lock: updated.catalog,
+                request,
+                evidence: readEvidence(journal, readback, false),
+              };
             state.amending = false;
             publish(state.report);
             expose(next.flight);

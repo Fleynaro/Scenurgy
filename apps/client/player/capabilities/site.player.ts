@@ -5,6 +5,7 @@ import {
   routeCatalog,
   routeSite,
   roadPageCatalog,
+  roadPageSite,
   layeredSite,
   layeredCatalog,
   walkNetworkCatalog,
@@ -16,7 +17,12 @@ import { canonicalJson, GenerationGateway, parseWorldSeed } from "@scenurgy/cont
 import { allocatePlayerDraft, playerGenesis, PlayerPlanningFault, requireField } from "./contract";
 import type { InstalledLayoutRegistry as SessionRegistry } from "@scenurgy/generation";
 import type { CourseReader } from "@scenurgy/settlement-pack/specialists/course";
-import type { PlayerCapability, PlayerDraftContext, PlayerRegistration } from "./contract";
+import type {
+  PlayerAmendment,
+  PlayerCapability,
+  PlayerDraftContext,
+  PlayerRegistration,
+} from "./contract";
 import type { GenerationEvidence } from "@scenurgy/generation/planning";
 import type { SiteView } from "../../rendering/site";
 import type { CommittedRoadDisplay } from "../../rendering/site/transport/committed-display";
@@ -567,42 +573,47 @@ async function readCommittedRoad(journal: WorldJournal, signal: AbortSignal) {
   return { journal, kit, group } satisfies CommittedRoadDisplay;
 }
 
-/** Restore-only recipient for the exact existing measured road survey. Do not
- * reuse the editable Site factory: preset admission could let this reader
- * originate a new writer. A committed crossing remains optical evidence. */
+// Identity of the exact root and outer Player session that originated it. A
+// caller cannot bring an arbitrary old root to the live redisplay flag and
+// thereby acquire a transport writer.
+const liveRoadSurveys = new WeakMap<WorldJournal, AbortSignal>();
+
+/** The exact opt-in survey is an ordinary creator on a new route, and only
+ * a stock reader on a cold checkpoint fork. Neither capability is inherited
+ * by Standard or by a World restored under another catalog. */
 const roadSurvey: PlayerCapability = {
-  id: site.id,
-  title: "Road survey",
-  parameters: [],
-  requirementsHint: "Read-only checkpoint inspection.",
+  ...site,
+  ...siteAuthoring(roadPageSite),
+  title: "Signed road survey",
+  requirementsHint:
+    "Draw a boundary road, then review one optional upper crossing on the fresh survey.",
+  promptHint:
+    "Create a local survey and draw a named paved road to the rim. The optional measured upper crossing is reviewed separately after the survey commits.",
   cameraHint: "Drag to orbit, scroll or pinch to zoom, and select a part to inspect it.",
-  viewportLabel: site.viewportLabel,
-  genesis(context) {
-    return Promise.resolve(playerGenesis(context, roadPageCatalog));
-  },
-  author: unavailableRoadAuthoring,
-  admission: unavailableRoadAuthoring,
-  review: unavailableRoadAuthoring,
   async open(source, controls, telemetry, signal) {
-    if (source.kind !== "restored" || source.continueLiveEdits)
-      throw new PlayerPlanningFault("This road survey can only be opened from a checkpoint.");
-    const { journal } = source,
-      { head } = journal.snapshot();
-    if (!head.parent || head.catalog !== roadPageCatalog)
-      throw new PlayerPlanningFault("This road survey can only be opened from a checkpoint.");
     const attempt = new AbortController();
     const lifetime = AbortSignal.any([signal, attempt.signal]);
     let base: Awaited<ReturnType<PlayerCapability["open"]>> | undefined;
-    const read = telemetry.start("player.site.saved-road.read");
-    let checked = false;
+    const cold = source.kind === "restored" && !source.continueLiveEdits;
     try {
       let committedRoad: CommittedRoadDisplay | undefined;
-      try {
-        committedRoad = await readCommittedRoad(journal, lifetime);
-        read.setAttribute("scenurgy.road.published", !!committedRoad);
-        checked = true;
-      } finally {
-        telemetry.finish(read, lifetime.aborted ? "cancelled" : checked ? "ok" : "error");
+      if (source.kind === "restored") {
+        const { journal } = source,
+          { head } = journal.snapshot();
+        if (
+          head.catalog !== roadPageCatalog ||
+          (cold ? !head.parent : !!head.parent || liveRoadSurveys.get(journal) !== signal)
+        )
+          throw new PlayerPlanningFault("This signed road view does not own the requested World.");
+        const read = telemetry.start("player.site.saved-road.read");
+        let checked = false;
+        try {
+          committedRoad = await readCommittedRoad(journal, lifetime);
+          read.setAttribute("scenurgy.road.published", !!committedRoad);
+          checked = true;
+        } finally {
+          telemetry.finish(read, lifetime.aborted ? "cancelled" : checked ? "ok" : "error");
+        }
       }
       base = await sitePresentation.open.call(
         roadSurvey,
@@ -612,17 +623,24 @@ const roadSurvey: PlayerCapability = {
         lifetime,
         committedRoad,
       );
+      const { journal } = base;
+      if (source.kind === "fresh") liveRoadSurveys.set(journal, signal);
       const parent = controls.step.parentElement;
+      let amendment: PlayerAmendment | undefined;
       if (!committedRoad && parent) {
-        const { bindRoadOutletReview } = await import("../road-outlet-review");
-        await bindRoadOutletReview(journal, parent, lifetime);
+        if (cold) {
+          const { bindRoadOutletReview } = await import("../road-outlet-review");
+          await bindRoadOutletReview(journal, parent, lifetime);
+        } else {
+          const { roadCrossingAmendment } = await import("../road-crossing-authoring");
+          amendment = await roadCrossingAmendment(journal, signal, lifetime, telemetry);
+        }
       }
       lifetime.throwIfAborted();
       return {
         ...base,
+        ...(amendment && { amendment }),
         dispose() {
-          // Abort first: both the independent source and the native display
-          // lose the same view lifetime before any asynchronous completion.
           attempt.abort();
           base?.dispose();
         },
@@ -634,13 +652,6 @@ const roadSurvey: PlayerCapability = {
     }
   },
 };
-
-/** A retained reader cannot admit a preset or bless new Director input. */
-function unavailableRoadAuthoring(): Promise<never> {
-  return Promise.reject(
-    new PlayerPlanningFault("Road survey authoring isn't available in this view."),
-  );
-}
 
 /** Trusted menu order is independent of the order in which modules were discovered. */
 export const registration = {
@@ -674,6 +685,11 @@ export const registration = {
         },
       },
       {
+        label: "Signed road survey",
+        catalog: roadPageCatalog,
+        capability: roadSurvey,
+      },
+      {
         label: "Connected districts",
         catalog: walkNetworkCatalog,
         capability: {
@@ -690,12 +706,9 @@ export const registration = {
   async retained(): Promise<readonly PlayerCapability[]> {
     // Older commands, fields and catalogs stay bound to the same grant without
     // multiplying top-level menu entries or borrowing the active vocabulary.
-    return [
-      ...(await retainedSites()).map((kit) => ({
-        ...site,
-        ...siteAuthoring(() => Promise.resolve(kit)),
-      })),
-      roadSurvey,
-    ];
+    return (await retainedSites()).map((kit) => ({
+      ...site,
+      ...siteAuthoring(() => Promise.resolve(kit)),
+    }));
   },
 } satisfies PlayerRegistration;

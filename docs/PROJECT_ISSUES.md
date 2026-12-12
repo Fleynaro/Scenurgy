@@ -872,6 +872,8 @@ The [finite floor fixture](STAGE_1_IMPLEMENTATION_STATUS.md#t05-measured-static-
 
 ### P20
 
+**Reviewed crossing authoring in Composer, 2026-12-12.** [Signed road survey](../apps/client/player/README.md#build-or-inspect-one-signed-upper-crossing) can build one measured upper span after explicit review on a fresh editable World. The [Chromium case](../tests/browser/road-crossing-authoring.spec.ts) draws the survey, applies and saves revision two, opens it with Continue, and checks that a terminal refusal leaves the original World saveable without new stock. This does not add ramps, pedestrian or vehicle traversal, or autonomous metropolitan composition.
+
 **Committed upper crossings in Continue, 2026-12-12.** The ordinary Site scene shows a [verified optical overlay](../apps/client/rendering/site/transport/README.md) only after exact inherited stock readback. The [Chromium case](../tests/browser/road-outlet-review.spec.ts) picks a published span and refuses a missing bearing without changing the saved slot. This does not grant physics, walking, road attachment or an ordinary crossing writer.
 
 **Durable literal road transitions, 2026-12-12.** An [optional exact installation](../asset-packs/settlement/transport/literal-world/README.md) records a measured connector and supported landing in one transaction without editing the old road. [Real World checks](../tests/integration/spatial/literal-world.test.ts) exercise two signed surveys, native-only damage and exact inherited replay. The ordinary editor and regional writer remain separate.

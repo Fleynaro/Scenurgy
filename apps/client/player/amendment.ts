@@ -13,10 +13,12 @@ interface Owner {
   reserve(): boolean;
   /** Hide and dispose the old view once; no canvas ownership survives a publication. */
   retire(): void;
-  /** @returns A verified read-only projection of the same writer, never a generation request. */
-  project(): Promise<PlayerView>;
-  /** @param view - Verified published replacement. @param request - Its admitted command. */
-  install(view: PlayerView, request: ReviewedPlayerRequest): void;
+  /** @param refusal - A closed command with no World change. The shell must recheck it.
+   * @returns A verified read-only projection, never a generation request. */
+  project(refusal?: string): Promise<PlayerView>;
+  /** @param view - Verified replacement. @param request - Its admitted command.
+   * @param refusal - No World change; keep the previous committed request in the report. */
+  install(view: PlayerView, request: ReviewedPlayerRequest, refusal?: string): void;
 }
 
 /** @param port - Optional capability of the fresh visible root only.
@@ -38,13 +40,17 @@ export function bindAmendment(port: PlayerAmendment, owner: Owner) {
     b.textContent = text;
     return b;
   };
-  const review = action("Review addition"),
-    apply = action("Apply reviewed addition"),
+  const subject = port.subject ?? "addition";
+  const review = action("Review " + subject),
+    apply = action("Apply reviewed " + subject),
     stop = action("Stop attempt"),
-    again = action("Retry same addition"),
+    again = action("Retry same " + subject),
     show = action("Retry display only");
   message.setAttribute("role", "status");
-  message.setAttribute("aria-label", "Addition status");
+  message.setAttribute(
+    "aria-label",
+    subject.charAt(0).toUpperCase() + subject.slice(1) + " status",
+  );
   panel.append(title, fields, review, preview, apply, stop, again, show, message);
   owner.parent.append(panel);
   const { signal } = owner;
@@ -55,11 +61,14 @@ export function bindAmendment(port: PlayerAmendment, owner: Owner) {
   signal.addEventListener("abort", remove, { once: true });
   let epoch = 0,
     approved: ReviewedPlayerRequest | undefined,
+    reviewing: AbortController | undefined,
     running: AbortController | undefined;
   const reset = () => {
     if (fields.disabled) return;
     epoch++;
     approved = undefined;
+    reviewing?.abort();
+    reviewing = undefined;
     preview.textContent = message.textContent = "";
     apply.hidden = preview.hidden = again.hidden = show.hidden = stop.hidden = true;
     review.disabled = false;
@@ -70,11 +79,13 @@ export function bindAmendment(port: PlayerAmendment, owner: Owner) {
   review.onclick = () => {
     if (fields.disabled || review.disabled) return;
     reset();
-    const started = epoch;
+    const started = epoch,
+      currentReview = new AbortController();
+    reviewing = currentReview;
     review.disabled = true;
     message.textContent = "Checking this request…";
     void port
-      .review(read())
+      .review(read(), AbortSignal.any([signal, currentReview.signal]))
       .then((request) => {
         if (signal.aborted || started !== epoch) return;
         approved = request;
@@ -85,7 +96,9 @@ export function bindAmendment(port: PlayerAmendment, owner: Owner) {
       })
       .catch(() => {
         if (signal.aborted || started !== epoch) return;
-        message.textContent = "Check the parcel and both coordinates. No changes made.";
+        message.textContent = port.subject
+          ? "The selected " + subject + " could not be reviewed. No changes made."
+          : "Check the parcel and both coordinates. No changes made.";
         review.disabled = false;
       });
   };
@@ -108,8 +121,8 @@ export function bindAmendment(port: PlayerAmendment, owner: Owner) {
       again.hidden = true;
       again.onclick = null;
       stop.hidden = stop.disabled = false;
-      message.textContent = "Planning the addition…";
-      const result = await run(running.signal);
+      message.textContent = "Planning the " + subject + "…";
+      const result = await run(running.signal).catch(() => ({ kind: "Stale" }) as const);
       running = undefined;
       if (retired()) return;
       stop.hidden = true;
@@ -123,16 +136,21 @@ export function bindAmendment(port: PlayerAmendment, owner: Owner) {
         };
         return;
       }
+      reviewing?.abort();
+      reviewing = undefined;
       owner.retire();
       if (result.kind === "Stale") {
         message.textContent = "This review no longer matches the World. Close without saving.";
         return;
       }
+      const refusal = result.kind === "Refused" ? result.reason : undefined;
       const activate = async () => {
         show.hidden = true;
         show.onclick = null;
-        message.textContent = "Addition committed. Opening the updated view…";
-        const fresh = await result.display(() => owner.project()).catch(() => undefined);
+        message.textContent = refusal
+          ? "No change committed. Reopening the verified view…"
+          : "Committed. Opening the updated view…";
+        const fresh = await result.display(() => owner.project(refusal)).catch(() => undefined);
         if (signal.aborted) {
           fresh?.dispose();
           return;
@@ -140,13 +158,16 @@ export function bindAmendment(port: PlayerAmendment, owner: Owner) {
         if (fresh) {
           signal.removeEventListener("abort", remove);
           remove();
-          owner.install(fresh, request);
+          owner.install(fresh, request, refusal);
           return;
         }
         owner.retire();
         show.hidden = false;
-        message.textContent =
-          "Committed but not displayed. Retry the view before saving. This will not add another parcel.";
+        message.textContent = refusal
+          ? "No change committed. Retry the view before saving."
+          : "Committed but not displayed. Retry the view before saving. This will not apply another " +
+            subject +
+            ".";
         show.onclick = () => {
           void activate();
         };
