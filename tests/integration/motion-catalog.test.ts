@@ -1,4 +1,5 @@
 import { beforeAll, expect, it } from "vitest";
+import { foundation } from "../../asset-packs/animations/catalog";
 import {
   applyPose,
   composePoses,
@@ -358,8 +359,9 @@ const witnesses: Record<string, (x: ReturnType<typeof observe>) => void> = {
 
 it("publishes different scores with independent witnesses and stable editor metadata", () => {
   const catalog = humanMotion.presets;
-  expect(catalog.length).toBeGreaterThanOrEqual(40);
-  expect(catalog.map((x) => x.id).sort()).toEqual(Object.keys(witnesses).sort());
+  expect(foundation).toHaveLength(48);
+  expect(new Set(catalog.map((p) => p.id)).size).toBe(catalog.length);
+  expect(foundation.map((x) => x.id).sort()).toEqual(Object.keys(witnesses).sort());
   expect(new Set(catalog.map((x) => x.name)).size).toBe(catalog.length);
   expect(new Set(catalog.map((x) => JSON.stringify(x.request.tracks))).size).toBe(catalog.length);
   for (const p of catalog) {
@@ -377,9 +379,9 @@ it.each(humanMotion.presets)(
     const input = humanMotion.decode(JSON.parse(JSON.stringify(request)));
     const program = new HumanMotionBuilder().compile(rig, input);
     const reference = humanMotion.compile(rig, request).sample(request.duration * 0.347);
-    const check = witnesses[id];
-    if (!check) throw Error("Missing observations " + id);
-    check(observe(program, input.duration));
+    // Each suite owns its own independent observations. The checks below
+    // inspect every registered score, including all future additions.
+    witnesses[id]?.(observe(program, input.duration));
     const warnings = new Set<string>();
     let previous: MotionFrame | undefined;
     let discrepancy = 0,

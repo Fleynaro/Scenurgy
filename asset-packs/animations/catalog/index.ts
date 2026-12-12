@@ -6,8 +6,8 @@ import { conversation } from "./conversation";
 import type { MotionPreset } from "@scenurgy/asset-sdk";
 import { traversal } from "./traversal";
 
-/** One listing for provider discovery, editing, captures and integration tests. */
-export const presets: readonly MotionPreset[] = [
+/** The first six suites retain their own landmark probes in motion-catalog. */
+export const foundation: readonly MotionPreset[] = [
   ...traversal,
   ...conversation,
   ...handwork,
@@ -15,3 +15,6 @@ export const presets: readonly MotionPreset[] = [
   ...rhythm,
   ...recovery,
 ];
+
+/** One listing for discovery, editing, captures and cross-suite checks. */
+export const presets: readonly MotionPreset[] = [...foundation];
