@@ -4,6 +4,7 @@ import type { ComputePool } from "../../compute/compute-pool";
 import { logicalFields } from "../../compute/logic/logic-input";
 import { sameOpticalStamp } from "../static-rays";
 import type { OpticalStamp, OpticalBatchReading } from "../static-rays";
+import { countOpticalWork } from "../work";
 import {
   decodeOpticalRayResult,
   decodeOpticalSegments,
@@ -75,6 +76,7 @@ export async function installWorkerOptics(
         buffers,
         trace,
       };
+      countOpticalWork(action);
       const result = await pool.submit({
         key: "world.optics." + action,
         priority: 0,

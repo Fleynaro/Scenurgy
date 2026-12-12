@@ -8,6 +8,7 @@ import type {
 } from "@scenurgy/asset-sdk";
 import { parseDurableId } from "@scenurgy/contracts";
 import type { DurableId, LocalId, Vec3 } from "@scenurgy/contracts";
+import { countOpticalWork } from "./work";
 
 /** A sealed static materialization in the common frame; an interface is instance-local, not a material name. */
 export interface StaticOpticalInstance {
@@ -74,6 +75,7 @@ function triangleBounds(a: Vec3, b: Vec3, c: Vec3): AssetBounds {
 export function captureTriangles(
   instances: readonly StaticOpticalInstance[],
 ): readonly OpticalTriangle[] {
+  countOpticalWork("capture");
   if (instances.length > 256) throw new RangeError("Optical instance budget");
   const seen = new Set<DurableId>(),
     all: OpticalTriangle[] = [];

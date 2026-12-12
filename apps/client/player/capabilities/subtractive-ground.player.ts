@@ -155,7 +155,8 @@ export const subtractiveGround: PlayerCapability = {
   async open(source, controls, telemetry, signal) {
     const { canvas, status } = controls;
     const span = telemetry.start("player.static-surface.open");
-    const parent = telemetry.extract(telemetry.inject(span));
+    const sourceTrace = telemetry.inject(span),
+      parent = telemetry.extract(sourceTrace);
     const observe = (phase: string) => telemetry.observe(phase, parent);
     let shown = false;
     try {
@@ -237,38 +238,44 @@ export const subtractiveGround: PlayerCapability = {
       const appearance = prepared.construction.slots[0]?.appearance;
       if (!appearance || appearances.size !== 1)
         throw Error("Expected a single bound ground finish");
-      const sensor = createPlayerSensor(
-        {
-          stamp: {
-            world: snapshot.world,
-            timeline: snapshot.timeline,
-            frame: portal.frame,
-            worldRevision: snapshot.revision,
-            tick: 0,
-            snapshotEpoch: snapshot.writerEpoch,
-          },
-          covered: [{ min: host.portalScope.min, max: host.portalScope.max }],
-          instances: [
-            {
-              id: portal.owner,
-              pose: asset.pose,
-              prepared,
-              thinSheets: [],
-              built: {
-                schemaVersion: 1,
-                recipe: asset.recipe.digest,
-                level: 0,
-                geometry: [portal.mesh.geometry],
-              },
+      // Rendering needs the verified mesh and its bound finish immediately.
+      // Walking does not need an optical roster, slot dictionary or compute
+      // lease. Form those only for a live explicit observation, never on aim.
+      const capture = () => {
+        return createPlayerSensor(
+          {
+            stamp: {
+              world: snapshot.world,
+              timeline: snapshot.timeline,
+              frame: portal.frame,
+              worldRevision: snapshot.revision,
+              tick: 0,
+              snapshotEpoch: snapshot.writerEpoch,
             },
-          ],
-        },
-        new Map([[parseSymbol("rock:neutralStone", ""), "stone-colored surface"]]),
-        current,
-        telemetry,
-        telemetry.inject(span),
-        signal,
-      );
+            covered: [{ min: host.portalScope.min, max: host.portalScope.max }],
+            instances: [
+              {
+                id: portal.owner,
+                pose: asset.pose,
+                prepared,
+                thinSheets: [],
+                built: {
+                  schemaVersion: 1,
+                  recipe: asset.recipe.digest,
+                  level: 0,
+                  geometry: [portal.mesh.geometry],
+                },
+              },
+            ],
+          },
+          new Map([[parseSymbol("rock:neutralStone", ""), "stone-colored surface"]]),
+          current,
+          telemetry,
+          sourceTrace,
+          signal,
+        );
+      };
+      let sensor: ReturnType<typeof createPlayerSensor> | undefined;
       const walking = createGroundedView(
         {
           grant: {
@@ -289,7 +296,11 @@ export const subtractiveGround: PlayerCapability = {
           // Only the headless adapter's exact three-event generation prefix establishes the
           // complete one-owner survey. A later revision could contain additional or moved solids.
           current,
-          observeSight: (eye, live, request) => sensor.observe(eye, live, request),
+          observeSight: (eye, live, request) => {
+            if (signal.aborted || request.aborted) return Promise.resolve({ kind: "Cancelled" });
+            if (!live() || !current()) return Promise.resolve({ kind: "Stale" });
+            return (sensor ??= capture()).observe(eye, live, request);
+          },
           ...(source.kind === "restored" && source.viewpoint && { saved: source.viewpoint }),
         },
         controls,
@@ -353,7 +364,7 @@ export const subtractiveGround: PlayerCapability = {
           flight: view.flight,
           viewpoint: walking.viewpoint,
           dispose() {
-            sensor.dispose();
+            sensor?.dispose();
             view.dispose();
           },
         };

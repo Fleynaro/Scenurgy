@@ -12,6 +12,8 @@ Run `npm exec vitest run tests/integration/perception`. This first slice does no
 
 ## Shared worker execution
 
+[Optical work counters](work.ts) report cumulative calls within one realm in the latest `scenurgy.optics.work` User Timing mark. Snapshot creation, private packing, the three submit actions, triangle capture and actual casts are counted separately, including work whose result is later refused or cancelled. The page and each worker have separate totals. Only numeric counters are published, once per uninterrupted slice; neither rendering nor elapsed time advances them. Diagnostics are not a coverage or successful-delivery receipt.
+
 [The worker adapter](worker/README.md) retains a bounded static index in the shared ComputePool, accepts ordered ray batches, and revokes obsolete evidence on changed capture, cancellation or realm eviction.
 
 [On-demand surface observation](surface-observation.ts) projects a 3 × 3 perspective field from a synthetic eye, groups exposed samples by physical slot and direction, applies the observer's incident-light and sample thresholds, and emits only generic or explicitly authorized appearance descriptions. A terminal opaque hit now reports the transmission arriving at that surface; its outgoing transmission remains zero. Older records without an incident fraction can only confirm direct opaque visibility. Partial coverage stays partial and stale eyes receive no historical identities. This is sampled visible appearance, not a semantic object classifier, true-ID query or automatic change to actor knowledge. The [player sensor](../player/perception/README.md) consumes the service on a real generated surface.

@@ -10,6 +10,7 @@ import type { TraceCarrier } from "@scenurgy/telemetry";
 import { isWorkerTrace } from "../../compute/compute-protocol";
 import { logicalCount, logicalFields } from "../../compute/logic/logic-input";
 import type { StaticOpticalInstance } from "../geometry";
+import { countOpticalWork } from "../work";
 import type { OpticalStamp, OpticalRayResult, OpticalSegment } from "../static-rays";
 export type { OpticalSegment } from "../static-rays";
 import type { AssetBounds } from "@scenurgy/asset-sdk";
@@ -197,6 +198,7 @@ export function decodeOpticalRayResult(raw: unknown, ray: OpticalSegment): Optic
 /** @param snapshot - Trusted complete membership; independently resident source arrays stay caller-owned.
  * @returns Bounded copied transfer payload. Inspect backing-store sizes before allocating new buffers or entering the pool. */
 export function packOpticalSnapshot(snapshot: WorkerOpticalSnapshot) {
+  countOpticalWork("pack");
   const cap = opticalWorkerLimits;
   if (snapshot.instances.length > cap.instances || snapshot.covered.length > cap.cells)
     throw new RangeError("Optical capture too large");

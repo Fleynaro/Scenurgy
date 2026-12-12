@@ -9,6 +9,7 @@ import { coveredPrefix, crossingTolerance, intersect, interval } from "./interse
 import type { Crossing, Segment } from "./intersections";
 import { buildPatchIndex } from "./patch-index";
 import type { PatchNode } from "./patch-index";
+import { countOpticalWork } from "./work";
 
 export type { OpticalAttribution, StaticOpticalInstance } from "./geometry";
 
@@ -235,6 +236,7 @@ export function createStaticOpticalRays(
       : { kind: "Clear", transmission: throughput, crossings };
   };
   return (query) => {
+    countOpticalWork("ray");
     const work: Work = { visits: 0, hits: 0 };
     let span: ReturnType<Observer> | undefined, result: OpticalRayResult | undefined;
     try {

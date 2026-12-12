@@ -172,8 +172,9 @@ export function createGroundedView(
         /** Camera eyes remain inside the mechanical capsule and face its local heading. */
         const project = (): void => {
           const { centre } = pose,
-            eye = camera.position;
-          eye.set(centre[0], centre[1] + 0.62, centre[2]);
+            eye = camera.position,
+            eyeY = centre[1] + 0.62;
+          eye.set(centre[0], eyeY, centre[2]);
           camera.setTarget(
             eye.add(
               new Vector3(
@@ -183,7 +184,10 @@ export function createGroundedView(
               ),
             ),
           );
-          sight?.aim({ eye: [eye.x, eye.y, eye.z], yaw, pitch });
+          // TargetCamera.setTarget can mutate camera.position.z by a rendering
+          // epsilon on an X heading. Sight belongs to the accepted actor pose,
+          // not to that implementation detail (or an orbit camera).
+          sight?.aim({ eye: [centre[0], eyeY, centre[2]], yaw, pitch });
           bookmark = { witness: world.witness, frame: pose.frame, centre, yaw, pitch };
           status.dataset.walkCentre = centre.join(",");
           status.dataset.walkYaw = String(yaw);

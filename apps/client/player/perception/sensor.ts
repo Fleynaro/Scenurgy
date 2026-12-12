@@ -1,3 +1,4 @@
+import { countOpticalWork } from "../../perception/work";
 import type { QualifiedSymbol } from "@scenurgy/contracts";
 import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
 import { createBrowserComputePool } from "../../compute/compute-browser";
@@ -45,6 +46,7 @@ export function createPlayerSensor(
       ),
     ]),
   );
+  countOpticalWork("snapshot");
   function dispose(): void {
     if (local.signal.aborted) return;
     local.abort();
@@ -79,6 +81,11 @@ export function createPlayerSensor(
           ));
           try {
             const lease = await pending;
+            // Even an already-resolved installation yields to the event loop.
+            // A step, turn or exit in that gap must not enqueue a stale batch.
+            // The session-owned index itself is independent of this eye.
+            if (request.aborted || !live())
+              return { kind: "Unknown", reason: request.aborted ? "Cancelled" : "StaleSnapshot" };
             const reading = await lease.query(segments, request);
             if (
               reading.kind === "Unknown" &&
