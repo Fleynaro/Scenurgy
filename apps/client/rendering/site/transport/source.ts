@@ -15,12 +15,21 @@ import {
   extractBearingSource,
   type BearingSource,
 } from "@scenurgy/settlement-pack/transport/bearing-source";
-import { WorldFault, type WorldJournal } from "@scenurgy/world";
+import { WorldFault, type EventBatch, type WorldJournal } from "@scenurgy/world";
 import { siteOutputBytes } from "../../../compute/site/packet";
 import { measureRoadSource } from "./evidence";
 import { copySheet, sheetBytes, type RoadPart, type Sheet } from "./streams";
 
-import { roadPublication, type InheritedRoadOrigin, type RoadSourceScope } from "./origin";
+import { readRoadGroup, type RoadRecoveryPorts, type RoadGroupScope } from "./road-group";
+import { restockRoadGroup, type RecoveredRoadGroup } from "./recovery";
+import {
+  inheritedRoadOrigin,
+  roadPublication,
+  type InheritedRoadOrigin,
+  type RoadSourceScope,
+} from "./origin";
+export type { RoadRecoveryPorts, RoadGroupScope } from "./road-group";
+export type { RecoveredRoadGroup } from "./recovery";
 export { inheritedRoadOrigin, type InheritedRoadOrigin, type RoadSourceScope } from "./origin";
 
 /** Host-only work ceilings. Lowering these never changes returned geometry. */
@@ -154,7 +163,7 @@ function lease(
  * @param inherited - Optional host pin, mandatory only on inherited surfaces.
  * @returns One bounded stock read, never a write, placement right or absence proof.
  * No reader of this edition can silently rewind an extension to the birth recipe. */
-export async function openRoadSource(
+export function openRoadSource(
   journal: WorldJournal,
   kit: SiteInstallation,
   scope: RoadSourceScope,
@@ -162,12 +171,31 @@ export async function openRoadSource(
   budget: RoadSourceBudget = {},
   inherited?: InheritedRoadOrigin,
 ): Promise<RoadSourceResult> {
+  // No extra arguments, permits or owner lists can change this placement read.
+  return readSource(journal, kit, scope, signal, budget, inherited);
+}
+
+/** The sole non-empty page admitted here is the exact, verified original
+ * publication. This gate is private; its address cannot cross an RPC. */
+async function readSource(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  scope: RoadSourceScope,
+  signal: AbortSignal,
+  budget: RoadSourceBudget,
+  inherited: InheritedRoadOrigin | undefined,
+  group?: { readonly batch: EventBatch; readonly count: number; readonly active: () => boolean },
+): Promise<RoadSourceResult> {
   signal.throwIfAborted();
   const publication = roadPublication(journal, kit, scope, inherited);
   if (!publication) return refuse("Scope");
   const { head, view, birth, binding, stamp } = publication;
   const { cell, port } = stamp;
-  const current = () => !signal.aborted && journal.head() === head && journal.read() === view;
+  const current = () =>
+    (group?.active() ?? true) &&
+    !signal.aborted &&
+    journal.head() === head &&
+    journal.read() === view;
   const check = () => {
     signal.throwIfAborted();
     if (!current()) throw Error("Retired road read");
@@ -197,7 +225,11 @@ export async function openRoadSource(
     if (
       old.reservations.length ||
       old.assets.some((a) => !locals.has(a.owner)) ||
-      page.assets.length ||
+      // The proof already matched each birth and live recipe in the same
+      // immutable view. Matching cardinality and the sole birth batch now
+      // excludes both a missing member and an unrelated replacement.
+      page.assets.length !== (group?.count ?? 0) ||
+      page.assets.some((asset) => journal.birthBatch(asset.owner) !== group?.batch) ||
       page.reservations.length
     )
       return refuse("Occupied");
@@ -282,5 +314,85 @@ export async function openRoadSource(
     )
       return refuse("BudgetExceeded");
     return refuse("InvalidSource");
+  }
+}
+
+const groups = new WeakSet<RecoveredRoadGroup>();
+/** @param group - Original group object, never its copied digest. @param journal -
+ * Host journal. @param kit - Exact linked installation. @returns Current issue
+ * identity only; callers must independently verify mutable mesh bytes. */
+export function roadGroupCurrent(
+  group: RecoveredRoadGroup,
+  journal: WorldJournal,
+  kit: SiteInstallation,
+) {
+  return groups.has(group) && roadSourceCurrent(group.source, journal, kit);
+}
+
+/** @param journal - Integrity-checked World. @param ports - Trusted linked cold
+ * projector and survey authority. @param scope - Exact group coordinates.
+ * @param signal - Operation and lease lifetime. @param budget - Optional reduced
+ * source ceilings. @returns Freshly remeasured original stock, or a refusal
+ * without issuing any usable geometry. Never re-plan around missing members. */
+export async function restoreRoadGroup(
+  journal: WorldJournal,
+  ports: RoadRecoveryPorts,
+  scope: RoadGroupScope,
+  signal: AbortSignal,
+  budget: RoadSourceBudget = {},
+): Promise<RecoveredRoadGroup | Refusal<Reject | "InvalidGroup">> {
+  signal.throwIfAborted();
+  const kit = ports.site,
+    snapshot = journal.snapshot();
+  if (snapshot.head.revision > 100) return refuse("BudgetExceeded");
+  const current = () => journal.head() === snapshot.head && journal.read() === snapshot.view;
+  const check = () => {
+    signal.throwIfAborted();
+    if (!current()) throw Error("Retired road group read");
+  };
+  let active = true,
+    complete = false;
+  try {
+    const proof = await readRoadGroup(journal, ports, scope, snapshot, check);
+    check();
+    if (!proof) return { kind: "Rejected", reason: "InvalidGroup" };
+    const address = proof.plan.source;
+    const opened = await readSource(
+      journal,
+      kit,
+      address,
+      signal,
+      budget,
+      inheritedRoadOrigin(journal, kit, address),
+      { batch: proof.batch, count: proof.rows.length, active: () => active },
+    );
+    check();
+    if (opened.kind !== "Ready") return opened;
+    const stock = await restockRoadGroup(proof, ports, opened.source, signal, check);
+    check();
+    if (!stock) return refuse("Physical");
+    const ready: RecoveredRoadGroup = Object.freeze({
+      kind: "Ready",
+      stock,
+      choice: proof.choice,
+      source: opened.source,
+      revision: proof.batch.revision,
+      commandCursor: proof.commandCursor,
+    });
+    groups.add(ready);
+    complete = true;
+    return ready;
+  } catch (error) {
+    signal.throwIfAborted();
+    if (!current()) return refuse("Stale");
+    if (
+      (error instanceof WorldFault || error instanceof ContractFault) &&
+      error.code === "BudgetExceeded"
+    )
+      return refuse("BudgetExceeded");
+    return { kind: "Rejected", reason: "InvalidGroup" };
+  } finally {
+    // A survey callback retaining a failed provisional source cannot reuse it.
+    if (!complete) active = false;
   }
 }

@@ -111,5 +111,46 @@ The [publication checks](../../../../../tests/integration/spatial/layered-road-p
 use two real signed surveys and ordinary World admission/commit. They verify
 logical recovery of separate owners and terrain after a checkpoint. This is an
 opt-in execution port, not a full city layout strategy or a player command.
-The fresh-placement reader still refuses an occupied page; cold geometric
-activation of newly committed members requires a separate exact group reader.
+The fresh-placement reader still refuses an occupied page. There is a
+separate read for a committed group; neither read activates a physics body.
+
+## Restoring one published group
+
+Use [restoreRoadGroup](source.ts) with the host journal and linked
+[RoadRecoveryPorts](road-group.ts). Its selector identifies the current
+world, timeline, catalog, terrain owner, **road** revision and terminal
+command cursor. Do not derive the latter from the revision. No list of
+approved occupants is a valid input. The projector receives the receipt's
+original normalized command, intent and prior revision, plus a separate
+current snapshot. It must rederive the authorized alternatives **without**
+adapting them to the winning membership. It cannot depend on a fabricated
+historical view. A fork projects the current reader's timeline while the
+signed terrain and original road command keep their true publishers.
+
+1. Look up that exact event batch and local or inherited terminal receipt.
+   Check the branch prefix, typed command hash (64 KiB), appendix digest,
+   recorded choice (96 KiB), original Site and issued page. Verify one
+   complete authorized assignment of up to 32 live owners, each original
+   birth, SDK recipe hash and provider/package/role/frame. No geometry is
+   opened for foreign occupancy, a tombstone, a reservation in either
+   inspected frame, or a mismatched recipe. The ordinary placement read
+   still returns `Occupied` on this same road page.
+2. Re-read the genuine signed survey under the same source budgets. The
+   [fixed-choice recovery](recovery.ts) checks the original cells, topology,
+   bearings and both mesh streams against real current stock. Neither a new
+   best fit nor the newest appendix overrides the selected publication.
+   Reconstruct the stock and compare the **whole** asset bindings, including
+   translation. Translation is outside the recipe digest and is checked at
+   this second stage. A failed provisional lease retires immediately.
+3. Keep the original group and check `roadGroupCurrent(group, journal, kit)`
+   before use. The check covers host identity, not bytes in a caller-owned
+   draw/contact array. A runtime handoff must independently re-seal its own
+   detached streams against the retained recipes. Drop stale observations,
+   including after an unrelated command or writer change.
+
+The [recovery probes](../../../../../tests/integration/spatial/layered-road-recovery.test.ts)
+exercise two signed orientations, a cancelled predecessor, a nested cold
+continuation and fresh suppliers that actually prefer a different footing.
+They also isolate a changed pose with an unchanged recipe. This is an
+opt-in read of one group, not permission to build additional roads or infer
+clearance in another frame.

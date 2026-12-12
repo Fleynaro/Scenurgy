@@ -61,3 +61,11 @@ commit but never confers authority to write roads.
 World prefixes, including a cancellation before the Site existed. A new child
 host may pin the original receipt without changing its physical survey. Neither
 sibling pins nor equal revisions with a different parent cursor are sufficient.
+
+
+[Layered road recovery](layered-road-recovery.test.ts) uses the [ordinary
+writer fixture](layered-road-install.ts) to reopen the same five distinct
+owners even when a different valid footing is now cheaper. It pairs original
+and nested continuation reads with independently changed frame, pose, recipe,
+receipt, member, reservation and late-writer controls. It does not install
+runtime bodies. See the [read contract](../../../apps/client/rendering/site/transport/README.md).
