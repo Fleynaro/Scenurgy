@@ -18,6 +18,8 @@ import {
   planSiteFrontier,
   siteFrontierVersion,
   verifyFrontierStock,
+  supportsDryApproaches,
+  roadSection,
   visitPad,
   frontierSide as side,
 } from "@scenurgy/settlement-pack/frontier";
@@ -26,6 +28,7 @@ import {
   siteDraft,
   installSiteProviders,
   regionalSitePack,
+  feederSitePack,
   siteGeneration,
   restoreSite,
 } from "@scenurgy/settlement-pack/specialists";
@@ -37,10 +40,16 @@ import {
 import { executeSiteWork } from "../../../apps/client/compute/site/worker";
 import { packetHash, frontierReply, geometryBytes } from "../../../apps/client/compute/site/packet";
 import { createSolidRayQuery } from "../../../apps/client/physics/physical-ray";
+import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
 const signal = new AbortController().signal;
 
-async function source() {
-  const kit = await installSiteProviders([siteBuildings, regionalSitePack, habitatSitePack]);
+async function source(derive = false) {
+  const kit = await installSiteProviders([
+    siteBuildings,
+    regionalSitePack,
+    habitatSitePack,
+    ...(derive ? [feederSitePack] : []),
+  ]);
   const root = {
     world: parseDurableId("world:streets", ""),
     timeline: parseDurableId("branch:west", ""),
@@ -65,8 +74,8 @@ async function source() {
         id: "byway",
         layer: "road",
         vertices: [
-          [0, 7],
-          [18, 7],
+          [derive ? 4 : 0, 7],
+          [derive ? 14 : 18, 7],
         ],
       },
     ],
@@ -377,6 +386,130 @@ it("does not let a cooked lot outlive its grant even if the street, terrain and 
     }
   } finally {
     stale.dispose();
+    scene.dispose();
+    engine.dispose();
+  }
+}, 30000);
+
+/** A tiny cut in the old street can be invisible from both its hub and the
+ * legal new doorway. Shrink only the outside corner, not its centreline. */
+function cutShoulder(mesh: SiteGeometry, at: Cell, dir: Cell, delta: number) {
+  const copy = structuredClone(mesh);
+  const { size: n, cellSize: pitch } = mesh.coverage;
+  const { pathHalf } = roadSection(pitch);
+  const [dx, dz] = dir;
+  for (const b of copy.batches)
+    for (const p of b.parts) {
+      if (p.part !== "path" || p.owner !== null) continue;
+      for (let i = p.firstFace * 3; i < (p.firstFace + p.faceCount) * 3; i++) {
+        const k = 3 * Number(b.indices[i]);
+        const x = Number(b.positions[k]) - (at[0] + 0.5 - n / 2) * pitch;
+        const z = Number(b.positions[k + 2]) - (at[1] + 0.5 - n / 2) * pitch;
+        if (
+          Math.abs(x * dx + z * dz - pitch / 2) > 1e-5 ||
+          Math.abs(z * dx - x * dz - pathHalf) > 1e-5
+        )
+          continue;
+        b.positions[k] = Number(b.positions[k]) - dx * delta;
+        b.positions[k + 2] = Number(b.positions[k + 2]) - dz * delta;
+        return copy;
+      }
+    }
+  throw Error("Missing source shoulder");
+}
+
+it("requires both opaque and native indexed panels all the way from the old network through the signed road", async () => {
+  const { kit, plan, field, tiers, send } = await source(true);
+  expect(plan.feeders).toHaveLength(2);
+  const route = plan.feeders?.[0];
+  if (!route) throw Error("No new approach");
+  const port = field.ports.find((p) => p.id === route.port);
+  const i = route.cells.at(-3);
+  if (!port || i === undefined) throw Error("No interior station");
+  const at: Cell = [i % plan.size, Math.floor(i / plan.size)];
+  const original = buildSiteGeometry(plan, "near", 0, plan.size, undefined, kit.stock);
+  const entry = await readSiteSurfaces(original, plan, signal);
+  const ground = entry?.contacts.find((c) => c.owner === null);
+  expect(supportsDryApproaches(field, original, ground)).toBe(true);
+  expect(supportsDryApproaches(field, original, undefined)).toBe(false);
+  const glass = {
+    ...original,
+    batches: original.batches.map((b) =>
+      b.parts.some((r) => r.part === "path") ? { ...b, material: "glass" as const } : b,
+    ),
+  };
+  expect(supportsDryApproaches(field, glass, ground)).toBe(false);
+  const reversed = structuredClone(original);
+  for (const b of reversed.batches)
+    for (const r of b.parts) {
+      if (r.part !== "path") continue;
+      for (let k = r.firstFace * 3; k < (r.firstFace + r.faceCount) * 3; k += 6) {
+        const [a, b0, c, d] = [0, 1, 2, 5].map((i) => Number(b.indices[k + i]));
+        b.indices.set([Number(c), Number(d), Number(b0), Number(d), Number(a), Number(b0)], k);
+      }
+    }
+  expect(supportsDryApproaches(field, reversed, ground)).toBe(true);
+  const { scene, engine } = await nativeScene();
+  const retained = await prepareFrontierSolids(scene, field, original, signal);
+  try {
+    for (const delta of [0.000125, 0.032]) {
+      const missing = cutShoulder(original, at, port.out, delta);
+      const sources = await readSiteSurfaces(missing, plan, signal);
+      if (!sources) throw Error("Damaged receipt must still decode");
+      const damaged = sources.contacts.find((c) => c.owner === null);
+      expect(supportsDryApproaches(field, missing, ground)).toBe(false);
+      expect(supportsDryApproaches(field, original, damaged)).toBe(false);
+      await expect(prepareFrontierSolids(scene, field, missing, signal)).rejects.toThrow(
+        "Missing indexed feeder support",
+      );
+    }
+    const hub = structuredClone(original);
+    const pitch = plan.cellSize,
+      [u, v] = at;
+    let omitted = false;
+    for (const b of hub.batches)
+      for (const p of b.parts) {
+        if (p.owner !== null || p.part !== "path") continue;
+        for (let j = p.firstFace * 3; j < (p.firstFace + p.faceCount) * 3; j += 3) {
+          const xs = [0, 1, 2].map(
+            (k) =>
+              Number(b.positions[3 * Number(b.indices[j + k])]) - (u + 0.5 - plan.size / 2) * pitch,
+          );
+          const zs = [0, 1, 2].map(
+            (k) =>
+              Number(b.positions[3 * Number(b.indices[j + k]) + 2]) -
+              (v + 0.5 - plan.size / 2) * pitch,
+          );
+          if (Math.max(...xs.map(Math.abs), ...zs.map(Math.abs)) < 0.25 * pitch) {
+            b.indices[j] = Number(b.indices[j + 1]);
+            omitted = true;
+          }
+        }
+      }
+    expect(omitted).toBe(true);
+    expect(supportsDryApproaches(field, hub, ground)).toBe(false);
+    // Every old rim and both independently transferred districts still have
+    // valid contacts. Neither one is evidence for the missing interior hub.
+    for (const plot of tiers) {
+      const cell = block(plot.front),
+        { geometry } = await send(cell);
+      const lease = await prepareFrontierSolids(scene, field, geometry, signal, cell);
+      expect(lease.armsCovered).toBe(true);
+      lease.dispose();
+    }
+    const rim: Cell = [port.at[0] + port.out[0], port.at[1] + port.out[1]];
+    const target = block(rim),
+      { geometry } = await send(target);
+    if (!geometry) throw Error("No exterior partner");
+    const good = await prepareFrontierSolids(scene, field, geometry, signal, target);
+    good.dispose();
+    const local: Cell = [rim[0] - target[0] * side, rim[1] - target[1] * side];
+    const notched = cutShoulder(geometry, local, port.out, 0.000125);
+    await expect(prepareFrontierSolids(scene, field, notched, signal, target)).rejects.toThrow(
+      "Missing indexed feeder support",
+    );
+  } finally {
+    retained.dispose();
     scene.dispose();
     engine.dispose();
   }

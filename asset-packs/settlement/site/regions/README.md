@@ -107,6 +107,15 @@ of route labels. [World tests](../../../../tests/integration/settlement/site-reg
 exercise omitted bearings, blocked rims, order independence, old editions,
 authority loss and hostile shortened recipes.
 
+When the expedition opens, the [indexed path proof](../../builders/site/feeder-support.ts)
+checks near opaque surfaces and the decoded physical index buffer separately.
+It requires the full sloping shoulders, both triangles of every hub and the
+original and exterior approaches, regardless of face order or choice of
+diagonal. It buckets triangles by station once per admitted source, never on
+the flight loop. A damaged old shoulder cannot borrow an intact doorway or
+the earth beneath a road. This source check precedes native cooking and is
+not by itself proof that the physics backend can traverse every join.
+
 ## Signed materialization
 
 The public [frontier](../../frontier.ts) needs the original stock registry

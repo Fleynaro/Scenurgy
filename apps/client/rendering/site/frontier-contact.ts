@@ -13,6 +13,7 @@ import {
   roadSection,
   roadSurface,
   supportsFrontierArms,
+  supportsDryApproaches,
   verifyFrontierStock,
   type SiteFrontier,
 } from "@scenurgy/settlement-pack/frontier";
@@ -90,6 +91,16 @@ export async function prepareFrontierSolids(
       const measured = await readSiteSurfaces(geometry, coverage, signal, pause);
       signal.throwIfAborted();
       if (!measured || scene.isDisposed) throw Error("Unverified continuation contacts");
+      if (
+        original.feeders &&
+        !supportsDryApproaches(
+          field,
+          geometry,
+          measured.contacts.find((p) => p.owner === null),
+          cell,
+        )
+      )
+        throw Error("Missing indexed feeder support");
       if (cell) armsCovered = supportsFrontierArms(field, cell, geometry);
       for (const p of measured.contacts) {
         const name =

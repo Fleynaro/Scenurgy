@@ -1,0 +1,236 @@
+import { frontierSide as side, type SiteFrontier } from "../../site/frontier";
+import { cell, directions } from "../../site/lattice";
+import type { Cell } from "../../site/model";
+import { roadSection, roadSurface } from "../../site/road-profile";
+import { siteSurfaceBehavior, type SiteGeometry } from "./index";
+import { observeFrontierRoadMouth, type FrontierMouthContact } from "./frontier-support";
+
+/** Four exact indexed corners, ordered around one CCW path panel. Bits
+ * 0..3 are the missing corner of each rendered triangle. Bits 4..7 are from
+ * a separate native contact stream. A camera hit is not a contact receipt. */
+interface Panel {
+  readonly corners: Float32Array;
+  mask: number;
+}
+
+/** Reconstruct the obligatory station cross-sections only, not a copy of the
+ * mesh or an approximate AABB. The six dry-arm corners must be projected
+ * in the same arithmetic order as the stock frame. The start and cut may
+ * have different heights; a flat panel at their mean must not be admitted. */
+function demands(field: SiteFrontier, block?: Cell) {
+  const { plan } = field,
+    pitch = plan.cellSize,
+    half = roadSection(pitch).pathHalf,
+    n = block ? side : plan.size;
+  const stations = new Map<number, Panel[]>();
+  const add = (x: number, z: number, y: number, arms: ReadonlyMap<number, number>) => {
+    const a = (x + 0.5 - n / 2) * pitch,
+      b = (z + 0.5 - n / 2) * pitch;
+    const panels: Panel[] = [];
+    stations.set(z * n + x, panels);
+    // Every road station is a square horizontal hub, even at a corner.
+    panels.push({
+      corners: new Float32Array([
+        a - half,
+        y,
+        b - half,
+        a - half,
+        y,
+        b + half,
+        a + half,
+        y,
+        b + half,
+        a + half,
+        y,
+        b - half,
+      ]),
+      mask: 0,
+    });
+    for (const [turn, peer] of arms) {
+      const dir = directions[turn];
+      if (!dir) throw Error("Invalid approach direction");
+      const angle = Math.atan2(dir[0], dir[1]),
+        cs = Math.cos(angle),
+        sn = Math.sin(angle);
+      const cut = y + (peer - y) * ((pitch * 0.5 - half) / (pitch - half - half));
+      function point(u: number, v: number, h: number) {
+        return [a + u * cs + v * sn, h, b - u * sn + v * cs];
+      }
+      for (const u of [-half, 0]) {
+        panels.push({
+          corners: new Float32Array([
+            ...point(u, half, y),
+            ...point(u, pitch * 0.5, cut),
+            ...point(u + half, pitch * 0.5, cut),
+            ...point(u + half, half, y),
+          ]),
+          mask: 0,
+        });
+      }
+    }
+  };
+  const feeders = plan.feeders ?? [];
+  if (!block) {
+    // Several arms may start at the same real station. Union the required
+    // directions there, never the evidence of two geometrically distinct faces.
+    const edges = new Map<number, Set<number>>();
+    for (const route of feeders) {
+      for (const [j, i] of route.cells.entries()) {
+        const adjacent = edges.get(i) ?? new Set<number>();
+        for (const k of [route.cells[j - 1], route.cells[j + 1]])
+          if (k !== undefined) adjacent.add(k);
+        edges.set(i, adjacent);
+      }
+    }
+    for (const [i, adjacent] of edges) {
+      const t = plan.tiles[i];
+      if (!t?.road || t.water) return;
+      const [x, z] = cell(i, n);
+      const arms = new Map<number, number>();
+      for (const j of adjacent) {
+        const peer = plan.tiles[j],
+          [a, b] = cell(j, n);
+        const dir = directions.findIndex(([dx, dz]) => x + dx === a && z + dz === b);
+        if (!peer?.road || peer.water || dir < 0) return;
+        arms.set(dir, roadSurface(peer.y, false));
+      }
+      add(x, z, roadSurface(t.y, false), arms);
+    }
+  } else {
+    const ports = new Set(feeders.map((f) => f.port));
+    for (let z = 0; z < n; z++)
+      for (let x = 0; x < n; x++) {
+        const gx = x + n * block[0],
+          gz = z + n * block[1],
+          t = field.sample(gx, gz);
+        if (!t.port || !ports.has(t.port)) continue;
+        if (!t.road || t.water) return;
+        const arms = new Map<number, number>();
+        for (const [turn, [dx, dz]] of directions.entries()) {
+          const peer = field.sample(gx + dx, gz + dz);
+          if (peer.port === t.port && peer.road && !peer.water)
+            arms.set(turn, roadSurface(peer.y, false));
+        }
+        add(x, z, roadSurface(t.y, false), arms);
+      }
+  }
+  return stations;
+}
+
+function corner(p: Float32Array, k: number, q: Float32Array): number {
+  for (let i = 0; i < 12; i += 3)
+    if (q[i] === p[k] && q[i + 1] === p[k + 1] && q[i + 2] === p[k + 2]) return i / 3;
+  return -1;
+}
+
+/** @param field - The exact host-authorized and already verified assignment.
+ * @param mesh - Full decoded near geometry. @param contact - Actual ownerless
+ * indices submitted to the native cook, not an inferred second set of paths.
+ * @param block - Signed page; omit for the original closed survey.
+ * @returns Whether every demanded road hub and both lanes of every incident
+ * half-arm exist in both streams. Called once per cook, not per shift or frame.
+ * This readback supplements the original survey-mouth and parcel checks. */
+export function supportsDryApproaches(
+  field: SiteFrontier,
+  mesh: SiteGeometry,
+  contact: FrontierMouthContact | undefined,
+  block?: Cell,
+): boolean {
+  if (!field.plan.feeders) return true;
+  const n = block ? side : field.plan.size,
+    pitch = field.plan.cellSize;
+  if (
+    !field.growth ||
+    mesh.detail !== "near" ||
+    mesh.coverage.size !== n ||
+    mesh.coverage.cellSize !== pitch ||
+    mesh.coverage.firstRow !== 0 ||
+    mesh.coverage.endRow !== n ||
+    mesh.batches.length > 512 ||
+    !contact ||
+    contact.owner !== null ||
+    contact.indices.length % 3 ||
+    contact.indices.length > 1_800_000 ||
+    !(contact.positions instanceof Float32Array) ||
+    !(contact.indices instanceof Uint32Array || contact.indices instanceof Uint16Array) ||
+    !(contact.positions.buffer instanceof ArrayBuffer) ||
+    !(contact.indices.buffer instanceof ArrayBuffer)
+  )
+    return false;
+  if (block)
+    for (const port of field.ports) {
+      if (port.kind !== "road" || !field.plan.feeders.some((f) => f.port === port.id)) continue;
+      const [x, z] = port.at,
+        [dx, dz] = port.out;
+      if (
+        Math.floor((x + dx) / n) === block[0] &&
+        Math.floor((z + dz) / n) === block[1] &&
+        !observeFrontierRoadMouth(field, block, port.id, mesh, contact)
+      )
+        return false;
+    }
+  const index = demands(field, block);
+  if (!index) return false;
+  if (!index.size) return !!block;
+  function scan(
+    p: Float32Array,
+    indices: Uint16Array | Uint32Array,
+    start: number,
+    end: number,
+    shift: number,
+  ) {
+    for (let j = start; j < end; j += 3) {
+      const a = 3 * Number(indices[j]),
+        b = 3 * Number(indices[j + 1]),
+        c = 3 * Number(indices[j + 2]);
+      if (Math.max(a, b, c) + 2 >= p.length) return false;
+      // A full panel triangle lies strictly inside its own tile at its
+      // centroid. Bucket *only* to bound work; the corners below are exact.
+      const x = Math.floor((Number(p[a]) + Number(p[b]) + Number(p[c])) / (3 * pitch) + n / 2);
+      const z = Math.floor(
+        (Number(p[a + 2]) + Number(p[b + 2]) + Number(p[c + 2])) / (3 * pitch) + n / 2,
+      );
+      if (x < 0 || z < 0 || x >= n || z >= n) continue;
+      const panels = index?.get(z * n + x);
+      if (!panels) continue;
+      for (const panel of panels) {
+        const i = corner(p, a, panel.corners);
+        if (i < 0) continue;
+        const k = corner(p, b, panel.corners),
+          l = corner(p, c, panel.corners);
+        if (k < 0 || l < 0 || i === k || i === l || k === l || (k - i + 4) % 4 > (l - i + 4) % 4)
+          continue;
+        // The other three ordinals sum to six minus the omitted corner.
+        // Only opposite omissions cover a rectangle; duplicates add no area.
+        panel.mask |= 1 << (shift + 6 - i - k - l);
+      }
+    }
+    return true;
+  }
+  let faces = 0;
+  for (const b of mesh.batches) {
+    const behavior = siteSurfaceBehavior(b.material, "path");
+    if ((b.material !== "stone" && b.material !== "earth") || !behavior.opaque || !behavior.solid)
+      continue;
+    for (const r of b.parts) {
+      if (r.owner !== null || r.part !== "path") continue;
+      faces += r.faceCount;
+      const end = r.firstFace + r.faceCount;
+      if (
+        !Number.isSafeInteger(r.firstFace) ||
+        r.firstFace < 0 ||
+        !Number.isSafeInteger(r.faceCount) ||
+        r.faceCount < 1 ||
+        faces > 18 * n * n + 16 * n ||
+        end * 3 > b.indices.length ||
+        !scan(b.positions, b.indices, r.firstFace * 3, end * 3, 0)
+      )
+        return false;
+    }
+  }
+  if (!scan(contact.positions, contact.indices, 0, contact.indices.length, 4)) return false;
+  const pair = (mask: number) => (mask & 5) === 5 || (mask & 10) === 10;
+  for (const ps of index.values())
+    for (const p of ps) if (!pair(p.mask) || !pair(p.mask >>> 4)) return false;
+  return true;
+}
