@@ -18,6 +18,7 @@
     "./apartments/materials": "./apartments/materials.ts",
     "./apartments/facade": "./apartments/facade/index.ts",
     "./apartments/interior": "./apartments/interior/index.ts",
+    "./apartments/slab": "./apartments/slab.ts",
     "./apartments/massing": "./apartments/massing.ts"
   },
   "dependencies": {
