@@ -100,9 +100,14 @@ for (const north of [false, true])
           running: Number(d.frontierPeakRunning),
           calls: Number(d.frontierLoads),
           trips: Number(d.frontierTrips),
+          forecasts: Number(d.frontierForecasts),
+          hits: Number(d.frontierForecastHits),
           windows: Number(d.frontierWindows),
         }));
         expect(reservation.running).toBe(3);
+        expect(reservation.calls).toBe(55);
+        expect(reservation.forecasts).toBe(2);
+        expect(reservation.hits).toBe(2);
         expect(reservation.trips).toBeGreaterThanOrEqual(Math.ceil(reservation.calls / 3));
         expect(reservation.trips).toBeLessThan(reservation.calls);
         expect(reservation.pages).toBeGreaterThanOrEqual(75 * 1024 * 1024);

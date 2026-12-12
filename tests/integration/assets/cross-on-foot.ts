@@ -21,6 +21,7 @@ export async function crossOnFoot(
   window: Awaited<ReturnType<typeof openFrontier>>,
   signal: AbortSignal,
   stream: { holdNext(): Promise<() => void>; readonly sent: readonly number[] },
+  pinActive: () => () => void,
 ) {
   scene.useRightHandedSystem = true;
   if (!(await enableNativePhysics(scene, () => true))) throw Error("Missing survey scene");
@@ -94,6 +95,7 @@ export async function crossOnFoot(
     expect(sample().centre).toEqual(start.centre);
     await wait();
     expect(walk.stage()).toBe("ready");
+    expect(status.dataset.frontierForecasts).toBe("0");
     expect(status.dataset.frontierPeakRunning).toBe("3");
     expect(Number(status.dataset.frontierPeakChargedBytes)).toBe(25 * 3 * 1024 * 1024);
     expect(Number(status.dataset.frontierReservationCeiling)).toBe((25 * 3 + 8) * 1024 * 1024);
@@ -119,6 +121,7 @@ export async function crossOnFoot(
       expect(walk.advance(out)?.kind).toBe("Incomplete");
       await new Promise((r) => setTimeout(r, 10));
       expect(status.dataset.frontierWindows).toBe(windows);
+      expect(status.dataset.frontierForecasts).toBe("0");
       expect(stream.sent.length).toBe(work);
       expect(Number(status.dataset.frontierChargedUnits)).toBeGreaterThan(25);
       expect(Number(status.dataset.frontierChargedUnits)).toBeLessThanOrEqual(51);
@@ -153,7 +156,31 @@ export async function crossOnFoot(
       );
     };
     const distance = Math.round((4.2 * plan.cellSize) / siteWalker.stepMetres);
-    for (let i = 0; i < distance; i++) await go(out);
+    await go(out);
+    const verifyCurrent = pinActive(),
+      covered = status.dataset.frontierWindows;
+    const held = stream.holdNext();
+    const leadAt = Math.ceil(plan.cellSize / siteWalker.stepMetres) + 4;
+    for (let i = 1; i < leadAt; i++) await go(out);
+    await expect.poll(() => status.dataset.frontierForecasts, { timeout: 8000 }).toBe("1");
+    const release = await held;
+    try {
+      expect(walk.stage()).toBe("walking");
+      expect(status.dataset.frontierWindows).toBe(covered);
+      // While an actual transferred receipt is being withheld, this movement
+      // still uses the *old* verified bodies. No speculative coverage needed.
+      await go(out);
+      verifyCurrent();
+    } finally {
+      release();
+    }
+    await expect.poll(() => status.dataset.frontierParked, { timeout: 8000 }).toBe("5");
+    expect(status.dataset.frontierForecastHits).toBe("0");
+    expect(status.dataset.frontierWindows).toBe(covered);
+    expect(status.dataset.frontierStage).toBe("active");
+    expect(status.dataset.frontierPending).toBe("0");
+    verifyCurrent();
+    for (let i = leadAt + 1; i < distance; i++) await go(out);
     expect(pauses).toBeGreaterThan(0);
     const signed = sample();
     expect(signed.support).toBe(north ? "frontier:1:-1" : "frontier:-1:0");
@@ -170,6 +197,8 @@ export async function crossOnFoot(
     );
     expect(sample().support).toBe(start.support);
     const end = sample();
+    expect(status.dataset.frontierForecasts).toBe("2");
+    expect(status.dataset.frontierForecastHits).toBe("2");
     const trips = Number(status.dataset.frontierTrips);
     expect(trips).toBe(stream.sent.length - sent);
     expect(trips).toBeLessThan(Number(status.dataset.frontierLoads) - 5);

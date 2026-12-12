@@ -33,7 +33,7 @@ import { frontierPacketBytes, packetHash } from "../../compute/site/packet";
 import { enableNativePhysics } from "../../physics/native-scene";
 import { flightCentre, flightWindow, guardFlight } from "../../terrain/generation/flight-window";
 import type { SiteGround } from "./native-ground";
-import { walkWindow, type ResidentWindow } from "./walk-window";
+import { stableRoadLead, walkWindow, type ResidentWindow } from "./walk-window";
 import type { FlightEye, FlightRange } from "../flight";
 import { frontierContacts, prepareFrontierSolids, type FrontierSolids } from "./frontier-contact";
 import { rasterBudget } from "./raster-budget";
@@ -298,6 +298,7 @@ export async function openFrontier(host: DisplayHost) {
     if (onFoot || (local && (preparing || staging || origin)))
       throw Error("Occupied regional view");
     onFoot = !!local;
+    const lookahead = local ? stableRoadLead(width) : undefined;
     const version = ++session;
     preparing = true;
     const life = new AbortController();
@@ -332,7 +333,11 @@ export async function openFrontier(host: DisplayHost) {
       const stats = stream.stats();
       Object.assign(status.dataset, {
         frontierLoads: String(stats.providerCalls),
-        ...(local && { frontierTrips: String(trips) }),
+        ...(local && {
+          frontierTrips: String(trips),
+          frontierForecasts: String(stats.forecasts),
+          frontierForecastHits: String(stats.forecastHits),
+        }),
         frontierBytes: String(stats.residentBytes),
         frontierUnits: String(stats.visibleUnits),
         frontierPending: String(stats.pendingUnits),
@@ -520,6 +525,7 @@ export async function openFrontier(host: DisplayHost) {
             origin = checked.origin;
             footprint = extent(checked.shift);
             visible = centre;
+            lookahead?.reset();
             host.present(origin);
             for (const block of tiles) block.show(centre, checked.shift);
             Object.assign(status.dataset, {
@@ -606,7 +612,19 @@ export async function openFrontier(host: DisplayHost) {
           const next = flightCentre(toGrid(proposed[0], proposed[2]), travel, wanted);
           if (!same(wanted, next)) {
             wanted = next;
+            lookahead?.reset();
             void shift();
+          } else if (lookahead && !staging && same(visible, wanted)) {
+            // Do not move the caller's target, bind a body, request a camera
+            // rebase or interrupt the active walk until real demand arrives.
+            const lead = lookahead.ahead(proposed[0], proposed[2], travel);
+            if (lead) {
+              const ahead = flightCentre(toGrid(...lead), travel, wanted);
+              if (!same(ahead, wanted)) {
+                const receipt = stream?.forecast(ahead);
+                if (receipt) void receipt.then(charges);
+              }
+            }
           }
         }
         return { position: proposed, origin };

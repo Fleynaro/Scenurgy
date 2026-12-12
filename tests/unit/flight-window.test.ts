@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import fc from "fast-check";
 import { parseDurableId } from "@scenurgy/contracts";
+import { stableRoadLead } from "../../apps/client/rendering/site/walk-window";
 import type { SurfaceCell } from "@scenurgy/contracts";
 import {
   flightCellBytes,
@@ -415,3 +416,180 @@ it("fits a three-stage retirement and successive disjoint proposals in the origi
   expect(disposed.size).toBe(stream.stats().providerCalls);
   expect(shown).toEqual([0, -40]);
 });
+
+it("requires measured one-pitch travel before anticipating an adjacent neighbour", () => {
+  const pitch = 4.3,
+    width = pitch * 8,
+    lead = stableRoadLead(width);
+  for (let i = 0; i < 80; i++) {
+    expect(lead.ahead(0, 0, [1, 0])).toBeUndefined(); // held input against a stop
+    expect(lead.ahead(i % 2 ? pitch / 2 : 0, 0, [i % 2 ? -1 : 1, 0])).toBeUndefined();
+  }
+  lead.reset();
+  expect(lead.ahead(0, 0, [-1, 0])).toBeUndefined();
+  expect(lead.ahead(-pitch + 1e-5, 0, [-1, 0])).toBeUndefined();
+  expect(lead.ahead(-pitch, 0, [-7, 0])).toEqual([-pitch - width / 3, 0]);
+  // Neither a change of bearing nor perpendicular displacement earns credit.
+  expect(lead.ahead(-pitch, 0, [0, 1])).toBeUndefined();
+  expect(lead.ahead(pitch, 0, [0, 1])).toBeUndefined();
+  lead.reset();
+  expect(lead.ahead(pitch, 0, [-1, -1])).toBeUndefined();
+  const diagonal = lead.ahead(0, -pitch, [-1, -1]);
+  expect(diagonal?.[0]).toBeCloseTo(-width / (3 * Math.SQRT2), 12);
+  expect(diagonal?.[1]).toBeCloseTo(-pitch - width / (3 * Math.SQRT2), 12);
+});
+
+it.each(["publish", "tampered", "retired", "oversized"] as const)(
+  "keeps a private forecast charged, invisible and independently rechecked (%s)",
+  async (action) => {
+    const active = new Set<SurfaceCell>(),
+      disposed = new Set<SurfaceCell>(),
+      admitted: string[] = [];
+    let valid = true;
+    const origin = { x: 4, z: 5 },
+      next = { x: 5, z: 4 };
+    const stream = flightWindow<SurfaceCell>({
+      owner,
+      frame,
+      recipe,
+      pipeline: true,
+      cellBytes: 2 * 1024 * 1024,
+      current: () => valid,
+      load: (cell) =>
+        Promise.resolve({ value: cell, bytes: action === "oversized" ? 1024 * 1024 : 75 }),
+      dispose(cell) {
+        expect(disposed.has(cell)).toBe(false);
+        disposed.add(cell);
+        active.delete(cell);
+      },
+      admit(centre) {
+        admitted.push(key(centre));
+        return true;
+      },
+      show(_, cells) {
+        for (const cell of cells) active.add(cell);
+      },
+      turnaround: {
+        hide(cell) {
+          active.delete(cell);
+        },
+        verify(cells) {
+          expect(cells).toHaveLength(9);
+          expect(cells.every((c) => !active.has(c) && !disposed.has(c))).toBe(true);
+          return Promise.resolve(action !== "tampered");
+        },
+      },
+    });
+    expect(stream.forecast(next)).toBeUndefined();
+    expect(await stream.shift(origin)).toBe("Ready");
+    const before = Array.from(active);
+    expect(stream.forecast(origin)).toBeUndefined();
+    expect(stream.forecast({ x: 6, z: 5 })).toBeUndefined();
+    expect(stream.forecast({ x: 5.5, z: 5 })).toBeUndefined();
+    expect(await stream.forecast(next)).toBe(action !== "oversized");
+    expect(stream.forecast({ x: 3, z: 6 })).toBeUndefined();
+    expect(admitted).toEqual(["4:5"]);
+    expect(Array.from(active)).toEqual(before);
+    expect(stream.stats()).toMatchObject({
+      forecasts: 1,
+      forecastHits: 0,
+      visibleUnits: 25,
+      pendingUnits: 0,
+      providerCalls: 34,
+      parkedUnits: action === "oversized" ? 0 : 9,
+      leases: action === "oversized" ? 1 : 2,
+    });
+    if (action === "retired") valid = false;
+    const result = await stream.shift(next);
+    if (action === "publish" || action === "oversized") {
+      expect(result).toBe("Ready");
+      expect(admitted).toEqual(["4:5", "5:4"]);
+      expect(active.size).toBe(25);
+      expect(stream.stats()).toMatchObject({
+        providerCalls: action === "publish" ? 34 : 43,
+        forecastHits: action === "publish" ? 1 : 0,
+        resumed: 0,
+        turns: 0,
+      });
+      if (action === "publish") {
+        // A quick reversal consumes its exact parked predecessor. It is not
+        // another forecast, and no provider or worker is called.
+        expect(stream.forecast(origin)).toBeUndefined();
+        expect(await stream.shift(origin)).toBe("Ready");
+        expect(stream.stats()).toMatchObject({ providerCalls: 34, turns: 1, resumed: 9 });
+        expect(active.size).toBe(25);
+        expect(before.every((cell) => active.has(cell))).toBe(true);
+      }
+    } else {
+      expect(result).toBe(action === "retired" ? "Retired" : "Failed");
+      expect(admitted).toEqual(["4:5"]);
+      expect(Array.from(active)).toEqual(before);
+    }
+    await stream.close();
+    expect(stream.stats()).toMatchObject({ leases: 0, chargedBytes: 0, units: 0 });
+    expect(disposed.size).toBe(stream.stats().providerCalls);
+  },
+);
+
+it.each(["needed", "changed", "closed"] as const)(
+  "fences a delayed private receipt when %s",
+  async (action) => {
+    let finish = () => {},
+      called = () => {};
+    const wait = new Promise<void>((r) => {
+        finish = r;
+      }),
+      started = new Promise<void>((r) => {
+        called = r;
+      });
+    const seen: string[] = [];
+    const stream = flightWindow<SurfaceCell>({
+      owner,
+      frame,
+      recipe,
+      pipeline: true,
+      current: () => true,
+      load: async (cell) => {
+        if (cell.x === 3) {
+          called();
+          await wait;
+        }
+        return { value: cell, bytes: 64 };
+      },
+      show(centre) {
+        seen.push(key(centre));
+      },
+      dispose() {},
+      turnaround: { hide() {}, verify: () => Promise.resolve(true) },
+    });
+    const original = { x: 0, z: 0 },
+      next = { x: 1, z: 0 };
+    expect(await stream.shift({ x: 0, z: -1 })).toBe("Ready");
+    // A lower-priority hint cannot supersede a real window whose
+    // descriptors have not yet finished hashing.
+    const required = stream.shift(original);
+    expect(stream.forecast(next)).toBeUndefined();
+    expect(await required).toBe("Ready");
+    const hint = stream.forecast(next);
+    await started;
+    const first = stream.shift(next);
+    const opposite = action === "changed" ? stream.shift({ x: -70, z: 100 }) : undefined;
+    const closing = action === "closed" ? stream.close() : undefined;
+    expect(seen).toEqual(["0:-1", "0:0"]);
+    expect(stream.stats().running).toBeGreaterThan(0);
+    expect(stream.stats().leases).toBeLessThanOrEqual(2);
+    finish();
+    expect(await hint).toBe(action === "needed");
+    expect(await first).toBe(action === "needed" ? "Ready" : "Retired");
+    if (opposite) expect(await opposite).toBe("Ready");
+    if (closing) await closing;
+    expect(seen).toEqual([
+      "0:-1",
+      "0:0",
+      ...(action === "needed" ? ["1:0"] : action === "changed" ? ["-70:100"] : []),
+    ]);
+    expect(stream.stats().peakChargedBytes).toBeLessThanOrEqual(51 * flightCellBytes);
+    await stream.close();
+    expect(stream.stats()).toMatchObject({ running: 0, leases: 0, chargedBytes: 0 });
+  },
+);

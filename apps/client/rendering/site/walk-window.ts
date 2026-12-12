@@ -4,6 +4,38 @@ import type { FlightRange } from "../flight";
 import type { FrontierReady } from "./frontier-contact";
 import type { SiteGround } from "./native-ground";
 
+/**
+ * A key press or an attempted sweep through a wall is not evidence of travel.
+ * Measure net movement from a supported pose in a consistent direction. A
+ * reversal starts over, and the host resets the baseline at every handoff.
+ * @param width - Logical span of one streamed block, in metres.
+ * @returns An optional lead point for private preparation only. The ordinary
+ * demand and all collision queries continue using the actual supported pose.
+ */
+export function stableRoadLead(width: number) {
+  let anchor: { x: number; z: number; dx: number; dz: number } | undefined;
+  return {
+    reset() {
+      anchor = undefined;
+    },
+    ahead(x: number, z: number, travel: Vec2): Vec2 | undefined {
+      const distance = Math.hypot(...travel);
+      if (!(distance > 0) || !Number.isFinite(distance)) return;
+      const dx = travel[0] / distance,
+        dz = travel[1] / distance;
+      // Roughly 18 degrees: tolerate gentle bends, not a new bearing.
+      if (!anchor || dx * anchor.dx + dz * anchor.dz < 0.95) {
+        anchor = { x, z, dx, dz };
+        return;
+      }
+      // One eighth is the centre decision's hysteresis band. Smaller
+      // excursions should keep the ordinary parked reverse lease intact.
+      if ((x - anchor.x) * anchor.dx + (z - anchor.z) * anchor.dz < width / 8) return;
+      return [x + (dx * width) / 3, z + (dz * width) / 3];
+    },
+  };
+}
+
 /** Extra rights of the renderer, not methods on the public spectator. */
 export interface ResidentWindow extends FlightRange {
   installed(): boolean;

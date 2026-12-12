@@ -101,7 +101,26 @@ it.each(
       });
       if (mode === "walk") {
         const index = stream.sent.length;
-        await crossOnFoot(north, scene, a.plan, original, status, extension, signal, stream);
+        await crossOnFoot(north, scene, a.plan, original, status, extension, signal, stream, () => {
+          const scope = physics.mock.contexts.at(-1);
+          if (!(scope instanceof Scene)) throw Error("No native scene");
+          const native = scope.getPhysicsEngine();
+          if (!(native instanceof PhysicsEngine)) throw Error("No native engine");
+          const bodies = new Set(native.getBodies()),
+            shown = new Set(batches.keys());
+          expect(bodies.size).toBeGreaterThan(0);
+          expect(shown.size).toBeGreaterThan(0);
+          // A completed speculative lease has cooked shapes and meshes but
+          // not one bound body or extra eligible pick in the real viewport.
+          return () => {
+            expect(native.getBodies().length).toBe(bodies.size);
+            expect(native.getBodies().every((b) => bodies.has(b))).toBe(true);
+            expect(batches.size).toBe(shown.size);
+            expect(Array.from(batches.keys()).every((m) => shown.has(m))).toBe(true);
+            for (const mesh of scene.meshes)
+              if (mesh.name.startsWith("region:")) expect(mesh.isEnabled()).toBe(shown.has(mesh));
+          };
+        });
         const requests = stream.sent.slice(index);
         // The spectator, cancelled and active walkers open one full source each;
         // three concurrent page requests are not three full source packets.

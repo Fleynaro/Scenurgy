@@ -174,40 +174,50 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
   let active: Display<T> | undefined;
   let staged: Leased<T> | undefined;
   let checking: Promise<boolean> | undefined;
-  let parked: { display: Display<T>; hidden: T[]; bytes: number } | undefined;
+  let parked: { display: Display<T>; hidden: T[]; bytes: number; ahead: boolean } | undefined;
+  let prediction: { centre: SurfaceCell; prepared: Promise<boolean> } | undefined;
+  // Explicit demand owns the digest-to-acquire gap as well as the lease.
+  let demand: SurfaceCell | undefined;
   let turns = 0,
-    resumed = 0;
+    resumed = 0,
+    forecasts = 0,
+    forecastHits = 0;
+  const same = (a: SurfaceCell | undefined, b: SurfaceCell) => a?.x === b.x && a.z === b.z;
   let epoch = 0;
   let closed = false;
   // Reversing into the currently displayed window must cancel staged work too;
   // a new materializer need not be requested just to supersede a returning job.
   function retire() {
     ++epoch;
+    prediction = undefined;
     resume();
     staged?.release();
     staged = undefined;
     parked?.display.lease.release();
     parked = undefined;
   }
-  // Keep the previous lease only when the inactive tail fits both caps.
-  // Overlapping handles are borrowed once, never hidden or charged twice.
+  // A preview must fit exactly the same single inactive lease as a rewind.
+  // It starts disabled, whereas displaced visible handles must be withdrawn.
+  // Never hide or double-charge any handle shared with the current display.
+  function park(candidate: Display<T>, visible: Display<T>, ahead: boolean): boolean {
+    if (!surface.turnaround) return false;
+    const hidden: T[] = [];
+    let bytes = 0;
+    for (const [id, resource] of candidate.entries) {
+      if (visible.entries.has(id)) continue;
+      if (!ahead) surface.turnaround.hide(resource.value);
+      hidden.push(resource.value);
+      bytes += resource.bytes;
+    }
+    if (!hidden.length || hidden.length > rewindUnits || bytes >= rewindBytes) return false;
+    parked = { display: candidate, hidden, bytes, ahead };
+    return true;
+  }
   function display(next: Display<T>): boolean {
     const items = Array.from(next.entries.values(), (r) => r.value);
     if (surface.admit && !surface.admit(next.centre, items)) return false;
     const old = active;
-    if (old && surface.turnaround) {
-      const hidden: T[] = [];
-      let bytes = 0;
-      for (const [id, resource] of old.entries) {
-        if (next.entries.has(id)) continue;
-        surface.turnaround.hide(resource.value);
-        hidden.push(resource.value);
-        bytes += resource.bytes;
-      }
-      if (hidden.length && hidden.length <= rewindUnits && bytes < rewindBytes) {
-        parked = { display: old, hidden, bytes };
-      }
-    }
+    if (old) park(old, next, false);
     surface.show(next.centre, items);
     active = next;
     if (!parked) old?.lease.release();
@@ -215,11 +225,12 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
   }
   function finish(lease: Leased<T>) {
     if (staged === lease) staged = undefined;
-    if (active?.lease !== lease) lease.release();
+    if (active?.lease !== lease && parked?.display.lease !== lease) lease.release();
   }
-  /** @param target - Bounded signed centre. @returns Current handoff status. Invalid coverage,
-   * worker refusal or cancellation leaves a previous window active until explicit close. */
-  async function shift(target: SurfaceCell): Promise<"Ready" | "Failed" | "Retired"> {
+  async function acquire(
+    target: SurfaceCell,
+    ahead: boolean,
+  ): Promise<"Ready" | "Failed" | "Retired"> {
     if (closed || !surface.current()) {
       retire();
       return "Retired";
@@ -234,8 +245,7 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
     if (plan.kind !== "Planned" || plan.clippedHalo) return "Failed";
     // Consume the exact prior footprint, or drop it before reserving even
     // one incoming cell. At most two leases coexist, including verification.
-    const back = parked?.display.centre;
-    const previous = back && back.x === centre.x && back.z === centre.z ? parked : undefined;
+    const previous = !ahead && same(parked?.display.centre, centre) ? parked : undefined;
     if (previous) parked = undefined;
     retire();
     const ticket = epoch;
@@ -254,8 +264,11 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
         const valid = await checking;
         if (!live()) return "Retired";
         if (!valid || !lease.isReady() || !display(previous.display)) return "Failed";
-        ++turns;
-        resumed += previous.hidden.length;
+        if (previous.ahead) ++forecastHits;
+        else {
+          ++turns;
+          resumed += previous.hidden.length;
+        }
         return "Ready";
       } finally {
         checking = undefined;
@@ -288,7 +301,7 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
     for (const entry of entries) slots.set(entry.unit.id, entry);
     const request = residency.acquire(
       entries.map(({ unit }) => unit),
-      "visible",
+      ahead ? "prefetch" : "visible",
     );
     if (request.kind !== "Leased") return "Failed";
     const { lease } = request;
@@ -303,13 +316,65 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
         if (resource?.value === undefined) return "Failed";
         next.set(unit.id, resource);
       }
-      return display({ centre, lease, entries: next }) ? "Ready" : "Failed";
+      const candidate = { centre, lease, entries: next };
+      if (ahead) return active && park(candidate, active, true) ? "Ready" : "Failed";
+      return display(candidate) ? "Ready" : "Failed";
     } finally {
       finish(lease);
     }
   }
+  /** @param target - Adjacent signed block about to enter demand.
+   * @returns A preparation receipt only. It cannot publish a frame, rebase the
+   * camera, bind a body or replace the old supported pose. A missed hint costs
+   * at most one ordinary queued window; there is no history or speculative chain. */
+  function forecast(target: SurfaceCell): Promise<boolean> | undefined {
+    if (
+      !surface.pipeline ||
+      !surface.turnaround ||
+      !active ||
+      demand ||
+      prediction ||
+      checking ||
+      staged ||
+      running ||
+      closed ||
+      !surface.current() ||
+      same(parked?.display.centre, target) ||
+      ![target.x, target.z].every((n) => Number.isInteger(n) && n >= minCentre && n <= maxCentre) ||
+      Math.max(Math.abs(target.x - active.centre.x), Math.abs(target.z - active.centre.z)) !== 1
+    )
+      return;
+    const centre = { x: target.x, z: target.z };
+    ++forecasts;
+    const prepared = acquire(centre, true).then(
+      (result) => result === "Ready",
+      () => false,
+    );
+    prediction = { centre, prepared };
+    return prepared;
+  }
+  /** @param target - Bounded signed centre. @returns Current handoff status. Invalid coverage,
+   * worker refusal or cancellation leaves a previous window active until explicit close. */
+  async function shift(target: SurfaceCell): Promise<"Ready" | "Failed" | "Retired"> {
+    const next = { x: target.x, z: target.z };
+    demand = next;
+    try {
+      const hint = prediction;
+      if (hint && same(hint.centre, next)) {
+        // Even if input catches up mid-transfer, the finished hidden pages
+        // must pass the ordinary hash, authority and synchronous native gates.
+        // Oversized tails cannot park; issue a fresh ordinary demand instead.
+        await hint.prepared;
+        if (hint !== prediction || demand !== next) return "Retired";
+      }
+      return await acquire(next, false);
+    } finally {
+      if (demand === next) demand = undefined;
+    }
+  }
   return {
     shift,
+    forecast,
     retire,
     stats: () => {
       const stats = residency.stats(),
@@ -325,10 +390,13 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
         parkedBytes: parked?.bytes ?? 0,
         turns,
         resumed,
+        forecasts,
+        forecastHits,
       };
     },
     close: () => {
       closed = true;
+      prediction = undefined;
       ++epoch;
       resume();
       slots.clear();

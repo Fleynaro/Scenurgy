@@ -228,3 +228,31 @@ Three pages may share one reply, but one missed source, a failed fit or
 a cancellation may also change that ratio. Neither counter measures elapsed
 time. In particular, do not extrapolate the synchronized three-address
 control to natural frame scheduling.
+
+### One private walking forecast
+
+After one station pitch of **measured** travel in a stable bearing, the
+[walker](walk-window.ts) may look one third of a block further ahead.
+An adjacent target from that lookahead can use the same second lease as
+a rewind. It may neither displace an explicit demand nor advance another
+forecast. Short reversals keep their ordinary rewind, and an already
+parked target never needs a speculative read. Survey, spectator and
+stationary startup do not trigger this work.
+
+Only the next window's new pages are prepared. Its disabled meshes and
+unbound shapes never enter the active draw, pick or body sets. The same
+16-page, strictly below 8 MiB inactive-tail limits apply. An oversized
+inactive tail is dropped, not promoted or charged outside the cap.
+The real supported position must independently request the transition.
+The original source, hidden buffer fingerprints, owner/scene identities
+and native handoff are then checked as on an ordinary reversal. During
+that handoff coverage can still hold the walker. A competing turn or close
+retains the transport charge until the old receipt actually settles.
+
+`frontierForecasts` counts private attempts; `frontierForecastHits` counts
+verified activations only. Neither contributes to the rewind counters.
+The [walking trial](../../../../tests/integration/assets/cross-on-foot.ts)
+delays a real transferred forecast, walks on the old bodies and checks
+that even a fully prepared future does not change enabled or pickable
+meshes or bound body identities. [Scheduler controls](../../../../tests/unit/flight-window.test.ts)
+also exercise oversize, revocation, tamper, wrong turn and exit.
