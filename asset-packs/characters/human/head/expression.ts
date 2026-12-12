@@ -85,7 +85,10 @@ export function expressions(f: Face, at: V, u: number, muscle: Muscle = {}): Rec
   }
   if (muscle.jaw !== undefined) {
     const t = muscle.tongue ?? 0;
-    move("tongueOut", 0, 4 * t, 34 * t);
+    // Lift the body over the lower incisors before draping the free tip
+    // across the lip. Forward travel alone barely changes a frontal view.
+    // The anterior 42% bends through 17 mm while the root stays anchored.
+    move("tongueOut", 0, 5 * t - 17 * ramp((t - 0.58) / 0.42), 34 * t);
     return targets;
   }
   const cheek = bell(dx - 40, 19) * bell(y - 79, 20) * anterior;

@@ -158,12 +158,13 @@ export function eye(d: Draft, f: Face, side: Side): void {
             (line === 1 ? 0.83 + 0.47 * f.p.femininity : 0.36) *
             (1 + 0.4 * t) *
             (1.01 - t * t) ** 0.4;
-          return point(
-            m,
-            f,
-            [x, y + line * width * (v - 0.22), z + 0.25 + 0.62 * (1 - v)],
-            a.u,
-            a.muscle,
+          // The entire lash strip inherits the wet line displacement.
+          // Evaluating blink closure at each offset instead would collapse
+          // both margins onto the same line, erasing lashes in a full blink.
+          return m.vertex(
+            f.pos([x, y + line * width * (v - 0.22), z + 0.25 + 0.62 * (1 - v)]),
+            "head",
+            expressions(f, a.at, a.u, a.muscle),
           );
         },
         false,
