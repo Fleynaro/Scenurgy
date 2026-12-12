@@ -1,7 +1,7 @@
 import { it, expect } from "vitest";
 import gallery from "@scenurgy/buildings-pack/gallery";
 import { checkedValues, discover, measure } from "../../apps/client/gallery/catalog";
-import { modelPayload } from "../../apps/world-host/director-translation/model";
+import { modelPayload, readModelReply } from "../../apps/world-host/director-translation/model";
 
 const card = gallery.find((b) => b.id === "apartments");
 if (!card) throw Error("Apartment gallery missing");
@@ -17,6 +17,32 @@ it("advertises the whole apartment domain through installed model prompt metadat
   expect(item.presets.length).toBeGreaterThanOrEqual(30);
   expect(item.presetSheet?.columns).toBe(6);
   for (const f of item.fields) expect(request).toContain('"' + f.key + '"');
+});
+it("turns a partial model reply into an occupied worker build and rejects invalid edits atomically", async () => {
+  const draft = checkedValues(card, card.presets[0]?.values);
+  const apply = (patch: unknown) =>
+    readModelReply(JSON.stringify({ kind: "patch", values: patch }), draft, (merged) =>
+      checkedValues(card, merged),
+    );
+  // Exercise the return path with a known translation. The host retains the
+  // opening seed, storey dimensions and all other untouched decisions.
+  const edits = {
+    floors: 5,
+    panel: 0.87,
+    gothic: 0.54,
+    interior: true,
+    roomsPerApartment: 3,
+    cutaway: 1,
+  };
+  const result = apply(edits);
+  if (result.kind !== "patch") throw Error("Missing model patch");
+  expect(result.values).toEqual({ ...draft, ...edits });
+  const model = await card.build(result.values);
+  expect(model.facts).toMatchObject({ Storeys: 5, Section: 1, Apartments: 8, Rooms: 24 });
+  expect(() => apply({ ...edits, interior: "true" })).toThrow();
+  expect(() => apply({ ...edits, extraFloor: 1 })).toThrow();
+  expect(draft.interior).toBe(false);
+  expect(draft.cutaway).toBe(0);
 });
 it.each(card.presets)(
   "materializes $name with bounded draws and stable slot coverage",
