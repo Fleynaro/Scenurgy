@@ -4,6 +4,15 @@
 
 [Rule and specialist refactor](GOAL_DRIVEN_MIGRATION.md#rule-and-specialist-refactor--2026-12-12) maps the eleven implementation decisions to source, production paths, checks and remaining installation limits.
 
+## Signed terrain, streets and caves · 2026-12-12
+
+- **Full local regression.** On clean [`79abf424`](https://github.com/Fleynaro/Scenurgy/commit/79abf4247bb98c283bd3909fbe1ae96aa4c7832b), Node 22.16 ran all **2,530 Vitest tests in 429 files**, serially in 850.03 s. Reproduce with `npx vitest run --maxWorkers=1 --no-file-parallelism --testTimeout=45000`. This count excludes newer commits and does not include the browser suite.
+- **Authored layers in the editor.** [`6464648`](https://github.com/Fleynaro/Scenurgy/commit/64646483eb402ffce5db1f589270734ef584e948) adds the optional **Layered regions** tool while preserving Standard as the default. The region, nested rule and per-cell exception remain separate constraints. Local Chromium exercises a conflicting road rule that refuses publication, its correction, the selected bridge, and native cold reopen. No configured model endpoint was used.
+- **Two distinct road checkpoints.** [Signed cross streets](../tests/integration/assets/site-avenue.test.ts) add an unpainted second street between two original junctions in an explicitly installed district. World and worker cold reads reconstruct both directions and reject a dropped arm before commit. [Independent road preflight](../tests/integration/assets/site-avenue-support.test.ts) also rejects a 0.125 mm break in either indexed stream, including at a cross-page seam; it does not exercise a live actor. [Measured layered stock](../tests/integration/spatial/road-stage.test.ts) comes from a separate bounded writer: it restores the selected deck and foundations, authenticates land and street, and parks unbound visible and native shapes. Neither checkpoint activates these roads in the ordinary game window or establishes city-scale coverage.
+- **Branching dry caves.** [`e22681c`](https://github.com/Fleynaro/Scenurgy/commit/e22681ccedbdf938f79d3e98bec00974d1f1f424) installs an optional karst builder. The [cold integration](../tests/integration/settlement/karst.test.ts) walks to the actual ends and back in five Worlds, checks cap refusal, and [compares separate geometry samples](../tests/integration/settlement/karst-geometry.test.ts) against prior layouts. The inspected software-Chromium frames show real shelter and daylight but also overly regular floors and angular rock. This is not public player integration, a multilevel natural system or a physical-device measurement.
+
+The compound city–bridge–cave holdout is not yet proved. Admission, real player movement, exact cold identity and rejection of a partially missing road must all be observed in the same installed World. The independent release review, phone run and configured translation remain separate gates.
+
 ## Continuous evidence checkpoint · 2026-12-12
 
 The original Stage 1 plan remains the acceptance contract. The current work is
