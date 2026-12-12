@@ -304,6 +304,7 @@ export async function openSiteView(
           original: geometry,
           batches,
           material,
+          openShadows: () => signedShadows(world, sun, shadows, volume, full.size, batches),
           onWithdraw: () => flight?.clearSelection(),
         },
         committedRoad,

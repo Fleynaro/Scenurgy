@@ -4,6 +4,9 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
+import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
+import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import "@babylonjs/core/Physics/v2/physicsEngineComponent";
@@ -23,6 +26,8 @@ import {
   roadCrossingDraft,
 } from "../../../apps/client/composition/transport/road-crossing";
 import { materializeSite } from "../../../apps/client/compute/site";
+import { sizeShadows } from "../../../apps/client/rendering/atmosphere/shadow-volume";
+import { signedShadows } from "../../../apps/client/rendering/site/signed-shadows";
 import { upload } from "../../../apps/client/rendering/site/batch-upload";
 import { mountCommittedRoadDisplay } from "../../../apps/client/rendering/site/transport/committed-display";
 import { transport } from "../assets/site-transport";
@@ -250,6 +255,77 @@ it("refuses forged readback or a changed render stream before making any new own
     expect(lease.current()).toBe(false);
     expect([...batches.keys()]).toEqual(retained);
     expect(scene.meshes).toEqual(retained);
+  } finally {
+    dispose();
+  }
+});
+
+it("lights a retained overpass with its actual casters and restores the old solar aperture on withdrawal", async () => {
+  const { host, receipt, ctl, batches, scene, dispose } = await view();
+  try {
+    const sun = new DirectionalLight("site sun", new Vector3(0.4, -0.5, 0.3), scene);
+    const shadow = new ShadowGenerator(1024, sun);
+    const size = [119, 9, 119] as const;
+    const volume = { center: Vector3.Zero(), span: 0 };
+    sizeShadows(sun, shadow, volume, size);
+    const map = shadow.getShadowMap();
+    if (!map) throw Error("Missing real native depth map");
+    for (const mesh of batches.keys()) shadow.addShadowCaster(mesh);
+    const original = (map.renderList ?? []).map((mesh) => mesh.uniqueId);
+    const originalFrustum = sun.shadowFrustumSize;
+    const withShadows = {
+      ...host,
+      openShadows: () => signedShadows(scene, sun, shadow, volume, size, batches),
+    };
+    const mounted = await mountCommittedRoadDisplay(withShadows, receipt, ctl.signal);
+    const ownRoad = [...batches].filter(([, batch]) =>
+      batch.parts.some(({ owner }) => owner !== null),
+    );
+    const lower = [...batches].filter(
+      ([mesh, batch]) =>
+        !original.includes(mesh.uniqueId) &&
+        batch.parts.length > 0 &&
+        batch.parts.every(({ owner, part }) => owner === null && part === "path"),
+    );
+    expect(ownRoad.length).toBeGreaterThan(2);
+    expect(lower.length).toBeGreaterThan(0);
+    expect(map.renderList?.map((mesh) => mesh.uniqueId)).toEqual(original);
+    scene.render();
+    expect(scene.shadowsEnabled).toBe(true);
+    expect(ownRoad.every(([mesh]) => map.renderList?.includes(mesh))).toBe(true);
+    expect(lower.every(([mesh]) => mesh.receiveShadows && !map.renderList?.includes(mesh))).toBe(
+      true,
+    );
+
+    // Independently measure the displayed indices through Babylon's actual world transforms.
+    // The extra page translation must contribute; raw page-local bounds are not this aperture.
+    const min = new Vector3(Infinity, Infinity, Infinity);
+    const max = new Vector3(-Infinity, -Infinity, -Infinity);
+    const point = Vector3.Zero();
+    for (const [mesh, batch] of batches) {
+      const world = mesh.getWorldMatrix();
+      for (const corner of batch.indices) {
+        Vector3.TransformCoordinatesFromFloatsToRef(
+          Number(batch.positions[3 * corner]),
+          Number(batch.positions[3 * corner + 1]),
+          Number(batch.positions[3 * corner + 2]),
+          world,
+          point,
+        );
+        min.minimizeInPlace(point);
+        max.maximizeInPlace(point);
+      }
+    }
+    expect(volume.center.x).toBeCloseTo((min.x + max.x) / 2, 5);
+    expect(volume.center.z).toBeCloseTo((min.z + max.z) / 2, 5);
+    expect(sun.shadowFrustumSize).toBeCloseTo(max.subtract(min).length() * 1.13, 5);
+    expect(sun.shadowFrustumSize).toBeGreaterThan(originalFrustum);
+    receipt.journal.acquireWriter();
+    scene.render();
+    expect(mounted.current()).toBe(false);
+    expect(map.renderList?.map((mesh) => mesh.uniqueId)).toEqual(original);
+    expect(sun.shadowFrustumSize).toBe(originalFrustum);
+    expect(volume.center.asArray()).toEqual([0, 0, 0]);
   } finally {
     dispose();
   }

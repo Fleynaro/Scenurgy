@@ -142,9 +142,14 @@ This is a bounded optical inspection of the signed page and original Site,
 with a view framed on the committed upper span. It does not start a native
 road body, walking, additional signed pages, or World generation. The owner
 removes its draws and selection together on cancellation, stale World, or
-scene teardown. A failed member never partially appears. A renderer open
-from Continue must recover the group's exact revision and command receipt;
-the saved camera and a printed address do not grant display.
+scene teardown. A failed member never partially appears. Once the entire
+overlay is checked, the shared solar depth map frames the actual indexed
+bounds of the retained survey and translated page. The deck and piers cast
+onto the lower pavement. Thin pavement-only draws stay receivers instead of
+casting self-shadows. Withdrawal restores the old Site caster list and aperture on that
+render turn. A renderer open from Continue must recover the group's exact
+revision and command receipt; the saved camera and a printed address do not
+grant display.
 
 The [native local test](../../../../../tests/integration/spatial/committed-road-display.test.ts)
 publishes a reviewed span and independently restores it on a fork before

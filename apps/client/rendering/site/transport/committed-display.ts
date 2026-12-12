@@ -14,6 +14,7 @@ import type { WorldJournal } from "@scenurgy/world";
 import { openFrontierReader } from "../../../compute/site";
 import { frontierPacketBytes, geometryBytes, siteOutputBytes } from "../../../compute/site/packet";
 import { upload } from "../batch-upload";
+import type { ResidentFootprint } from "../../atmosphere/horizon";
 import { fingerprint } from "../display-hash";
 import type { SiteFrontierHost } from "../frontier-range";
 import { anchorRoadGroup } from "./anchor";
@@ -43,6 +44,8 @@ interface DisplayHost
   readonly batches: Map<AbstractMesh, SiteBatch>;
   readonly status: Pick<HTMLElement, "dataset">;
   material(slot: SiteMaterial): PBRMaterial;
+  /** Borrow the existing scene's shadow map only after complete optical admission. */
+  openShadows?(): (bounds?: ResidentFootprint) => void;
   /** Release presentation objects (e.g. an outline) derived from these meshes. */
   onWithdraw?(): void;
 }
@@ -80,6 +83,33 @@ function framing(
     }
   if (![...min, ...max].every(Number.isFinite)) throw Error("Unframed committed road");
   return Object.freeze({ min: Object.freeze(min), max: Object.freeze(max) });
+}
+
+/** The fixed overlay and retained survey share one final rendered space. Measure
+ * indexed geometry in that space, not the worker's metadata or local page bbox. */
+function shadowFootprint(
+  retained: readonly SiteBatch[],
+  added: readonly DisplayRow[],
+  origin: readonly [number, number],
+): ResidentFootprint {
+  let west = Infinity,
+    east = -Infinity,
+    north = Infinity,
+    south = -Infinity;
+  const expand = ({ min, max }: SiteBounds) => {
+    west = Math.min(west, min[0]);
+    east = Math.max(east, max[0]);
+    north = Math.min(north, min[2]);
+    south = Math.max(south, max[2]);
+  };
+  for (const row of retained) expand(framing(row, [0, 0]));
+  for (const { batch } of added) expand(framing(batch, origin));
+  return {
+    x: (west + east) / 2,
+    z: (north + south) / 2,
+    halfWidth: (east - west) / 2,
+    halfDepth: (south - north) / 2,
+  };
 }
 
 /** @param host - The actual retained draw and original provider outside the
@@ -123,6 +153,7 @@ export async function mountCommittedRoadDisplay(
   const rows: DisplayRow[] = [];
   let firstFrame: ReturnType<Scene["onAfterRenderObservable"]["addOnce"]> | undefined;
   let published = false;
+  let shadows: ((bounds?: ResidentFootprint) => void) | undefined;
   const dispose = () => {
     if (dropped) return;
     dropped = true;
@@ -147,6 +178,9 @@ export async function mountCommittedRoadDisplay(
     }
     rows.length = 0;
     if (published) {
+      // The Scene's common shadow listener is registered after beforeFrame.
+      // Queue restoration before that same admission/render turn collects casters.
+      shadows?.();
       try {
         host.onWithdraw?.();
       } catch {
@@ -233,6 +267,10 @@ export async function mountCommittedRoadDisplay(
       !roadDrawsCurrent(drawPage, display.batches)
     )
       throw Error("Unregistered committed road draw");
+    // Do not even open the depth aperture while a worker or optical check is
+    // pending. The borrowed listener is ordered after the revocation guard.
+    const footprint = host.openShadows && shadowFootprint(original.batches, rows, origin);
+    if (footprint) shadows = host.openShadows?.();
     // Publish only the complete checked set. Neither frame callbacks nor
     // custom pick predicates may see a partially authenticated owner.
     for (const { mesh, batch } of rows) {
@@ -240,6 +278,7 @@ export async function mountCommittedRoadDisplay(
       mesh.setEnabled(true);
     }
     published = true;
+    if (footprint) shadows?.(footprint);
     firstFrame = scene.onAfterRenderObservable.addOnce(() => {
       if (!current()) return;
       presentation.set(status, token);
