@@ -1,8 +1,10 @@
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Scene } from "@babylonjs/core/scene";
+import { subtree, influenced } from "../../apps/client/gallery/rendering/isolation";
+import { project, unproject } from "../../apps/client/gallery/motion/handles";
 import { createProps } from "../../apps/client/gallery/rendering/props";
 import { motionBounds, ensembleAngle } from "../../apps/client/gallery/rendering/motion-bounds";
 import type { AssetRig, GalleryMesh, MotionFrame } from "@scenurgy/asset-sdk";
@@ -193,7 +195,11 @@ describe("isolated gallery rig", () => {
     });
     const target = Vector3.Zero();
     player.set({ clip: "fold", phase: 0.5 });
-    player.focusToRef(target);
+    const up = Vector3.Zero(),
+      forward = Vector3.Zero();
+    player.focusToRef(target, up, forward);
+    expect(up.asArray()).toEqual([expect.closeTo(-1), expect.closeTo(0), 0]);
+    expect(forward.asArray()).toEqual([0, 0, 1]);
     expect(target.asArray()).toEqual([expect.closeTo(2), expect.closeTo(4), 0]);
     player.set({ clip: "lift", phase: 0.5 });
     player.focusToRef(target);
@@ -278,6 +284,53 @@ describe("isolated gallery rig", () => {
 });
 
 describe("procedural scene projections", () => {
+  it("keeps a dragged target on its original camera-depth plane over varied projections", () => {
+    for (let i = 0; i < 128; i++) {
+      const theta = (i * Math.PI) / 64;
+      const view = Matrix.LookAtRH(
+        new Vector3(2 * Math.cos(theta), 2, 2 * Math.sin(theta)),
+        Vector3.Zero(),
+        Vector3.Up(),
+      );
+      const projection =
+        i % 2
+          ? Matrix.PerspectiveFovRH(1, 1.3, 0.1, 50)
+          : Matrix.OrthoOffCenterRH(-1, 1, -1, 1, 0.1, 50);
+      const matrix = view.multiply(projection),
+        inverse = Matrix.Invert(matrix);
+      const world = [Math.cos(3 * theta) * 0.4, 0.4, Math.sin(7 * theta) * 0.4] as const;
+      const w = 340 + 3 * i,
+        h = 433 + i;
+      const { x, y, z } = project(world, matrix, w, h);
+      const anchor = unproject(x, y, z, w, h, inverse);
+      for (const k of [0, 1, 2] as const) expect(anchor[k]).toBeCloseTo(world[k], 4);
+      const moved = project(unproject(x + 12, y - 5, z, w, h, inverse), matrix, w, h);
+      expect(moved.x).toBeCloseTo(x + 12, 2);
+      expect(moved.y).toBeCloseTo(y - 5, 2);
+      expect(moved.z).toBeCloseTo(z, 5);
+    }
+  });
+  it("isolates a branch by influence even across a weighted seam and ignores padding", () => {
+    const { plate } = preview();
+    const all = subtree(rig, 0),
+      tip = subtree(rig, 1);
+    expect([...all]).toEqual([0, 1]);
+    expect([...tip]).toEqual([1]);
+    const source = {
+      ...plate.source,
+      indices: Uint16Array.of(0, 1, 2, 1, 2, 3),
+      skin: {
+        indices: Float32Array.from({ length: 16 }, (_, i) => (i === 0 ? 0 : 1)),
+        weights: Float32Array.from({ length: 16 }, (_, i) => (i % 4 === 0 ? 1 : 0)),
+        morphs: [],
+      },
+    };
+    // The first vertex is only affected by root despite the non-zero padding IDs.
+    expect(influenced(source, new Set([0]))).toEqual([0, 1, 2]);
+    expect(influenced(source, tip)).toEqual([...source.indices]);
+    expect(influenced(source, new Set([2]))).toEqual([]);
+    expect(() => subtree(rig, 2)).toThrow(RangeError);
+  });
   it("keeps partner geometry, motion and shadow leases independent", () => {
     const { player, scene, plate } = preview();
     const addShadowCaster = vi.fn(),

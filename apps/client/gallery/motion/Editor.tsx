@@ -10,6 +10,7 @@ import type { RigPlayer } from "../rendering/rig";
 import type { GallerySession } from "../session";
 import { Playback, reason, type Draft } from "./playback";
 import { storyboard } from "./storyboard";
+import { Inspection } from "./Inspection";
 import { Composition } from "./Composition";
 import { Transport } from "./Transport";
 import "./editor.css";
@@ -340,6 +341,7 @@ export default function Editor({
                   </button>
                 )}
                 <Composition active={active} index={index} select={select} edit={edit} />
+                <Inspection active={active} play={play} edit={edit} busy={progress !== undefined} />
                 <details>
                   <summary>Requirements JSON</summary>
                   <textarea

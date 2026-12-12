@@ -200,19 +200,28 @@ export class RigPlayer {
 
   /**
    * @param point - Reused output for the inspection target in current asset metres.
+   * @param up - Optional receiver for the posed focus up axis.
+   * @param forward - Optional receiver for its +Z forward axis.
    * Skin one point before the render pass. The inverse bind takes the declared centre
    * into joint space, then local matrices carry it through each animated ancestor.
    * Reading the previous frame's bone texture here would lag one sample after a seek.
    */
-  focusToRef(point: Vector3): void {
+  focusToRef(point: Vector3, up?: Vector3, forward?: Vector3): void {
     const { at, joint } = this.rig.focus;
     point.set(...at);
+    up?.set(0, 1, 0);
+    forward?.set(0, 0, 1);
     if (joint === undefined) return;
     let bone: Bone | null = this.skeleton.bones[joint] ?? null;
     if (!bone) throw new RangeError("Focus target outside the skeleton.");
     Vector3.TransformCoordinatesToRef(point, bone.getAbsoluteInverseBindMatrix(), point);
     while (bone) {
-      Vector3.TransformCoordinatesToRef(point, bone.getLocalMatrix(), point);
+      const local = bone.getLocalMatrix();
+      Vector3.TransformCoordinatesToRef(point, local, point);
+      // SDK bind transforms are translation-only. Orientation axes therefore
+      // need no inverse bind and, unlike points, ignore the animated translations.
+      if (up) Vector3.TransformNormalToRef(up, local, up);
+      if (forward) Vector3.TransformNormalToRef(forward, local, forward);
       bone = bone.getParent();
     }
   }

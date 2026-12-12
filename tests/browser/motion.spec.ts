@@ -99,3 +99,56 @@ test("an absolute partner seek restores skin, expressions, contacts and painted 
   });
   expect(report).toEqual({ change: true, pose: true, pixels: true, partner: true });
 });
+
+test("joint isolation, live diagnostics and drag-to-pin use the current inspection camera", async ({
+  page,
+}, info) => {
+  const failures: string[] = [];
+  page.on("pageerror", (e) => failures.push(e.message));
+  await page.goto("/models.html?model=characters%2Fhuman&motion=1");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await expect(page.getByLabel("Motion timeline")).toBeVisible({ timeout: 30000 });
+  await page.getByText("Requirements JSON", { exact: true }).click();
+  const source = page.getByLabel("Motion requirements");
+  const example: MotionRequest = {
+    version: 1,
+    duration: 2,
+    seed: 55,
+    tracks: [
+      { kind: "gaze", id: "marker", target: { space: "actor", at: [0.35, 1.44, 0.5] } },
+      { kind: "breath", id: "air" },
+    ],
+  };
+  await source.fill(JSON.stringify(example));
+  await button("Apply JSON").click();
+  await page.getByText("Body and targets", { exact: true }).click();
+  await page.getByLabel("Body joint", { exact: true }).selectOption({ label: "head" });
+  await button("Isolate joint and descendants").click();
+  await expect(button("Isolate joint and descendants")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".motion-overlay")).toBeVisible();
+  await button("Isolate joint and descendants").click();
+  for (const name of ["Colliders", "Contacts", "Trajectories", "Mass and support", "IK targets"])
+    await button(name).click();
+  const target = button("Move target marker");
+  await expect(target).toBeInViewport();
+  await page.screenshot({ path: info.outputPath("overlay.png") });
+  const rect = await target.boundingBox();
+  if (!rect) throw Error("Expected projected target.");
+  const x = rect.x + rect.width / 2,
+    y = rect.y + rect.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 34, y + 24, { steps: 3 });
+  await page.mouse.up();
+  await expect(source).toHaveValue(/"space": "world"/u);
+  const updated = JSON.parse(await source.inputValue()) as MotionRequest;
+  const gaze = updated.tracks[0];
+  expect(gaze?.kind === "gaze" && gaze.target.at).not.toEqual([0.35, 1.44, 0.5]);
+  await button("Undo edit").click();
+  await expect(source).toHaveValue(/"space": "actor"/u);
+  await page.locator("summary").filter({ hasText: "Solver diagnostics" }).click();
+  await expect(page.getByLabel("Motion diagnostics")).toContainText("marker");
+  await button("Animate").click();
+  await expect(page.locator(".motion-overlay,.motion-handle")).toHaveCount(0);
+  expect(failures).toEqual([]);
+});

@@ -103,6 +103,8 @@ export function createProps(
           // A partner must never write the live actor's expression stream. Shadow and
           // lighting resources are shared, while each skeleton owns its own bone texture.
           child.makeGeometryUnique();
+          // The primary performer may be in an inspection mask during replacement.
+          if (child.getTotalIndices() !== source.indices.length) child.setIndices(source.indices);
           if (source.detail?.strength)
             child.setVerticesData(
               "detailCoord",

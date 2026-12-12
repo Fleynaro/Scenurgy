@@ -5,7 +5,7 @@ import { Engine } from "@babylonjs/core/Engines/engine";
 import { Material } from "@babylonjs/core/Materials/material";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Scene } from "@babylonjs/core/scene";
@@ -17,6 +17,7 @@ import { ClearFinish } from "./clear-finish";
 import { Microstructure } from "./microstructure";
 import { PanelPatina } from "./patina";
 import { RigPlayer } from "./rig";
+import { influenced } from "./isolation";
 import { createProps } from "./props";
 import { motionBounds, ensembleAngle } from "./motion-bounds";
 import { createStage } from "./stage";
@@ -47,6 +48,8 @@ export interface ViewOptions {
 export interface MotionLayer {
   /** @param frame - Absolute pose. Call after every seek including backwards. */
   show(frame: MotionFrame): void;
+  /** @param branch - Restrict the primary skin to affected triangles or restore its whole topology. */
+  isolate(branch?: ReadonlySet<number>): void;
   /** @param draw - Called with the current view-projection after orbit, pan and pose changes.
    * @returns Detach the overlay without touching the scene. */
   observe(draw: (scene: Scene) => void): () => void;
@@ -198,8 +201,12 @@ export function createViewer(
   }
   const anchor = Vector3.Zero();
   const travel = Vector3.Zero();
+  const portraitUp = Vector3.Up(),
+    portraitForward = Vector3.Forward(),
+    align = Matrix.Identity();
+  let portraitYaw = 0;
   let layer:
-    | { bounds: ModelBounds; angle: number; tight: boolean; dispose: () => void }
+    | { bounds: ModelBounds; angle: number; tight: boolean; orient: boolean; dispose: () => void }
     | undefined;
   scene.onBeforeAnimationsObservable.add(() => {
     if (!player) return;
@@ -213,7 +220,19 @@ export function createViewer(
     // Transport just the centre before Babylon updates its orbit camera. Preserve
     // any pan relative to the preceding frame, as well as the user's orbit and zoom.
     camera.target.subtractInPlace(anchor);
-    player.focusToRef(anchor);
+    if (layer?.orient) {
+      // A fixed world +Z portrait sees the soles of a reclining actor. Align
+      // the camera's orbit frame with the head's world axes, then measure the
+      // remaining yaw in Babylon's +Y orbit space. Apply only the change so
+      // a manual orbit remains relative to the moving focus.
+      player.focusToRef(anchor, portraitUp, portraitForward);
+      camera.upVector = portraitUp;
+      Matrix.RotationAlignToRef(portraitUp, Vector3.UpReadOnly, align);
+      Vector3.TransformNormalToRef(portraitForward, align, portraitForward);
+      const yaw = Math.atan2(-portraitForward.x, portraitForward.z);
+      camera.alpha += yaw - portraitYaw;
+      portraitYaw = yaw;
+    } else player.focusToRef(anchor);
     camera.target.addInPlace(anchor);
   });
 
@@ -271,6 +290,8 @@ export function createViewer(
   function frameView(next: CameraView): void {
     if (next === "portrait" && !player) next = "front";
     view = next;
+    portraitYaw = 0;
+    camera.upVector = Vector3.Up();
     const part = selectedPart();
     const detail = next === "portrait" ? player?.rig.focus : undefined;
     const diameter = (detail?.radius ?? 0) * 2;
@@ -596,9 +617,24 @@ export function createViewer(
       const props = createProps(scene, stage.shadows, owner.rig, items, request.props ?? []);
       layer?.dispose();
       let active = true;
+      let masked = false;
+      /** @param branch - Apply an optional joint mask only when it changes. Position
+       * buffers, normals, inverse binds and shared source indices remain unmodified. */
+      function isolate(branch?: ReadonlySet<number>) {
+        if (!active || (!branch && !masked)) return;
+        for (const { mesh, source } of items) {
+          const subset = branch ? influenced(source, branch) : source.indices;
+          if (subset.length) mesh.setIndices(subset);
+          mesh.setEnabled(subset.length > 0);
+        }
+        masked = !!branch;
+        stage.shadows.getShadowMap()?.resetRefreshCounter();
+        dirty();
+      }
       /** A stale React cleanup must never detach the successor layer. */
       const dispose = () => {
         if (!active) return;
+        isolate();
         active = false;
         props.dispose();
         layer = undefined;
@@ -611,6 +647,16 @@ export function createViewer(
         tight,
         dispose,
         angle: ensembleAngle(survey, request.props, reviewAzimuth),
+        // Choose once for the whole take. Preserve the fixed front reference
+        // for small upright gestures. If the body tilts past 45 degrees or
+        // turns away, use its posed focus frame for every seek. These are the
+        // +Y and +Z diagonal entries of the root rotation matrix.
+        orient: survey.some((frame) => {
+          const q = frame.rotations[0];
+          if (!q) return false;
+          const [x, y, z] = q;
+          return 1 - 2 * (x * x + z * z) < Math.SQRT1_2 || 1 - 2 * (x * x + y * y) < 0;
+        }),
       };
       stage.motion(bounds);
       travel.setAll(0);
@@ -625,6 +671,7 @@ export function createViewer(
 
           wake();
         },
+        isolate,
         observe(draw) {
           const observer = scene.onAfterRenderObservable.add(draw);
           wake();
