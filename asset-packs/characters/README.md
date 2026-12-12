@@ -2,17 +2,29 @@
 
 [Asset packs](../README.md) · [SDK](../../packages/asset-sdk/README.md) · [Animation plan](../../docs/IMPLEMENTATION_PLAN.md#104-characters-animation-and-cameras)
 
-The [human provider](human/README.md) owns a procedural adult figure. Its independent controls describe anatomy, hair and wardrobe. Consumers can keep one appearance while playing many poses. The pack owns local construction and bind data. The [animations pack](../animations/README.md) supplies procedural scores and the in-place clip adapter. Presentation owns the live Babylon instance. Durable World actions, navigation and NPC decisions remain outside this package.
+The [human provider](human/README.md) owns a procedural adult figure. Its independent controls describe anatomy, hair and wardrobe. Consumers can keep one appearance while playing many poses. The pack owns local construction and bind data. The [animations pack](../animations/README.md) supplies procedural scores and the in-place clip adapter. Presentation owns the live Babylon instance. Durable World actions, navigation and NPC decisions remain outside this package. The [humanoid species provider](species/README.md) adds thirty independently mixable appearance profiles to that geometry and rig.
 
 An installed pack uses the same typed parameter domains for its gallery and worker. Example input for the parameter decoder is `{ height: 1.68, fat: 0.76, muscle: 0.88, hair: "bob", top: "jacket", shoes: "boots" }`. Every omitted property has a declared default. Invalid names and out-of-domain values fail at admission. Run `npm run test:unit -- human` from the repository root to exercise admission.
 
 ## Installation and preview
 
-The [generation manifest](manifest.ts) preserves [1.0.0 recipes](retained/README.md) and supplies [characters 1.2.0](worker-assets.ts) through the standard installation. After catalog verification, open `characters:human` for `characters:Human` or a compatible unambiguous alias in the selected setting. The [public entry point](index.ts) exports the builder, parameter codec, palette, channel IDs and trusted link. No setting-specific solver branch is required.
+The [generation manifest](manifest.ts) preserves [1.0.0 recipes](retained/README.md), the 1.1.0 edition and both 1.2.0 manifests by digest, and supplies [characters 1.3.0](worker-assets.ts) through the standard installation. After catalog verification, open `characters:human` for `characters:Human`, `characters:species` for `characters:Humanoid`, or a compatible unambiguous alias in the selected setting. The [public entry point](index.ts) exports the builder, parameter codec, palette, channel IDs and trusted link. No setting-specific solver branch is required.
 
 Open `/models.html?model=characters%2Fhuman`. The [gallery](gallery.ts) provides fifteen editable figures. Use **Group** to narrow the controls. Inactive controls disappear while the draft retains their values. Removing scalp hair leaves the hair colour picker available whenever a beard still needs it. Select **Regenerate** to apply a draft. **Animate** offers live playback, face framing, saved expression mixes and independently adjustable channels. A pose is local to that preview. The normal settings file stores appearance and LOD only. No external model, photograph, texture download or service is required.
 
-## What to try in 1.2
+## Mix a character in 1.3
+
+Open [Alien & fantasy species](species/README.md) at `/models.html?model=characters%2Fspecies`. **Browse 36 presets** shows [30 profiles, five hybrids and the human starting point](species/portraits.jpg). The fifteen original human examples remain on their own card.
+
+1. Select **Human base** to clear all 30 weights. In **Species mix**, set Saurian to 0.39 and Lynxkin to 0.61. With less than one total, the remaining share stays human. With more than one, the weights are normalized.
+2. Use **Trait tuning** to shorten the muzzle, grow a fin or remove horns. Each control inherits at 0.5. **Inheritance** adjusts body proportions and pigments separately.
+3. Change **Wardrobe**, then select **Regenerate**. Use **Animate** to try a walk with a smile. Changing geometry detail retains the selected pose and expression.
+
+![Seven procedural characters sharing a floor and camera](species/lineup.jpg)
+
+[Quarter-step blends](species/blends.jpg) · [Compare wardrobes](species/figures.jpg) · [View species LODs](species/levels.jpg) · [Reproduction and measured costs](species/README.md#visual-review)
+
+## Using the newer motion rig
 
 Open the [Asset Browser motion workspace](../../apps/client/gallery/motion/README.md). The current human has 61 weighted joints, including two extra trunk and neck pivots and eight limb twist helpers. The [camera comparison](rig-1.2.jpg) shows each geometry tier. Version 1.2 replaces the active 1.1 rig with no palette migration. Historical 1.0 recipes use their existing retained provider.
 

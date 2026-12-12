@@ -6,6 +6,7 @@ import { eye } from "./eyes";
 import { ear, nostril } from "./features";
 import { Face } from "./frame";
 import { hairstyle } from "./hair";
+import { markings } from "./markings";
 import { mouth } from "./mouth";
 import { skull } from "./shell";
 
@@ -18,6 +19,7 @@ import { skull } from "./shell";
 export function head(d: Draft, p: Human): void {
   const f = new Face(p);
   skull(d, f);
+  if (f.traits) markings(d, f, f.traits);
   facePaint(d, f);
   for (const side of [-1, 1] as const) {
     ear(d, f, side);

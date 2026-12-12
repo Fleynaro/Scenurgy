@@ -1,5 +1,6 @@
 import { headHeight, type Human } from "../parameters";
 import type { V } from "../mesh";
+import { traitsOf, type Traits } from "../../species/traits";
 
 /** Detail indices always address the provider's near, medium and far recipes. */
 export type Level = 0 | 1 | 2;
@@ -105,6 +106,12 @@ function interpolate(y: number): Section {
  * internal distances are sculpt millimetres. Convert once when emitting.
  */
 export class Face {
+  /** Optional continuous responses, already resolved by the species provider. */
+  readonly traits: Traits | undefined;
+  /** Vertical and lateral expansion of the orbital aperture, unit fraction. */
+  readonly orbit: number;
+  /** Replacement of the human nasal bridge by a broad nasal plane, 0–1. */
+  readonly snout: number;
   /** Metres per sculpt millimetre. */ readonly k: number;
   /** Uniform forward-axis scale. */ readonly depth: number;
   /** Lateral orbital centre on the reference 70 mm half-face. */ readonly eye: number;
@@ -123,20 +130,37 @@ export class Face {
    * respective orbital patches and the mouth below the nose even at extremes.
    */
   constructor(readonly p: Human) {
+    const t = (this.traits = traitsOf(p));
+    this.orbit = t?.largeEyes ?? 0;
+    // A forward jaw can retain a mostly human nose. Either a cat's
+    // rhinarium or a lizard's rostrum replaces it more completely. Taking
+    // a bounded sum keeps a mixed snout from growing two bridges.
+    this.snout = t ? Math.min(1, t.feline + t.reptile + 0.4 * t.muzzle) : 0;
     this.k = headHeight(p) / 230;
     this.depth = 0.9 + 0.2 * p.faceDepth;
     // Retain at least 1 mm of bridge and temple room at the widest eye.
     // A smaller female jaw does not require a smaller interocular interval.
-    this.eye = 28.3 + 5.2 * p.eyeSpacing;
-    this.eyeRadius = 12.2 + 3.5 * p.eyeSize + 0.75 * p.femininity;
-    this.opening = 3.06 + 3.12 * p.eyeOpening + 0.58 * p.femininity;
+    // At full expansion centre the aperture in the 12..52 chart patch.
+    // The 18 mm half-width leaves 1.1 mm for the lid return. The maximum
+    // 12 mm vertical opening still leaves 6.4 mm for the lower rim.
+    this.eye = mix(28.3 + 5.2 * p.eyeSpacing, 31.5 + p.eyeSpacing, this.orbit);
+    this.eyeRadius = mix(
+      12.2 + 3.5 * p.eyeSize + 0.75 * p.femininity,
+      16 + 2 * p.eyeSize,
+      this.orbit,
+    );
+    this.opening = mix(
+      3.06 + 3.12 * p.eyeOpening + 0.58 * p.femininity,
+      9 + 3 * p.eyeOpening,
+      this.orbit,
+    );
     // Move the seam toward the nose. Leave enough philtrum for the
     // shortest nose-to-mouth setting and space for a deep lip roll.
     this.mouth = 42 + 6 * p.mouthHeight;
     this.lips = 24.5 + 6.5 * p.mouthWidth;
     this.tip = 81 - 10 * p.noseLength;
     this.nose = 0.86 + 0.34 * p.noseWidth - 0.07 * p.femininity;
-    this.brow = 120 + 9 * p.browHeight + 2.8 * p.femininity;
+    this.brow = 120 + 9 * p.browHeight + 2.8 * p.femininity + 7 * this.orbit;
   }
 
   /** @param v - Sculpt displacement. @returns Asset-space metre vector. */
@@ -151,7 +175,32 @@ export class Face {
   pos(v: V): V {
     const [x, y, z] = v;
     const chin = (this.p.chinLength - 0.5) * 11 * ramp(y / 38) * ramp((95 - y) / 53);
+    if (this.traits?.cranium) {
+      // A shared smooth dilation lifts the dome by at most 40 mm, sweeps
+      // it back 18 mm and broadens it one fifth. Apply after sampling,
+      // including to hair, hats and appendages. The 130 mm orbital rim,
+      // below which the mobile lid arcs sit, is a stationary boundary.
+      const dome = this.traits.cranium * ramp((y - 130) / 90);
+      return [
+        this.k * x * (1 + 0.2 * dome),
+        this.p.height + this.k * (y + chin + 40 * dome - 230),
+        this.k * this.depth * (z - 18 * dome),
+      ];
+    }
     return [this.k * x, this.p.height + this.k * (y + chin - 230), this.k * this.depth * z];
+  }
+
+  /** @param u - Signed frontal abscissa.
+   * @param y - Height above the chin in sculpt millimetres.
+   * @returns Extra forward reach of both jaws. The fourth-power bell
+   * leaves the incisors on a broad shelf before turning back under the
+   * cheeks at |u| ≈ 37. Fade out at both the chin cap and the glabella.
+   * A separately translated chin pad in ring() rounds off the underside.
+   */
+  projection(u: number, y: number): number {
+    const reach = this.traits?.muzzle;
+    if (!reach) return 0;
+    return 56 * reach * Math.exp(-((u / 37) ** 4)) * ramp(y / 38) * ramp((123 - y) / 60);
   }
 
   /** @param y - Canonical height. @returns Sagittal ring with independent
@@ -180,7 +229,19 @@ export class Face {
       front +
       (p.chinProjection - 0.5) * 12 * bell(y - 14, 13) +
       (0.5 - p.femininity) * 5 * bell(y - 148, 26);
-    const s: Section = [y, radius, profile, back, side];
+    const t = this.traits;
+    // Give a raised brow a matching mandibular angle, a feline face a
+    // flared zygoma and a domed skull a tapered lower face. Across the
+    // eye band the broader plane accommodates magnified ocular surfaces.
+    const spread = t
+      ? 0.15 * this.orbit * bell(y - 110, 35) +
+        0.13 * (t.feline + 0.6 * t.reptile) * bell(y - 88, 26) +
+        (0.13 * t.brow - 0.18 * t.cranium) * bell(y - 35, 42)
+      : 0;
+    // Shift the whole small end ring so the underside closes on its
+    // actual centre. By the lip seam only the anterior projection remains.
+    const pad = t ? 23 * t.muzzle * (1 - ramp(y / 42)) : 0;
+    const s: Section = [y, radius * (1 + spread), profile + pad, back + pad, side + pad];
     // Store repeated latitudes, bound scratch space for irregular hair paths.
     if (this.rings.size < 256) this.rings.set(y, s);
     return s;
@@ -246,9 +307,29 @@ export class Face {
       (forehead +
         3.5 * bell(x - 51, 14) * bell(y - 63, 22) +
         1.4 * bell(x - 6.8, 2.6) * bell(y - 134, 14));
-    return (
-      (socket + cheek + bridge + apex + wing + fold + muzzle + uneven - age) * ramp((70 - x) / 10)
-    );
+    let relief = socket + cheek + bridge + apex + wing + fold + muzzle + uneven - age;
+    const t = this.traits;
+    if (t) {
+      // A paired supraorbital torus rises towards the temples. Its broad
+      // root supports both eyebrow movement and the thinner outer ridge.
+      const ridge = y - this.brow - 0.2 * orbital;
+      relief +=
+        t.brow * (11 * bell(orbital, 29) * bell(ridge, 9) + 4 * bell(x, 23) * bell(ridge - 4, 15));
+      // Replace the alae gradually with a nasal plane and separated
+      // whisker pads. Reptilian side rails continue up to the inner eye.
+      // Relief in mm is bounded independently of the jaw's forward reach.
+      const plane = (9 + 5 * p.noseTip) * bell(n, 16) * bell(h, 16);
+      relief += this.projection(u, y) + this.snout * (plane - bridge - apex - wing - fold);
+      relief +=
+        t.feline *
+        ((13 * bell(x - 13, 12) - 3 * bell(x, 3)) * bell(y - this.mouth - 12, 11) +
+          14 * bell(n, 13) * bell(h + 1, 7));
+      relief +=
+        t.reptile *
+        (9 * bell(x - 16, 10) * bell(h - 9, 23) +
+          6 * bell(x - 45, 16) * bell(y - 88 + 0.22 * orbital, 7));
+    }
+    return relief * ramp((70 - x) / 10);
   }
 
   /**

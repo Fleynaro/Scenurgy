@@ -16,7 +16,12 @@ import { segments } from "./shell";
 function iris(d: Draft, f: Face, side: Side, parent: string): void {
   // About 12 mm of iris sits behind a narrower lid aperture. The
   // upper rim is naturally occluded, preventing a constant startled gaze.
-  const radius = 5.41 + 1.55 * f.p.irisSize;
+  // Keep the coloured disc slightly taller than the resting wet line.
+  // Large eyes can hold a ~24 mm iris. Slit pupils also enlarge the
+  // coloured surround on an otherwise narrow almond-shaped eye.
+  const slit = f.traits?.slit ?? 0;
+  const magnification = 1 + f.orbit + 0.35 * slit * (1 - f.orbit);
+  const radius = (5.41 + 1.55 * f.p.irisSize) * magnification;
   const at = f.pos([side * f.eye, 110, cornea(f, f.eye, 110)]);
   for (const pupil of [false, true]) {
     const name = pupil ? "pupil" : "iris";
@@ -24,12 +29,21 @@ function iris(d: Draft, f: Face, side: Side, parent: string): void {
       const count = ([32, 18, 10] as const)[lod];
       m.grid(
         count,
-        pupil ? 1 : ([4, 3, 2] as const)[lod],
+        // Split long chords. A single fan would sink through the curved
+        // white once the vertical pupil radius approaches a centimetre.
+        pupil ? (magnification > 1 ? ([4, 3, 2] as const)[lod] : 1) : ([4, 3, 2] as const)[lod],
         (s, v) => {
+          // Interpolate the two axes of the inner ring separately. A
+          // 1.2% overlap keeps both rims together through quantization.
+          // The outer iris remains circular regardless of slit strength.
           const angle = s * Math.PI * 2,
-            r = radius * (pupil ? 0.409 * v : mix(0.397, 1, v));
-          const u = side * f.eye + r * Math.cos(angle);
-          const y = 110.26 + r * Math.sin(angle);
+            round = (pupil ? 0.409 : 0.397) + 0.25 * f.orbit,
+            horizontal = mix(round, pupil ? 0.137 : 0.125, slit),
+            vertical = mix(round, pupil ? 0.886 : 0.874, slit);
+          const rx = radius * (pupil ? horizontal * v : mix(horizontal, 1, v));
+          const ry = radius * (pupil ? vertical * v : mix(vertical, 1, v));
+          const u = side * f.eye + rx * Math.cos(angle);
+          const y = 110.26 + ry * Math.sin(angle);
           const z = cornea(f, Math.abs(u), y) + (pupil ? 0.53 : 0.42);
           // Darken the superior hemisphere continuously under the upper
           // lid, then add a warm inner collarette and a narrow limbal ring.
@@ -39,7 +53,8 @@ function iris(d: Draft, f: Face, side: Side, parent: string): void {
             ? 1
             : (0.49 + 0.16 * Math.sin(13 * angle + v) + 0.12 * Math.cos(23 * angle - 2 * v)) *
               (1.02 - 0.82 * v ** 6) *
-              (1 - 0.57 * Math.sin(angle));
+              (1 - 0.57 * Math.sin(angle)) *
+              (1 + 0.77 * slit);
           const pos: V = [f.skin(u, 110)[0], y, z];
           return m.weld(f.pos(pos), "head", expressions(f, pos, u, { globe: true, gaze: true }), [
             light * (1 + 0.35 * warm),
@@ -128,10 +143,13 @@ export function eye(d: Draft, f: Face, side: Side): void {
         const z = cornea(f, Math.abs(u), y);
         // Ambient occlusion from the orbital roof leaves the lower
         // centre brightest. Rose pigment is confined to the medial canthus.
-        const duct = bell(t + 0.93, 0.18) * bell(v - 0.5, 0.43);
-        const dark = (0.53 - 0.426 * Math.abs(t) ** 3) * (1 - 0.78 * v ** 1.29);
+        // Reduce exposed white and red-duct colour together around
+        // dark, enlarged eyes and pupils elongated into a vertical slit.
+        const white = 1 - 0.91 * Math.max(f.orbit, f.traits?.slit ?? 0);
+        const duct = bell(t + 0.93, 0.18) * bell(v - 0.5, 0.43) * white;
+        const dark = (0.53 - 0.426 * Math.abs(t) ** 3) * (1 - 0.78 * v ** 1.29) * white;
         return point(m, f, [f.skin(u, 110)[0], y, z], u, { globe: true, orbit: t, white: v }, [
-          dark + 0.051 + 0.13 * duct,
+          dark + 0.051 * white + 0.13 * duct,
           dark * (1 - 0.56 * duct),
           dark * (1.04 - 0.52 * duct),
         ]);
@@ -147,8 +165,9 @@ export function eye(d: Draft, f: Face, side: Side): void {
         1,
         (s, v) => {
           const angle = 2 * Math.PI * s;
-          const u = side * f.eye - 1.7 + 0.83 * Math.cos(angle) * v,
-            y = 111.67 + 0.61 * Math.sin(angle) * v;
+          const shine = 1 + f.orbit;
+          const u = side * f.eye - 1.7 * shine + 0.83 * Math.cos(angle) * v * shine,
+            y = 111.67 + f.orbit * 2 + 0.61 * Math.sin(angle) * v * shine;
           const z = cornea(f, Math.abs(u), y) + 0.84;
           return m.weld(f.pos([f.skin(u, 110)[0], y, z]), "head", {}, [2.2, 2.2, 2.2]);
         },

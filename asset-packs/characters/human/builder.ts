@@ -43,8 +43,12 @@ export function decodeHuman(record: PreparedAsset): HumanRecipe {
 /** One worker-local provider for all supported figures. No preset lookup,
  * mutable mesh cache or live character information enters the builder. */
 export class HumanBuilder implements Provider<Human, HumanRecipe, BuiltAsset> {
-  /** @param packageDigest - Manifest hash verified by the installation. */
-  constructor(private readonly packageDigest: string) {}
+  /** @param packageDigest - Manifest hash verified by the installation.
+   * @param legacyRig - Restore the exact pre-motion layout for a retained pin. */
+  constructor(
+    private readonly packageDigest: string,
+    private readonly legacyRig = false,
+  ) {}
 
   /** @param input - Prevalidated sparse or complete assignments and lease.
    * @param control - Cancellation and host telemetry.
@@ -72,7 +76,7 @@ export class HumanBuilder implements Provider<Human, HumanRecipe, BuiltAsset> {
       catalog: input.catalog,
       dependencyFingerprint: input.dependencyFingerprint,
       parameters: p,
-      construction: construction(draft(p), p),
+      construction: construction(draft(p, this.legacyRig), p),
     });
     control.signal.throwIfAborted();
     return { kind: "Witness", value };
@@ -97,7 +101,7 @@ export class HumanBuilder implements Provider<Human, HumanRecipe, BuiltAsset> {
     )
       return { kind: "Unknown", reason: "BudgetExceeded" };
     const { digest, ...record } = decodeHuman(validatePreparedAsset(request.prepared));
-    const d = draft(record.parameters);
+    const d = draft(record.parameters, this.legacyRig);
     if (
       record.packageDigest !== this.packageDigest ||
       (await hashAssetRecipe(record)) !== digest ||
@@ -109,7 +113,7 @@ export class HumanBuilder implements Provider<Human, HumanRecipe, BuiltAsset> {
         "Human construction does not match pinned recipe",
       );
     const geometry = d.render(level, control.signal);
-    const rig = motion(record.parameters, d.joints);
+    const rig = motion(record.parameters, d.joints, this.legacyRig);
     control.signal.throwIfAborted();
     return { kind: "Witness", value: { schemaVersion: 1, recipe: digest, level, geometry, rig } };
   }

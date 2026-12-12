@@ -5,6 +5,11 @@ import type { GeometryBatch, RigJoint, SurfaceRange, VertexMorph } from "@scenur
 export type V = readonly [number, number, number];
 /** One rigid assignment or a smooth blend of up to four bone influences. */
 export type Skin = string | readonly (readonly [string, number])[];
+/** Optional skin pigment in bind space. Explicit tints, e.g. the facial
+ * complexion, take precedence. Clothing uses independent material streams.
+ * @param at - Asset coordinates in metres. @param skin - Joint influences.
+ * @returns Linear RGB multipliers for one vertex of exposed skin. */
+export type Pigment = (at: V, skin: Skin) => V;
 /** Ordered, decreasing tessellation. */
 export type Level = 0 | 1 | 2;
 /** Additive vertex offsets in metres, addressed by facial coefficient name. */
@@ -28,8 +33,14 @@ interface Component {
  * No renderer handles, mutable rig state or cached work cross jobs. */
 export class Draft {
   /** @param fibres - Finishes whose near grid follows a growth direction.
-   * Empty by default so historical providers keep their original mapping. */
-  constructor(private readonly fibres: readonly string[] = []) {}
+   * Empty by default so historical providers keep their original mapping.
+   * @param pigment - Optional default colour field for exposed skin.
+   * @param legacyRig - Restore palette and weights from the exact retained pin. */
+  constructor(
+    private readonly fibres: readonly string[] = [],
+    private readonly pigment?: Pigment,
+    public readonly legacyRig = false,
+  ) {}
   /** Construction order, independent of material batching. */
   readonly parts: Component[] = [];
   /** Absolute rest pose, with parents always preceding children. */
@@ -75,7 +86,11 @@ export class Draft {
       const { paint, draw } = surface;
       let m = streams.get(paint);
       if (!m) {
-        m = new Mesh(this.bones, level === 0 && this.fibres.includes(paint));
+        m = new Mesh(
+          this.bones,
+          level === 0 && this.fibres.includes(paint),
+          paint === "skin" ? this.pigment : undefined,
+        );
         streams.set(paint, m);
       }
       draw(m, level);
@@ -116,10 +131,13 @@ export class Mesh {
   /** UV in grid intervals, first writer owns the orientation at welded edges. */
   private readonly flow?: number[];
   /** @param bones - Immutable binding shared by all draws.
-   * @param combed - Enable a root-to-tip chart for near fibres only. */
+   * @param combed - Enable a root-to-tip chart for near fibres only.
+   * @param pigment - Default tint, evaluated only when creating a new vertex. */
   constructor(
     private readonly bones: ReadonlyMap<string, number>,
     combed = false,
+    private readonly pigment?: Pigment,
+    public readonly legacyRig = false,
   ) {
     if (combed) this.flow = [];
   }
@@ -128,7 +146,7 @@ export class Mesh {
    * @param morphs - Local offsets. @param tint - Linear colour factors.
    * @returns Shared vertex at an intentional join. The first section owns
    * the seam's skin and expression so adjacent sections cannot pull apart. */
-  weld(pos: V, skin: Skin = "head", morphs: Offsets = {}, tint: V = [1, 1, 1]): number {
+  weld(pos: V, skin: Skin = "head", morphs: Offsets = {}, tint?: V): number {
     const key = pos.map(Math.fround).join(",");
     const found = this.seams.get(key);
     if (found !== undefined) return found;
@@ -141,7 +159,12 @@ export class Mesh {
    * @param morphs - Metre offsets, one per affected channel.
    * @param tint - Linear material multiplier.
    * @returns Batch-local index. Keep neutral vertices out of sparse streams. */
-  vertex(pos: V, skin: Skin = "head", morphs: Offsets = {}, tint: V = [1, 1, 1]): number {
+  vertex(
+    pos: V,
+    skin: Skin = "head",
+    morphs: Offsets = {},
+    tint: V = this.pigment?.(pos, skin) ?? [1, 1, 1],
+  ): number {
     const index = this.xyz.length / 3;
     this.xyz.push(Math.fround(pos[0]), Math.fround(pos[1]), Math.fround(pos[2]));
     this.normal.push(0, 0, 0);

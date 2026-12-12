@@ -1,3 +1,4 @@
+import { speciesCard } from "./species/gallery";
 import type { GalleryBuilder, GalleryField, GalleryPreset } from "@scenurgy/asset-sdk";
 import { finish } from "./human/materials";
 import { defaults, fields, type Human } from "./human/parameters";
@@ -64,6 +65,25 @@ const visibility: Readonly<Record<string, GalleryField["visibleWhen"]>> = {
   trimColor: [present("shoes", "none", "oxfords")],
 };
 
+/** Shared anatomy and clothing controls also drive the species mixer. */
+const editorFields: readonly GalleryField[] = [
+  {
+    key: "lod",
+    group: "Representation",
+    kind: "select",
+    label: "Geometry detail",
+    options: [
+      { value: "near", label: "Near" },
+      { value: "mid", label: "Mid" },
+      { value: "far", label: "Far" },
+    ],
+  },
+  ...fields.map((field) => {
+    const visibleWhen = visibility[field.key];
+    return visibleWhen ? { ...field, visibleWhen } : field;
+  }),
+];
+
 /** Every example exercises the same worker provider. No geometry code is
  * needed for catalog discovery, filtering, settings or model prompts. */
 export default [
@@ -121,23 +141,7 @@ export default [
       "Человек",
       "Персонаж",
     ],
-    fields: [
-      {
-        key: "lod",
-        group: "Representation",
-        kind: "select",
-        label: "Geometry detail",
-        options: [
-          { value: "near", label: "Near" },
-          { value: "mid", label: "Mid" },
-          { value: "far", label: "Far" },
-        ],
-      },
-      ...fields.map((field) => {
-        const visibleWhen = visibility[field.key];
-        return visibleWhen ? { ...field, visibleWhen } : field;
-      }),
-    ],
+    fields: editorFields,
     presets: [
       example("Rowan", "Side-swept hair, stubble, terracotta jacket and dark trousers.", {
         hair: "swept",
@@ -580,4 +584,5 @@ export default [
       };
     },
   },
+  speciesCard(editorFields),
 ] satisfies readonly GalleryBuilder[];

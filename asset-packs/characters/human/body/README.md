@@ -196,3 +196,67 @@ main dyes to `0x273a54`, and choose `suit`, `slacks`, `oxfords` and `tie`.
 The side views exposed an early gap under raised trims. Adding the folded
 returns closed the visible profile in all three reviewed levels. See the
 [character gallery](../../README.md) for the figure comparisons.
+
+## Optional body traits
+
+The [species mixer](../../species/README.md) resolves each trait before
+the [additional body charts](../../species/body.ts) read it. Anatomy depends
+on the resolved numbers and on the exposed skin, independent of profile names.
+The original body and rig still work without these charts. A continuous
+colour field modulates the existing skin vertices in bind coordinates.
+Mirrored, oblique bands and intersecting waves form stripes, flecks and
+scale pigmentation. Explicit facial tints and cloth dyes retain their own
+streams. Vertex sampling softens fine markings at distance.
+
+The common [frame](frame.ts) applies three independent proportions before
+creating garment anchors and solving the joints. At full strength,
+`longNeck` lowers the neck root by 120 reference mm while keeping the chin
+and inseam fixed. Its radius decreases by a tenth. The shoulder line and
+the clothing follow the same affine trunk map. `longArms` adds a fifth to
+both arm segments, preserving their ratio. Where the lowered elbow now
+passes the hip, its lateral clearance accounts for the pelvic flare.
+`broadFrame` expands the shoulder and rib span by 20%, waist by 16%,
+pelvis by 12% and limb radii by 10%. Knee spacing follows the limb change.
+Hand and foot sizes remain independent. Setting all three responses to
+zero recovers the original landmarks.
+
+[Closed, bowed sections](../../species/body-growth.ts) form claw tips, tufts,
+scutes and fin details. Fingernails follow individual terminal phalanges,
+including exposed tips under fingerless gloves. Toe claws share the toe
+hinge and clear the sole. Closed gloves and shoes omit the covered claws.
+Forearm and shin details use the fitted limb sections and their joint
+weights. Long sleeves and trousers suppress the corresponding tufts and
+scutes. A dorsal sail samples the back at the chosen garment ease. The
+tail and sail roots extend inside the supporting shell. They do not cut
+sewn openings or simulate cloth collisions.
+
+The [tail sweep](../../species/body-tail.ts) appends four joints to the
+pelvis chain at 9%, 31%, 54.5% and 74% travel. Radial sections start at
+the dorsal meridian. The upward curl, taper and two asymmetrical fin
+lobes blend separately. A missing tail omits both lobes. Anatomy below
+half a slider step (0.005) has no separate surface. The [motion library](../motion.ts)
+adds a travelling wave in idle, walk, run, wave and squat. The root
+tracks the hips and the caudal fin follows the terminal bone. These
+motions provide visual articulation without new contact or support ports.
+
+At near, middle and far detail the tail uses 18 × 48, 12 × 32 and 8 × 20
+angular and axial intervals. The dorsal web keeps its outline at all
+levels, with individual rays through the middle level. A test with all
+body traits at one, cropped tank, shorts, bare feet and uncovered hands
+added 7,064 / 2,620 / 844 triangles over those same human body charts.
+The body and rig alone occupied 1,071,780 / 577,780 / 286,908 buffer bytes
+in that fixture, excluding the head. An independent run of 102 chart and
+rig variants passed SDK geometry checks, including the 0.005 boundary.
+An endpoint sweep across 16 dimensions (65,536 combinations) also checked
+the sum of the two arm segment lengths, joint order, wrist clearance
+beyond the hip and the prescribed distance from chin to neck root.
+Twelve control builds (four wardrobes at three levels) matched the
+pre-change human body and motion buffers. These measurements describe
+local CPU output and do not establish mobile frame time.
+
+Run `npm exec vitest run tests/unit/human-wardrobe.test.ts` and
+`npm run test:unit -- species`. For visual review compare a striped,
+barefoot feline in a tank and shorts with a finned aquatic figure in a
+loose bomber, long trousers, boots and full gloves. Inspect front, both
+profiles, back and perspective in the bind pose. The side views reveal
+the caudal notch, and the rear view shows the transition at the waistband.

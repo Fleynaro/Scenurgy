@@ -39,11 +39,13 @@ export function hipSkin(s: Side, u: number, t: number): Skin {
 }
 
 /** @param t - Reference trunk station. @param u - Fraction of a half turn.
- * @param s - Side. @returns Skin weights, transferred laterally towards each
+ * @param s - Side. @param legacyRig - Keep the direct spine-to-chest transition.
+ * @returns Skin weights, transferred laterally towards each
  * clavicle around the arm opening and towards the neck above it. */
-function axialSkin(t: number, u: number, s: Side): Skin {
+export function axialSkin(t: number, u: number, s: Side, legacyRig: boolean): Skin {
   if (t < 134) return hipSkin(s, u, t);
   if (t < 250) return pair("hips", "spine", smooth(134, 250, t));
+  if (legacyRig && t < 432) return pair("spine", "chest", smooth(260, 432, t));
   if (t < 330) return pair("spine", "lumbar", smooth(250, 330, t));
   if (t < 432) return pair("lumbar", "chest", smooth(330, 432, t));
   const load =
@@ -222,7 +224,7 @@ function seam(r: Frame, s: Side, u: number, t: number, offset: number): readonly
     ? 38 * bell((u - 0.5) / 0.15) * bell((t - pit) / 75) * smooth(150, 112, Math.abs(t - pit))
     : 0;
   const h = t - neckline(r, v) * smooth(405, 680, t) - scoop;
-  return [r.point(trunkPoint(r, v, h, offset), s), axialSkin(t, u, s)];
+  return [r.point(trunkPoint(r, v, h, offset), s), axialSkin(t, u, s, r.legacyRig)];
 }
 
 /** @param u - Half-turn across the torso. @param taper - Shoulder transition.
@@ -490,7 +492,7 @@ export function trunk(d: Draft, r: Frame) {
         const [x, h, z] = trunkPoint(r, u, t, upper * (1 - 0.2 * smooth(651, 661, t)));
         return [
           point([x + lift * Math.sin(Math.PI * u), h, z + lift * Math.cos(Math.PI * u)], s),
-          axialSkin(t, u, s),
+          axialSkin(t, u, s, r.legacyRig),
         ];
       });
     }
@@ -546,8 +548,11 @@ export function trunk(d: Draft, r: Frame) {
         mix(y(680) + throat(r), r.chin + 94, t),
         mix(-22, -12, t) + 1.03 * (radius + ridge) * cs * (1 + 0.18 * sn * sn),
       ];
-      const skin =
-        t < 0.28
+      const skin = r.legacyRig
+        ? t < 0.5
+          ? pair("chest", "neck", smooth(0, 0.39, t))
+          : pair("neck", "head", smooth(0.51, 1, t))
+        : t < 0.28
           ? pair("chest", "neck", smooth(0, 0.28, t))
           : t < 0.68
             ? pair("neck", "cervical", smooth(0.28, 0.68, t))
@@ -572,7 +577,10 @@ function zipper(d: Draft, r: Frame, extra: number, start: number) {
     m.grid(2, rows.length - 1, (u, v) => {
       const t = rows[Math.round(v * (rows.length - 1))] ?? start;
       const [, y, z] = trunkPoint(r, 0, t, extra);
-      return m.vertex(r.point([(u - 0.5) * 8, y, z + (u === 0.5 ? 4 : 2)]), axialSkin(t, 0, 1));
+      return m.vertex(
+        r.point([(u - 0.5) * 8, y, z + (u === 0.5 ? 4 : 2)]),
+        axialSkin(t, 0, 1, r.legacyRig),
+      );
     });
   });
   d.part("top.zip.pull", "PullTab", "top.zip", centre(610, 7), "zip", 1, (m) => {

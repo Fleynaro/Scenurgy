@@ -133,13 +133,14 @@ const expressions = [
 /** Attach a portable in-place library to this geometry. The motion pack
  * needs only bind landmarks, never a clothing, mesh or appearance recipe.
  * @param p - Stature for portrait framing. @param joints - Shared palette.
+ * @param legacy - Preserve the output shape for an older installed rig.
  * @returns Immutable rig description across all three render levels. */
-export function motion(p: Human, joints: readonly RigJoint[]): AssetRig {
+export function motion(p: Human, joints: readonly RigJoint[], legacy = false): AssetRig {
   const joint = joints.findIndex((entry) => entry.id === "head");
   if (joint < 0) throw Error("Missing portrait joint");
   return {
     joints,
-    stature: p.height,
+    ...(!legacy && { stature: p.height }),
     channels: faceChannels,
     channelSet: "ARKit",
     expressions,

@@ -10,7 +10,7 @@ import { feet } from "./feet";
  * @param p - Validated recipe. Declare joints and the visible body surfaces.
  * Geometry is deferred to the caller's requested level and material streams. */
 export function body(d: Draft, p: Human): void {
-  const r = frame(p);
+  const r = frame(p, d.legacyRig);
   joints(d, r);
   trunk(d, r);
   for (const side of [1, -1] as const) {

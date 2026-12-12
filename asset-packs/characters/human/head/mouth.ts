@@ -18,7 +18,7 @@ function teeth(d: Draft, f: Face): void {
       "mouth." + name + ".teeth",
       "teeth",
       "mouth",
-      f.pos([0, f.mouth + line * 7, 83]),
+      f.pos([0, f.mouth + line * 7, 83 + f.projection(0, f.mouth)]),
       "enamel",
       2,
       (m, lod) => {
@@ -31,7 +31,9 @@ function teeth(d: Draft, f: Face): void {
             const groove = (1 + Math.cos(16 * Math.PI * s)) * 0.5;
             const y = f.mouth + line * (0.65 + 9 * v + 1.1 * t * t + 0.47 * groove);
             const x = f.skin(u, f.mouth)[0],
-              z = 86 - 10 * t * t - 0.8 * groove - 0.85 * v;
+              // Keep the arcade rigid in height. Sampling the muzzle
+              // along the lip seam preserves a swept-back row of molars.
+              z = 86 - 10 * t * t - 0.8 * groove - 0.85 * v + f.projection(u, f.mouth);
             const light = 0.88 - 0.18 * groove - 0.23 * v - 0.19 * t * t;
             return point(m, f, [x, y, z], u, { jaw: line > 0 ? 0 : 1 }, [light, light, light]);
           },
@@ -57,7 +59,9 @@ export function mouth(d: Draft, f: Face): void {
       const t = s * 2 - 1,
         u = t * f.lips * 1.21;
       const y = f.mouth + mix(-14, 13, v);
-      return point(m, f, [f.skin(u, f.mouth)[0], y, 66 - 7 * t * t], u, { jaw: 1 - v });
+      return point(m, f, [f.skin(u, f.mouth)[0], y, 66 - 7 * t * t + f.projection(u, f.mouth)], u, {
+        jaw: 1 - v,
+      });
     });
   });
   for (const line of [-1, 1] as const) {
@@ -76,7 +80,7 @@ export function mouth(d: Draft, f: Face): void {
     });
   }
   teeth(d, f);
-  const centre: V = [0, f.mouth - 5.8, 69];
+  const centre: V = [0, f.mouth - 5.8, 69 + f.projection(0, f.mouth)];
   d.part("mouth.tongue", "tongue", "mouth", f.pos(centre), "tongue", 2, (m, lod) => {
     m.ellipsoid(
       f.pos(centre),
@@ -87,7 +91,11 @@ export function mouth(d: Draft, f: Face): void {
       (p) => {
         const x = p[0] / f.k,
           z = p[2] / (f.k * f.depth);
-        return expressions(f, [x, centre[1], z], x, { jaw: 0.71, tongue: (z - 56) / 26 });
+        // Express protrusion relative to the translated 26 mm tongue.
+        return expressions(f, [x, centre[1], z], x, {
+          jaw: 0.71,
+          tongue: (z - (centre[2] - 13)) / 26,
+        });
       },
     );
   });

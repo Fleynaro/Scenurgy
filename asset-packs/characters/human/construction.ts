@@ -35,17 +35,23 @@ function relative(at: V, origin: V): LocalPose {
 
 /** @param p - Resolved adult morphology and clothing.
  * @returns Ordered joint, component and deferred surface declarations. */
-export function draft(p: Human): Draft {
-  const d = new Draft(["hair", "brows"]);
+export function draft(p: Human, legacyRig = false): Draft {
+  const d = new Draft(["hair", "brows"], undefined, legacyRig);
   body(d, p);
   head(d, p);
   return d;
 }
 
 /** @param d - Semantic construction and bind pose without tessellation.
- * @param p - Immutable recipe inputs. @returns One rest-state contract
+ * @param p - Immutable recipe inputs.
+ * @param extraStock - Optional finish-to-substance map for additional anatomy.
+ * @returns One rest-state contract
  * for every LOD. Pose animation never moves a committed physical proxy. */
-export function construction(d: Draft, p: Human): AssetConstruction {
+export function construction(
+  d: Draft,
+  p: Human,
+  extraStock?: Readonly<Record<string, string>>,
+): AssetConstruction {
   const datums = new Map(d.parts.map((part) => [part.id, part.at]));
   /** @param name - Required body landmark. @returns Asset-space position. */
   function at(name: string): V {
@@ -65,7 +71,7 @@ export function construction(d: Draft, p: Human): AssetConstruction {
     });
     if (!surface) continue;
     const paint = surface.paint;
-    const substance = substrate(p, paint);
+    const substance = substrate(p, paint) ?? extraStock?.[paint];
     if (!substance) throw Error("Missing human substrate " + paint);
     slots.push({
       id: part,

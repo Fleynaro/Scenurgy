@@ -75,6 +75,72 @@ mouthWidth, mouthHeight and lipVolume alter the lip span, elevation and
 vermilion thickness. All shape adjustments are relative to the selected
 head height.
 
+## Shared nonhuman landmarks
+
+The optional [trait chart](../../species/traits.ts) supplies unit responses to
+the same head frame. No species name enters the sculpt. The absent chart
+preserves the human vertex streams. The supplied fantasy portrait line-up,
+reptilian profiles and science-fiction silhouettes informed the contrast
+between swept ears, upright ears, fin rays, projecting jaws and high vaults.
+All dimensions below are artistic choices in the same 230 mm frame.
+
+- `muzzle` moves the incisors and lips forward up to 56 mm. A fourth-power
+  bell tapers the snout towards the cheeks. The recessed oral backing,
+  dental rows and tongue sample the projection at the seam. `feline` and
+  `reptile` jointly flatten the bridge, then contribute paired whisker
+  pads and lateral nasal ridges independently. `brow` adds a sloping
+  supraorbital ridge and broadens the jaw angle. `cranium` stretches the
+  vault by up to 40 mm and sweeps it back 18 mm. The final point transform
+  also carries the scalp, fitted hat and cranial attachments.
+- `largeEyes` expands each orbital opening inside the original 40 mm patch.
+  Its wet margins meet on the cap's horizontal chart even where the skull
+  narrows above the lids. `slit` squeezes the inner iris and pupil along
+  one axis while elongating them along the other. A subdivided pupil avoids
+  chords cutting through the cap. Both surfaces retain the gaze channels.
+- `pointedEars`, `catEars` and `finEars` deform one pair of ear cups.
+  When the sum exceeds one, normalize those three influences together.
+  Otherwise the remainder keeps the adult helix. Fin webs use 48/32/16
+  angular intervals, preserving the tips at every detail. A hat or loose
+  hair can obscure a raised ear. Hair, hats and ears have no collision solver.
+
+For a recombination probe, use a narrow face with a broad jaw, half feline
+and half fin ears, fully enlarged slit eyes and cheek paint. Close one eye,
+open the jaw a third and smile. Inspect both temples and the opposite pupil.
+With all ear responses removed only the original two adult ears should
+remain. The same head, ear, nose and ocular slot IDs serve all variants.
+The [character provider](../../README.md) owns full-body budgets and checks.
+
+### Natural markings and surface detail
+
+[Markings](markings.ts) clip convex leaves, flecks and the nose pad to
+the active skin triangulation. Pigmented tissue uses `marking` or
+`secondary` with a stable range per occurrence. These marks follow the
+same expression weights as cosmetics. Their area is proportional to the
+response because their radii scale with its square root. Offsets along
++Z are 0.36 mm for bands, 0.4 mm for the nose pad and 0.62 mm for spots.
+Cosmetic paint moves out to 0.9 mm on a marked face so it covers them.
+Shallow oblique views can still alias on the edges.
+
+[Coat geometry](coat.ts) attaches tapered tufts and fine whisker ribbons
+to the cheek and muzzle. Shafts follow the expression at their root.
+Raised scutes sample the skin and muscle chart point by point. These
+features use the same `FurTuft` and `Scute` types as the limbs, plus
+`whisker` for tactile hairs. Slender whiskers, small spots and individual
+plates disappear by far detail. The principal stripes, larger spots,
+three tufts per side and the broad scale tint remain. No separate detail
+surface is declared for a response below half an editor tick (0.005).
+Fur and scales can coexist. Motion has no hair dynamics.
+
+An isolated component check with all responses at one, bald scalp and
+striped cosmetics measured 23,439 / 8,837 / 2,801 head triangles.
+The 100-sample deterministic sweep covered all 52 channels, finite
+coordinates and offsets, triangle winding relative to normals, complete
+index range partitions and decreasing triangle counts. Isolated Babylon
+views of the lynx, saurian and a mixed feline and finned face included a
+one-sided blink, smile and partially open mouth from four orthographic
+sides and perspective at every level. These checks do not measure mobile
+performance or arbitrary combinations of simultaneous expressions.
+
 ## Checks and limitations
 
 The shell, orbital sectors, dental arches and ear cups each reduce sample

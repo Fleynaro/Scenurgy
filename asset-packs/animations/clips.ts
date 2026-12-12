@@ -99,6 +99,21 @@ export function previewClips(joints: readonly RigJoint[]): readonly MotionClip[]
   const breath = (t: number) => Math.sin(t * tau);
   const ease = (t: number) => (1 - Math.cos(t * tau)) / 2;
   const h = leg(c, "left").height;
+  /** Tail links already inherit the pelvis transform. The phase lag is an
+   * authored eighth of a cycle per link, so the same bending wave works on
+   * either installed palette without making tail indices part of the ABI.
+   * @param yaw - Lateral swing in radians. @param rise - Rest pitch in radians.
+   * @returns No tracks for an untailed rig; otherwise one track per named link. */
+  function tail(yaw: number, rise = 0): JointTrack[] {
+    if (!joints.some(({ id }) => id === "tail1")) return [];
+    return Array.from({ length: 4 }, (_, i) =>
+      track("tail" + String(i + 1), (t) => [
+        rise + 0.03 * breath(t + 0.25 - i / 8),
+        yaw * (0.5 + i / 4) * breath(t - i / 8),
+        0,
+      ]),
+    );
+  }
   const rest: MotionClip = {
     id: "idle",
     label: "Idle",
@@ -113,6 +128,7 @@ export function previewClips(joints: readonly RigJoint[]): readonly MotionClip[]
           0.001 * breath(t + i * 0.05),
         ]),
       ),
+      ...tail(0.12),
     ],
   };
   /** @param run - Shorter stance, longer stride and a flight phase.
@@ -173,7 +189,7 @@ export function previewClips(joints: readonly RigJoint[]): readonly MotionClip[]
       id: run ? "run" : "walk",
       label: run ? "Run" : "Walk",
       duration: run ? 0.74 : 1.14,
-      tracks,
+      tracks: [...tracks, ...tail(run ? 0.075 : 0.1, run ? 0.09 : 0.035)],
     };
   }
   // A short raised-cosine ramp lifts the arm for the middle half of the
@@ -193,6 +209,7 @@ export function previewClips(joints: readonly RigJoint[]): readonly MotionClip[]
       ]),
       track("rightHand", (t) => [0, -0.56 * lift(t), 0.2 * lift(t) * Math.sin(3 * tau * t + 0.35)]),
       track("head", (t) => [0.045 * lift(t), -0.18 * lift(t), 0.065 * lift(t)]),
+      ...tail(0.14),
     ],
   };
   const squat: MotionClip = {
@@ -203,6 +220,7 @@ export function previewClips(joints: readonly RigJoint[]): readonly MotionClip[]
       track("hips", neutral, (t) => [0, -h * 0.3 * ease(t), -h * 0.21 * ease(t)]),
       track("spine", (t) => [0.4 * ease(t), 0, 0]),
       track("neck", (t) => [-0.3 * ease(t), 0, 0]),
+      ...tail(0.065, 0.06),
     ],
   };
   const bends: JointTrack[] = [];
