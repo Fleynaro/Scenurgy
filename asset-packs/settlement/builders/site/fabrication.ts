@@ -1,0 +1,244 @@
+import type { GeometryBatch } from "@scenurgy/asset-sdk";
+import type { SymbolDefinition } from "@scenurgy/contracts";
+import type { SiteProviderPack } from "../../specialists/site/installation";
+import type { SiteItem, SiteStyle } from "../../site/model";
+import type { SiteParcel } from "../../site/parcel";
+import { sitePalette } from "./palette";
+import type { SiteGeometry, SiteMaterial, SitePoint, Stock } from "./stream";
+
+/** One independent native survey. No asset is scaled to fill a painted region.
+ * Batches use SDK winding, X/Y-up/Z metres and the common site-facing +Z. */
+export interface SiteFabrication {
+  /** Native batches at exactly one resident LOD. */
+  readonly geometry: readonly GeometryBatch[];
+  /** Physical finish by local batch ID. Optical glass must stay distinct from solids. */
+  readonly substances: Readonly<Record<string, string>>;
+  /** Exact ordered swatches from the supplying package, keyed by its appearance IDs. */
+  readonly palette: Readonly<Record<string, { readonly rgb: number }>>;
+  /** Namespace and separator preceding a batch ID in that palette. */
+  readonly finishPrefix: string;
+}
+
+/** Each independent supplier owns the geometry, its applicability and its probes.
+ * The joint solver, not the supplier, chooses the role and its placement. */
+export interface SiteAssetOffer {
+  /** Pack-local stable concrete type suffix. */
+  readonly name: string;
+  /** Public short form for editor, inspector and Director discovery. */
+  readonly label: string;
+  /** Fully qualified capabilities that may also be requested as unary uses. */
+  readonly services: readonly string[];
+  /** Existing concrete supertypes that this more specific family implements. */
+  readonly parents?: readonly string[];
+  /** Clear, graded area. Never inferred from a gallery camera or bounding sphere. */
+  readonly parcel: SiteParcel;
+  /** Default and maximum independent floor controls. Single-deck stock omits them. */
+  readonly floors?: number;
+  readonly maxFloors?: number;
+  /** Build a single distance tier using the pack's own numerical algorithms. */
+  readonly survey: (
+    style: SiteStyle,
+    floors: number,
+    seed: number,
+    level: 1 | 2,
+  ) => SiteFabrication;
+  /** Independent indexed readback of required ground contacts and feature names. */
+  readonly inspect: (item: SiteItem, geometry: SiteGeometry) => boolean;
+}
+
+/** @param name - Supplied physical substrate, not a guessed appearance from RGB.
+ * @returns The site renderer's bounded PBR family. Building and transport providers
+ * keep unique surface-slot IDs despite coalescing compatible materials in a draw. */
+function finish(name: string): SiteMaterial {
+  switch (name.toLowerCase()) {
+    case "glass":
+      return "glass";
+    case "steel":
+    case "alloy":
+    case "metal":
+      return "metal";
+    case "wood":
+    case "weatheredstock":
+      return "wood";
+    case "fabric":
+    case "leather":
+      return "cloth";
+    case "diffuser":
+    case "lens":
+      return "light";
+    case "ceramic":
+      return "roof";
+    case "rubber":
+    case "polymer":
+    case "composite":
+      return "earth";
+    case "brick":
+    case "plaster":
+    case "concrete":
+    case "stone":
+    case "mineral":
+      return "stone";
+    default:
+      throw Error("Unsupported site substrate: " + name);
+  }
+}
+
+/** @param stream - Packed XYZ triples. @param index - Global vertex, not scalar offset.
+ * @returns A checked triple, before the site's rotation and translation. */
+function point(stream: Float32Array, index: number): SitePoint {
+  const x = stream[3 * index],
+    y = stream[3 * index + 1],
+    z = stream[3 * index + 2];
+  if (x === undefined || y === undefined || z === undefined || !Number.isFinite(x + y + z))
+    throw RangeError("Unmeasured site asset vertex");
+  return [x, y, z];
+}
+
+/** @param frame - Orientation, owner, measured envelope and bounded mesh stream.
+ * @param result - Native SDK batches, already in metres at their physical datum.
+ * Each triangle is charged to the existing site budget, including when paginating.
+ * No vertex or feature can silently migrate to another owner, slot or material. */
+export function projectSiteAsset(frame: Stock, result: SiteFabrication): void {
+  for (const batch of result.geometry) {
+    const { id, positions, normals, indices, surfaces } = batch;
+    const swatch = result.palette[result.finishPrefix + id],
+      substance = result.substances[id];
+    if (
+      !swatch ||
+      !substance ||
+      !Number.isInteger(swatch.rgb) ||
+      swatch.rgb < 0 ||
+      swatch.rgb > 0xffffff ||
+      batch.skin ||
+      batch.colors ||
+      !indices.length ||
+      positions.length !== normals.length ||
+      positions.length % 3
+    )
+      throw Error("Unsupported native surface binding");
+    const material = finish(substance);
+    let cursor = 0;
+    const vertex = (i: number) => {
+      const index = indices[i];
+      if (index === undefined) throw RangeError("Missing native triangle");
+      return index;
+    };
+    const normal = (index: number): SitePoint => {
+      // Directions do not receive the World translation. The site frame is a
+      // rotation only, so no inverse scale or renormalization is required.
+      const [x, y, z] = point(normals, index);
+      return [x * frame.cos + z * frame.sin, y, -x * frame.sin + z * frame.cos];
+    };
+    for (const { firstIndex, indexCount, slot } of surfaces) {
+      const end = firstIndex + indexCount;
+      if (
+        !slot ||
+        firstIndex !== cursor ||
+        !Number.isSafeInteger(indexCount) ||
+        indexCount <= 0 ||
+        indexCount % 3 ||
+        end > indices.length
+      )
+        throw Error("Broken native slot partition");
+      while (cursor < end) {
+        const a = vertex(cursor),
+          b = vertex(cursor + 1),
+          c = vertex(cursor + 2);
+        frame.mesh.face(
+          frame.owner,
+          slot,
+          material,
+          swatch.rgb,
+          [
+            frame.point(point(positions, a)),
+            frame.point(point(positions, b)),
+            frame.point(point(positions, c)),
+          ],
+          [normal(a), normal(b), normal(c)],
+        );
+        cursor += 3;
+      }
+    }
+    if (cursor !== indices.length) throw Error("Unattributed native triangles");
+  }
+}
+
+/** @param namespace - Separate site symbols, not the gallery's historical catalog.
+ * @param version - Immutable physical implementation and vocabulary edition.
+ * @param capabilities - Pack-local abstract roles and possible uses.
+ * @param offers - Independent concrete suppliers. New families need registration
+ * here, never new branches in the semantic coordinator, player, or worker.
+ * @returns A site package with lookup metadata and local executable bindings. */
+export function siteAssetPack(
+  namespace: string,
+  version: string,
+  capabilities: Readonly<Record<string, string>>,
+  offers: readonly SiteAssetOffer[],
+): SiteProviderPack {
+  const prefix = namespace + ":";
+  const symbols: SymbolDefinition[] = [];
+  const uses = Object.entries(capabilities).map(([name, label]) => {
+    const type = prefix + name,
+      operation = prefix + "use." + name;
+    symbols.push(
+      { id: type, label, kind: "type" },
+      {
+        id: operation,
+        kind: "operation",
+        label: "Require " + label,
+        signature: { args: [{ kind: "entity" }], result: { kind: "boolean" } },
+      },
+    );
+    return { type, operation };
+  });
+  const recipes: SiteProviderPack["recipes"] = offers.map((offer) => {
+    const { name, label, services, parcel, inspect, survey } = offer;
+    const type = prefix + name,
+      provider = prefix + "build." + name;
+    symbols.push(
+      { id: type, label, kind: "type", parents: [...services, ...(offer.parents ?? [])] },
+      { id: provider, label: "Build " + label, kind: "provider", outputs: [type] },
+    );
+    return {
+      form: type,
+      type,
+      provider,
+      version,
+      services,
+      parcel,
+      width: 1,
+      depth: 1,
+      floors: offer.floors ?? 1,
+      maxFloors: offer.maxFloors ?? 1,
+      water: false,
+      entrance: true,
+      useApproach: false,
+      build(frame, item, _width, _depth, seed) {
+        // The whole-site tiers use the native middle and distant meshes. LOD0
+        // with fine interiors remains independently resident in the native pack.
+        projectSiteAsset(frame, survey(item.style, item.floors, seed, frame.fine ? 1 : 2));
+      },
+      verify(item, mesh) {
+        const { min, max } = mesh.bounds;
+        const halfWidth = (item.width * mesh.coverage.cellSize) / 2;
+        const halfDepth = (item.depth * mesh.coverage.cellSize) / 2;
+        // The entire built projection must stand on the graded pad. Do not
+        // let an ungraded spill cell become an implicit structural support.
+        return (
+          mesh.owners.length === 1 &&
+          mesh.owners[0]?.id === item.id &&
+          -min[0] <= halfWidth &&
+          max[0] <= halfWidth &&
+          -min[2] <= halfDepth &&
+          max[2] <= halfDepth &&
+          max[1] > 0 &&
+          max[1] <= 256 &&
+          inspect(item, mesh)
+        );
+      },
+    };
+  });
+  return { namespace, version, symbols, uses, recipes };
+}
+
+export { sitePalette };

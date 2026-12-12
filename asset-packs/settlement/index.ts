@@ -143,3 +143,10 @@ export type {
 export { pairStations, sitePose, usePorts } from "./site/contact";
 export type { SiteSurveySpecialist, SiteAssessment, SurveyReading } from "./site/assessment";
 export { parcelCells, type SiteParcel } from "./site/parcel";
+export {
+  siteAssetPack,
+  sitePalette,
+  projectSiteAsset,
+  type SiteAssetOffer,
+  type SiteFabrication,
+} from "./builders/site/fabrication";
