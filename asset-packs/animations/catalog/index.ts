@@ -1,3 +1,4 @@
+import { freerun } from "./freerun";
 import { duets } from "./duets";
 import { stunts } from "./stunts";
 import { recovery } from "./recovery";
@@ -19,4 +20,4 @@ export const foundation: readonly MotionPreset[] = [
 ];
 
 /** One listing for discovery, editing, captures and cross-suite checks. */
-export const presets: readonly MotionPreset[] = [...foundation, ...stunts, ...duets];
+export const presets: readonly MotionPreset[] = [...foundation, ...stunts, ...duets, ...freerun];

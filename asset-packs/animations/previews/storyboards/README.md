@@ -112,6 +112,23 @@ Open a title for twenty timed frames from the default view. A constant costume a
 | [Rock onto the shoulders](duet-rock-back.jpg)     |    3.27 | Two seated athletes tuck onto their backs in a wave. One comes upright as the second is still curled above the mat.      |
 | [A rolling escape](duet-roll-relay.jpg)           |    3.74 | A prone performer rolls sideways across the mat. The second waits for the lane to open and rolls into the vacated space. |
 
+## Freerunning
+
+| Score                                                | Seconds | Action                                                                                                              |
+| ---------------------------------------------------- | ------: | ------------------------------------------------------------------------------------------------------------------- |
+| [Gainer off the lip](free-gainer.jpg)                |    2.55 | Throw both arms up, turn backwards while travelling forward and snap open beyond the lip.                           |
+| [Stag leap across the channel](free-stag.jpg)        |    2.32 | Split the legs fore and aft, hook the front heel beneath the thigh and reach across the gap with the opposite arm.  |
+| [Blind half turn onto a plinth](free-precision.jpg)  |    2.35 | Wind up low, bring both knees high, spot the narrow plinth over one shoulder and land facing the start.             |
+| [Wall rebound into the side lane](free-tic-tac.jpg)  |     2.8 | Angle into the wall, plant one foot sideways and drive back out across the lane with the free knee tucked.          |
+| [Swing and release to the far mark](free-lache.jpg)  |    3.25 | Pump the legs behind the bar, sweep the heels through, let go together and brake on the distant mat.                |
+| [Hand traverse along a lintel](free-shimmy.jpg)      |       4 | Shift onto the trailing hand, reach wide and bring the other hand across twice while the legs counter-swing.        |
+| [Trolley ride over a barrier](free-trolley.jpg)      |     3.4 | Gather the knees over the barrier while riding an overhead handle, then drop beyond the end of its track.           |
+| [Kipping pull to the crossbar](free-kip.jpg)         |     3.1 | Load the swing, lift the knees, open the hips into a high pull and lower to a quiet hang.                           |
+| [Feet first under a falling shutter](free-slide.jpg) |     3.3 | Sink onto the heels, slide underneath the descending shutter and rock forward into a standing finish.               |
+| [Weave through three moving gates](free-weave.jpg)   |    3.55 | Slip left and right between two travelling pads, then fold beneath the final crosspiece without moving either foot. |
+| [Catch a stumble on the balance beam](free-beam.jpg) |     3.8 | Step heel to toe, throw a free leg and both arms out to catch a wobble, then set the foot down in front.            |
+| [Swing to an L-sit on parallel bars](free-rails.jpg) |    3.65 | Dip between the rails, kick the heels behind the hips, tuck through and press into a straight-legged hold.          |
+
 ## Closer views
 
 - [Taking a sip](sip-portrait.jpg), [biting the fruit](apple-portrait.jpg), [counting](count-portrait.jpg), [whispering](whisper-portrait.jpg), [reconsidering](reconsider-portrait.jpg) and [waking up](wake-portrait.jpg) use the face camera.
