@@ -268,7 +268,29 @@ export const site: PlayerCapability = {
       );
       const { openSiteView } = await import("../../rendering/site");
       signal.throwIfAborted();
+      const bound = journal.head();
       const display = await openSiteView(canvas, geometry, {
+        frontier: {
+          telemetry,
+          trace,
+          status,
+          pool: owner,
+          catalog: kit.metadata.lock,
+          seed: String(bound.seed),
+          request,
+          ...(source.kind === "restored" && source.viewpoint && { saved: source.viewpoint }),
+          current() {
+            if (released || signal.aborted) return false;
+            const h = journal.head();
+            return (
+              h.world === bound.world &&
+              h.timeline === bound.timeline &&
+              h.catalog === bound.catalog &&
+              h.revision === bound.revision &&
+              h.writerEpoch === bound.writerEpoch
+            );
+          },
+        },
         signal,
         seed: journal.head().seed,
         plan,
@@ -314,7 +336,12 @@ export const site: PlayerCapability = {
       span.setAttribute("scenurgy.site.instances", plan.placed.length);
       telemetry.log("debug", "player.site.ready", span);
       ready = true;
-      return { journal, flight: display.flight, dispose };
+      return {
+        journal,
+        flight: display.flight,
+        dispose,
+        viewpoint: () => display.viewpoint?.(),
+      };
     } finally {
       if (!ready) dispose();
       telemetry.finish(span, signal.aborted ? "cancelled" : ready ? "ok" : "error");

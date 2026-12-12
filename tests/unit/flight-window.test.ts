@@ -142,3 +142,63 @@ it("discards superseded, over-budget and stale results without tearing down the 
   expect(await stream.shift({ x: 0, z: 0 })).toBe("Retired");
   expect(released.size).toBe(stream.stats().providerCalls);
 });
+
+it("reverses into the displayed area before a pending worker returns and blocks a rejected contact handoff", async () => {
+  let entered: (signal: AbortSignal) => void = () => {
+    throw Error("Missing barrier");
+  };
+  const started = new Promise<AbortSignal>((resolve) => {
+    entered = resolve;
+  });
+  let finish = () => {};
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const shown: SurfaceCell[] = [],
+    admitted: SurfaceCell[] = [],
+    disposed: SurfaceCell[] = [];
+  const config: FlightSurface<SurfaceCell> = {
+    owner,
+    frame,
+    recipe,
+    cellBytes: 2 * flightCellBytes,
+    current: () => true,
+    async load(cell, signal) {
+      if (cell.x === 3) {
+        entered(signal);
+        await pending;
+      }
+      return { value: cell, bytes: flightCellBytes + 1 };
+    },
+    admit(centre, all) {
+      expect(all).toHaveLength(25);
+      admitted.push(centre);
+      return centre.x !== -1;
+    },
+    show: (centre) => {
+      shown.push(centre);
+    },
+    dispose: (cell) => {
+      disposed.push(cell);
+    },
+  };
+  expect(() => flightWindow({ ...config, cellBytes: 4 * 1024 * 1024 })).toThrow();
+  const stream = flightWindow(config),
+    origin = { x: 0, z: 0 };
+  expect(await stream.shift(origin)).toBe("Ready");
+  const outward = stream.shift({ x: 1, z: 0 }),
+    signal = await started;
+  stream.retire();
+  expect(signal.aborted).toBe(true);
+  expect(await outward).toBe("Retired");
+  expect(admitted).toEqual([origin]);
+  finish();
+  expect(await stream.shift({ x: -1, z: 0 })).toBe("Failed");
+  expect(admitted).toEqual([origin, { x: -1, z: 0 }]);
+  expect(shown).toEqual([origin]);
+  expect(stream.stats()).toMatchObject({ leases: 1, units: 25 });
+  expect(await stream.shift({ x: 0, z: -1 })).toBe("Ready");
+  expect(shown).toEqual([origin, { x: 0, z: -1 }]);
+  await stream.close();
+  expect(new Set(disposed).size).toBe(stream.stats().providerCalls);
+});

@@ -69,6 +69,10 @@ export interface FlightSurface<T> {
   readonly frame: DurableId;
   /** Exact seed, source, provider and relevant context digest captured at admission. */
   readonly recipe: string;
+  /** Explicit budget for richer, independently bounded station blocks. */ readonly cellBytes?: number;
+  /** @param centre - Candidate signed origin. @param visible - Complete charged population.
+   * @returns Whether synchronous physical handoff succeeded. Refusal leaves existing leases intact. */
+  admit?(centre: SurfaceCell, visible: readonly T[]): boolean;
   /** @returns False after World edits, close or supersession by another authority. */
   current(): boolean;
   /** @param cell - Stable spatial owner. @param signal - Individual lease fence.
@@ -92,6 +96,9 @@ export interface FlightSurface<T> {
  */
 export function flightWindow<T>(surface: FlightSurface<T>) {
   const { owner, frame, recipe } = surface;
+  const cellBytes = surface.cellBytes ?? flightCellBytes;
+  if (!Number.isSafeInteger(cellBytes) || cellBytes < 1 || cellBytes > 3 * 1024 * 1024)
+    throw RangeError("Unsupported display block allowance");
   const slots = new Map<DurableId, { unit: DetailUnit; cell: SurfaceCell }>();
   const maxUnits = 2 * flightCellCount + 1;
   const residency = new DetailResidency<T>(
@@ -112,13 +119,20 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
       maxRunning: 1,
       maxReads: flightCellCount,
       maxUnits,
-      maxBytes: maxUnits * flightCellBytes,
+      maxBytes: maxUnits * cellBytes,
     },
   );
   let active: DetailLease<T> | undefined;
   let staged: DetailLease<T> | undefined;
   let epoch = 0;
   let closed = false;
+  // Reversing into the currently displayed window must cancel staged work too;
+  // a new materializer need not be requested just to supersede a returning job.
+  function retire() {
+    ++epoch;
+    staged?.release();
+    staged = undefined;
+  }
   /** @param target - Bounded signed centre. @returns Current handoff status. Invalid coverage,
    * worker refusal or cancellation leaves a previous window active until explicit close. */
   async function shift(target: SurfaceCell): Promise<"Ready" | "Failed" | "Retired"> {
@@ -131,9 +145,8 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
       { maxInputs: 1, maxVisits: flightCellCount, maxCells: flightCellCount },
     );
     if (plan.kind !== "Planned" || plan.clippedHalo) return "Failed";
-    const ticket = ++epoch;
-    staged?.release();
-    staged = undefined;
+    retire();
+    const ticket = epoch;
     const live = () => ticket === epoch && surface.current();
     const entries = await Promise.all(
       plan.cells.map(async ({ x, z }) => {
@@ -141,7 +154,7 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
         const pin = await canonicalHash([surfaceGridVersion, owner, frame, recipe, x, z]);
         return {
           cell: { x, z },
-          unit: { id, owner, frame, recipe: pin, maxBytes: flightCellBytes, requires: [] },
+          unit: { id, owner, frame, recipe: pin, maxBytes: cellBytes, requires: [] },
         };
       }),
     );
@@ -166,6 +179,7 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
         if (value === undefined) return "Failed";
         next.push(value);
       }
+      if (surface.admit && !surface.admit(centre, next)) return "Failed";
       surface.show(centre, next);
       const old = active;
       active = lease;
@@ -178,6 +192,7 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
   }
   return {
     shift,
+    retire,
     stats: () => residency.stats(),
     close: () => {
       closed = true;

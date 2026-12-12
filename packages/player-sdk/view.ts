@@ -6,6 +6,9 @@ export type FlightAction = "forward" | "back" | "left" | "right" | "up" | "down"
 /** An installed renderer may support directional demand in addition to camera motion.
  * The control changes presentation residency only. It never grants traversal or World writes. */
 export interface FlightExpansion {
+  /** @returns Optional checked explanation for a refused extension. */ reason?():
+    | string
+    | undefined;
   /** @returns Whether the current view is bounded, preparing, ready or held at a failed frontier. */
   status(): "off" | "loading" | "streaming" | "blocked";
   /** Start (or resume) directional demand, or stop it and recover the entry camera. */

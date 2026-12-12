@@ -88,7 +88,10 @@ function Expand({
           focus();
         }}
       >
-        <kbd>G</kbd> <span aria-live="polite">{labels[state]}</span>
+        <kbd>G</kbd>{" "}
+        <span aria-live="polite">
+          {state === "blocked" ? (control.reason?.() ?? labels.blocked) : labels[state]}
+        </span>
       </button>
     </div>
   );

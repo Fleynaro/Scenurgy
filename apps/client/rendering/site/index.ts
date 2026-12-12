@@ -1,3 +1,5 @@
+import type { GroundViewpoint } from "@scenurgy/player-sdk";
+import { openFrontier, type SiteFrontierHost } from "./frontier-range";
 import { shouldPresent } from "../presentation";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Camera } from "@babylonjs/core/Cameras/camera";
@@ -44,6 +46,8 @@ import { siteInspector } from "./inspection";
 
 export type SiteViewAngle = "perspective" | "front" | "right" | "back" | "left" | "top";
 export interface SiteView {
+  /** @returns Optional signed observer position, never actor authority. */
+  viewpoint?(): GroundViewpoint | undefined;
   readonly flight: FlightView<PlayerInspection>;
   readonly stats: { readonly draws: number; readonly triangles: number };
   /** Activate independent native ground and camera contacts. */ enterWalk(): Promise<boolean>;
@@ -137,6 +141,7 @@ export async function openSiteView(
   options: {
     readonly signal?: AbortSignal;
     readonly plan?: SitePlan;
+    readonly frontier?: SiteFrontierHost;
     readonly stock?: SiteStockRegistry;
     readonly onPick?: (hit: SitePartRange | null) => void;
     /** Preserve the original canonical seed independently of the narrower local survey draw. */
@@ -173,7 +178,10 @@ export async function openSiteView(
     world.skipPointerMovePicking = true;
     const full = envelope(geometry.bounds),
       span = Math.max(...full.size);
+    let extension: Awaited<ReturnType<typeof openFrontier>> | undefined;
     const atmosphere = mountAtmosphere(world, {
+      origin: () => [extension?.origin[0] ?? 0, 0, extension?.origin[1] ?? 0],
+      residentRadius: () => extension?.radius,
       seed: options.seed ?? parseWorldSeed(options.plan?.seed ?? 0),
       shadow: { center: full.center, span },
       ...(options.observe && { observe: options.observe }),
@@ -367,20 +375,68 @@ export async function openSiteView(
     signal?.throwIfAborted();
     world.render();
     engine.runRenderLoop(() => {
-      if (!disposed && shouldPresent(canvas)) world.render();
+      // The initial signed neighbourhood deliberately holds its entry pose. Keep the
+      // preserved frame instead of paying for identical shadows while the worker and
+      // native validator prepare it. Later travel always renders the prior active set.
+      if (!disposed && !extension?.preparing && shouldPresent(canvas)) world.render();
     });
     if (options.plan) walk = mountSiteTraversal(world, geometry, options.plan, camera, canvas);
+    if (options.frontier && options.plan && options.stock) {
+      const retained = [...batches.keys()];
+      const originalRadius = (options.plan.size * options.plan.cellSize) / 2;
+      extension = await openFrontier({
+        ...options.frontier,
+        scene: world,
+        plan: options.plan,
+        stock: options.stock,
+        original: geometry,
+        batches,
+        upload,
+        material(label) {
+          const known = mats.get(label);
+          if (known) return known;
+          const m = finish(label, world);
+          mats.set(label, m);
+          return m;
+        },
+        present(origin) {
+          flight?.clearSelection();
+          floor.setEnabled(!origin);
+          // The cached shadow map was framed only for the unshifted survey. Do not
+          // project those old silhouettes onto a distant, unrelated tile.
+          world.shadowsEnabled = !origin;
+          const [x, z] = origin ?? [0, 0];
+          const nearby = Math.max(Math.abs(x), Math.abs(z)) <= originalRadius + 240;
+          for (const mesh of retained) {
+            mesh.setEnabled(nearby);
+            if (!nearby) continue;
+            mesh.unfreezeWorldMatrix();
+            mesh.position.set(-x, 0, -z);
+            mesh.freezeWorldMatrix();
+          }
+        },
+      });
+      signal?.throwIfAborted();
+    }
     flight = createFlightView({
+      ...(extension && { expand: extension.expand }),
       scene: world,
       canvas,
       span,
       accepts: (mesh) => batches.has(mesh),
-      resolve: siteInspector(batches, geometry, options.plan, options.stock),
+      resolve: siteInspector(
+        batches,
+        geometry,
+        options.plan,
+        options.stock,
+        () => extension?.origin ?? [0, 0],
+      ),
       ...(options.observe && { observe: options.observe }),
     });
     world.onDisposeObservable.addOnce(publishSkyControls(flight, atmosphere));
     return {
       flight,
+      ...(extension && { viewpoint: extension.viewpoint }),
       stats: { draws: batches.size, triangles },
       dispose,
       pick,

@@ -1,0 +1,483 @@
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { Scene } from "@babylonjs/core/scene";
+import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import {
+  canonicalHash,
+  parseDurableId,
+  surfaceCellMetres,
+  type SurfaceCell,
+  type Vec2,
+} from "@scenurgy/contracts";
+import type { GroundViewpoint } from "@scenurgy/player-sdk";
+import type {
+  Cell,
+  SiteBatch,
+  SiteGeometry,
+  SiteMaterial,
+  SitePlan,
+  SiteRequest,
+  SiteStockRegistry,
+} from "@scenurgy/settlement-pack";
+import {
+  frontierSide,
+  planSiteFrontier,
+  siteFrontierVersion,
+  type SiteFrontier,
+} from "@scenurgy/settlement-pack/frontier";
+import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
+import type { ComputePool } from "../../compute/compute-pool";
+import { materializeFrontier } from "../../compute/site";
+import { geometryBytes, packetHash } from "../../compute/site/packet";
+import { enableNativePhysics } from "../../physics/native-scene";
+import { flightCentre, flightWindow, guardFlight } from "../../terrain/generation/flight-window";
+import type { FlightEye, FlightRange } from "../flight";
+import { frontierContacts, prepareFrontierSolids, type FrontierSolids } from "./frontier-contact";
+
+export interface SiteFrontierHost {
+  readonly catalog: string;
+  readonly seed: string;
+  readonly request: SiteRequest;
+  readonly pool: ComputePool;
+  readonly telemetry: Telemetry;
+  readonly trace: TraceCarrier;
+  readonly status: HTMLElement;
+  readonly saved?: GroundViewpoint;
+  /** @returns Whether the exact committed source still owns the display. */
+  current(): boolean;
+}
+
+interface DisplayHost extends SiteFrontierHost {
+  readonly scene: Scene;
+  readonly plan: SitePlan;
+  readonly stock: SiteStockRegistry;
+  readonly original: SiteGeometry;
+  readonly batches: Map<AbstractMesh, SiteBatch>;
+  /** @param label - Construction finish. @returns Shared PBR material. */
+  material(label: SiteMaterial): PBRMaterial;
+  /** Upload one existing mesh page. @param mesh - Disabled target. @param batch - Validated page.
+   * @param material - Borrowed PBR lease. */
+  upload(mesh: Mesh, batch: SiteBatch, material: PBRMaterial): void;
+  /** @param origin - Current logical X/Z translation. Omitted when restoring. */
+  present(origin?: Cell): void;
+}
+
+const frame = parseDurableId("site:frontier", "");
+const owner = parseDurableId("site:ground", "");
+const same = (a: SurfaceCell | undefined, b: SurfaceCell) => a?.x === b.x && a.z === b.z;
+const pair = ({ x, z }: SurfaceCell): Cell => [x, z];
+const noOrigin: Cell = [0, 0];
+const pause = () =>
+  new Promise<void>((resolve) =>
+    requestAnimationFrame(() => {
+      resolve();
+    }),
+  );
+
+/** A block's local geometry, not its offset or arrival order, identifies a replayed
+ * materialization. Include part ranges and finish as well as all typed-buffer bytes.
+ * @param geometry - Actual measured indexed streams. @returns A compact stable witness. */
+async function fingerprint(geometry: SiteGeometry | undefined) {
+  if (!geometry) return "retained";
+  return canonicalHash(
+    await Promise.all(
+      geometry.batches.map(async (b) => {
+        const streams = await Promise.all(
+          [b.positions, b.indices, b.normals, b.colors].map((v) => {
+            if (!(v.buffer instanceof ArrayBuffer) || v.buffer.byteLength !== v.byteLength)
+              throw Error("Unowned block storage");
+            return packetHash(v.buffer);
+          }),
+        );
+        return [b.material, await canonicalHash(b.parts), ...streams];
+      }),
+    ),
+  );
+}
+
+interface Block {
+  readonly solids: FrontierSolids;
+  readonly signature: string;
+  readonly triangles: number;
+  /** @param centre - Signed activated display block. */
+  show(centre: SurfaceCell): void;
+  /** Release all charged resources, including partially constructed blocks. */
+  dispose(): void;
+}
+
+/** @param host - Live renderer resources and retained World.
+ * @param field - Host-verified continuation. @param native - Private Havok scene.
+ * @param cell - One signed block in the original survey pitch. @param signal - Lease fence.
+ * @returns A disabled visual lease with independently prepared contact geometry. */
+async function prepare(
+  host: DisplayHost,
+  field: SiteFrontier,
+  native: Scene,
+  cell: Cell,
+  signal: AbortSignal,
+) {
+  const { geometry } = await materializeFrontier(
+    host.pool,
+    host.request,
+    field,
+    cell,
+    host.telemetry,
+    host.trace,
+    signal,
+    host.catalog,
+  );
+  signal.throwIfAborted();
+  const solids = await prepareFrontierSolids(native, field, geometry, signal, cell);
+  const meshes: Mesh[] = [];
+  const dispose = () => {
+    for (const mesh of meshes.splice(0)) {
+      host.batches.delete(mesh);
+      mesh.dispose();
+    }
+    solids.dispose();
+  };
+  try {
+    const signature = await fingerprint(geometry);
+    signal.throwIfAborted();
+    const length = frontierSide * field.plan.cellSize;
+    let triangles = 0;
+    if (geometry)
+      for (const b of geometry.batches) {
+        const mesh = new Mesh("region:" + cell.join(":") + ":" + b.material, host.scene);
+        meshes.push(mesh);
+        mesh.setEnabled(false);
+        host.upload(mesh, b, host.material(b.material));
+        host.batches.set(mesh, b);
+        triangles += b.indices.length / 3;
+      }
+    const value: Block = {
+      solids,
+      signature,
+      triangles,
+      dispose,
+      show(centre) {
+        for (const mesh of meshes) {
+          mesh.unfreezeWorldMatrix();
+          mesh.position.set((cell[0] - centre.x) * length, 0, (cell[1] - centre.z) * length);
+          mesh.freezeWorldMatrix();
+          mesh.setEnabled(true);
+        }
+      },
+    };
+    return {
+      value,
+      bytes: (geometry ? geometryBytes(geometry.batches) : 0) + solids.bytes + signature.length * 2,
+    };
+  } catch (error) {
+    dispose();
+    throw error;
+  }
+}
+
+/** @param host - Open World and original retained rendering.
+ * @returns A manual signed flight continuation with a recipe-bound camera bookmark.
+ * No worker, second physics scene or excess vegetation is requested until explicit G. */
+export async function openFrontier(host: DisplayHost) {
+  const { telemetry, status, plan } = host,
+    parent = telemetry.extract(host.trace);
+  const witness = await canonicalHash([
+    siteFrontierVersion,
+    host.catalog,
+    host.seed,
+    host.request,
+    plan,
+  ]);
+  const width = frontierSide * plan.cellSize,
+    half = (plan.size * plan.cellSize) / 2;
+  // The shared residency scheduler indexes 64 m surface cells. Convert the survey's
+  // physical pitch only for that decision; all geometry and bookmarks remain in metres.
+  const toGrid = (x: number, z: number): Vec2 => [
+    ((x + half) * surfaceCellMetres) / width,
+    ((z + half) * surfaceCellMetres) / width,
+  ];
+  const fromGrid = ([x, z]: Vec2): Cell => [
+    (x * width) / surfaceCellMetres - half,
+    (z * width) / surfaceCellMetres - half,
+  ];
+  const validated = (value?: GroundViewpoint) => {
+    if (!value?.focus || value.frame !== frame || value.witness !== witness) return;
+    const {
+      focus,
+      yaw,
+      pitch,
+      centre: [x, y, z],
+    } = value;
+    if (
+      ![focus.x, focus.z].every((v) => Number.isInteger(v) && Math.abs(v) <= 2 ** 31 - 4) ||
+      ![x, y, z, yaw, pitch].every(Number.isFinite) ||
+      Math.abs(y) > 100000 ||
+      Math.abs(yaw) > Math.PI ||
+      Math.abs(pitch) > Math.PI / 2
+    )
+      return;
+    const grid = toGrid(x, z),
+      check = guardFlight(focus, grid);
+    return grid[0] === check[0] && grid[1] === check[1] ? value : undefined;
+  };
+  let saved = validated(host.saved);
+  let origin: Cell | undefined;
+  let session = 0;
+  let preparing = false;
+  function expand(entry: FlightEye): FlightRange {
+    const version = ++session;
+    preparing = true;
+    const life = new AbortController();
+    const current = () => version === session && !life.signal.aborted && host.current();
+    const resume = saved && { position: saved.centre, yaw: saved.yaw, pitch: saved.pitch };
+    const start = resume ?? entry;
+    let wanted =
+      saved?.focus ??
+      flightCentre(toGrid(start.position[0], start.position[2]), [
+        Math.sin(start.yaw),
+        Math.cos(start.yaw),
+      ]);
+    let visible: SurfaceCell | undefined, problem: string | undefined;
+    let stream: ReturnType<typeof flightWindow<Block>> | undefined;
+    let physical: ReturnType<typeof frontierContacts> | undefined;
+    let retained: FrontierSolids | undefined;
+    let request = 0,
+      windows = 0;
+    const native = new Scene(host.scene.getEngine(), { virtual: true });
+    native.useRightHandedSystem = true;
+    const prior = status.dataset.collisionReady;
+    const report = (reason: string, detail: string) => {
+      preparing = false;
+      problem = detail;
+      status.dataset.frontierRefusal = reason;
+      status.dataset.frontierDetail = detail;
+      status.dataset.collisionReady = String(physical?.ready !== undefined);
+    };
+    const shift = async () => {
+      if (!stream || !current() || problem) return;
+      const target = wanted,
+        ticket = ++request;
+      if (same(visible, target)) {
+        stream.retire();
+        status.dataset.frontierStage = "active";
+        return;
+      }
+      Object.assign(status.dataset, {
+        frontierStage: "window",
+        frontierTarget: [target.x, target.z].join(","),
+      });
+      const span = telemetry.start(
+        "site.frontier.shift",
+        { "scenurgy.block.x": target.x, "scenurgy.block.z": target.z },
+        parent,
+      );
+      let outcome: "ok" | "error" | "cancelled" = "cancelled";
+      try {
+        const result = await stream.shift(target);
+        if (!current() || ticket !== request) return;
+        if (result !== "Ready") throw Error("Incomplete continuation");
+        const stats = stream.stats();
+        Object.assign(status.dataset, {
+          frontierLoads: String(stats.providerCalls),
+          frontierBytes: String(stats.residentBytes),
+          frontierUnits: String(stats.units),
+        });
+        span.setAttribute("scenurgy.frontier.bytes", stats.residentBytes);
+        telemetry.log("debug", "site.frontier.published", span);
+        outcome = "ok";
+      } catch {
+        if (current() && ticket === request) {
+          outcome = "error";
+          report(
+            "UnverifiedWindow",
+            physical?.rejection ?? "A terrain block could not be verified.",
+          );
+        }
+      } finally {
+        telemetry.finish(span, outcome);
+      }
+    };
+    const begin = async () => {
+      const span = telemetry.start("site.frontier.open", {}, parent);
+      let ok = false;
+      try {
+        status.dataset.frontierStage = "survey";
+        const field = planSiteFrontier(host.request, plan, host.stock);
+        if (field.kind === "Unresolved") {
+          report(field.reason, field.detail);
+          return;
+        }
+        status.dataset.frontierStage = "physics";
+        if (!(await enableNativePhysics(native, current))) {
+          if (current())
+            report("MissingNative", "Native contacts are unavailable for this region.");
+          return;
+        }
+        if (!current()) return;
+        status.dataset.frontierStage = "source";
+        const root = await prepareFrontierSolids(
+          native,
+          field,
+          host.original,
+          life.signal,
+          undefined,
+          pause,
+        );
+        if (!current()) {
+          root.dispose();
+          return;
+        }
+        retained = root;
+        const sourceSignature = await fingerprint(host.original);
+        if (!current()) return;
+        physical = frontierContacts(native, field, root, current);
+        const contacts = physical;
+        let complete = 0;
+        status.dataset.frontierStage = "window";
+        stream = flightWindow<Block>({
+          frame,
+          owner,
+          recipe: witness,
+          current,
+          // Includes charged native input and the dense broadleaf near tier. Both
+          // active and incoming windows remain bounded independently of distance.
+          cellBytes: 3 * 1024 * 1024,
+          observe: (name) => telemetry.observe(name, parent),
+          async load(cell, signal) {
+            const result = await prepare(host, field, native, pair(cell), signal);
+            if (current()) status.dataset.frontierPrepared = String(++complete);
+            return result;
+          },
+          admit: (centre, tiles) =>
+            contacts.admit(
+              pair(centre),
+              tiles.map((t) => t.solids),
+            ),
+          show(centre, tiles) {
+            const checked = contacts.ready;
+            if (!checked) throw Error("Lost verified regional contact");
+            preparing = false;
+            status.dataset.frontierStage = "active";
+            origin = checked.origin;
+            visible = centre;
+            host.present(origin);
+            for (const block of tiles) block.show(centre);
+            Object.assign(status.dataset, {
+              frontierActive: "true",
+              frontierX: String(centre.x),
+              frontierZ: String(centre.z),
+              frontierWindows: String(++windows),
+              frontierBlocks: String(tiles.length),
+              frontierRecipe: witness,
+              frontierSource: sourceSignature,
+              frontierBodies: String(checked.bodies),
+              frontierRoads: String(checked.roads),
+              frontierWater: String(checked.water),
+              frontierJoined: String(checked.joined),
+              frontierPorts: String(field.ports.length),
+              frontierTriangles: String(tiles.reduce((n, b) => n + b.triangles, 0)),
+              collisionReady: "true",
+            });
+            // This digest is telemetry, never an activation prerequisite. A retiring
+            // hash cannot label a different displayed window or a later flight.
+            Reflect.deleteProperty(status.dataset, "frontierSignature");
+            const windowNumber = windows;
+            void canonicalHash([witness, ...tiles.map((b) => [b.solids.cell, b.signature])]).then(
+              (digest) => {
+                if (current() && windows === windowNumber)
+                  status.dataset.frontierSignature = digest;
+              },
+              () => {},
+            );
+          },
+          dispose: (block) => {
+            block.dispose();
+          },
+        });
+        await shift();
+        ok = !problem;
+      } catch {
+        if (current())
+          report(
+            "UnverifiedSource",
+            "The retained survey or its native contacts could not be verified.",
+          );
+      } finally {
+        telemetry.finish(span, !current() ? "cancelled" : ok ? "ok" : "error");
+      }
+    };
+    status.dataset.collisionReady = "false";
+    void begin();
+    return {
+      ...(resume && { resume }),
+      reason: () => problem,
+      status: () =>
+        problem || !current() ? "blocked" : same(visible, wanted) ? "streaming" : "loading",
+      project(proposed, travel) {
+        if (!visible || !origin) {
+          return {
+            position: start.position,
+            origin: [start.position[0] - entry.position[0], start.position[2] - entry.position[2]],
+          };
+        }
+        const grid = guardFlight(visible, toGrid(proposed[0], proposed[2]));
+        if (!problem && (travel[0] || travel[1])) {
+          const next = flightCentre(grid, travel, wanted);
+          if (!same(wanted, next)) {
+            wanted = next;
+            void shift();
+          }
+        }
+        const [x, z] = fromGrid(grid);
+        return { position: [x, proposed[1], z], origin };
+      },
+      close(bookmark) {
+        if (life.signal.aborted) return;
+        if (!bookmark) saved = undefined;
+        else if (visible && current())
+          saved = validated({
+            witness,
+            frame,
+            centre: bookmark.position,
+            focus: visible,
+            yaw: Math.atan2(Math.sin(bookmark.yaw), Math.cos(bookmark.yaw)),
+            pitch: bookmark.pitch,
+          });
+        preparing = false;
+        life.abort();
+        ++request;
+        physical?.dispose();
+        const retired = stream?.close();
+        retained?.dispose();
+        if (retired)
+          void retired.finally(() => {
+            native.dispose();
+          });
+        else native.dispose();
+        origin = undefined;
+        if (host.current()) {
+          host.present();
+          for (const key of Object.keys(status.dataset))
+            if (key.startsWith("frontier")) Reflect.deleteProperty(status.dataset, key);
+          status.dataset.collisionReady = prior ?? "false";
+        }
+      },
+    };
+  }
+  // The low station owns one quad towards +X/+Z. Its centre is half a pitch
+  // above the block boundary, so the visible footprint is offset too.
+  const offset = plan.cellSize / 2;
+  return {
+    footprint: { x: offset, z: offset, halfWidth: 2.5 * width, halfDepth: 2.5 * width },
+    expand,
+    viewpoint: () => saved,
+    get origin() {
+      return origin ?? noOrigin;
+    },
+    get preparing() {
+      return preparing;
+    },
+    get radius() {
+      return origin ? width * 2.1 : undefined;
+    },
+  };
+}

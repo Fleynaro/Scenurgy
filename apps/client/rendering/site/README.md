@@ -37,3 +37,27 @@ of arbitrary route reachability.
 upright sweep from the old road onto the new arm and back in both axis orientations, reject
 a flooded placement, deliberately reclassify the path as non-solid paint, then check denial,
 rollback and body release. This contact scene does not teleport the player's local walker.
+
+## Extending a survey
+
+Use **Free flight → G** (or **Extend terrain** on the touch panel). The
+[regional flight lease](frontier-range.ts) pins the verified request, survey, catalogue and
+World generation before asking the existing worker for any signed block. It extends only
+real admitted outlets; named streams are optional. It does not convert a local placement
+into an infinite zoning rule. An unsupported outlet (e.g. a bridge aimed down a river
+without a dry bearing) displays its refusal instead of publishing part of a neighbourhood.
+
+The entry pose stays still during first admission. Afterwards, each 8 × 8 station block
+has a local origin; the shared [directional window](../../terrain/generation/flight-window.ts)
+retains overlaps, fences reversals and stages a complete 5 × 5 replacement before the
+native handoff. Only a successful handoff installs display offsets. The charged ceiling
+is 3 MiB of measured input and mesh arrays per block, with 25 displayed, up to 25 staged
+and one retiring job. This accounting does not measure opaque GPU or Havok allocations.
+The retained survey, the worker pool and the shared finishes have independent lifetimes.
+
+Exit flight before **Save checkpoint**. Continue, enter free flight and press **G** to
+restore the signed focus, heading and eye against the identical source witness. A reset
+discards that bookmark. A bookmark cannot admit a plan, move an actor or create a second
+World revision. The [player replay](../../../../tests/browser/site-frontier.spec.ts)
+checks the original and signed indexed streams, native counts, camera, World identity,
+worker shutdown and refusal independently of the pack's numeric fixtures.

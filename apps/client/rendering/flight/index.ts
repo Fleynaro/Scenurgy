@@ -31,6 +31,9 @@ export interface FlightEye {
 /** A disposable presentation-only handoff. The provider decides if a previously saved eye
  * still belongs to this edition and how far one can move while the next strip is pending. */
 export interface FlightRange {
+  /** @returns Optional checked explanation for a refused extension. */ reason?():
+    | string
+    | undefined;
   /** A checked continuation camera, if any. Never used by other views or ordinary flight. */
   readonly resume?: FlightEye;
   /** @returns Current state of this range; only the session can return to bounded flight. */
@@ -247,6 +250,7 @@ export function createFlightView<T>(options: FlightOptions<T>): FlightView<T> {
     };
     const expansion: FlightExpansion | undefined = options.expand && {
       status: () => range?.status() ?? "off",
+      reason: () => range?.reason?.(),
       toggle: () => {
         if (exited || !options.expand) return;
         if (range) {

@@ -19,6 +19,7 @@ export function siteInspector(
   geometry: SiteGeometry,
   plan?: SitePlan,
   stock: SiteStockRegistry = defaultSiteStock,
+  origin: () => readonly [number, number] = () => [0, 0],
 ) {
   const bounds = new Map(geometry.owners.map((owner) => [owner.id, owner.bounds]));
   const placements = new Map(plan?.placed.map((item) => [item.id, item]));
@@ -45,15 +46,16 @@ export function siteInspector(
         { label: "Rotation", value: String(pose.turn * 90) + "°" },
       );
     }
+    const [x, z] = origin();
+    const point = hit.pickedPoint.clone();
+    point.x += x;
+    point.z += z;
     const ownerBounds = part.owner && bounds.get(part.owner);
+    const local = ([a, b, c]: readonly [number, number, number]) => [a - x, b, c - z] as const;
     return {
-      value: inspectSurface(
-        hit.pickedPoint,
-        (part.owner ?? "Landscape") + " · " + part.part,
-        fields,
-      ),
+      value: inspectSurface(point, (part.owner ?? "Landscape") + " · " + part.part, fields),
       ...(ownerBounds
-        ? { bounds: ownerBounds }
+        ? { bounds: { min: local(ownerBounds.min), max: local(ownerBounds.max) } }
         : { range: { firstIndex: part.firstFace * 3, indexCount: part.faceCount * 3 } }),
     };
   };
