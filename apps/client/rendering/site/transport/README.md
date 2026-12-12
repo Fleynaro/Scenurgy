@@ -561,3 +561,24 @@ issue this mount.
 exercise real Babylon and Havok callbacks with a NullEngine. They do
 **not** certify GPU submission, visible pixels, a production camera/input
 handoff, multiple cameras, a free-flight mode or live player deployment.
+
+## Activate a retained literal grade route
+
+[Literal grade contacts](literal-contacts.ts) renew the separate committed
+gradejoin edition, including the exact inherited old road and landing. The
+receiver reproduces complete bounded Site native ground from its retained
+near plan and checks both original soil/pavement stream identities. The road
+stock is independently sealed, then the exact retained translation is applied
+once before issuing native pins. Every live World occupant must be accounted
+for. Missing, detached or reissued stock does not lend authority to an
+incomplete floor.
+
+The issued handoff uses the existing [static Havok lease](../../../physics/static-contacts/README.md)
+for all nine shape owners in the stocked fixtures. It withdraws coverage on
+an expired World view, cancellation or removal of any body and never issues
+new World authority. The [cold native checks](../../../../../tests/integration/spatial/literal-grade-native.test.ts)
+use the existing grounded controller to walk two genuinely different routes
+across each successive owner. A moved collider or missing landing activates
+nothing. These are live native contacts in a headless rendering fixture,
+not an ordinary player/Composer control, traffic simulation, browser storage
+test or mobile performance result.
