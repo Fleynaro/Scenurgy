@@ -13,6 +13,7 @@ import {
   resolvePlayerCatalog,
 } from "../../../apps/client/player/capabilities/registry";
 import { terraceProjection } from "../../../apps/client/player/capabilities/terrace-projection";
+import { reduceSheet } from "../../../apps/client/rendering/static-surfaces/compact";
 import { measureStaticSurfaces } from "../../../apps/client/rendering/static-surfaces/projection";
 
 const suffix = "7e93de58-7468-4fa9-8585-9411036a7fec";
@@ -57,9 +58,29 @@ async function measure(journal: WorldJournal) {
     if (!c) throw Error("Missing recovered contacts");
     return [offer.owner, createHash("sha256").update(c.indices).update(c.positions).digest("hex")];
   });
+  const compressed = district.parts.flatMap(({ physical, offer }) => {
+    if (!physical.run?.cut || !physical.mesh) return [];
+    const source = physical.mesh.geometry;
+    const coarse = reduceSheet(physical.run.cut.field, source);
+    if (!coarse) throw Error("No presentation tier for the recovered rock");
+    expect(coarse.indices.length).toBeLessThan(source.indices.length * 0.75);
+    return [
+      [
+        offer.owner,
+        coarse.indices.length / 3,
+        createHash("sha256")
+          .update(coarse.indices)
+          .update(coarse.positions)
+          .update(coarse.normals)
+          .digest("hex"),
+      ],
+    ];
+  });
+  expect(compressed).toHaveLength(1);
   const rendered = measureStaticSurfaces(projected.scene);
   return {
     contacts,
+    compressed,
     modes,
     geometry,
     rendered,

@@ -27,3 +27,35 @@ Wood, plaster, slate and cut stone use different fixed Babylon PBR programs in f
 [Program tests](../../../../tests/unit/static-surface-projection.test.ts) force Babylon effect selection across mixed finishes and reject ambiguous inputs. [Cold projection tests](../../../../tests/integration/player/terrace-edition.test.ts) compare reviewed and matte surfaces on recovered asset geometry, including placement, source ownership, measured contact hashes and inspection angles. Terrain and water remain independently tinted.
 
 The [portrait player test](../../../../tests/browser/player-terrace.spec.ts) checks the visible result without injecting a camera. At 412 × 890 CSS pixels it samples a strip of distant risers, walks the flight, enters and backs out under the open strip, then looks up at the sky and again under the cut roof. A half turn must reveal the opening without moving the grounded eye. Luma spread and sky coverage reject flat or blocked captures; they do not replace a physical contact check, art review or device performance measurements.
+
+## Exact cell-face reduction
+
+[Reduction](compact.ts) is a **presentation-only** operation on one already
+authenticated flat-shaded sheet (one frame, owner, part and material). It
+accepts only complete, canonical exposed cell quads with exact right-handed
+metre coordinates and 16-bit indices. Complete rectangular patches are
+coalesced separately on each **signed** plane. A replacement fan has one
+centre on the half-cell lattice and retains every unit edge of the full
+perimeter. Narrow strips where this would cost more triangles retain the
+original tessellation. No reduction is returned unless there are strictly
+fewer triangles. This does not manufacture an SDK level, change an asset
+digest, move a portal or derive a collider from rendered triangles.
+
+[Independent readback](lattice.ts) does not recognize rectangles or a fan
+pattern. It verifies every actual referenced vertex, constant axis-aligned
+normal, plane and positive projected winding, and compares the oriented
+edge chains after cancelling matched opposite internal edges. In each
+plane the boundary determines the winding number away from the edges.
+Since triangle orientation is positive this is the actual coverage count:
+an overlap can never compensate for a gap. A closed aperture, lifted roof,
+new T-junction or changed perimeter split fails. This comparison needs an
+independent trusted source, not just two candidates supplied by a client.
+
+The local profile permits 8,192 cells, 32 per axis, 8,192 vertices and
+4,096 triangles per sheet. The three owned output arrays use at most
+216 KiB. At most 198 small 32 × 32 masks are possible. Each ordered edge
+buffer is bounded at 96 KiB; verification uses O(n log n) work and O(n)
+scratch for n indices. [Field controls](../../../../tests/unit/lattice-sheet.test.ts)
+exercise nonzero origins, cell scales and real altered mouths. The
+[installed player tests](../../../../tests/integration/player/terrace-edition.test.ts)
+require a smaller stream and matching cold digests for each supplied cut.
