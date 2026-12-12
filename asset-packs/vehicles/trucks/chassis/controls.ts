@@ -49,7 +49,7 @@ export const chassisGroups = {
     fuelTanks: choice("Fuel reservoir", "round", "square", "both", "none"),
     tankLength: range("Tank length", 88, 40, 100, 1, "%", "Available rail bay after boxes"),
     tankDiameter: range(
-      "Tank section",
+      "Fuel tank section",
       94,
       40,
       100,

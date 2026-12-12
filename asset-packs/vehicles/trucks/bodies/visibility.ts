@@ -113,7 +113,7 @@ export const bodyWhen = {
   towTilt: roll,
   towWinch: roll,
   carrierUpper: rack,
-  carrierTrusses: rack,
+  carrierTrusses: rack.map((unit) => ({ ...unit, carrierUpper: [true] })),
   carrierRails: rack,
   tankProfile: tank,
   tankBands: tank,

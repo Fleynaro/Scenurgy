@@ -135,6 +135,7 @@ test("qualified case IDs and provider-local names select exactly the same existi
   const trucks = selectBuilderCases(["--list", "--provider", "modular-truck"]);
   assert.equal(trucks.kind, "list");
   assert.deepEqual(trucks.cases.map(caseId), [
+    "modular-truck/mounts",
     "modular-truck/train",
     "modular-truck/crew",
     "modular-truck/optics",

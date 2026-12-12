@@ -479,6 +479,15 @@ export const builderCases: readonly BuilderCase[] = [
     provider: "modular-truck",
     file: "tests/integration/assets/truck.test.ts",
     seeds: [1729],
+    name: "mounts",
+    title: "seats the subframe and clears a yawed drawbar jaw at mismatched deck heights",
+    probes:
+      "Check subframe bearing on both chassis flanges and measure drawbar clearance at opposing pitches and yaw limits from real triangles.",
+  },
+  {
+    provider: "modular-truck",
+    file: "tests/integration/assets/truck.test.ts",
+    seeds: [1729],
     name: "train",
     title:
       "links truck pins and preserves tyre, articulation and material evidence across all levels",

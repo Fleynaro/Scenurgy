@@ -1,4 +1,4 @@
-import { axisHit, draws } from "./starship-probes";
+import { axisHit, draws, extents } from "./starship-probes";
 import { createHash } from "node:crypto";
 
 import { expect, it } from "vitest";
@@ -297,3 +297,66 @@ it("picks separate tank bands, door skins and transmissive panes without seeing 
     }
   }
 }, 30000);
+
+it("seats the subframe and clears a yawed drawbar jaw at mismatched deck heights", async () => {
+  const f = await fixture();
+  for (const reverse of [false, true]) {
+    const recipe = await f.prepare({
+      bodyKind: reverse ? "dump" : "van",
+      dumpShape: "halfpipe",
+      dumpFlare: 100,
+      frameDepth: 40,
+      frameWidth: reverse ? 32 : 22,
+      bodyWidth: reverse ? 90 : 107,
+      width: 1.6,
+      radius: reverse ? 0.76 : 0.32,
+      trailerRadius: reverse ? 0.32 : 0.76,
+      clearance: 0.16,
+      trailerCount: 1,
+      trailerKind: "drawbar",
+      trailerAngle: reverse ? -32 : 32,
+      hitchGap: 0.65,
+    });
+    for (const level of [0, 1, 2]) {
+      const runs = draws(recipe, await f.build(recipe, level));
+      for (const side of ["left", "right"]) {
+        const rail = runs.filter((r) => r.part === "truck.chassis." + side + "Rail");
+        const sill = runs.filter((r) => r.part === "truck.body.deck." + side + ".sill");
+        const [x0, x1] = extents(rail, 0),
+          [u, v] = extents(sill, 0);
+        expect(x0 + x1).toBeCloseTo(u + v, 5);
+        expect(extents(rail, 1)[1]).toBeCloseTo(extents(sill, 1)[0], 5);
+      }
+      // Derive the pivot and available jaw gap from the actual through-pin.
+      // A tilted arm that starts directly at the eye has vertices outside
+      // the gap, or cuts through it before leaving the circumscribed disk.
+      const jaw = runs.filter((r) => r.part === "truck.hitch.pin");
+      const [front, back] = extents(jaw, 2),
+        [bottom, top] = extents(jaw, 1);
+      const z = (front + back) / 2,
+        y = (bottom + top) / 2;
+      let neck = 0;
+      for (const { mesh, range, part } of runs) {
+        if (part !== "trailer1.tongue") continue;
+        for (let i = range.firstIndex; i < range.firstIndex + range.indexCount; i += 3) {
+          let inside = false,
+            offset = 0;
+          for (let k = 0; k < 3; k++) {
+            const pos = 3 * (mesh.indices[i + k] ?? -1);
+            const radius = Math.hypot(
+              mesh.positions[pos] ?? NaN,
+              (mesh.positions[pos + 2] ?? NaN) - z,
+            );
+            if (radius < 0.21) inside = true;
+            offset = Math.max(offset, Math.abs((mesh.positions[pos + 1] ?? NaN) - y));
+          }
+          if (inside) {
+            expect(offset).toBeLessThan(0.057);
+            neck++;
+          }
+        }
+      }
+      expect(neck).toBeGreaterThan(8);
+    }
+  }
+}, 45000);

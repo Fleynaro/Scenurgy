@@ -2,10 +2,22 @@ import type { SymbolDefinition } from "@scenurgy/contracts";
 import { bodyTypes } from "./bodies/controls";
 import { cabTypes } from "./cab/controls";
 import { chassisTypes } from "./chassis/controls";
-import { jointTypes } from "./joints";
 import { finishID, substance } from "./materials";
 import type { Paint } from "./materials";
 import { design, key, operation } from "./parameters";
+
+// Keep the vocabulary free of wheel and chassis implementation imports.
+const jointTypes = [
+  "FifthWheel",
+  "Coupler",
+  "Kingpin",
+  "Drawbar",
+  "SafetyChain",
+  "LandingGear",
+  "LandingFoot",
+  "SkidPlate",
+  "HitchPin",
+] as const;
 
 // These are ordinary component types of one object. Discovering a truck must
 // never require registering its gallery examples as separately named assets.

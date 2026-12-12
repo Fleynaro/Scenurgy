@@ -1,3 +1,4 @@
+import { railX } from "../chassis/running-gear";
 import type { Bed } from "./frame";
 import { flank, sides } from "./frame";
 import { load } from "./cargo";
@@ -52,13 +53,14 @@ export function platform(b: Bed, floor: number) {
       x = (e * floor) / 2;
     b.box(id, "Rail", "body", [x - 0.024 * e, -0.08, L / 2], [0.049, 0.112, L]);
     b.box(id + ".edge", "Trim", "steel", [x, -0.126, L / 2], [0.014, 0.02, L], 1);
-    // Reference longitudinal members stay on the chassis. The visible bed
-    // rail is offset so the pivot can pass through both members.
+    // Seat the 100 mm subframe on the chassis flange, independent of
+    // body width and hopper taper. Its upper face meets the deck underside
+    // at deck + 140 mm - 40 mm. Both sills stay fixed when the bed tips.
     b.t.box(
       "body." + id + ".sill",
       "Rail",
       "frame",
-      [x * 0.49, d.deck + 0.05, -d.length + L / 2],
+      [e * railX(b.t), d.deck + 0.05, -d.length + L / 2],
       [0.1, 0.1, L],
     );
     for (let i = 0; i < p.markerCount; i++) {
@@ -113,7 +115,7 @@ function hoist(b: Bed, floor: number) {
     );
   });
   for (const side of sides) {
-    const x = side * floor * 0.22,
+    const x = side * railX(t),
       foot = [x, d.deck + 0.028, -d.length + 0.28 * L] as const;
     const top = b.point([x, -0.047, L * 0.71]);
     // Keep roughly two fifths of the visible ram in the painted sleeve.
@@ -248,7 +250,18 @@ export function carrier(b: Bed) {
   const tow = d.bodyKind === "tow",
     upper = !tow && p.carrierUpper;
   const z = upper ? H * 0.51 : H;
-  if (!tow)
+  // A single-tier transporter has kerb rails beside the ramps. Only the
+  // double deck needs tall uprights and diagonal load-bearing trusses.
+  if (!tow && !upper && p.carrierRails)
+    for (const e of sides)
+      b.box(
+        flank(e) + "Guard",
+        "Rail",
+        "frame",
+        [e * (X - 0.043), 0.092, L / 2],
+        [0.056, 0.184, L],
+      );
+  if (upper)
     for (const e of sides) {
       const x = e * (X - 0.043),
         side = flank(e);

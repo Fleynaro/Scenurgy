@@ -133,7 +133,7 @@ export function layout(p: TruckParameters): readonly Unit[] {
     const [px, , pz] = rotate(yaw, [0, 0, pin]);
     // Behind the fifth wheel keep the tractor's rear bogie under the plate.
     // The diagonal clearance accounts for corner sweep even with a short cab.
-    const fifthTail = Math.max(1.1, radius + 0.38);
+    const fifthTail = Math.max(1.1, (prev?.radius ?? radius) + 0.38);
     const swing = Math.hypot(p.kingpin, (width * p.trailerWidth) / 200 + 0.65);
     const overlap = fifth ? p.kingpin + Math.hypot(fifthTail, width / 2 + 0.16) + 0.18 : 0;
     const legZ = fifth && p.landingLegs ? -overlap - 0.22 : undefined;
@@ -188,7 +188,10 @@ export function layout(p: TruckParameters): readonly Unit[] {
       pin,
       overlap,
       legZ,
-      socket: !prev && semi ? -length + fifthTail : -length,
+      // Seat the tow eye aft of the rear crossmember. Its 160 mm jaw and
+      // 40 mm mounting plate occupy this stand-off, leaving the eye free
+      // to swivel. The semi saddle sits on the tractor instead.
+      socket: !prev && semi ? -length + fifthTail : -length - 0.2,
       coupling,
     });
   }

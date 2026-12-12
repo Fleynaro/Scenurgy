@@ -232,17 +232,6 @@ export function mixer(b: Bed) {
   const rear = L * 0.132,
     len = L * 0.773;
   const rise = Math.min(H * 0.48, len * Math.tan((p.mixerAngle * Math.PI) / 180));
-  const r = Math.min(X * 0.93, (H - rise - 0.134) / 2, len * 0.4);
-  /** @param u - Fraction from discharge mouth to drive. @returns Axis height. */
-  const level = (u: number) => 0.134 + r + rise * (1 - u);
-  /** @param u - Fraction towards drive. @param radius - Local section factor.
-   * @param angle - Azimuth. @returns Drum station in carrier coordinates. */
-  const ring = (u: number, radius: number, angle: number) =>
-    b.point([
-      r * radius * Math.cos(angle),
-      level(u) + r * radius * Math.sin(angle),
-      rear + len * u,
-    ]);
   // Piecewise conical sections approximate the rolled shell. End sections
   // narrow for the discharge throat and the hydraulic drive bearing.
   const profile = [
@@ -255,6 +244,26 @@ export function mixer(b: Bed) {
     [0.94, 0.61],
     [1, 0.29],
   ] as const;
+  // Fitting a tilted cylinder wastes height at both *tapered* ends.
+  // For each possible upper station u and lower station v, the required
+  // height is (v-u)*rise + r*(upperRadius+lowerRadius). Bound the radius
+  // by all pairs. Linear interpolation puts both extrema at the knots.
+  // Leave 134 mm underneath for the gear cradle and 7% at each flank.
+  let r = Math.min(X * 0.93, len * 0.4);
+  for (const [u, upper] of profile)
+    for (const [v, lower] of profile)
+      r = Math.min(r, (H - 0.134 - (v - u) * rise) / (upper + lower));
+  const base = 0.134 + Math.max(...profile.map(([u, ratio]) => r * ratio - (1 - u) * rise));
+  /** @param u - Fraction from discharge mouth to drive. @returns Axis height. */
+  const level = (u: number) => base + rise * (1 - u);
+  /** @param u - Fraction towards drive. @param radius - Local section factor.
+   * @param angle - Azimuth. @returns Drum station in carrier coordinates. */
+  const ring = (u: number, radius: number, angle: number) =>
+    b.point([
+      r * radius * Math.cos(angle),
+      level(u) + r * radius * Math.sin(angle),
+      rear + len * u,
+    ]);
   b.add(
     "drum",
     "Mixer",
@@ -268,21 +277,33 @@ export function mixer(b: Bed) {
         if (!a || !c) continue;
         // Subdivide each conical span at the helix pitch so a colour seam
         // travels continuously from one plate to the next without warping it.
-        const rows = m.level === 0 ? Math.ceil(24 * (c[0] - a[0])) : m.level === 1 ? 2 : 1;
+        const rows = Math.ceil((m.level === 0 ? 24 : m.level === 1 ? 14 : 8) * (c[0] - a[0]));
+        // Twisting the tessellation moves the stripes but must not twist
+        // the reflected highlight. Differentiate the true conical surface
+        // x² + (y-level(u))² = radius(u)², where du/dz = 1/len. Preserve
+        // the weld creases by evaluating the slope on this span only.
+        const origin = b.point([0, 0, rear]);
+        const slope = (r * (c[1] - a[1])) / (c[0] - a[0]);
+        /** @param point - Unit-space vertex. @returns Outward surface gradient. */
+        const normal = ([x, y, z]: V): V => {
+          const u = (z - origin[2]) / len;
+          const dy = y - origin[1] - level(u);
+          return [x, dy, (dy * rise - Math.hypot(x, dy) * slope) / len];
+        };
         for (let k = 0; k < rows; k++) {
           /** @param i - Azimuthal station. @param h - Axial subdivision.
            * @returns A point on a constant-phase ribbon. */
           const v = (i: number, h: number) => {
             const u = a[0] + ((c[0] - a[0]) * h) / rows;
-            return ring(u, a[1] + ((c[1] - a[1]) * h) / rows, 2 * Math.PI * (i / n + u * 0.33));
+            return ring(u, a[1] + ((c[1] - a[1]) * h) / rows, 2 * Math.PI * (i / n + u * 0.56));
           };
           for (let i = 0; i < n; i++) {
             const t =
-              2 * Math.PI * ((i + 0.5) / n + (a[0] + ((c[0] - a[0]) * (k + 0.5)) / rows) * 0.33);
+              2 * Math.PI * ((i + 0.5) / n + (a[0] + ((c[0] - a[0]) * (k + 0.5)) / rows) * 0.56);
             const out: V = [Math.cos(t), Math.sin(t), 0];
             const colour =
               p.mixerStripes && (i * p.mixerStripes) % n < 0.31 * n ? "accent" : "body";
-            m.face(colour, out, v(i, k), v(i + 1, k), v(i + 1, k + 1), v(i, k + 1));
+            m.face(colour, out, v(i, k), v(i + 1, k), v(i + 1, k + 1), v(i, k + 1), normal);
           }
         }
       }
@@ -328,12 +349,31 @@ export function mixer(b: Bed) {
   );
   for (const e of sides) {
     const k = flank(e);
+    // The rear hopper is stationary. A separate pair of braced standards
+    // transfers its weight to the bed on either side of the discharge chute.
+    const upright = e * X * 0.26;
+    b.box(
+      k + "Pillar",
+      "Support",
+      "frame",
+      [upright, level(0) / 2, rear * 0.35],
+      [0.093, level(0), 0.097],
+    );
+    b.beam(
+      k + "Stay",
+      "Brace",
+      "gear",
+      [e * X * 0.73, 0, rear * 0.86],
+      [upright, level(0) * 0.72, rear * 0.35],
+      0.082,
+      0.09,
+    );
     b.beam(
       k + "Arm",
       "Support",
       "body",
-      [e * X * 0.75, 0, rear + len * 0.39],
-      [e * r * 0.7, level(0.4) - r * 0.69, rear + len * 0.39],
+      [e * X * 0.75, 0, rear + len * 0.48],
+      [e * r * 0.796, level(0.48) - r * 0.796, rear + len * 0.48],
       0.119,
       0.136,
     );
@@ -341,8 +381,8 @@ export function mixer(b: Bed) {
       k + "Wheel",
       "Wheel",
       "gunmetal",
-      [e * r * 0.767, level(0.41) - r * 0.772, rear + len * 0.35],
-      [e * r * 0.767, level(0.41) - r * 0.772, rear + len * 0.46],
+      [e * r * 0.796, level(0.435) - r * 0.796, rear + len * 0.435],
+      [e * r * 0.796, level(0.525) - r * 0.796, rear + len * 0.525],
       0.127 * r,
     );
   }

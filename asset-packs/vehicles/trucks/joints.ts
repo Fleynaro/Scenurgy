@@ -1,17 +1,6 @@
 import type { Truck, V } from "./mesh";
 import { railBottom, railX } from "./chassis/running-gear";
 
-export const jointTypes = [
-  "FifthWheel",
-  "Coupler",
-  "Kingpin",
-  "Drawbar",
-  "SafetyChain",
-  "LandingGear",
-  "LandingFoot",
-  "SkidPlate",
-  "HitchPin",
-] as const;
 /** @param lead - Owner of the saddle or towing jaw.
  * @param follower - Module that pivots about it.
  * @returns The common seated height in unscaled metres. A semi sits on the
@@ -62,14 +51,23 @@ export function join(lead: Truck, tail: Truck) {
     }
   } else {
     lead.add("hitch", "Coupler", a, ["frame"], (m) => {
+      // A vertical adapter plate spans the rear member even when the
+      // channel depth is shallower than the height of the towing jaw.
+      m.box("frame", [0, y + 0.03, z + 0.18], [0.31, 0.28, 0.04]);
       for (const sign of [-1, 1]) m.box("frame", [0, y + sign * 0.078, z], [0.27, 0.042, 0.32]);
     });
     lead.add("hitch.pin", "HitchPin", a, ["chrome"], (m) => {
       m.rod("chrome", [0, y - 0.12, z], [0, y + 0.12, z], 0.034, m.level ? 6 : 12);
     });
+    // At the sharpest allowed yaw the jaw occupies a disk of radius
+    // hypot(0.135, 0.16) = 0.209 m about the pin. Add a half-diagonal
+    // of the inclined arm and 13 mm clearance. Only the horizontal
+    // 95 mm neck may enter the 114 mm gap between the jaw plates.
+    const fork: V = [0, y, pin - 0.29];
     tail.add("tongue", "Drawbar", b, ["frame", "steel"], (m) => {
+      m.beam("frame", b, fork, 0.098, 0.095);
       for (const s of [-1, 1])
-        m.beam("frame", b, [s * rail, railBottom(tail) + 0.05, -0.08], 0.098, 0.095);
+        m.beam("frame", fork, [s * rail, railBottom(tail) + 0.05, -0.08], 0.098, 0.095);
       m.rod("steel", [0, y - 0.05, pin], [0, y + 0.05, pin], 0.096, m.level ? 6 : 12);
     });
     if (tail.p.safetyChains)
@@ -77,9 +75,9 @@ export function join(lead: Truck, tail: Truck) {
         // Symmetric parabolic sag, clamped at a quarter metre to leave road clearance.
         const end = railBottom(tail),
           at = (f: number): V => [
-            sign * (0.08 + f * (rail - 0.08)),
+            sign * (0.04 + f * (rail - 0.04)),
             y + (end - y) * f - 4 * f * (1 - f) * Math.min(0.25, 0.18 * pin),
-            pin * (1 - f),
+            fork[2] * (1 - f),
           ];
         tail.add(
           "tongue." + (sign < 0 ? "left" : "right"),

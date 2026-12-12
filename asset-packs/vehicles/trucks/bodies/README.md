@@ -34,3 +34,9 @@ Run `npx vitest run tests/unit/truck-layout.test.ts` from the repository root an
 Proportion references include the [Volvo A40](https://www.swecon.lt/gaminiai/Technika/dviremiai-sunkvezimiai/volvo-a40/), [sanitary tank trailers](https://www.mactrailer.com/liquid-tank-trailers/3a-sanitary-tank-trailers), [mixer drums](https://eaps.co.nz/concrete-machinery/dynamix-concrete-mixers/dynamix-concrete-mixers) and [rear-loader equipment](https://www.equipmentmarketpros.com/shop/heil-durapack-5000-rear-loader-refuse-body/). The numerical ratios are artistic choices. The pack embeds no external photos, meshes or marks.
 
 The inspection matrix includes a two-axle milk tanker with a 4.1 m tank, 2.4 m section, two compartments and three hoops. At coarse levels, the hoop angular segments must match the shell divisions. An earlier independent reduction let hoop chords pass inside the tank. After aligning the two tessellations the bands stayed continuous in the front, rear, side, top, underside and perspective inspection sequence.
+
+## Mount and silhouette checks
+
+The fixed 100 mm sills use the actual [frame rail spacing](../chassis/running-gear.ts). A wide flatbed and a narrow half-pipe therefore meet the same flanges. A one-level transporter retains optional kerbs. Adding the upper level enables the uprights, trusses and their control. The mixer shell fits its inclined axis by constraining every pair of profile stations against available height. This recovers the space above the motor and below the tapered discharge end. The normal comes from the conical gradient, keeping the painted helix independent of specular shading.
+
+Run `npm run test:builder -- --case modular-truck/mounts` to verify flange contact at both rail spacing limits and the level neck of the drawbar inside its jaw. The 200 mm jaw stand-off includes a fixed backing plate. The fork begins 290 mm behind the rotating eye so a short trailer can sit high behind a low chassis or vice versa.
