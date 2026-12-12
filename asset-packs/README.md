@@ -44,3 +44,5 @@ The [Animations pack](animations/README.md) owns procedural movement. Its exampl
 - [Indoor props](indoor-props/README.md): reusable, editable household objects with item-level geometry and render evidence.
 
 - [Furniture](furniture/README.md): room-scale fittings with composable construction and separate versioned providers.
+
+- [Routes](routes/README.md): metric route frames and checked endpoints for transportation builders.

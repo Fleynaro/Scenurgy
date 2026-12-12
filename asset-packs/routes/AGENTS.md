@@ -1,0 +1,7 @@
+# Routes — builder requirements
+
+Inherits [repository AGENTS.md](../../AGENTS.md), [builder acceptance](../AGENTS.md) and [pack organization](../ORGANIZATION.md).
+
+Keep one shared path and endpoint frame for vehicle, pedestrian and rail builders. Distinguish rendered surface, solid support and declared connection; use independent measured tests and explicit adapters for incompatible geometry. Mixed-purpose or grade-separated crossings do not imply a valid connection. State unsupported arrangements and protect old provider identities.
+
+Each builder documents physical and visual parameters and real renders. Compose independent low-level parts, set materials by region, and keep style presets as editable data. Keep three meaningful LOD representations and stable surviving semantic part and port IDs.
