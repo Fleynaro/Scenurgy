@@ -25,6 +25,10 @@ import {
   type RoadBearingSurvey,
 } from "@scenurgy/settlement-pack/transport/bearing";
 import { extractBearingSource } from "@scenurgy/settlement-pack/transport/bearing-source";
+import {
+  verifyLiteralRoadSeam,
+  type LiteralRim,
+} from "@scenurgy/settlement-pack/transport/literal-seam";
 import { buildPlanarRoadDeck } from "@scenurgy/settlement-pack/transport/planar-deck";
 import {
   proposeDistrictRoads,
@@ -173,6 +177,22 @@ async function generate(turn: Turn, tilt: number, measureMouth = false): Promise
       const exactWidthMm = 1000 * Math.hypot(right[0] - left[0], right[2] - left[2]);
       expect(exactWidthMm).toBeCloseTo(2964, 1);
       expect(exactWidthMm).not.toBe(2964);
+      // An actual nonlattice old shoulder can still contain a narrower declared
+      // sleeve, without rewriting any retained coordinate or emitting new ground.
+      const middle = mouth.retainedRim[1],
+        travel = port.out[0] === 0 ? 2 : 0;
+      const edge = (offset: number): Vec3 =>
+        travel === 0
+          ? [middle[0], middle[1], middle[2] + offset]
+          : [middle[0] + offset, middle[1], middle[2]];
+      const candidate: LiteralRim = [edge(-1.25), middle, edge(1.25)];
+      const old = { geometry: mouth.retainedRim, collision: mouth.retainedRim };
+      const newProfile = { geometry: candidate, collision: candidate };
+      expect(verifyLiteralRoadSeam(old, newProfile, travel, 2.5)).toEqual({
+        kind: "Verified",
+        widthMetres: 2.5,
+      });
+
       const faces = [];
       for (let i = 0; i < source.indices.length; i += 3) {
         const face = [...source.indices.subarray(i, i + 3)];

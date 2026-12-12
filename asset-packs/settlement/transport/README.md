@@ -85,3 +85,8 @@ A nominated ordinary Site port can be [read as a literal rim](../builders/site/f
 from its retained and first exterior rows in both visual and physical streams. The measured
 vertices preserve their block-local Float32 coordinates. An exact planar connector must
 not round them; use a separately verified transition if they differ from its profile.
+
+An ordinary [literal sleeve](literal-seam.ts) may contain a narrower deck without rounding
+an old street to the new road lattice. Both visible and physical openings must contain the
+same proposed rim in a shared frame. Camber, turns or differing levels need another verified
+adapter. This does not create stock or assert that the old junction is vacant or authorized.
