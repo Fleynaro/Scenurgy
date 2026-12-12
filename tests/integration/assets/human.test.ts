@@ -1,0 +1,288 @@
+import { expect, it } from "vitest";
+import {
+  canonicalHash,
+  canonicalJson,
+  loadCatalog,
+  parseDurableId,
+  parseLocalId,
+  parseWorldSeed,
+} from "@scenurgy/contracts";
+import {
+  validateBuiltAsset,
+  validatePreparedAsset,
+  decodeAssetRecipeRecord,
+} from "@scenurgy/asset-sdk";
+import type { BuiltAsset, PreparedAsset, ProviderData } from "@scenurgy/asset-sdk";
+import {
+  charactersManifest,
+  decodeHuman,
+  faceChannels,
+  defaults,
+  fields,
+} from "@scenurgy/characters-pack";
+import gallery from "@scenurgy/characters-pack/gallery";
+import { linkWorkerAssetRegistry } from "../../../apps/client/assets/committed/worker-asset-registry";
+import { checkedValues, measure } from "../../../apps/client/gallery/catalog";
+import { draws, axisHit, extents, geometryDigest } from "./starship-probes";
+
+const budget = { work: 128, triangles: 50000, bytes: 8 * 1024 * 1024 };
+const control = { signal: new AbortController().signal };
+
+/** @returns A real worker installation in an unrelated setting. Neither the
+ * gallery card nor the editor is used to link or prepare these witnesses. */
+async function humanFixture() {
+  const pack = charactersManifest;
+  const pin = {
+    namespace: pack.namespace,
+    version: pack.version,
+    digest: await canonicalHash(pack),
+  };
+  const setting = {
+    schemaVersion: 1,
+    namespace: "rehearsal",
+    version: "1.0.0",
+    dependencies: [pin],
+    symbols: [{ id: "rehearsal:room", kind: "setting", label: "Rehearsal room" }],
+  };
+  const stage = {
+    namespace: setting.namespace,
+    version: setting.version,
+    digest: await canonicalHash(setting),
+  };
+  const bytes = new Map(
+    [pack, setting].map((x, i) => [
+      i ? stage.digest : pin.digest,
+      new TextEncoder().encode(canonicalJson(x)),
+    ]),
+  );
+  const catalog = await loadCatalog([pin, stage], {
+    read: (requested) => Promise.resolve(bytes.get(requested.digest)),
+  });
+  const registry = await linkWorkerAssetRegistry(catalog, control.signal);
+  const operation = registry.open("person", "characters:human", { setting: "rehearsal:room" });
+  const frame = parseDurableId("fixture:studio", "");
+  const token = {
+    world: frame,
+    timeline: frame,
+    session: frame,
+    revision: 0,
+    writerEpoch: 1,
+    branch: parseLocalId("main", ""),
+    job: parseLocalId("visitor", ""),
+  };
+  const input = {
+    frame,
+    token,
+    budget,
+    catalog: catalog.lock,
+    seed: parseWorldSeed(615),
+    feature: "visitor",
+    reads: [],
+    dependencyFingerprint: await canonicalHash([]),
+    scope: { min: [-2, 0, -2], max: [2, 3, 2] } as const,
+  };
+  /** @param params - Pins independent of gallery examples. @returns Verified preparation. */
+  async function prepare(params: ProviderData = {}) {
+    const value = await operation.prepare({ ...input, params }, control);
+    if (value.kind !== "Witness") throw Error("Expected human preparation");
+    return value.value;
+  }
+  /** @param prepared - Accepted descriptor. @param level - Detail index. @returns Validated fresh geometry. */
+  async function build(prepared: PreparedAsset, level: number) {
+    const value = await operation.build({ prepared, level, token, budget }, control);
+    if (value.kind !== "Witness") throw Error("Expected human build");
+    return value.value;
+  }
+  return { operation, token, prepare, build };
+}
+
+/** @param built - Indexed skin. @returns Peak absolute travel of each action
+ * across actual referenced vertices, excluding the auxiliary product field. */
+function travel(built: BuiltAsset) {
+  const result = new Map<string, number>();
+  for (const m of built.geometry) {
+    const referenced = new Set(m.indices);
+    if (!m.skin) throw Error("Unskinned human surface");
+    for (const { channel, modulator, vertices, deltas } of m.skin.morphs) {
+      if (modulator) continue;
+      let max = result.get(channel) ?? 0;
+      for (const [i, index] of vertices.entries()) {
+        if (!referenced.has(index)) continue;
+        for (let j = 0; j < 3; j++) max = Math.max(max, Math.abs(deltas[3 * i + j] ?? NaN));
+      }
+      result.set(channel, max);
+    }
+  }
+  return result;
+}
+
+it("preserves semantic ownership, measurable contacts and all facial controls at each detail", async () => {
+  const { prepare, build } = await humanFixture();
+  const recipe = await prepare({
+    height: 1.56,
+    legLength: 0.15,
+    shoulderWidth: 0.06,
+    muscle: 0.94,
+    fat: 0.96,
+    top: "longSleeve",
+    bottom: "shorts",
+    shoes: "none",
+    hair: "ponytail",
+    beard: "goatee",
+    faceWidth: 0.1,
+    jawWidth: 0.88,
+    eyeSpacing: 0.9,
+  });
+  const restored = validatePreparedAsset(
+    decodeAssetRecipeRecord(JSON.parse(canonicalJson(recipe))),
+  );
+  const symbols = new Set<string>(charactersManifest.symbols.map((row) => row.id));
+  const { parts, slots, supports, attachments, colliders } = recipe.construction;
+  expect(parts.every((part) => symbols.has(part.type))).toBe(true);
+  expect(slots.every((s) => symbols.has(s.substance) && symbols.has(s.appearance))).toBe(true);
+  expect(supports).toHaveLength(2);
+  expect(attachments).toHaveLength(2);
+  expect(colliders[0]).toMatchObject({ response: "solid", shape: { kind: "capsule" } });
+  expect(recipe.construction.fracture.kind).toBe("none");
+  let triangles = Infinity,
+    bytes = Infinity;
+  const near = await build(recipe, 0);
+  for (const level of [0, 1, 2]) {
+    const built = level === 0 ? near : await build(restored, level);
+    const measured = validateBuiltAsset(recipe, built);
+    expect(measured.triangles).toBeLessThan(triangles);
+    expect(measured.bytes).toBeLessThan(bytes);
+    triangles = measured.triangles;
+    bytes = measured.bytes;
+    expect(built.rig?.joints).toEqual(near.rig?.joints);
+    expect(built.rig?.joints.length).toBe(51);
+    expect(built.rig?.channels).toEqual(faceChannels);
+    expect(faceChannels).toHaveLength(52);
+    const offsets = travel(built);
+    expect(offsets.size).toBe(52);
+    for (const id of faceChannels) expect(offsets.get(id), id).toBeGreaterThan(0.00001);
+    const surface = draws(recipe, built);
+    expect(extents(surface, 1)[0]).toBeCloseTo(0, 6);
+    expect(axisHit(surface, 0.005, 1.24, 2, 1)?.part).toBe("top");
+    for (const id of [
+      "leftHand",
+      "rightHand",
+      "mouth.upper",
+      "mouth.tongue",
+      "eye.left.iris",
+      "eye.right.iris",
+      "nose",
+      "leftThumb",
+      "rightThumb",
+      "hair",
+      "beard",
+    ]) {
+      expect(
+        surface.some((x) => x.part === id),
+        id,
+      ).toBe(true);
+    }
+    for (const { id } of recipe.construction.slots.filter((s) => s.part.endsWith(".instep"))) {
+      expect(
+        extents(
+          surface.filter((x) => x.part === id),
+          1,
+        )[0],
+      ).toBeCloseTo(0, 6);
+    }
+    expect(surface.some((x) => x.part.includes(".shoe"))).toBe(false);
+    expect(built.geometry.length).toBeLessThan(slots.length / 2);
+  }
+  expect(geometryDigest(await build(restored, 0))).toBe(geometryDigest(near));
+}, 20000);
+
+it("distinguishes real ocular and jaw motions, and animates the same rig under garments", async () => {
+  const { prepare, build } = await humanFixture();
+  const bare = await prepare({ hair: "bald", top: "none", bottom: "none", shoes: "none" });
+  const dressed = await prepare({
+    hair: "bald",
+    top: "jacket",
+    bottom: "trousers",
+    shoes: "boots",
+  });
+  const a = await build(bare, 0),
+    b = await build(dressed, 0);
+  expect(a.rig?.joints).toEqual(b.rig?.joints);
+  expect(a.rig?.clips.map((c) => c.id)).toEqual([
+    "idle",
+    "walk",
+    "run",
+    "wave",
+    "squat",
+    "nod",
+    "grip",
+    "t-pose",
+  ]);
+  const visible = draws(dressed, b);
+  expect(axisHit(visible, 0.001, 1.17, 2, 1)?.part).toBe("top.zip");
+  expect(axisHit(visible, 0.06, 1.2, 2, 1)?.part).toBe("top");
+  expect(axisHit(draws(bare, a), 0.06, 1.2, 2, 1)?.part).toBe("chest");
+  expect(a.geometry.map((m) => m.id)).not.toContain("hair");
+  expect(a.geometry.map((m) => m.id)).not.toContain("shirt");
+  expect(b.geometry.find((m) => m.id === "shirt")?.skin?.weights.some((w) => w > 0 && w < 1)).toBe(
+    true,
+  );
+  const used = new Set<number>();
+  for (const m of a.geometry) {
+    if (!m.skin) throw Error("Missing skin");
+    for (const [i, n] of m.skin.indices.entries()) if ((m.skin.weights[i] ?? 0) > 0) used.add(n);
+  }
+  expect(a.rig?.joints.filter((_, i) => !used.has(i)).map((j) => j.id)).toEqual([]);
+  for (const side of ["Left", "Right"]) {
+    const eye = a.geometry.find((m) => m.id === "iris");
+    const gaze = eye?.skin?.morphs.find((m) => m.channel === "eyeLookOut" + side);
+    if (!gaze || !eye) throw Error("Missing gaze");
+    const sign = side === "Left" ? 1 : -1;
+    expect(gaze.vertices.every((i) => sign * (eye.positions[3 * i] ?? 0) > 0)).toBe(true);
+    expect(gaze.deltas.every((d, i) => i % 3 !== 0 || sign * d > 0)).toBe(true);
+  }
+  const lip = a.geometry.find((m) => m.id === "lip")?.skin;
+  expect(lip?.morphs.some((m) => m.channel === "jawOpen" && m.modulator === "mouthClose")).toBe(
+    true,
+  );
+  expect(
+    lip?.morphs
+      .find((m) => m.channel === "jawOpen" && !m.modulator)
+      ?.deltas.some((x, i) => i % 3 === 1 && x < -0.01),
+  ).toBe(true);
+}, 15000);
+
+it("refuses invalid pins, stale preparations, cancelled requests and insufficient leases", async () => {
+  const { operation, token, prepare, build } = await humanFixture();
+  await expect(prepare({ eyeBlinkLeft: 0.4 })).rejects.toThrow();
+  const prepared = await prepare();
+  const edited = { ...prepared, parameters: { ...defaults, fat: 0.89 } };
+  await expect(build(edited, 0)).rejects.toThrow();
+  const incomplete = { ...prepared, parameters: {} };
+  expect(() => decodeHuman(incomplete)).toThrow();
+  const request = { prepared, level: 0, token, budget };
+  expect(await operation.build({ ...request, budget: { ...budget, bytes: 1 } }, control)).toEqual({
+    kind: "Unknown",
+    reason: "BudgetExceeded",
+  });
+  expect(await operation.build({ ...request, level: 3 }, control)).toEqual({
+    kind: "Unknown",
+    reason: "Unsupported",
+  });
+  await expect(operation.build(request, { signal: AbortSignal.abort() })).rejects.toThrow();
+});
+
+it("builds every gallery example with complete domains and a transferable independent rig", async () => {
+  const card = gallery[0];
+  if (!card) throw Error("Missing human card");
+  expect(card.fields).toHaveLength(fields.length + 1);
+  for (const preset of card.presets) {
+    const values = checkedValues(card, preset.values);
+    const model = await card.build(values);
+    const stats = measure(model);
+    expect(stats.triangles).toBeLessThanOrEqual(budget.triangles);
+    expect(stats.bytes).toBeLessThan(budget.bytes);
+    expect(model.rig?.channels).toHaveLength(52);
+    expect(model.meshes.every((mesh) => mesh.skin && mesh.roughness !== undefined)).toBe(true);
+  }
+}, 30000);

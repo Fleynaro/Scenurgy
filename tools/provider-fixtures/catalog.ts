@@ -457,6 +457,16 @@ export const builderCases: readonly BuilderCase[] = [
       "Cast axle rays into the hub, rubber, spokes and exposed rotors. Compare the six actual spoke silhouettes and reject unsupported counts.",
   },
   {
+    provider: "human",
+    name: "rig-lods",
+    file: "tests/integration/assets/human.test.ts",
+    title:
+      "preserves semantic ownership, measurable contacts and all facial controls at each detail",
+    seeds: [615],
+    probes:
+      "Restore a short, strongly built figure in a mixed outfit. Measure actual buffers, material ownership, floor contacts and all 52 face channels across three levels.",
+  },
+  {
     provider: "house",
     name: "openings",
     file: "tests/integration/assets/house.test.ts",

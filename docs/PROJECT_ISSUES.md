@@ -530,7 +530,7 @@ The inventory covers 13 semantic findings, eight narrative findings and 25 proje
 - **Subsystems:** Characters / Animation
 - **Severity:** Unrated risk
 - **Status:** `OPEN`
-- **Implementation / verification evidence:** None recorded.
+- **Implementation / verification evidence:** The [character pack](../asset-packs/characters/README.md) and [registry tests](../tests/integration/assets/human.test.ts) cover one articulated adult at three detail levels, including independent physique parameters, fitted clothes and facial deformation. The [Babylon tests](../tests/unit/gallery-rig.test.ts) exercise native playback and resource disposal.
 
 **Problem:** Realistic procedural anatomy and complex motion may be too expensive or insufficiently convincing on target devices.
 
@@ -540,7 +540,7 @@ The inventory covers 13 semantic findings, eight narrative findings and 25 proje
 
 **References:** [IMPLEMENTATION_PLAN — 104 characters animation and cameras](IMPLEMENTATION_PLAN.md#104-characters-animation-and-cameras); [IMPLEMENTATION_PLAN — 20 risks open decisions and deferred work](IMPLEMENTATION_PLAN.md#20-risks-open-decisions-and-deferred-work).
 
-**History:** Imported as OPEN on 2026-12-10; no complete approved fix recorded.
+**History:** Imported as OPEN on 2026-12-10. On 2026-12-12 an isolated procedural provider and preview were implemented at the owner’s request. P02 stays OPEN pending physical-device measurements, crowd tests and production motion quality review.
 
 ### P03
 

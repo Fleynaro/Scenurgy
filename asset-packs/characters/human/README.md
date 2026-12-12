@@ -31,3 +31,11 @@ player?.set({
 ```
 
 Supply the complete desired weight map on each update. An empty map returns the face to neutral. Pass `clip: null` to return the body to bind pose. Use `player.pose` to read current time, speed and weights. Disposing the viewer releases native resources.
+
+## Worker contract
+
+The [HumanBuilder](builder.ts) accepts a verified manifest digest. Preparation generates deferred components and seals the complete appearance, inventory, physical interfaces and three detail declarations. Build rechecks the pin, recipe digest and rederived construction, samples only the requested level, and returns the active rig with the geometry. Missing assets, unknown controls and corrupted recipes fail explicitly. Cancellation stops between components. Insufficient host work or representation budgets return a bounded unknown result. Each call owns its buffers. The shared worker registry supplies operation and validation telemetry.
+
+[Construction](construction.ts) uses a kinematic standing capsule, two floor interfaces and two wrist attachment points. The capsule is a locomotion proxy. It does not describe the individual visible surfaces, animate extremity contacts or support ragdoll physics. The nominal floor allowance is 600 N per port. Fracture is explicitly disabled. [Materials](materials.ts) separate semantic stock, PBR finish, dye and local linear tint. Hair, skin and garments are opaque. The torso, ears, eyes, nose, teeth, lips, individual digits, seams and other components remain addressable through their index ranges. Studio mesh isolation operates on batched draws.
+
+The three levels reserve up to 50,000 / 24,000 / 10,500 triangles and 8 / 4 / 2 MiB of transferable streams respectively. Detail loss includes reduced section counts, fewer hair strands and removal of small features. These are engineering caps and authored error allowances for the bind shape. They are not measured peak heap usage or guarantees for arbitrary joint rotations. CPU work scales with sampled vertices, affected morph entries, triangle count and the bounded clip library.
