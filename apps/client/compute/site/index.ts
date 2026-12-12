@@ -49,7 +49,8 @@ type SiteCompute =
  * @param catalog - Exact retained lock when playing a pinned edition; otherwise the active kit.
  * @param onDispatch - Optional aggregate counter at the actual worker slot.
  * @param connector - Host-local receiver for paired roads or a signed spring.
- * @param check - Extra live display fence for a projected spring. Cannot grant authority.
+ * @param check - Extra live display fence. Cannot grant authority.
+ * @param prepareSource - Optional cold signed digest preparation, charged with its full bind.
  * @param decode - Reply schema for this operation. @returns Checked result under this digest and trace. */
 async function dispatch<T>(
   pool: SiteCompute,
@@ -62,6 +63,7 @@ async function dispatch<T>(
   onDispatch?: () => void,
   connector?: SiteInstallation,
   check?: () => void,
+  prepareSource?: (signal: AbortSignal) => Promise<void>,
 ): Promise<T> {
   const span = telemetry.start("site.dispatch", {}, telemetry.extract(trace));
   let status: "ok" | "error" = "error";
@@ -90,18 +92,28 @@ async function dispatch<T>(
     const expected = span.spanContext().traceId;
     // Account for one worker-resident signed source alongside this operation's
     // packet, decoding allowance and output, even while replacing that source.
-    const maxPacket = defaultInputLimits.maxBytes;
-    const fixedBytes = maxPacket + (input.op === "plan" ? 1024 * 1024 : siteOutputBytes);
+    const shared = "prepareAfterAdmission" in pool;
+    // An ordinary compact read contains two digests, its version and two
+    // bounded coordinates, no retained request. Cap the actual encoder too.
+    const limits =
+      shared && input.op === "frontier.read"
+        ? { ...defaultInputLimits, maxBytes: 1024 }
+        : defaultInputLimits;
+    const fixedBytes =
+      defaultInputLimits.maxBytes + (input.op === "plan" ? 1024 * 1024 : siteOutputBytes);
     /** @param lifetime - The caller or its combined shared-pool preparation scope.
      * @returns One bounded packet plus its exact correlated receiver. */
     const prepare = async (lifetime: AbortSignal) => {
       const lock = catalog ?? (await bundledSite()).metadata.lock;
       lifetime.throwIfAborted();
       check?.();
+      if (prepareSource) await prepareSource(lifetime);
       // canonicalJson applies the UTF-8 input cap before allocation of the
       // worker packet. Until promotion the shared path retains only the existing
       // request, frozen plan and their readback, not a string or wire buffer.
-      const packet = new TextEncoder().encode(canonicalJson({ ...input, catalog: lock })).buffer;
+      const packet = new TextEncoder().encode(
+        canonicalJson({ ...input, catalog: lock }, limits),
+      ).buffer;
       const hash = await packetHash(packet);
       // Hashing was asynchronous. A retired source cannot enqueue a job or
       // earn another full bind on the back of a legitimate compact miss.
@@ -131,13 +143,12 @@ async function dispatch<T>(
     };
     const admission = { key: "site." + input.op, priority: 0, signal };
     let result: T;
-    if ("prepareAfterAdmission" in pool) {
-      // We cannot know the encoded byte length without doing the allocation we
-      // are trying to bound. The original maximum is 4 MiB for planning and
-      // 8 MiB for geometry; this credit spans preparation, transfer and decode.
+    if (shared) {
+      // Declare the bound, not an already allocated packet. The credit spans
+      // preparation, transfer and decode, including for a replacement source.
       result = await pool.prepareAfterAdmission.submitDeferred({
         ...admission,
-        reserveBytes: fixedBytes + maxPacket * 2,
+        reserveBytes: fixedBytes + limits.maxBytes * 2,
         prepare,
       });
     } else {
@@ -312,9 +323,10 @@ export async function materializeSite(
  * @param telemetry - Diagnostic scope. @param trace - Parent. @param catalog - Retained lock.
  * @param walking - The caller has exactly three independently charged page slots and one carrier.
  * @param connector - Optional realm-local installation; every full bind needs the same authority.
+ * @param current - Additional live spectator fence supplied by the borrowing display.
  * @returns One explicitly scoped reader. Caller mutation cannot replace any captured role. */
 export function openFrontierReader(
-  pool: ComputePool,
+  pool: SiteCompute,
   request: SiteRequest,
   frontier: SiteFrontier,
   telemetry: Telemetry,
@@ -322,8 +334,14 @@ export function openFrontierReader(
   catalog: string,
   walking?: { readonly maxPageBytes: number; readonly onDispatch: () => void },
   connector?: SiteInstallation,
+  current?: () => boolean,
 ) {
-  return readPages(pool, request, frontier, telemetry, trace, catalog, walking, connector);
+  const check =
+    current &&
+    (() => {
+      if (!current()) throw Error("Retired signed flight read");
+    });
+  return readPages(pool, request, frontier, telemetry, trace, catalog, walking, connector, check);
 }
 
 /** @param current - Additional lease and World liveness, never an issuer.
@@ -343,7 +361,7 @@ export function springPageReader(current: () => boolean): typeof openFrontierRea
 }
 
 async function readPages(
-  pool: ComputePool,
+  pool: SiteCompute,
   request: SiteRequest,
   frontier: SiteFrontier,
   telemetry: Telemetry,
@@ -353,8 +371,22 @@ async function readPages(
   connector?: SiteInstallation,
   check?: () => void,
 ) {
+  const shared = "prepareAfterAdmission" in pool;
+  if (shared && (walking || connector)) throw Error("Unsupported shared signed reader");
   const snapshot = freezeData(structuredClone({ request, plan: frontier.plan }));
-  const source = await frontierSource(catalog, snapshot.request, snapshot.plan);
+  const identify = () => frontierSource(catalog, snapshot.request, snapshot.plan);
+  // The privately linked channel retains its original eager identity. A shared
+  // forward read waits before serializing the cold source as well as its packet.
+  let source = shared ? undefined : await identify();
+  /** @param lifetime - Exact charged cold binding. An abandoned attempt cannot
+   * install a host source pin or enable a compact request. */
+  const prepareSource = async (lifetime: AbortSignal) => {
+    if (source !== undefined) return;
+    const identity = await identify();
+    lifetime.throwIfAborted();
+    check?.();
+    source = identity;
+  };
   let warm = false;
   const individual = async (cell: Cell, signal: AbortSignal) => {
     const address: Cell = [cell[0], cell[1]];
@@ -362,7 +394,7 @@ async function readPages(
       if (!record(raw) || raw.source !== source) throw Error("Foreign continuation source");
       return frontierReply(raw, frontier, address);
     };
-    if (warm) {
+    if (warm && source) {
       const block = await dispatch(
         pool,
         { op: "frontier.read", source, cell: address, version: siteFrontierVersion },
@@ -389,22 +421,25 @@ async function readPages(
       walking?.onDispatch,
       connector,
       check,
+      source === undefined ? prepareSource : undefined,
     );
     warm = true;
     return block;
   };
   if (!walking) return individual;
+  if (source === undefined) throw Error("Missing linked walking source");
+  const walkSource = source;
   return walkingDelivery(
     individual,
     () => warm,
     async (cells, signal) => {
       const result = await dispatch(
         pool,
-        { op: "frontier.group", source, cells, version: siteFrontierVersion },
+        { op: "frontier.group", source: walkSource, cells, version: siteFrontierVersion },
         telemetry,
         trace,
         signal,
-        (raw) => frontierGroupReply(raw, source, frontier, cells),
+        (raw) => frontierGroupReply(raw, walkSource, frontier, cells),
         catalog,
         walking.onDispatch,
         connector,

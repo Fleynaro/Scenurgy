@@ -56,7 +56,11 @@ export function acquireBrowserCompute(owner: AbortSignal) {
     }
   }
   owner.addEventListener("abort", release, { once: true });
-  const port: Pick<ComputePool, "submit" | "submitDeferred"> = {
+  const port: Pick<ComputePool, "byteLimit" | "submit" | "submitDeferred"> = {
+    /** Report the common ceiling, not a second reservation for this borrower. */
+    get byteLimit() {
+      return session.pool.byteLimit;
+    },
     /** @param job - Same scheduling and transfer contract as direct submission.
      * @returns The owner's typed result, or cancellation if either lifetime ends. */
     submit(job) {

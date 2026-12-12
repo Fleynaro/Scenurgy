@@ -260,10 +260,10 @@ const sitePresentation: {
       ]);
       signal.throwIfAborted();
       spring = worker.openSpringSource(kit, root.catalog, signal);
-      // Share only the one-shot active Standard preparation. Frontier,
-      // walking, signed/retained editions and live amendments keep their own
-      // transport and liveness rules; do not start their worker during a loan.
-      const sharedInitial =
+      // The active Standard can borrow preparation and, later, a distinct
+      // spectator lease. Walking, opt-in editions and live amendments keep
+      // their existing transport. Do not start it during initial preparation.
+      const sharedStandard =
         !spring &&
         !committedRoad &&
         !liveAmendment &&
@@ -271,7 +271,7 @@ const sitePresentation: {
         !kit.promenades &&
         kit.metadata.lock === (await bundledSite()).metadata.lock;
       signal.throwIfAborted();
-      const loan = sharedInitial ? compute.acquireBrowserCompute(signal) : undefined;
+      const loan = sharedStandard ? compute.acquireBrowserCompute(signal) : undefined;
       releaseInitial = loan?.release;
       let initial = loan ? { prepareAfterAdmission: loan.port } : undefined;
       const ownedCompute = () => (pool ??= compute.createBrowserComputePool());
@@ -439,6 +439,7 @@ const sitePresentation: {
             trace,
             status,
             pool: ownedCompute(),
+            ...(sharedStandard && { borrowFlight: compute.acquireBrowserCompute }),
             catalog: kit.metadata.lock,
             seed: String(bound.seed),
             request,

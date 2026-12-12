@@ -59,11 +59,11 @@ Encoding and SHA-256 start after this credit is charged. The reserved receipt
 continues through row/LOD checks, independent stock label readback and the last
 zero-copy join. An aborted or erroneous receipt never reaches the renderer.
 
-The initial loan ends before presentation. Frontier/continuation, walking,
-course, independent local readers and historical deployments still use their
-existing transport lifetimes and exact pins. Later Standard amendments do
-not reopen the initial loan. No Worker or packet field, save version, or
-spatial rule changes. This is an encoded-work reservation, not the live heap
+The initial loan ends before presentation. Walking, course, independent local
+readers and historical deployments still use their existing transport
+lifetimes and exact pins. Spectator continuation has its own loan below.
+Later Standard amendments do not reopen the initial loan. No Worker or
+packet field, save version, or spatial rule changes. This is an encoded-work reservation, not the live heap
 size of a rendered world or a mobile performance claim.
 
 The [actual cold Site and terrain workload](../../../../tests/integration/generation/site-shared-compute.test.ts)
@@ -106,6 +106,26 @@ worker, eviction or different source returns a miss, authorizing just one comple
 resubmission. Unknown locks, replacement roles attached to reads, altered correlations
 and malformed blocks are errors, not cache misses. Embedding installations cannot
 populate or consume that slot.
+
+## Standard spectator continuation
+
+**G** on the active bundled Standard takes a short-lived shared compute loan
+for that spectator activation. The unchanged native residency admits exactly
+one outstanding producer and verifies actual geometry at each handoff. A
+full bind claims up to the existing 8 MiB before calculating the signed
+source address and packet digest; an individual compact read encodes at most
+1 KiB and charges the existing 6 MiB source/result envelope plus 2 KiB. No
+packet version, cell lease, or total byte limit changes. These are bounds on
+encoded work, not measurements of JavaScript, GPU or mobile memory.
+
+A different reader may replace the worker's single memo, but not any World
+or already displayed page. A current compact miss triggers exactly one full
+check of the same installed source. A retired miss cannot rebind the memo.
+Leaving flight or failing verification ends only that loan. The private
+host path for walking/grouped delivery, authored connections, grade and later
+edits is unchanged. The [native mixed regression](../../../../tests/integration/assets/site-frontier-compute.test.ts)
+measures a held terrain survey, 25 accepted blocks, a distinct signed source,
+a late reversal, and exact original geometry returned without new work.
 
 The 8 MiB envelope reserves 1 MiB (one maximum source packet) alongside the current
 operation's packet, decoding allowance and result. This bounds encoded payload, not a

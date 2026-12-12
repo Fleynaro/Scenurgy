@@ -39,11 +39,13 @@ observers cannot launch a parallel worker request.
 
 
 [Standard Site preparation](site/README.md#standard-initial-preparation) borrows
-this same port only for initial planning and verified near geometry. Cold
-recovery waits behind charged terrain without allocating the Site packet or
-requiring a new World request. The loan is released after final Site readback;
-subsequent frontier, walking and continuing authority keep their existing
-separate lifetime. A dedicated realm is not started merely to hold that port.
+this same port for initial planning and verified near geometry. Cold recovery
+waits behind charged terrain without allocating the Site packet or requiring a
+new World request. The loan ends after final Site readback. A later
+[Standard spectator flight](site/README.md#standard-spectator-continuation)
+uses its own loan on the same transport, not the initial one. Walking and
+continuing authoring retain their distinct existing transport. A dedicated
+realm is not started merely to hold a port.
 
 Submodules: [logic](logic/README.md) and [bounded road-footing trials](road-seats/README.md).
 

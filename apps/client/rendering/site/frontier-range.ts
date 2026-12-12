@@ -54,6 +54,12 @@ export interface SiteFrontierHost {
   readonly seed: string;
   readonly request: SiteRequest;
   readonly pool: ComputePool;
+  /** Optional shared transport for spectator activation only. It cannot grant
+   * World or native authority. @param signal - Exact flight attempt lifetime. */
+  readonly borrowFlight?: (signal: AbortSignal) => {
+    readonly port: Pick<ComputePool, "byteLimit" | "submitDeferred">;
+    release(): void;
+  };
   readonly telemetry: Telemetry;
   readonly trace: TraceCarrier;
   readonly status: HTMLElement;
@@ -334,6 +340,14 @@ export async function openFrontier(host: DisplayHost) {
     let stream: ReturnType<typeof flightWindow<Block>> | undefined;
     let physical: ReturnType<typeof frontierContacts> | undefined;
     let retained: FrontierSolids | undefined;
+    let borrowed: ReturnType<NonNullable<SiteFrontierHost["borrowFlight"]>> | undefined;
+    /** Retire only this scene's transport. Active terrain or another valid
+     * reader may still own the realm and its one exact source memo. */
+    const releaseLoan = () => {
+      const loan = borrowed;
+      borrowed = undefined;
+      loan?.release();
+    };
     let request = 0,
       trips = 0,
       windows = 0;
@@ -360,7 +374,9 @@ export async function openFrontier(host: DisplayHost) {
         frontierPeakChargedBytes: String(stats.peakChargedBytes),
         // Conservative sum: count the ENTIRE transport budget alongside
         // the page high-water mark, even when those peaks do not coincide.
-        frontierReservationCeiling: String(stats.peakChargedBytes + host.pool.byteLimit),
+        frontierReservationCeiling: String(
+          stats.peakChargedBytes + (borrowed?.port.byteLimit ?? host.pool.byteLimit),
+        ),
         frontierParked: String(stats.parkedUnits),
         frontierParkedBytes: String(stats.parkedBytes),
         frontierTurns: String(stats.turns),
@@ -415,6 +431,7 @@ export async function openFrontier(host: DisplayHost) {
             "UnverifiedWindow",
             physical?.rejection ?? "A terrain block could not be verified.",
           );
+          releaseLoan();
         }
       } finally {
         telemetry.finish(span, outcome);
@@ -462,11 +479,16 @@ export async function openFrontier(host: DisplayHost) {
           return;
         }
         retained = root;
+        // Walking has a distinct three-page delivery lifetime and remains on
+        // its linked transport. A normal G activation only borrows for its own
+        // signed continuation, after the retained native source is verified.
+        borrowed = !local && !spring ? host.borrowFlight?.(life.signal) : undefined;
         const channel = spring ? springPageReader(current) : openFrontierReader;
+        const transport = borrowed ? { prepareAfterAdmission: borrowed.port } : host.pool;
         const [sourceSignature, read] = await Promise.all([
           fingerprint(host.original),
           channel(
-            host.pool,
+            transport,
             host.request,
             field,
             host.telemetry,
@@ -481,6 +503,7 @@ export async function openFrontier(host: DisplayHost) {
                 }
               : undefined,
             spring ? kit : undefined,
+            borrowed ? current : undefined,
           ),
         ]);
         if (!current()) return;
@@ -603,6 +626,7 @@ export async function openFrontier(host: DisplayHost) {
             "The retained survey or its native contacts could not be verified.",
           );
       } finally {
+        if (!ok) releaseLoan();
         telemetry.finish(span, !current() ? "cancelled" : ok ? "ok" : "error");
       }
     };
@@ -662,6 +686,7 @@ export async function openFrontier(host: DisplayHost) {
           });
         preparing = staging = false;
         life.abort();
+        releaseLoan();
         ++request;
         physical?.dispose();
         const retired = stream?.close();

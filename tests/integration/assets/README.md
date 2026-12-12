@@ -156,3 +156,8 @@ these circuits are constructed directly from the single recovered
 projection. These are actual null-renderer Havok sessions, not browser
 frame-time, display publication or mobile measurements.
 Run `npm exec -- vitest run tests/integration/assets/site-avenue-walk.test.ts tests/integration/assets/site-connector-walk.test.ts`.
+
+[Standard frontier compute](site-frontier-compute.test.ts) holds actual terrain
+work while the production spectator prepares its Havok window. It checks
+single-worker admission, exact signed-source rebind after another reader,
+late-miss retirement, and an unchanged return to the original displayed meshes.
