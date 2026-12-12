@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {createCosmosAsteroid,createCosmosGalaxy,createCosmosPlanetSurface,createCosmosRing,createCosmosSphere,createCosmosStarSurface,cosmosHash} from "../../../asset-packs/cosmos";
+import {createCosmosAsteroid,createCosmosGalaxy,createCosmosNebulaCloud,createCosmosPlanetSurface,createCosmosRing,createCosmosSphere,createCosmosStarSurface,cosmosHash} from "../../../asset-packs/cosmos";
 
 describe("cosmos geometry kernels",()=>{
   it("rebuilds a planet deterministically with bounded topology",()=>{
@@ -18,6 +18,15 @@ describe("cosmos geometry kernels",()=>{
     const mesh=createCosmosAsteroid({segments:48,seed:8,irregularity:0.2,elongation:[1.3,0.8,1],craterDensity:0.6,lod:2});
     expect(mesh.positions.every(Number.isFinite)).toBe(true);
     expect(mesh.indices.length).toBe(15*7*6);
+  });
+  it("creates deterministic nebula filaments with bounded physical fields",()=>{
+    const options={count:256,seed:19,radius:50,thickness:8,filaments:7,clumpiness:0.6,turbulence:0.4,dustOpacity:0.3,ionization:0.8,temperatureK:12000,lod:0 as const};
+    const a=createCosmosNebulaCloud(options),b=createCosmosNebulaCloud(options);
+    expect(Array.from(a.positions)).toEqual(Array.from(b.positions));
+    expect(a.density.every(v=>v>=0&&v<=1)).toBe(true);
+    expect(a.temperatureK.every(v=>v>=9600&&v<=14400)).toBe(true);
+    expect(a.ionization.every(v=>v>=0&&v<=1)).toBe(true);
+    expect(createCosmosNebulaCloud({...options,lod:2}).positions.length).toBeLessThan(a.positions.length);
   });
   it("creates independent planet elevation, climate, ocean, ice and biome fields",()=>{
     const planet=createCosmosPlanetSurface({segments:48,seed:31,relief:0.06,continentScale:2.4,oceanCoverage:0.72,mountainRuggedness:0.8,volcanism:0.2,craterDensity:0.15,polarIce:0.9,climateContrast:1,moisture:0.55,lod:0});
