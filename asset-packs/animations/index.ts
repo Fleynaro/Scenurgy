@@ -1,3 +1,4 @@
+export { foundation } from "./catalog";
 import { HumanMotionBuilder } from "./synthesis/builder";
 import { presets } from "./catalog";
 export { HumanMotionBuilder, presets };

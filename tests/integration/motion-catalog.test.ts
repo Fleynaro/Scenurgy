@@ -1,9 +1,9 @@
 import { beforeAll, expect, it } from "vitest";
-import { foundation } from "../../asset-packs/animations/catalog";
 import {
   applyPose,
   composePoses,
   type AssetRig,
+  type GalleryMesh,
   type LocalPose,
   type MotionFrame,
   type MotionProgram,
@@ -11,7 +11,7 @@ import {
   type MotionVec,
 } from "@scenurgy/asset-sdk";
 import { buildGalleryProvider } from "@scenurgy/asset-sdk/gallery-provider";
-import { HumanMotionBuilder, humanMotion } from "@scenurgy/animations-pack";
+import { foundation, HumanMotionBuilder, humanMotion } from "@scenurgy/animations-pack";
 import {
   charactersManifest,
   defaults,
@@ -36,8 +36,19 @@ async function build(appearance: Human = defaults) {
   return model.rig;
 }
 let rig: AssetRig;
+let meshes: readonly GalleryMesh[];
 beforeAll(async () => {
   rig = await build();
+  const near = await buildGalleryProvider(
+    charactersManifest,
+    linkHuman,
+    defaults,
+    0,
+    771,
+    palette(defaults, 0),
+  );
+  expect(near.rig?.joints).toEqual(rig.joints);
+  meshes = near.meshes;
 });
 
 /** @param id - Anatomical joint. @returns Its index in the reference rig. */
@@ -435,28 +446,15 @@ it.each(humanMotion.presets)(
   },
 );
 
-it("cups the apple against the palm and all five fingers at the bite", async () => {
-  const { meshes, rig: near } = await buildGalleryProvider(
-    charactersManifest,
-    linkHuman,
-    defaults,
-    0,
-    771,
-    palette(defaults, 0),
-  );
-  const request = humanMotion.presets.find((p) => p.id === "apple")?.request;
-  const fruit = request?.props?.find((p) => p.id === "fruit");
-  if (!near || !request || !fruit) throw Error("Missing apple study or rig");
-  expect(near.joints).toEqual(rig.joints);
-  const frame = humanMotion.compile(near, request).sample(0.43 * request.duration);
-  const apple = frame.props.find((p) => p.id === fruit.id);
-  if (!apple) throw Error("Missing fruit at bite");
+/** Sample close-detail skin using the same four bind influences per vertex
+ * as the viewer. Each sampled point is evaluated in stage metres, allowing
+ * independent tests against both fixed and moving geometry.
+ * @param frame - Solved pose on the reference palette.
+ * @param parts - Required semantic surfaces. Missing surfaces fail the test.
+ * @returns Deformed positions grouped by part, excluding facial morphs. */
+function skinPoints(frame: MotionFrame, parts: readonly string[]) {
   const poses = reconstruct(frame);
-  const gaps = new Map<string, number>(
-    ["Hand", "Thumb", "Index", "Middle", "Ring", "Little"].map((part) => ["left" + part, Infinity]),
-  );
-  // A successful wrist target can still leave the fruit floating. Skin the
-  // close-detail hand using the same four bone weights sent to the viewer.
+  const samples = new Map<string, MotionVec[]>(parts.map((part) => [part, []]));
   for (const mesh of meshes) {
     const { skin, indices, positions } = mesh;
     if (!skin) continue;
@@ -464,15 +462,15 @@ it("cups the apple against the palm and all five fingers at the bite", async () 
       { part: mesh.part, firstIndex: 0, indexCount: indices.length },
     ];
     for (const { part, firstIndex, indexCount } of ranges) {
-      let gap = gaps.get(part);
-      if (gap === undefined) continue;
+      const points = samples.get(part);
+      if (!points) continue;
       for (const i of new Set(indices.subarray(firstIndex, firstIndex + indexCount))) {
         const point: [number, number, number] = [0, 0, 0];
         for (let k = 4 * i; k < 4 * i + 4; k++) {
           const weight = skin.weights[k];
           if (!weight) continue;
           const bone = skin.indices[k] ?? -1;
-          const bind = near.joints[bone]?.at,
+          const bind = rig.joints[bone]?.at,
             pose = poses[bone];
           if (!bind || !pose) throw Error("Invalid skin influence on " + part);
           const vertex = applyPose(
@@ -485,8 +483,88 @@ it("cups the apple against the palm and all five fingers at the bite", async () 
           );
           for (const axis of [0, 1, 2] as const) point[axis] += weight * vertex[axis];
         }
-        // Signed radial clearance from the axis-aligned ellipsoid. A large
-        // negative value means the finger penetrates deeply into the fruit.
+        points.push(point);
+      }
+    }
+  }
+  for (const [part, points] of samples) if (!points.length) throw Error("Missing skin " + part);
+  return samples;
+}
+
+/** @param side - Anatomical hand.
+ * @returns The palm and all five separate digit surfaces on that hand. */
+const handParts = (side: string) =>
+  ["Hand", "Thumb", "Index", "Middle", "Ring", "Little"].map((part) => side + part);
+
+/** @param frame - Pose with evaluated prop frames.
+ * @param request - Authored dimensions.
+ * @param id - Axis-aligned box landmark to probe.
+ * @returns Signed distance to the nearest face plane, positive outside. */
+function boxClearance(frame: MotionFrame, request: MotionRequest, id: string) {
+  const p = frame.props.find((x) => x.id === id);
+  const shape = request.props?.find((x) => x.id === id);
+  if (!p || shape?.shape !== "box" || Math.abs(p.rotation[3]) < 1 - 1e-8)
+    throw Error("Expected an axis-aligned box " + id);
+  return (v: MotionVec) =>
+    Math.max(
+      Math.abs(v[0] - p.at[0]) - shape.size[0] / 2,
+      Math.abs(v[1] - p.at[1]) - shape.size[1] / 2,
+      Math.abs(v[2] - p.at[2]) - shape.size[2] / 2,
+    );
+}
+
+it("clears each riser during swing and wraps both hands around the moving grips", () => {
+  const request = humanMotion.presets.find((p) => p.id === "staircase")?.request;
+  if (!request) throw Error("Missing stair study");
+  const program = humanMotion.compile(rig, request);
+  const steps = request.props?.filter((p) => p.id.startsWith("tread")) ?? [];
+  expect(steps).toHaveLength(7);
+  // Sample every 1/24 s, including the joins between transfer and stance.
+  // A pinned ankle can still place the toe inside the next riser.
+  for (let i = 0; i <= 96; i++) {
+    const frame = program.sample(i / 24);
+    const treads = steps.map((p) => boxClearance(frame, request, p.id));
+    const feet = skinPoints(frame, ["leftFoot.sole", "rightFoot.sole"]);
+    for (const [part, points] of feet) {
+      const gap = Math.min(...treads.map((probe) => Math.min(...points.map(probe))));
+      expect(gap, part).toBeGreaterThan(-0.002);
+      if (frame.targets.some((t) => t.contact && part === t.joint + ".sole"))
+        expect(gap, part).toBeLessThan(0.002);
+    }
+    if (i % 12) continue;
+    const crate = boxClearance(frame, request, "crate");
+    for (const side of ["left", "right"]) {
+      const rail = frame.props.find((p) => p.id === side + "Rail");
+      const shape = request.props?.find((p) => p.id === rail?.id);
+      if (!rail || shape?.shape !== "cylinder") throw Error("Missing vertical handle");
+      for (const [part, points] of skinPoints(frame, handParts(side))) {
+        expect(Math.min(...points.map(crate)), part).toBeGreaterThan(0);
+        const gap = Math.min(
+          ...points.map(([x, y, z]) =>
+            Math.max(
+              Math.hypot(x - rail.at[0], z - rail.at[2]) - shape.size[0] / 2,
+              Math.abs(y - rail.at[1]) - shape.size[1] / 2,
+            ),
+          ),
+        );
+        expect(Math.abs(gap), part).toBeLessThan(0.004);
+      }
+    }
+  }
+});
+
+it("cups the apple against the palm and all five fingers at the bite", () => {
+  const request = humanMotion.presets.find((p) => p.id === "apple")?.request;
+  const fruit = request?.props?.find((p) => p.id === "fruit");
+  if (!request || !fruit) throw Error("Missing apple study");
+  const frame = humanMotion.compile(rig, request).sample(0.43 * request.duration);
+  const apple = frame.props.find((p) => p.id === fruit.id);
+  if (!apple) throw Error("Missing fruit at bite");
+  for (const [part, points] of skinPoints(frame, handParts("left"))) {
+    // Signed radial clearance from the axis-aligned ellipsoid. A large
+    // negative value means the finger penetrates deeply into the fruit.
+    const gap = Math.min(
+      ...points.map((point) => {
         const ratio =
           2 *
           Math.hypot(
@@ -494,12 +572,11 @@ it("cups the apple against the palm and all five fingers at the bite", async () 
             (point[1] - apple.at[1]) / fruit.size[1],
             (point[2] - apple.at[2]) / fruit.size[2],
           );
-        gap = Math.min(gap, distance(point, apple.at) * (1 - 1 / ratio));
-      }
-      gaps.set(part, gap);
-    }
+        return distance(point, apple.at) * (1 - 1 / ratio);
+      }),
+    );
+    expect(Math.abs(gap), part).toBeLessThan(0.0025);
   }
-  for (const [part, gap] of gaps) expect(Math.abs(gap), part).toBeLessThan(0.0025);
 });
 
 it("preserves renamed moving anchors under speech and grip, then refuses an impossible reach", async () => {

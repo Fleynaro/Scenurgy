@@ -18,10 +18,40 @@ import {
   world,
 } from "./authoring";
 
-// Tread centres coincide with mid-stance samples. A 0.35 m step every
-// 2/3 s sets the carrier's speed to 0.525 m/s. Leave both ends level.
+// At 1.5 steps/s each 350 mm run gives a travel speed of 0.525 m/s.
+// The shoe projects ~194 mm ahead of the ankle and 67 mm behind it.
+// Reserve extra toe room before the next riser, including during swing.
 const run = 0.35,
-  rise = 0.12;
+  rise = 0.12,
+  treadOffset = 0.078;
+
+// The load follows the route. A centimetre of vertical give and a delayed
+// shift across the body keep a rigid pair of handles from gliding on rails.
+// Choose six step beats and three weight transfers over the four seconds.
+const lift = arc(
+  [0, 1.125],
+  [0.08, 1.115],
+  [0.18, 1.138],
+  [0.25, 1.119],
+  [0.34, 1.135],
+  [0.42, 1.118],
+  [0.51, 1.137],
+  [0.58, 1.116],
+  [0.68, 1.136],
+  [0.75, 1.118],
+  [0.84, 1.138],
+  [0.92, 1.117],
+  [1, 1.128],
+);
+const sway = arc(
+  [0, 0.012],
+  [0.18, -0.011],
+  [0.34, 0.015],
+  [0.53, -0.013],
+  [0.69, 0.012],
+  [0.86, -0.012],
+  [1, 0.009],
+);
 const lateral = arc([0, 0], [0.1, 0.04], [0.4, -0.32], [0.72, -0.58], [1, -0.54]);
 const compression = arc(
   [0, 0],
@@ -200,10 +230,30 @@ export const traversal = group("Traversal", [
           "box",
           [1, rise * (i + 1), run],
           i % 2 ? paint.steel : paint.ink,
-          world(0, (rise * (i - 1)) / 2, i * run),
+          world(0, (rise * (i - 1)) / 2, i * run + treadOffset),
         ),
       ),
-      prop("crate", "box", [0.42, 0.23, 0.24], paint.wood, actor(0, 1.125, 0.344)),
+      prop("crate", "box", [0.31, 0.23, 0.24], paint.wood, fit(actor(sway, lift, 0.344))),
+      // Leave the finger pads a 33 mm channel behind each vertical rail.
+      // The two bridges overlap the wood and the ends of the rail.
+      ...(["left", "right"] as const).flatMap((side, i) => [
+        prop(
+          side + "Rail",
+          "cylinder",
+          [0.031, 0.167, 0.031],
+          paint.ink,
+          local("crate", (1 - 2 * i) * 0.2035, 0, -0.0275),
+        ),
+        ...[-0.078, 0.078].map((y, j) =>
+          prop(
+            side + "Mount" + String(j),
+            "box",
+            [0.065, 0.017, 0.034],
+            paint.steel,
+            local(side + "Rail", (2 * i - 1) * 0.022, y, 0),
+          ),
+        ),
+      ]),
       prop("band", "box", [0.086, 0.232, 0.242], paint.amber, local("crate", 0, 0, 0)),
     ],
     tracks: [
@@ -217,18 +267,22 @@ export const traversal = group("Traversal", [
         lift: 0.15,
         load: 0.66,
       },
-      reach("leftGrip", "leftHand", local("crate", 0.242, 0, -0.073), {
-        contact: true,
-        turn: forward,
-        hard: true,
-      }),
-      reach("rightGrip", "rightHand", local("crate", -0.242, 0, -0.073), {
-        contact: true,
-        turn: forward,
-        hard: true,
-      }),
-      grip("left", 0.53),
-      grip("right", 0.49),
+      ...(["left", "right"] as const).flatMap((side, i) => [
+        // Wrist-to-handle reach scales with finger length while handle
+        // geometry stays in metres. Keep the thumb opposed to the fingers.
+        reach(
+          side + "Grip",
+          side + "Hand",
+          fit(local(side + "Rail", (1 - 2 * i) * 0.0385, 0, -0.0455)),
+          {
+            contact: true,
+            turn: forward,
+            hard: true,
+          },
+        ),
+        grip(side, 0.84, { fingers: { Thumb: 0.24, Index: 0.87, Ring: 0.77, Little: 0.71 } }),
+      ]),
+      { kind: "breath", id: "effort", rate: 21, depth: 0.42, blink: 0.53 },
       gaze(actor(0.19, 0.6, 1.16), { head: 0.42 }),
     ],
   },
