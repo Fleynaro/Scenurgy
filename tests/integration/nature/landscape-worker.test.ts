@@ -36,7 +36,11 @@ import {
   runTerrainWork,
 } from "../../../apps/client/terrain/generation/terrain-work";
 import { decodeTreeTile } from "../../../apps/client/terrain/rendering/tree-lease";
-import { flightCellBytes } from "../../../apps/client/terrain/generation/flight-window";
+import {
+  flightCellBytes,
+  flightWindow,
+} from "../../../apps/client/terrain/generation/flight-window";
+import { terrainFrame, terrainOwner } from "@scenurgy/nature-pack/elevation/terrain-design";
 
 /** @param tile - Decoded payload. @param x - Local face X. @returns Actual ordinate, normal
  * and colour bytes sorted by Z. A shared sampler alone would not certify the transferred mesh. */
@@ -207,6 +211,65 @@ describe("signed flight worker projection", () => {
       pool.dispose();
       await source.close();
     }
+  });
+
+  it("keeps the installed terrain seam when the native gate retires an incoming window", async () => {
+    const source = await scene(41017);
+    const origin = { x: 1, z: 0 },
+      obsolete = { x: 2, z: 0 },
+      opposite = { x: 0, z: 0 };
+    const snapshots: { centre: number; tiles: readonly LandscapeTile[] }[] = [];
+    const disposed = new Set<LandscapeTile>();
+    const stream = flightWindow<LandscapeTile>({
+      owner: terrainOwner,
+      frame: terrainFrame,
+      recipe: source.landscape.recipe,
+      current: () => true,
+      async load(cell, signal) {
+        const input = source.job(cell);
+        const { output, transfer } = await source.run(input, signal);
+        const bytes = transfer.reduce((sum, buffer) => sum + buffer.byteLength, 0);
+        const owned: unknown = structuredClone(output, { transfer });
+        expect(transfer.every((buffer) => buffer.byteLength === 0)).toBe(true);
+        return { value: decodeLandscapeTile(owned, input), bytes };
+      },
+      admit(centre) {
+        if (centre.x === obsolete.x) stream.retire();
+        return true;
+      },
+      show(centre, tiles) {
+        snapshots.push({ centre: centre.x, tiles });
+      },
+      dispose(tile) {
+        expect(disposed.has(tile)).toBe(false);
+        disposed.add(tile);
+      },
+    });
+    try {
+      expect(await stream.shift(origin)).toBe("Ready");
+      expect(await stream.shift(obsolete)).toBe("Retired");
+      expect(snapshots.map(({ centre }) => centre)).toEqual([origin.x]);
+      expect(stream.stats()).toMatchObject({ providerCalls: 30, units: 25, visibleUnits: 25 });
+      expect(disposed.size).toBe(5);
+
+      expect(await stream.shift(opposite)).toBe("Ready");
+      expect(snapshots.map(({ centre }) => centre)).toEqual([origin.x, opposite.x]);
+      expect(stream.stats()).toMatchObject({ providerCalls: 35, units: 25, visibleUnits: 25 });
+      const first = snapshots[0]?.tiles,
+        latest = snapshots[1]?.tiles;
+      const west = latest?.find((tile) => tile.cell.x === 1 && tile.cell.z === 0);
+      const east = latest?.find((tile) => tile.cell.x === 2 && tile.cell.z === 0);
+      if (!west || !east) throw Error("Missing shared terrain seam");
+      expect(first?.includes(west) && first.includes(east)).toBe(true);
+      expect(disposed.has(west) || disposed.has(east)).toBe(false);
+      expect(edge(west, 64)).toHaveLength(65);
+      expect(edge(west, 64)).toEqual(edge(east, 0));
+      expect(source.journal.head()).toMatchObject({ revision: 1, commandCursor: 1 });
+    } finally {
+      await stream.close();
+      await source.close();
+    }
+    expect(disposed.size).toBe(stream.stats().providerCalls);
   });
 
   it("replays remote signed coordinates after intervening materializations and cache eviction", async () => {

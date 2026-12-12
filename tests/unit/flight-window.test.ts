@@ -414,6 +414,77 @@ it.each(["close", "retire", "replace", "revoke"] as const)(
   },
 );
 
+it.each(["revoke", "close", "supersede"] as const)(
+  "does not remount a parked frame when native admission synchronously %ss its demand",
+  async (action) => {
+    const origin = { x: -7, z: 12 },
+      visible = { x: -8, z: 12 },
+      successor = { x: 4, z: 12 };
+    const displayed: number[] = [];
+    const hidden: string[] = [];
+    const disposed = new Set<SurfaceCell>();
+    let live = true;
+    let interrupted = false;
+    let closing: Promise<void> | undefined;
+    let newer: Promise<"Ready" | "Failed" | "Retired"> | undefined;
+    const stream = flightWindow<SurfaceCell>({
+      owner,
+      frame,
+      recipe,
+      current: () => live,
+      load: (cell) => Promise.resolve({ value: cell, bytes: 80 }),
+      show: (centre) => {
+        displayed.push(centre.x);
+      },
+      admit(centre) {
+        if (interrupted && centre.x === origin.x) {
+          if (action === "close") closing = stream.close();
+          else if (action === "supersede") newer = stream.shift(successor);
+          else live = false;
+        }
+        // A native call can report success just as its view is being retired.
+        return true;
+      },
+      turnaround: {
+        hide: (cell) => {
+          hidden.push(key(cell));
+        },
+        verify: () => Promise.resolve(true),
+      },
+      dispose(cell) {
+        expect(disposed.has(cell)).toBe(false);
+        disposed.add(cell);
+      },
+    });
+    try {
+      expect(await stream.shift(origin)).toBe("Ready");
+      expect(await stream.shift(visible)).toBe("Ready");
+      expect(stream.stats().parkedUnits).toBe(5);
+      const hidesBefore = hidden.length;
+      interrupted = true;
+      expect(await stream.shift(origin)).toBe("Retired");
+      expect(displayed.filter((x) => x === origin.x)).toHaveLength(1);
+      if (action === "revoke") {
+        expect(hidden).toHaveLength(hidesBefore);
+        expect(stream.stats()).toMatchObject({ units: 25, visibleUnits: 25, parkedUnits: 0 });
+      } else if (action === "close") {
+        if (closing === undefined) throw Error("Scope was not closed");
+        await closing;
+        expect(hidden).toHaveLength(hidesBefore);
+        expect(stream.stats()).toMatchObject({ units: 0, visibleUnits: 0, chargedBytes: 0 });
+      } else {
+        if (newer === undefined) throw Error("No replacement demand");
+        expect(await newer).toBe("Ready");
+        expect(displayed).toEqual([origin.x, visible.x, successor.x]);
+        expect(stream.stats()).toMatchObject({ units: 25, visibleUnits: 25, parkedUnits: 0 });
+      }
+    } finally {
+      await stream.close();
+    }
+    expect(disposed.size).toBe(stream.stats().providerCalls);
+  },
+);
+
 it("fits a three-stage retirement and successive disjoint proposals in the original 51 slots", async () => {
   const held: { signal: AbortSignal; complete(): void }[] = [];
   const shown: number[] = [],

@@ -89,7 +89,8 @@ export interface FlightSurface<T> {
    * serialize any single-credit external transfer until actual settlement. */
   readonly pipeline?: boolean;
   /** @param centre - Candidate signed origin. @param visible - Complete charged population.
-   * @returns Whether synchronous physical handoff succeeded. Refusal leaves existing leases intact. */
+   * @returns Whether synchronous physical handoff succeeded. The host can retire
+   * the scope during admission; a successful verdict alone does not publish. */
   admit?(centre: SurfaceCell, visible: readonly T[]): boolean;
   /** Optional one-step rewind, local to this exact World and this flight. A
    * parked item is still charged and not disposed, but no longer observable. */
@@ -220,15 +221,23 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
     parked = { display: candidate, hidden, bytes, ahead };
     return true;
   }
-  function display(next: Display<T>): boolean {
+  /** @param next - The staged or independently re-verified retained window.
+   * @param live - Fence for this exact demand and captured World scope.
+   * @returns Retired if the host withdrew permission during native admission. */
+  function display(next: Display<T>, live: () => boolean): "Ready" | "Failed" | "Retired" {
+    if (!live() || !next.lease.isReady()) return "Retired";
     const items = Array.from(next.entries.values(), (r) => r.value);
-    if (surface.admit && !surface.admit(next.centre, items)) return false;
+    const admitted = !surface.admit || surface.admit(next.centre, items);
+    // Admission may synchronously close the view or trigger another demand.
+    // Re-check before hiding any supported tile or presenting released handles.
+    if (!live() || !next.lease.isReady()) return "Retired";
+    if (!admitted) return "Failed";
     const old = active;
     if (old) park(old, next, false);
     surface.show(next.centre, items);
     active = next;
     if (!parked) old?.lease.release();
-    return true;
+    return "Ready";
   }
   function finish(lease: Leased<T>) {
     if (staged === lease) staged = undefined;
@@ -262,7 +271,7 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
     if (previous) parked = undefined;
     retire();
     const ticket = epoch;
-    const live = () => ticket === epoch && surface.current();
+    const live = () => !closed && ticket === epoch && surface.current() && ticket === epoch;
     // A byte digest cannot be cancelled. Keep its lease charged until the
     // reader settles; a superseding flight may invalidate, but not spend,
     // that reservation before the old verification lets go.
@@ -276,7 +285,9 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
         checking = surface.turnaround.verify(previous.hidden).catch(() => false);
         const valid = await checking;
         if (!live()) return "Retired";
-        if (!valid || !lease.isReady() || !display(previous.display)) return "Failed";
+        if (!valid) return "Failed";
+        const status = display(previous.display, live);
+        if (status !== "Ready") return status;
         if (previous.ahead) ++forecastHits;
         else {
           ++turns;
@@ -331,7 +342,7 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
       }
       const candidate = { centre, lease, entries: next };
       if (ahead) return active && park(candidate, active, true) ? "Ready" : "Failed";
-      return display(candidate) ? "Ready" : "Failed";
+      return display(candidate, live);
     } finally {
       finish(lease);
     }
