@@ -187,3 +187,11 @@ The [aircraft workbench](aircraft.spec.ts) loads [48 aircraft previews](../../as
 The [Motion editor test](motion.spec.ts) opens the public Asset Browser shortcut, seeks an event, composes movements with repeated IDs, edits a style layer, undoes a change and reimports a downloaded request. A second test checks exact solved values and canvas pixels after an out-of-order seek to a two-person contact. A third imports an independent gaze study, isolates a body chain, drags its projected target, checks undo and diagnostics, and verifies overlay removal on leaving the tab. Run `npm run build` then `npm run test:browser -- motion.spec.ts` for both module delivery paths. See [editor controls](../../apps/client/gallery/motion/README.md).
 
 [Linked population authoring](site-linked-population.spec.ts) uses a real imported Standard mixed draft, reviews its separate exact density and member rows, refuses deleting the linked member, then changes the ordinary palette, builds, displays and saves the verified workshop.
+
+[Mature mixed woodland](tree-grove.spec.ts) installs the
+[shared nine-tile fixture](../integration/nature/tree-grove-fixture.ts)
+in an isolated [WebGL review](tree-grove-scene.ts). Compare the attached
+tree-line, understory and overview PNGs and the `grove.json` native draw
+counts, including shadow work. Use `npm exec -- playwright test tests/browser/tree-grove.spec.ts --project=chromium-reference`.
+The five mature stocks include an unnamed, blended parameter vector and a
+bare snag. These are not measurements from a physical phone.

@@ -209,6 +209,7 @@ export function createViewer(
       !!source.unlit,
       !!source.background,
       map?.id ?? "-",
+      source.surfaceMap?.alphaCutoff ?? "-",
     ].join("/");
     let result = finishes.get(key);
     if (!result) {
@@ -218,7 +219,12 @@ export function createViewer(
         result.albedoTexture = map.texture;
         if (source.surfaceMap.alpha) {
           result.useAlphaFromAlbedoTexture = true;
-          result.transparencyMode = Material.MATERIAL_ALPHABLEND;
+          // Binary foliage cards write depth and cast shaped shadows. A
+          // single instanced draw has no per-card blending order to sort.
+          const cutoff = source.surfaceMap.alphaCutoff;
+          result.transparencyMode =
+            cutoff === undefined ? Material.MATERIAL_ALPHABLEND : Material.MATERIAL_ALPHATEST;
+          if (cutoff !== undefined) result.alphaCutOff = cutoff;
         }
       }
       result.unlit = !!source.unlit;

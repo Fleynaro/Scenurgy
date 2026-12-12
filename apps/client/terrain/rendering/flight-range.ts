@@ -38,6 +38,8 @@ interface RangeHost extends Omit<LandscapeResources, "inspection" | "observe"> {
   /** Explicit projection edition for fresh visits only. */ readonly canopy?: CanopyQuality;
   /** Fresh opt-in. A real older bookmark always retains that earlier contract. */
   readonly cover?: boolean;
+  /** Opt into the branching visual projection for new visits only. */
+  readonly branching?: boolean;
   readonly compute: TerrainFlightCompute;
   readonly telemetry: Telemetry;
   readonly trace: TraceCarrier;
@@ -106,8 +108,11 @@ export function terrainRange(host: RangeHost) {
   const old = flightBookmark(host.saved, landscape.recipe);
   const modern = flightBookmark(host.saved, landscape.canopyRecipe);
   const recent = flightBookmark(host.saved, landscape.coverRecipe);
-  let occupied = !!recent || (!host.saved && host.cover === true);
-  let saved = old ?? modern ?? recent;
+  const wooded = flightBookmark(host.saved, landscape.woodlandRecipe);
+  const woodedGround = flightBookmark(host.saved, landscape.woodlandCoverRecipe);
+  const branching = !!wooded || !!woodedGround || (!host.saved && host.branching === true);
+  let occupied = !!recent || !!woodedGround || (!host.saved && host.cover === true);
+  let saved = old ?? modern ?? recent ?? wooded ?? woodedGround;
   // The UI may select a presentation before the first extended visit.
   // Neither an imported nor a freshly remembered camera may be rebound.
   const available = () => !host.saved && !saved && !active && host.current();
@@ -138,12 +143,19 @@ export function terrainRange(host: RangeHost) {
     const current = () => live && host.current();
     // Pin the choice once. A retained UI callback cannot change an
     // in-flight job, a validated projection or its eventual bookmark.
-    const quality = old ? undefined : (host.canopy ?? (modern || occupied ? "compact" : undefined));
-    const recipe = occupied
+    const quality = old
+      ? undefined
+      : (host.canopy ?? (modern || occupied || branching ? "compact" : undefined));
+    const terrainRecipe = occupied
       ? landscape.coverRecipe
       : quality
         ? landscape.canopyRecipe
         : landscape.recipe;
+    const recipe = branching
+      ? occupied
+        ? landscape.woodlandCoverRecipe
+        : landscape.woodlandRecipe
+      : terrainRecipe;
     host.pause();
     const resume = saved && { position: saved.centre, yaw: saved.yaw, pitch: saved.pitch };
     const start = resume ?? entry;
@@ -179,7 +191,7 @@ export function terrainRange(host: RangeHost) {
       },
     };
     const flightResources = { ...resources, compute };
-    const grove = quality ? flightGrove(flightResources, quality) : undefined;
+    const grove = quality ? flightGrove(flightResources, quality, branching) : undefined;
     const understorey = occupied && quality ? flightCover(flightResources, quality) : undefined;
     const authority = understorey && {
       landscape: landscape.landscape,
@@ -216,7 +228,7 @@ export function terrainRange(host: RangeHost) {
           seed: source.seed,
           catalog: source.catalog,
           pin: source.pin,
-          recipe,
+          recipe: terrainRecipe,
           cell,
           ...(understorey && !landscape.retained(cell) && { soilVersion: 1 as const }),
           trace: host.trace,
@@ -296,6 +308,7 @@ export function terrainRange(host: RangeHost) {
           }),
           ...(grove && {
             flightCanopy: grove.quality,
+            ...(branching && { treeProfile: "branching" }),
             canopyDraws: String(grove.lease.drawMeshes),
             canopyInstances: String(grove.lease.instanceCount),
             canopyTriangles: String(grove.lease.triangles),
@@ -443,6 +456,7 @@ export function terrainRange(host: RangeHost) {
         status.dataset.flightStreaming = "false";
         for (const key of [
           "flightCanopy",
+          "treeProfile",
           "canopyDraws",
           "canopyInstances",
           "canopyTriangles",

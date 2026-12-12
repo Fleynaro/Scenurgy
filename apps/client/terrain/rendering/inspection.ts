@@ -66,7 +66,16 @@ export function terrainInspector(
         };
       }
       for (const forest of forests) {
-        const tree = forest.inspect(mesh, hit.faceId, hit.thinInstanceIndex);
+        if (!forest.owns(mesh)) continue;
+        // Only an actual picked cutout texel may be described. A triangle
+        // proxy by itself is not an observation through a foliage gap.
+        const uv = mesh.isVerticesDataPresent("uv") ? hit.getTextureCoordinates() : undefined;
+        const tree = forest.inspect(
+          mesh,
+          hit.faceId,
+          hit.thinInstanceIndex,
+          uv ? [uv.x, uv.y] : undefined,
+        );
         if (tree)
           return {
             value: inspectSurface(logical, "Tree · " + tree.part, [

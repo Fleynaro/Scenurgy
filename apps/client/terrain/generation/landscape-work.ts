@@ -1,3 +1,4 @@
+import { woodlandVersion, woodlandShapes } from "@scenurgy/nature-pack/trees";
 import { canonicalHash, parseWorldSeed } from "@scenurgy/contracts";
 import type { SurfaceCell } from "@scenurgy/contracts";
 import type { Telemetry } from "@scenurgy/telemetry";
@@ -61,6 +62,25 @@ async function prepare({ seed, catalog, pin }: Parent) {
     16,
   ]);
   const canopyRecipe = await canonicalHash(["client:flight-range/v3", recipe, canopyVersion]);
+  // Display and terrain pins stay distinct. A v5 tree stock changes neither
+  // landscape samples nor the signed clearances in v2-v4.
+  const coverRecipe = await canonicalHash([
+    "client:flight-range/v4",
+    canopyRecipe,
+    coverVersion,
+    coverSurveyVersion,
+  ]);
+  const woodlandRecipe = await canonicalHash([
+    "client:flight-range/v5",
+    canopyRecipe,
+    woodlandVersion,
+    woodlandShapes,
+  ]);
+  const woodlandCoverRecipe = await canonicalHash([
+    "client:flight-ground/v5",
+    woodlandRecipe,
+    coverRecipe,
+  ]);
   const retained = ({ x, z }: SurfaceCell) =>
     x >= domain.min.x &&
     x < domain.maxExclusive.x &&
@@ -70,12 +90,9 @@ async function prepare({ seed, catalog, pin }: Parent) {
     recipe,
     // Keep the exact v2 digest and projection available to recovered cameras.
     canopyRecipe,
-    coverRecipe: await canonicalHash([
-      "client:flight-range/v4",
-      canopyRecipe,
-      coverVersion,
-      coverSurveyVersion,
-    ]),
+    coverRecipe,
+    woodlandRecipe,
+    woodlandCoverRecipe,
     landscape,
     core,
     retained,

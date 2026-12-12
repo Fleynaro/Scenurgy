@@ -1,3 +1,4 @@
+import { BranchingTreeBuilder } from "./builders/tree/growth/gallery";
 import terrain from "./terrain/gallery";
 import evergreen from "./builders/tree/gallery";
 import volume from "./volumetric/gallery";
@@ -8,6 +9,7 @@ import type { GalleryBuilder } from "@scenurgy/asset-sdk";
 
 /** Viewer discovery entry point. Runtime manifests do not import these examples. */
 export default [
+  new BranchingTreeBuilder(),
   evergreen,
   terrain,
   volume,

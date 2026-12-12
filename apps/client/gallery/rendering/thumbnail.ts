@@ -207,6 +207,10 @@ function triangle(frame: Frame, draw: Draw, face: number): void {
           texel,
         );
       }
+      if (map?.alphaCutoff !== undefined) {
+        if (component(texel, 3) < map.alphaCutoff) continue;
+        texel[3] = 1;
+      }
       const optical = draw.angles;
       const opacity =
         mesh.scatteringShell && optical
@@ -318,7 +322,7 @@ export function createThumbnail(
         if (
           draw.angles ||
           draw.alpha < 0.999 ||
-          mesh.surfaceMap?.alpha ||
+          (mesh.surfaceMap?.alpha && mesh.surfaceMap.alphaCutoff === undefined) ||
           (mesh.colors &&
             Math.min(
               component(mesh.colors, a * 4 + 3),

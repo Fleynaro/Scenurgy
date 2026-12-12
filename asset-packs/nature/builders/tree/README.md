@@ -56,3 +56,5 @@ from four sides, above and at the oak forks with an opaque rough PBR finish.
 The near palm has real gaps between its pinnae. Far oak and spruce still
 show strongly faceted tips if viewed at inspection distance. These are
 cosmetic stock meshes, not individual needle scans or mobile frame timings.
+
+[Branching growth grammar](growth/README.md) adds a separate, blendable tree shape contract. It does not change either historical prototype above.

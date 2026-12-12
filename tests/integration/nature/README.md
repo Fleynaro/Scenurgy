@@ -40,3 +40,19 @@ The same fixture opens a real cold wooded Player Restore under the retired
 Site encoder's full 8 MiB reservation. An obsolete view is canceled before
 dispatch; the next view starts unaided after release with identical decoded
 packets, tree coverage and independent Havok rays.
+
+[Tree grammar](tree-grammar.test.ts) checks round-trips, hybrids, explicit zeros and rejected pins for the new tree stock.
+
+[Growth stock](tree-growth.test.ts) reads five geometry levels back through the SDK, including bare/flowering hybrids, omitted parts and texture coverage.
+
+The [tree grammar](tree-grammar.test.ts) exercises the full parent matrix,
+[growth builds](tree-growth.test.ts) inspect real tier and coverage changes,
+and [woodland transfers](tree-woodland.test.ts) drive two 25-cell residency
+allowances, atlas ownership, corruption rejection and cold version pins.
+The CPU flight fixture explicitly models raw-texture upload completion on
+NullEngine only for the woodland edition. It does not verify a GPU draw.
+
+[Mixed mature grove](tree-grove.test.ts) replays three complete surveys
+with forward and backward delivery, checks per-site ground vertices and
+budgets, and uses the [same scatter](tree-grove-fixture.ts) as the browser
+review. This is independent of the smaller signed flight stock.

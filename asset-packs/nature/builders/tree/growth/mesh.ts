@@ -1,0 +1,212 @@
+import type { GeometryBatch, SurfaceRange } from "@scenurgy/asset-sdk";
+import type { Vec3 } from "@scenurgy/contracts";
+import { parseLocalId } from "@scenurgy/contracts";
+import { add, cross, mix, sat, tau, unit, up } from "./arbor";
+import type { Curve } from "./arbor";
+import type { Growth } from "./controls";
+
+/** @param packed - Editor sRGB8. @returns Linear light for vertex modulation. */
+export function linear(packed: number): Vec3 {
+  const c = (shift: number) => {
+    const x = ((packed >> shift) & 255) / 255;
+    return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+  };
+  return [c(16), c(8), c(0)];
+}
+
+/** @param path - Analytic curve. @param knots - Increasing material stations.
+ * @returns Piecewise-linear centreline through the actual rings. Children
+ * use this interpolant so they cannot float off a decimated parent. */
+export function onWood(path: Curve, knots: readonly number[]): Curve {
+  const points = knots.map(path);
+  return (t) => {
+    for (let i = 1; i < knots.length; i++) {
+      const a = Number(knots[i - 1]),
+        b = Number(knots[i]);
+      if (t <= b)
+        return mix(points[i - 1] ?? path(a), points[i] ?? path(b), sat((t - a) / (b - a)));
+    }
+    return path(Number(knots.at(-1)));
+  };
+}
+
+/** One new owner per demand. Neither parts nor atlas cells require
+ * separate draw calls, scene nodes, or repeated instance buffers. */
+export class TreeMesh {
+  private readonly xyz: number[] = [];
+  private readonly normals: number[] = [];
+  private readonly colors: number[] = [];
+  private readonly uv: number[] = [];
+  private readonly ix: number[] = [];
+  private readonly surfaces: SurfaceRange[] = [];
+  private readonly recess: number[] = [];
+
+  /** Flush only the actual carved faces, not a decal or the whole trunk. */
+  bindCavity() {
+    if (this.recess.length) this.part("hollow", () => this.ix.push(...this.recess));
+  }
+
+  /** @param p - Metres. @param n - Unit normal. @param rgb - Linear pigment.
+   * @param shade - Ambient attenuation. @param tile - Atlas quadrant.
+   * @param u - Horizontal. @param v - Vertical. @returns Vertex index.
+   * Padding protects low mip levels near a quadrant boundary. */
+  private vertex(p: Vec3, n: Vec3, rgb: Vec3, shade: number, tile: number, u: number, v: number) {
+    const index = this.xyz.length / 3;
+    this.xyz.push(Math.fround(p[0]), Math.fround(p[1]), Math.fround(p[2]));
+    this.normals.push(...n);
+    this.colors.push(sat(rgb[0] * shade), sat(rgb[1] * shade), sat(rgb[2] * shade), 1);
+    this.uv.push(
+      ((tile % 2) + 0.015 + 0.97 * sat(u)) * 0.5,
+      (Math.floor(tile / 2) + 0.015 + 0.97 * sat(v)) * 0.5,
+    );
+    return index;
+  }
+
+  /** @param a - First. @param b - Second. @param c - Last index.
+   * Bent sections can reverse the local diagonal. Orient each quantized
+   * face against its own authored normal, then verify via SDK readback. */
+  private face(a: number, b: number, c: number) {
+    const d = (i: number, k: number) => Number(this.xyz[i * 3 + k]) - Number(this.xyz[a * 3 + k]);
+    const n = (k: number) =>
+      Number(this.normals[a * 3 + k]) +
+      Number(this.normals[b * 3 + k]) +
+      Number(this.normals[c * 3 + k]);
+    const value =
+      (d(b, 1) * d(c, 2) - d(c, 1) * d(b, 2)) * n(0) +
+      (d(b, 2) * d(c, 0) - d(c, 2) * d(b, 0)) * n(1) +
+      (d(b, 0) * d(c, 1) - d(c, 0) * d(b, 1)) * n(2);
+    if (!Number.isFinite(value) || !value) throw Error("Degenerate tree face");
+    this.ix.push(a, value > 0 ? b : c, value > 0 ? c : b);
+  }
+
+  /** @param key - Stable slot. @param emit - Contiguous surface writer. */
+  part(key: string, emit: () => void) {
+    const firstIndex = this.ix.length;
+    emit();
+    const indexCount = this.ix.length - firstIndex;
+    if (indexCount <= 0) throw Error("Missing surface for " + key);
+    this.surfaces.push({ slot: parseLocalId(key, "/growth"), firstIndex, indexCount });
+  }
+
+  /** @param path - Growing axis. @param knots - Ring parameters.
+   * @param width - Radius function. @param rays - Circumference segments;
+   * two rays give a ribbon. @param rgb - Linear pigment. @param stem -
+   * Optional fluting and cavity. @param capped - Close a snapped branch.
+   * Project the previous right vector onto each new normal plane. This
+   * parallel transport avoids helical seams at nearly vertical tips. */
+  tube(
+    path: Curve,
+    knots: readonly number[],
+    width: (t: number) => number,
+    rays: number,
+    rgb: Vec3,
+    stem?: Growth,
+    capped = false,
+  ) {
+    const points = knots.map(path);
+    const sections = rays === 2 ? 1 : rays;
+    let right: Vec3 = [1, 0, 0];
+    for (const [k, t] of knots.entries()) {
+      const point = points[k] ?? path(t);
+      const tangent = stem ? up : unit(add(points[k + 1] ?? point, points[k - 1] ?? point, -1));
+      if (
+        k === 0 ||
+        Math.abs(tangent[0] * right[0] + tangent[1] * right[1] + tangent[2] * right[2]) > 0.98
+      ) {
+        right = Math.abs(tangent[1]) > 0.91 ? [1, 0, 0] : unit(cross(up, tangent));
+      }
+      const across = unit(cross(tangent, right));
+      right = unit(cross(across, tangent));
+      const current = this.xyz.length / 3;
+      const v = k / (knots.length - 1);
+      for (let j = 0; j <= sections; j++) {
+        const u = j / sections,
+          theta = u * tau;
+        const outward = add(
+          [right[0] * Math.cos(theta), right[1] * Math.cos(theta), right[2] * Math.cos(theta)],
+          across,
+          Math.sin(theta),
+        );
+        let r = width(t),
+          tone = 0.78 + 0.28 * v;
+        if (stem) {
+          const s =
+            stem.fluting *
+            (0.11 * Math.cos(theta * 5 + t * 2.7) + 0.058 * Math.cos(theta * 9 - t * 5));
+          r *= 1 + s;
+          tone *= 1 + 1.25 * s;
+          if (stem.hollow > 0) {
+            // The +Z opening avoids the seam. A gently raised callus surrounds
+            // a deep bowl; even the widest opening retains a wall at the back.
+            const x = (u - 0.75) / (0.04 + 0.106 * stem.hollow);
+            const y = (t / stem.crownBase - stem.hollowHeight) / (0.07 + 0.21 * stem.hollow);
+            const q = x * x + y * y,
+              recess = stem.hollow * sat(1.6 * (1 - q));
+            r *= 1 - 0.93 * recess + 0.1 * stem.hollow * Math.exp(-14 * (q - 1) ** 2);
+            tone *= 1 - 0.96 * recess;
+          }
+        }
+        const offset = rays === 2 ? right : outward;
+        const id = this.vertex(
+          add(point, offset, rays === 2 ? r * (2 * u - 1) : r),
+          rays === 2 ? across : outward,
+          rgb,
+          tone,
+          0,
+          u,
+          v,
+        );
+        if (j && k) {
+          const prev = id - sections - 1;
+          this.face(prev - 1, prev, id);
+          this.face(prev - 1, id, id - 1);
+          if (stem?.hollow) {
+            const dh = Math.min(
+              Math.abs(t / stem.crownBase - stem.hollowHeight),
+              Math.abs(Number(knots[k - 1]) / stem.crownBase - stem.hollowHeight),
+            );
+            const du = Math.min(Math.abs(u - 0.75), Math.abs((j - 1) / sections - 0.75));
+            if (
+              (du / (0.04 + 0.106 * stem.hollow)) ** 2 + (dh / (0.07 + 0.21 * stem.hollow)) ** 2 <
+              0.93
+            )
+              this.recess.push(...this.ix.splice(-6));
+          }
+        }
+      }
+      if ((stem || capped) && rays > 2 && (k === 0 || k === knots.length - 1)) {
+        const normal: Vec3 = k === 0 ? [-tangent[0], -tangent[1], -tangent[2]] : tangent;
+        const centre = this.vertex(point, normal, rgb, capped ? 1.8 : 0.86, 0, 0.5, 0.5);
+        for (let j = 0; j < sections; j++) this.face(centre, current + j, current + j + 1);
+      }
+    }
+  }
+
+  /** @param a - Petiole. @param b - Tip. @param side - Half-width perpendicular
+   * to the spray. @param rgb - Linear tint. @param tile - Atlas quadrant.
+   * Ambient darkening inside the crown is invariant under instance yaw. */
+  card(a: Vec3, b: Vec3, side: Vec3, rgb: Vec3, tile: number) {
+    let normal = unit(cross(side, add(b, a, -1)));
+    if (normal[1] < 0) normal = [-normal[0], -normal[1], -normal[2]];
+    const start = this.vertex(add(a, side, -1), normal, rgb, 0.53, tile, 0, 0);
+    this.vertex(add(a, side), normal, rgb, 0.53, tile, 1, 0);
+    this.vertex(add(b, side), normal, rgb, 1.16, tile, 1, 1);
+    this.vertex(add(b, side, -1), normal, rgb, 1.16, tile, 0, 1);
+    this.face(start, start + 1, start + 2);
+    this.face(start, start + 2, start + 3);
+  }
+
+  /** @returns Tight transferable arrays with one semantic range per occurrence. */
+  finish(): GeometryBatch {
+    const ix = this.xyz.length / 3 <= 65535 ? Uint16Array.from(this.ix) : Uint32Array.from(this.ix);
+    return {
+      id: parseLocalId("tree", "/growth"),
+      positions: Float32Array.from(this.xyz),
+      normals: Float32Array.from(this.normals),
+      colors: Float32Array.from(this.colors),
+      indices: ix,
+      surfaces: this.surfaces,
+      mapping: { kind: "uv0", uv: Float32Array.from(this.uv) },
+    };
+  }
+}

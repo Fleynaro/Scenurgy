@@ -8,6 +8,9 @@ export interface GallerySurfaceMap {
   readonly uv: Float32Array;
   /** Use the fourth byte as raster coverage; never implies physical transmission. */
   readonly alpha?: boolean;
+  /** Binary depth-writing coverage. Absent retains sorted alpha blending.
+   * A numeric cutoff requires a declared coverage channel. */
+  readonly alphaCutoff?: number;
 }
 
 /** One per model or composition. Charge unique backing stores, not just the
@@ -26,6 +29,11 @@ export class GallerySurfaceMapBudget {
     const { width, height, rgba, uv, alpha } = map;
     if (
       !optionalBoolean(alpha) ||
+      (map.alphaCutoff !== undefined &&
+        (!alpha ||
+          !Number.isFinite(map.alphaCutoff) ||
+          map.alphaCutoff <= 0 ||
+          map.alphaCutoff > 1)) ||
       !axis(width) ||
       !axis(height) ||
       width * height > 2_097_152 ||

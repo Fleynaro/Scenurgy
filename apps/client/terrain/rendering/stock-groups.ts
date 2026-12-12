@@ -17,8 +17,10 @@ const W = surfaceCellMetres;
  * @param stands - One complete 5×5 square. @param finest - Allowed minimum
  * detail index. @param limit - Maximum triangles for each requested ring.
  * @param demand - Family checks yielding one entry per admitted station.
- * @returns Global batches. One owner gets the best affordable shared
- * tier. Competing for triangles must not silently thin the population. */
+ * @param proximity - Optional squared distance for the new near-first
+ * projection. Legacy owners retain their exact uniform-tier contract.
+ * @returns Global batches. Competing for triangles must not silently thin
+ * the population, nor add a new mesh for every promoted instance. */
 export function groupStock<
   Tile extends { readonly cell: SurfaceCell },
   Stock extends FlightStock,
@@ -30,6 +32,7 @@ export function groupStock<
   finest: TreeDetail,
   limit: readonly [number, number, number],
   demand: (stand: Tile) => readonly { stock: Stock; entry: Entry }[],
+  proximity?: (entry: Entry) => number,
 ): StockDraw<Entry, Stock>[] {
   if (stands.length !== 25 || !isSurfaceCell(centre) || !eye.every(Number.isFinite))
     throw Error("Partial grove");
@@ -47,7 +50,9 @@ export function groupStock<
     const wanted = demand(stand);
     if (!wanted.length) continue;
     const want: TreeDetail = ring === 2 ? 2 : cell.x === hx && cell.z === hz ? 0 : 1;
-    let detail = Math.max(finest, want);
+    const requested = Math.max(finest, want);
+    let detail = requested,
+      remaining = 0;
     for (; detail <= 2; detail++) {
       let tris = 0;
       for (const { stock } of wanted) {
@@ -55,11 +60,43 @@ export function groupStock<
         if (!batch || batch.level !== detail) throw Error("Missing range tier");
         tris += batch.triangles;
       }
-      if (tris <= limit[want]) break;
+      if (tris <= limit[want]) {
+        remaining = limit[want] - tris;
+        break;
+      }
     }
     if (detail > 2) throw Error("Grove exceeds minimum tier");
+    // Preserve the common O(n) path. Only an overfull near or middle
+    // owner needs sorting (at most 48 tree candidates, once per handoff).
+    // Start with a tier that can afford every root. Reinvest the spare
+    // triangles in the nearest roots first. Equal distances tie by
+    // admitted ordinal, not by worker response or insertion order.
+    let promotions: Map<Entry, number> | undefined;
+    if (proximity && detail > requested) {
+      const order = wanted.map(({ stock, entry }, ordinal) => ({
+        stock,
+        entry,
+        ordinal,
+        distance: proximity(entry),
+      }));
+      order.sort((a, b) => a.distance - b.distance || a.ordinal - b.ordinal);
+      promotions = new Map();
+      for (const { stock, entry } of order) {
+        const baseline = stock.batches[detail - finest];
+        if (!baseline) throw Error("Missing fallback tier");
+        for (let next = requested; next < detail; next++) {
+          const upgrade = stock.batches[next - finest];
+          if (!upgrade || upgrade.level !== next) throw Error("Missing nearer tier");
+          const cost = upgrade.triangles - baseline.triangles;
+          if (cost > remaining) continue;
+          remaining -= cost;
+          promotions.set(entry, next);
+          break;
+        }
+      }
+    }
     for (const { stock, entry } of wanted) {
-      const level = stock.batches[detail - finest];
+      const level = stock.batches[(promotions?.get(entry) ?? detail) - finest];
       if (!level) throw Error("Missing range tier");
       const group = groups.get(level) ?? { stock, level, sites: [] };
       group.sites.push(entry);
