@@ -19,7 +19,9 @@ import {
 // The 0.45 m lateral separation leaves room to look past the other actor.
 // At 1.25 s, a 0.225 m local offset maps to the same stage X on each side.
 const meet = arc([0, 1.02], [0.28, 1.59], [0.5, 1.51], [0.59, 1.57], [1, 0.97]);
-const near = arc([0, 0.14], [0.32, 0.25], [0.5, 0.375], [0.64, 0.28], [1, 0.11]);
+// Two 21 mm palm pads just touch at z=0.427 m. The brief plateau also
+// keeps the contact visible from either side of the marked instant.
+const near = arc([0, 0.14], [0.32, 0.25], [0.472, 0.405], [0.528, 0.405], [0.64, 0.28], [1, 0.11]);
 const beat = arc([0, 0.16], [0.26, 0.38], [0.53, 0.16], [0.78, 0.46], [1, 0.16]);
 
 export const conversation = group("Conversation", [
@@ -252,7 +254,7 @@ export const conversation = group("Conversation", [
           seed: 478,
           tracks: [
             reach("answer", "leftHand", actor(0.225, meet, near), {
-              turn: [-2.69, -1.32, 0],
+              turn: [-Math.PI, Math.PI / 2, 0],
               fadeIn: 0.44,
               fadeOut: 0.55,
             }),
@@ -275,7 +277,7 @@ export const conversation = group("Conversation", [
     ],
     tracks: [
       reach("lift", "leftHand", actor(0.225, meet, near), {
-        turn: [-2.69, -1.32, 0],
+        turn: [-Math.PI, Math.PI / 2, 0],
         fadeIn: 0.35,
         fadeOut: 0.34,
       }),

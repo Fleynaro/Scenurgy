@@ -306,6 +306,18 @@ export const controls = group("Controls", [
           0,
         ]),
       ),
+      // Join the visible back wheel to the crank and seat tube. Midpoints
+      // bisect the axle-to-crank and axle-to-seat spans in the YZ plane.
+      prop("chainstay", "cylinder", [0.032, 0.562, 0.032], paint.teal, world(0, 0.313, -0.1135), [
+        Math.atan2(0.561, 0.018),
+        0,
+        0,
+      ]),
+      prop("seatstay", "cylinder", [0.03, 0.52, 0.03], paint.teal, world(0, 0.491, -0.215), [
+        Math.atan2(0.358, 0.374),
+        0,
+        0,
+      ]),
       prop("saddle", "box", [0.169, 0.057, 0.236], paint.wood, world(0, 0.714, -0.042)),
       prop(
         "post",
@@ -330,6 +342,14 @@ export const controls = group("Controls", [
         paint.teal,
         world(0, 0.635, 0.63),
         [-0.12, 0, 0],
+      ),
+      prop(
+        "stem",
+        "cylinder",
+        [0.035, 0.126, 0.035],
+        paint.steel,
+        world(0, 1.002, 0.574),
+        [-0.4, 0, 0],
       ),
       prop("bar", "box", [0.562, 0.029, 0.039], paint.ink, world(0, 1.033, 0.56)),
       prop("crank", "box", [0.045, 0.304, 0.026], paint.coral, world(0, 0.322, 0.167), [

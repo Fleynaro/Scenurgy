@@ -406,22 +406,30 @@ export const traversal = group("Traversal", [
     seed: 951,
     events: [{ id: "weight", time: 1.7 }],
     props: [
-      ...[
-        [0.21, 1.68],
-        [-0.24, 1.42],
-        [-0.24, 1.83],
-        [0.21, 1.99],
-      ].map(([x, y], i) =>
+      // An open frame leaves the changing hand placements visible from
+      // the front. Every handle and foothold has a physical back edge.
+      ...[-0.223, 0.223].map((x, i) =>
         prop(
-          "hold" + String(i),
-          "sphere",
-          [0.17, 0.09, 0.1],
-          paint.coral,
-          world(x ?? 0, y ?? 0, 0.42),
+          "upright" + String(i),
+          "box",
+          [0.043, 2.139, 0.041],
+          paint.ink,
+          world(x, 1.0695, 0.461),
         ),
       ),
-      prop("shelf", "box", [0.32, 0.09, 0.24], paint.wood, world(0.13, 0.28, 0.25)),
-      prop("step", "box", [0.32, 0.09, 0.24], paint.wood, world(-0.16, 0.21, 0.25)),
+      prop("cap", "box", [0.58, 0.047, 0.051], paint.steel, world(0, 2.14, 0.461)),
+      ...(
+        [
+          [0.21, 1.68],
+          [-0.24, 1.42],
+          [-0.24, 1.83],
+          [0.21, 1.99],
+        ] as const
+      ).map(([x, y], i) =>
+        prop("hold" + String(i), "sphere", [0.17, 0.09, 0.1], paint.coral, world(x, y, 0.42)),
+      ),
+      prop("shelf", "box", [0.32, 0.09, 0.324], paint.wood, world(0.13, 0.28, 0.287)),
+      prop("step", "box", [0.32, 0.09, 0.324], paint.wood, world(-0.16, 0.21, 0.287)),
     ],
     tracks: [
       {
