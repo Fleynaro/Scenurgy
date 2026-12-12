@@ -96,3 +96,13 @@ An ordinary [literal sleeve](literal-seam.ts) may contain a narrower deck withou
 an old street to the new road lattice. Both visible and physical openings must contain the
 same proposed rim in a shared frame. Camber, turns or differing levels need another verified
 adapter. This does not create stock or assert that the old junction is vacant or authorized.
+
+[Cold road choices](road-choice.ts) capture the chosen pins and topology after a
+grounded proposal, not the candidate search space or the mesh buffers. Recovery
+requires a trusted digest, the original admitted instruction and the same survey
+identity from the host. It reruns the existing physical checks on only that
+choice, with the selected beds and structural bearings. A cheaper still-legal
+replacement is not the original World choice. Render/contact positions and
+indices, routes and structural attachment geometry are measured independently
+before matching the receipt. This is a detached recovery primitive: the caller
+still owns World authorization, storage, animation and native contact admission.

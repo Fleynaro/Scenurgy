@@ -1,9 +1,13 @@
 import { expect, it } from "vitest";
 import { withNativeContacts } from "../physics/native-contact-chamber";
-import { parseDurableId } from "@scenurgy/contracts";
+import { canonicalHash, canonicalJson, parseDurableId } from "@scenurgy/contracts";
 import type { Vec3 } from "@scenurgy/contracts";
 import type { RoadNetworkDemand } from "@scenurgy/generation/routes/road-network";
 import { proposeGroundedDistrictRoads } from "@scenurgy/settlement-pack/transport/grounded-district";
+import {
+  captureRoadChoice,
+  recoverRoadChoice,
+} from "@scenurgy/settlement-pack/transport/road-choice";
 import type { GroundedDistrictRequest } from "@scenurgy/settlement-pack/transport/grounded-district";
 
 const id = (name: string) => parseDurableId("grounded:" + name, "");
@@ -311,8 +315,43 @@ it.each([false, true])(
       value: { evidence: { paths: [[id("street-a"), hub, id("street-b")], [floor]] } },
     });
     if (lowered.kind !== "Proposed") throw Error("No measured supported turning deck");
-    const network = lowered.value.network;
-    const columnStock = lowered.junctionSupports.flatMap(({ proof }) =>
+    const scope = {
+      intent: await canonicalHash(interchange.frame),
+      survey: await canonicalHash("owned-rocky-floor"),
+    };
+    const saved = await captureRoadChoice(lowered, scope);
+    if (!saved) throw Error("Missing bounded physical receipt");
+    const cold = await recoverRoadChoice(
+      canonicalJson(saved.record),
+      saved.digest,
+      interchange,
+      scope,
+      {
+        ...lowerSurvey,
+        junctionCandidates: () => [left, right, central],
+      },
+    );
+    if (!cold) throw Error("Cold stock must remeasure the exact supports");
+    expect(cold.value).toEqual(lowered.value);
+    expect(cold.junctionSupports).toEqual(lowered.junctionSupports);
+    expect(
+      await recoverRoadChoice(canonicalJson(saved.record), saved.digest, interchange, scope, {
+        ...lowerSurvey,
+        junctionCandidates: () => [
+          left,
+          central,
+          {
+            ...right,
+            foundation: {
+              ...right.foundation,
+              collision: { ...right.foundation.collision, indices: Uint16Array.of(0, 1, 3) },
+            },
+          },
+        ],
+      }),
+    ).toBeUndefined();
+    const network = cold.value.network;
+    const columnStock = cold.junctionSupports.flatMap(({ proof }) =>
       proof.bearings.map(({ stock }) => stock),
     );
     const metres = (x: number, y: number, z: number): Vec3 => [
@@ -380,3 +419,63 @@ it.each([false, true])(
     ).toMatchObject({ kind: "Unknown", reason: "SearchExhausted" });
   },
 );
+
+it("recovers the exact verified road with no alternative search or forged supplier", async () => {
+  const { request, ground, good, bad, bedId } = survey();
+  const queried: string[] = [];
+  const surveyor = {
+    admits: () => true,
+    candidates: () => [],
+    beds(lane: RoadNetworkDemand["links"][number]) {
+      queried.push(lane.id);
+      return [ground(lane.id === bad ? -125 : 0)];
+    },
+  };
+  const scope = {
+    intent: await canonicalHash("old-to-town"),
+    survey: await canonicalHash("survey-35"),
+  };
+  const selected = proposeGroundedDistrictRoads(request, surveyor);
+  if (selected.kind !== "Proposed") throw Error("Expected seated route");
+  const receipt = await captureRoadChoice(selected, scope);
+  if (!receipt) throw Error("Expected bounded receipt");
+  const wire = canonicalJson(receipt.record);
+  expect(receipt.record.lanes).toEqual([good]);
+  expect(receipt.record.laneBeds).toEqual([[good, bedId]]);
+  queried.length = 0;
+  const replay = await recoverRoadChoice(
+    wire,
+    receipt.digest,
+    { ...request, corridors: [...request.corridors].reverse() },
+    scope,
+    surveyor,
+  );
+  expect(replay).toMatchObject({ kind: "Proposed", value: selected.value, topologies: 1 });
+  expect(queried).toEqual([good]);
+  queried.length = 0;
+  const forged = { ...receipt.record, lanes: [bad] };
+  const otherScope = { ...scope, survey: await canonicalHash("renewed-survey") };
+  expect(
+    await recoverRoadChoice(canonicalJson(forged), receipt.digest, request, scope, surveyor),
+  ).toBeUndefined();
+  expect(
+    await recoverRoadChoice(wire, receipt.digest, request, otherScope, surveyor),
+  ).toBeUndefined();
+  expect(queried).toEqual([]);
+  expect(
+    await recoverRoadChoice(wire, receipt.digest, request, scope, {
+      ...surveyor,
+      beds: () => [ground(-125), { ...ground(), id: id("tempting-unapproved-cut") }],
+    }),
+  ).toBeUndefined();
+  expect(
+    await recoverRoadChoice(wire, receipt.digest, request, scope, {
+      ...surveyor,
+      beds: () =>
+        Array.from({ length: 9 }, (_, i) => ({
+          ...ground(),
+          id: i === 0 ? bedId : id("extra-" + String(i)),
+        })),
+    }),
+  ).toBeUndefined();
+});
