@@ -22,7 +22,20 @@ export interface PartSize {
 }
 /** Connection points are local offsets from the part's anchor. Solving a connection means
  * the corresponding offsets of the two independently chosen supplies agree after translation. */
-export type Port = "arrival" | "departure" | "mount" | "well" | "plot" | "foundation";
+/** The source ends of directed joins can depend on the destination body's geometry. */
+export type SourcePort = "departure" | "mount" | "foundation";
+export type Port = SourcePort | "arrival" | "well" | "plot";
+
+/** Indexed mesh extrema, independently read from both streams in one survey frame.
+ * This read provides dimensional evidence, not a guarantee of support or clearance. */
+export interface PartMeasurement {
+  readonly frame: DurableId;
+  /** Union of the frame-space render and contact extrema. */
+  readonly boundsMm: {
+    readonly min: readonly [number, number, number];
+    readonly max: readonly [number, number, number];
+  };
+}
 export interface PlanarPort {
   readonly x: number;
   readonly z: number;
@@ -101,6 +114,9 @@ export interface PartProvider {
    * check in addition to the portable planar offset used during search. */
   readonly upperExitOffsetMm?: number;
   readonly ports: (size: PartSize) => Ports;
+  /** Existing directed ports whose resolved target must be measured before construction.
+   * The edition seals these declarations. Providers see no unrelated roles or World handle. */
+  readonly reads?: readonly SourcePort[];
   /** Conservative lower bound on horizontal extent, used only to skip out-of-scope proposals. */
   readonly envelope: (at: PartPose, size: PartSize) => ProtectedRect;
   /** Build and independently measure one proposal using the current terrain and both streams. */
@@ -110,6 +126,7 @@ export interface PartProvider {
     survey: ConstructionSurvey,
     signal: AbortSignal,
     observe?: SurveyObserver,
+    dependencies?: ReadonlyMap<SourcePort, PartMeasurement>,
   ) => PartReadback | undefined;
 }
 

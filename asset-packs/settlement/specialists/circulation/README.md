@@ -36,6 +36,36 @@ mouth and geometry, not the declaration, still decide physical acceptance.
 
 The [independent road regression](../../../../tests/integration/generation/circulation-supplier.test.ts) registers two externally owned techniques. Both advertise the same new type and 7.75 m by 2 m dimensions. One leaves half its contact mesh missing; the common verifier rejects the visible strip. The other builds and joins two separately supported pieces, then reaches the door of a stock cottage at a 47.75 m datum. Its own package digest, segmented material and contact triangles survive a cold read. Removing its exact catalog, corrupting the bytes, altering the linked recipe version or omitting a declared implementation is covered by the same test.
 
+### Supplying measured prerequisites
+
+An independent provider may declare `reads` on its existing directed source
+ports (`departure`, `mount`, or `foundation`). The circulation projection
+resolves each one through the selected directed relation, not by a name, nearby
+asset, or a second request. The common specialist graph measures the selected
+destination first. The union of its actual render and contact triangle extrema in frame
+millimetres reaches the consumer's `measure` callback; advertised bounds,
+mesh buffers, and the World do not. A missing unique edge or unreadable target
+does not become support. Contact and access still need their separate joint
+checks. This is a read of a mesh envelope, not approval to mount on an
+arbitrary surface or a signed claim of structural capacity.
+
+The source-port declaration is part of the provider artifact. A changed
+declaration does not alter stock editions without reads, and it cannot be
+linked against a previous supplier pin. Independent World verification repeats
+the measured assignment. Cold materialization binds the read to its durable
+target in the consumer's original birth receipt, then remeasures one provider
+per owner without rediscovering alternatives. No extra event or journal writer
+is needed. A port can consume only an already linked, scoped target with two
+bounded mesh streams. Unlinked operation families and cyclic dependencies do
+not gain a fallback.
+
+[Local regression](../../../../tests/integration/generation/circulation-measured-dependencies.test.ts)
+uses two separately pinned suppliers, a fresh small venue and a previously
+committed taller venue in a changed survey. One trial cannot replace a rejected
+offer; the next authorized alternative succeeds without partially publishing
+the first. A retired writer has to remeasure before a new attempt can publish.
+Both exact editions and replayed streams are checked.
+
 ### A covered terminal passage
 
 [`rockWalkProvider(namespace, riseMm)`](rock-walk.ts) is an **optional** independently

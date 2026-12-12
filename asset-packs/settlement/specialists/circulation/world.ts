@@ -114,7 +114,16 @@ async function prepare(
   if (snapshotRows.kind === "Unresolved") return snapshotRows;
   const survey = await surveyConstruction(snapshot.head.seed, signal, observe);
   if (!survey) return refusals("IncompleteContext");
-  const inventory = await measureInventory(snapshotRows.value, kit, survey, signal);
+  const inventory = await measureInventory(snapshotRows.value, kit, survey, signal, () => {
+    // Receipt order is not a materialization dependency; the view and writer are.
+    const live = journal.head();
+    return (
+      live.catalog === snapshot.head.catalog &&
+      live.writerEpoch === snapshot.head.writerEpoch &&
+      live.revision === snapshot.head.revision &&
+      journal.read() === snapshot.view
+    );
+  });
   return inventory
     ? { kind: "Witness" as const, value: { survey, inventory } }
     : refusals("IncompleteContext");

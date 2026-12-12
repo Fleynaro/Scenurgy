@@ -1,5 +1,5 @@
 import { negotiateSpecialists } from "@scenurgy/generation";
-import type { SpecialistMethod } from "@scenurgy/generation";
+import type { GenerationUnresolved, SpecialistMethod } from "@scenurgy/generation";
 import { searchPlacements } from "@scenurgy/spatial-solver";
 import type { LocalId } from "@scenurgy/contracts";
 import { measurePassageSurface } from "../access/geometry/passage-surface";
@@ -11,7 +11,8 @@ import { activeExits, measureLevelTransfers } from "./transfers";
 import { fitsUpper } from "./upper-walk";
 import { fitsCut } from "./rock-walk";
 import { measuredPortOffset } from "./parts";
-import type { PartPose, PartReadback, PlanarPort } from "./parts";
+import type { PartPose, PartReadback, PlanarPort, SourcePort } from "./parts";
+import { partDependencies, readPartDependencies } from "./prerequisites";
 import { gapSquared, type ConstructionSurvey, type SurveyObserver } from "./survey";
 
 export interface Placed {
@@ -242,7 +243,8 @@ export function fits(
  * @param observe - Optional scoped measurement diagnostics.
  * @param previous - Placements of earlier components that occupy this survey.
  * @param inventory - Committed owners and obstacles that candidates must respect.
- * @returns Independently joined parts or undefined when this translation has no witness. */
+ * @param dependencies - Source ports resolved against this branch's directed joins.
+ * @returns Independently joined parts or the bounded refusal for this translation. */
 function construct(
   group: Group,
   x: number,
@@ -252,7 +254,8 @@ function construct(
   observe: SurveyObserver | undefined,
   previous: readonly Placed[],
   inventory: MeasuredInventory,
-): readonly Placed[] | undefined {
+  dependencies: ReadonlyMap<LocalId, ReadonlyMap<SourcePort, LocalId>>,
+): readonly Placed[] | GenerationUnresolved {
   const jobs = new Map<string, SpecialistMethod<Value>>();
   const roleKey = (role: string) => "part/" + role;
   for (const { offer, demand, dx, dz } of group.members) {
@@ -262,24 +265,37 @@ function construct(
     const at = { x: x + dx, z: z + dz, ...(mounted && { mounted: true }) };
     // Builders in this installation guarantee exact Float32 positions at 125 mm anchors.
     // A non-representable hard pin remains unsatisfied; never snap a requested pose.
-    if (at.x % 125 || at.z % 125) return;
+    if (at.x % 125 || at.z % 125) return refusals("RejectedAssignment");
     const b = offer.link.envelope(at, offer.size);
-    if (inventory.obstacles.some((w) => overlap(w, b))) return;
+    if (inventory.obstacles.some((w) => overlap(w, b))) return refusals("RejectedAssignment");
     if (survey.grid.protected.some((w) => gapSquared(b, w) < demand.setback * demand.setback))
-      return;
+      return refusals("RejectedAssignment");
     if (
       demand.uses.includes("circulation:crossesWater") &&
       !survey.grid.protected.some((w) => gapSquared(b, w) === 0)
     )
-      return;
+      return refusals("RejectedAssignment");
+    const ports = dependencies.get(offer.role);
+    const reads = ports && [...ports.values()].map(roleKey);
     jobs.set(roleKey(offer.role), {
       id: offer.provider,
       cost: offer.cost,
-      ...(mounted && { reads: [roleKey(mounted.to)] }),
-      propose() {
+      ...(reads && { reads }),
+      propose(inputs) {
+        const evidence =
+          ports &&
+          readPartDependencies(
+            ports,
+            (key) => {
+              const witness = inputs.get(roleKey(key));
+              return witness?.kind === "Part" ? witness.placed.physical : undefined;
+            },
+            signal,
+          );
+        if (evidence && "kind" in evidence) return evidence;
         const physical = offer.fixed
           ? inventory.parts.find((p) => identity(p.offer) === identity(offer))?.physical
-          : offer.link.measure(at, offer.size, survey, signal, observe);
+          : offer.link.measure(at, offer.size, survey, signal, observe, evidence);
         return physical
           ? { kind: "Produced", value: { kind: "Part", placed: { offer, at, physical } } }
           : refusals("SearchExhausted");
@@ -362,7 +378,7 @@ function construct(
       return true;
     },
   });
-  if (solved.kind !== "Witness") return;
+  if (solved.kind !== "Witness") return solved;
   return [...solved.value.values.values()].flatMap((v) => (v.kind === "Part" ? [v.placed] : []));
 }
 
@@ -439,8 +455,22 @@ export function placeConstruction(
   const components = groups(plan, rows);
   if (!components)
     return { kind: "Unknown", reason: "RejectedAssignment", attempts: 0, backtracks: 0 } as const;
+  // A reused owner retains the dependencies indexed from its original birth.
+  // A fresh owner cannot borrow an unrelated part or invent an unrequested join.
+  const dependencies = new Map<LocalId, ReadonlyMap<SourcePort, LocalId>>();
+  for (const row of rows) {
+    if (row.fixed || !row.link.reads?.length) continue;
+    const reads = partDependencies(
+      row.link,
+      plan.edges.filter((e) => e.from === row.role),
+    );
+    if (!reads)
+      return { kind: "Unknown", reason: "IncompleteContext", attempts: 0, backtracks: 0 } as const;
+    dependencies.set(row.role, reads);
+  }
   const placed: Placed[] = [];
-  return searchPlacements<Group, PartPose, readonly Placed[]>({
+  let gap: "IncompleteContext" | "BudgetExceeded" | undefined;
+  const result = searchPlacements<Group, PartPose, readonly Placed[]>({
     limit,
     signal,
     count: components.length,
@@ -477,8 +507,23 @@ export function placeConstruction(
       }
     },
     reserve(g, at) {
-      const group = construct(g, at.x, at.z, survey, signal, observe, placed, inventory);
-      if (!group) return;
+      const group = construct(
+        g,
+        at.x,
+        at.z,
+        survey,
+        signal,
+        observe,
+        placed,
+        inventory,
+        dependencies,
+      );
+      if ("kind" in group) {
+        // Keep prerequisite gaps distinct from having tried every sampled position.
+        if (group.reason === "BudgetExceeded" || (group.reason === "IncompleteContext" && !gap))
+          gap = group.reason;
+        return;
+      }
       const old = placed.length;
       placed.push(...group);
       return () => {
@@ -495,4 +540,7 @@ export function placeConstruction(
       return [...placed];
     },
   });
+  return result.kind === "Unknown" && result.reason !== "BudgetExceeded" && gap
+    ? { ...result, reason: gap }
+    : result;
 }

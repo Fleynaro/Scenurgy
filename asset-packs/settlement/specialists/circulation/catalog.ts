@@ -19,7 +19,12 @@ import {
   q,
 } from "../../semantics/rules/circulation.rules";
 import { referenceBounds, siteGroundProfile } from "../../reference-surveys/terraced-reach";
-import { captureLinks, checkSupplier, type CirculationSupplier } from "./suppliers";
+import {
+  captureLinks,
+  checkSupplier,
+  providerProfile,
+  type CirculationSupplier,
+} from "./suppliers";
 import { constructionParts } from "./stock";
 import { joinPorts, walker } from "./joins";
 import { hallRouteProfile } from "./storey-route";
@@ -132,20 +137,7 @@ export async function installCirculation(
       route: hallRouteProfile,
       ports: joinPorts,
       rules: circulationRules.map((r) => r.constructive),
-      providers: links.map((p) => [
-        p.id,
-        p.version,
-        p.type,
-        p.interfaces,
-        p.size,
-        p.parameters ?? [],
-        p.crossesWater ?? false,
-        p.cost,
-        p.ports(p.size),
-        // Preserve the exact serialized profiles of pre-excavation suppliers.
-        ...(p.terrainRiseMm === undefined ? [] : [{ terrainRiseMm: p.terrainRiseMm }]),
-        ...(p.upperExitOffsetMm === undefined ? [] : [{ upperExitOffsetMm: p.upperExitOffsetMm }]),
-      ]),
+      providers: links.map(providerProfile),
     }));
   const manifest = {
     namespace: "circulation",

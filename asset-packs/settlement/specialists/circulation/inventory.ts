@@ -1,5 +1,6 @@
 import { canonicalJson, ContractFault, parseLocalId, parseSymbol } from "@scenurgy/contracts";
 import type { DurableId } from "@scenurgy/contracts";
+import { executeSpecialists, type SpecialistTask } from "@scenurgy/generation";
 import { occupiedAssetBounds, WorldFault } from "@scenurgy/world";
 import type { AssetBinding, RelationRecord, WorldJournal, WorldView } from "@scenurgy/world";
 import type { ProtectedRect } from "../../infrastructure/ground-approach";
@@ -11,6 +12,8 @@ import { activeExits, measureLevelTransfers, type LevelTransfer } from "./transf
 import { joinPorts, measuredJoin, type Join } from "./joins";
 import { fits, type Placed } from "./placement";
 import { readStored, type StoredPart } from "./record";
+import type { SourcePort } from "./parts";
+import { partDependencies, readPartDependencies } from "./prerequisites";
 import type { ConstructionSurvey } from "./survey";
 
 export interface SavedPart {
@@ -18,6 +21,8 @@ export interface SavedPart {
   readonly data: StoredPart;
   readonly binding: AssetBinding;
   readonly revision: number;
+  /** Dependent ports from the birth grant, keyed by actual durable target. */
+  readonly dependencies?: ReadonlyMap<SourcePort, DurableId>;
 }
 export interface Inventory {
   readonly saved: readonly SavedPart[];
@@ -123,7 +128,16 @@ export function inspectFrame(journal: WorldJournal, view: WorldView, kit: Circul
           mounted: data.outgoing.some((e) => e.kind === "circulation:ascentIn"),
         },
       };
-      saved.push({ offer, data, revision, binding });
+      const reads = link.reads?.length && partDependencies(link, data.outgoing);
+      if (link.reads?.length && !reads) return refusals("IncompleteContext");
+      const dependencies = reads ? new Map<SourcePort, DurableId>() : undefined;
+      if (reads && dependencies)
+        for (const [port, role] of reads) {
+          const target = origin.outcome.bindings[role];
+          if (!target) return refusals("IncompleteContext");
+          dependencies.set(port, target);
+        }
+      saved.push({ offer, data, revision, binding, ...(dependencies && { dependencies }) });
     }
     return { kind: "Captured" as const, value: { saved, obstacles, edges } };
   } catch (error) {
@@ -145,26 +159,58 @@ export async function measureInventory(
   kit: CirculationInstallation,
   survey: ConstructionSurvey,
   signal: AbortSignal,
+  current: () => boolean,
 ) {
-  const parts: Placed[] = [],
-    indexed = new Map<DurableId, Placed>();
-  for (const { offer, binding, data, revision } of inventory.saved) {
+  // A cold read is not another alternative search. Each durable owner has one exact
+  // producer and pose; its selected inputs must pass their original recipe checks
+  // before a dependent part can use them. Await hashing without a writer or worker lease.
+  const jobs: SpecialistTask<Placed>[] = [];
+  for (const { offer, binding, data, dependencies, revision } of inventory.saved) {
     const at = offer.fixed;
     if (!at) return;
-    const physical = offer.link.measure(at, offer.size, survey, signal);
-    if (!physical || !fits(data.demand, physical, at, survey, signal, offer)) return;
-    const p = { offer, at, physical };
-    const rebuilt = await bindPart(
-      kit,
-      p,
-      data.demand,
-      data.outgoing,
-      binding.recipe.dependencyFingerprint,
-      survey,
-      binding.recipe.recipeVersion,
-      revision,
-    );
-    if (canonicalJson(rebuilt) !== canonicalJson(binding)) return;
+    jobs.push({
+      key: binding.owner,
+      reads: dependencies ? [...dependencies.values()] : [],
+      async run({ inputs }) {
+        const evidence =
+          dependencies &&
+          readPartDependencies(dependencies, (key) => inputs.get(key)?.physical, signal);
+        if (evidence && "kind" in evidence) return evidence;
+        const physical = offer.link.measure(at, offer.size, survey, signal, undefined, evidence);
+        if (!physical || !fits(data.demand, physical, at, survey, signal, offer))
+          return refusals("IncompleteContext");
+        const part = { offer, at, physical };
+        const rebuilt = await bindPart(
+          kit,
+          part,
+          data.demand,
+          data.outgoing,
+          binding.recipe.dependencyFingerprint,
+          survey,
+          binding.recipe.recipeVersion,
+          revision,
+        );
+        return canonicalJson(rebuilt) === canonicalJson(binding)
+          ? { kind: "Produced", value: part }
+          : refusals("IncompleteContext");
+      },
+    });
+  }
+  const rebuiltParts = await executeSpecialists(jobs, {
+    // The inventory admits at most 64 owners. Readback has no new producer or retry.
+    maxRuns: 64,
+    maxReplans: 0,
+    signal,
+    current,
+  });
+  if (rebuiltParts.kind !== "Complete") return;
+  const parts: Placed[] = [],
+    indexed = new Map<DurableId, Placed>();
+  for (const { binding } of inventory.saved) {
+    signal.throwIfAborted();
+    const p = rebuiltParts.values.get(binding.owner);
+    if (!p) return;
+    const { physical } = p;
     for (const peer of parts) {
       if (
         !!physical.parcel === !!peer.physical.parcel &&

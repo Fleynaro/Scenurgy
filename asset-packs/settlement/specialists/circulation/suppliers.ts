@@ -1,7 +1,8 @@
 import { canonicalHash, canonicalJson, parseSymbol } from "@scenurgy/contracts";
 import type { Catalog, PackPin, SymbolDefinition } from "@scenurgy/contracts";
 import { circulationUses, q } from "../../semantics/rules/circulation.rules";
-import type { PartProvider } from "./parts";
+import { joinPorts } from "./joins";
+import { measuredPortOffset, type PartProvider } from "./parts";
 
 /** The artifact may be produced independently. The consuming host verifies its exact bytes
  * and dependencies through loadCatalog before accepting any realm-local executable linkage. */
@@ -16,8 +17,17 @@ export function captureLinks(rows: readonly PartProvider[]) {
   return Object.freeze(
     rows
       .map((p) => {
+        const reads = p.reads;
         if (
           !p.version ||
+          (reads !== undefined &&
+            (reads.length > Object.keys(joinPorts).length ||
+              new Set(reads).size !== reads.length ||
+              reads.some(
+                (key) =>
+                  !Object.values(joinPorts).some(([port]) => key === port) ||
+                  measuredPortOffset(p.ports(p.size)[key]) === undefined,
+              ))) ||
           !Number.isSafeInteger(p.cost) ||
           p.cost < 0 ||
           ![p.size.width, p.size.length].every((v) => Number.isFinite(v) && v > 0 && v <= 64000)
@@ -28,6 +38,7 @@ export function captureLinks(rows: readonly PartProvider[]) {
           size: Object.freeze({ ...p.size }),
           interfaces: Object.freeze([...p.interfaces]),
           ...(p.parameters && { parameters: Object.freeze([...p.parameters]) }),
+          ...(reads && { reads: Object.freeze([...reads].sort()) }),
         });
       })
       .sort((a, b) => (a.id < b.id ? -1 : 1)),
@@ -35,21 +46,22 @@ export function captureLinks(rows: readonly PartProvider[]) {
 }
 /** The provider version names its implementation; the design artifact also seals every data
  * parameter and nominal port that the planner can see before asking for generated geometry. */
-const artifact = (p: PartProvider) =>
-  canonicalHash([
-    p.id,
-    p.version,
-    p.type,
-    p.interfaces,
-    p.size,
-    p.parameters ?? [],
-    p.crossesWater ?? false,
-    p.cost,
-    p.ports(p.size),
-    // Preserve the exact serialized profiles of pre-excavation suppliers.
-    ...(p.terrainRiseMm === undefined ? [] : [{ terrainRiseMm: p.terrainRiseMm }]),
-    ...(p.upperExitOffsetMm === undefined ? [] : [{ upperExitOffsetMm: p.upperExitOffsetMm }]),
-  ]);
+export const providerProfile = (p: PartProvider) => [
+  p.id,
+  p.version,
+  p.type,
+  p.interfaces,
+  p.size,
+  p.parameters ?? [],
+  p.crossesWater ?? false,
+  p.cost,
+  p.ports(p.size),
+  // Preserve the exact serialized profiles of pre-excavation suppliers.
+  ...(p.terrainRiseMm === undefined ? [] : [{ terrainRiseMm: p.terrainRiseMm }]),
+  ...(p.upperExitOffsetMm === undefined ? [] : [{ upperExitOffsetMm: p.upperExitOffsetMm }]),
+  ...(p.reads?.length ? [{ reads: p.reads }] : []),
+];
+const artifact = (p: PartProvider) => canonicalHash(providerProfile(p));
 /** @param namespace - Independent publisher's namespace. @param version - Its exact edition.
  * @param policy - Exact base vocabulary expected by this provider. @param providers - Local links.
  * @returns Portable metadata bytes, immutable linkage and a separately addressable package pin. */
