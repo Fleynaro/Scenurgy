@@ -16,3 +16,18 @@ once-per-run aggregates enter OpenTelemetry. The recorder needs independent inpu
 observers; it does not create them, choose or attest hardware, report thermal behavior, or close
 [the physical G24 requirement](../../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md#entry-and-traversal-timing).
 Run `npx vitest run tests/unit/traversal-timing.test.ts` for clock and wait-union controls.
+
+The [desktop negative rehearsal](../../../tests/browser/site-ground-rehearsal.spec.ts)
+opts into [read-only ground submissions](ground-samples.ts) by placing
+`data-measure-ground` on the viewport **before** launching the World. It holds
+ordinary input at the local survey edge and then retreats; a drawn frame is
+not evidence of travel across the signed boundary. The [in-page observer](ground-intervals.ts)
+records ordered native steps, support and every CPU submission interval
+(idle, travel, hold through first progress, retreat), not the last 240.
+Storage is five fixed 4,097-counter histograms, at most 128 checkpoint times
+and three attempts per submission. Percentiles use 1 ms upper bins; overflow
+past 4,095 ms has no numeric percentile estimate. See the
+[clock controls](../../../tests/unit/ground-intervals.test.ts) for long-tail,
+continuous-stall and invalid-observation cases. This run neither presents
+a completed signed walk nor measures GPU delivery, phone throughput,
+save/restore continuity, thermal behavior or physical-device G24.

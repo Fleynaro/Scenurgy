@@ -4,6 +4,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Scene } from "@babylonjs/core/scene";
 import type { SiteGeometry, SitePartRange, SitePlan, SitePoint } from "@scenurgy/settlement-pack";
 import { enableNativePhysics } from "../../physics/native-scene";
+import { groundSamples } from "../../diagnostics/ground-samples";
 import { bindWalkingInput } from "../../player/walking-input";
 import { readSiteSurfaces } from "./physical-surfaces";
 import type { SiteSurfaces } from "./physical-surfaces";
@@ -84,6 +85,14 @@ export function mountSiteTraversal(
     last = performance.now();
     debt = 0;
   });
+  const samples = groundSamples(canvas);
+  const submitted =
+    samples &&
+    scene.onAfterRenderObservable.add(() => {
+      if (!active || !ground || scene.activeCamera !== camera || !live()) return;
+      const state = ground.current();
+      samples.submit(state.tick, ground.controller.snapshot(), state.covered !== undefined);
+    });
   const update = scene.onBeforeRenderObservable.add(() => {
     if (!active || !ground || !input || scene.activeCamera !== camera) return;
     if (!live() || !ground.current().covered) {
@@ -110,10 +119,10 @@ export function mountSiteTraversal(
         const len = Math.max(1, Math.hypot(move.forward, move.right));
         const x = (move.forward * Math.cos(yaw) - move.right * Math.sin(yaw)) / len,
           z = (move.forward * Math.sin(yaw) + move.right * Math.cos(yaw)) / len;
-        ground.controller.step(ground.current(), [
-          Math.max(-1, Math.min(1, x)),
-          Math.max(-1, Math.min(1, z)),
-        ]);
+        const axes = [Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, z))] as const;
+        const stamp = ground.current();
+        const result = ground.controller.step(stamp, axes);
+        samples?.step(stamp.tick, axes, result, ground.controller.snapshot());
       }
       project();
     }
@@ -182,6 +191,7 @@ export function mountSiteTraversal(
       life.abort();
       scene.onActiveCameraChanged.remove(handoff);
       scene.onBeforeRenderObservable.remove(update);
+      if (submitted) scene.onAfterRenderObservable.remove(submitted);
       input?.dispose();
       pad?.remove();
       if (camera) {
