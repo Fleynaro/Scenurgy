@@ -1,13 +1,9 @@
 import type { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Vec3 } from "@scenurgy/contracts";
 
-/** Read-only description of a displayed surface. The point and any displayed placement use
- * metres in the same render frame as the camera. Fields come from that projection's bindings. */
-export interface PlayerInspection {
-  readonly title: string;
-  readonly fields: readonly { readonly label: string; readonly value: string }[];
-  readonly point: Vec3;
-}
+import type { PlayerInspection } from "@scenurgy/player-sdk";
+
+export type { PlayerInspection } from "@scenurgy/player-sdk";
 
 /** @param hit - Actual mesh intersection in the viewport's frame. @param title - Selected feature.
  * @param fields - Bounded attributes from the displayed owner, part and material, when available.

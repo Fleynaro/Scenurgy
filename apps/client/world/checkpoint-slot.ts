@@ -1,6 +1,9 @@
 import { parseDurableId, parseLocalId, parseWorldSeed } from "@scenurgy/contracts";
-import type { DurableId, Vec3 } from "@scenurgy/contracts";
+import type { Vec3 } from "@scenurgy/contracts";
+import type { GroundViewpoint } from "@scenurgy/player-sdk";
 import type { WorldHead } from "@scenurgy/world";
+
+export type { GroundViewpoint } from "@scenurgy/player-sdk";
 
 /** This prefix is an IndexedDB *array* key. It can never alias the old string SHA-256 keys. */
 const slotFormat = "scenurgy.root-checkpoint-slot.v1";
@@ -10,15 +13,6 @@ export interface CheckpointSlotStamp {
   readonly generation: number;
   /** SHA-256 of the complete archived head, event and receipt prefixes. */
   readonly digest: string;
-}
-
-/** Optional presentation bookmark for a grounded observer. This is never a native pose grant. */
-export interface GroundViewpoint {
-  /** Digest of the recovered mechanical/visual witness. */ readonly witness: string;
-  /** Right-handed local metric frame. */ readonly frame: DurableId;
-  /** Accepted upright capsule centre in metres. */ readonly centre: Vec3;
-  /** Heading around +Y and elevation above horizontal, in radians. */ readonly yaw: number;
-  readonly pitch: number;
 }
 
 /** @param raw - Untrusted optional bookmark beside an immutable root.
