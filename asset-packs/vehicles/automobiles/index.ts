@@ -4,7 +4,7 @@ import type { PackPin } from "@scenurgy/contracts";
 import { AutomobileBuilder, decodeAutomobileRecipe } from "./builder";
 import { operation, parameters } from "./parameters";
 
-export { automobilesManifest } from "./worker-assets";
+export { automobilesManifest } from "./catalog";
 export { AutomobileBuilder, decodeAutomobileRecipe };
 export type { AutomobileRecipe } from "./builder";
 export { defaults, design, fields, key, operation, parameters } from "./parameters";

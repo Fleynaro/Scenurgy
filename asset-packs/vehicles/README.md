@@ -1,0 +1,13 @@
+# Vehicles
+
+[Asset packs](../README.md) · [Automobiles](automobiles/README.md) · [Model library](../../apps/client/gallery/README.md)
+
+The workspace `@scenurgy/vehicles-pack` groups transport builders by family. Open **Vehicles → Modern car** in the model library to explore the [28 car presets](automobiles/showroom.jpg). The [automobile guide](automobiles/README.md) covers parameters, geometry, LODs and reproduction commands.
+
+## Adding a vehicle family
+
+Create a sibling directory of [automobiles](automobiles/README.md). Keep its builder, parameters, materials, presets, preview images and tests for each level of detail associated with that family. Expose family-specific helpers through their own package subpath, as in `@scenurgy/vehicles-pack/automobiles`.
+
+The client discovers the pack once through its [manifest](manifest.ts). Register the family's editor entries in the [gallery](gallery.ts) and its runtime providers in [worker assets](worker-assets.ts). Keep the [public exports](index.ts) unambiguous and load construction code only when the worker links the provider.
+
+The installation ID and gallery prefix are `vehicles`. The [original car catalog](automobiles/catalog.ts) keeps its `automobiles` namespace and the same version and symbols so saved records still resolve to the same digest. When extending the catalog, retain the pinned edition for replay.

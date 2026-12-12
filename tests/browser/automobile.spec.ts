@@ -4,14 +4,14 @@ import { expect, test } from "@playwright/test";
 
 const views = ["front", "back", "left", "right", "top", "bottom", "perspective"] as const;
 
-test("Automobiles filters controls, edits paint and compares the same car at three levels", async ({
+test("Vehicles filters controls, edits paint and compares the same car at three levels", async ({
   page,
 }, info) => {
   await page.goto("/models.html");
   const pack = page.getByLabel("Asset pack");
-  await pack.selectOption("automobiles");
-  await expect(pack).toHaveValue("automobiles");
-  const path = "/models.html?model=automobiles%2Fmodern-car";
+  await pack.selectOption("vehicles");
+  await expect(pack).toHaveValue("vehicles");
+  const path = "/models.html?model=vehicles%2Fmodern-car";
   const card = page.getByRole("link", { name: "Modern car", exact: true });
   await expect(card).toHaveAttribute("href", path);
   await card.click();

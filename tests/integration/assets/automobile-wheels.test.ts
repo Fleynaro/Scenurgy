@@ -1,8 +1,8 @@
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
-import cars from "@scenurgy/automobiles-pack/gallery";
-import { layout } from "@scenurgy/automobiles-pack/layout";
-import { defaults } from "@scenurgy/automobiles-pack/parameters";
-import type { CarParameters } from "@scenurgy/automobiles-pack/parameters";
+import cars from "@scenurgy/vehicles-pack/gallery";
+import { layout } from "@scenurgy/vehicles-pack/automobiles/layout";
+import { defaults } from "@scenurgy/vehicles-pack/automobiles/parameters";
+import type { CarParameters } from "@scenurgy/vehicles-pack/automobiles/parameters";
 import { expect, it } from "vitest";
 
 /** One true index interval. A shared draw's inspector group can be the

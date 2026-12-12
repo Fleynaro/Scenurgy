@@ -10,9 +10,10 @@ import type {
   PreparedAsset,
   ProviderData,
 } from "@scenurgy/asset-sdk";
-import { automobilesManifest, linkAutomobile } from "@scenurgy/automobiles-pack";
-import gallery from "@scenurgy/automobiles-pack/gallery";
-import { defaults, fields, parameters } from "@scenurgy/automobiles-pack/parameters";
+import { automobilesManifest, linkAutomobile } from "@scenurgy/vehicles-pack";
+import gallery from "@scenurgy/vehicles-pack/gallery";
+import vehicles from "@scenurgy/vehicles-pack/manifest";
+import { defaults, fields, parameters } from "@scenurgy/vehicles-pack/automobiles/parameters";
 import {
   canonicalHash,
   canonicalJson,
@@ -186,6 +187,12 @@ function fingerprint(built: BuiltAsset) {
 
 it("discovers a road car through the installed catalog and resolves its construction vocabulary", async () => {
   const { catalog, registry, pin, prepare } = await fixture();
+  // A directory move must leave the exact catalog pin in pre-move saves resolvable.
+  expect(vehicles.id).toBe("vehicles");
+  const installed = await vehicles.assets();
+  expect(await canonicalHash(installed.current.manifest)).toBe(
+    "559b67004a04dbe07deb00782124b25ef6816e3bd85d4faf437491af24c786bc",
+  );
   const expected = [{ availability: "Linked", symbol: { id: provider, outputs: [type] } }];
   expect(registry.discover(type, scope)).toMatchObject(expected);
   expect(registry.discover("automobile", scope)).toMatchObject(expected);
