@@ -51,7 +51,14 @@ clear noon and storm noon, showed 18 isolated quarter-horizon candidates on
 the retained ground and 50 to the west. Projecting the actual camera and
 uploaded triangle pairs reproduced all 68 at 4×/1⁄16 px including one exact
 right-edge tie, none before rounding. This isolates subpixel raster gaps,
-not open physical terrain. The diagnostic does not repair or alter the mesh.
+not open physical terrain.
+
+A second pass draws [bounded, owner-local subdivisions](../../apps/client/rendering/site/raster-edges.ts)
+of the same planes. It requires zero exposed samples, without moving source
+vertices or creating a fill surface. [Range and geometry checks](../integration/settlement/site-raster-edges.test.ts)
+exercise 32 retained and signed blocks, including non-binary pitch and
+far signed addresses. This isolates raster coverage, not contact physics or
+a physical-phone measurement.
 
 [Foundation test](foundation.spec.ts) runs real Chromium against the Vite server and captures the canvas after explicit readiness, then requests resource disposal. Run npx playwright install chromium and npm run test:browser. Review the resulting PNG; no golden has been accepted. This desktop reference does not substitute for a physical mobile device.
 

@@ -1,3 +1,4 @@
+import { rasterEdges } from "../../apps/client/rendering/site/raster-edges";
 import { test, expect } from "@playwright/test";
 import { buildSiteGeometry, solveSite } from "@scenurgy/settlement-pack";
 
@@ -7,10 +8,11 @@ const side = 512;
 
 /** @param seed - Survey seed. @param cellSize - Metres per station.
  * @param angle - Independent map rotation in radians.
+ * @param stitched - Opt in only to the measured presentation subdivision.
  * @returns Just the real provider's opaque ground and wet polygons, in clip
  * coordinates. A top-down projection isolates raster coverage from depth,
  * vegetation, lighting, LOD, atmospheric shading and physical contacts. */
-function terrain(seed: number, cellSize: number, angle: number) {
+function terrain(seed: number, cellSize: number, angle: number, stitched: boolean) {
   const style = { period: 0.5, richness: 0.45, hue: 55 };
   const size = 15;
   const result = solveSite({
@@ -41,7 +43,8 @@ function terrain(seed: number, cellSize: number, angle: number) {
   const triangles: Triangle[] = [];
   const c = (Math.cos(angle) * 1.8) / (size * cellSize),
     s = (Math.sin(angle) * 1.8) / (size * cellSize);
-  for (const b of buildSiteGeometry(result.plan, "far").batches) {
+  for (const source of buildSiteGeometry(result.plan, "far").batches) {
+    const b = stitched ? rasterEdges(source, result.plan) : source;
     if (b.material !== "earth" && b.material !== "water") continue;
     const point = (at: number): Point => {
       const i = 3 * Number(b.indices[at]);
@@ -125,12 +128,17 @@ test("survey coverage distinguishes physical cuts from one-sample raster gaps", 
   page,
 }, info) => {
   const records = [];
-  for (const [seed, pitch, angle] of [
-    [127, 2, 0.36],
-    [617, 3.25, -0.29],
-    [421, 1.5, 0.62],
-  ] as const) {
-    const triangles = terrain(seed, pitch, angle);
+  const cases = (
+    [
+      [127, 2, 0.36],
+      [617, 3.25, -0.29],
+      [421, 1.5, 0.62],
+    ] as const
+  ).flatMap(([seed, pitch, angle]) =>
+    [false, true].map((stitched) => ({ seed, pitch, angle, stitched })),
+  );
+  for (const { seed, pitch, angle, stitched } of cases) {
+    const triangles = terrain(seed, pitch, angle, stitched);
     expect(triangles.length).toBeGreaterThan(100);
     const shot = await page.evaluate(
       ({ side, vertices }) => {
@@ -217,10 +225,12 @@ test("survey coverage distinguishes physical cuts from one-sample raster gaps", 
       if (Math.abs(red - (255 * misses(rounded)) / 4) < 1) reproduced++;
     }
     expect(junctions).toBe(shot.hits.length);
+    if (stitched) expect(shot.hits).toHaveLength(0);
     records.push({
       seed,
       pitch,
       angle,
+      stitched,
       triangles: triangles.length,
       exposed: shot.hits.length,
       reproduced,
