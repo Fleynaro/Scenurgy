@@ -120,6 +120,10 @@ export function readProposal(
     shapes = new Map<string, string>();
   for (const [key, value] of Object.entries(fields(wire.value.shapes ?? {}, "/shapes")))
     shapes.set(key, wire.encode(value, "/shapes/" + key));
+  // Leave an omitted rules section omitted unless a fresh rule is added.
+  // Existing rules remain ordered wire terms; only the gateway can admit the
+  // merged IDs, local namespace, typed effects and current writer authority.
+  let rules: string[] | undefined;
   const sources: SourceBinding[] = [],
     covered = new Uint8Array(prompt.length);
   for (const [i, edit] of root.edits.entries()) {
@@ -138,6 +142,10 @@ export function readProposal(
       const list = target === "entities" ? entities : constraints;
       destination = "/" + target + "/" + String(list.length);
       list.push(value);
+    } else if (target === "rules") {
+      rules ??= Object.hasOwn(wire.value, "rules") ? elements("rules") : [];
+      destination = "/rules/" + String(rules.length);
+      rules.push(value);
     } else if (target === "shapes") {
       const name = parseLocalId(op.name, path + "/name");
       if (shapes.has(name)) return reject("Cannot replace a draft shape", path + "/name");
@@ -157,6 +165,7 @@ export function readProposal(
   );
   output.set("entities", "[" + entities.join(",") + "]");
   output.set("constraints", "[" + constraints.join(",") + "]");
+  if (rules) output.set("rules", "[" + rules.join(",") + "]");
   if (shapes.size > 0 || Object.hasOwn(wire.value, "shapes"))
     output.set(
       "shapes",

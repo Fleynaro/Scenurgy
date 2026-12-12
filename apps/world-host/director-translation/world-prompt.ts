@@ -55,7 +55,9 @@ function grammar(complete: boolean) {
     "constraint",
     "operand",
     "shape",
-    ...(complete ? ["rule", "override", "commitmentGroup"] : []),
+    "rule",
+    "ruleMatch",
+    ...(complete ? ["override", "commitmentGroup"] : []),
   ];
   return names
     .map((name) => name + "=" + typeOf(definitions[name] ?? reject("Missing grammar")))
@@ -129,7 +131,8 @@ const directorGuide = [
   "Rules: local: IDs, direct members and lexical vars. Override one replaceable effect for one local role.",
 ].join(" ");
 const appendGuide = [
-  'Add requirements to the existing draft. Keep all prior obligations. Return {"kind":"proposal","edits":[{"target":"entities"|"constraints"|"shapes","value":role|constraint|shape,"source":span}],"assumptions":[]}. A shapes edit also needs name. 1–32 edits. Use fresh IDs. Never overwrite.',
+  'Add requirements to the existing draft. Keep all prior obligations. Return {"kind":"proposal","edits":[{"target":"entities"|"constraints"|"shapes"|"rules","value":role|constraint|shape|rule,"source":span}],"assumptions":[]}. A shapes edit also needs name. 1–32 edits. Use fresh IDs. Never overwrite.',
+  "Append only fresh local: rules over direct members and lexical {var:name} operands. Do not replace rules, add overrides, or weaken a hard requirement.",
   "Every edit or diagnosis must include source. Use half-open UTF-16 offsets covering all non-whitespace prompt text across edits, or the supplied wholePrompt span for a joint interpretation.",
 ].join(" ");
 

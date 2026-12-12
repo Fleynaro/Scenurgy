@@ -124,6 +124,24 @@ export function reviewItems(
     } else if (collection === "shapes" && typeof record.kind === "string") {
       label = "Shape";
       title = key + " (" + record.kind + ")";
+    } else if (collection === "rules" && typeof record.id === "string") {
+      const match = fields(record.match, source.path + "/match");
+      const within = fields(match.within, source.path + "/match/within");
+      if (
+        typeof match.type !== "string" ||
+        typeof match.via !== "string" ||
+        typeof within.ref !== "string"
+      )
+        throw Error("Review pointer does not identify an admitted rule");
+      const type = catalog.resolve(match.type, "type", scope, source.path + "/match/type").label;
+      const relation = catalog.resolve(
+        match.via,
+        "operation",
+        scope,
+        source.path + "/match/via",
+      ).label;
+      label = "Local rule";
+      title = record.id + " (" + type + " via " + relation + " from " + within.ref + ")";
     } else throw Error("Review pointer does not identify an admitted addition");
     const id =
       collection === "entities" && typeof record.type === "string"
