@@ -32,6 +32,9 @@ export interface LiteralApproachDemand {
   readonly destination: DurableId;
   readonly landingThicknessMm: number;
   readonly district: GroundedDistrictRequest;
+  /** Exact separately reviewed policy. A forward old road is legal only
+   * after proving an empty apron break and actual lower traffic protection. */
+  readonly protectedCrossing?: true;
 }
 
 export interface LiteralApproachSurvey {
@@ -87,6 +90,42 @@ function inHalfspace(owner: Link["mesh"], axis: Axis, limitM: number, sign: numb
   });
 }
 
+/** @param pavement - Complete old pavement, in the already authenticated
+ * literal frame. @returns Whether a longitudinal break exists from beyond
+ * the original rim through the entire apron. A triangle connecting across
+ * either side counts even if no vertex itself lies in the open strip. The
+ * far end is closed: an old lane at the landing is not a grade-separated
+ * crossing. Unmeasured or malformed stream data proves nothing. */
+function pavingBreak(
+  pavement: Link["mesh"],
+  axis: Axis,
+  rimM: number,
+  apronEndM: number,
+  sign: number,
+) {
+  const run = sign * (apronEndM - rimM);
+  return (
+    run > 0 &&
+    streams.every((stream) => {
+      const { positions, indices } = pavement[stream];
+      if (!indices.length || indices.length > 24576 || indices.length % 3) return false;
+      for (let at = 0; at < indices.length; at += 3) {
+        let near = Infinity,
+          far = -Infinity;
+        for (let k = 0; k < 3; k++) {
+          const value = positions[3 * Number(indices[at + k]) + axis];
+          if (value === undefined || !Number.isFinite(value)) return false;
+          const advance = sign * (value - rimM);
+          near = Math.min(near, advance);
+          far = Math.max(far, advance);
+        }
+        if (far > 0 && near <= run) return false;
+      }
+      return true;
+    })
+  );
+}
+
 /** @param lane - Actual indexed lane. @param a - Required initial centre in mm.
  * @param b - Required other centre. @param network - Shared running profile.
  * @param survey - Independently retained soil and complete local obstacles in the same frame.
@@ -116,9 +155,10 @@ function readPassage(
 /**
  * Compose an independently measured literal prefix, whole landing bed and exact directed
  * route to a lifted deck. Ordinary stock remains on its 125 mm lattice; only the older
- * terminal/wedge use the precise local literal proof. This edition needs a separating
- * longitudinal plane and does not claim previous approach rights, bends with turning
- * pads, multi-page occupancy, moving physics, or a World write.
+ * terminal/wedge use the precise local literal proof. A versioned grade-separated
+ * crossing also needs a real empty apron break and protected forward lower traffic.
+ * This does not claim previous approach rights, bends with turning pads, multi-page
+ * occupancy, moving physics, or a World write.
  * @param demand - Exact scoped prefix and bounded new district alternatives.
  * @param survey - Fresh trusted read of the same frame and authority.
  * @param signal - Whole proposal lifetime.
@@ -179,10 +219,17 @@ export function proposeLiteralElevatedApproach(
         }
       : { kind: "Rejected", reason: "LiteralContact" };
 
-  // Wedge bounds follow from its full outward boundary proof. Other indexed old road
-  // faces cannot be discarded at the gate unless these domains really are separated.
+  // Wedge bounds follow from the precise terminal proof. The old edition
+  // still needs the full half-space. The versioned crossing joins nothing at
+  // a remote 2D intersection: it first proves a completely empty strip on
+  // the independently indexed original. The signed provider's protected
+  // forward volumes then enter the same lane and footing verifiers below.
+  const separated = demand.protectedCrossing
+    ? !!elevated.protectedSpace?.length &&
+      pavingBreak(retained.from, axis, t.fromM[axis], endM, direction)
+    : inHalfspace(retained.from, axis, t.fromM[axis], -direction);
   if (
-    !inHalfspace(retained.from, axis, t.fromM[axis], -direction) ||
+    !separated ||
     !inHalfspace(retained.to, axis, startM, direction) ||
     !inHalfspace(retained.to, axis, endM, -direction)
   )

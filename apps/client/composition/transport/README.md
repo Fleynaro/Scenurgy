@@ -115,3 +115,28 @@ two real rotated and differently sized signed ground providers, explicit
 and automatic run choices, no writes on advisory review, exact route in
 a cold World, changed seat, occupied lower route and stale/wrong-host
 declines. Run this file with the normal local Vitest runner.
+
+### Preserve a separately retained lower road
+
+A trusted grade author can explicitly set `protectRetainedCrossing: true` on
+the existing relative grade request. The measured `site-grade-crossing/1`
+review and its compact fixed plan name the `retained-pavement/v1` policy.
+No clearance geometry lives in that record. The signed reader reopens the
+unchanged original Site, stretches a checked traffic envelope above **both**
+of its actual pavement streams, and uses the same deck, slope and pier
+clearance verifier as the [separate crossing host](road-crossing.ts). There
+must be a true break between the original rim and apron end; this variant
+cannot quietly connect the upper road to, or move, the lower one.
+
+The shared coordinator remeasures the selected support and protected
+space at F11 and on cold read. A positive grade clearance over a lower
+road cannot justify an interfering pier. Original requests and all
+historical receipts without the explicit proof policy keep their stricter
+half-space behavior. This opt-in host contract does not add an editor
+control, generalized interchanges, multi-page coverage, or a motion mode.
+
+[Real crossing tests](../../../../tests/integration/spatial/indexed-grade-crossing.test.ts)
+cover two rotated signed Worlds, exact original pavement, nine native
+bodies, independently attributed Havok hits at two levels at the same XZ,
+an inadequate ramp height, and a blocked column under an otherwise clear
+deck.

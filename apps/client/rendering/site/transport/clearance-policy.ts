@@ -10,7 +10,12 @@ import type {
   GroundedDistrictSurvey,
 } from "@scenurgy/settlement-pack/transport/grounded-district";
 import type { BearingClearance } from "@scenurgy/settlement-pack/transport/bearing";
-import { deckEnvelope, type RoadClearanceProfile, type RoadClearanceRead } from "./clearance";
+import {
+  deckEnvelope,
+  type RoadClearanceProfile,
+  type RoadClearanceRead,
+  type MeasuredRoadClearance,
+} from "./clearance";
 import { readRoadClearance, roadSourceLeaseCurrent, type RoadSource } from "./source";
 
 const axes = [0, 1, 2] as const;
@@ -87,10 +92,33 @@ export function withMeasuredRoadClearance(
 ): PreparedRoadClearance {
   signal?.throwIfAborted();
   if (source.frame !== demand.frame) return { kind: "Unknown", reason: "Scope" };
+  const ownedWindow = freezeData(structuredClone(window));
+  const measured = readRoadClearance(source, { ...ownedWindow, headroomMm: demand.headroomMm });
+  if (measured.kind !== "Measured") return measured;
+  return withRoadClearanceEvidence(
+    measured,
+    () => roadSourceLeaseCurrent(source),
+    demand,
+    base,
+    ownedWindow,
+    signal,
+  );
+}
+
+/** Same independent deck/ramp and footing checks for a complete current
+ * indexed survey, not a second coordinator. The host supplies the measured
+ * boxes and the lifetime of the actual source, never omitted coverage. */
+export function withRoadClearanceEvidence(
+  evidence: MeasuredRoadClearance,
+  current: () => boolean,
+  demand: GroundedDistrictRequest,
+  base: GroundedDistrictSurvey,
+  window: Pick<RoadClearanceProfile, "minMm" | "maxMm">,
+  signal?: AbortSignal,
+): PreparedRoadClearance {
+  if (evidence.frame !== demand.frame || !current()) return { kind: "Unknown", reason: "Scope" };
   const { headroomMm } = demand;
   const { minMm, maxMm } = freezeData(structuredClone(window));
-  const evidence = readRoadClearance(source, { minMm, maxMm, headroomMm });
-  if (evidence.kind !== "Measured") return evidence;
   const protectedSpace = freezeData([
     ...structuredClone(base.protectedSpace ?? []),
     ...evidence.regions.map(({ minMm, maxMm }) => ({ minMm, maxMm })),
@@ -135,7 +163,7 @@ export function withMeasuredRoadClearance(
       admits(network) {
         signal?.throwIfAborted();
         if (
-          !roadSourceLeaseCurrent(source) ||
+          !current() ||
           network.frame !== evidence.frame ||
           network.headroomMm !== headroomMm ||
           !base.admits(network)
@@ -148,7 +176,7 @@ export function withMeasuredRoadClearance(
           !(network.junctions ?? []).every(({ mesh }) => letsPass(mesh, false))
         )
           return false;
-        return roadSourceLeaseCurrent(source);
+        return current();
       },
     },
   };

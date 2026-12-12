@@ -637,3 +637,13 @@ the full grade receipt and applies those owner transforms to the same
 verified original Site output. Missing or orphan stock does not become an
 unmodified landscape. The adapter does not activate this native handoff
 or add driving/walking to the browser view.
+
+
+A [protected retained crossing](../../../composition/transport/README.md#preserve-a-separately-retained-lower-road)
+uses one complete indexed Site instead of the detached signed page. The
+same [clearance measurement](clearance.ts) clips both streams to the
+bounded window and keeps the traffic volume available below the new
+stock. Its [clearance policy](clearance-policy.ts) certifies closed inclined
+shells in both streams and passes the same protected volumes to the
+independent support solver. Its declared window-side override is for a
+complete original Site, not a wider grant to inspect a detached page.

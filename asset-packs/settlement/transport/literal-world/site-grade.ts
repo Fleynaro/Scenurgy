@@ -2,7 +2,7 @@ import { freezeData, parseDurableId, parseLocalId, type Vec3 } from "@scenurgy/c
 import type { UnfixedBearingSeat } from "../bearing";
 import { frame } from "./catalog";
 import type { LiftRead } from "./elevation";
-import type { LiteralLiftRole, literalLiftMembers } from "./lift-catalog";
+import type { LiteralLiftRole, LiteralLiftSelection, literalLiftMembers } from "./lift-catalog";
 import type { FixedGradePlan } from "./replay-plan";
 
 /** Local goal relative to a verified landing, not an authored lane graph. */
@@ -15,6 +15,9 @@ export interface LiteralGradeRequirement {
   readonly rampRunMm?: number;
   /** Optional exact length of the upper level lane. */
   readonly upperRunMm?: number;
+  /** Explicitly allow a separately measured lower street to remain in use
+   * beneath the new stock, without creating a route into it. */
+  readonly protectRetainedCrossing?: true;
 }
 
 const quantum = 125;
@@ -64,9 +67,31 @@ export function normalizeIndexedSiteGrade(goal: LiteralGradeRequirement) {
     riseMm * 1000 > gradePermille * rampRunMm
   )
     return;
-  const key = ["site-grade/1", riseMm, rampRunMm, upperRunMm].join(":");
-  return { key, riseMm, gradePermille, rampRunMm, upperRunMm } as const;
+  const protect = goal.protectRetainedCrossing === true;
+  const key = [
+    protect ? "site-grade-crossing/1" : "site-grade/1",
+    riseMm,
+    rampRunMm,
+    upperRunMm,
+  ].join(":");
+  return { key, riseMm, gradePermille, rampRunMm, upperRunMm, protect } as const;
 }
+/** A historical opaque label never activates the variant by itself. It
+ * must match the actual submitted goal as well as its explicit fixed proof
+ * policy. The latter is absent in every archived original-grade receipt. */
+export function indexedCrossingSelection(selection: LiteralLiftSelection): boolean {
+  const match = /^site-grade-crossing\/1:(\d{4}):(\d{5}):(\d{4,5})$/u.exec(selection.review);
+  if (!match) return false;
+  const goal = normalizeIndexedSiteGrade({
+    riseMm: Number(match[1]),
+    rampRunMm: Number(match[2]),
+    upperRunMm: Number(match[3]),
+    gradePermille: selection.gradePermille,
+    protectRetainedCrossing: true,
+  });
+  return goal?.key === selection.review;
+}
+
 type Grade = NonNullable<ReturnType<typeof normalizeIndexedSiteGrade>>;
 type Slot = ReturnType<typeof literalLiftMembers>[number];
 export type IndexedSiteGradeNomination = Omit<FixedGradePlan, "feet"> & {
@@ -188,5 +213,6 @@ export function projectIndexedSiteGrade(
     required: [],
     forbidden: [],
     feet,
+    ...(goal.protect && { clearance: "retained-pavement/v1" as const }),
   };
 }

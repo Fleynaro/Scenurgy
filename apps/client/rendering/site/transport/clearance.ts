@@ -144,6 +144,9 @@ interface RoadClearanceContext {
   readonly frame: DurableId;
   readonly survey: string;
   readonly pitch: number;
+  /** Exact number of cells in a complete indexed source. The existing detached
+   * page lease still has the same default side and subdivides identically. */
+  readonly sideCells?: number;
   readonly pages: readonly Page[];
 }
 
@@ -164,9 +167,18 @@ function union(a: Region, b: Region): Region | undefined {
 
 /** @param p - Requested window in signed local millimetres. @param pitch - Measured cell metres.
  * @returns Whether the window is strictly nonempty and completely inside the single certified page. */
-function admitted({ minMm, maxMm, headroomMm }: RoadClearanceProfile, pitch: number) {
-  const half = (frontierSide * pitch * 1000) / 2;
+function admitted(
+  { minMm, maxMm, headroomMm }: RoadClearanceProfile,
+  pitch: number,
+  cells: number,
+) {
+  const half = (cells * pitch * 1000) / 2;
   return (
+    Number.isSafeInteger(cells) &&
+    cells >= 1 &&
+    cells <= 64 &&
+    Number.isFinite(half) &&
+    half > 0 &&
     Number.isSafeInteger(headroomMm) &&
     headroomMm > 0 &&
     headroomMm <= 32_000 &&
@@ -216,7 +228,8 @@ export function measureRoadClearance(
   source: RoadClearanceContext,
   window: RoadClearanceProfile,
 ): RoadClearanceRead {
-  if (!admitted(window, source.pitch)) return unknown("Scope");
+  const cells = source.sideCells ?? frontierSide;
+  if (!admitted(window, source.pitch, cells)) return unknown("Scope");
   let terrainCeilingMm = -Infinity;
   let faces = 0;
   const regions: Region[] = [];
@@ -239,7 +252,7 @@ export function measureRoadClearance(
     return true;
   }
   const tile = source.pitch * 1000;
-  const half = (frontierSide * tile) / 2;
+  const half = (cells * tile) / 2;
   for (const page of source.pages) {
     // Use one conservative rectangle per local traffic cell, not one per triangle.
     // A fully declared narrow road is not widened to the entire cell: the box is
@@ -255,7 +268,7 @@ export function measureRoadClearance(
     }
     for (const part of ["ground", "path"] as const) {
       for (const mesh of [page[part].geometry, page[part].collision]) {
-        if (mesh.indices.length % 3) return unknown("Incomplete");
+        if (!mesh.indices.length || mesh.indices.length % 3) return unknown("Incomplete");
         faces += mesh.indices.length / 3;
         if (faces > maxFaces) return unknown("BudgetExceeded");
         const span = empty();
@@ -270,10 +283,10 @@ export function measureRoadClearance(
             continue;
           }
           const begin = (n: number) => Math.max(0, Math.floor((n + half) / tile));
-          const end = (n: number) => Math.min(frontierSide, Math.ceil((n + half) / tile));
+          const end = (n: number) => Math.min(cells, Math.ceil((n + half) / tile));
           for (let z = begin(box.minMm[2]); z < end(box.maxMm[2]); z++) {
             for (let x = begin(box.minMm[0]); x < end(box.maxMm[0]); x++) {
-              const key = x + z * frontierSide;
+              const key = x + z * cells;
               const out = pavement.get(key) ?? empty();
               const xMin = Math.floor(x * tile - half),
                 xMax = Math.ceil((x + 1) * tile - half);

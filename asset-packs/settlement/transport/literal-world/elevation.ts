@@ -50,6 +50,7 @@ import {
 import type { LiteralLiftRole, LiteralLiftSelection } from "./lift-catalog";
 import { readLiftAppend, type LiftRecord } from "./lift-history";
 import { captureFixedGradePlan, fixedGradeDistrict, type FixedGradePlan } from "./replay-plan";
+import { indexedCrossingSelection } from "./site-grade";
 
 export {
   installLiteralElevation,
@@ -88,6 +89,8 @@ export interface LiftPlan {
   /** Exact nominated topology, no alternative lane or unpinned station on cold replay. */
   readonly district: GroundedDistrictRequest;
   readonly survey: GroundedDistrictSurvey;
+  /** Selected, re-measurable evidence policy. Old surveys leave it absent. */
+  readonly clearance?: FixedGradePlan["clearance"];
 }
 
 export interface LiteralLiftPorts {
@@ -181,7 +184,9 @@ async function prepareLift(
   );
   signal.throwIfAborted();
   if (!lifted || !current(journal, snapshot)) return;
-  const { district, survey, exit, destination } = lifted;
+  const { district, survey, exit, destination, clearance } = lifted;
+  if (clearance !== undefined && (!fixedGradeReader(kit) || !indexedCrossingSelection(selection)))
+    return;
   const lanes = new Set(slots.filter(({ kind }) => kind === "lane").map(({ owner }) => owner));
   const bearings = new Set(
     slots.filter(({ kind }) => kind === "bearing").map(({ owner }) => owner),
@@ -215,6 +220,7 @@ async function prepareLift(
       exit: { id: exit, atMm: observed.landingEndMm },
       destination,
       landingThicknessMm: observed.landingThicknessMm,
+      ...(clearance && { protectedCrossing: true }),
       district: {
         ...district,
         forbidden: [...(district.forbidden ?? []), { from: destination, to: exit }],
@@ -298,7 +304,15 @@ async function prepareLift(
   const fixed = fixedGradeReader(kit);
   const replay =
     fixed &&
-    captureFixedGradePlan(source.owner, observed, exit, destination, district, found.district);
+    captureFixedGradePlan(
+      source.owner,
+      observed,
+      exit,
+      destination,
+      district,
+      found.district,
+      clearance,
+    );
   if (fixed && !replay) return;
   const record: LiftRecord = replay ? { ...common, version: 2, replay } : { ...common, version: 1 };
   const events: WorldEvent[] = bindings.map((b) => ({
@@ -585,6 +599,7 @@ async function fixedPorts(
               destination: plan.destination,
               district: fixedGradeDistrict(plan),
               survey: source.survey,
+              ...(plan.clearance && { clearance: plan.clearance }),
             }
           : undefined,
       ),

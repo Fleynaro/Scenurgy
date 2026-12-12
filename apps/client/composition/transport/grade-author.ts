@@ -90,6 +90,7 @@ function liftPorts(
         destination: fixed.destination,
         district: fixedGradeDistrict(fixed),
         survey,
+        ...(fixed.clearance && { clearance: fixed.clearance }),
       };
     },
   };

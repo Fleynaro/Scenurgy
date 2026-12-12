@@ -117,3 +117,14 @@ must independently measure that plan without running the fresh nomination.
 Existing v2 archives do not need the new token or reinterpret old inputs.
 See the [host proof](../../../../tests/integration/spatial/indexed-grade-author.test.ts)
 for two real rotated original providers and mismatched coverage.
+
+The explicit `retained-pavement/v1` fixed proof policy pairs with the
+normalized `site-grade-crossing/1` author request. An old opaque request
+name that happens to match the new spelling is **not** an opt-in. The
+normalized readback, not the name alone, preserves the distinction in v2.
+An indexed original pavement gap must separate the short apron from the
+forward protected corridor. The common graded verifier and bearing chain
+check actual decks and all supports against the original signed lower
+traffic. Failed lower source, missing scope or pier interference remains
+unresolved and leaves existing owners unchanged. No catalog or previous
+receipt bytes change.

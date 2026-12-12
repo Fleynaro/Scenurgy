@@ -50,6 +50,10 @@ export interface FixedGradePlan {
   readonly forbidden: readonly Travel[];
   /** Actual selected registrations, not alternative feet or cached verified soil. */
   readonly feet: readonly RoadBearingRequest[];
+  /** Only this exact opt-in adds the lower-traffic census and apron break.
+   * Absence uses the historical separated-half-space proof, including when
+   * an old opaque review string looks like a newer nomination. */
+  readonly clearance?: "retained-pavement/v1";
 }
 
 export interface FixedGradeReader {
@@ -128,6 +132,7 @@ const uniq = (values: readonly DurableId[]) => new Set(values).size === values.l
 
 /** Decode only the finite supported v2 physical language. Exact shapes/files are still remeasured. */
 export function decodeFixedGradePlan(x: unknown): FixedGradePlan | undefined {
+  const includesClearance = record(x) && Object.hasOwn(x, "clearance");
   if (
     !exact(x, [
       "source",
@@ -140,6 +145,7 @@ export function decodeFixedGradePlan(x: unknown): FixedGradePlan | undefined {
       "required",
       "forbidden",
       "feet",
+      ...(includesClearance ? ["clearance"] : []),
     ])
   )
     return;
@@ -154,8 +160,10 @@ export function decodeFixedGradePlan(x: unknown): FixedGradePlan | undefined {
     required,
     forbidden,
     feet,
+    clearance,
   } = x;
   if (
+    (includesClearance && clearance !== "retained-pavement/v1") ||
     !id(source) ||
     !id(exit) ||
     !id(destination) ||
@@ -236,6 +244,7 @@ export function decodeFixedGradePlan(x: unknown): FixedGradePlan | undefined {
     required,
     forbidden,
     feet,
+    ...(clearance === "retained-pavement/v1" && { clearance }),
   };
 }
 
@@ -247,6 +256,7 @@ export function captureFixedGradePlan(
   destination: DurableId,
   district: GroundedDistrictRequest,
   chosen: District,
+  clearance?: FixedGradePlan["clearance"],
 ) {
   if (
     district.bedPins?.length ||
@@ -279,6 +289,7 @@ export function captureFixedGradePlan(
     required: district.required,
     forbidden: district.forbidden ?? [],
     feet: chosen.supports.flatMap(({ proof }) => proof.bearings.map(({ request }) => request)),
+    ...(clearance !== undefined && { clearance }),
   });
 }
 

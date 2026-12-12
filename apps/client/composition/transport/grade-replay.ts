@@ -6,6 +6,7 @@ import { buildRoadBearing, measureBearingSeat } from "@scenurgy/settlement-pack/
 import type { BearingCandidate } from "@scenurgy/settlement-pack/transport/bearing-chain";
 import { extractBearingSource } from "@scenurgy/settlement-pack/transport/bearing-source";
 import {
+  fixedGradeDistrict,
   restoreRecordedLiteralElevation,
   type FixedGradePlan,
   type FixedGradeReader,
@@ -14,7 +15,12 @@ import {
 import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists/input";
 import { siteOutputBytes } from "../../compute/site/packet";
 import { readSiteSurfaces } from "../../rendering/site/physical-surfaces";
-import { observeRoadObstructions } from "../../rendering/site/transport/clearance";
+import {
+  measureRoadClearance,
+  observeRoadObstructions,
+} from "../../rendering/site/transport/clearance";
+import { withRoadClearanceEvidence } from "../../rendering/site/transport/clearance-policy";
+import type { GroundedDistrictSurvey } from "@scenurgy/settlement-pack/transport/grounded-district";
 import { splitRoadSheets } from "../../rendering/site/transport/streams";
 
 type OpticsCapture = ReturnType<WorldJournal["snapshot"]> & {
@@ -208,6 +214,50 @@ export async function measureIndexedGrade(
     )
   )
     return;
+  const selected = { ...fixed, feet };
+  let survey: GroundedDistrictSurvey = {
+    admits: () => current(),
+    beds: () => [],
+    candidates: ({ id }) => byLane.get(id) ?? [],
+  };
+  if (selected.clearance === "retained-pavement/v1") {
+    // Protect the full new envelope (deck, ramp and real footings), but
+    // do not inflate the original rim into a collision with its own splice.
+    // The pack independently demands an actual empty paving break up to
+    // and including the selected landing boundary on both indexed streams.
+    const { toMm, landingEndMm } = origin;
+    const minMm: [number, number] = [Math.floor(left * 1000), Math.floor(rear * 1000)];
+    const maxMm: [number, number] = [Math.ceil(right * 1000), Math.ceil(front * 1000)];
+    if (toMm[0] !== landingEndMm[0]) {
+      if (toMm[0] < landingEndMm[0]) minMm[0] = landingEndMm[0];
+      else maxMm[0] = landingEndMm[0];
+    } else if (toMm[2] < landingEndMm[2]) minMm[1] = landingEndMm[2];
+    else maxMm[1] = landingEndMm[2];
+    const window = { minMm, maxMm };
+    const coverage = measureRoadClearance(
+      {
+        frame,
+        survey: carrier.recipe.digest,
+        pitch: plan.cellSize,
+        sideCells: plan.size,
+        pages: [{ owner: carrier.owner, delta: [0, 0], ...sheets, obstructions }],
+      },
+      { ...window, headroomMm: selected.profile.headroomMm },
+    );
+    if (coverage.kind !== "Measured" || !coverage.regions.some(({ kind }) => kind === "Pavement"))
+      return;
+    const protectedSurvey = withRoadClearanceEvidence(
+      coverage,
+      current,
+      fixedGradeDistrict(selected),
+      survey,
+      window,
+      signal,
+    );
+    if (protectedSurvey.kind !== "Prepared") return;
+    survey = protectedSurvey.survey;
+  }
+
   const optics = opticalReads.get(journal);
   if (
     optics?.signal === signal &&
@@ -218,18 +268,14 @@ export async function measureIndexedGrade(
   )
     optics.original = { near, frame, source: carrier.owner };
   return {
-    fixed: { ...fixed, feet },
+    fixed: selected,
     source: {
       ...origin,
       pavement: { id: fixed.source, frame, ...sheets.path },
       soil,
       obstacles: [],
     },
-    survey: {
-      admits: () => current(),
-      beds: () => [],
-      candidates: ({ id }: { readonly id: DurableId }) => byLane.get(id) ?? [],
-    },
+    survey,
   };
 }
 
