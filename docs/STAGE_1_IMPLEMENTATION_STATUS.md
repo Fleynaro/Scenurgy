@@ -6,6 +6,14 @@
 
 ## Recovery validation · 2026-12-12
 
+[Architecture review](../reviews/2026-12-12-p20-recovery.md) · [Incremental fixes](GOAL_DRIVEN_MIGRATION.md#reproducible-extensions-and-recovery) · [P20](PROJECT_ISSUES.md#p20)
+
+The [retained constraints](../tests/integration/settlement/retained-obligations.test.ts) published through `9a652e5` passed 27 World checks and 29 site checks in focused runs. New service activation, an unchanged second observation and a retained type ceiling go through the installed registry. A separate test damages only the saved appendix digest. The installed reader rejects it even though poses and edges remain unchanged.
+
+### Earlier validation snapshots
+
+A clean Node 22.16 installation at `3793141` passed ESLint, documentation and fixture checks, 1,482 tests in 228 files, with 98.39% line and 90.31% branch coverage. TypeScript and production bundling passed. Both Chromium profiles passed eight focused vehicle and save checks, including a longer IndexedDB prefix. Thirty-two further checks exercised prompt selection for the world and individual models, workers, measured traversal, site and circulation, with positive and negative replay evidence on both profiles. GitHub Actions caught an unprivileged Vite config lookup in the simulated legacy import test. The [fix](https://github.com/Fleynaro/Scenurgy/commit/283dd82262efdfcabbfcf12d498e7ffd17467c39) passed all six build-graph cases locally without changing their assertions.
+
 The [combined occupied survey](GOAL_DRIVEN_MIGRATION.md#a-retained-interior-and-a-new-crossing) reached cold recovery at three seeds and refused a blocked channel without leaking any changes. The local review included 36 Chromium images at two detail levels. The [comparison](images/p20-crossing.webp) condenses the near-detail run. Twenty-three separate site addition, foundation and budget tests passed on `37c322b`. The production build on `8fa2f8c` passed ten focused Playwright checks for recovered circulation, flight and focus, inspection, the editor and reviewed prompts.
 
 A full intermediate coverage run passed 1,433 tests in 222 files on two workers with a 30 s local test and hook timeout. The complete two-profile browser run at `94e60aa` passed 200 of 206 on the first run. Five passed on serial retry. The remaining reference flight test passed at `7ddab89` with tracing disabled. The pinned Linux headless Chromium crashed on the native gamepad API here. The local launch exposed no gamepads and suppressed gamepad event subscriptions. No repository assertion or gamepad implementation was changed. A single all-green browser run on the final tree remains separate evidence.

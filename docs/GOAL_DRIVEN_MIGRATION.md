@@ -8,7 +8,7 @@
 
 ## Integrated recovery audit
 
-State through `37c322b`. Reproduce each case with `npx vitest run <linked test path>` on Node 22.16. The [rendered comparisons](images/README.md#p20-engine-captures) show actual changes to two recovered worlds and the measured interior. These are incremental witnesses for the [acceptance gates](GOAL_DRIVEN_GENERATION_PLAN.md#acceptance-gates).
+State through [9a652e5](https://github.com/Fleynaro/Scenurgy/commit/9a652e5e31e201b6f6f62b7bc75fa56769dd027a). The [architecture review](../reviews/2026-12-12-p20-recovery.md) records the earlier physical and registry checks at `2646d78`. The recovery additions below supersede its receipt and retained-obligation limits. Reproduce each case with `npx vitest run <linked test path>` on Node 22.16. The [rendered comparisons](images/README.md#p20-engine-captures) show actual changes to two recovered worlds and the measured interior. These are incremental witnesses for the [acceptance gates](GOAL_DRIVEN_GENERATION_PLAN.md#acceptance-gates).
 
 | Gate | Production path and independent checks |
 | --- | --- |
@@ -21,7 +21,7 @@ State through `37c322b`. Reproduce each case with `npx vitest run <linked test p
 
 **What if a pack changes the topology?** A measuring specialist can move stock by rejecting an earlier column. Another supplier can install an indoor service on an independently measured floor. A folded floor, a divider across the aisle or a footprint outside its allowed mask invalidates the proposal even when the abstract roles match. Verification inspects both detail levels. A successful opening in one room supplies no evidence for its neighbor.
 
-**Boundary of the proof.** A journal selects a pinned installation. A shared installation composes many specialists. The registry cannot infer shared coordinate frames and publication authority between arbitrary independently pinned catalogs. Bundled trusted modules must supply projections and verifiers. Current indoor support assumes a flat rectangular surface with a clear longitudinal aisle. Retained circulation uses bounded axial surveys. A receipt without a new site record can confirm observed facts or add checked binary services. A new persistent unary obligation or population restriction still needs a durable carrier. Stage 1 target-device and complete release evidence remain separate.
+**Boundary of the proof.** A journal selects a pinned installation. A shared installation composes many specialists. The registry cannot infer shared coordinate frames and publication authority between arbitrary independently pinned catalogs. Bundled trusted modules must supply projections and verifiers. Current indoor support assumes a flat rectangular surface with a clear longitudinal aisle. Retained circulation uses bounded axial surveys. A receipt without a new site record can confirm observed facts or add checked binary services. The installed writer can append new restrictions, uses or measured routes to the retained scope with a dedicated constraint grant. Stage 1 target-device and complete release evidence remain separate.
 
 ### A retained interior and a new crossing
 
@@ -29,7 +29,14 @@ The [combined integration case](../tests/integration/settlement/interior-service
 
 - `8fa2f8c` allows new routes over free level aprons and existing water while preserving prior roads. [Transport checks](../tests/integration/settlement/site-additions.test.ts) forbid an attached but unauthorized spur. A detour around a foreign obstruction succeeds, a full cut fails, and a third publication can retain a measured deck.
 - `b915351` [locates the survey's actual origin](../tests/integration/settlement/site-foundation.test.ts). Its first surface can follow unrelated work. A conflicting column anywhere under the ground mesh blocks an unwitnessed overlay.
-- `37c322b` [reserves recovery capacity](../tests/integration/settlement/site-history-budget.test.ts) before a proposal can win. Both unrelated records and fresh bindings count. The current site reader admits 100 frame entries and 100 event batches. Receipt-only success has a separate command cursor. The small root save format has its own 100-receipt limit.
+- `37c322b` [reserves recovery capacity](../tests/integration/settlement/site-history-budget.test.ts) before a proposal can win. Both unrelated records and fresh bindings count. The current site reader admits 100 frame entries and 100 event batches. Receipt-only success has a separate command cursor. The small root save defaults to a separate budget of 100 terminal receipts.
+
+### Reproducible extensions and recovery
+
+- [Pack-owned presentations](../packages/player-sdk/README.md) use `asset-packs/<pack>/player/<name>.player.ts`. The [isolated installation test](../tests/integration/player/pack-presentation.test.ts) builds a real host, requests a proposal using the pack vocabulary, authorizes it, then restores the physical result without regenerating. A plug-in that adds a provider to an existing vocabulary needs no extra presentation.
+- [Production build checks](../tests/unit/production-boundary.test.ts) inspect resolved lazy imports and separately bundled workers. The three fixed request readers and coordinators stay outside these graphs. The CI probe now resolves its simulated river-site path under the checkout so Vite can read ancestor configuration as an unprivileged user.
+- [Complete archives](../tests/integration/world/root-checkpoint.test.ts) accept an explicit host receipt budget in `captureRootCheckpoint` and the [browser store](../apps/client/world/root-checkpoint-store.ts). A short budget, fork or unfinished command still refuses the archive. The browser [worker case](../tests/browser/checkpoint-slot.spec.ts) persists a prefix longer than a query page with zero event revisions.
+- [Constraint authority](../packages/world/state/README.md) gives a retained owner a versioned, additive evidence stream. Each append requires the exact installed language, subject, command hash, catalog and next revision. The [retained obligations cases](../tests/integration/settlement/retained-obligations.test.ts) verify a new use and an edge together, a persistent ceiling, an unchanged read receipt and an altered digest. Raw site hosts require `recordConstraints` for this additional authority. The installed gateway and player supply it. The writer preserves previous decisions, restrictions and bindings. New observations alone need no asset or event.
 
 ## Recovery from ec971b2 · 2026-12-12
 
