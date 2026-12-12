@@ -34,6 +34,25 @@ The [Imperial Star Destroyer fixture](star-destroyer.spec.ts) captures the 1,600
 
 [Signed Composer](site-signed.spec.ts) paints an ordinary street, authors and revises a district outside the survey, and checks the resulting Director scope and a real pick after moving the origin. [Opposite districts](site-district-flight.spec.ts) refuses a blocked approach without exposing either site. Opening one station admits both plans but only the occupied 5×5 window may publish the corresponding building. The tests exit, save, close all workers and reopen the same world in a fresh tab. Check `signed-inspection.png` against `signed-cold.png`, and `west.png`, `east.png`, `east-cold.png` for the surveyed bearings, owner and signed position. Run `npm run test:browser -- site-signed.spec.ts site-district-flight.spec.ts`. These are exterior contact and optical ownership checks, not a claim of traversable interiors or mobile performance.
 
+[Raster coverage](site-coverage.spec.ts) draws only the provider's indexed
+ground and water in an off-axis map projection. No canopy, fog, lighting,
+depth competition, contact or occlusion can paint into the test. The central
+308² pixels must lie inside the continuous survey. Any exposed samples must
+meet oppositely directed, overlapping edges with unequal end cuts. Comparing
+a CPU 4× coverage model at 1/16 px is diagnostic: hardware sample locations
+vary, and no renderer is required to exhibit a crack. See `survey-coverage.json`.
+
+On Linux Chromium/SwiftShader (2026-12-12), the three independently oriented
+surveys (seeds 127/617/421; 2/3.25/1.5 m pitches) exposed 26/13/24 pixels.
+All 63 coincided with split edges and the rounded CPU coverage count; the
+continuous projection missed no corresponding sample. Separately, an 820 × 560
+[required river flight](site-frontier.spec.ts) at seed 127, captured at dawn,
+clear noon and storm noon, showed 18 isolated quarter-horizon candidates on
+the retained ground and 50 to the west. Projecting the actual camera and
+uploaded triangle pairs reproduced all 68 at 4×/1⁄16 px including one exact
+right-edge tie, none before rounding. This isolates subpixel raster gaps,
+not open physical terrain. The diagnostic does not repair or alter the mesh.
+
 [Foundation test](foundation.spec.ts) runs real Chromium against the Vite server and captures the canvas after explicit readiness, then requests resource disposal. Run npx playwright install chromium and npm run test:browser. Review the resulting PNG; no golden has been accepted. This desktop reference does not substitute for a physical mobile device.
 
 The browser fixture additionally checks real round-trip transferable ownership, actual Havok sphere/floor contact height against the analytic radius, and attaches a positive/negative echo report plus on-demand performance counters. These are a small reference workload, not an optimized world benchmark.
