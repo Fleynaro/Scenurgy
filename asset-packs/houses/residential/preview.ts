@@ -1,0 +1,101 @@
+import type { GalleryMesh, GalleryModel, GalleryValues } from "@scenurgy/asset-sdk";
+import { parseWorldSeed } from "@scenurgy/contracts";
+import { residential, variationKey } from "./builder";
+import { survey } from "./construction";
+import type { Draft, Shape } from "./draft";
+import { paint, palette } from "./materials";
+import { mesh, slot } from "./mesh";
+import { decodeHouse, type House } from "./parameters";
+
+/** @param s - One physical part of the common survey.
+ * @param p - House dimensions. @param storey - One-based section index.
+ * @returns Whether the piece belongs below the lifted ceiling. This exploded inspection
+ * removes whole elements, leaving wall heads and each tread closed. An external balcony
+ * slab belongs to its own storey even when its centre is a few centimetres below it. */
+function below(s: Shape, p: House, storey: number) {
+  if (s.id.startsWith("roof.")) return false;
+  const plane = p.plinth + storey * p.storeyHeight;
+  // Lift the selected room headers with the ceiling to expose each doorway from above.
+  if (
+    s.id.startsWith("inside.f" + String(storey - 1) + ".") &&
+    (s.type === "DoorLintel" || s.id.endsWith(".over"))
+  )
+    return false;
+  if (s.type === "FloorSlab" || s.type === "Ceiling" || s.id.startsWith("balcony."))
+    return s.center[1] < plane - 0.22;
+  return s.center[1] < plane;
+}
+
+/** @param d - One local, possibly sectioned draft. @param p - Resolved materials.
+ * @returns Draws with the exact ranges used by the runtime mesh, plus shader-only swatches.
+ * The gallery has no physical residency or durable recipe. Avoid preparing the other two
+ * levels or a detailed room inventory for a disposable distant preview. */
+function display(d: Draft, p: House): GalleryMesh[] {
+  const finishes = palette(p);
+  const owners = new Map(d.shapes.map((s) => [slot(s), s]));
+  return mesh(d).map((batch) => {
+    const surfaces = batch.surfaces.map((range) => {
+      const s = owners.get(range.slot);
+      if (!s) throw Error("Unbound residential draw");
+      return { ...range, part: s.id };
+    });
+    const first = surfaces[0];
+    const shape = first && owners.get(first.slot);
+    if (!shape) throw Error("Empty residential draw");
+    const material = paint(shape.finish);
+    const appearance = finishes[material];
+    if (!appearance) throw Error("Unresolved house finish");
+    const { rgb, ...settings } = appearance;
+    return {
+      ...settings,
+      material,
+      part: surfaces.length === 1 ? shape.id : shape.finish,
+      surfaces,
+      color: [(rgb >>> 16) / 255, ((rgb >>> 8) & 255) / 255, (rgb & 255) / 255],
+      positions: batch.positions,
+      normals: batch.normals,
+      indices: batch.indices,
+    };
+  });
+}
+
+/** @param values - Complete checked editor state. @returns A fresh, transferable model.
+ * Camera sections are presentation only and cannot mutate the resident house recipe. */
+export async function preview(values: GalleryValues): Promise<GalleryModel> {
+  const { seed, lod, cutaway, ...params } = values;
+  const level = ["near", "mid", "far"].indexOf(String(lod));
+  if (
+    level < 0 ||
+    typeof seed !== "number" ||
+    typeof cutaway !== "number" ||
+    !Number.isInteger(cutaway) ||
+    cutaway < 0 ||
+    cutaway > 8
+  )
+    throw Error("Invalid house preview");
+  const p = decodeHouse(params);
+  const variation = await variationKey(parseWorldSeed(seed), residential);
+  const d = survey(p, variation, level);
+  const cut = p.interior && level === 0 ? Math.min(cutaway, p.floors) : 0;
+  if (cut) {
+    // Compact the local stock list in place. No partial physical construction is published.
+    let end = 0;
+    for (const s of d.shapes) if (below(s, p, cut)) d.shapes[end++] = s;
+    d.shapes.length = end;
+  }
+  const rooms = Array.from(d.groups.values()).filter(
+    (g) => g.type === "Room" && (!cut || g.position[1] < p.plinth + cut * p.storeyHeight),
+  ).length;
+  return {
+    meshes: display(d, p),
+    facts: {
+      Provider: residential,
+      LOD: level,
+      Storeys: p.floors,
+      Rooms: rooms,
+      Section: cut || "Whole exterior",
+      "Visible parts": new Set(d.shapes.map((s) => s.id)).size,
+      "Stair treads": d.shapes.filter((s) => s.type === "StairTread").length,
+    },
+  };
+}

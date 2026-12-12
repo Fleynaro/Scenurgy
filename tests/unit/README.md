@@ -79,3 +79,5 @@ The [unit-policy regression](normalize.test.ts) compares complete admitted IR an
 [Unfurnished interiors](house-interior.test.ts) sweep person-sized paths across actual treads, decks and room openings. [House facades](house-facade.test.ts) check complementary wall intervals, glazing, damage and a closed-door negative control.
 
 [House roof tests](house-roof.test.ts) measure clipped slopes, dormer apertures, deterministic ageing and all three roof representations.
+
+[Residential workbench](house-gallery.test.ts) exercises discovery, prompt controls, 16 complete presets at three levels, deterioration, room removal and cutaway isolation. Run `npm exec vitest run tests/unit/house-gallery.test.ts`.

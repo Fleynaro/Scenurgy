@@ -1,0 +1,67 @@
+import type { GalleryBuilder } from "@scenurgy/asset-sdk";
+import { houseFields } from "./residential/parameters";
+import { examples } from "./residential/examples";
+
+/** Gallery-only metadata. No geometry code, renderer or World is required to browse this card. */
+export default [
+  {
+    id: "residential",
+    name: "Residential house",
+    category: "Buildings",
+    featured: true,
+    heavy: true,
+    description:
+      "Mix architectural influences, roof profiles and wings. Lift the roof with Cutaway storey to inspect empty rooms and stairs at Near.",
+    tags: [
+      "House",
+      "Dwelling",
+      "Architecture",
+      "Cottage",
+      "Home",
+      "Procedural",
+      "Interior",
+      "Cabin",
+      "Sci-fi",
+      "Изба",
+      "Дом",
+    ],
+    presets: examples,
+    fields: [
+      {
+        key: "lod",
+        kind: "select",
+        group: "Representation",
+        label: "Geometry detail",
+        options: [
+          { value: "near", label: "Near" },
+          { value: "mid", label: "Mid" },
+          { value: "far", label: "Far" },
+        ],
+      },
+      {
+        key: "cutaway",
+        kind: "range",
+        group: "Representation",
+        label: "Cutaway storey",
+        min: 0,
+        max: 8,
+        step: 1,
+        help: "0 shows the whole house. At Near, lift the ceiling of the selected storey and everything above it. Choose Top for a floor plan.",
+      },
+      {
+        key: "seed",
+        kind: "range",
+        group: "Representation",
+        label: "Variation seed",
+        min: 1,
+        max: 99999,
+        step: 1,
+      },
+      ...houseFields,
+    ],
+    /** @param values - Complete editor state. @returns One isolated worker representation. */
+    async build(values) {
+      return (await import("./residential/preview")).preview(values);
+    },
+  },
+] satisfies readonly GalleryBuilder[];

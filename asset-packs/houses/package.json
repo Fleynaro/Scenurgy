@@ -6,6 +6,7 @@
   "exports": {
     ".": "./index.ts",
     "./manifest": "./manifest.ts",
+    "./gallery": "./gallery.ts",
     "./draft": "./residential/draft.ts",
     "./interior": "./residential/interior/index.ts",
     "./facade": "./residential/facade/index.ts",
