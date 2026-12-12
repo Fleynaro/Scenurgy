@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { checkJoin, routePort } from "@scenurgy/routes-pack/core";
-import { planPedestrian } from "@scenurgy/routes-pack/pedestrian";
+import {
+  buildPedestrian,
+  pedestrianGallery,
+  planPedestrian,
+} from "@scenurgy/routes-pack/pedestrian";
 
 describe("Metric pedestrian corridor", () => {
   it("uses a sidewalk datum, not the road centre; preserves width and tangent through two joins", () => {
@@ -102,5 +106,212 @@ describe("Metric pedestrian corridor", () => {
     expect(() => planPedestrian({}, { origin: [100000, 0, 0] })).toThrow(/rebase/iu);
     expect(() => planPedestrian({ steps: 2.5 })).toThrow(/step/iu);
     expect(() => planPedestrian({ width: NaN })).toThrow();
+  });
+});
+
+/** @param xyz - Unindexed CCW triangles in metres. @param x - Test point.
+ * @param z - Test point. @returns Height of the highest intersection from
+ * above. Solve in XZ only; vertical faces cannot carry an upward ray hit. */
+function height(xyz: Float32Array, x: number, z: number) {
+  let hit = -Infinity;
+  for (let i = 0; i < xyz.length; i += 9) {
+    const ax = xyz[i] ?? NaN,
+      ay = xyz[i + 1] ?? NaN,
+      az = xyz[i + 2] ?? NaN;
+    const bx = (xyz[i + 3] ?? NaN) - ax,
+      bz = (xyz[i + 5] ?? NaN) - az;
+    const cx = (xyz[i + 6] ?? NaN) - ax,
+      cz = (xyz[i + 8] ?? NaN) - az;
+    const det = bz * cx - bx * cz;
+    if (det <= 1e-11) continue;
+    const s = ((z - az) * cx - (x - ax) * cz) / det,
+      t = ((x - ax) * bz - (z - az) * bx) / det;
+    if (s < -1e-6 || t < -1e-6 || s + t > 1.000001) continue;
+    hit = Math.max(hit, ay * (1 - s - t) + s * (xyz[i + 4] ?? NaN) + t * (xyz[i + 7] ?? NaN));
+  }
+  return hit;
+}
+/** @param values - An actual public build. @param x - Sample X. @param z -
+ * Sample Z. @returns Closest emitted optical part and height. No reliance on
+ * the contact digest, nominal profile or the author's internal tile layout. */
+function pick(values: Awaited<ReturnType<typeof buildPedestrian>>, x: number, z: number) {
+  let y = -Infinity,
+    part = "";
+  for (const mesh of values.meshes) {
+    for (const range of mesh.surfaces ?? []) {
+      const xyz = new Float32Array(range.indexCount * 3);
+      for (let j = 0; j < range.indexCount; j++) {
+        const i = mesh.indices[range.firstIndex + j] ?? NaN;
+        xyz.set(mesh.positions.subarray(3 * i, 3 * i + 3), 3 * j);
+      }
+      const hit = height(xyz, x, z);
+      if (hit > y) {
+        y = hit;
+        part = range.part;
+      }
+    }
+  }
+  return { y, part };
+}
+describe("Pedestrian physical & optical evidence", () => {
+  for (const preset of pedestrianGallery.presets) {
+    it("pins collision, ports and budget through all LODs: " + preset.name, async () => {
+      let triangles = Infinity,
+        bytes = Infinity,
+        digest = "";
+      for (const lod of [0, 1, 2]) {
+        const result = await buildPedestrian({ ...preset.values, lod });
+        const { meshes, stats, construction, contact } = result;
+        const parts = new Set(construction.parts.map((p) => String(p.id)));
+        const owners = new Map<string, string>(construction.slots.map((s) => [s.id, s.part]));
+        let total = 0,
+          size = 0;
+        for (const m of meshes) {
+          let first = 0;
+          for (const range of m.surfaces ?? []) {
+            if (
+              range.firstIndex !== first ||
+              owners.get(range.slot) !== range.part ||
+              !parts.has(range.part)
+            )
+              throw new Error("Unowned surface " + range.part);
+            first += range.indexCount;
+          }
+          expect(first).toBe(m.indices.length);
+          total += m.indices.length / 3;
+          size += m.positions.byteLength + (m.normals?.byteLength ?? 0) + m.indices.byteLength;
+        }
+        expect(total).toBe(stats.triangles);
+        expect(size).toBe(stats.bytes);
+        expect(total).toBeLessThan(triangles);
+        expect(size).toBeLessThan(bytes);
+        expect(size).toBeLessThan(2 * 1024 * 1024);
+        triangles = total;
+        bytes = size;
+        expect(construction.attachments).toHaveLength(2);
+        expect(construction.lods.map((l) => l.ports.length)).toEqual([2, 2, 2]);
+        expect(construction.colliders[0]).toMatchObject({
+          response: "solid",
+          shape: { kind: "mesh", digest: result.digest },
+        });
+        if (digest) expect(result.digest).toBe(digest);
+        digest = result.digest;
+        expect(contact.length % 9).toBe(0);
+        if (lod === 2)
+          expect([...parts].some((p) => p.includes(".unit.") || p.includes(".pebble."))).toBe(
+            false,
+          );
+      }
+    });
+  }
+  it("actually supports every step, both intermediate rests and both endpoints in either direction", async () => {
+    // 2 m aprons + 2 m rests + six 0.5 m treads → 7 m, nine risers.
+    for (const sign of [-1, 1]) {
+      const { contact, construction } = await buildPedestrian({
+        length: 7,
+        bend: 0,
+        steps: 9,
+        flight: 3,
+        rise: 1.62 * sign,
+        landing: 1,
+        apron: 1,
+        tiled: false,
+        nose: 55,
+      });
+      const probes = [0, 1.25, 1.75, 2.5, 3.25, 3.75, 4.5, 5.25, 5.75, 7];
+      for (const [i, z] of probes.entries()) {
+        for (const x of [-1.18, 0, 1.18])
+          expect(height(contact, x, z)).toBeCloseTo(sign * i * 0.18, 5);
+      }
+      for (const part of ["nosing.1", "nosing.9", "landing.3", "landing.6", "tread.7", "riser.3"]) {
+        expect(construction.parts.some((p) => p.id === "pedestrian." + part)).toBe(true);
+      }
+    }
+  });
+  it("picks two individual blocks, joint, inlay and curb; broken masonry reveals a continuous lower bed", async () => {
+    const p = {
+      length: 4,
+      bend: 0,
+      width: 2,
+      endWidth: 2,
+      course: 0.5,
+      block: 0.5,
+      bond: 0,
+      irregularity: 0,
+      wear: 0,
+      guide: 0.5,
+      leftCurb: 0.2,
+    };
+    const a = await buildPedestrian(p),
+      b = await buildPedestrian({ ...p, missing: 1 });
+    expect(pick(a, -0.75, 0.25).part).toBe("pedestrian.pavement.unit.0.0");
+    expect(pick(a, -0.25, 0.25).part).toBe("pedestrian.pavement.unit.0.1");
+    expect(pick(a, -0.5, 0.25).part).toBe("pedestrian.pavement");
+    expect(pick(a, -1.1, 0.25).part).toBe("pedestrian.left.inlay");
+    expect(pick(a, -1.17, 0.25).part).toBe("pedestrian.left.curb");
+    expect(pick(b, -0.75, 0.25).part).toBe("pedestrian.pavement");
+    expect(pick(a, -0.75, 0.25).y - pick(b, -0.75, 0.25).y).toBeCloseTo(0.007, 5);
+    expect(a.digest).toBe(b.digest);
+    expect(b.facts["Visible units"]).toBe(0);
+  });
+  it("partitions the surface without coplanar overlay, gaps or a hidden second floor", async () => {
+    for (const lod of [0, 1, 2]) {
+      const m = await buildPedestrian({
+        lod,
+        width: 2,
+        endWidth: 2,
+        length: 4,
+        bend: 0,
+        course: 0.37,
+        block: 0.39,
+        crown: 26,
+        rut: 40,
+        irregularity: 0.8,
+        leftCurb: 0,
+        rightCurb: 0,
+        missing: 0.17,
+      });
+      // Sum projected optical triangle areas; the exact top footprint
+      // is the same 8 m² irrespective of relief and the block pattern.
+      let projected = 0;
+      for (const mesh of m.meshes) {
+        for (const r of mesh.surfaces ?? []) {
+          if (!r.part.startsWith("pedestrian.pavement")) continue;
+          const at = (i: number, k: number) =>
+            mesh.positions[3 * (mesh.indices[i] ?? NaN) + k] ?? NaN;
+          for (let i = r.firstIndex; i < r.firstIndex + r.indexCount; i += 3) {
+            const x = at(i, 0),
+              z = at(i, 2);
+            const area =
+              (at(i + 1, 2) - z) * (at(i + 2, 0) - x) - (at(i + 2, 2) - z) * (at(i + 1, 0) - x);
+            if (area < -1e-7) throw new Error("Inverted pavement patch");
+            projected += area / 2;
+          }
+        }
+      }
+      expect(projected).toBeCloseTo(8, 4);
+      expect(height(m.contact, 0, 2)).toBeCloseTo(0.026, 5);
+      expect(height(m.contact, 0.5, 2)).toBeCloseTo(0.026 * 0.75 - 0.04, 5);
+    }
+  });
+  it("replays direct and Gallery recipes exactly; rejects unknown fields, impossible trim and cancelled jobs", async () => {
+    const p = {
+      ...pedestrianGallery.presets[2]?.values,
+      seed: 941,
+      steps: 0,
+      lod: 1,
+      course: 0.48,
+      block: 0.39,
+      stock: "timber" as const,
+    };
+    const a = await pedestrianGallery.build(p),
+      b = await buildPedestrian(p);
+    expect(a.facts).toEqual(b.facts);
+    expect(a.meshes.map((m) => m.positions)).toEqual(b.meshes.map((m) => m.positions));
+    await expect(pedestrianGallery.build({ ...p, style: "royal" })).rejects.toThrow();
+    await expect(buildPedestrian({ steps: 4, rise: 0.18, nose: 55 })).rejects.toThrow(/nosing/iu);
+    const controller = new AbortController();
+    controller.abort();
+    await expect(buildPedestrian({}, {}, controller.signal)).rejects.toThrow();
   });
 });
