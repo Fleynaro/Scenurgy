@@ -116,6 +116,26 @@ tick, owners and bodies stay live. Run
 `npm exec -- vitest run tests/integration/spatial/road-display.test.ts`.
 No shader compilation or player admission is asserted.
 
+[Twin Cut](twin-cut-baseline.test.ts) freezes one [two-precinct request](twin-cut.ts)
+before any search: seed 68301427, 32² at 8 m, one river, a named bridge, two
+unpinned services and 7–8 premises per signed district. A leaves one possible
+rim exit per side; B leaves four. No positive road, ramp or outlet is supplied.
+Every actual premise (including an eighth) is meant to reach the opposite
+service via that bridge. The pinned Standard and old connector editions reject
+`reach:cross` and `precinct:serveAll` respectively before dispatch.
+
+A0/B0 remove only the two new predicates. Even [pooling all possible exits](twin-cut-bounds.ts)
+allows at most three columns by two rows of old building pages per district.
+The actual [worker transport](../assets/site-transport.ts) uses a separately
+installed receiver in process. On 26ce422 each control took one dispatch:
+A0 reached `Signed district: NoFrontage`; B0 exhausted the dry approach search.
+Both retained the retry claim without changing the durable World. These are
+specific historical refusals, not impossibility proofs, generated streets or a
+playable interchange. A future positive must independently verify **both**
+districts and every approach on one cold field, cut each seam separately and
+distinguish station connectivity from native walking. Run
+`npm exec -- vitest run tests/integration/spatial/twin-cut-baseline.test.ts`.
+
 [North switchback](north-switchback.test.ts) keeps a [frozen request](north-switchback.ts)
 (seed 91372061, 31² cells, 4.625 m pitch, 1.35 m relief). The original literal requires
 `traverse:via` on a river, an operation absent from this optional catalog. It fails
