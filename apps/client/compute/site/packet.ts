@@ -546,8 +546,12 @@ export function frontierReply(
     if (raw.geometry !== undefined) throw Error("Unexpected geometry over retained survey");
     return { cell: [cell[0], cell[1]] };
   }
+  const owners = frontier.growth?.plots(cell);
+  // The current wire layout prepays a single owner header. Reject a wider
+  // issued group rather than checking just one or trusting the worker count.
+  if (owners && owners.length > 1) throw Error("Legacy signed packet requires a single owner");
+  const plot = owners?.[0];
   const geometry = geometryReply(raw.geometry);
-  const plot = frontier.growth?.at(cell);
   if (
     geometry === "split" ||
     geometry.nextSurface !== undefined ||

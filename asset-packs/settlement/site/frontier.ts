@@ -33,6 +33,9 @@ export interface SiteFrontier {
   /** Present only after independent grant, recipe and unmodified terrain verification. */
   readonly growth?: {
     readonly stock: SiteStockRegistry;
+    /** Immutable canonical receipt for all already authorized owners of this address. */
+    plots(cell: Cell): readonly StreetPlot[];
+    /** Legacy singleton consumer. A plural receipt must not be truncated. */
     at(cell: Cell): StreetPlot | undefined;
   };
   readonly kind: "Planned";

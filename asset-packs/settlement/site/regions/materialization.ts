@@ -13,6 +13,62 @@ import { openSpring } from "./tributary-binding";
 import type { RegionKit, StreetPlot } from "./contracts";
 import { visitPad, districtBlock } from "./plots";
 
+const emptyPage: readonly StreetPlot[] = Object.freeze([]);
+
+/** @param input - Already checked plot descriptors, never a grant. @returns
+ * One immutable owner index for both bounded page readers and older singleton
+ * consumers. The current authorizing verifier still permits only one plot
+ * per page. No reader may choose an arbitrary owner if that scope changes. */
+export function indexSignedPlots(input: readonly StreetPlot[]) {
+  // Match the current signed admission limit, independent of the distance
+  // between two pages, and never copy unowned extra fields from a receipt.
+  if (input.length > 48) throw RangeError("Signed plot allowance exceeded");
+  const grouped = new Map<string, StreetPlot[]>(),
+    seen = new Set<string>();
+  for (const { zone, port, front, item } of input) {
+    const { id, form, width, depth, floors, style, support, entrance, at, turn, y, pavedEntry } =
+      item;
+    if (seen.has(id)) throw Error("Duplicate signed plot owner");
+    seen.add(id);
+    const snapshot: StreetPlot = freezeData({
+      zone,
+      port,
+      front: [front[0], front[1]],
+      item: {
+        id,
+        form,
+        width,
+        depth,
+        floors,
+        support,
+        entrance,
+        turn,
+        y,
+        at: [at[0], at[1]],
+        style: { period: style.period, richness: style.richness, hue: style.hue },
+        ...(pavedEntry !== undefined && { pavedEntry }),
+      },
+    });
+    const key = districtBlock(snapshot.item.at);
+    const plots = grouped.get(key);
+    if (plots) plots.push(snapshot);
+    else grouped.set(key, [snapshot]);
+  }
+  for (const plots of grouped.values()) {
+    plots.sort((a, b) => (a.item.id < b.item.id ? -1 : 1));
+    Object.freeze(plots);
+  }
+  const plots = (cell: Cell): readonly StreetPlot[] => grouped.get(cell.join(":")) ?? emptyPage;
+  return Object.freeze({
+    plots,
+    at(cell: Cell): StreetPlot | undefined {
+      const group = plots(cell);
+      if (group.length > 1) throw Error("Legacy signed plot reader requires a single owner");
+      return group[0];
+    },
+  });
+}
+
 // Mark the projection only *after* independent proof. This capability
 // cannot cross a transfer: a receiving realm must measure its own field.
 const connections = new WeakMap<SiteFrontier, RegionKit>();
@@ -79,10 +135,9 @@ export function planSiteFrontier(
       reason: "InvalidSource",
       detail: "Unverified signed district or missing placement authority.",
     };
-  const plots = new Map<string, StreetPlot>(),
-    pads = new Map<string, number>();
+  const growth = Object.freeze({ stock, ...indexSignedPlots(plan.districts) });
+  const pads = new Map<string, number>();
   for (const plot of plan.districts) {
-    plots.set(districtBlock(plot.item.at), plot);
     // A block on the other side of the apron reads the exact same heights.
     // No consult of neighbours' residence, cache hits or generation sequence.
     visitPad(plot.item, (x, z) => {
@@ -90,7 +145,6 @@ export function planSiteFrontier(
       return true;
     });
   }
-  const growth = { stock, at: (cell: Cell) => plots.get(cell.join(":")) };
   const result: SiteFrontier = {
     ...field,
     growth,
@@ -117,7 +171,6 @@ export function planSiteFrontier(
   const owned = Object.freeze({
     ...result,
     ports: freezeData(structuredClone(field.ports)),
-    growth: Object.freeze(growth),
   });
   connections.set(owned, kit);
   return owned;

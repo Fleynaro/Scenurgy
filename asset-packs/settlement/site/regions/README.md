@@ -79,6 +79,8 @@ is derived from district ID, signed dry street station and entrance direction;
 it never uses a worker, block residency order or array index. No search is
 replayed on restore. See [gateway proofs](../../../../tests/integration/settlement/site-regional.test.ts).
 
+The [signed owner index](materialization.ts) is a detached, immutable page lookup with canonical owner order. The existing packet decoder reads this same lookup, not another address map reconstructed from a worker result. Its fixed-width legacy envelope still accepts zero or one owner; the singleton reader and packet decoder explicitly reject a larger owner set. The [density witness](../../../../tests/integration/settlement/site-dense-page-owners.test.ts) compares two separately valid, disjoint native houses on one page without publishing that combination. It checks both visual and Havok ownership simultaneously in a detached comparison, and preserves measured bytes and index fingerprints of the existing one-owner packet. The authorizing planner and current World replay still enforce one foundation owner per page.
+
 ## Optional finite confluence on signed land
 
 Install [tributarySitePack](../../specialists/site/tributary.ts) alongside
@@ -92,7 +94,7 @@ height samples. These values enter the catalog hash. Both the unchanged pin
 and the matching local provider must be present on recovery.
 
 A successful new World stores only the catalog, the parent port identifier
-and <=48 ordered stations. The receiving channel is the *first end* of the
+and <=48 ordered stations. The receiving channel is the _first end_ of the
 named ordered river, not a nearby wet pixel. Preserve the original inlet and
 its continuing height; cell one is a level lateral lip. The spring must be
 higher with enough relief for freeboard. There is no reservoir simulation,
