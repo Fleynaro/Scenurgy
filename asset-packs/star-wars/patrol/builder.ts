@@ -3,13 +3,14 @@ import {
   wearableColor,
   WearableMesh,
   type GalleryField,
+  type GalleryMesh,
   type GalleryValues,
   type WearableBuilder,
   type WearableFitContext,
 } from "@scenurgy/asset-sdk";
 import { amount, paint, toggle, value, Finishes } from "./finish";
 import { helmet, cuirass, belt } from "./shells";
-import { boots, gloves, plates } from "./limbs";
+import { bindBoots, boots, gloves, plates } from "./limbs";
 
 const upper = ["leftUpperArm", "rightUpperArm"];
 const lower = ["leftForearm", "rightForearm"];
@@ -44,6 +45,10 @@ interface Cut {
   /** @param ctx - Measured body. @param mesh - Trim writer. @param p - Finishes.
    * @param regions - Paired limb cuts. @returns Nothing; appends to the local writer. */
   draw(ctx: WearableFitContext, mesh: WearableMesh, p: Finishes, regions: readonly string[]): void;
+  /** @param ctx - Actual bind sockets. @param draws - Freshly emitted trim
+   * batches, never body or shared shell buffers. @returns Nothing; only the
+   * owning cut may replace its rigid default influences at articulated seams. */
+  bind?(ctx: WearableFitContext, draws: readonly GalleryMesh[]): void;
 }
 
 /** One runtime instance per detachable offer. Shared livery controls apply
@@ -129,7 +134,9 @@ class PatrolPiece implements WearableBuilder {
     const p = new Finishes(ctx.values, ctx.body.level),
       mesh = new WearableMesh(ctx.body.level);
     this.cut.draw(ctx, mesh, p, this.anchors);
-    return [...(this.cut.mask ? [] : lining(ctx, this.coverage, p)), ...mesh.build()];
+    const draws = mesh.build();
+    this.cut.bind?.(ctx, draws);
+    return [...(this.cut.mask ? [] : lining(ctx, this.coverage, p)), ...draws];
   }
 }
 
@@ -298,7 +305,9 @@ export const patrol: readonly WearableBuilder[] = [
         slots: ["body:feet"],
         regions: feet,
         mask: feet,
+        anchors: [...feet, "leftShin", "rightShin"],
         draw: boots,
+        bind: bindBoots,
         fields: [amount("rise", "Boot rise", 12, 92, "mm")],
         defaults: { rise: 58 },
       },

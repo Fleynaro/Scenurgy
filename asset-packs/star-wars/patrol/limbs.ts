@@ -2,6 +2,7 @@ import { wrap } from "./sections";
 import {
   fittedShell,
   wearableBounds,
+  type GalleryMesh,
   type WearableFitContext,
   type WearableMesh,
   type WearableRing,
@@ -118,6 +119,63 @@ export function gloves(ctx: WearableFitContext, mesh: WearableMesh, p: Finishes)
       [x + dir * 0.011, y + h * 0.22, z],
       [0.004, h * 0.093, b.depth * 0.55],
     );
+  }
+}
+
+/** @param ctx - Current body and actual palette. @param side - One leg.
+ * @returns A two-joint transfer for the ankle loop, sampled from the
+ * instep at precisely the height where the boot shaft begins. The indexed
+ * owner cuts exclude hidden neighbours in the same material batch. */
+function ankleSeam(ctx: WearableFitContext, side: string) {
+  const region = side + "Foot",
+    foot = ctx.joint(ctx.anchor(region).joint),
+    shin = ctx.joint(ctx.anchor(side + "Shin").joint),
+    draws = ctx.meshes(region),
+    top = wearableBounds(draws).top;
+  let distal = 0,
+    proximal = 0;
+  for (const { positions, indices, skin } of draws) {
+    if (!skin) throw Error("Missing instep skin " + region);
+    // top is an extremum of these same Float32 streams. Use the actual
+    // rim, not an arbitrary distance band that could also include toes.
+    for (const vertex of indices) {
+      if (positions[3 * vertex + 1] !== top) continue;
+      for (let lane = 4 * vertex; lane < 4 * vertex + 4; lane++) {
+        const bone = skin.indices[lane],
+          weight = skin.weights[lane] ?? 0;
+        if (bone === foot) distal += weight;
+        else if (bone === shin) proximal += weight;
+      }
+    }
+  }
+  if (shin === foot || !(distal + proximal > 0)) throw Error("Missing ankle binding " + region);
+  return { foot, shin, top, fraction: proximal / (distal + proximal) };
+}
+
+/** @param ctx - Fitting data of this specific wearer and representation.
+ * @param draws - Unshared boot batches emitted by the local trim writer.
+ * @returns Nothing. The tread, toe box and lower vamp remain foot-rigid.
+ * The ankle ring inherits the instep's blend. Both top rings, including
+ * the duplicated cap vertices, follow the lower leg as the foot flexes.
+ * GPU interpolation spans the two adjacent bands without adding vertices. */
+export function bindBoots(ctx: WearableFitContext, draws: readonly GalleryMesh[]) {
+  const left = ankleSeam(ctx, "left"),
+    right = ankleSeam(ctx, "right");
+  if (left.foot === right.foot) throw Error("Ambiguous boot anchors");
+  for (const { positions, skin } of draws) {
+    if (!skin) throw Error("Missing boot skin");
+    for (let vertex = 0; vertex < positions.length / 3; vertex++) {
+      const base = 4 * vertex;
+      const carrier = skin.indices[base];
+      const seam = carrier === left.foot ? left : carrier === right.foot ? right : undefined;
+      if (!seam) throw Error("Unknown boot palette");
+      const y = positions[3 * vertex + 1] ?? NaN;
+      if (y < seam.top) continue;
+      const fraction = y === seam.top ? seam.fraction : 1;
+      skin.indices[base + 1] = seam.shin;
+      skin.weights[base] = 1 - fraction;
+      skin.weights[base + 1] = fraction;
+    }
   }
 }
 
