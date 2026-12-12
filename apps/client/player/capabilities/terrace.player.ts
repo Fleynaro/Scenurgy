@@ -1,3 +1,4 @@
+import type { Scene } from "@babylonjs/core/scene";
 import { author, canonicalJson, GenerationGateway, parseWorldSeed } from "@scenurgy/contracts";
 import { circulationModule } from "@scenurgy/settlement-pack/manifest";
 import { installation } from "../../composition/installed-packs";
@@ -166,11 +167,20 @@ export const terrace: PlayerCapability = {
       signal.throwIfAborted();
       status.dataset.collisionReady = "false";
       status.dataset.walkMode = "unavailable";
+      let viewport: Scene | undefined;
+      const visual = new AbortController();
       const view = await openStaticSurfaceView(canvas, scene, {
         signal,
         observe,
         camera: overview,
-        ...(walking && { installInteraction: walking.install }),
+        installInteraction: async (world, orbit) => {
+          viewport = world;
+          const release = await walking?.install(world, orbit);
+          return () => {
+            visual.abort();
+            release?.();
+          };
+        },
       });
       let index = 0,
         closed = false;
@@ -197,6 +207,10 @@ export const terrace: PlayerCapability = {
         if (closed) return;
         closed = true;
         mode.disconnect();
+        if (status.dataset.worldId === head.world && status.dataset.timeline === head.timeline) {
+          delete status.dataset.terraceDetail;
+          delete status.dataset.residentTriangles;
+        }
         button.remove();
         step.removeEventListener("click", cycle);
         view.dispose();
@@ -222,9 +236,35 @@ export const terrace: PlayerCapability = {
           visualReady: "true",
           ...(area && { witness: area.witness }),
           triangles: String(measured.triangles),
+          residentTriangles: String(measured.triangles),
+          terraceDetail: "static",
           owners: String(evidence.entities.length),
           transfers: String(district.transfers?.length ?? 0),
         });
+        // Never block a usable view, contact lease or save on the optional
+        // camera-driven detail module. It cannot change the native backend.
+        const installedScene = viewport;
+        if (installedScene) {
+          void import("./terrace-camera")
+            .then(({ followTerrace }) =>
+              followTerrace(
+                [journal, district, installedScene, visual.signal, observe],
+                (tier, original, resident) => {
+                  if (closed || signal.aborted || visual.signal.aborted) return;
+                  status.dataset.residentTriangles = String(
+                    measured.triangles - original + resident,
+                  );
+                  status.dataset.terraceDetail = tier;
+                },
+              ),
+            )
+            .catch(() => {
+              // A declined optional representation leaves the full surface intact.
+              // Report the refusal independently of World and contact readiness.
+              if (!signal.aborted && !visual.signal.aborted)
+                observe("player.terraces.detail").finish("error");
+            });
+        }
         status.textContent =
           status.getAttribute("data-walk-mode") === "walking"
             ? "Walking on checked ground."

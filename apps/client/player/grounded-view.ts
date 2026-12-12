@@ -46,6 +46,9 @@ const profile = Object.freeze({
   endpointError: 1e-5,
 });
 const tickMs = 1000 / 30;
+// Page-local activation counter for diagnostics. Not a grant, native handle,
+// World stamp or bookmark; cold runs and different tabs are incomparable.
+let activated = 0;
 
 /** @param world - Bounded host snapshot with independently surveyed coverage and collision resources.
  * @param controls - The existing local viewport, status and optional action button.
@@ -79,6 +82,11 @@ export function createGroundedView(
         observation: observe("physics.static-contacts.activate"),
       });
       if (contacts.kind !== "Activated") return () => {};
+      let revision: string | undefined;
+      const clearRevision = () => {
+        if (revision && status.dataset.contactRevision === revision)
+          delete status.dataset.contactRevision;
+      };
       let walk: GroundedTraversal | undefined;
       let unbind: (() => void) | undefined;
       let closed = false;
@@ -88,6 +96,7 @@ export function createGroundedView(
         unbind?.();
         walk?.dispose();
         contacts.dispose();
+        clearRevision();
         bookmark = undefined;
         // A retired async installer may finish after a new attempt has claimed these shared controls.
         if (!signal.aborted) {
@@ -130,6 +139,8 @@ export function createGroundedView(
           dispose();
           return () => {};
         }
+        revision = String(++activated);
+        status.dataset.contactRevision = revision;
         status.dataset.collisionReady = "true";
         status.dataset.contactBodies = String(contacts.bodies);
         status.dataset.contactTriangles = String(contacts.triangles);
@@ -222,6 +233,7 @@ export function createGroundedView(
             // A changed head, native membership or ownership invalidates the complete local domain.
             // Stop projecting walkability and discard the optional bookmark before accepting another input.
             if (active) mode(false);
+            clearRevision();
             status.dataset.collisionReady = "false";
             status.dataset.walkMode = "unavailable";
             step.hidden = step.disabled = true;

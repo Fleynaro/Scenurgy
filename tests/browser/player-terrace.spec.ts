@@ -61,6 +61,29 @@ test("walk the registered stairs into rock and recover at the same eye after a c
     triangles = await status.getAttribute("data-triangles");
   if (!world || !timeline || !triangles) throw Error("Missing terrace evidence");
   expect(Number(triangles)).toBeGreaterThan(0);
+  // Source availability and the attached, post-render draw count have
+  // different meanings. Only a real reduction on this installed owner counts.
+  await expect(status).toHaveAttribute("data-terrace-detail", "patches", { timeout: 15000 });
+  const compact = await status.getAttribute("data-resident-triangles"),
+    contact = await status.getAttribute("data-contact-revision"),
+    solids = await status.getAttribute("data-contact-triangles");
+  if (!compact || !contact || !solids) throw Error("No live detail evidence");
+  expect(Number(compact)).toBeGreaterThan(0);
+  expect(Number(compact)).toBeLessThan(Number(triangles));
+  const held = async (tier: "cells" | "patches") => {
+    await expect(status).toHaveAttribute("data-terrace-detail", tier);
+    await expect(status).toHaveAttribute(
+      "data-resident-triangles",
+      tier === "cells" ? triangles : compact,
+    );
+    await expect(status).toHaveAttribute("data-triangles", triangles);
+    await expect(status).toHaveAttribute("data-contact-revision", contact);
+    await expect(status).toHaveAttribute("data-contact-triangles", solids);
+    await expect(status).toHaveAttribute("data-contact-bodies", "5");
+    await expect(status).toHaveAttribute("data-witness", witness);
+    await expect(status).toHaveAttribute("data-walk-mode", "walking");
+    await expect(status).toHaveAttribute("data-collision-ready", "true");
+  };
   const canvas = page.getByLabel("Generated terraced passages");
   await canvas.screenshot({ path: info.outputPath("overview.png") });
   for (const angle of ["Entrance", "Stairs", "Upper landing", "Rock entrance", "Inside passage"]) {
@@ -71,6 +94,7 @@ test("walk the registered stairs into rock and recover at the same eye after a c
   await page.getByRole("button", { name: "Walk on ground" }).click();
   await expect(status).toHaveAttribute("data-walk-mode", "walking");
   const start = await centre(status);
+  await held("patches");
   const until = holdKey(page);
   await until("w", 0, start[0] + 5.3);
   await until("a", 2, start[2] - 3.35);
@@ -79,6 +103,15 @@ test("walk the registered stairs into rock and recover at the same eye after a c
   await canvas.screenshot({ path: info.outputPath("walking-landing.png") });
   await until("a", 2, start[2] - 4.35);
   await until("w", 0, start[0] + 22.9);
+  await held("cells");
+  // Back through the real upper aperture, then forwards again without
+  // leaving the grounded observer, resetting it or changing the contact set.
+  await until("s", 0, start[0] + 15);
+  await held("patches");
+  expect((await centre(status))[1]).toBeCloseTo(start[1] + 3, 4);
+  await canvas.screenshot({ path: info.outputPath("walking-reverse.png") });
+  await until("w", 0, start[0] + 22.9);
+  await held("cells");
   const inside = await centre(status);
   expect(inside[1]).toBeCloseTo(start[1] + 3, 4);
   await canvas.screenshot({ path: info.outputPath("walking-under-rock.png") });
@@ -92,6 +125,8 @@ test("walk the registered stairs into rock and recover at the same eye after a c
     page.getByRole("group", { name: "Walking controls", includeHidden: true }),
   ).toHaveCount(0);
   await expect(status).toHaveAttribute("data-collision-ready", "false");
+  await expect(status).not.toHaveAttribute("data-contact-revision", /.+/u);
+  await expect(status).not.toHaveAttribute("data-resident-triangles", /.+/u);
   await page.close();
   const cold = await context.newPage();
   try {
@@ -108,11 +143,15 @@ test("walk the registered stairs into rock and recover at the same eye after a c
     await expect(reopened).toHaveAttribute("data-witness", witness);
     await expect(reopened).toHaveAttribute("data-contact-bodies", "5");
     await expect(reopened).toHaveAttribute("data-walk-mode", "walking");
+    await expect(reopened).toHaveAttribute("data-terrace-detail", "cells", { timeout: 15000 });
+    await expect(reopened).toHaveAttribute("data-resident-triangles", triangles);
     const resumed = await centre(reopened);
     for (const i of [0, 1, 2] as const) expect(resumed[i]).toBeCloseTo(inside[i], 4);
     await cold.getByRole("button", { name: "Inspect from outside", exact: true }).click();
     await cold.getByRole("button", { name: "View Entrance", exact: true }).click();
     await expect(reopened).toHaveAttribute("data-angle", "Entrance");
+    await expect(reopened).toHaveAttribute("data-terrace-detail", "patches");
+    await expect(reopened).toHaveAttribute("data-resident-triangles", compact);
     await cold.getByRole("button", { name: "Close world" }).click();
   } finally {
     await cold.close();
@@ -134,6 +173,8 @@ test("the terrace orbit still opens without a native backend, but walking does n
   await expect(status).toHaveAttribute("data-visual-ready", "true", { timeout: 45000 });
   await expect(status).toHaveAttribute("data-collision-ready", "false");
   await expect(status).toHaveAttribute("data-walk-mode", "unavailable");
+  await expect(status).toHaveAttribute("data-terrace-detail", "patches", { timeout: 15000 });
+  await expect(status).not.toHaveAttribute("data-contact-revision", /.+/u);
   await expect(page.getByRole("button", { name: "Walk on ground" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Save checkpoint" })).toBeEnabled();
   await page.getByRole("button", { name: "Close world" }).click();

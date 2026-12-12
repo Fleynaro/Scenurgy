@@ -92,3 +92,20 @@ identity, physical rays, Babylon triangle picks and grounded movement during
 publication, retreat and cancellation. A sealed visual with open contacts
 and a missing contact triangle with intact visuals fail independently.
 These checks do not measure pixels, semantic vision or mobile performance.
+
+The ordinary **Terraced passages** player now requests this presentation
+[after the first frame](terrace-camera.ts). Orbit, flight and the grounded
+camera all use distance to the closest point of the measured cut envelope.
+At four cells or closer the player requests the original sheet; at seven
+cells or farther it requests compact patches. Between those edges it
+holds the previous resident. No toggle, physics activation or new World
+command is involved. A late request from another camera cannot publish.
+Missing optional stock leaves the visible source usable.
+
+The World status element distinguishes the full accepted `data-triangles`
+from the post-render `data-resident-triangles` and `data-terrace-detail`
+(`static`, `cells`, `patches`). These are counts for the entire submitted
+surface set, not a count of fragments in view or graphics-driver bytes.
+`data-contact-revision` is a separate, transient, page-local counter of
+successful native controller activations. It is removed on retirement and
+is neither a grant nor meaningful across pages.
