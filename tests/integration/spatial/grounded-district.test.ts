@@ -107,3 +107,118 @@ it("does not truncate a long list of registered sources into a false positive", 
     }),
   ).toMatchObject({ kind: "Unknown", reason: "BudgetExceeded" });
 });
+
+it.each([false, true])(
+  "cannot ground a turning plaza using only the two backed streets (%s)",
+  (turned) => {
+    const frame = id("junction-bedding");
+    const upper = 3250;
+    const at = (x: number, y: number, z: number): Vec3 =>
+      turned ? [z + 2375, y - 750, -x - 1125] : [x - 13250, y, z + 7750];
+    const start = id("orchard-entry"),
+      end = id("storehouse-exit"),
+      west = id("entry-rim"),
+      north = id("exit-rim"),
+      hub = id("turning-square"),
+      bed = id("graded-square");
+    const through = [{ from: start, to: end }];
+    const request: GroundedDistrictRequest = {
+      frame,
+      stations: [
+        { id: start, candidates: [{ atMm: at(-14500, upper, 0), cost: 0 }] },
+        { id: end, candidates: [{ atMm: at(0, upper, -16500), cost: 0 }] },
+      ],
+      junctions: [
+        {
+          id: hub,
+          candidates: [{ atMm: at(0, upper, 0), cost: 0 }],
+          sideMm: 7000,
+          ports: [
+            { id: west, edge: turned ? "south" : "west", traffic: "in" },
+            { id: north, edge: turned ? "west" : "north", traffic: "out" },
+          ],
+          movements: [{ from: west, to: north }],
+        },
+      ],
+      required: through,
+      widthMm: 2500,
+      headroomMm: 2700,
+      thicknessMm: 500,
+      gradePermille: 85,
+      topologyLimit: 3,
+      placementLimit: 12,
+      corridors: [
+        {
+          lane: { id: id("street-a"), from: start, to: west, mode: "level", traffic: "forward" },
+          required: true,
+          cost: 0,
+        },
+        {
+          lane: { id: id("street-b"), from: north, to: end, mode: "level", traffic: "forward" },
+          required: true,
+          cost: 0,
+        },
+      ],
+    };
+    const slab = (
+      name: typeof bed,
+      x0: number,
+      z0: number,
+      x1: number,
+      z1: number,
+      hole = false,
+    ) => {
+      const y = upper - request.thicknessMm;
+      const positions = Float32Array.from(
+        [at(x0, y, z0), at(x0, y, z1), at(x1, y, z1), at(x1, y, z0)].flat(),
+        (v) => v / 1000,
+      );
+      return {
+        id: name,
+        kind: "soil" as const,
+        frame,
+        geometry: { positions, indices: Uint16Array.of(0, 1, 2, 0, 2, 3) },
+        collision: {
+          positions: positions.slice(),
+          indices: hole ? Uint16Array.of(0, 1, 3) : Uint16Array.of(0, 1, 3, 1, 2, 3),
+        },
+      };
+    };
+    const a = slab(id("west-cut"), -14500, -1250, -3500, 1250);
+    const b = slab(id("north-cut"), -1250, -16500, 1250, -3500);
+    const survey = {
+      admits: () => true,
+      candidates: () => [],
+      beds: ({ id: lane }: RoadNetworkDemand["links"][number]) =>
+        lane === id("street-a") ? [a] : [b],
+    };
+    expect(proposeGroundedDistrictRoads(request, survey)).toMatchObject({
+      kind: "Unknown",
+      reason: "SearchExhausted",
+    });
+    const full = slab(bed, -3500, -3500, 3500, 3500);
+    const torn = slab(bed, -3500, -3500, 3500, 3500, true);
+    expect(
+      proposeGroundedDistrictRoads(request, { ...survey, junctionBeds: () => [torn] }),
+    ).toMatchObject({ kind: "Unknown", reason: "SearchExhausted" });
+    expect(
+      proposeGroundedDistrictRoads(request, { ...survey, junctionBeds: () => [full] }),
+    ).toMatchObject({
+      kind: "Proposed",
+      junctionBeds: [{ road: hub, bed }],
+      value: { evidence: { paths: [[id("street-a"), hub, id("street-b")]] } },
+    });
+    expect(
+      proposeGroundedDistrictRoads(
+        {
+          ...request,
+          junctionBedPins: [{ junction: hub, bed: id("authored-quarry") }],
+        },
+        { ...survey, junctionBeds: () => [full] },
+      ),
+    ).toMatchObject({
+      kind: "Unknown",
+      reason: "SearchExhausted",
+    });
+  },
+);

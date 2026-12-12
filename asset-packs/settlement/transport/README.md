@@ -67,8 +67,12 @@ inclination mismatch does not become a foundation based on sampled centreline he
 
 Use the stricter [grounded district option](grounded-district.ts) when the host has authorized
 both road and land evidence. It admits every selected lane only with direct bedding or a
-complete line of its own bearings. A fixed bed binds that corridor to the requested source.
-The component does not certify district terminal joins, obtain a grant or publish a World.
+complete line of its own bearings. It separately measures every junction's full square
+underside against an authorized direct bed. Connecting two grounded lanes cannot prove
+a floating turning pad. Fixed lane and junction bed pins bind the real surface to the
+requested source. Suspended turning pads without their own direct bed are unresolved in
+this profile. The component does not certify district terminal joins, obtain a grant or
+publish a World.
 
 Treat a terminal as immutable retained stock, not a road flag. [Terminal joins](terminal-joins.ts)
 read measured owner stubs at their free ends, preserve exact scope and direction, and check a
