@@ -6,13 +6,22 @@ import { arclightDesign, starKey } from "./spacecraft/ships/cruiser/identity";
 import { deathStarStation, falcon, provider, providence, venator } from "./worker-assets";
 import { decodeArclightParameters } from "./spacecraft/ships/cruiser/parameters";
 import { DeathStarBuilder, decodeDeathStarRecipe } from "./spacecraft/stations/death-star/builder";
-import { decodeDeathStarParameters, deathStarDesign } from "./spacecraft/stations/death-star/parameters";
+import {
+  decodeDeathStarParameters,
+  deathStarDesign,
+} from "./spacecraft/stations/death-star/parameters";
 import { HandBuilder, decodeHandRecipe } from "./spacecraft/ships/invisible-hand/builder";
-import { decodeHandParameters, providenceDesign } from "./spacecraft/ships/invisible-hand/parameters";
+import {
+  decodeHandParameters,
+  providenceDesign,
+} from "./spacecraft/ships/invisible-hand/parameters";
 import { LaatBuilder, decodeLaatRecipe } from "./spacecraft/ships/laat/builder";
 import { decodeLaatParameters, laatDesign, laatProvider } from "./spacecraft/ships/laat/parameters";
 import { FalconBuilder, decodeFalconRecipe } from "./spacecraft/ships/millennium-falcon/builder";
-import { decodeFalconParameters, falconDesign } from "./spacecraft/ships/millennium-falcon/parameters";
+import {
+  decodeFalconParameters,
+  falconDesign,
+} from "./spacecraft/ships/millennium-falcon/parameters";
 import { MunificentBuilder, decodeMunificentRecipe } from "./spacecraft/ships/munificent/builder";
 import {
   decodeMunificentParameters,
@@ -40,6 +49,7 @@ export {
   starWarsManifest1_4,
   starWarsManifest1_5,
   starWarsManifest1_6,
+  starWarsManifest1_7,
 } from "./worker-assets";
 
 /** @param pin - Host-verified edition of this pack. @returns Its worker-local, codec-checked cruiser operation. */
@@ -179,3 +189,6 @@ export {
 export { defaults as imperialDefaults } from "./spacecraft/ships/star-destroyer/parameters";
 export type { ImperialRecipe } from "./spacecraft/ships/star-destroyer/builder";
 export type { ImperialParameters } from "./spacecraft/ships/star-destroyer/parameters";
+
+export { linkWalkway } from "./levels/walkway";
+export { linkConsole } from "./props/console";

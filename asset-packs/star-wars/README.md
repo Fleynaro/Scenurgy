@@ -6,6 +6,8 @@
 
 - [Spacecraft](spacecraft/README.md): ship and station builders, plus their private exterior helpers.
 - [Equipment](equipment/README.md): independent wearable pieces and outfit presets.
+- [Levels](levels/README.md): architecture assembled from independent hall and walkway builders.
+- [Props](props/README.md): standalone interior objects such as the [console](props/console/README.md).
 - [Shared geometry](shared/README.md): pack-local geometry utilities, not model builders.
 
 [Classic stormtrooper](equipment/classic/README.md) and [Polar patrol](equipment/patrol/README.md) add independently fitted cosmetic pieces through the [wearable provider entry point](wearables.ts), separate from the ship catalog.
@@ -25,7 +27,7 @@ Within `star-wars:galaxy` the pack provides four capital ships of type `star-war
 | [Munificent-class star frigate](spacecraft/ships/munificent/README.md) | `star-wars:munificent-v1` | `star-wars:munificentFrigate` | 1.6.0         |
 | [Imperial Star Destroyer](spacecraft/ships/star-destroyer/README.md)   | `star-wars:imperial-v1`   | `star-wars:imperialCruiser`   | 1.7.0         |
 
-Version 1.7.0 introduces the Imperial Star Destroyer. Version 1.6.0 adds the frigate. Version 1.5.0 retains the gunship, the station from 1.4.0 and all four ships from 1.3.0. Version 1.2.0 links the three cruisers, 1.1.0 links Arclight and Venator, and 1.0.0 links Arclight alone. The catalog tests rebuild each earlier ship and the station from a sealed recipe in a fresh registry and compare the original manifest, recipe and distant-LOD buffer digests. [Compatibility fixtures](../../tests/integration/assets/arclight-catalog.test.ts)
+Version 1.8.0 adds separate walkway and console operations; the complete hall remains an isolated Models assembly. Version 1.7.0 introduces the Imperial Star Destroyer and is retained unchanged. Version 1.6.0 adds the frigate. Version 1.5.0 retains the gunship, the station from 1.4.0 and all four ships from 1.3.0. Version 1.2.0 links the three cruisers, 1.1.0 links Arclight and Venator, and 1.0.0 links Arclight alone. The catalog tests rebuild each earlier ship and the station from a sealed recipe in a fresh registry and compare the original manifest, recipe and distant-LOD buffer digests. [Compatibility fixtures](../../tests/integration/assets/arclight-catalog.test.ts)
 
 Both Star Destroyers use the existing cruiser type. Resolve `imperial`, `imperial-star-destroyer` or `Imperial Star Destroyer` as a design to select the Imperial class, or `venator` to select the Republic carrier. Each accepts multiple instances. The two operations reject each other's design pins. Open the Imperial operation with `registry.open("cruiser", "star-wars:imperialCruiser", { setting: starWarsSetting })`.
 

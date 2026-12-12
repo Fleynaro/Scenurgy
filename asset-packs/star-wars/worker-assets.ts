@@ -1,6 +1,9 @@
 import type { AssetProviderPack } from "@scenurgy/asset-sdk";
 import type { PackPin, SymbolDefinition } from "@scenurgy/contracts";
 import type * as Providers from "./index";
+import { hallSymbols } from "./levels/theed-power-core/identity";
+import { walkwaySymbols } from "./levels/walkway/identity";
+import { consoleSymbols } from "./props/console/identity";
 import { arclightDesign, starKey } from "./spacecraft/ships/cruiser/identity";
 import { symbols } from "./spacecraft/ships/cruiser/materials";
 import { extraSymbols as deathStarSymbols } from "./spacecraft/stations/death-star/materials";
@@ -240,7 +243,7 @@ export const starWarsManifest1_6 = {
 /** Imperial and Venator are separate repeatable designs of the same cruiser type.
  * Keep the aliases specific because both classes are Star Destroyers.
  */
-export const starWarsManifest = {
+export const starWarsManifest1_7 = {
   ...starWarsManifest1_6,
   version: "1.7.0",
   symbols: [
@@ -262,6 +265,16 @@ export const starWarsManifest = {
     },
     ...imperialSymbols.map((symbol) => ({ ...symbol, settings })),
   ] satisfies readonly SymbolDefinition[],
+} as const;
+
+/** The current setting includes reusable walkway and console operations.
+ * The complete power-hall preview composes those parts with the Levels
+ * passage kernel; it is not a new World-generation provider.
+ */
+export const starWarsManifest = {
+  ...starWarsManifest1_7,
+  version: "1.8.0",
+  symbols: [...starWarsManifest1_7.symbols, ...walkwaySymbols, ...consoleSymbols, ...hallSymbols],
 } as const;
 
 /** @param pin - Exact installation approved by the worker, including its manifest digest.
@@ -287,10 +300,22 @@ export default {
     manifest: starWarsManifest,
     link: async (pin) => {
       const pack = await import("./index");
-      return [...operations1_6(pin, pack), pack.linkImperial(pin)];
+      return [
+        ...operations1_6(pin, pack),
+        pack.linkImperial(pin),
+        pack.linkWalkway(pin),
+        pack.linkConsole(pin),
+      ];
     },
   },
   retained: [
+    {
+      manifest: starWarsManifest1_7,
+      link: async (pin) => {
+        const pack = await import("./index");
+        return [...operations1_6(pin, pack), pack.linkImperial(pin)];
+      },
+    },
     {
       manifest: starWarsManifest1_6,
       link: async (pin) => operations1_6(pin, await import("./index")),

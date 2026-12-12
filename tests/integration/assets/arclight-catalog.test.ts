@@ -36,6 +36,7 @@ import {
   starWarsManifest1_4,
   starWarsManifest1_5,
   starWarsManifest1_6,
+  starWarsManifest1_7,
   starWarsSetting,
   venatorDesign,
 } from "@scenurgy/star-wars-pack";
@@ -149,7 +150,7 @@ it("discovers four cruiser designs and the named Invisible Hand within their set
 
 it("binds the Imperial class to the cruiser operation and rejects a Venator pin", async () => {
   const { catalog, registry } = await install(atlasManifest, starWarsManifest);
-  expect(catalog.packPin("star-wars")?.version).toBe("1.7.0");
+  expect(catalog.packPin("star-wars")?.version).toBe("1.8.0");
   expect(imperialDesign).toBe("star-wars:imperial-v1");
   expect(imperialProvider).toBe("star-wars:imperialCruiser");
   for (const name of ["Imperial Star Destroyer", "imperial-star-destroyer", imperialDesign]) {
@@ -349,7 +350,7 @@ it("discovers the LAAT/i design and opens its gunship operation in the Star Wars
 
 it("offers a repeatable Munificent class only for frigates in the Star Wars setting", async () => {
   const { catalog, registry } = await install(starWarsManifest, atlasManifest);
-  expect(catalog.packPin("star-wars")?.version).toBe("1.7.0");
+  expect(catalog.packPin("star-wars")?.version).toBe("1.8.0");
   const type = "star-wars:Frigate";
   expect(catalog.resolve("frigate", "type", scope, "").id).toBe(type);
   expect(munificentDesign).toBe("star-wars:munificent-v1");
@@ -822,4 +823,37 @@ it("loads an asynchronous registration only after a digest match and fences canc
     linkWorkerAssetRegistry(current.catalog, controller.signal, [delayed]),
   ).rejects.toThrow("Expired lease");
   expect(calls).toBe(1);
+});
+
+it("restores the pinned Imperial ship from the last catalog without level props", async () => {
+  // Measured in the released 1.7 catalog before introducing the new provider IDs.
+  const { catalog, registry } = await install(starWarsManifest1_7);
+  expect(catalog.packPin("star-wars")?.digest).toBe(
+    "4e5f50ad96f5b780d44348962e0a4ffef3eb67344ede919d97515dc1c3798780",
+  );
+  const { input, control } = await shipRequest(catalog.lock);
+  const operation = registry.open("cruiser", imperialProvider, scope);
+  const prepared = await operation.prepare(input, control);
+  if (prepared.kind !== "Witness") throw Error("Legacy preparation failed");
+  expect(prepared.value.digest).toBe(
+    "ff04dd04c0a40a12795ed4a2085d62f260dd0fb0920c12524aafd03fa324b0a6",
+  );
+  const request = { prepared: prepared.value, level: 2, token: input.token, budget: input.budget };
+  const current = (await install(starWarsManifest)).registry;
+  await expect(
+    current.open("cruiser", imperialProvider, scope).build(request, control),
+  ).rejects.toMatchObject({
+    code: "PackageUnavailable",
+  });
+  const built = await operation.build(request, control);
+  if (built.kind !== "Witness") throw Error("Legacy rematerialization failed");
+  const hash = createHash("sha256");
+  for (const batch of built.value.geometry) {
+    hash.update(canonicalJson(batch.surfaces));
+    for (const stream of [batch.positions, batch.normals, batch.indices])
+      hash.update(new Uint8Array(stream.buffer, stream.byteOffset, stream.byteLength));
+  }
+  expect(hash.digest("hex")).toBe(
+    "fa996bc03a68a336d07f33145269f0d32fa7cc47b610dab9c774c923d517d79b",
+  );
 });

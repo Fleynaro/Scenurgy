@@ -87,3 +87,14 @@ Run `npx vitest run tests/unit/*gallery*.test.ts tests/unit/model-library.test.t
 A field can carry structured-clone-safe `visibleWhen` clauses. For example, `[{ panels: [2, 3], trim: [true] }, { finish: ["polished"] }]` shows a control for trimmed two- or three-panel objects or for any polished object. [Discovery](catalog.ts) checks references. The [editor](Parameters.tsx) filters empty groups and falls back to all applicable fields when a selected group disappears. Hidden settings stay in the validated draft, including during undo, prompt edits and export.
 
 An optional [surface map](../../../packages/asset-sdk/gallery-surface-map.ts) adds detail without increasing mesh tessellation. Each normalized UV stream uses north-first sRGB RGBA8 pixels, mipmapped periodic U and clamped V. Alpha is opt-in raster coverage, not a collision or semantic transmission claim. The worker validates dimensions, UVs and full backing bytes, transfers the arrays once, and uses the same map for software cards. Babylon releases the shared textures with their current preview. Providers must still bound their own allocation and choose smaller maps or no map in distant representations.
+
+
+## Star Wars architectural modules
+
+Choose **Models → Star Wars** or open a card directly:
+
+- `/models.html?model=star-wars%2Ftheed-power-core`: [Theed Palace Power Core](../../../asset-packs/star-wars/levels/theed-power-core/README.md), an editable architectural assembly with a Levels corridor interface.
+- `/models.html?model=star-wars%2Fwalkway`: [walkway builder](../../../asset-packs/star-wars/levels/walkway/README.md), also used by the hall.
+- `/models.html?model=star-wars%2Fconsole`: [standalone console](../../../asset-packs/star-wars/props/console/README.md), separate from the hall and its corridor.
+
+These workbench previews use the real builders without opening or writing a World.

@@ -1,4 +1,8 @@
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
+import { powerHallGallery } from "./levels/theed-power-core";
+import walkway from "./levels/walkway/gallery";
+import { consoleGallery } from "./props/console";
+import { starWarsManifest } from "./worker-assets";
 import arclight from "./spacecraft/ships/cruiser/gallery";
 import deathStar from "./spacecraft/stations/death-star/gallery";
 import invisibleHand from "./spacecraft/ships/invisible-hand/gallery";
@@ -18,4 +22,7 @@ export default [
   laat,
   munificent,
   imperial,
+  powerHallGallery,
+  walkway,
+  consoleGallery(starWarsManifest),
 ] satisfies readonly GalleryBuilder[];
