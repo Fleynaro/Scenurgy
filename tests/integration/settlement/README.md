@@ -10,6 +10,12 @@ fixed heights, compare distinct prior surveys with identical paved surfaces,
 and require exact restoration of a house, its approach and a named forest.
 The [archived avenue](../assets/site-avenue.test.ts) still uses its separate
 installation, checkpoint and no-feeder reader.
+[Commissioning and recovery](site-connector-world.test.ts) passes the same
+[goals](connector-goal.ts) through the actual World coordinator, which
+derives new terrain words. The optional installation must survive a reversed
+provider order. A refused proposal leaves the journal unchanged and the
+identity retryable: a save is blocked until the same writer accepts the
+same command and records exactly one batch and receipt.
 
 [Signed street installation](site-avenue-installation.test.ts) links measured
 courses, named crossings, regional fields and signed street planning in either

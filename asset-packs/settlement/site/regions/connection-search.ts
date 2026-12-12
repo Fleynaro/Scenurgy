@@ -1,5 +1,8 @@
 import { freezeData } from "@scenurgy/contracts";
 import { SpatialBudget } from "@scenurgy/spatial-solver";
+import type { SitePlan, SiteResult } from "../model";
+import { planDistricts } from "./index";
+import { verifyFeeders } from "./feeder-proof";
 import { needsAvenue } from "./avenue-reading";
 import { planDistrictNetwork } from "./avenues";
 import { feederTrials } from "./feeders";
@@ -21,6 +24,15 @@ export type ConnectionResult =
 const unsupported = { kind: "Unresolved", reason: "Unsupported" } as const;
 const exhausted = { kind: "Unresolved", reason: "SearchExhausted" } as const;
 
+type Attempt =
+  | Extract<ConnectionResult, { kind: "Unresolved" }>
+  | {
+      readonly kind: "Planned";
+      readonly plan: SitePlan;
+      readonly connection?: Connection;
+      readonly work: number;
+    };
+
 /** @param source - Host's original survey, distinct grant and linked readers.
  * @param signal - Cooperative cancellation across approach and street waves.
  * @returns A checked delta or no result. This opt-in policy prioritizes one
@@ -29,11 +41,47 @@ const exhausted = { kind: "Unresolved", reason: "SearchExhausted" } as const;
  * establishing insufficient capacity for this actual bearing. Another
  * bearing might suffice; no failure here proves global infeasibility. */
 export function planConnection(source: ConnectionSource, signal?: AbortSignal): ConnectionResult {
+  const trial = attempt(source, false, signal);
+  if (!trial) return unsupported;
+  if (trial.kind === "Unresolved") return trial;
+  return trial.connection
+    ? { kind: "Planned", work: trial.work, connection: trial.connection }
+    : unsupported;
+}
+
+/** @param source - Trusted fresh placement and bounded signed grant.
+ * @param prior - Work already spent reaching this placement.
+ * @param signal - Cancellation shared with the placement search.
+ * @returns A complete outcome, or undefined *only* outside the single
+ * unserved-band scope. No quota reset on failure, no fallback to an
+ * already exhausted street search. */
+export function commissionConnection(
+  source: ConnectionSource,
+  prior: number,
+  signal?: AbortSignal,
+): SiteResult | undefined {
+  const trial = attempt(source, true, signal);
+  if (!trial) return;
+  if (trial.kind === "Unresolved")
+    return { ...trial, detail: "Signed connection: " + trial.reason };
+  return { kind: "Witness", plan: trial.plan, work: prior + trial.work };
+}
+
+/** @param source - Trusted inputs for one missing outlet.
+ * @param acceptDirect - The writer can accept an ordinary feeder instead
+ * of a second axis, whereas the standalone dual-delta API cannot.
+ * @param signal - Cancellation across both solvers.
+ * @returns At most one checked approach. All choices share the same meter. */
+function attempt(
+  source: ConnectionSource,
+  acceptDirect: boolean,
+  signal?: AbortSignal,
+): Attempt | undefined {
   const budget = new SpatialBudget(120_000, signal);
   try {
     budget.spend(0);
     const scope = unserved(source);
-    if (!scope) return unsupported;
+    if (!scope) return;
     const { request, kit, grant } = source;
     const { field, zones, area, missing } = scope;
     budget.spend(area);
@@ -47,7 +95,18 @@ export function planConnection(source: ConnectionSource, signal?: AbortSignal): 
       if (!next) continue;
       // If direct stock might fit, decline the extra licence. Failure to
       // find a plot alone is not permission to cut another street.
-      if (!needsAvenue(next, missing)) return unsupported;
+      if (!needsAvenue(next, missing)) {
+        if (!acceptDirect) return unsupported;
+        const direct = planDistricts({ field: next, kit, grant }, zones);
+        if (direct.kind !== "Planned") {
+          if (direct.reason === "BudgetExceeded") throw budget.exhausted;
+          continue;
+        }
+        const plan = { ...next.plan, feeders: [feeder], districts: direct.plots };
+        if (verifyFeeders(request, { ...next, plan }, kit.stock, true))
+          return { kind: "Planned", plan, work: budget.used };
+        continue;
+      }
       const result = planDistrictNetwork({ field: next, kit, grant }, zones, signal);
       if (result.kind !== "Planned") {
         if (result.reason === "BudgetExceeded") throw budget.exhausted;
@@ -56,9 +115,11 @@ export function planConnection(source: ConnectionSource, signal?: AbortSignal): 
       if (!result.avenue) return unsupported;
       const connection = { feeder, avenue: result.avenue, districts: result.plots };
       budget.spend(area);
-      if (!readConnection(source, connection)) return exhausted;
+      const plan = readConnection(source, connection);
+      if (!plan) return exhausted;
       return {
         kind: "Planned",
+        plan,
         connection: freezeData(connection),
         work: budget.used + (result.streetWork ?? 0),
       };

@@ -255,4 +255,19 @@ survey at canonical byte equality. The inverse alone gives no authority.
 The work ceiling is one bounded footprint pass and six passes over at
 most 48² cells (13,824 cover samples). Only two local tile vectors are
 needed. No spatial solver or retained-world mutation is part of inversion.
-This is a detached delta check, not a deployed writer, worker, or native walk.
+Only an installation with all four original providers can commission a
+connector in a **fresh** World. The [binding](binding.ts) intersects its own
+jurisdiction with the exact local and exterior request envelope. It attempts
+one missing bearing before pricing a route on a nonexistent street. If a
+single arm suffices, the two-axis licence is not exercised. A failed search
+does not restart with a fresh quota. Earlier installations keep their old
+single-purpose behavior.
+
+On checkpoint recovery the [reader](connection-reading.ts) reconstructs an
+unmodified survey before inspecting the district. It rechecks the ordered
+delta and compares the complete projected layout to the stored layout,
+not just the number of roads. An unresolved delivery blocks checkpointing
+until its identity is resolved. See the [cold and retry
+tests](../../../../tests/integration/settlement/site-connector-world.test.ts).
+This is an opt-in in-process coordinator proof, not a worker deployment,
+a public edition or a certificate of native traversal.

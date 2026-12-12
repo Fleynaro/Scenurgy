@@ -22,39 +22,16 @@ import {
   populateDistricts,
   type ConnectionSource,
   type Connection,
-  type FrontageZone,
 } from "@scenurgy/settlement-pack/frontier";
+import { connectorGoal } from "./connector-goal";
 
 const old = [regionalSitePack, feederSitePack, avenueSitePack];
 const providers = [...old, connectorSitePack];
 
 async function setup(south = false, reverse = false, inset = 1) {
   const kit = await installSiteProviders(reverse ? [...providers].reverse() : providers);
-  const zone: FrontageZone = {
-    id: "highland",
-    type: "site:Shelter",
-    min: south ? [-54, 17] : [-26, -54],
-    end: south ? [13, 41] : [-3, 13],
-    count: [9, 10],
-  };
-  const request: SiteRequest = {
-    seed: south ? 202512 : 127,
-    size: 15,
-    cellSize: 4.3,
-    relief: 1.2,
-    vegetation: 0.4,
-    lakes: 0,
-    rivers: 0,
-    style: { hue: 40, period: 0.4, richness: 0.62 },
-    samples: (reverse ? [inset + 1, inset] : [inset, inset + 1]).map((i) => ({
-      at: south ? [7, 14 - i] : [i, 7],
-      layer: "road",
-      value: 1,
-    })),
-    items: [],
-    links: [],
-    frontages: [zone],
-  };
+  const { seed, zone, sketch } = connectorGoal(south, reverse, inset);
+  const request: SiteRequest = { ...sketch, seed };
   const original = solveSite(request, { stock: kit.stock });
   if (original.kind !== "Witness") throw Error(original.detail);
   const source: ConnectionSource = {

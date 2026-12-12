@@ -1,11 +1,18 @@
 import { SpatialBudget } from "@scenurgy/spatial-solver";
 import { feederTrials } from "./feeders";
+import { commissionConnection } from "./connection-search";
+import {
+  connectorVersion,
+  readIssuedConnection,
+  type ConnectionSource,
+} from "./connection-reading";
 import { planDistrictNetwork, verifyDistrictNetwork } from "./avenues";
 import { verifyFeeders } from "./feeder-proof";
 import { planSiteFrontier, type SiteFrontier } from "../frontier";
 import type { SitePlan, SiteRequest, SiteResult } from "../model";
 import {
   planDistricts,
+  regionIssue,
   regionalVersion,
   regionalLimitM,
   avenueVersion,
@@ -16,6 +23,7 @@ interface AuthorizedKit extends RegionKit {
   readonly regional?: true;
   readonly feeders?: true;
   readonly avenues?: true;
+  readonly connectors?: true;
 }
 
 function authorized(kit: AuthorizedKit, field: SiteFrontier) {
@@ -40,6 +48,45 @@ function authorized(kit: AuthorizedKit, field: SiteFrontier) {
       excluded: [],
     },
   } as const;
+}
+
+/** @param request - Exact original local square and outside declarations.
+ * @param field - Independently verified ordinary terrain.
+ * @param kit - Linked providers, never obtained from the proposal.
+ * @returns Only the overlap of the host jurisdiction and this command's
+ * metric envelope. The connector reader still limits work inside that box
+ * to the measured arm, its guide and separately permitted district cells. */
+function connectionGrant(
+  request: SiteRequest,
+  field: SiteFrontier,
+  kit: AuthorizedKit,
+): ConnectionSource["grant"] | undefined {
+  const zones = request.frontages;
+  const context = authorized(kit, field);
+  if (
+    !kit.connectors ||
+    !kit.feeders ||
+    !kit.avenues ||
+    !kit.regional ||
+    !zones ||
+    regionIssue(context, zones) ||
+    !["regional", "feeder", "avenue", "connector"].every(
+      (p) => kit.metadata.packPin?.(p)?.namespace === p,
+    )
+  )
+    return;
+  const { grant } = context;
+  const n = field.plan.size;
+  const start = (axis: 0 | 1) =>
+    Math.max(grant.min[axis], Math.min(0, ...zones.map((z) => z.min[axis])));
+  const end = (axis: 0 | 1) =>
+    Math.min(grant.end[axis], Math.max(n, ...zones.map((z) => z.end[axis])));
+  return {
+    ...grant,
+    connector: connectorVersion,
+    min: [start(0), start(1)],
+    end: [end(0), end(1)],
+  };
 }
 
 /** @param request - A single new survey. @param proposal - Closed local
@@ -70,6 +117,24 @@ export function populateDistricts(
   const field = planSiteFrontier(request, proposal.plan, kit.stock);
   if (field.kind !== "Planned")
     return { kind: "Unresolved", reason: "RejectedAssignment", detail: field.detail };
+  if (kit.connectors) {
+    const grant = connectionGrant(request, field, kit);
+    if (!grant)
+      return {
+        kind: "Unresolved",
+        reason: "Unsupported",
+        detail: "Missing independent connection authority",
+      };
+    // Resolve a missing bearing before asking an exterior solver for
+    // capacity on that nonexistent street. One complete outcome or no
+    // applicable gap; never retry a failed solve on the same placement.
+    const result = commissionConnection(
+      { request, survey: proposal.plan, kit, grant },
+      proposal.work,
+      work?.signal,
+    );
+    if (result) return result;
+  }
   const result = planDistrictNetwork(authorized(kit, field), request.frontages, work?.signal);
   if (
     result.kind === "Unresolved" &&
@@ -142,14 +207,12 @@ export function checkedNetwork(
 ): SiteFrontier | undefined {
   const { plan } = field;
   try {
-    if (
-      !kit.regional ||
-      !request.frontages ||
-      !Array.isArray(plan.districts) ||
-      (plan.avenue !== undefined && plan.feeders !== undefined) ||
-      !verifyFeeders(request, field, kit.stock, kit.feeders === true)
-    )
-      return;
+    if (!kit.regional || !request.frontages || !Array.isArray(plan.districts)) return;
+    if (plan.avenue !== undefined && plan.feeders !== undefined) {
+      const grant = connectionGrant(request, field, kit);
+      return grant && readIssuedConnection(request, field, kit, grant);
+    }
+    if (!verifyFeeders(request, field, kit.stock, kit.feeders === true)) return;
     return verifyDistrictNetwork(
       authorized(kit, field),
       request.frontages,

@@ -171,7 +171,7 @@ export function newBoundary(
  * @param value - Untrusted delta. @returns Verified result or no admission.
  * The original and added streets must each serve real stock. Each proof is
  * repeated from measurements, never from candidate scores or solver output. */
-export function readConnection(source: ConnectionSource, value: Connection): SitePlan | undefined {
+function projected(source: ConnectionSource, value: Connection): SiteFrontier | undefined {
   try {
     const scope = unserved(source);
     if (
@@ -206,7 +206,21 @@ export function readConnection(source: ConnectionSource, value: Connection): Sit
     if (!next) return;
     const plan = { ...next.plan, feeders: [feeder], districts, avenue };
     if (!verifyFeeders(request, { ...next, plan }, kit.stock, true)) return;
-    if (!verifyDistrictNetwork({ field: next, kit, grant }, zones, districts, avenue)) return;
+    const admitted = verifyDistrictNetwork({ field: next, kit, grant }, zones, districts, avenue);
+    return admitted && { ...admitted, plan };
+  } catch {
+    return;
+  }
+}
+
+/** @param source - Trusted original along with its independent authority.
+ * @param value - Candidate compact delta. @returns Verified reversible layout. */
+export function readConnection(source: ConnectionSource, value: Connection): SitePlan | undefined {
+  try {
+    const field = projected(source, value);
+    if (!field) return;
+    const { plan } = field;
+    const { request, kit } = source;
     // Paving is not a licence to discard an unknown pre-existing surface.
     // The inverse receives the result only, never the original survey or an
     // asserted pair of deleted cover densities. Check the entire preimage.
@@ -216,4 +230,38 @@ export function readConnection(source: ConnectionSource, value: Connection): Sit
   } catch {
     return;
   }
+}
+
+/** @param request - Immutable issued conditions.
+ * @param field - Verified ordinary projection before district grading.
+ * @param kit - Independently linked local implementations.
+ * @param grant - Host scope, not the extent of the proposed road.
+ * @returns A measured cold projection only if the unique predecessor passes
+ * every fresh proof and gives back the exact received bytes. A recovered
+ * height field is never by itself authority to route anything. */
+export function readIssuedConnection(
+  request: SiteRequest,
+  field: SiteFrontier,
+  kit: ConnectionSource["kit"],
+  grant: ConnectionSource["grant"],
+): SiteFrontier | undefined {
+  const { plan } = field;
+  const { avenue, districts, feeders } = plan;
+  const feeder = feeders?.[0];
+  if (
+    !avenue ||
+    !districts ||
+    !feeder ||
+    !list(feeders) ||
+    feeders.length !== 1 ||
+    !list(feeder.cells) ||
+    feeder.cells.length < 2 ||
+    feeder.cells.length > plan.tiles.length
+  )
+    return;
+  const exact = canonicalJson(plan);
+  const survey = recoverSurvey(request, plan, kit.stock);
+  if (!survey) return;
+  const restored = projected({ request, survey, kit, grant }, { feeder, avenue, districts });
+  return restored && canonicalJson(restored.plan) === exact ? { ...restored, plan } : undefined;
 }
