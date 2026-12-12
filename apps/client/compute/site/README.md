@@ -86,8 +86,22 @@ overhead.
 A host that **separately** links the [street authority](../../../../asset-packs/settlement/site/regions/README.md)
 may also transfer one ordered, 5–256 station exterior road. The packet
 reader bounds that data, requires a corresponding signed request and
-rejects a competing feeder or retained layout. It does not authorize a road
+by default rejects a competing feeder or retained layout. It does not authorize a road
 from metadata. The grant, junctions, dry support and receiver assignments
 are checked with the independently installed providers on full admission.
 Injected provider sets intentionally miss compact cache lookups and use a
 full proof for each page. No bundled worker or saved edition is changed.
+
+Only a separately commissioned [connector](../../../../asset-packs/settlement/site/regions/README.md)
+may carry both routes: one interior approach, its **same** outlet and
+one exterior street. Both ends install the four providers independently.
+Pass the host installation and its exact catalog to [the client](index.ts);
+supply a different local installation to [the worker](worker.ts). No
+implementation object, authorization switch or prior ground cover travels
+with the request. A digest cannot enable a decoder. Copying a proven kit
+does not copy its [local identity](../../../../asset-packs/settlement/site/regions/connection-identity.ts).
+Observation and course packets still refuse this combination. Every full
+materialization still requires an independent proof against the request.
+[Transfer and cold recovery](../../../../tests/integration/assets/site-connector-worker.test.ts)
+exercise this protocol with an in-process scheduling adapter. This does
+not register a bundled Worker or authorize a physical handoff.

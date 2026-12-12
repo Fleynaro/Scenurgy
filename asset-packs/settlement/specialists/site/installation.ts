@@ -5,6 +5,7 @@ import { packedVenueSitePack } from "./venue";
 import { promenadeSitePack } from "../course/demand";
 import { reachSitePack } from "./reach";
 import { validParcel } from "../../site/parcel";
+import { noteConnector } from "../../site/regions/connection-identity";
 import type { LinkedSemantics } from "@scenurgy/generation/planning";
 import { standardServices, type SiteUse, type ServiceContact } from "../../semantics/services";
 import type { SiteSurveySpecialist } from "../../site/assessment";
@@ -403,7 +404,7 @@ export async function installSiteProviders(
     )
       fault("Invalid use port dimensions");
   }
-  return Object.freeze({
+  const installation = Object.freeze({
     metadata,
     pin: core.pin,
     ...(paths.includes(regionalSitePack) && { regional: true as const }),
@@ -423,6 +424,8 @@ export async function installSiteProviders(
       fields[0],
     ),
   });
+  if (connectors) noteConnector(installation);
+  return installation;
 }
 let edition: Promise<SiteInstallation> | undefined;
 /** @returns Cache of the standard trusted set. Explicit installations have no shared mutable registry. */

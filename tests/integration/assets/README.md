@@ -108,3 +108,14 @@ without resetting. A shortened lane on any of the four signed approaches
 must not disturb their current pose. This is not a journey over the
 million-station gap or a camera teleport between surveys.
 Run `npm exec -- vitest run tests/integration/assets/site-avenue-remote.test.ts`.
+
+[Paired route transfers](site-connector-worker.test.ts) use [independently
+installed readers](connector-transfer.ts) for the west and south Worlds.
+They compare local batches and each selected signed block after recovery,
+including all street pages, every plot's center and a repeated cold read.
+The worker scheduling adapter is local; buffer ownership, packet digests,
+pool admission and worker-side verification use the real implementations.
+Copies, missing authority, foreign locks, altered arms and DTO flags cannot
+produce a paired transfer. No bundled edition, physical crossing or browser
+is exercised. Run
+`npm exec -- vitest run tests/integration/assets/site-connector-worker.test.ts`.

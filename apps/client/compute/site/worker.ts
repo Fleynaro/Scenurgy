@@ -94,7 +94,7 @@ export async function executeSiteWork(
         installation.metadata.lock
     )
       throw Error("Unlinked site packet edition");
-    const input = payload(raw);
+    const input = payload(raw, kit);
     if (input.op === "geometry" && input.passage && !kit.promenades)
       throw Error("Unlinked course inspection");
     const compact = input.op === "frontier.read" || input.op === "frontier.group";

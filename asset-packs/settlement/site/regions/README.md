@@ -269,5 +269,9 @@ delta and compares the complete projected layout to the stored layout,
 not just the number of roads. An unresolved delivery blocks checkpointing
 until its identity is resolved. See the [cold and retry
 tests](../../../../tests/integration/settlement/site-connector-world.test.ts).
-This is an opt-in in-process coordinator proof, not a worker deployment,
-a public edition or a certificate of native traversal.
+An embedding host may also [install both readers](../../../../apps/client/compute/site/README.md)
+for compute transfers. A weak [identity check](connection-identity.ts)
+recognizes the original locally installed implementation, with an explicit
+matching catalog at each endpoint. A shallow copy, digest, metadata flag
+or plan alone does not qualify. This remains opt-in, not a bundled worker
+deployment, a public edition or a certificate of native traversal.

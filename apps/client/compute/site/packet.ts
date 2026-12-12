@@ -1,8 +1,10 @@
+import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists/input";
 import { pairedReaches, reachPacket } from "./reaches";
 import { canonicalHash } from "@scenurgy/contracts";
 import {
   frontierSide,
   insideFrontier,
+  installedConnector,
   siteFrontierVersion,
   type SiteFrontier,
   type FrontierBlock,
@@ -130,8 +132,10 @@ function request(v: unknown): v is SiteRequest {
     reachPacket(v, v.size, v.links)
   );
 }
-/** @param v - World recipe or proposed result. @returns Structural plan, before independent verification. */
-function plan(v: unknown): v is SitePlan {
+/** @param v - World recipe or proposed result.
+ * @param linked - Derived locally from the exact installed receiver, never a packet flag.
+ * @returns Structural plan, before independent verification. */
+function plan(v: unknown, linked = false): v is SitePlan {
   return (
     record(v) &&
     !Object.hasOwn(v, "siteSource") &&
@@ -140,9 +144,15 @@ function plan(v: unknown): v is SitePlan {
     finite(v.cellSize) &&
     style(v.style) &&
     (v.avenue === undefined ||
-      (v.feeders === undefined &&
-        v.districts !== undefined &&
+      (v.districts !== undefined &&
         record(v.avenue) &&
+        (v.feeders === undefined ||
+          (linked &&
+            array(v.feeders, 1) &&
+            v.feeders.length === 1 &&
+            record(v.feeders[0]) &&
+            Object.keys(v.feeders[0]).length === 2 &&
+            v.feeders[0].port === v.avenue.port)) &&
         Object.keys(v.avenue).length === 3 &&
         text(v.avenue.zone) &&
         text(v.avenue.port) &&
@@ -205,9 +215,18 @@ function signedCell(v: unknown): v is Cell {
     integer(v[1], -2147483647, 2147483647)
   );
 }
-/** @param v - Input after byte-budget check and canonical JSON decoding. @returns Typed worker operation. */
-export function payload(v: unknown): SitePayload {
+/** @param v - Input after byte-budget check and canonical JSON decoding.
+ * @param installation - Worker-local stock selected before decoding, not part of the input.
+ * @returns Typed worker operation. */
+export function payload(v: unknown, installation?: SiteInstallation): SitePayload {
   if (!record(v)) throw Error("Invalid site request packet");
+  const linked = installedConnector(installation, v.catalog);
+  if (
+    (installation?.connectors && !linked) ||
+    Object.hasOwn(v, "connectors") ||
+    Object.hasOwn(v, "installation")
+  )
+    throw Error("Unlinked connector packet");
   if (v.passage !== undefined && v.op !== "geometry") throw Error("Misplaced course binding");
   if (v.op === "frontier.read" || v.op === "frontier.group") {
     // A read cannot attach a replacement plan, changed role, altered terrain or
@@ -256,7 +275,7 @@ export function payload(v: unknown): SitePayload {
   }
   if (
     v.op === "frontier" &&
-    plan(v.plan) &&
+    plan(v.plan, linked) &&
     pairedReaches(v.request, v.plan) &&
     v.version === siteFrontierVersion &&
     signedCell(v.cell)
@@ -270,14 +289,15 @@ export function payload(v: unknown): SitePayload {
     };
   if (
     v.op === "geometry" &&
-    plan(v.plan) &&
+    plan(v.plan, linked) &&
     pairedReaches(v.request, v.plan) &&
     (v.detail === "near" || v.detail === "far") &&
     integer(v.begin, 0, v.plan.size - 1) &&
     integer(v.end, v.begin + 1, v.plan.size) &&
     integer(v.firstSurface, 0, 20_000_000) &&
     (v.passage === undefined ||
-      (typeof v.passage === "string" &&
+      (!(v.plan.feeders && v.plan.avenue) &&
+        typeof v.passage === "string" &&
         /^[0-9a-f]{64}$/.test(v.passage) &&
         v.detail === "near" &&
         v.begin === 0 &&
@@ -298,12 +318,20 @@ export function payload(v: unknown): SitePayload {
   throw Error("Invalid site materialization packet");
 }
 /** @param v - Worker result. @param expected - Original request, mandatory for named decks.
+ * @param connector - Client-local receiver, not supplied by the worker.
+ * @param catalog - Sender lock covered by the verified packet and trace correlation.
  * @returns Classified proposal before authoritative verification. */
-export function siteReply(v: unknown, expected?: SiteRequest): SiteResult {
-  if (!record(v)) throw Error("Invalid site solve reply");
+export function siteReply(
+  v: unknown,
+  expected?: SiteRequest,
+  connector?: SiteInstallation,
+  catalog?: string,
+): SiteResult {
+  if (!record(v) || Object.hasOwn(v, "connectors") || Object.hasOwn(v, "installation"))
+    throw Error("Invalid site solve reply");
   if (
     v.kind === "Witness" &&
-    plan(v.plan) &&
+    plan(v.plan, installedConnector(connector, catalog)) &&
     pairedReaches(expected, v.plan) &&
     (!v.plan.avenue || !!expected?.frontages?.length) &&
     integer(v.work, 0, 20000000)

@@ -1,5 +1,10 @@
 import type { CourseJob } from "@scenurgy/settlement-pack/specialists/course";
-import { siteFrontierVersion, type SiteFrontier } from "@scenurgy/settlement-pack/frontier";
+import {
+  installedConnector,
+  siteFrontierVersion,
+  type SiteFrontier,
+} from "@scenurgy/settlement-pack/frontier";
+import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists/input";
 import { walkingDelivery } from "./frontier-delivery";
 import { bundledSite } from "../../composition/site-installation";
 import { record, type SiteJob } from "./wire";
@@ -32,6 +37,7 @@ import {
  * @param telemetry - Host telemetry. @param trace - Explicit generation parent. @param signal - Attempt.
  * @param catalog - Exact retained lock when playing a pinned edition; otherwise the active kit.
  * @param onDispatch - Optional aggregate counter at the actual worker slot.
+ * @param connector - Installed local receiver for a commissioned approach plus avenue.
  * @param decode - Reply schema for this operation. @returns Checked result under this digest and trace. */
 async function dispatch<T>(
   pool: ComputePool,
@@ -42,11 +48,18 @@ async function dispatch<T>(
   decode: (v: unknown) => T,
   catalog?: string,
   onDispatch?: () => void,
+  connector?: SiteInstallation,
 ): Promise<T> {
   const span = telemetry.start("site.dispatch", {}, telemetry.extract(trace));
   let status: "ok" | "error" = "error";
   try {
     signal.throwIfAborted();
+    const paired =
+      (input.op === "frontier" || input.op === "geometry") &&
+      input.plan.feeders !== undefined &&
+      input.plan.avenue !== undefined;
+    if ((connector || paired) && !installedConnector(connector, catalog))
+      throw Error("Unlinked connector receiver");
     const lock = catalog ?? (await bundledSite()).metadata.lock;
     const packet = new TextEncoder().encode(canonicalJson({ ...input, catalog: lock })).buffer,
       hash = await packetHash(packet),
@@ -90,6 +103,7 @@ async function dispatch<T>(
 }
 /** @param pool - Shared bounded worker. @param request - Admitted spatial input. @param telemetry - Diagnostics.
  * @param catalog - Exact edition of this World.
+ * @param connector - Optional receiver installed locally by the host; never transferred.
  * @param trace - Explicit coordinator parent. @param signal - Attempt fence. @returns Witness or classified absence. */
 export function planSite(
   pool: ComputePool,
@@ -99,6 +113,7 @@ export function planSite(
   signal: AbortSignal,
   observation?: SiteObservation,
   catalog?: string,
+  connector?: SiteInstallation,
 ): Promise<SiteResult> {
   return dispatch(
     pool,
@@ -106,8 +121,10 @@ export function planSite(
     telemetry,
     trace,
     signal,
-    (reply) => siteReply(reply, request),
+    (reply) => siteReply(reply, request, connector, catalog),
     catalog,
+    undefined,
+    connector,
   );
 }
 /** Zero-copy join of separately budgeted native draws. @param strips - Complete ordered row coverage.
@@ -143,6 +160,7 @@ function join(strips: readonly SiteGeometry[], detail: SiteDetail, plan: SitePla
 /** @param pool - Shared bounded worker. @param request - Admitted dependency input.
  * @param plan - Measured stock and surface recipe. @param telemetry - Diagnostics. @param trace - Explicit parent.
  * @param catalog - Exact edition, retained across every row split and resumed page.
+ * @param connector - Local receiver required only for a paired road recipe.
  * @param signal - Residency lease. @param detail - Provider LOD. @returns Transferable mesh streams. */
 export async function materializeSite(
   pool: ComputePool,
@@ -153,6 +171,7 @@ export async function materializeSite(
   signal: AbortSignal,
   detail: SiteDetail = "near",
   catalog?: string,
+  connector?: SiteInstallation,
 ): Promise<SiteGeometry> {
   const strips: SiteGeometry[] = [];
   const build = async (begin: number, end: number, firstSurface = 0): Promise<void> => {
@@ -164,6 +183,8 @@ export async function materializeSite(
       signal,
       geometryReply,
       catalog,
+      undefined,
+      connector,
     );
     if (chunk === "split") {
       if (end - begin <= 1) throw Error("Invalid split reply");
@@ -203,6 +224,7 @@ export async function materializeSite(
  * @param frontier - Host-verified field, including the full retained plan.
  * @param telemetry - Diagnostic scope. @param trace - Parent. @param catalog - Retained lock.
  * @param walking - The caller has exactly three independently charged page slots and one carrier.
+ * @param connector - Optional realm-local installation; every full bind needs the same authority.
  * @returns One explicitly scoped reader. Caller mutation cannot replace any captured role. */
 export async function openFrontierReader(
   pool: ComputePool,
@@ -212,6 +234,7 @@ export async function openFrontierReader(
   trace: TraceCarrier,
   catalog: string,
   walking?: { readonly maxPageBytes: number; readonly onDispatch: () => void },
+  connector?: SiteInstallation,
 ) {
   const snapshot = freezeData(structuredClone({ request, plan: frontier.plan }));
   const source = await frontierSource(catalog, snapshot.request, snapshot.plan);
@@ -232,6 +255,7 @@ export async function openFrontierReader(
         (raw) => (raw === "source-missing" ? undefined : decode(raw)),
         catalog,
         walking?.onDispatch,
+        connector,
       );
       if (block) return block;
       warm = false;
@@ -245,6 +269,7 @@ export async function openFrontierReader(
       decode,
       catalog,
       walking?.onDispatch,
+      connector,
     );
     warm = true;
     return block;
@@ -263,6 +288,7 @@ export async function openFrontierReader(
         (raw) => frontierGroupReply(raw, source, frontier, cells),
         catalog,
         walking.onDispatch,
+        connector,
       );
       if (result === "source-missing") warm = false;
       return result;
