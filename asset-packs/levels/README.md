@@ -20,6 +20,10 @@ Example: request two floors and a circular hall, leaving destinations unspecifie
 
 Explicit geometry: `{"rooms":[{"id":"a"},{"id":"b"}],"links":[{"id":"elbow","from":"a","to":"b","bearing":27,"turn":-65,"profile":"square","endProfile":"round","rise":3.8,"stairs":true}]}`. Director JSON must be admitted with [decodeLevel](plan/spec.ts). No arbitrary expression or external resource names are resolved. The [unit checks](../../tests/unit/assets/levels.test.ts) exercise both population expansion and constrained cuts. Follow the [test plan](../../docs/TESTING_PLAN.md); passing these analytic checks does not certify an emitted visual surface, a live actor or a device performance gate.
 
+## Join a custom interior module
+
+A custom room builder leaves the opening clear in both its visual shell and collision data. Expose its finished floor centre, outward yaw, aperture profile and clear dimensions in a `Socket`. [The shared connection interface](plan/connection.ts) publishes that opening as a version 1 `levels:Passage` attachment and matches it to an independently planned corridor endpoint. Use an ordinary Levels adapter when the two outer profiles or sizes differ; never move or scale an emitted corridor to conceal a gap. Preserve the same port through every LOD.
+
 ## Generate a complete World
 
 Choose **World → Ready-made examples → Meridian observatory → Generate world**, or choose **World type → Levels** and edit the graph directly. [Actual restored interiors, controls and a custom design](../../apps/client/player/capabilities/levels/README.md) · [Publication, limits and read-only recovery](world/README.md). Models and World share their compiler but only World publishes and saves an assembly.

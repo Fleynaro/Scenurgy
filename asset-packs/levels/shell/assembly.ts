@@ -14,6 +14,7 @@ import type { Vec3 } from "@scenurgy/contracts";
 import type { Cell, Run, Socket } from "../plan/spatial";
 import type { LevelPlan } from "../plan/search";
 import { recipeChannels } from "../plan/spec";
+import { passageAttachment } from "../plan/connection";
 import { Skin, substance } from "./surface";
 import type { Detail } from "./surface";
 import { chamber } from "./room";
@@ -36,18 +37,14 @@ export function sockets(
   ports: readonly Socket[],
   reverse: boolean,
 ): AttachmentPort[] {
-  return ports.map((s, i) => {
-    const a = -(s.yaw + (reverse ? Math.PI : 0)) / 2;
-    return {
-      id: local(owner + ".port." + (reverse ? String(i) : s.via)),
-      part: local(owner),
-      contract: symbol("Passage"),
-      version: 1,
-      required: true,
-      tolerance: 0.0001,
-      pose: { position: s.at, rotation: [0, Math.sin(a), 0, Math.cos(a)] },
-    };
-  });
+  return ports.map((s, i) =>
+    passageAttachment(
+      owner,
+      owner + ".port." + (reverse ? String(i) : s.via),
+      s,
+      reverse ? "sweep" : "room",
+    ),
+  );
 }
 /** @param skin - Writer. @param ports - Interfaces. @param mesh - Buffers.
  * @param digest - Contact address. @returns Checked resident construction.
