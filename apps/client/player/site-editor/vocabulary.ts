@@ -26,6 +26,8 @@ export interface SketchVocabulary {
   readonly uses: Readonly<Record<string, string>>;
   readonly items: Readonly<Record<string, string>>;
   readonly stockGuide: string;
+  /** Only an explicitly installed regional survey edition can accept these predicates. */
+  readonly district: boolean;
 }
 // Established English display names that differ from the built-in catalog spelling.
 // Extensions own their display labels. Their serialized choices keep qualified identities.
@@ -45,12 +47,14 @@ function choice(type: string) {
   return type.startsWith("site:") ? name.slice(0, 1).toLowerCase() + name.slice(1) : type;
 }
 /** @param rows - Linked concrete offers. @param uses - Admitted unary activity operations.
+ * @param district - Whether this edition admits the regional survey namespace.
  * @param label - Human-readable catalog label in the selected setting. The menu deduplicates
  * implementations of the same type. The compact guide exposes differing physical envelopes. */
 function describe(
   rows: readonly Offer[],
   uses: readonly Use[],
   label: (id: string, kind: "type" | "operation") => string,
+  district = false,
 ): SketchVocabulary {
   const goals: Record<string, string> = {},
     forms: Record<string, string> = {},
@@ -100,6 +104,7 @@ function describe(
   return freezeData({
     goals,
     forms,
+    district,
     uses: activity,
     items: { ...goals, ...forms },
     stockGuide: [...core].join(" ") + extension,
@@ -123,5 +128,6 @@ export function sketchVocabulary(kit: SiteInstallation): SketchVocabulary {
     kit.stock.policy.uses,
     (id, kind) =>
       kit.metadata.resolve(id, kind, { setting: "site:setting" }, "/sketch/choice").label,
+    !!kit.metadata.packPin("district"),
   );
 }

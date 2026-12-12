@@ -107,12 +107,41 @@ A sketch can include named vector geometry alongside global goals, per-cell fiel
   "size": 18,
   "cellSize": 2.7,
   "zones": [
-    { "id": "bank", "vertices": [[1,1],[12,1],[12,5],[6,5],[6,12],[1,12]] },
-    { "id": "inner", "vertices": [[3,3],[8,3],[8,8],[3,8]] }
+    {
+      "id": "bank",
+      "vertices": [
+        [1, 1],
+        [12, 1],
+        [12, 5],
+        [6, 5],
+        [6, 12],
+        [1, 12]
+      ]
+    },
+    {
+      "id": "inner",
+      "vertices": [
+        [3, 3],
+        [8, 3],
+        [8, 8],
+        [3, 8]
+      ]
+    }
   ],
-  "courses": [{ "id": "bend", "layer": "water", "vertices": [[14,0],[14,11],[16,11],[16,17]] }],
-  "items": [{ "id": "lights", "form": "light", "amount": [2,2], "zones": ["inner","bank"] }],
-  "samples": [{ "at": [1,14], "layer": "forest", "value": 0.6 }]
+  "courses": [
+    {
+      "id": "bend",
+      "layer": "water",
+      "vertices": [
+        [14, 0],
+        [14, 11],
+        [16, 11],
+        [16, 17]
+      ]
+    }
+  ],
+  "items": [{ "id": "lights", "form": "light", "amount": [2, 2], "zones": ["inner", "bank"] }],
+  "samples": [{ "at": [1, 14], "layer": "forest", "value": 0.6 }]
 }
 ```
 
@@ -130,3 +159,11 @@ A sketch can include named vector geometry alongside global goals, per-cell fiel
 4. A hatched warning marks a direct conflict. The summary locates up to four cells and lists empty intersections. These are early diagnostics only, never proof of solvability. The [reviewer](vector-review.ts) shares the specialist’s [metre projection](../../../../asset-packs/settlement/specialists/site/survey.ts) and terrain checks. Its per-control weak cache is invalidated by geometry, grid size or cell spacing changes. The [overlay](vector-overlay.ts) is pointer-transparent and the [tools](vectors.ts) keep an unfinished stroke separate from the undo history.
 
 Run `npx playwright test site-editor.spec.ts --grep "draws nested|keyboard drawing"` after building. The [browser tests](../../../../tests/browser/site-editor.spec.ts) capture `vector-conflict.png` and `vector-phone.png`, exercising edits, a rejected deletion and correction, overlapping selections and one public command on desktop and a 390-pixel viewport. [Headless checks](../../../../tests/unit/site-editor.test.ts) compare 120 mask/course variants against independent cell oracles. This tests the local controls; it is not a physical phone performance measurement or a claim that arbitrary advanced Director rules can be reconstructed from the sketch.
+
+### Place terrain and goals together
+
+An installation with the [district supplier](../../../../asset-packs/settlement/specialists/site/district.ts) adds **Regional terrain** to **Terrain features & groups**. Draw a region, add an unpinned goal under **Add within**, then name a river and choose **Flow through region → Require a bridge**. Add a forest near the river and use **Contain in region**. Assign another overlapping region to narrow the search. The requirement is an intersection, not two separate patches. Neither clicking these controls nor using the prompt field supplies an exact stream, bank, foundation, bridge position or route.
+
+The compact field accepts `zones` on named features. Only a river with a non-empty list of regions can set `crossing: true`. Whole patches, basins and both bridge supports must fit inside. The river itself continues to the map edges. A crossing does not imply every building is connected to it. Add the desired object relationships separately. A region rename updates native goal and terrain references in one undo step. Hard assignments added in the catalog are visible here but must be changed at their source. Earlier catalog editions reject these fields instead of ignoring them.
+
+The map can rule out an empty intersection, insufficient patch capacity, a missing 2 × 2 lake nucleus or a bridge with no possible straight approaches. Feasibility still needs the world planner and measured witness. [Field integration tests](../../../../tests/integration/player/district-fields.test.ts) submit independently spelled provider and manual inputs, compare admitted command hashes, and verify the named bridge, patch and local paint after a cold restore.

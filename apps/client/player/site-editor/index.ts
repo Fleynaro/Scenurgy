@@ -1,3 +1,4 @@
+import { linkedScopes, type LinkedScopes } from "./linked-scopes";
 import { createComposition } from "./composition";
 import type { Cell, SiteSketch } from "@scenurgy/settlement-pack";
 import type { PlayerParameter } from "../capabilities/contract";
@@ -69,7 +70,7 @@ function mount(
   root: HTMLElement,
   initial: string,
   vocabulary: SketchVocabulary,
-  linked: ReadonlyMap<string, ReadonlySet<string>>,
+  linked: LinkedScopes,
 ): () => string {
   let state = readSiteSketch(initial, vocabulary),
     brush: Brush = "water";
@@ -155,15 +156,7 @@ function mount(
     try {
       const next = operation(state);
       if (next === state) return;
-      // These predicates belong to the catalog editor. An unchecked rename would leave
-      // an invalid draft that could no longer be reopened there to fix its own links.
-      for (const [role, regions] of linked) {
-        if (
-          !next.items.some((i) => i.id === role) ||
-          [...regions].some((id) => !next.zones?.some((d) => d.id === id))
-        )
-          throw Error("Change the linked requirement in the structured editor first.");
-      }
+      linked.protect(next);
       history.push(state);
       if (history.length > 32) history.shift();
       state = next;
@@ -186,7 +179,7 @@ function mount(
     },
     vocabulary,
   );
-  const composition = createComposition({ read, edit }, objects.selected, vocabulary);
+  const composition = createComposition({ read, edit }, objects.selected, vocabulary, linked);
   const landscape = createLandscape({ read, edit });
   const apply = (cells: ReadonlyMap<string, Cell>, tool: Brush, strength: number) => {
     edit((sketch) => {
@@ -317,7 +310,7 @@ function mount(
  * providers from a later catalog merely because it was reopened in the same menu. */
 export function createSiteParameter(
   choices: () => Promise<SketchVocabulary>,
-  linked: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
+  linked: LinkedScopes = linkedScopes(),
 ): PlayerParameter {
   return {
     id: "sketch",

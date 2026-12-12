@@ -26,6 +26,7 @@ export interface MapReview {
   readonly at: ReadonlyMap<number, readonly string[]>;
   readonly warnings: ReadonlyMap<number, string>;
   readonly empty: readonly string[];
+  readonly terrain: readonly string[];
 }
 
 /** @returns A local reviewer with weak shape caches, discarded with this field. One edit
@@ -93,7 +94,49 @@ export function createMapReview() {
         if (!found) empty.push(item.id);
       }
     }
-    return { cells, at, warnings, empty };
+    const terrain: string[] = [];
+    for (const feature of sketch.features ?? []) {
+      if (!feature.zones?.length) continue;
+      const [primary, ...rest] = feature.zones.map((id) => cells.get("zone." + id));
+      const permitted = new Set<number>();
+      for (const i of primary ?? []) if (rest.every((m) => m?.has(i))) permitted.add(i);
+      if (!permitted.size) {
+        empty.push(feature.id);
+        continue;
+      }
+      // Cheap necessary conditions only. Real reachability, grade, banks and topology
+      // require the solver. Never convert this preview into an affirmative witness.
+      if (feature.area && permitted.size < feature.area)
+        terrain.push(feature.id + ": the requested patch is larger than its selected region.");
+      if (
+        feature.kind === "lake" &&
+        ![...permitted].some(
+          (i) =>
+            i % size < size - 1 &&
+            permitted.has(i + 1) &&
+            permitted.has(i + size) &&
+            permitted.has(i + size + 1),
+        )
+      )
+        terrain.push(feature.id + ": a lake needs a 2 × 2 nucleus in the region.");
+      if (feature.crossing) {
+        const open = (i: number) =>
+          permitted.has(i) && !paint.get(i)?.exclude && paint.get(i)?.road !== 0;
+        if (
+          ![...permitted].some(
+            (i) =>
+              open(i) &&
+              paint.get(i)?.water !== 0 &&
+              ((i % size > 0 && i % size < size - 1 && open(i - 1) && open(i + 1)) ||
+                (open(i - size) && open(i + size))),
+          )
+        )
+          terrain.push(
+            feature.id + ": a bridge needs a channel and two road approaches in a straight line.",
+          );
+      }
+    }
+    return { cells, at, warnings, empty, terrain };
   };
 }
 
@@ -123,7 +166,12 @@ export function changeDrawing(
     if (!next) throw Error("Release " + item.id + " from this region before deleting it.");
     return { ...item, zones: item.zones.map((id) => (id === original.id ? next.id : id)) };
   });
-  return { ...sketch, zones, items };
+  const features = sketch.features?.map((feature) => {
+    if (!feature.zones?.includes(original.id)) return feature;
+    if (!next) throw Error("Release " + feature.id + " from this region before deleting it.");
+    return { ...feature, zones: feature.zones.map((id) => (id === original.id ? next.id : id)) };
+  });
+  return { ...sketch, zones, items, ...(features && { features }) };
 }
 
 /** @param sketch - Current draft. @param owner - Named role or population.

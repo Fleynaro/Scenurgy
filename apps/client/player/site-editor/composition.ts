@@ -10,8 +10,11 @@ import { cellMeasure } from "./sketch";
 import type { SketchVocabulary } from "./vocabulary";
 import type { EditPorts } from "./objects";
 import { readSiteSketch } from "./read";
+import type { LinkedScopes } from "./linked-scopes";
+import { createDistrictControls } from "./district";
 
 /** @param ports - Undoable sketch edits. @param selected - The existing role selector.
+ * @param linked - Additional predicates owned by the structured editor.
  * @param vocabulary - Installed functional and concrete types for population limits.
  * @returns Controls for editing declarative requirements without placing anything.
  * Advanced inputs keep all additional constraints. A single removal affects only
@@ -20,6 +23,7 @@ export function createComposition(
   ports: EditPorts,
   selected: () => string,
   vocabulary: SketchVocabulary,
+  linked: LinkedScopes,
 ) {
   const panel = element("details", undefined, "site-landscape");
   const layout = () => element("div", undefined, "site-landscape-fields");
@@ -40,7 +44,7 @@ export function createComposition(
   const update = (apply: (s: SiteSketch) => SiteSketch) => {
     ports.edit((s) => {
       const next = apply(s);
-      readSiteSketch(JSON.stringify(next));
+      readSiteSketch(JSON.stringify(next), vocabulary);
       return next;
     });
   };
@@ -62,6 +66,7 @@ export function createComposition(
     labeled("Near another feature", neighbour),
     labeled("Maximum gap (cells)", near),
     button("Add terrain feature", () => {
+      const prior = ports.read();
       update((s) => {
         const feature: SiteFeature = {
           id: name.value.trim(),
@@ -73,6 +78,10 @@ export function createComposition(
         };
         return { ...s, features: [...(s.features ?? []), feature] };
       });
+      if (ports.read() !== prior) {
+        district?.select(name.value.trim());
+        name.value = "";
+      }
     }),
   );
   const quantity = choices({
@@ -136,10 +145,14 @@ export function createComposition(
       }));
     }),
   );
+  const district = vocabulary.district
+    ? createDistrictControls(ports.read, update, linked)
+    : undefined;
   const title = element("h3");
   panel.append(
     element("summary", "Terrain features & groups"),
     field,
+    ...(district ? [district.panel] : []),
     title,
     element(
       "p",
@@ -173,6 +186,7 @@ export function createComposition(
     title.textContent = selected()
       ? "Selected · " + selected()
       : "Select an object to add requirements";
+    district?.refresh();
     fill(neighbour, ["", ...names]);
     fill(feature, names);
     fill(
@@ -187,6 +201,8 @@ export function createComposition(
         f.id +
           " · " +
           f.kind +
+          (f.crossing ? " + bridge" : "") +
+          (f.zones?.length ? " · " + f.zones.join(" ∩ ") : "") +
           (f.area ? " × " + cellMeasure(f.area) : "") +
           (f.near ? " within " + cellMeasure(f.near.distance) + " of " + f.near.feature : ""),
         (state) => {

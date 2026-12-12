@@ -14,7 +14,7 @@ import type {
   SketchItem,
   SketchUse,
   SiteStyle,
-  SiteFeature,
+  SketchFeature,
   FeatureConstraint,
 } from "@scenurgy/settlement-pack";
 import { layers, relations } from "./sketch";
@@ -163,16 +163,36 @@ export function readSiteSketch(
             vertices: vertices(row.vertices, path + "/vertices", false),
           };
         });
-  const features: SiteFeature[] =
+  const selectedZones = (input: unknown, path: string) => {
+    const ids =
+      input === undefined ? [] : list(input, 16, path).map((id) => parseLocalId(id, path));
+    if (new Set(ids).size !== ids.length || ids.some((id) => !zoneIds.has(id)))
+      return invalid(path, "Choose distinct named zones on this survey");
+    return ids;
+  };
+  const features: SketchFeature[] =
     root.features === undefined
       ? []
       : list(root.features, 16, "/features").map((entry, i) => {
           const path = "/features/" + String(i),
-            row = object(entry, ["id", "kind", "area", "near"], path);
+            row = object(
+              entry,
+              ["id", "kind", "area", "near", ...(vocabulary.district ? ["zones", "crossing"] : [])],
+              path,
+            );
           const kind = siteFeatureKinds.find((k) => k === row.kind);
           if (!kind) return invalid(path, "Unknown feature kind");
           if ((kind === "river" || kind === "lake") && row.area !== undefined)
             return invalid(path, "Area applies to dry patches");
+          const within = selectedZones(row.zones, path + "/zones");
+          if (
+            row.crossing !== undefined &&
+            (row.crossing !== true || !within.length || kind !== "river")
+          )
+            return invalid(
+              path + "/crossing",
+              "A bridge needs a named river and at least one region",
+            );
           const near =
             row.near === undefined
               ? undefined
@@ -180,6 +200,8 @@ export function readSiteSketch(
           return {
             id: parseLocalId(row.id, path + "/id"),
             kind,
+            ...(within.length && { zones: within }),
+            ...(row.crossing === true && { crossing: true as const }),
             ...(row.area !== undefined && {
               area: number(row.area, 1, size * size, path + "/area", true),
             }),
@@ -288,12 +310,7 @@ export function readSiteSketch(
             );
       if (new Set(uses).size !== uses.length)
         return invalid(path + "/uses", "Duplicate functional use");
-      const within =
-        row.zones === undefined
-          ? []
-          : list(row.zones, 16, path + "/zones").map((id) => parseLocalId(id, path + "/zones"));
-      if (new Set(within).size !== within.length || within.some((id) => !zoneIds.has(id)))
-        return invalid(path + "/zones", "Choose distinct named zones on this survey");
+      const within = selectedZones(row.zones, path + "/zones");
       let region: readonly [number, number, number, number] | undefined;
       if (row.region !== undefined) {
         const values = list(row.region, 4, path + "/region");

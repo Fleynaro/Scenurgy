@@ -321,6 +321,12 @@
   gap: 0.5rem;
   padding: 0.25rem 0;
 }
+.site-editor .site-links li > button {
+  flex-shrink: 0;
+}
+.site-editor .site-landscape > .site-vector-manage {
+  margin-block: 0.85rem;
+}
 #world-parameters .site-editor .site-feedback {
   color: #f6dba3;
   font-size: 0.9rem;

@@ -2,7 +2,7 @@ import { decodeStrictJson } from "@scenurgy/contracts";
 import { siteType } from "@scenurgy/settlement-pack";
 import type { GenerationDraft, OperandDraft, ShapeDraft } from "@scenurgy/contracts";
 import type {
-  SiteFeature,
+  SketchFeature,
   SketchZone,
   SketchCourse,
   SketchLink,
@@ -55,7 +55,7 @@ export function sketchCandidate(
       return index;
     };
     const limits: NonNullable<SiteSketch["limits"]>[number][] = [];
-    const features = new Map<string, SiteFeature>();
+    const features = new Map<string, SketchFeature>();
     const text = (arg: OperandDraft | undefined) => {
       if (typeof arg !== "string") throw Error("Expected terrain name");
       return arg;
@@ -63,7 +63,7 @@ export function sketchCandidate(
     for (const { op, args } of wire.constraints)
       if (op === "site:feature") {
         const id = text(args[0]);
-        features.set(id, { id, kind: text(args[1]) as SiteFeature["kind"] });
+        features.set(id, { id, kind: text(args[1]) as SketchFeature["kind"] });
       }
     const zones: SketchZone[] = [],
       courses: SketchCourse[] = [];
@@ -107,6 +107,26 @@ export function sketchCandidate(
       }
       if (op === "site:limit") {
         limits.push({ form: text(args[0]) as SketchItem["form"], max: scalar(args[1]) });
+        continue;
+      }
+      if (op === "district:contains" || op === "district:through" || op === "district:cross") {
+        const f = features.get(text(args[0])),
+          target = args[1];
+        if (
+          !vocabulary.district ||
+          !f ||
+          !target ||
+          typeof target !== "object" ||
+          !("shape" in target) ||
+          !target.shape.startsWith("zone.") ||
+          (op === "district:contains" ? f.kind === "river" : f.kind !== "river")
+        )
+          return;
+        features.set(f.id, {
+          ...f,
+          zones: [...(f.zones ?? []), target.shape.slice(5)],
+          ...(op === "district:cross" && { crossing: true }),
+        });
         continue;
       }
       if (op === "site:area" || op === "site:featureNear") {

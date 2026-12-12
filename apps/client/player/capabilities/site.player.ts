@@ -8,6 +8,7 @@ import type { GenerationEvidence } from "@scenurgy/generation/planning";
 import type { SiteView } from "../../rendering/site";
 import type { ComputePool } from "../../compute/compute-pool";
 import { siteNavigation } from "../site-navigation";
+import { linkedScopes } from "../site-editor/linked-scopes";
 import { createSiteParameter } from "../site-editor";
 import { sketchVocabulary } from "../site-editor/vocabulary";
 
@@ -107,26 +108,7 @@ function authoring(
         );
         const checked = await gate.admit(rejoined);
         if (checked.kind !== "Admitted" || checked.hash !== original.hash) return;
-        const linked = new Map<string, Set<string>>();
-        for (const { op, strength, args } of layer.additional) {
-          if (op !== "site:inside" || (strength !== undefined && strength !== "hard")) continue;
-          const [role, target] = args;
-          if (
-            !role ||
-            typeof role !== "object" ||
-            !("ref" in role) ||
-            role.path ||
-            !target ||
-            typeof target !== "object" ||
-            !("shape" in target)
-          )
-            continue;
-          const zone = sketch.zones?.find((z) => "zone." + z.id === target.shape);
-          if (!zone) continue;
-          const memberships = linked.get(role.ref) ?? new Set<string>();
-          memberships.add(zone.id);
-          linked.set(role.ref, memberships);
-        }
+        const linked = linkedScopes(layer.additional, sketch);
         return {
           fields: new Map([[siteSketchParameter.id, JSON.stringify(sketch)]]),
           parameters: [createSiteParameter(vocabularyForEdition, linked)],

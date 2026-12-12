@@ -162,6 +162,11 @@ export function createSitePromptField(vocabulary: SketchVocabulary): PromptField
       "Square site JSON object. Omitted items, links and samples are empty. Include requested features only.",
       "size=25 (5..48 whole cells/side), cellSize=4 (1..10 m/cell), relief=0 (0..40 m), vegetation=0 (0..1 density), rivers=0, lakes=0 (0..3 extra generated courses/basins each). For a river in a specific position paint a continuous water line and leave rivers=0 to avoid another course. [x,z] are integer cells 0..size-1, east +x, south +z.",
       "features[] are {id,kind,area?,near?:{feature,distance?}}. Named river (continuous stream), lake, clearing, forest or rock, auto located. area=exact cell count for dry patches only. near bounds minimum cell distance to another named feature. Named waters add to anonymous rivers/lakes, max 3 per kind. Use vegetation for widespread woodland.",
+      ...(vocabulary.district
+        ? [
+            "features[].zones=[region IDs] intersects named polygons. Whole lake or dry patch inside; river flows through. To require a real bridge, set crossing:true on such a named river. Both dry supports and the full deck stay in the intersection. Use a shared region for related goals; leave exact positions, bank and stream course to the solver.",
+          ]
+        : []),
       "style={period,richness,hue}. Defaults 0.2,0.58,28. Period 0..1 traditional→advanced, richness 0..1 plain→ornate, hue 0..360 degrees. Item style overrides individual site values.",
       "items[] take a form string or {form,id?,amount?,density?,coverage?,include?,terrain?,count?,uses?,pin?,region?,zones?,floors?,style?}. A goal used as form activates its function and inferred supports. Concrete stock alone stays idle. uses lists distinct goals on this item. Installed form[width x depth in cells,default/max floors]=goals (unmarked 1x1,1 floor). Use qualified external type IDs as form and registered unary operation IDs in uses. Additional entries are discoverable through the catalog. " +
         vocabulary.stockGuide +
@@ -201,7 +206,7 @@ export function createSitePromptField(vocabulary: SketchVocabulary): PromptField
               (z) =>
                 z.id +
                 " · " +
-                (s.items
+                ([...s.items, ...(s.features ?? [])]
                   .filter((i) => i.zones?.includes(z.id))
                   .map((i) => i.id)
                   .join(", ") || "unassigned"),
@@ -226,6 +231,10 @@ export function createSitePromptField(vocabulary: SketchVocabulary): PromptField
                 f.id +
                 " · " +
                 f.kind +
+                (f.crossing ? " with bridge" : "") +
+                (f.zones?.length
+                  ? (f.kind === "river" ? " through " : " inside ") + f.zones.join(" ∩ ")
+                  : "") +
                 (f.area ? " × " + cellMeasure(f.area) : "") +
                 (f.near ? " within " + cellMeasure(f.near.distance) + " of " + f.near.feature : ""),
             )

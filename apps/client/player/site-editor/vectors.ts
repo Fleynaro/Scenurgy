@@ -12,13 +12,14 @@ import {
   drawingKey,
   toggleRegion,
 } from "./vector-review";
+import type { LinkedScopes } from "./linked-scopes";
 import { createOverlay } from "./vector-overlay";
 
 interface DrawingPorts extends EditPorts {
   /** Current object or population identity. */
   readonly owner: () => string;
   /** Read-only assignments kept by the linked catalog editor. */
-  readonly linked: ReadonlyMap<string, ReadonlySet<string>>;
+  readonly linked: LinkedScopes;
   /** Suspend other authoring tools during a staged shape edit. */
   readonly stage: (busy: boolean) => void;
   /** Move the keyboard cursor to a problematic cell. */
@@ -40,21 +41,7 @@ interface Stroke {
 export function createVectorTools(ports: DrawingPorts) {
   const review = createMapReview(),
     overlay = createOverlay();
-  // Only project hard, direct, named polygon assignments. A soft preference must never
-  // lock a role or generate a false empty-intersection warning. The editable snapshot
-  // is left untouched so the author's original ID and strength stay in the command.
-  const projection = () => {
-    const site = ports.read();
-    if (!ports.linked.size) return site;
-    return {
-      ...site,
-      items: site.items.map((item) => {
-        const extra = ports.linked.get(item.id);
-        if (!extra) return item;
-        return { ...item, zones: [...new Set([...(item.zones ?? []), ...extra])] };
-      }),
-    };
-  };
+  const projection = () => ports.linked.project(ports.read());
   let map = review(projection()),
     draft: Stroke | undefined,
     picking = false;
@@ -97,7 +84,7 @@ export function createVectorTools(ports: DrawingPorts) {
     pick.disabled = !active;
     pick.setAttribute("aria-pressed", String(picking));
     assign.hidden = fill.hidden = !zone;
-    const bound = zone && item && ports.linked.get(item.id)?.has(zone.id);
+    const bound = zone && item && ports.linked.role(item.id, zone.id);
     assign.disabled = !item || !!bound;
     assign.textContent = bound
       ? "Linked in structured editor"
@@ -106,7 +93,12 @@ export function createVectorTools(ports: DrawingPorts) {
         : "Require inside";
     if (active) {
       const count = map.cells.get(selection.value)?.size ?? 0;
-      const members = site.items.filter((i) => i.zones?.includes(active.id)).map((i) => i.id);
+      const members = [
+        ...site.items.filter((i) => i.zones?.includes(active.id)).map((i) => i.id),
+        ...(site.features ?? [])
+          .filter((f) => f.zones?.includes(active.id))
+          .map((f) => f.id + (f.crossing ? " + bridge" : " · " + f.kind)),
+      ];
       summary.textContent =
         cellMeasure(count) +
         " · " +
@@ -254,6 +246,9 @@ export function createVectorTools(ports: DrawingPorts) {
       // The manual tool has no privilege over prompt input. Validate without replacing
       // untouched object references, preserving the projection cache and field focus.
       readSiteSketch(JSON.stringify(changed), ports.vocabulary);
+      // Keep staged vertices available for correction when a structured requirement
+      // pins the original region name. Cancel only after checked edits can succeed.
+      ports.linked.protect(changed);
       cancel();
       ports.edit(() => changed);
       selection.value = drawingKey(next);
@@ -309,11 +304,12 @@ export function createVectorTools(ports: DrawingPorts) {
     );
     if (map.cells.has(prior)) selection.value = prior;
     else picking = false;
-    const n = map.warnings.size + map.empty.length;
+    const n = map.warnings.size + map.empty.length + map.terrain.length;
     warnings.replaceChildren();
     warnings.hidden = !n;
     if (n) {
       warnings.append(element("strong", String(n) + " map conflict" + (n === 1 ? "" : "s")));
+      for (const message of map.terrain.slice(0, 4)) warnings.append(element("p", message));
       for (const id of map.empty.slice(0, 4))
         warnings.append(element("p", id + ": no cells in the required intersection."));
       for (const [i, message] of [...map.warnings].slice(0, 4)) {
