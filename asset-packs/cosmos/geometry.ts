@@ -100,15 +100,76 @@ export function createCosmosAsteroid(o:{segments:number;seed:number;irregularity
   normals[p]=d[0]/o.elongation[0];normals[p+1]=d[1]/o.elongation[1];normals[p+2]=d[2]/o.elongation[2];uvs[t]=x/s;uvs[t+1]=y/rows;p+=3;t+=2;
  }}
  let q=0;for(let y=0;y<rows;y++)for(let x=0;x<s;x++){const a=y*(s+1)+x,b=a+s+1;indices[q++]=a;indices[q++]=a+1;indices[q++]=b;indices[q++]=a+1;indices[q++]=b+1;indices[q++]=b;}
- return {positions,normals,uvs,indices};
+ return {positions,normals:deriveNormals(positions,indices,s,rows),uvs,indices};
 }
-/** Seeded spiral galaxy population; radius/thickness share caller-selected units (ly or pc). */
-export function createCosmosGalaxy(o:{count:number;seed:number;radius:number;thickness:number;arms:number;tightness:number;bulge:number;dust:number}):CosmosPointCloud {
+
+export interface CosmosStarSurface extends CosmosMesh {
+ /** Per-vertex relative photosphere temperature. 1 is the unspotted reference. */
+ readonly temperatureFactor:Float32Array;
+ /** Per-vertex magnetic activity mask, independent of rendered colour. */
+ readonly magneticMask:Float32Array;
+}
+
+/** Photosphere surface fields for a star; corona and prominence volumes are separate assets. */
+export function createCosmosStarSurface(o:{segments:number;seed:number;granulation:number;spotCoverage:number;magneticComplexity:number}):CosmosStarSurface {
+ validateSeed(o.seed);
+ const granulation=assertCosmosRange("stellar granulation",o.granulation,0,1);
+ const coverage=assertCosmosRange("star spot coverage",o.spotCoverage,0,0.8);
+ const magnetic=assertCosmosRange("magnetic complexity",o.magneticComplexity,0,1);
+ const mesh=createCosmosSphere({segments:o.segments,seed:o.seed,relief:granulation*0.002,frequency:22});
+ const count=mesh.positions.length/3,spotCount=Math.round(coverage*180),spots:Array<{x:number;y:number;z:number;radius:number;strength:number}>=[];
+ // Uniform sphere directions use a uniform polar cosine and azimuth, not uniform latitude.
+ for(let i=0;i<spotCount;i++){
+  const y=cosmosHash(o.seed,i,31)*2-1,angle=TAU*cosmosHash(o.seed,i,32),radial=Math.sqrt(Math.max(0,1-y*y));
+  spots.push({x:radial*Math.cos(angle),y,z:radial*Math.sin(angle),radius:0.025+cosmosHash(o.seed,i,33)*0.11,strength:0.25+cosmosHash(o.seed,i,34)*0.45});
+ }
+ const temperatureFactor=new Float32Array(count),magneticMask=new Float32Array(count);
+ for(let i=0;i<count;i++){
+  const x=mesh.positions[i*3],y=mesh.positions[i*3+1],z=mesh.positions[i*3+2],length=Math.hypot(x,y,z)||1,dx=x/length,dy=y/length,dz=z/length;
+  let darkness=0,field=0;
+  for(const spot of spots){
+   const dot=Math.max(-1,Math.min(1,dx*spot.x+dy*spot.y+dz*spot.z)),angle=Math.acos(dot);
+   const influence=Math.exp(-(angle*angle)/(2*spot.radius*spot.radius))*spot.strength;
+   darkness=Math.max(darkness,influence);field=Math.max(field,influence*(0.5+magnetic*0.5));
+  }
+  const gran=noise3(dx,dy,dz,o.seed^0x6d2b79f5,48);
+  temperatureFactor[i]=Math.max(0.35,1-darkness*0.42+gran*granulation*0.025);
+  magneticMask[i]=Math.min(1,field+Math.abs(gran)*magnetic*0.18);
+ }
+ return {...mesh,temperatureFactor,magneticMask};
+}
+
+export type CosmosGalaxyMorphology="spiral"|"barred-spiral"|"elliptical"|"lenticular"|"irregular"|"ring"|"dwarf";
+/** Seeded galaxy population with morphology-specific spatial distributions; distances share caller units (ly or pc). */
+export function createCosmosGalaxy(o:{count:number;seed:number;radius:number;thickness:number;arms:number;tightness:number;bulge:number;dust:number;morphology?:CosmosGalaxyMorphology;barLength?:number}):CosmosPointCloud {
  const count=assertCosmosCount("galaxy population",o.count,1,250_000),arms=assertCosmosCount("galaxy arms",o.arms,1,12),radius=assertCosmosRange("galaxy radius",o.radius,0.01,1_000_000),thickness=assertCosmosRange("galaxy thickness",o.thickness,0.0001,radius),tight=assertCosmosRange("arm tightness",o.tightness,0,1),bulge=assertCosmosRange("bulge",o.bulge,0,1),dust=assertCosmosRange("dust",o.dust,0,1);
  validateSeed(o.seed);
+ const morphology=o.morphology??"spiral",bar=assertCosmosRange("bar length",o.barLength??0.35,0,1);
  const positions=new Float32Array(count*3),sizes=new Float32Array(count),colours=new Float32Array(count*3);
- for(let i=0;i<count;i++){const u=cosmosHash(o.seed,i,1),v=cosmosHash(o.seed,i,2),w=cosmosHash(o.seed,i,3),disk=Math.sqrt(u)*radius,core=Math.pow(u,1.8)*radius*bulge,r=disk*(1-bulge*0.65)+core,arm=Math.floor(v*arms),angle=arm/arms*TAU+r/radius*(1.2+tight*7.5)+(w-0.5)*(0.35+dust);
-  positions[i*3]=Math.cos(angle)*r;positions[i*3+1]=(cosmosHash(o.seed,i,5)-0.5)*thickness*(1-r/radius*0.35);positions[i*3+2]=Math.sin(angle)*r;sizes[i]=0.15+Math.pow(cosmosHash(o.seed,i,6),5)*1.8;
+ for(let i=0;i<count;i++){
+  const u=cosmosHash(o.seed,i,1),v=cosmosHash(o.seed,i,2),w=cosmosHash(o.seed,i,3);
+  const disk=Math.sqrt(u)*radius,core=Math.pow(u,1.8)*radius*bulge;
+  let r=disk*(1-bulge*0.65)+core,angle=TAU*v,y=(cosmosHash(o.seed,i,5)-0.5)*thickness*(1-r/radius*0.35);
+  if(morphology==="elliptical"||morphology==="dwarf"){
+   // A concentrated spheroid uses uniform polar angle and a sublinear radial CDF.
+   const mu=2*w-1,phi=TAU*v,rad=radius*Math.pow(u,morphology==="dwarf"?0.38:0.58)*(morphology==="dwarf"?0.28:1);
+   const ring=Math.sqrt(Math.max(0,1-mu*mu));positions[i*3]=Math.cos(phi)*ring*rad;positions[i*3+1]=mu*rad*0.72;positions[i*3+2]=Math.sin(phi)*ring*rad;
+  } else {
+   if(morphology==="ring")r=radius*(0.72+0.25*Math.sqrt(u));
+   if(morphology==="irregular")angle+= (cosmosHash(o.seed,i,8)-0.5)*1.8;
+   if(morphology==="spiral"||morphology==="barred-spiral"){
+    const arm=Math.floor(v*arms);
+    angle=arm/arms*TAU+r/radius*(1.2+tight*7.5)+(w-0.5)*(0.35+dust);
+   }
+   if(morphology==="barred-spiral"&&r<radius*bar*0.5){
+    // The bar aligns inner stars along the X axis; the spiral arms begin outside it.
+    angle=angle<Math.PI/2||angle>Math.PI*1.5?0:Math.PI;
+    y*=0.35;
+   }
+   if(morphology==="lenticular")y*=0.45;
+   positions[i*3]=Math.cos(angle)*r;positions[i*3+1]=y;positions[i*3+2]=Math.sin(angle)*r;
+  }
+  sizes[i]=0.15+Math.pow(cosmosHash(o.seed,i,6),5)*1.8;
   const temp=cosmosHash(o.seed,i,7);colours[i*3]=0.78+temp*0.22;colours[i*3+1]=0.72+temp*0.25;colours[i*3+2]=0.66+temp*0.34;
  }
  return {positions,sizes,colours};
