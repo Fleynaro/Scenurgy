@@ -1,7 +1,8 @@
 import { countOpticalWork } from "../../perception/work";
 import type { QualifiedSymbol } from "@scenurgy/contracts";
 import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
-import { createBrowserComputePool } from "../../compute/compute-browser";
+import { acquireBrowserCompute } from "../../compute/compute-browser";
+import type { ComputeJob, ComputePool } from "../../compute/compute-pool";
 import { observeSurfaceField } from "../../perception/surface-observation";
 import type { SightPose, SurfaceObservation } from "../../perception/surface-observation";
 import { installWorkerOptics } from "../../perception/worker/client";
@@ -21,7 +22,7 @@ const policy = {
  * @param vocabulary - Installed observer-authorized names for visible appearances. Missing matches yield generic surfaces.
  * @param current - Exact live World head/epoch check independent of the camera.
  * @param telemetry - Player's local OTel facade. @param parent - Source attempt's distributed trace.
- * @param lifetime - Player's owning lifecycle. @returns A lazy observer, releasing its worker and lease together.
+ * @param lifetime - Player's owning lifecycle. @returns A lazy observer with an exact token and transport loan.
  * No worker starts on orbit, frame draws or save. A failed install can be retried on another explicit request. */
 export function createPlayerSensor(
   snapshot: WorkerOpticalSnapshot,
@@ -32,9 +33,33 @@ export function createPlayerSensor(
   lifetime: AbortSignal,
 ) {
   let installed: ReturnType<typeof installWorkerOptics> | undefined;
-  // Construction of a pool is lazy. Only an actual observation starts its first worker realm.
-  const pool = createBrowserComputePool(),
-    local = new AbortController();
+  const local = new AbortController(),
+    transport = new AbortController();
+  let port: Pick<ComputePool, "submit"> | undefined,
+    settling = 0;
+  /** Close only this sensor's transport loan after its token release settles.
+   * Other borrowers, including queued terrain or floor work, own their own lifetimes. */
+  function releaseWhenIdle(): void {
+    if (!local.signal.aborted || settling !== 0) return;
+    port = undefined;
+    transport.abort();
+  }
+  const pool: Pick<ComputePool, "submit"> = {
+    /** @param job - Already scoped optics install, batch or token-specific release.
+     * @returns The existing shared queue receipt. No new credit or scheduler. */
+    submit<Result>(job: ComputeJob<Result>): Promise<Result> {
+      if (transport.signal.aborted)
+        return Promise.reject(new DOMException("Optical transport retired", "AbortError"));
+      // Holding a sensor does not reserve anything. Take a loan only on the
+      // first request and keep it through the last bounded cleanup operation.
+      port ??= acquireBrowserCompute(transport.signal).port;
+      settling++;
+      return port.submit(job).finally(() => {
+        --settling;
+        releaseWhenIdle();
+      });
+    },
+  };
   const appearances = new Map(
     snapshot.instances.map((i) => [
       i.id,
@@ -49,8 +74,12 @@ export function createPlayerSensor(
   countOpticalWork("snapshot");
   function dispose(): void {
     if (local.signal.aborted) return;
+    // Aborting the sensor immediately revokes/fences results and enqueues the
+    // existing idempotent token release. Do not abort that release's loan at
+    // the same time: a different view may keep the underlying worker alive.
     local.abort();
-    pool.dispose();
+    installed = undefined;
+    releaseWhenIdle();
     lifetime.removeEventListener("abort", dispose);
   }
   lifetime.addEventListener("abort", dispose, { once: true });

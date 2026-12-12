@@ -29,8 +29,8 @@ export function createBrowserComputePool(): ComputePool {
   });
 }
 
-/** One module realm, one existing admission budget. Only independent stateless
- * tasks may borrow this worker; a resident index still needs its own owner. */
+/** One module realm and admission budget. Resident state can borrow this worker
+ * only with its own bounded token and explicit retirement, separate from the loan. */
 let active: { readonly pool: ComputePool; users: number } | undefined;
 
 /**

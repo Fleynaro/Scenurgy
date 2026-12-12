@@ -25,7 +25,7 @@ export type WorkerOpticalReading = OpticalBatchReading;
  * @param parent - Optional enclosing trace. @returns A lease after worker construction and live acknowledgment.
  * Stale installations reject. A later worker replacement, slot eviction or stale batch yields unknown evidence. */
 export async function installWorkerOptics(
-  pool: ComputePool,
+  pool: Pick<ComputePool, "submit">,
   telemetry: Telemetry,
   snapshot: WorkerOpticalSnapshot,
   current: () => OpticalStamp | undefined,

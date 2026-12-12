@@ -6,7 +6,7 @@ Owns the persistent worker realm, admitted job queue, transfer limits, cancel/ti
 
 **Entry point:** [compute-browser.ts](compute-browser.ts). The worker entry retains the normal Vite module-worker URL. Run the foundation browser worker probe or unit compute-pool tests.
 
-Streamed elevation and furnishing borrow submit-only ports from `acquireBrowserCompute`
+Streamed elevation, furnishing and player sight borrow submit-only ports from `acquireBrowserCompute`
 in the same page realm. Overlapping lifetimes share the existing queue, reservations
 and watchdog, not a second scheduler. Releasing one port cancels its jobs without
 closing another port. A reply still owns the slot and its byte reservation while the
@@ -14,8 +14,12 @@ host's synchronous decoder validates transferred buffers. Reentrant cancellation
 close rejects that exact job and cannot release the reservation twice. Only after
 validation does successful output become the caller's responsibility. The last
 release closes the realm; no worker starts just to hold a port.
-This is not cross-tab sharing. Resident optical state and other dedicated owners
-still use their own lifetimes.
+The player optic token remains scoped to its exact capture. It borrows through its
+bounded release receipt rather than starting a second realm or terminating a sibling's
+worker. The [terrain and resident optics probe](../../../tests/integration/perception/player-compute.test.ts)
+holds an actual terrain receipt, exercises shared resource pressure, retries an
+unavailable optical batch and drains the exact token release on the same worker.
+This is not cross-tab sharing or migration of other dedicated owners such as Site.
 
 Submodules: [logic](logic/README.md) and [bounded road-footing trials](road-seats/README.md).
 
