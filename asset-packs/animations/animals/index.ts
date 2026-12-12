@@ -1,9 +1,12 @@
+import { undulation } from "./snakes";
 import { birdFlight } from "./birds";
 import type { AssetRig, MotionClip, RigJoint } from "@scenurgy/asset-sdk";
 import { AnimalMotion, type Locomotion } from "./score";
 import { quadruped } from "./quadrupeds";
-export { birdFlight, quadruped, AnimalMotion, type Locomotion };
-export const animalMotions = [birdFlight, quadruped].map((spec) => new AnimalMotion(spec));
+export { undulation, birdFlight, quadruped, AnimalMotion, type Locomotion };
+export const animalMotions = [birdFlight, undulation, quadruped].map(
+  (spec) => new AnimalMotion(spec),
+);
 /** @param program - Solver. @param rig - Actual rest lengths.
  * @returns Wrap-safe inspector clips from editable scores. Omit constant
  * tracks. Manual face coefficients remain separate from skeletal poses. */

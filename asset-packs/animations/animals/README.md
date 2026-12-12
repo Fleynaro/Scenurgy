@@ -13,3 +13,5 @@ scores onto the actual bind skeleton. The separate Motion editor preserves
 the original score with expressions and diagnostic markers.
 
 [Avian movement](./birds/README.md) includes flight and foot contact.
+
+[Snakes](./snakes/README.md) motion layers.

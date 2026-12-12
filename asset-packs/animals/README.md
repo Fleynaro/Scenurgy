@@ -22,3 +22,5 @@ performance. The kinematic body is a static trunk proxy; optical IDs describe
 real draw ranges, not a new visibility solver.
 
 [Birds](./birds/README.md) support feather shaping and flight poses.
+
+[Snakes](./snakes/README.md) morphology and rigs.

@@ -1,3 +1,5 @@
+import { snakes } from "./snakes";
+export { SnakeBuilder, snake } from "./snakes";
 import { birds } from "./birds";
 export { BirdBuilder, bird } from "./birds";
 import { horses } from "./horses";
@@ -7,10 +9,10 @@ import type { SymbolDefinition } from "@scenurgy/contracts";
 import { key, materials, finish } from "./anatomy/shape";
 import { dogs } from "./dogs";
 export { DogBuilder, dog } from "./dogs";
-export const families = [birds, horses, dogs];
+export const families = [snakes, birds, horses, dogs];
 /** Part meanings are independent of the spelling of left/right occurrences. */
 const types =
-  "body trunk neck head cheek muzzle jaw lip tooth tongue nose nostril eye iris pupil eyelid eyebrow ear pinna foreleg hindleg upper lower ankle paw digit claw tail tuft collar harness coat buckle patch wing primary secondary crest beak mane saddle stirrup bridle".split(
+  "body trunk neck head cheek muzzle jaw lip tooth tongue nose nostril eye iris pupil eyelid eyebrow ear pinna foreleg hindleg upper lower ankle paw digit claw tail tuft collar harness coat buckle patch rattle wing primary secondary crest beak mane saddle stirrup bridle".split(
     " ",
   );
 export const animalsManifest = {
