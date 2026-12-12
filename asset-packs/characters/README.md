@@ -20,6 +20,10 @@ Open [Alien & fantasy species](species/README.md) at `/models.html?model=charact
 2. Use **Trait tuning** to shorten the muzzle, grow a fin or remove horns. Each control inherits at 0.5. **Inheritance** adjusts body proportions and pigments separately.
 3. Change **Wardrobe**, then select **Regenerate**. Use **Animate** to try a walk with a smile. Changing geometry detail retains the selected pose and expression.
 
+![Seven procedural characters sharing a floor and camera](species/lineup.jpg)
+
+[Quarter-step blends](species/blends.jpg) · [Compare wardrobes](species/figures.jpg) · [View species LODs](species/levels.jpg) · [Reproduction and measured costs](species/README.md#visual-review)
+
 ## What to try in 1.1
 
 There are 82 appearance controls plus the preview detail selector. Start with **Iris** to inspect a narrow arm and hip clearance in a cropped tank, **Viktor** for the opposite end of the build range and **Study figure** for a close-fitting baseline. Muscle defaults to 0.36. Fat, arm size, shoulder span, wrist placement and sleeve ease contribute separately to the [arm profile](human/body/README.md). The four supplied adult references guided the neutral silhouette, relaxed hands, eye contours, cheek volume and hairline. The pictures below come from the builder.
