@@ -15,3 +15,5 @@ the original score with expressions and diagnostic markers.
 [Avian movement](./birds/README.md) includes flight and foot contact.
 
 [Snakes](./snakes/README.md) motion layers.
+
+[Crocodilians](./crocodilians/README.md) motion layers.

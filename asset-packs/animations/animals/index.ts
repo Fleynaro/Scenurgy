@@ -1,10 +1,11 @@
+import { sprawl } from "./crocodilians";
 import { undulation } from "./snakes";
 import { birdFlight } from "./birds";
 import type { AssetRig, MotionClip, RigJoint } from "@scenurgy/asset-sdk";
 import { AnimalMotion, type Locomotion } from "./score";
 import { quadruped } from "./quadrupeds";
-export { undulation, birdFlight, quadruped, AnimalMotion, type Locomotion };
-export const animalMotions = [birdFlight, undulation, quadruped].map(
+export { sprawl, undulation, birdFlight, quadruped, AnimalMotion, type Locomotion };
+export const animalMotions = [birdFlight, sprawl, undulation, quadruped].map(
   (spec) => new AnimalMotion(spec),
 );
 /** @param program - Solver. @param rig - Actual rest lengths.

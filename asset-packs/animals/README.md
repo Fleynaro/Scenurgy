@@ -24,3 +24,5 @@ real draw ranges, not a new visibility solver.
 [Birds](./birds/README.md) support feather shaping and flight poses.
 
 [Snakes](./snakes/README.md) morphology and rigs.
+
+[Crocodilians](./crocodilians/README.md) morphology and rigs.
