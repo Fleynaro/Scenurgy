@@ -61,3 +61,13 @@ The [apartment fixture](apartment-fixture.ts) prepares registered residential se
 The [aircraft showroom matrix](aircraft-gallery.test.ts) projects every civil preset through one opaque card camera and checks unique silhouettes, stable part inventories, range partitioning and strictly smaller buffers for every coarser level. Two independent combinations cover a three-tier electric floatplane and a ducted tilt freighter. Run `npx vitest run tests/integration/assets/aircraft-gallery.test.ts`.
 
 The [rail fixture](train-fixture.ts) links the [train pack](../../../asset-packs/vehicles/trains/README.md) to an independent setting. [Registry and geometry probes](train.test.ts), [glazing rays](train-optics.test.ts) and [48 editable presets](train-gallery.test.ts) cover rolling stock, contact and transfer evidence. Run `npm run test:builder -- --provider modular-train`.
+
+The [signed group control](site-group.test.ts) replays the same 55 addresses
+through the individual and grouped transports, with every geometry stream
+checked against direct construction. Five 25-block windows move along X
+through 1, −1, −2, 0 and 1. After overlap the bursts contain 25, 10, 5, 10 and
+5 owners. Prearranged groups of up to three produce 22 worker dispatches
+including the cold open instead of 55. This is a deterministic transport
+check, **not** a wall-clock benchmark. The independent
+[two-axis native run](site-turnaround.test.ts) allows real completion
+order to vary and compares the counter with actual sends.

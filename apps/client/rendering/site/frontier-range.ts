@@ -29,7 +29,7 @@ import {
 import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
 import type { ComputePool } from "../../compute/compute-pool";
 import { openFrontierReader } from "../../compute/site";
-import { geometryBytes, packetHash } from "../../compute/site/packet";
+import { frontierPacketBytes, packetHash } from "../../compute/site/packet";
 import { enableNativePhysics } from "../../physics/native-scene";
 import { flightCentre, flightWindow, guardFlight } from "../../terrain/generation/flight-window";
 import type { SiteGround } from "./native-ground";
@@ -107,31 +107,6 @@ async function fingerprint(geometry: Pick<SiteGeometry, "batches"> | undefined) 
 
 type ReadBlock = Awaited<ReturnType<typeof openFrontierReader>>;
 
-/** @param read - Single-credit, source-bound transport.
- * @returns Ordered admissions with overlap only after receipt and decode.
- * Cancelling a queued cell costs no worker call. For an already submitted
- * cell we must await the real reply (or pool failure/watchdog), not the
- * eager cancellation promise, before spending the transport slot again. */
-function oneCarrier(read: ReadBlock): ReadBlock {
-  let idle = Promise.resolve();
-  const transfer = new AbortController().signal;
-  return (cell, signal) => {
-    const reply = idle.then(async () => {
-      signal.throwIfAborted();
-      const block = await read(cell, transfer);
-      signal.throwIfAborted();
-      if (block.geometry && geometryBytes(block.geometry.batches) > blockBytes)
-        throw Error("Signed block exceeds its input reservation");
-      return block;
-    });
-    idle = reply.then(
-      () => {},
-      () => {},
-    );
-    return reply;
-  };
-}
-
 interface Block {
   readonly solids: FrontierSolids;
   readonly signature: string;
@@ -162,7 +137,7 @@ async function prepare(
 ) {
   const { geometry } = await read(cell, signal);
   signal.throwIfAborted();
-  const input = geometry ? geometryBytes(geometry.batches) : 0;
+  const input = frontierPacketBytes(geometry);
   const remaining = blockBytes - input - (geometry ? 64 : "retained".length) * 2;
   const solids = await prepareFrontierSolids(
     native,
@@ -345,6 +320,7 @@ export async function openFrontier(host: DisplayHost) {
     let physical: ReturnType<typeof frontierContacts> | undefined;
     let retained: FrontierSolids | undefined;
     let request = 0,
+      trips = 0,
       windows = 0;
     const native = new Scene(host.scene.getEngine(), { virtual: true });
     native.useRightHandedSystem = true;
@@ -356,6 +332,7 @@ export async function openFrontier(host: DisplayHost) {
       const stats = stream.stats();
       Object.assign(status.dataset, {
         frontierLoads: String(stats.providerCalls),
+        ...(local && { frontierTrips: String(trips) }),
         frontierBytes: String(stats.residentBytes),
         frontierUnits: String(stats.visibleUnits),
         frontierPending: String(stats.pendingUnits),
@@ -466,7 +443,7 @@ export async function openFrontier(host: DisplayHost) {
           return;
         }
         retained = root;
-        const [sourceSignature, reader] = await Promise.all([
+        const [sourceSignature, read] = await Promise.all([
           fingerprint(host.original),
           openFrontierReader(
             host.pool,
@@ -475,10 +452,17 @@ export async function openFrontier(host: DisplayHost) {
             host.telemetry,
             host.trace,
             host.catalog,
+            local
+              ? {
+                  maxPageBytes: blockBytes,
+                  onDispatch: () => {
+                    ++trips;
+                  },
+                }
+              : undefined,
           ),
         ]);
         if (!current()) return;
-        const read = local ? oneCarrier(reader) : reader;
         physical = frontierContacts(native, field, root, current, local);
         const contacts = physical;
         let complete = 0;

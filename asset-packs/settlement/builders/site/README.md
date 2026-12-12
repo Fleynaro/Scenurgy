@@ -201,3 +201,10 @@ texture. This is one blind gallery, not multi-room navigation or a phone result.
 The opt-in [workroom edition](../../specialists/site/venue.ts) physically joins the last dry [road arm](landscape.ts) and the [shell](shell.ts). The ownership seam is not a change of slope. The run starts at the level hub rim, continues across the parcel boundary and ends at the plinth lip. Interpolating a single plane over both spans removes the old 45 mm step. The [half-stride limit](../../site/road-profile.ts) includes normal lift of the capsule on an incline: a height field suitable for a point can still trap the actor. A pitch too small for that bound does not receive the offer.
 
 The route and directed interior contact authorize the joint, not a stock name. Planning and cold replay derive that fact from the same inputs; the survey checker independently requires the bay owner and the real route. Other shells retain their historical geometry. [Indexed readback](../../../../tests/integration/settlement/venue-mesh.ts) checks the two sides of the actual seam, support under each occupant and the old triangles after an extension.
+
+The signed [frontier writer](frontier.ts) also accepts an explicit group
+budget. It divides the allowance before construction and charges each face
+conservatively through the existing [surface writer](stream.ts). The
+returned array contains all original ordered owners or no result. A page
+with an unknown tail must never be interpreted as all-retained ground.
+This option changes neither the station sampler nor the geometry edition.

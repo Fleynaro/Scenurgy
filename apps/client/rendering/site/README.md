@@ -27,9 +27,9 @@ those samples do not establish universal seam closure or phone throughput.
 820 × 560, seed 127, Chromium/SwiftShader with a cloud-VM gamepad shim:
 
 | View (signed centre) | Retained + active earth/water triangles, off → on | Added retained / active triangles | Charged retained / active bytes |
-| --- | ---: | ---: | ---: |
-| Entry (1, 2) | 8,528 → 11,636 (+36.44%) | 300 / 2,808 | 265,840 / 734,242 |
-| West (−2, 1) | 10,098 → 13,286 (+31.57%) | 300 / 2,888 | 265,840 / 892,556 |
+| -------------------- | ------------------------------------------------: | --------------------------------: | ------------------------------: |
+| Entry (1, 2)         |                          8,528 → 11,636 (+36.44%) |                       300 / 2,808 |               265,840 / 734,242 |
+| West (−2, 1)         |                         10,098 → 13,286 (+31.57%) |                       300 / 2,888 |               265,840 / 892,556 |
 
 Read `frontierSurveyCutBytes` and `frontierWindowCutBytes` on the active
 status element (and the corresponding `…CutFaces`). These are incremental
@@ -221,3 +221,10 @@ transport budget. `frontierPeakRunning` counts producers including waits;
 These counters do not estimate the original survey, graphics or Wasm
 heaps, nor claim a physical-device frame rate. See the [disjoint cancellation
 control](../../../../tests/unit/flight-window.test.ts).
+
+On foot, `frontierLoads` counts charged page invocations while
+`frontierTrips` counts [worker dispatches](../../compute/site/README.md#grouped-walking-transport).
+Three pages may share one reply, but one missed source, a failed fit or
+a cancellation may also change that ratio. Neither counter measures elapsed
+time. In particular, do not extrapolate the synchronized three-address
+control to natural frame scheduling.

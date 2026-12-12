@@ -52,3 +52,33 @@ claim about engine-specific JavaScript overhead. The [transfer exercise](../../.
 compares detached buffers before and after eviction and cancellation. The
 [hostile transport tests](../../../../tests/integration/assets/site-worker.test.ts)
 exercise failed admission, identity, region changes and mutable installation isolation.
+
+## Grouped walking transport
+
+[Walking delivery](frontier-delivery.ts) can combine **already requested**
+neighbouring reads. It does not predict cells, wait a frame to fill a group,
+or use a second worker. A cold source first passes individual admission.
+A compact `frontier.group` then contains the lock, source and two or three
+distinct signed addresses in order. The existing request digest binds the
+entire list. [Bounded construction](../../../../asset-packs/settlement/builders/site/frontier.ts)
+partitions 5 MiB across members **before** emitting surfaces. If even the
+last member cannot fit, no page is transferred, and only still-live orders
+may try independently under the full allowance. A miss reopens one complete
+source first. An invalid result is an error, not permission to retry.
+
+[Group readback](packet.ts) checks every address, source, owner's coverage
+and byte charge before handing a complete set back. Siblings cannot share
+backing arrays. Every page still undergoes separate solid, owner, signature
+and native activation checks. Each of the three producer slots stays charged
+through the transfer, even if all orders are cancelled. Spectator delivery is
+unchanged. See [adversarial envelopes](../../../../tests/unit/frontier-delivery.test.ts)
+and [real transfers](../../../../tests/integration/assets/site-group.test.ts).
+
+Each signed page also reserves a fixed 4 KiB of that same allowance for
+its source, address, coverage, up to ten draw headers and bounds of zero
+or one verified owner. This is charged even on an all-retained address.
+Part ranges and their strings remain variable charges. The receiver rebuilds
+only the nominated metadata columns rather than retaining original records
+or arrays of ranges, and borrows the exact received numeric streams without
+a second copy. These are encoded-field limits, not an estimate of JS heap
+overhead.

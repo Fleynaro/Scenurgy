@@ -170,6 +170,9 @@ export async function crossOnFoot(
     );
     expect(sample().support).toBe(start.support);
     const end = sample();
+    const trips = Number(status.dataset.frontierTrips);
+    expect(trips).toBe(stream.sent.length - sent);
+    expect(trips).toBeLessThan(Number(status.dataset.frontierLoads) - 5);
     expect(walk.leave()).toBe(true);
     expect(walk.stage()).toBe("survey");
     expect(status.dataset.frontierActive).toBeUndefined();

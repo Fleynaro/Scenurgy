@@ -1,5 +1,6 @@
 import type { CourseJob } from "@scenurgy/settlement-pack/specialists/course";
 import { siteFrontierVersion, type SiteFrontier } from "@scenurgy/settlement-pack/frontier";
+import { walkingDelivery } from "./frontier-delivery";
 import { bundledSite } from "../../composition/site-installation";
 import { record, type SiteJob } from "./wire";
 import { canonicalJson, defaultInputLimits, freezeData } from "@scenurgy/contracts";
@@ -18,6 +19,7 @@ import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
 import type { ComputePool } from "../compute-pool";
 import {
   frontierReply,
+  frontierGroupReply,
   frontierSource,
   siteReply,
   geometryReply,
@@ -29,6 +31,7 @@ import {
 /** @param pool - Persistent client compute budget. @param input - Complete operation identity.
  * @param telemetry - Host telemetry. @param trace - Explicit generation parent. @param signal - Attempt.
  * @param catalog - Exact retained lock when playing a pinned edition; otherwise the active kit.
+ * @param onDispatch - Optional aggregate counter at the actual worker slot.
  * @param decode - Reply schema for this operation. @returns Checked result under this digest and trace. */
 async function dispatch<T>(
   pool: ComputePool,
@@ -38,6 +41,7 @@ async function dispatch<T>(
   signal: AbortSignal,
   decode: (v: unknown) => T,
   catalog?: string,
+  onDispatch?: () => void,
 ): Promise<T> {
   const span = telemetry.start("site.dispatch", {}, telemetry.extract(trace));
   let status: "ok" | "error" = "error";
@@ -61,7 +65,10 @@ async function dispatch<T>(
         packet.byteLength * 2 +
         (input.op === "plan" ? 1024 * 1024 : siteOutputBytes),
       signal,
-      observe: () => telemetry.observe("compute.dispatch", telemetry.extract(child)),
+      observe: () => {
+        onDispatch?.();
+        return telemetry.observe("compute.dispatch", telemetry.extract(child));
+      },
       decode: (v) => {
         if (
           !record(v) ||
@@ -195,6 +202,7 @@ export async function materializeSite(
  * @param pool - Existing World worker. @param request - Admitted survey inputs.
  * @param frontier - Host-verified field, including the full retained plan.
  * @param telemetry - Diagnostic scope. @param trace - Parent. @param catalog - Retained lock.
+ * @param walking - The caller has exactly three independently charged page slots and one carrier.
  * @returns One explicitly scoped reader. Caller mutation cannot replace any captured role. */
 export async function openFrontierReader(
   pool: ComputePool,
@@ -203,11 +211,12 @@ export async function openFrontierReader(
   telemetry: Telemetry,
   trace: TraceCarrier,
   catalog: string,
+  walking?: { readonly maxPageBytes: number; readonly onDispatch: () => void },
 ) {
   const snapshot = freezeData(structuredClone({ request, plan: frontier.plan }));
   const source = await frontierSource(catalog, snapshot.request, snapshot.plan);
   let warm = false;
-  return async (cell: Cell, signal: AbortSignal) => {
+  const individual = async (cell: Cell, signal: AbortSignal) => {
     const address: Cell = [cell[0], cell[1]];
     const decode = (raw: unknown) => {
       if (!record(raw) || raw.source !== source) throw Error("Foreign continuation source");
@@ -222,6 +231,7 @@ export async function openFrontierReader(
         signal,
         (raw) => (raw === "source-missing" ? undefined : decode(raw)),
         catalog,
+        walking?.onDispatch,
       );
       if (block) return block;
       warm = false;
@@ -234,10 +244,31 @@ export async function openFrontierReader(
       signal,
       decode,
       catalog,
+      walking?.onDispatch,
     );
     warm = true;
     return block;
   };
+  if (!walking) return individual;
+  return walkingDelivery(
+    individual,
+    () => warm,
+    async (cells, signal) => {
+      const result = await dispatch(
+        pool,
+        { op: "frontier.group", source, cells, version: siteFrontierVersion },
+        telemetry,
+        trace,
+        signal,
+        (raw) => frontierGroupReply(raw, source, frontier, cells),
+        catalog,
+        walking.onDispatch,
+      );
+      if (result === "source-missing") warm = false;
+      return result;
+    },
+    walking.maxPageBytes,
+  );
 }
 
 /** @param pool - Trusted, linked compute pool. @param job - Fresh complete course binding.

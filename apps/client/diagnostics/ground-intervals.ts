@@ -60,6 +60,7 @@ export function groundIntervals(profile: Rehearsal) {
           count,
           totalMs,
           maxMs,
+          p50CeilMs: percentile(0.5),
           p95CeilMs: percentile(0.95),
           p99CeilMs: percentile(0.99),
           overflow: buckets.at(-1),

@@ -99,9 +99,12 @@ for (const north of [false, true])
           ceiling: Number(d.frontierReservationCeiling),
           running: Number(d.frontierPeakRunning),
           calls: Number(d.frontierLoads),
+          trips: Number(d.frontierTrips),
           windows: Number(d.frontierWindows),
         }));
         expect(reservation.running).toBe(3);
+        expect(reservation.trips).toBeGreaterThanOrEqual(Math.ceil(reservation.calls / 3));
+        expect(reservation.trips).toBeLessThan(reservation.calls);
         expect(reservation.pages).toBeGreaterThanOrEqual(75 * 1024 * 1024);
         expect(reservation.ceiling).toBe(reservation.pages + 8 * 1024 * 1024);
         expect(reservation.ceiling).toBeLessThanOrEqual(161 * 1024 * 1024);

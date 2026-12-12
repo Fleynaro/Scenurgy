@@ -1,5 +1,5 @@
 import {
-  buildFrontierBlock,
+  fitFrontierBlocks,
   populateDistricts,
   checkDistricts,
   planSiteFrontier,
@@ -9,9 +9,17 @@ import { siteForLock } from "../../composition/site-installation";
 import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists/input";
 import { record, type SiteJob } from "./wire";
 import { canonicalHash, canonicalJson, decodeBoundedJson } from "@scenurgy/contracts";
-import { buildSiteGeometry, solveSite, verifySite } from "@scenurgy/settlement-pack";
+import { buildSiteGeometry, solveSite, verifySite, type Cell } from "@scenurgy/settlement-pack";
 import type { Telemetry } from "@scenurgy/telemetry";
-import { geometryBytes, packetHash, payload, siteOutputBytes, frontierSource } from "./packet";
+import {
+  geometryBytes,
+  packetHash,
+  payload,
+  siteOutputBytes,
+  frontierSource,
+  frontierPacketBytes,
+  frontierHeaderBytes,
+} from "./packet";
 
 // One digest per immutable, deployment-owned installation in this worker.
 // Never retain a plan, native buffer, World snapshot, mutable embedding kit or
@@ -28,6 +36,38 @@ interface Region {
   readonly field: SiteFrontier;
 }
 let region: Region | undefined;
+
+/** No more than three already demanded owners share a transfer. Partition
+ * the output budget before admitting even the first surface; the mesh writer
+ * charges 32-bit indices and attribution before allocating their arrays. */
+function groupPages(
+  scope: Region,
+  cells: readonly Cell[],
+  transfer: ArrayBuffer[],
+  signal: AbortSignal,
+) {
+  const allowance = Math.floor(siteOutputBytes / cells.length);
+  const blocks = fitFrontierBlocks(
+    scope.field,
+    cells,
+    siteOutputBytes - cells.length * frontierHeaderBytes,
+    signal,
+  );
+  if (!blocks) return;
+  const pages = blocks.map((block) => {
+    if (frontierPacketBytes(block.geometry) > allowance)
+      throw Error("Grouped transfer allowance exceeded");
+    return { ...block, source: scope.source };
+  });
+  // Do not transfer abandoned halves, even when just the last one failed.
+  for (const page of pages)
+    for (const b of page.geometry?.batches ?? [])
+      for (const v of [b.positions, b.normals, b.colors, b.indices]) {
+        if (!(v.buffer instanceof ArrayBuffer)) throw Error("Shared continuation storage");
+        transfer.push(v.buffer);
+      }
+  return pages;
+}
 
 /** Verify the page identity and independently establish its whole-survey proof before touching native buffers.
  * @param job - Bounded transport. @param telemetry - Worker trace owner. @param signal - Job fence.
@@ -57,12 +97,10 @@ export async function executeSiteWork(
     const input = payload(raw);
     if (input.op === "geometry" && input.passage && !kit.promenades)
       throw Error("Unlinked course inspection");
-    if (input.op !== "frontier.read" && input.request.crossings && !kit.reaches)
+    const compact = input.op === "frontier.read" || input.op === "frontier.group";
+    if (!compact && input.request.crossings && !kit.reaches)
       throw Error("Unlinked site deck edition");
-    if (
-      input.op !== "frontier.read" &&
-      input.request.items.some((item) => !kit.stock.form(item.form))
-    )
+    if (!compact && input.request.items.some((item) => !kit.stock.form(item.form)))
       throw Error("Unlinked site packet stock");
     let value: unknown;
     const transfer: ArrayBuffer[] = [];
@@ -81,7 +119,7 @@ export async function executeSiteWork(
         span.setAttribute("scenurgy.site.dry_approaches", assignment.plan.feeders.length);
       value = assignment;
       canonicalJson(value);
-    } else if (input.op === "frontier" || input.op === "frontier.read") {
+    } else if (input.op === "frontier" || compact) {
       let next: Region | undefined;
       if (input.op === "frontier") {
         const field = planSiteFrontier(input.request, input.plan, kit.stock, kit);
@@ -92,21 +130,20 @@ export async function executeSiteWork(
       } else if (!installation && region?.kit === kit && region.source === input.source) {
         next = region;
       }
-      span.setAttribute("scenurgy.site.frontier_read", input.op === "frontier.read");
+      span.setAttribute("scenurgy.site.frontier_read", compact);
       span.setAttribute("scenurgy.site.frontier_miss", !next);
       if (!next) {
         value = "source-missing";
       } else {
-        const block = buildFrontierBlock(next.field, input.cell);
-        value = { ...block, source: next.source };
-        if (block.geometry) {
-          if (geometryBytes(block.geometry.batches) > siteOutputBytes)
-            throw Error("Continuation transfer allowance exceeded");
-          for (const b of block.geometry.batches)
-            for (const data of [b.positions, b.normals, b.colors, b.indices]) {
-              if (!(data.buffer instanceof ArrayBuffer)) throw Error("Shared continuation storage");
-              transfer.push(data.buffer);
-            }
+        const cells = input.op === "frontier.group" ? input.cells : [input.cell];
+        const pages = groupPages(next, cells, transfer, signal);
+        if (input.op === "frontier.group") {
+          value = pages ?? "split";
+          span.setAttribute("scenurgy.site.group_size", cells.length);
+        } else {
+          const block = pages?.[0];
+          if (!block) throw Error("Continuation transfer allowance exceeded");
+          value = block;
         }
         signal.throwIfAborted();
         if (!installation && input.op === "frontier") region = next;

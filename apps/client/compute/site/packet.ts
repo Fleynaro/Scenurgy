@@ -30,6 +30,12 @@ export function frontierSource(catalog: string, request: SiteRequest, plan: Site
 }
 export type SitePayload =
   | {
+      readonly op: "frontier.group";
+      readonly source: string;
+      readonly version: typeof siteFrontierVersion;
+      readonly cells: readonly Cell[];
+    }
+  | {
       readonly op: "frontier.read";
       readonly source: string;
       readonly version: typeof siteFrontierVersion;
@@ -193,18 +199,29 @@ function signedCell(v: unknown): v is Cell {
 export function payload(v: unknown): SitePayload {
   if (!record(v)) throw Error("Invalid site request packet");
   if (v.passage !== undefined && v.op !== "geometry") throw Error("Misplaced course binding");
-  if (v.op === "frontier.read") {
+  if (v.op === "frontier.read" || v.op === "frontier.group") {
     // A read cannot attach a replacement plan, changed role, altered terrain or
     // partial dependency list. A new source must use the full admission route.
     if (
       v.version !== siteFrontierVersion ||
-      !signedCell(v.cell) ||
       typeof v.catalog !== "string" ||
       typeof v.source !== "string" ||
       !/^[0-9a-f]{64}$/.test(v.source) ||
       Object.keys(v).length !== 5
     )
       throw Error("Invalid continuation read");
+    if (v.op === "frontier.group") {
+      if (
+        !Array.isArray(v.cells) ||
+        v.cells.length < 2 ||
+        v.cells.length > 3 ||
+        !v.cells.every(signedCell) ||
+        new Set(v.cells.map((c) => c.join(":"))).size !== v.cells.length
+      )
+        throw Error("Invalid continuation addresses");
+      return { op: v.op, version: v.version, cells: v.cells, source: v.source };
+    }
+    if (!signedCell(v.cell)) throw Error("Invalid continuation read");
     return { op: v.op, version: v.version, cell: v.cell, source: v.source };
   }
   if (!request(v.request)) throw Error("Invalid site request packet");
@@ -417,10 +434,41 @@ export async function packetHash(packet: ArrayBuffer): Promise<string> {
   return Array.from(new Uint8Array(hash), (v) => v.toString(16).padStart(2, "0")).join("");
 }
 
+/** Count the signed address, source, profile, absolute and owner bounds,
+ * coverage and up to ten draw headers. A complete signed packet carries
+ * at most one 512-character owner ID. This is an encoded-field allowance,
+ * not an estimate of JS object headers, driver storage or Wasm heaps. */
+export const frontierHeaderBytes = 4096;
+
+/** @param geometry - Complete signed block; omitted for all-retained pages.
+ * @returns Charged fields including the fixed page envelope. */
+export function frontierPacketBytes(geometry: SiteGeometry | undefined): number {
+  return frontierHeaderBytes + (geometry ? geometryBytes(geometry.batches) : 0);
+}
+
+function ownedBounds({ min, max }: SiteBounds): SiteBounds {
+  // Do not keep an array with unrelated properties alive via the lease.
+  if (![min[0], min[1], min[2], max[0], max[1], max[2]].every(finite))
+    throw Error("Incomplete signed bounds");
+  return { min: [min[0], min[1], min[2]], max: [max[0], max[1], max[2]] };
+}
+
 /** @param raw - Correlated output. @param frontier - Host-verified signed field.
  * @param cell - Exact requested block, independent of worker claims.
+ * @param maxBytes - Partition of the original dispatch reservation, including its header.
  * @returns A position-bounded complete strip or a verified all-retained block. */
-export function frontierReply(raw: unknown, frontier: SiteFrontier, cell: Cell): FrontierBlock {
+export function frontierReply(
+  raw: unknown,
+  frontier: SiteFrontier,
+  cell: Cell,
+  maxBytes = siteOutputBytes,
+): FrontierBlock {
+  if (
+    !Number.isSafeInteger(maxBytes) ||
+    maxBytes < frontierHeaderBytes ||
+    maxBytes > siteOutputBytes
+  )
+    throw RangeError("Invalid signed envelope allowance");
   if (
     !record(raw) ||
     !Array.isArray(raw.cell) ||
@@ -431,7 +479,7 @@ export function frontierReply(raw: unknown, frontier: SiteFrontier, cell: Cell):
     throw Error("Uncorrelated continuation block");
   if (insideFrontier(frontier, cell)) {
     if (raw.geometry !== undefined) throw Error("Unexpected geometry over retained survey");
-    return { cell };
+    return { cell: [cell[0], cell[1]] };
   }
   const geometry = geometryReply(raw.geometry);
   const plot = frontier.growth?.at(cell);
@@ -448,6 +496,8 @@ export function frontierReply(raw: unknown, frontier: SiteFrontier, cell: Cell):
     !geometry.batches.length
   )
     throw Error("Incomplete continuation block");
+  if (frontierPacketBytes(geometry) > maxBytes)
+    throw Error("Signed envelope exceeds its allowance");
   // Only the exact granted owner can be staged for indexed native readback.
   // One pitch of slack covers the last
   // half quad, signed collar arms and scatter crowns beyond a station centre.
@@ -502,5 +552,67 @@ export function frontierReply(raw: unknown, frontier: SiteFrontier, cell: Cell):
       if (t.port && t.water && wet.get(j * frontierSide + i) !== Math.fround(t.y))
         throw Error("Missing channel station");
     }
-  return { cell, geometry };
+  // Rebuild only the admitted metadata columns. Keeping even one raw part
+  // object could pin extensions or the rest of the payload behind an
+  // evicted sibling. The tightly validated numeric streams stay zero-copy.
+  return {
+    cell: [cell[0], cell[1]],
+    geometry: {
+      detail: geometry.detail,
+      coverage: geometry.coverage,
+      bounds: ownedBounds(geometry.bounds),
+      owners: geometry.owners.map(({ id, bounds }) => ({ id, bounds: ownedBounds(bounds) })),
+      batches: geometry.batches.map(({ material, positions, normals, indices, colors, parts }) => ({
+        material,
+        positions,
+        normals,
+        indices,
+        colors,
+        parts: parts.map(({ owner, part, firstFace, faceCount }) => ({
+          owner,
+          part,
+          firstFace,
+          faceCount,
+        })),
+      })),
+    },
+  };
+}
+
+/** Validate the entire ordered receipt before making even its first page
+ * available to a caller. Independently charged siblings cannot alias their
+ * transferred backing stores, even with different cells or typed views.
+ * @param raw - Correlated worker payload. @param source - Complete retained fingerprint.
+ * @param field - Host-verified signed survey. @param cells - Ordered caller addresses.
+ * @returns Complete independent page set, or a typed pre-construction refusal. */
+export function frontierGroupReply(
+  raw: unknown,
+  source: string,
+  field: SiteFrontier,
+  cells: readonly Cell[],
+): readonly FrontierBlock[] | "source-missing" | "split" {
+  if (raw === "source-missing" || raw === "split") return raw;
+  if (!Array.isArray(raw) || raw.length !== cells.length || cells.length < 2 || cells.length > 3)
+    throw Error("Incomplete signed group");
+  const allowance = Math.floor(siteOutputBytes / cells.length);
+  const buffers = new Set<ArrayBuffer>();
+  return cells.map((cell, i) => {
+    const value: unknown = raw[i];
+    if (!record(value) || value.source !== source) throw Error("Foreign grouped source");
+    const page = frontierReply(value, field, cell, allowance);
+    if (page.geometry) {
+      for (const batch of page.geometry.batches)
+        for (const view of [batch.positions, batch.normals, batch.indices, batch.colors]) {
+          const buffer = view.buffer;
+          if (
+            !(buffer instanceof ArrayBuffer) ||
+            buffer.byteLength !== view.byteLength ||
+            buffers.has(buffer)
+          )
+            throw Error("Aliased grouped storage");
+          buffers.add(buffer);
+        }
+    }
+    return page;
+  });
 }

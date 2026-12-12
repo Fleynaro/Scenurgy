@@ -44,7 +44,12 @@ it("does not confuse a thousand smooth submissions and one early stall with sign
   expect(report.held).toBe(true);
   expect(report.visitsMs).toEqual([80]);
   expect(report.longestHoldMs).toBe(16000);
-  expect(report.intervals.whole).toMatchObject({ count: 1003, p99CeilMs: 16, maxMs: 40 });
+  expect(report.intervals.whole).toMatchObject({
+    count: 1003,
+    p50CeilMs: 16,
+    p99CeilMs: 16,
+    maxMs: 40,
+  });
   expect(report.intervals.hold).toMatchObject({ count: 1000, p99CeilMs: 16 });
 });
 

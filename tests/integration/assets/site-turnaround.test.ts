@@ -105,7 +105,7 @@ it.each(
         const requests = stream.sent.slice(index);
         // The spectator, cancelled and active walkers open one full source each;
         // three concurrent page requests are not three full source packets.
-        expect(requests.length).toBeGreaterThan(50);
+        expect(requests.length).toBeGreaterThan(25 + 1);
         expect(requests.filter((n) => n > 1024)).toHaveLength(3);
         expect(stream.detached()).toBe(true);
         ok = true;

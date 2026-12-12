@@ -41,6 +41,41 @@ export function buildFrontierBlock(
   cell: Cell,
   detail: "near" | "far" = "near",
 ): FrontierBlock {
+  const block = writeFrontierBlock(frontier, cell, detail);
+  if (!block) throw Error("Incomplete signed construction");
+  return block;
+}
+
+/** @param frontier - Verified retained survey. @param cells - Already requested independent addresses.
+ * @param maxBytes - Aggregate construction allowance, divided before the first emitted face.
+ * @param signal - Stop before starting another retired construction.
+ * @returns Complete near blocks in request order, or no result if any member
+ * exceeds its share. No partial owner or half-built block may be transferred. */
+export function fitFrontierBlocks(
+  frontier: SiteFrontier,
+  cells: readonly Cell[],
+  maxBytes: number,
+  signal: AbortSignal,
+) {
+  if (!cells.length || !Number.isSafeInteger(maxBytes) || maxBytes < 4096 * cells.length)
+    throw RangeError("Invalid signed page allowance");
+  const share = Math.floor(maxBytes / cells.length),
+    blocks: FrontierBlock[] = [];
+  for (const cell of cells) {
+    signal.throwIfAborted();
+    const block = writeFrontierBlock(frontier, cell, "near", share);
+    if (!block) return;
+    blocks.push(block);
+  }
+  return blocks;
+}
+
+function writeFrontierBlock(
+  frontier: SiteFrontier,
+  cell: Cell,
+  detail: "near" | "far",
+  maxBytes?: number,
+): FrontierBlock | undefined {
   if (!cell.every((v) => Number.isSafeInteger(v) && Math.abs(v) < 2 ** 31))
     throw RangeError("Invalid continuation address");
   if (insideFrontier(frontier, cell)) return { cell };
@@ -63,7 +98,10 @@ export function buildFrontierBlock(
       frontier.sample(baseX + (i % size), baseZ + Math.floor(i / size)),
     ),
   };
-  const mesh = new SiteMesh(detail),
+  const mesh = new SiteMesh(
+      detail,
+      maxBytes === undefined ? undefined : { firstSurface: 0, maxBytes },
+    ),
     s = new Stock(mesh, null, [0, 0, 0]),
     fronts = new Set<string>();
   // The entrance station and the foundation centre can be in different
@@ -121,7 +159,8 @@ export function buildFrontierBlock(
         if (old?.road) road(s, local, x + dx, z + dz, old, fronts, [gx + dx, gz + dz], [-dx, -dz]);
       }
     }
-  buildFrontierStock(mesh, frontier, cell);
+  if (!mesh.full) buildFrontierStock(mesh, frontier, cell);
+  if (mesh.full) return;
   return {
     cell,
     geometry: mesh.finish({ size: side, cellSize: retained.cellSize, firstRow: 0, endRow: side }),
