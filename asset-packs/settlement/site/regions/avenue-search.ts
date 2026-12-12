@@ -2,8 +2,8 @@ import type { SpatialBudget } from "@scenurgy/spatial-solver";
 import type { FrontierPort, FrontierStation } from "../frontier";
 import { directions, itemKey, noise } from "../lattice";
 import type { Cell } from "../model";
-import type { FrontageZone, RegionContext, SignedAvenue } from "./contracts";
-import { avenueLimit, permitted } from "./avenue-reading";
+import { avenueLimit, type FrontageZone, type RegionContext, type SignedAvenue } from "./contracts";
+import { permitted } from "./avenue-reading";
 
 /** A bounded local chart. The same signed zone a million stations away
  * costs exactly as many grid entries. Row ends never wrap into the next row. */

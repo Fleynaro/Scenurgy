@@ -265,3 +265,21 @@ conservatively through the existing [surface writer](stream.ts). The
 returned array contains all original ordered owners or no result. A page
 with an unknown tail must never be interpreted as all-retained ground.
 This option changes neither the station sampler nor the geometry edition.
+
+### Indexed exterior street support
+
+For a separately authorized transverse street, [its required panels](avenue-support.ts)
+are determined by the issued route and the original dry outlet, not by the
+arriving mesh. The two distinct IDs at a real junction are connected. Two
+other routes sharing a block do not become neighbours by that fact alone.
+
+The [panel reader](feeder-support.ts) verifies the old mouth hub, the dry
+local links incident to it, the old exterior road, every issued branch
+station and the signed half of each relevant landing. A level hub requires
+both triangles. Each half-arm requires two full lanes. The visual evidence
+is opaque solid path material, and the independent contact evidence must
+belong to the actual ground owner. In both streams a rectangle needs two
+complementary indexed triangles at the required projected corners. A
+shoulder across the page cut cannot cover a different owner's notch.
+This test runs during preparation, never per render frame. It is not a
+substitute for placing the resulting shapes and checking actual travel.

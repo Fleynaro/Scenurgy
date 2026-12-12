@@ -1,5 +1,6 @@
 import { frontierSide as side, type SiteFrontier } from "../../site/frontier";
-import { cell, directions } from "../../site/lattice";
+import { avenueLandings, dryConnection } from "./avenue-support";
+import { address, cell, directions } from "../../site/lattice";
 import type { Cell } from "../../site/model";
 import { roadSection, roadSurface } from "../../site/road-profile";
 import { siteSurfaceBehavior, type SiteGeometry } from "./index";
@@ -82,6 +83,24 @@ function demands(field: SiteFrontier, block?: Cell) {
         edges.set(i, adjacent);
       }
     }
+    // An optional exterior branch still depends on the original mouth.
+    // The outward half belongs to the first signed page; the retained
+    // hub and both halves of each incident dry link belong to this survey.
+    if (plan.avenue) {
+      const port = field.ports.find((p) => p.kind === "road" && p.id === plan.avenue?.port);
+      if (!port) return;
+      const [x, z] = port.at,
+        i = address(x, z, n);
+      const adjacent = new Set<number>();
+      for (const [dx, dz] of directions) {
+        const k = address(x + dx, z + dz, n),
+          peer = plan.tiles[k];
+        if (!peer?.road || peer.water) continue;
+        adjacent.add(k);
+        edges.set(k, new Set([i]));
+      }
+      edges.set(i, adjacent);
+    }
     for (const [i, adjacent] of edges) {
       const t = plan.tiles[i];
       if (!t?.road || t.water) return;
@@ -97,19 +116,25 @@ function demands(field: SiteFrontier, block?: Cell) {
       add(x, z, roadSurface(t.y, false), arms);
     }
   } else {
-    const ports = new Set(feeders.map((f) => f.port));
+    const fronts = plan.avenue && avenueLandings(field, block);
+    if (plan.avenue && !fronts) return;
     for (let z = 0; z < n; z++)
       for (let x = 0; x < n; x++) {
         const gx = x + n * block[0],
           gz = z + n * block[1],
           t = field.sample(gx, gz);
-        if (!t.port || !ports.has(t.port)) continue;
+        if (!dryConnection(plan, t.port, t.port)) continue;
         if (!t.road || t.water) return;
         const arms = new Map<number, number>();
         for (const [turn, [dx, dz]] of directions.entries()) {
           const peer = field.sample(gx + dx, gz + dz);
-          if (peer.port === t.port && peer.road && !peer.water)
+          if (dryConnection(plan, t.port, peer.port) && peer.road && !peer.water)
             arms.set(turn, roadSurface(peer.y, false));
+        }
+        // Parcel-side paving cannot certify its own street-side landing.
+        for (const turn of fronts?.get(z * n + x) ?? []) {
+          if (arms.has(turn)) return;
+          arms.set(turn, roadSurface(t.y, false));
         }
         add(x, z, roadSurface(t.y, false), arms);
       }
@@ -136,7 +161,8 @@ export function supportsDryApproaches(
   contact: FrontierMouthContact | undefined,
   block?: Cell,
 ): boolean {
-  if (!field.plan.feeders) return true;
+  if (!field.plan.feeders && !field.plan.avenue) return true;
+  if (field.plan.feeders && field.plan.avenue) return false;
   const n = block ? side : field.plan.size,
     pitch = field.plan.cellSize;
   if (
@@ -159,7 +185,7 @@ export function supportsDryApproaches(
     return false;
   if (block)
     for (const port of field.ports) {
-      if (port.kind !== "road" || !field.plan.feeders.some((f) => f.port === port.id)) continue;
+      if (port.kind !== "road" || !dryConnection(field.plan, port.id, port.id)) continue;
       const [x, z] = port.at,
         [dx, dz] = port.out;
       if (

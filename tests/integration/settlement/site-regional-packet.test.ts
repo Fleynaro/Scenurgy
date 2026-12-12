@@ -1,3 +1,4 @@
+import { cutShoulder } from "./dry-cuts";
 import { PhysicsEngine } from "@babylonjs/core/Physics/v2/physicsEngine";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -19,7 +20,6 @@ import {
   siteFrontierVersion,
   verifyFrontierStock,
   supportsDryApproaches,
-  roadSection,
   visitPad,
   frontierSide as side,
 } from "@scenurgy/settlement-pack/frontier";
@@ -390,33 +390,6 @@ it("does not let a cooked lot outlive its grant even if the street, terrain and 
     engine.dispose();
   }
 }, 30000);
-
-/** A tiny cut in the old street can be invisible from both its hub and the
- * legal new doorway. Shrink only the outside corner, not its centreline. */
-function cutShoulder(mesh: SiteGeometry, at: Cell, dir: Cell, delta: number) {
-  const copy = structuredClone(mesh);
-  const { size: n, cellSize: pitch } = mesh.coverage;
-  const { pathHalf } = roadSection(pitch);
-  const [dx, dz] = dir;
-  for (const b of copy.batches)
-    for (const p of b.parts) {
-      if (p.part !== "path" || p.owner !== null) continue;
-      for (let i = p.firstFace * 3; i < (p.firstFace + p.faceCount) * 3; i++) {
-        const k = 3 * Number(b.indices[i]);
-        const x = Number(b.positions[k]) - (at[0] + 0.5 - n / 2) * pitch;
-        const z = Number(b.positions[k + 2]) - (at[1] + 0.5 - n / 2) * pitch;
-        if (
-          Math.abs(x * dx + z * dz - pitch / 2) > 1e-5 ||
-          Math.abs(z * dx - x * dz - pathHalf) > 1e-5
-        )
-          continue;
-        b.positions[k] = Number(b.positions[k]) - dx * delta;
-        b.positions[k + 2] = Number(b.positions[k + 2]) - dz * delta;
-        return copy;
-      }
-    }
-  throw Error("Missing source shoulder");
-}
 
 it("requires both opaque and native indexed panels all the way from the old network through the signed road", async () => {
   const { kit, plan, field, tiers, send } = await source(true);

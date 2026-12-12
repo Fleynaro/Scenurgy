@@ -2,20 +2,14 @@ import { frontierLane, frontierSide, type FrontierPort, type SiteFrontier } from
 import { directions } from "../lattice";
 import type { Cell } from "../model";
 import {
+  avenueId,
+  avenueLimit,
   containsStation,
   type FrontageZone,
   type RegionContext,
   type SignedAvenue,
 } from "./contracts";
 import { districtBlock } from "./plots";
-
-/** Including both end stations. This is a finite street, not a dense array
- * between remote districts. At most 32 axial pages of pavement per proposal. */
-export const avenueLimit = 32 * frontierSide;
-
-/** @param zone - Previously admitted local district key.
- * @returns Distinct from any old road or river port; only one new street per zone. */
-export const avenueId = (zone: string) => "avenue:" + zone;
 
 /** A conservative certificate of need, not the constructive placement solver.
  * The original verifier allows only one building per block. An odd foundation

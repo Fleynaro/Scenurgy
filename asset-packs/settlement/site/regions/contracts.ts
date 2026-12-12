@@ -8,6 +8,12 @@ import type { SiteFrontier } from "../frontier";
 export const regionalVersion = "site:regional/v1";
 /** The original placement licence alone never authorizes new signed streets. */
 export const avenueVersion = "site:avenue/v1";
+/** V1's finite street spans at most 32 axial pages of eight stations
+ * including both junctions. Never charge the distance between districts. */
+export const avenueLimit = 256;
+/** @param zone - Previously admitted local district key.
+ * @returns Distinct from any old road or river port; only one new street per zone. */
+export const avenueId = (zone: string) => "avenue:" + zone;
 /** Physical authoring grant, independent of free-flight addressing. */
 export const regionalLimitM = 2 ** 24;
 

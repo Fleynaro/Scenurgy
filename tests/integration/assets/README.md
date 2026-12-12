@@ -79,3 +79,12 @@ order, and reads every occupied street or parcel page in both orders through
 the transferred worker protocol. Corrupt or unauthorized witnesses must not
 advance the journal. Run `npm exec -- vitest run tests/integration/assets/site-avenue.test.ts`.
 These are explicit installations, not bundled browser or native checks.
+
+[Street support](site-avenue-support.test.ts) checks the preceding two
+Worlds at the original outlet and on signed pages. It requires full split
+lanes on **both** sides of each junction and at a separate page cut. The
+[shared corner edit](../settlement/dry-cuts.ts) removes 0.125 mm while
+leaving the centreline unchanged. Pairing a good draw with that contact or
+the converse must fail. A real Havok preparation refuses both cuts without
+binding new bodies or retiring a valid shape. These are preflight checks,
+not evidence of a completed actor journey.

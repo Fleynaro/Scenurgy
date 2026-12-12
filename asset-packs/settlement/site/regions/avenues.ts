@@ -1,9 +1,10 @@
 import { freezeData } from "@scenurgy/contracts";
 import { SpatialBudget } from "@scenurgy/spatial-solver";
 import type { SiteFrontier } from "../frontier";
-import { avenueId, needsAvenue, readAvenue } from "./avenue-reading";
+import { needsAvenue, readAvenue } from "./avenue-reading";
 import { avenueTrials } from "./avenue-search";
 import {
+  avenueId,
   avenueVersion,
   regionIssue,
   type SignedAvenue,

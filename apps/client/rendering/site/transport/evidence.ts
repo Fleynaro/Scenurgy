@@ -116,7 +116,7 @@ export async function measureRoadSource(
   check();
   if (!retained || !sameSurvey(retained.measured, plan, old)) return rejected("Physical");
   if (
-    plan.feeders &&
+    (plan.feeders || plan.avenue) &&
     (!supportsDryApproaches(field, old, retained.contact) ||
       !supportsDryApproaches(field, page, signed.contact, cell))
   )

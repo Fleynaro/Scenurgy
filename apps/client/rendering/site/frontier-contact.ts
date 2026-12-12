@@ -8,6 +8,7 @@ import type { Cell, SiteBatch, SiteGeometry } from "@scenurgy/settlement-pack";
 import {
   frontierSide as side,
   insideFrontier,
+  dryConnection,
   roadSection,
   roadSurface,
   supportsFrontierArms,
@@ -157,7 +158,7 @@ export async function prepareFrontierSolids(
       signal.throwIfAborted();
       if (!measured || scene.isDisposed) throw Error("Unverified continuation contacts");
       if (
-        original.feeders &&
+        (original.feeders || original.avenue) &&
         !supportsDryApproaches(
           field,
           geometry,
@@ -165,7 +166,9 @@ export async function prepareFrontierSolids(
           cell,
         )
       )
-        throw Error("Missing indexed feeder support");
+        throw Error(
+          original.avenue ? "Missing indexed avenue support" : "Missing indexed feeder support",
+        );
       if (cell) armsCovered = supportsFrontierArms(field, cell, geometry);
       for (const p of measured.contacts) bytes += p.positions.byteLength + p.indices.byteLength;
       if (roads && road) {
@@ -447,7 +450,7 @@ export function frontierContacts(
       // Only crossings between two independently cooked signed blocks need
       // this backend test. The pre-cook indexed proof still rejects any real
       // source gap, even one too small for the native backend to preserve.
-      const approaches = field.plan.feeders && new Set(field.plan.feeders.map((f) => f.port));
+      const approaches = field.plan.feeders || field.plan.avenue;
       for (const b of blocks) {
         if (!b.cell || !b.solids.length) continue;
         const owner = blockOwner(...b.cell);
@@ -477,13 +480,16 @@ export function frontierContacts(
             const x = (u + 0.5 - (centre[0] + 0.5) * side) * pitch + shift[0],
               z = (v + 0.5 - (centre[1] + 0.5) * side) * pitch + shift[1];
             probe(x, z, t.road ? roadSurface(t.y, false) : t.y, t.road ? owner : undefined);
-            if (!approaches?.has(t.port) || (i !== side - 1 && j !== side - 1)) continue;
+            if (!approaches || (i !== side - 1 && j !== side - 1)) continue;
             // East and south only: every visible block edge is visited once.
             for (const [dx, dz] of [
               [1, 0],
               [0, 1],
             ] as const) {
-              if ((dx ? i : j) !== side - 1 || field.sample(u + dx, v + dz).port !== t.port)
+              if (
+                (dx ? i : j) !== side - 1 ||
+                !dryConnection(field.plan, t.port, field.sample(u + dx, v + dz).port)
+              )
                 continue;
               const other = blockOwner(b.cell[0] + dx, b.cell[1] + dz);
               const top = roadSurface(t.y, false);
