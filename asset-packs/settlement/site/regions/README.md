@@ -17,6 +17,13 @@ Original assigned roles never move or count as infill. Previously applicable typ
 ceilings include the proposed owners. The [readback](plots.ts) checks complete recipes,
 counts, street bearings, reservations, high overhangs and vertical clearance without
 using placement scores. A failed minimum produces no partially granted district.
+After all minima are measured, optional infill may spend the remaining placement
+and stock work, but exhaustion cannot void the last fully checked layout.
+[Mixed streets](../../../../tests/integration/player/metro-mixed-infill.test.ts)
+exercise independent authored axes, unpinned bus and lorry services, varied
+Building stock, exact cold readback, and an unmet mandatory-count control.
+Adding stock still requires measurement and publication verification; retaining
+the checked prefix neither promises the upper count nor certifies an optimum.
 
 Only the declared station areas are scanned: at most 16 zones, 16,384 stations in
 total, 48 placements and one building per 8 × 8 detail block. There is no array for

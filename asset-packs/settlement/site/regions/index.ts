@@ -234,7 +234,17 @@ export function planDistricts(
       let n = group.zone.count[0];
       for (const offer of group.offers) {
         if (n === group.zone.count[1]) break;
-        if (!add(offer)) continue;
+        let added: boolean;
+        try {
+          added = add(offer);
+        } catch (error) {
+          // add() debits and measures before reserving any station or page.
+          // Exhaustion leaves the last checked prefix intact. Do not reset
+          // the account or hide a different physical or contract failure.
+          if (error !== budget) throw error;
+          break optional;
+        }
+        if (!added) continue;
         const result = fit();
         if (result === "Fits") n++;
         else {
