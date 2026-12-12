@@ -2,7 +2,7 @@
 
 [First-party asset packs](../README.md) · [Setting content](../../docs/adr/0002-setting-content-and-first-generator.md)
 
-[Polar patrol](patrol/README.md) adds independently fitted cosmetic pieces through the [wearable provider entry point](wearables.ts), separate from the ship catalog.
+[Classic stormtrooper](classic/README.md) and [Polar patrol](patrol/README.md) add independently fitted cosmetic pieces through the [wearable provider entry point](wearables.ts), separate from the ship catalog.
 
 Choose **Model library → Star Wars → Imperial Star Destroyer** or open `/models.html?model=star-wars%2Fstar-destroyer`. **Imperial fleet** starts with the 1,600 m hull and fully open hangar. Compare **Sealed hangar** from underneath, then turn to the stern and choose **Silent running** to see the unlit drives. The [three presets](star-destroyer/gallery.ts) share the same seed so the panel layout stays fixed. [Length, door travel, panel density and lighting](star-destroyer/parameters.ts)
 

@@ -1,15 +1,16 @@
 import { defineWearable, type OutfitPreset, type WearableProvider } from "@scenurgy/asset-sdk";
 import { patrol } from "./patrol/builder";
+import { classic } from "./classic/builder";
 
 /** Independent of the ship catalog, character anatomy and renderer. */
-const providers: readonly WearableProvider[] = patrol.map((builder) =>
+const providers: readonly WearableProvider[] = [...patrol, ...classic].map((builder) =>
   defineWearable(builder, ["humanoid"]),
 );
 export default providers;
 
 /** All pieces remain separate when this editor shortcut is applied. */
 export const outfits: readonly OutfitPreset[] = [
-  { name: "Polar patrol • segmented armor", providers: providers.map(({ id }) => id) },
+  { name: "Polar patrol • segmented armor", providers: patrol.map(({ id }) => id) },
   {
     name: "Patrol • flight deck",
     providers: [
@@ -19,4 +20,5 @@ export const outfits: readonly OutfitPreset[] = [
       "star-wars.patrol.boots",
     ],
   },
+  { name: "Classic stormtrooper", providers: classic.map(({ id }) => id) },
 ];

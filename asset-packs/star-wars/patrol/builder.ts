@@ -29,7 +29,7 @@ function lining(ctx: WearableFitContext, regions: readonly string[], p: Finishes
 
 /** Descriptor for a detachable panel family. Missing an item never makes a
  * sibling draw it implicitly. All defaults are part of the saved definition. */
-interface Cut {
+export interface Cut {
   /** Stable suffix after the pack prefix. */ readonly key: string;
   /** Inspector title. */ readonly title: string;
   /** Belts sit on top of the sealed lower garment. */ readonly layer?: "armor" | "accessory";
@@ -54,7 +54,7 @@ interface Cut {
 /** One runtime instance per detachable offer. Shared livery controls apply
  * to the selected piece only, so for example a shoulder stripe can be edited
  * without repainting the breast panel. */
-class PatrolPiece implements WearableBuilder {
+export class PatrolPiece implements WearableBuilder {
   readonly category = "armor";
   readonly layer: "armor" | "accessory";
   readonly maxCompression = 0.999;
@@ -69,15 +69,27 @@ class PatrolPiece implements WearableBuilder {
   readonly clearance = 0.001;
   readonly thickness = 0.004;
   readonly tags = ["space", "patrol", "armor", "costume", "sci-fi"];
-  readonly description =
-    "Original segmented patrol costume. Separately fitted, removable and repaintable.";
+  readonly description;
   readonly fields: readonly GalleryField[];
   readonly defaults;
   readonly presets;
-  /** @param cut - Geometry, attachment channels and wearer requirements. */
-  constructor(private readonly cut: Cut) {
-    this.id = "star-wars.patrol." + cut.key;
-    this.name = "Patrol • " + cut.title;
+  /** @param cut - Geometry, attachment channels and wearer requirements.
+   * @param series - Optional collection identity and its own default finish.
+   * A collection must not change the pins or defaults of an older outfit. */
+  constructor(
+    private readonly cut: Cut,
+    series?: {
+      readonly prefix: string;
+      readonly title: string;
+      readonly description: string;
+      readonly finish: GalleryValues;
+    },
+  ) {
+    this.id = (series?.prefix ?? "star-wars.patrol.") + cut.key;
+    this.name = (series?.title ?? "Patrol") + " • " + cut.title;
+    this.description =
+      series?.description ??
+      "Original segmented patrol costume. Separately fitted, removable and repaintable.";
     this.slots = cut.slots;
     this.layer = cut.layer ?? "armor";
     this.coverage = cut.regions;
@@ -100,13 +112,14 @@ class PatrolPiece implements WearableBuilder {
       liner: 0x1b222e,
       wear: 8,
       gloss: 69,
+      ...series?.finish,
       ...(cut.scratched ? { scratches: 3 } : {}),
       ...cut.defaults,
     };
     this.presets = [
       {
-        name: "Polar patrol",
-        description: "Ivory lacquer and amber inlays",
+        name: series?.title ?? "Polar patrol",
+        description: series?.description ?? "Ivory lacquer and amber inlays",
         values: this.defaults,
       },
       {
@@ -142,9 +155,17 @@ class PatrolPiece implements WearableBuilder {
 
 /** Standalone fine-gauge undersuit. Keeps its own appearance even when all
  * optional plates are removed. No head or hand geometry is supplied. */
-class Undersuit implements WearableBuilder {
-  readonly id = "star-wars.patrol.undersuit";
-  readonly name = "Patrol • flight knit";
+export class Undersuit implements WearableBuilder {
+  /** @param id - Saved owner key. @param name - Label. @param body - Torso dye.
+   * @param rib - Sleeve dye. All four defaults preserve existing patrol pins. */
+  constructor(
+    readonly id = "star-wars.patrol.undersuit",
+    readonly name = "Patrol • flight knit",
+    body = 0x162031,
+    rib = 0x253040,
+  ) {
+    this.defaults = { body, rib, roughness: 79, weave: 57 };
+  }
   readonly category = "clothing";
   readonly layer = "underlayer";
   readonly maxCompression = 0.999;
@@ -160,7 +181,7 @@ class Undersuit implements WearableBuilder {
     amount("roughness", "Roughness", 20, 100),
     amount("weave", "Weave", 0, 100),
   ];
-  readonly defaults = { body: 0x162031, rib: 0x253040, roughness: 79, weave: 57 };
+  readonly defaults;
   /** @param ctx - Actual anatomy. @returns Flexible unbroken body field. */
   build(ctx: WearableFitContext) {
     const v = ctx.values;
@@ -190,127 +211,123 @@ const defaults = { length: 92, fullness: 108, band: true };
 
 /** The catalog is data over related algorithms, not a monolithic complete
  * suit. The equipment coordinator resolves all compatibility and masking. */
+export const patrolCuts: readonly Cut[] = [
+  {
+    key: "helmet",
+    title: "panoramic helmet",
+    slots: ["body:headwear", "body:eyewear"],
+    regions: ["head"],
+    anchors: ["head", "leftEye", "rightEye"],
+    mask: ["head", "ears", "hair", "beard"],
+    draw: helmet,
+    scratched: true,
+    fields: [
+      {
+        kind: "select",
+        key: "helmetType",
+        label: "Profile",
+        options: [
+          { value: "polar", label: "Polar" },
+          { value: "highline", label: "High crown" },
+          { value: "panorama", label: "Wide visor" },
+        ],
+      },
+      paint("visor", "Visor tint"),
+      amount("visorRise", "Visor height", 73, 122),
+      toggle("pods", "Ear caps"),
+    ],
+    defaults: { helmetType: "polar", visor: 0x132637, visorRise: 100, pods: true },
+  },
+  {
+    key: "cuirass",
+    title: "chest and ribs",
+    slots: ["body:torso"],
+    regions: ["chest", "abdomen"],
+    anchors: ["chest", "spine", "lumbar"],
+    draw: cuirass,
+    // The actual torso, ribs and any rear relief form one barrier. Paint
+    // scuffs are optical decoration, not physical mounting points.
+    occupied: {
+      region: "chest",
+      required: ["carapace"],
+      roles: Object.fromEntries(
+        Array.from({ length: 15 }, (_, i) => ["scuff." + String(i), "detail"] as const),
+      ),
+    },
+    scratched: true,
+    fields: [
+      amount("bands", "Rib count", 2, 6, ""),
+      toggle("emblem", "Enamel badge"),
+      toggle("spine", "Raised backplate"),
+    ],
+    defaults: { bands: 4, emblem: true, spine: true },
+  },
+  {
+    key: "pauldrons",
+    title: "shoulder cups",
+    slots: ["body:shoulder-left", "body:shoulder-right"],
+    regions: upper,
+    draw: plates,
+    fields: sleeve,
+    defaults,
+  },
+  {
+    key: "gauntlets",
+    title: "forearm cuffs",
+    slots: ["body:wrists"],
+    regions: lower,
+    draw: plates,
+    fields: sleeve,
+    defaults,
+  },
+  {
+    key: "greaves",
+    title: "thigh and shin panels",
+    slots: ["body:legs"],
+    // Keep the pelvis and both upper leg loops on the same knit cut.
+    // A base layer ending at this joint need not have the same offset.
+    regions: ["pelvis", ...legs],
+    anchors: legs,
+    draw: plates,
+    fields: [...sleeve, toggle("knees", "Knee caps")],
+    defaults: { ...defaults, knees: true },
+  },
+  {
+    key: "belt",
+    layer: "accessory",
+    title: "utility belt",
+    slots: ["body:waist"],
+    regions: ["pelvis"],
+    anchors: ["hips"],
+    mask: [],
+    draw: belt,
+    scratched: true,
+    fields: [amount("height", "Belt width", 37, 92, "mm"), amount("pouches", "Pouches", 0, 6, "")],
+    defaults: { height: 58, pouches: 4 },
+  },
+  {
+    key: "gloves",
+    title: "gloves",
+    slots: ["body:hands"],
+    regions: hands,
+    draw: gloves,
+    fields: [amount("knuckle", "Back panel", 22, 45)],
+    defaults: { knuckle: 35 },
+  },
+  {
+    key: "boots",
+    title: "boots",
+    slots: ["body:feet"],
+    regions: feet,
+    mask: feet,
+    anchors: [...feet, "leftShin", "rightShin"],
+    draw: boots,
+    bind: bindBoots,
+    fields: [amount("rise", "Boot rise", 12, 92, "mm")],
+    defaults: { rise: 58 },
+  },
+];
 export const patrol: readonly WearableBuilder[] = [
   new Undersuit(),
-  ...(
-    [
-      {
-        key: "helmet",
-        title: "panoramic helmet",
-        slots: ["body:headwear", "body:eyewear"],
-        regions: ["head"],
-        anchors: ["head", "leftEye", "rightEye"],
-        mask: ["head", "ears", "hair", "beard"],
-        draw: helmet,
-        scratched: true,
-        fields: [
-          {
-            kind: "select",
-            key: "helmetType",
-            label: "Profile",
-            options: [
-              { value: "polar", label: "Polar" },
-              { value: "highline", label: "High crown" },
-              { value: "panorama", label: "Wide visor" },
-            ],
-          },
-          paint("visor", "Visor tint"),
-          amount("visorRise", "Visor height", 73, 122),
-          toggle("pods", "Ear caps"),
-        ],
-        defaults: { helmetType: "polar", visor: 0x132637, visorRise: 100, pods: true },
-      },
-      {
-        key: "cuirass",
-        title: "chest and ribs",
-        slots: ["body:torso"],
-        regions: ["chest", "abdomen"],
-        anchors: ["chest", "spine", "lumbar"],
-        draw: cuirass,
-        // The actual torso, ribs and any rear relief form one barrier. Paint
-        // scuffs are optical decoration, not physical mounting points.
-        occupied: {
-          region: "chest",
-          required: ["carapace"],
-          roles: Object.fromEntries(
-            Array.from({ length: 15 }, (_, i) => ["scuff." + String(i), "detail"] as const),
-          ),
-        },
-        scratched: true,
-        fields: [
-          amount("bands", "Rib count", 2, 6, ""),
-          toggle("emblem", "Enamel badge"),
-          toggle("spine", "Raised backplate"),
-        ],
-        defaults: { bands: 4, emblem: true, spine: true },
-      },
-      {
-        key: "pauldrons",
-        title: "shoulder cups",
-        slots: ["body:shoulder-left", "body:shoulder-right"],
-        regions: upper,
-        draw: plates,
-        fields: sleeve,
-        defaults,
-      },
-      {
-        key: "gauntlets",
-        title: "forearm cuffs",
-        slots: ["body:wrists"],
-        regions: lower,
-        draw: plates,
-        fields: sleeve,
-        defaults,
-      },
-      {
-        key: "greaves",
-        title: "thigh and shin panels",
-        slots: ["body:legs"],
-        // Keep the pelvis and both upper leg loops on the same knit cut.
-        // A base layer ending at this joint need not have the same offset.
-        regions: ["pelvis", ...legs],
-        anchors: legs,
-        draw: plates,
-        fields: [...sleeve, toggle("knees", "Knee caps")],
-        defaults: { ...defaults, knees: true },
-      },
-      {
-        key: "belt",
-        layer: "accessory",
-        title: "utility belt",
-        slots: ["body:waist"],
-        regions: ["pelvis"],
-        anchors: ["hips"],
-        mask: [],
-        draw: belt,
-        scratched: true,
-        fields: [
-          amount("height", "Belt width", 37, 92, "mm"),
-          amount("pouches", "Pouches", 0, 6, ""),
-        ],
-        defaults: { height: 58, pouches: 4 },
-      },
-      {
-        key: "gloves",
-        title: "gloves",
-        slots: ["body:hands"],
-        regions: hands,
-        draw: gloves,
-        fields: [amount("knuckle", "Back panel", 22, 45)],
-        defaults: { knuckle: 35 },
-      },
-      {
-        key: "boots",
-        title: "boots",
-        slots: ["body:feet"],
-        regions: feet,
-        mask: feet,
-        anchors: [...feet, "leftShin", "rightShin"],
-        draw: boots,
-        bind: bindBoots,
-        fields: [amount("rise", "Boot rise", 12, 92, "mm")],
-        defaults: { rise: 58 },
-      },
-    ] satisfies Cut[]
-  ).map((cut) => new PatrolPiece(cut)),
+  ...patrolCuts.map((cut) => new PatrolPiece(cut)),
 ];
