@@ -1,5 +1,5 @@
 export {physicalRanges,assertCosmosRange,assertCosmosCount} from "./parameters";
 export type {CosmosScalarRange,PlanetParameters,AsteroidParameters,StarParameters,GalaxyParameters,CometParameters,NebulaParameters,BlackHoleParameters,StarSystemParameters,StarClusterParameters} from "./parameters";
-export {cosmosHash,cosmosRelief,createCosmosSphere,createCosmosRing,createCosmosAsteroid,createCosmosStarSurface,createCosmosGalaxy} from "./geometry";
-export type {CosmosVec3,CosmosMesh,CosmosPointCloud,CosmosStarSurface,CosmosGalaxyMorphology,KeplerOrbitState} from "./geometry";
+export {cosmosHash,cosmosRelief,createCosmosSphere,createCosmosPlanetSurface,createCosmosRing,createCosmosAsteroid,createCosmosStarSurface,createCosmosGalaxy} from "./geometry";
+export type {CosmosVec3,CosmosMesh,CosmosPlanetSurface,CosmosPointCloud,CosmosStarSurface,CosmosGalaxyMorphology,KeplerOrbitState} from "./geometry";
 export {ASTRONOMICAL_UNIT_M,GRAVITATIONAL_CONSTANT,SOLAR_MASS_KG,SOLAR_LUMINOSITY_W,SOLAR_RADIUS_M,SPEED_OF_LIGHT_MS,SOLAR_EFFECTIVE_TEMPERATURE_K,STEFAN_BOLTZMANN,keplerPeriodSeconds,circularOrbitalSpeedMS,visVivaSpeedMS,surfaceGravityMS2,escapeVelocityMS,schwarzschildRadiusM,blackbodyLuminositySolar,mainSequenceLuminositySolar,wienPeakMetres,equilibriumTemperatureK,habitableZoneAU,fluidRocheLimit,hillSphereRadiusM,solveKeplerEquation,keplerOrbitState,binaryBarycentricPositions} from "./physics";
