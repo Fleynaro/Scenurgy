@@ -6,6 +6,8 @@ Ground survey, frontage, paving, geometry readback and atomic river/named-cottag
 
 **Representative test:** [semantic-river-site.test.ts](semantic-river-site.test.ts). Run the group from the repository root with `npm exec vitest run tests/integration/settlement`.
 
+[Mixed district holdouts](site-holdout.test.ts) explicitly link the district, building and transport providers. Four recorded seeds exercise rotated cells and polygon corners, typed counts including a named member, road versus rail freight, an authored road course and a generated river with a scoped crossing. The oracle reconstructs every occupied cell and the street route between the named entrances. It checks cold replay, a distinct ordering of equivalent inputs and consumers of the same checkpoint with one changed service. Unsupported scope and exhausted work are not evidence of inconsistent requirements. A refused command keeps its retry fence until authorized cancellation; neither cancellation nor reuse of an already satisfied service adds a physical revision. Run `npm exec vitest run tests/integration/settlement/site-holdout.test.ts`.
+
 [Access policy checks](access-policy.test.ts) run the settlement pack’s declarative rules through the shared logical session. They do not use a river, a named recipe, or a physical builder as a shortcut for evidence.
 
 [Building frontage controls](building-frontage-policy.test.ts) distinguish a parcel's
