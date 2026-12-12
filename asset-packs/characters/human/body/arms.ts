@@ -13,7 +13,7 @@ import {
   type Level,
   type Side,
 } from "./frame";
-import { armhole, topEase, trunkPoint } from "./trunk";
+import { armhole, legEase, topEase, trunkPoint } from "./trunk";
 import { sleeveCut } from "./parameters";
 
 /** @param r - Rest frame. @param s - Side. @param u - Circumference fraction.
@@ -72,16 +72,26 @@ function section(r: Frame, s: Side, u: number, t: number, ease: number): readonl
     );
   const tilt = 1 - 0.5 * smooth(1.72, 2, t);
   const y = at[1] + (width * sn * slope(0) + depth * cs * slope(2)) * tilt;
-  // In the axilla the inward arc can meet a loose sleeve's parent shell.
-  // Push that side out to the actual waist/rib profile with 3 mm clearance.
-  // Distribute the correction over the section to avoid a flat cut. The
-  // wrist contour is free of this adjustment and identical across outfits.
+  // A long arm crosses the waistband before it reaches the wrist. Use
+  // the height of this tilted sample, not just the bone centre. Include
+  // the lower garment through the iliac crest (station 129) and fade its
+  // influence by the waist (253). The upper shell can reach the fork on
+  // a tailored jacket. Limit that allowance below the trouser seam.
   const station = (y - r.y(0)) / (r.y(1) - r.y(0));
-  const edge = t < 1.6 ? trunkPoint(r, 0.5, station, topEase(r))[0] : 0;
-  const offset = Math.max(0, edge + width + 3 - at[0]) * (1 - smooth(1.3, 1.6, t));
+  const allowance = Math.max(
+    topEase(r) * smooth(-60, 24, station),
+    legEase(r) * smooth(253, 129, station),
+  );
+  const edge = trunkPoint(r, 0.5, station, allowance)[0];
+  // Reserve 4 mm for bound edges, plus up to 9 mm for diagonal fabric
+  // folds away from the sampled midline. Taper to the unchanged anatomy
+  // at the wrist. This is a bind-pose envelope, not dynamic collision.
+  const margin = 4 + (allowance > 0 ? 9 * p.fit : 0);
+  const offset = Math.max(0, edge + width + margin - at[0]) * (1 - smooth(1.89, 2, t));
   // Affinely compress the medial half first. Move the whole sleeve only
   // when compression would otherwise remove more than half its diameter.
-  const compress = Math.min(width, offset);
+  // At the narrower forearm preserve at least two thirds of its girth.
+  const compress = Math.min(width * (1 - smooth(1, 1.4, t) / 3), offset);
   const pos: V = [at[0] + width * sn + offset - 0.5 * (1 + sn) * compress, y, at[2] + depth * cs];
   const skin =
     t < 1.5
@@ -109,7 +119,7 @@ function shoulderChart(r: Frame, s: Side, ease: number) {
   const scale = r.p.height / 1760;
   const armpit = pit[0] / scale;
   const low = pit[1] / scale;
-  const high = r.y(635) + ease * 0.24;
+  const high = r.y(638) + ease * 0.24;
   const x = armRoot[0];
   // In the horizontal-arm pose the height of a point relative to
   // the shoulder is (dy*x + dx*y)/length. Solve for x at a chosen
@@ -126,17 +136,17 @@ function shoulderChart(r: Frame, s: Side, ease: number) {
   const ix = inner[0] / scale,
     iy = inner[1] / scale;
   // [outer X, inner X, outer Y, inner Y, depth, upper-arm influence].
-  // Follow the clavicle down to the widest point 60 mm below its ridge,
+  // Follow the clavicle down to the widest point 53 mm below its ridge,
   // then draw in gently. Fractions on the medial rail distribute samples
   // through the short axillary arc without reversing their vertical order.
   const stations: readonly (readonly [number, number, number, number, number, number])[] = [
     [x - 0.36 * b, armpit + 2, high, mix(low, iy, 0.1), 1.05 * radius, 0.18],
-    [x + 0.18 * radius, armpit + 5, high - 8, mix(low, iy, 0.18), 1.12 * radius, 0.36],
-    [x + 0.78 * radius, armpit + 8, high - 26, mix(low, iy, 0.27), 1.17 * radius, 0.73],
+    [x + 0.18 * radius, armpit + 5, high - 5, mix(low, iy, 0.18), 1.12 * radius, 0.36],
+    [x + 0.83 * radius, armpit + 8, high - 17, mix(low, iy, 0.27), 1.17 * radius, 0.73],
     [
       x + 1.07 * radius,
       mix(armpit + 10, ix, 0.27),
-      high - 60,
+      high - 53,
       mix(low, iy, 0.4),
       1.16 * radius,
       0.91,

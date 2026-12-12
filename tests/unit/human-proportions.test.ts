@@ -165,3 +165,66 @@ it("keeps the knee continuous and restores garment cuffs to each shoe opening", 
   // A pressed leg hangs away from the ankle even on short shins.
   expect(broad).toBeGreaterThan(narrow + 0.01);
 }, 15000);
+
+it("keeps long quilted sleeves clear of a broad pelvis at the seat and belt", async () => {
+  const card = gallery[0];
+  if (!card) throw Error("Missing human card");
+  // A short trunk, extended arms and maximum ease put the forearms
+  // alongside the pants. This formerly overlapped the seat in projection
+  // by several centimetres. Narrow hands also reduce wrist clearance.
+  const pins = {
+    height: 1.76,
+    top: "bomber",
+    bottom: "shorts",
+    gloves: "fingerless",
+    femininity: 1,
+    fat: 1,
+    muscle: 1,
+    headSize: 0,
+    armSize: 0,
+    armLength: 1,
+    handSize: 0,
+    hipWidth: 1,
+    chestSize: 1,
+    waistWidth: 0,
+    legLength: 1,
+    thighSize: 0,
+    shoulderWidth: 0,
+    fit: 1,
+  };
+  for (const lod of ["near", "mid", "far"]) {
+    const model = await card.build({ ...pins, lod });
+    // 875 mm is the seat's lower seam on this 1760 mm body. Slice
+    // outside the shared boundaries to test the emitted silhouettes.
+    for (const y of [0.905, 0.923, 0.944]) {
+      const seat = cut(model, "bottom", y);
+      expect(cut(model, "leftLowerSleeve", y).min).toBeGreaterThan(seat.max);
+      expect(cut(model, "rightLowerSleeve", y).max).toBeLessThan(seat.min);
+    }
+  }
+}, 15000);
+
+it("clears the jacket skirt when a short arm brings the thumb level with it", async () => {
+  const card = gallery[0];
+  if (!card) throw Error("Missing human card");
+  const model = await card.build({
+    lod: "near",
+    top: "suit",
+    bottom: "slacks",
+    gloves: "full",
+    fit: 1,
+    legLength: 0,
+    armLength: 0,
+    hipWidth: 1,
+    waistWidth: 0,
+    handSize: 0,
+    shoulderWidth: 0,
+    chestSize: 1,
+    headSize: 0,
+    muscle: 0,
+    femininity: 0,
+    fat: 0,
+  });
+  const y = joint(model, "leftThumb3")[1];
+  expect(cut(model, "leftGloveThumb", y).min).toBeGreaterThan(cut(model, "top", y).max);
+}, 15000);

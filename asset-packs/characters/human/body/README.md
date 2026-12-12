@@ -82,7 +82,15 @@ second skin hiding inside a garment.
   the horizontal arm pose using the actual projected arm length. The tank
   redistributes samples to shape its scoop neck and binds each armhole
   along the same seam that starts the exposed arm. The exposed limb and
-  cuff sections tilt with the bones. Each palm supports four curled fingers
+  cuff sections tilt with the bones. Each section samples the outer trunk
+  at its own height, including the waist and hip garment allowances. An
+  extra 4–13 reference mm accounts for binding and loose fabric folds.
+  A tight medial arc compresses towards the outside of the sleeve, then
+  shifts the whole section if needed. This correction fades at the wrist.
+  A short arm on a long trunk also needs room for the thumb at the hip.
+  That allowance depends on the height of the wrist relative to the fork
+  and preserves the same skeleton across all outfits.
+  Each palm supports four curled fingers
   and an opposing thumb. Each digit has three joints. A fingerless glove
   ends at the first bending joint, 44% along the digit. The wrist and hand
   datum survive both glove cuts.
@@ -121,10 +129,15 @@ boundary sampling and joint assignments agree across adjoining sections.
 The lower levels also thin the station sequences, simplify the fingers and
 toes and drop the pocket welts, buttons, zipper pull, toe caps, counters
 and laces at level 2. The collar, lapels, tie and knot retain their
-profiles. Work and storage grow linearly with emitted geometry.
+profiles. The ten articulated digits together use 1,200 / 660 / 280
+triangles across the three levels, down from 1,900 / 1,040 / 420.
+Splitting a glove at the first knuckle preserves the same triangles
+with a material change at the shared ring. Work and storage grow
+linearly with emitted geometry.
 
-A deterministic body-only sweep used 120 clothed combinations and three
-levels each. It exercised the seven tops, five bottoms, five footwear
+Three deterministic body-only sweeps each used 120 clothed combinations
+at three levels (1,080 builds). The random input seeds were 6287719,
+912872 and 3759420. Each sweep exercised the seven tops, five bottoms, five footwear
 choices (including bare feet), all three glove choices and alternating
 neckwear. Forty combinations used slider endpoints. The others varied the
 build and clothing ease continuously. This sample checks finiteness, weight
@@ -135,14 +148,27 @@ full model limits including head and motion data.
 
 | Level | Triangles | Vertices |   Bytes |
 | ----- | --------: | -------: | ------: |
-| 0     |    18,864 |   10,920 | 803,936 |
-| 1     |    10,768 |    6,840 | 498,640 |
+| 0     |    18,864 |   10,926 | 804,368 |
+| 1     |    10,768 |    6,852 | 499,504 |
 | 2     |     4,816 |    3,199 | 221,688 |
 
-A separate conservative comparison of the projected inner arm and outer
-trunk at 91 heights flagged possible overlap on 51 of the 120 bind poses.
-It ignores depth and includes compressible fabric. This probe alone cannot
+An independent check intersected indexed triangle edges at 91 horizontal
+planes between 170 reference mm below the wrist and 90 mm above the elbow.
+It compared the left arm and hand's minimum X against the torso and thigh's
+maximum X, excluding narrow overlays. Before extending the sleeve allowance
+past the waist, the first sweep flagged overlaps above 0.5 mm on 51 of 120
+near bind poses. With the correction no sampled plane exceeded that
+threshold across the three sweeps. Projection ignores depth. It cannot
 establish triangle penetration or guarantee separation during motion.
+
+Run `npm exec vitest run tests/unit/human-proportions.test.ts` for
+[repeatable cross-section probes](../../../../tests/unit/human-proportions.test.ts)
+through the gallery provider. These cover a loose bomber beside broad hips,
+a short gloved arm level with a jacket hem, and exposed upper arm, elbow,
+wrist and knee proportions. They compare exact shared positions and
+influences at glove and shoe openings. Front, profile and perspective
+inspection also covered walking, running, waving, squatting, clenching and
+the T-pose. Extreme rotations can still crease the shoulder and underarm.
 
 Reproduce the [parameter checks](../../../../tests/unit/human-parameters.test.ts)
 from the repository root with `npm exec vitest run tests/unit/human-parameters.test.ts`.

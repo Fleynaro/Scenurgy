@@ -101,12 +101,24 @@ export function frame(p: Human) {
   const elbowX = Math.max(
     armX + 0.087 * upper,
     waist + biceps + 22,
+    // A broad pelvis under a narrow waist needs the turn to start at
+    // the elbow. Keep the centre a quarter muscle radius beyond the hip.
+    hip + 0.25 * biceps,
     armX + (rib + biceps + 4 - armX) / 0.6,
   );
   // Let the forearm gently turn out from the elbow. Large hips or thighs
   // need extra space for the palm, curled thumb and a trouser seam. Space
   // for the hand scales with the hand, even on an otherwise slender frame.
-  const wristX = Math.max(elbowX + 0.059 * lower, Math.max(hip, 2 * thigh) + 35 * hand + 17);
+  // Reserve 22 mm for the outer seam and ease above the curled thumb.
+  // On a long trunk the thumb can rest against the waist instead of
+  // the thigh. Estimate the lowest possible wrist height relative to
+  // the fork. From the thumb's base (~25 mm) to its tip (~90 mm), allow
+  // up to 16 mm more space for a jacket hem and the flared iliac crest.
+  const highHand = smooth(25, 90, armRoot[1] - upper - lower - crotch);
+  const wristX = Math.max(
+    elbowX + 0.059 * lower,
+    Math.max(hip + 16 * highHand, 2 * thigh) + 35 * hand + 22,
+  );
   // A slightly trailing elbow and forward wrist give about 18° of flexion.
   // Solve downward travel by Pythagoras so neither increased hip clearance
   // nor a wide waist accidentally lengthens either bone. Even opposing
