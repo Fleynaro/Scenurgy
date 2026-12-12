@@ -5,3 +5,7 @@
 These private mathematical helpers have no catalog, policy or worker of their own. [Rigid frames](frame.ts) transform local XYZ metres into a chain of vehicles. The [panel writer](panels.ts) counts the requested LOD, tests its budget and fills one indexed stream per active finish. Each surface run retains its part address. The [wheel lathe](wheels.ts) samples the circumference from the top, preserving the exact road tangent even on coarse representations. Its host owns the twin spacer, shoulder inset, support records and material mapping.
 
 The truck adapter retains the original v1 20 mm spacer and its own material names. Run the [truck fixtures](../../../tests/integration/assets/truck.test.ts) and [bus layout checks](../../../tests/unit/bus-layout.test.ts) when changing the shared frame or section mathematics. The SDK still owns final admission.
+
+The [inspector field factories](fields.ts) preserve the same range, colour,
+toggle and literal choice descriptors for road builders. They contain no
+parameter defaults or knowledge of a particular vehicle family.

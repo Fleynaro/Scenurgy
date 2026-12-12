@@ -51,3 +51,11 @@ export {
   type ShipRecipe,
   type ShipParameters,
 } from "./ships";
+export {
+  MotorcycleBuilder,
+  decodeMotorcycleRecipe,
+  linkMotorcycle,
+  motorcyclesManifest,
+  type MotorcycleParameters,
+  type MotorcycleRecipe,
+} from "./motorcycles";

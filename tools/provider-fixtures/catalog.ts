@@ -678,6 +678,35 @@ export const builderCases: readonly BuilderCase[] = [
       "Probe front doors, glass, hoop and paint with transverse first-hit rays through every representation.",
   },
   {
+    provider: "motorcycle",
+    file: "tests/integration/assets/motorcycle.test.ts",
+    seeds: [1729, 19],
+    name: "outfit",
+    title:
+      "replays a left electric outfit with independent owners, supports and sockets at all motorcycle LODs",
+    probes:
+      "Recompose three actual road contacts, independent attachments, wheel spokes and electric component ownership across a cold worker replay.",
+  },
+  {
+    provider: "motorcycle",
+    file: "tests/integration/assets/motorcycle.test.ts",
+    seeds: [1729],
+    name: "optics",
+    title: "picks motorcycle rubber, lens and transparent screen without confusing a hidden fork",
+    probes:
+      "Shoot front and rear rays through the typed material ranges, remove the screen and headlamp, and repeat each detail tier.",
+  },
+  {
+    provider: "motorcycle",
+    file: "tests/integration/assets/motorcycle.test.ts",
+    seeds: [1729],
+    name: "admission",
+    title:
+      "rejects stale motorcycle data, resealed substitutions, cancellation and exhausted leases",
+    probes:
+      "Refuse altered digests, resealed sidecar relocation, a foreign design, exhausted leases and a cancelled build.",
+  },
+  {
     provider: "passenger-bus",
     file: "tests/integration/assets/bus.test.ts",
     seeds: [1729],

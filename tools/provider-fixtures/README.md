@@ -20,6 +20,7 @@ Use the pinned Node version with `npm ci`. This test-side harness runs existing 
     npm run test:builder -- --provider star-destroyer
     npm run test:builder -- --provider modern-car
     npm run test:builder -- --provider civil-aircraft
+    npm run test:builder -- --provider motorcycle
     npm run test:builder -- --provider modular-truck
     npm run test:builder -- --provider human
     npm run test:builder -- --provider species

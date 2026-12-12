@@ -6,6 +6,9 @@
   "exports": {
     ".": "./index.ts",
     "./site": "./site.ts",
+    "./motorcycles": "./motorcycles/index.ts",
+    "./motorcycles/parameters": "./motorcycles/parameters.ts",
+    "./motorcycles/layout": "./motorcycles/layout.ts",
     "./gallery": "./gallery.ts",
     "./manifest": "./manifest.ts",
     "./ships": "./ships/index.ts",

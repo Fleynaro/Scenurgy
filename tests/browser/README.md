@@ -172,6 +172,8 @@ The [prompt flow](world-prompt.spec.ts) uses an intercepted model reply, inspect
 
 [Modular truck](truck.spec.ts) opens the Vehicles workbench and checks that the full 48-tile atlas loads, a dormant tank profile survives replacing its body and a single-deck carrier hides the truss count. It then applies two containers at opposed joint angles, compares geometry sizes and exports seven camera views at each level. Run `npm run test:browser -- truck.spec.ts`. Inspect `jetty-<detail>-<camera>.png` in both profiles. The [truck review](../../asset-packs/vehicles/trucks/README.md) includes orthographic contact sheets for all 48 near-level silhouettes.
 
+The [motorcycle browser check](motorcycle.spec.ts) converts a passenger outfit to electric, verifies dormant controls, and exports 21 indexed worker views. Run `npx playwright test tests/browser/motorcycle.spec.ts --project=chromium-reference` and compare the [three detail rows](../../asset-packs/vehicles/motorcycles/levels.jpg).
+
 The [bus browser check](bus.spec.ts) opens the worker-backed selector, checks the 48-image sheet, removes and restores a section, changes the trailing bend and exports 21 PNGs of the resulting three-section vehicle. Compare the seven angles across all levels with `npm run test:browser -- bus.spec.ts`.
 
 The [rail editor](train.spec.ts) opens the [Modular train gallery](../../asset-packs/vehicles/trains/README.md), loads a rendered preset sheet, checks tank-specific visibility, rebuilds at a different detail and inspects a 64-unit train. Run `npm run build` followed by `npx playwright test tests/browser/train.spec.ts` for both delivery paths.

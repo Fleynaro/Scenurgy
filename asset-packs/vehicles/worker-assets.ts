@@ -1,4 +1,5 @@
 import { shipsManifest } from "./ships/catalog";
+import { motorcyclesManifest } from "./motorcycles/catalog";
 import { trainsManifest } from "./trains/catalog";
 import { busesManifest } from "./buses/catalog";
 import { aircraftManifest } from "./aircraft/catalog";
@@ -17,6 +18,10 @@ export default {
   // must never change the catalog bytes of an existing automobile save.
   families: [
     { manifest: shipsManifest, link: async (pin) => [(await import("./ships")).linkShip(pin)] },
+    {
+      manifest: motorcyclesManifest,
+      link: async (pin) => [(await import("./motorcycles")).linkMotorcycle(pin)],
+    },
     { manifest: trainsManifest, link: async (pin) => [(await import("./trains")).linkTrain(pin)] },
     { manifest: busesManifest, link: async (pin) => [(await import("./buses")).linkBus(pin)] },
     {
