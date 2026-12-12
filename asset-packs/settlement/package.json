@@ -21,6 +21,8 @@
     "./specialists/access/observations": "./specialists/access/observations.ts",
     "./specialists/access/geometry": "./specialists/access/geometry/index.ts",
     "./entry-apron": "./infrastructure/entry-apron.ts",
+    "./hall-shell": "./hall-shell/index.ts",
+    "./hall-stair": "./hall-stair/index.ts",
     "./specialists/circulation/storey-route": "./specialists/circulation/storey-route.ts",
     "./specialists/circulation/span-route": "./specialists/circulation/span-route.ts",
     "./specialists/circulation/geometry": "./specialists/circulation/geometry.ts",

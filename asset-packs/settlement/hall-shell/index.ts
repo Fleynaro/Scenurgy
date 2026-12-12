@@ -7,3 +7,9 @@ export type {
   HallShellRequest,
   HallShellVerification,
 } from "./profile";
+export {
+  buildHallUpperPassage,
+  hallUpperPassageVersion,
+  measureHallUpperPassage,
+} from "./upper-passage";
+export type { HallUpperPassage, HallUpperPassageRequest } from "./upper-passage";

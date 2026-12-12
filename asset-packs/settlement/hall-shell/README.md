@@ -30,3 +30,9 @@ The geometry contains 154 construction solids, 1,840 triangles in each stream, 3
 ## Reproduce
 
 Run `npm exec vitest run tests/integration/assets/hall-shell.test.ts`. The [fixture](../../../tests/integration/assets/hall-shell.test.ts) probes actual coplanar indexed triangles on both sides of the well, deck join, doors and windows; checks the pitched roof; then seals the well independently in each mesh, tears a contact face and forges a surface binding. It also exercises translated/extreme poses and a broken telemetry exporter.
+
+[The separate upper-passage edition](upper-passage.ts) offers an exactly bounded, movable
+upper opening on the east facade. Each pier and lintel is real indexed geometry; both final
+streams independently verify the same threshold. The original west-entry recipe remains
+unchanged and does not gain this port implicitly. A complete route from the stair to an
+arbitrary upper exit and a separately authorized destination still require their own checks.
