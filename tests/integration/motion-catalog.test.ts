@@ -173,6 +173,8 @@ const witnesses: Record<string, (x: ReturnType<typeof observe>) => void> = {
   wave: ({ point }) => {
     expect(point(0.5, "leftHand")[1]).toBeGreaterThan(point(0.5, "head")[1]);
     expect(point(0.5, "rightHand")[1]).toBeLessThan(0.92);
+    expect(point(0.2, "rightHand")[2] - point(0.5, "rightHand")[2]).toBeGreaterThan(0.18);
+    expect(point(0.5, "hips")[0] - point(0.2, "hips")[0]).toBeGreaterThan(0.05);
   },
   count: ({ angle }) => {
     expect(angle(0.3, "rightIndex2")).toBeLessThan(0.14);
@@ -197,7 +199,20 @@ const witnesses: Record<string, (x: ReturnType<typeof observe>) => void> = {
       if (!hand) throw Error("Missing left hand");
       return distance(applyPose(palm, hand), applyPose(palm, partner(t, "friend", "leftHand")));
     };
-    expect(gap(0.5)).toBeLessThan(0.01);
+    // Both bodies travel under one shared contact plane. A wrist locked
+    // in actor space would move through its opposite number on approach.
+    for (const phase of [0.472, 0.5, 0.528]) expect(gap(phase)).toBeLessThan(0.01);
+    for (const id of ["leftFoot", "rightFoot"]) {
+      expect(
+        distance(partner(0, "friend", id).position, partner(0.5, "friend", id).position),
+      ).toBeLessThan(0.001);
+    }
+    expect(
+      distance(
+        partner(0.2, "friend", "rightHand").position,
+        partner(0.5, "friend", "rightHand").position,
+      ),
+    ).toBeGreaterThan(0.17);
     expect(gap(0.86)).toBeGreaterThan(0.22);
   },
   curtain: ({ point, partner }) => {

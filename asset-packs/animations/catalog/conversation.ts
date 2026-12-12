@@ -3,6 +3,7 @@ import {
   arc,
   face,
   fit,
+  flow,
   forward,
   gaze,
   grip,
@@ -15,6 +16,38 @@ import {
   voice,
   world,
 } from "./authoring";
+
+import type { MotionTrack } from "@scenurgy/asset-sdk";
+import { carriage, stagger, travel } from "./duet-staging";
+
+/** @param peak - Whole-take phase of maximum extension.
+ * @param load - Fraction of the reference weight shift.
+ * @returns A grounded counter-swing for a raised left arm. The hips
+ * preload the rear foot before the chest turns. The trailing arm lags
+ * that turn by 5% of the take. The reaching hand stays independent. */
+function counterweight(peak: number, load: number): MotionTrack[] {
+  // All knots span a fraction of the approach or recovery, so a longer
+  // hold can start early without forcing the recovery off the clock.
+  const shift = (rest: number, back: number, up: number, delay = 0) =>
+    flow(
+      [0, rest],
+      [peak * 0.46 + delay, rest + back * load],
+      [peak + delay, rest + up * load],
+      [peak + (1 - peak) * 0.57 + delay, rest - up * load * 0.25],
+      [1, rest],
+    );
+  return [
+    ...stagger(0.118, 0.105),
+    travel([shift(0, -0.037, 0.065), shift(-0.025, -0.048, 0.009), shift(0, -0.041, 0.075)]),
+    carriage({
+      spine: [shift(0.02, 0.045, 0.073), shift(0, 0.089, -0.165), shift(0, -0.025, 0.07)],
+      rightUpperArm: [shift(0, -0.24, 0.31, 0.05), 0, shift(-0.05, -0.034, -0.132)],
+      rightForearm: [shift(-0.15, -0.28, 0.08, 0.05), 0, 0],
+    }),
+    grip("right", shift(0.26, 0.11, -0.15, 0.05)),
+    { kind: "breath", id: "breathe", depth: 0.42 },
+  ];
+}
 
 // Both palms approach a common vertical plane from opposite directions.
 // The 0.45 m lateral separation leaves room to look past the other actor.
@@ -39,6 +72,7 @@ export const conversation = group("Conversation", [
     seed: 52,
     events: [{ id: "recognition", time: 0.36 }],
     tracks: [
+      ...counterweight(0.39, 0.76),
       gaze(fit(actor(arc([0, -1.6], [0.16, 1.3], [1, 1.3]), 1.7, 2))),
       reach("signal", "leftHand", fit(actor(arc([0, 0.41], [0.5, 0.53], [1, 0.41]), 1.75, 0.156)), {
         start: 0.39,
@@ -261,7 +295,8 @@ export const conversation = group("Conversation", [
           duration: 2.5,
           seed: 478,
           tracks: [
-            reach("answer", "leftHand", fit(actor(0.225, meet, near)), {
+            ...counterweight(0.53, 0.78),
+            reach("answer", "leftHand", fit(world(0.225, meet, near)), {
               turn: [-Math.PI, Math.PI / 2, 0],
               fadeIn: 0.44,
               fadeOut: 0.55,
@@ -284,7 +319,8 @@ export const conversation = group("Conversation", [
       },
     ],
     tracks: [
-      reach("lift", "leftHand", fit(actor(0.225, meet, near)), {
+      ...counterweight(0.45, 1),
+      reach("lift", "leftHand", fit(world(0.225, meet, near)), {
         turn: [-Math.PI, Math.PI / 2, 0],
         fadeIn: 0.35,
         fadeOut: 0.34,
