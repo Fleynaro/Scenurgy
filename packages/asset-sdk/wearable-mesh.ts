@@ -138,7 +138,8 @@ function normalsFor(points: Float32Array, faces: number[]): Float32Array {
 export class WearableMesh {
   private readonly batches = new Map<WearableFinish, Batch>();
   private readonly parts = new Set<string>();
-  private readonly steps: number;
+  /** Polygon side count, so fitted patterns can allow for the chord sagitta at this LOD. */
+  readonly steps: number;
 
   /** @param level - Active representation. Coarse meshes still sample each
    * principal axis, so dimensions and attachment planes do not drift. */
@@ -155,7 +156,9 @@ export class WearableMesh {
    * @param rings - Ordered convex sections, bottom to top.
    * @param power - Unit-circle exponent. Use 1 for round, 0.35 for broad panels.
    * @param turns - Optional XYZ Euler rotations in radians, applied in that order.
-   * @returns Nothing. Emits a closed rigid shape with a separate hard cap rim.
+   * @param closure - Closed by default. An open sleeve has only its lateral surface;
+   * neither end is a disk through the limb. This option does not imply collision volume.
+   * @returns Nothing. Closed shapes keep the original separate hard cap rims.
    */
   loft(
     part: string,
@@ -165,9 +168,11 @@ export class WearableMesh {
     rings: readonly WearableRing[],
     power = 1,
     turns: WearablePoint = [0, 0, 0],
+    closure: "closed" | "open" = "closed",
   ): void {
     const slot = parseLocalId(part, "/equipment/part");
     if (
+      !["closed", "open"].includes(closure) ||
       this.parts.has(part) ||
       !Number.isSafeInteger(joint) ||
       joint < 0 ||
@@ -232,7 +237,7 @@ export class WearableMesh {
         faces.push(a, b, a + n, b, b + n, a + n);
       }
     }
-    for (const end of [0, rings.length - 1]) {
+    for (const end of closure === "closed" ? [0, rings.length - 1] : []) {
       const ring = rings[end];
       if (!ring) throw RangeError("Missing cap section");
       const centre = points.length / 3;

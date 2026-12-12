@@ -411,3 +411,41 @@ describe("one provider-neutral wearable pipeline", () => {
     ).toThrow();
   });
 });
+
+describe("open wearable lofts", () => {
+  for (const level of [0, 1, 2])
+    it(
+      "preserves closed caps and emits just the same sides when open at LOD " + String(level),
+      () => {
+        const make = (closure?: "closed" | "open") => {
+          const mesh = new WearableMesh(level);
+          mesh.loft(
+            "rim",
+            { material: "canvas", color: [1, 0, 0] },
+            1,
+            [0, 0, 0],
+            [
+              [0, 0.06, 0.07],
+              [0.2, 0.08, 0.09, 0.011, -0.01],
+            ],
+            1,
+            undefined,
+            closure,
+          );
+          const draw = mesh.build()[0];
+          if (!draw?.normals) throw Error("Missing loft");
+          return { draw, n: mesh.steps };
+        };
+        const { draw: legacy, n } = make();
+        const { draw: open } = make("open");
+        expect(make("closed").draw).toEqual(legacy);
+        expect(legacy.indices.length).toBe(12 * n);
+        expect(open.indices).toEqual(legacy.indices.slice(0, 6 * n));
+        expect(open.positions).toEqual(legacy.positions.slice(0, 6 * n));
+        expect(open.normals).toEqual(legacy.normals?.slice(0, 6 * n));
+        expect(open.surfaces?.[0]?.indexCount).toBe(6 * n);
+        expect(open.skin?.indices).toEqual(legacy.skin?.indices.slice(0, 8 * n));
+        expect(open.skin?.weights).toEqual(legacy.skin?.weights.slice(0, 8 * n));
+      },
+    );
+});

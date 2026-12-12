@@ -5,6 +5,7 @@
 Choose **City commuter** on a human for all six pieces or **Off duty** for the tee, trousers and trainers. Both presets expand into independent selections. Remove a jacket without changing the tee; swap the trainers for a boot from another provider. Each builder declares its controls and material defaults at source.
 
 - [City](city/README.md): skinned textiles, garment openings and footwear.
+- [Gaiters](gaiters/README.md): open calf sleeves over exposed skin or trousers, with independent bindings and inlaid tape.
 - [Travel](travel/README.md): a fitted daypack and shoulder straps.
 - [Eyewear](eyewear/README.md): glasses with separate frame and lens surfaces.
 
