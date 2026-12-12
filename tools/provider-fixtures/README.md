@@ -19,6 +19,7 @@ Use the pinned Node version with `npm ci`. This test-side harness runs existing 
     npm run test:builder -- --provider munificent
     npm run test:builder -- --provider star-destroyer
     npm run test:builder -- --provider modern-car
+    npm run test:builder -- --provider human
     npm run test:builder -- --provider house
     npm run test:builder
 
@@ -63,6 +64,8 @@ The [Imperial Star Destroyer probes](../../tests/integration/assets/star-destroy
 The [road vehicle tests](../../tests/integration/assets/automobile.test.ts) register `modern-car/catalog`, `modern-car/contacts`, `modern-car/replay` and `modern-car/admission`. The `modern-car/showroom-even` and `modern-car/showroom-odd` cases build alternating authored presets. An independent matrix runs 25 assignments per seed (17, 79, 193 and 421), partitioned by the same zero-based parity. For example, `npm run test:builder -- --case modern-car/matrix-79-odd` includes the short supercar with a wheel arch near the rear panel joint. Select `modern-car/windows` for the [glazing seam test](../../tests/integration/assets/automobile-cabin.test.ts) and `modern-car/wheels` or `modern-car/rims` for the [wheel and brake probes](../../tests/integration/assets/automobile-wheels.test.ts).
 
 Run `npm run test:builder -- --case house/openings` to inspect the [residential provider](../../tests/integration/assets/house.test.ts). The seed 1729 fixture casts opposing rays through indexed window geometry, checks the nearest frame and door, tests independent solid occupancy near the threshold and measures actual buffer sizes at three levels. Closing the entrance must stop both sight and physical probes. Registry and cold-replay checks run separately with the integration file.
+
+The [human fixture](../../tests/integration/assets/human.test.ts) registers `human/rig-lods`. The rehearsal setting exercises an independently chosen build, contact and indexed surface evidence, passive recipe restoration, skeleton identity and nonzero facial deltas on all three levels.
 
 ## Production Chromium capture for review
 

@@ -45,3 +45,11 @@ For worker deployment a pack may contribute an `AssetProviderPack` as the defaul
 Gallery finishes can request a studio highlight with `clearFinish` from zero to one. Omitting the field disables it. The numeric range editor supports `display: "color"` for packed sRGB8 integers from 0 through 16777215. This remains an ordinary number in a provider recipe.
 
 The [gallery contract](gallery.ts) supports data-only conditional controls as described in the [editor guide](../../apps/client/gallery/README.md). The [preview adapter](gallery-provider.ts) defaults to 50,000 triangles and 8 MiB. Trusted multipart providers can select the assembly profile (250,000 triangles, 16 MiB) up to the ordinary SDK validation ceiling. Neither editor data nor a saved recipe can raise the profile.
+
+## Articulated geometry
+
+A [rig](rig.ts) is an optional part of a built representation, shared by its skinned draws. Bind coordinates are absolute right-handed metres. Parent indices precede children. Each draw has four bone influences per vertex and sparse additive XYZ displacements applied before skinning. A corrective can use the product of two controls, such as lip closure on a displaced jaw. Morph IDs, expression shortcuts and uniformly sampled cyclic tracks travel with the built resource. Runtime selection, timing and weights remain local to the consuming instance.
+
+An optional `channelSet` identifier names a coefficient convention for display. The supported controls always come from `channels`. The inspection sphere's `focus.at` is in absolute bind space, including when `focus.joint` is supplied. A viewer then carries the centre through that joint's inverse bind and animated hierarchy. Omitting the index retains a stationary target.
+
+The [rig validator](check-rig.ts) checks hierarchy, sample normalization, joint and channel references, cardinalities, finite data and backing stores. The gallery adapter forwards the original arrays without repacking indices. A render LOD may omit individual channel deltas for missing geometry. The rig's control namespace stays stable. Rigid providers can omit these fields entirely.

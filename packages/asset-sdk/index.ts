@@ -55,3 +55,13 @@ export type {
   GalleryMesh,
   GalleryModel,
 } from "./gallery";
+export type {
+  AssetRig,
+  AssetSkin,
+  MotionClip,
+  JointTrack,
+  RigJoint,
+  RigExpression,
+  VertexMorph,
+} from "./rig";
+export { rigBuffers } from "./check-rig";

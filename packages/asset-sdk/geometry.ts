@@ -1,3 +1,4 @@
+import type { AssetRig, AssetSkin } from "./rig";
 import type { LocalId } from "@scenurgy/contracts";
 
 /** Index range binding emitted triangles to a stable construction material slot. */
@@ -17,6 +18,8 @@ export type SurfaceMapping =
 
 /** CPU-owned geometry in one asset-local frame. Runtime adapters may batch or instance it. */
 export interface GeometryBatch {
+  /** Optional bind weights and local deformation streams. */ readonly skin?: AssetSkin;
+  /** Optional linear RGBA multipliers per vertex. */ readonly colors?: Float32Array;
   /** Stable ID also usable by mesh collider recipes. */ readonly id: LocalId;
   /** Packed XYZ tuples in right-handed metres. */ readonly positions: Float32Array;
   /** Packed unit XYZ directions. */ readonly normals: Float32Array;
@@ -29,6 +32,7 @@ export interface GeometryBatch {
 
 /** Demand-specific output. Buffers transfer to the caller and are not durable World values. */
 export interface BuiltAsset {
+  /** Optional instance capabilities shared across all draws. */ readonly rig?: AssetRig;
   /** Exact output schema version. */ readonly schemaVersion: 1;
   /** Prepared recipe digest this materialization realizes. */ readonly recipe: string;
   /** One of the prepared provider-authored levels. */ readonly level: number;

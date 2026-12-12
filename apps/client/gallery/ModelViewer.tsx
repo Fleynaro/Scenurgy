@@ -8,6 +8,8 @@ import { ModelPrompt } from "./ModelPrompt";
 import type { Output } from "./jobs";
 import { Parameters, DraftTools, variation } from "./Parameters";
 import type { GallerySession } from "./session";
+import { RigInspector } from "./RigInspector";
+import type { RigPlayer } from "./rendering/rig";
 import { createViewer } from "./rendering";
 import type { CameraView, Viewer, ViewOptions } from "./rendering";
 import "./viewer.css";
@@ -30,7 +32,10 @@ const defaultView: ViewOptions = {
   isolate: false,
   intensity: 1,
 };
-type Displayed = Extract<Output, { kind: "build" }> & { values: GalleryValues };
+type Displayed = Extract<Output, { kind: "build" }> & {
+  values: GalleryValues;
+  player: RigPlayer | undefined;
+};
 type Edit = { values: GalleryValues; before: GalleryValues[]; after: GalleryValues[] };
 const titleCase = (text: string) => text.slice(0, 1).toUpperCase() + text.slice(1);
 function save(blob: Blob, name: string) {
@@ -69,7 +74,7 @@ export default function ModelViewer({
     [error, fail] = useState(""),
     [message, say] = useState("");
   const [index, highlight] = useState<number | null>(null);
-  const [tab, open] = useState<"parameters" | "details">("parameters");
+  const [tab, open] = useState<"parameters" | "animation" | "details">("parameters");
   const [full, expand] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null),
     engine = useRef<Viewer | null>(null);
@@ -79,8 +84,18 @@ export default function ModelViewer({
   const scroll = useRef<HTMLDivElement>(null);
   const lastEdit = useRef({ key: "", time: 0 });
   const original = useRef(true);
-  const pending = target.values !== edit.values;
-  const dirty = displayed?.values !== edit.values;
+  /** @param values - A complete worker request or displayed result.
+   * @returns Whether the current draft describes that exact appearance.
+   * Reverting a style selector creates a new record even when every scalar
+   * matches. Include hidden values so restoring a layer cannot lose its dye.
+   * The identity fast path avoids scanning a clean draft during playback. */
+  function matchesDraft(values: GalleryValues): boolean {
+    return (
+      values === edit.values || item.fields.every(({ key }) => values[key] === edit.values[key])
+    );
+  }
+  const pending = !matchesDraft(target.values);
+  const dirty = !displayed || !matchesDraft(displayed.values);
 
   /** @param next - Complete values admitted by the shared gallery validator.
    * @param regenerate - A submitted prompt explicitly requests geometry even in manual mode.
@@ -160,11 +175,12 @@ export default function ModelViewer({
       }
       if (r.kind !== "build" || !engine.current) return;
       try {
-        engine.current.setModel(r.model, original.current);
+        const player = engine.current.setModel(r.model, original.current);
+        if (!player) open((current) => (current === "animation" ? "parameters" : current));
         original.current = false;
         highlight(null);
         configure((o) => (o.isolate ? { ...o, isolate: false } : o));
-        display({ ...r, values: target.values });
+        display({ ...r, values: target.values, player });
       } catch {
         fail("Could not display the new geometry. Try another preset.");
       }
@@ -366,6 +382,7 @@ export default function ModelViewer({
               <option value="" disabled>
                 Views
               </option>
+              {displayed?.player && <option value="portrait">Portrait</option>}
               {cameras.map((c) => (
                 <option key={c} value={c}>
                   {titleCase(c)}
@@ -418,7 +435,7 @@ export default function ModelViewer({
           </span>
         </section>
         <aside className="model-inspector" aria-label="Model inspector">
-          <div className="inspector-tabs">
+          <div className={"inspector-tabs" + (displayed?.player ? " with-rig" : "")}>
             <button
               aria-pressed={tab === "parameters"}
               onClick={() => {
@@ -429,6 +446,19 @@ export default function ModelViewer({
               <Icon name="sliders" size={17} />
               Parameters
             </button>
+            {displayed?.player && (
+              <button
+                aria-pressed={tab === "animation"}
+                onClick={() => {
+                  choose(null);
+                  open("animation");
+                  scroll.current?.scrollTo(0, 0);
+                }}
+              >
+                <Icon name="play" size={16} />
+                Animate
+              </button>
+            )}
             <button
               aria-pressed={tab === "details"}
               disabled={!displayed}
@@ -442,7 +472,10 @@ export default function ModelViewer({
             </button>
           </div>
           <div className="inspector-scroll" ref={scroll}>
-            {tab === "parameters" ? (
+            {tab === "animation" && displayed?.player && (
+              <RigInspector player={displayed.player} camera={camera} />
+            )}
+            {tab === "parameters" && (
               <>
                 <ModelPrompt
                   item={item}
@@ -500,19 +533,18 @@ export default function ModelViewer({
                   />
                 </div>
               </>
-            ) : (
-              displayed && (
-                <Details
-                  model={displayed.model}
-                  summary={displayed.summary}
-                  index={index}
-                  choose={choose}
-                  isolate={options.isolate}
-                  toggle={() => {
-                    toggle("isolate");
-                  }}
-                />
-              )
+            )}
+            {tab === "details" && displayed && (
+              <Details
+                model={displayed.model}
+                summary={displayed.summary}
+                index={index}
+                choose={choose}
+                isolate={options.isolate}
+                toggle={() => {
+                  toggle("isolate");
+                }}
+              />
             )}
           </div>
           {(error || message) && (

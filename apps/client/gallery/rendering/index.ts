@@ -15,11 +15,20 @@ import { measureModel, reviewAzimuth, reviewElevation } from "./bounds";
 import type { ModelBounds } from "./bounds";
 import { ClearFinish } from "./clear-finish";
 import { PanelPatina } from "./patina";
+import { RigPlayer } from "./rig";
 import { createStage } from "./stage";
 import type { GalleryLight } from "./stage";
 
 /** Named orientation in a right-handed Y-up asset frame. Side views use orthographic projection. */
-export type CameraView = "perspective" | "front" | "back" | "left" | "right" | "top" | "bottom";
+export type CameraView =
+  | "perspective"
+  | "front"
+  | "back"
+  | "left"
+  | "right"
+  | "top"
+  | "bottom"
+  | "portrait";
 
 /** Independent inspection controls. All are local to the currently open viewer. */
 export interface ViewOptions {
@@ -33,8 +42,9 @@ export interface ViewOptions {
 
 /** One scene/context reused across parameter edits, picks and camera changes. */
 export interface Viewer {
-  /** @param model - Complete worker projection. @param fit - Reset to fitted perspective when true. */
-  setModel(model: GalleryModel, fit: boolean): void;
+  /** @param model - Complete worker projection. @param fit - Reset the camera and pose when true.
+   * @returns Preview controls for a rig, valid until the next successful replacement or disposal. */
+  setModel(model: GalleryModel, fit: boolean): RigPlayer | undefined;
   /** @param options - Complete desired inspection state. */
   setOptions(options: ViewOptions): void;
   /** @param view - Reset framing and target to this named orientation. */
@@ -50,6 +60,7 @@ export interface Viewer {
 const orientations: Record<CameraView, readonly [number, number]> = {
   perspective: [reviewAzimuth, Math.PI / 2 - 0.31],
   front: [Math.PI / 2, Math.PI / 2],
+  portrait: [Math.PI / 2, Math.PI / 2],
   back: [-Math.PI / 2, Math.PI / 2],
   left: [Math.PI, Math.PI / 2],
   right: [0, Math.PI / 2],
@@ -93,6 +104,7 @@ export function createViewer(
   const stage = createStage(scene);
   const listeners = new AbortController();
   let items: { source: GalleryMesh; mesh: Mesh }[] = [];
+  let player: RigPlayer | undefined;
   const finishes = new Map<string, PBRMaterial>();
   let box: ModelBounds = { center: [0, 0, 0], size: [1, 1, 1], span: 1 };
   let selected: number | null = null,
@@ -161,6 +173,16 @@ export function createViewer(
     camera.orthoLeft = -half * aspect();
     camera.orthoRight = half * aspect();
   }
+  const anchor = Vector3.Zero();
+  scene.onBeforeAnimationsObservable.add(() => {
+    if (view !== "portrait" || !player) return;
+    // Transport just the centre before Babylon updates its orbit camera. Preserve
+    // any pan relative to the preceding frame, as well as the user's orbit and zoom.
+    camera.target.subtractInPlace(anchor);
+    player.focusToRef(anchor);
+    camera.target.addInPlace(anchor);
+  });
+
   scene.onBeforeRenderObservable.add(() => {
     ortho();
     stage.visibility(camera.position.y, options.grid);
@@ -169,7 +191,11 @@ export function createViewer(
   /** @param now - Monotonic RAF time. Draw during interaction or shader setup and stop scheduling when settled. */
   function paint(now: number): void {
     frame = 0;
-    if (!alive) return;
+    if (!alive || document.hidden) return;
+    if (player?.playing && last) {
+      player.advance(Math.max(0, Math.min(now - last, 80)) / 1000);
+      stage.shadows.getShadowMap()?.resetRefreshCounter();
+    }
     if (options.rotate && last) {
       camera.alpha += Math.min(now - last, 80) * 0.00026;
       pristine = false;
@@ -184,6 +210,7 @@ export function createViewer(
     }
     if (
       awaitingShaders ||
+      player?.playing ||
       options.rotate ||
       camera.inertialAlphaOffset ||
       camera.inertialBetaOffset ||
@@ -207,15 +234,20 @@ export function createViewer(
 
   /** @param next - Named orientation. Recenter and fit the visible selection or entire model. */
   function frameView(next: CameraView): void {
+    if (next === "portrait" && !player) next = "front";
     view = next;
     const part = selectedPart();
-    const focus =
-      options.isolate && part !== undefined
+    const detail = next === "portrait" ? player?.rig.focus : undefined;
+    const diameter = (detail?.radius ?? 0) * 2;
+    const focus: ModelBounds = detail
+      ? { center: [...detail.at], size: [diameter, diameter, diameter], span: diameter }
+      : options.isolate && part !== undefined
         ? measureModel({ meshes: items.filter((i) => i.source.part === part).map((i) => i.source) })
         : box;
     const [alpha, presetBeta] = orientations[next];
     const beta = next === "perspective" ? Math.PI / 2 - reviewElevation(focus.size) : presetBeta;
     camera.setTarget(Vector3.FromArray(focus.center));
+    if (detail) anchor.copyFrom(camera.target);
     camera.alpha = alpha;
     camera.beta = beta;
     camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
@@ -227,7 +259,17 @@ export function createViewer(
     // Fit inside the unobscured centre. On compact stages the top light switches and
     // bottom orbit toolbar occupy a larger fraction of the same canvas. Keep the
     // horizontal aperture independent for wide buildings and landscape models.
-    const verticalFraction = canvas.clientWidth < 560 || canvas.clientHeight < 520 ? 0.59 : 0.66;
+    const compact = canvas.clientWidth < 560 || canvas.clientHeight < 520;
+    let verticalFraction = compact ? 0.59 : 0.66;
+    if (player) {
+      // A phone in Animate mode keeps the preview fixed above a second scroll pane.
+      // Reserve the toolbar footprint in CSS pixels even when the stage gets short.
+      const reserve = compact ? 76 : 98;
+      verticalFraction = Math.min(
+        verticalFraction,
+        Math.max(0.35, 1 - (2 * reserve) / Math.max(1, canvas.clientHeight)),
+      );
+    }
     const frameAspect = (aspect() * 0.88) / verticalFraction;
     if (next === "perspective") {
       const safeFov = 2 * Math.atan((Math.tan(camera.fov / 2) * verticalFraction) / 0.88);
@@ -268,6 +310,8 @@ export function createViewer(
       mesh.dispose();
     }
     items = [];
+    player?.dispose();
+    player = undefined;
     for (const finish of finishes.values()) finish.dispose();
     finishes.clear();
   }
@@ -284,6 +328,15 @@ export function createViewer(
 
   let press: { id: number; x: number; y: number } | undefined;
   const signal = listeners.signal;
+  document.addEventListener(
+    "visibilitychange",
+    () => {
+      // On return the first paint displays the last visible pose, discarding hidden time.
+      last = 0;
+      if (!document.hidden) wake();
+    },
+    { signal },
+  );
   canvas.addEventListener(
     "pointerdown",
     (e) => {
@@ -308,6 +361,13 @@ export function createViewer(
     (e) => {
       if (press?.id === e.pointerId && Math.hypot(e.clientX - press.x, e.clientY - press.y) <= 4) {
         const rect = canvas.getBoundingClientRect();
+        // Compute posed pick geometry only on a click. GPU skinning otherwise leaves
+        // Babylon's CPU triangle cache at bind, which can select the wrong limb.
+        if (player) {
+          for (const { mesh } of items)
+            if (mesh.skeleton && mesh.isEnabled())
+              mesh.refreshBoundingInfo({ applySkeleton: true, updatePositionsArray: true });
+        }
         const hit = scene.pick(
           e.clientX - rect.left,
           e.clientY - rect.top,
@@ -349,6 +409,8 @@ export function createViewer(
   return {
     setModel(model, fit) {
       const measured = measureModel(model);
+      const previous = fit ? undefined : player?.pose;
+      const previousFocus = view === "portrait" ? player?.rig.focus : undefined;
       const previousBox = box,
         wasIsolated = options.isolate && selected !== null;
       clearModel();
@@ -372,21 +434,37 @@ export function createViewer(
             data.colors = source.colors;
             mesh.hasVertexAlpha = source.colors.some((alpha, i) => i % 4 === 3 && alpha < 0.999);
           }
-          data.applyToMesh(mesh);
+          data.applyToMesh(mesh, !!source.skin?.morphs.length);
           mesh.sideOrientation = Material.CounterClockWiseSideOrientation;
           mesh.receiveShadows = true;
           stage.shadows.addShadowCaster(mesh);
         }
+        if (model.rig)
+          player = new RigPlayer(
+            scene,
+            model.rig,
+            items,
+            () => {
+              stage.shadows.getShadowMap()?.resetRefreshCounter();
+              wake();
+            },
+            previous,
+          );
         stage.frame(box);
         stage.light(options.light, options.intensity);
-        if (fit) frameView("perspective");
-        else if (pristine || wasIsolated) frameView(view);
+        if (fit) frameView(player ? "front" : "perspective");
+        else if (pristine || wasIsolated || (previousFocus && !player)) frameView(view);
         else {
           // Preserve the user's orbit, normalized zoom and pan when an edited model
           // moves or changes scale. The old metre radius may sit inside the new hull.
-          const ratio = box.span / previousBox.span;
-          const target = camera.target.subtract(Vector3.FromArray(previousBox.center)).scale(ratio);
-          camera.target.copyFrom(target.addInPlace(Vector3.FromArray(box.center)));
+          const detail = previousFocus && player?.rig.focus;
+          const ratio = detail ? detail.radius / previousFocus.radius : box.span / previousBox.span;
+          const origin = detail ? anchor : Vector3.FromArray(previousBox.center);
+          const target = camera.target.subtract(origin).scale(ratio);
+          if (detail) anchor.set(...detail.at);
+          camera.target.copyFrom(
+            target.addInPlace(detail ? anchor : Vector3.FromArray(box.center)),
+          );
           camera.radius *= ratio;
           camera.minZ *= ratio;
           camera.maxZ *= ratio;
@@ -396,6 +474,7 @@ export function createViewer(
           ortho();
         }
         present();
+        return player;
       } catch (error) {
         clearModel();
         throw error;

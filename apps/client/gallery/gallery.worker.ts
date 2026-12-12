@@ -1,3 +1,4 @@
+import { rigBuffers } from "@scenurgy/asset-sdk";
 import type { GalleryBuilder, GalleryModel } from "@scenurgy/asset-sdk";
 import { checkedValues, discover, measure } from "./catalog";
 import type { Output, Task } from "./jobs";
@@ -47,7 +48,7 @@ async function run(task: Task): Promise<void> {
     const model = await item.build(values);
     const summary = measure(model);
     if (task.kind === "build") {
-      const buffers = new Set<ArrayBuffer>();
+      const buffers = rigBuffers(model.rig, model.meshes, 64 * 1024 * 1024);
       for (const mesh of model.meshes)
         for (const array of [mesh.indices, mesh.positions, mesh.normals, mesh.colors])
           if (array?.buffer instanceof ArrayBuffer) buffers.add(array.buffer);

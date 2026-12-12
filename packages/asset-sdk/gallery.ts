@@ -1,3 +1,4 @@
+import type { AssetRig, AssetSkin } from "./rig";
 import type { SurfaceRange } from "./geometry";
 
 /** Plain editor inputs. Strings are option IDs. Seeds are bounded integers. */
@@ -67,6 +68,7 @@ export interface GalleryBuilder {
 }
 /** Right-handed XYZ metres, Y up, CCW. One draw uses a single finish. */
 export interface GalleryMesh {
+  /** Optional bind weights and local deformation streams. */ readonly skin?: AssetSkin;
   /** Inspector group. A shared draw uses the nearest common ancestor or the batch ID across roots. */
   readonly part: string;
   /** Exact per-range owners when a draw combines several construction slots.
@@ -95,6 +97,7 @@ export interface GalleryMesh {
   readonly opacity?: number;
 }
 export interface GalleryModel {
+  /** Optional instance capabilities shared across all draws. */ readonly rig?: AssetRig;
   readonly meshes: readonly GalleryMesh[];
   /** Additional measured or declared information, e.g. ports, collision counts and LOD. */
   readonly facts?: Readonly<Record<string, string | number>>;
