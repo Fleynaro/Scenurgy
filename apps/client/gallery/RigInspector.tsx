@@ -52,8 +52,10 @@ function Timeline({
         max="100"
         step="0.1"
         disabled={!duration}
-        onChange={(event) => {
-          seek(event.target.valueAsNumber / 100);
+        // The preview updates this uncontrolled thumb between input events. React's
+        // change tracker can suppress a second seek to a previously selected value.
+        onInput={(event) => {
+          seek(event.currentTarget.valueAsNumber / 100);
         }}
       />
       <span aria-hidden="true">
