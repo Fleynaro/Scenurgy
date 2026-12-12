@@ -159,6 +159,7 @@ These review sheets were captured in local Chromium with Babylon and software We
 
 | Comparison | Review question |
 | --- | --- |
+| [Original hall, joined route and cutaway](p20-crossing.webp) | Does the second publication retain the shell and banks while supplying the interior service and the new approach? |
 | [Furnished floor before and after](p20-floor.webp) | Does a new seat leave the existing table and other seat in place? |
 | [Occupied survey before and after](p20-occupied.webp) | Can another customer use the same supply without a duplicate? |
 | [Interior near detail](p20-interior.webp) and [far detail](p20-far.webp) | Does the nested object stand on the support and leave a clear aisle in the cutaway? |

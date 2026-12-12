@@ -8,7 +8,7 @@
 
 ## Integrated recovery audit
 
-State through `7ddab89`. Reproduce each case with `npx vitest run <linked test path>` on Node 22.16. The [rendered comparisons](images/README.md#p20-engine-captures) show actual changes to two recovered worlds and the measured interior. These are incremental witnesses for the [acceptance gates](GOAL_DRIVEN_GENERATION_PLAN.md#acceptance-gates).
+State through `37c322b`. Reproduce each case with `npx vitest run <linked test path>` on Node 22.16. The [rendered comparisons](images/README.md#p20-engine-captures) show actual changes to two recovered worlds and the measured interior. These are incremental witnesses for the [acceptance gates](GOAL_DRIVEN_GENERATION_PLAN.md#acceptance-gates).
 
 | Gate | Production path and independent checks |
 | --- | --- |
@@ -22,6 +22,14 @@ State through `7ddab89`. Reproduce each case with `npx vitest run <linked test p
 **What if a pack changes the topology?** A measuring specialist can move stock by rejecting an earlier column. Another supplier can install an indoor service on an independently measured floor. A folded floor, a divider across the aisle or a footprint outside its allowed mask invalidates the proposal even when the abstract roles match. Verification inspects both detail levels. A successful opening in one room supplies no evidence for its neighbor.
 
 **Boundary of the proof.** A journal selects a pinned installation. A shared installation composes many specialists. The registry cannot infer shared coordinate frames and publication authority between arbitrary independently pinned catalogs. Bundled trusted modules must supply projections and verifiers. Current indoor support assumes a flat rectangular surface with a clear longitudinal aisle. Retained circulation uses bounded axial surveys. A receipt without a new site record can confirm observed facts or add checked binary services. A new persistent unary obligation or population restriction still needs a durable carrier. Stage 1 target-device and complete release evidence remain separate.
+
+### A retained interior and a new crossing
+
+The [combined integration case](../tests/integration/settlement/interior-services.test.ts) recovers an occupied shell and a bank-to-bank water barrier before the second command. A local alias refers to that same shelter. Its work obligation derives a compatible station and seat. A separate connection needs a route to a water source across the channel. All bodies, service edges and the route share one F11 publication. Seeds 131, 397 and 859 then recover the joined state. Barring the entire wet cut refuses both the exterior and interior work. [Seed 397](images/p20-crossing.webp) shows the unchanged shell, extension and inspection cutaway.
+
+- `8fa2f8c` allows new routes over free level aprons and existing water while preserving prior roads. [Transport checks](../tests/integration/settlement/site-additions.test.ts) forbid an attached but unauthorized spur. A detour around a foreign obstruction succeeds, a full cut fails, and a third publication can retain a measured deck.
+- `b915351` [locates the survey's actual origin](../tests/integration/settlement/site-foundation.test.ts). Its first surface can follow unrelated work. A conflicting column anywhere under the ground mesh blocks an unwitnessed overlay.
+- `37c322b` [reserves recovery capacity](../tests/integration/settlement/site-history-budget.test.ts) before a proposal can win. Both unrelated records and fresh bindings count. The current site reader admits 100 frame entries and 100 event batches. Receipt-only success has a separate command cursor. The small root save format has its own 100-receipt limit.
 
 ## Recovery from ec971b2 · 2026-12-12
 

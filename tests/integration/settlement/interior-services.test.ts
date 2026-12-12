@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { author, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
+import { author, canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import {
   verifySite,
   buildSiteGeometry,
@@ -173,3 +173,107 @@ it("checks both host meshes, crossed floor winding and the complete occupied are
     ),
   ).toBe(false);
 });
+
+it.each([131, 397, 859])(
+  "adds a derived workplace inside a retained shelter and reaches another bank in one publication, seed %i",
+  async (seed) => {
+    const installation = await installSiteProviders([venue(1.1)]);
+    const root = {
+      world: parseDurableId("mix:region", ""),
+      timeline: parseDurableId("mix:root", ""),
+      revision: 0,
+      nextSequence: 1,
+      writerEpoch: 1,
+      seed: parseWorldSeed(seed),
+      catalog: installation.metadata.lock,
+    };
+    const signal = new AbortController().signal;
+    const survey = {
+      size: 18,
+      cellSize: 2,
+      style: { period: 0.54, hue: 72, richness: 0.34 },
+      relief: 0,
+      rivers: 0,
+      lakes: 0,
+      vegetation: 0,
+      links: [],
+    };
+    const journal = new WorldJournal(root);
+    const first = siteDraft(root, {
+      ...survey,
+      samples: Array.from({ length: survey.size }, (_, z) => ({
+        at: [9, z],
+        layer: "water",
+        value: 1,
+      })),
+      items: [{ id: "archive", form: "hall", pin: [4, 7] }],
+    });
+    const host = await siteGeneration(journal, undefined, { installation });
+    const original = await host.handle(canonicalJson(first), signal);
+    if (original.kind !== "Committed") throw Error(canonicalJson(original));
+    const prior = await restoreSite(journal, undefined, installation);
+    const checkpoint = journal.captureRootCheckpoint();
+    const old = journal.read().asset(parseDurableId("site:archive", ""));
+    const second = siteDraft(root, {
+      ...survey,
+      samples: [],
+      items: [
+        { id: "east", form: "well", pin: [14, 12] },
+        { id: "work", form: "work" },
+      ],
+    });
+    const command = {
+      ...second,
+      commandId: "mix:connect",
+      entities: [
+        ...second.entities,
+        { id: "home", type: "site:Hall", reuse: "existing-only", worldRef: "site:archive" },
+      ],
+      constraints: [
+        ...second.constraints,
+        author.require("use", "site:servedBy", author.ref("home"), author.ref("work")),
+        author.require("cross", "site:connect", author.ref("home"), author.ref("east"), 1),
+      ],
+    };
+    const live = WorldJournal.recover(root, checkpoint);
+    const publish = await siteGeneration(live, undefined, { installation });
+    const accepted = await publish.handle(canonicalJson(command), signal);
+    if (accepted.kind !== "Committed") throw Error(canonicalJson(accepted));
+    const cold = WorldJournal.recover(root, live.captureRootCheckpoint());
+    const { plan, request } = await restoreSite(cold, undefined, installation);
+    expect(cold.head().revision).toBe(2);
+    expect(cold.read().asset(parseDurableId("site:archive", ""))).toEqual(old);
+    expect(plan.placed.find((p) => p.id === "archive")).toEqual(prior.plan.placed[0]);
+    expect(plan.placed.filter((p) => p.bay?.owner === "archive")).toHaveLength(2);
+    expect(plan.tiles.filter((t) => t.bridge)).toHaveLength(1);
+    expect(plan.tiles.map((t) => ({ ...t, bridge: false, road: false }))).toEqual(prior.plan.tiles);
+    expect(verifySite(request, plan, installation.stock)).toBe(true);
+    // Keep exactly the same obligations but bar the only complete water cut.
+    // Neither an interior assignment nor a partially constructed route may escape.
+    const denied = WorldJournal.recover(root, checkpoint);
+    const barrier = siteDraft(root, {
+      ...survey,
+      items: [],
+      samples: Array.from({ length: survey.size }, (_, z) => ({
+        at: [9, z],
+        layer: "road",
+        value: 0,
+      })),
+    });
+    const impossible = await (
+      await siteGeneration(denied, undefined, { installation })
+    ).handle(
+      canonicalJson({
+        ...command,
+        shapes: { ...command.shapes, ...barrier.shapes },
+        constraints: [
+          ...command.constraints,
+          ...barrier.constraints.filter((c) => c.op === "site:paint"),
+        ],
+      }),
+      signal,
+    );
+    expect(impossible.kind).toBe("Unresolved");
+    expect(denied.batches(undefined, 10)).toEqual(checkpoint.batches);
+  },
+);
