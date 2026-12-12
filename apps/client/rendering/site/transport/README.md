@@ -276,3 +276,32 @@ Each leaf must belong exclusively to one channel for the entire cook.
 exercise both channels through actual native contacts and check the earlier
 window again after rejecting or disposing the candidate. These are not
 device or screen performance measurements.
+
+## Carry the original grounded walker under one private group
+
+This is an opt-in physical handoff, **not** a menu, renderer or scheduler
+registration. Pass the exact paired anchor to [frontierContacts](../frontier-contact.ts)
+with the separate, live local walker from the same original draw. Both
+windows must include the nominated cell. Keep the owner and all charged
+page leases alive until their corresponding bodies are removed.
+
+* The current actor, body identities and epoch stay in service while an
+  isolated prospect is being prepared. All signed addresses and the
+  original path and shoulder probes remain mandatory. A failed prospect
+  is discarded, not followed by a destructive reconstruction of the old
+  actor. A newly supported position is published only if the captured
+  starting tick, pose, support and lifetime are still current.
+* [Draw comparison](draws.ts) checks the unfrozen typed arrays against the
+  private SDK mapping at admission, not a digest newly computed from the
+  suspect copy. The [native check](challenge.ts) uses the other diagonal
+  of a deck deliberately: samples near all three visual corners can detect
+  a missing collision half that a single central witness could miss. It
+  also challenges the vertical shaft walls of each required bearing. These
+  are bounded positive witnesses, not a proof of every point of a surface.
+  Query coverage remains the old inset. A changed original installation
+  must not inherit membership, and no visual mesh is published by this API.
+
+[Live carry controls](../../../../../tests/integration/spatial/road-handoff.test.ts)
+include silent substitutions after the original stock was already sealed.
+Neither a good upper deck nor an intact street centre excuses a missing
+outer shoulder. A passing native trial is not evidence of optical residency.

@@ -8,11 +8,20 @@ import type { SignedRoadAnchor } from "./anchor";
 
 const same = (a: Cell, b: Cell) => a[0] === b[0] && a[1] === b[1];
 
+/** @param centre - Address before taking a local copy. @returns True
+ * when the full two-cell halo fits the existing signed address space. */
+export function signedWindowCentre(centre: readonly number[]) {
+  return (
+    centre.length === 2 && centre.every((i) => Number.isSafeInteger(i) && Math.abs(i) < 2 ** 31 - 3)
+  );
+}
+
 /** @param scene - Single isolated right-handed contact host.
  * @param anchor - Paired host registration. @param channel - One vacant partition.
  * @param base - Exact retained contact receipt. @param centre - Signed centre.
  * @param blocks - All 25 current candidate leases, including retained addresses.
  * @param scope - Private native issue key. @param valid - Current lease fence.
+ * @param fence - Optional additional host lifetime and epoch fence.
  * @returns Temporary, isolated bodies and attribution. This is not a supported
  * actor, rendered view, free-space proof or live controller transition.
  * No initial contact is destroyed, rebound or remasked here. */
@@ -25,13 +34,14 @@ export function inspectBank(
   blocks: readonly FrontierSolids[],
   scope: object,
   valid: (lease: FrontierSolids) => boolean,
+  fence?: () => boolean,
 ) {
   if (
     !anchor.paired ||
     base.cell ||
     !base.solids.length ||
     !valid(base) ||
-    !centre.every((i) => Number.isSafeInteger(i) && Math.abs(i) < 2 ** 31 - 3) ||
+    !signedWindowCentre(centre) ||
     blocks.length !== 25
   )
     throw Error("Unregistered road window");
@@ -71,7 +81,7 @@ export function inspectBank(
   }
   if (expected.size) throw Error("Missing signed page");
   const retained = [base, ...blocks];
-  const current = () => retained.every(valid);
+  const current = () => (!fence || fence()) && retained.every(valid);
   const bank = mountStaticBank(scene, scope, channel, rows, current);
   return Object.freeze({ ...bank, origin, shift });
 }

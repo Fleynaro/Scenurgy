@@ -19,3 +19,10 @@ can select a bank. The host verifies the entire scene inventory, lifetime
 and masks; a request field or cloned lookup cannot filter a ray, an initial
 overlap or a sweep. This does not broaden the host's certified volume.
 See the [signed staging checks](../../../tests/integration/spatial/road-banks.test.ts).
+
+For a paired window, verify each candidate translation and rotation at
+registration through the backend's own synchronization into a disposable
+sentinel. A JS transform or bounds lookup is not a native pose readback.
+The original bank can still serve its queries during controlled partial
+registration. Only the complete new inventory can qualify for use.
+See [signed carry faults](../../../tests/integration/spatial/road-handoff.test.ts).

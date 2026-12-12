@@ -1,3 +1,4 @@
+import { Quaternion } from "@babylonjs/core/Maths/math.vector";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { PhysicsMotionType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
 import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
@@ -96,7 +97,7 @@ interface Bound {
   readonly scope: object;
   readonly owners: Owners;
   readonly count: number;
-  valid(): boolean;
+  valid(selected: boolean): boolean;
 }
 const hosts = new WeakMap<Scene, Map<Bank, Bound>>();
 const channels = new WeakMap<Owners, Bank>();
@@ -111,7 +112,7 @@ export function staticChannel(scene: Scene, owners: Owners): Bank | 0 | undefine
   if (!host || !key || host.get(key)?.owners !== owners) return 0;
   let count = 0;
   for (const entry of host.values()) {
-    if (!entry.valid()) return 0;
+    if (!entry.valid(entry.owners === owners)) return 0;
     count += entry.count;
   }
   const physics = scene.getPhysicsEngine();
@@ -125,6 +126,47 @@ export function staticChannel(scene: Scene, owners: Owners): Bank | 0 | undefine
     actual.every((b) => first?.get(b) !== undefined || second?.get(b) !== undefined)
     ? key
     : 0;
+}
+
+/** @param scene - Contact scene. @param physics - Actual V2 owner.
+ * @param bodies - Newly bound rows only. @param expected - Independent
+ * page-to-view translations. An AABB reads the JS transform, not the
+ * backend's installed pose. Read into a disposable, unparented scratch
+ * node, never back into the old or new body's own transform. */
+function verifyPoses(
+  scene: Scene,
+  physics: PhysicsEngine,
+  bodies: readonly PhysicsBody[],
+  expected: readonly { readonly x: number; readonly z: number }[],
+) {
+  const plugin = physics.getPhysicsPlugin();
+  const scratch = new TransformNode("inspect native placement", scene);
+  const orientation = Quaternion.Identity();
+  try {
+    scratch.rotationQuaternion = orientation;
+    for (const [i, body] of bodies.entries()) {
+      // Some backend failures log and return without writing. Neither a
+      // previous sample nor identity defaults can then satisfy this read.
+      scratch.position.set(NaN, NaN, NaN);
+      orientation.set(NaN, NaN, NaN, NaN);
+      plugin.syncTransform(body, scratch);
+      const at = scratch.position,
+        target = expected[i];
+      if (
+        !target ||
+        at.x !== target.x ||
+        at.y !== 0 ||
+        at.z !== target.z ||
+        orientation.x !== 0 ||
+        orientation.y !== 0 ||
+        orientation.z !== 0 ||
+        Math.abs(orientation.w) !== 1
+      )
+        throw Error("Unverified native placement");
+    }
+  } finally {
+    scratch.dispose();
+  }
 }
 
 /** @param scene - Shared private native scene. @param scope - Issuing
@@ -184,16 +226,52 @@ export function mountStaticBank(
   const bodies: PhysicsBody[] = [];
   const owners = Object.freeze({ get: (b: PhysicsBody) => map.get(b) });
   let retired = false;
+  // Keep the provisional bank mechanically enumerable from the very
+  // first registration. A re-entrant read from the prior view may meet a
+  // strict prefix of known, differently masked bodies. It must not meet a
+  // count-only exemption through which an unrelated shape can slip.
+  const valid = (selected: boolean) =>
+    (!selected || (!retired && bodies.length === ready.length && current())) &&
+    scene.useRightHandedSystem &&
+    !scene.isDisposed &&
+    scene.getPhysicsEngine() === physics &&
+    bodies.every((body, i) => {
+      const leaf = ready[i]?.shape;
+      return (
+        !!leaf &&
+        leaf.live &&
+        !body.isDisposed &&
+        body.shape === leaf &&
+        leaf.filterMembershipMask === channel &&
+        leaf.filterCollideMask === -1
+      );
+    });
   const dispose = () => {
     if (retired) return;
     retired = true;
+    // Babylon removes each body from the host list before notifying
+    // the plugin. Mirror that order for still-live reads of the other bank.
+    while (bodies.length) {
+      const body = bodies.pop();
+      if (body) {
+        map.delete(body);
+        body.dispose();
+      }
+    }
     if (host.get(channel)?.owners === owners) host.delete(channel);
     if (!host.size) hosts.delete(scene);
-    for (const body of bodies) body.dispose();
     for (const node of nodes) node.dispose();
-    map.clear();
   };
   try {
+    host.set(channel, {
+      owners,
+      scope,
+      valid,
+      get count() {
+        return bodies.length;
+      },
+    });
+    hosts.set(scene, host);
     for (const { owner, x, z, shape } of ready) {
       const node = new TransformNode("banked static", scene);
       nodes.push(node);
@@ -201,32 +279,15 @@ export function mountStaticBank(
       node.computeWorldMatrix(true);
       const body = new PhysicsBody(node, PhysicsMotionType.STATIC, false, scene);
       bodies.push(body);
-      body.shape = shape;
       map.set(body, owner);
+      body.shape = shape;
     }
     const count = bodies.length;
-    const valid = () =>
-      !retired &&
-      current() &&
-      scene.useRightHandedSystem &&
-      !scene.isDisposed &&
-      scene.getPhysicsEngine() === physics &&
-      bodies.every((b, i) => {
-        const s = ready[i]?.shape;
-        return (
-          !!s &&
-          s.live &&
-          !b.isDisposed &&
-          b.shape === s &&
-          s.filterMembershipMask === channel &&
-          s.filterCollideMask === -1
-        );
-      });
-    host.set(channel, { owners, scope, count, valid });
-    hosts.set(scene, host);
     channels.set(owners, channel);
     const alive = () => staticChannel(scene, owners) === channel;
     if (!alive()) throw Error("Lost bank assignment");
+    verifyPoses(scene, physics, bodies, ready);
+    if (!alive()) throw Error("Retired native placement");
     return Object.freeze({ owners, count, current: alive, dispose });
   } catch (error) {
     dispose();

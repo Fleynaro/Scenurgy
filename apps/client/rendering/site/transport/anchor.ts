@@ -7,7 +7,9 @@ import type { WorldJournal } from "@scenurgy/world";
 import { frontierPacketBytes, geometryBytes, siteOutputBytes } from "../../../compute/site/packet";
 import { frontierBasis } from "../frontier-basis";
 import { sameSurvey, type SiteSurfaces } from "../physical-surfaces";
-import { roadDraws } from "./draws";
+import type { SolidRayDomain } from "../../../physics/physical-ray";
+import { roadDraws, roadDrawsCurrent } from "./draws";
+import { challengeRoadPage } from "./challenge";
 import { roadPageBytes } from "./page-stock";
 import { prepareRoadPage, roadPageCurrent } from "./runtime";
 import { matchesRoadSurvey, roadGroupCurrent, type RecoveredRoadGroup } from "./source";
@@ -175,6 +177,9 @@ export async function stageRoadMembers(
       bytes: raw + display.bytes,
       batches: display.batches,
       current,
+      matches: () => current() && roadDrawsCurrent(page, display.batches),
+      challenge: (owners: SolidRayDomain["owners"], origin: Cell) =>
+        challengeRoadPage(scene, owners, page, origin),
       solids: Object.freeze(
         page.members.map(({ owner, shape }) => Object.freeze({ owner, shape })),
       ),

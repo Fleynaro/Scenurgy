@@ -24,7 +24,7 @@ import { readSiteSurfaces, type SiteContactSource } from "./physical-surfaces";
 
 import { frontierBasis, inFrontierBasis, type FrontierBasis } from "./frontier-basis";
 import type { SignedRoadAnchor, stageRoadMembers } from "./transport/anchor";
-import { inspectBank } from "./transport/window";
+import { inspectBank, signedWindowCentre } from "./transport/window";
 
 const blockOwner = (x: number, z: number) => ["frontier", x, z].join(":");
 const retainedOwner = "survey:land";
@@ -75,6 +75,8 @@ const staged = new WeakMap<
   {
     scene: Scene;
     anchor: SignedRoadAnchor;
+    original?: SiteGeometry;
+    stock?: NonNullable<Awaited<ReturnType<typeof stageRoadMembers>>>;
     current: () => boolean;
   }
 >();
@@ -100,6 +102,7 @@ const twinScopes = new WeakMap<SignedRoadAnchor, object>();
 /** @param scene - Private V2 scene. @param anchor - Registered nomination.
  * @param channel - Vacant bank. @param base - Retained original lease.
  * @param centre - Signed address. @param blocks - Complete 5×5 receipt set.
+ * @param fence - Optional additional host and epoch lifetime fence.
  * @returns A provisional native inventory only. This does not qualify a
  * supported actor, collision coverage, a rendered view or a pose change. */
 export function inspectRoadWindow(
@@ -109,11 +112,20 @@ export function inspectRoadWindow(
   base: FrontierSolids,
   centre: Cell,
   blocks: readonly FrontierSolids[],
+  fence?: () => boolean,
 ) {
   const scope = twinScopes.get(anchor);
   if (!scope) throw Error("Unregistered road window");
-  return inspectBank(scene, anchor, channel, base, centre, blocks, scope, (lease) =>
-    roadStageCurrent(lease, scene, anchor),
+  return inspectBank(
+    scene,
+    anchor,
+    channel,
+    base,
+    centre,
+    blocks,
+    scope,
+    (lease) => roadStageCurrent(lease, scene, anchor),
+    fence,
   );
 }
 
@@ -268,7 +280,13 @@ export async function prepareFrontierSolids(
     if (roads) {
       signal.throwIfAborted();
       if (!current()) throw Error("Stale road preparation");
-      staged.set(lease, { scene, anchor: roads, current });
+      staged.set(lease, {
+        scene,
+        anchor: roads,
+        current,
+        ...(!cell && geometry && { original: geometry }),
+        ...(attachment && { stock: attachment }),
+      });
     } else
       cooked.set(lease, {
         scene,
@@ -331,15 +349,20 @@ function accept(ground: SiteGround, origin: Cell, anchor: Carry): boolean {
  * @param base - Original contacts once. @param current - Exact World/session authority.
  * @param local - Optional exact survey walker. Revalidate it on initial entry,
  * every subsequent rebase, a rollback and an explicit return to the survey.
+ * @param nomination - Paired optional cold road nomination. Requires an
+ * exact live walker and a complete candidate containing that cell. Both banks
+ * stay isolated through native and draw challenges; no earlier body is
+ * withdrawn before the new pose and epoch can be published together.
  * @returns A synchronous physical handoff: bind, measure and only then publish. Failed
- * candidates are unbound and the previous contacts are re-admitted before returning.
- * The scene is never shared with the orbit walker, so no query can observe staging. */
+ * ordinary candidates restore their previous contacts before returning.
+ * The scene is never shared with the orbit walker. */
 export function frontierContacts(
   scene: Scene,
   field: SiteFrontier,
   base: FrontierSolids,
   current: () => boolean,
   local?: SiteGround,
+  nomination?: SignedRoadAnchor,
 ) {
   const backend = scene.getPhysicsEngine();
   if (!(backend instanceof PhysicsEngine)) throw Error("Missing Havok V2 scene");
@@ -358,12 +381,23 @@ export function frontierContacts(
   const radius = 2,
     extent = ((radius + 0.5) * side - 1) * pitch;
   const frame = parseDurableId("site:continuation", "");
-  const original = cooked.get(base)?.original;
+  if (
+    nomination &&
+    (!nomination.paired ||
+      !local ||
+      nomination.field !== field ||
+      !roadStageCurrent(base, scene, nomination))
+  )
+    throw Error("Foreign signed road survey");
+  const original = nomination ? staged.get(base)?.original : cooked.get(base)?.original;
   const authority = () =>
-    current() && (!local || (!!original && belongsToSurvey(local, field.plan, original)));
+    current() &&
+    (!nomination || roadStageCurrent(base, scene, nomination)) &&
+    (!local || (!!original && belongsToSurvey(local, field.plan, original)));
   if (local && !authority()) throw Error("Foreign survey walker");
   let rejection: string | undefined;
   let epoch = 0,
+    changing = false,
     closed = false;
   let active: { ready: FrontierReady; blocks: readonly FrontierSolids[] } | undefined;
   function bind(centre: Cell, blocks: readonly FrontierSolids[], carry?: Carry): FrontierReady {
@@ -372,10 +406,14 @@ export function frontierContacts(
       closed ||
       scene.isDisposed ||
       scene.getPhysicsEngine() !== physics ||
-      physics.getBodies().length
+      (!nomination && physics.getBodies().length)
     )
       throw Error("Expired physical window");
     const check = (resource: FrontierSolids) => {
+      if (nomination) {
+        if (!roadStageCurrent(resource, scene, nomination)) throw Error("Foreign staged road page");
+        return;
+      }
       const proof = cooked.get(resource);
       if (!proof) throw Error("Missing native path support");
       if (proof.scene !== scene || proof.engine !== physics || proof.field !== field)
@@ -402,36 +440,60 @@ export function frontierContacts(
     }
     if (expected.size) throw Error("Uncovered physical block");
     const { origin, shift } = frontierBasis(field.plan, centre),
-      version = ++epoch;
+      version = nomination ? epoch + 1 : ++epoch;
+    if (nomination) {
+      Object.freeze(origin);
+      Object.freeze(shift);
+    }
     const coverage = {
       min: [shift[0] - extent, -64, shift[1] - extent] as Vec3,
       max: [shift[0] + extent, 256, shift[1] + extent] as Vec3,
     };
+    if (nomination) {
+      Object.freeze(coverage.min);
+      Object.freeze(coverage.max);
+      Object.freeze(coverage);
+    }
     const covered = (x: number, z: number) =>
       Math.max(Math.abs(x - shift[0]), Math.abs(z - shift[1])) < extent;
     const nodes: TransformNode[] = [],
       bodies: PhysicsBody[] = [],
       shapes: Solid["shape"][] = [],
       owners = new Map<PhysicsBody, DurableId>();
+    let bank: ReturnType<typeof inspectRoadWindow> | undefined;
+    const deck = nomination && blocks.find((b) => !!b.roadBatches);
+    const proof = deck && staged.get(deck)?.stock;
     let retired = false,
       tick = carry?.tick ?? 0,
       controller: SiteGround["controller"] | undefined;
+    // A candidate never borrows the active epoch. The next stamp is
+    // usable privately while forming its pose, then only after publication.
+    const fence = () =>
+      !retired &&
+      !closed &&
+      (epoch === version || (!!nomination && changing && epoch + 1 === version)) &&
+      authority() &&
+      !scene.isDisposed &&
+      scene.getPhysicsEngine() === physics;
     const now = (): SolidRayDomain => {
-      const valid =
-        !retired &&
-        !closed &&
-        epoch === version &&
-        authority() &&
-        !scene.isDisposed &&
-        scene.getPhysicsEngine() === physics &&
-        physics.getBodies().length === bodies.length &&
-        bodies.every((b, i) => !b.isDisposed && b.shape === shapes[i] && shapes[i]?.live);
-      return { frame, epoch: version, tick, owners, covered: valid ? coverage : undefined };
+      const valid = bank
+        ? bank.current()
+        : fence() &&
+          physics.getBodies().length === bodies.length &&
+          bodies.every((b, i) => !b.isDisposed && b.shape === shapes[i] && shapes[i]?.live);
+      return {
+        frame,
+        epoch: version,
+        tick,
+        owners: bank?.owners ?? owners,
+        covered: valid ? coverage : undefined,
+      };
     };
     const dispose = () => {
       if (retired) return;
       retired = true;
       controller?.dispose();
+      bank?.dispose();
       for (const body of bodies) body.dispose();
       for (const node of nodes) node.dispose();
       owners.clear();
@@ -452,13 +514,31 @@ export function frontierContacts(
       }
     };
     try {
-      // Never place a far-away retained object into a Float32 simulation.
-      const reach = (field.plan.size * pitch) / 2 + extent + pitch;
-      if (Math.max(Math.abs(origin[0]), Math.abs(origin[1])) <= reach)
-        attach(base, -origin[0], -origin[1]);
-      for (const b of blocks)
-        if (b.cell)
-          attach(b, (b.cell[0] - centre[0]) * side * pitch, (b.cell[1] - centre[1]) * side * pitch);
+      if (nomination) {
+        if (!proof?.matches()) throw Error("Missing authenticated road draw");
+        bank = inspectRoadWindow(
+          scene,
+          nomination,
+          epoch % 2 === 0 ? 1 : 2,
+          base,
+          centre,
+          blocks,
+          fence,
+        );
+        proof.challenge(bank.owners, origin);
+      } else {
+        // Never place a far-away retained object into a Float32 simulation.
+        const reach = (field.plan.size * pitch) / 2 + extent + pitch;
+        if (Math.max(Math.abs(origin[0]), Math.abs(origin[1])) <= reach)
+          attach(base, -origin[0], -origin[1]);
+        for (const b of blocks)
+          if (b.cell)
+            attach(
+              b,
+              (b.cell[0] - centre[0]) * side * pitch,
+              (b.cell[1] - centre[1]) * side * pitch,
+            );
+      }
       if (!now().covered) throw Error("Expired regional contacts");
       const ray = createSolidRayQuery(scene, now, 1, siteWalker.endpointError);
       const districtOwners: { id: string; measured: boolean }[] = [];
@@ -595,6 +675,7 @@ export function frontierContacts(
         dispose,
       };
       if (carry && !accept(ground, origin, carry)) throw Error("Unverified carried support");
+      if (bank && (!proof?.matches() || !bank.current())) throw Error("Retired road candidate");
       districtOwners.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
       return {
         ground,
@@ -606,7 +687,7 @@ export function frontierContacts(
         joined,
         premises: districtOwners.length,
         districtOwners,
-        bodies: bodies.length,
+        bodies: bank?.count ?? bodies.length,
       };
     } catch (error) {
       dispose();
@@ -620,12 +701,50 @@ export function frontierContacts(
   };
   return {
     admit(centre: Cell, blocks: readonly FrontierSolids[]): boolean {
-      if (closed || !authority()) return false;
+      if (closed || changing || !authority()) return false;
       const old = active;
       const carry = local && capture(old?.ready.ground ?? local, old?.ready.origin ?? [0, 0]);
       if (local && !carry) {
         rejection = "No live supported traveller";
         return false;
+      }
+      if (nomination) {
+        if (!local || !carry || blocks.length !== 25 || !signedWindowCentre(centre)) {
+          rejection = "Missing complete road carry";
+          return false;
+        }
+        changing = true;
+        try {
+          let ready: FrontierReady | undefined;
+          const incoming = Object.freeze([...blocks]);
+          try {
+            ready = bind(Object.freeze([centre[0], centre[1]] as const), incoming, carry);
+            // Even a synchronous backend callback cannot replace the prior
+            // pose, advance a tick, or withdraw its owner unnoticed.
+            const held = capture(old?.ready.ground ?? local, old?.ready.origin ?? [0, 0]);
+            if (
+              !held ||
+              held.support !== carry.support ||
+              held.tick !== carry.tick ||
+              held.centre.some((x, i) => x !== carry.centre[i]) ||
+              !ready.ground.current().covered
+            )
+              throw Error("Stale traveller during road handoff");
+          } catch (error) {
+            ready?.ground.dispose();
+            rejection = error instanceof Error ? error.message : "Unverified road candidate";
+            return false;
+          }
+          // No further authority or contact reads precede publication.
+          // Failed prospects never advance the stamp or reconstruct the old pose.
+          active = { ready, blocks: incoming };
+          epoch++;
+          rejection = undefined;
+          old?.ready.ground.dispose();
+          return true;
+        } finally {
+          changing = false;
+        }
       }
       active = undefined;
       old?.ready.ground.dispose();
@@ -648,7 +767,7 @@ export function frontierContacts(
      * lease has been remeasured. On success retire this window immediately.
      * An unavailable floor leaves both controllers at their prior poses. */
     returnToSurvey(): boolean {
-      if (!local || !active || closed || !authority()) return false;
+      if (!local || !active || closed || changing || !authority()) return false;
       const anchor = capture(active.ready.ground, active.ready.origin);
       if (!anchor || !accept(local, [0, 0], anchor)) return false;
       release();

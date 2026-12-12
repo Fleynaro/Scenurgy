@@ -98,3 +98,11 @@ resident window; see the [registration boundary](../../../apps/client/rendering/
 receipts and independently charged native pairs. [Optical face witnesses](road-bank-probes.ts)
 select the expected real body in each bank by ray, sweep and initial overlap.
 They do not authorize general free-space coverage around those sample points.
+
+[Road handoff](road-handoff.test.ts) walks two independent restored
+surveys into the signed lower street and back. It keeps the prior actor
+and exact bodies live through bad optical bytes, a shifted native transform,
+an expired in-flight member, and [two native-only cuts](road-bank-cut.ts).
+The upper deck loses one triangle; the other control removes a signed
+shoulder while retaining centre support. Each is checked against Havok
+before deciding the new epoch. This does not launch the player.

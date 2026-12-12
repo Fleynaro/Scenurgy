@@ -124,3 +124,41 @@ export function roadDraws(page: PreparedRoadPage, available: number) {
   if (bytes > available) throw Error("Road attribution exceeds the block allowance");
   return { batches, bytes };
 }
+
+/** @param page - Still-private, re-sealed page-local SDK draws.
+ * @param batches - The exact batch wrappers issued by roadDraws. Parts,
+ * materials and ranges are frozen there. The typed streams are not.
+ * @returns Whether every unchanged corner, normal and finish still belongs
+ * to this page. Re-run only the bounded range mapping; do not allocate a
+ * second display buffer or turn the input's own digest into its authority. */
+export function roadDrawsCurrent(page: PreparedRoadPage, batches: readonly SiteBatch[]) {
+  let offset = 0;
+  for (const member of page.members) {
+    const { geometry } = member;
+    for (const run of runs(member)) {
+      const batch = batches[offset++];
+      if (
+        !batch ||
+        batch.material !== run.material ||
+        batch.positions.length !== 3 * run.vertices.length ||
+        batch.normals.length !== 3 * run.vertices.length ||
+        batch.colors.length !== 4 * run.vertices.length ||
+        batch.indices.length !== run.corners.length ||
+        run.corners.some((corner, i) => corner !== batch.indices[i])
+      )
+        return false;
+      for (const [i, { index, finish: paint }] of run.vertices.entries()) {
+        for (const k of [0, 1, 2] as const) {
+          if (
+            !Object.is(batch.positions[i * 3 + k], geometry.positions[index * 3 + k]) ||
+            !Object.is(batch.normals[i * 3 + k], geometry.normals[index * 3 + k]) ||
+            !Object.is(batch.colors[i * 4 + k], Math.fround(paint.rgb[k]))
+          )
+            return false;
+        }
+        if (batch.colors[i * 4 + 3] !== 1) return false;
+      }
+    }
+  }
+  return offset === batches.length;
+}
