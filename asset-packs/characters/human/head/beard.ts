@@ -12,12 +12,16 @@ import { type Face, type Level, bell, mix, ramp } from "./frame";
  */
 function pigment(f: Face, close: boolean) {
   /** @param shift - Packed RGB8 channel offset. @returns Relative linear
-   * multiplier from the stubble mixture back to the skin. The 14 byte
+   * multiplier from the selected paint back to the skin. The 14 byte
    * offset approximates the 0.055 sRGB toe and bounds the black endpoint. */
   function channel(shift: number): number {
     const skin = (f.p.skinColor >> shift) & 255;
     const hair = (f.p.hairColor >> shift) & 255;
-    return ((skin + 14) / (mix(skin, hair, 0.42) + 14)) ** 2.4;
+    // Cap the relative gain for very dark hair. A black dye has
+    // no reflected colour to recover from an arbitrarily high gain.
+    // Thirty is the artistic cutoff of roughly five exposure stops.
+    const base = close ? mix(skin, hair, 0.42) : hair;
+    return Math.min(30, ((skin + 14) / (base + 14)) ** 2.4);
   }
   const r = channel(16),
     g = channel(8),
@@ -28,10 +32,13 @@ function pigment(f: Face, close: boolean) {
   return (phase: number, density: number): V => {
     const grain = Math.sin(phase) + 0.46 * Math.cos(phase * 1.83);
     if (!close) {
-      const value = (0.73 + 0.23 * density) * (1 + 0.13 * grain);
-      return [value, value, value];
+      // A short transition extends roughly one sampling interval
+      // into the beard. Pigment then dominates across the full bulk.
+      const value = (0.78 + 0.18 * density) * (1 + 0.13 * grain);
+      const skin = (0.54 + 0.12 * grain) * (1 - density) ** 6;
+      return [mix(value, r, skin), mix(value, g, skin), mix(value, b, skin)];
     }
-    const amount = density * (0.72 + 0.11 * grain);
+    const amount = density * (0.58 + 0.08 * grain);
     return [mix(r, 1, amount), mix(g, 1, amount), mix(b, 1, amount)];
   };
 }
@@ -75,7 +82,7 @@ function chin(m: Mesh, f: Face, lod: Level): void {
       x = Math.abs(t);
     // A narrow tuft below the lower lip is separated by two hollows
     // from the hair which climbs past the corners of the mouth.
-    const lip = f.mouth - 15 + 6 * bell(a, 7) - 4 * bell(a - 13, 7) + 15 * ramp((a - 15) / 22);
+    const lip = f.mouth - 14 + 4 * bell(a, 8) - 3 * bell(a - 13, 7) + 17 * ramp((a - 13) / 22);
     const cheek = lip + (short ? 12 : 21) * ramp((a - 32) / 34) + 51 * ramp((x - 0.68) / 0.32);
     const strap = 16 + 23 * x * x + 66 * x ** 6;
     const rim = cut === "chinstrap" ? strap : goatee ? lip - 8 * x ** 3 : cheek;
@@ -83,7 +90,9 @@ function chin(m: Mesh, f: Face, lod: Level): void {
     // Broader jaw sections at 9–13 mm provide a rounded free end
     // before the fibres fall past the chin. Stubble hugs the skin.
     const start = (close ? 3 : 10) + (goatee ? 1 : 34) * x * x;
-    const y = mix(start, rim + 0.98 * noise, v);
+    // Reduce the surface tilt of very short clipped hairs. A long
+    // beard can stand proud at the jaw, stubble follows its skin.
+    const y = mix(start, rim + (close ? 0.32 : 0.98) * noise, v);
     const [sx, , sz] = f.skin(u, y);
     const rise = ramp((1 - v) * 4) * ramp((1 - x) * 10);
     const tip = pointed ? bell(x, 0.39) : 1 - 0.66 * x * x;
@@ -98,7 +107,7 @@ function chin(m: Mesh, f: Face, lod: Level): void {
   }
   m.grid(count, ([10, 7, 5] as const)[lod], (s, v) => {
     const t = 2 * s - 1;
-    const density = ramp((1 - v) * 2.6) * ramp((1 - Math.abs(t)) * 9);
+    const density = ramp((1 - v) * (close ? 2.2 : 3.0)) * ramp((1 - Math.abs(t)) * 9);
     return point(
       m,
       f,
@@ -180,7 +189,9 @@ function moustache(m: Mesh, f: Face, lod: Level, style: string): void {
       [x, y, z + pile + tuft],
       u,
       { lip: 1, seal: 0.62 * (1 - v) },
-      dye(phase, density),
+      // Soften both boundaries. On clipped stubble the lower edge
+      // also fades into skin instead of outlining the upper lip.
+      dye(phase, density * (close ? ramp(v / 0.38) : 1)),
     );
   });
 }

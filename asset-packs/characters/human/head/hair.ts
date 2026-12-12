@@ -262,11 +262,18 @@ function drape(f: Face, side: Side, u: number, v: number, inside: number): V {
   // The roots fan out from a parting that reaches the forehead.
   // Lowering the front edge keeps the underlayer behind the hairline.
   const edge = bell(u, 0.16);
-  const rootY = 232 + volume - 44 * (rootZ / 88) ** 2;
+  // Give either bank of the part a little lift. Both sides share
+  // one dark root instead of a flat sheet stretched across the skull.
+  const rootY = 232 + volume - 44 * (rootZ / 88) ** 2 - 3.2 * (1 - edge) * bell(v, 0.12);
   const fringe = edge * bell(v, 0.23);
   const phi = (Math.min(1, v / 0.43) * Math.PI) / 2;
   const arc = Math.sin(phi);
-  const lift = 1.35 * rib + 5 * wave + 2.6 * Math.sin(23 * u + phase) - inside * (6 + 4 * fall);
+  // Only a thin return is needed at the hem. Above the eye, roll
+  // it inward to cover the roots of the separate face-framing locks.
+  // This fills the crescent between the sheet and the temple.
+  const lining = edge * bell(v - 0.3, 0.22);
+  const lift =
+    1.35 * rib + 5 * wave + 2.6 * Math.sin(23 * u + phase) - inside * (6 + 4 * fall + 10 * lining);
   const flare = short ? -8 * fall : 6 * fall;
   const span = (radius + volume + lift + flare) * Math.sin(a);
   const x =
@@ -276,14 +283,19 @@ function drape(f: Face, side: Side, u: number, v: number, inside: number): V {
         (3 * bell(v - 0.22, 0.14) - 8 * bell(v - 0.81, 0.16)) * edge * ramp(v / 0.1));
   const y =
     (v <= 0.43 ? 144 + (rootY - 144) * Math.cos(phi) : mix(144, end, (v - 0.43) / 0.57)) -
-    // Bring the roots down to the hairline and roll the fringe
-    // up as it emerges on either side of the parting.
-    (46 - 7 * Math.sin(Math.PI * ramp(v / 0.16))) * fringe;
+    // The Gaussian and quarter ellipse both have zero derivative
+    // at the part. A shared horizontal tangent prevents a sharp
+    // central wedge even when the part is well off centre.
+    // A single broad arch lifts at most 5 mm at each temple.
+    // Its flat derivative at the part also survives a coarser grid.
+    (46 - 5 * ramp(v / 0.17)) * fringe -
+    inside * 6 * lining;
   const z =
     mix(rootZ, (103 + volume + lift) * Math.cos(a) - 6, arc) -
     fall * (short ? 4 : 18) * ramp((u - 0.15) / 0.51) +
     4 * fall * edge +
-    26 * fringe;
+    25 * fringe -
+    inside * 9 * lining;
   // Round the outer sheet around the ear. Moving the inner return by
   // the same amount maintains thickness at the highest wave setting.
   const clearance = (f.ring(98)[1] + 19 + 6 * p.earAngle) * side;
@@ -328,13 +340,16 @@ function curtain(d: Draft, f: Face, side: Side): void {
       const at = drape(f, side, u, mix(root, 1, v), inside);
       const tone =
         (1 - 0.42 * inside) *
+        (covered ? 1 : 1 - 0.28 * bell(v, 0.07)) *
         (0.9 + 0.27 * Math.cos(69 * u) + 0.21 * Math.sin(109 * u)) *
         (0.72 + 0.35 * Math.sin(v * Math.PI));
       return m.weld(f.pos(at), "head", {}, fibre(tone));
     }
     m.grid(n, rows, (u, v) => hair(u, v, 0), false, side > 0);
-    // Only the portion hanging free below the cheek needs an inner return.
-    const first = covered ? 0 : Math.floor(rows * 0.31);
+    // Start the return where the sheet clears the forehead, about
+    // one quarter of its length. A tucked curtain starts below the
+    // crown already, so its entire length can be visible from inside.
+    const first = covered ? 0 : Math.floor(rows * 0.26);
     m.grid(n, rows - first, (u, v) => hair(u, mix(first / rows, 1, v), 1), false, side < 0);
     m.grid(n, 1, (u, v) => hair(u, 1, v), false, side > 0);
     m.grid(rows, 1, (u, v) => hair(0, u, v), false, side < 0);
@@ -353,12 +368,14 @@ function curtain(d: Draft, f: Face, side: Side): void {
           const s = (u - 0.5) * 2;
           // Sweep loose strands along the forehead. Return the tips
           // into the side sheet rather than dangling over the eyes.
-          const shift = (1.6 * i + 6 * Math.sin(9 * v + phase) + 7 * bell(v - 0.23, 0.19)) * w;
+          const shift = (1.55 * i + 5 * Math.sin(9 * v + phase) + 5 * bell(v - 0.23, 0.19)) * w;
           const r = (0.8 + 0.63 * i) * w + 0.06;
           const at: V = [
             x + side * (s * r - shift),
             y - 2 * w,
-            z + 1.1 + w * (3 + 2 * i + 3 * Math.sin(8 * v + phase)) + r * (1 - s * s),
+            // Start inside the rolled edge. Bring the locks forward
+            // only below it so the side silhouette has no spikes.
+            z - 0.8 + w * (1.5 + 1.1 * i + 2.5 * Math.sin(8 * v + phase)) + r * (1 - s * s),
           ];
           return m.vertex(
             f.pos(at),
