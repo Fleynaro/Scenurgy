@@ -7,6 +7,7 @@ import type { ComputePool } from "../../compute/compute-pool";
 import type { FlightEye, FlightRange } from "../../rendering/flight";
 import {
   flightCellBytes,
+  flightCellCount,
   flightCentre,
   flightWindow,
   guardFlight,
@@ -237,6 +238,27 @@ export function terrainRange(host: RangeHost) {
         }
         return uploadLandscape(projection, tile, landscape.forest(cell)?.expected(cell), signal);
       },
+      ...(grove &&
+        !understorey && {
+          turnaround: {
+            // One adjacent fringe only. The common residency still accounts
+            // for every owner and reclaims it before a nonmatching shift.
+            canPark: (leaves: readonly LandscapeLease[], bytes: number) =>
+              leaves.length <= Math.sqrt(flightCellCount) &&
+              bytes <= flightCellBytes &&
+              leaves.every((leaf) => leaf.verifyParked !== undefined),
+            hide: (leaf: LandscapeLease) => {
+              leaf.hide();
+            },
+            async verify(fringe: readonly LandscapeLease[]) {
+              // Prepare one bounded readback at a time; close/supersede cannot
+              // grant a parked GPU handle authority from an obsolete source.
+              for (const leaf of fringe)
+                if (!current() || !(await leaf.verifyParked?.())) return false;
+              return current();
+            },
+          },
+        }),
       ...(grove && {
         admit: (centre: SurfaceCell, tiles: readonly LandscapeLease[]) =>
           grove.admit(centre, position, tiles) &&
@@ -296,6 +318,17 @@ export function terrainRange(host: RangeHost) {
         tile.dispose();
       },
     });
+    /** Report actual visible and parked lease charges after settlement, not
+     * the prior successful window's amounts when verification loses a fringe. */
+    function recordCharges() {
+      const stats = stream.stats();
+      status.dataset.flightLoads = String(stats.providerCalls);
+      status.dataset.flightBytes = String(stats.residentBytes);
+      status.dataset.flightUnits = String(stats.units);
+      status.dataset.flightParked = String(stats.parkedUnits);
+      status.dataset.flightParkedBytes = String(stats.parkedBytes);
+      return stats;
+    }
     /** Drain one scalar, never a FIFO of input events. Needed strips make non-preemptive
      * progress; only an exact return to installed coverage withdraws the in-flight shift. */
     async function reconcile() {
@@ -314,10 +347,7 @@ export function terrainRange(host: RangeHost) {
           if (!current()) return;
           if (request.retired) continue;
           if (result !== "Ready") throw Error("Incomplete landscape window");
-          const stats = stream.stats();
-          status.dataset.flightLoads = String(stats.providerCalls);
-          status.dataset.flightBytes = String(stats.residentBytes);
-          status.dataset.flightUnits = String(stats.units);
+          const stats = recordCharges();
           span.setAttribute("scenurgy.terrain.resident_tiles", stats.units);
           span.setAttribute("scenurgy.terrain.resident_bytes", stats.residentBytes);
           telemetry.log("debug", "terrain.flight.window-ready", span);
@@ -326,6 +356,7 @@ export function terrainRange(host: RangeHost) {
           if (!current()) return;
           if (request.retired) continue;
           blocked = true;
+          recordCharges();
           outcome = "error";
           status.textContent = "Terrain extension unavailable";
           telemetry.log("warn", "terrain.flight.unavailable", span);
@@ -426,6 +457,8 @@ export function terrainRange(host: RangeHost) {
           "flightBytes",
           "flightLoads",
           "flightUnits",
+          "flightParked",
+          "flightParkedBytes",
         ])
           Reflect.deleteProperty(status.dataset, key);
         host.restore();

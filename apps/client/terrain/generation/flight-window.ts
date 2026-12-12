@@ -96,6 +96,9 @@ export interface FlightSurface<T> {
   /** Optional one-step rewind, local to this exact World and this flight. A
    * parked item is still charged and not disposed, but no longer observable. */
   readonly turnaround?: {
+    /** @param values - Only the old-only or prefetch-only fringe. @param bytes - Its measured
+     * charge, with overlap excluded. @returns Whether this consumer can keep that fringe parked. */
+    canPark?(values: readonly T[], bytes: number): boolean;
     /** @param value - Withdraw this item from drawing, inspection and picking immediately. */
     hide(value: T): void;
     /** @param values - Inactive items needed again. @returns Whether their bytes,
@@ -227,11 +230,19 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
     let bytes = 0;
     for (const [id, resource] of candidate.entries) {
       if (visible.entries.has(id)) continue;
-      if (!ahead) surface.turnaround.hide(resource.value);
       hidden.push(resource.value);
       bytes += resource.bytes;
     }
-    if (!hidden.length || hidden.length > rewindUnits || bytes >= rewindBytes) return false;
+    const allowed =
+      hidden.length > 0 &&
+      hidden.length <= rewindUnits &&
+      bytes < rewindBytes &&
+      surface.turnaround.canPark?.(hidden, bytes) !== false;
+    // Evaluate the retention policy before changing the old presentation.
+    // The old-only fringe must still hide on a successful swap if it will
+    // be released rather than parked; compatible shared pages stay enabled.
+    if (!ahead) for (const value of hidden) surface.turnaround.hide(value);
+    if (!allowed) return false;
     parked = { display: candidate, hidden, bytes, ahead };
     return true;
   }

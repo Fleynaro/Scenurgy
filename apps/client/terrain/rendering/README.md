@@ -35,6 +35,19 @@ running shift finish, then use only the newest target. The [demand regression](.
 delays a real worker transfer across this reversal, verifies both a valid late receipt and
 a corrupt one, then continues with the already installed meshes and one worker credit.
 
+For a supported signed v3 canopy view, the common residency may keep exactly
+one outgoing fringe to make a one-step reversal cheap. Only its old-only
+leaves count: at most five and 512 KiB, within the unchanged total cap. Their
+meshes and optical labels are hidden immediately, and a different target
+reclaims them before reserving another page. The [landscape lease](landscape-lease.ts)
+compares the actual indexed CPU geometry (banks, water, normals and colours)
+after parking, then the normal canopy admission runs again under the same
+live World and recipe. Unrepresented legacy tree/soil tiers and large fringes
+keep the original worker reload. There is no new collision or GPU proof.
+The [mixed wet return](../../../../tests/integration/nature/flight-wet-rewind.test.ts)
+checks the same Babylon water and signed canopy feature, refused tampering,
+exact charges, reclaimed leaves and a fresh 25-page cold replay.
+
 During this spectator projection the old physical window is withdrawn, not advertised as
 collision-ready terrain outside its grant. Exiting restores the ordinary orbit demand and
 checks native contact anew. **Reset view** also discards the bookmark. Exiting flight and

@@ -9,11 +9,13 @@ import { Ray } from "@babylonjs/core/Culling/ray";
 import { parseWorldSeed } from "@scenurgy/contracts";
 import type { SurfaceCell, Vec3 } from "@scenurgy/contracts";
 import { Telemetry } from "@scenurgy/telemetry";
+import type { WorldJournal } from "@scenurgy/world";
 import type { GroundViewpoint } from "@scenurgy/player-sdk";
 import type { ComputeJob } from "../../../apps/client/compute/compute-pool";
 import {
   createTerrainRegion,
   readTerrainRegion,
+  terrainCurrent,
 } from "../../../apps/client/terrain/terrain-region";
 import {
   prepareFlightLandscape,
@@ -45,6 +47,7 @@ export async function settle(flight: FlightRange) {
  * @param receive - Optional transport barrier after actual transfer, before decode.
  * May inject a receipt-local fault even after the consumer aborts the request.
  * @param compute - Optionally send the actual production flight work through a shared pool.
+ * @param archived - Independently admitted or cold recovered World; defaults to the standard fixture.
  * @returns An admitted flight through the real worker functions, transfer
  * list, host decoder, residency and Babylon. Only transport timing is local. */
 export async function range(
@@ -54,8 +57,9 @@ export async function range(
   cover = false,
   receive?: (cell: SurfaceCell, signal: AbortSignal) => Promise<string | undefined>,
   compute?: TerrainFlightCompute,
+  archived?: WorldJournal,
 ) {
-  const { journal } = await createTerrainRegion(parseWorldSeed(41017));
+  const journal = archived ?? (await createTerrainRegion(parseWorldSeed(41017))).journal;
   const source = await readTerrainRegion(journal),
     landscape = await prepareFlightLandscape(source);
   const telemetry = new Telemetry("test.grove", false),
@@ -93,7 +97,7 @@ export async function range(
     presentTrees(trees) {
       displayed = trees.flatMap((lease) => lease.activeMeshes());
     },
-    current: () => true,
+    current: () => terrainCurrent(journal, source),
     paint: async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     },

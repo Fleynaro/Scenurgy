@@ -8,7 +8,7 @@ import type { SurfaceCell } from "@scenurgy/contracts";
 import type { VegetationTileBinding } from "@scenurgy/nature-pack";
 import type { OperationObservation } from "@scenurgy/telemetry";
 import type { ResidentFootprint } from "../../rendering/atmosphere/horizon";
-import { flightCellCount } from "../generation/flight-window";
+import { flightCellBytes, flightCellCount } from "../generation/flight-window";
 import type { LandscapeTile } from "../generation/landscape-wire";
 import type { terrainInspector } from "./inspection";
 import { clearOfEntrance } from "../generation/landscape-cave";
@@ -42,6 +42,55 @@ export interface LandscapeResources {
   observe(name: string): Pick<OperationObservation, "finish">;
 }
 
+/** @param meshes - Actual owned Babylon draws, in stable bank/cave/water order.
+ * @returns One compact digest of their current indexed CPU streams, or no proof
+ * if the geometry lacks tight owned buffers. Never retain a copy after hashing. */
+async function indexedSeal(meshes: readonly Mesh[]): Promise<string | undefined> {
+  const streams: Uint8Array[] = [];
+  // Fixed stream framing distinguishes missing colors, typed widths and
+  // different partitions without serializing every vertex as JSON.
+  const header = new Uint32Array(1 + 8 * meshes.length);
+  header[0] = meshes.length;
+  let slot = 1,
+    bytes = header.byteLength;
+  for (const mesh of meshes) {
+    const inputs = [
+      mesh.getVerticesData("position"),
+      mesh.getVerticesData("normal"),
+      mesh.getIndices(),
+      mesh.getVerticesData("color"),
+    ];
+    for (let i = 0; i < inputs.length; i++) {
+      const view = inputs[i];
+      if (!view && i === 3) {
+        slot += 2;
+        continue;
+      }
+      if (
+        !ArrayBuffer.isView(view) ||
+        !(view.buffer instanceof ArrayBuffer) ||
+        view.byteOffset !== 0 ||
+        view.buffer.byteLength !== view.byteLength ||
+        bytes + view.byteLength > flightCellBytes
+      )
+        return;
+      header[slot++] = view.BYTES_PER_ELEMENT;
+      header[slot++] = view.byteLength;
+      bytes += view.byteLength;
+      streams.push(new Uint8Array(view.buffer));
+    }
+  }
+  const packet = new Uint8Array(bytes);
+  packet.set(new Uint8Array(header.buffer));
+  let at = header.byteLength;
+  for (const stream of streams) {
+    packet.set(stream, at);
+    at += stream.byteLength;
+  }
+  const fingerprint = new Uint8Array(await crypto.subtle.digest("SHA-256", packet));
+  return Array.from(fingerprint, (n) => n.toString(16).padStart(2, "0")).join("");
+}
+
 /** @param host - Trusted scene and reusable materials. @param tile - Already decoded tight arrays.
  * @param expectation - Forest pin from independently prepared inputs, never the reply itself.
  * @param signal - Current detail job. @returns A hidden lease ready for atomic activation.
@@ -53,6 +102,7 @@ export async function uploadLandscape(
   signal: AbortSignal,
 ) {
   const meshes: Mesh[] = [];
+  const layers = new Map<Mesh, Parameters<typeof host.inspection.layers.set>[1]>();
   let trees: TreeTileLease | undefined;
   let growth: readonly TreeGrowth[] | undefined;
   let cover: readonly CoverEntry[] | undefined;
@@ -61,6 +111,7 @@ export async function uploadLandscape(
       host.inspection.layers.delete(mesh);
       mesh.dispose();
     }
+    layers.clear();
     trees?.dispose();
   };
   let bytes = 0;
@@ -96,7 +147,9 @@ export async function uploadLandscape(
       geometry.positions.byteLength +
       geometry.normals.byteLength +
       (colors?.byteLength ?? 0);
-    host.inspection.layers.set(mesh, {
+    // A prepared or parked mesh has no optical membership, even when a
+    // consumer still holds its old Babylon handle or triangle hit.
+    layers.set(mesh, {
       title,
       material: material.name,
       cell: tile.cell,
@@ -170,6 +223,17 @@ export async function uploadLandscape(
       signal.throwIfAborted();
     }
     const cell = tile.cell;
+    // Only the v3 signed canopy branch can renew its checked stock each time
+    // the same bank returns. Legacy thin tree handles and the soil/cover
+    // attributes are not covered by this proof and use ordinary redelivery.
+    const proofBytes = 128 + meshes.length * 32;
+    const seal =
+      signed && !plants && bytes + proofBytes <= flightCellBytes
+        ? await indexedSeal(meshes).catch(() => undefined)
+        : undefined;
+    signal.throwIfAborted();
+    if (seal) bytes += proofBytes;
+    const finishes = seal ? meshes.map((mesh) => mesh.material) : undefined;
     return {
       bytes,
       value: {
@@ -180,6 +244,40 @@ export async function uploadLandscape(
         triangles: (tile.indices.length + (cave?.indices.length ?? 0)) / 3,
         caveTriangles: (cave?.indices.length ?? 0) / 3,
         waterTriangles: (tile.water?.indices.length ?? 0) / 3,
+        /** Withdraw the old-only visual and optical owners without duplicating buffers. */
+        hide() {
+          for (const mesh of meshes) {
+            host.inspection.layers.delete(mesh);
+            mesh.setEnabled(false);
+          }
+          trees?.setEnabled(false);
+        },
+        ...(seal &&
+          finishes && {
+            /** @returns Whether this disabled page still owns the same certified indexed CPU data.
+             * The caller must fence the World and renew its normal canopy admission separately. */
+            async verifyParked() {
+              if (
+                host.scene.isDisposed ||
+                meshes.length !== finishes.length ||
+                meshes.some(
+                  (mesh, i) =>
+                    mesh.isDisposed() ||
+                    mesh.isEnabled() ||
+                    host.inspection.layers.has(mesh) ||
+                    mesh.material !== finishes[i] ||
+                    mesh.parent !== null ||
+                    mesh.rotationQuaternion !== null ||
+                    mesh.rotation.lengthSquared() !== 0 ||
+                    mesh.scaling.x !== 1 ||
+                    mesh.scaling.y !== 1 ||
+                    mesh.scaling.z !== 1,
+                )
+              )
+                return false;
+              return (await indexedSeal(meshes)) === seal;
+            },
+          }),
         /** @param origin - Nearby signed frame address. Rebase only complete meshes, not vertices. */
         show(origin: SurfaceCell) {
           for (const mesh of meshes) {
@@ -188,6 +286,8 @@ export async function uploadLandscape(
               0,
               (cell.z - origin.z) * surfaceCellMetres,
             );
+            const layer = layers.get(mesh);
+            if (layer) host.inspection.layers.set(mesh, layer);
             mesh.setEnabled(true);
           }
           trees?.rebase(origin);

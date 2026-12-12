@@ -22,3 +22,8 @@ is also used by the layer tests; it is deliberately separate from placement and 
 landscape renderer against actual shared Site, survey and canopy worker
 receipts. It distinguishes progression after charged work, a reversed
 waiting cell, and a malformed transferred pin that must remain blocked.
+
+[Wet flight rewind](flight-wet-rewind.test.ts) shares one real worker ledger
+with Site, v3 canopy and evolving signed terrain. It compares exact visible
+bank geometry and tree picks through three round trips, rejects altered
+parked geometry, and observes reclaim before a new target and real cold replay.
