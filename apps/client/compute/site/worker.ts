@@ -63,7 +63,7 @@ export async function executeSiteWork(
     let value: unknown;
     const transfer: ArrayBuffer[] = [];
     if (input.op === "plan") {
-      value = populateDistricts(
+      const assignment = populateDistricts(
         input.request,
         solveSite(input.request, {
           signal,
@@ -71,7 +71,11 @@ export async function executeSiteWork(
           ...(input.observation && { observation: input.observation }),
         }),
         kit,
+        { signal, retained: !!input.observation },
       );
+      if (assignment.kind === "Witness" && assignment.plan.feeders)
+        span.setAttribute("scenurgy.site.dry_approaches", assignment.plan.feeders.length);
+      value = assignment;
       canonicalJson(value);
     } else if (input.op === "frontier" || input.op === "frontier.read") {
       let next: Region | undefined;

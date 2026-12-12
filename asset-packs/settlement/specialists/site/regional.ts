@@ -62,6 +62,16 @@ export const regionalSitePack: SiteProviderPack = freezeData({
   },
 });
 
+/** Pure transport policy. It adds no author predicates and cannot replace the
+ * signed grant. The linker must own this exact implementation as well as the
+ * regional vocabulary. A packet cannot opt into derivation on its own. */
+export const feederSitePack: SiteProviderPack = freezeData({
+  namespace: "feeder",
+  version: "1.0.0",
+  symbols: [],
+  recipes: [],
+});
+
 /** @param size - Original side, never derived from the distance to a remote zone.
  * @param step - Metres per station. @param zones - Bounded independent additions.
  * @returns Tight envelope, not permission to fill the empty interval between regions. */

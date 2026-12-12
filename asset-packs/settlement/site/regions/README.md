@@ -21,9 +21,11 @@ using placement scores. A failed minimum produces no partially granted district.
 Only the declared station areas are scanned: at most 16 zones, 16,384 stations in
 total, 48 placements and one building per 8 × 8 detail block. There is no array for
 the distance between regions. Water, other streets, excluded areas, the original
-survey and its first halo are protected. This planner requires an actual existing
-street port. It does not infer permission to construct through a closed boundary,
-accept a flooded road outlet or create an independent city with a new road graph.
+survey and its first halo are protected. The planner needs an actual dry street
+port. In the original regional edition the local survey must already supply it.
+[Dry approach derivation](#dry-approach-derivation) can solve an omitted outlet
+before the first commitment. Neither profile may break a closed boundary, use a
+flooded road outlet or create an independent city with a new road graph.
 
 ## World binding and replay
 
@@ -40,11 +42,16 @@ half-open station coordinates**. It needs a continuing road on that side, not
 a particular road ID or street preset.
 
 ```ts
-frontages: [{
-  id: "west",
-  min: [-64, -8], end: [-2, 15],
-  type: "site:Shelter", count: [2, 4], floors: [2, 3],
-}]
+const frontages = [
+  {
+    id: "west",
+    min: [-64, -8],
+    end: [-2, 15],
+    type: "site:Shelter",
+    count: [2, 4],
+    floors: [2, 3],
+  },
+];
 ```
 
 The operation leaves the original square at `[0, size)²`; only local land is
@@ -71,6 +78,34 @@ accepted `plan.districts` beside, **not inside**, `plan.placed`. A lot key
 is derived from district ID, signed dry street station and entrance direction;
 it never uses a worker, block residency order or array index. No search is
 replayed on restore. See [gateway proofs](../../../../tests/integration/settlement/site-regional.test.ts).
+
+## Dry approach derivation
+
+The optional host installation
+`installSiteProviders([regionalSitePack, feederSitePack])` needs no new
+Director terms. A district can be requested together with ordinary local
+circulation, including a connection between two roles without any painted road.
+The policy cannot grant land, promote a copied provider, or revise a committed
+survey. It does not change an already feasible assignment.
+
+Only a fresh, authorized survey which lacks a dry street in a requested band
+can try the [bounded search](feeders.ts). A wave grows from an existing dry
+interior network across unoccupied stations at their measured elevations.
+Positive cover, wet ground, road bans, reservations, unsupported grades and
+new bridge bearings are not candidates. The planner tries one straight exit
+per missing side, up to four disjoint arms, eight complete layouts and 120,000
+approach-work units. Disjoint bands on the same side that cannot share a lane,
+missing local circulation and exhausted searches may remain unresolved. No
+failed branch publishes even a single new street station or exterior plot.
+
+On the host, during cold recovery and before signed materialization, the
+[independent readback](feeder-proof.ts) measures the actual walk and requires
+each arm to serve a legal plot. Removing the added road flags must leave the
+original circulation and every unrelated port valid. A hanging spur is not a
+valid source. The receiver does not rerun the proposal search or trust a list
+of route labels. [World tests](../../../../tests/integration/settlement/site-regional.test.ts)
+exercise omitted bearings, blocked rims, order independence, old editions,
+authority loss and hostile shortened recipes.
 
 ## Signed materialization
 

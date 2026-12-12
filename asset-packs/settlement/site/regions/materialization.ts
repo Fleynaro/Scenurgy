@@ -18,10 +18,13 @@ export function planSiteFrontier(
   request: SiteRequest,
   plan: SitePlan,
   stock?: SiteStockRegistry,
-  kit?: RegionKit & { readonly regional?: true },
+  kit?: RegionKit & { readonly regional?: true; readonly feeders?: true },
 ): SiteFrontier | FrontierRefusal {
   const field = baseBoundary(request, plan, stock);
-  if (field.kind !== "Planned" || (request.frontages === undefined && plan.districts === undefined))
+  if (
+    field.kind !== "Planned" ||
+    (request.frontages === undefined && plan.districts === undefined && plan.feeders === undefined)
+  )
     return field;
   if (!kit || kit.stock !== stock || !plan.districts || !checkDistricts(request, plan, kit))
     return {

@@ -1,4 +1,4 @@
-import type { FrontageZone, StreetPlot } from "./regions/contracts";
+import type { DryFeeder, FrontageZone, StreetPlot } from "./regions/contracts";
 /** Deterministic cell coordinates (column, row) increasing along +X, +Z from the
  * minimum corner of the survey. The first cell is [0,0]. */
 export type Cell = readonly [number, number];
@@ -137,6 +137,8 @@ export interface SitePlan {
   readonly crossings?: readonly SiteCrossingChoice[];
   /** Signed recipes persisted on the surface, never disguised as local placements. */
   readonly districts?: readonly StreetPlot[];
+  /** Only added dry public approaches in a newly admitted survey. */
+  readonly feeders?: readonly DryFeeder[];
   readonly size: number;
   readonly cellSize: number;
   readonly seed: number;

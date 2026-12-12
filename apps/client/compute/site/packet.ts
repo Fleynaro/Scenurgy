@@ -122,6 +122,17 @@ function plan(v: unknown): v is SitePlan {
     finite(v.seed) &&
     finite(v.cellSize) &&
     style(v.style) &&
+    (v.feeders === undefined ||
+      (array(v.feeders, 4) &&
+        v.feeders.length > 0 &&
+        v.feeders.every(
+          (f) =>
+            record(f) &&
+            text(f.port) &&
+            array(f.cells, 2304) &&
+            f.cells.length >= 2 &&
+            f.cells.every((i) => integer(i, 0, 2303)),
+        ))) &&
     (v.districts === undefined ||
       (array(v.districts, 48) &&
         v.districts.length > 0 &&

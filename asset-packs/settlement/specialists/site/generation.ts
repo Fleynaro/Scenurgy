@@ -72,6 +72,7 @@ export async function siteGeneration(
           r,
           solveSite(r, { signal, stock, ...(observation && { observation }) }),
           kit,
+          { signal, retained: !!observation },
         ),
       ));
   const concreteTypes = [siteRoot, ...new Set(stock.rows.map((row) => row.type))];
@@ -285,6 +286,7 @@ export async function siteGeneration(
                 measuredCells: layout.tiles.length,
                 placements: layout.placed.length,
                 ...(layout.districts && { signedPremises: layout.districts.length }),
+                ...(layout.feeders && { signedApproaches: layout.feeders.length }),
                 retainedPlacements: observation?.plan.placed.length ?? 0,
                 streams: layout.rivers.length,
                 basins: layout.lakes.length,

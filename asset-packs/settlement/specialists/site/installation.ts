@@ -1,4 +1,4 @@
-import { regionalSitePack } from "./regional";
+import { feederSitePack, regionalSitePack } from "./regional";
 import { validParcel } from "../../site/parcel";
 import type { LinkedSemantics } from "@scenurgy/generation/planning";
 import { standardServices, type SiteUse, type ServiceContact } from "../../semantics/services";
@@ -50,6 +50,8 @@ export interface SiteProviderPack {
 export interface SiteInstallation {
   /** Only the explicitly installed extension grants signed stock placement. */
   readonly regional?: true;
+  /** Independently installed access derivation, only in a new survey. */
+  readonly feeders?: true;
   /** Authenticated metadata and the stock vocabulary/terrain package's own recipe pin. */
   readonly metadata: Catalog;
   readonly pin: PackPin;
@@ -114,6 +116,9 @@ export async function installSiteProviders(
       "/site/installation",
       "Site package or offer limit exceeded",
     );
+  const feeders = paths.includes(feederSitePack);
+  if (feeders && !paths.includes(regionalSitePack))
+    fault("Dry approaches require signed land authority");
   const extensions = [...paths]
     .sort((a, b) => (a.namespace < b.namespace ? -1 : a.namespace > b.namespace ? 1 : 0))
     .map((p) => ({
@@ -346,6 +351,7 @@ export async function installSiteProviders(
     metadata,
     pin: core.pin,
     ...(paths.includes(regionalSitePack) && { regional: true as const }),
+    ...(feeders && { feeders: true as const }),
     usage: Object.freeze(usage),
     stock: siteStockRegistry(
       recipes,

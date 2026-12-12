@@ -51,6 +51,14 @@ export interface StreetPlot {
   /** Fully labeled, oriented construction and grading recipe. */ readonly item: SitePlacement;
 }
 
+/** A physical connection from already requested circulation to a signed street.
+ * Ordered row-major stations include an unchanged interior road and the rim.
+ * None of these identifiers buys permission to cross a reserved cell. */
+export interface DryFeeder {
+  readonly port: string;
+  readonly cells: readonly number[];
+}
+
 /** Read-only references to the registered resolver and its actual constructors. */
 export interface RegionKit {
   readonly metadata: Pick<Catalog, "lock" | "isSubtype">;

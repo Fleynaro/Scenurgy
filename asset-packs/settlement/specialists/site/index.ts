@@ -20,4 +20,4 @@ export {
   riparianSitePack,
   foothillSitePack,
 } from "./habitat";
-export { regionalSitePack } from "./regional";
+export { feederSitePack, regionalSitePack } from "./regional";
