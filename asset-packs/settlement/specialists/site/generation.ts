@@ -13,7 +13,7 @@ import { strongerTrialFailure } from "@scenurgy/solver";
 import type { RuleSupport } from "@scenurgy/solver";
 import { WorldProtocol } from "@scenurgy/world";
 import type { MutationGrant, WorldJournal } from "@scenurgy/world";
-import { matches, prepareBatch, restoreSite, type CheckedSite } from "./history";
+import { fitsSiteHistory, matches, prepareBatch, restoreSite, type CheckedSite } from "./history";
 import { availableSurvey, occupiedSite, siteIdentities, siteEdges, joinSite } from "./additions";
 export { restoreSite } from "./history";
 export type { SiteRecord } from "./history";
@@ -246,6 +246,8 @@ export async function siteGeneration(
             blocked: ids.site.observation.blocked,
           },
         );
+        if (!fitsSiteHistory(snapshot, value.proposal))
+          return { kind: "Unresolved", reason: "BudgetExceeded" };
         // Inspection belongs to this trial, outside the recipe and its content address.
         return {
           kind: "Witness",

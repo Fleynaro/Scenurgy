@@ -15,7 +15,7 @@ import type {
 } from "@scenurgy/settlement-pack";
 import { stockSpill } from "../../site/footprint";
 import { siteCentre } from "../../site/contact";
-import { siteHistory, type SiteRecord } from "./history";
+import { siteHistory, siteHistoryPageSize, type SiteRecord } from "./history";
 import type { SiteInstallation } from "./installation";
 import { ensure, ProjectionFault } from "./survey";
 import { siteFrame } from "./catalog";
@@ -106,7 +106,7 @@ export function availableSurvey(snapshot: GenerationSnapshot, request: SiteReque
   try {
     const footprint = request.size * request.cellSize;
     const columns = { min: [0, 0], max: [footprint, footprint] } as const;
-    const occupants = snapshot.view.occupancy(siteFrame, 100);
+    const occupants = snapshot.view.occupancy(siteFrame, siteHistoryPageSize);
     return (
       !occupants.reservations.some((claim) => columnConflict(columns, claim.bounds)) &&
       !occupants.assets.some((asset) => {
