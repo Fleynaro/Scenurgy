@@ -161,3 +161,22 @@ street edges plus frontage and chamber visits in 14,596 movement ticks;
 These are observations on the frozen edition, not generator parameters or
 a frame-rate target. To repeat both levels locally, run
 `npm exec -- vitest run tests/integration/spatial/north-native.test.ts tests/integration/spatial/north-switchback.test.ts --maxWorkers=1 --minWorkers=1`.
+
+[Shared-frame experiment](road-frame.test.ts) is a test-only selection
+boundary, **not a new player mode**. [Real receipts](road-frame-pages.ts)
+keep one retained survey and its extra cut holders charged while two
+five-by-five windows share 20 of their 30 distinct addresses. The optical
+basis stays at the nominated crossing. Native queries translate once to
+the selected bank; a local two-metre square checks the upright carry,
+not arbitrary free space or travel through the new bank.
+
+On a real Babylon NullEngine render turn the main candidates, shadow
+caster-list lookup, camera pointer predicates, explicit pick and opaque
+inspection read the same pinned frame as Havok. A throwing post-enable
+observer, a stale demand and a request to publish mid-draw must not
+withdraw the original holder. The next turn reads the new selection
+*before* retirement, then again after removing just the old bodies and
+five unshared pages. No submitted pixels, shader readiness, cached
+solar projection, browser input delivery or public scheduler adoption
+are asserted. Run
+`npm exec -- vitest run tests/integration/spatial/road-frame.test.ts`.
