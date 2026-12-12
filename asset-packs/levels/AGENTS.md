@@ -2,6 +2,10 @@
 
 Inherits [repository AGENTS.md](../../AGENTS.md) and [asset pack AGENTS.md](../AGENTS.md). These rules apply to this entire pack.
 
+## Composable parameter and builder documentation gate
+
+Follow the [shared variation and screenshot requirements](../AGENTS.md#4-maximum-composable-variation-and-reproducible-examples). Preserve independent low-level controls; whole-scene styles are data presets. Document the parameters and actual generated renders locally.
+
 ## Mandatory builder acceptance rules
 
 These requirements are release gates, not optional suggestions. Apply them to every new builder and every modification of an existing builder, including geometry helpers, composed providers and gallery-only examples. Read the repository-wide instructions and the governing SDK, builder, materials, testing and Semantic Vision plans first. Preserve public contracts and pinned historical recipes.

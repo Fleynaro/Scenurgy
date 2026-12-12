@@ -13,6 +13,11 @@ Cloud agent sessions and local workspaces are disposable: context limits, cancel
 - If a push fails, resolve the failure promptly and safely before beginning another subtask. Fetch and reconcile concurrent changes without overwriting other agents' work; never force-push or rewrite published history without explicit owner authorization. If publication remains blocked, report the blocker and unpublished commit SHA explicitly; do not silently continue accumulating local-only work.
 - Apply this workflow to all agents and delegated subagents, including documentation, refactoring, asset packs and tests. Coordinate branch ownership and integration to avoid concurrent overwrites. Before reporting completion or pausing, publish any remaining coherent changes and report the remote commit SHA(s). Do not rely on a final cleanup opportunity or advance warning of session limits.
 
+## Asset variation is an architectural requirement
+
+- The director may specify any supported characteristic at any level, from a distribution to one component of an individual object. The engine resolves unspecified details autonomously within the stated context, rules, physical constraints and budgets.
+- See [asset pack builder gates](asset-packs/AGENTS.md#4-maximum-composable-variation-and-reproducible-examples). Parameterize parts and combine their controls; an era or style label is an editable preset, not an object-wide enum or an alternate implementation. Design for combinations not seen in examples, like validating a model on held-out data rather than memorizing its training set. Keep each builder's parameter reference and actual render screenshots in its README.
+
 ## Required project documents
 
 - [IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md): governing architecture, owner-approved invariants and milestones.

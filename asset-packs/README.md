@@ -38,3 +38,7 @@ The [Animations pack](animations/README.md) owns procedural movement. Its exampl
 
 - [Animals](animals/README.md): procedural skinned anatomy, local clothing and rigged Gallery studies.
 [Levels](levels/README.md) owns multistorey shell layout: authored port relationships and aggregate room demand share one metre-based spatial search.
+
+- [Indoor props](indoor-props/README.md): reusable, editable household objects with item-level geometry and render evidence.
+
+- [Furniture](furniture/README.md): room-scale fittings with composable construction and separate versioned providers.
