@@ -49,3 +49,5 @@ The [exit and leaf probes](bus-egress.test.ts) check individual release handles 
 The [apartment fixture](apartment-fixture.ts) prepares registered residential sections. Its [entry and optical probes](apartment-openings.test.ts) inspect two perpendicular public approaches, support, contacts and blocked alternatives.
 
 The [aircraft showroom matrix](aircraft-gallery.test.ts) projects every civil preset through one opaque card camera and checks unique silhouettes, stable part inventories, range partitioning and strictly smaller buffers for every coarser level. Two independent combinations cover a three-tier electric floatplane and a ducted tilt freighter. Run `npx vitest run tests/integration/assets/aircraft-gallery.test.ts`.
+
+The [rail fixture](train-fixture.ts) links the [train pack](../../../asset-packs/vehicles/trains/README.md) to an independent setting. [Registry and geometry probes](train.test.ts), [glazing rays](train-optics.test.ts) and [48 editable presets](train-gallery.test.ts) cover rolling stock, contact and transfer evidence. Run `npm run test:builder -- --provider modular-train`.

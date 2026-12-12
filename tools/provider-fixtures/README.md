@@ -72,6 +72,8 @@ Run `npm run test:builder -- --case apartment/openings` to inspect the [apartmen
 
 The [human fixture](../../tests/integration/assets/human.test.ts) registers `human/rig-lods`. The rehearsal setting exercises an independently chosen build, contact and indexed surface evidence, passive recipe restoration, skeleton identity and nonzero facial deltas on all three levels.
 
+Run `npm run test:builder -- --provider modular-train` for all six [railway cases](../../asset-packs/vehicles/trains/README.md). The [registry and geometry tests](../../tests/integration/assets/train.test.ts) cover wheel contacts, cancellation, mixed car residency, all stock types and 174 endpoint levels. The [optical case](../../tests/integration/assets/train-optics.test.ts) traces two identical coaches through glass. The [gallery case](../../tests/integration/assets/train-gallery.test.ts) rebuilds every preset including the 64-unit transfer. Use `--case modular-train/glazing` for the focused ray check.
+
 ## Production Chromium capture for review
 
     npx playwright install chromium

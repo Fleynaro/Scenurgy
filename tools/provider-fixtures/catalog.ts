@@ -622,6 +622,59 @@ export const builderCases: readonly BuilderCase[] = [
     title: "parks telescoping and folding leaves clear of opposing doorways",
     probes: "Measure opposing door gaps, independently address each panel and separate tracks.",
   },
+  {
+    provider: "modular-train",
+    file: "tests/integration/assets/train.test.ts",
+    seeds: [1729],
+    name: "contacts",
+    title: "links rail recipes and verifies contact tangency, optical identity and all levels",
+    probes:
+      "Check wheel tangency, registered slot types, transmission and three descending levels.",
+  },
+  {
+    provider: "modular-train",
+    file: "tests/integration/assets/train.test.ts",
+    seeds: [1729],
+    name: "residency",
+    title: "streams heterogeneous stock through the registry and fences bad demands",
+    probes:
+      "Stream a shunter, hopper and reversed sleeper through a shared path with independent levels and rejection checks.",
+  },
+  {
+    provider: "modular-train",
+    file: "tests/integration/assets/train.test.ts",
+    seeds: [0],
+    name: "families",
+    title: "reduces all rail stock families without changing the requested occurrence",
+    probes: "Measure triangle reduction and validate vocabulary across all 29 stock types.",
+  },
+  {
+    provider: "modular-train",
+    file: "tests/integration/assets/train.test.ts",
+    seeds: [0],
+    name: "endpoints",
+    title: "keeps every stock type within the geometry lease at both equipment extremes",
+    probes:
+      "Set dimensions and equipment ranges to both endpoints and compare finite buffers and bytes across all three levels.",
+  },
+  {
+    provider: "modular-train",
+    file: "tests/integration/assets/train-optics.test.ts",
+    seeds: [1729],
+    name: "glazing",
+    title: "picks through the glazing of each repeated coach to the first opaque surface",
+    probes:
+      "Intersect repeated coaches through their respective panes and seat rows, then check actual far-level omissions.",
+  },
+  {
+    provider: "modular-train",
+    file: "tests/integration/assets/train-gallery.test.ts",
+    seeds: [173],
+    name: "fleet",
+    title: "rebuilds all 48 gallery drafts and preserves a 64-car semantic batch",
+    probes:
+      "Measure the complete 48-design fleet, 64-car transfer, material batching and occurrence addresses.",
+  },
 ];
 
 /** @param fixture Trusted test catalog entry. @returns Unique, replayable public ID. */
