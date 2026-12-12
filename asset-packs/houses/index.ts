@@ -4,7 +4,7 @@ import type { PackPin } from "@scenurgy/contracts";
 import { ResidentialHouseBuilder, residential, restore } from "./residential/builder";
 import { decodeHouse } from "./residential/parameters";
 
-export { housesManifest } from "./worker-assets";
+export { housesManifest, housesManifest1_0 } from "./worker-assets";
 export { ResidentialHouseBuilder, decodeHouse };
 export type { HouseRecipe } from "./residential/builder";
 export type { House } from "./residential/parameters";
@@ -16,6 +16,6 @@ export function linkHouse(pin: PackPin): InstalledProvider {
     id: residential,
     params: decodeHouse,
     prepared: restore,
-    create: () => new ResidentialHouseBuilder(pin.digest),
+    create: () => new ResidentialHouseBuilder(pin.digest, pin.version !== "1.0.0"),
   });
 }

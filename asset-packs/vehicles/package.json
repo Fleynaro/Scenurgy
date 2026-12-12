@@ -1,5 +1,5 @@
 {
-  "name": "@scenurgy/automobiles-pack",
+  "name": "@scenurgy/vehicles-pack",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -7,8 +7,9 @@
     ".": "./index.ts",
     "./gallery": "./gallery.ts",
     "./manifest": "./manifest.ts",
-    "./layout": "./layout.ts",
-    "./parameters": "./parameters.ts"
+    "./automobiles": "./automobiles/index.ts",
+    "./automobiles/layout": "./automobiles/layout.ts",
+    "./automobiles/parameters": "./automobiles/parameters.ts"
   },
   "dependencies": {
     "@scenurgy/asset-sdk": "0.1.0",

@@ -1,4 +1,3 @@
-import type { AssetProviderPack } from "@scenurgy/asset-sdk";
 import type { SymbolDefinition } from "@scenurgy/contracts";
 import { bodyTypes } from "./body-types";
 import { cabinTypes } from "./cabin-types";
@@ -40,11 +39,3 @@ export const automobilesManifest = {
     ),
   ] satisfies readonly SymbolDefinition[],
 } as const;
-
-/** Load the provider implementation only for a matching worker installation. */
-export default {
-  current: {
-    manifest: automobilesManifest,
-    link: async (pin) => [(await import("./index")).linkAutomobile(pin)],
-  },
-} satisfies AssetProviderPack;

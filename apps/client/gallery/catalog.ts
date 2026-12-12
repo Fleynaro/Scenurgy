@@ -8,6 +8,15 @@ export interface Catalog {
   readonly items: readonly Card[];
   readonly warnings: readonly string[];
 }
+const galleryKey = /^[a-z0-9-]+\/[a-z0-9-]+$/u;
+
+/** @param item - Card with unambiguous aliases admitted during discovery.
+ * @param key - Untrusted bookmark or settings value.
+ * @returns Whether the current editor can read this builder identity. */
+export function acceptsKey(item: Card, key: unknown): boolean {
+  return typeof key === "string" && (key === item.key || !!item.previousKeys?.includes(key));
+}
+
 type Loader = () => Promise<{ default: readonly GalleryBuilder[] }>;
 
 /** @param slug - Stable pack directory key. @returns The display name used on filters and cards. */
@@ -84,7 +93,7 @@ export async function discover(packs: Readonly<Record<string, Loader>>) {
       const key = pack + "/" + builder.id;
       try {
         if (
-          !/^[a-z0-9-]+\/[a-z0-9-]+$/u.test(key) ||
+          !galleryKey.test(key) ||
           builders.has(key) ||
           !builder.name ||
           !builder.description ||
@@ -124,7 +133,29 @@ export async function discover(packs: Readonly<Record<string, Loader>>) {
       }
     }
   });
-  return { builders, catalog: { items, warnings } };
+  // Resolve renames only after collecting every current key. A former name
+  // must never shadow an installed builder or depend on pack load order.
+  const owners = new Map<string, string | null>();
+  for (const [key, builder] of builders) {
+    if (!Array.isArray(builder.previousKeys)) continue;
+    for (const old of builder.previousKeys) {
+      if (
+        typeof old !== "string" ||
+        !galleryKey.test(old) ||
+        builders.has(old) ||
+        owners.has(old)
+      ) {
+        warnings.push(key + " · Invalid or ambiguous previous key");
+        if (typeof old === "string") owners.set(old, null);
+      } else owners.set(old, key);
+    }
+  }
+  const cards = items.map((item) => {
+    const keys = builders.get(item.key)?.previousKeys;
+    if (!Array.isArray(keys)) return item;
+    return { ...item, previousKeys: keys.filter((old: string) => owners.get(old) === item.key) };
+  });
+  return { builders, catalog: { items: cards, warnings } };
 }
 
 export interface Summary {

@@ -13,7 +13,7 @@ import { decodeHouse, type House } from "./parameters";
  * removes whole elements, leaving wall heads and each tread closed. An external balcony
  * slab belongs to its own storey even when its centre is a few centimetres below it. */
 function below(s: Shape, p: House, storey: number) {
-  if (s.id.startsWith("roof.")) return false;
+  if (s.id.startsWith("roof.") || s.id.startsWith("buttress")) return false;
   const plane = p.plinth + storey * p.storeyHeight;
   // Lift the selected room headers with the ceiling to expose each doorway from above.
   if (
@@ -21,8 +21,9 @@ function below(s: Shape, p: House, storey: number) {
     (s.type === "DoorLintel" || s.id.endsWith(".over"))
   )
     return false;
-  if (s.type === "FloorSlab" || s.type === "Ceiling" || s.id.startsWith("balcony."))
-    return s.center[1] < plane - 0.22;
+  // Lift the entire balcony with its lamps and apron, including stock below deck level.
+  if (s.id.startsWith("balcony.")) return storey > 1;
+  if (s.type === "FloorSlab" || s.type === "Ceiling") return s.center[1] < plane - 0.22;
   return s.center[1] < plane;
 }
 

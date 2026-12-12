@@ -132,3 +132,16 @@ test("checkpoint slots fence competing tabs by receipt prefix and roll back an i
     await run(reopened, url, { kind: "Write", expected: initial, command: "fixture:stale" }),
   ).toEqual({ kind: "Conflict" });
 });
+
+test("a worker can archive more than one page of terminal receipts with no event revisions", async ({
+  page,
+  context,
+}, info) => {
+  const url = await entry(context, info.project.name === "chromium-production");
+  await page.goto("/__checkpoint_host");
+  expect(await run(page, url, { kind: "LongPrefix" })).toMatchObject({
+    kind: "Restored",
+    receipt: "Cancelled",
+    slot: { head: { revision: 0, commandCursor: 113, nextSequence: 1 } },
+  });
+});

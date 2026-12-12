@@ -1,0 +1,48 @@
+import type { DurableId, Vec3 } from "@scenurgy/contracts";
+
+/** Continuous camera actions shared by physical keys and the on-screen movement pad. */
+export type FlightAction = "forward" | "back" | "left" | "right" | "up" | "down" | "boost";
+
+/** Control of a single free camera. Replaced and released sessions cannot affect later entries. */
+export interface FlightSession {
+  /** @returns Current eye in scene/frame metres, including after movement on the latest paint. */
+  position(): Vec3;
+  /** @param action - Movement or boost. @param down - Pressed or released on the movement pad. */
+  hold(action: FlightAction, down: boolean): void;
+  /** Return to the position and viewing direction recorded on entry. */
+  reset(): void;
+  /** Dismiss the current selection and its highlight. */
+  clearSelection(): void;
+  /** Release flight inputs and restore the originally active viewport camera and its controls. */
+  exit(): void;
+}
+
+/** Read-only inspection capability published by a live renderer once its scene is ready. */
+export interface FlightView<T> {
+  /** True while a flight session owns this viewport. */
+  readonly active: boolean;
+  /** @param onPick - Receives a resolved surface value or null on a miss or selection release.
+   * @returns A flight session borrowing the current scene and starting at its active camera. */
+  enter(onPick: (value: T | null) => void): FlightSession;
+  /** Retire the current selection when a renderer replaces displayed bindings. */
+  clearSelection(): void;
+  /** Release this capability and any active camera/input/selection resources. */
+  dispose(): void;
+}
+
+/** Read-only description of a displayed surface. The point and any displayed placement use
+ * metres in the same render frame as the camera. Fields come from that projection's bindings. */
+export interface PlayerInspection {
+  readonly title: string;
+  readonly fields: readonly { readonly label: string; readonly value: string }[];
+  readonly point: Vec3;
+}
+
+/** Optional presentation bookmark for a grounded observer. This is never a native pose grant. */
+export interface GroundViewpoint {
+  /** Digest of the recovered mechanical/visual witness. */ readonly witness: string;
+  /** Right-handed local metric frame. */ readonly frame: DurableId;
+  /** Accepted upright capsule centre in metres. */ readonly centre: Vec3;
+  /** Heading around +Y and elevation above horizontal, in radians. */ readonly yaw: number;
+  readonly pitch: number;
+}

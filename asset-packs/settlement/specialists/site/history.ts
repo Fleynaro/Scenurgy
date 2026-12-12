@@ -1,6 +1,8 @@
 import { canonicalJson, freezeData, parseLocalId, parseSymbol } from "@scenurgy/contracts";
 import type { DurableId } from "@scenurgy/contracts";
 import { hashAssetRecipe } from "@scenurgy/asset-sdk";
+import type { GenerationSnapshot } from "@scenurgy/generation";
+import { WorldFault } from "@scenurgy/world";
 import {
   siteBuilder,
   pairStations,
@@ -27,6 +29,30 @@ import { owner } from "./planning";
 import { installedSite, siteFrame } from "./catalog";
 import type { SiteInstallation } from "./installation";
 import { ProjectionFault } from "./survey";
+
+/** Cold site recovery reads one complete page each of frame occupancy and domain batches. */
+export const siteHistoryPageSize = 100;
+
+/** @param snapshot - Exact pre-publication World, including other users of the site frame.
+ * @param proposal - Actual events of this provider and identity assignment.
+ * @returns Whether cold recovery can still read both complete source pages after this branch.
+ * A new binding occupies one frame entry. A relation uses only a batch. A read receipt uses neither. */
+export function fitsSiteHistory(snapshot: GenerationSnapshot, proposal: Proposal): boolean {
+  const revision = snapshot.head.revision + Number(proposal.events.length > 0);
+  if (revision > siteHistoryPageSize) return false;
+  const added = proposal.events.filter(
+    (e) =>
+      (e.kind === "Asset.Bind" && e.binding.frame === siteFrame) ||
+      (e.kind === "Reservation.Claim" && e.reservation.frame === siteFrame),
+  );
+  try {
+    const { assets, reservations } = snapshot.view.occupancy(siteFrame, siteHistoryPageSize);
+    return assets.length + reservations.length + added.length <= siteHistoryPageSize;
+  } catch (error) {
+    if (error instanceof WorldFault && error.code === "BudgetExceeded") return false;
+    throw error;
+  }
+}
 
 /** Data retained by the surface recipe and checked against the committed owners on restore. */
 export interface SiteRecord {
@@ -282,24 +308,28 @@ export function siteHistory(view: WorldView, journal: WorldJournal) {
   if (!root || roots.length !== 1) return;
   const surface = view.asset(root.id);
   if (!surface || surface.frame !== siteFrame) return;
-  const occupancy = view.occupancy(siteFrame, 100);
+  const occupancy = view.occupancy(siteFrame, siteHistoryPageSize);
+  // The first site command may follow unrelated authorized work. Receipts
+  // without events and changes in other frames cannot determine its origin.
+  const origin = journal.birthBatch(root.id);
+  if (!origin) return;
   const entries: SiteEntry[] = [
     {
-      revision: 1,
+      revision: origin.revision,
       data: surface.recipe.construction as SiteRecord,
       fingerprint: surface.recipe.dependencyFingerprint,
     },
   ];
-  const batches = journal.batches(undefined, 100);
+  const batches = journal.batches(undefined, siteHistoryPageSize);
   if (batches.at(-1)?.revision !== journal.head().revision)
     throw new ProjectionFault("BudgetExceeded");
   // Historical carriers remain authoritative even if their physical owner was destroyed.
   // A scan of live occupancy alone would silently rewind the site to an earlier survey.
   for (const batch of batches) {
+    if (batch.revision <= origin.revision) continue;
     const previous = entries.at(-1);
     if (!previous) throw Error("Missing preceding site witness");
     if (
-      batch.revision !== 1 &&
       batch.events.length &&
       batch.events.every((e) => e.kind === "Relation.Add" && e.edge.relation === supportRelation)
     ) {

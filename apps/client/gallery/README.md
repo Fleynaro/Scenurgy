@@ -6,7 +6,7 @@ Choose **Model library** from the main menu or open `/models.html`. The [catalog
 
 The [residential house](../../../asset-packs/houses/README.md) opens at `/models.html?model=houses%2Fresidential`. Combine independent style sliders and try **Near → Cutaway storey** with **Top** to see empty rooms and stair openings. The interior switch also applies to the detailed view.
 
-Choose **Automobiles → Modern car** or open `/models.html?model=automobiles%2Fmodern-car`. Choose **Browse 28 presets** to select a vehicle by its thumbnail. The [showroom](../../../asset-packs/automobiles/showroom.jpg) follows the preset order. Filter by **Group** to edit stance, glass, lighting or paint without losing the rest of a design. The [builder guide](../../../asset-packs/automobiles/README.md) explains which dimensions adjust automatically when tyre clearance and cabin length compete.
+Choose **Vehicles → Modern car** or open `/models.html?model=vehicles%2Fmodern-car`. Choose **Browse 28 presets** to select a vehicle by its thumbnail. Old `automobiles/modern-car` links, favorites and settings still open this car. Newly saved settings use `vehicles/modern-car`. The [showroom](../../../asset-packs/vehicles/automobiles/showroom.jpg) follows the preset order. Filter by **Group** to edit stance, glass, lighting or paint without losing the rest of a design. The [builder guide](../../../asset-packs/vehicles/automobiles/README.md) explains which dimensions adjust automatically when tyre clearance and cabin length compete.
 
 The **Star Wars** pack filter contains four cruisers, a light freighter, a Republic troop transport, a battle station and a star frigate.
 

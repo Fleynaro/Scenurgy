@@ -1,3 +1,4 @@
+import { frontageTypes } from "./residential/frontage";
 import type { AssetProviderPack } from "@scenurgy/asset-sdk";
 import type { SymbolDefinition } from "@scenurgy/contracts";
 import { finishes } from "./residential/draft";
@@ -31,7 +32,7 @@ const values = [
   "weatheredStock",
 ];
 /** Setting-independent. The host chooses an exact edition before opening the operation. */
-export const housesManifest = {
+export const housesManifest1_0 = {
   schemaVersion: 1,
   namespace: "houses",
   version: "1.0.0",
@@ -54,9 +55,24 @@ export const housesManifest = {
     ),
   ] satisfies readonly SymbolDefinition[],
 } as const;
+/** Append new symbols without rewriting the digest or inventory of a saved dwelling. */
+export const housesManifest = {
+  ...housesManifest1_0,
+  version: "1.1.0",
+  symbols: [
+    ...housesManifest1_0.symbols,
+    ...frontageTypes.map((label): SymbolDefinition => ({ id: key(label), label, kind: "type" })),
+  ],
+} as const;
 export default {
   current: {
     manifest: housesManifest,
     link: async (pin) => [(await import("./index")).linkHouse(pin)],
   },
+  retained: [
+    {
+      manifest: housesManifest1_0,
+      link: async (pin) => [(await import("./index")).linkHouse(pin)],
+    },
+  ],
 } satisfies AssetProviderPack;

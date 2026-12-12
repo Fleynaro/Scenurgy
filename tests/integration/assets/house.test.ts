@@ -13,7 +13,7 @@ import type {
   PreparedAsset,
   ProviderData,
 } from "@scenurgy/asset-sdk";
-import { housesManifest, linkHouse } from "@scenurgy/houses-pack";
+import { housesManifest, housesManifest1_0, linkHouse } from "@scenurgy/houses-pack";
 import {
   canonicalHash,
   canonicalJson,
@@ -33,14 +33,17 @@ const budget = { work: 128, triangles: 50000, bytes: 8 * 1024 * 1024 };
 const control = { signal: new AbortController().signal };
 
 /**
+ * @param manifest - Exact installed edition, including historical catalog tests.
  * @returns Independent setting and fresh production registry backed by canonical manifest data.
  * The fixture has no prior house recipe, gallery presets, user state or cached geometry.
  */
-async function fixture() {
+async function fixture(
+  manifest: typeof housesManifest | typeof housesManifest1_0 = housesManifest,
+) {
   const pin = {
-    namespace: housesManifest.namespace,
-    version: housesManifest.version,
-    digest: await canonicalHash(housesManifest),
+    namespace: manifest.namespace,
+    version: manifest.version,
+    digest: await canonicalHash(manifest),
   };
   const setting = {
     schemaVersion: 1,
@@ -55,7 +58,7 @@ async function fixture() {
     digest: await canonicalHash(setting),
   };
   const sources = new Map([
-    [pin.digest, canonicalJson(housesManifest)],
+    [pin.digest, canonicalJson(manifest)],
     [district.digest, canonicalJson(setting)],
   ] as const);
   const catalog = await loadCatalog([pin, district], {
@@ -378,3 +381,47 @@ it("distinguishes invalid residential pins from scope, cancellation and resource
   await expect(operation.prepare(input, cancelled)).rejects.toMatchObject({ name: "AbortError" });
   await expect(operation.build(request, cancelled)).rejects.toMatchObject({ name: "AbortError" });
 }, 15000);
+
+it("keeps the original pinned silhouette while mixing new frontage features in a cold worker", async () => {
+  const pins = {
+    width: 9.2,
+    depth: 13.3,
+    floors: 2,
+    modern: 0.83,
+    scifi: 0.73,
+    gothic: 0.64,
+    roof: "flat",
+    terraceWidth: 1,
+    interior: true,
+    roomsPerFloor: 2,
+  };
+  for (const edition of [housesManifest1_0, housesManifest]) {
+    const { prepare, catalog, input, build } = await fixture(edition);
+    const recipe = await prepare(pins);
+    const worker = await linkWorkerAssetRegistry(catalog, control.signal);
+    const op = worker.open(output, provider, scope);
+    const extended = edition === housesManifest;
+    for (const level of [0, 1, 2]) {
+      const rendered = await op.build(
+        { prepared: recipe, level, budget, token: input.token },
+        control,
+      );
+      if (rendered.kind !== "Witness") throw Error("Cannot restore house edition");
+      expect(geometryDigest(rendered.value)).toBe(geometryDigest(await build(recipe, level)));
+      const surfaces = draws(recipe, rendered.value);
+      const ids = new Set(surfaces.map((s) => s.part));
+      for (const id of ["buttress1.spire", "roof.vent1", "balcony.apron", "roof.shade"])
+        expect(ids.has(id)).toBe(extended);
+      expect(ids.has("roof.vent1.fin0")).toBe(extended && level < 2);
+      if (!extended) continue;
+      // A ray above the coping cuts the pyramid, independently of its winding or
+      // the broad side of the house. Probe a separate band of the cedar apron too.
+      const point = surfaces.filter((s) => s.part === "buttress1.spire");
+      const [lo, hi] = extents(point, 1);
+      expect(axisHit(surfaces, pins.width / 2 + 0.08, (lo + hi) / 2, 2, 1)?.part).toBe(
+        "buttress1.spire",
+      );
+      expect(axisHit(surfaces, 0, 3.94, 2, 1)?.part).toMatch(/^balcony\.apron/);
+    }
+  }
+}, 30000);

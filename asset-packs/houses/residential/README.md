@@ -33,3 +33,22 @@ The builder sizes the transfer before allocation, checks its scope and reports a
 The [16 recipes](examples.ts) are editable data. The [inspection projection](preview.ts) consumes the same physical survey as a runtime demand. A nonzero cutaway lifts the roof, upper storeys, selected ceiling and interior lintels, revealing the actual door gaps in plan. Stair flights remain on their departure floor. Cutaway applies to the main house in Near with rooms enabled, clamps to the highest storey and has no effect on persistent recipes. The gallery displays the number of rooms in the retained storeys. The stair lobby, balcony, studio annex and corridor are outside that count.
 
 The [gallery tests](../../../tests/unit/house-gallery.test.ts) check transfer sizes, appearance-only overrides, every example at all three levels and the independent interior switch. Run `npm exec vitest run tests/unit/house-gallery.test.ts` or `npm run test:browser -- house.spec.ts`. The [model viewer](../../../apps/client/gallery/README.md) owns Babylon PBR rendering, shadows, lighting, controls and GPU disposal.
+
+## Frontage and visual checks
+
+Edition 1.1 adds [frontage relief](frontage.ts). A modern balcony acquires a timber apron. A flat deck accepts a projecting sunshade, with diagonal outriggers and two banks of louvres under a strong science-fiction influence. Buttresses and pointed pinnacles can coexist with either roof family. Their shafts carry the shade when present. Each feature uses the actual slab, eave, height and opening constraints. A style weight above 0.45 enables the corresponding structural detail, then continuous weights size it. Far preserves the structural silhouettes and drops individual boards, strips, louvres and projecting caps. Inspection cutaways lift the full-height buttresses and entire canopy with the roof. The worker keeps the 1.0 manifest and algorithm for older saved assets.
+
+The following are actual Chromium WebGL2 captures. In the top row of the [section views](section.jpg), Alpine lodge at seed 41017 is open at the first storey, followed by the first and second plans. The bottom row shows the default corridor, lower flight and return landing with diagnostic flat colours, using the camera stations in the [interior notes](interior/README.md).
+
+![First storey perspective, both storey plans and close-up circulation views](section.jpg)
+
+In the [LOD comparison](levels.jpg), each row uses Near, Mid and Far from left to right. The perspective faces the positive Z street elevation from positive X. The eye is 0.17 radians above horizontal for Chapel conversion and 0.28 for Orbital residence. Four orthographic elevations were also inspected. Rebuild using the unedited [preset assignments](examples.ts), daylight at unit intensity, a hidden grid and the respective detail selection. The buffer measurements count positions, normals and indices. They exclude the serialized recipe and GPU resources.
+
+| Preset and seed         | Near triangles / bytes | Mid triangles / bytes | Far triangles / bytes |
+| ----------------------- | ---------------------: | --------------------: | --------------------: |
+| Chapel conversion, 1182 |     19,514 / 1,054,140 |       9,552 / 516,192 |       6,320 / 341,664 |
+| Orbital residence, 2786 |        9,362 / 505,548 |       5,100 / 275,400 |       4,296 / 231,984 |
+
+![Gothic and science-fiction dwellings at three inspection distances](levels.jpg)
+
+The [registry test](../../../tests/integration/assets/house.test.ts) combines Gothic, modern and technical relief on a narrow flat-roof dwelling outside the examples. It opens both catalog versions in fresh workers, compares geometry hashes and ray-tests a pinnacle and the apron. Run `npx vitest run tests/integration/assets/house.test.ts`. The additional work is linear in the number of storey bands and vent blades. At the supported maximum frontage each bank has at most 16 blades.

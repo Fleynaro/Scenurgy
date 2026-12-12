@@ -1,4 +1,5 @@
 import { defineConfig, runnerImport } from "vite";
+import { productionBoundary } from "./tools/stage1/production-boundary";
 import type { PreviewServer } from "vite";
 import type * as LocalEndpoint from "./apps/world-host/director-translation/local-endpoint";
 import { existsSync } from "node:fs";
@@ -45,6 +46,7 @@ const otlpProxy = {
 export default defineConfig({
   root: fileURLToPath(new URL("./apps/client", import.meta.url)),
   plugins: [
+    productionBoundary(),
     {
       name: "local-director-translation",
       apply(config, { isPreview }) {
@@ -71,7 +73,7 @@ export default defineConfig({
       },
     },
   },
-  worker: { format: "es" },
+  worker: { format: "es", plugins: () => [productionBoundary()] },
   // Havok locates its adjacent WASM via import.meta.url. Vite dev prebundling
   // relocates its JS without that binary, so the package must stay in place.
   optimizeDeps: {

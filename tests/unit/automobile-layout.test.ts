@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { defaults, fields, parameters } from "@scenurgy/automobiles-pack/parameters";
-import { layout } from "@scenurgy/automobiles-pack/layout";
+import { defaults, fields, parameters } from "@scenurgy/vehicles-pack/automobiles/parameters";
+import { layout } from "@scenurgy/vehicles-pack/automobiles/layout";
 it("keeps one closed road-car schema across partial inputs, storage and the editor", () => {
   expect(parameters({})).toEqual(defaults);
   expect(Object.keys(defaults)).toEqual(fields.map((f) => f.key));

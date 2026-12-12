@@ -4,14 +4,14 @@ import { expect, test } from "@playwright/test";
 
 const views = ["front", "back", "left", "right", "top", "bottom", "perspective"] as const;
 
-test("Automobiles filters controls, edits paint and compares the same car at three levels", async ({
+test("Vehicles filters controls, edits paint and compares the same car at three levels", async ({
   page,
 }, info) => {
   await page.goto("/models.html");
   const pack = page.getByLabel("Asset pack");
-  await pack.selectOption("automobiles");
-  await expect(pack).toHaveValue("automobiles");
-  const path = "/models.html?model=automobiles%2Fmodern-car";
+  await pack.selectOption("vehicles");
+  await expect(pack).toHaveValue("vehicles");
+  const path = "/models.html?model=vehicles%2Fmodern-car";
   const card = page.getByRole("link", { name: "Modern car", exact: true });
   await expect(card).toHaveAttribute("href", path);
   await card.click();
@@ -141,4 +141,38 @@ test("Automobiles filters controls, edits paint and compares the same car at thr
   await expect(facts.filter({ hasText: "Provider" }).locator("dd")).toHaveText(
     "automobiles:modernCar",
   );
+});
+
+test("opens pre-move car links, favorites and settings under the Vehicles key", async ({
+  page,
+}) => {
+  const old = "automobiles/modern-car";
+  await page.addInitScript((key) => {
+    localStorage.setItem("scenurgy.gallery.favorites.1", JSON.stringify([key]));
+  }, old);
+  await page.goto("/models.html?model=" + encodeURIComponent(old));
+  const favorite = page.getByRole("button", { name: "Favorite Modern car" });
+  await expect(favorite).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 });
+  await favorite.click();
+  await expect(favorite).toHaveAttribute("aria-pressed", "false");
+  await favorite.click();
+  expect(await page.evaluate(() => localStorage.getItem("scenurgy.gallery.favorites.1"))).toBe(
+    JSON.stringify(["vehicles/modern-car"]),
+  );
+
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Save settings" }).click();
+  const settings = JSON.parse(await readFile(await (await download).path(), "utf8")) as {
+    builder: string;
+    values: { length: number };
+  };
+  expect(settings.builder).toBe("vehicles/modern-car");
+  settings.builder = old;
+  settings.values.length = 5.8;
+  await page.getByLabel("Load settings file").setInputFiles({
+    name: "before-move.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(settings)),
+  });
+  await expect(page.getByLabel("Body length value")).toHaveValue("5.8");
 });

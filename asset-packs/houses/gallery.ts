@@ -26,6 +26,12 @@ export default [
       "Дом",
     ],
     presets: examples,
+    // The row-major atlas follows the editable recipes. Vite fingerprints it for both entry points.
+    presetSheet: {
+      url: new URL("./thumbnails.jpg", import.meta.url).href,
+      columns: 4,
+      aspect: 1.25,
+    },
     fields: [
       {
         key: "lod",

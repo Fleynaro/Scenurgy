@@ -19,3 +19,5 @@ Packages expose explicit workspace exports. [Telemetry](telemetry/README.md) own
 [Asset runtime](asset-runtime/README.md) links exact catalog metadata to authorized provider operations and validates their prepared recipes and CPU outputs.
 
 [Rule SDK](rule-sdk/README.md) compiles typed declarations into pack symbols, formal programs and inspection metadata. [Spatial solver](spatial-solver/README.md) supplies reusable geometric relations and bounded search. [Generation planning](generation/planning/README.md) joins symbolic alternatives to physical trials and the publication barrier.
+
+[Player SDK](player-sdk/README.md) supplies the public form, admission and projection contracts for trusted player extensions.

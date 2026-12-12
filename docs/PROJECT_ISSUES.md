@@ -740,7 +740,7 @@ Edition 1.6.0 adds the [Munificent frigate](../asset-packs/star-wars/munificent/
 
 Edition 1.7.0 adds the [Imperial Star Destroyer](../asset-packs/star-wars/star-destroyer/README.md) under the existing cruiser type. The [registry probes](../tests/integration/assets/arclight-catalog.test.ts) cover all 28 retained recipes from 1.0.0 through 1.6.0. The [ship probes](../tests/integration/assets/star-destroyer.test.ts) distinguish all seven drive assemblies and the hangar shutters at each level. Their CPU intersections and contact tests do not measure mobile performance or prove complete character perception.
 
-The [Automobiles pack](../asset-packs/automobiles/README.md) contributes one unscoped type and repeatable road-car design. Its 28 gallery examples are parameter assignments without separate design or subject identities. The [vehicle registry probes](../tests/integration/assets/automobile.test.ts) check discovery in an unrelated setting, pin admission, detached replay, tyre supports and first surface hits at each LOD. This covers generic vehicle selection without closing the named-subject gate.
+The [Vehicles pack](../asset-packs/vehicles/README.md) contributes one unscoped type and repeatable road-car design. Its 28 gallery examples are parameter assignments without separate design or subject identities. The [vehicle registry probes](../tests/integration/assets/automobile.test.ts) check discovery in an unrelated setting, pin admission, detached replay, tyre supports and first surface hits at each LOD. This covers generic vehicle selection without closing the named-subject gate.
 
 The [Arclight catalog cases](../tests/integration/assets/arclight-catalog.test.ts) load the procedural cruiser alongside Atlas. The Star Wars scope resolves its design alias and linked operation. The Atlas scope rejects the same qualified design, and a separately hashed manifest with the original version and operation IDs remains discoverable with its executable entry unlinked.
 
@@ -858,6 +858,8 @@ The [finite floor fixture](STAGE_1_IMPLEMENTATION_STATUS.md#t05-measured-static-
 - **History** — Registered OPEN on 2026-12-11. Transitioned to IN_PROGRESS after implementing and testing the exact decimal gateway policy.
 
 ### P20
+
+**2026-12-12 · Mixed recovery through `37c322b`.** [One admitted addition](GOAL_DRIVEN_MIGRATION.md#a-retained-interior-and-a-new-crossing) now combines a retained enclosure, generated service pair, another bank and a new deck. Previously fixed terrain can acquire routes where every incident quad remains level. The first site no longer assumes revision one. A branch that cannot be read back within the current history page fails before commitment. The release preflight returned pending at `b915351`, including missing assertion profiles and manifest. This does not establish the separate Stage 1 release gate.
 
 **2026-12-12 · Integrated audit through `7ddab89` · IN_PROGRESS.** [Gate-by-gate evidence](GOAL_DRIVEN_MIGRATION.md#integrated-recovery-audit) supersedes the earlier R5, R7 and R11 checkpoints. The production site path now links cross-pack conditional derivation, independent measurements, retained services, nested physical support, aisle clearance and exterior access. Two recovered worlds have [visual comparisons](images/README.md#p20-engine-captures). Outstanding work includes a durable representation for new site obligations without fresh stock and release-wide GD06 verification. Do not infer an unrestricted cross-catalog merge from composable operations within a lock.
 

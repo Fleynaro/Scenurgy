@@ -2,11 +2,11 @@
 
 [Engine root](../README.md) · [Asset SDK](../packages/asset-sdk/README.md) · [Stage 1 starter catalog](../docs/STAGE_1_WORLD_GENERATOR_PLAN.md#starter-builder-catalog-mandatory)
 
-The [model library](../apps/client/gallery/README.md) discovers a separate trusted `gallery.ts` entry in each installed pack. Each builder owns its parameter examples. [Base](base/gallery.ts), [interior](interior/gallery.ts), [nature](nature/gallery.ts), [settlement](settlement/gallery.ts), [Atlas](atlas/gallery.ts), [Meridian](meridian/gallery.ts) and [Star Wars](star-wars/gallery.ts) currently export renderable previews. Keep these optional imports outside the generation registry.
+The [model library](../apps/client/gallery/README.md) discovers a separate trusted `gallery.ts` entry in each installed pack. Each builder owns its parameter examples. [Base](base/gallery.ts), [interior](interior/gallery.ts), [nature](nature/gallery.ts), [settlement](settlement/gallery.ts), [Atlas](atlas/gallery.ts), [Meridian](meridian/gallery.ts), [Star Wars](star-wars/gallery.ts) and [Vehicles](vehicles/gallery.ts) currently export renderable previews. Keep these optional imports outside the generation registry.
 
 These workspaces own reusable procedural content and authored resources. Engine code consumes the public SDK and registers only explicitly authorized pack exports. Packs do not depend on a live World, client view or renderer. The [base pack](base/README.md) supplies reusable geometry and will hold shared surface recipes. The [interior pack](interior/README.md) supplies local furniture construction. The [Atlas pack](atlas/README.md) supplies a setting-scoped original courier with immutable model pins. Further packs will expose focused layout and regional providers through the same contracts.
 
-The [Automobiles pack](automobiles/README.md) supplies one configurable modern road vehicle. Its [28 examples](automobiles/showroom.jpg) cover nine body profiles with independent trim, lighting, tyre, cabin and paint controls. It has no setting restriction once admitted.
+The [Vehicles pack](vehicles/README.md) groups transport builders by family. Its first family, [automobiles](vehicles/automobiles/README.md), supplies a configurable modern road vehicle. Its [28 examples](vehicles/automobiles/showroom.jpg) cover nine body profiles with independent trim, lighting, tyre, cabin and paint controls. It has no setting restriction once admitted.
 
 The [Meridian pack](meridian/README.md) supplies a second, independently pinned civilian courier with its own setting-scoped alias.
 

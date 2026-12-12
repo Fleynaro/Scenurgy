@@ -5,46 +5,19 @@ import "@babylonjs/core/Culling/ray";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Scene } from "@babylonjs/core/scene";
-import type { Vec3 } from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
 import { bindFlightInput } from "./input";
-import type { FlightAction } from "./input";
+import type { FlightSession, FlightView } from "@scenurgy/player-sdk";
 import { markFlightPick } from "./selection";
 import type { FlightPick } from "./selection";
 
-export type { FlightAction, FlightPick };
+export type { FlightAction, FlightSession, FlightView } from "@scenurgy/player-sdk";
+export type { FlightPick };
 
 /** Stable low-cardinality diagnostic names for explicit player actions. */
 export type FlightPhase = "renderer.flight.enter" | "renderer.flight.pick" | "renderer.flight.exit";
 /** Host-parented optional observation, independent of the lifetime of native objects. */
 export type FlightObserver = (phase: FlightPhase) => Pick<OperationObservation, "finish">;
-
-/** Control of a single free camera. Replaced and released sessions cannot affect later entries. */
-export interface FlightSession {
-  /** @returns Current eye in scene/frame metres, including after movement on the latest paint. */
-  position(): Vec3;
-  /** @param action - Movement or boost. @param down - Pressed or released on the movement pad. */
-  hold(action: FlightAction, down: boolean): void;
-  /** Return to the position and viewing direction recorded on entry. */
-  reset(): void;
-  /** Dismiss the current selection and its highlight. */
-  clearSelection(): void;
-  /** Release flight inputs and restore the originally active viewport camera and its controls. */
-  exit(): void;
-}
-
-/** Read-only inspection capability published by a live renderer once its scene is ready. */
-export interface FlightView<T> {
-  /** True while a flight session owns this viewport. */
-  readonly active: boolean;
-  /** @param onPick - Receives a resolved surface value or null on a miss or selection release.
-   * @returns A flight session borrowing the current scene and starting at its active camera. */
-  enter(onPick: (value: T | null) => void): FlightSession;
-  /** Retire the current selection when a renderer replaces displayed bindings. */
-  clearSelection(): void;
-  /** Release this capability and any active camera/input/selection resources. */
-  dispose(): void;
-}
 
 /** The renderer supplies only scale and its own mapping from native geometry to inspected data. */
 interface FlightOptions<T> {

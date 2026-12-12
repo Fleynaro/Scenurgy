@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../ui/Icon";
 import { WorkspaceHeader } from "../ui/Workspace";
-import { curated, matches, packName } from "./catalog";
+import { acceptsKey, curated, matches, packName } from "./catalog";
 import type { Catalog } from "./catalog";
 import { GallerySession } from "./session";
 import { ModelCard } from "./Thumbnail";
@@ -36,15 +36,24 @@ export default function GalleryScreen({ route }: { readonly route: string }) {
     const session = new GallerySession();
     fail("");
     session.request({ kind: "catalog" }, (r) => {
-      if (r.kind === "catalog") setVisit({ catalog: r.catalog, session });
-      else if (r.kind === "error") fail(r.error);
+      if (r.kind === "catalog") {
+        // Normalize once at admission. Leave favorites for uninstalled packs
+        // untouched and persist the canonical keys on the next user edit.
+        setStars((saved) => {
+          const next = new Set(saved);
+          for (const item of r.catalog.items)
+            for (const old of item.previousKeys ?? []) if (next.delete(old)) next.add(item.key);
+          return next;
+        });
+        setVisit({ catalog: r.catalog, session });
+      } else if (r.kind === "error") fail(r.error);
     });
     return () => {
       session.dispose();
     };
   }, [round]);
   const items = visit?.catalog.items;
-  const entry = items?.find((i) => i.key === selected);
+  const entry = items?.find((i) => acceptsKey(i, selected));
   const categories = useMemo(
     () => Array.from(new Set(items?.map((i) => i.category))).sort(),
     [items],

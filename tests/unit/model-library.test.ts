@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { GalleryBuilder, GalleryMesh } from "@scenurgy/asset-sdk";
 import { Parameters, readHexColor } from "../../apps/client/gallery/Parameters";
 import {
+  acceptsKey,
   checkedValues,
   curated,
   discover,
@@ -126,6 +127,24 @@ describe("builder browser", () => {
     ]);
     expect(sorted.filter((c) => matches(c, " cERamIc  dinner Polished CRAFT "))).toHaveLength(3);
     expect(sorted.filter((c) => matches(c, "travel unknown"))).toHaveLength(0);
+  });
+  it("reads previous gallery keys without creating callable aliases or shadowing other cards", async () => {
+    const { catalog, builders } = await discover({
+      "../craft/gallery.ts": load({
+        ...sample,
+        previousKeys: ["old/dish", "old/shared", "travel/saucer", "../invalid"],
+      }),
+      "../travel/gallery.ts": load({ ...sample, previousKeys: ["old/shared"] }),
+    });
+    expect([...builders.keys()]).toEqual(["craft/saucer", "travel/saucer"]);
+    expect(catalog.warnings).toHaveLength(3);
+    const matching = (key: unknown) =>
+      catalog.items.filter((c) => acceptsKey(c, key)).map((c) => c.key);
+    expect(matching("old/dish")).toEqual(["craft/saucer"]);
+    expect(matching("travel/saucer")).toEqual(["travel/saucer"]);
+    for (const invalid of ["old/shared", "../invalid", null, ["old/dish"]]) {
+      expect(matching(invalid)).toEqual([]);
+    }
   });
   it("rejects non-step, unknown, out-of-bounds or untyped recipe controls", () => {
     const valid = { diameter: 0.3, gloss: true };

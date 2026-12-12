@@ -1,4 +1,4 @@
-# automobiles asset pack — builder requirements
+# vehicles asset pack — builder requirements
 
 Inherits [repository AGENTS.md](../../AGENTS.md) and [asset pack AGENTS.md](../AGENTS.md). These rules apply to this entire pack.
 

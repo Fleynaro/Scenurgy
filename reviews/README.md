@@ -6,6 +6,8 @@ These reports record the behavior of specific source revisions. Use the commit i
 
 ## Reports
 
+- [12 December 2026 · P20 recovery](2026-12-12-p20-recovery.md) traces admission, physical negotiation, publication, restoration, pack substitution and remaining release risks.
+
 - [11 December 2026 · Can the director leave most of the world unspecified?](2026-12-11-goal-driven-generation.md) follows World.Generate from the director's constraints through rule expansion, placement, publication and recovery. It includes a finding index, source permalinks, regression cases and [runnable probes](2026-12-11-goal-driven-generation.md#reproducing-the-findings).
 
 ## Reading the evidence

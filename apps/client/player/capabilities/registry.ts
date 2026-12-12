@@ -1,18 +1,19 @@
-import type { PlayerCapability, PlayerDraftContext } from "./contract";
+import type {
+  PlayerCapability,
+  PlayerDraftContext,
+  PlayerRegistration,
+} from "@scenurgy/player-sdk";
 
-interface PlayerRegistration {
-  readonly order: number;
-  readonly capability: PlayerCapability;
-  readonly retained?: () => Promise<readonly PlayerCapability[]>;
-}
-
-/** Only trusted client view modules contribute a presentation. A pack can supply rules,
- * providers or a solver without a view. A preset cannot introduce a new capability. */
+/** Built-in and pack-owned presentation entries are pinned by the client build.
+ * A command, preset or archive can only select among the resulting local capabilities. */
 const views = Object.values(
-  import.meta.glob<PlayerRegistration>("./*.player.ts", {
-    eager: true,
-    import: "registration",
-  }),
+  import.meta.glob<PlayerRegistration>(
+    ["./*.player.ts", "../../../../asset-packs/*/player/*.player.ts"],
+    {
+      eager: true,
+      import: "registration",
+    },
+  ),
 ).sort(
   (a, b) =>
     a.order - b.order ||

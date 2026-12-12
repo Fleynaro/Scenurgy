@@ -243,22 +243,31 @@ export class WorldJournal {
    * An active or retired-but-retryable command cannot be represented by a
    * terminal receipt: silently dropping it would change redelivery semantics.
    * The host must additionally quiesce any non-journal simulation effects.
-   * @returns Frozen head and both complete prefixes; never just the first page.
+   * @param receiptBudget - Host-authorized maximum count for this capture. The
+   * default retains the small-root contract. Larger archives should be captured
+   * and encoded by a worker with an explicit memory budget.
+   * @returns Frozen head and both complete prefixes, including receipt-only commands.
    */
-  public captureRootCheckpoint(): WorldReplayCheckpoint {
+  public captureRootCheckpoint(receiptBudget = 100): WorldReplayCheckpoint {
     const { head, claimCount } = this.state;
     if (head.parent !== undefined)
       throw new WorldFault("InvalidProposal", "Root checkpoint cannot discard fork ancestry");
     if (claimCount !== 0)
       throw new WorldFault("CommandConflict", "Cannot checkpoint unresolved command claims");
-    // Each batch has exactly one committed receipt. Bounding both by receipt
-    // count therefore makes a single read of each index sufficient.
-    if (head.commandCursor > 100)
-      throw new WorldFault("BudgetExceeded", "Small root checkpoint receipt limit exceeded");
+    // One authorized writer barrier pins both immutable indexes. Each nonempty
+    // batch has one receipt, but cancellation and idempotent observations can
+    // advance the receipt cursor without consuming an event revision. Neither
+    // count may be inferred by truncating the other index to a public query page.
+    if (!Number.isSafeInteger(receiptBudget) || receiptBudget < 0 || head.commandCursor > receiptBudget)
+      throw new WorldFault("BudgetExceeded", "Root checkpoint receipt limit exceeded");
+    const batches = this.state.batches.page("", undefined, head.revision).map(([, item]) => item);
+    const receipts = this.state.receipts.page("", undefined, head.commandCursor).map(([, item]) => item);
+    if (batches.length !== head.revision || receipts.length !== head.commandCursor)
+      throw new WorldFault("InvalidProposal", "Incomplete root history");
     return Object.freeze({
       head,
-      batches: this.batches(undefined, 100),
-      receipts: this.commandReceipts(undefined, 100),
+      batches: Object.freeze(batches),
+      receipts: Object.freeze(receipts),
     });
   }
 

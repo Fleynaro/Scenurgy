@@ -1,5 +1,6 @@
-/** Continuous camera actions shared by physical keys and the on-screen movement pad. */
-export type FlightAction = "forward" | "back" | "left" | "right" | "up" | "down" | "boost";
+import type { FlightAction } from "@scenurgy/player-sdk";
+
+export type { FlightAction } from "@scenurgy/player-sdk";
 
 const bindings = new Map<string, FlightAction>([
   ["KeyW", "forward"],

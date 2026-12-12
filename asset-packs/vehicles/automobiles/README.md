@@ -1,6 +1,6 @@
 # Automobiles
 
-[Asset packs](../README.md) · [Editor and admission schema](parameters.ts)
+[Vehicles](../README.md) · [Editor and admission schema](parameters.ts)
 
 One four-wheel platform accepts independent silhouette, stance, lighting, trim and paint constraints. The invariant is that the same wheel envelope determines wheel openings, wheel centres and the road contacts. A short high-clearance hatch with maximum tyre size, a glass roof and a long-wheelbase coupe with two-tone paint must keep four ground contacts as detail changes. A request for an unsupported axle arrangement must fail at admission.
 
@@ -8,15 +8,15 @@ The drawing is right-handed in metres. X runs across the vehicle, Y is up from t
 
 ![Six cars assembled by the same road-car provider](cars.jpg)
 
-[All 28 presets with names](showroom.jpg) · [Orthographic views and LOD comparison](levels.jpg) · [Public registry checks](../../tests/integration/assets/automobile.test.ts) · [Editor test](../../tests/browser/automobile.spec.ts)
+[All 28 presets with names](showroom.jpg) · [Orthographic views and LOD comparison](levels.jpg) · [Public registry checks](../../../tests/integration/assets/automobile.test.ts) · [Editor test](../../../tests/browser/automobile.spec.ts)
 
 ## Modern car
 
-Run `npm run dev` and open [the local workbench](http://localhost:5173/models.html?model=automobiles%2Fmodern-car), or select **Automobiles → Modern car** in the asset library. Expand **Browse 28 presets** to compare previews or use the **Preset** dropdown. Pick one of the 28 [showroom presets](presets.ts), filter the parameter groups and edit any field. For a large refit, turn off **Live update** and use **Regenerate** once. A preset always restores every field, including the camera-independent detail level. RGB values can be selected visually or entered as six hex digits.
+Run `npm run dev` and open [the local workbench](http://localhost:5173/models.html?model=vehicles%2Fmodern-car), or select **Vehicles → Modern car** in the asset library. Expand **Browse 28 presets** to compare previews or use the **Preset** dropdown. Pick one of the 28 [showroom presets](presets.ts), filter the parameter groups and edit any field. For a large refit, turn off **Live update** and use **Regenerate** once. A preset always restores every field, including the camera-independent detail level. RGB values can be selected visually or entered as six hex digits.
 
 The class combines cues from the supplied compact sedan, long-roof estate, luxury crossover, upright 4×4, streamlined electric hatch, retro coupe, mid-engine sports car and striped muscle car photographs. They inform the proportions and detailing. The emblems, plates and names are fictional. No photographs, external models or branded textures are used at runtime.
 
-The installed operation is `automobiles:modernCar`, producing `automobiles:Car` with design `automobiles:road-car-v1`. The [manifest](manifest.ts) is unscoped. A host must still admit its pack pin. The [entry point](index.ts) accepts sparse typed pins. For example, the following car has a tall ride, white roof and trail equipment.
+The installed operation is `automobiles:modernCar`, producing `automobiles:Car` with design `automobiles:road-car-v1`. The [catalog](catalog.ts) is unscoped. A host must still admit its pack pin. The [entry point](index.ts) accepts sparse typed pins. For example, the following car has a tall ride, white roof and trail equipment.
 
 ```json
 {

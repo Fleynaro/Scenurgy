@@ -15,6 +15,7 @@ const levels = [
  * state and camera. All mesh creation goes through the production link. */
 const automobile: GalleryBuilder = {
   id: "modern-car",
+  previousKeys: ["automobiles/modern-car"],
   name: "Modern car",
   description:
     "Shape a city hatch, sports sedan, off-roader or track car. Tune the body, lights, wheels, cabin and paint independently.",

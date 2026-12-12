@@ -2,7 +2,7 @@ import { useRef, useState, useLayoutEffect, useEffect } from "react";
 import type { GalleryValues } from "@scenurgy/asset-sdk";
 import { Icon } from "../ui/Icon";
 import type { Card } from "./catalog";
-import { checkedValues, packName } from "./catalog";
+import { acceptsKey, checkedValues, packName } from "./catalog";
 import { Details } from "./Details";
 import { ModelPrompt } from "./ModelPrompt";
 import type { Output } from "./jobs";
@@ -263,7 +263,7 @@ export default function ModelViewer({
         !data ||
         typeof data !== "object" ||
         !("builder" in data) ||
-        data.builder !== item.key ||
+        !acceptsKey(item, data.builder) ||
         !("version" in data) ||
         data.version !== 1 ||
         !("values" in data)
