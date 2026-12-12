@@ -11,3 +11,5 @@ Unsupported constraints are rejected. A sample is a pure function of its
 absolute cursor. [Inspector clips](index.ts) resample the first three looping
 scores onto the actual bind skeleton. The separate Motion editor preserves
 the original score with expressions and diagnostic markers.
+
+[Avian movement](./birds/README.md) includes flight and foot contact.

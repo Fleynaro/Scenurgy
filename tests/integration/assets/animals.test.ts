@@ -93,3 +93,67 @@ test("unseen working dog, independent surfaces, seed and direct constraints", as
     expect(pose.diagnostics).toEqual([]);
   }
 });
+
+// A species name is not a motion capability. Build each actual skinned rig
+// once and seek every editable score out of order, including non-looping
+// scores not used for the inspector's three short clips.
+for (const card of gallery)
+  test(
+    card.name + " motion FK, layer admission, loops and deterministic random access",
+    async () => {
+      const m = await card.build(checkedValues(card, { ...card.presets[0]?.values, lod: "mid" })),
+        rig = m.rig;
+      if (!rig) throw Error("Missing rig");
+      const solver = animalMotions.find((s) => s.supportsRig(rig));
+      if (!solver) throw Error("No matching solver");
+      for (const [index, p] of solver.presets.entries()) {
+        const score = solver.compile(rig, p.request);
+        const frame = score.sample(0.37 * p.request.duration);
+        score.sample(p.request.duration);
+        expect(score.sample(0.37 * p.request.duration)).toEqual(frame);
+        let maxError = 0,
+          displacement = 0;
+        const start = score.sample(0),
+          end = score.sample(p.request.duration);
+        for (let f = 0; f <= 10; f++) {
+          const pose = score.sample((f * p.request.duration) / 10);
+          for (const [i, j] of rig.joints.entries()) {
+            const a = pose.positions[i],
+              b = pose.positions[j.parent],
+              ref = rig.joints[j.parent]?.at,
+              q = pose.rotations[i],
+              initial = start.rotations[i];
+            if (!a || !q || !initial) throw Error("Incomplete pose");
+            maxError = Math.max(maxError, Math.abs(1 - Math.hypot(...q)));
+            displacement = Math.max(
+              displacement,
+              ...q.map((v, k) => Math.abs(v - (initial[k] ?? 0))),
+            );
+            if (b && ref) {
+              const distance = (x: typeof a, y: typeof b) =>
+                Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
+              maxError = Math.max(maxError, Math.abs(distance(a, b) - distance(j.at, ref)));
+            }
+          }
+          if (p.id === "walk") expect(pose.support.length).toBeGreaterThanOrEqual(1);
+          if (p.id === "flap") expect(pose.support).toHaveLength(0);
+        }
+        expect(maxError, p.id).toBeLessThan(1e-5);
+        expect(displacement, p.id).toBeGreaterThan(0.001);
+        if (index < 3) {
+          expect(
+            end.positions
+              .flat()
+              .every((n, i) => Math.abs(n - (start.positions.flat()[i] ?? 0)) < 1e-6),
+            p.id,
+          ).toBe(true);
+        }
+        expect(() =>
+          solver.compile(rig, {
+            ...p.request,
+            tracks: [{ id: "bad", kind: "face", channels: { notAChannel: 0.3 } }],
+          }),
+        ).toThrow();
+      }
+    },
+  );
