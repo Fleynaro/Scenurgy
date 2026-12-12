@@ -69,3 +69,9 @@ Use the stricter [grounded district option](grounded-district.ts) when the host 
 both road and land evidence. It admits every selected lane only with direct bedding or a
 complete line of its own bearings. A fixed bed binds that corridor to the requested source.
 The component does not certify district terminal joins, obtain a grant or publish a World.
+
+Treat a terminal as immutable retained stock, not a road flag. [Terminal joins](terminal-joins.ts)
+read measured owner stubs at their free ends, preserve exact scope and direction, and check a
+directed linked trip through the new network. Inexact Site mesh rims are not rounded into this
+lattice; a different verified boundary provider is necessary. The join does not authorize
+publication or give a new traffic right.
