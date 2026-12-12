@@ -23,7 +23,7 @@ import {
   type RoadRecoveryPorts,
 } from "../../../apps/client/rendering/site/transport/source";
 import { climb, elevated, landing } from "./frontier-road-demand";
-import { id, read, retain, type samples } from "./frontier-road-source";
+import { id, read, retain, type Sample } from "./frontier-road-source";
 
 const signal = new AbortController().signal;
 
@@ -31,7 +31,7 @@ const signal = new AbortController().signal;
  * @param reverse - Flip the two legal offset footing costs before publication.
  * @returns The real World plus a fresh cold installation preferring the OTHER
  * footing. A new free choice would be legal, buildable and the wrong answer. */
-export async function installedRoad(profile: (typeof samples)[number], reverse = false) {
+export async function installedRoad(profile: Sample, reverse = false) {
   const kit = await installSiteProviders([habitatSitePack, layeredRoadSitePack]);
   const { journal, genesis } = await retain(profile, 0, 0.125, kit);
   const before = journal.head();

@@ -69,3 +69,14 @@ owners even when a different valid footing is now cheaper. It pairs original
 and nested continuation reads with independently changed frame, pose, recipe,
 receipt, member, reservation and late-writer controls. It does not install
 runtime bodies. See the [read contract](../../../apps/client/rendering/site/transport/README.md).
+
+[Signed page preparation](road-page.test.ts) uses two independent opposite
+orientations and fresh seeds. Its [test chamber](road-page-chamber.ts) mounts
+the real parked shapes once, never recooking them from the visible draws.
+It checks the high incline, turnout, three piers and lower paving together at
+two display origins. Compare the nearest Babylon face and labelled part to a
+separate Havok body hit, probe both sides of the joins, and sweep the upper
+and lower routes in both directions. Presentation and cancellation failures
+must not consume another body's lease. Only the chamber mounts bodies; the
+[production page](../../../apps/client/rendering/site/transport/runtime.ts)
+does not switch the active window.

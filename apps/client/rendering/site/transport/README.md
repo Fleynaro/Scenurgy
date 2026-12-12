@@ -154,3 +154,40 @@ continuation and fresh suppliers that actually prefer a different footing.
 They also isolate a changed pose with an unchanged recipe. This is an
 opt-in read of one group, not permission to build additional roads or infer
 clearance in another frame.
+
+## Park a complete road group for a signed window
+
+Use [prepareRoadPage](runtime.ts) after `restoreRoadGroup`, with that exact group,
+journal, installation, a right-handed V2 scene and a host signal. A fresh
+recovery is required on another World, fork or head. Passing the same fields
+in a new object is not a new issue.
+
+* The [page readback](page-stock.ts) checks the entire live inventory, member
+  placements and SDK descriptors before copying any geometry. It detaches all
+  incoming mutable layers before yielding, then compares fresh owner-local
+  visual **and** contact seals with the original World commitment. A missing
+  member or a changed face rejects the page before any native upload.
+* V1 allows up to 32 members at 6 KiB each, capped at 192 KiB together.
+  `maxBytes` can only lower that limit. `visualBytes` and `contactBytes`
+  measure the indexed payloads, not GPU allocations, transient hash scratch or
+  Havok memory. No partial set is returned on exhaustion.
+* A successful page owns one draw and one **unbound** native shape per member.
+  Both already include the member translation relative to the signed block.
+  For a floating viewport apply only `page.origin - window.origin` in XZ, to
+  both layers. A nonrepresentable point, a point outside this single page or a
+  different kind of pose requires another adapter. The visual ranges retain
+  the original slot-to-part map; contact attribution is per body.
+* `roadPageCurrent` checks this parked issue, its original group and backend,
+  not the contents of a subsequently transferred draw. Keep exclusive custody
+  of the draw buffers. Never infer complete coverage from this page alone.
+  The host must account for retained pavement, terrain, other obstacles and
+  owner conflicts, and recheck the live group before any handoff.
+* Abort during staging unwinds every allocated shape. On a successful return,
+  ownership transfers to the host: revoke the parked page on expiry, unbind
+  any bodies first, call `page.dispose()` and drop the draws. There is no live
+  player, renderer or physics lease switch here.
+
+[Paired probes](../../../../../tests/integration/spatial/road-page.test.ts)
+measure the retained lower street and elevated members together, in page and
+Site coordinates. They test independent optical picks and native queries, not
+a screenshot or an enabled player path.

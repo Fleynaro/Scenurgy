@@ -47,7 +47,7 @@ export const samples = [
   { seed: 743712613, yaw: 1 },
   { seed: 480263513, yaw: 2 },
 ] as const;
-type Sample = (typeof samples)[number];
+export type Sample = { readonly seed: number; readonly yaw: 0 | 1 | 2 | 3 };
 
 /** @param yaw - Whole quarter turns in the right-handed frame. @returns
  * Original survey stations and the true block-local basis at the bridge
