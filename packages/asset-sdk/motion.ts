@@ -152,6 +152,8 @@ export interface MotionFrame {
   events: readonly string[];
 }
 export interface MotionProgram {
+  /** Absolute scheduling metadata for editors, independent of the display FPS. */
+  intervals?: readonly { track: MotionTrack; start: number; duration: number }[];
   /** Local XYZ radian bounds and approximate link capsule radii in metres. */
   joints?: readonly { joint: number; min: MotionVec; max: MotionVec; radius: number }[];
   /** Absolute seconds. No accumulator, history, event dispatch or World effects. */

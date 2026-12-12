@@ -11,3 +11,5 @@ The pack produces pose data with no drawable triangles. Materials, optical owner
 The lightweight [embedded clip adapter](clips.ts) bakes eight in-place examples on demand for legacy Babylon AnimationGroup controls. It takes a parent-ordered rig, derives leg and arm lengths from bind centres and samples local quaternions with closed loop endpoints. It has no dependency on the character pack or editor catalog. Run `npx vitest run human gallery-rig` from the repository root to verify that the same clothing, facial morphs and anatomy still deform on each render level.
 
 [Link geometry and resolved controls](kinematics/README.md) operate entirely in bind and actor space. The solver is independent of both the example library and Babylon.
+
+[Signal compilation](synthesis/README.md) validates a versioned score and separates authoring time from absolute playback time.
