@@ -14,31 +14,37 @@ import { segments } from "./shell";
  * colour preserves both the radial pattern and its contrast.
  */
 function iris(d: Draft, f: Face, side: Side, parent: string): void {
-  const radius = 5.0 + 1.55 * f.p.irisSize;
+  // About 12 mm of iris sits behind a narrower lid aperture. The
+  // upper rim is naturally occluded, preventing a constant startled gaze.
+  const radius = 5.41 + 1.55 * f.p.irisSize;
   const at = f.pos([side * f.eye, 110, cornea(f, f.eye, 110)]);
   for (const pupil of [false, true]) {
     const name = pupil ? "pupil" : "iris";
     d.part(parent + "." + name, name, parent, at, name, 2, (m, lod) => {
-      const count = ([30, 18, 10] as const)[lod];
+      const count = ([32, 18, 10] as const)[lod];
       m.grid(
         count,
         pupil ? 1 : ([4, 3, 2] as const)[lod],
         (s, v) => {
           const angle = s * Math.PI * 2,
-            r = radius * (pupil ? 0.43 * v : mix(0.419, 1, v));
+            r = radius * (pupil ? 0.409 * v : mix(0.397, 1, v));
           const u = side * f.eye + r * Math.cos(angle);
-          const y = 110.7 + r * Math.sin(angle);
+          const y = 110.26 + r * Math.sin(angle);
           const z = cornea(f, Math.abs(u), y) + (pupil ? 0.53 : 0.42);
+          // Darken the superior hemisphere continuously under the upper
+          // lid, then add a warm inner collarette and a narrow limbal ring.
+          // Incommensurate radial frequencies break up spoke-like repetition.
+          const warm = pupil ? 0 : bell(v - 0.24, 0.22);
           const light = pupil
             ? 1
-            : (0.76 + 0.24 * Math.sin(47 * angle) + 0.16 * Math.cos(23 * angle)) *
-              (1.14 - 0.92 * v ** 6) *
-              (1 - 0.25 * Math.sin(angle));
+            : (0.49 + 0.16 * Math.sin(13 * angle + v) + 0.12 * Math.cos(23 * angle - 2 * v)) *
+              (1.02 - 0.82 * v ** 6) *
+              (1 - 0.57 * Math.sin(angle));
           const pos: V = [f.skin(u, 110)[0], y, z];
           return m.weld(f.pos(pos), "head", expressions(f, pos, u, { globe: true, gaze: true }), [
-            light,
-            light,
-            light,
+            light * (1 + 0.35 * warm),
+            light * (1 + 0.09 * warm),
+            light * (1 - 0.22 * warm),
           ]);
         },
         true,
@@ -69,14 +75,30 @@ function brow(d: Draft, f: Face, side: Side, id: string): void {
           (2.4 + 6 * f.p.browThickness) *
           (0.22 + 0.78 * Math.sin(Math.PI * s) ** 0.42) *
           (1.1 - 0.47 * s);
-        const y = f.brow + 2.1 * bell(t - 0.26, 0.59) - 1.3 * t * t + width * (v - 0.5);
+        // Broader medial head, a lifted arch two thirds along the curve
+        // and a low tapered tail. Offset the comb direction from upright
+        // near the bridge to almost horizontal by the temples.
+        const arch = (1.27 + 4.3 * f.p.browArch) * bell(t - 0.34, 0.59);
+        const y =
+          f.brow +
+          arch -
+          1.89 * t * t +
+          width * (v - 0.5) +
+          0.73 * f.p.asymmetry * side +
+          0.24 * Math.sin(56 * s + 2 * v);
         const [x, , z] = f.skin(u, y);
-        const tone = (0.71 + 0.36 * v) * (1 + 0.15 * Math.cos(62 * s));
-        return point(m, f, [x, y, z + 1.36 + 0.38 * Math.sin(v * Math.PI)], u, {}, [
-          tone,
-          tone,
-          tone,
-        ]);
+        // Let thinner edges borrow the skin tone, especially at the start
+        // of the eyebrow. Multipliers are linear and applied before lighting.
+        const edge = (2 * v - 1) ** 4 + bell(s, 0.113) + 0.35 * bell(s - 1, 0.065);
+        const tone = (0.87 + 0.41 * v + 2.84 * edge) * (1 + 0.27 * Math.cos(69 * s - 3 * v));
+        return point(
+          m,
+          f,
+          [x, y, z + (lod === 0 ? 0.75 : 1.36) + 0.38 * Math.sin(v * Math.PI)],
+          u,
+          {},
+          [tone, tone, tone],
+        );
       },
       false,
       side < 0,
@@ -104,11 +126,14 @@ export function eye(d: Draft, f: Face, side: Side): void {
           u = side * (f.eye + f.eyeRadius * t);
         const y = mix(lashLine(f, t, -1) - 1, lashLine(f, t, 1) + 0.9, v);
         const z = cornea(f, Math.abs(u), y);
-        const dark = 1 - 0.37 * Math.abs(t) ** 3 - 0.51 * v ** 2;
+        // Ambient occlusion from the orbital roof leaves the lower
+        // centre brightest. Rose pigment is confined to the medial canthus.
+        const duct = bell(t + 0.93, 0.18) * bell(v - 0.5, 0.43);
+        const dark = (0.53 - 0.426 * Math.abs(t) ** 3) * (1 - 0.78 * v ** 1.29);
         return point(m, f, [f.skin(u, 110)[0], y, z], u, { globe: true, orbit: t, white: v }, [
-          dark + 0.055,
-          dark,
-          dark,
+          dark + 0.051 + 0.13 * duct,
+          dark * (1 - 0.56 * duct),
+          dark * (1.04 - 0.52 * duct),
         ]);
       },
       false,
@@ -122,8 +147,8 @@ export function eye(d: Draft, f: Face, side: Side): void {
         1,
         (s, v) => {
           const angle = 2 * Math.PI * s;
-          const u = side * f.eye - 1.7 + 0.86 * Math.cos(angle) * v,
-            y = 111.8 + 0.84 * Math.sin(angle) * v;
+          const u = side * f.eye - 1.7 + 0.83 * Math.cos(angle) * v,
+            y = 111.67 + 0.61 * Math.sin(angle) * v;
           const z = cornea(f, Math.abs(u), y) + 0.84;
           return m.weld(f.pos([f.skin(u, 110)[0], y, z]), "head", {}, [2.2, 2.2, 2.2]);
         },
@@ -155,7 +180,7 @@ export function eye(d: Draft, f: Face, side: Side): void {
             a = border(f, side, line, t, 0);
           const [x, y, z] = a.at;
           const width =
-            (line === 1 ? 0.83 + 0.47 * f.p.femininity : 0.36) *
+            (line === 1 ? 1.19 + 0.91 * f.p.femininity : 0.26) *
             (1 + 0.4 * t) *
             (1.01 - t * t) ** 0.4;
           // The entire lash strip inherits the wet line displacement.
@@ -165,11 +190,41 @@ export function eye(d: Draft, f: Face, side: Side): void {
             f.pos([x, y + line * width * (v - 0.22), z + 0.25 + 0.62 * (1 - v)]),
             "head",
             expressions(f, a.at, a.u, a.muscle),
+            line === 1 ? [1, 1, 1] : [3.2, 2.5, 2.2],
           );
         },
         false,
         side * line < 0,
       );
+      // A few tapered tips interrupt the continuous upper line in close
+      // portrait views. One triangle per tip, sharing the root's blink
+      // displacement across its three corners to preserve the curl.
+      if (lod === 0 && line === 1) {
+        const count = 24;
+        for (let i = 0; i < count; i++) {
+          const t = -0.81 + (1.77 * (i + 0.5)) / count;
+          const a = border(f, side, line, t, 0);
+          const [x, y, z] = a.at;
+          const move = expressions(f, a.at, a.u, a.muscle);
+          // Vary the free ends by half a millimetre. The longest visible
+          // tips project outward near the lateral corner of the eye.
+          const reach = (1.32 + 1.49 * f.p.femininity + 0.52 * Math.sin(7.52 * i)) * (1 + 0.28 * t);
+          const root = (dx: number) => m.vertex(f.pos([x + dx, y + 0.31, z + 0.61]), "head", move);
+          m.tri(
+            root(-0.29),
+            root(0.29),
+            m.vertex(
+              f.pos([
+                x + side * (0.22 + t) * reach * 0.67,
+                y + reach * (1 - 0.43 * t * t),
+                z + 2.45,
+              ]),
+              "head",
+              move,
+            ),
+          );
+        }
+      }
     });
   }
   brow(d, f, side, id);

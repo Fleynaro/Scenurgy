@@ -44,7 +44,7 @@ For worker deployment a pack may contribute an `AssetProviderPack` as the defaul
 
 Gallery finishes can request a studio highlight with `clearFinish` from zero to one. Omitting the field disables it. The numeric range editor supports `display: "color"` for packed sRGB8 integers from 0 through 16777215. This remains an ordinary number in a provider recipe.
 
-The [gallery contract](gallery.ts) supports data-only conditional controls as described in the [editor guide](../../apps/client/gallery/README.md). The [preview adapter](gallery-provider.ts) defaults to 50,000 triangles and 8 MiB. Trusted multipart providers can select the assembly profile (250,000 triangles, 16 MiB) up to the ordinary SDK validation ceiling. Neither editor data nor a saved recipe can raise the profile.
+The [gallery contract](gallery.ts) supports data-only conditional controls as described in the [editor guide](../../apps/client/gallery/README.md). For additive changes, a builder can declare `previousSettings` with each complete earlier field schema and defaults for exactly the added keys. Each schema needs a distinct field count. Only file import accepts historical values, and both old and current domains must admit each saved choice. The [preview adapter](gallery-provider.ts) defaults to 50,000 triangles and 8 MiB. Trusted multipart providers can select the assembly profile (250,000 triangles, 16 MiB) up to the ordinary SDK validation ceiling. Neither editor data nor a saved recipe can raise the profile.
 
 ## Articulated geometry
 
@@ -59,3 +59,14 @@ An installation may expose additional current namespaces in `AssetProviderPack.f
 ### Prepared assembly size
 
 [Recipe hashing](recipe.ts) and [registry capture](../asset-runtime/registry.ts) share a bounded canonical profile of 3 MiB and 196,608 nodes for an already prepared construction and its build envelope. The 8,192-record validator remains independent. This avoids losing detailed optical slots or physical contacts when an assembly fits the record budget but exceeds the ordinary 1 MiB authoring gateway. Admission of new requests and handling of non-witness results retain the gateway profile. These limits do not enlarge other envelopes such as World transactions. Existing byte sequences and digests are unchanged. The [validation suite](../../tests/unit/asset-validation.test.ts) covers the boundary and a historical digest.
+
+### Close-range finishes
+
+A provider may request [GalleryDetail](gallery.ts) on a [swatch](gallery-provider.ts).
+Use `grain` for mottled surfaces, `weave` for fabric, or `fibres` for a directional
+growth pattern. The first two follow immutable rest positions in metres.
+Fibres require a UV0 chart across and along a bundle, in sampling intervals.
+The inspector rejects a missing, nonfinite or wrong-length chart and strengths
+outside [0, 1]. Omit the field for a plain material. Providers can remove the
+entire effect at lower detail. The worker transfers an opted-in chart once.
+See [the gallery shader](../../apps/client/gallery/rendering/microstructure.ts).

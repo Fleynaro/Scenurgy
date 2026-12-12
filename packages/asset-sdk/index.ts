@@ -59,6 +59,7 @@ export type {
   GalleryPreset,
   GalleryBuilder,
   GalleryMesh,
+  GalleryDetail,
   GalleryModel,
 } from "./gallery";
 export type {

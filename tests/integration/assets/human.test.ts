@@ -15,6 +15,7 @@ import {
 import type { BuiltAsset, PreparedAsset, ProviderData } from "@scenurgy/asset-sdk";
 import {
   charactersManifest,
+  charactersManifest1_0,
   decodeHuman,
   faceChannels,
   defaults,
@@ -28,10 +29,12 @@ import { draws, axisHit, extents, geometryDigest } from "./starship-probes";
 const budget = { work: 128, triangles: 50000, bytes: 8 * 1024 * 1024 };
 const control = { signal: new AbortController().signal };
 
-/** @returns A real worker installation in an unrelated setting. Neither the
+/** @param pack - Exact manifest edition requested by the save.
+ * @returns A real worker installation in an unrelated setting. Neither the
  * gallery card nor the editor is used to link or prepare these witnesses. */
-async function humanFixture() {
-  const pack = charactersManifest;
+async function humanFixture(
+  pack: typeof charactersManifest | typeof charactersManifest1_0 = charactersManifest,
+) {
   const pin = {
     namespace: pack.namespace,
     version: pack.version,
@@ -313,3 +316,52 @@ it("builds every gallery example with complete domains and a transferable indepe
     expect(model.meshes.every((mesh) => mesh.skin && mesh.roughness !== undefined)).toBe(true);
   }
 }, 30000);
+
+it("opens the retained 1.0.0 catalog and replays the original default geometry", async () => {
+  const { prepare, build } = await humanFixture(charactersManifest1_0);
+  const record = await prepare();
+  const restored = validatePreparedAsset(
+    decodeAssetRecipeRecord(JSON.parse(canonicalJson(record))),
+  );
+  const original = await build(restored, 0);
+  expect(await canonicalHash(charactersManifest1_0)).toBe(
+    "91ab2ec3cf402813c075b41771833b56d1ea555cab27ca2628633b8910b1dbcc",
+  );
+  expect(geometryDigest(original)).toBe(
+    "da9a29dc075971daef8c4f42da5ea0c03aac8812f95357e35bfc7873542227b8",
+  );
+  await expect(prepare({ gloves: "full" })).rejects.toThrow();
+  expect(original.rig?.channels).toEqual(faceChannels);
+});
+
+it("paints the selected cheek on the live face at each detail level", async () => {
+  const { prepare, build } = await humanFixture();
+  const params = { hair: "bald", asymmetry: 0, paintSide: "left", paintScale: 1 };
+  const painted = await prepare({ ...params, facePaint: "diamonds" });
+  const plain = await prepare(params);
+  expect(plain.construction.parts.some((part) => part.id.startsWith("paint."))).toBe(false);
+  expect(painted.construction.parts.some((part) => part.id.startsWith("paint.right"))).toBe(false);
+  // The cheek centre sits 75 mm above the chin on a 230 mm reference head.
+  // Probe well inside the central diamond to avoid ambiguous shared edges.
+  const y = defaults.height * (1 - (0.134 * 155) / 230);
+  for (const level of [0, 1, 2]) {
+    const model = await build(painted, level),
+      surface = draws(painted, model);
+    expect(axisHit(surface, 0.041, y, 2, 1)?.part).toBe("paint.left.centre");
+    expect(axisHit(surface, -0.041, y, 2, 1)?.part).toBe("head");
+    for (const id of ["pigment", "accent"]) {
+      const dye = model.geometry.find((mesh) => mesh.id === id);
+      expect(
+        dye?.skin?.morphs.some((m) => m.channel === "cheekPuff" && m.deltas.some((x) => x !== 0)),
+      ).toBe(true);
+    }
+    const base = await build(plain, level);
+    expect(model.rig).toEqual(base.rig);
+    // Pigment is a separate coating. Enabling it must never deform the
+    // neutral landmark samples or create a second hidden head.
+    expect(model.geometry.find((m) => m.id === "skin")?.positions).toEqual(
+      base.geometry.find((m) => m.id === "skin")?.positions,
+    );
+  }
+  await expect(prepare({ facePaint: "festival", paintSide: "cameraLeft" })).rejects.toThrow();
+}, 15000);

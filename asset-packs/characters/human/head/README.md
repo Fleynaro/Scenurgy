@@ -79,8 +79,8 @@ head height.
 
 The shell, orbital sectors, dental arches and ear cups each reduce sample
 counts across three representations. The far recipe also omits the lower
-lash strips and corneal glints. The ungroomed head has 15,102 / 6,108 /
-2,048 triangles in the initial adult fixture. Work is linear in emitted
+lash strips and corneal glints. The first release measured 15,102 / 6,108 /
+2,048 triangles for the ungroomed head. Work is linear in emitted
 samples for a fixed channel set. Each build owns its frame, a cache of up
 to 256 sections and the requested detail's buffers. Unrecognized recipe
 fields fail validation in the parent provider.
@@ -116,7 +116,7 @@ clothing or shoulders in motion. No strand dynamics or transparency model
 is implied.
 
 [Facial hair](beard.ts) shares the upper lip and jaw deformation masks.
-`none` excludes both slots. A moustache occupies the upper lip only.
+`none` clears the jaw. Its automatic pairing leaves the lip bare. A moustache occupies the upper lip only.
 `goatee` narrows the jaw layer, `full` extends toward the sideburns and
 `stubble` uses lower relief and a swatch blended with skin. beardLength
 controls growth on the longer styles. Scalp hair and longer facial hair
@@ -131,3 +131,62 @@ channels, finite positions and offsets, triangle winding, surface coverage
 and lower geometry cost across the sampled levels. This is component
 evidence. Production-level checks and material budgets are owned by the
 [human provider](../README.md).
+
+## Fitted headwear
+
+[Headwear](headwear.ts) shares a 156 + 7 cos(a) mm seat above the chin,
+with azimuth a measured from the forehead. The hair cap ends inside that
+opening. Long curtains descend from the cuff and tied styles move to the
+nape. The independent `headwear` selector offers none, cap, beanie, fedora
+and bucket. Set the two packed sRGB8 dyes `headwearColor` and `bandColor`.
+A normalized `brimWidth` changes the projection on all cuts except the beanie.
+The crown, band and optional brim remain separate optical occurrences in
+two fabric batches. The cap button drops at far detail. See the
+[geometry checks](../../../../tests/unit/human-grooming.test.ts). The four
+cuts were inspected in four orthographic views and perspective at all
+three detail levels in Babylon.
+
+## Portrait and grooming changes in 1.1
+
+The four supplied adult studios and full-length references guided the
+anatomical landmarks. No photograph is projected onto the mesh.
+The new profile narrows the lower third continuously. The nose tip,
+corners of the mouth and cheek fullness respond to `asymmetry`.
+The iris has a dark outer ring, a warm inner collar and upper lid shade.
+Near lashes use 24 tapered triangles per upper lid and inherit the blink
+motion at the wet line. The lid fold and outer brow arch have independent
+sliders. The `complexion` slider changes regional vascular tint and
+`skinDetail` changes close-up grain only. See [locality checks](../../../../tests/unit/human-face.test.ts).
+
+The additional cuts are fade, undercut, quiff, fringe, waves and braid.
+[Lock guides](locks.ts) add wisps near the temples and three individually
+addressed strands under `hair.gather`. Their transverse motion is sin(a)
+while depth follows sin(2a), with phases separated by one third of a turn.
+Headwear suppresses the exposed fringe. The near finish interpolates the
+grid coordinates across and along locks to orient fine fibres. Mid and far
+receive no fibre UVs. See [provider material checks](../../../../tests/unit/human-materials.test.ts).
+
+The jaw also offers boxed, chinstrap and pointed shapes. With `moustache`
+set to `auto`, stubble includes short lip hair, a bare jaw and chinstrap
+leave the lip clear, and longer paired styles use a chevron. The old beard
+choice `moustache` remains available. Choose `none` to clear just the upper
+lip. Explicit pencil, chevron, walrus, handlebar and horseshoe choices
+override the pairing. The beard and moustache retain separate optical
+ranges even when the same hair dye and PBR draw serve both. The shared
+length control changes their reach. No joint or expression is added.
+
+## Face paint
+
+The [pattern controls](paint-options.ts) select stripes, chevrons, a star
+constellation, festival rays, lightning or diamonds. Apply either side in
+anatomical coordinates or mirror both. Each side gets a hierarchy node
+such as `paint.left`. Its visible strokes have separate hit ranges even
+when both pigments share a colour. The default `none` allocates no coating.
+Stubble uses isotropic grain because the short hairs have no comb direction.
+
+[Projection](paint.ts) clips the stencil against the existing cheek and
+forehead triangles at the requested detail level. Each new point uses the
+same barycentric weights for the bind position and the sparse facial
+deltas. A 0.12 mm forward offset reduces depth fighting. These opaque marks
+follow facial motion and remain beneath overhanging hair. At distance a thin
+mark can alias. See the [cheek hit and motion checks](../../../../tests/integration/assets/human.test.ts).

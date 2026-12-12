@@ -19,11 +19,11 @@ const sections: readonly Section[] = [
   [0, 4, 66, 58, 62],
   [2, 17, 76, 43, 61],
   [6, 28, 82, 30, 57],
-  [14, 40, 86, 12, 48],
-  [24, 50, 84, -5, 35],
-  [35, 56, 86, -24, 22],
+  [14, 39, 85, 12, 48],
+  [24, 48, 85, -5, 35],
+  [35, 55, 87, -24, 22],
   [48, 60, 88, -42, 9],
-  [62, 63, 87, -62, -1],
+  [62, 64, 88, -62, -1],
   [76, 66, 85, -80, -5],
   [92, 70, 84, -92, -7],
   [105, 70, 83, -98, -8],
@@ -125,14 +125,18 @@ export class Face {
   constructor(readonly p: Human) {
     this.k = headHeight(p) / 230;
     this.depth = 0.9 + 0.2 * p.faceDepth;
-    this.eye = 29.4 + 5.2 * p.eyeSpacing;
-    this.eyeRadius = 12.1 + 3.4 * p.eyeSize + 0.6 * p.femininity;
-    this.opening = 3.3 + 2.9 * p.eyeOpening + 0.48 * p.femininity;
-    this.mouth = 38.5 + 7 * p.mouthHeight;
-    this.lips = 23 + 8 * p.mouthWidth;
-    this.tip = 79 - 10 * p.noseLength;
+    // Retain at least 1 mm of bridge and temple room at the widest eye.
+    // A smaller female jaw does not require a smaller interocular interval.
+    this.eye = 28.3 + 5.2 * p.eyeSpacing;
+    this.eyeRadius = 12.2 + 3.5 * p.eyeSize + 0.75 * p.femininity;
+    this.opening = 3.06 + 3.12 * p.eyeOpening + 0.58 * p.femininity;
+    // Move the seam toward the nose. Leave enough philtrum for the
+    // shortest nose-to-mouth setting and space for a deep lip roll.
+    this.mouth = 42 + 6 * p.mouthHeight;
+    this.lips = 24.5 + 6.5 * p.mouthWidth;
+    this.tip = 81 - 10 * p.noseLength;
     this.nose = 0.86 + 0.34 * p.noseWidth - 0.07 * p.femininity;
-    this.brow = 124 + 9 * p.browHeight + 2 * p.femininity;
+    this.brow = 120 + 9 * p.browHeight + 2.8 * p.femininity;
   }
 
   /** @param v - Sculpt displacement. @returns Asset-space metre vector. */
@@ -160,12 +164,18 @@ export class Face {
       [, w, front, back, side] = interpolate(y);
     // Keep each morph local. Spreading a square jaw to the scalp would make
     // the eye spacing and hairstyle accidentally depend on chin settings.
+    // Spread jaw width over a 31 mm band on either side of the
+    // mandibular angle. A narrow blend here produces a sharp change
+    // of slope halfway down the cheek when the chin is also narrow.
     const jaw =
-      (0.18 * (p.jawWidth - 0.5) + 0.095 * (0.5 - p.femininity) + 0.035 * p.muscle) *
-      bell(y - 39, 27);
-    const chin = (0.24 * (p.chinWidth - 0.5) + 0.13 * (0.5 - p.femininity)) * bell(y - 12, 14);
-    const mass = 0.085 * (p.fat - 0.35) * bell(y - 56, 43);
-    const radius = w * (0.91 + 0.18 * p.faceWidth + jaw + chin + mass);
+      (0.202 * (p.jawWidth - 0.5) + 0.142 * (0.5 - p.femininity) + 0.018 * p.muscle) *
+      bell(y - 35, 31);
+    const chin = (0.19 * (p.chinWidth - 0.5) + 0.12 * (0.5 - p.femininity)) * bell(y - 12, 14);
+    const mass =
+      0.174 * (p.fat - 0.32) * bell(y - 52, 43) + 0.099 * (p.cheeks - 0.35) * bell(y - 74, 31);
+    // The lower eyelid sits on a wide malar pad. A gradual turn from
+    // pad through mandibular angle prevents a slab-sided jaw in profile.
+    const radius = w * (0.914 + 0.18 * p.faceWidth + jaw + chin + mass);
     const profile =
       front +
       (p.chinProjection - 0.5) * 12 * bell(y - 14, 13) +
@@ -188,24 +198,26 @@ export class Face {
     // A supraorbital ridge, hollow temples, fat pads and a shallow trough
     // below the eye break the spherical outline at three-quarter views.
     const socket =
-      -6.7 * bell(orbital, 17) * bell(y - 111, 11) +
-      (4.8 - 2.6 * p.femininity) * bell(orbital, 23) * bell(y - 128 + 0.15 * orbital, 8) -
+      -7.8 * bell(orbital, 19) * bell(y - 111, 12) +
+      (5.2 - 2.9 * p.femininity) * bell(orbital, 23) * bell(y - 126 + 0.15 * orbital, 9) -
       3.1 * bell(x - 59, 12) * bell(y - 125, 15);
     const cheek =
-      (1.6 + 5 * p.cheekbones) * bell(x - 42, 17) * bell(y - 92, 15) +
-      (9 * (p.cheeks - 0.5) + 5 * (p.fat - 0.35)) * bell(x - 45, 22) * bell(y - 63, 24) -
-      (0.35 + 1.5 * p.maturity) * bell(orbital, 18) * bell(y - 99 - 0.13 * orbital, 4.6);
+      (2.1 + 5.5 * p.cheekbones) * bell(x - 42, 17) * bell(y - 92, 15) +
+      (9 * (p.cheeks - 0.3) + 5 * (p.fat - 0.35)) * bell(x - 45, 22) * bell(y - 63, 24) -
+      (0.22 + 0.96 * p.maturity) * bell(orbital, 18) * bell(y - 99 - 0.13 * orbital, 4.6);
     // A long bridge tapers toward the glabella. The tip, wings, columella
     // and nasolabial crease share a width and move with the apex height.
-    const n = x / this.nose,
+    // Up to 1.1 mm of tip deviation, decaying toward the bony bridge.
+    // The same chart is sampled by nostrils and skin, so they stay seated.
+    const n = Math.abs(u - 1.1 * p.asymmetry * bell(y - this.tip, 21)) / this.nose,
       h = y - this.tip,
-      width = 9.5 + 2 * ramp(h / 32);
-    const bridge = (8 + 10 * p.noseBridge) * bell(n, width) * bell(h - 12, 36) * ramp((h + 9) / 11);
-    const apex = (7 + 8 * p.noseTip) * bell(n, 10) * bell(h, 9.3);
+      width = 10.3 + 2.2 * ramp(h / 32);
+    const bridge = (10 + 9 * p.noseBridge) * bell(n, width) * bell(h - 12, 36) * ramp((h + 9) / 11);
+    const apex = (7.3 + 7 * p.noseTip) * bell(n, 10.8) * bell(h, 10.1);
     const wing =
-      11.1 * bell(n - 11.6, 5.1) * bell(h + 2.6, 7.2) +
+      13.25 * bell(n - 12.35, 5.65) * bell(h + 2.25, 7.2) +
       4.9 * bell(n, 3.5) * bell(h + 7, 4.6) -
-      1.95 * bell(n - 17.8, 3) * bell(h + 3, 6);
+      2.44 * bell(n - 18.85, 3.1) * bell(h + 3, 6);
     const fold =
       -(0.24 + 1.9 * p.maturity) *
       bell(x - 16 * this.nose + Math.min(h, 0) * 0.47, 4.2) *
@@ -213,10 +225,30 @@ export class Face {
     // Philtral columns, muzzle and labiomental crease make the transition
     // between the lip border and the chin concave in profile.
     const muzzle =
-      3.8 * bell(x, 25) * bell(y - this.mouth, 16) +
+      4.6 * bell(x, 25) * bell(y - this.mouth, 16) +
       (0.81 * bell(x - 5, 3.2) - 0.62 * bell(x, 3.5)) * bell(y - this.mouth - 12, 8) -
-      1.65 * bell(x, 18) * bell(y - this.mouth + 14, 5.1);
-    return (socket + cheek + bridge + apex + wing + fold + muzzle) * ramp((70 - x) / 10);
+      1.13 * bell(x, 18) * bell(y - this.mouth + 14, 5.1);
+    // A few millimetres of side-to-side soft tissue imbalance, with
+    // zero slope at the centre and temples. Maturity adds a shallow
+    // hollow under the cheek and a pair of glabellar furrows.
+    const uneven =
+      p.asymmetry *
+      Math.tanh(u / 23) *
+      (1.65 * bell(orbital, 22) * bell(y - 79, 23) - bell(y - 42, 14));
+    // Two subtle furrows above the glabella follow the arch rather
+    // than tracing a horizontal line around the entire head. At full
+    // maturity they recess by at most 0.63 mm in the reference sculpt.
+    const forehead =
+      bell(x, 37) *
+      (0.63 * bell(y - 144 + 0.002 * x * x, 2.8) + 0.46 * bell(y - 153 + 0.003 * x * x, 3.1));
+    const age =
+      p.maturity ** 2 *
+      (forehead +
+        3.5 * bell(x - 51, 14) * bell(y - 63, 22) +
+        1.4 * bell(x - 6.8, 2.6) * bell(y - 134, 14));
+    return (
+      (socket + cheek + bridge + apex + wing + fold + muzzle + uneven - age) * ramp((70 - x) / 10)
+    );
   }
 
   /**

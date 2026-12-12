@@ -1,3 +1,4 @@
+import { paintDefaults, paintFields } from "./head/paint-options";
 import type { GalleryField } from "@scenurgy/asset-sdk";
 import { ContractFault, parseSymbol } from "@scenurgy/contracts";
 import { bodyDefaults, bodyFields } from "./body/parameters";
@@ -13,12 +14,20 @@ export const outputType = key("Human");
 export const defaults = {
   height: 1.76,
   femininity: 0.24,
-  fat: 0.27,
-  muscle: 0.46,
+  fat: 0.25,
+  muscle: 0.36,
   headSize: 0.5,
   skinColor: 0xc48b6d,
+  // The broad colour field survives simplification. Fine grain is a
+  // separate near material parameter and does not alter the face chart.
+  skinDetail: 0.38,
+  complexion: 0.52,
+  asymmetry: 0.36,
+  browArch: 0.47,
+  lidFold: 0.53,
   ...bodyDefaults,
   ...headDefaults,
+  ...paintDefaults,
 };
 /** All dimensions and colours resolved, even when a layer is hidden. */
 export type Human = Readonly<typeof defaults>;
@@ -67,8 +76,30 @@ export const fields: readonly GalleryField[] = [
     step: 1,
     display: "color",
   },
+  {
+    ...slider("skinDetail", "Skin detail", "Strength of close-range skin grain."),
+    group: "Complexion",
+  },
+  { ...slider("complexion", "Skin flush", "Warm cheek and nose variation."), group: "Complexion" },
+  {
+    ...slider(
+      "asymmetry",
+      "Facial asymmetry",
+      "Small left/right deviations of the nose, cheeks and lips.",
+    ),
+    group: "Head shape",
+  },
+  {
+    ...slider("browArch", "Brow arch", "Lift the outer third of the brow."),
+    group: "Eyes & brows",
+  },
+  {
+    ...slider("lidFold", "Lid fold", "Definition of the upper lid crease."),
+    group: "Eyes & brows",
+  },
   ...bodyFields,
   ...headFields,
+  ...paintFields,
 ];
 
 const schema = new Map(fields.map((field) => [field.key, field]));

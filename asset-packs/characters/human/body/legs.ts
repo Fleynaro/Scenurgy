@@ -13,11 +13,14 @@ import {
   type Side,
 } from "./frame";
 import { fork, hipSkin, legEase } from "./trunk";
+import { bottomCut } from "./parameters";
 
 /** @param r - Shape. @returns Distal station at the top of the shoe.
- * The ankle pivot stays in place beneath the boot shaft. */
+ * The ankle pivot stays in place beneath the boot shaft. Reserves are
+ * fractions of the shin from 1% for a low oxford opening through 4%
+ * for trainers and 13% for a high collar to 24% for a full boot shaft. */
 export const shoeLine = (r: Frame) =>
-  r.p.shoes === "boots" ? 1.76 : r.p.shoes === "sneakers" ? 1.96 : 2;
+  ({ none: 2, oxfords: 1.99, sneakers: 1.96, highTops: 1.87, boots: 1.76 })[r.p.shoes];
 
 /** @param r - Rest shape. @param s - Side.
  * @param u - Turn from front through the outer edge of the leg.
@@ -43,35 +46,68 @@ export function legSection(
   // predominantly outwards at the inseam rather than intersecting its pair.
   const top: V = [Math.max(thigh, r.hip * 0.53), r.y(0), -3];
   const at = t <= 1 ? along(top, knee, t) : along(knee, ankle, t - 1);
-  const kneecap = 44 + 0.105 * thigh;
-  const shin = 32 * r.foot + 4 * p.fat;
-  // Outer quadriceps peak above the teardrop on the inner side. The calf
-  // has a high lateral and lower medial head, with a narrow Achilles below.
-  const outer = bell((t - 0.33) / 0.26),
-    inner = bell((t - 0.78) / 0.14);
-  const bulge = bell((t - (1.32 - 0.045 * sn)) / 0.235);
-  const peak = calf - (kneecap + shin) * 0.5;
-  const width =
-    t <= 1
-      ? mix(thigh, kneecap, smooth(0.16, 0.95, t)) +
-        p.muscle * (5 * sn * outer - 7 * sn * inner) -
-        2 * bell((t - 0.89) / 0.05)
-      : mix(kneecap, shin, smooth(1, 1.77, t)) + peak * bulge + 3 * bell((t - 1.93) / 0.056);
-  const depth = t <= 1 ? width * (1.08 + 0.045 * outer) + 4 * inner : width + 5 * bulge;
+  // Shape the bony ends separately. The knee gains only one tenth of
+  // additional thigh girth, with a 3 mm reduction for the narrower joint
+  // frame. Ankle width tracks foot scale and gets only 3 mm of padding.
+  const kneecap = 40 - 3 * p.femininity + thigh * 0.1 + 5 * p.fat;
+  const ankleRadius = 28 * r.foot + 3 * p.fat;
+  // Anchor each muscle to a different side of the leg. The outer quad
+  // peaks one third down the thigh. The teardrop on the inner side sits
+  // just above the knee. Blend both to *zero* at the joint so switching
+  // from thigh to shin never introduces a jump in radius.
+  const outer = bell((t - 0.33) / 0.26);
+  const inner = bell((t - 0.78) / 0.14);
+  const quad = smooth(1, 0.82, t);
+  const relief = (1 - 0.62 * p.fat) / (1 + ease / 7);
+  const muscle = p.muscle * relief;
+  const femur =
+    mix(thigh, kneecap, smooth(0.14, 0.97, t)) +
+    quad * muscle * (4 * Math.max(sn, 0) * outer + 6 * Math.max(-sn, 0) * inner);
+  // The two calf heads peak 8% of a shin length apart. The calf pin
+  // describes the peak itself. Interpolating through this value avoids
+  // adding the muscle a second time to a wide knee or a wide ankle.
+  const peak = 1.32 - 0.04 * sn;
+  const bulge = bell((t - peak) / 0.245);
+  const shin = mix(mix(kneecap, calf, smooth(1.06, peak, t)), ankleRadius, smooth(peak, 1.84, t));
+  // Offset the ankle bones vertically. A shallow narrowing below the
+  // knee keeps the projection of the kneecap distinct in front view.
+  const ankleBone = 3.5 * bell((t - (1.93 + 0.026 * sn)) / 0.06);
+  const notch = 2.6 * bell((t - 1.085) / 0.082);
+  const width = (t <= 1 ? femur : shin) + relief * (ankleBone - notch);
+  const depth = width * (1 + quad * (0.08 + 0.045 * outer)) + quad * 4 * inner;
+  // Fabric prevents the lower leg from following the Achilles too
+  // closely. Pressed slacks hang from the thigh and bridge more of the
+  // knee hollow. Denim tracks the lower leg, with a shorter taper and
+  // sharper folds at the knee. Match the bare ankle exactly at ease=0.
+  const pressed = p.bottom === "slacks";
+  const denim = p.bottom === "jeans";
+  const ankleFullness = pressed ? 1.55 : denim ? 0.21 : 0.78;
+  const drape =
+    ease *
+    (1 +
+      ankleFullness * smooth(1.29, 1.83, t) +
+      (pressed ? 0.85 : denim ? 0.11 : 0.37) * bell((t - 1.01) / 0.24));
+  // Two diagonal waves, with ~45 mm pitch at reference height. Fade out
+  // around the calf and above the thigh to preserve the crotch transition.
   const fold =
     ease *
-    p.fit *
+    (0.35 + 0.65 * p.fit) *
+    (pressed ? 0.11 : denim ? 0.34 : 0.24) *
     (Math.sin(55 * t + 3 * sn) * bell((t - 1.06) / 0.16) +
-      Math.sin(52 * t + 2 * cs) * bell((t - 1.78) / 0.155)) *
-    0.26;
-  const cuff = ease * (1 + 0.36 * smooth(1.39, 1.87, t)) + fold;
-  const dx = (width + cuff) * sn;
-  const x = Math.max(1.8 + t * 7, at[0] + dx);
-  // Bow the shin gently away from the kneecap, and build most calf
-  // fullness behind the tibia. Shift the row down near the fork so even
-  // the lowest midpoint of the saddle has positive separation.
+      Math.sin(52 * t + 2 * cs) * bell((t - 1.78) / 0.155));
+  const cloth = drape + fold;
+  // Maintain a small gap at the inseam. Compress the inner arc affinely
+  // instead of clamping several meridians to a vertical plane. The outer
+  // edge stays fixed while the inside moves out by the full shortfall.
+  const clearance = Math.max(0, 1.8 + t * 7 + width + cloth - at[0]);
+  const x = at[0] + (width + cloth) * sn + clearance * 0.5 * (1 - sn);
   const y = at[1] + 3 * sn * bell((t - 0.87) / 0.15);
-  const z = at[2] + (depth + cuff) * cs + 4 * outer - 15 * bulge + 7 * bell((t - 1) / 0.088) * cs;
+  // Keep the tibial crest comparatively straight by distributing most
+  // calf mass posteriorly. Patella relief belongs on the front alone.
+  // A pressed leg gets a 5 mm centre ridge on the existing meridians.
+  const patella = (5 + 6 * relief) * bell((t - 0.99) / 0.092) * Math.max(cs, 0) ** 4;
+  const crease = pressed ? Math.min(5, ease) * smooth(0.16, 0.45, t) * bell(sn / 0.15) : 0;
+  const z = at[2] + (depth + cloth + 6 * bulge + crease) * cs + 4 * outer - 13 * bulge + patella;
   const joint =
     t < 0.55
       ? hipSkin(s, seamAngle, at[1] - top[1])
@@ -97,10 +133,19 @@ export function legs(d: Draft, r: Frame, s: Side) {
   const id = prefix(s),
     { p } = r;
   const end = shoeLine(r);
-  const long = p.bottom === "trousers";
-  const hem = { none: 0, briefs: 0.14, shorts: 0.72, trousers: end }[p.bottom];
+  const cut = bottomCut(p);
+  const long = cut === "long";
+  const hem = { none: 0, briefs: 0.14, shorts: 0.72, long: end }[cut];
   const ease = legEase(r);
-  const width = long ? 0.055 : 0.034;
+  // A narrow denim turn-up and a short pressed edge use less vertical
+  // fabric than a knit cuff. Shorts keep their 3.4% thigh-height band.
+  const width = long
+    ? p.bottom === "slacks"
+      ? 0.028
+      : p.bottom === "jeans"
+        ? 0.041
+        : 0.055
+    : 0.034;
   /** @param m - Stream. @param l - Detail. @param start - First station.
    * @param stop - Last station. @param add - Fabric allowance.
    * Clip to the requested interval while retaining its exact boundaries. */
@@ -150,8 +195,19 @@ export function legs(d: Draft, r: Frame, s: Side) {
  * A slanted welt lies on the outer thigh. Lift its bound edge a few mm
  * to account for chordal approximation on the curved fabric. */
 function pocket(d: Draft, r: Frame, s: Side, leg: string, ease: number) {
-  const alongSeam = (u: number, v: number) =>
-    legSection(r, s, 0.115 + 0.096 * v + 0.013 * u, 0.116 + 0.21 * v, ease + 5);
+  // Denim uses a curved pocket opening. A vertical welt on pressed
+  // slacks keeps clear of the centre crease. The signed parameter u
+  // spans 1.3% of a turn, about 7 mm on an 85 mm thigh radius.
+  const alongSeam = (u: number, v: number) => {
+    const turn =
+      r.p.bottom === "jeans"
+        ? 0.066 + 0.145 * v
+        : r.p.bottom === "slacks"
+          ? 0.157 + 0.061 * v
+          : 0.115 + 0.096 * v;
+    const t = r.p.bottom === "jeans" ? 0.12 + 0.12 * Math.sin((v * Math.PI) / 2) : 0.116 + 0.21 * v;
+    return legSection(r, s, turn + 0.013 * u, t, ease + 5);
+  };
   d.part(leg + ".pocket", "Pocket", leg, alongSeam(0.5, 0.5)[0], "pantsTrim", 1, (m, l) => {
     m.grid(1, panel(l), (u, v) => m.vertex(...alongSeam(u, v)), false, s === 1);
   });

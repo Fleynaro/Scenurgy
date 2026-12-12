@@ -52,9 +52,9 @@ test("a built human combines motion and expression and keeps both across detail 
   await page.goto("/models.html?model=characters%2Fhuman");
   const near = await ready();
   const initialBuilds = await builds();
-  await button("Browse 10 presets").click();
+  await button("Browse 15 presets").click();
   const previews = page.getByRole("group", { name: "Preset previews" });
-  await expect(previews.getByRole("button")).toHaveCount(10);
+  await expect(previews.getByRole("button")).toHaveCount(15);
   await expect(previews.locator("img").first()).toHaveJSProperty("complete", true);
   await expect
     .poll(() =>
@@ -163,10 +163,10 @@ test("a built human combines motion and expression and keeps both across detail 
   await expect(status).toHaveText("Draft not applied");
   await expect(field("Parting position value")).toHaveCount(0);
   await expect(field("Hair colour hex")).toBeVisible();
-  await page.getByRole("combobox", { name: /^Facial hair/ }).selectOption("none");
+  await page.getByRole("combobox", { name: /^Beard/ }).selectOption("none");
   await expect(field("Hair colour hex")).toHaveCount(0);
   await page.getByRole("combobox", { name: /^Hairstyle/ }).selectOption("swept");
-  await page.getByRole("combobox", { name: /^Facial hair/ }).selectOption("stubble");
+  await page.getByRole("combobox", { name: /^Beard/ }).selectOption("stubble");
   await expect(field("Parting position value")).toHaveValue(part);
   const dye = await field("Footwear colour hex").inputValue();
   await page.getByRole("combobox", { name: /^Footwear/ }).selectOption("none");
@@ -175,4 +175,32 @@ test("a built human combines motion and expression and keeps both across detail 
   await expect(field("Footwear colour hex")).toHaveValue(dye);
   await expect(status).toContainText("triangles");
   expect(await builds()).toBe(initialBuilds + 1);
+
+  // Apply a complete multi-layer look in one worker job. A previous
+  // coat's hidden colour must not set the shirt, tie or glove dye.
+  const choose = (name: RegExp, value: string) =>
+    page.getByRole("combobox", { name }).selectOption(value);
+  await expect(field("Tie colour hex")).toHaveCount(0);
+  await choose(/^Top/, "suit");
+  await expect(field("Shirt under jacket hex")).toBeVisible();
+  await choose(/^Neckwear/, "tie");
+  await expect(field("Tie colour hex")).toBeVisible();
+  await choose(/^Bottom/, "slacks");
+  await choose(/^Footwear/, "oxfords");
+  await expect(field("Laces and sole hex")).toHaveCount(0);
+  await choose(/^Hat/, "fedora");
+  await expect(field("Brim width value")).toBeVisible();
+  await choose(/^Gloves/, "full");
+  await expect(field("Glove colour hex")).toBeVisible();
+  await choose(/^Moustache/, "pencil");
+  await choose(/^Pattern/, "lightning");
+  await choose(/^Paint placement/, "right");
+  await expect(field("Accent pigment hex")).toBeVisible();
+  expect(await builds()).toBe(initialBuilds + 1);
+  await button("Regenerate").click();
+  await ready();
+  expect(await builds()).toBe(initialBuilds + 2);
+  await button("Animate").click();
+  await button("Face close-up").click();
+  await capture("tailored-painted-portrait");
 });

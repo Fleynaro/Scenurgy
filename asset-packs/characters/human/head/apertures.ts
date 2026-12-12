@@ -21,7 +21,7 @@ export interface Border {
  * @returns Height of the tilted line connecting the two eye corners.
  */
 export function axis(f: Face, t: number): number {
-  return 110 + t * (0.5 + 3 * (f.p.eyeTilt - 0.5));
+  return 110 + t * (0.58 + 4.25 * (f.p.eyeTilt - 0.5));
 }
 
 /**
@@ -32,8 +32,10 @@ export function axis(f: Face, t: number): number {
  * edge and lateral below it. They meet on the same canthi.
  */
 export function lashLine(f: Face, t: number, line: Side): number {
-  const arch = Math.max(0, 1 - t * t) ** 0.79;
-  return axis(f, t) + f.opening * arch * (line === 1 ? 0.88 - 0.25 * t : -0.93 - 0.13 * t);
+  // A relatively straight medial lower margin meets a more curved
+  // outer corner. The upper lid covers the superior iris in repose.
+  const arch = Math.max(0, 1 - t * t) ** (line === 1 ? 0.77 : 1.07);
+  return axis(f, t) + f.opening * arch * (line === 1 ? 0.96 - 0.26 * t : -0.82 - 0.25 * t);
 }
 
 /**
@@ -46,7 +48,7 @@ export function lashLine(f: Face, t: number, line: Side): number {
  */
 export function cornea(f: Face, u: number, y: number): number {
   const dx = u - f.eye;
-  return f.skin(f.eye, 110)[2] + 8.5 - 0.42 * dx - (dx * dx) / 48 - (y - 110) ** 2 / 40;
+  return f.skin(f.eye, 110)[2] + 7 - 0.42 * dx - (dx * dx) / 48 - (y - 110) ** 2 / 40;
 }
 
 /**
@@ -63,19 +65,28 @@ function eyelid(f: Face, side: Side, line: Side, t: number, v: number): Border {
     arc = Math.sqrt(Math.max(0, 1 - t * t));
   const u0 = f.eye + t * f.eyeRadius,
     u = side * (u0 + 1.1 * t * v);
-  const y = edge + line * (line === 1 ? 5.4 : 5.9) * arc * v;
+  const y = edge + line * (line === 1 ? 5.5 : 6.4) * arc * v;
   const skin = f.skin(u, y);
-  const z0 = cornea(f, Math.abs(u), y) + 1.46;
+  const z0 = cornea(f, Math.abs(u), y) + 1.26;
   // The upper crease is recessed into the orbital roof. The under-eye
   // pad bulges less strongly to avoid a second lip-like ridge.
-  const bulge = (line === 1 ? 0.94 : 0.62) * arc * Math.sin(Math.PI * v);
-  const z = z0 + bulge + v * v * Math.max(-0.36, (skin[2] - z0) * 0.73);
-  const occlusion = 1 - arc * (line === 1 ? 0.24 : 0.11) * v - 0.18 * (1 - v);
+  // A slight upper fold shelters the tear line. On the lower margin
+  // taper almost flush to the cheek instead of drawing a second eye rim.
+  const fold = line === 1 ? f.p.lidFold * bell(v - 0.83, 0.22) * arc : 0;
+  const bulge = (line === 1 ? 0.41 : 0.13) * arc * Math.sin(Math.PI * v) - 0.47 * fold;
+  const z = z0 + bulge + v * v * Math.max(-1.8, (skin[2] - z0) * 0.93);
+  // Shift most lower-lid contact shade toward the lashes. Leaving the
+  // outer lower ring light avoids tracing a sharp crescent under each eye.
+  // A diffuse crease rides above the eyelashes. Let it recede
+  // into the socket at the outer edge. The optical fold slider also
+  // drives the crease, so a shallow fold reads even at mid detail.
+  const cover = line === 1 ? 0.47 * v + 0.22 * bell(v - 0.72, 0.19) * f.p.lidFold : 0.11 * v;
+  const occlusion = 1 - arc * cover - 0.35 * (1 - v) ** 2 - 0.29 * fold;
   return {
     u,
     at: [skin[0], y, z],
     muscle: { lid: line, orbit: t, lidWeight: 1 - v * 0.88 },
-    tint: [occlusion + 0.055, occlusion, occlusion * 0.97],
+    tint: [occlusion + 0.045, occlusion * 0.9, occlusion * 0.94],
   };
 }
 
@@ -90,23 +101,35 @@ function eyelid(f: Face, side: Side, line: Side, t: number, v: number): Border {
 function vermilion(f: Face, line: Side, t: number, v: number): Border {
   const a = Math.abs(t),
     arc = Math.max(0, 1 - t * t);
-  const volume = 0.64 + 0.6 * f.p.lipVolume + 0.16 * f.p.femininity;
+  const volume = 0.68 + 0.68 * f.p.lipVolume + 0.25 * f.p.femininity;
   const u = t * (f.lips + 0.85 * v);
   // Two lobes flank the central notch of Cupid's bow. Underneath, one
   // broad volume catches a highlight. Fissure width is under one millimetre.
-  const seam = f.mouth - 0.54 * bell(t, 0.24) + 0.51 * bell(a - 0.43, 0.22) + 1.15 * t * t;
-  const height = (line === 1 ? 4.15 + 1.55 * bell(a - 0.28, 0.22) : 6.6) * volume * arc ** 0.8;
-  const y = seam + line * (0.48 * arc + height * v);
+  // Only the lip corners tilt, so an asymmetric smile remains possible
+  // with a neutral jaw. Both arcs still share their endpoint exactly.
+  const seam =
+    f.mouth -
+    0.62 * bell(t, 0.22) +
+    0.56 * bell(a - 0.37, 0.24) +
+    0.64 * t * t +
+    1.26 * f.p.asymmetry * t;
+  const height = (line === 1 ? 4.34 + 1.56 * bell(a - 0.28, 0.22) : 7.55) * volume * arc ** 0.65;
+  const y = seam + line * (0.32 * arc + height * v);
   const base = f.skin(u, y);
-  const ridge = (line === 1 ? 1.82 : 2.2) * Math.sin(Math.PI * v);
-  const z = base[2] + (volume * (3 - 2.4 * v + ridge) * arc - 0.8 * t * t) * (1 - 0.15 * v);
+  const ridge = (line === 1 ? 1.21 : 1.81) * Math.sin(Math.PI * v);
+  const z = base[2] + (volume * (3 - 2.4 * v + ridge) * arc - 0.39 * t * t) * (1 - 0.15 * v);
+  // The occluded fissure is dark, while the dry outer vermilion
+  // feathers back towards the facial tint without another translucent draw.
   const light =
-    (line === 1 ? 0.93 : 1.18) * (0.57 + 0.43 * Math.sin(v * Math.PI * 0.77)) * (1 - 0.31 * a * a);
+    (line === 1 ? 0.9 : 1.15) *
+    (0.52 + 0.51 * Math.sin(v * Math.PI * 0.57)) *
+    (1 - 0.15 * a * a) *
+    (1 + 0.045 * Math.cos(61 * t + 1.3 * v));
   return {
     u,
     at: [base[0], y, z],
     muscle: { lip: line, seal: 1 - v * 0.34 },
-    tint: [light, 0.91 * light, 0.94 * light],
+    tint: [light, (0.95 + 0.35 * v ** 3) * light, (1.1 + 0.21 * v ** 3) * light],
   };
 }
 

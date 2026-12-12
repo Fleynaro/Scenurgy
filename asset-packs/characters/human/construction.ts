@@ -10,7 +10,7 @@ import { parseLocalId } from "@scenurgy/contracts";
 import { body } from "./body";
 import { head } from "./head";
 import { Draft, type V } from "./mesh";
-import { finish, substrates } from "./materials";
+import { finish, substrate } from "./materials";
 import { key, type Human } from "./parameters";
 
 /** Caps apply to all legal wardrobes, including sparse offsets, skin,
@@ -36,7 +36,7 @@ function relative(at: V, origin: V): LocalPose {
 /** @param p - Resolved adult morphology and clothing.
  * @returns Ordered joint, component and deferred surface declarations. */
 export function draft(p: Human): Draft {
-  const d = new Draft();
+  const d = new Draft(["hair", "brows"]);
   body(d, p);
   head(d, p);
   return d;
@@ -65,7 +65,7 @@ export function construction(d: Draft, p: Human): AssetConstruction {
     });
     if (!surface) continue;
     const paint = surface.paint;
-    const substance = paint === "footwear" && p.shoes === "boots" ? "leather" : substrates[paint];
+    const substance = substrate(p, paint);
     if (!substance) throw Error("Missing human substrate " + paint);
     slots.push({
       id: part,

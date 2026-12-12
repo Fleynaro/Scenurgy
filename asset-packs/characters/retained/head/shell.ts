@@ -1,0 +1,269 @@
+import type { Draft, Mesh, V } from "../../human/mesh";
+import { border, type Opening } from "./apertures";
+import { expressions } from "./expression";
+import { type Face, type Level, type Side, bell, between, mix, ramp } from "./frame";
+
+/** Indexed chart sample. The sign of a chart coordinate identifies the
+ * anatomical side. Coordinates are measured in the face's 70 mm chart.
+ */
+type UV = readonly [u: number, y: number];
+
+/**
+ * @param lo - First coordinate.
+ * @param hi - Exclusive end.
+ * @param n - Positive subdivision count.
+ * @returns Even knots, excluding hi so adjacent runs have one shared edge.
+ */
+function knots(lo: number, hi: number, n: number): number[] {
+  return Array.from({ length: n }, (_, i) => mix(lo, hi, i / n));
+}
+
+/**
+ * @param lod - Requested representation.
+ * @returns One half of the frontal chart. Denser sampling around the nose
+ * catches the narrow columella. All levels include identical aperture planes.
+ */
+function widths(lod: Level): number[] {
+  return [
+    ...knots(0, 12, [7, 4, 2][lod] ?? 2),
+    ...knots(12, 32, [8, 5, 3][lod] ?? 3),
+    ...knots(32, 52, [8, 5, 3][lod] ?? 3),
+    ...knots(52, 64, [4, 3, 2][lod] ?? 2),
+    66.8,
+    69,
+    70,
+  ];
+}
+
+/** @param lod - Requested representation. @returns Rings from the chin to
+ * the crown. Preserve the mouth, eye and nose boundaries in every recipe.
+ */
+function heights(lod: Level): number[] {
+  const oral = ([4, 3, 1] as const)[lod],
+    orbit = ([5, 3, 2] as const)[lod];
+  return [
+    ...(
+      [
+        [0, 2, 5, 9, 14, 19],
+        [0, 3, 9, 16],
+        [0, 6, 15],
+      ] as const
+    )[lod],
+    ...knots(24, 42, oral),
+    ...knots(42, 60, oral),
+    ...knots(60, 78, ([10, 6, 4] as const)[lod]),
+    ...knots(78, 90, ([4, 3, 1] as const)[lod]),
+    ...knots(90, 110, orbit),
+    ...knots(110, 130, orbit),
+    ...knots(130, 163, ([7, 4, 2] as const)[lod]),
+    ...(
+      [
+        [163, 172, 181, 190, 198, 205, 212, 218, 222, 226, 228, 230],
+        [163, 175, 188, 201, 212, 221, 227, 230],
+        [163, 186, 207, 222, 230],
+      ] as const
+    )[lod],
+  ];
+}
+
+/**
+ * @param f - Reference geometry and palette.
+ * @param u - Signed chart position.
+ * @param y - Vertical sculpt position.
+ * @returns Regional red shift on cheeks and nose, slight darkening in
+ * orbital and nasolabial folds. Multipliers retain the caller's base pigment.
+ */
+export function complexion(f: Face, u: number, y: number): V {
+  const x = Math.abs(u);
+  const blush = bell(x - 42, 18) * bell(y - 83, 18) + 0.74 * bell(x, 17) * bell(y - f.tip, 12);
+  const hollow =
+    (0.21 + 0.16 * f.p.maturity) * bell(x - f.eye, 20) * bell(y - 112, 13) +
+    0.24 * bell(x - 10, 9) * bell(y - f.tip + 6, 5) +
+    0.12 * bell(x, 17) * bell(y - f.mouth + 11, 4);
+  const edge = ramp((70 - x) / 12);
+  return [
+    1 + (0.07 * blush - hollow * 0.84) * edge,
+    1 - (0.12 * blush + hollow) * edge,
+    1 - (0.14 * blush + 0.95 * hollow) * edge,
+  ];
+}
+
+/**
+ * @param m - Output mesh.
+ * @param f - Reference geometry.
+ * @param u - Signed abscissa.
+ * @param y - Vertical distance from chin.
+ * @returns A shared skin index. Normal smoothing across construction
+ * boundaries avoids a visible rectangle around the nasal patch.
+ */
+function skin(m: Mesh, f: Face, u: number, y: number): number {
+  const at = f.skin(u, y);
+  return m.weld(f.pos(at), "head", expressions(f, at, u), complexion(f, u, y));
+}
+
+/**
+ * @param f - Neutral geometry.
+ * @param lod - Detail index.
+ * @param opening - Centred mouth or signed eye.
+ * @param line - +1 upper half, -1 lower half.
+ * @returns Ordered half-perimeter of the rectangular hole. Start and end
+ * exactly at the seam, where both halves must share their radial boundary.
+ */
+function perimeter(f: Face, lod: Level, opening: Opening, line: Side): UV[] {
+  const half = widths(lod);
+  const xs =
+    opening === 0
+      ? [
+          ...half
+            .slice(1)
+            .reverse()
+            .map((u) => -u),
+          ...half,
+        ].filter((u) => Math.abs(u) <= 32)
+      : half.filter((u) => u >= 12 && u <= 52).map((u) => opening * u);
+  const mid = opening === 0 ? 42 : 110,
+    radius = opening === 0 ? 18 : 20;
+  const ys = heights(lod).filter((y) => (y - mid) * line >= 0 && (y - mid) * line < radius);
+  if (line < 0) ys.reverse();
+  const start = xs[0],
+    end = xs.at(-1);
+  if (start === undefined || end === undefined || f.k <= 0)
+    throw new Error("Missing aperture boundary");
+  return [
+    ...ys.map((y): UV => [start, y]),
+    ...xs.map((u): UV => [u, mid + line * radius]),
+    ...ys.reverse().map((y): UV => [end, y]),
+  ];
+}
+
+/** @param f - Neutral geometry. @param lod - Requested level.
+ * @param opening - Mouth or signed eye. @returns Matching number of
+ * horizontal segments in a lip or lid arc and its adjacent skin.
+ */
+export function segments(f: Face, lod: Level, opening: Opening): number {
+  return perimeter(f, lod, opening, 1).length - 1;
+}
+
+/**
+ * @param m - Current batch.
+ * @param f - Landmark frame.
+ * @param lod - Requested detail.
+ * @param opening - Mouth or eye.
+ * @param line - Top or bottom ring.
+ * Map two concentric contours pointwise. The outer contour follows existing
+ * rectangular shell edges. Cosine sampling clusters inner vertices near the
+ * corners, preventing a large twist as the two arcs come together.
+ */
+function join(m: Mesh, f: Face, lod: Level, opening: Opening, line: Side): void {
+  const outer = perimeter(f, lod, opening, line);
+  const n = outer.length - 1;
+  const rows = ([4, 2, 1] as const)[lod];
+  m.grid(
+    n,
+    rows,
+    (s, v) => {
+      const uv = outer[Math.round(s * n)];
+      if (!uv) throw new Error("Invalid aperture sample");
+      if (v === 1) return skin(m, f, ...uv);
+      const t = -Math.cos(Math.PI * s);
+      const a = border(f, opening, line, t, 1);
+      const u = mix(a.u, uv[0], v),
+        y = mix(a.at[1], uv[1], v);
+      // Instead of interpolating chord depth across the lips or the eye,
+      // evaluate the skin at the true sample. Only taper the border relief.
+      const [x, , z] = f.skin(u, y);
+      const at: V = [x, y, z + (a.at[2] - f.skin(a.u, a.at[1])[2]) * (1 - ramp(v))];
+      const muscle =
+        opening === 0
+          ? { lip: line, seal: 0.66 * (1 - ramp(v)) }
+          : { lid: line, orbit: t, lidWeight: 0.12 * (1 - ramp(v)) };
+      const tint = opening === 0 ? complexion(f, u, y) : between(a.tint, complexion(f, u, y), v);
+      return m.weld(f.pos(at), "head", expressions(f, at, u, muscle), tint);
+    },
+    false,
+    line * (opening || 1) < 0,
+  );
+}
+
+/**
+ * @param m - Target batch.
+ * @param f - Neutral geometry.
+ * @param lod - Requested level.
+ * @param nose - True for the separately addressable nasal bridge and tip.
+ * Emit each occupied frontal cell once. The rectangular exclusions below
+ * belong to the polar patches, never to a hidden solid skin backing.
+ */
+function front(m: Mesh, f: Face, lod: Level, nose: boolean): void {
+  const ys = heights(lod),
+    half = widths(lod);
+  const xs = [
+    ...half
+      .slice(1)
+      .reverse()
+      .map((u) => -u),
+    ...half,
+  ];
+  for (const [j, y] of ys.entries()) {
+    const nextY = ys[j + 1];
+    if (nextY === undefined) break;
+    for (const [i, u] of xs.entries()) {
+      const nextU = xs[i + 1];
+      if (nextU === undefined) break;
+      const centre = Math.abs((u + nextU) / 2);
+      if (y >= 24 && y < 60 && centre < 32) continue;
+      if (y >= 90 && y < 130 && centre > 12 && centre < 52) continue;
+      if ((y >= 60 && y < 130 && centre < (y < 90 ? 32 : 12)) !== nose) continue;
+      m.quad(
+        skin(m, f, u, y),
+        skin(m, f, nextU, y),
+        skin(m, f, nextU, nextY),
+        skin(m, f, u, nextY),
+      );
+    }
+  }
+}
+
+/**
+ * @param d - Shared construction draft.
+ * @param f - Resolved frame.
+ * Build the cranial vault, mandible, cheeks and bridge. Close the small
+ * end rings with triangle fans to avoid singular spherical poles.
+ */
+export function skull(d: Draft, f: Face): void {
+  d.part("head", "head", "neck", f.pos([0, 105, 0]), "skin", 2, (m, lod) => {
+    front(m, f, lod, false);
+    const ys = heights(lod),
+      n = ([23, 16, 9] as const)[lod];
+    m.grid(n, ys.length - 1, (s, v) => {
+      const y = ys[Math.round(v * (ys.length - 1))];
+      if (y === undefined) throw new Error("Invalid cranial latitude");
+      const at = f.shell((0.5 + s) * Math.PI, y);
+      return m.weld(f.pos(at), "head", expressions(f, at, 70));
+    });
+    for (const y of [0, 230]) {
+      const centre = m.vertex(f.pos([0, y, f.ring(y)[4]]));
+      const half = widths(lod);
+      const boundary = [
+        ...half
+          .slice(1)
+          .reverse()
+          .map((u) => skin(m, f, -u, y)),
+        ...half.map((u) => skin(m, f, u, y)),
+        ...knots(0, 1, n)
+          .slice(1)
+          .map((s) => m.weld(f.pos(f.shell((0.5 + s) * Math.PI, y)))),
+      ];
+      for (const [i, a] of boundary.entries()) {
+        const b = boundary[(i + 1) % boundary.length];
+        if (b === undefined) throw new Error("Open cranial cap");
+        if (y === 0) m.tri(centre, b, a);
+        else m.tri(centre, a, b);
+      }
+    }
+    for (const opening of [-1, 0, 1] as const)
+      for (const line of [-1, 1] as const) join(m, f, lod, opening, line);
+  });
+  d.part("nose", "nose", "head", f.pos(f.skin(0, f.tip)), "skin", 2, (m, lod) => {
+    front(m, f, lod, true);
+  });
+}

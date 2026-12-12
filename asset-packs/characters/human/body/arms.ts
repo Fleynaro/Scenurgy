@@ -13,7 +13,8 @@ import {
   type Level,
   type Side,
 } from "./frame";
-import { armhole } from "./trunk";
+import { armhole, legEase, topEase, trunkPoint } from "./trunk";
+import { sleeveCut } from "./parameters";
 
 /** @param r - Rest frame. @param s - Side. @param u - Circumference fraction.
  * @param t - Normalized length, 0 at the shoulder, 1 at the elbow and 2 at
@@ -27,24 +28,71 @@ function section(r: Frame, s: Side, u: number, t: number, ease: number): readonl
     cs = Math.cos(a);
   const id = prefix(s);
   const at = t <= 1 ? along(r.armRoot, r.elbow, t) : along(r.elbow, r.wrist, t - 1);
-  // Girth follows the two muscle bellies independently. Preserve a bony
-  // elbow and a flattened wrist with the broad axis running front to back.
-  // Cap the elbow against upper-arm thickness on the leanest frames.
-  const elbow = Math.min(30 + 0.21 * b, 0.7 * b + 6);
-  const belly = bell((t - 0.65) / 0.235);
-  const wrist = 19 * r.hand + 3 * p.fat;
-  const size =
-    t <= 1 ? mix(b, elbow, smooth(0.68, 1, t)) : mix(elbow, wrist, smooth(1.25, 1.93, t));
-  const flex = t <= 1 ? belly * p.muscle * (cs > 0 ? 9 : 5) : bell((t - 1.23) / 0.22) * (b * 0.23);
-  const crease = t < 1.04 ? bell((t - 0.98) / 0.075) : 0;
-  const wrinkle = ease * p.fit * Math.sin(t * 44 + sn * 2) * bell((t - 1.17) / 0.24) * 0.15;
-  const width = size + ease + wrinkle + flex * 0.56;
-  const depth = size + ease + wrinkle + flex + 8 * smooth(1.43, 1.92, t) - crease * cs * 5;
-  const pos: V = [
-    at[0] + width * sn,
-    at[1] + width * sn * 0.245 + depth * cs * 0.16 * smooth(0.85, 1.36, t),
-    at[2] + depth * cs,
-  ];
+  // Use distinct transverse and sagittal radii. The elbow and wrist depend
+  // mostly on the frame. Only the proximal third of the forearm carries the
+  // muscle belly. Defining its *target radius* avoids adding a second copy
+  // of the whole muscle on top of an already enlarged joint.
+  const wrist = 18 * r.hand + 2 * p.fat;
+  // Knitwear bridges the inside of the elbow. Keep this proportional to
+  // the gap between bone and belly so small frames do not gain a bulb.
+  const relief = 1 / (1 + ease / 7);
+  const bone = Math.min(25 + 0.22 * b + 2 * p.fat, b * 0.84 + 1);
+  const peak = 0.74 * b + 4;
+  const elbow = mix(bone, Math.max(bone, peak), 0.83 * (1 - relief));
+  const upper = mix(b, elbow, smooth(0.57, 1, t));
+  const lower = mix(mix(elbow, peak, smooth(1, 1.26, t)), wrist, smooth(1.2, 1.95, t));
+  // The olecranon projects behind a small anterior hollow. Extend the
+  // biceps and triceps along depth, not width. The two extensor masses
+  // peak at different heights. Let loose sleeves bridge these hollows.
+  const biceps = bell((t - (cs > 0 ? 0.61 : 0.54)) / 0.235);
+  const extensor = bell((t - (1.24 - 0.055 * sn)) / 0.21);
+  const crease = bell((t - 1) / 0.086);
+  const flex = biceps * b * (0.08 + p.muscle * (cs > 0 ? 0.14 : 0.08));
+  const radius = t <= 1 ? upper : lower;
+  // Spread the wrist along +Z to meet the breadth of the palm. Forearm
+  // cross-sections turn slightly oblique as the thumb moves anteriorly.
+  // The 44 radian fold phase gives about two ripples across the elbow.
+  const wrinkle = ease * p.fit * Math.sin(t * 44 + sn * 2) * bell((t - 1.17) / 0.24) * 0.13;
+  const width = radius + ease + wrinkle + relief * (1.6 * extensor + 1.3 * crease * sn ** 2);
+  const depth =
+    radius +
+    ease +
+    wrinkle +
+    relief * (flex + 4 * extensor - 3.5 * crease * cs) +
+    9 * r.hand * smooth(1.36, 1.95, t);
+  // Orient the section along the actual skeleton. A tangent (dx,-dy,dz)
+  // is perpendicular to a displacement (a,(dx*a+dz*c)/dy,c). Blend the
+  // two slopes around the elbow and soften the tilt near the palm.
+  const alongFore = smooth(0.84, 1.22, t);
+  const slope = (axis: 0 | 2) =>
+    mix(
+      (r.elbow[axis] - r.armRoot[axis]) / (r.armRoot[1] - r.elbow[1]),
+      (r.wrist[axis] - r.elbow[axis]) / (r.elbow[1] - r.wrist[1]),
+      alongFore,
+    );
+  const tilt = 1 - 0.5 * smooth(1.72, 2, t);
+  const y = at[1] + (width * sn * slope(0) + depth * cs * slope(2)) * tilt;
+  // A long arm crosses the waistband before it reaches the wrist. Use
+  // the height of this tilted sample, not just the bone centre. Include
+  // the lower garment through the iliac crest (station 129) and fade its
+  // influence by the waist (253). The upper shell can reach the fork on
+  // a tailored jacket. Limit that allowance below the trouser seam.
+  const station = (y - r.y(0)) / (r.y(1) - r.y(0));
+  const allowance = Math.max(
+    topEase(r) * smooth(-60, 24, station),
+    legEase(r) * smooth(253, 129, station),
+  );
+  const edge = trunkPoint(r, 0.5, station, allowance)[0];
+  // Reserve 4 mm for bound edges, plus up to 9 mm for diagonal fabric
+  // folds away from the sampled midline. Taper to the unchanged anatomy
+  // at the wrist. This is a bind-pose envelope, not dynamic collision.
+  const margin = 4 + (allowance > 0 ? 9 * p.fit : 0);
+  const offset = Math.max(0, edge + width + margin - at[0]) * (1 - smooth(1.89, 2, t));
+  // Affinely compress the medial half first. Move the whole sleeve only
+  // when compression would otherwise remove more than half its diameter.
+  // At the narrower forearm preserve at least two thirds of its girth.
+  const compress = Math.min(width * (1 - smooth(1, 1.4, t) / 3), offset);
+  const pos: V = [at[0] + width * sn + offset - 0.5 * (1 + sn) * compress, y, at[2] + depth * cs];
   const skin =
     t < 1.5
       ? pair(id + "UpperArm", id + "Forearm", smooth(0.81, 1.17, t))
@@ -64,9 +112,14 @@ function shoulderChart(r: Frame, s: Side, ease: number) {
   // Lateral and medial edges meet the ordinary upper-arm sweep at t=0.6.
   // The small relief of the last two outer rows defines the deltoid notch.
   const end = along(armRoot, elbow, 0.6);
-  const armpit = r.chest + ease;
-  const high = r.y(644) + ease * 0.24;
-  const low = r.y(480);
+  // The tank cuts lower than the shirt. Begin at the real medial edge
+  // so all longitudinal stations turn around the same opening even on
+  // short arms. Convert the already-scaled seam back to reference mm.
+  const pit = armhole(r, 1, 0.75)[0];
+  const scale = r.p.height / 1760;
+  const armpit = pit[0] / scale;
+  const low = pit[1] / scale;
+  const high = r.y(638) + ease * 0.24;
   const x = armRoot[0];
   // In the horizontal-arm pose the height of a point relative to
   // the shoulder is (dy*x + dx*y)/length. Solve for x at a chosen
@@ -77,26 +130,41 @@ function shoulderChart(r: Frame, s: Side, ease: number) {
     x + (Math.hypot(dx, dy) * radius * amount - dx * (y - armRoot[1])) / dy;
   const outerA = mix(high, end[1], 0.61),
     outerB = mix(high, end[1], 0.79);
+  // Sweep inwards towards the actual section, including any compression
+  // against loose cloth. Only the outer rail needs to round the deltoid.
+  const inner = section(r, 1, 0.75, 0.6, ease)[0];
+  const ix = inner[0] / scale,
+    iy = inner[1] / scale;
   // [outer X, inner X, outer Y, inner Y, depth, upper-arm influence].
+  // Follow the clavicle down to the widest point 53 mm below its ridge,
+  // then draw in gently. Fractions on the medial rail distribute samples
+  // through the short axillary arc without reversing their vertical order.
   const stations: readonly (readonly [number, number, number, number, number, number])[] = [
-    [x - 0.31 * b, armpit + 2, high, low - 5, 1.05 * radius, 0.18],
-    [x + 0.21 * radius, armpit + 5, high - 6, low - 10, 1.15 * radius, 0.36],
-    [x + 0.77 * radius, armpit + 9, high - 23, low - 15, 1.19 * radius, 0.73],
-    [x + 1.11 * radius, armpit + 13, high - 57, low - 22, 1.16 * radius, 0.91],
+    [x - 0.36 * b, armpit + 2, high, mix(low, iy, 0.1), 1.05 * radius, 0.18],
+    [x + 0.18 * radius, armpit + 5, high - 5, mix(low, iy, 0.18), 1.12 * radius, 0.36],
+    [x + 0.83 * radius, armpit + 8, high - 17, mix(low, iy, 0.27), 1.17 * radius, 0.73],
+    [
+      x + 1.07 * radius,
+      mix(armpit + 10, ix, 0.27),
+      high - 53,
+      mix(low, iy, 0.4),
+      1.16 * radius,
+      0.91,
+    ],
     [
       outside(outerA, 1.075),
-      end[0] - 1.12 * radius,
+      mix(armpit + 10, ix, 0.58),
       outerA,
-      mix(low, end[1] - radius * 0.25, 0.56),
-      1.05 * radius,
+      mix(low, iy, 0.6),
+      1.1 * radius,
       1,
     ],
     [
-      outside(outerB, 1.02),
-      end[0] - 1.08 * radius,
+      outside(outerB, 1.01),
+      mix(armpit + 10, ix, 0.87),
       outerB,
-      mix(low, end[1] - radius * 0.25, 0.8),
-      radius,
+      mix(low, iy, 0.84),
+      1.09 * radius,
       1,
     ],
   ];
@@ -130,7 +198,7 @@ function shoulderChart(r: Frame, s: Side, ease: number) {
       const pos = r.point([mix(ix, ox, v), mix(iy, oy, v), mix(-9, end[2], bend) + depth * cs], s);
       // Keep the shoulder apex on the clavicle during abduction. Below it,
       // blend into the upper arm while still following the exact armhole.
-      const load = bend * (1 - 0.68 * Math.max(0, sn) * smooth(3.4, 1.7, index));
+      const load = bend * (1 - Math.max(0, sn) ** 2 * smooth(3.65, 2.2, index));
       const bone = id + "UpperArm";
       if (index < 3) {
         const [edge, source] = armhole(r, s, u);
@@ -163,9 +231,19 @@ function shoulderChart(r: Frame, s: Side, ease: number) {
 export function arms(d: Draft, r: Frame, s: Side) {
   const id = prefix(s),
     { p } = r;
-  const sleeve = p.top !== "none" && p.top !== "tank",
-    short = p.top === "tee";
-  const ease = sleeve ? 6 + 12 * p.fit + (short ? 0 : 5) : 0;
+  const cut = sleeveCut(p),
+    short = cut === "short",
+    full = cut === "long",
+    sleeve = full || short;
+  // Sleeve ease follows fabric weight and fit. Relative to the trunk, the
+  // upper arm is closer cut. The bomber retains extra volume above its rib.
+  const ease = sleeve ? topEase(r) * (p.top === "bomber" ? 0.87 : 0.68) : 0;
+  // Reserve the distal 25 mm for a visible glove band. Long sleeves end
+  // at the glove's upper edge without overlapping it or hiding a skin tube.
+  const glove = p.gloves !== "none";
+  const finish = glove ? 1.9 : 2;
+  const start = short ? 0.6 : finish - (p.top === "suit" ? 0.08 : 0.145);
+  const stop = short ? 0.67 : finish;
   const upper = id + (sleeve ? "Sleeve" : "UpperArm");
   if (p.top === "tank") {
     d.part(id + "Armhole", "Hem", "top", armhole(r, s, 0.25)[0], "shirtTrim", 2, (m, l) => {
@@ -223,7 +301,6 @@ export function arms(d: Draft, r: Frame, s: Side) {
       },
     );
   }
-  const full = sleeve && !short;
   d.part(
     id + (full ? "LowerSleeve" : "Forearm"),
     full ? "Sleeve" : "Forearm",
@@ -234,25 +311,29 @@ export function arms(d: Draft, r: Frame, s: Side) {
     (m, l) => {
       const rows =
         l === 0
-          ? [1, 1.05, 1.11, 1.18, 1.26, 1.35, 1.44, 1.53, 1.65, 1.76]
+          ? [1, 1.05, 1.11, 1.18, 1.26, 1.35, 1.44, 1.53, 1.65, 1.735]
           : l === 1
             ? [1, 1.11, 1.23, 1.36, 1.55, 1.74]
             : [1, 1.23, 1.47, 1.71];
       loft(
         m,
         4 * panel(l),
-        [...rows, ...(full ? [1.84] : [1.88, 2])],
+        [...rows, ...(full ? [start] : glove ? [finish] : [1.88, finish])],
         (u, t) => m.weld(...section(r, s, u, t, full ? ease : 0)),
         s === 1,
       );
     },
   );
   if (sleeve) {
-    const start = short ? 0.6 : 1.84,
-      stop = short ? 0.67 : 2;
-    const cuff = short ? ease + 1 : 5;
-    const centre = short ? along(r.armRoot, r.elbow, 0.635) : along(r.elbow, r.wrist, 0.92);
-    d.part(id + "Cuff", "Cuff", upper, r.point(centre, s), "shirtTrim", 2, (m, l) => {
+    // Let a broad sleeve end in a proportionate cuff instead of
+    // immediately pinching down to a fixed small wrist radius.
+    const cuff = short ? ease + 1 : 4 + ease * 0.48;
+    const centre = short
+      ? along(r.armRoot, r.elbow, 0.635)
+      : along(r.elbow, r.wrist, (start + stop) / 2 - 1);
+    const paint = p.top === "suit" ? "dressShirt" : "shirtTrim";
+    d.part(id + "Cuff", "Cuff", upper, r.point(centre, s), paint, 2, (m, l) => {
+      // A 3–5 mm folded return gives the edge thickness in profile.
       const rows: readonly (readonly [number, number])[] = [
         [start, ease],
         [start + 0.015, cuff],
@@ -262,59 +343,97 @@ export function arms(d: Draft, r: Frame, s: Side) {
       loft(m, 4 * panel(l), rows, (u, [t, e]) => m.weld(...section(r, s, u, t, e)), s === 1);
     });
   }
-  hand(d, r, s);
+  hand(d, r, s, finish);
 }
 
 /** @param d - Inventory. @param r - Frame. @param s - Side.
+ * @param finish - Forearm station ending the sleeve or skin.
  * Flatten the palm against the leg and spread the metacarpals along +Z.
- * The wrist shares its exact section and weights with either sleeve or skin. */
-function hand(d: Draft, r: Frame, s: Side) {
+ * Keep the hand datum even when its entire optical surface is leather. */
+function hand(d: Draft, r: Frame, s: Side, finish: number) {
   const id = prefix(s) + "Hand";
   const { wrist, point, hand: h } = r;
+  const covered = r.p.gloves !== "none";
+  const palm = covered ? prefix(s) + "Glove" : id;
+  const shell = covered ? 1.6 : 0; // Thin leather in reference mm.
+  if (covered) d.group(id, "Hand", "body", point(wrist, s));
   /** @param x - Lateral mm. @param y - Distance down from wrist. @param z - Forward mm.
    * @returns A point in asset metres in the hand's slightly inclined frame. */
   const local = (x: number, y: number, z: number) =>
     point(
       [
-        wrist[0] + h * (x + 0.105 * y),
+        // Pronation moves the thumb towards the thigh by 19 mm per
+        // 100 mm of breadth. Ramp it in over the heel of the hand,
+        // preserving the exact wrist and the forearm's forward lean.
+        wrist[0] + h * (x - 0.19 * z * smooth(0, 55, y) + 0.025 * y),
         wrist[1] + h * (-y + 0.09 * x + 0.12 * z),
-        wrist[2] + h * (z + 0.105 * y),
+        wrist[2] + h * (z + 0.19 * x * smooth(0, 55, y) + 0.105 * y),
       ],
       s,
     );
-  d.part(id, "Hand", "body", point(wrist, s), "skin", 2, (m, l) => {
-    // Each row gives distance from the wrist, thickness, breadth and forward
-    // bias. The palm closes inside the four finger roots.
-    const rows: readonly (readonly [number, number, number, number])[] = [
-      [0, 0, 0, 0],
-      [14, 19, 33, 3],
-      [34, 21, 38, 4],
-      [53, 20, 41, 2],
-      [71, 17, 42, 0],
-      [86, 15, 40, 1],
-      [95, 10, 35, 3],
-    ];
-    const n = 4 * panel(l);
-    const sample = (u: number, [y, x, z, f]: readonly [number, number, number, number]) => {
-      if (y === 0) return m.weld(...section(r, s, u, 2, 0));
-      const a = u * 2 * Math.PI;
-      const px = Math.sin(a) * (1 + 0.22 * Math.cos(a) ** 2);
-      return m.weld(
-        local(x * px, y, z * Math.cos(a) + f),
-        pair(prefix(s) + "Forearm", id, smooth(-30, 30, y)),
-      );
-    };
-    loft(m, n, l === 2 ? rows.filter((_, i) => i % 2 === 0) : rows, sample, s === 1);
-    cap(m, n, m.vertex(local(0, 98, 3), id), (u) => sample(u, [95, 10, 35, 3]), s === 1);
-  });
+  d.part(
+    palm,
+    covered ? "Glove" : "Hand",
+    covered ? id : "body",
+    point(wrist, s),
+    covered ? "glove" : "skin",
+    2,
+    (m, l) => {
+      // Each row gives distance from the wrist, thickness, breadth and forward
+      // bias. The palm closes inside the four finger roots.
+      const rows: readonly (readonly [number, number, number, number])[] = [
+        [0, 0, 0, 0],
+        [14, 19, 33, 3],
+        [34, 21, 38, 4],
+        [53, 20, 41, 2],
+        [71, 17, 42, 0],
+        [86, 15, 40, 1],
+        [95, 10, 35, 3],
+      ];
+      const n = 4 * panel(l);
+      const sample = (u: number, [y, x, z, f]: readonly [number, number, number, number]) => {
+        if (y === 0) return m.weld(...section(r, s, u, 2, shell));
+        const a = u * 2 * Math.PI;
+        const px = Math.sin(a) * (1 + 0.22 * Math.cos(a) ** 2);
+        return m.weld(
+          local((x + shell) * px, y, (z + shell) * Math.cos(a) + f),
+          pair(prefix(s) + "Forearm", id, smooth(-30, 30, y)),
+        );
+      };
+      loft(m, n, l === 2 ? rows.filter((_, i) => i % 2 === 0) : rows, sample, s === 1);
+      cap(m, n, m.vertex(local(0, 98, 3), id), (u) => sample(u, [95, 10, 35, 3]), s === 1);
+    },
+  );
+  if (covered) {
+    // A rolled edge rises 4 mm from the same terminal ring that closes
+    // either the sleeve or forearm. The distal ring is shared with the
+    // glove palm, including the elbow-to-wrist skinning partition.
+    d.part(
+      palm + ".cuff",
+      "Cuff",
+      palm,
+      point(along(r.elbow, wrist, 0.95), s),
+      "gloveTrim",
+      2,
+      (m, l) => {
+        const rows: readonly (readonly [number, number])[] = [
+          [finish, 0],
+          [finish + 0.012, 4],
+          [1.978, 4],
+          [2, shell],
+        ];
+        loft(m, 4 * panel(l), rows, (u, [t, e]) => m.weld(...section(r, s, u, t, e)), s === 1);
+      },
+    );
+  }
   // Name, forward offset, knuckle distance, articulated length and radius
   // in the reference palm. The thumb starts closer to the wrist.
   const digits = [
-    ["Thumb", 28, 35, 67, 12],
-    ["Index", 29, 84, 75, 10],
-    ["Middle", 9, 87, 84, 10],
-    ["Ring", -11, 86, 78, 9.5],
-    ["Little", -29, 81, 63, 8.5],
+    ["Thumb", 25, 35, 70, 11.5],
+    ["Index", 29, 86, 84, 9.7],
+    ["Middle", 9, 88, 93, 9.8],
+    ["Ring", -11, 86, 87, 9.1],
+    ["Little", -29, 81, 72, 8.1],
   ] as const;
   for (const [name, z, start, length, radius] of digits) {
     const key = prefix(s) + name,
@@ -324,23 +443,33 @@ function hand(d: Draft, r: Frame, s: Side) {
      * and opens anteriorly. The other tips turn slightly towards the palm. */
     const at = (t: number, x = 0, depth = 0): V =>
       local(
-        x - (thumb ? 9 + 16 * t : 22 * t * t),
+        x - (thumb ? 7 + 12 * t : (21 - z * 0.18) * t * t),
         start + t * length,
-        z + depth + (thumb ? 36 * t - 9 * t * t : z * 0.22 * t),
+        z + depth + (thumb ? 42 * t - 13 * t * t : z * 0.12 * t),
       );
     // Proximal, intermediate and terminal phalanges have independent pivots.
     d.joint(key + "1", id, at(0));
     d.joint(key + "2", key + "1", at(0.44));
     d.joint(key + "3", key + "2", at(0.74));
-    d.part(key, thumb ? "Thumb" : "Finger", id, at(0), "skin", 2, (m, l) => {
-      digit(m, l, s, key, id, at, radius);
-    });
+    // The open glove ends at the first bend. Both sides evaluate that
+    // same material boundary, never a second finger underneath the glove.
+    const open = r.p.gloves === "fingerless";
+    if (covered)
+      d.part(palm + name, thumb ? "GloveThumb" : "GloveFinger", palm, at(0), "glove", 2, (m, l) => {
+        digit(m, l, s, key, id, at, radius, open ? "base" : "whole", shell);
+      });
+    if (!covered || open)
+      d.part(key, thumb ? "Thumb" : "Finger", id, at(open ? 0.44 : 0), "skin", 2, (m, l) => {
+        digit(m, l, s, key, id, at, radius, open ? "tip" : "whole", 0);
+      });
   }
 }
 
 /** @param m - Stream. @param l - Detail. @param s - Reflection.
  * @param key - Digit joint prefix. @param palm - Wrist joint.
  * @param at - Local-to-asset map. @param radius - Root radius in mm.
+ * @param span - Complete digit or one side of the fingerless boundary.
+ * @param shell - Leather wall thickness in reference mm, zero for skin.
  * Blend on the two sides of each knuckle. Keep separate silhouettes even
  * at a distance, with progressively fewer sections and meridians. */
 function digit(
@@ -351,8 +480,12 @@ function digit(
   palm: string,
   at: (t: number, x: number, z: number) => V,
   radius: number,
+  span: "whole" | "base" | "tip",
+  shell: number,
 ) {
-  const n = panel(l) + 2;
+  // Eight, six and four meridians keep the principal axes sampled. On
+  // a 10 mm finger, eight sides give <0.8 mm chordal error at the root.
+  const n = panel(l);
   const sample = (u: number, t: number) => {
     const a = u * 2 * Math.PI;
     const joint =
@@ -361,17 +494,24 @@ function digit(
         : t < 0.61
           ? pair(key + "1", key + "2", smooth(0.31, 0.55, t))
           : pair(key + "2", key + "3", smooth(0.64, 0.85, t));
+    // Return to the shared skin radius exactly at the exposed knuckle.
     const size =
-      radius * (1 - 0.22 * t + 0.06 * bell((t - 0.44) / 0.08) - 0.34 * smooth(0.89, 0.985, t));
+      (radius + (span === "base" && t === 0.44 ? 0 : shell)) *
+      (1 - 0.22 * t + 0.06 * bell((t - 0.44) / 0.08) - 0.34 * smooth(0.89, 0.985, t));
     return m.weld(at(t, size * Math.sin(a), size * Math.cos(a)), joint);
   };
   const rows =
     l === 0
-      ? [-0.065, 0.11, 0.32, 0.44, 0.55, 0.67, 0.76, 0.88, 0.95, 0.985]
+      ? [-0.065, 0.15, 0.36, 0.44, 0.56, 0.74, 0.9, 0.985]
       : l === 1
-        ? [-0.065, 0.16, 0.4, 0.54, 0.76, 0.93, 0.985]
-        : [-0.065, 0.39, 0.74, 0.96];
-  loft(m, n, rows, sample, s === 1);
+        ? [-0.065, 0.18, 0.44, 0.74, 0.92, 0.985]
+        : [-0.065, 0.44, 0.74, 0.96];
+  // The buried root extends into the palm, while the final ring tapers
+  // onto a single pole. Preserve both knuckle stations even at a distance.
+  const visible =
+    span === "whole" ? rows : rows.filter((t) => (span === "base" ? t <= 0.44 : t >= 0.44));
+  loft(m, n, visible, sample, s === 1);
+  if (span === "base") return;
   const end = l === 2 ? 0.96 : 0.985;
   cap(m, n, m.vertex(at(1, 0, 0), key + "3"), (u) => sample(u, end), s === 1);
 }

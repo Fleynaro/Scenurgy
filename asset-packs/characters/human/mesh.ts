@@ -27,6 +27,9 @@ interface Component {
 /** The caller owns a fresh draft for each preparation and materialization.
  * No renderer handles, mutable rig state or cached work cross jobs. */
 export class Draft {
+  /** @param fibres - Finishes whose near grid follows a growth direction.
+   * Empty by default so historical providers keep their original mapping. */
+  constructor(private readonly fibres: readonly string[] = []) {}
   /** Construction order, independent of material batching. */
   readonly parts: Component[] = [];
   /** Absolute rest pose, with parents always preceding children. */
@@ -72,7 +75,7 @@ export class Draft {
       const { paint, draw } = surface;
       let m = streams.get(paint);
       if (!m) {
-        m = new Mesh(this.bones);
+        m = new Mesh(this.bones, level === 0 && this.fibres.includes(paint));
         streams.set(paint, m);
       }
       draw(m, level);
@@ -110,8 +113,16 @@ export class Mesh {
   /** Exact inspection and ray ownership of emitted triangles. */
   private readonly ranges: SurfaceRange[] = [];
   private first = 0;
-  /** @param bones - Immutable binding shared by all draws. */
-  constructor(private readonly bones: ReadonlyMap<string, number>) {}
+  /** UV in grid intervals, first writer owns the orientation at welded edges. */
+  private readonly flow?: number[];
+  /** @param bones - Immutable binding shared by all draws.
+   * @param combed - Enable a root-to-tip chart for near fibres only. */
+  constructor(
+    private readonly bones: ReadonlyMap<string, number>,
+    combed = false,
+  ) {
+    if (combed) this.flow = [];
+  }
 
   /** @param pos - Bind point. @param skin - Bone weights.
    * @param morphs - Local offsets. @param tint - Linear colour factors.
@@ -135,6 +146,7 @@ export class Mesh {
     this.xyz.push(Math.fround(pos[0]), Math.fround(pos[1]), Math.fround(pos[2]));
     this.normal.push(0, 0, 0);
     this.rgba.push(...tint, 1);
+    this.flow?.push(NaN, NaN);
     this.tinted ||= tint.some((v) => v !== 1);
     const influences: Exclude<Skin, string> = typeof skin === "string" ? [[skin, 1]] : skin;
     if (influences.length > 4) throw Error("Too many joint weights");
@@ -209,7 +221,17 @@ export class Mesh {
     const columns = wrapU ? uSteps : uSteps + 1;
     let prev: number[] = [];
     for (let j = 0; j <= vSteps; j++) {
-      const row = Array.from({ length: columns }, (_, i) => sample(i / uSteps, j / vSteps));
+      const row = Array.from({ length: columns }, (_, i) => {
+        const index = sample(i / uSteps, j / vSteps);
+        // u spans the lock width, v runs along its length. Preserve the
+        // first chart at shared returns and poles. A periodic seam spans
+        // the full chart, so the shader's derivative filter fades it out.
+        if (this.flow && Number.isNaN(this.flow[2 * index])) {
+          this.flow[2 * index] = i;
+          this.flow[2 * index + 1] = j;
+        }
+        return index;
+      });
       if (j > 0)
         for (let i = 0; i < uSteps; i++) {
           const k = (i + 1) % columns;
@@ -301,7 +323,9 @@ export class Mesh {
       positions: new Float32Array(this.xyz),
       normals: new Float32Array(this.normal),
       indices: new Index(this.indices),
-      mapping: { kind: "triplanar", metresPerUnit: 1 },
+      mapping: this.flow
+        ? { kind: "uv0", uv: new Float32Array(this.flow) }
+        : { kind: "triplanar", metresPerUnit: 1 },
       surfaces: this.ranges,
       ...(this.tinted ? { colors: new Float32Array(this.rgba) } : {}),
       skin: {
@@ -337,6 +361,7 @@ export class Mesh {
           fresh = p.length / 3;
         this.indices[j] = fresh;
         p.push(...p.slice(3 * old, 3 * old + 3));
+        if (this.flow) this.flow.push(...this.flow.slice(2 * old, 2 * old + 2));
         n.push(nx / length, ny / length, nz / length);
         for (const data of [this.joints, this.weights, this.rgba])
           data.push(...data.slice(4 * old, 4 * old + 4));
