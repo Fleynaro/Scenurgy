@@ -8,7 +8,8 @@ import type { SurfaceCell } from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
 import type { LandscapeTile } from "../generation/landscape-wire";
 import type { terrainInspector } from "./inspection";
-import { installTreeTile } from "./tree-lease";
+import { clearOfEntrance } from "../generation/landscape-cave";
+import { decodeTreeTile, installTreeTile } from "./tree-lease";
 import type { TreeTileExpectation, TreeTileLease } from "./tree-lease";
 
 /** Borrowed, range-wide display resources. A single range shares its two PBR materials. */
@@ -36,7 +37,10 @@ export async function uploadLandscape(
   const meshes: Mesh[] = [];
   let trees: TreeTileLease | undefined;
   const dispose = () => {
-    for (const mesh of meshes.splice(0)) mesh.dispose();
+    for (const mesh of meshes.splice(0)) {
+      host.inspection.layers.delete(mesh);
+      mesh.dispose();
+    }
     trees?.dispose();
   };
   let bytes = 0;
@@ -73,6 +77,7 @@ export async function uploadLandscape(
       material: material.name,
       cell: tile.cell,
       ...(areaM2 !== undefined && { areaM2 }),
+      ...(geometry === tile.cave && { surfaces: tile.cave.surfaces }),
     });
   }
   try {
@@ -81,8 +86,19 @@ export async function uploadLandscape(
     await host.paint(signal);
     signal.throwIfAborted();
     install(tile, "Terrain surface", host.ground, tile.colors);
+    const cave = tile.cave;
+    if (cave) install(cave, "Cave", host.ground, cave.colors);
     if (tile.water) install(tile.water, "Surface water", host.water, undefined, tile.water.areaM2);
     if (expectation) {
+      // Admission of a worker-owned site requires both an independent forest
+      // pin and surviving support; an uncut distribution could float on air.
+      if (
+        cave &&
+        decodeTreeTile(tile.forest, expectation).candidates.some(
+          (t) => !clearOfEntrance(cave.site, tile.cell, t),
+        )
+      )
+        throw Error("Vegetation over landscape entrance");
       trees = installTreeTile(host.scene, tile.forest, expectation, {
         originCell: tile.cell,
         observe: (name) => host.observe(name),
@@ -103,7 +119,8 @@ export async function uploadLandscape(
       value: {
         cell,
         trees,
-        triangles: tile.indices.length / 3,
+        triangles: (tile.indices.length + (cave?.indices.length ?? 0)) / 3,
+        caveTriangles: (cave?.indices.length ?? 0) / 3,
         waterTriangles: (tile.water?.indices.length ?? 0) / 3,
         /** @param origin - Nearby signed frame address. Rebase only complete meshes, not vertices. */
         show(origin: SurfaceCell) {

@@ -6,6 +6,8 @@ import type { FlightPick } from "../../rendering/flight";
 import { inspectSurface, metricPosition } from "../../rendering/inspection";
 import type { PlayerInspection } from "../../rendering/inspection";
 import { terrainOwner } from "@scenurgy/nature-pack/elevation/terrain-design";
+import type { SurfaceRange } from "@scenurgy/asset-sdk";
+import { surfaceAtFace } from "../../rendering/preview-surfaces";
 import type { TreeTileLease } from "./tree-lease";
 
 interface TileLayer {
@@ -13,6 +15,7 @@ interface TileLayer {
   readonly cell: SurfaceCell;
   readonly material: string;
   readonly areaM2?: number;
+  /** Checked slot intervals, optional for single-surface banks or water. */ readonly surfaces?: readonly SurfaceRange[];
 }
 
 /** @param forests - Only resident leases may answer instance lookups.
@@ -38,11 +41,13 @@ export function terrainInspector(forests: readonly TreeTileLease[], origin?: () 
       ];
       const logical = point.clone().set(...absolute(point.asArray()));
       const layer = layers.get(mesh);
-      if (layer)
+      if (layer) {
+        const part = layer.surfaces ? surfaceAtFace(layer.surfaces, hit.faceId)?.slot : layer.title;
+        if (!part) return null;
         return {
           value: inspectSurface(logical, layer.title + " · cell " + cellText(layer.cell), [
             { label: "Owner", value: terrainOwner },
-            { label: "Part", value: layer.title },
+            { label: "Part", value: part },
             { label: "Cell", value: cellText(layer.cell) },
             { label: "Material", value: layer.material },
             { label: "Tile origin", value: metricPosition(absolute(mesh.position.asArray())) },
@@ -51,6 +56,7 @@ export function terrainInspector(forests: readonly TreeTileLease[], origin?: () 
               : [{ label: "Area", value: String(Number(layer.areaM2.toFixed(2))) + " m²" }]),
           ]),
         };
+      }
       for (const forest of forests) {
         const tree = forest.inspect(mesh, hit.faceId, hit.thinInstanceIndex);
         if (tree)

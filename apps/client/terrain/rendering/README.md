@@ -25,3 +25,16 @@ not transient worker jobs or rendered chunks. **Continue → Free flight → Ext
 uses it only if its witness matches the restored landscape. This is not actor traversal,
 a new journal event or a claim that settlement roads extend out of this terrain survey.
 See the [browser replay](../../../../tests/browser/flight-expansion.spec.ts).
+
+The [flight lease](landscape-lease.ts) installs a gallery's checked stone patch in
+one extra ground-material draw, in the same transaction as the reduced bank and
+its forest. It charges every position, normal, colour and active index. One
+stable slot table distinguishes approach, arch, vault, floor and endwall under
+native picks. Disposal retires layer attribution before releasing each mesh.
+`data-flight-cave-triangles` counts installed gallery faces only. The [public G
+test](../../../../tests/browser/flight-expansion.spec.ts) checks upload and exit on
+seed 50103. During local desktop inspection (Chromium, SwiftShader, diagnostic
+Gamepad isolation), the first 25-owner window had 1,320 cave faces, 21,792
+combined ground faces, 93 trees and 1,057,530 charged resident bytes. The initial
+eye looked directly into a ridge in this capture; the presence of cave faces does
+not imply a readable overview or a pass on visual quality.

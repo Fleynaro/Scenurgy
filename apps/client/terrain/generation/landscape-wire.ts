@@ -2,6 +2,7 @@ import { isSurfaceIndex, surfaceCellMetres } from "@scenurgy/contracts";
 import type { SurfaceCell, WorldSeed } from "@scenurgy/contracts";
 import type { TraceCarrier } from "@scenurgy/telemetry";
 import { isWorkerTrace } from "../../compute/compute-protocol";
+import { decodeTerrainCave } from "./landscape-cave";
 import { decodeSurfaceGeometry } from "./terrain-work";
 
 /** A new, separate visual resource. Widening the finite survey or native-contact protocol
@@ -127,12 +128,14 @@ export function decodeLandscapeTile(value: unknown, job: LandscapeWork) {
     !colors.every((n, i) => (i % 4 === 3 ? n === 1 : n >= 0 && n <= 1))
   )
     throw Error("Invalid landscape albedo");
+  const water = value.water !== undefined ? decodeWater(value.water) : undefined;
   return {
     ...geometry,
+    ...decodeTerrainCave(value.cave, job.cell, geometry, water),
     colors,
     cell: { x: job.cell.x, z: job.cell.z },
     forest: value.forest,
-    ...(value.water !== undefined && { water: decodeWater(value.water) }),
+    ...(water && { water }),
   };
 }
 export type LandscapeTile = ReturnType<typeof decodeLandscapeTile>;

@@ -145,12 +145,14 @@ export function terrainRange(host: RangeHost) {
         origin = visible = centre;
         forests.length = 0;
         let triangles = 0,
+          caveTriangles = 0,
           waterTriangles = 0,
           waterMeshes = 0;
         for (const tile of tiles) {
           tile.show(centre);
           if (tile.trees) forests.push(tile.trees);
           triangles += tile.triangles;
+          caveTriangles += tile.caveTriangles;
           waterTriangles += tile.waterTriangles;
           if (tile.waterTriangles > 0) waterMeshes++;
         }
@@ -164,6 +166,7 @@ export function terrainRange(host: RangeHost) {
           residentTiles: String(tiles.length),
           visualReady: "true",
           triangles: String(triangles),
+          flightCaveTriangles: String(caveTriangles),
           treeInstances: String(forests.reduce((n, t) => n + t.instanceCount, 0)),
           treeTriangles: String(forests.reduce((n, t) => n + t.triangles, 0)),
           treeDrawMeshes: String(forests.reduce((n, t) => n + t.drawMeshes, 0)),
@@ -260,6 +263,7 @@ export function terrainRange(host: RangeHost) {
         void stream.close();
         status.dataset.flightStreaming = "false";
         for (const key of [
+          "flightCaveTriangles",
           "flightWindows",
           "flightX",
           "flightZ",

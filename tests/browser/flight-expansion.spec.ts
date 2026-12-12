@@ -108,3 +108,25 @@ test("G follows signed motion with one worker, retains window overlap and recove
   });
   expect(errors).toEqual([]);
 });
+
+test("G installs real cut-bank cave triangles outside the committed core and retires their projection on exit", async ({
+  page,
+}) => {
+  const errors: Error[] = [];
+  page.on("pageerror", (e) => errors.push(e));
+  await page.goto("/world.html");
+  await page.getByLabel("World seed").fill("50103");
+  await page.getByRole("button", { name: "Generate world", exact: true }).click();
+  const status = page.locator("#status");
+  await expect(status).toHaveText("Terrain ready", { timeout: 45000 });
+  const extension = await enter(page);
+  await page.keyboard.press("g");
+  await expect(extension).toHaveAttribute("data-expansion", "streaming", { timeout: 40000 });
+  await expect(status).toHaveAttribute("data-flight-cave-triangles", /^[1-9][0-9]+$/);
+  await expect(status).toHaveAttribute("data-world-revision", "1");
+  await expect(status).toHaveAttribute("data-resident-bodies", "0");
+  await page.getByRole("button", { name: "Exit flight" }).click();
+  await expect(status).toHaveAttribute("data-collision-ready", "true", { timeout: 20000 });
+  expect(await status.getAttribute("data-flight-cave-triangles")).toBeNull();
+  expect(errors).toEqual([]);
+});

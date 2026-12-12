@@ -42,3 +42,24 @@ start at real World admission and inspect transferred buffers, including an
 original wet cell, the shared 65-sample edge and remote signed cells revisited
 after a different seed. The test deliberately crosses a structured-clone transfer
 boundary; an actual browser worker is a separate check.
+
+## Subtractive gallery handoff
+
+The signed spectator continuation is now pinned to `client:flight-range/v2` plus
+[the cave edition](../../../../asset-packs/nature/landscape/caves/README.md). The
+[adapter](landscape-cave.ts) proposes a gallery only outside the preserved three
+owners. The empty protection list applies **only** to the finite list of features
+in this independent visual recipe, not to a populated SitePlan, a committed
+World or the legacy Three Hollows survey. New occupant types must supply their
+reservations before entering this recipe.
+
+The worker transfers the uncut bank for original topology checks, plus five
+tight arrays only on success. It removes canopy candidates over the incision
+without moving or renumbering neighbours. The receiver checks the exact dry
+replacement: refuse hidden cuts on retained terrain, altered excluded faces,
+unmatched rim halfedges, overlapping water and imported vegetation without
+support. Do not bind a signed spectator cell to the older physical permission.
+In [the worker probes](../../../../tests/integration/nature/landscape-worker.test.ts),
+a real admitted projection reaches Havok in an **independent test**. Restoring the
+original bank closes the approach to a downward sweep. This is not a new runtime
+contact grant or a proof of general navigation.

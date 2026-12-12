@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { parseWorldSeed } from "@scenurgy/contracts";
-import type { SurfaceCell } from "@scenurgy/contracts";
+import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import { Scene } from "@babylonjs/core/scene";
+import { Ray } from "@babylonjs/core/Culling/ray";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { TargetCamera } from "@babylonjs/core/Cameras/targetCamera";
+import { terrainInspector } from "../../../apps/client/terrain/rendering/inspection";
+import { uploadLandscape } from "../../../apps/client/terrain/rendering/landscape-lease";
+import { caveFootprint, inMouth } from "@scenurgy/nature-pack/landscape";
+import { ray } from "./landscape-ray";
+import { withNativeContacts } from "../physics/native-contact-chamber";
+import { parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
+import type { SurfaceCell, Vec3 } from "@scenurgy/contracts";
 import { Telemetry } from "@scenurgy/telemetry";
 import {
   createTerrainRegion,
@@ -77,6 +88,7 @@ async function scene(seed: number) {
     job,
     run,
     materialize,
+    landscape,
     telemetry,
     journal,
     close: async () => {
@@ -100,6 +112,7 @@ describe("signed flight worker projection", () => {
       if (!("positions" in output) || output.lake?.kind !== "WaterMesh")
         throw Error("Expected real lake");
       const tile = await materialize(east);
+      expect(tile.cave).toBeUndefined();
       expect(tile.positions).toEqual(output.positions);
       expect(tile.normals).toEqual(output.normals);
       expect(tile.water?.positions).toEqual(output.lake.positions);
@@ -167,3 +180,184 @@ describe("signed flight worker projection", () => {
     }
   });
 });
+
+it("cuts and replays the original bank, rejects hidden or flooded output and leaves the retained grant intact", async () => {
+  const a = await scene(41017);
+  try {
+    const cell = { x: 3, z: -1 },
+      req = a.job(cell);
+    const { output } = await a.run(req);
+    const result = await a.materialize(cell);
+    const { cave } = result;
+    if (!cave || !output.cave || !output.forest) throw Error("Expected gallery and woodland");
+    const [x, z] = caveFootprint(cave.site, 0, 12);
+    expect(ray(output, x, z)).toBeGreaterThan(cave.site.floor);
+    expect(ray(result, x, z)).toBeUndefined();
+    expect(ray(cave, x, z)).toBeCloseTo(cave.site.top * 0.25 + cave.site.floor * 0.75, 5);
+    expect(result.indices.length).toBe(output.indices.length - 3 * output.cave.removed.length);
+    const original = a.landscape.forest(cell)?.build(cell);
+    if (!original) throw Error("Missing forest");
+    expect(output.forest.candidates).toEqual(
+      original.candidates.filter(
+        (tree) =>
+          !inMouth(cave.site, tree.xM - cell.x * 64, tree.zM - cell.z * 64, tree.radiusMm * 0.0044),
+      ),
+    );
+    expect(original.candidates.length - output.forest.candidates.length).toBe(2);
+    const engine = new NullEngine(),
+      sc = new Scene(engine);
+    try {
+      const ground = new PBRMaterial("bank", sc),
+        water = new PBRMaterial("surface", sc);
+      await expect(
+        uploadLandscape(
+          {
+            scene: sc,
+            ground,
+            water,
+            inspection: terrainInspector([]),
+            paint: () => Promise.resolve(),
+            observe: (name) => a.telemetry.observe(name),
+          },
+          { ...result, forest: original },
+          a.landscape.forest(cell)?.expected(cell),
+          new AbortController().signal,
+        ),
+      ).rejects.toThrow(/Vegetation over landscape entrance/);
+      expect(sc.meshes).toHaveLength(0);
+    } finally {
+      sc.dispose();
+      engine.dispose();
+    }
+    const legacy = a.job({ x: 0, z: 0 });
+    const retained = await a.run(legacy);
+    expect(() => decodeLandscapeTile({ ...retained.output, cave: output.cave }, legacy)).toThrow(
+      /preserved/,
+    );
+    const forged = structuredClone(output.cave);
+    forged.removed[0] = 0;
+    expect(() => decodeLandscapeTile({ ...output, cave: forged }, req)).toThrow();
+    const water = {
+      positions: new Float32Array([x, 30, z, x, 30, z + 1, x + 1, 30, z]),
+      normals: new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0]),
+      indices: new Uint16Array([0, 1, 2]),
+    };
+    expect(() => decodeLandscapeTile({ ...output, water }, req)).toThrow(/water overlaps/);
+    expect(await a.materialize(cell)).toEqual(result);
+    expect(a.journal.head()).toMatchObject({ revision: 1, commandCursor: 1 });
+  } finally {
+    await a.close();
+  }
+});
+
+it("measures native contact against the transported cut and refuses a reinserted bank", async () => {
+  const a = await scene(41017);
+  try {
+    const cell = { x: 3, z: -1 };
+    const tile = await a.materialize(cell),
+      { output } = await a.run(a.job(cell));
+    const { cave } = tile;
+    if (!cave) throw Error("Expected physical witness");
+    const { site } = cave;
+    const point = (v: number, h: number): Vec3 => {
+      const [x, z] = caveFootprint(site, 0, v);
+      const y =
+        v <= 16 ? site.top + (site.floor - site.top) * (v / 16) : site.floor - (v - 16) * 0.01;
+      return [x, y + h, z];
+    };
+    const owner = parseDurableId("fixture:flight-bank", "");
+    for (const open of [true, false]) {
+      await withNativeContacts(
+        {
+          frame: a.landscape.landscape.frame,
+          covered: { min: [-1, -100, -1], max: [65, 100, 65] },
+          bodies: [
+            { owner, contact: open ? tile : output },
+            { owner, contact: cave },
+          ],
+          profile: { radius: 0.34, height: 1.8, maxDistance: 32, endpointError: 0.00001 },
+        },
+        (q) => {
+          expect(q.ray(point(12, 1), point(12, 10)).kind).toBe(open ? "Miss" : "Hit");
+          expect(q.sweep(point(12, 9), point(12, 1.02)).kind).toBe(open ? "Clear" : "Blocked");
+          if (open) expect(q.sweep(point(5, 1.02), point(16, 1.02)).kind).toBe("Clear");
+          expect(q.sweep(point(16, 1.02), point(35, 1.02)).kind).toBe("Clear");
+        },
+      );
+    }
+  } finally {
+    await a.close();
+  }
+});
+
+it("attributes actual Babylon picks on a second projected gallery across rebase, then retires all surfaces", async () => {
+  const a = await scene(50103);
+  const engine = new NullEngine(),
+    sc = new Scene(engine);
+  sc.useRightHandedSystem = true;
+  try {
+    // The NullEngine does not draw thin instances; select an actual barren
+    // hillside. Browser coverage separately exercises the whole 25-owner window.
+    const cell = { x: 0, z: -1 };
+    const tile = await a.materialize(cell),
+      { cave } = tile;
+    if (!cave) throw Error("Expected gallery on the secondary hillside");
+    let origin = cell;
+    const camera = new TargetCamera("probe", new Vector3(0, 30, -10), sc);
+    sc.activeCamera = camera;
+    const inspection = terrainInspector([], () => origin);
+    const ground = new PBRMaterial("bank", sc),
+      water = new PBRMaterial("surface", sc);
+    const upload = await uploadLandscape(
+      {
+        scene: sc,
+        ground,
+        water,
+        inspection,
+        paint: () => new Promise((resolve) => setTimeout(resolve, 0)),
+        observe: (name) => a.telemetry.observe(name),
+      },
+      tile,
+      a.landscape.forest(cell)?.expected(cell),
+      new AbortController().signal,
+    );
+    expect(upload.value.caveTriangles).toBe(cave.indices.length / 3);
+    expect(upload.bytes).toBeLessThan(flightCellBytes);
+    expect(sc.meshes.every((m) => !m.isEnabled())).toBe(true);
+    const patch = sc.meshes.find((m) => inspection.layers.get(m)?.surfaces);
+    if (!patch) throw Error("No slot ranges on the uploaded mesh");
+    for (origin of [cell, { x: -1, z: -2 }]) {
+      upload.value.show(origin);
+      for (const mesh of sc.meshes) mesh.computeWorldMatrix(true);
+      const { site } = cave;
+      const inspect = (station: number, h: number, dir: Vector3) => {
+        const [x, z] = caveFootprint(site, 0, station);
+        const eye = new Vector3(
+          x + 64 * (cell.x - origin.x),
+          site.floor + h,
+          z + 64 * (cell.z - origin.z),
+        );
+        const hit = sc.pickWithRay(new Ray(eye, dir, 36));
+        if (!hit?.hit) throw Error("Missing optical surface");
+        const selection = inspection.resolve(hit)?.value;
+        if (!selection) throw Error("Missing ownership");
+        expect(selection.fields.find((f) => f.label === "Cell")?.value).toBe("0, -1");
+        expect(selection.point[2]).toBeLessThan(0);
+        return selection.fields.find((f) => f.label === "Part")?.value;
+      };
+      expect(inspect(12, 4, Vector3.Down())).toBe("approach");
+      expect(inspect(22, 1, Vector3.Down())).toBe("floor");
+      expect(inspect(22, 1, Vector3.Up())).toBe("vault");
+      expect(inspect(18, 1, new Vector3(site.dx, 0, site.dz))).toBe("endwall");
+      expect(inspect(11, 4.1, new Vector3(site.dx, 0, site.dz))).toBe("arch");
+    }
+    upload.value.dispose();
+    upload.value.dispose();
+    expect(sc.meshes).toHaveLength(0);
+    expect(inspection.accepts(patch)).toBe(false);
+  } finally {
+    sc.dispose();
+    engine.dispose();
+    await a.close();
+  }
+}, 20000);

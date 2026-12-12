@@ -9,9 +9,11 @@ import {
 } from "@scenurgy/nature-pack/elevation/terrain-design";
 import {
   LandscapeSampler,
+  caveVersion,
   landscapeLayers,
   prepareLandscapeVegetation,
 } from "@scenurgy/nature-pack/landscape";
+import { prepareTerrainCave } from "./landscape-cave";
 import { prepareUplandEcology } from "./terrain-ecology";
 import { composeTerrainWater } from "../physics/terrain-water-profile";
 import type { LandscapeWork } from "./landscape-wire";
@@ -32,7 +34,8 @@ async function prepare({ seed, catalog, pin }: Parent) {
   // Include both distributions and ground masks. The chosen representative is a stable
   // input-domain address, never the observer's current position or a selected tree.
   const recipe = await canonicalHash([
-    "client:flight-range/v1",
+    "client:flight-range/v2",
+    caveVersion,
     catalog,
     pin,
     landscape.digest,
@@ -131,13 +134,19 @@ export async function runLandscapeWork(
       if (lake.kind === "WaterMesh")
         water = { positions: lake.positions, normals: lake.normals, indices: lake.indices };
     }
-    const forest = context.forest(cell)?.build(cell, { observe }, tile) ?? null;
+    const candidates = context.forest(cell)?.build(cell, { observe }, tile) ?? null;
+    const { cave, forest, buffers } = prepareTerrainCave(landscape, tile, candidates, {
+      bankColors: layers.colors,
+      observe,
+      signal,
+    });
     signal.throwIfAborted();
     const transfer = [
       positions,
       normals,
       indices,
       layers.colors,
+      ...buffers,
       ...(water ? [water.positions, water.normals, water.indices] : []),
     ].map((a) => {
       if (!(a.buffer instanceof ArrayBuffer) || a.byteLength !== a.buffer.byteLength)
@@ -163,6 +172,7 @@ export async function runLandscapeWork(
         indices,
         colors: layers.colors,
         water,
+        cave,
         forest,
       },
       transfer,
