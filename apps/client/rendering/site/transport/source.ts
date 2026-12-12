@@ -22,6 +22,11 @@ import { siteOutputBytes } from "../../../compute/site/packet";
 import type { SiteContactSource } from "../physical-surfaces";
 import { measureRoadSource } from "./evidence";
 import {
+  measureRoadClearance,
+  type RoadClearanceProfile,
+  type RoadClearanceRead,
+} from "./clearance";
+import {
   copySheet,
   sheetBytes,
   sheetHashes,
@@ -103,6 +108,7 @@ const issued = new WeakMap<
     kit: SiteInstallation;
     current: () => boolean;
     hashes: Measured["hashes"];
+    clearance(profile: RoadClearanceProfile): RoadClearanceRead;
   }
 >();
 
@@ -148,6 +154,16 @@ export function measureRoadSourceOffers(
   return proof.current() ? result : { kind: "Stale" };
 }
 
+/** @param source - Exact issued receipt, never its clone or borrowed mesh streams.
+ * @param profile - Bounded signed window and desired clearance above the actual path.
+ * @returns A conservatively measured prerequisite, not a construction or land grant. */
+export function readRoadClearance(
+  source: RoadSource,
+  profile: RoadClearanceProfile,
+): RoadClearanceRead {
+  return issued.get(source)?.clearance(profile) ?? { kind: "Unknown", reason: "Scope" };
+}
+
 type Measured = Extract<Awaited<ReturnType<typeof measureRoadSource>>, { kind: "Measured" }>;
 type Details = Omit<RoadSource, "surface" | "bearing">;
 /** @param details - Frozen/primitive identifiers only. @param data - Private streams.
@@ -160,7 +176,7 @@ function lease(
   current: () => boolean,
   calls: number,
   bytes: number,
-): RoadSource {
+) {
   const zero: Cell = Object.freeze([0, 0] as const);
   const surface: RoadSource["surface"] = (owner, part) => {
     if (!current()) return refuse("Stale");
@@ -198,7 +214,35 @@ function lease(
     }
     return piece;
   };
-  return Object.freeze({ ...details, surface, bearing });
+  const clearance = (profile: RoadClearanceProfile): RoadClearanceRead => {
+    if (!current()) return { kind: "Unknown", reason: "Stale" };
+    if (calls <= 0) return { kind: "Unknown", reason: "BudgetExceeded" };
+    calls--;
+    const result = measureRoadClearance(
+      {
+        frame: details.frame,
+        survey: details.survey,
+        pitch: details.pitch,
+        pages: [
+          { ...data.signed, owner: details.landId, delta: [0, 0] },
+          {
+            ...data.retained,
+            owner: details.owner,
+            delta: [-details.origin[0], -details.origin[1]],
+          },
+        ],
+      },
+      profile,
+    );
+    if (result.kind === "Measured") {
+      // Six doubles per measured region plus conservative bounded owner text.
+      const charge = 64 + result.regions.reduce((n, row) => n + 56 + 2 * row.owner.length, 0);
+      if (charge > bytes) return { kind: "Unknown", reason: "BudgetExceeded" };
+      bytes -= charge;
+    }
+    return result;
+  };
+  return { source: Object.freeze({ ...details, surface, bearing }), clearance };
 }
 
 /** @param journal - Trusted host authority with integrity-checked history.
@@ -330,7 +374,7 @@ async function readSource(
       evidence: data.evidence,
     });
     check();
-    const source = lease(
+    const { source, clearance } = lease(
       {
         ...stamp,
         sourceTimeline: birth.timeline,
@@ -347,7 +391,7 @@ async function readSource(
       maxLookups,
       maxBytes,
     );
-    issued.set(source, { journal, kit, current, hashes: data.hashes });
+    issued.set(source, { journal, kit, current, hashes: data.hashes, clearance });
     return { kind: "Ready", source };
   } catch (error) {
     signal.throwIfAborted();

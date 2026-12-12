@@ -21,6 +21,7 @@ import { fingerprint } from "../display-hash";
 import { frontierBasis } from "../frontier-basis";
 import { readSiteSurfaces, sameSurvey } from "../physical-surfaces";
 import { sheetHashes, splitRoadSheets } from "./streams";
+import { observeRoadObstructions } from "./clearance";
 
 /** One known physical owner, never an arbitrary loader or transfer. */
 interface PageRead {
@@ -163,7 +164,14 @@ export async function measureRoadSource(
     // They are not new survey inputs; the v1 address above is unchanged.
     hashes: { retained: [ground, path], signed: [exterior, road], display } as const,
     bytes,
-    retained: retained.sheets,
-    signed: signed.sheets,
+    // These conservative fresh envelopes have no place in the historical v1 survey digest.
+    retained: {
+      ...retained.sheets,
+      obstructions: observeRoadObstructions(old, retained.measured.contacts, operation.signal),
+    },
+    signed: {
+      ...signed.sheets,
+      obstructions: observeRoadObstructions(page, signed.measured.contacts, operation.signal),
+    },
   };
 }

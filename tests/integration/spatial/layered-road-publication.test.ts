@@ -18,6 +18,7 @@ import {
 import { roadStockSymbols } from "@scenurgy/settlement-pack/transport/road-stock";
 import { WorldJournal, WorldProtocol } from "@scenurgy/world";
 import { layeredRoadExecution } from "../../../apps/client/rendering/site/transport/execute";
+import { withMeasuredRoadClearance } from "../../../apps/client/rendering/site/transport/clearance-policy";
 import {
   roadChoiceAppendix,
   type TransportGrant,
@@ -155,15 +156,30 @@ it.each(samples)(
           reads++;
           const sheet = actual.surface(actual.landId, "ground");
           if (sheet.kind !== "Surface") return;
-          const measured = elevated({
+          const sampled = elevated({
             ...signed,
             mouth: actual.mouth,
             land: { ...signed.land, geometry: sheet.geometry, collision: sheet.collision },
           }).survey;
           expect(demand.frame).toBe(actual.frame);
+          const half = actual.pitch * 4000;
+          const genuine = withMeasuredRoadClearance(
+            actual,
+            demand,
+            {
+              // Retain the real independently read foundation offers, not the old
+              // hand-sized traffic box or its stop-altitude predicate.
+              ...sampled,
+              protectedSpace: [],
+              admits: (network) => network.frame === actual.frame,
+            },
+            { minMm: [-half, -half], maxMm: [half, half] },
+            signal,
+          );
+          if (genuine.kind !== "Prepared") throw Error(genuine.reason);
           return invalidateVerification && reads === 2
-            ? { ...measured, candidates: () => [] }
-            : measured;
+            ? { ...genuine.survey, candidates: () => [] }
+            : genuine.survey;
         },
       }),
     );

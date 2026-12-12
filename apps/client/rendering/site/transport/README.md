@@ -81,6 +81,33 @@ tilted bearing contacts, and check cold reissue, changed writers, missing
 streets, occupancy and resource refusals. No placement grant, automatic turn,
 load rating, traffic simulation or game activation follows from this read.
 
+## Read local crossing clearance
+
+[readRoadClearance](source.ts) joins actual paved and soil triangles from the
+two already verified frames. It takes a closed window **inside** the signed
+page and a requested traffic height. Each paved region encloses actual render
+and native faces inside individual traffic cells. Compatible boxes can merge.
+Other known opaque or native solid owners contribute separate obstructions.
+The upper terrain bound does not assert a planar bed. Mouth corners and paint
+alone cannot justify a traffic volume. Missing contributors, an out-of-page
+request, excessive boxes or a retired lease give Unknown, never vacant space.
+The read admits at most 65,536 paved and soil faces, 48 result volumes and
+the same host lookup and delivery budgets as the other source reads.
+
+The [supported road adapter](clearance-policy.ts) adds these restrictions to
+the existing pier supplier and checks an elevated deck against the same window.
+Original host constraints remain effective. This conservative preflight may
+decline an otherwise possible grade; independent road, foundation, access and
+World checks are still required. Same-grade joins need their own transition
+proof. This does not open a player writing path or extend beyond one signed page.
+
+[Outlet tests](../../../../../tests/integration/spatial/installed-road-outlets.test.ts)
+check actual paved corners in both streams, distinguish a lower obstruction from
+a higher profile on two rotated surveys, reproduce the cold measurement, and
+exercise scope, stale and lookup limits. The [layered writer regression](../../../../../tests/integration/spatial/layered-road-publication.test.ts)
+uses the measurement for publication and independent verification without a
+hand-sized traffic reservation.
+
 ## Inspect one grade across page cuts (geometry only)
 
 [Reach fit](reach-fit.ts) cuts a directed cardinal incline in Site millimetres.
