@@ -300,3 +300,82 @@ describe("coupled FK and IK", () => {
     expect(f.rotations.flat().every(Number.isFinite)).toBe(true);
   });
 });
+
+describe("support and twist", () => {
+  it("shifts the mass over a single planted foot, preserves a hard root and reports the residual", () => {
+    const solver = new Kinematics(fixture());
+    const tracks: Control[] = [
+      {
+        id: "foot",
+        kind: "reach",
+        joint: "leftFoot",
+        target: { space: "world", at: [0.125, 0.075, 0] },
+        contact: true,
+        hard: true,
+      },
+      {
+        id: "lift",
+        kind: "reach",
+        joint: "rightFoot",
+        target: { space: "world", at: [-0.1, 0.35, 0.2] },
+      },
+    ];
+    const free = solver.solve({ time: 0, tracks });
+    expect(free.support).toHaveLength(4);
+    expect(free.center[0]).toBeGreaterThan(0.05);
+    expect(free.targets.find((t) => t.id === "foot")?.error).toBeLessThan(1e-9);
+    const held = solver.solve({
+      time: 0,
+      tracks: [...tracks, { kind: "root", id: "base", hard: true, move: [0, -0.1, 0] }],
+    });
+    expect(held.translations[0]).toEqual([0, -0.1, 0]);
+    expect(held.diagnostics.map((d) => d.code)).toContain("balance");
+  });
+
+  it("transfers wrist roll into forearm skin while keeping a tool and its grip point fixed", () => {
+    const rig = fixture(),
+      solver = new Kinematics(rig);
+    const at: V = [0.22, 1.19, 0.31];
+    const turn: V = [-0.88, 1.13, 0.4];
+    const offset: V = [0.03, -0.1, 0.01];
+    const f = solver.solve({
+      time: 0,
+      tracks: [
+        {
+          kind: "reach",
+          id: "grip",
+          joint: "leftHand",
+          target: { space: "world", at },
+          turn,
+          contact: true,
+          hard: true,
+        },
+      ],
+      props: [
+        {
+          id: "tool",
+          shape: "box",
+          size: [0.12, 0.04, 0.04],
+          color: "#aaa",
+          target: { space: "joint", id: "leftHand", at: offset },
+        },
+      ],
+    });
+    const p = f.props[0];
+    if (!p) throw Error("Missing attachment");
+    expect(distance(p.at, applyPose(offset, { position: at, rotation: euler(turn) }))).toBeLessThan(
+      1e-9,
+    );
+    expect(f.targets[0]?.error).toBeLessThan(1e-9);
+    const roll = f.rotations[rig.joints.findIndex((j) => j.id === "leftForearmRoll")];
+    const arm = f.rotations[rig.joints.findIndex((j) => j.id === "leftForearm")];
+    if (!roll || !arm) throw Error("No roll channels");
+    // Recover signed twist independently on the known forearm bind direction.
+    // A midpoint correction must undo exactly half the shaft's own twist.
+    const spin = (q: typeof arm) =>
+      2 *
+      Math.atan2((0.03 * q[0] - 0.25 * q[1] + 0.07 * q[2]) / Math.hypot(0.03, 0.25, 0.07), q[3]);
+    expect(Math.abs(spin(arm))).toBeGreaterThan(0.1);
+    expect(spin(roll)).toBeCloseTo(-spin(arm) / 2, 10);
+  });
+});

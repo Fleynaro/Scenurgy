@@ -8,6 +8,8 @@ import {
   type MotionQuat as Q,
   type MotionVec as V,
 } from "@scenurgy/asset-sdk";
+import { support, supportOffset, transfer } from "./balance";
+import { distributeTwist } from "./twist";
 import { footfall, stride } from "./gait";
 import {
   add,
@@ -29,7 +31,7 @@ import { References } from "./references";
 import { Skeleton, type Joint } from "./skeleton";
 
 /** An effector with a requested world position and optional orientation. */
-interface Goal {
+export interface Goal {
   /** Source id and precedence. */
   source: Control;
   /** Target marker id. A gait produces a distinct marker for each foot. */
@@ -134,7 +136,7 @@ function compose(body: Skeleton, tracks: readonly Control[], messages: MotionDia
 /** @param refs - Pose and spatial inputs. @param goals - Resolved hard and soft
  * limb demands. Project the pelvis below both extension ceilings, then recruit
  * the clavicles where the arms would reach their extension limit. */
-function compensate(refs: References, goals: readonly Goal[]) {
+function compensate(refs: References, goals: readonly Goal[], fixedRoot: boolean) {
   const { body, actor } = refs;
   let drop = 0;
   for (const g of goals) {
@@ -148,7 +150,7 @@ function compensate(refs: References, goals: readonly Goal[]) {
     const ceiling = Math.sqrt(Math.max(0, reach * reach - x * x - z * z));
     drop = Math.max(drop, (y - ceiling) * (g.source.weight ?? 1));
   }
-  if (drop > 0) {
+  if (drop > 0 && !fixedRoot) {
     body.root.move = add(body.root.move, [0, -Math.min(drop, 0.14 * body.height), 0]);
     body.forward();
   }
@@ -333,7 +335,9 @@ export class Kinematics {
         });
       active.set(g.end, g);
     }
-    compensate(refs, [...active.values()]);
+    const fixedRoot = tracks.some((t) => t.kind === "root" && t.hard && (t.weight ?? 1) >= 1);
+    if (!fixedRoot) transfer(body, active);
+    compensate(refs, [...active.values()], fixedRoot);
     for (const t of tracks) if (t.kind === "gaze") gaze(refs, t, face, targets);
     for (const g of goals) {
       const t = g.source;
@@ -347,13 +351,25 @@ export class Kinematics {
       reach(g, refs);
       refs.cache.clear();
     }
+    distributeTwist(body);
     body.forward();
-    const support: V[] = [];
+    const polygon = support(body, active);
+    const center = body.center();
+    // Running and walking use a phase lead. The static hull test would
+    // incorrectly flag each single-support transition as a fall.
+    if (polygon.length && !tracks.some((t) => t.kind === "gait")) {
+      const residual = length(supportOffset(center, polygon));
+      if (residual > 0.02)
+        diagnostics.push({
+          code: "balance",
+          message: "Mass projection outside foot support in metres",
+          error: residual,
+        });
+    }
     for (const g of goals) {
       const error = length(sub(g.end.position, g.at));
       const locked = error < 0.003;
       targets.push({ id: g.id, joint: g.end.id, at: g.at, contact: g.contact && locked, error });
-      if (g.contact && locked) support.push(g.end.position);
       if (!locked && (g.source.weight ?? 1) >= 1)
         diagnostics.push({
           code: "unreachable",
@@ -370,8 +386,8 @@ export class Kinematics {
       face,
       props: refs.output(),
       targets,
-      support,
-      center: body.center(),
+      support: polygon,
+      center,
       diagnostics,
       events: input.events ?? [],
     };
