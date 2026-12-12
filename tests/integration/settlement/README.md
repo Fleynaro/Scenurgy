@@ -105,6 +105,14 @@ sees both real lamp shafts. Submerging a terminal must leave the World
 unchanged. This expresses access with existing predicates; there is no
 general obligation to use a named painted course by default.
 
+[Packed workrooms](site-packed-venue.test.ts) compares counted desks to
+occupied cells measured from both indexed representations. One command
+requires a separate tree density, a complete wet cut, an actual approach
+and an interior. A cold Havok walk crosses the deck, enters and returns.
+The controls include an old receipt with four desks in three cells, a pinned
+seat pulling one desk across two cells, an impossible aisle, an exhausted
+probe account, and an independently re-digested widening of the area bounds.
+
 [Wet-country footpaths](site-wet-traverse.test.ts) explicitly link the
 woodland, district and named-crossing providers. A single trip must cross
 both streams. Three cold scenes vary the pitch, relief, reach and outlets.

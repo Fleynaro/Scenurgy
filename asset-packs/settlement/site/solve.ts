@@ -1,4 +1,4 @@
-import { interiorFloors, fitsInterior } from "./interiors";
+import { interiorFloors, fitsInterior, coversFloor } from "./interiors";
 import { AssessmentGap } from "./assessment";
 import {
   SpatialBudget,
@@ -21,13 +21,14 @@ import { stockSpill } from "./footprint";
 import { stockExtents, defaultSiteStock, type SiteStockRegistry } from "../builders/site/stock";
 import type { SiteBounds } from "../builders/site/stream";
 import { stationDomains } from "./domains";
-import { address, directions, itemKey, noise, siteIssue } from "./lattice";
+import { address, directions, itemKey, noise, siteIssue, measuredBay } from "./lattice";
 import type {
   Cell,
   SiteItem,
   SiteLink,
   SitePlacement,
   SitePlan,
+  SitePopulation,
   SiteRequest,
   SiteResult,
 } from "./model";
@@ -127,6 +128,10 @@ function assign(
     byId = new Map(r.items.map((i) => [i.id, i])),
     connected = new Set<string>(),
     links = new Map<string, SiteLink[]>();
+  const projected = new Map<string, SitePopulation>();
+  for (const group of r.populations ?? [])
+    if (group.occupied)
+      for (const id of group.ids) if (measuredBay(byId.get(id), registry)) projected.set(id, group);
   const items = [...r.items].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   for (const link of r.links) {
     for (const id of new Set([link.from, link.to])) {
@@ -547,8 +552,23 @@ function assign(
               turn,
               y: parent.y + floor.y - bounds.min[1],
             };
-            if (fitsInterior(placed, parent, others, floor, extents, r))
-              yield { placed, body: [], level: [], port: -1, wet: [] };
+            if (!fitsInterior(placed, parent, others, floor, extents, r)) continue;
+            // Prune an overfull projection before choosing the next unrelated
+            // body. The final reader independently rebuilds the entire group.
+            const group = projected.get(next.id);
+            if (
+              group &&
+              !coversFloor(
+                group,
+                (id) => (id === next.id ? placed : choices.get(id)?.placed),
+                extents,
+                r,
+                registry,
+                budget,
+              )
+            )
+              continue;
+            yield { placed, body: [], level: [], port: -1, wet: [] };
           }
         }
       return;

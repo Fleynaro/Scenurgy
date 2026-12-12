@@ -214,7 +214,8 @@ export interface SitePopulation {
   readonly role: string;
   readonly min: number;
   readonly max: number;
-  /** Bounds on the sum of non-overlapping foundation areas, in survey cells. */
+  /** Inclusive occupied survey cells. Ordinary foundations cannot overlap.
+   * The measured interior edition counts shared projected cells once. */
   readonly occupied?: readonly [number, number];
   readonly members: readonly string[];
   readonly ids: readonly string[];

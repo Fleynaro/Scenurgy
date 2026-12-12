@@ -1,3 +1,4 @@
+import { measuredBay } from "../../site/lattice";
 import { projectRegions } from "./regional";
 import { parcelCells, parcelCost } from "../../site/parcel";
 import type { SiteIdentities } from "./additions";
@@ -375,13 +376,16 @@ function prepare(
           rows.filter((r) => r.item && catalog.isSubtype(r.type, bound.type)).length <= bound.max,
           "RejectedAssignment",
         );
-      const area = new Map(items.map((i) => [i.id, i.width * i.depth]));
+      const fitted = pairStations(items, services, step, stock, routes);
+      const bodies = new Map((typeof fitted === "string" ? items : fitted).map((i) => [i.id, i]));
       for (const g of populations)
-        if (g.occupied) {
-          const cells = g.ids.reduce((n, id) => n + (area.get(id) ?? 0), 0);
+        if (g.occupied && !g.ids.some((id) => measuredBay(bodies.get(id), stock))) {
+          const cells = g.ids.reduce((n, id) => {
+            const item = bodies.get(id);
+            return n + (item ? item.width * item.depth : 0);
+          }, 0);
           ensure(cells >= g.occupied[0] && cells <= g.occupied[1], "RejectedAssignment");
         }
-      const fitted = pairStations(items, services, step, stock, routes);
       if (typeof fitted === "string") throw new ProjectionFault(fitted);
       return freezeData({
         ...base,

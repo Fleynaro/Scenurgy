@@ -63,6 +63,17 @@ export function* sitePopulations(
   )?.expression;
   const step = spacing?.kind === "call" ? scalar(spacing.args[0]) : 4;
   const survey = new Survey(localSide(ir, step), step, budget);
+  // Before grounding, a floor dependency can also bring its physical mate
+  // inside. Neither a subcell spread nor a shared cell is yet known. Only the
+  // participating service types need wider *candidate* cardinality bounds.
+  const mounted = new Set(
+    stock.policy.contacts.filter((c) => c.interior?.coverage).map((c) => c.dependency),
+  );
+  const flexible = new Set(mounted);
+  for (const { source, target } of stock.ports) {
+    if (mounted.has(source)) flexible.add(target);
+    if (mounted.has(target)) flexible.add(source);
+  }
   const areas = new Map<LocalId, number>();
   const area = (id: LocalId) => {
     const cached = areas.get(id);
@@ -170,18 +181,24 @@ export function* sitePopulations(
       occupied.set(id, [required, allowed]);
       // The available suppliers can differ in area. This relaxation eliminates only
       // impossible counts. Every joint choice is measured again after binding.
-      const sizes = stock.rows
-        .filter((s) => catalog.isSubtype(s.type, r.type))
-        .map((s) => {
-          // Metric suppliers describe their minimum pad in metres; their bare
-          // cell floors are only lower guards. Using those floors as area can
-          // eliminate all feasible counts before the first candidate is tried.
-          const { width, depth } = parcelCells(s, step);
-          return width * depth;
-        });
+      const suppliers = stock.rows.filter((s) => catalog.isSubtype(s.type, r.type));
+      const sizes = suppliers.map((s) => {
+        // Metric suppliers describe their minimum pad in metres; their bare
+        // cell floors are only lower guards. Using those floors as area can
+        // eliminate all feasible counts before the first candidate is tried.
+        const { width, depth } = parcelCells(s, step);
+        return width * depth;
+      });
       ensure(sizes.length);
-      lower = required / Math.max(...sizes);
-      upper = allowed / Math.min(...sizes);
+      if (suppliers.some((s) => s.services.some((t) => flexible.has(t)))) {
+        // Count and density still intersect as usual. The paired branch rechecks
+        // ordinary members and the geometric reader counts actual shared cells.
+        lower = 1;
+        upper = allowed ? 80 : 0;
+      } else {
+        lower = required / Math.max(...sizes);
+        upper = allowed / Math.min(...sizes);
+      }
     } else ensure(Number.isSafeInteger(lo) && Number.isSafeInteger(hi) && lo >= 1);
     const min = Math.max(g.min, Math.ceil(gridRatio(lower)));
     const max = Math.min(g.max, Math.floor(gridRatio(upper)));

@@ -22,6 +22,9 @@ export interface ServiceContact {
     readonly margin: number;
     readonly headroom: number;
     readonly aisle: number;
+    /** A measured floor can hold several separated bodies in one survey cell.
+     * Legacy contacts account by individual declared foundation size. */
+    readonly coverage?: "floor-union/v1";
   };
   readonly port?: {
     readonly separation: number;

@@ -4,6 +4,7 @@ export {
   traverseSitePack,
   reachSitePack,
   venueSitePack,
+  packedVenueSitePack,
   cavernSitePack,
   installSiteProviders,
   siteAuthority,

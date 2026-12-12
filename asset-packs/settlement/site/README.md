@@ -78,6 +78,17 @@ wall margin, clear height and longitudinal aisle width in metres. The target
 and its physically mated partner occupy their supplier's floor. Only the host
 reserves terrain. A dead end can reopen an earlier pose, a shell or a stock choice.
 
+The [packed contact](../specialists/site/venue.ts) distinguishes bodies from
+occupied cells. Count and density still refer to distinct identities. For
+`site:coverage`, union the positive-area cells of each member's transformed
+support envelope across both detail levels. This is a conservative rectangular
+reservation, not a pixel or triangle-area fraction. A shifted desk can occupy
+two cells, while two disjoint desks can share one. A partial placement can
+exceed the upper bound but cannot yet disprove the minimum; the final reader
+rebuilds the union from all members, including ordinary rotated foundations.
+A group without this contact keeps its nominal foundation arithmetic. Without
+a coverage clause no extra cell separation is imposed.
+
 Both LODs must provide an upward, centred rectangular face. The lowest such
 surface defines the datum. Measure the bottom of the child, including inclined
 feet, and transform its complete envelope before applying spatial masks. Other

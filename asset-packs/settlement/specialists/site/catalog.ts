@@ -23,7 +23,7 @@ export { cavernSitePack } from "./cavern";
 export { districtSitePack } from "./district";
 export { traverseSitePack } from "./traverse";
 export { reachSitePack } from "./reach";
-export { venueSitePack } from "./venue";
+export { packedVenueSitePack, venueSitePack } from "./venue";
 export { installedSite, installSiteProviders } from "./installation";
 export type { SiteInstallation, SiteProviderPack, SiteProviderLink } from "./installation";
 /** @param head - Host-selected root. @param kit - Independent signed authority, if explicitly installed. @returns Maximum admitted region, in metres. */

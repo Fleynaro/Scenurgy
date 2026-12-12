@@ -172,7 +172,12 @@ export async function siteGeneration(
         };
         admitSiteSource(ticket.ir, kit);
         const passage = kit.promenades && requestedPassage(ticket.ir);
-        if (kit.promenades && (snapshot.head.revision !== 0 || (passage && !options.course)))
+        // A cumulative appendix cannot yet prove each command's original
+        // count, area and density under the measured floor contact.
+        if (
+          ((kit.promenades || kit.packedFloors) && snapshot.head.revision !== 0) ||
+          (passage && !options.course)
+        )
           throw new ProjectionFault("Unsupported");
         // Only the authenticated root clause is reserved for late physical
         // measurement. The inventory sees ALL companion relationships, road

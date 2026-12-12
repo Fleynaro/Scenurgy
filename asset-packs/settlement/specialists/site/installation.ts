@@ -1,4 +1,5 @@
 import { feederSitePack, regionalSitePack } from "./regional";
+import { packedVenueSitePack } from "./venue";
 import { promenadeSitePack } from "../course/demand";
 import { reachSitePack } from "./reach";
 import { validParcel } from "../../site/parcel";
@@ -60,6 +61,8 @@ export interface SiteInstallation {
   readonly reaches?: true;
   /** A linked genesis-only host with live course verification, never inferred from an input key. */
   readonly promenades?: true;
+  /** The quantity-aware contact requires exact typed membership and a genesis-only reader. */
+  readonly packedFloors?: true;
   /** Authenticated metadata and the stock vocabulary/terrain package's own recipe pin. */
   readonly metadata: Catalog;
   readonly pin: PackPin;
@@ -126,6 +129,13 @@ export async function installSiteProviders(
     );
   if (paths.some((p) => p.namespace === promenadeSitePack.namespace && p !== promenadeSitePack))
     fault("Ordered course semantics require the exact installed reader");
+  if (
+    paths.some(
+      (p) =>
+        p !== packedVenueSitePack && p.contacts?.some((c) => c.interior?.coverage !== undefined),
+    )
+  )
+    fault("Measured floor coverage requires the exact installed reader");
   const feeders = paths.includes(feederSitePack);
   if (feeders && !paths.includes(regionalSitePack))
     fault("Dry approaches require signed land authority");
@@ -348,6 +358,7 @@ export async function installSiteProviders(
     if (
       interior &&
       (port ||
+        (interior.coverage !== undefined && !Object.is(interior.coverage, "floor-union/v1")) ||
         !interior.surface.trim() ||
         ![interior.margin, interior.aisle, interior.headroom].every(Number.isFinite) ||
         interior.margin < 0 ||
@@ -372,6 +383,7 @@ export async function installSiteProviders(
     ...(feeders && { feeders: true as const }),
     ...(paths.includes(reachSitePack) && { reaches: true as const }),
     ...(paths.includes(promenadeSitePack) && { promenades: true as const }),
+    ...(paths.includes(packedVenueSitePack) && { packedFloors: true as const }),
     usage: Object.freeze(usage),
     stock: siteStockRegistry(
       recipes,

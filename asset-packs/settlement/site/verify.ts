@@ -1,4 +1,4 @@
-import { interiorFloors, fitsInterior } from "./interiors";
+import { interiorFloors, fitsInterior, coversFloor } from "./interiors";
 import type { SiteBounds } from "../builders/site/stream";
 import type { SpatialBudget } from "@scenurgy/spatial-solver";
 import { assessSurvey, AssessmentGap } from "./assessment";
@@ -10,7 +10,7 @@ import { stockExtents, defaultSiteStock, type SiteStockRegistry } from "../build
 import { centreRoundoff, checkStations, siteCentre } from "./contact";
 import type { Cell, SiteItem, SitePlan, SiteRequest, SiteStyle } from "./model";
 import { roadRise, roadSurface } from "./road-profile";
-import { siteIssue } from "./lattice";
+import { siteIssue, measuredBay } from "./lattice";
 
 /** Equality of copied semantic inputs is separate from measured location and support.
  * @param a - Admitted role. @param b - Published role. @returns Matching contract metadata. */
@@ -59,7 +59,9 @@ export function verifySite(
   budget?: SpatialBudget,
 ): boolean {
   try {
-    return measure(r, plan, registry) && assessSurvey(registry.assessments, r, plan, budget);
+    return (
+      measure(r, plan, registry, budget) && assessSurvey(registry.assessments, r, plan, budget)
+    );
   } catch (error) {
     if (budget && error === budget.exhausted) throw budget.exhausted;
     if (budget && error instanceof AssessmentGap) throw error;
@@ -68,12 +70,15 @@ export function verifySite(
   }
 }
 
-/** @param r - Admitted roots. @param plan - Candidate cell and stock records.
+/** @param budget - Charge candidate cell measurements to the shared placement account.
+ * @param registry - Trusted stock links and contact policies.
+ * @param r - Admitted roots. @param plan - Candidate cell and stock records.
  * @returns True only after metadata, field, support, hydrographic and transport probes pass. */
 function measure(
   r: SiteRequest,
   plan: SitePlan,
-  registry: SiteStockRegistry = defaultSiteStock,
+  registry: SiteStockRegistry,
+  budget?: SpatialBudget,
 ): boolean {
   if (
     siteIssue(r, registry) ||
@@ -482,6 +487,15 @@ function measure(
       }
     }
   }
+  // Always start with the original members. A worker cannot assert a cached
+  // total or switch a contact back to the older nominal counting convention.
+  for (const group of r.populations ?? [])
+    if (
+      group.occupied &&
+      group.ids.some((id) => measuredBay(requested.get(id), registry)) &&
+      !coversFloor(group, (id) => byOwner.get(id), extents, r, registry, budget)
+    )
+      return false;
   if (!checkStations(plan.placed, r.cellSize, n, registry)) return false;
   if ([...access].some((i) => occupied[i])) return false;
   // Evidence for connectivity is ownership of the same component in the actual walkable

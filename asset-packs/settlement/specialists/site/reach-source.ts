@@ -14,7 +14,7 @@ import { ensure, Survey, type ProjectionBudget } from "./survey";
  * dry-gate roles and route identities. A map of plausible bridge coordinates alone
  * cannot justify a broader territory or the wrong user of a deck. */
 export function checkReachSource(ir: GenerationIR, request: SiteRequest, kit: SiteInstallation) {
-  ensure(request.crossings ? kit.reaches : kit.promenades);
+  ensure(request.crossings ? kit.reaches : kit.promenades || kit.packedFloors);
   const budget: ProjectionBudget = { remaining: 2_000_000, regions: new WeakMap() };
   let work = 100_000;
   const result = sitePopulations(

@@ -2,7 +2,7 @@ import type { SiteStockRegistry } from "../builders/site/stock";
 import { validMask, validReaches } from "./reaches";
 import { matchesParcel } from "./parcel";
 import { siteFeatureKinds } from "./model";
-import type { Cell, SiteRequest, SiteStyle } from "./model";
+import type { Cell, SiteItem, SiteRequest, SiteStyle } from "./model";
 
 export const directions = [
   [0, 1],
@@ -127,7 +127,7 @@ function validateInput(r: SiteRequest, stock?: SiteStockRegistry): string | unde
       return "Invalid surveyed footprint mask";
     ids.add(item.id);
   }
-  if (!validSelections(r, ids) || !validReaches(r))
+  if (!validSelections(r, ids, stock) || !validReaches(r))
     return "Invalid terrain selection or population";
   for (const s of r.samples)
     if (
@@ -157,10 +157,27 @@ function validateInput(r: SiteRequest, stock?: SiteStockRegistry): string | unde
   return undefined;
 }
 
+/** @param item - Fully paired role; an unattached provider cannot opt itself in.
+ * @param stock - Exact host registry, never a flag from a worker reply.
+ * @returns Whether this role consumes measured floor cells instead of a terrain pad. */
+export function measuredBay(item: SiteItem | undefined, stock?: SiteStockRegistry) {
+  const bay = item?.bay;
+  return (
+    !!bay &&
+    !!stock?.policy.contacts.some(
+      (c) =>
+        c.parent === bay.parent &&
+        c.dependency === bay.dependency &&
+        c.interior?.coverage === "floor-union/v1",
+    )
+  );
+}
+
 /** @param r - Validated survey size and quantities.
+ * @param stock - Pinned contract for nested reservation semantics.
  * @param ids - Unique stock owners. @returns Whether all references are local,
  * finite and bounded, including cold reads of retained construction data. */
-function validSelections(r: SiteRequest, ids: ReadonlySet<string>) {
+function validSelections(r: SiteRequest, ids: ReadonlySet<string>, stock?: SiteStockRegistry) {
   const fs = r.features ?? [],
     ls = r.featureLinks ?? [],
     groups = r.populations ?? [];
@@ -235,13 +252,15 @@ function validSelections(r: SiteRequest, ids: ReadonlySet<string>) {
         !Number.isInteger(lower) ||
         !Number.isInteger(upper) ||
         lower < 0 ||
+        upper < lower ||
         upper > r.size * r.size
       )
         return false;
-      const cells = r.items
-        .filter((i) => g.ids.includes(i.id))
-        .reduce((n, i) => n + i.width * i.depth, 0);
-      if (cells < lower || cells > upper) return false;
+      const members = r.items.filter((i) => g.ids.includes(i.id));
+      if (!members.some((i) => measuredBay(i, stock))) {
+        const cells = members.reduce((n, i) => n + i.width * i.depth, 0);
+        if (cells < lower || cells > upper) return false;
+      }
     }
     variables.add(g.role);
     for (const id of g.ids) {

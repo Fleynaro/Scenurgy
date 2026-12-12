@@ -1,7 +1,8 @@
 import { stockExtents, type SiteStockRegistry } from "../builders/site/stock";
 import type { SiteBounds } from "../builders/site/stream";
 import { sitePose } from "./contact";
-import type { SitePlacement, SiteRequest } from "./model";
+import { measuredBay } from "./lattice";
+import type { SitePlacement, SiteRequest, SitePopulation } from "./model";
 import type { SpatialBudget } from "@scenurgy/spatial-solver";
 
 interface Floor {
@@ -238,4 +239,66 @@ export function fitsInterior(
       return false;
   }
   return true;
+}
+
+/** @param group - One authenticated coverage obligation, not an item count.
+ * @param pose - Current placements, or the freshly re-read final owner index.
+ * @param extents - Both-detail local bounds for every nested member.
+ * @param request - Grid in survey metres. @param stock - Exact contact edition.
+ * @param budget - Shared candidate account. Cold verification uses the same
+ * fixed limits (80 roles, 48² distinct cells) without initiating search.
+ * @returns True if the current distinct cells can still satisfy the interval.
+ * Unplaced members can add cells but never subtract them. Exterior members
+ * retain their rotated foundation. Only a qualified interior uses its actual
+ * shifted reservation, which may share cells without overlapping any body. */
+export function coversFloor(
+  group: SitePopulation,
+  pose: (id: string) => SitePlacement | undefined,
+  extents: ReadonlyMap<string, SiteBounds>,
+  request: SiteRequest,
+  stock: SiteStockRegistry,
+  budget?: SpatialBudget,
+) {
+  if (!group.occupied) return true;
+  const [minimum, maximum] = group.occupied;
+  const cells = new Set<number>();
+  const { size, cellSize: step } = request;
+  // A boundary-only contact has no reserved area. Use the same binary64
+  // roundoff bound as the ordinary stock spill at integral grid edges.
+  const ratio = (x: number) => {
+    const v = x / step,
+      n = Math.round(v);
+    return Math.abs(n - v) <= 8 * Number.EPSILON * (size + 1) ? n : v;
+  };
+  let complete = true;
+  for (const id of group.ids) {
+    budget?.spend();
+    const p = pose(id);
+    if (!p) {
+      complete = false;
+      continue;
+    }
+    const [x, z] = p.at;
+    const hx = ((p.turn % 2 ? p.depth : p.width) - 1) / 2,
+      hz = ((p.turn % 2 ? p.width : p.depth) - 1) / 2;
+    let left = x - hx,
+      right = x + hx,
+      back = z - hz,
+      front = z + hz;
+    if (measuredBay(p, stock)) {
+      const bounds = extents.get(id);
+      if (!bounds) return false;
+      const body = envelope(p, bounds, step);
+      left = Math.floor(ratio(body.left));
+      right = Math.ceil(ratio(body.right)) - 1;
+      back = Math.floor(ratio(body.back));
+      front = Math.ceil(ratio(body.front)) - 1;
+    }
+    if (!(left >= 0 && left <= right && right < size && back >= 0 && back <= front && front < size))
+      return false;
+    budget?.spend((right - left + 1) * (front - back + 1));
+    for (let v = back; v <= front; v++) for (let u = left; u <= right; u++) cells.add(v * size + u);
+    if (cells.size > maximum) return false;
+  }
+  return !complete || cells.size >= minimum;
 }
