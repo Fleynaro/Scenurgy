@@ -35,6 +35,15 @@ follows the stock player's actual support/transition checks from the allotted
 exterior road or ground station into each passage and back. The caller uses
 no substitute ground collider.
 
+[Two-river freight district](site-holdout-transit.test.ts) feeds unpinned
+factory, road and rail freight, and underground service demands through the
+installed World registry, cold recovery and the [worker transfer harness](../assets/site-transport.ts).
+One actual native walker visits all three distinct forecourts, traverses
+both named waterways, descends below the assigned vault, and returns via
+the authored road. The rail and lorry are stationary access destinations,
+not a train simulation or a claim of drivable road capacity. Reducing the
+freight limit to one must not create even a partial durable district.
+
 [Watershed relief](site-habitat.test.ts) checks 96 held-out wet landscapes
 and their signed continuations, independent cold binding to the installed
 surface, transposed narrow passages with exact pinned cover, actual native
