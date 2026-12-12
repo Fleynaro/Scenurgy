@@ -374,6 +374,9 @@ export async function siteGeneration(
                 ...(layout.districts && { signedPremises: layout.districts.length }),
                 ...(layout.feeders && { signedApproaches: layout.feeders.length }),
                 ...(layout.avenue && { signedStreetStations: layout.avenue.cells.length - 2 }),
+                ...(layout.tributary && {
+                  signedSpringStations: layout.tributary.cells.length - 1,
+                }),
                 retainedPlacements: observation?.plan.placed.length ?? 0,
                 streams: layout.rivers.length,
                 basins: layout.lakes.length,

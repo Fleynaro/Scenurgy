@@ -8,6 +8,8 @@ import {
   type FrontierRefusal,
 } from "../frontier";
 import { checkedNetwork } from "./binding";
+import { needsTributary } from "./tributary-grant";
+import { openSpring } from "./tributary-binding";
 import type { RegionKit, StreetPlot } from "./contracts";
 import { visitPad, districtBlock } from "./plots";
 
@@ -32,6 +34,16 @@ export function planSiteFrontier(
   stock?: SiteStockRegistry,
   kit?: RegionKit & { readonly regional?: true; readonly feeders?: true; readonly avenues?: true },
 ): SiteFrontier | FrontierRefusal {
+  if (needsTributary(stock) || plan.tributary !== undefined) {
+    const result = kit && kit.stock === stock && openSpring(request, plan, kit);
+    return (
+      result || {
+        kind: "Unresolved",
+        reason: "InvalidSource",
+        detail: "No verified signed spring authority",
+      }
+    );
+  }
   const paired = plan.avenue !== undefined && plan.feeders !== undefined;
   if (paired) {
     const refusal: FrontierRefusal = {

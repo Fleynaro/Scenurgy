@@ -139,6 +139,40 @@ World revision. The [player replay](../../../../tests/browser/site-frontier.spec
 checks the original and signed indexed streams, native counts, camera, World identity,
 worker shutdown and refusal independently of the pack's numeric fixtures.
 
+### Bank contacts at a signed spring
+
+Havok may report a nonincident triangle at a shared dry corner when two
+almost planar faces are baked together. On fixed, short vertical probes at
+the original XZ, the height error was as much as 10.5223 mm, although all
+incident faces in the indexed draw were coincident. In six cases the
+reported face's quantized plane, extended to its fourth, nonincident corner
+(barycentrics a permutation of −1, 1, 1), predicted both the native height
+and normal. Separating earth from stock and changing ray length did not
+remove these errors. This is observed behavior of this pinned build, not
+a contract for the backend's mesh representation.
+
+For an independently opened finite spring only, identify the dry stations
+immediately adjacent to each new wet station, including diagonals. The
+[pack](../../../../asset-packs/settlement/builders/site/tributary-support.ts)
+marks their incident quads on *both* sides of an address cut. The [local
+cook](tributary-contacts.ts) partitions those exact near ground and bank
+faces by their **geometric** edges. Duplicate vertices from a shading split
+are the same position. No adjacent pair may enter one affected mesh. No
+triangle is flipped, moved, inserted or discarded; each face retains its
+block owner. Existing stock on the page stays together, once. Untouched
+pages and retained surveys take their original path.
+
+Each marked page is limited to 16,384 total contact faces, 9,216 marked
+faces, 49,152 remapped vertices, four earth groups and one stock group.
+Charge the original contacts, every remapped Float32 position and Uint16
+index and a logical reservation of 4,096 bytes per new shape/body *before*
+the first native cook. Use the smaller of the remaining page allowance and
+1.5 MiB, not an increased global limit. The body reservation is accounting
+policy, **not** a measured native allocation. An unprovable page refuses
+rather than reverting to a combined bank or accepting an uncovered arm.
+See [independent inventories](../../../../tests/integration/settlement/tributary-bakes.ts)
+and the [cold native probes](../../../../tests/integration/settlement/site-tributary-native.test.ts).
+
 ### Resident identities and native evidence
 
 The [handoff](frontier-contact.ts) seals each cooked block to the live, host-admitted field and its native scene. Overlapping windows may reuse that lease. Reopening the same serializable plan must obtain its own leases. A stale building cannot come back just because a new owner has the same seed and road addresses. A failed swap retires the prior query epoch and verifies the previous window again before restoring coverage.

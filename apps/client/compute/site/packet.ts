@@ -6,6 +6,10 @@ import {
   insideFrontier,
   installedConnector,
   siteFrontierVersion,
+  tributaryShape,
+  needsTributary,
+  installedTributary,
+  supportsTributary,
   type SiteFrontier,
   type FrontierBlock,
 } from "@scenurgy/settlement-pack/frontier";
@@ -170,6 +174,11 @@ function plan(v: unknown, linked = false): v is SitePlan {
             f.cells.length >= 2 &&
             f.cells.every((i) => integer(i, 0, 2303)),
         ))) &&
+    (v.tributary === undefined ||
+      (v.avenue === undefined &&
+        v.districts === undefined &&
+        v.feeders === undefined &&
+        tributaryShape(v.tributary))) &&
     (v.districts === undefined ||
       (array(v.districts, 48) &&
         v.districts.length > 0 &&
@@ -215,6 +224,17 @@ function signedCell(v: unknown): v is Cell {
     integer(v[1], -2147483647, 2147483647)
   );
 }
+/** @param candidate - Already structurally checked proposal.
+ * @param kit - Host's actual local installation. @param catalog - Explicit
+ * correlated lock of the packet. @returns Exclusive spring admission:
+ * neither historic sources nor sealed spring recipients may silently
+ * cross the edition boundary. Full geometry still has to be proved. */
+function permittedSpring(candidate: SitePlan, kit?: SiteInstallation, catalog?: unknown) {
+  const run = candidate.tributary;
+  return run
+    ? run.catalog === catalog && installedTributary(kit, catalog)
+    : !needsTributary(kit?.stock);
+}
 /** @param v - Input after byte-budget check and canonical JSON decoding.
  * @param installation - Worker-local stock selected before decoding, not part of the input.
  * @returns Typed worker operation. */
@@ -224,6 +244,7 @@ export function payload(v: unknown, installation?: SiteInstallation): SitePayloa
   if (
     (installation?.connectors && !linked) ||
     Object.hasOwn(v, "connectors") ||
+    Object.hasOwn(v, "tributary") ||
     Object.hasOwn(v, "installation")
   )
     throw Error("Unlinked connector packet");
@@ -262,6 +283,7 @@ export function payload(v: unknown, installation?: SiteInstallation): SitePayloa
       !record(observed) ||
       !plan(observed.plan) ||
       observed.plan.avenue !== undefined ||
+      observed.plan.tributary !== undefined ||
       !pairedReaches(v.request, observed.plan) ||
       !array(observed.blocked, 2304) ||
       !observed.blocked.every((i): i is number => integer(i, 0, maxCell))
@@ -276,6 +298,7 @@ export function payload(v: unknown, installation?: SiteInstallation): SitePayloa
   if (
     v.op === "frontier" &&
     plan(v.plan, linked) &&
+    permittedSpring(v.plan, installation, v.catalog) &&
     pairedReaches(v.request, v.plan) &&
     v.version === siteFrontierVersion &&
     signedCell(v.cell)
@@ -290,6 +313,7 @@ export function payload(v: unknown, installation?: SiteInstallation): SitePayloa
   if (
     v.op === "geometry" &&
     plan(v.plan, linked) &&
+    permittedSpring(v.plan, installation, v.catalog) &&
     pairedReaches(v.request, v.plan) &&
     (v.detail === "near" || v.detail === "far") &&
     integer(v.begin, 0, v.plan.size - 1) &&
@@ -332,6 +356,7 @@ export function siteReply(
   if (
     v.kind === "Witness" &&
     plan(v.plan, installedConnector(connector, catalog)) &&
+    permittedSpring(v.plan, connector, catalog) &&
     pairedReaches(expected, v.plan) &&
     (!v.plan.avenue || !!expected?.frontages?.length) &&
     integer(v.work, 0, 20000000)
@@ -592,6 +617,8 @@ export function frontierReply(
       if (t.port && t.water && wet.get(j * frontierSide + i) !== Math.fround(t.y))
         throw Error("Missing channel station");
     }
+  if (frontier.plan.tributary && !supportsTributary(frontier, cell, geometry))
+    throw Error("Broken signed tributary section");
   // Rebuild only the admitted metadata columns. Keeping even one raw part
   // object could pin extensions or the rest of the payload behind an
   // evicted sibling. The tightly validated numeric streams stay zero-copy.

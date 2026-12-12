@@ -117,6 +117,11 @@ export async function executeSiteWork(
       );
       if (assignment.kind === "Witness" && assignment.plan.feeders)
         span.setAttribute("scenurgy.site.dry_approaches", assignment.plan.feeders.length);
+      if (assignment.kind === "Witness" && assignment.plan.tributary)
+        span.setAttribute(
+          "scenurgy.site.signed_spring_stations",
+          assignment.plan.tributary.cells.length - 1,
+        );
       if (assignment.kind === "Witness" && assignment.plan.avenue)
         span.setAttribute(
           "scenurgy.site.signed_street_stations",

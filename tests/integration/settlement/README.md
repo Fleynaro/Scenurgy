@@ -103,6 +103,19 @@ pose, while a hard footprint requirement overrides a conflicting preference.
 
 [Site geometry](site-spatial.test.ts) checks supported spans, quarter-turns, whole-cell masks, lakes, flowing channels, fixed heights and route backtracking, including 120 deterministic seed/scale/shape variants and altered evidence.
 
+[Signed tributary](site-tributary.test.ts) installs a finite, explicitly permitted
+confluence, exercises World admission, a fresh reversed-order installation
+and [worker transport](tributary-worker.ts), and rejects wrong pins, occupied
+or downhill proposals. [Cold frames](tributary-fixture.ts) include transposed
+and two disjoint metric controls. The [native fixture](site-tributary-native.test.ts)
+loads a full 5×5 signed window in an actual Havok scene. It rejects tampered
+wet midpoints, independently intersects [the indexed banks](tributary-earth.ts)
+and checks live support within 4 mm, including ties **only** between real
+incident owners. [Face inventory](tributary-bakes.ts) proves the oriented
+triangle multiset survives the [separate bank cooks](../../../apps/client/rendering/site/README.md#bank-contacts-at-a-signed-spring)
+and checks the exact contact reservation. These are static signed contours
+and support probes, not a discharge simulation or traversal certificate.
+
 [Site reservations](site-reservations.test.ts) check transformed physical stock limits on both render levels, the access obligations of passive and operating roles, and alternative dry bearings with exact hard heights. [Native exploration](site-exploration.test.ts) walks recovered approaches in both directions at several pitches, including alongside a pinned four-metre ledge.
 
 [Retained obligations](retained-obligations.test.ts) go through the installed catalog. Compare an observation with an activated service and a ceiling over the same physical assets. The saved ceiling must still exclude a second supplier that would otherwise fit.

@@ -79,6 +79,53 @@ is derived from district ID, signed dry street station and entrance direction;
 it never uses a worker, block residency order or array index. No search is
 replayed on restore. See [gateway proofs](../../../../tests/integration/settlement/site-regional.test.ts).
 
+## Optional finite confluence on signed land
+
+Install [tributarySitePack](../../specialists/site/tributary.ts) alongside
+`foothillSitePack` and `regionalSitePack`. The host identifies an admitted
+river, a left/right/either bank looking downstream, the enclosing metric
+half-width and outward depth (`extentM`), minimum transverse penetration from
+the junction (`reachM`), absolute spring height in millimetres, maximum rise
+per metre in permille and a sparse list of reserved half-open station boxes.
+No operation gives a caller a water callback, a winning turn or a set of new
+height samples. These values enter the catalog hash. Both the unchanged pin
+and the matching local provider must be present on recovery.
+
+A successful new World stores only the catalog, the parent port identifier
+and <=48 ordered stations. The receiving channel is the *first end* of the
+named ordered river, not a nearby wet pixel. Preserve the original inlet and
+its continuing height; cell one is a level lateral lip. The spring must be
+higher with enough relief for freeboard. There is no reservoir simulation,
+rain, discharge, downhill continuation of every possible valley or adaptive
+change to a previously seen survey.
+
+- [Proposal](tributary-search.ts) scores candidate confluences on straight
+  reaches from depth eight and searches two Manhattan directions per
+  permitted side. Each shell keeps the cheapest prefix per lattice node;
+  the path is monotone in those coordinates. The first two spans are
+  transverse to avoid contact with another wet row. The finite search
+  horizon is <=48 stations in either axis and the bank stays inside the
+  strip where the older signed surface has no corner half-step. A missing
+  route within this family is a classified refusal, not global impossibility.
+- [Readback](tributary-reading.ts) obtains the original signed field and
+  reservations from the independently issued kit. It checks the named
+  junction, all intermediate cells and diagonal neighbours, slope, absolute
+  head, reach and dry freeboard without calling the scorer. The original
+  inlet, both parent arms, retained apron and legacy page format do not
+  change. Three dry transition rings use competing, not additive, uplift.
+  The proposal and receiver have separate 240,000 / 80,000 probe ceilings.
+- [Signed geometry](../../builders/site/tributary-support.ts) requires
+  contiguous upward-facing indexed edges along both sides of every section
+  and both incident parent spans. At a page split each page proves exactly
+  its own side, including its positive halo. A missing wet mesh and a real
+  non-solid channel both give an empty contact ray: neither a native miss
+  nor correct station vertices alone establish that the lip is present.
+
+This grant is for a fresh survey without signed districts, exterior roads
+derived by a second solver or retained occupants. It is neither a bundled
+picker nor a persisted upgrade. See [World/authority controls](../../../../tests/integration/settlement/site-tributary.test.ts)
+and [transferred block / Havok probes](../../../../tests/integration/settlement/site-tributary-native.test.ts).
+
 ## Dry approach derivation
 
 The optional host installation

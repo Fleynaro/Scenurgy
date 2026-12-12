@@ -13,6 +13,7 @@ import {
   roadSurface,
   supportsFrontierArms,
   supportsDryApproaches,
+  supportsTributary,
   verifyFrontierStock,
   type SiteFrontier,
 } from "@scenurgy/settlement-pack/frontier";
@@ -20,6 +21,7 @@ import { createSolidRayQuery, type SolidRayDomain } from "../../physics/physical
 import { BankRetirementFault, cookPair, releasePair } from "../../physics/static-banks";
 import { createGroundedTraversal, type GroundPose } from "../../physics/traversal";
 import { bakeSiteShape, belongsToSurvey, siteWalker, type SiteGround } from "./native-ground";
+import { separateBanks } from "./tributary-contacts";
 import { readSiteSurfaces, type SiteContactSource } from "./physical-surfaces";
 
 import { frontierBasis, inFrontierBasis, type FrontierBasis } from "./frontier-basis";
@@ -208,6 +210,10 @@ export async function prepareFrontierSolids(
     if (geometry) {
       const original = field.plan;
       const plot = cell && field.growth?.at(cell);
+      // A non-solid channel is not established by an empty Havok ray:
+      // the actual indexed wet section must still meet both bank faces.
+      if (cell && original.tributary && !supportsTributary(field, cell, geometry))
+        throw Error("Broken signed tributary section");
       if (cell && !verifyFrontierStock(field, cell, geometry))
         throw Error("Unverified signed stock geometry");
       const coverage = cell
@@ -236,8 +242,16 @@ export async function prepareFrontierSolids(
           original.avenue ? "Missing indexed avenue support" : "Missing indexed feeder support",
         );
       if (cell) armsCovered = supportsFrontierArms(field, cell, geometry);
-      for (const p of measured.contacts)
-        bytes += copies * (p.positions.byteLength + p.indices.byteLength);
+      const banks =
+        cell && original.tributary
+          ? separateBanks(field, cell, geometry, measured.contacts, allowance)
+          : undefined;
+      const contacts = banks?.contacts ?? measured.contacts;
+      if (banks) {
+        if (roads || basis) throw Error("A spring cannot issue paired streets");
+        bytes += banks.reserve;
+      }
+      for (const p of contacts) bytes += copies * (p.positions.byteLength + p.indices.byteLength);
       if (roads && road) {
         attachment = await road.stageRoadMembers(
           roads,
@@ -254,7 +268,7 @@ export async function prepareFrontierSolids(
         signal.throwIfAborted();
         if (!current()) throw Error("Retired road staging");
       }
-      for (const p of measured.contacts) {
+      for (const p of contacts) {
         const name =
           p.owner === null
             ? cell

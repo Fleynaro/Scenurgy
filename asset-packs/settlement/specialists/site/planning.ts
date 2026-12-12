@@ -114,6 +114,7 @@ function prepare(
   // A retained-roles amendment cannot rezone a previously closed area or
   // alter the frontages of a committed boundary graph.
   ensure(!identities || (!old?.frontages && !frontages.length));
+  ensure(!identities?.site.record.plan.tributary);
   const survey = new Survey(size, step, budget);
   const links: SiteLink[] = [...services];
   const demands = new Map<string, Demand>();

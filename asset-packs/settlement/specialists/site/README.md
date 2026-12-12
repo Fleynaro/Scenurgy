@@ -2,6 +2,14 @@
 
 [World host](../../../../apps/world-host/README.md) · [Physical survey](../../site/README.md) · [Player](../../../../apps/client/player/site-editor/README.md) · [Stage 1](../../../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md)
 
+## Optional fresh spring
+
+[Tributary installation](tributary.ts) is a host-issued physical limit
+for one named river. Install beside the exact regional and foothill
+providers in each independent reader. Its [signed projection](../../site/regions/README.md#optional-finite-confluence-on-signed-land)
+does not change historical water surfaces, permit existing-site changes
+or enable a player default.
+
 ## Entry and authority
 
 The [input adapter](catalog.ts) turns a typed sketch into an ordinary World.Generate command. Every entry path uses the public gateway. The host installs one digest-checked catalog and pins the settlement pack's [stock, role interfaces and constructive rules](../../semantics/site-stock.ts). The catalog client cannot grant itself a larger frame, change the writer, specify a module or supply solver code. The [translation review](../../../../apps/world-host/director-translation/README.md) can propose additions before admission. Text review requires a configured provider.

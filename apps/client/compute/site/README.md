@@ -1,5 +1,13 @@
 # Site computation
 
+An explicitly installed [signed tributary](../../../../asset-packs/settlement/site/regions/README.md#optional-finite-confluence-on-signed-land)
+uses the same source-bound page operation. Rebuild authority at each
+cold reader: neither an arbitrary sampler nor the packet can authorize
+a new water branch. The receiver checks [indexed wet sections](../../../../asset-packs/settlement/builders/site/tributary-support.ts),
+including both sides at page seams, in addition to station heights.
+A compact miss remains a miss, not permission to regenerate under a
+different catalog.
+
 An optional [named crossing packet](reaches.ts) carries only the projected
 row-major masks on the request and one canonical dry-endpoint pair per demand on
 the reply. Neither carries the original author ticket. A named reply requires

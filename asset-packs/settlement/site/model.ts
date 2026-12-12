@@ -1,4 +1,5 @@
 import type { DryFeeder, FrontageZone, StreetPlot, SignedAvenue } from "./regions/contracts";
+import type { TributaryRun } from "./regions/tributary-grant";
 /** Deterministic cell coordinates (column, row) increasing along +X, +Z from the
  * minimum corner of the survey. The first cell is [0,0]. */
 export type Cell = readonly [number, number];
@@ -135,6 +136,8 @@ export interface SiteTile {
   readonly excluded: boolean;
 }
 export interface SitePlan {
+  /** A bounded continuation, never another role in the original square. */
+  readonly tributary?: TributaryRun;
   /** Only for requests with distinct crossings: includes any coexisting shared crossing.
    * Legacy requests deliberately have no such field, even when a deck was required. */
   readonly crossings?: readonly SiteCrossingChoice[];

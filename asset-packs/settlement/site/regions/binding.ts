@@ -1,4 +1,7 @@
 import { SpatialBudget } from "@scenurgy/spatial-solver";
+import { commissionTributary } from "./tributary-binding";
+import { needsTributary } from "./tributary-grant";
+import { readTributary } from "./tributary-reading";
 import { feederTrials } from "./feeders";
 import { commissionConnection } from "./connection-search";
 import {
@@ -101,6 +104,8 @@ export function populateDistricts(
   work?: { readonly signal: AbortSignal; readonly retained: boolean },
 ): SiteResult {
   if (proposal.kind !== "Witness") return proposal;
+  if (needsTributary(kit.stock) || proposal.plan.tributary !== undefined)
+    return commissionTributary(request, proposal, kit, work);
   if (proposal.plan.avenue !== undefined || (kit.avenues && request.frontages && work?.retained))
     return {
       kind: "Unresolved",
@@ -231,6 +236,14 @@ export function checkedNetwork(
  * @returns Independent physical, grant and type readback. No search is repeated
  * on replay. Unrequested details are rejected even on an enabled installation. */
 export function checkDistricts(request: SiteRequest, plan: SitePlan, kit: AuthorizedKit): boolean {
+  if (needsTributary(kit.stock) || plan.tributary !== undefined) {
+    try {
+      const source = planSiteFrontier(request, plan, kit.stock);
+      return source.kind === "Planned" && !!readTributary(request, source, kit);
+    } catch {
+      return false;
+    }
+  }
   if (request.frontages === undefined)
     return plan.districts === undefined && plan.feeders === undefined && plan.avenue === undefined;
   if (!kit.regional || !Array.isArray(plan.districts)) return false;

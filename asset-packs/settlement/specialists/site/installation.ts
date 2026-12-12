@@ -1,6 +1,9 @@
 import { layeredRoadSitePack } from "./roads";
 import { strataSitePack } from "./strata";
 import { avenueSitePack, connectorSitePack, feederSitePack, regionalSitePack } from "./regional";
+import { foothillSitePack } from "./habitat";
+import { tributaryPermit } from "./tributary";
+import { bindTributary } from "../../site/regions/tributary-grant";
 import { packedVenueSitePack } from "./venue";
 import { promenadeSitePack } from "../course/demand";
 import { reachSitePack } from "./reach";
@@ -139,6 +142,16 @@ export async function installSiteProviders(
       "Site package or offer limit exceeded",
     );
   const layeredRoads = paths.includes(layeredRoadSitePack);
+  const springs = paths.filter((p) => p.namespace === "tributary");
+  const spring = springs[0] && tributaryPermit(springs[0]);
+  if (
+    springs.length &&
+    (!spring ||
+      springs.length !== 1 ||
+      !paths.includes(foothillSitePack) ||
+      !paths.includes(regionalSitePack))
+  )
+    fault("Signed tributaries require the exact graded field and a sealed regional permit");
   if (paths.some((p) => p.namespace === layeredRoadSitePack.namespace && p !== layeredRoadSitePack))
     fault("Road stock requires the exact measured execution edition");
   if (paths.some((p) => p.namespace === strataSitePack.namespace && p !== strataSitePack))
@@ -276,6 +289,7 @@ export async function installSiteProviders(
       (await canonicalHash({
         recipes: descriptors,
         ...(p.shellAccess && { shellAccess: p.shellAccess }),
+        ...(p.namespace === "tributary" && spring && { spring }),
         ...(p.landscape && {
           landscape: {
             provider: p.landscape.provider,
@@ -427,6 +441,7 @@ export async function installSiteProviders(
     ),
   });
   if (connectors) noteConnector(installation);
+  if (spring) bindTributary(installation, spring);
   return installation;
 }
 let edition: Promise<SiteInstallation> | undefined;
