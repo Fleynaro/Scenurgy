@@ -1,7 +1,7 @@
 import type { SiteEditionLink } from "./editions";
 
-/** Exact optional regional reader. Neither the ordinary writer nor the
- * player menu links this edition until native custody can prove a full page. */
+/** Exact optional regional reader. Neither the ordinary writer nor its
+ * player menu selects this edition for an authored world. */
 export const densePageCatalog = "9b9f24aaef6b08a64f5498767e645ed2cc93c67b6167f7ea2fdaefa8b610b3b1";
 
 export default [

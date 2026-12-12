@@ -1,5 +1,9 @@
 import { readFile } from "node:fs/promises";
 import HavokPhysics from "@babylonjs/havok";
+import { Ray } from "@babylonjs/core/Culling/ray";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin";
 import { PhysicsEngine } from "@babylonjs/core/Physics/v2/physicsEngine";
@@ -7,7 +11,13 @@ import "@babylonjs/core/Physics/v2/physicsEngineComponent";
 import { Scene } from "@babylonjs/core/scene";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { canonicalJson, parseDurableId, parseWorldSeed, type Vec3 } from "@scenurgy/contracts";
-import type { Cell, SiteBatch, SiteGeometry, SiteSketch } from "@scenurgy/settlement-pack";
+import {
+  sitePartAtFace,
+  type Cell,
+  type SiteBatch,
+  type SiteGeometry,
+  type SiteSketch,
+} from "@scenurgy/settlement-pack";
 import {
   buildFrontierBlock,
   indexSignedPlots,
@@ -16,6 +26,7 @@ import {
   planDistricts,
   planSiteFrontier,
   regionalVersion,
+  roadSurface,
   verifyDistricts,
   verifyFrontierStock,
   visitPad,
@@ -31,7 +42,7 @@ import {
   siteDraft,
 } from "@scenurgy/settlement-pack/specialists";
 import { WorldJournal } from "@scenurgy/world";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { siteForLock } from "../../../apps/client/composition/site-installation";
 import { installedWorldGeneration } from "../../../apps/client/composition/installed";
 import {
@@ -41,7 +52,7 @@ import {
   frontierReply,
   siteOutputBytes,
 } from "../../../apps/client/compute/site/packet";
-import { openFrontierReader } from "../../../apps/client/compute/site";
+import { materializeSite, openFrontierReader } from "../../../apps/client/compute/site";
 import { Telemetry } from "@scenurgy/telemetry";
 import { siteBuildings } from "@scenurgy/buildings-pack/site";
 import { densePageCatalog } from "../../../apps/client/composition/site/dense-page.edition";
@@ -49,7 +60,14 @@ import { transport } from "../assets/site-transport";
 import { prepareFrontierSolids } from "../../../apps/client/rendering/site/frontier-contact";
 import { installSiteGround } from "../../../apps/client/rendering/site/native-ground";
 import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
-import { fingerprint } from "../../../apps/client/rendering/site/display-hash";
+import {
+  fingerprint,
+  frontierDisplayKeyBytes,
+} from "../../../apps/client/rendering/site/display-hash";
+import { record } from "../../../apps/client/compute/site/wire";
+import { openFrontier } from "../../../apps/client/rendering/site/frontier-range";
+import { upload } from "../../../apps/client/rendering/site/batch-upload";
+import { siteInspector } from "../../../apps/client/rendering/site/inspection";
 import { createSolidRayQuery } from "../../../apps/client/physics/physical-ray";
 
 const signal = new AbortController().signal;
@@ -556,3 +574,335 @@ it("refuses a third distinct native footprint on one page even when all three ap
     planSiteFrontier(forCount(3), { ...legacy.plan, districts: tents }, kit.stock, kit),
   ).toMatchObject({ kind: "Unresolved", reason: "InvalidSource" });
 }, 25_000);
+
+it("keeps both exact owners pickable and grounded across cold signed window replacement", async () => {
+  const legacy = await detachedDwellings(sample[0]);
+  const kit = await installSiteProviders([siteBuildings, regionalSitePack, densePageSitePack]);
+  const request = { ...legacy.request, frontages: [{ ...legacy.zone, count: [2, 2] as const }] };
+  const plan = { ...legacy.plan, districts: [...legacy.apart].reverse() };
+  const field = planSiteFrontier(request, plan, kit.stock, kit);
+  if (field.kind !== "Planned") throw Error(field.detail);
+  const address: Cell = [3, 1];
+  const plots = field.growth?.plots(address);
+  if (!plots || plots.length !== 2) throw Error("Missing exact dense source");
+  const expected = plots.map(({ item }) => item.id);
+  expect(plots.map(({ item }) => item.at).sort((a, b) => a[0] - b[0])).toEqual([
+    [25, 10],
+    [30, 10],
+  ]);
+  const source = buildFrontierBlock(field, address).geometry;
+  if (!source) throw Error("Missing independent signed geometry");
+
+  const telemetry = new Telemetry("dense.native", false),
+    span = telemetry.start("dense.window"),
+    trace = telemetry.inject(span);
+  let damage = false,
+    struck = 0;
+  const stream = transport(telemetry, undefined, (received) => {
+    if (!damage || !record(received) || !record(received.value)) return;
+    if (!record(received.value.geometry) || canonicalJson(received.value.cell) !== "[3,1]") return;
+    const geometry = received.value.geometry as unknown as SiteGeometry;
+    const own = expected[1];
+    for (const b of geometry.batches) {
+      const part = b.parts.find((p) => p.owner === own);
+      if (!part) continue;
+      const v = 3 * Number(b.indices[part.firstFace * 3]);
+      b.positions[v] = Number(b.positions[v]) + 0.003;
+      struck++;
+      return;
+    }
+  });
+  const engine = new NullEngine(),
+    scene = new Scene(engine),
+    material = new PBRMaterial("checked site", scene),
+    batches = new Map<AbstractMesh, SiteBatch>();
+  scene.useRightHandedSystem = true;
+  const status = { dataset: {} } as HTMLElement;
+  const observed = vi.spyOn(Scene.prototype, "enablePhysics");
+  let flight: ReturnType<Awaited<ReturnType<typeof openFrontier>>["expand"]> | undefined;
+  let ok = false;
+  try {
+    // Only loading the real packaged Wasm from the browser URL needs a Node
+    // shim. Geometry, native scene, window leases and picking are production.
+    const file = await readFile("node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm");
+    vi.stubGlobal("fetch", (url: unknown) => {
+      if (!String(url).endsWith("/HavokPhysics.wasm")) throw Error(String(url));
+      return Promise.resolve(
+        new Response(new Uint8Array(file), {
+          headers: { "Content-Type": "application/wasm" },
+        }),
+      );
+    });
+    vi.stubGlobal("window", { setTimeout });
+    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
+      queueMicrotask(() => {
+        cb(performance.now());
+      });
+    });
+    const original = await materializeSite(
+      stream.pool,
+      request,
+      plan,
+      telemetry,
+      trace,
+      signal,
+      "near",
+      densePageCatalog,
+    );
+    const retained = new Map<Mesh, SiteBatch>();
+    for (const b of original.batches) {
+      const mesh = new Mesh("retained:" + b.material, scene);
+      retained.set(mesh, b);
+      batches.set(mesh, b);
+      upload(mesh, b, material);
+    }
+    const display = await openFrontier({
+      kit,
+      catalog: densePageCatalog,
+      seed: legacy.root.seed,
+      request,
+      pool: stream.pool,
+      telemetry,
+      trace,
+      status,
+      scene,
+      plan,
+      stock: kit.stock,
+      original,
+      batches,
+      current: () => !scene.isDisposed,
+      borrowFlight: () => ({ port: stream.pool, release() {} }),
+      material: () => material,
+      upload,
+      present(origin = [0, 0]) {
+        for (const mesh of retained.keys()) {
+          mesh.unfreezeWorldMatrix();
+          mesh.position.set(-origin[0], 0, -origin[1]);
+          mesh.freezeWorldMatrix();
+        }
+      },
+    });
+    const side = 8,
+      pitch = plan.cellSize,
+      width = side * pitch,
+      half = (plan.size * pitch) / 2;
+    const eye = ([x, z]: Cell, sign: 1 | -1): Vec3 => [
+      (x + 0.5 - sign) * width - half,
+      25,
+      (z + 0.5) * width - half,
+    ];
+    const ready = async ([x, z]: Cell) => {
+      await expect
+        .poll(
+          () => {
+            if (flight?.status() === "blocked") throw Error(flight.reason?.() ?? "Window blocked");
+            return (
+              status.dataset.frontierSignature && [
+                status.dataset.frontierX,
+                status.dataset.frontierZ,
+              ]
+            );
+          },
+          { timeout: 27000, interval: 20 },
+        )
+        .toEqual([String(x), String(z)]);
+      expect(status.dataset.collisionReady).toBe("true");
+      expect(status.dataset.frontierBlocks).toBe("25");
+      expect(Number(status.dataset.frontierPeakRunning)).toBe(1);
+      expect(Number(status.dataset.frontierBytes)).toBeLessThanOrEqual(25 * densePageBytes);
+    };
+    const activeNative = () => {
+      const active = observed.mock.contexts.at(-1);
+      const physics = active instanceof Scene && active.getPhysicsEngine();
+      if (!(physics instanceof PhysicsEngine)) throw Error("No production Havok scene");
+      return physics;
+    };
+    const pageDraws = () => [...batches].filter(([mesh]) => mesh.name.startsWith("region:3:1:"));
+    const expectedParts = (draws: readonly SiteBatch[]) =>
+      [
+        ...new Set(
+          draws.flatMap((b) => b.parts.flatMap((p) => (p.owner ? [p.owner + "/" + p.part] : []))),
+        ),
+      ].sort();
+    const inspect = siteInspector(batches, original, plan, kit.stock, () => display.origin);
+    const station = (x: number, z: number): Cell => [
+      (x + 0.5) * pitch - half,
+      (z + 0.5) * pitch - half,
+    ];
+    const measure = async (challengeBudget = false) => {
+      const native = activeNative();
+      const local = ([x, z]: Cell, y: number): Vector3 =>
+        new Vector3(x - display.origin[0], y, z - display.origin[1]);
+      const support = (at: Cell, y: number) => {
+        const hit = native.raycast(local(at, y + 0.03), local(at, y - 0.03));
+        expect(hit.hasHit).toBe(true);
+        expect(hit.hitPointWorld.y).toBeCloseTo(y, 2);
+        if (!hit.body) throw Error("Unattributed native support");
+        return hit.body;
+      };
+      expect(status.dataset.frontierPremises).toBe("2");
+      expect(status.dataset.frontierDistricts).toBe(
+        JSON.stringify(expected.map((id) => ({ id, measured: true }))),
+      );
+      expect(Number(status.dataset.frontierJoined)).toBeGreaterThan(0);
+      const drawn = pageDraws();
+      const parts = expectedParts(drawn.map(([, b]) => b));
+      expect(parts).toEqual(expectedParts(source.batches));
+      expect(parts.length).toBeGreaterThan(4);
+      // Independently cook the attested local indexed vectors, not a bounding
+      // box or a synthetic roof. These temporary shapes acquire no body.
+      const nativeScene = observed.mock.contexts.at(-1);
+      if (!(nativeScene instanceof Scene)) throw Error("Missing render host scene");
+      const cap = densePageBytes - frontierPacketBytes(source) - frontierDisplayKeyBytes(source);
+      const checked = await prepareFrontierSolids(
+        nativeScene,
+        field,
+        source,
+        signal,
+        address,
+        undefined,
+        cap,
+      );
+      try {
+        expect(checked.witness).toBeUndefined();
+        expect(Object.isFrozen(checked.witnesses)).toBe(true);
+        expect(checked.witnesses.map((w) => w.id)).toEqual(expected.map((id) => "district:" + id));
+        expect(checked.solids).toHaveLength(3);
+        expect(checked.bytes).toBeLessThan(cap);
+        if (challengeBudget) {
+          const prior = [...native.getBodies()];
+          await expect(
+            prepareFrontierSolids(
+              nativeScene,
+              field,
+              source,
+              signal,
+              address,
+              undefined,
+              checked.bytes - 1,
+            ),
+          ).rejects.toThrow("Unverified continuation contacts");
+          expect(native.getBodies()).toHaveLength(prior.length);
+          expect(native.getBodies().every((body) => prior.includes(body))).toBe(true);
+        }
+        const roofs = checked.witnesses.map((w, i) => {
+          const [u, y, v] = w.point;
+          const position: Cell = [
+            (address[0] + 0.5) * width - half + u,
+            (address[1] + 0.5) * width - half + v,
+          ];
+          const picked = scene.pickWithRay(
+            new Ray(local(position, y + 0.15), new Vector3(0, -1, 0), 0.3),
+            (m) => batches.has(m),
+          );
+          if (!picked?.pickedMesh) throw Error("The committed indexed roof was not pickable");
+          const batch = batches.get(picked.pickedMesh);
+          expect(batch && sitePartAtFace(batch, picked.faceId)?.owner).toBe(expected[i]);
+          expect(inspect(picked)?.value.fields).toContainEqual({
+            label: "Owner",
+            value: expected[i],
+          });
+          return support(position, y);
+        });
+        expect(new Set(roofs).size).toBe(2);
+        const approaches = plots.map((p) => {
+          const t = field.sample(...p.front);
+          expect(t).toMatchObject({ port: p.port, road: true });
+          let apron: Cell | undefined;
+          visitPad(p.item, (x, z, foundation) => {
+            if (
+              !foundation &&
+              Math.floor(x / side) === address[0] &&
+              Math.floor(z / side) === address[1] &&
+              !field.sample(x, z).road
+            ) {
+              apron = [x, z];
+              return false;
+            }
+            return true;
+          });
+          if (!apron) throw Error("No independently measured graded approach");
+          expect(field.sample(...apron).y).toBe(p.item.y);
+          expect(support(station(...apron), p.item.y).shape).toBeDefined();
+          return support(station(...p.front), roadSurface(t.y, false));
+        });
+        expect(approaches.every((b) => !roofs.includes(b))).toBe(true);
+        const port = field.ports.find((p) => p.id === plots[0]?.port);
+        if (!port) throw Error("Lost the original signed road outlet");
+        const [x, z] = station(...port.at);
+        const [dx, dz] = port.out;
+        const height = roadSurface(port.y, false);
+        const seam = [0, 0.49, 0.51, 1].map((d) =>
+          support([x + dx * pitch * d, z + dz * pitch * d], height),
+        );
+        expect(seam[0] === seam.at(-1)).toBe(false);
+        return {
+          roofs,
+          roofShapes: roofs.map((b) => b.shape),
+          retained: seam[0],
+          retainedShape: seam[0]?.shape,
+          drawn,
+          parts,
+          hash: await fingerprint({ batches: drawn.map(([, b]) => b) }),
+        };
+      } finally {
+        checked.dispose();
+      }
+    };
+    flight = display.expand({ position: eye([2, 1], 1), yaw: Math.PI / 2, pitch: 0 });
+    await ready([2, 1]);
+    const before = await measure(true);
+    flight.project(eye([8, 1], 1), [1, 0]);
+    await ready([8, 1]);
+    expect(status.dataset.frontierDistricts).toBe("[]");
+    expect(pageDraws()).toHaveLength(0);
+    expect(before.roofs.every((b) => b.isDisposed)).toBe(true);
+    expect(before.drawn.every(([mesh]) => mesh.isDisposed())).toBe(true);
+    flight.project(eye([4, 1], -1), [-1, 0]);
+    await ready([4, 1]);
+    const again = await measure();
+    expect(again.hash).toBe(before.hash);
+    expect(again.parts).toEqual(before.parts);
+    expect(again.roofs.every((b) => !before.roofs.includes(b))).toBe(true);
+    expect(again.roofShapes.every((s) => !before.roofShapes.includes(s))).toBe(true);
+    expect(again.retainedShape === before.retainedShape).toBe(true);
+    expect(again.retained?.isDisposed).toBe(false);
+
+    // Request a disjoint window; the next return gets a freshly transferred
+    // damaged second owner. The prior complete native/draw scene stays exact.
+    flight.project(eye([8, 1], 1), [1, 0]);
+    await ready([8, 1]);
+    const stableDraws = new Set(batches.keys());
+    const native = activeNative(),
+      stableBodies = [...native.getBodies()];
+    const signature = status.dataset.frontierSignature;
+    damage = true;
+    flight.project(eye([4, 1], -1), [-1, 0]);
+    await expect.poll(() => flight?.status(), { timeout: 20000 }).toBe("blocked");
+    expect(struck).toBe(1);
+    expect(status.dataset.frontierSignature).toBe(signature);
+    expect(status.dataset.collisionReady).toBe("true");
+    expect(status.dataset.frontierDistricts).toBe("[]");
+    expect(batches.size).toBe(stableDraws.size);
+    expect([...batches.keys()].every((mesh) => stableDraws.has(mesh))).toBe(true);
+    expect(native.getBodies()).toHaveLength(stableBodies.length);
+    expect(native.getBodies().every((body) => stableBodies.includes(body))).toBe(true);
+    expect(stableBodies.every((b) => !b.isDisposed)).toBe(true);
+    expect(stream.detached()).toBe(true);
+    flight.close();
+    expect(stableBodies.every((b) => b.isDisposed)).toBe(true);
+    expect(native.getBodies()).toHaveLength(0);
+    expect(batches.size).toBe(retained.size);
+    expect([...retained.keys()].every((mesh) => batches.has(mesh))).toBe(true);
+    ok = true;
+  } finally {
+    flight?.close();
+    stream.pool.dispose();
+    await new Promise((resolve) => setTimeout(resolve, 1));
+    observed.mockRestore();
+    vi.unstubAllGlobals();
+    scene.dispose();
+    engine.dispose();
+    telemetry.finish(span, ok ? "ok" : "error");
+  }
+}, 90_000);

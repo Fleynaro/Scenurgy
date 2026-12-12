@@ -8,8 +8,13 @@ import { executeSiteWork } from "../../../apps/client/compute/site/worker";
  * transferred ownership. The pool, hash/trace envelopes, edition lookup, worker
  * verification and split/retry logic are all the normal client implementations.
  * @param telemetry - Shared instrumentation for this in-process transport.
- * @param installation - Optional separately linked worker stock; otherwise use the active deployment. */
-export function transport(telemetry: Telemetry, installation?: SiteInstallation) {
+ * @param installation - Optional separately linked worker stock; otherwise use the active deployment.
+ * @param inspect - Optional adversarial fixture at the received-transfer boundary. */
+export function transport(
+  telemetry: Telemetry,
+  installation?: SiteInstallation,
+  inspect?: (received: unknown) => void,
+) {
   const packets: number[] = [],
     sent: number[] = [];
   let detached = true;
@@ -46,6 +51,7 @@ export function transport(telemetry: Telemetry, installation?: SiteInstallation)
           const copy: unknown = structuredClone(output, { transfer });
           detached &&= transfer.every((b) => !b.byteLength);
           const deliver = () => {
+            inspect?.(copy);
             receive({ kind: "compute.completed", version: 1, id: command.id, output: copy });
           };
           const blocked = defer;

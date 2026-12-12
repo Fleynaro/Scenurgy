@@ -30,7 +30,7 @@ import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
 import type { ComputePool } from "../../compute/compute-pool";
 import { openFrontierReader, springPageReader } from "../../compute/site";
 import { issuedSpringField } from "../../compute/site/spring-source";
-import { fingerprint } from "./display-hash";
+import { fingerprint, frontierDisplayKeyBytes } from "./display-hash";
 import { frontierPacketBytes } from "../../compute/site/packet";
 import { enableNativePhysics } from "../../physics/native-scene";
 import {
@@ -130,7 +130,7 @@ async function prepare(
   const { geometry } = await read(cell, signal);
   signal.throwIfAborted();
   const input = frontierPacketBytes(geometry);
-  const remaining = blockBytes - input - (geometry ? 64 : "retained".length) * 2;
+  const remaining = blockBytes - input - frontierDisplayKeyBytes(geometry);
   const solids = await prepareFrontierSolids(
     native,
     field,

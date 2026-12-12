@@ -8,6 +8,7 @@ import type { Cell, SiteBatch, SiteGeometry } from "@scenurgy/settlement-pack";
 import {
   frontierSide as side,
   insideFrontier,
+  issuedDensePages,
   dryConnection,
   roadSection,
   roadSurface,
@@ -17,6 +18,7 @@ import {
   verifyFrontierStock,
   type SiteFrontier,
 } from "@scenurgy/settlement-pack/frontier";
+import { densePageBytes, frontierPacketBytes } from "../../compute/site/packet";
 import { createSolidRayQuery, type SolidRayDomain } from "../../physics/physical-ray";
 import { BankRetirementFault, cookPair, releasePair } from "../../physics/static-banks";
 import { createGroundedTraversal, type GroundPose } from "../../physics/traversal";
@@ -24,17 +26,26 @@ import { bakeSiteShape, belongsToSurvey, siteWalker, type SiteGround } from "./n
 import { separateBanks } from "./tributary-contacts";
 import { readSiteSurfaces, type SiteContactSource } from "./physical-surfaces";
 
+import { frontierDisplayKeyBytes } from "./display-hash";
 import { frontierBasis, inFrontierBasis, type FrontierBasis } from "./frontier-basis";
 import type { SignedRoadAnchor, stageRoadMembers } from "./transport/anchor";
 import { inspectBank, signedWindowCentre } from "./transport/window";
 
 const blockOwner = (x: number, z: number) => ["frontier", x, z].join(":");
 const retainedOwner = "survey:land";
+const districtOwner = (name: string) => "district:" + name;
 
 interface Solid {
   readonly shape: ReturnType<typeof bakeSiteShape>;
   readonly owner: DurableId;
 }
+
+interface DistrictBearing {
+  readonly id: DurableId;
+  readonly point: Vec3;
+}
+const noBearings: readonly DistrictBearing[] = Object.freeze([]);
+const missingBearing = "Signed stock has no unambiguous elevated bearing for native verification.";
 
 /** Shapes are independent of bodies. A retained block crossing a floating-origin
  * boundary can rebind exact local contacts without recooking its static tree mesh. */
@@ -48,8 +59,10 @@ export interface FrontierSolids {
   readonly roadBatches?: readonly SiteBatch[];
   /** Raw indexed support, independent of quantization during native cooking. */
   readonly armsCovered: boolean;
-  /** Block-local top bearing, measured on an actual indexed solid. */
-  readonly witness?: { readonly id: DurableId; readonly point: Vec3 };
+  /** Exact canonical block-local owner bearings, all backed by indexed solids. */
+  readonly witnesses: readonly DistrictBearing[];
+  /** Legacy singleton adapter; never chooses one owner from a plural page. */
+  readonly witness?: DistrictBearing;
   /** Release after any active body using these bindings. */ dispose(): void;
 }
 
@@ -164,7 +177,7 @@ export async function prepareFrontierSolids(
   if (roads && cell) cell = Object.freeze([cell[0], cell[1]] as const);
   let attachment: Awaited<ReturnType<typeof stageRoadMembers>>;
   const solids: Solid[] = [];
-  let witness: FrontierSolids["witness"];
+  let witnesses = noBearings;
   let bytes = 0,
     armsCovered = true;
   let lease: FrontierSolids | undefined;
@@ -187,6 +200,8 @@ export async function prepareFrontierSolids(
     const road = roads && (await import("./transport/anchor"));
     signal.throwIfAborted();
     const engine = scene.getPhysicsEngine();
+    const dense = issuedDensePages(field);
+    if (dense && roads) throw Error("Dense pages have no signed road bank");
     const current = () =>
       !signal.aborted &&
       !scene.isDisposed &&
@@ -209,7 +224,15 @@ export async function prepareFrontierSolids(
       throw Error("Incorrect retained coverage");
     if (geometry) {
       const original = field.plan;
-      const plot = cell && field.growth?.at(cell);
+      const plots = (cell && field.growth?.plots(cell)) || [];
+      if (plots.length > 1 && !dense) throw Error("Unlinked plural signed native page");
+      if (dense && cell) {
+        // Direct native callers cannot spend unbounded bytes merely because
+        // they have no renderer to provide the remaining page reservation.
+        const left =
+          densePageBytes - frontierPacketBytes(geometry) - frontierDisplayKeyBytes(geometry);
+        maxContactBytes = Math.min(maxContactBytes ?? left, left);
+      }
       // A non-solid channel is not established by an empty Havok ray:
       // the actual indexed wet section must still meet both bank faces.
       if (cell && original.tributary && !supportsTributary(field, cell, geometry))
@@ -217,7 +240,7 @@ export async function prepareFrontierSolids(
       if (cell && !verifyFrontierStock(field, cell, geometry))
         throw Error("Unverified signed stock geometry");
       const coverage = cell
-        ? { size: side, cellSize: original.cellSize, placed: plot ? [plot.item] : [] }
+        ? { size: side, cellSize: original.cellSize, placed: plots.map(({ item }) => item) }
         : original;
       const copies = twins ? 2 : 1;
       const allowance =
@@ -247,6 +270,22 @@ export async function prepareFrontierSolids(
           ? separateBanks(field, cell, geometry, measured.contacts, allowance)
           : undefined;
       const contacts = banks?.contacts ?? measured.contacts;
+      if (plots.length) {
+        const checked: DistrictBearing[] = [];
+        for (const { item } of plots) {
+          const own = contacts.find((p) => p.owner === item.id);
+          const point = own && upperFace(own, item.y);
+          if (point)
+            checked.push(
+              Object.freeze({
+                id: parseDurableId(districtOwner(item.id), ""),
+                point: Object.freeze(point),
+              }),
+            );
+        }
+        if (dense && checked.length !== plots.length) throw Error(missingBearing);
+        witnesses = Object.freeze(checked);
+      }
       if (banks) {
         if (roads || basis) throw Error("A spring cannot issue paired streets");
         bytes += banks.reserve;
@@ -274,12 +313,10 @@ export async function prepareFrontierSolids(
             ? cell
               ? blockOwner(...cell)
               : retainedOwner
-            : (cell ? "district:" : "site:") + p.owner;
+            : cell
+              ? districtOwner(p.owner)
+              : "site:" + p.owner;
         const owner = parseDurableId(name, "");
-        if (plot && p.owner === plot.item.id) {
-          const point = upperFace(p, plot.item.y);
-          if (point) witness = Object.freeze({ id: owner, point: Object.freeze(point) });
-        }
         const source = basis ? inFrontierBasis(p, basis) : p;
         const cook = () => bakeSiteShape(scene, source);
         const shape = twins ? cookPair(scene, twins, owner, cook) : cook();
@@ -296,7 +333,8 @@ export async function prepareFrontierSolids(
     // The same lease can still move between windows of this field until disposal.
     lease = Object.freeze({
       ...(cell && { cell: Object.freeze([cell[0], cell[1]] as const) }),
-      ...(witness && { witness }),
+      witnesses,
+      ...(witnesses.length === 1 && witnesses[0] && { witness: witnesses[0] }),
       ...(attachment && { roadBatches: attachment.batches }),
       solids: Object.freeze(attachment ? solids.concat(attachment.solids) : solids),
       bytes,
@@ -479,20 +517,9 @@ export function frontierContacts(
     for (const page of blocks) held.add(page);
     rejection = "Uncertain native retirement; retain road pages";
   }
-  function bind(
-    centre: Cell,
-    blocks: readonly FrontierSolids[],
-    carry?: Carry,
-    reservation?: Reservation,
-  ): FrontierReady {
-    if (
-      !authority() ||
-      closed ||
-      scene.isDisposed ||
-      scene.getPhysicsEngine() !== physics ||
-      (nomination ? !reservation || reservation !== reserved : physics.getBodies().length !== 0)
-    )
-      throw Error("Expired physical window");
+  // Checking the exact vector needs no body. A malformed second receipt must
+  // not tear down the already active ordinary frame just to reject it.
+  function verifyWindow(centre: Cell, blocks: readonly FrontierSolids[]) {
     const check = (resource: FrontierSolids) => {
       if (nomination) {
         if (!roadStageCurrent(resource, scene, nomination)) throw Error("Foreign staged road page");
@@ -518,11 +545,39 @@ export function frontierContacts(
         insideFrontier(field, b.cell) !== (b.solids.length === 0)
       )
         throw Error("Foreign physical block");
-      if (field.growth?.at(b.cell) && !b.witness)
-        throw Error("Signed stock has no unambiguous elevated bearing for native verification.");
+      const plots = field.growth?.plots(b.cell) ?? [];
+      // Preserve the original singleton diagnostic, then establish custody
+      // before comparing the actual vector to this possibly different World.
+      if (plots.length === 1 && !b.witness) throw Error(missingBearing);
       check(b);
+      if (
+        b.witnesses.length !== plots.length ||
+        !b.witnesses.every(({ id }, i) => {
+          const plot = plots[i];
+          return !!plot && id === districtOwner(plot.item.id);
+        }) ||
+        b.witness !== (plots.length === 1 ? b.witnesses[0] : undefined)
+      )
+        throw Error(missingBearing);
     }
     if (expected.size) throw Error("Uncovered physical block");
+  }
+
+  function bind(
+    centre: Cell,
+    blocks: readonly FrontierSolids[],
+    carry?: Carry,
+    reservation?: Reservation,
+  ): FrontierReady {
+    if (
+      !authority() ||
+      closed ||
+      scene.isDisposed ||
+      scene.getPhysicsEngine() !== physics ||
+      (nomination ? !reservation || reservation !== reserved : physics.getBodies().length !== 0)
+    )
+      throw Error("Expired physical window");
+    verifyWindow(centre, blocks);
     const { origin, shift } = frontierBasis(field.plan, centre),
       version = reservation?.epoch ?? ++epoch;
     if (nomination) {
@@ -662,10 +717,8 @@ export function frontierContacts(
       for (const b of blocks) {
         if (!b.cell || !b.solids.length) continue;
         const owner = blockOwner(...b.cell);
-        const plot = field.growth?.at(b.cell);
-        if (plot && b.witness) {
-          if (b.witness.id !== "district:" + plot.item.id) throw Error("Wrong signed owner");
-          const [u, y, v] = b.witness.point;
+        for (const bearing of b.witnesses) {
+          const [u, y, v] = bearing.point;
           const x = u + (b.cell[0] - centre[0]) * side * pitch + shift[0],
             z = v + (b.cell[1] - centre[1]) * side * pitch + shift[1];
           // The outer inset is intentionally outside the portable query cover.
@@ -673,10 +726,10 @@ export function frontierContacts(
           const measured = covered(x, z);
           if (measured) {
             const hit = ray({ ...now(), from: [x, y + 0.05, z], to: [x, y - 0.05, z] });
-            if (hit.kind !== "Hit" || hit.owner !== b.witness.id)
+            if (hit.kind !== "Hit" || hit.owner !== bearing.id)
               throw Error("Missing signed owner contact");
           }
-          districtOwners.push({ id: plot.item.id, measured });
+          districtOwners.push({ id: bearing.id.slice("district:".length), measured });
         }
         for (let j = 0; j < side; j++)
           for (let i = 0; i < side; i++) {
@@ -994,6 +1047,14 @@ export function frontierContacts(
     const wanted = () => ownsWorld() && (!demand || demand()) && !closed;
     try {
       if (!wanted()) return false;
+      if (issuedDensePages(field)) {
+        try {
+          verifyWindow(centre, blocks);
+        } catch (error) {
+          rejection = error instanceof Error ? error.message : "Unverified regional contacts";
+          return false;
+        }
+      }
       const old = active;
       const carry = local && capture(old?.ready.ground ?? local, old?.ready.origin ?? [0, 0]);
       if (local && !carry) {
