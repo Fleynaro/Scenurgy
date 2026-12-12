@@ -39,3 +39,21 @@ The [catalog tests](../../../tests/integration/motion-catalog.test.ts) inspect t
 The updated take uses the local pivot on the rim and a fitted curved grip. The two greetings load the feet, turn the trunk and allow the unoccupied arm to trail. The partner's hand stays on the same stage plane throughout the contact interval. The [skin and contact regressions](../../../tests/integration/motion-catalog.test.ts) quantify these changes. Front, back, left, right, perspective and a mug portrait were inspected during recapture. The film uses the default camera except for the mug portrait.
 
 [New captures](../../../apps/client/gallery/motion/storyboard.ts) reserve the two endpoints. Interior cells snap to the nearest marker in that cell so a brief flash or contact is visible at the correct time. Earlier captures use uniform intervals. Read the printed timestamps when comparing sheets. Sampling the exported request at the original times reproduces the earlier timing.
+
+## Action reel
+
+[Watch nine takes in 28.17 seconds](action.mp4). The silent film contains brief bright flashes. The same browser sampling procedure as above produces 676 frames at 480 × 480 and 24 fps. The perspective camera follows the cast. Each link opens the corresponding twenty-frame sheet.
+
+| First frame | Score                                                  | Watch for                                         |
+| ----------: | ------------------------------------------------------ | ------------------------------------------------- |
+|           0 | [exchange-escape](storyboards/exchange-escape.jpg)     | Tuck, clearance and staggered landing             |
+|          66 | [sword-finale](storyboards/sword-finale.jpg)           | Uneven pauses and light at the crossings          |
+|         194 | [free-weave](storyboards/free-weave.jpg)               | Side changes and compression under the moving bar |
+|         280 | [exchange-windmill](storyboards/exchange-windmill.jpg) | Contrasting levels during a full turn             |
+|         340 | [ensemble-rope](storyboards/ensemble-rope.jpg)         | Both ends of the rope and the central jump        |
+|         398 | [flash-pistol](storyboards/flash-pistol.jpg)           | Short light and delayed body response             |
+|         460 | [flash-shotgun](storyboards/flash-shotgun.jpg)         | Both hands follow a single longer stage prop      |
+|         534 | [flash-field](storyboards/flash-field.jpg)             | Two contacts and a release as the barrier fades   |
+|         618 | [exchange-skyline](storyboards/exchange-skyline.jpg)   | Opposing leg silhouettes and separate recoveries  |
+
+These are rehearsed movements. The coloured props visualize frames of reference. A luminous cue is sampled from the score and carries no information about a collision or a change to the World.

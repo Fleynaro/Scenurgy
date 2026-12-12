@@ -192,3 +192,4 @@ Open a title for twenty timed frames from the default view. A constant costume a
 - [Taking a sip](sip-portrait.jpg), [biting the fruit](apple-portrait.jpg), [counting](count-portrait.jpg), [whispering](whisper-portrait.jpg), [reconsidering](reconsider-portrait.jpg) and [waking up](wake-portrait.jpg) use the face camera.
 - [Button travel](button-left.jpg), [pedal stroke](pedal-left.jpg), [low crawl](crawl-left.jpg), [lever travel](lever-left.jpg) and [staggered holds](holds-left.jpg) use the left camera.
 - [Motion capture from the running viewer](../motion.mp4) shows six continuous takes.
+- [Action reel](../action.mp4) shows nine more, including airborne duets, moving gates, stage swords and brief bright flashes.
