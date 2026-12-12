@@ -562,6 +562,43 @@ export const builderCases: readonly BuilderCase[] = [
       "Separate invalid controls, undersized sites, a large contact inventory, unsupported LOD, cancellation and independently exhausted work, byte and triangle allowances.",
   },
   {
+    provider: "procedural-ships",
+    file: "tests/integration/assets/ship.test.ts",
+    seeds: [1729],
+    name: "replay",
+    title: "links the pinned marine provider in a new setting and guards every replay fence",
+    probes:
+      "Compare a detached recipe through the bundled worker. Reject forged contacts, cancellation and insufficient output budgets.",
+  },
+  {
+    provider: "procedural-ships",
+    file: "tests/integration/assets/ship.test.ts",
+    seeds: [1729],
+    name: "entry",
+    title: "hits the actual window and lintel, not a synthetic door panel, at all three levels",
+    probes:
+      "Trace an offset door and jamb, glazing and the cabin floor against the real indexed triangles. Repeat with a sealed room.",
+  },
+  {
+    provider: "procedural-ships",
+    file: "tests/integration/assets/ship.test.ts",
+    seeds: [1729],
+    name: "capsule",
+    title:
+      "moves a real upright Havok capsule through the aperture and blocks a shoulder, tall capsule and sealed wall",
+    probes:
+      "Use native Havok sweeps and 67 floor probes over a through passage, both landings and narrowed or sealed thresholds.",
+  },
+  {
+    provider: "procedural-ships",
+    file: "tests/integration/assets/ship.test.ts",
+    seeds: [1729],
+    name: "detail",
+    title: "skips all room geometry above near while preserving structural entry contacts",
+    probes:
+      "Change floorboard and ceiling counts, then compare geometry digests at every level and immutable contacts.",
+  },
+  {
     provider: "civil-aircraft",
     file: "tests/integration/assets/aircraft.test.ts",
     seeds: [1729],

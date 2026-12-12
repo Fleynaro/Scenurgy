@@ -1,3 +1,4 @@
+import ships from "./ships/gallery";
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
 import trains from "./trains/gallery";
 import buses from "./buses/gallery";
@@ -13,4 +14,5 @@ export default [
   ...buses,
   ...trains,
   ...aircraft,
+  ...ships,
 ] satisfies readonly GalleryBuilder[];

@@ -43,3 +43,11 @@ export {
   type TrainRecipe,
   type TrainParameters,
 } from "./trains";
+export {
+  ShipBuilder,
+  decodeShipRecipe,
+  linkShip,
+  shipsManifest,
+  type ShipRecipe,
+  type ShipParameters,
+} from "./ships";
