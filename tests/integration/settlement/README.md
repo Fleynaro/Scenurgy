@@ -12,6 +12,17 @@ upload path in a headless scene. The original shipped catalog still serves trade
 without the extra obligation. This verifies placement and service proximity, not
 cargo transfer, loaded vehicle dynamics or pixels on a physical device.
 
+[Civic service holdout](site-civic-composition.test.ts) combines a scope-wide
+gathering goal with one named assembly, an exact point, an individual finish
+and a hard floor count. The ordinary rules and a separately registered civic
+policy choose a rest point and public passenger stock. In the same commission
+a hard no-rail ceiling replaces a tram with a bus; an independent seed, pitch
+and pin repeat the road variant. After recovery with reversed installation
+order, indexed slab heights, rail gauge and bus paving distinguish the
+results at both details. Forbidding every rest supplier refuses the entire
+command without publishing a revision, event batch or receipt. The transit
+stock is stationary; proximity does not certify a route or working service.
+
 [Connected feeder and street](site-connector.test.ts) verifies an initially
 missing dry outlet and a necessarily wider signed district under independent
 grants. Neither an extension nor a few measured plots can replace a permit.
