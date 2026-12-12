@@ -1,4 +1,5 @@
 import type { Draft, Mesh, Skin, V } from "../mesh";
+import { opening, tailoring } from "./tailoring";
 import {
   bell,
   loft,
@@ -85,7 +86,17 @@ export function trunkPoint(r: Frame, u: number, t: number, extra = 0): V {
   );
   // Shoulders stay wide up to the acromion and then fall rapidly towards
   // the neck. The front of the neck recedes further than the back.
-  const width = mix(breadth, neck, slope ** 3);
+  // Carry the lower rib cage slightly past the waist. The oblique plane
+  // reaches the iliac crest below and gives the sides a longer taper.
+  // Added tissue reduces this relief. Padding bridges the cloth to the
+  // upper chest rather than pinching tightly below it.
+  const side = (1 - f) * (3 + 5 * m) * bell((t - 354) / 104);
+  const coat = p.top === "suit" || p.top === "bomber" || p.top === "jacket";
+  const lined = coat && extra > 0 && t > 0;
+  const padding = lined
+    ? (p.top === "bomber" ? 13 : 5) * smooth(0, 120, t) * bell((t - 306) / 142)
+    : 0;
+  const width = mix(breadth + side + padding, neck, slope ** 3);
   const depth = mix(cs >= 0 ? front : rear, neck * 1.03, slope);
   const x = (width + extra) * sn * (1 + 0.074 * cs * cs);
   let z = (depth + extra) * cs * (1 + 0.18 * sn * sn) - 22 * slope;
@@ -112,11 +123,27 @@ export function trunkPoint(r: Frame, u: number, t: number, extra = 0): V {
   // Paired pectoral contour, sternum and clavicles. The mound moves down
   // and becomes rounder along the frame blend. No explicit surface features.
   // Knit fabrics bridge the midline rather than following every hollow.
-  const drape = p.top === "none" ? 0 : 0.08 + 0.12 * p.fit;
+  // The upper edge of the rib cage sweeps down from the sternum.
+  // Between the scapulae the spine is recessed; the lower back curves
+  // towards the abdomen. Blend both reliefs away under heavy clothing.
+  z += frontMask * detail * (2 + 3 * m) * bell((t - 396 + 62 * sn) / 23);
+  z += backMask * (5 + 8 * w) * bell((t - 226) / 93);
+  z -= backMask * detail * 5 * bell((sn - 0.22) / 0.14) * bell((t - 311) / 133);
+  const drape = p.top === "none" ? 0 : (lined ? 0.24 : 0.08) + 0.12 * p.fit;
   const mound =
     bell((sn - 0.51) / (0.43 - 0.1 * w + drape)) *
     bell((t - (502 - 34 * w)) / (75 - 15 * w + 64 * drape));
-  z += frontMask * mound * (8 + 16 * m + 8 * f + w * (30 + 32 * p.chestSize));
+  // The soft lower pectoral contour transitions from an angular shelf
+  // to a fuller volume. Lining spreads the peak over a larger area.
+  const volume = 8 + 16 * m + 8 * f + w * (31 + 35 * p.chestSize);
+  z += frontMask * mound * volume * (lined ? 0.84 : 1);
+  z -=
+    frontMask *
+    detail *
+    (3 + 7 * m) *
+    bell((sn - 0.47) / 0.39) *
+    bell((t - 432 + 29 * w - 13 * sn) / 14);
+  z += frontMask * padding * 0.75;
   z -= frontMask * mid * detail * (5 + 6 * m) * bell((t - 504) / 76);
   z += frontMask * detail * 6 * bell((t - 578 - 20 * sn) / 14);
   z += backMask * detail * (6 * mid - 9 * bell((sn - 0.62) / 0.28)) * bell((t - 479) / 116);
@@ -128,7 +155,34 @@ export function trunkPoint(r: Frame, u: number, t: number, extra = 0): V {
         (bell((t - 193) / 68) * Math.sin(t * 0.13 + 6 * cs) * 4.2 +
           bell((t - 353) / 145) * Math.sin(22 * cs + 0.014 * t) * 3)
       : 0;
-  return [x + fold * sn, r.y(t), z + fold * cs];
+  // A tailored jacket hangs from its chest and has a mild waist dart.
+  // Keep shearing folds away from seams at the fork and neck. Front and
+  // back folds slope towards the sleeve on each side, like tension lines
+  // from an armhole, with a softer trough on the lower side of each fold.
+  const sewn = extra > 0 && t > 129 && t < 640;
+  const tension = t - 363 - 128 * sn;
+  const drag = sewn
+    ? (bell(tension / 18) - 0.7 * bell((tension + 23) / 20)) *
+      bell((sn - 0.76) / 0.24) *
+      (3 + 5 * p.fit)
+    : 0;
+  const wrinkle = (p.top === "suit" && t > 21 ? 0.23 : 1) * (fold + drag);
+  // A rounded jacket front rises 28 mm beside the bottom fastening.
+  // Apply the same warp to the seat and folded hem. At t=0 its value
+  // and derivative are zero, leaving the moving leg junction untouched.
+  const turn =
+    p.top === "suit" ? 28 * smooth(0, 21, t) * smooth(119, 21, t) * bell(sn / 0.21) * frontMask : 0;
+  // Blend the trapezius into the throat. The centre rises gradually
+  // above the fixed shoulder, shortening the exposed cylindrical neck.
+  const lift = throat(r) * smooth(609, 680, t);
+  return [x + wrinkle * sn, r.y(t) + turn + lift, z + wrinkle * cs];
+}
+
+/** @param r - Fitted frame. @returns Raised neck seam in reference mm.
+ * The collar sits 21 mm above the root on a structured shirt. An open
+ * scoop or bare clavicle exposes another 7 mm below the throat. */
+function throat({ p }: Frame) {
+  return p.top === "none" || p.top === "tank" || p.top === "tee" ? 14 : 21;
 }
 
 /** @param r - Admitted proportions. @returns Added reference mm at the
@@ -241,13 +295,43 @@ function strip(
         (u, v) => {
           const row = rows[Math.round(v * (rows.length - 1))];
           if (!row) throw Error("Missing trunk station");
-          return m.weld(...seam(r, s, cut ? (start + u) / 3 : u, row[0], row[1]));
+          // The suit has an actual V opening. Move the front meridians
+          // outwards by a linear remap [0,1/3] -> [gap,1/3], fixing the
+          // armhole and all back samples. The central column now lies on
+          // the shirt seam. The opening closes at both ends of its span.
+          const a = cut ? (start + u) / 3 : u;
+          const gap = r.p.top === "suit" && a < 1 / 3 ? opening(row[0]) : 0;
+          return m.weld(...seam(r, s, a + gap * (1 - 3 * a), row[0], row[1]));
         },
         false,
         s === -1,
       );
     }
   }
+}
+
+/** @param l - Requested level. @param start - First shell station.
+ * @returns Matched sample rows between the hem and arm opening. The
+ * irregular spacing concentrates rows near the waistband and lower rib
+ * folds. Keep station 310 at every level for the bottom of a lapel. */
+function frontRows(l: Level, start: number) {
+  const rows =
+    l === 0
+      ? [
+          55, 79, 107, 135, 155, 171, 191, 207, 224, 250, 285, 310, 342, 367, 388, 405, 421, 439,
+          460,
+        ]
+      : l === 1
+        ? [79, 135, 180, 220, 265, 310, 367, 405, 439]
+        : [107, 190, 256, 310, 367, 411];
+  return [start, ...rows.filter((t) => t > start + 2), pit];
+}
+
+/** @param l - Requested level. @returns The armhole's ascending rows.
+ * Both the sleeve and the frontal decorations use these same stations. */
+function chestRows(l: Level) {
+  const n = panel(l);
+  return Array.from({ length: n + 1 }, (_, i) => mix(pit, ridge, i / n));
 }
 
 /** @param d - Owner of semantic inventory. @param r - Reference shape.
@@ -269,17 +353,33 @@ export function trunk(d: Draft, r: Frame) {
     slacks: "Trousers",
     jeans: "Jeans",
   }[p.bottom];
-  const seatEnd = belt ? 99 : 129;
-  d.part(base, lowerKind, "body", point([0, y(66), 0]), belt ? "pants" : "skin", 2, (m, l) => {
-    const ts = l === 0 ? [0, 12, 26, 48, 67, 84, seatEnd] : [0, 26, 58, seatEnd];
-    strip(
-      r,
-      m,
-      l,
-      ts.map((t) => [t, lower]),
-    );
-  });
-  if (belt)
+  // Hem height is measured above the crotch. Jacket and bomber cover
+  // the waistband; the tailored coat finishes near the fork. End the
+  // underlying seat there rather than burying a second trouser shell.
+  const suit = p.top === "suit",
+    bomber = p.top === "bomber",
+    jacket = p.top === "jacket" || bomber || suit;
+  const hem = tank ? 333 : suit ? 21 : bomber ? 96 : jacket ? 75 : 129;
+  const seatEnd = jacket ? hem : belt ? 99 : 129;
+  d.part(
+    base,
+    lowerKind,
+    "body",
+    point([0, y(seatEnd / 2), 0]),
+    belt ? "pants" : "skin",
+    2,
+    (m, l) => {
+      const seat = l === 0 ? [0, 12, 26, 48, 67, 84] : [0, 26, 58];
+      const ts = [...seat.filter((t) => t < seatEnd), seatEnd];
+      strip(
+        r,
+        m,
+        l,
+        ts.map((t) => [t, lower]),
+      );
+    },
+  );
+  if (belt && !jacket)
     d.part("bottom.band", "Waistband", base, point([0, y(114), 0]), "pantsTrim", 2, (m, l) => {
       strip(r, m, l, [
         [99, lower],
@@ -288,8 +388,7 @@ export function trunk(d: Draft, r: Frame) {
         [129, lower - 1],
       ]);
     });
-  const hem = tank ? 333 : 129;
-  const rim = belt ? lower - 1 : 0;
+  const rim = jacket ? lower : belt ? lower - 1 : 0;
   if (!shirt || tank) {
     d.part("abdomen", "Abdomen", "torso", point([0, y(249), 0]), "skin", 2, (m, l) => {
       const rows =
@@ -298,56 +397,104 @@ export function trunk(d: Draft, r: Frame) {
     });
   }
   const torso = shirt ? "top" : "chest";
-  const kind = shirt ? (p.top === "jacket" ? "Jacket" : "Shirt") : "Chest";
-  const begin = shirt ? hem + 20 : 333;
+  const kind = shirt ? (jacket ? "Jacket" : "Shirt") : "Chest";
+  // The bomber gathers into a broad ribbed band, the suit turns under
+  // in a narrow facing and a tucked dress shirt meets the belt directly.
+  const band = bomber ? 46 : suit || p.top === "dressShirt" ? 9 : 20;
+  const begin = shirt ? hem + band : 333;
+  const shoulder: readonly (readonly [number, number])[] = [
+    [ridge, upper],
+    [651, upper],
+    [661, upper * 0.8],
+  ];
+  const collar: readonly (readonly [number, number])[] = [
+    [661, upper * 0.8],
+    [664, upper * 0.8 + 3],
+    [675, upper * 0.77 + 3],
+    [680, 0],
+  ];
   d.part(torso, kind, "torso", point([0, y(462), 0]), shirt ? "shirt" : "skin", 2, (m, l) => {
-    const ts =
-      l === 0
-        ? [171, 191, 207, 224, 250, 285, 314, 342, 367, 388, 405, 421, 439, 460]
-        : l === 1
-          ? [180, 220, 265, 315, 367, 405, 439]
-          : [190, 256, 367, 411];
     strip(
       r,
       m,
       l,
-      [begin, ...ts.filter((t) => t > begin), pit].map((t) => [t, upper]),
+      frontRows(l, begin).map((t) => [t, upper]),
     );
-    const n = panel(l);
     strip(
       r,
       m,
       l,
-      Array.from({ length: n + 1 }, (_, i) => [mix(pit, ridge, i / n), upper]),
+      chestRows(l).map((t) => [t, upper]),
       true,
     );
-    // Taper onto the neckline only above the lateral opening.
-    strip(r, m, l, [
-      [ridge, upper],
-      [651, upper],
-      [661, upper * 0.8],
-    ]);
+    strip(r, m, l, shoulder);
   });
   if (shirt) {
-    d.part("top.hem", "Hem", "top", point([0, y(hem + 10), 0]), "shirtTrim", 2, (m, l) => {
+    const edge = bomber ? 8 + 6 * p.fit : upper + 1;
+    d.part("top.hem", "Hem", "top", point([0, y(hem + band / 2), 0]), "shirtTrim", 2, (m, l) => {
       strip(r, m, l, [
         [hem, tank ? 0 : rim],
-        [hem + 3, upper + 1],
-        [hem + 16, upper + 1],
-        [hem + 20, upper],
+        [hem + 3, edge],
+        [begin - 4, edge],
+        [begin, upper],
       ]);
     });
-    d.part("top.collar", "Collar", "top", point([0, y(670), 0]), "shirtTrim", 2, (m, l) => {
-      strip(r, m, l, [
-        [661, upper * 0.8],
-        [664, upper * 0.8 + 3],
-        [675, upper * 0.77 + 3],
-        [680, 0],
-      ]);
-    });
-    if (p.top === "jacket") zipper(d, r, upper, begin);
+    d.part(
+      "top.collar",
+      "Collar",
+      "top",
+      point([0, y(670) + throat(r), 0]),
+      suit ? "dressShirt" : "shirtTrim",
+      2,
+      (m, l) => {
+        strip(r, m, l, collar);
+      },
+    );
+    if (suit) {
+      // Reuse both side boundaries, including the exact ease changes at
+      // the collar. The end rows collapse to one shared pole apiece.
+      // A separate slot owns every exposed triangle inside the jacket V.
+      d.part("top.shirt", "Shirt", "top", point([0, y(535), 0]), "dressShirt", 2, (m, l) => {
+        const rows = [
+          ...frontRows(l, begin)
+            .filter((t) => t >= 310 && t < pit)
+            .map((t): [number, number] => [t, upper]),
+          ...chestRows(l)
+            .slice(0, -1)
+            .map((t): [number, number] => [t, upper]),
+          ...shoulder.slice(0, -1),
+          ...collar,
+        ];
+        for (const s of [1, -1] as const) {
+          m.grid(
+            panel(l) / 2,
+            rows.length - 1,
+            (u, v) => {
+              const row = rows[Math.round(v * (rows.length - 1))];
+              if (!row) throw Error("Missing shirt station");
+              return m.weld(...seam(r, s, u * opening(row[0]), row[0], row[1]));
+            },
+            false,
+            s === -1,
+          );
+        }
+      });
+    }
+    if (jacket && !suit) zipper(d, r, upper, begin);
+    if (jacket || p.top === "dressShirt") {
+      // Lift trims along the local radial direction, keeping their skin
+      // weights on the underlying articulated shirt. Only the last 10
+      // stations narrow the collar, to 80% of normal cloth allowance.
+      tailoring(d, r, begin, (s, u, t, lift) => {
+        const [x, h, z] = trunkPoint(r, u, t, upper * (1 - 0.2 * smooth(651, 661, t)));
+        return [
+          point([x + lift * Math.sin(Math.PI * u), h, z + lift * Math.cos(Math.PI * u)], s),
+          axialSkin(t, u, s),
+        ];
+      });
+    }
   }
-  d.part("neck", "Neck", "torso", point([0, y(677), -22]), "skin", 2, (m, l) => {
+  d.part("neck", "Neck", "torso", point([0, y(677) + throat(r), -22]), "skin", 2, (m, l) => {
     if (!shirt)
       strip(r, m, l, [
         [661, 0],
@@ -385,10 +532,18 @@ export function trunk(d: Draft, r: Frame) {
         r.neck * (1 - 0.13 * Math.sin(Math.PI * t) + 0.075 * t) * (1 - 0.34 * smooth(0.7, 1, t));
       const cs = Math.cos(a),
         sn = Math.sin(a);
+      // The paired sternomastoid ridges sweep out from the sternum
+      // towards the mastoid. A low-amplitude bell keeps their onset
+      // smooth at the shared ring and fades beneath the jaw.
+      const ridge =
+        3.8 *
+        Math.sin(Math.PI * t) *
+        bell((Math.abs(sn) - mix(0.27, 0.99, t)) / 0.21) *
+        Math.max(0, cs);
       const pos: V = [
-        radius * sn * (1 + 0.074 * cs * cs),
-        mix(y(680), r.chin + 94, t),
-        mix(-22, -12, t) + 1.03 * radius * cs * (1 + 0.18 * sn * sn),
+        (radius + ridge) * sn * (1 + 0.074 * cs * cs),
+        mix(y(680) + throat(r), r.chin + 94, t),
+        mix(-22, -12, t) + 1.03 * (radius + ridge) * cs * (1 + 0.18 * sn * sn),
       ];
       const skin =
         t < 0.5
@@ -408,16 +563,9 @@ function zipper(d: Draft, r: Frame, extra: number, start: number) {
     return r.point([0, y, z + offset]);
   };
   d.part("top.zip", "Zipper", "top", centre(390, 4), "zip", 2, (m, l) => {
-    const n = panel(l);
-    // Follow precisely the polygonal centreline, including the chest and
-    // shoulders. An inset at the hem leaves space for the pull stop.
-    const ts =
-      l === 0
-        ? [171, 191, 207, 224, 250, 285, 314, 342, 367, 388, 405, 421, 439, 460]
-        : l === 1
-          ? [180, 220, 265, 315, 367, 405, 439]
-          : [190, 256, 367, 411];
-    const rows = [start, ...ts, ...Array.from({ length: n + 1 }, (_, i) => mix(pit, ridge, i / n))];
+    // Matching centreline rows also prevents the metal tape clipping
+    // into the sweatshirt folds as the sampled level changes.
+    const rows = [...frontRows(l, start).slice(0, -1), ...chestRows(l)];
     m.grid(2, rows.length - 1, (u, v) => {
       const t = rows[Math.round(v * (rows.length - 1))] ?? start;
       const [, y, z] = trunkPoint(r, 0, t, extra);
