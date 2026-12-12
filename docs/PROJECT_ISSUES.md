@@ -583,6 +583,8 @@ The inventory covers 13 semantic findings, eight narrative findings and 25 proje
 
 **Verification gate:** [Stage 1 G24 mobile performance contract](STAGE_1_WORLD_GENERATOR_PLAN.md#mobile-performance-contract-mandatory): named physical modest smartphone, sustained mixed streaming/generation/vision/damage route, frame/input tail latency, long tasks, measured resource caps and post-warm memory plateau, single-worker progress and fault/backpressure runs. Repeat later milestones with their runtime workloads. No runtime evidence yet.
 
+**Grounded camera reversal, 2026-12-12.** The [ordinary orbit control](../tests/integration/nature/terrain-grounded-reversal.test.ts) now distinguishes an uninstalled demand from a completed public pair. A late eastern scenery receipt used to trigger two redundant scenery deliveries and two fresh Havok contact cooks on an exact west return (9 jobs total); the same motion now stops after 5, with identical active meshes, bodies and independent ray heights. A later genuine east request still uses the shared middle body. A reversal after the ownership swap still needs the old pair's four new verification jobs. No device speed or walking proof is implied.
+
 **References:** [IMPLEMENTATION_PLAN — 13 rendering concurrency and performance](IMPLEMENTATION_PLAN.md#13-rendering-concurrency-and-performance); [IMPLEMENTATION_PLAN — 20 risks open decisions and deferred work](IMPLEMENTATION_PLAN.md#20-risks-open-decisions-and-deferred-work).
 
 **History:** Imported as OPEN on 2026-12-10; no complete approved fix recorded.

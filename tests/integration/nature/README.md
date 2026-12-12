@@ -27,3 +27,8 @@ waiting cell, and a malformed transferred pin that must remain blocked.
 with Site, v3 canopy and evolving signed terrain. It compares exact visible
 bank geometry and tree picks through three round trips, rejects altered
 parked geometry, and observes reclaim before a new target and real cold replay.
+
+[Grounded camera reversal](terrain-grounded-reversal.test.ts) holds actual
+eastern visual or native receipts behind the real orbit controller. Returning
+before publication preserves the same two meshes and same two Havok bodies;
+returning after publication rebuilds independent coverage.

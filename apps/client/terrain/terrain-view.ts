@@ -484,6 +484,7 @@ export async function openTerrainWindow(
       const stagedWater: Mesh[] = [];
       const stagedForests: TreeTileLease[] = [];
       let success = false;
+      let swapped = false;
       busy = true;
       presented = false;
       step.disabled = true;
@@ -582,6 +583,11 @@ export async function openTerrainWindow(
           await nextPaint(runSignal);
         }
         if (!current()) throw new Error("Retired terrain activation");
+        // An attempted destination is not the installed window. Invalidate
+        // that witness only at the ownership swap, before touching its native
+        // pair. After this barrier a cancellation must not reuse the old view.
+        swapped = true;
+        settled = undefined;
         // The middle cell keeps its exact native lease even when its visual
         // LOD changes. Withdraw old-only coverage before exposing the new view.
         if (contacts) contacts = physical.replace(list.cells, runSignal, contacts);
@@ -656,10 +662,27 @@ export async function openTerrainWindow(
         busy = false;
         step.disabled = disposed;
         if (runSignal.aborted && !isDisposed()) {
-          // The next request may target the old window again, even after one of
-          // this attempt's native bodies had already been installed.
-          clearContacts();
-          status.dataset.visualReady = "false";
+          if (swapped || !terrainCurrent(journal, a)) {
+            // A partial swap or expired source has no previous exact pair to
+            // restore. The next live attempt independently rebuilds coverage.
+            settled = undefined;
+            clearContacts();
+            presented = false;
+            status.dataset.visualReady = "false";
+          } else {
+            // Only staging was cancelled. No visible tile or static contact
+            // changed hands. Preserve them even if a newer uncovered request
+            // follows; expose readiness again only on an exact covered return.
+            presented = settled !== undefined && active.length === 2;
+            if (presented && settled === wanted && !range.active) {
+              if (contactHits === 2 && contacts?.read()?.length !== 2) clearContacts();
+              status.dataset.visualReady = "true";
+              status.dataset.collisionReady = String(contactHits === 2);
+              mark(
+                contactHits === 2 ? "Terrain ready" : "Terrain visible; static contact unavailable",
+              );
+            }
+          }
         }
         telemetry.finish(span, runSignal.aborted ? "cancelled" : success ? "ok" : "error");
       }
@@ -673,9 +696,8 @@ export async function openTerrainWindow(
         const x = wanted;
         const ticket = new AbortController();
         flight = ticket;
-        // An interrupted commit can already have replaced the displayed pair,
-        // so do not infer readiness from the pre-attempt resident X.
-        settled = undefined;
+        // A pending ticket does not retire the installed pair. The demand
+        // clears its settled marker only if the visual/native swap starts.
         try {
           await demand(x, ticket.signal);
           if (!ticket.signal.aborted) settled = x;

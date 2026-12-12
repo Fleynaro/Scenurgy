@@ -8,6 +8,17 @@ Owns camera controls and native vegetation and standing-water render leases. Kee
 
 The free camera requests the same two-tile residency window as the orbit controls. Crossing the existing X thresholds updates demand. Leaving flight restores the previous orbit demand, including its choice inside the hysteresis band. The [surface inspector](inspection.ts) resolves a hit against a resident terrain tile, a closed water mesh, or one specific thin tree instance. A tree reports the distribution's checked feature key, its anchor in the viewport frame and the material of the picked prototype part. Retiring the mesh also retires its selection.
 
+
+In the ordinary two-cell view, preparing another camera position does not
+retire the installed draw and native pair. Reversing into the same completed
+coverage before the ownership swap keeps its original meshes and Havok bodies,
+including a late cancelled worker receipt. Once a swap starts, the old marker
+is cleared before touching contacts; a reversal then rebuilds and independently
+ray-checks its target, rather than relabelling a partial east/west frame.
+The [real grounded reversal](../../../../tests/integration/nature/terrain-grounded-reversal.test.ts)
+uses the actual orbit input, retained World, transfers and Havok bodies. It
+measures avoided work, not frame rate or walkability.
+
 [Tree shadows](tree-shadows.ts) borrow the actual visible thin-instance meshes
 at each completed handoff, including signed travel and restoration. One cached
 512² or 1024² solar map frames their native bounds with the same
