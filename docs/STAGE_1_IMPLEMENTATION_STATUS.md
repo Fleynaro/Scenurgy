@@ -4,6 +4,20 @@
 
 [Rule and specialist refactor](GOAL_DRIVEN_MIGRATION.md#rule-and-specialist-refactor--2026-12-12) maps the eleven implementation decisions to source, production paths, checks and remaining installation limits.
 
+## Current production checkpoint · 2026-12-12
+
+**Stage 1 and P20 remain open.** These are focused local results; the older full regression below applies only to its named snapshot.
+
+| Area | Production evidence | Remaining boundary |
+| --- | --- | --- |
+| Connected districts | [Ordinary Composer generation and reopen](https://github.com/Fleynaro/Scenurgy/commit/bfd3c93bbf03eed3f8e8bb75d335c771d398cc54) derives a bounded connected neighborhood from a mix of district needs without object pins or a supplied street graph. | Not a general metropolis or a city-scale interchange writer. |
+| Layered roads | [Reviewed crossings](https://github.com/Fleynaro/Scenurgy/commit/8d26e0046c2747effe8972363393535bc2544bb1) can find an unpinned outlet, apply only the approved option and reopen it in ordinary Composer. The separate [durable grade connection](../tests/integration/spatial/literal-approach.test.ts) commits a ramp, deck and four supports without rewriting the existing road; cold recovery rechecks both and rolls the append back on support drift. | The grade connection is not yet a normal Composer action or a live contact grant. |
+| Mixed precision | [Composer's precise Director test](../tests/browser/director-precision.spec.ts) changes an independent pinned object while retaining exact off-grid geometry. A forbidden edit fails and the earlier save continues unchanged. | Uses a scripted Director, not a configured model endpoint. |
+| Shared search | [One real shared search](https://github.com/Fleynaro/Scenurgy/commit/cd9cf1e77e7f409a254481c7135e00a61dd3779b) resumes unused trials without duplicating candidates. [Independent reader tests](../tests/integration/generation/site-conditional-budget.test.ts) explore a new place after a candidate-local cap; exact pins and the shared cap remain binding. | These bounded searches do not establish completeness for arbitrary dependent providers. |
+| Streaming and perception | [Overlapping terrain windows](https://github.com/Fleynaro/Scenurgy/commit/b308c43c1a6b75ed28b0a085e382d980f663e233) reuse exact native contacts. [Worker optical tests](../tests/integration/perception/worker-optical-rays.test.ts) check a reported blocker against the actual indexed facet and refuse altered distance or attribution. | No independent nearest-hit or clear-path proof, combined streaming-scale gate or physical phone benchmark. |
+
+Release acceptance still needs independent architecture and visual review, the full gate evidence, physical handset measurements and configured translation. The [release preflight](../tools/stage1/README.md) is read-only and remains separate from the development checks.
+
 ## Follow-up local verification · 2026-12-12
 
 - [`921f14f`](https://github.com/Fleynaro/Scenurgy/commit/921f14fc099d62a325b3c0fd6ab29927bf473162): **2,655 Vitest tests in 462 files** passed in 960.42 s, serially on Node 22.16.0. Reproduce with `npx vitest run --minWorkers=1 --maxWorkers=1 --no-file-parallelism --testTimeout=45000`. This run covers that exact commit, not later changes or browser profiles.
