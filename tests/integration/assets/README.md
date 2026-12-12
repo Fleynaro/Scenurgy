@@ -98,3 +98,13 @@ The direct short rays preserve the original failure at world X −73.402 m,
 Z −66.650 m and the two neighbouring owners. Run
 `npm exec -- vitest run tests/integration/assets/site-avenue-walk.test.ts`.
 This uses real Havok with a null renderer, not a phone or frame-time trial.
+
+[Remote support](site-avenue-remote.test.ts) chooses the first consecutive
+perpendicular owner cuts inside one resident window of the cold east World.
+It makes that choice before reading the surfaces. Two independent scenes
+receive the same 25 pages in opposite orders. A new traveller starts only
+on already verified remote support, traverses the turn and walks back
+without resetting. A shortened lane on any of the four signed approaches
+must not disturb their current pose. This is not a journey over the
+million-station gap or a camera teleport between surveys.
+Run `npm exec -- vitest run tests/integration/assets/site-avenue-remote.test.ts`.
