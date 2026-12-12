@@ -30,4 +30,7 @@ pose, while a hard footprint requirement overrides a conflicting preference.
 a three-way cycle, refusal on water and invalid joints, deterministic three-tier
 face and occlusion checks, and 140 reservation probes at seven pitches. Real
 transfers from a restored World feed native capsule sweeps, upward roof and
-downward support rays. The caller uses no substitute ground collider.
+downward support rays. The [native walk](gallery-walk.ts) additionally
+follows the stock player's actual support/transition checks from the allotted
+exterior road or ground station into each passage and back. The caller uses
+no substitute ground collider.

@@ -8,7 +8,7 @@ import type { SiteProviderPack } from "./installation";
  * participates in placement, materialisation or inspection. */
 export const cavernSitePack: SiteProviderPack = {
   namespace: "hollow",
-  version: "1.0.0",
+  version: "1.1.0",
   symbols: [
     {
       id: "hollow:Subterranean",
@@ -40,7 +40,7 @@ export const cavernSitePack: SiteProviderPack = {
       form: "hollow:Cavern",
       type: "hollow:Cavern",
       provider: "hollow:cut",
-      version: "1.0.0",
+      version: "1.1.0",
       width: 3,
       depth: 5,
       parcel: { widthM: 8, depthM: 15 },

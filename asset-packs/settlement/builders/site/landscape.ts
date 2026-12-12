@@ -220,7 +220,9 @@ export function cover(
  * Deck planks and railings follow wet arms, with open ends at junctions. @param s - World frame.
  * @param p - Verified plan. @param x - Column. @param z - Row. @param tile - Road and support flags.
  * @param frontages - Read-only entrances in this station frame. @param keyCell - Signed seed address.
- * @param armOnly - Extend one missing rim arm without replacing the immutable hub. */
+ * @param armOnly - Extend one missing rim arm without replacing the immutable hub.
+ * @param gradeFronts - Members which have no raised landing. Their access arms
+ * must meet bare ground without a step at the outer edge of the reservation. */
 export function road(
   s: Stock,
   p: SitePlan,
@@ -230,6 +232,7 @@ export function road(
   frontages: ReadonlySet<string>,
   keyCell: Cell = [x, z],
   armOnly?: Cell,
+  gradeFronts?: ReadonlySet<string>,
 ): void {
   const cs = p.cellSize,
     { post, railOffset, pathHalf, deckHalf } = roadSection(cs),
@@ -293,13 +296,19 @@ export function road(
       stop = cs * 0.5;
     const peerHalf = n.bridge ? deckHalf : pathHalf;
     const reach = cs - half - peerHalf;
+    const tapered = !n.road && gradeFronts?.has([x, z, dx, dz].join(","));
     const peerY = n.road ? roadSurface(n.y, n.bridge) : tile.y + sitePathLiftM;
     // Both arms interpolate on the same rim-to-rim plane and meet exactly at
     // the shared boundary. The cross-section also widens continuously to the deck.
     const strip = (left: number, right: number, c: number, part: string, offset = 0) => {
       const vertex = (u: number, v: number): SitePoint => {
         const r = (v - start) / reach;
-        return [u * (1 + r * (peerHalf / half - 1)), y + (peerY - y) * r + offset, v];
+        // A 45 mm ledge is larger than one legal half-step. Meet the
+        // exterior collar at zero rise instead, keeping the hub unchanged.
+        const height = tapered
+          ? y - sitePathLiftM * ((v - start) / (stop - start))
+          : y + (peerY - y) * r;
+        return [u * (1 + r * (peerHalf / half - 1)), height + offset, v];
       };
       const lane = (u: number, v: number) => {
         arm.face(
@@ -370,9 +379,17 @@ export function road(
     }
   }
 }
-/** @param s - Global frame. @param p - Plan. @param begin - First decoration row. @param end - Exclusive end. */
-export function surfaceFeatures(s: Stock, p: SitePlan, begin: number, end: number): void {
-  const fronts = new Set<string>();
+/** @param s - Global frame. @param p - Plan. @param begin - First decoration row.
+ * @param end - Exclusive end. @param registry - Installed landing contracts. */
+export function surfaceFeatures(
+  s: Stock,
+  p: SitePlan,
+  begin: number,
+  end: number,
+  registry: SiteStockRegistry,
+): void {
+  const fronts = new Set<string>(),
+    gradeFronts = new Set<string>();
   for (const o of p.placed) {
     if (!o.entrance) continue;
     const delta = (
@@ -384,15 +401,20 @@ export function surfaceFeatures(s: Stock, p: SitePlan, begin: number, end: numbe
         ] as const
       )[o.turn],
       offset = (o.depth + 1) / 2;
-    fronts.add(
-      [o.at[0] + delta[0] * offset, o.at[1] + delta[1] * offset, -delta[0], -delta[1]].join(","),
-    );
+    const key = [
+      o.at[0] + delta[0] * offset,
+      o.at[1] + delta[1] * offset,
+      -delta[0],
+      -delta[1],
+    ].join(",");
+    fronts.add(key);
+    if (registry.form(o.form)?.groundJoint) gradeFronts.add(key);
   }
   for (let z = begin; z < end; z++)
     for (let x = 0; x < p.size; x++) {
       const tile = p.tiles[z * p.size + x];
       if (!tile) throw Error("Missing site tile");
       cover(s, p, x, z, tile);
-      if (tile.road) road(s, p, x, z, tile, fronts);
+      if (tile.road) road(s, p, x, z, tile, fronts, undefined, undefined, gradeFronts);
     }
 }

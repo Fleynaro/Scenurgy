@@ -10,10 +10,9 @@ import {
   type SitePoint,
 } from "./stream";
 
-/** A canonical 4.7 m rock cut compressed to fit a six-metre minimum ramp.
- * Chosen independently of grid resolution: its maximum slope is .5562,
- * below the admitted pedestrian grade. The crown still has about 2.2 m
- * central clearance. Readback must measure both on the final faces. */
+/** The crown stays at roughly 2.2 metres of central clearance. Decline
+ * is specified independently: a native spherical foot changes lift at a
+ * slope break, so checking only the absolute face grade is insufficient. */
 const vertical = 0.71;
 
 /** Replace the entire graded centre-to-centre pad, leaving one half-cell
@@ -54,9 +53,18 @@ export function buildCavern(
   const lip = (u: number) => {
     const q = u / 8;
     // A pointed, asymmetric eroded crown meets the grade at both shoulders.
-    return (1 - q * q) * (1.48 + 1.65 * noise(seed, Math.round(u) + 10, 51) + 0.34 * q);
+    return (1 - q * q) * (2.55 + 1.65 * noise(seed, Math.round(u) + 10, 51) + 0.34 * q);
   };
-  const shape = gradedGallery(seed, detail, lip);
+  // At full stride a 0.30 grade bounds the combined spherical-foot lift
+  // and height change over a half-step. On a short parcel, continue the
+  // descent under the hillside rather than putting it all before the gate.
+  // Keep an interior fall even on long pads to avoid a level man-made floor.
+  const drop = Math.min(4.7 * vertical, run * 0.275);
+  const descent = Math.min((4.7 + 0.24) * vertical - drop, length * 0.265);
+  const shape = gradedGallery(seed, detail, lip, {
+    drop: drop / vertical,
+    descent: descent / vertical,
+  });
   // Two axis reversals preserve RH face winding. The passage goes from
   // canonical +Z into the hill to local -Z. No part can spill outside this
   // reservation, and the chamber stays under the replacement roof.

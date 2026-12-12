@@ -86,9 +86,16 @@ No other strip can accidentally cap its opening.
 
 [Construction](cavern.ts) scales the [nature gallery](../../../nature/landscape/caves/README.md)
 in a right-handed +Y-up frame. +Z faces the approach. The shortest ramp
-descends 3.337 m over 6 m, grade 0.5562. The blind cap stays 0.5 m inside
-the opposite edge. An eroded mantle, not the retired ground, carries the
-soil above the roof. The centreline support drops another 0.1704 m inside.
+descends 1.65 m over 6 m and continues under the hill at up to 0.265
+grade. On the shortest parcel its terminal support sits 3.1075 m below
+the pad; the blind cap stays 0.5 m inside the opposite edge. An eroded
+mantle, not the retired ground, carries the soil above the roof.
+A bare pad has no raised landing. Only its adjoining road arm tapers to
+grade before meeting the uncut collar. The earlier probe allowed a lifted
+capsule to sweep over a 45 mm step, which blocked an actual half-stride.
+It also missed the change of spherical support height at the bottom of
+a steep ramp. Edition 1.1 limits the sum of slope and support lift and
+exercises the actual grounded controller in both directions.
 All six opaque, solid surface ranges retain the World owner. Earth covers
 approach, floor and mantle; stone covers arch, vault and endwall.
 [Readback](cavern-check.ts) pairs oriented edges except at the outer rim,
@@ -109,9 +116,9 @@ Reproduce [the cold and native probes](../../../../tests/integration/settlement/
 with `npm exec -- vitest run tests/integration/settlement/site-cavern.test.ts`.
 For the isolated 640 × 360 Chromium inspection use owner `deep`, seed 50107,
 3 × 5 stations at 3 m, white roughness 0.92 PBR, sky intensity 0.72 and
-sun (0.75,−0.8,0.35), intensity 2.15. From (0,0.9,4.3) aim at (0,−1.58,0),
-from (−7,6,6.6) at (0,−1.25,0), from (0,−1.65,−0.5) at (0,−2.04,−5)
-and from (0,−1.7,−3.35) at (0,−1.65,0.15). Across all twelve views the
+sun (0.75,−0.8,0.35), intensity 2.15. From (0,1.18,4.3) aim at (0,−0.42,0),
+from (−7,6,6.6) at (0,0,0), from (0,−0.34,−0.5) at (0,−1.7,−5)
+and from (0,−1.05,−3.35) at (0,−0.18,0.15). Across all twelve views the
 interior closes ahead and remains open behind. The first pass showed floor
 stripes; a welded depth gradient and inverse-transpose normals removed them.
 The low mantle still has a coarse silhouette and the rock lacks fine surface

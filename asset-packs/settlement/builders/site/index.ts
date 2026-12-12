@@ -56,7 +56,7 @@ export function buildSiteGeometry(
   const mesh = new SiteMesh(detail, page),
     ground = new Stock(mesh, null, [0, 0, 0]);
   land(ground, plan, begin, end, registry);
-  surfaceFeatures(ground, plan, begin, end);
+  surfaceFeatures(ground, plan, begin, end, registry);
   for (const item of plan.placed) {
     if (mesh.full) break;
     if (item.at[1] < begin || item.at[1] >= end) continue;

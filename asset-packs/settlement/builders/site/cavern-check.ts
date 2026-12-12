@@ -102,20 +102,26 @@ export function inspectCavern(item: SiteItem, geometry: SiteGeometry): boolean {
   )
     return false;
   const radius = sitePedestrian.radius + sitePedestrian.skinMetres + sitePedestrian.lateralMarginM;
+  // Reserve half a native stride for the sum of rolling support lift
+  // r*(sqrt(1+g²)-1) and linear rise. The quadratic upper bound on
+  // lift gives a conservative grade cap even on a slope-to-flat joint.
+  const stride = sitePedestrian.stepMetres / 2,
+    limit = stride * sitePedestrian.maxGrade;
+  const grade = (2 * limit) / (stride + Math.sqrt(stride ** 2 + 2 * radius * limit));
   for (const x of [-radius, 0, radius]) {
     let old = 0;
-    // The 10% rear margin keeps the final probe clear of the blind end.
+    // The final station stays clear of the blind end and below the uncut bank.
     for (let i = 1; i <= 18; i++) {
       const z = depth * (1 - i / 10);
       const { floor, ceiling, top } = column(faces, x, z, old + 0.8);
       if (
         !Number.isFinite(floor) ||
-        Math.abs(floor - old) > (sitePedestrian.maxGrade * depth) / 10 + 0.00002 ||
+        Math.abs(floor - old) > (grade * depth) / 10 + 0.00002 ||
         ceiling - floor < sitePedestrian.height + sitePedestrian.skinMetres
       )
         return false;
       if (i >= 12 && (!Number.isFinite(ceiling) || top - ceiling < 0.3)) return false;
-      if (i === 10 && floor > -2) return false;
+      if ((i === 10 && floor > -1.6) || (i === 18 && floor > -2.85)) return false;
       old = floor;
     }
   }

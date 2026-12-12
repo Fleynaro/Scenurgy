@@ -25,6 +25,7 @@ import {
 import { Telemetry } from "@scenurgy/telemetry";
 import { geometryReply, packetHash } from "../../../apps/client/compute/site/packet";
 import { executeSiteWork } from "../../../apps/client/compute/site/worker";
+import { walkGalleries } from "./gallery-walk";
 import { withNativeContacts } from "../physics/native-contact-chamber";
 
 /** @param local - Complete local shape. @param from - Eye in metres.
@@ -119,11 +120,13 @@ async function traverse(plan: SitePlan, geometry: SiteGeometry) {
         ];
         const ramp = ((item.depth - 1) * plan.cellSize) / 2,
           length = ramp - 0.5;
+        const drop = Math.min(3.337, ramp * 0.275),
+          fall = Math.min(3.5074 - drop, length * 0.265);
         const path = [
           at(ramp + plan.cellSize, 0.96),
           at(ramp, 0.96),
-          at(0, 0.96 - 3.337),
-          at(-length * 0.72, 0.96 - 3.337 - 0.72 * 0.1704),
+          at(0, 0.96 - drop),
+          at(-length * 0.72, 0.96 - drop - 0.72 * fall),
         ];
         for (let i = 1; i < path.length; i++) {
           const a = path[i - 1],
@@ -135,13 +138,15 @@ async function traverse(plan: SitePlan, geometry: SiteGeometry) {
         const sky = q.ray(at(ramp * 0.5, 4), at(ramp * 0.5, -5));
         expect(sky.kind).toBe("Hit");
         if (sky.kind === "Hit")
-          expect(Math.abs(sky.position[1] - item.y + 3.337 * 0.5)).toBeLessThan(0.01);
-        const rock = q.ray(at(-length * 0.45, -2.5), at(-length * 0.45, 5));
+          expect(Math.abs(sky.position[1] - item.y + drop * 0.5)).toBeLessThan(0.01);
+        const rock = q.ray(at(-length * 0.45, 0.9 - drop - 0.45 * fall), at(-length * 0.45, 5));
         expect(rock.kind).toBe("Hit");
-        const ground = q.ray(at(-length * 0.45, -2.5), at(-length * 0.45, -6));
+        const ground = q.ray(at(-length * 0.45, 0.9 - drop - 0.45 * fall), at(-length * 0.45, -6));
         expect(ground.kind).toBe("Hit");
-        if (ground.kind === "Hit") expect(ground.position[1]).toBeLessThan(item.y - 3);
-        expect(q.sweep(at(-length * 0.72, -2.45), at(-ramp, -2.45)).kind).toBe("Blocked");
+        if (ground.kind === "Hit") expect(ground.position[1]).toBeLessThan(item.y - 2.2);
+        expect(
+          q.sweep(at(-length * 0.72, 0.9 - drop - 0.72 * fall), at(-ramp, 0.9 - drop - fall)).kind,
+        ).toBe("Blocked");
       }
     },
   );
@@ -207,6 +212,7 @@ it("negotiates underground exploration on a flat and a sloped joint survey, veri
         if (geometry === "split" || geometry.nextSurface !== undefined)
           throw Error("Unexpected partial survey");
         await traverse(plan, geometry);
+        if (detail === "near") expect(await walkGalleries(plan, geometry)).toBeGreaterThan(0);
       } finally {
         t.finish(span, "ok");
       }
@@ -246,7 +252,7 @@ it("negotiates underground exploration on a flat and a sloped joint survey, veri
         expect(pick(local, [0, -2, -3], [0, -1, 0])).toBe("floor");
         expect(pick(local, [0, -2, -3], [0, 1, 0])).toBe("vault");
         expect(pick(local, [0, -2, -3], [0, 0, -1])).toBe("endwall");
-        expect(pick(local, [0, -0.32, 2], [0, 0, -1])).toBe("arch");
+        expect(pick(local, [0, 1.18, 2], [0, 0, -1])).toBe("arch");
         const bytes = local.batches.reduce(
           (total, b) =>
             total +

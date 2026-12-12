@@ -90,12 +90,12 @@ function lintel(mesh: StoneMesh, site: CaveSite, face: Vec3[]): void {
 }
 
 /** A sampled cross-section enclosing a clear floor strip. */
-function profile(site: CaveSite, v: number, sides: number): Row {
+function profile(site: CaveSite, v: number, sides: number, descent?: number): Row {
   const t = (v - 16) / 24,
     bulge = 4 * t * (1 - t);
   const centre = bulge * signedNoise(site.seed, 23, 0, v, 10);
   const width = 3.2 + bulge * (1.6 + 0.5 * signedNoise(site.seed, 24, 0, v, 6));
-  const floor = site.floor - (v - 16) * 0.01;
+  const floor = site.floor - (descent === undefined ? (v - 16) * 0.01 : t * descent);
   return Array.from({ length: sides + 1 }, (_, i): Vec3 => {
     // A half ellipse narrows toward the crown. Keep the end points exactly
     // at floor level. Erosion affects the upper stone, not the usable strip.
@@ -167,8 +167,9 @@ function carve(tile: TerrainTile, site: CaveSite, colors?: Float32Array): Terrai
  * speculative terrain tile or authorising removal of arbitrary surveyed faces.
  * @param seed - Stable provider subseed. @param detail - Requested representation only.
  * @param lip - Top of the rock at the throat by canonical transverse metres (-8..8).
- * Must meet the zero-elevation pad at both outer edges. Non-negative relief
- * preserves the 4.7 m minimum canonical cover used by the common chamber.
+ * Must meet the zero-elevation pad at both outer edges.
+ * @param slope - Optional threshold drop and continued decline in canonical
+ * metres. An owner changing either must check roof cover in its final frame.
  * @returns Canonical local X across, +Z into the hill; 16 m approach + 24 m of
  * chamber. A host scaling the frame must independently verify the final grade,
  * clearances, roof, boundary and extent in actual metres. */
@@ -176,8 +177,14 @@ export function gradedGallery(
   seed: number,
   detail: 8 | 16 | 32,
   lip: (metres: number) => number,
+  slope?: { readonly drop: number; readonly descent: number },
 ): CaveGeometry {
-  const aperture = { x: 0, z: 0, dx: 0, dz: 1, top: 0, floor: -4.7, seed };
+  if (
+    slope &&
+    (!(slope.drop >= 2 && slope.drop <= 4.7) || !(slope.descent >= 0 && slope.descent <= 3))
+  )
+    throw Error("Invalid graded decline");
+  const aperture = { x: 0, z: 0, dx: 0, dz: 1, top: 0, floor: -(slope?.drop ?? 4.7), seed };
   if (!Number.isSafeInteger(seed) || ![8, 16, 32].includes(detail))
     throw Error("Invalid graded gallery");
   return gallery(
@@ -194,12 +201,14 @@ export function gradedGallery(
     // A coarse three-point lip would interpolate a shoulder across the first
     // occupied strip on short graded pads, making the next span too steep.
     [-8, -5.4, -3.2, 3.2, 5.4, 8],
+    slope?.descent,
   );
 }
 
 /** @param site - Canonical or surveyed station. @param detail - Owned LOD.
  * @param edge - Actual adjacent bank or declared cut rim. @param swatch - Prior albedo by corner.
  * @param landing - Optional explicit breakpoints in a prepared level rim.
+ * @param descent - Optional final floor drop inside the chamber in canonical metres.
  * @returns One indexed approach, rock cut, chamber, floor and terminal wall. */
 function gallery(
   site: CaveSite,
@@ -207,6 +216,7 @@ function gallery(
   edge: (u: number, v: number) => Vec3,
   swatch: ReadonlyMap<Vec3, Vec3>,
   landing?: readonly number[],
+  descent?: number,
 ): CaveGeometry {
   const step = surfaceCellMetres / detail;
   /** @param u - Local transverse metres. @param y - Frame elevation. @param v - Station.
@@ -220,7 +230,7 @@ function gallery(
   // an unrelated visual shell. All levels retain both supports at the gate.
   const sides = detail === 8 ? 6 : detail === 16 ? 10 : 16;
   const rings = Array.from({ length: 48 / step + 1 }, (_, i) =>
-    profile(site, 16 + (i * step) / 2, sides),
+    profile(site, 16 + (i * step) / 2, sides, descent),
   );
   const throat = rings[0],
     end = rings.at(-1);
@@ -276,7 +286,7 @@ function gallery(
       strip(mesh, base(rings[i - 1] ?? []), base(rings[i] ?? []));
   });
   mesh.section("endwall", () => {
-    const centre = point(0, site.floor + 1.2, 40);
+    const centre = point(0, site.floor + (descent === undefined ? 1.2 : 1.44 - descent), 40);
     for (let i = 0; i <= sides; i++)
       mesh.triangle(centre, at(end, i), at(end, (i + 1) % (sides + 1)));
   });
