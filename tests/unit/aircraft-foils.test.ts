@@ -298,3 +298,78 @@ it("keeps the authored station and adds an upright if a long wing leaves no aft 
   expect(Math.min(...tail.map((v) => Number(v[1])))).toBeGreaterThan(a.d.cy);
   expect(mesh.points.has("tailpost")).toBe(true);
 });
+
+/** @param vertices - Draw positions in triangle index order.
+ * @param x - Signed transverse probe point in metres.
+ * @param z - Longitudinal coordinate in metres.
+ * @returns Heights of intersections of a vertical sight line with rendered
+ * triangles. Project into XZ and solve for the two barycentric coordinates.
+ * A face parallel to the ray has zero projected area. No collider or
+ * semantic datum participates in the optical result. */
+function verticalHits(vertices: number[][], x: number, z: number) {
+  const hits: number[] = [];
+  for (let i = 0; i < vertices.length; i += 3) {
+    const a = vertices[i],
+      b = vertices[i + 1],
+      c = vertices[i + 2];
+    if (!a || !b || !c) throw Error("Incomplete triangle");
+    const dx = Number(b[0]) - Number(a[0]),
+      dz = Number(b[2]) - Number(a[2]),
+      ex = Number(c[0]) - Number(a[0]),
+      ez = Number(c[2]) - Number(a[2]),
+      det = dx * ez - dz * ex;
+    if (Math.abs(det) < 1e-12) continue;
+    const rx = x - Number(a[0]),
+      rz = z - Number(a[2]),
+      u = (rx * ez - rz * ex) / det,
+      v = (dx * rz - dz * rx) / det;
+    if (u >= 0 && v >= 0 && u + v <= 1)
+      hits.push((1 - u - v) * Number(a[1]) + u * Number(b[1]) + v * Number(c[1]));
+  }
+  return hits;
+}
+
+it("clears mid and low cabin sight lines without changing slats or opening an exterior gap", () => {
+  for (const wingHeight of [0, -48]) {
+    const a = plan({ wingHeight });
+    for (const level of [0, 1, 2]) {
+      const mesh = inspect(a, level);
+      for (const side of [-1, 1]) {
+        const id = side < 0 ? "leftwing" : "rightwing";
+        expect(a.parts.find((part) => part.id === id + ".leading0")?.type).toBe("LeadingEdge");
+        expect(a.parts.find((part) => part.id === id + ".leading1")?.type).toBe("Slat");
+        const root = [...(mesh.points.get(id) ?? []), ...(mesh.points.get(id + ".leading0") ?? [])];
+        // Probe the central seats and the projected wing just outside
+        // the fuselage. Both skins must continue up to the body.
+        for (const chord of [0.065, 0.37, 0.79]) {
+          for (const fraction of [0.03, 0.31, 0.58, 1.01]) {
+            const x = fraction * a.d.r;
+            const q = a.d.wing((2 * x) / a.p.span);
+            const hits = verticalHits(root, side * x, q.z - chord * q.chord);
+            if (fraction < 1) expect(hits).toHaveLength(0);
+            else expect(hits.length).toBeGreaterThanOrEqual(2);
+          }
+        }
+        // On this cylindrical barrel the two skin contacts follow the
+        // 94% interior ellipse. Intermediate span rows sit outside the
+        // cap, including some on the round belly with |X| below radius.
+        const radii = root.map((v) =>
+          Math.hypot(Number(v[0]) / a.d.r, (Number(v[1]) - a.d.cy) / a.d.h),
+        );
+        expect(Math.min(...radii)).toBeCloseTo(0.94, 3);
+        expect(radii.filter((r) => Math.abs(r - 0.94) < 0.0005).length).toBeGreaterThan(8);
+      }
+    }
+  }
+});
+
+it("retains an uninterrupted upper plane and a root extension beyond the tail", () => {
+  const stack = plan({ wingLayout: "biplane", tierGap: 125 });
+  const long = plan({ wingShape: "delta", rootChord: 88, wingStation: 24 });
+  for (const level of [0, 1, 2]) {
+    const upper = inspect(stack, level).points.get("rightwing.tier1") ?? [];
+    expect(verticalHits(upper, 0.04, stack.d.z(0.4)).length).toBeGreaterThanOrEqual(2);
+    const root = inspect(long, level).points.get("rightwing") ?? [];
+    expect(verticalHits(root, 0.04, long.d.tail - 0.5).length).toBeGreaterThanOrEqual(2);
+  }
+});

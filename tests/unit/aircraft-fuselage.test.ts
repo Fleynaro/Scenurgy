@@ -214,7 +214,7 @@ it("seals the full airframe with every seat and pane address intact in a dense w
     );
     if (result.kind !== "Witness") throw Error("Dense aircraft failed recipe admission");
     // 900 kB leaves explicit room for transport metadata under the
-    // one-MiB canonical limit. Count the entire sealed SDK descriptor.
+    // one-MiB packing target. Count the entire sealed SDK descriptor.
     expect(new TextEncoder().encode(JSON.stringify(result.value)).byteLength).toBeLessThan(900_000);
     const { parts, slots } = result.value.construction;
     const chairs = parts.filter((x) => x.type === "aircraft:Seat" && x.id.startsWith("body.deck"));
@@ -294,4 +294,74 @@ it("leaves dormant equipment out of an unfitted shell and never adds missing doo
       ["CabinPartition", "CargoHatch", "EmergencyExit", "LoadingRoller"].includes(x.type),
     ),
   ).toBe(false);
+});
+
+it("reserves the rectangular carry-through and retains a closed wall at each detail", () => {
+  const a = build({
+    length: 32,
+    width: 4,
+    height: 4,
+    span: 30,
+    wingLayout: "single",
+    wingShape: "rectangular",
+    wingHeight: 0,
+    wingStation: 40,
+    rootChord: 20,
+    wingIncidence: 0,
+    wingTwist: 0,
+    dihedral: 0,
+    sweep: 0,
+    windows: 10,
+    doors: 3,
+    interior: "none",
+    bodySquareness: 45,
+  });
+  // Project the chosen rectangular spar onto the body. It runs from 40%
+  // to 60% of a 32 m hull. Inspect the actual glazing and moving leaves,
+  // including their vertices nearest the boundary of the reserved web.
+  for (const level of [0, 1, 2]) {
+    const batches = draw(a, level);
+    const panes = new Set<string>(),
+      doors = new Set<string>();
+    for (const b of batches)
+      for (const r of b.surfaces) {
+        if (!/\.(?:pane\.glass|leaf\.skin)$/u.test(r.slot) || !r.slot.startsWith("body.deck"))
+          continue;
+        (r.slot.endsWith(".glass") ? panes : doors).add(r.slot);
+        for (let i = r.firstIndex; i < r.firstIndex + r.indexCount; i++) {
+          const z = Number(b.positions[Number(b.indices[i]) * 3 + 2]);
+          if (Math.abs(z) <= 3.2) throw Error("Root crossed " + r.slot);
+        }
+      }
+    expect(panes.size).toBe(20);
+    expect(doors.size).toBe(6);
+    expect(hits(batches, a.d.cy + 0.13, 0.08)).toEqual(["body.barrel.skin"]);
+  }
+});
+
+it("moves an intermediate door along a low wing while retaining the window pitch", () => {
+  const p = {
+    windows: 24,
+    doors: 3,
+    wingShape: "rectangular",
+    wingHeight: -35,
+    sweep: 0,
+    wingIncidence: 0,
+    wingTwist: 0,
+    dihedral: 0,
+    wingThickness: 9,
+    wingCamber: 0,
+    wingStation: 36,
+    rootChord: 22,
+  };
+  const low = build(p),
+    clear = build({ ...p, wingLayout: "none" });
+  const leaf = (a: Aircraft) => a.parts.find((b) => b.id === "body.deck0.leftExit1.leaf")?.at[2];
+  const boundary = 0.14 * low.p.length;
+  expect(Math.abs(Number(leaf(clear)))).toBeLessThan(boundary);
+  expect(Math.abs(Number(leaf(low)))).toBeGreaterThan(0.08 * low.p.length);
+  expect(leaf(clear)).not.toBe(leaf(low));
+  const pitch = (a: Aircraft) =>
+    a.parts.filter((b) => /^body\.deck0\.leftWindow[01]\.pane$/u.test(b.id)).map((b) => b.at[2]);
+  expect(pitch(low)).toEqual(pitch(clear));
 });

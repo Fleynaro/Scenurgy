@@ -274,9 +274,73 @@ function braces(a: Aircraft, id: string, side: number, foil: Foil, below?: Foil)
   }
 }
 
+/** @param a - Aircraft with the shared body sampler.
+ * @param foil - One signed, staggered lifting plane.
+ * @param end - First structural rib as a fraction of semispan.
+ * @returns The buried span at each chord and face. At upper and lower
+ * skin points the local body radius can differ appreciably. A root in
+ * the lower half of a round body is wider at the upper skin.
+ *
+ * Follow only the portion connected to the centreline. Exposed extensions
+ * over the roof, ahead of the nose or past the stern retain a complete
+ * carry-through. The socket is a rendering boundary. The neutral spar
+ * and its analytic stations remain available to mounts and collision.
+ */
+function socket(a: Aircraft, foil: Foil, end: number) {
+  const { p, d } = a;
+  // Use the same Lamé power as the shell. A 6% radial seat leaves
+  // overlap under the coarsest curved body facets. Preserve at least
+  // 3% of the first bay if a very broad body encloses its end rib.
+  const n = 2 + 0.03 * p.bodySquareness,
+    limit = Math.min(p.width / p.span, 0.97 * end),
+    threshold = 0.94 ** n;
+  // A strip reuses each chord station in every span row and in both
+  // tangent samples. Cache only the two physical skins, per assembly.
+  const lower = new Map<number, number>(),
+    upper = new Map<number, number>();
+  return (u: number, face: number) => {
+    const cache = face < 0 ? lower : upper;
+    const hit = cache.get(u);
+    if (hit !== undefined) return hit;
+    /** @param s - Candidate span fraction.
+     * @returns Whether the skin is safely inside a real body section. */
+    const buried = (s: number) => {
+      const [x, y, z] = point(foil(s), u, face);
+      const t = 0.5 - z / p.length;
+      if (t < 0 || t > 1) return false;
+      const section = d.section(t);
+      return (
+        Math.abs(x / section.rx) ** n + Math.abs((y - section.y) / section.ry) ** n <= threshold
+      );
+    };
+    let inside = 0;
+    if (buried(0)) {
+      // Bracket the first exit before bisection. A swept spar can leave
+      // a tapered shoulder, then enter a wider part of the body again.
+      // Eight intervals and thirteen halvings resolve 1/65536 of the
+      // root span, under 0.2 mm even on the widest admitted envelope.
+      for (let i = 1; i <= 8; i++) {
+        let outside = (limit * i) / 8;
+        if (buried(outside)) {
+          inside = outside;
+          continue;
+        }
+        for (let j = 0; j < 13; j++) {
+          const middle = (inside + outside) / 2;
+          if (buried(middle)) inside = middle;
+          else outside = middle;
+        }
+        break;
+      }
+    }
+    cache.set(u, inside);
+    return inside;
+  };
+}
+
 /** @param a - Worker assembly. Draw zero to three continuous mirrored planes,
  * each using the same chord field as mounts and low-speed controls. The
- * two semispans share their centreline. Only one tier carries the main
+ * two semispans share a neutral datum. Only one tier carries the main
  * position lamps to avoid conflicting indications from multiple levels. */
 export function wings(a: Aircraft) {
   const { p, d } = a,
@@ -330,7 +394,12 @@ export function wings(a: Aircraft) {
                 { ...b, ...outer, start: elbow },
               ];
             });
-      loft(a, id, "Wing", foil, side, "wing", panels, edge);
+      // Keep the authored bay interval at zero so a clipped leading
+      // panel cannot accidentally become a slat or acquire a slide port.
+      const seated = panels.map((b) =>
+        b.start === 0 ? { ...b, socket: socket(a, foil, b.end) } : b,
+      );
+      loft(a, id, "Wing", foil, side, "wing", seated, edge);
       const root = foil(0),
         tip = foil(1);
       // A conservative box encloses the exposed primary spar. It is a

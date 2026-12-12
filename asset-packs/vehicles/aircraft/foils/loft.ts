@@ -21,6 +21,9 @@ interface Control {
 export interface Bay {
   /** Root boundary in [0,1). */ readonly start: number;
   /** End boundary in (start,1]. */ readonly end: number;
+  /** Inboard span station on a buried root, sampled by chord fraction
+   * and signed skin. Only the first fixed bay can have this boundary. */
+  readonly socket?: (u: number, face: number) => number;
   /** Optional articulated trailing portion. */ readonly move?: Control;
   /** Override the base finish, e.g. a tip stripe. */ readonly finish?: Paint;
 }
@@ -95,16 +98,22 @@ function strip(
   const density =
       m.level === 0 ? (reduced ? 10 : 22) : m.level === 1 ? (reduced ? 5 : 10) : reduced ? 2 : 4,
     rows = Math.ceil((bay.end - bay.start) * density),
-    station = (s: number) => foil(bay.start + (bay.end - bay.start) * s),
+    // Parameterise the first strip between its curved socket and the
+    // untouched outboard rib. Retain the original bay address and grid,
+    // including the leading lip and the normals at material boundaries.
+    station = (s: number, u: number, face: number) => {
+      const start = bay.socket?.(u, face) ?? bay.start;
+      return foil(start + (bay.end - start) * s);
+    },
     chord = (t: number) => low + (high - low) * (low === 0 ? t * t : t);
   for (const face of [-1, 1])
     m.grid(
       paint,
       rows,
       count,
-      (s, t) => point(station(s), chord(t), face, move),
+      (s, t) => point(station(s, chord(t), face), chord(t), face, move),
       (s, t) => {
-        const q = station(s);
+        const q = station(s, chord(t), face);
         // At the shared nose the normal points forward. On a deflected
         // flap the rotated thickness direction still selects the exterior.
         return low === 0 && t === 0 ? [0, 0, 1] : [q.nx * face, q.ny * face, 0];
@@ -116,7 +125,7 @@ function strip(
       paint,
       rows,
       1,
-      (s, t) => point(station(s), 1, 2 * t - 1, move),
+      (s, t) => point(station(s, 1, 2 * t - 1), 1, 2 * t - 1, move),
       () => [0, 0, -1],
     );
   }
@@ -125,7 +134,10 @@ function strip(
     // Even a fixed end rib can become exposed when its neighbour moves.
     // The continuous leading strip alone has no such internal openings.
     if (low === 0 && (s === 0 ? bay.start > 0 : bay.end < 1)) continue;
-    const q = station(s),
+    const q = station(s, 0, 1),
+      // Use the same span samples as the skins. A single flat rib here
+      // would span the cabin again or leave a hole on one side.
+      at = (u: number, face: number) => point(station(s, u, face), u, face, move),
       sign = (2 * s - 1) * side,
       out: V = [q.ny * sign, -q.nx * sign, 0];
     for (let i = 0; i < count; i++) {
@@ -133,14 +145,7 @@ function strip(
         v = chord((i + 1) / count);
       // Upper and lower skins coincide at u=0. Closing with one triangle
       // there avoids a repeated vertex and a zero-area triangle.
-      m.face(
-        paint,
-        out,
-        point(q, u, 1, move),
-        point(q, v, 1, move),
-        point(q, v, -1, move),
-        u === 0 ? undefined : point(q, u, -1, move),
-      );
+      m.face(paint, out, at(u, 1), at(v, 1), at(v, -1), u === 0 ? undefined : at(u, -1));
     }
   }
 }

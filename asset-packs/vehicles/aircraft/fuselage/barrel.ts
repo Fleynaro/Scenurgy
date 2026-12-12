@@ -2,13 +2,14 @@ import type { Aircraft, Paint, Pen, V } from "../mesh";
 import { stations } from "./profile";
 import { belly, crown, lod, mix, point, sheet, sill } from "./skin";
 import type { Side } from "./skin";
+import { belt, clearRoots } from "./clearance";
 import { colours } from "./ends";
 
 /** @param a - Admitted layout. @returns Granularity of repeated upholstery
  * and window mouldings for this entire drawing. The same ids survive for
  * every seat, pane and frame at every density. Visibility never drives this.
  *
- * The SDK's one MiB canonical limit includes poses, appearance, optics and
+ * The original one MiB packing target includes poses, appearance, optics and
  * repeated ids in the three exact-part lists. A development sample measured
  * 1,333 bytes per three-part window and 689 per three-stock seat. Round up
  * to allow for ordinal width and non-integer relative coordinates. Sharing
@@ -81,14 +82,17 @@ export function bays(a: Aircraft) {
   let t = barrel,
     doors = 0,
     windows = 0;
-  return Array.from({ length: n }, (_, i) => {
-    const start = t,
-      door = exits.has(i);
-    const freight = cargo && i === n - 1;
-    const escape = door && doors >= first && doors < first + emergency;
-    t += pitch * (door ? weight + (freight ? extra : 0) : 1);
-    return { start, end: t, door, freight, escape, num: door ? doors++ : windows++ };
-  });
+  return clearRoots(
+    a,
+    Array.from({ length: n }, (_, i) => {
+      const start = t,
+        door = exits.has(i);
+      const freight = cargo && i === n - 1;
+      const escape = door && doors >= first && doors < first + emergency;
+      t += pitch * (door ? weight + (freight ? extra : 0) : 1);
+      return { start, end: t, door, freight, escape, num: door ? doors++ : windows++ };
+    }),
+  );
 }
 /** @param a - Assembly. @param row - Deck index. @param side - Mirror.
  * @param bay - Cell without adjacent overlaps. Cut one genuine opening
@@ -120,16 +124,7 @@ function aperture(a: Aircraft, row: number, side: Side, bay: ReturnType<typeof b
       : shape === "panoramic"
         ? 0.68 + 0.0022 * p.windowWidth
         : 0.24 + 0.005 * p.windowWidth);
-  const h =
-    (high - low) *
-    (door
-      ? freight
-        ? 0.431
-        : 0.29 + 0.00145 * p.doorHeight
-      : shape === "panoramic"
-        ? 0.136 + 0.0012 * p.windowHeight
-        : 0.048 + 0.00113 * p.windowHeight);
-  const q = door ? mix(low, high, 0.05) + h : mix(low, high, 0.36 + 0.0028 * p.windowLine);
+  const { h, q } = belt(a, row, door, freight);
   // The Fernandez-Guasti squircle maps a square corner to
   // (sqrt(1-k),sqrt(1-k)). k=.5 gives a true circular rim on equal axes.
   const k = door
@@ -328,11 +323,20 @@ export function barrel(a: Aircraft) {
         mix(start, tail, u),
         mix(crown, 1, v),
       ]);
-      if (!cells.length)
-        sheet(a, m, side, "skin", 1, lod(m, 6, 4, 2) * a.p.decks, (u, v) => [
-          mix(start, tail, u),
-          mix(sill, crown, v),
-        ]);
+      // Retain the same angular knots at both edges of a solid wing seat.
+      // Adjacent tiles can differ by one rounding unit after redistribution.
+      let from = start;
+      for (let i = 0; i <= cells.length; i++) {
+        const cell = cells[i],
+          to = cell?.start ?? tail,
+          left = from;
+        if (to - left > 1e-9)
+          sheet(a, m, side, "skin", 1, lod(m, 6, 4, 2) * a.p.decks, (u, v) => [
+            mix(left, to, u),
+            mix(sill, crown, v),
+          ]);
+        from = cell?.end ?? tail;
+      }
     }
   });
   for (let row = 0; row < a.p.decks; row++) {

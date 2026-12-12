@@ -233,9 +233,10 @@ it("links the pinned aircraft in an unrelated setting and replays detached recip
 }, 45000);
 
 // At 32 m length the 15% nose and 23% tail leave a 19.84 m cabin.
-// Ten panes and two 1.8-pitch exits divide this into 13.6 window pitches.
-// The first exit is centred near Z=9.89 m and the first window near Z=7.84 m.
-// Both are ahead of the rectangular wing's leading edge at Z=3.2 m.
+// The central wing reserves 6.4 m plus a 1/48-chord border on either side.
+// Six panes and the 1.8-pitch front exit share 8 - 6.4/48 metres. At the
+// first pane centre Z = 11.2 - 2.3 * (8 - 6.4/48) / 7.8 ≈ 8.88 m.
+// Probe well inside both panes without consulting the assembly's transforms.
 const survey = {
   length: 32,
   width: 4,
@@ -319,13 +320,13 @@ it("picks individual panes, closed exits, fan spinners, inlet lips, wings and gr
       expect(entry.axis[0]).toBeCloseTo(side, 8);
       expect(entry.at[1]).toBeLessThan(cy);
       expect(hinge.axis[1]).toBeCloseTo(1, 8);
-      expect(hinge.at[2]).toBeGreaterThan(9.89);
-      expect(axisHit(surfaces, cy + 0.1, 9.84, 0, side)).toMatchObject({
+      expect(hinge.at[2]).toBeGreaterThan(10.29);
+      expect(axisHit(surfaces, cy + 0.1, 10.29, 0, side)).toMatchObject({
         part: frame + ".leaf",
         appearance: "aircraft:finish-skin",
       });
       const pane = "body.deck0." + name + "Window0.pane";
-      expect(axisHit(surfaces, cy + 0.38, 7.85, 0, side)).toMatchObject({
+      expect(axisHit(surfaces, cy + 0.38, 8.88, 0, side)).toMatchObject({
         part: pane,
         appearance: "aircraft:finish-glass",
       });
@@ -372,7 +373,7 @@ it("opens only the requested side, removing its closed leaf from the sight line 
     const surfaces = draws(recipe, await f.build(recipe, level));
     // From the open left side the same ray reaches the opposite closed
     // leaf. Any hidden fuselage fill or duplicated near leaf would occlude it.
-    expect(axisHit(surfaces, cy + 0.1, 9.84, 0, -1)).toMatchObject({
+    expect(axisHit(surfaces, cy + 0.1, 10.29, 0, -1)).toMatchObject({
       part: "body.deck0.rightExit0.leaf",
     });
   }
