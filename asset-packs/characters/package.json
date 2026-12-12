@@ -7,7 +7,8 @@
     ".": "./index.ts",
     "./manifest": "./manifest.ts",
     "./gallery": "./gallery.ts",
-    "./parameters": "./human/parameters.ts"
+    "./parameters": "./human/parameters.ts",
+    "./species": "./species/index.ts"
   },
   "dependencies": {
     "@scenurgy/asset-sdk": "0.1.0",
