@@ -1,3 +1,4 @@
+import type { CourseJob } from "@scenurgy/settlement-pack/specialists/course";
 import { siteFrontierVersion, type SiteFrontier } from "@scenurgy/settlement-pack/frontier";
 import { bundledSite } from "../../composition/site-installation";
 import { record, type SiteJob } from "./wire";
@@ -237,4 +238,50 @@ export async function openFrontierReader(
     warm = true;
     return block;
   };
+}
+
+/** @param pool - Trusted, linked compute pool. @param job - Fresh complete course binding.
+ * @param telemetry - Host diagnostics. @param trace - Owning request. @param signal - Local lease.
+ * @returns One exact near packet and worker digest. No support claim, fallback or paging. */
+export function coursePacket(
+  pool: ComputePool,
+  job: CourseJob,
+  telemetry: Telemetry,
+  trace: TraceCarrier,
+  signal: AbortSignal,
+) {
+  const { request, plan, challenge, catalog } = job;
+  return dispatch(
+    pool,
+    {
+      op: "geometry",
+      request,
+      plan,
+      begin: 0,
+      end: plan.size,
+      firstSurface: 0,
+      detail: "near",
+      passage: challenge,
+    },
+    telemetry,
+    trace,
+    signal,
+    (v) => {
+      if (!record(v) || typeof v.digest !== "string" || !/^[0-9a-f]{64}$/.test(v.digest))
+        throw Error("Missing course packet");
+      const geometry = geometryReply(v.geometry);
+      if (
+        geometry === "split" ||
+        geometry.nextSurface !== undefined ||
+        geometry.detail !== "near" ||
+        geometry.coverage.firstRow !== 0 ||
+        geometry.coverage.endRow !== plan.size ||
+        geometry.coverage.size !== plan.size ||
+        geometry.coverage.cellSize !== plan.cellSize
+      )
+        throw Error("Incomplete course page");
+      return { geometry, digest: v.digest };
+    },
+    catalog,
+  );
 }

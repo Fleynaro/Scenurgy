@@ -145,7 +145,7 @@ preselected stations. The [compiler](catalog.ts) resolves names after reading
 the declarations; masks and the [measured station pairs](../../site/README.md#distinct-pedestrian-crossings-on-a-shared-river)
 cross the worker boundary. The caller and worker must link the same deployment.
 
-Only this optional path retains a [normalized typed source](typed-source.ts)
+This path and the optional [ordered course edition](../course/README.md) retain a [normalized typed source](typed-source.ts)
 once on the original terrain recipe. The source is the unexpanded admitted
 command, not raw text, a draft, solved masks or a worker explanation. Its
 canonical UTF-8 size is capped at 64 KiB before search. On restoration, match

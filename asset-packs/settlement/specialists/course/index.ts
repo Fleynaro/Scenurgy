@@ -70,3 +70,7 @@ export function observeCoursePassage(
     };
   }
 }
+
+export { promenadeSitePack } from "./demand";
+export { courseGeometryDigest } from "./digest";
+export type { CourseLease, CourseJob, CourseReader } from "./activation";

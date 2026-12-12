@@ -1,14 +1,8 @@
 import { expect, it } from "vitest";
-import { hashAssetRecipe } from "@scenurgy/asset-sdk";
+import { altered } from "./site-source";
 import { siteBuildings } from "@scenurgy/buildings-pack/site";
-import {
-  author,
-  canonicalHash,
-  canonicalJson,
-  parseDurableId,
-  parseWorldSeed,
-} from "@scenurgy/contracts";
-import { WorldJournal, type WorldReplayCheckpoint } from "@scenurgy/world";
+import { author, canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
+import { WorldJournal } from "@scenurgy/world";
 import { Telemetry } from "@scenurgy/telemetry";
 import {
   observeRiverSpans,
@@ -443,31 +437,6 @@ it("checks each compact proposal against its caller, not merely a valid-looking 
   expect(writer.read()).toBe(before.view);
   expect(writer.batches(undefined, 1)).toEqual([]);
 }, 20_000);
-
-/** @param saved - Single initial survey. @param change - One change to the
- * construction only. @returns A physically loadable envelope with a consistent
- * recipe digest. The original receipt and its intent remain independent. */
-async function altered(saved: WorldReplayCheckpoint, change: (record: SiteRecord) => SiteRecord) {
-  const batch = saved.batches[0];
-  if (!batch) throw Error("Missing terrain batch");
-  let changed = 0;
-  const events = await Promise.all(
-    batch.events.map(async (e) => {
-      if (e.kind !== "Asset.Bind" || e.binding.recipe.outputType !== "site:Surface") return e;
-      changed++;
-      const { digest, ...prior } = e.binding.recipe;
-      const original = prior.construction as SiteRecord;
-      if (!original.siteSource) throw Error("Missing source");
-      expect(await canonicalHash(original.siteSource.ir)).toBe(batch.outcome.hash);
-      const recipe = { ...prior, construction: change(original) };
-      const next = await hashAssetRecipe(recipe);
-      expect(next).not.toBe(digest);
-      return { ...e, binding: { ...e.binding, recipe: { ...recipe, digest: next } } };
-    }),
-  );
-  expect(changed).toBe(1);
-  return { ...saved, batches: [{ ...batch, events }] };
-}
 
 it("remeasures the original projected masks even when a wider territory and real seats still verify", async () => {
   const kit = await installSiteProviders(packs);

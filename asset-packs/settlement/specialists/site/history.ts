@@ -1,4 +1,5 @@
 import { checkDistricts } from "../../site/regions/binding";
+import { verifyPassage, type CourseReader } from "../course/activation";
 import { checkSiteSource, needsSiteSource, type TypedSiteSource } from "./typed-source";
 import { matchesParcel } from "../../site/parcel";
 import {
@@ -264,12 +265,14 @@ export function matches(view: WorldView, trial: CheckedSite, installation: SiteI
 }
 /** @param journal - Integrity-checked command/event history.
  * @param inspect - Optional read-only observer of the surviving decisions and actual bindings.
+ * @param installation - Exact trusted edition. @param course - Fresh cooked inspection, never a stored success flag.
  * @returns Checked original construction.
  * Cold recovery validates the same stock, cells and joins without invoking a placement search. */
 export async function restoreSite(
   journal: WorldJournal,
   inspect?: SiteObserver,
   installation?: SiteInstallation,
+  course?: { readonly read: CourseReader; readonly signal: AbortSignal },
 ): Promise<SiteRecord> {
   const kit = installation ?? (await installedSite());
   const { view, head } = journal.snapshot();
@@ -281,7 +284,7 @@ export async function restoreSite(
     const batch = journal.batchAtRevision(entry.revision);
     if (!batch || batch.outcome.hash !== entry.fingerprint) throw Error("Site intent mismatch");
     validateRecord(entry.data, kit);
-    if (entry.data.siteSource !== undefined || needsSiteSource(entry.data.request))
+    if (entry.data.siteSource !== undefined || needsSiteSource(entry.data.request, kit))
       await checkSiteSource(
         entry.data.siteSource,
         entry.data.request,
@@ -301,8 +304,8 @@ export async function restoreSite(
     if (
       prior &&
       (!entry.delta ||
-        needsSiteSource(prior.request) ||
-        needsSiteSource(entry.data.request) ||
+        needsSiteSource(prior.request, kit) ||
+        needsSiteSource(entry.data.request, kit) ||
         prior.request.frontages !== undefined ||
         entry.data.request.frontages !== undefined ||
         !keepsObligations(prior, entry.data) ||
@@ -328,6 +331,17 @@ export async function restoreSite(
       canonicalJson(batch.outcome.bindings) !== canonicalJson(checked.proposal.bindings)
     )
       throw Error("Site readback failed");
+    if (kit.promenades) {
+      // Do not ask a live observer to materialize a stale or foreign choice.
+      // The same journal fence is checked again after asynchronous inspection.
+      if (
+        !matches(view, checked, kit) ||
+        journal.read() !== view ||
+        journal.head().writerEpoch !== head.writerEpoch
+      )
+        throw Error("Site readback failed");
+      await verifyPassage(checked, kit, batch.outcome.hash, course?.read, course?.signal);
+    }
   }
   if (
     !checked ||

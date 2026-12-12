@@ -90,7 +90,7 @@ export function directedSlice(goal: CoursePassage, ir: GenerationIR, request: Si
       roads.add(a.shape);
     }
     if (
-      (op === "site:connect" || op === "traverse:via") &&
+      (op === "site:connect" || op === "traverse:via" || op === "reach:via") &&
       a?.kind === "role" &&
       b?.kind === "role" &&
       !a.path.length &&
@@ -98,7 +98,9 @@ export function directedSlice(goal: CoursePassage, ir: GenerationIR, request: Si
       pair(a.ref, b.ref) &&
       (goal.crossing === undefined
         ? op === "site:connect"
-        : op === "traverse:via" && c?.kind === "literal" && c.value === goal.crossing)
+        : (op === "traverse:via" || op === "reach:via") &&
+          c?.kind === "literal" &&
+          c.value === goal.crossing)
     )
       linked = true;
     if (op === "site:network" && a?.kind === "shape" && goal.crossing === undefined) {

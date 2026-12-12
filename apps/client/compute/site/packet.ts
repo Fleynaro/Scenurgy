@@ -45,6 +45,8 @@ export type SitePayload =
   | { readonly op: "plan"; readonly request: SiteRequest; readonly observation?: SiteObservation }
   | {
       readonly op: "geometry";
+      /** Ephemeral binding to one host-issued physical survey, never a grant. */
+      readonly passage?: string;
       readonly request: SiteRequest;
       readonly plan: SitePlan;
       readonly detail: "near" | "far";
@@ -185,6 +187,7 @@ function signedCell(v: unknown): v is Cell {
 /** @param v - Input after byte-budget check and canonical JSON decoding. @returns Typed worker operation. */
 export function payload(v: unknown): SitePayload {
   if (!record(v)) throw Error("Invalid site request packet");
+  if (v.passage !== undefined && v.op !== "geometry") throw Error("Misplaced course binding");
   if (v.op === "frontier.read") {
     // A read cannot attach a replacement plan, changed role, altered terrain or
     // partial dependency list. A new source must use the full admission route.
@@ -239,10 +242,19 @@ export function payload(v: unknown): SitePayload {
     (v.detail === "near" || v.detail === "far") &&
     integer(v.begin, 0, v.plan.size - 1) &&
     integer(v.end, v.begin + 1, v.plan.size) &&
-    integer(v.firstSurface, 0, 20_000_000)
+    integer(v.firstSurface, 0, 20_000_000) &&
+    (v.passage === undefined ||
+      (typeof v.passage === "string" &&
+        /^[0-9a-f]{64}$/.test(v.passage) &&
+        v.detail === "near" &&
+        v.begin === 0 &&
+        v.firstSurface === 0 &&
+        v.end === v.plan.size &&
+        v.plan.size <= 32))
   )
     return {
       op: "geometry",
+      ...(v.passage !== undefined && { passage: v.passage }),
       request: v.request,
       plan: v.plan,
       begin: v.begin,

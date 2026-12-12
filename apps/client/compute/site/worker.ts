@@ -55,6 +55,8 @@ export async function executeSiteWork(
     )
       throw Error("Unlinked site packet edition");
     const input = payload(raw);
+    if (input.op === "geometry" && input.passage && !kit.promenades)
+      throw Error("Unlinked course inspection");
     if (input.op !== "frontier.read" && input.request.crossings && !kit.reaches)
       throw Error("Unlinked site deck edition");
     if (
@@ -148,7 +150,14 @@ export async function executeSiteWork(
       if (geometry.nextSurface !== undefined && input.end - input.begin > 1) {
         value = "split";
       } else {
-        value = geometry;
+        // This content address authenticates a transfer, not a route. The host
+        // still has to extract its own physical contact, measure and walk it.
+        if (input.passage) {
+          const { courseGeometryDigest } = await import(
+            "@scenurgy/settlement-pack/specialists/course"
+          );
+          value = { geometry, digest: await courseGeometryDigest(input.passage, geometry) };
+        } else value = geometry;
         for (const b of geometry.batches)
           for (const data of [b.positions, b.normals, b.colors, b.indices]) {
             if (!(data.buffer instanceof ArrayBuffer))

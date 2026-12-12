@@ -10,4 +10,4 @@ To change a demand, begin with the [declarations](../semantics/rules/README.md).
 
 [Circulation](circulation/README.md) owns measured connections between independently selected parts and their supports. Its survey and port contracts are shared by indoor level changes and outdoor passage work.
 
-[Directed course observation](course/README.md) checks a specified walk against both the original path and the final visible and collidable running surfaces. It is not a new catalog rule.
+[Directed course observation](course/README.md) checks a specified walk against both the original path and the final visible and collidable running surfaces. Observation grants no authority. A separate opt-in genesis installation can require a cooked walk over one such section.

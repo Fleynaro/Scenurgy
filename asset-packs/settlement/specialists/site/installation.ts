@@ -1,4 +1,5 @@
 import { feederSitePack, regionalSitePack } from "./regional";
+import { promenadeSitePack } from "../course/demand";
 import { reachSitePack } from "./reach";
 import { validParcel } from "../../site/parcel";
 import type { LinkedSemantics } from "@scenurgy/generation/planning";
@@ -55,6 +56,8 @@ export interface SiteInstallation {
   readonly feeders?: true;
   /** Only the reach edition can interpret independent deck scopes. */
   readonly reaches?: true;
+  /** A linked genesis-only host with live course verification, never inferred from an input key. */
+  readonly promenades?: true;
   /** Authenticated metadata and the stock vocabulary/terrain package's own recipe pin. */
   readonly metadata: Catalog;
   readonly pin: PackPin;
@@ -119,6 +122,8 @@ export async function installSiteProviders(
       "/site/installation",
       "Site package or offer limit exceeded",
     );
+  if (paths.some((p) => p.namespace === promenadeSitePack.namespace && p !== promenadeSitePack))
+    fault("Ordered course semantics require the exact installed reader");
   const feeders = paths.includes(feederSitePack);
   if (feeders && !paths.includes(regionalSitePack))
     fault("Dry approaches require signed land authority");
@@ -356,6 +361,7 @@ export async function installSiteProviders(
     ...(paths.includes(regionalSitePack) && { regional: true as const }),
     ...(feeders && { feeders: true as const }),
     ...(paths.includes(reachSitePack) && { reaches: true as const }),
+    ...(paths.includes(promenadeSitePack) && { promenades: true as const }),
     usage: Object.freeze(usage),
     stock: siteStockRegistry(
       recipes,

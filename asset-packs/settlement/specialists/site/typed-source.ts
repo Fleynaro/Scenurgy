@@ -10,6 +10,7 @@ import type { SiteRequest } from "@scenurgy/settlement-pack";
 import type { SiteInstallation } from "./installation";
 import { siteContext, siteFrame } from "./catalog";
 import { ensure, ProjectionFault } from "./survey";
+import { requestedPassage } from "../course/demand";
 import { checkReachSource } from "./reach-source";
 
 /** Only a normalized ticket is a source. The solver's expanded roles, client
@@ -35,11 +36,17 @@ const limits = { ...defaultInputLimits, maxBytes: 64 * 1024 };
  * Reject an oversized opt-in carrier before any worker or alternative search.
  * This budget applies to normalized typed data, not the length of input JSON. */
 export function admitSiteSource(ir: GenerationIR, kit: SiteInstallation) {
+  const decks = ir.constraints.some(
+    (c) => c.expression.kind === "call" && c.expression.op === "reach:cross",
+  );
+  if (decks) ensure(kit.reaches);
   if (
-    !ir.constraints.some((c) => c.expression.kind === "call" && c.expression.op === "reach:cross")
+    ir.constraints.some(
+      (c) => c.expression.kind === "call" && c.expression.op === "promenade:along",
+    )
   )
-    return;
-  ensure(kit.reaches);
+    ensure(kit.promenades);
+  if (!kit.promenades && !decks) return;
   try {
     canonicalJson(ir, limits);
   } catch (error) {
@@ -62,9 +69,12 @@ export async function siteSeed(seed: WorldSeed, providerVersion: string) {
 }
 
 /** @param request - Verified application of opt-in typed obligations.
+ * @param kit - Never infer an ordered-course requirement from the flattened paint field.
  * @returns Whether the terrain owner needs one shared origin, independent of operator count. */
-export function needsSiteSource(request: SiteRequest) {
-  return request.crossings !== undefined;
+export function needsSiteSource(request: SiteRequest, kit: SiteInstallation) {
+  // Use the installation itself as the marker. Otherwise a save stripped of
+  // its entire typed carrier could look like ordinary road paint.
+  return kit.promenades === true || request.crossings !== undefined;
 }
 
 /** @param source - Optional original terrain carrier, never worker-authored.
@@ -79,7 +89,7 @@ export async function checkSiteSource(
   origin: Origin,
   kit: SiteInstallation,
 ) {
-  if (!needsSiteSource(request)) {
+  if (!needsSiteSource(request, kit)) {
     ensure(source === undefined);
     return;
   }
@@ -104,5 +114,7 @@ export async function checkSiteSource(
   );
   ensure((await canonicalHash(ir, limits)) === origin.hash);
   ensure(request.seed === (await siteSeed(ir.effectiveSeed, kit.pin.version)));
-  if (request.crossings) checkReachSource(ir, request, kit);
+  if (kit.promenades) ensure(priorRevision === 0);
+  if (request.crossings || (kit.promenades && requestedPassage(ir)))
+    checkReachSource(ir, request, kit);
 }

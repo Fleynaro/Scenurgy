@@ -1,4 +1,6 @@
 import { checkDistricts, populateDistricts } from "../../site/regions/binding";
+import { verifyPassage, type CourseReader } from "../course/activation";
+import { requestedPassage } from "../course/demand";
 import { admitSiteSource, checkSiteSource, needsSiteSource, siteSeed } from "./typed-source";
 import { canonicalJson, freezeData } from "@scenurgy/contracts";
 import { GenerationCoordinator } from "@scenurgy/generation";
@@ -55,6 +57,8 @@ export async function siteGeneration(
   operation?: SiteOperation,
   options: GenerationCoordinatorOptions & {
     inspect?: SiteObserver;
+    /** Trusted fresh inspection frame, supplied by the opt-in host only. */
+    course?: CourseReader;
     installation?: SiteInstallation;
     /** Only the installed writer may authorize persistent constraints on an existing subject.
      * A geometry operation or director request can never opt itself into this grant. */
@@ -134,6 +138,7 @@ export async function siteGeneration(
       })),
     };
   };
+  const inspections = new WeakMap<object, number>();
   const execution = resolveAlternatives<Offer, Plan, number, Trial>({
     specialist: "settlement:site",
     maxTrials: 32,
@@ -165,8 +170,23 @@ export async function siteGeneration(
           if (cost.grounding < 0) throw new ProjectionFault("BudgetExceeded");
         };
         admitSiteSource(ticket.ir, kit);
+        const passage = kit.promenades && requestedPassage(ticket.ir);
+        if (kit.promenades && (snapshot.head.revision !== 0 || (passage && !options.course)))
+          throw new ProjectionFault("Unsupported");
+        // Only the authenticated root clause is reserved for late physical
+        // measurement. The inventory sees ALL companion relationships, road
+        // paths and stock roles. A new clause added by a rule cannot escape
+        // the ordinary unsupported-operation check in geometric projection.
+        const basis = passage
+          ? {
+              ...ticket.ir,
+              constraints: ticket.ir.constraints.filter(
+                (c) => !(c.expression.kind === "call" && c.expression.op === "promenade:along"),
+              ),
+            }
+          : ticket.ir;
         const context = occupiedSite(snapshot, journal);
-        for (const inventory of sitePopulations(ticket.ir, metadata, stock, cost.survey, debit)) {
+        for (const inventory of sitePopulations(basis, metadata, stock, cost.survey, debit)) {
           if (examined >= 32) {
             reason = stronger(reason, "BudgetExceeded");
             break;
@@ -228,7 +248,7 @@ export async function siteGeneration(
       const seed = await siteSeed(ticket.ir.effectiveSeed, pin.version);
       return { kind: "Witness", value: seed };
     },
-    async evaluate({ signal, ticket, trace, snapshot }, plan, rows, seed) {
+    async evaluate({ signal, ticket, trace, snapshot, delivery }, plan, rows, seed) {
       try {
         const matched: RuleSupport[] | undefined = options.inspect ? [] : undefined;
         const ids = plan.identities;
@@ -257,7 +277,7 @@ export async function siteGeneration(
           return { kind: "Unresolved", reason: "RejectedAssignment" };
         // Source authority is copied from this writer ticket, never from a
         // placement reply. Confirm a future reader can reproject it before publication.
-        const siteSource = needsSiteSource(request)
+        const siteSource = needsSiteSource(request, kit)
           ? { ir: ticket.ir, priorRevision: snapshot.head.revision, ground: plan.ground }
           : undefined;
         if (siteSource)
@@ -287,6 +307,16 @@ export async function siteGeneration(
         );
         if (!fitsSiteHistory(snapshot, value.proposal))
           return { kind: "Unresolved", reason: "BudgetExceeded" };
+        // Heavy readback comes last, charged across retries of this delivery.
+        // The station-only screen in verifyPassage cannot authorize a witness.
+        const course = kit.promenades
+          ? await verifyPassage(value, kit, ticket.intent.hash, options.course, signal, () => {
+              const key = delivery ?? ticket;
+              const spent = inspections.get(key) ?? 0;
+              if (spent >= 2) throw new ProjectionFault("BudgetExceeded");
+              inspections.set(key, spent + 1);
+            })
+          : undefined;
         // Inspection belongs to this trial, outside the recipe and its content address.
         return {
           kind: "Witness",
@@ -298,6 +328,7 @@ export async function siteGeneration(
               workflow: {
                 cellSizeMetres: layout.cellSize,
                 measuredCells: layout.tiles.length,
+                ...course,
                 placements: layout.placed.length,
                 ...(layout.districts && { signedPremises: layout.districts.length }),
                 ...(layout.feeders && { signedApproaches: layout.feeders.length }),
