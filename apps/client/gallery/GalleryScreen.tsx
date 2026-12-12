@@ -55,7 +55,8 @@ export default function GalleryScreen({ route }: { readonly route: string }) {
     };
   }, [round]);
   const items = visit?.catalog.items;
-  const rigged = items?.find((item) => item.rigged);
+  const rigged =
+    items?.find((item) => item.rigged && item.featured) ?? items?.find((item) => item.rigged);
   const entry = items?.find((i) => acceptsKey(i, selected));
   const categories = useMemo(
     () => Array.from(new Set(items?.map((i) => i.category))).sort(),

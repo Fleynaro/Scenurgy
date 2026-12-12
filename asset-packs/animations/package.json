@@ -9,7 +9,8 @@
     "./kinematics": "./kinematics/index.ts",
     "./clips": "./clips.ts",
     "./admission": "./synthesis/admission.ts",
-    "./signals": "./synthesis/signals.ts"
+    "./signals": "./synthesis/signals.ts",
+    "./animals": "./animals/index.ts"
   },
   "dependencies": {
     "@scenurgy/asset-sdk": "0.1.0",

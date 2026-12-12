@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./index.ts",
-    "./gallery-provider": "./gallery-provider.ts"
+    "./gallery-provider": "./gallery-provider.ts",
+    "./skinned-mesh": "./skinned-mesh.ts"
   },
   "dependencies": {
     "@scenurgy/contracts": "0.1.0",

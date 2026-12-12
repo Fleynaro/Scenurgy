@@ -97,7 +97,8 @@ export default function Editor({
     let alive = true;
     void installation
       .motions()
-      .then((all) => {
+      .then((available) => {
+        const all = available.filter((p) => p.supportsRig?.(player.rig) ?? true);
         if (!alive) return;
         list(all);
         const first = all[0];
@@ -125,7 +126,9 @@ export default function Editor({
             },
           };
         } else {
-          install(saved.current?.draft ?? preset(first), saved.current?.time);
+          const prior = saved.current;
+          if (prior && all.includes(prior.draft.provider)) install(prior.draft, prior.time);
+          else install(preset(first));
           viewer.camera("perspective");
         }
       })

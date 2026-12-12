@@ -198,6 +198,8 @@ export interface MotionProgram {
 /** Installed code and data travel separately. The host pins id and version
  * when retaining a request. A decoder must reject unsupported input. */
 export interface MotionProvider {
+  /** Optional rig compatibility for editors. */
+  supportsRig?(rig: AssetRig): boolean;
   id: string;
   name: string;
   version: string;
