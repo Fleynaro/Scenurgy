@@ -1,0 +1,118 @@
+import { fileURLToPath } from "node:url";
+import { test, expect } from "@playwright/test";
+import { build } from "vite";
+import type { SkyReview } from "./atmosphere-review-scene";
+
+/** Observe the actual optical provider with a known ground ruler. No gallery
+ * path, shader substitution, or debug route is included in the player. */
+test("canopy lights the PBR ground through a complete day at every real LOD", async ({
+  page,
+}, info) => {
+  const entry = fileURLToPath(new URL("./atmosphere-review-scene.ts", import.meta.url));
+  const production = info.project.name === "chromium-production";
+  const script = production ? "/__atmosphere.js" : "/@fs/" + entry;
+  if (production) {
+    const result = await build({
+      configFile: false,
+      logLevel: "error",
+      build: {
+        write: false,
+        minify: false,
+        target: "es2022",
+        lib: { entry, formats: ["es"], fileName: "sky" },
+        rollupOptions: { output: { inlineDynamicImports: true } },
+      },
+    });
+    let module: string | undefined;
+    for (const bundle of Array.isArray(result) ? result : [result]) {
+      if ("output" in bundle)
+        for (const item of bundle.output) {
+          if (item.type === "chunk" && item.isEntry) module = item.code;
+        }
+    }
+    if (module === undefined) throw new Error("Missing atmosphere test module");
+    const body = module;
+    await page.route("**/__atmosphere.js", (route) =>
+      route.fulfill({ contentType: "text/javascript", body }),
+    );
+  }
+  await page.route("**/__atmosphere", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body:
+        '<!doctype html><style>*{margin:0}canvas{display:block;width:700px;height:440px}</style><canvas></canvas><script type="module" src="' +
+        script +
+        '"></script>',
+    }),
+  );
+  await page.goto("/__atmosphere");
+  await page.waitForFunction(() => typeof window.skyReview !== "undefined");
+  type Input = Parameters<SkyReview["review"]>[0];
+  const render = (options: Input) => page.evaluate((o) => window.skyReview.review(o), options);
+  const views: Record<string, Omit<Input, "level">> = {
+    east: { settings: { hour: 6.12, latitude: 0, declination: 0, cover: 0.38 }, yaw: Math.PI / 2 },
+    west: { settings: { hour: 15, cover: 0.48 }, yaw: -Math.PI / 2 },
+    north: { settings: { hour: 11, clouds: "cirrus", cover: 0.57 }, yaw: 0 },
+    south: { settings: { hour: 10, clouds: "storm", cover: 0.8 }, yaw: Math.PI },
+    night: {
+      settings: { hour: 0, phase: 0.5, latitude: 35, declination: 12, cover: 0 },
+      yaw: Math.PI,
+      elevation: 0.751,
+    },
+    dusk: {
+      settings: { hour: 18.43, latitude: 14, declination: 15, clouds: "mixed", cover: 0.5 },
+      yaw: -1.22,
+    },
+    fog: { settings: { hour: 8, visibility: 120 }, yaw: 2.2 },
+    stratus: { settings: { hour: 12, clouds: "stratus", cover: 0.62 }, yaw: 2.6 },
+    cumulus: { settings: { hour: 12, clouds: "cumulus", cover: 0.55 }, yaw: 2.3 },
+    moon: {
+      settings: { hour: 2, phase: 0.36, latitude: 0, declination: 0, cover: 0, moonDiameter: 4 },
+      yaw: -Math.PI / 2,
+      elevation: 0.168,
+    },
+  };
+  const report = [];
+  for (const level of [0, 1, 2] as const) {
+    for (const [name, view] of Object.entries(views)) {
+      const stats = await render({ ...view, level });
+      expect(stats.error).toBe(0);
+      expect(stats.draws).toEqual(expect.arrayContaining([6, [3456, 864, 192][level]]));
+      expect(stats.draws).toHaveLength(2);
+      expect(stats.pickables).toBe(1);
+      expect(stats.lights).toBe(3);
+      if (name === "night") {
+        expect(stats.mean).toBeLessThan(50);
+        expect(stats.sun).toBe(0);
+        expect(stats.peak).toBeGreaterThan(480);
+      }
+      if (name === "west") expect(stats.mean).toBeGreaterThan(130);
+      const file = name + "-" + String(level) + ".png";
+      const png = await page.locator("canvas").screenshot({ path: info.outputPath(file) });
+      await info.attach(file, { body: png, contentType: "image/png" });
+      report.push({ name, level, ...stats });
+    }
+  }
+  // A high view removes the ground from the framebuffer; shifting origin
+  // instead of camera must preserve every sky pixel even on a signed tile.
+  const shot: Input = { settings: { hour: 10, clouds: "mixed" }, yaw: 0, elevation: 0.9, level: 1 };
+  const actual = await render({ ...shot, z: -128 });
+  expect((await render({ ...shot, origin: [0, 0, -128] })).signature).toBe(actual.signature);
+  expect((await render({ ...shot, seed: 47, z: -128 })).signature).not.toBe(actual.signature);
+  expect((await render({ ...shot, radius: 150 })).density).toBeGreaterThan(actual.density);
+  const edit = await page.evaluate(() => window.skyReview.edit());
+  expect(edit.rejected).toBe(true);
+  expect(edit.night).toBe(0);
+  expect(edit.noon).toBeGreaterThan(0);
+  expect(edit.meshes).toBe(2);
+  expect(await page.evaluate(() => window.skyReview.close())).toEqual({
+    meshes: 1,
+    lights: 0,
+    fog: 0,
+    textures: 0,
+  });
+  await info.attach("sky-observations.json", {
+    body: JSON.stringify(report),
+    contentType: "application/json",
+  });
+});

@@ -1,0 +1,273 @@
+import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
+import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
+import { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
+import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
+import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
+import { Scene } from "@babylonjs/core/scene";
+import { CanopyBuilder, daylight } from "@scenurgy/atmosphere-pack";
+import type { Atmosphere, SkyFrame } from "@scenurgy/atmosphere-pack";
+import type { Vec3, WorldSeed } from "@scenurgy/contracts";
+import type { OperationObservation } from "@scenurgy/telemetry";
+import { opticalUniforms } from "./uniforms";
+
+/** Deliberately independent of any terrain or settlement entity type. */
+export interface AtmosphereOptions {
+  /** Canonical seed for the angular noise field, never drawn per tile. */
+  readonly seed: WorldSeed;
+  /** Optional film and environment controls. */
+  readonly settings?: Partial<Atmosphere>;
+  /** Explicit reference quality; otherwise choose once from the canvas. */
+  readonly level?: 0 | 1 | 2;
+  /** @returns Signed origin offset in metres for floating-origin flight. */
+  readonly origin?: () => Vec3;
+  /** @returns Optional resident horizontal visibility radius, not a weather change.
+   * A finite moving window can fade to sky without hiding overhead clouds. */
+  readonly residentRadius?: () => number | undefined;
+  /** Optional bounds for an already supported directional shadow pass. */
+  readonly shadow?: { readonly center: Vector3; readonly span: number };
+  /** @param phase - One lifecycle operation, not a per-frame span. */
+  readonly observe?: (
+    phase: "renderer.atmosphere.mount" | "renderer.atmosphere.edit",
+  ) => Pick<OperationObservation, "finish">;
+}
+
+/** The viewer owns this lease. Closing its scene also closes the lease. */
+export interface AtmosphereLease {
+  /** Directional source, usable by the caller's own shadow generator. */
+  readonly sun: DirectionalLight;
+  /** Immutable active projection settings, with the current local hour. */
+  readonly settings: Atmosphere;
+  /** Actual installed visual tier. */
+  readonly level: number;
+  /** Live snapshot, for bounded UI sampling rather than a React update per frame. */
+  readonly frame: SkyFrame;
+  /** @param changes - Sparse atomic overrides. Invalid edits preserve the previous field. */
+  edit(changes: Partial<Atmosphere>): void;
+  /** Release resources, camera observer and projection; idempotent. */
+  dispose(): void;
+}
+
+/** @param options - Optional host telemetry. @param phase - Operation name.
+ * @returns Failure-isolated terminal observer for this edit or installation. */
+function observation(
+  options: AtmosphereOptions,
+  phase: Parameters<NonNullable<AtmosphereOptions["observe"]>>[0],
+) {
+  let span: Pick<OperationObservation, "finish"> | undefined;
+  try {
+    span = options.observe?.(phase);
+  } catch {
+    /* The visual path is independent of the exporter. */
+  }
+  /** @param outcome - Terminal status. @param level - Installed quality. */
+  return (outcome: "ok" | "error", level: number) => {
+    try {
+      span?.finish(outcome, "Daylight", {
+        "scenurgy.atmosphere.level": level,
+        "scenurgy.atmosphere.version": daylight.version,
+      });
+    } catch {
+      /* A broken exporter must not orphan GPU resources. */
+    }
+  };
+}
+
+/**
+ * @param scene - Right-handed Babylon viewport whose lights and fog this projection supplies.
+ * @param options - Seed, visual policy, optional debugging and shadow ownership.
+ * @returns One draw, one tiny mipmapped pattern, three lights and an editable clock.
+ * No per-tile allocation or World mutation; no second requestAnimationFrame loop.
+ */
+export function mountAtmosphere(scene: Scene, options: AtmosphereOptions): AtmosphereLease {
+  const engine = scene.getEngine();
+  const width = engine.getRenderWidth();
+  const level = options.level ?? (width <= 600 ? 2 : width < 1100 ? 1 : 0);
+  const finish = observation(options, "renderer.atmosphere.mount");
+  const release: (() => void)[] = [];
+  let disposed = false;
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    // Reverse construction: detach observers before touching their dependencies.
+    for (const free of release.reverse()) free();
+    release.length = 0;
+  };
+  try {
+    if (scene.isDisposed || !scene.useRightHandedSystem || engine.useReverseDepthBuffer)
+      throw new Error("Sky requires a live right-handed standard-depth viewport");
+    let field = daylight.prepare(options.settings);
+    let frame = field.sample(0);
+    const asset = new CanopyBuilder().build(options.seed, level);
+    const texture = RawTexture.CreateRGBATexture(
+      asset.noise,
+      asset.size,
+      asset.size,
+      scene,
+      true,
+      false,
+      RawTexture.TRILINEAR_SAMPLINGMODE,
+    );
+    release.push(() => {
+      texture.dispose();
+    });
+    texture.name = "atmosphere:lattice";
+    texture.wrapU = texture.wrapV = RawTexture.WRAP_ADDRESSMODE;
+    const material = new ShaderMaterial("optical canopy", scene, asset.shader, {
+      attributes: ["position"],
+      uniforms: ["view", "projection"],
+      samplers: ["lattice"],
+    });
+    release.push(() => {
+      material.dispose();
+    });
+    material.backFaceCulling = false;
+    material.disableDepthWrite = true;
+    material.fogEnabled = false;
+    material.setTexture("lattice", texture);
+    const bind = opticalUniforms(material, asset.size, asset.noise[0] ?? 0);
+    const mesh = new Mesh("atmosphere:sky", scene);
+    release.push(() => {
+      mesh.dispose();
+    });
+    const data = new VertexData();
+    data.positions = asset.geometry.positions;
+    data.indices = asset.geometry.indices;
+    data.applyToMesh(mesh);
+    mesh.material = material;
+    mesh.applyFog = false;
+    mesh.isPickable = false;
+    mesh.alwaysSelectAsActiveMesh = true;
+    const sun = new DirectionalLight("solar beam", Vector3.Down(), scene);
+    release.push(() => {
+      sun.dispose();
+    });
+    const moon = new DirectionalLight("moonlight", Vector3.Down(), scene);
+    release.push(() => {
+      moon.dispose();
+    });
+    moon.diffuse = new Color3(0.49, 0.64, 1);
+    const ambient = new HemisphericLight("skylight", Vector3.Up(), scene);
+    release.push(() => {
+      ambient.dispose();
+    });
+    ambient.groundColor = new Color3(0.43, 0.39, 0.33);
+    const old = {
+      fogMode: scene.fogMode,
+      fogColor: scene.fogColor,
+      density: scene.fogDensity,
+      clear: scene.clearColor,
+    };
+    release.push(() => {
+      if (scene.isDisposed) return;
+      scene.fogMode = old.fogMode;
+      scene.fogDensity = old.density;
+      scene.fogColor = old.fogColor;
+      scene.clearColor = old.clear;
+    });
+    scene.fogMode = Scene.FOGMODE_EXP;
+    scene.fogColor = new Color3();
+    scene.clearColor = new Color4(0, 0, 0, 1);
+    // Cloud advection keeps its epoch over time scrubs; speed edits rebase
+    // the solar clock, not the phase of the noise field.
+    let elapsed = 0,
+      solarSeconds = 0;
+    const shadowDir = Vector3.Zero();
+    const tint = new Color3();
+    /** @param tick - Whether this is a real frame or a synchronous settings edit. */
+    function update(tick: boolean): void {
+      if (disposed) return;
+      const p = field.parameters;
+      if (tick && p.daySeconds > 0) {
+        // A sleeping, hidden or detached tab must not apply an unbounded jump.
+        const dt = Math.min(0.1, Math.max(0, engine.getDeltaTime() * 0.001));
+        elapsed += dt;
+        solarSeconds += dt;
+        frame = field.sample(solarSeconds);
+      }
+      const camera = scene.activeCamera;
+      const eye = camera?.globalPosition;
+      const origin = options.origin?.();
+      bind(p, frame, {
+        position: [
+          (eye?.x ?? 0) + (origin?.[0] ?? 0),
+          (eye?.y ?? 0) + (origin?.[1] ?? 0),
+          (eye?.z ?? 0) + (origin?.[2] ?? 0),
+        ],
+        elapsed,
+        pixel: (camera?.fov ?? 0.8) / Math.max(1, engine.getRenderHeight()),
+      });
+      // Babylon light directions point from emitter to scene, the inverse
+      // of the angular vectors used by reflection, highlights and disk masks.
+      sun.direction.set(-frame.sun[0], -frame.sun[1], -frame.sun[2]);
+      sun.diffuse.set(...frame.sunColour);
+      sun.intensity = frame.sunPower;
+      moon.direction.set(-frame.moon[0], -frame.moon[1], -frame.moon[2]);
+      moon.intensity = frame.moonPower;
+      ambient.diffuse.set(...frame.skyColour);
+      ambient.intensity = frame.skyPower;
+      tint.set(...frame.horizon).toGammaSpaceToRef(scene.fogColor);
+      scene.clearColor.set(scene.fogColor.r, scene.fogColor.g, scene.fogColor.b, 1);
+      // The PBR fog include converts its exponential blend to linear space;
+      // compensate the default gamma=2.2 to preserve the requested range.
+      const radius = options.residentRadius?.();
+      const sight =
+        radius !== undefined && Number.isFinite(radius) && radius > 0
+          ? Math.hypot(radius, Math.max(0, (eye?.y ?? 0) + (origin?.[1] ?? 0)))
+          : Infinity;
+      scene.fogDensity = Math.max(frame.extinction, Math.log(50) / sight) / 2.2;
+      if (options.shadow) {
+        const { center, span } = options.shadow;
+        // Re-render the cached shadow only after a material angular change
+        // (~0.1 degree). Between updates keep the shadow camera coherent.
+        if (Vector3.DistanceSquared(shadowDir, sun.direction) > 0.000003) {
+          shadowDir.copyFrom(sun.direction);
+          sun.direction.scaleToRef(-1.9 * span, sun.position);
+          sun.position.addInPlace(center);
+          sun.getShadowGenerator()?.getShadowMap()?.resetRefreshCounter();
+        }
+      }
+    }
+    update(false);
+    const paint = scene.onBeforeRenderObservable.add(() => {
+      update(true);
+    });
+    const end = scene.onDisposeObservable.addOnce(dispose);
+    release.push(() => {
+      scene.onBeforeRenderObservable.remove(paint);
+      scene.onDisposeObservable.remove(end);
+    });
+    finish("ok", level);
+    return {
+      level,
+      sun,
+      dispose,
+      get settings() {
+        return { ...field.parameters, hour: frame.hour };
+      },
+      get frame() {
+        return frame;
+      },
+      edit(changes) {
+        if (disposed) throw new Error("Sky already retired");
+        const edited = observation(options, "renderer.atmosphere.edit");
+        try {
+          field = daylight.prepare({ ...field.parameters, hour: frame.hour, ...changes });
+          solarSeconds = 0;
+          frame = field.sample(0);
+          update(false);
+          edited("ok", level);
+        } catch (error) {
+          edited("error", level);
+          throw error;
+        }
+      },
+    };
+  } catch (error) {
+    dispose();
+    finish("error", level);
+    throw error;
+  }
+}

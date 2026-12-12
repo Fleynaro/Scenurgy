@@ -97,6 +97,8 @@ export default defineConfig({
       "@babylonjs/core/Lights/directionalLight",
       "@babylonjs/core/Lights/hemisphericLight",
       "@babylonjs/core/Materials/PBR/pbrMaterial",
+      "@babylonjs/core/Materials/shaderMaterial",
+      "@babylonjs/core/Materials/Textures/rawTexture",
       "@babylonjs/core/Maths/math.color",
       "@babylonjs/core/Maths/math.vector",
       "@babylonjs/core/scene",

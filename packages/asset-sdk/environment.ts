@@ -1,4 +1,6 @@
-import type { QualifiedSymbol } from "@scenurgy/contracts";
+import type { QualifiedSymbol, WorldSeed } from "@scenurgy/contracts";
+import type { AssetConstruction } from "./construction";
+import type { GeometryBatch } from "./geometry";
 
 /**
  * Trusted, non-spatial presentation service. Unlike a physical Provider, this
@@ -26,4 +28,20 @@ export interface EnvironmentField<Parameters, Frame> {
    * @returns One deterministic observation, with no implicit wall clock or World access.
    */
   sample(seconds: number): Frame;
+}
+
+/**
+ * A trusted presentation-only projection. Construction and LOD use the
+ * ordinary surface contracts, but no fake World job or shape is persisted.
+ * A field can be resampled without rebuilding this fixed optical carrier.
+ */
+export interface EnvironmentProjection<Output extends { readonly geometry: GeometryBatch }> {
+  /** Stable carrier and level budgets, independent of observed conditions. */
+  readonly construction: AssetConstruction;
+  /**
+   * @param seed - Canonical World seed used only for appearance.
+   * @param level - One of the declared local render levels.
+   * @returns Fresh, owned buffers for just the requested representation.
+   */
+  build(seed: WorldSeed, level: number): Output;
 }

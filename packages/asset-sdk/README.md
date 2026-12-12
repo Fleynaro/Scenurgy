@@ -74,3 +74,5 @@ See [the gallery shader](../../apps/client/gallery/rendering/microstructure.ts).
 ## Time-seekable environment projections
 
 The [environment contract](environment.ts) separates an admitted, immutable presentation profile from a pure timed observation. The [atmosphere workspace](../../asset-packs/atmosphere/README.md) exposes the trusted daylight provider. Its samples may light a view without assigning actual weather in the World or participating in physical placement. A projection has no geometry job token or authority to create entities; physical objects continue to use the validated construction path above.
+
+An `EnvironmentProjection` may also supply a non-physical optical carrier using ordinary `AssetConstruction`, `AssetLod` and `GeometryBatch` contracts. The [canopy](../../asset-packs/atmosphere/canopy/README.md) uses this boundary for one ignored, non-pickable screen, not a fake sky object in a saved World.

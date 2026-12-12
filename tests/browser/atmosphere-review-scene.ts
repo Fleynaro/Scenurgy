@@ -1,0 +1,150 @@
+import { Engine } from "@babylonjs/core/Engines/engine";
+import { Scene } from "@babylonjs/core/scene";
+import { TargetCamera } from "@babylonjs/core/Cameras/targetCamera";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { CreateGround } from "@babylonjs/core/Meshes/Builders/groundBuilder";
+import { parseWorldSeed } from "@scenurgy/contracts";
+import type { Atmosphere } from "@scenurgy/atmosphere-pack";
+import { mountAtmosphere } from "../../apps/client/rendering/atmosphere";
+
+/** Capture only public rendering outputs, never a second implementation of sky colours.
+ * @returns A test-only viewer with a matte PBR ground ruler and no production debug hook. */
+function openReview() {
+  const canvas = document.querySelector("canvas");
+  if (!canvas) throw new Error("Missing review canvas");
+  const engine = new Engine(canvas, true, { preserveDrawingBuffer: true });
+  const scene = new Scene(engine);
+  scene.useRightHandedSystem = true;
+  const camera = new TargetCamera("atmosphere review", new Vector3(0, 14, 0), scene);
+  camera.fov = 1.03;
+  camera.maxZ = 6000;
+  const floor = CreateGround("visibility ruler", { width: 8000, height: 8000 }, scene);
+  const finish = new PBRMaterial("grass average", scene);
+  finish.albedoColor = new Color3(0.17, 0.28, 0.1);
+  finish.roughness = 0.9;
+  finish.metallic = 0;
+  floor.material = finish;
+  const gl = canvas.getContext("webgl2");
+  if (!gl) throw new Error("WebGL2 required for review");
+  let sky: ReturnType<typeof mountAtmosphere> | undefined;
+  const draws: number[] = [];
+  const native = gl.drawElements.bind(gl);
+  gl.drawElements = (mode, count, type, offset) => {
+    if (mode === gl.TRIANGLES) draws.push(count);
+    native(mode, count, type, offset);
+  };
+  return {
+    /** @param options - Exact optical profile, observer and view; no time advances during capture.
+     * @returns Readbacks of actual WebGL pixels and native resources. */
+    async review(options: {
+      level: 0 | 1 | 2;
+      settings: Partial<Atmosphere>;
+      yaw: number;
+      elevation?: number;
+      seed?: number;
+      origin?: readonly [number, number, number];
+      radius?: number;
+      x?: number;
+      z?: number;
+      fov?: number;
+    }) {
+      sky?.dispose();
+      const {
+        level,
+        settings,
+        yaw,
+        elevation = 0.26,
+        seed = 9217,
+        x = 0,
+        z = 0,
+        fov = 1.03,
+      } = options;
+      sky = mountAtmosphere(scene, {
+        level,
+        seed: parseWorldSeed(seed),
+        origin: () => options.origin ?? [0, 0, 0],
+        residentRadius: () => options.radius,
+        settings: { daySeconds: 0, ...settings },
+      });
+      camera.position.set(x, 14, z);
+      camera.fov = fov;
+      camera.setTarget(new Vector3(x + Math.sin(yaw), 14 + Math.tan(elevation), z - Math.cos(yaw)));
+      await scene.whenReadyAsync();
+      draws.length = 0;
+      scene.render();
+      const pixels = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4);
+      gl.readPixels(
+        0,
+        0,
+        gl.drawingBufferWidth,
+        gl.drawingBufferHeight,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        pixels,
+      );
+      let sum = 0,
+        peak = 0,
+        signature = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        const rgb = (pixels[i] ?? 0) + (pixels[i + 1] ?? 0) + (pixels[i + 2] ?? 0);
+        sum += rgb;
+        peak = Math.max(peak, rgb);
+        signature = Math.imul(signature ^ rgb, 16777619);
+      }
+      return {
+        mean: sum / (pixels.length * 0.75),
+        peak,
+        signature,
+        draws: [...draws],
+        error: gl.getError(),
+        pickables: scene.meshes.filter((mesh) => mesh.isPickable).length,
+        lights: scene.lights.length,
+        density: scene.fogDensity,
+        sun: sky.sun.intensity,
+        time: sky.frame.hour,
+      };
+    },
+    /** @returns Atomic rejection and changed-light evidence from the same lease.
+     * No scene reload or second mesh is involved in a weather edit. */
+    edit() {
+      if (!sky) throw new Error("Missing active sky");
+      const first = sky.settings;
+      let rejected = false;
+      try {
+        sky.edit({ latitude: 91 });
+      } catch {
+        rejected = sky.settings.latitude === first.latitude;
+      }
+      sky.edit({ hour: 0, latitude: 0, declination: 0, daySeconds: 0 });
+      scene.render();
+      const night = sky.sun.intensity;
+      sky.edit({ hour: 12 });
+      scene.render();
+      return { rejected, night, noon: sky.sun.intensity, meshes: scene.meshes.length };
+    },
+    /** @returns Remaining resources after explicit lease release and then full shutdown. */
+    close() {
+      sky?.dispose();
+      sky?.dispose();
+      const result = {
+        meshes: scene.meshes.length,
+        lights: scene.lights.length,
+        fog: scene.fogMode,
+        textures: scene.textures.filter((t) => t.name === "atmosphere:lattice").length,
+      };
+      scene.dispose();
+      engine.dispose();
+      return result;
+    },
+  };
+}
+
+export type SkyReview = ReturnType<typeof openReview>;
+declare global {
+  interface Window {
+    skyReview: SkyReview;
+  }
+}
+window.skyReview = openReview();
