@@ -23,7 +23,16 @@
     "./apartments/annex": "./apartments/annex.ts",
     "./apartments/survey": "./apartments/survey.ts",
     "./apartments/crown": "./apartments/crown.ts",
-    "./apartments/massing": "./apartments/massing.ts"
+    "./apartments/massing": "./apartments/massing.ts",
+    "./houses/mesh": "./houses/mesh.ts",
+    "./commercial/parameters": "./commercial/parameters.ts",
+    "./commercial/interior": "./commercial/interior/index.ts",
+    "./commercial/roof": "./commercial/roof/index.ts",
+    "./commercial/facade": "./commercial/facade/index.ts",
+    "./commercial/massing": "./commercial/massing.ts",
+    "./commercial/survey": "./commercial/survey.ts",
+    "./commercial/examples": "./commercial/examples.ts",
+    "./commercial/materials": "./commercial/materials.ts"
   },
   "dependencies": {
     "@scenurgy/asset-sdk": "0.1.0",

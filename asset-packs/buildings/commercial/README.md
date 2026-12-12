@@ -2,6 +2,23 @@
 
 [Buildings](../README.md) · [Builder requirements](../AGENTS.md) · [Asset SDK](../../../packages/asset-sdk/README.md)
 
-Reserved for offices, business towers, shopping centres and other non-residential city buildings. This family will own public entrances, commercial floor layouts, atriums and connections between wings.
+The [parameter domain](parameters.ts) describes one urban building or a group on a single site. Sparse requests are expanded before preparation. Unknown keys, invalid choices, nonfinite measurements and fractional counts are rejected. The [field helpers](fields.ts) preserve literal choice unions. Inspector steps constrain editing while direct continuous inputs may have finer resolution. Style weights are independent and can sum to more than one. The domain is shared by the three design operations.
 
-This directory contains no implementation. It provides no worker operation or gallery card. Future verification should cover routes through multi-level spaces, floor openings and the alignment of glazed facades with interior floors.
+- [Facades](facade/README.md) place wall apertures and relief around reserved entrances and partition stops.
+- [Interiors](interior/README.md) plan the public crossing, empty rooms and vertical wells.
+- [Roofs](roof/README.md) support the crown on the terminal floor profile.
+
+The common invariant is a fixed circulation zone inside moving floors. An asymmetric pair of counter-twisted towers with a common podium, a skybridge and a glazed court should preserve an aligned, supported crossing. Changing the street name, seed, use or era cannot be a reason for a different circulation algorithm. A solid placed across that crossing must fail the clearance test.
+
+Run `npx vitest run tests/unit/commercial-parameters.test.ts` from the project root to check scalar admission against the same inspector and model-prompt contracts. Registration, geometry and rendering are separate from parameter admission.
+
+## Design studies
+
+External references inform proportion and structure only. The generator uses no downloaded models or facade bitmaps.
+
+- [Rome, Pantheon](https://direzionemuseiroma.cultura.gov.it/en/pantheon/) for the portico and the relationship of a dome to a drum.
+- [Milan, Galleria Vittorio Emanuele II](https://www.milano-italia.it/en/places/galleria-vittorio-emanuele-ii) for the scale of covered retail walks and glazed vaults.
+- [Paris, Centre Pompidou](https://www.centrepompidou.fr/en/centre-pompidou-is-transforming-itself/an-iconic-architecture) for legible outer structure.
+- [Abu Dhabi, Al Bahr Towers](https://facademap.cbe.berkeley.edu/building/al-bahr-towers/) for geometric sun screens. The model uses static shading.
+- [Shanghai Tower](https://www.gensler.com/projects/shanghai-tower) for varying section, taper and rotation about a fixed core.
+- [Singapore, Marina Bay Sands](https://www.arup.com/projects/marina-bay-sands-integrated-resort/) for shared facilities and elevated connections between separate towers.
