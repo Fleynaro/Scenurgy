@@ -23,6 +23,16 @@ results at both details. Forbidding every rest supplier refuses the entire
 command without publishing a revision, event batch or receipt. The transit
 stock is stationary; proximity does not certify a route or working service.
 
+[Anonymous mooring holdout](site-anonymous-mooring.test.ts) asks for a
+mooring without naming a boat, location or water feature. The linked
+watershed and stock providers prepare a pocket only inside a window where
+the director did not prescribe water. A painted wet window needs no new
+pocket; a completely dry commission refuses without events or a receipt.
+A transposed survey varies seed, pitch, and period. Both recovered detail
+tiers independently measure indexed water at the hull, dry ground at the
+approach and a preserved ridge. This is stationary geometry, not proof of
+navigation, buoyancy or active cargo service.
+
 [Connected feeder and street](site-connector.test.ts) verifies an initially
 missing dry outlet and a necessarily wider signed district under independent
 grants. Neither an extension nor a few measured plots can replace a permit.
