@@ -32,6 +32,7 @@ export type GalleryField = Field &
         readonly options: readonly { readonly value: string; readonly label: string }[];
       }
     | { readonly kind: "toggle" }
+    | { readonly kind: "json"; readonly maxBytes: number }
   );
 export interface GalleryPreset {
   readonly name: string;
@@ -84,6 +85,10 @@ export interface GalleryDetail {
 }
 /** Right-handed XYZ metres, Y up, CCW. One draw uses a single finish. */
 export interface GalleryMesh {
+  /** Display-only emission with linear vertex colour, independent of preview lighting. */
+  readonly unlit?: boolean;
+  /** Camera-relative rendering; not pickable and excluded from framing. */
+  readonly background?: boolean;
   /** Presentation-only accent. A partner may substitute its declared sRGB colour. */
   readonly participantTint?: boolean;
   /** Optional bind weights and local deformation streams. */ readonly skin?: AssetSkin;
@@ -119,6 +124,8 @@ export interface GalleryMesh {
   readonly opacity?: number;
 }
 export interface GalleryModel {
+  /** Opt in to the dark, ungrounded environment. Default previews are unchanged. */
+  readonly presentation?: "space";
   /** Optional instance capabilities shared across all draws. */ readonly rig?: AssetRig;
   readonly meshes: readonly GalleryMesh[];
   /** Additional measured or declared information, e.g. ports, collision counts and LOD. */

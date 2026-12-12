@@ -706,3 +706,22 @@
     margin-bottom: 6px;
   }
 }
+
+.parameter-json {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.parameter-json textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  resize: vertical;
+  font:
+    0.8rem/1.45 ui-monospace,
+    monospace;
+}
+
+.parameter-json button {
+  justify-self: start;
+}

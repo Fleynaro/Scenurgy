@@ -2,7 +2,7 @@
 
 [Player](../README.md) · [Preset codec](../../../world-host/request-editor/README.md) · [Browser checks](../../../../tests/browser/player-examples.spec.ts)
 
-Choose **Ready-made examples** and select a card, then **Generate world**. The same draft can be edited, inspected as Director JSON or downloaded. Each [catalog entry](catalog.ts) carries a version, title, description and a plain, downloadable generation preset. Only the catalog digest and setting resolve an installed capability. The browser allocates a fresh address before re-admission. These small exercises are independent of the full P01–P10 release compositions.
+Choose **Ready-made examples**, select a card under **World drafts**, then **Generate world**. The same draft can be edited, inspected as Director JSON or downloaded. Each [catalog entry](catalog.ts) carries a version, title, description and a plain, downloadable generation preset. Only the catalog digest and setting resolve an installed capability. The browser allocates a fresh address before re-admission. These small exercises are independent of the full P01–P10 release compositions.
 
 - [A seated workspace](seated-workspace.json) supplies only `layout:seatedWork()` in a bounded volume. The installed rules derive both a usable surface and a seat. The two older furniture examples keep the original catalog digest.
 - [Two worktables](workshop.json) assigns four seats across two distinct stations, leaves a fifth spare and requires one explicit orientation. Version 2 uses two [local rules](../../../../asset-packs/interior/specialists/furnishing/README.md#construction-choices-for-a-functional-group). All seats assigned to the eastern station require walnut. Those assigned to the western station require upholstery. Reassigning a seat changes its construction obligations without editing either rule. The separate facing request still names its exact directed pair.
@@ -13,6 +13,12 @@ Choose **Ready-made examples** and select a card, then **Generate world**. The s
 To add an input, export a checked player draft, add the exact JSON and its display metadata, then exercise it through the shared browser test. Changing the catalog lock by hand can change the interpreted obligations. Re-author and review the input if a required edition changes. Do not add an example switch to the gateway or a provider.
 
 The [reviewed two-station view](workshop.png) comes from the production browser test at seed 41031. It shows the two timber families, four assigned seats and one independently parked spare. The visible slot alone does not establish an assignment. Select the tables to query their published lists.
+
+## Editable asset previews
+
+In `/world.html`, open **Ready-made examples → Cosmos → Solar System**. This opens a terrain-free 3D scene in a separate [Asset Browser](../../gallery/README.md) tab. Edit the layout there and choose **Regenerate** if live updates are off. **Save settings** exports model controls, not a World checkpoint. Your existing world draft stays in its original tab.
+
+[PreviewExamples](PreviewExamples.tsx) reads only trusted build-time `asset-packs/*/gallery-previews.ts` display metadata. Each export is a default array of local builder IDs with a heading (`name`), description and named preset descriptions. The [Cosmos contribution](../../../../asset-packs/cosmos/gallery-previews.ts) shares names with its builder. Keep geometry and layout values in the gallery worker. No callable builder, world grant or generated preset data travels in a link. Run the [route tests](../../../../tests/unit/gallery-preview-links.test.ts) and [browser check](../../../../tests/browser/gallery-previews.spec.ts) when adding a contribution.
 
 ## Editable site worlds
 

@@ -128,6 +128,8 @@ export function createViewer(
   const listeners = new AbortController();
   let items: { source: GalleryMesh; mesh: Mesh }[] = [];
   let player: RigPlayer | undefined;
+  let backgroundRadius = 1;
+  const backdrop: Mesh[] = [];
   const finishes = new Map<string, PBRMaterial>();
   let box: ModelBounds = { center: [0, 0, 0], size: [1, 1, 1], span: 1 };
   let selected: number | null = null,
@@ -165,11 +167,15 @@ export function createViewer(
       source.detail?.kind ?? "",
       source.detail?.strength ?? 0,
       marked,
+      !!source.unlit,
+      !!source.background,
     ].join("/");
     let result = finishes.get(key);
     if (!result) {
       result = new PBRMaterial(source.material + (marked ? " selected" : ""), scene);
       result.albedoColor = Color3.FromArray(source.color).toLinearSpace();
+      result.unlit = !!source.unlit;
+      result.disableDepthWrite = !!source.background;
       result.metallic = source.metallic ?? 0;
       if (source.detail?.strength) new Microstructure(result, source.detail);
       if (source.clearFinish && source.clearFinish > 0)
@@ -240,6 +246,15 @@ export function createViewer(
     ortho();
     if (layer) stage.follow(travel);
     stage.visibility(camera.position.y, options.grid);
+    if (backdrop.length) {
+      // Camera-relative shell, inside the far plane. It follows translation,
+      // not rotation, so orbiting changes the visible star direction.
+      const extent = (camera.maxZ * 0.55) / backgroundRadius;
+      for (const mesh of backdrop) {
+        mesh.position.copyFrom(camera.position);
+        mesh.scaling.setAll(extent);
+      }
+    }
   });
 
   /** @param now - Monotonic RAF time. Draw during interaction or shader setup and stop scheduling when settled. */
@@ -362,7 +377,9 @@ export function createViewer(
   function present(): void {
     const part = selectedPart();
     for (const { source, mesh } of items) {
-      mesh.setEnabled(!options.isolate || part === undefined || source.part === part);
+      mesh.setEnabled(
+        !!source.background || !options.isolate || part === undefined || source.part === part,
+      );
       mesh.material = material(source, source.part === part);
     }
     stage.shadows.getShadowMap()?.resetRefreshCounter();
@@ -376,6 +393,7 @@ export function createViewer(
       mesh.dispose();
     }
     items = [];
+    backdrop.length = 0;
     player?.dispose();
     player = undefined;
     for (const finish of finishes.values()) finish.dispose();
@@ -516,6 +534,13 @@ export function createViewer(
       clearModel();
       selected = null;
       box = measured;
+      const space = model.presentation === "space";
+      stage.environment(space);
+      const backgrounds = space ? model.meshes.filter((mesh) => mesh.background) : [];
+      if (backgrounds.length) {
+        const sky = measureModel({ meshes: backgrounds });
+        backgroundRadius = Math.hypot(...sky.center) + Math.hypot(...sky.size) / 2 || 1;
+      }
       try {
         for (const source of model.meshes) {
           const mesh = new Mesh(source.part, scene);
@@ -545,8 +570,14 @@ export function createViewer(
               source.flow ? 2 : 3,
             );
           mesh.sideOrientation = Material.CounterClockWiseSideOrientation;
-          mesh.receiveShadows = true;
-          stage.shadows.addShadowCaster(mesh);
+          mesh.receiveShadows = !space;
+          if (space) {
+            if (source.background) {
+              mesh.isPickable = false;
+              mesh.alwaysSelectAsActiveMesh = true;
+              backdrop.push(mesh);
+            } else mesh.renderingGroupId = 1;
+          } else stage.shadows.addShadowCaster(mesh);
         }
         if (model.rig)
           player = new RigPlayer(

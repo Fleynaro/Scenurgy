@@ -53,6 +53,7 @@ export type {
 } from "./link";
 export { encodeTerrainContact, decodeTerrainContact } from "./terrain-contact";
 export type { TerrainContactLimits } from "./terrain-contact";
+export { galleryJson } from "./gallery-json";
 export type {
   GalleryValues,
   GalleryField,

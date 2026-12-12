@@ -23,7 +23,11 @@ export interface ModelBounds {
 export function measureModel(model: GalleryModel): ModelBounds {
   const low: [number, number, number] = [Infinity, Infinity, Infinity],
     high: [number, number, number] = [-Infinity, -Infinity, -Infinity];
-  for (const { positions, indices } of model.meshes) {
+  // A sky alone still needs finite camera defaults. In a mixed scene the
+  // background must never make a distant small body too small to inspect.
+  const hasSubject = model.meshes.some((mesh) => !mesh.background);
+  for (const { positions, indices, background } of model.meshes) {
+    if (hasSubject && background) continue;
     for (const index of indices) {
       for (const axis of [0, 1, 2] as const) {
         const value = positions[index * 3 + axis] ?? NaN;

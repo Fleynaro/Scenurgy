@@ -1,4 +1,4 @@
-import { rigBuffers } from "@scenurgy/asset-sdk";
+import { galleryJson, rigBuffers } from "@scenurgy/asset-sdk";
 import { measureModel } from "./rendering/bounds";
 import type { GalleryBuilder, GalleryValues, GalleryModel } from "@scenurgy/asset-sdk";
 
@@ -53,6 +53,7 @@ export function checkedValues(
     )
       values[key] = v;
     else if (field.kind === "toggle" && typeof v === "boolean") values[key] = v;
+    else if (field.kind === "json") values[key] = galleryJson(v, field.maxBytes);
     else if (
       field.kind === "range" &&
       typeof v === "number" &&
@@ -221,6 +222,11 @@ export interface Summary {
   readonly bytes: number;
 }
 
+/** @param flag - Value received from a provider without runtime type information. */
+function optionalFlag(flag: unknown): boolean {
+  return flag === undefined || typeof flag === "boolean";
+}
+
 /** @param model - Output in right-handed metres. @returns Counts and measured extents.
  * Reject bad streams before either the rasterizer or GPU touches an unchecked index. */
 export function measure(model: GalleryModel): Summary {
@@ -234,6 +240,12 @@ export function measure(model: GalleryModel): Summary {
     vertices += count;
     triangles += t.length / 3;
     bytes += p.byteLength + t.byteLength + (n?.byteLength ?? 0) + (mesh.flow?.byteLength ?? 0);
+    if (
+      !optionalFlag(mesh.background) ||
+      !optionalFlag(mesh.unlit) ||
+      (mesh.background && (model.presentation !== "space" || mesh.skin))
+    )
+      throw Error("Invalid gallery display channel.");
     const { detail, flow } = mesh;
     if (
       (detail &&

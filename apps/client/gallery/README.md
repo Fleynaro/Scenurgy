@@ -2,7 +2,9 @@
 
 [Browser client](../README.md) · [Studio](../../studio/README.md) · [GUI plan](../../../docs/GUI_PLAN.md) · [Asset packs](../../../asset-packs/README.md) · [Rendering](rendering/README.md)
 
-Choose **Asset Browser** from the main menu or open `/models.html`. The [catalog](GalleryScreen.tsx) and [viewer](ModelViewer.tsx) share a session. For example, `/models.html?model=settlement%2Fsite-house` opens the house directly. A link identifies the builder. Save settings separately to reproduce edited values.
+Choose **Asset Browser** from the main menu or open `/models.html`. The [catalog](GalleryScreen.tsx) and [viewer](ModelViewer.tsx) share a session. For example, `/models.html?model=settlement%2Fsite-house` opens the house directly. Save settings separately to reproduce edited values.
+
+An optional [preset selector](preset-links.ts) opens one named example. For instance, `/models.html?model=cosmos%2Fspace-system&preset=Binary+dawn` selects **Binary dawn**. The name is exact, not a list index. Only values from the installed, validated card can seed the first build, draft and **Reset**. Unknown or ambiguous names show a warning and open the default. Links without a selector keep their previous behavior. See [Ready-made examples](../player/examples/README.md#editable-asset-previews) and the [route tests](../../../tests/unit/gallery-preview-links.test.ts).
 
 Choose **Buildings → [Houses](../../../asset-packs/buildings/houses/README.md)** or open `/models.html?model=buildings%2Fhouses`. Old `houses/residential` bookmarks, favorites and settings still work. Combine independent style sliders and try **Near → Cutaway storey** with **Top** to see empty rooms and stair openings. The interior switch also applies to the detailed view.
 

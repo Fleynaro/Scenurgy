@@ -95,7 +95,11 @@ describe("isolated pack gallery", () => {
         for (const field of builder.fields) {
           if (field.kind === "range") edited[field.key] = upper ? field.max : field.min;
           else if (field.kind === "toggle") edited[field.key] = upper;
-          else {
+          else if (field.kind === "json") {
+            const prior = builder.presets[0]?.values[field.key];
+            if (typeof prior !== "string") throw Error("Missing JSON fixture");
+            edited[field.key] = prior;
+          } else {
             const selected = field.options.at(upper ? -1 : 0);
             if (!selected) throw Error("Empty gallery option domain");
             edited[field.key] = selected.value;

@@ -57,18 +57,20 @@ function save(blob: Blob, name: string) {
  * Displayed values and draft values differ while editing, on errors and during generation. */
 export default function ModelViewer({
   item,
+  initialPreset,
   motion,
   session,
   favorite,
   star,
 }: {
   readonly item: Card;
+  readonly initialPreset: number | null;
   readonly motion: boolean;
   readonly session: GallerySession;
   readonly favorite: boolean;
   readonly star: () => void;
 }) {
-  const first = item.presets[0]?.values ?? {};
+  const first = item.presets[initialPreset ?? 0]?.values ?? {};
   const [edit, setEdit] = useState<Edit>({ values: first, before: [], after: [] });
   const [inputRevision, markInput] = useState(0);
   const [target, submit] = useState({ values: first });
@@ -77,7 +79,9 @@ export default function ModelViewer({
   const [options, configure] = useState(defaultView);
   const [busy, wait] = useState(true),
     [error, fail] = useState(""),
-    [message, say] = useState("");
+    [message, say] = useState(
+      initialPreset === null ? "Preset unavailable. Showing the default instead." : "",
+    );
   const [index, highlight] = useState<number | null>(null);
   const [tab, open] = useState<"parameters" | "animation" | "motion" | "details">(
     motion ? "motion" : "parameters",
@@ -609,7 +613,7 @@ export default function ModelViewer({
                     : undefined
                 }
                 randomize={() => {
-                  apply(variation(item));
+                  apply(variation(item, edit.values));
                 }}
                 reset={() => {
                   apply(first);

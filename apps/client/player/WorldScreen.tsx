@@ -2,6 +2,7 @@ import { lazy, memo, Suspense, useLayoutEffect, useState } from "react";
 import type { InspectionRun } from "./inspector/run";
 import type { PlayerView } from "./capabilities/contract";
 import { WorldPrompt } from "./WorldPrompt";
+import { PreviewExamples } from "./examples/PreviewExamples";
 import type { PromptBridge } from "./WorldPrompt";
 import { wirePlayer } from "./entry";
 import { suspendPresentation } from "../rendering/presentation";
@@ -119,6 +120,7 @@ const Authoring = memo(function Authoring({ bridge }: { readonly bridge: PromptB
               <Icon name="library" />
               <span>Ready-made examples</span>
             </summary>
+            <PreviewExamples />
             <div id="example-choices"></div>
             <p role="status" aria-label="Example status" id="example-status"></p>
           </details>

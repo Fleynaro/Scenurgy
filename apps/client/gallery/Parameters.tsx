@@ -1,10 +1,56 @@
 import { useState } from "react";
 import type { KeyboardEvent } from "react";
-import type { GalleryField, GalleryValues } from "@scenurgy/asset-sdk";
+import { galleryJson, type GalleryField, type GalleryValues } from "@scenurgy/asset-sdk";
 import { Icon } from "../ui/Icon";
 import type { Card } from "./catalog";
 
 type Change = (value: string | number | boolean) => void;
+
+/** @param props - Structured editing retains invalid drafts locally until explicitly applied. */
+function JsonField({
+  field,
+  value,
+  change,
+}: {
+  readonly field: Extract<GalleryField, { kind: "json" }>;
+  readonly value: string;
+  readonly change: Change;
+}) {
+  const [draft, edit] = useState(value);
+  const [invalid, mark] = useState(false);
+  return (
+    <div className="parameter-json" title={field.help}>
+      <label htmlFor={"json-" + field.key}>{field.label}</label>
+      <textarea
+        id={"json-" + field.key}
+        rows={9}
+        maxLength={field.maxBytes}
+        spellCheck={false}
+        aria-invalid={invalid}
+        value={draft}
+        onChange={(event) => {
+          edit(event.currentTarget.value);
+          mark(false);
+        }}
+      />
+      <button
+        type="button"
+        disabled={draft === value}
+        onClick={() => {
+          try {
+            change(galleryJson(draft, field.maxBytes));
+            mark(false);
+          } catch {
+            mark(true);
+          }
+        }}
+      >
+        Apply JSON
+      </button>
+      {invalid && <small role="alert">Check the JSON syntax and size.</small>}
+    </div>
+  );
+}
 
 /** @param text - User-entered sRGB bytes, with an optional leading hash.
  * @returns A packed integer or undefined while the input is incomplete.
@@ -266,6 +312,13 @@ export function Parameters({
               )}
               {field.kind === "range" ? (
                 <RangeField field={field} value={Number(value)} change={change} />
+              ) : field.kind === "json" ? (
+                <JsonField
+                  key={String(value)}
+                  field={field}
+                  value={String(value)}
+                  change={change}
+                />
               ) : field.kind === "toggle" ? (
                 <label className="boolean-field" title={field.help}>
                   <input
@@ -303,12 +356,14 @@ export function Parameters({
 }
 
 /** @param item - Builder schema. @returns A valid field-wise variation, still checked by its provider. */
-export function variation(item: Card): GalleryValues {
+export function variation(item: Card, current?: GalleryValues): GalleryValues {
   const take = (n: number) => Math.floor(Math.random() * n);
   return Object.fromEntries(
     item.fields.map((f): [string, string | number | boolean] => {
       if (f.kind === "select") return [f.key, f.options[take(f.options.length)]?.value ?? ""];
       if (f.kind === "toggle") return [f.key, !!take(2)];
+      if (f.kind === "json")
+        return [f.key, galleryJson(current?.[f.key] ?? item.presets[0]?.values[f.key], f.maxBytes)];
       const steps = Math.floor((f.max - f.min) / f.step + 1e-8);
       return [f.key, Number((f.min + take(steps + 1) * f.step).toPrecision(13))];
     }),

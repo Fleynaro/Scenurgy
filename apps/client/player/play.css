@@ -234,6 +234,42 @@
 #world-json {
   font: 0.86rem/1.45 var(--mono, monospace);
 }
+#ready-examples h2 {
+  margin: 0 0 0.55rem;
+  font-size: 0.98rem;
+}
+.example-previews {
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 1rem;
+}
+.example-previews p {
+  color: var(--muted);
+  font-size: 0.87rem;
+  margin: 0 0 0.7rem;
+}
+.example-previews div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(7.5rem, 100%), 1fr));
+  gap: 0.45rem;
+}
+.example-previews a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--field);
+  color: var(--accent);
+  font-size: 0.9rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+.example-previews a:hover {
+  border-color: currentColor;
+}
 #example-choices {
   display: grid;
   gap: 0.55rem;

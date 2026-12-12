@@ -118,6 +118,7 @@ export function createStage(scene: Scene) {
   ground.material = surface;
   const grid = new GroundGrid(surface);
   let repeats = 1;
+  let inSpace = false;
   const shadows = new ShadowGenerator(1024, key);
   shadows.usePercentageCloserFiltering = true;
   shadows.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
@@ -141,6 +142,11 @@ export function createStage(scene: Scene) {
   const restLight = Vector3.Zero();
   return {
     shadows,
+    /** @param space - Whether the built model is ungrounded. No pack name is inspected. */
+    environment(space: boolean) {
+      inSpace = space;
+      key.shadowEnabled = !space;
+    },
     /** @param box - The survey in horizontal root-relative metres. Include all
      * participants, otherwise a caster cut by a shadow-map edge becomes a long
      * stripe on the floor when the GPU clamps taps outside the map. */
@@ -175,8 +181,9 @@ export function createStage(scene: Scene) {
       const rig = rigs[name],
         sky = Color3.FromHexString(rig.sky);
       scene.clearColor = new Color4(sky.r, sky.g, sky.b, 1);
+      if (inSpace) scene.clearColor = new Color4(0.002, 0.004, 0.01, 1);
       scene.fogColor = sky;
-      scene.fogMode = Scene.FOGMODE_EXP2;
+      scene.fogMode = inSpace ? Scene.FOGMODE_NONE : Scene.FOGMODE_EXP2;
       scene.fogDensity = 0.028 / bounds.span;
       key.direction = Vector3.FromArray(rig.direction).normalize();
       key.diffuse = Color3.FromHexString(rig.key);
@@ -184,13 +191,18 @@ export function createStage(scene: Scene) {
       rim.diffuse = Color3.FromHexString(rig.rim);
       key.intensity = rig.power * intensity;
       fill.intensity = rig.ambient * intensity;
-      rim.intensity = 0.85 * intensity;
+      if (inSpace) {
+        // Bright key and a dark terminator, without any studio floor bounce.
+        key.intensity = Math.max(2.2, rig.power) * intensity;
+        fill.intensity = 0.025 * intensity;
+      }
+      rim.intensity = (inSpace ? 0.09 : 0.85) * intensity;
       surface.albedoColor = Color3.FromHexString(rig.floor).toLinearSpace();
       positionLight();
     },
     /** @param eyeY - Current camera height in asset coordinates. @param showGrid - Grid checkbox state. */
     visibility(eyeY: number, showGrid: boolean): void {
-      const above = eyeY > ground.position.y;
+      const above = !inSpace && eyeY > ground.position.y;
       ground.setEnabled(above);
       grid.repeats = showGrid ? repeats : 0;
     },

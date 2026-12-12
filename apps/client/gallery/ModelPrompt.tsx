@@ -30,6 +30,7 @@ function displayValue(field: GalleryField, value: GalleryValues[string] | undefi
   if (field.kind === "select")
     return field.options.find((option) => option.value === value)?.label ?? String(value);
   if (field.kind === "toggle") return value ? "On" : "Off";
+  if (field.kind === "json") return "Edited layout JSON";
   return String(value) + (field.unit ? " " + field.unit : "");
 }
 

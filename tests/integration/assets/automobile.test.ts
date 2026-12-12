@@ -484,6 +484,7 @@ for (const parity of [0, 1]) {
                 if (!option) throw Error("No choices for " + field.key);
                 return [field.key, option.value];
               }
+              if (field.kind !== "range") throw Error("Unexpected structured automobile setting");
               const n = Math.round((field.max - field.min) / field.step) + 1;
               return [field.key, Number((field.min + field.step * pick(n)).toFixed(6))];
             }),

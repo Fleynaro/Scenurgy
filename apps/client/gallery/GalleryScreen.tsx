@@ -3,6 +3,7 @@ import { Icon } from "../ui/Icon";
 import { WorkspaceHeader } from "../ui/Workspace";
 import { acceptsKey, curated, matches, packName } from "./catalog";
 import type { Catalog } from "./catalog";
+import { presetIndex } from "./preset-links";
 import { GallerySession } from "./session";
 import { ModelCard } from "./Thumbnail";
 import "./gallery.css";
@@ -31,7 +32,8 @@ export default function GalleryScreen({ route }: { readonly route: string }) {
   const [round, retry] = useState(0);
   const search = useRef<HTMLInputElement>(null),
     scroll = useRef(0);
-  const selected = new URL(route, location.origin).searchParams.get("model");
+  const query = new URL(route, location.origin).searchParams;
+  const selected = query.get("model");
   useEffect(() => {
     const session = new GallerySession();
     fail("");
@@ -128,7 +130,8 @@ export default function GalleryScreen({ route }: { readonly route: string }) {
         </div>
       </main>
     );
-  if (entry)
+  if (entry) {
+    const preset = presetIndex(entry.presets, query);
     return (
       <Suspense
         fallback={
@@ -138,8 +141,9 @@ export default function GalleryScreen({ route }: { readonly route: string }) {
         }
       >
         <ModelViewer
-          key={entry.key}
-          motion={new URL(route, location.origin).searchParams.get("motion") === "1"}
+          key={entry.key + ":" + String(preset)}
+          initialPreset={preset}
+          motion={query.get("motion") === "1"}
           session={visit.session}
           item={entry}
           favorite={stars.has(entry.key)}
@@ -149,6 +153,7 @@ export default function GalleryScreen({ route }: { readonly route: string }) {
         />
       </Suspense>
     );
+  }
   return (
     <main className="workspace gallery">
       <WorkspaceHeader />
