@@ -32,3 +32,14 @@ export {
   type AircraftParameters,
   type AircraftRecipe,
 } from "./aircraft";
+export {
+  TrainBuilder,
+  buildConsist,
+  planTrain,
+  decodeTrainRecipe,
+  linkTrain,
+  trainsManifest,
+  type TrainRequest,
+  type TrainRecipe,
+  type TrainParameters,
+} from "./trains";

@@ -15,6 +15,7 @@
     "./buses/interior": "./buses/interior/index.ts",
     "./trains/parameters": "./trains/parameters.ts",
     "./trains/formation": "./trains/formation.ts",
+    "./trains": "./trains/index.ts",
     "./trains/track": "./trains/track.ts",
     "./aircraft": "./aircraft/index.ts",
     "./aircraft/patches": "./aircraft/patches.ts",

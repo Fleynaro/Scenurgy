@@ -44,3 +44,30 @@ Car lengths are buffer-beam distances. Minimum free space excludes the coupler. 
 [Running gear](running-gear.ts) shares the solved axle spacing with the floor, its fitted battery cases and the brake reservoir. Tyre tangency is sampled explicitly on every tessellation. The small flange continues below Y=0 on the inside. A straddling guide shoe or magnetic pad replaces the corresponding rail support. [Connections](connections.ts) place sockets on both end beams. The preceding car owns the drawbar to the next socket and linearly interpolates both sides of the weather seal. [Batching](batch.ts) rebases indices and index ranges together, grouping compatible material properties. It measures the destination index width and rejects work above the workbench’s 64 MiB geometry ceiling before final allocation. It makes no promise about the platform's GPU memory.
 
 The reference level retains fittings, suspension rings, lettering and small handrails. Medium removes detail and reduces curved samples. Far retains running surfaces and principal volumes, with reduced interior geometry. All levels reference one invariant set of contacts, couplings, entries and seats. Body and equipment boxes are conservative collision proxies. They do not replace optical triangles, provide a navigable physics interior or simulate dynamic suspension. Kinematic stock explicitly declines fracture. Use `npx vitest run tests/unit/rail-*.test.ts` to replay the control, join and placement checks. Initial Babylon inspection of the end views exposed suspended coupler sockets. A continuous beam now seats the buffers under the deck, and a centre plate joins each ordinary bogie to its floor.
+
+## Registry and streaming
+
+Import `planTrain` and [buildConsist](consist.ts) from `@scenurgy/vehicles-pack/trains`. Link the exact [manifest](catalog.ts) with [linkTrain](index.ts) or use the vehicles worker entry. This adds one independent namespace. Existing vehicle editions keep their original hashes.
+
+```ts
+// registry, scope, input and control belong to the requesting host.
+// input carries the common frame, token, budget, seed, pins and dependency reads.
+const op = registry.open("trains:Train", "trains:rollingStock", scope);
+const params = {
+  path: { kind: "path", vertices: [[3, 11], [3, -17], [10, -80]] },
+  groups: [{ cars: [
+    { kind: "shunter" },
+    { kind: "hopper", level: 2 },
+    { kind: "sleeper", reverse: true }
+  ] }],
+} as const;
+for await (const outcome of buildConsist(op, { ...input, params }, control, car => car.index ? 1 : 0)) {
+  if (outcome.kind !== "Witness") break; // caller discards the incomplete proposal
+  const { car, prepared, built } = outcome.value;
+  // Stage this car's buffers and construction under the same parent frame.
+}
+```
+
+The [registry fixture](../../../tests/integration/assets/train.test.ts) supplies a working host and requests levels 0, 2, 1 above. To rebuild just one resident member, prepare the same request with `member: 1`, then build the desired level from that receipt. The [builder](builder.ts) seals one occurrence at a time. This keeps the canonical recipe, construction and cancellation boundary per car, even on a kilometre-long train. Discard a partial chain if a subsequent witness fails. Reuse a single common root when joining the results. Individual part IDs start at `train.car0`. Changes to a neighbour can invalidate the preceding drawbar. Keep the complete plan alongside the member index.
+
+The [traction](../../../tests/unit/train-power.test.ts), [passenger](../../../tests/unit/train-passenger.test.ts) and [freight](../../../tests/unit/train-freight.test.ts) cases check physical details independently of the app. Sparse requests, ordered mixes such as a shunter moving a hopper and a reversed sleeper, and unfamiliar settings use the same stock dispatch. No route name or preset enters the solver. A repeated vertex, an impossible turn, an unknown role or an out-of-range member fails explicitly. The gallery and registry do not grant movement authority to the asset pack.

@@ -13,18 +13,18 @@ import type { Stock, Placement, RailPath, Frame } from "./track";
 
 /** A repeated motif with arbitrary stock order. Overrides affect this occurrence only.
  * Gear and equipment use the same schema as the stand-alone vehicle. */
-export interface CarSpec {
+export type CarSpec = {
   readonly kind: Kind;
   readonly overrides?: Partial<TrainParameters>;
   readonly reverse?: boolean;
   readonly cab?: boolean;
   readonly level?: number;
-}
+};
 /** A block repeats as a unit, e.g. [sleeper, sleeper, diner] twice. */
-export interface Group {
+export type Group = {
   readonly cars: readonly CarSpec[];
   readonly repeat?: number;
-}
+};
 /** Bounded public planning request. A supplied path or group is authoritative.
  * The gallery's compact selectors are simply a second way to write groups. */
 export type TrainRequest = Partial<TrainParameters> & {

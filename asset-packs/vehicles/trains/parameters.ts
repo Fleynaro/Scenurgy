@@ -80,7 +80,7 @@ const consist = {
   },
   "Individual car": {
     customCar: flag("Refit one position", false),
-    position: range("Car from front", 2, 1, 64, 1, ""),
+    position: range("Car from front", 1, 1, 64, 1, ""),
     customPaint: colour("Car colour", 0x127593),
     customLength: range("Car length", 18, 10, 30, 0.1, "m"),
     turnCar: flag("Turn car around", false),
@@ -180,6 +180,9 @@ const following = [...block, { tail: kinds }];
 const ordinary = kinds.filter((k) => !["steam", "maglev", "monorail"].includes(k));
 const wheels = [{ kind: ordinary }];
 const painted = [...coaches, ...engines];
+const cabOrSaloon = painted.filter((k) => k !== "tender");
+const nonSteam = [{ kind: kinds.filter((k) => k !== "steam") }];
+const multiple = [...following, { heads: [2, 3, 4] }, { kind: ["steam"], tender: [true] }];
 const conditions: Partial<Record<keyof TrainParameters, When>> = {
   ...powerVisible,
   ...passengerVisible,
@@ -207,16 +210,23 @@ const conditions: Partial<Record<keyof TrainParameters, When>> = {
   guideWidth: [{ kind: ["monorail"] }],
   liftPods: [{ kind: ["maglev"] }],
   bufferRadius: [{ buffers: [true] }],
-  gangway: following,
+  gangway: multiple,
   folds: following.map((q) => ({ ...q, gangway: ["auto", "bellows", "articulated"] })),
   gangwaySeal: following.map((q) => ({ ...q, gangway: ["auto", "bellows", "articulated"] })),
   gangwayWidth: following.map((q) => ({ ...q, gangway: ["auto", "bellows", "open"] })),
   route: [{ kind: motor }],
   serial: [{ numbering: [true] }],
   temperature: [{ powered: [true] }],
-  seatPaint: [{ kind: painted }],
-  glassPaint: [{ kind: [...painted, "autorack"] }],
-  tint: [{ kind: [...painted, "autorack"] }],
+  seatPaint: [{ kind: cabOrSaloon }],
+  sillDepth: nonSteam,
+  crossBeams: nonSteam,
+  equipmentBoxes: wheels,
+  brakeReservoir: wheels,
+  rust: nonSteam,
+  gap: multiple,
+  era: [{ kind: painted }],
+  glassPaint: [{ kind: [...cabOrSaloon, "autorack"] }],
+  tint: [{ kind: [...cabOrSaloon, "autorack"] }],
   cargoPaint: [{ kind: [...freightKinds, "tender"] }],
   livery: [{ kind: painted }],
   stripeWidth: [{ kind: painted, livery: ["belt", "swoop", "racing", "band", "twoTone"] }],
