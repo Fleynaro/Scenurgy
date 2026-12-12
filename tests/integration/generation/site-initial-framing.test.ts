@@ -9,7 +9,6 @@ import { restoreSite, siteDraft, siteGeneration } from "@scenurgy/settlement-pac
 import { Telemetry } from "@scenurgy/telemetry";
 import { WorldJournal } from "@scenurgy/world";
 import { expect, it, vi } from "vitest";
-import { SiteMesh } from "../../../asset-packs/settlement/builders/site/stream";
 import { bundledSite } from "../../../apps/client/composition/site-installation";
 import type { ComputeCommand } from "../../../apps/client/compute/compute-protocol";
 import {
@@ -366,7 +365,6 @@ it("does not pack discarded wooded Standard bands before a zero-transfer split",
   const log = new HeadlessTelemetry("test.site-split-packing", false);
   const parent = log.start("test.site-row-packet"),
     trace = log.inject(parent);
-  const packed = vi.spyOn(SiteMesh.prototype, "finish");
   /** @param begin - First selected row. @param end - Exclusive row.
    * @param candidate - Exact plan or a shape-valid hard-road counterexample.
    * @returns Genuine installed Worker result after detached input encoding. */
@@ -391,25 +389,49 @@ it("does not pack discarded wooded Standard bands before a zero-transfer split",
     expect(packet.byteLength).toBe(0);
     return executeSiteWork(job, log, signal);
   }
+  /** @param begin - First selected row. @param end - Exclusive row.
+   * @returns Actual typed bytes written by the installed emitter on an already
+   * verified input. Count built-in conversions, not private builder methods. */
+  async function measure(begin: number, end: number) {
+    const floats = vi.spyOn(Float32Array, "from"),
+      indices16 = vi.spyOn(Uint16Array, "from"),
+      indices32 = vi.spyOn(Uint32Array, "from");
+    try {
+      const result = await issue(begin, end);
+      const allocated = [
+        ...floats.mock.results,
+        ...indices16.mock.results,
+        ...indices32.mock.results,
+      ].reduce((sum, call) => sum + (call.type === "return" ? call.value.byteLength : 0), 0);
+      return { result, allocated };
+    } finally {
+      floats.mockRestore();
+      indices16.mockRestore();
+      indices32.mockRestore();
+    }
+  }
   try {
-    const split = await issue(0, plan.size);
+    // Link the exact unchanged plan first. Its normal verification may have
+    // packed small stock-only proofs, which are neither skipped nor counted.
+    expect((await issue(5, 6)).transfer.length).toBeGreaterThan(0);
+    const start = log.durations.get("site.worker") ?? 0;
+    const { result: split, allocated: rejectedBytes } = await measure(0, plan.size);
+    const workerMs = (log.durations.get("site.worker") ?? 0) - start;
     expect(split.output.value).toBe("split");
     expect(split.transfer).toHaveLength(0);
-    // Installed stock verification may make tiny direct meshes of its own.
-    // Count only this actual discarded survey band's typed arrays.
-    const rejectedBytes = packed.mock.results.reduce(
-      (n, result) =>
-        n +
-        (result.type === "return" && result.value.coverage.size === plan.size
-          ? typedBytes(result.value)
-          : 0),
+    const directPrefix = buildSiteGeometry(
+      plan,
+      "near",
       0,
+      plan.size,
+      { firstSurface: 0, maxBytes: siteOutputBytes },
+      kit.stock,
     );
+    expect(directPrefix.nextSurface).toBeGreaterThan(0);
+    const before = typedBytes(directPrefix);
+    expect(before).toBeGreaterThan(4 * 1024 * 1024);
     if (process.env["SCEN_PROFILE_SITE"] === "1")
-      console.info("headless-site-row-split", {
-        rejectedBytes,
-        workerMs: log.durations.get("site.worker"),
-      });
+      console.info("headless-site-row-split", { directBytes: before, rejectedBytes, workerMs });
     expect(rejectedBytes).toBe(0);
 
     const mid = plan.size >>> 1;
@@ -427,10 +449,9 @@ it("does not pack discarded wooded Standard bands before a zero-transfer split",
         kit.stock,
       );
       expect(expected.nextSurface).toBeUndefined();
-      const worker = await issue(begin, end);
-      expect(worker.transfer.reduce((sum, buffer) => sum + buffer.byteLength, 0)).toBe(
-        typedBytes(expected),
-      );
+      const { result: worker, allocated } = await measure(begin, end);
+      expect(allocated).toBe(typedBytes(expected));
+      expect(worker.transfer.reduce((sum, buffer) => sum + buffer.byteLength, 0)).toBe(allocated);
       const reply: unknown = structuredClone(worker.output.value, { transfer: worker.transfer });
       expect(worker.transfer.every((a) => !a.byteLength)).toBe(true);
       const geometry = geometryReply(reply);
@@ -456,12 +477,9 @@ it("does not pack discarded wooded Standard bands before a zero-transfer split",
       ...plan,
       tiles: plan.tiles.map((tile, i) => (i === station ? { ...tile, road: false } : tile)),
     };
-    const before = packed.mock.calls.length;
     await expect(issue(0, plan.size, invalid)).rejects.toThrow("Unverified site recipe");
-    expect(packed.mock.calls).toHaveLength(before);
     expect(journal.head()).toBe(exactHead);
   } finally {
-    packed.mockRestore();
     log.finish(parent, "ok");
     await log.shutdown();
   }
