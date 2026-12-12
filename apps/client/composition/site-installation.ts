@@ -1,4 +1,13 @@
 import { installation } from "./installed-packs";
+import { linkSiteEditions, type SiteEditionLink } from "./site/editions";
+import {
+  districtCaveCatalog,
+  layeredCatalog,
+  roadPageCatalog,
+  routeCatalog,
+} from "./site/settlement.edition";
+
+export { districtCaveCatalog, layeredCatalog, roadPageCatalog, routeCatalog };
 import type {
   SiteInstallation,
   SiteProviderPack,
@@ -74,125 +83,44 @@ export function retainedSites(): Promise<readonly SiteInstallation[]> {
   })());
 }
 
-/** Independent local-survey release. This is not a namespace fallback or
- * part of an automatic stock scan. Both realms check the *complete* digest. */
-export const routeCatalog = "b7469e8f2295e85880911ba9f1906b884fca95e6ca6beb14434bb2c50e62d47d";
-export const layeredCatalog = "98f69583f86de77c8893e280d9907380617f9abaef6a5c7c9c6410aad4af8a91";
-let routes: Promise<SiteInstallation> | undefined;
-let layered: Promise<SiteInstallation> | undefined;
+// The declaration modules are inert at startup. Only the selected link can load an
+// implementation, and application data can only reference an already compiled digest.
+const included = Object.values(
+  import.meta.glob<readonly SiteEditionLink[]>("./site/*.edition.ts", {
+    import: "default",
+    eager: true,
+  }),
+).flat();
+const readEdition = linkSiteEditions(included);
 
-/** @param lock - A locally selected build recipe, not an arbitrary set of remote suppliers.
- * @returns A checked bounded survey. Keep the older three-provider reader pinned,
- * not an automatic upgrade just because the same worker also ships field defaults. */
-async function checkedSurvey(lock: typeof routeCatalog | typeof layeredCatalog) {
-  const [
-    { districtSitePack, installSiteProviders, reachSitePack, strataSitePack },
-    { promenadeSitePack },
-  ] = await Promise.all([
-    import("@scenurgy/settlement-pack/specialists/input"),
-    import("@scenurgy/settlement-pack/specialists/course"),
-  ]);
-  const basic = [districtSitePack, reachSitePack, promenadeSitePack];
-  const fields = lock === layeredCatalog;
-  const kit = await installSiteProviders(fields ? [...basic, strataSitePack] : basic);
-  if (
-    kit.metadata.lock !== lock ||
-    !kit.reaches ||
-    !kit.promenades ||
-    (kit.strata === true) !== fields
-  )
-    throw Error("Unlinked measured walk edition");
-  return kit;
+/** @param catalog - A known shipped reader digest.
+ * @returns The pinned reader, or an error if its checked-in link is absent. */
+function pinnedSite(catalog: string): Promise<SiteInstallation> {
+  const reader = readEdition(catalog);
+  if (!reader) throw Error("Unlinked site packet edition");
+  return reader;
 }
 
 /** @returns The stock-only entrance and bridge specialist. */
-export function routeSite(): Promise<SiteInstallation> {
-  return (routes ??= checkedSurvey(routeCatalog));
-}
+export const routeSite = () => pinnedSite(routeCatalog);
 
 /** @returns The distinct regional field authority with measured walks. */
-export function layeredSite(): Promise<SiteInstallation> {
-  return (layered ??= checkedSurvey(layeredCatalog));
-}
+export const layeredSite = () => pinnedSite(layeredCatalog);
 
-// This separate edition only materializes the underlying Site and its
-// signed pages. A matching packet does not provide a World publication,
-// emit any road members or authorize a renderer to install their bodies.
-export const roadPageCatalog = "c67002496534122db9b89c753ec6c02442f0a23f5933d0117e575c557cfe1203";
-let roadPages: Promise<SiteInstallation> | undefined;
-/** @returns The exact two-contribution worker and recovery deployment.
- * Do not substitute a newer landscape with the same provider name. */
-export function roadPageSite(): Promise<SiteInstallation> {
-  return (roadPages ??= (async () => {
-    const { installSiteProviders, habitatSitePack, layeredRoadSitePack } = await import(
-      "@scenurgy/settlement-pack/specialists/input"
-    );
-    const kit = await installSiteProviders([habitatSitePack, layeredRoadSitePack]);
-    if (kit.metadata.lock !== roadPageCatalog || !kit.layeredRoads)
-      throw Error("Unlinked signed road edition");
-    return kit;
-  })());
-}
+/** @returns The exact underlying survey for detached signed-road pages. */
+export const roadPageSite = () => pinnedSite(roadPageCatalog);
 
-// This edition composes the survey, signed street, retail and cavern
-// providers ahead of integration. Recognizing its digest is not a new menu
-// option, an automatic upgrade, or permission to attach native contacts.
-export const districtCaveCatalog =
-  "102ca9cb56d6be831319f65a68fcdee704fd0f2d0ff7fd28f2bc9f07f2d2c9bf";
-let districtCave: Promise<SiteInstallation> | undefined;
-
-export function districtCaveSite(): Promise<SiteInstallation> {
-  return (districtCave ??= (async () => {
-    const [
-      {
-        avenueSitePack,
-        cavernSitePack,
-        districtSitePack,
-        installSiteProviders,
-        reachSitePack,
-        regionalSitePack,
-        strataSitePack,
-      },
-      { promenadeSitePack },
-      { siteBuildings },
-    ] = await Promise.all([
-      import("@scenurgy/settlement-pack/specialists/input"),
-      import("@scenurgy/settlement-pack/specialists/course"),
-      import("@scenurgy/buildings-pack/site"),
-    ]);
-    const kit = await installSiteProviders([
-      districtSitePack,
-      reachSitePack,
-      promenadeSitePack,
-      strataSitePack,
-      regionalSitePack,
-      avenueSitePack,
-      cavernSitePack,
-      siteBuildings,
-    ]);
-    if (
-      kit.metadata.lock !== districtCaveCatalog ||
-      !kit.reaches ||
-      !kit.promenades ||
-      !kit.strata ||
-      !kit.regional ||
-      !kit.avenues ||
-      !kit.metadata.packPin("hollow") ||
-      !kit.metadata.packPin("built")
-    )
-      throw Error("Unlinked district and cavern edition");
-    return kit;
-  })());
-}
+/** @returns The explicitly installed district and underground stock reader. */
+export const districtCaveSite = () => pinnedSite(districtCaveCatalog);
 
 /** @param lock - Content identity from an authorized host or decoded worker packet.
  * @returns The linked installation at that lock. The initial packet version did not
  * carry a digest and can select only the original stock, never an extension. */
 export async function siteForLock(lock: unknown): Promise<SiteInstallation> {
-  if (lock === routeCatalog) return routeSite();
-  if (lock === layeredCatalog) return layeredSite();
-  if (lock === roadPageCatalog) return roadPageSite();
-  if (lock === districtCaveCatalog) return districtCaveSite();
+  if (typeof lock === "string") {
+    const reader = readEdition(lock);
+    if (reader) return reader;
+  }
   const original = await stockSite();
   if (lock === undefined || lock === original.metadata.lock) return original;
   const active = await bundledSite();

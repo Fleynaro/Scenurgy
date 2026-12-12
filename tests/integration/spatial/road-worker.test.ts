@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { canonicalJson } from "@scenurgy/contracts";
 import type { SiteGeometry, SitePlan } from "@scenurgy/settlement-pack";
 import {
@@ -23,6 +23,7 @@ import {
   routeSite,
   siteForLock,
 } from "../../../apps/client/composition/site-installation";
+import { linkSiteEditions } from "../../../apps/client/composition/site/editions";
 import { materializeSite, openFrontierReader } from "../../../apps/client/compute/site";
 import { frontierSource, packetHash } from "../../../apps/client/compute/site/packet";
 import { executeSiteWork } from "../../../apps/client/compute/site/worker";
@@ -84,6 +85,36 @@ it("links only the exact stock + habitat + measured road deployment without chan
   expect(nearby.layeredRoads).toBe(true);
   await expect(siteForLock(nearby.metadata.lock)).rejects.toThrow(/Unlinked/u);
   await expect(siteForLock(foreign)).rejects.toThrow(/Unlinked/u);
+});
+
+it("can link an independently selected exact reader without opening its neighbours", async () => {
+  const alternate = await installSiteProviders([basinSitePack, layeredRoadSitePack]);
+  const catalog = alternate.metadata.lock;
+  const loadAlternate = vi.fn(() => Promise.resolve(alternate));
+  const loadReleased = vi.fn(roadPageSite);
+  const read = linkSiteEditions([
+    { catalog, load: loadAlternate },
+    { catalog: release, load: loadReleased },
+  ]);
+
+  expect(read(foreign)).toBeUndefined();
+  const first = read(catalog);
+  expect(first).toBeDefined();
+  expect(read(catalog)).toBe(first);
+  await expect(first).resolves.toBe(alternate);
+  expect(loadAlternate).toHaveBeenCalledOnce();
+  expect(loadReleased).not.toHaveBeenCalled();
+
+  const misplaced = linkSiteEditions([{ catalog, load: loadReleased }]);
+  await expect(misplaced(catalog)).rejects.toThrow(/Unlinked/u);
+  await expect(misplaced(catalog)).rejects.toThrow(/Unlinked/u);
+  expect(loadReleased).toHaveBeenCalledOnce();
+  expect(() =>
+    linkSiteEditions([
+      { catalog, load: loadAlternate },
+      { catalog, load: loadReleased },
+    ]),
+  ).toThrow(/Duplicate/u);
 });
 
 it.each([
