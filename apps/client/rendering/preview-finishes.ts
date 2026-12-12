@@ -3,7 +3,7 @@ import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { MaterialPluginBase } from "@babylonjs/core/Materials/materialPluginBase";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { createSurfacePalette } from "@scenurgy/asset-runtime";
-import type { SurfaceProfile } from "@scenurgy/asset-runtime";
+import type { SurfaceLookup, SurfaceProfile } from "@scenurgy/asset-runtime";
 import type { Scene } from "@babylonjs/core/scene";
 
 /** Resolved preview finish values; renderer owns the actual PBR material. */
@@ -125,10 +125,18 @@ class PreviewFinishDetail extends MaterialPluginBase {
 /**
  * @param appearance - Resolved stable slot appearance from prepared construction.
  * @param scene - Owning isolated renderer. Scene disposal releases its finishes.
+ * @param linked - Optional presentation-only factors from the exact recipient catalog.
  * @returns Shared-on-demand material for every part with this finish.
  */
-export function makePreviewFinish(appearance: string, scene: Scene): PBRMaterial {
-  const surface = palette(appearance);
+export function makePreviewFinish(
+  appearance: string,
+  scene: Scene,
+  linked?: SurfaceLookup,
+): PBRMaterial {
+  const external = linked?.(appearance);
+  if (external && (Object.hasOwn(finishes, appearance) || appearance === "studio:floor"))
+    throw new RangeError("Cannot replace a retained preview surface profile");
+  const surface = external ?? palette(appearance);
   const material = new PBRMaterial(appearance, scene);
   // Color3 is a linear factor at this boundary. Calling toLinearSpace again
   // would darken an already-linear input and also corrupt the floor swatch.

@@ -191,12 +191,16 @@ export const furnishing: PlayerCapability = {
         { runStaticAsset },
         { planFloor },
         { materializeWorldAssetView, worldAssetDetail },
+        { linkSurfaceProfiles },
+        { bundledAssetPacks },
       ] = await Promise.all([
         installation.resolve(furnishingModule),
         import("@scenurgy/generation"),
         import("../../assets/committed/static-asset-client"),
         import("../../assets/committed/floor-work"),
         import("../../world/world-asset-view"),
+        import("@scenurgy/asset-runtime"),
+        import("../../assets/committed/installed-packs"),
       ]);
       const root =
         source.kind === "fresh" ? await this.genesis(source.request) : source.journal.head();
@@ -204,6 +208,9 @@ export const furnishing: PlayerCapability = {
       const edition = await playerFloorForLock(root.catalog);
       const { manifests } = edition,
         setting = host.floorContext.setting;
+      // The exact installation owns the appearance table. Neither a worker
+      // display reply nor a Director draft can supply new material factors.
+      const surfaces = await linkSurfaceProfiles(edition.metadata, { setting }, bundledAssetPacks);
       let referenceBuilds = 0;
       const operations: FloorOperations = {
         measure: (job, stop) => {
@@ -299,6 +306,7 @@ export const furnishing: PlayerCapability = {
           status.dataset.coarsePieces = String(coarse);
           status.dataset.triangles = String(triangles);
         },
+        surfaces,
       );
       release = renderer.dispose;
       signal.addEventListener("abort", renderer.dispose, { once: true });

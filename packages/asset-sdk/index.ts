@@ -45,6 +45,7 @@ export {
   hashAssetRecipe,
   sealAssetRecipe,
 } from "./recipe";
+export type { LinearRgb, SurfaceColor, SurfaceProfile } from "./surface-profile";
 export { linkAssetProvider } from "./link";
 export type {
   AssetOperation,

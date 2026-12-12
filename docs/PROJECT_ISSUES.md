@@ -835,6 +835,8 @@ The [Arclight catalog cases](../tests/integration/assets/arclight-catalog.test.t
 
 **Committed view attribution, 2026-12-12.** Request correlation alone accepted a worker reply with unchanged geometry and recipe digest but a different appearance on a retained slot. The [receiving-side check](../apps/client/world/world-asset-view.ts) now compares actual rendered bindings and required LOD coverage against the World-owned construction. The [independent pack test](../tests/integration/generation/furnishing-evidence.test.ts) covers live publication, near/far recovery, metadata-only substitution and unchanged World state. This is partial T05g/MAT evidence, not a physical collider proof or mobile acceptance.
 
+**Independent static appearances, 2026-12-12.** The [linked manifest palette](../packages/asset-runtime/README.md) supplies exact installed static PBR factors to the ordinary furnishing display without editing the central swatches. [World and Babylon tests](../tests/integration/generation/furnishing-appearance-pack.test.ts) commit separate builder and pigment packs, display live and restored representations, and refuse wrong, missing, duplicate and malformed material data without changing the saved World. This does not certify textures, pixels, optical truth or mobile performance.
+
 ### P17
 
 **Release checks may accept missing evidence or rewrite visual references**

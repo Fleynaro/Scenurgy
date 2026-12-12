@@ -1,22 +1,6 @@
-import { ContractFault } from "@scenurgy/contracts";
-
-/** Linear light factors, before any lighting, tone mapping, or output transfer. */
-export type LinearRgb = readonly [number, number, number];
-
-/** A constant authored color explicitly identifies which transfer function applies. */
-export type SurfaceColor =
-  | { readonly space: "srgb8"; readonly hex: string }
-  | { readonly space: "linear"; readonly rgb: LinearRgb };
-
-/** Linked, constant-factor metallic/roughness material. It does not describe collision or optics. */
-export interface SurfaceProfile {
-  /** Stable named appearance the geometry slot actually requests. */ readonly appearance: string;
-  /** Bump when changing an existing profile's interpretation or factors. */ readonly version: number;
-  /** Outer surface albedo, not the color of a buried substrate. */ readonly albedo: SurfaceColor;
-  /** Linear microfacet roughness; zero is meaningful. */ readonly roughness: number;
-  /** Linear metallic factor of the outer surface. */ readonly metallic: number;
-  /** Optional emitted chromaticity; no lights or physics are implied. */ readonly emission?: SurfaceColor;
-}
+import { canonicalHash, ContractFault, parseSymbol } from "@scenurgy/contracts";
+import type { Catalog, CatalogScope } from "@scenurgy/contracts";
+import type { AssetProviderPack, LinearRgb, SurfaceProfile } from "@scenurgy/asset-sdk";
 
 /** Detached and immutable. A GPU adapter copies these factors; no Babylon objects live here. */
 export interface ResolvedSurface {
@@ -27,9 +11,18 @@ export interface ResolvedSurface {
   readonly emission: LinearRgb;
 }
 
-/** @returns A physically admitted factor, without silently clipping invalid provider data. */
-function factor(n: number, path: string): number {
-  if (!Number.isFinite(n) || n < 0 || n > 1)
+/** @param value - Installed descriptor or nested constant-factor color.
+ * @param path - Original source pointer. @returns A data-only candidate field bag. */
+function surfaceRecord(value: unknown, path: string): Readonly<Record<string, unknown>> {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new ContractFault("InvalidAsset", path, "Expected a constant surface record");
+  return value as Readonly<Record<string, unknown>>;
+}
+
+/** @param n - Raw authored channel. @param path - Color or factor pointer.
+ * @returns A physically admitted factor, without silently clipping invalid provider data. */
+function factor(n: unknown, path: string): number {
+  if (typeof n !== "number" || !Number.isFinite(n) || n < 0 || n > 1)
     throw new ContractFault("InvalidAsset", path, "Expected a finite linear factor in [0, 1]");
   return n;
 }
@@ -40,13 +33,26 @@ function channel(byte: string): number {
   return encoded <= 0.04045 ? encoded / 12.92 : ((encoded + 0.055) / 1.055) ** 2.4;
 }
 
-/** @returns A frozen copy even for already-linear input: author edits must not recolor live instances. */
-function resolveColor(color: SurfaceColor, path: string): LinearRgb {
+/** @param value - Raw color from the exact profile record. @param path - Source pointer.
+ * @returns A frozen copy even for linear input: author edits must not recolor live instances. */
+function resolveColor(value: unknown, path: string): LinearRgb {
+  const color = surfaceRecord(value, path);
   if (color.space === "linear") {
-    const [r, g, b] = color.rgb;
-    return Object.freeze([factor(r, path), factor(g, path), factor(b, path)] as const);
+    const { rgb } = color;
+    if (!Array.isArray(rgb) || rgb.length !== 3 || Object.keys(color).length !== 2)
+      throw new ContractFault("InvalidAsset", path, "Expected three tagged linear channels");
+    return Object.freeze([
+      factor(rgb[0], path),
+      factor(rgb[1], path),
+      factor(rgb[2], path),
+    ] as const);
   }
-  if (!/^#[a-f0-9]{6}$/iu.test(color.hex))
+  if (
+    color.space !== "srgb8" ||
+    Object.keys(color).length !== 2 ||
+    typeof color.hex !== "string" ||
+    !/^#[a-f0-9]{6}$/iu.test(color.hex)
+  )
     throw new ContractFault("InvalidAsset", path, "Expected a six-digit tagged sRGB color");
   return Object.freeze([
     channel(color.hex.slice(1, 3)),
@@ -66,13 +72,21 @@ export function createSurfacePalette(
   profiles: readonly SurfaceProfile[],
 ): (appearance: string) => ResolvedSurface {
   const result = new Map<string, ResolvedSurface>();
-  for (const [i, profile] of profiles.entries()) {
+  for (const [i, value] of profiles.entries()) {
     const path = "/surfaces/" + String(i);
+    const profile = surfaceRecord(value, path);
+    const { appearance, version } = profile;
     if (
-      result.has(profile.appearance) ||
-      profile.appearance.length === 0 ||
-      !Number.isSafeInteger(profile.version) ||
-      profile.version < 1
+      typeof appearance !== "string" ||
+      appearance.length === 0 ||
+      result.has(appearance) ||
+      Object.keys(profile).some(
+        (key) =>
+          !["appearance", "version", "albedo", "roughness", "metallic", "emission"].includes(key),
+      ) ||
+      typeof version !== "number" ||
+      !Number.isSafeInteger(version) ||
+      version < 1
     )
       throw new ContractFault(
         "InvalidAsset",
@@ -80,14 +94,14 @@ export function createSurfacePalette(
         "Duplicate or invalid versioned surface profile",
       );
     result.set(
-      profile.appearance,
+      appearance,
       Object.freeze({
-        version: profile.version,
+        version,
         albedo: resolveColor(profile.albedo, path + "/albedo"),
         roughness: factor(profile.roughness, path + "/roughness"),
         metallic: factor(profile.metallic, path + "/metallic"),
         emission: resolveColor(
-          profile.emission ?? { space: "linear", rgb: [0, 0, 0] },
+          profile.emission === undefined ? { space: "linear", rgb: [0, 0, 0] } : profile.emission,
           path + "/emission",
         ),
       }),
@@ -103,4 +117,59 @@ export function createSurfacePalette(
       );
     return found;
   };
+}
+
+/** A scene-owned exact mapping; undefined is absence, never a substitute finish. */
+export type SurfaceLookup = (appearance: string) => ResolvedSurface | undefined;
+
+/** @param catalog - Catalog rebuilt from the authority's original manifest pins.
+ * @param scope - Authorized setting for the presentation.
+ * @param packs - Locally installed asset declarations, not paths or records supplied by a draft.
+ * @returns One bounded, immutable lookup of the exact installed appearance factors.
+ * Manifests without these data add no material capability and retain their original bytes. */
+export async function linkSurfaceProfiles(
+  catalog: Catalog,
+  scope: CatalogScope,
+  packs: readonly AssetProviderPack[],
+): Promise<SurfaceLookup> {
+  const claimed = new Set<string>();
+  const all: SurfaceProfile[] = [];
+  const eligible = new Set<string>();
+  for (const pack of packs)
+    for (const { manifest } of [pack.current, ...(pack.families ?? []), ...(pack.retained ?? [])]) {
+      if (manifest.surfaceProfiles === undefined) continue;
+      const pin = catalog.packPin(manifest.namespace);
+      if (!pin || pin.version !== manifest.version) continue;
+      // Hash and use the same detached data. A later change to an installation
+      // object cannot recolor the active or restored World under its old pin.
+      const captured = structuredClone(manifest);
+      if ((await canonicalHash(captured)) !== pin.digest) continue;
+      if (claimed.has(pin.namespace))
+        throw new ContractFault("InvalidAsset", "/surfaceProfiles", "Duplicate surface edition");
+      claimed.add(pin.namespace);
+      const declared = new Map(
+        captured.symbols
+          .filter((entry) => entry.kind === "profile")
+          .map((entry) => [entry.id, entry]),
+      );
+      for (const profile of captured.surfaceProfiles ?? []) {
+        if (all.length >= 256)
+          throw new ContractFault(
+            "BudgetExceeded",
+            "/surfaceProfiles",
+            "Surface profile limit exceeded",
+          );
+        const row = surfaceRecord(profile, "/surfaceProfiles");
+        const id = parseSymbol(row.appearance, "/surfaceProfiles/appearance");
+        const definition = declared.get(id);
+        if (!id.startsWith(pin.namespace + ":") || !definition)
+          throw new ContractFault("InvalidAsset", "/surfaceProfiles", "Undeclared surface profile");
+        all.push(profile);
+        if (definition.settings && !definition.settings.includes(scope.setting)) continue;
+        catalog.resolve(id, "profile", scope, "/surfaceProfiles/appearance");
+        eligible.add(id);
+      }
+    }
+  const lookup = createSurfacePalette(all);
+  return (appearance) => (eligible.has(appearance) ? lookup(appearance) : undefined);
 }

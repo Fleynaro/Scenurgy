@@ -30,6 +30,7 @@ import type { FlightView } from "../../rendering/flight";
 import type { PlayerInspection } from "../../rendering/inspection";
 import { inspectPreview, readPreviewHit } from "./inspection";
 import { makePreviewFinish } from "../../rendering/preview-finishes";
+import type { SurfaceLookup } from "@scenurgy/asset-runtime";
 
 /** Reproducible preview viewpoints in the chair's local frame. */
 export const previewViews = ["Perspective", "Front", "Back", "Left", "Right"] as const;
@@ -144,6 +145,7 @@ function groupBounds(instances: readonly DisplayInstance[]) {
  * @param telemetry - Client facade. @param signal - Abort barrier during WebGL install.
  * @param parent - Cross-worker generation trace.
  * @param onDetail - Optional live projected resource measurement after rendering.
+ * @param surfaces - Exact installed extension factors for this World's retained slots.
  * @returns Disposable, pickable group.
  */
 export async function createAssetGroupRenderer(
@@ -153,6 +155,7 @@ export async function createAssetGroupRenderer(
   signal: AbortSignal,
   parent: TraceCarrier,
   onDetail?: (ready: boolean, coarse: number, triangles: number) => void,
+  surfaces?: SurfaceLookup,
 ): Promise<AssetPreviewRenderer> {
   const first = instances[0];
   if (!first || instances.length > 16) throw RangeError("Invalid displayed group size");
@@ -284,7 +287,7 @@ export async function createAssetGroupRenderer(
     const install = displayInstaller(scene, shadows, bindings, (appearance) => {
       let finish = finishes.get(appearance);
       if (!finish) {
-        finish = makePreviewFinish(appearance, scene);
+        finish = makePreviewFinish(appearance, scene, surfaces);
         finish.onError = (_effect, errors) => {
           describeFailure(new Error(errors));
         };

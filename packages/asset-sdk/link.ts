@@ -1,4 +1,5 @@
 import type { BuiltAsset } from "./geometry";
+import type { SurfaceProfile } from "./surface-profile";
 import type {
   BuildRequest,
   PreparedAsset,
@@ -18,6 +19,8 @@ export interface AssetProviderEdition {
     readonly version: string;
     readonly dependencies: readonly PackPin[];
     readonly symbols: readonly SymbolDefinition[];
+    /** Optional static factors covered by this same manifest's exact artifact digest. */
+    readonly surfaceProfiles?: readonly SurfaceProfile[];
   };
   /** @param pin - Independently verified local artifact address. @returns Exact provider registrations for this edition, optionally loaded on demand after digest verification. */
   readonly link: (

@@ -150,7 +150,12 @@ export async function loadCatalog(pins: readonly PackPin[], source: ManifestSour
       if (error instanceof ContractFault) throw new ContractFault(error.code, path + error.path, error.message);
       return reject("Invalid UTF-8 manifest", path);
     }
-    const manifest = record(raw, path, ["schemaVersion", "namespace", "version", "dependencies", "symbols"]);
+    const manifest = record(raw, path, ["schemaVersion", "namespace", "version", "dependencies", "symbols"], ["surfaceProfiles"]);
+    // The pinned artifact covers appearance data, but the catalog does not
+    // resolve PBR factors or infer optical/physical substance from them.
+    if (manifest.surfaceProfiles !== undefined &&
+      array(manifest.surfaceProfiles, path + "/surfaceProfiles").length > 128)
+      throw new ContractFault("BudgetExceeded", path + "/surfaceProfiles", "Manifest surface profile limit exceeded");
     if (manifest.schemaVersion !== 1 || manifest.namespace !== pin.namespace || manifest.version !== pin.version) reject("Manifest identity does not match pin", path);
     const dependencies = new Set<string>();
     for (const [i, item] of array(manifest.dependencies, path + "/dependencies").entries()) {
