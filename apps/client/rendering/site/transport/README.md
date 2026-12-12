@@ -225,3 +225,12 @@ retained survey and signed pages. This path is optional and **unbound**.
 use independent cold continuations and shifted footing choices. A changed
 paving vertex, a disagreement confined to the physical stream or a missing
 byte of attribution budget rejects the whole staged page.
+
+## Nominate footing heights from the original road source
+
+`measureRoadSourceOffers` enumerates bounded footprints without inventing a
+foundation height. The issued source lends only the exact original cropped
+visual and native sheets for each footprint. It charges the same count and
+byte limits as ordinary source reads and never returns a partial success after
+exhaustion or retirement. These candidates are not a completed deck, World
+publication or active road. The ordinary route and support checks still apply.

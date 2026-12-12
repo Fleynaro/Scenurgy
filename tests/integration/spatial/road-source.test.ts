@@ -21,13 +21,14 @@ import {
 } from "@scenurgy/settlement-pack/transport/bearing";
 import { extractBearingSource } from "@scenurgy/settlement-pack/transport/bearing-source";
 import {
+  measureRoadSourceOffers,
   openRoadSource,
   roadSourceCurrent,
   type RoadSource,
   type RoadSourceScope,
 } from "../../../apps/client/rendering/site/transport/source";
 import { placeForeignBody } from "../generation/occupied-fixture";
-import { id, retain, read, samples, pitch } from "./frontier-road-source";
+import { id, retain, read, samples, pitch, type Sample } from "./frontier-road-source";
 const signal = new AbortController().signal;
 /** @param journal - Real active World. @param cell - Declared page. @param port - Exact dry outlet.
  * @returns A selector, never a supplied recipe, survey hash or body. */
@@ -41,7 +42,7 @@ function scopeFor(journal: WorldJournal, cell: site.Cell, port: string): RoadSou
 }
 /** @param profile - One real signed World. @returns Independent pre-existing oracle
  * plus the actual reader under test. No test-side geometry enters production. */
-async function fixture(profile: (typeof samples)[number]) {
+async function fixture(profile: Sample) {
   const world = await retain(profile);
   const oracle = await read(world.journal, profile);
   const kit = await installSiteProviders([habitatSitePack]);
@@ -400,4 +401,59 @@ it("does not let a mobile selector change pages or altered native triangles pass
     }),
   ).rejects.toMatchObject({ name: "AbortError" });
   expect(journal.captureRootCheckpoint()).toEqual(saved);
+});
+
+it("measures held-out supports through the shared crop budget without copying entire pages", async () => {
+  const { journal, cold, kit, oracle, source, scope } = await fixture({ seed: 97_444_801, yaw: 2 });
+  const profile = {
+    frame: source.frame,
+    deckId: id("metered-deck"),
+    foundationId: source.landId,
+    start: oracle.mm(-15000, 5000, 0),
+    end: oracle.mm(15000, 6500, 0),
+    widthMm: 1000,
+    windows: [
+      { firstMm: 2500, lastMm: 5000 },
+      { firstMm: 25000, lastMm: 27500 },
+    ],
+    cap: 4,
+    lengthMm: 2500,
+  };
+  const identify = (ordinal: number) => ({ id: id("metered:" + String(ordinal)), cost: ordinal });
+  expect(measureRoadSourceOffers({ ...source }, profile, identify)).toEqual({ kind: "Stale" });
+  expect(
+    measureRoadSourceOffers(source, { ...profile, foundationId: source.owner }, identify),
+  ).toEqual({
+    kind: "Invalid",
+  });
+
+  const restored = cold();
+  const fresh = await openRoadSource(restored, kit, scope, signal, { maxLookups: 3 });
+  if (fresh.kind !== "Ready") throw Error(fresh.reason);
+  const result = measureRoadSourceOffers(fresh.source, profile, identify);
+  expect(result).toMatchObject({ kind: "Measured", tested: 2, truncated: false });
+  if (result.kind !== "Measured") throw Error(result.kind);
+  expect(result.candidates.map(({ request }) => request.groundMm)).toEqual([1000, 625]);
+  expect(fresh.source.surface(source.owner, "path").kind).toBe("Surface");
+  expect(fresh.source.surface(source.owner, "path")).toEqual({
+    kind: "Rejected",
+    reason: "BudgetExceeded",
+  });
+
+  const limited = await openRoadSource(journal, kit, scope, signal, { maxLookups: 1 });
+  if (limited.kind !== "Ready") throw Error(limited.reason);
+  // Even a physically valid first crop cannot escape a failed second lookup.
+  expect(measureRoadSourceOffers(limited.source, profile, identify)).toEqual({
+    kind: "BudgetExceeded",
+  });
+
+  const controller = new AbortController();
+  const expired = await openRoadSource(journal, kit, scope, controller.signal, { maxLookups: 2 });
+  if (expired.kind !== "Ready") throw Error(expired.reason);
+  expect(
+    measureRoadSourceOffers(expired.source, profile, (ordinal) => {
+      if (ordinal === 1) controller.abort();
+      return identify(ordinal);
+    }),
+  ).toEqual({ kind: "Stale" });
 });

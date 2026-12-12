@@ -1,7 +1,7 @@
 import type { DurableId } from "@scenurgy/contracts";
 import { bearingPositions, type BearingPositions } from "./bearing-positions";
 import { measureBearingSeat, type RoadBearingRequest, type RoadBearingSurvey } from "./bearing";
-import { extractBearingSource } from "./bearing-source";
+import { extractBearingSource, type BearingFootprint, type BearingSource } from "./bearing-source";
 import { validBearingCost, type BearingCandidate } from "./bearing-chain";
 
 type Land = RoadBearingSurvey["foundation"];
@@ -38,6 +38,23 @@ export function measureBearingOffers(
     !["soil", "foundation"].includes(foundation.kind)
   )
     return { kind: "Invalid" };
+  return measureBearingOffersFrom(
+    profile,
+    (footprint) => extractBearingSource(footprint, foundation),
+    identify,
+    signal,
+  );
+}
+
+/** The host can lend its narrower metered crop port rather than detach a full
+ * page. Scope, exact witness heights and prefix failure still behave alike. */
+export function measureBearingOffersFrom(
+  profile: BearingPositions,
+  cropFootprint: (footprint: BearingFootprint) => BearingSource,
+  identify: (ordinal: number) => BearingOfferIdentity | undefined,
+  signal?: AbortSignal,
+): MeasuredBearingOffers {
+  signal?.throwIfAborted();
   const alternatives = bearingPositions(profile);
   if (alternatives.kind === "Invalid" || alternatives.kind === "BudgetExceeded")
     return alternatives;
@@ -58,9 +75,7 @@ export function measureBearingOffers(
       return { kind: "Invalid" };
     identities.add(declared.id);
     const base = { ...seat, id: declared.id };
-    // Height is irrelevant to this bounded XZ crop. Do not carry the zero
-    // into a physical assertion; the real indexed surface must nominate it.
-    const crop = extractBearingSource({ ...base, groundMm: 0 }, foundation);
+    const crop = cropFootprint(base);
     tested++;
     if (crop.kind !== "Patch") {
       if (crop.reason === "BudgetExceeded") return { kind: "BudgetExceeded" };

@@ -7,6 +7,12 @@ type Stream = "geometry" | "collision";
 type Refusal = "InvalidSource" | "BudgetExceeded" | "MissingTriangles";
 type Bounds = readonly [minX: number, minZ: number, maxX: number, maxZ: number];
 
+/** A footprint query has no certified foundation height or stock identity. */
+export type BearingFootprint = Pick<
+  RoadBearingRequest,
+  "foundationId" | "frame" | "fromMm" | "toMm" | "widthMm"
+>;
+
 export type BearingSource =
   | { readonly kind: "Patch"; readonly foundation: Land }
   | { readonly kind: "Rejected"; readonly reason: Refusal | "Scope"; readonly stream?: Stream };
@@ -92,7 +98,7 @@ function crop(mesh: RouteMesh, bounds: Bounds): RouteMesh | Refusal {
  * independent bearing verifier must still check precise render and collision contact.
  * The host, not this function, authenticates the source mesh and author's land rights.
  */
-export function extractBearingSource(request: RoadBearingRequest, source: Land): BearingSource {
+export function extractBearingSource(request: BearingFootprint, source: Land): BearingSource {
   if (
     source.id !== request.foundationId ||
     source.frame !== request.frame ||

@@ -10,9 +10,15 @@ import {
   planSiteFrontier,
   type FrontierMouth,
 } from "@scenurgy/settlement-pack/frontier";
-import type { RoadBearingRequest } from "@scenurgy/settlement-pack/transport/bearing";
+import {
+  measureBearingOffersFrom,
+  type BearingOfferIdentity,
+  type MeasuredBearingOffers,
+} from "@scenurgy/settlement-pack/transport/bearing-offers";
+import type { BearingPositions } from "@scenurgy/settlement-pack/transport/bearing-positions";
 import {
   extractBearingSource,
+  type BearingFootprint,
   type BearingSource,
 } from "@scenurgy/settlement-pack/transport/bearing-source";
 import { WorldFault, type EventBatch, type WorldJournal } from "@scenurgy/world";
@@ -85,7 +91,7 @@ export interface RoadSource extends RoadSourceScope {
   /** @param request - A proposed footing against the signed soil in this frame.
    * @returns A fresh measured excerpt or refusal. A retired lease reports Scope.
    * Contact, clearance, obstacle coverage and placement remain separate obligations. */
-  bearing(request: RoadBearingRequest): BearingSource;
+  bearing(footprint: BearingFootprint): BearingSource;
 }
 type Reject = Failure | "Occupied" | "InvalidSource" | "Port" | "Frame" | "Physical";
 export type RoadSourceResult =
@@ -113,6 +119,30 @@ export function roadSourceCurrent(
 ) {
   const proof = issued.get(source);
   return proof?.journal === journal && proof.kit === kit && proof.current();
+}
+
+/** Generate physically measured options through the issued source lease.
+ * One operation charges the same shared call and byte meters as other
+ * lookups, and an invalidated lease never returns a successful prefix. */
+export function measureRoadSourceOffers(
+  source: RoadSource,
+  profile: BearingPositions,
+  identify: (ordinal: number) => BearingOfferIdentity | undefined,
+  signal?: AbortSignal,
+): MeasuredBearingOffers | { readonly kind: "Stale" } {
+  signal?.throwIfAborted();
+  const proof = issued.get(source);
+  if (!proof?.current()) return { kind: "Stale" };
+  if (source.frame !== profile.frame || source.landId !== profile.foundationId)
+    return { kind: "Invalid" };
+  const result = measureBearingOffersFrom(
+    profile,
+    (footprint) => source.bearing(footprint),
+    identify,
+    signal,
+  );
+  signal?.throwIfAborted();
+  return proof.current() ? result : { kind: "Stale" };
 }
 
 type Measured = Extract<Awaited<ReturnType<typeof measureRoadSource>>, { kind: "Measured" }>;
