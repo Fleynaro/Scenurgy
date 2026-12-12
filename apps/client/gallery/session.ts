@@ -8,7 +8,7 @@ interface Pending {
   readonly token: number;
   readonly receive: (result: Output) => void;
   cancelled: boolean;
-  span?: OperationObservation;
+  span?: Pick<OperationObservation, "finish">;
 }
 
 /** A bounded compressed cache. DOM elements own their own object URLs only while visible. */
@@ -86,6 +86,12 @@ export class GallerySession {
       next.cancelled = true;
       const i = this.pending.indexOf(next);
       if (i >= 0) this.pending.splice(i, 1);
+      // One active long bake may be inside a synchronous solver. Terminate
+      // it before accepting a replacement to fence all obsolete frames.
+      if (this.active === next && job.kind === "motion") {
+        this.stop();
+        this.pump();
+      }
     };
   }
   private stop() {
@@ -100,7 +106,14 @@ export class GallerySession {
     const task = this.pending.shift();
     if (!task) return;
     this.active = task;
-    task.span = this.telemetry.observe("gallery." + task.job.kind);
+    const span = this.telemetry.start("gallery." + task.job.kind);
+    task.span = {
+      finish: (outcome, reason, attributes) => {
+        if (attributes) span.setAttributes(attributes);
+        if (reason) span.setAttribute("scenurgy.reason", reason);
+        this.telemetry.finish(span, outcome);
+      },
+    };
     try {
       if (!this.worker) {
         const worker = new Worker(new URL("./gallery.worker.ts", import.meta.url), {
@@ -121,7 +134,11 @@ export class GallerySession {
       this.timeout = window.setTimeout(() => {
         this.fail("Preview generation timed out.");
       }, 30000);
-      this.worker.postMessage({ ...task.job, token: task.token });
+      this.worker.postMessage({
+        ...task.job,
+        token: task.token,
+        trace: this.telemetry.inject(span),
+      });
     } catch {
       this.fail("Preview worker unavailable.");
     }

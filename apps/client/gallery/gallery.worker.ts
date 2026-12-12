@@ -1,3 +1,5 @@
+import { installation } from "../composition/installed-packs";
+import { Telemetry } from "@scenurgy/telemetry";
 import { rigBuffers } from "@scenurgy/asset-sdk";
 import type { GalleryBuilder, GalleryModel } from "@scenurgy/asset-sdk";
 import { checkedValues, discover, measure } from "./catalog";
@@ -10,6 +12,7 @@ import { createThumbnail } from "./rendering/thumbnail";
 const installed = discover(
   import.meta.glob<{ default: readonly GalleryBuilder[] }>("../../../asset-packs/*/gallery.ts"),
 );
+const telemetry = new Telemetry("scenurgy.gallery.worker", false);
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 
 /** @param model - Validated, ephemeral geometry. @param spin - Encode only one initial view
@@ -34,6 +37,39 @@ async function run(task: Task): Promise<void> {
     scope.postMessage({ ...result, token: task.token }, transfer);
   };
   try {
+    if (task.kind === "motion") {
+      const span = telemetry.start(
+        "motion.bake",
+        {
+          "motion.provider": task.provider,
+          "motion.version": task.version,
+          "motion.frames": task.count,
+          "motion.seed": task.request.seed,
+        },
+        telemetry.extract(task.trace ?? {}),
+      );
+      let done = false;
+      try {
+        const provider = (await installation.motions()).find(
+          (p) => p.id === task.provider && p.version === task.version,
+        );
+        if (!provider || !Number.isInteger(task.count) || task.count < 0 || task.count > 181)
+          throw Error("Invalid motion bake");
+        telemetry.log("debug", "motion.compile", span);
+        const program = provider.compile(task.rig, task.request);
+        const frames = Array.from({ length: task.count }, (_, i) => program.sample(i / 30));
+        span.setAttribute(
+          "motion.diagnostics",
+          frames.reduce((n, f) => n + f.diagnostics.length, 0),
+        );
+        telemetry.log("trace", "motion.bake.complete", span);
+        send({ kind: "motion", frames });
+        done = true;
+      } finally {
+        telemetry.finish(span, done ? "ok" : "error");
+      }
+      return;
+    }
     const { builders, catalog } = await installed;
     if (task.kind === "catalog") {
       send({ kind: "catalog", catalog });
