@@ -264,3 +264,5 @@ export function examples(catalog: ReadonlyMap<string, GalleryBuilder>): GalleryP
   }
   return presets;
 }
+
+export { layouts as spaceLayouts };
