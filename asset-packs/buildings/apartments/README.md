@@ -35,3 +35,15 @@ Run `npx vitest run tests/unit/apartment-parameters.test.ts` to check the [admis
 Run `npm run dev` and open `/models.html?model=buildings%2Fapartments`, or choose **Buildings → Apartments**. [The gallery card](gallery.ts) exposes all design controls plus seed, level and cutaway. Its [36 thumbnails](thumbnails.jpg) are Near renders of the actual examples in inspector order. Amber Avenue starts with the complete envelope. Select **Green balconies** for an unfurnished walk-up with two entrances. Under **Interior**, enable **Build empty rooms (Near)**, then select **Representation → Cutaway storey** (1 is ground), **Top**, and **Regenerate**. Try a different number of rooms, a wider stair, or an empty lift shaft. Returning the cut to zero restores the entire building. The [preview](preview.ts) never persists camera edits as architectural pins.
 
 The existing model prompt translator receives the same keys, bounds and choices. For example, ask for “a five-storey panel block with green balcony rails, touches of Gothic revival and visible weathering”. Inspect the draft before regenerating. The condition control applies to the building as a whole. The [gallery tests](../../../tests/unit/apartment-gallery.test.ts) check every prompt field, validate all preset values and measure all three representations, without calling a hosted model.
+
+## Visual review and reproduction
+
+[The Playwright workflow](../../../tests/browser/apartment.spec.ts) opens the real workbench, switches all three levels, exports fifteen Amber Avenue frames, selects a decoded thumbnail, changes room count and shaft availability, cuts the slab stack and verifies picking. Run `npm run test:browser -- apartment.spec.ts`. Inspect the exported PNGs as well as the counts. Differing image hashes alone cannot establish architectural quality.
+
+![Amber Avenue in perspective and from the four streets at three levels](levels.jpg)
+
+Rows show Near, Mid and Far. Columns show perspective, front, right, back and left. The illuminated uprights stay continuous along the stepped skyline. The workbench default lighting and grid were used for this sheet. On the [daylight comparison sheet](forms.jpg), each three-row group adds a sixth, overhead camera. From top to bottom, select Zinc and limestone, Quarter turn and The drum. Keep the preset seed, daylight intensity 1 and grid off. The first case checks party walls on the short wing. The other two check twist and radial balcony spacing. The Babylon.js viewer rendered these generated meshes in Chromium WebGL.
+
+![Second-floor sections in perspective and plan](sections.jpg)
+
+Set the cut to 2 and select Green balconies, Zinc and limestone and Paper lantern, respectively. Pale reflective fascia initially hid the partition edges in plan. The inside walking surface now has its own diffuse finish. Close inspection also caught an unsupported lantern at a pointed roof apex. The deck sizing check in the roof suite now covers this at every LOD. [Interior views](interior/circulation.jpg) isolate stairs and landings at eye height.
