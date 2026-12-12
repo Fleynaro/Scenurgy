@@ -20,7 +20,10 @@ export const legacyHouses = vocabulary("houses", "residential");
 export function houseEdition(pin: Pick<PackPin, "namespace" | "version">) {
   if (
     pin.namespace === houses.namespace &&
-    (pin.version === "1.0.0" || pin.version === "1.1.0" || pin.version === "1.2.0")
+    (pin.version === "1.0.0" ||
+      pin.version === "1.1.0" ||
+      pin.version === "1.2.0" ||
+      pin.version === "1.3.0")
   )
     return { symbols: houses, extended: true };
   if (

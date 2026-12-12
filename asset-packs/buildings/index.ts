@@ -3,6 +3,7 @@ export {
   buildingsManifest,
   legacyBuildingsManifest1_0,
   legacyBuildingsManifest1_1,
+  legacyBuildingsManifest1_2,
   legacyHousesManifest1_0,
   legacyHousesManifest1_1,
 } from "./worker-assets";
@@ -20,3 +21,10 @@ export {
   type Commercial,
   type CommercialRecipe,
 } from "./commercial";
+export {
+  IndustrialBuilder,
+  decodeIndustrial,
+  linkIndustrial,
+  type Industrial,
+  type IndustrialRecipe,
+} from "./industrial";

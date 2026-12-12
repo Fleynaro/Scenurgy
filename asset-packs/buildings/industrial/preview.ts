@@ -1,0 +1,77 @@
+import type { GalleryModel, GalleryValues, GalleryMesh } from "@scenurgy/asset-sdk";
+import { parseWorldSeed } from "@scenurgy/contracts";
+import { houses } from "../houses/symbols";
+import { mesh, slot } from "../houses/mesh";
+import { palette } from "./materials";
+import { decodeIndustrial } from "./parameters";
+import { survey } from "./survey";
+import { variationKey } from "./variation";
+
+/** @param values - Complete data from the gallery worker. @returns A single transferable
+ * representation, with the same triangle ownership and swatches as the asset recipe.
+ * An editor cut removes upper storeys before allocating buffers. */
+export async function preview(values: GalleryValues): Promise<GalleryModel> {
+  const { lod, seed, cutaway, ...pins } = values;
+  const level = ["near", "mid", "far"].indexOf(String(lod));
+  if (
+    level < 0 ||
+    typeof seed !== "number" ||
+    typeof cutaway !== "number" ||
+    !Number.isInteger(cutaway) ||
+    cutaway < 0 ||
+    cutaway > 10
+  )
+    throw Error("Invalid industrial preview");
+  const p = decodeIndustrial(pins),
+    variation = await variationKey(parseWorldSeed(seed), "buildings:industrial");
+  const cut = p.interior && !level ? Math.min(p.floors, cutaway) : 0;
+  const { d, entries } = survey(p, variation, level, cut);
+  const finishes = palette(p),
+    owners = new Map(d.shapes.map((s) => [slot(s), s]));
+  const meshes = mesh(d).map((batch): GalleryMesh => {
+    const surfaces = batch.surfaces.map((range) => {
+      const s = owners.get(range.slot);
+      if (!s) throw Error("Unbound industrial surface");
+      return { ...range, part: s.id };
+    });
+    const first = surfaces[0],
+      role = first && owners.get(first.slot)?.finish;
+    if (!role) throw Error("Empty industrial batch");
+    const material = houses.paint(role),
+      appearance = finishes[material];
+    if (!appearance) throw Error("Missing architectural finish");
+    const { rgb, ...settings } = appearance;
+    return {
+      ...settings,
+      part: role,
+      material,
+      color: [(rgb >>> 16) / 255, ((rgb >>> 8) & 255) / 255, (rgb & 255) / 255],
+      positions: batch.positions,
+      normals: batch.normals,
+      indices: batch.indices,
+      surfaces,
+    };
+  });
+  const groups = Array.from(d.groups.values());
+  const count = (type: string) => groups.filter((g) => g.type === type).length;
+  return {
+    meshes,
+    facts: {
+      Provider: "buildings:industrial",
+      LOD: level,
+      Storeys: p.floors,
+      Halls: entries.length,
+      Use: p.purpose,
+      Bridges: count("TransferBridge"),
+      Chimneys: count("Chimney"),
+      Silos: count("Silo"),
+      Tanks: count("StorageTank"),
+      Mezzanines: count("Mezzanine"),
+      Rooms: count("Room"),
+      "Stair treads": d.shapes.filter((s) => s.type === "StairTread").length,
+      "Lift landings": count("ElevatorShaft"),
+      Section: cut || "Whole building",
+      "Visible parts": new Set(d.shapes.map((s) => s.id)).size,
+    },
+  };
+}

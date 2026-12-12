@@ -1,3 +1,8 @@
+import { facadeTypes as industrialWalls } from "./industrial/facade";
+import { interiorTypes as industrialRooms } from "./industrial/interior";
+import { roofTypes as industrialRoofs } from "./industrial/roof";
+import { serviceTypes } from "./industrial/services";
+import { accessTypes } from "./industrial/access";
 import { facadeTypes as commercialFronts } from "./commercial/facade";
 import { roofTypes as commercialRoofs } from "./commercial/roof";
 import { interiorTypes as commercialRooms } from "./commercial/interior";
@@ -127,7 +132,7 @@ const publicTypes = new Set([
   ...commercialRooms,
   ...commercialRoofs,
 ]);
-export const buildingsManifest: typeof legacyBuildingsManifest1_1 = {
+export const legacyBuildingsManifest1_2: typeof legacyBuildingsManifest1_1 = {
   ...legacyBuildingsManifest1_1,
   version: "1.2.0",
   symbols: [
@@ -150,6 +155,40 @@ export const buildingsManifest: typeof legacyBuildingsManifest1_1 = {
   ],
 };
 
+// Append, never reorder, previously published symbols. An industrial handrail
+// has the same semantics as one on an apartment stair irrespective of paint.
+const installed = new Set(legacyBuildingsManifest1_2.symbols.map((s) => s.id));
+const industrialTypes = new Set([
+  "IndustrialHall",
+  ...industrialWalls,
+  ...industrialRooms,
+  ...industrialRoofs,
+  ...serviceTypes,
+  ...accessTypes,
+]);
+export const buildingsManifest: typeof legacyBuildingsManifest1_0 = {
+  ...legacyBuildingsManifest1_2,
+  version: "1.3.0",
+  symbols: [
+    ...legacyBuildingsManifest1_2.symbols,
+    {
+      id: key("IndustrialBuilding"),
+      kind: "type",
+      label: "Industrial and technical building",
+      aliases: ["factory", "warehouse", "industrial hall", "hangar", "depot"],
+    },
+    {
+      id: key("industrial"),
+      kind: "provider",
+      label: "Industrial building builder",
+      outputs: [key("IndustrialBuilding")],
+    },
+    ...Array.from(industrialTypes)
+      .filter((label) => !installed.has(key(label)))
+      .map((label): SymbolDefinition => ({ id: key(label), kind: "type", label })),
+  ],
+};
+
 /** @param pin - Exact digest verified by the worker. @returns The original operation. */
 const link = async (pin: PackPin) => [(await import("./houses")).linkHouse(pin)];
 /** @param pin - Verified catalog. @returns Both operations present since edition 1.1. */
@@ -157,15 +196,21 @@ const housing = async (pin: PackPin) => [
   ...(await link(pin)),
   (await import("./apartments")).linkApartment(pin),
 ];
+/** @param pin - Exact catalog carrying both housing and public buildings. */
+const civic = async (pin: PackPin) => [
+  ...(await housing(pin)),
+  (await import("./commercial")).linkCommercial(pin),
+];
 export default {
   current: {
     manifest: buildingsManifest,
     link: async (pin: PackPin) => [
-      ...(await housing(pin)),
-      (await import("./commercial")).linkCommercial(pin),
+      ...(await civic(pin)),
+      (await import("./industrial")).linkIndustrial(pin),
     ],
   },
   retained: [
+    { manifest: legacyBuildingsManifest1_2, link: civic },
     { manifest: legacyBuildingsManifest1_1, link: housing },
     { manifest: legacyBuildingsManifest1_0, link },
     { manifest: legacyHousesManifest1_1, link },
