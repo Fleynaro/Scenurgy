@@ -33,7 +33,18 @@
     "./commercial/links": "./commercial/links.ts",
     "./commercial/survey": "./commercial/survey.ts",
     "./commercial/examples": "./commercial/examples.ts",
-    "./commercial/materials": "./commercial/materials.ts"
+    "./commercial/materials": "./commercial/materials.ts",
+    "./industrial/parameters": "./industrial/parameters.ts",
+    "./industrial/plan": "./industrial/plan.ts",
+    "./industrial/roof": "./industrial/roof.ts",
+    "./industrial/facade": "./industrial/facade.ts",
+    "./industrial/interior": "./industrial/interior.ts",
+    "./industrial/materials": "./industrial/materials.ts",
+    "./industrial/survey": "./industrial/survey.ts",
+    "./industrial/examples": "./industrial/examples.ts",
+    "./industrial/services": "./industrial/services.ts",
+    "./industrial/access": "./industrial/access.ts",
+    "./industrial/construction": "./industrial/construction.ts"
   },
   "dependencies": {
     "@scenurgy/asset-sdk": "0.1.0",

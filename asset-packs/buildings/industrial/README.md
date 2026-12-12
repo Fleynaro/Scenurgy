@@ -2,6 +2,8 @@
 
 [Buildings](../README.md) · [Builder requirements](../AGENTS.md) · [Asset SDK](../../../packages/asset-sdk/README.md)
 
-Reserved for factories, workshops, warehouses, hangars and technical buildings. This family will own the building shell, clear structural spans, loading bays and built-in access platforms. Movable machinery and stock are separate assets.
+[Parameters](parameters.ts) admits sparse scalar assignments and produces the immutable controls used by the worker and the model editor. Styles are independent weights. A purpose supplies defaults to specialists without identifying a particular drawing. Furniture, vehicles and movable production equipment belong to other providers.
 
-This directory contains no implementation. It provides no worker operation or gallery card. Future verification should cover clearances at loading doors, service access and the alignment of platforms with their supports.
+[Hall planning](plan.ts) constructs a compound of convex upright halls in right-handed site metres. The front is +Z, the service yard is behind the longest hall, and +Y is up. Width and depth refer to the inside of a primary hall. Circular sections use the larger requested dimension. A secondary wing can change width, depth and floor count. Each ring retains a centred loading facet and side transfer facets. Every specialist receives the same support lines. The largest centred rectangle of the same aspect is measured from edge half-spaces, protecting a continuous service core independently of the corner treatment.
+
+Use `npx vitest run tests/unit/industrial-plan.test.ts` for independent admission, edge-containment, level and separation probes. This first checkpoint supplies the domain and planner only.
