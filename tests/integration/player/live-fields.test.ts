@@ -239,8 +239,8 @@ it("moves only a child field beside a measured trip, rebinds both profiles and r
     for (const body of [restored, auto.values, sel.values])
       expect((await editor.author(seed, suffix, body)).hash).toBe(request.hash);
     const world = new WorldJournal(root);
-    // No grant is added to the application. The isolated reader owns a
-    // fresh scene and contacts for these exact four opt-in suppliers.
+    // This test deliberately assembles the grant independently. The isolated
+    // reader owns fresh contacts for exactly these four opt-in suppliers.
     await session(async (read) => {
       const gateway = await siteGeneration(world, undefined, { installation: kit, course: read });
       const result = await gateway.handle(request.command, signal);

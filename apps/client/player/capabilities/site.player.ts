@@ -4,6 +4,8 @@ import {
   siteForLock,
   routeCatalog,
   routeSite,
+  layeredSite,
+  layeredCatalog,
 } from "../../composition/site-installation";
 import { installation } from "../../composition/installed-packs";
 import { siteModule } from "@scenurgy/settlement-pack/manifest";
@@ -429,6 +431,18 @@ export const registration = {
             "Local survey with stock objects and distinct bridges. Require one walk between two entrances along a road section, on a grid up to 32 × 32. Native contact required.",
           promptHint:
             "Stock local survey. One optional directed walk along a road section between entrances, up to 32 × 32 cells. Separate bridges over the same river can use different names and regions.",
+        },
+      },
+      {
+        label: "Layered regions",
+        catalog: layeredCatalog,
+        capability: {
+          ...site,
+          ...siteAuthoring(layeredSite),
+          requirementsHint:
+            "Set moving region defaults and override individual cell layers. Includes stock objects, distinct bridges and one optional measured walk. No regional expansion. A measured walk needs native contact and at most 32 × 32 cells.",
+          promptHint:
+            "Stock local survey with nested region defaults, per-layer point overrides, named bridges and one optional directed walk between entrances (32 × 32 maximum with a required walk).",
         },
       },
     ],

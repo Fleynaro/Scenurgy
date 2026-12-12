@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
-test("keeps one Composer, separate drafts and the original undo across both tool switches", async ({
+test("keeps one Composer, separate drafts and the original undo across the three tools", async ({
   page,
 }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -29,7 +29,17 @@ test("keeps one Composer, separate drafts and the original undo across both tool
   await cell.click();
   await expect(cell).toHaveAccessibleName(/Road 1/u);
   await expect(page.locator("#sketch")).toHaveCount(1);
+  await tool.selectOption("Layered regions");
+  await expect(page.getByLabel("Default layer")).toHaveCount(1);
+  await expect(input).toHaveValue("");
+  await input.fill("cedar");
+  await action("Start empty").click();
+  await action("Forest").click();
+  await cell.click();
+  await expect(cell).toHaveAccessibleName(/Forest 1/u);
+  await expect(page.locator("#sketch")).toHaveCount(1);
   await tool.selectOption("Standard");
+  await expect(page.getByLabel("Default layer")).toHaveCount(0);
   await expect(cell).toHaveAccessibleName(/Water 1/u);
   await expect(cell).not.toHaveAccessibleName(/Road 1/u);
   await expect(input).toHaveValue("drawbridge");
@@ -46,8 +56,14 @@ test("keeps one Composer, separate drafts and the original undo across both tool
   await action("Undo edit").click();
   await expect(cell).toHaveAccessibleName(/Unpainted/u);
 
+  await tool.selectOption("Layered regions");
+  await expect(input).toHaveValue("cedar");
+  await expect(cell).toHaveAccessibleName(/Forest 1/u);
+  await action("Undo edit").click();
+  await expect(cell).toHaveAccessibleName(/Unpainted/u);
+
   // A historical portable request legitimately selects a retained reader.
-  // That is not permission to silently migrate the draft to either tool.
+  // That is not permission to silently migrate the draft to any active tool.
   await page.locator("#preset-file").setInputFiles({
     name: "prior.json",
     mimeType: "application/json",
