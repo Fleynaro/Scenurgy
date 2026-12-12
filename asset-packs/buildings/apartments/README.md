@@ -1,7 +1,9 @@
-# Apartment buildings
+# Apartments
 
-[Buildings](../README.md) · [Builder requirements](../AGENTS.md) · [Asset SDK](../../../packages/asset-sdk/README.md)
+[Buildings](../README.md) · [Provider requirements](../AGENTS.md) · [Asset SDK](../../../packages/asset-sdk/README.md)
 
-Reserved for multi-unit residential buildings, from low-rise apartment blocks to residential towers. Shared entrances, circulation between storeys and individual apartments belong here. The existing [Houses](../houses/README.md) builder covers private homes.
+The [apartment domain](parameters.ts) describes one multi-unit building. It accepts sparse assignments, rejects unknown fields and explicit invalid values, and freezes every admitted scalar in a complete recipe. The same tables describe the grouped inspector fields and the model prompt domains. All distances are local metres, rotations are degrees, counts are integral, packed colours are sRGB and each architectural influence has its own continuous weight in [0, 1]. A slider step describes the editor, so continuous pins such as 0.731 are valid.
 
-This directory contains no implementation. It provides no worker operation or gallery card. Future verification should cover access from each entrance to its apartments and preserve those connections across detail levels.
+The shared invariant is a protected upright circulation core inside a variable floor outline. A rotated Gothic tower mixed with Soviet panel construction needs the same clear route as a plain rectangular walk-up. A lower-detail display must leave that physical route intact. No preset label participates in the algorithms.
+
+Run `npx vitest run tests/unit/apartment-parameters.test.ts` to check the [admission boundary](../../../tests/unit/apartment-parameters.test.ts), including contradictory values and mixed controls.

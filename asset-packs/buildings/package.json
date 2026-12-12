@@ -12,7 +12,13 @@
     "./houses/interior": "./houses/interior/index.ts",
     "./houses/facade": "./houses/facade/index.ts",
     "./houses/roof": "./houses/roof/index.ts",
-    "./houses/parameters": "./houses/parameters.ts"
+    "./houses/parameters": "./houses/parameters.ts",
+    "./apartments/parameters": "./apartments/parameters.ts",
+    "./apartments/examples": "./apartments/examples.ts",
+    "./apartments/materials": "./apartments/materials.ts",
+    "./apartments/facade": "./apartments/facade/index.ts",
+    "./apartments/interior": "./apartments/interior/index.ts",
+    "./apartments/massing": "./apartments/massing.ts"
   },
   "dependencies": {
     "@scenurgy/asset-sdk": "0.1.0",
