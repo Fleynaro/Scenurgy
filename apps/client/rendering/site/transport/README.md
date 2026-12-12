@@ -56,6 +56,24 @@ tilted bearing contacts, and check cold reissue, changed writers, missing
 streets, occupancy and resource refusals. No placement grant, automatic turn,
 load rating, traffic simulation or game activation follows from this read.
 
+## Inspect one grade across page cuts (geometry only)
+
+[Reach fit](reach-fit.ts) cuts a directed cardinal incline in Site millimetres.
+It requires independently nominated homes: one child per signed page, plus
+every other clearance owner in its home once. [Page fit](page-fit.ts) checks
+both indexed slabs separately against the original tangent and full end rims.
+Foreign sheets meet one inclined headroom volume, including caps on a cut
+and overhangs outside their home. Only the two supplied endpoints form the
+oriented arc; a crossing or cut adds no turn or reverse. Missing scope or
+exceeding eight pages, 32 owners or 5 MiB of indexed inputs gives `Unknown`.
+This cannot grant land rights, prove foundations or activate a scene or actor.
+
+Compare [survey bounds](../../../../../tests/integration/spatial/regional-ramp-preflight.test.ts),
+[single-page fit](../../../../../tests/integration/spatial/road-page-fit.test.ts)
+and [joined cuts](../../../../../tests/integration/spatial/road-reach-fit.test.ts):
+a 100 m incline can fit 30/60/10 m pieces but not one 60 m page.
+Run `npm exec -- vitest run tests/integration/spatial/road-reach-fit.test.ts`.
+
 ## Opening a continuation
 
 The [checkpoint store](../../../world/root-checkpoint-store.ts) restores a
