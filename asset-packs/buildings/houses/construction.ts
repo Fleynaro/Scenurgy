@@ -14,7 +14,8 @@ import { facade } from "./facade";
 import { interior } from "./interior";
 import { roof } from "./roof";
 import { terraces } from "./terraces";
-import { key, paint, substances } from "./materials";
+import { substances } from "./materials";
+import { houses } from "./symbols";
 import { budget, local, rotation, slot, sub } from "./mesh";
 import type { House } from "./parameters";
 
@@ -62,10 +63,17 @@ function include(d: Draft, min: number[], max: number[]) {
 
 /** @param p - Complete normalized controls. @param variation - Feature-keyed variation.
  * @param extended - Use the same pinned frontage algorithm for every measured LOD.
+ * @param symbols - Vocabulary of the pinned edition, including all optical and support contracts.
  * @returns A stable description shared by all residency levels. The survey records
  * possible optical targets and static stock once. No positions/normals/index streams
  * or renderer resources are built until the worker receives a specific demand. */
-export function construction(p: House, variation: number, extended = true): AssetConstruction {
+export function construction(
+  p: House,
+  variation: number,
+  extended = true,
+  symbols = houses,
+): AssetConstruction {
+  const { key, paint } = symbols;
   const near = survey(p, variation, 0, extended);
   const material = substances(p);
   const parts: AssetPart[] = [

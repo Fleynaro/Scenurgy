@@ -1,13 +1,13 @@
 import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
 import type { GalleryModel } from "@scenurgy/asset-sdk";
-import gallery from "@scenurgy/houses-pack/gallery";
-import { defaults, houseFields } from "@scenurgy/houses-pack/parameters";
-import { checkedValues, discover, measure } from "../../apps/client/gallery/catalog";
+import gallery from "@scenurgy/buildings-pack/gallery";
+import { defaults, houseFields } from "@scenurgy/buildings-pack/houses/parameters";
+import { acceptsKey, checkedValues, discover, measure } from "../../apps/client/gallery/catalog";
 import { modelPayload } from "../../apps/world-host/director-translation/model";
 
-const house = gallery[0];
-if (!house) throw Error("No residential builder");
+const house = gallery.find((builder) => builder.id === "houses");
+if (!house) throw Error("No houses builder");
 /** @param m - Installed model. @returns Part hits including the owners of merged draws. */
 const parts = (m: GalleryModel) =>
   new Set(m.meshes.flatMap((mesh) => mesh.surfaces?.map((range) => range.part) ?? [mesh.part]));
@@ -18,13 +18,14 @@ function shape(m: GalleryModel) {
   return hash.digest("hex");
 }
 it("discovers a single independent house and transmits every field to the model prompt", async () => {
-  const { catalog } = await discover({
-    "/asset-packs/houses/gallery.ts": () => import("@scenurgy/houses-pack/gallery"),
+  const { catalog, builders } = await discover({
+    "/asset-packs/buildings/gallery.ts": () => import("@scenurgy/buildings-pack/gallery"),
   });
   expect(catalog.warnings).toEqual([]);
-  const card = catalog.items[0];
+  const card = catalog.items.find((item) => item.key === "buildings/houses");
   if (!card) throw Error("Missing house card");
-  expect(card.key).toBe("houses/residential");
+  expect(acceptsKey(card, "houses/residential")).toBe(true);
+  expect(builders.has("houses/residential")).toBe(false);
   expect(houseFields.length).toBe(Object.keys(defaults).length);
   expect(houseFields.length).toBeGreaterThanOrEqual(50);
   const request = modelPayload(
@@ -32,6 +33,7 @@ it("discovers a single independent house and transmits every field to the model 
     checkedValues(card, card.presets[0]?.values),
     "Mix Gothic and modern styles",
   );
+  expect(JSON.parse(request)).toMatchObject({ builder: card.key });
   for (const field of houseFields) expect(request).toContain('"' + field.key + '"');
 });
 it.each(house.presets)(

@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
-import { Draft, type Shape } from "@scenurgy/houses-pack/draft";
-import { defaults, type House } from "@scenurgy/houses-pack/parameters";
-import { facade, facadeTypes, resolvedCladding } from "@scenurgy/houses-pack/facade";
+import { Draft, type Shape } from "@scenurgy/buildings-pack/houses/draft";
+import { defaults, type House } from "@scenurgy/buildings-pack/houses/parameters";
+import { facade, facadeTypes, resolvedCladding } from "@scenurgy/buildings-pack/houses/facade";
 
 /**
  * @param p - Overrides to the provider's decoded defaults.

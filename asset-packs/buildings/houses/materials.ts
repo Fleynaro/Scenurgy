@@ -1,13 +1,8 @@
-import { parseSymbol } from "@scenurgy/contracts";
+import { houses } from "./symbols";
 import type { GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
 import { finishes, type Finish } from "./draft";
 import { resolvedCladding } from "./facade";
 import type { House } from "./parameters";
-
-/** @param id - Private vocabulary name. @returns Public pack-qualified reference. */
-export const key = (id: string) => parseSymbol("houses:" + id, "/houses/symbol");
-/** @param finish - Fabrication role. @returns An appearance key, independent of substrate. */
-export const paint = (finish: Finish) => key("finish." + finish);
 
 /** @param p - Material selection. @returns The substrate of each surface before finish or wear. */
 export function substances(p: House): Record<Finish, string> {
@@ -124,7 +119,7 @@ export function palette(p: House): Readonly<Record<string, GalleryFinish>> {
       // A squared age factor lets the exposed substrate dominate only near ruin.
       const patina = tint(0x918577, 0x4a473a, age);
       return [
-        paint(role),
+        houses.paint(role),
         {
           ...swatch,
           rgb: tint(swatch.rgb, patina, age * 0.64),

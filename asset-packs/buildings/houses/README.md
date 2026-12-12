@@ -1,6 +1,6 @@
-# Residential construction
+# Houses
 
-[Houses](../README.md) · [Provider contract](../../../packages/asset-sdk/README.md) · [Style composition](../../../docs/BUILDER_ARCHITECTURE_PLAN.md#31-style-blending)
+[Buildings](../README.md) · [Provider contract](../../../packages/asset-sdk/README.md) · [Style composition](../../../docs/BUILDER_ARCHITECTURE_PLAN.md#31-style-blending)
 
 [Parameters](parameters.ts) is the authoritative domain table. Each slider declares its label, default, inclusive limits, editor step and unit. The provider accepts intermediate continuous values between editor steps. Counts and packed sRGB colours are integers. The decoder fills absent fields, rejects unknown keys and freezes the resulting flat data. For example, `decodeHouse({ floors: 4, scifi: 0.65, gothic: 0.72, roof: "flat" })` keeps both independent influences and the explicit roof form. A request for half a storey fails. These weights are local artistic controls, with no global era selection or normalization.
 
@@ -20,7 +20,7 @@ The [roof geometry](roof/README.md) supplies pitched planes, gable infill, parap
 
 ## Runtime and envelope
 
-[ResidentialHouseBuilder](builder.ts) is a stateless worker-local SDK provider. It uses [construction](construction.ts) to survey the selected structure, pin all part datums and surface slots, reserve physical contacts and measure the budgets for three render levels. A build runs only the requested level. The permanent record includes the physical interior if enabled, so a distant view cannot remove a floor under a resident. No room mesh, trim, stair geometry or floor lining is emitted outside Near. Setting `interior: false` omits room data and contact from the recipe too, closes the entrance and removes the entry port. No furniture is generated.
+[HousesBuilder](builder.ts) is a stateless worker-local SDK provider. It uses [construction](construction.ts) to survey the selected structure, pin all part datums and surface slots, reserve physical contacts and measure the budgets for three render levels. A build runs only the requested level. The permanent record includes the physical interior if enabled, so a distant view cannot remove a floor under a resident. No room mesh, trim, stair geometry or floor lining is emitted outside Near. Setting `interior: false` omits room data and contact from the recipe too, closes the entrance and removes the entry port. No furniture is generated.
 
 [Terraces](terraces.ts) sizes the approach, risers, porch and balcony from the threshold. The final step is the landing. A balcony needs at least two storeys. A [side wing](annex.ts) occupies 45–100% of the depth on the negative or positive X flank. The outer edge of the lean-to must leave 2.23 m below its soffit. A garage has a closed segmented door, a carport has open sides, and an unfurnished studio has a separate grade entrance when access is enabled. No interior door connects the wing to the main shell. The XZ datum is grade, with slab footings extending down as far as 104 mm. Include those footings, eaves and stairs in the supplied job bounds.
 
@@ -30,13 +30,15 @@ The builder sizes the transfer before allocation, checks its scope and reports a
 
 ## Exploring variations
 
+The [family entry](index.ts) exports the builder and its parameter codec. The [gallery](gallery.ts) supplies editable presets, paints and section controls. The [pack](../README.md) handles catalog selection. No photograph or remote model is required at runtime.
+
 The [16 recipes](examples.ts) are editable data. The [inspection projection](preview.ts) consumes the same physical survey as a runtime demand. A nonzero cutaway lifts the roof, upper storeys, selected ceiling and interior lintels, revealing the actual door gaps in plan. Stair flights remain on their departure floor. Cutaway applies to the main house in Near with rooms enabled, clamps to the highest storey and has no effect on persistent recipes. The gallery displays the number of rooms in the retained storeys. The stair lobby, balcony, studio annex and corridor are outside that count.
 
 The [gallery tests](../../../tests/unit/house-gallery.test.ts) check transfer sizes, appearance-only overrides, every example at all three levels and the independent interior switch. Run `npm exec vitest run tests/unit/house-gallery.test.ts` or `npm run test:browser -- house.spec.ts`. The [model viewer](../../../apps/client/gallery/README.md) owns Babylon PBR rendering, shadows, lighting, controls and GPU disposal.
 
 ## Frontage and visual checks
 
-Edition 1.1 adds [frontage relief](frontage.ts). A modern balcony acquires a timber apron. A flat deck accepts a projecting sunshade, with diagonal outriggers and two banks of louvres under a strong science-fiction influence. Buttresses and pointed pinnacles can coexist with either roof family. Their shafts carry the shade when present. Each feature uses the actual slab, eave, height and opening constraints. A style weight above 0.45 enables the corresponding structural detail, then continuous weights size it. Far preserves the structural silhouettes and drops individual boards, strips, louvres and projecting caps. Inspection cutaways lift the full-height buttresses and entire canopy with the roof. The worker keeps the 1.0 manifest and algorithm for older saved assets.
+The original Houses 1.1 edition introduced [frontage relief](frontage.ts). A modern balcony acquires a timber apron. A flat deck accepts a projecting sunshade, with diagonal outriggers and two banks of louvres under a strong science-fiction influence. Buttresses and pointed pinnacles can coexist with either roof family. Their shafts carry the shade when present. Each feature uses the actual slab, eave, height and opening constraints. A style weight above 0.45 enables the corresponding structural detail, then continuous weights size it. Far preserves the structural silhouettes and drops individual boards, strips, louvres and projecting caps. Inspection cutaways lift the full-height buttresses and entire canopy with the roof. Buildings 1.0 uses the same frontage. The worker keeps both earlier Houses editions for replay.
 
 The following are actual Chromium WebGL2 captures. In the top row of the [section views](section.jpg), Alpine lodge at seed 41017 is open at the first storey, followed by the first and second plans. The bottom row shows the default corridor, lower flight and return landing with diagnostic flat colours, using the camera stations in the [interior notes](interior/README.md).
 
@@ -51,4 +53,52 @@ In the [LOD comparison](levels.jpg), each row uses Near, Mid and Far from left t
 
 ![Gothic and science-fiction dwellings at three inspection distances](levels.jpg)
 
-The [registry test](../../../tests/integration/assets/house.test.ts) combines Gothic, modern and technical relief on a narrow flat-roof dwelling outside the examples. It opens both catalog versions in fresh workers, compares geometry hashes and ray-tests a pinnacle and the apron. Run `npx vitest run tests/integration/assets/house.test.ts`. The additional work is linear in the number of storey bands and vent blades. At the supported maximum frontage each bank has at most 16 blades.
+The [registry test](../../../tests/integration/assets/house.test.ts) combines Gothic, modern and technical relief on a narrow flat-roof dwelling outside the examples. It opens all three catalog versions in fresh workers, compares geometry hashes and ray-tests a pinnacle and the apron. Run `npx vitest run tests/integration/assets/house.test.ts`. The additional work is linear in the number of storey bands and vent blades. At the supported maximum frontage each bank has at most 16 blades.
+
+## Inspect a house
+
+Run `npm run dev` and open `/models.html?model=buildings%2Fhouses`. Select a preset, change any values and press **Regenerate**. **Representation → Cutaway storey** lifts the ceiling of the selected floor in Near. Use **Top** for a plan. **Interior → Build empty rooms (Near)** switches off the entire internal structure. **Style mix** sliders may all be nonzero. To compare condition alone, select **Izba** and then **Last winter**. Both use the same seed.
+
+The [gallery entry](gallery.ts) supplies [editable examples](examples.ts) and a [single-level projection](preview.ts). Isolated previews have no persistent contacts and do not run the permanent construction inventory. The worker uses the identical seed derivation, survey, mesh writer and surface owners. [Unit tests](../../../tests/unit/house-gallery.test.ts) exercise every preset on all levels and the existing model prompt serializer. The [browser fixture](../../../tests/browser/house.spec.ts) checks the workbench and exports actual camera views.
+
+## Preset previews
+
+**Browse 16 presets** opens the picker. The thumbnails below come from the real Near geometry under daylight, with the ground grid hidden. The four-column [sheet](thumbnails.jpg) uses 350 × 280 pixel tiles in the same row-major order as [the preset definitions](examples.ts). Each selection restores its own editable values, seed and full exterior. Press **Regenerate** after selecting a preset when live updates are off.
+
+![Sixteen residential presets with near-detail geometry](thumbnails.jpg)
+
+| Row | Left to right                                                   |
+| --- | --------------------------------------------------------------- |
+| 1   | Alpine lodge, Glass and cedar, White gables, Izba               |
+| 2   | Old market house, Cypress court, Chapel conversion, Rain garden |
+| 3   | Orbital residence, Neon Gothic, Mill apartments, Garden villa   |
+| 4   | Last winter, Condemned works, Nordic split, Vertical living     |
+
+### A custom house
+
+For an SDK request, pass sparse values to the operation. The following hybrid deliberately uses an explicit roof, asymmetric room depths, six independent style weights and partial wear. The gallery additionally exposes seed, LOD and section controls.
+
+```json
+{
+  "width": 11.6,
+  "depth": 14,
+  "floors": 3,
+  "gothic": 0.72,
+  "scifi": 0.83,
+  "russian": 0.33,
+  "modern": 0.47,
+  "industrial": 0.24,
+  "alpine": 0.18,
+  "roof": "gable",
+  "pitch": 0.62,
+  "annex": "studio",
+  "annexSide": "right",
+  "abandonment": 0.38,
+  "interior": true,
+  "roomsPerFloor": 5,
+  "stairSide": "left",
+  "roomBias": -0.35
+}
+```
+
+The ten influences are modern, science fiction, medieval, Gothic, Russian vernacular, Alpine, Mediterranean, classical, Japanese and industrial. Each ranges independently from 0 to 1. The scores vary construction, openings, decorative details and palette. A single roof still has one topology. Explicit material and roof choices take precedence over automatic selection. The current family has a rectangular main volume, one optional wing, up to eight storeys and a repeating floor plan. See [section views](section.jpg) and [LOD comparisons](levels.jpg).

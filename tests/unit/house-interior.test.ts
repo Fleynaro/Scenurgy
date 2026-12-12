@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { Draft, type Shape } from "@scenurgy/houses-pack/draft";
-import { interior, partitionStops } from "@scenurgy/houses-pack/interior";
-import { decodeHouse, defaults, type House } from "@scenurgy/houses-pack/parameters";
+import { Draft, type Shape } from "@scenurgy/buildings-pack/houses/draft";
+import { interior, partitionStops } from "@scenurgy/buildings-pack/houses/interior";
+import { decodeHouse, defaults, type House } from "@scenurgy/buildings-pack/houses/parameters";
 
 // An independent profile from the Stage 1 house fixture. The tolerance only absorbs
 // arithmetic round-off at shared faces. It cannot conceal a millimetre of missing support.

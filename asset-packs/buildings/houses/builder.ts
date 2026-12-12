@@ -12,20 +12,20 @@ import { ContractFault, deriveSeedDigest } from "@scenurgy/contracts";
 import { construction, survey } from "./construction";
 import { mesh } from "./mesh";
 import { decodeHouse, defaults, type House } from "./parameters";
-import { key } from "./materials";
+import { houses, legacyHouses } from "./symbols";
 
 /** Durable data carries every decision needed to rebuild without a second style resolution. */
 export interface HouseRecipe extends PreparedAsset {
   /** No sparse assignments survive preparation. */ readonly parameters: House;
   /** Unpublished branches, job tokens and camera angle never enter this key. */ readonly variation: number;
 }
-export const residential = key("residential");
 
 /** @param record - SDK-checked envelope. @returns Exact version-one recipe on cold or live demand.
+ * @param expected - Exact provider matched by the installed catalog.
  * Never fill a missing saved field with a newer default. */
-export function restore(record: PreparedAsset): HouseRecipe {
+export function restore(record: PreparedAsset, expected: typeof houses.provider): HouseRecipe {
   if (
-    record.provider !== residential ||
+    record.provider !== expected ||
     record.recipeVersion !== 1 ||
     !("variation" in record) ||
     typeof record.variation !== "number" ||
@@ -43,12 +43,14 @@ export function restore(record: PreparedAsset): HouseRecipe {
 const exhausted = { kind: "Unknown", reason: "BudgetExceeded" } as const;
 
 /** Installed once per worker. No mutable geometry, placement, or World state is retained. */
-export class ResidentialHouseBuilder implements Provider<House, HouseRecipe, BuiltAsset> {
+export class HousesBuilder implements Provider<House, HouseRecipe, BuiltAsset> {
   /** @param packageDigest - Host-verified catalog pin, never chosen by the request.
-   * @param extended - Keep the original survey for catalogues pinned to version 1.0. */
+   * @param symbols - Catalog vocabulary to seal into every recipe.
+   * @param extended - Keep the original survey only for the legacy Houses 1.0 catalog. */
   constructor(
     private readonly packageDigest: string,
     private readonly extended = true,
+    private readonly symbols = houses,
   ) {}
   /** @param input - Admitted local house controls and scope. @param control - Worker observation and cancellation.
    * @returns A sealed construction, a scoped placement rejection, or an explicit resource shortfall. */
@@ -63,7 +65,7 @@ export class ResidentialHouseBuilder implements Provider<House, HouseRecipe, Bui
       return exhausted;
     const variation = await variationKey(input.seed, input.feature);
     control.signal.throwIfAborted();
-    const data = construction(parameters, variation, this.extended);
+    const data = construction(parameters, variation, this.extended, this.symbols);
     if (
       data.bounds.min.some((v, i) => v < (input.scope.min[i] ?? 0)) ||
       data.bounds.max.some((v, i) => v > (input.scope.max[i] ?? 0))
@@ -75,7 +77,7 @@ export class ResidentialHouseBuilder implements Provider<House, HouseRecipe, Bui
       };
     try {
       const value = await sealAssetRecipe({
-        provider: residential,
+        provider: this.symbols.provider,
         recipeVersion: 1,
         parameters,
         variation,
@@ -120,7 +122,8 @@ export class ResidentialHouseBuilder implements Provider<House, HouseRecipe, Bui
 export async function variationKey(seed: ProviderInput<House>["seed"], feature: string) {
   const digest = await deriveSeedDigest(seed, {
     feature,
-    providerVersion: residential + "@1",
+    // This identifier seeds weathering. Moving a pack must never reshuffle existing boards or panes.
+    providerVersion: legacyHouses.provider + "@1",
     purpose: "condition",
     candidate: "surface",
   });

@@ -11,9 +11,9 @@ test("A residential house renders at three levels and exposes its empty rooms on
   // perspective sections reveal the floor layout and the actual stair opening.
   test.setTimeout(180_000);
   await page.goto("/models.html");
-  await page.getByLabel("Asset pack").selectOption("houses");
-  const path = "/models.html?model=houses%2Fresidential";
-  const house = { name: "Residential house", exact: true };
+  await page.getByLabel("Asset pack").selectOption("buildings");
+  const path = "/models.html?model=buildings%2Fhouses";
+  const house = { name: "Houses", exact: true };
   const card = page.getByRole("link", house);
   await expect(card).toHaveAttribute("href", path);
   await card.click();
@@ -50,7 +50,7 @@ test("A residential house renders at three levels and exposes its empty rooms on
     /** @param label - Exact inspector term. @returns Its paired value in the current build. */
     const fact = (label: string) =>
       rows.filter({ has: page.getByText(label, { exact: true }) }).locator("dd");
-    await expect(fact("Provider")).toHaveText("houses:residential");
+    await expect(fact("Provider")).toHaveText("buildings:houses");
     await expect(fact("LOD")).toHaveText(String(level));
     await expect(fact("Rooms")).toHaveText(String(rooms));
     await expect(fact("Stair treads")).toHaveText(rooms ? /^[1-9]\d*$/u : "0");
@@ -154,4 +154,38 @@ test("A residential house renders at three levels and exposes its empty rooms on
   await triangles(true);
   await inspect(40);
   expect(perspectives.has(await capture("vertical", "perspective"))).toBe(false);
+});
+
+test("imports the old house bookmark, favorite and settings under Buildings", async ({ page }) => {
+  const old = "houses/residential";
+  const key = "buildings/houses";
+  await page.addInitScript((saved) => {
+    localStorage.setItem("scenurgy.gallery.favorites.1", JSON.stringify([saved]));
+  }, old);
+  await page.goto("/models.html?model=" + encodeURIComponent(old));
+  const favorite = page.getByRole("button", { name: "Favorite Houses", exact: true });
+  await expect(favorite).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 });
+  await favorite.click();
+  await expect(favorite).toHaveAttribute("aria-pressed", "false");
+  await favorite.click();
+  expect(await page.evaluate(() => localStorage.getItem("scenurgy.gallery.favorites.1"))).toBe(
+    JSON.stringify([key]),
+  );
+
+  // Use the exported schema so that adding a control does not invalidate this rename check.
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Save settings" }).click();
+  const settings = JSON.parse(await readFile(await (await download).path(), "utf8")) as {
+    builder: string;
+    values: { floors: number };
+  };
+  expect(settings.builder).toBe(key);
+  settings.builder = old;
+  settings.values.floors = 6;
+  await page.getByLabel("Load settings file").setInputFiles({
+    name: "residential.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(settings)),
+  });
+  await expect(page.getByLabel("Storeys value")).toHaveValue("6");
 });

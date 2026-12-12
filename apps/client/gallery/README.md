@@ -4,7 +4,7 @@
 
 Choose **Model library** from the main menu or open `/models.html`. The [catalog](GalleryScreen.tsx) and [viewer](ModelViewer.tsx) share a session. For example, `/models.html?model=settlement%2Fsite-house` opens the house directly. A link identifies the builder. Save settings separately to reproduce edited values.
 
-The [residential house](../../../asset-packs/houses/README.md) opens at `/models.html?model=houses%2Fresidential`. Combine independent style sliders and try **Near → Cutaway storey** with **Top** to see empty rooms and stair openings. The interior switch also applies to the detailed view.
+Choose **Buildings → [Houses](../../../asset-packs/buildings/houses/README.md)** or open `/models.html?model=buildings%2Fhouses`. Old `houses/residential` bookmarks, favorites and settings still work. Combine independent style sliders and try **Near → Cutaway storey** with **Top** to see empty rooms and stair openings. The interior switch also applies to the detailed view.
 
 Choose **Vehicles → Modern car** or open `/models.html?model=vehicles%2Fmodern-car`. Choose **Browse 28 presets** to select a vehicle by its thumbnail. Old `automobiles/modern-car` links, favorites and settings still open this car. Newly saved settings use `vehicles/modern-car`. The [showroom](../../../asset-packs/vehicles/automobiles/showroom.jpg) follows the preset order. Filter by **Group** to edit stance, glass, lighting or paint without losing the rest of a design. The [builder guide](../../../asset-packs/vehicles/automobiles/README.md) explains which dimensions adjust automatically when tyre clearance and cabin length compete.
 

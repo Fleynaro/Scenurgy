@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { Draft, type Shape, type V } from "@scenurgy/houses-pack/draft";
-import { decodeHouse, type House } from "@scenurgy/houses-pack/parameters";
-import { roof, roofTypes } from "@scenurgy/houses-pack/roof";
+import { Draft, type Shape, type V } from "@scenurgy/buildings-pack/houses/draft";
+import { decodeHouse, type House } from "@scenurgy/buildings-pack/houses/parameters";
+import { roof, roofTypes } from "@scenurgy/buildings-pack/houses/roof";
 
 /** @param input - Sparse public parameters.
  * @param level - Detail index, zero for close inspection.

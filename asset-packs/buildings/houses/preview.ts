@@ -1,9 +1,10 @@
 import type { GalleryMesh, GalleryModel, GalleryValues } from "@scenurgy/asset-sdk";
 import { parseWorldSeed } from "@scenurgy/contracts";
-import { residential, variationKey } from "./builder";
+import { variationKey } from "./builder";
+import { houses, legacyHouses } from "./symbols";
 import { survey } from "./construction";
 import type { Draft, Shape } from "./draft";
-import { paint, palette } from "./materials";
+import { palette } from "./materials";
 import { mesh, slot } from "./mesh";
 import { decodeHouse, type House } from "./parameters";
 
@@ -43,7 +44,7 @@ function display(d: Draft, p: House): GalleryMesh[] {
     const first = surfaces[0];
     const shape = first && owners.get(first.slot);
     if (!shape) throw Error("Empty residential draw");
-    const material = paint(shape.finish);
+    const material = houses.paint(shape.finish);
     const appearance = finishes[material];
     if (!appearance) throw Error("Unresolved house finish");
     const { rgb, ...settings } = appearance;
@@ -75,7 +76,8 @@ export async function preview(values: GalleryValues): Promise<GalleryModel> {
   )
     throw Error("Invalid house preview");
   const p = decodeHouse(params);
-  const variation = await variationKey(parseWorldSeed(seed), residential);
+  // The original inspection seed path is part of all sixteen saved designs.
+  const variation = await variationKey(parseWorldSeed(seed), legacyHouses.provider);
   const d = survey(p, variation, level);
   const cut = p.interior && level === 0 ? Math.min(cutaway, p.floors) : 0;
   if (cut) {
@@ -90,7 +92,7 @@ export async function preview(values: GalleryValues): Promise<GalleryModel> {
   return {
     meshes: display(d, p),
     facts: {
-      Provider: residential,
+      Provider: houses.provider,
       LOD: level,
       Storeys: p.floors,
       Rooms: rooms,

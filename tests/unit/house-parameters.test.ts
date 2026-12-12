@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { decodeHouse, defaults, houseFields } from "@scenurgy/houses-pack/parameters";
-import { Draft } from "@scenurgy/houses-pack/draft";
+import { decodeHouse, defaults, houseFields } from "@scenurgy/buildings-pack/houses/parameters";
+import { Draft } from "@scenurgy/buildings-pack/houses/draft";
 import { checkedValues } from "../../apps/client/gallery/catalog";
 
 describe("residential assignments", () => {

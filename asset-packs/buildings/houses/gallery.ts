@@ -1,12 +1,13 @@
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
-import { houseFields } from "./residential/parameters";
-import { examples } from "./residential/examples";
+import { houseFields } from "./parameters";
+import { examples } from "./examples";
 
 /** Gallery-only metadata. No geometry code, renderer or World is required to browse this card. */
 export default [
   {
-    id: "residential",
-    name: "Residential house",
+    id: "houses",
+    previousKeys: ["houses/residential"],
+    name: "Houses",
     category: "Buildings",
     featured: true,
     heavy: true,
@@ -15,6 +16,7 @@ export default [
     tags: [
       "House",
       "Dwelling",
+      "Residential house",
       "Architecture",
       "Cottage",
       "Home",
@@ -67,7 +69,7 @@ export default [
     ],
     /** @param values - Complete editor state. @returns One isolated worker representation. */
     async build(values) {
-      return (await import("./residential/preview")).preview(values);
+      return (await import("./preview")).preview(values);
     },
   },
 ] satisfies readonly GalleryBuilder[];

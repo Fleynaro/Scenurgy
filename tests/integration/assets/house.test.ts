@@ -13,7 +13,12 @@ import type {
   PreparedAsset,
   ProviderData,
 } from "@scenurgy/asset-sdk";
-import { housesManifest, housesManifest1_0, linkHouse } from "@scenurgy/houses-pack";
+import {
+  buildingsManifest,
+  legacyHousesManifest1_0,
+  legacyHousesManifest1_1,
+  linkHouse,
+} from "@scenurgy/buildings-pack";
 import {
   canonicalHash,
   canonicalJson,
@@ -26,8 +31,8 @@ import {
 import { linkWorkerAssetRegistry } from "../../../apps/client/assets/committed/worker-asset-registry";
 import { axisHit, draws, extents, geometryDigest, triangleCount } from "./starship-probes";
 
-const provider = "houses:residential";
-const output = "houses:House";
+const provider = "buildings:houses";
+const output = "buildings:House";
 const scope = { setting: "district:neighbourhood" };
 const budget = { work: 128, triangles: 50000, bytes: 8 * 1024 * 1024 };
 const control = { signal: new AbortController().signal };
@@ -37,9 +42,7 @@ const control = { signal: new AbortController().signal };
  * @returns Independent setting and fresh production registry backed by canonical manifest data.
  * The fixture has no prior house recipe, gallery presets, user state or cached geometry.
  */
-async function fixture(
-  manifest: typeof housesManifest | typeof housesManifest1_0 = housesManifest,
-) {
+async function fixture(manifest = buildingsManifest) {
   const pin = {
     namespace: manifest.namespace,
     version: manifest.version,
@@ -68,7 +71,10 @@ async function fixture(
     },
   });
   const registry = new AssetRegistry(catalog, [linkHouse(pin)]);
-  const operation = registry.open(output, provider, scope);
+  const operation =
+    manifest.namespace === "houses"
+      ? registry.open("houses:House", "houses:residential", scope)
+      : registry.open(output, provider, scope);
   const frame = parseDurableId("fixture:parcel", "");
   const token = {
     world: frame,
@@ -192,7 +198,7 @@ it("discovers the residential provider in an independent district and its bundle
   expect(registry.discover(output, scope)).toMatchObject(offer);
   const worker = await linkWorkerAssetRegistry(catalog, control.signal);
   expect(worker.discover(output, scope)).toMatchObject(offer);
-  expect(() => registry.open("houses:WindowPane", provider, scope)).toThrow(NoProvider);
+  expect(() => registry.open("buildings:WindowPane", provider, scope)).toThrow(NoProvider);
   expect(
     () => new AssetRegistry(catalog, [linkHouse({ ...pin, digest: "0".repeat(64) })]),
   ).toThrow();
@@ -264,7 +270,7 @@ it("measures residential glazing and entrance clearance across three levels", as
   expect(hit([0, p.plinth - 0.03, 0])).toContain("base");
   expect(c.lods.map((l) => l.level)).toEqual([0, 1, 2]);
   const pane = c.parts.find(
-    (part) => part.type === "houses:WindowPane" && part.id.startsWith("front.f0."),
+    (part) => part.type === "buildings:WindowPane" && part.id.startsWith("front.f0."),
   );
   if (!pane?.parent) throw Error("No individual street pane");
   const slot = c.slots.find((s) => s.part === pane.id);
@@ -382,6 +388,16 @@ it("distinguishes invalid residential pins from scope, cancellation and resource
   await expect(operation.build(request, cancelled)).rejects.toMatchObject({ name: "AbortError" });
 }, 15000);
 
+it("keeps the pre-move catalog digests of both published house editions", async () => {
+  // Captured from the original pack before changing any imports or symbol ownership.
+  expect(await canonicalHash(legacyHousesManifest1_0)).toBe(
+    "64259f0b6da51a446f75aadb67244bbe5bf53633ea0933485910c58850c63c88",
+  );
+  expect(await canonicalHash(legacyHousesManifest1_1)).toBe(
+    "63f180195033e03f1b45db68c6cd25c76bf363728ebc63969acd505e8fd37c40",
+  );
+});
+
 it("keeps the original pinned silhouette while mixing new frontage features in a cold worker", async () => {
   const pins = {
     width: 9.2,
@@ -395,12 +411,16 @@ it("keeps the original pinned silhouette while mixing new frontage features in a
     interior: true,
     roomsPerFloor: 2,
   };
-  for (const edition of [housesManifest1_0, housesManifest]) {
+  for (const edition of [legacyHousesManifest1_0, legacyHousesManifest1_1, buildingsManifest]) {
     const { prepare, catalog, input, build } = await fixture(edition);
     const recipe = await prepare(pins);
     const worker = await linkWorkerAssetRegistry(catalog, control.signal);
-    const op = worker.open(output, provider, scope);
-    const extended = edition === housesManifest;
+    const legacy = edition.namespace === "houses";
+    const op = legacy
+      ? worker.open("houses:House", "houses:residential", scope)
+      : worker.open(output, provider, scope);
+    expect(recipe.provider).toBe(legacy ? "houses:residential" : provider);
+    const extended = edition !== legacyHousesManifest1_0;
     for (const level of [0, 1, 2]) {
       const rendered = await op.build(
         { prepared: recipe, level, budget, token: input.token },
