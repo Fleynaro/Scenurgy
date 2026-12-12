@@ -2,7 +2,7 @@ import type { PrismBuffers, ArchitecturalPrism } from "../geometry/prism-mesh";
 import { emitPrismBuffers, prismCounts } from "../geometry/prism-mesh";
 import { prismRecord, readPrismStream } from "../geometry/prism-stream";
 import { readFaces } from "@scenurgy/generation/routes/mesh";
-import type { Face, Point } from "@scenurgy/generation/routes/mesh";
+import type { Face, Point, RouteMesh } from "@scenurgy/generation/routes/mesh";
 import { inspectRouteStrip } from "@scenurgy/generation/routes/strip";
 import type { WalkMouth } from "@scenurgy/generation/routes/joint";
 import { checkHallAnchor, hallShellProfile } from "./profile";
@@ -81,13 +81,16 @@ export function buildHallUpperPassage(request: HallUpperPassageRequest): HallUpp
   };
 }
 
-/** Worker data is not trusted merely because its TypeScript recipient knows the edition. */
-function hasPassageIdentity(candidate: unknown, frame: HallShellRequest["frame"]): boolean {
-  return (
-    prismRecord(candidate) &&
-    candidate.frame === frame &&
-    candidate.version === hallUpperPassageVersion
-  );
+/** Narrow only the indexed stream fields needed by the common geometric verifier. The
+ * independent prism readback still checks ownership, counts, and the candidate's topology. */
+function routeMesh(raw: unknown): RouteMesh | undefined {
+  if (
+    !prismRecord(raw) ||
+    !(raw.positions instanceof Float32Array) ||
+    !(raw.indices instanceof Uint16Array || raw.indices instanceof Uint32Array)
+  )
+    return;
+  return { positions: raw.positions, indices: raw.indices };
 }
 
 /** Read both actual buffers independently. The returned mouth has measured extending support
@@ -95,12 +98,21 @@ function hasPassageIdentity(candidate: unknown, frame: HallShellRequest["frame"]
  * the chosen door centre and grants no access to neighboring land. */
 export function measureHallUpperPassage(
   request: HallUpperPassageRequest,
-  candidate: HallUpperPassage,
+  candidate: unknown,
   signal?: AbortSignal,
 ): WalkMouth | undefined {
   signal?.throwIfAborted();
   const recipe = edition(request);
-  if (!hasPassageIdentity(candidate, request.frame)) return;
+  if (
+    !prismRecord(candidate) ||
+    candidate.frame !== request.frame ||
+    candidate.version !== hallUpperPassageVersion
+  )
+    return;
+  const geometry = routeMesh(candidate.geometry);
+  const collision = routeMesh(candidate.collision);
+  if (!geometry || !collision) return;
+  const streams = { geometry, collision };
   const at = [
     request.westMm + wallEndMm,
     request.floorMm + upperFloorMm,
@@ -115,7 +127,7 @@ export function measureHallUpperPassage(
   for (const stream of ["geometry", "collision"] as const) {
     signal?.throwIfAborted();
     if (!readPrismStream(candidate, stream === "geometry", request, recipe, counts, drawId)) return;
-    const faces = readFaces(candidate[stream], origin);
+    const faces = readFaces(streams[stream], origin);
     if (typeof faces === "string") return;
     if (
       inspectRouteStrip(new Map<"hall", readonly Face[]>([["hall", faces]]), {
@@ -143,12 +155,11 @@ export function measureHallUpperPassage(
       return;
   }
   return {
-    frame: candidate.frame,
+    frame: request.frame,
     axis: "x",
     direction: 1,
     at,
     widthMm,
-    geometry: candidate.geometry,
-    collision: candidate.collision,
+    ...streams,
   };
 }
