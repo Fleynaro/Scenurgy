@@ -4,6 +4,9 @@ import { matchesParcel } from "./parcel";
 import { siteFeatureKinds } from "./model";
 import type { Cell, SiteItem, SiteRequest, SiteStyle } from "./model";
 
+/** Maximum number of registered stock bodies in one admitted Site. */
+export const siteOwnerLimit = 80;
+
 export const directions = [
   [0, 1],
   [1, 0],
@@ -76,7 +79,7 @@ function validateInput(r: SiteRequest, stock?: SiteStockRegistry): string | unde
     r.vegetation > 1 ||
     !int(r.rivers, 0, 3) ||
     !int(r.lakes, 0, 3) ||
-    r.items.length > 80 ||
+    r.items.length > siteOwnerLimit ||
     r.samples.length > r.size * r.size * 7 ||
     r.links.length > 8192
   )

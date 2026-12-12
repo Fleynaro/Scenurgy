@@ -16,9 +16,18 @@ import {
   stockSeed,
   noise,
   type SiteBounds,
+  type SiteMaterial,
   type SitePoint,
   type SiteGeometry,
 } from "./stream";
+
+export type StockObservation = (
+  part: string,
+  points: readonly SitePoint[],
+  detail: "near" | "far",
+  material: SiteMaterial,
+  approachOnly?: true,
+) => void;
 
 type Shape = (
   s: Stock,
@@ -206,7 +215,7 @@ export function stockExtents(
   seed: number,
   spend?: () => void,
   registry: SiteStockRegistry = defaultSiteStock,
-  inspect?: (part: string, points: readonly SitePoint[], detail: "near" | "far") => void,
+  inspect?: StockObservation,
 ): SiteBounds | undefined {
   const recipe = registry.form(item.form);
   if (
@@ -226,7 +235,7 @@ export function stockExtents(
     const frame = new Stock(
       {
         detail,
-        face(owner, part, material, tint, points, normals, colors) {
+        face(owner, part, material, tint, points, normals, colors, approachOnly) {
           try {
             spend?.();
           } catch (error) {
@@ -239,7 +248,7 @@ export function stockExtents(
             measured.valid = false;
             return;
           }
-          inspect?.(part, points, detail);
+          inspect?.(part, points, detail, material, approachOnly);
           for (const point of points) extent.add(point);
           mesh?.face(owner, part, material, tint, points, normals, colors);
         },

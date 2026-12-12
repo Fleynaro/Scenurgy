@@ -139,7 +139,18 @@ export function paveFrontage(
         }
       }
   }
-  frame.face(lane, "stone", 0xa5a499, ...mouth.outline(step, depth));
+  // The full reservation includes this face even where no walk was requested.
+  // Mark only its emission, not its name: other stock can reuse a part label.
+  frame.mesh.face(
+    frame.owner,
+    lane,
+    "stone",
+    0xa5a499,
+    mouth.outline(step, depth).map((point) => frame.point(point)),
+    undefined,
+    undefined,
+    true,
+  );
 }
 
 /** @param mesh - Isolated measured owner, after native projection and batching.

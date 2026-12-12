@@ -37,6 +37,7 @@ import { checkSiteDecisions, type SiteDecision } from "./decisions";
 import { inspectSite } from "./inspection";
 import type { SiteObserver } from "./generation";
 import { owner } from "./planning";
+import { collectReadback, type ReadbackDemand, type SiteReadback } from "./readback";
 import { installedSite, siteFrame, siteContext } from "./catalog";
 import type { SiteInstallation } from "./installation";
 import { ProjectionFault } from "./survey";
@@ -232,9 +233,14 @@ export async function prepareBatch(
 }
 /** @param view - Joined writer state or recovered checkpoint. @param trial - Exact expected records.
  * @returns Whether each concrete identity, pose, recipe and relationship can be read back. */
-export function matches(view: WorldView, trial: CheckedSite, installation: SiteInstallation) {
+export function matches(
+  view: WorldView,
+  trial: CheckedSite,
+  installation: SiteInstallation,
+  observe?: ReturnType<typeof collectReadback>["observe"],
+) {
   if (
-    !verifySite(trial.request, trial.plan, installation.stock) ||
+    !verifySite(trial.request, trial.plan, installation.stock, undefined, observe) ||
     !checkDistricts(trial.request, trial.plan, installation)
   )
     return false;
@@ -266,6 +272,7 @@ export function matches(view: WorldView, trial: CheckedSite, installation: SiteI
 /** @param journal - Integrity-checked command/event history.
  * @param inspect - Optional read-only observer of the surviving decisions and actual bindings.
  * @param installation - Exact trusted edition. @param course - Fresh cooked inspection, never a stored success flag.
+ * @param demand - Optional one-shot display read of the already measured stock.
  * @returns Checked original construction.
  * Cold recovery validates the same stock, cells and joins without invoking a placement search. */
 export async function restoreSite(
@@ -273,7 +280,8 @@ export async function restoreSite(
   inspect?: SiteObserver,
   installation?: SiteInstallation,
   course?: { readonly read: CourseReader; readonly signal: AbortSignal },
-): Promise<SiteRecord> {
+  demand?: ReadbackDemand,
+): Promise<SiteRecord & { readonly readback?: SiteReadback }> {
   const kit = installation ?? (await installedSite());
   const { view, head } = journal.snapshot();
   if (head.catalog !== kit.metadata.lock) throw Error("Unsupported site edition");
@@ -343,13 +351,12 @@ export async function restoreSite(
       await verifyPassage(checked, kit, batch.outcome.hash, course?.read, course?.signal);
     }
   }
-  if (
-    !checked ||
-    !matches(view, checked, kit) ||
-    journal.read() !== view ||
-    journal.head().writerEpoch !== head.writerEpoch
-  )
+  const current = () => journal.read() === view && journal.head().writerEpoch === head.writerEpoch;
+  const delivery = demand && checked && collectReadback(checked, head.catalog, demand, current);
+  if (!checked || !matches(view, checked, kit, delivery?.observe) || !current()) {
+    delivery?.check();
     throw Error("Site readback failed");
+  }
   if (checked.request.frontages) {
     const owners = new Set(checked.assets.map((asset) => asset.owner));
     // The first charter is deliberately exclusive: no negative-space grant
@@ -370,7 +377,13 @@ export async function restoreSite(
       // A diagnostic consumer cannot invalidate an independently verified historical World.
     }
   }
-  return { request: data.request, plan: data.plan, decisions: data.decisions, edges: data.edges };
+  return {
+    request: data.request,
+    plan: data.plan,
+    decisions: data.decisions,
+    edges: data.edges,
+    ...(delivery && { readback: delivery.seal() }),
+  };
 }
 
 /** Authoritative extension receipt data. Local command role IDs may differ from durable

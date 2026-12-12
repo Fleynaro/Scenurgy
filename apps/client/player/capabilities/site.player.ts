@@ -299,6 +299,8 @@ export const site: PlayerCapability = {
         evidence ? undefined : collect,
         kit,
         course ? { read: course, signal } : undefined,
+        // Signed springs use a different detached projection and its own grant.
+        spring ? undefined : { detail: "near", maxBytes: worker.siteOutputBytes, signal },
       );
       signal.throwIfAborted();
       // A verified signed projection detaches its plan. Use this same
@@ -321,6 +323,7 @@ export const site: PlayerCapability = {
         "near",
         kit.metadata.lock,
         spring?.receiver,
+        recovered.readback,
       );
       const { openSiteView } = await import("../../rendering/site");
       signal.throwIfAborted();

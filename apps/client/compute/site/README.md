@@ -138,3 +138,27 @@ materialization still requires an independent proof against the request.
 [Transfer and cold recovery](../../../../tests/integration/assets/site-connector-worker.test.ts)
 exercise this protocol with an in-process scheduling adapter. This does
 not register a bundled Worker or authorize a physical handoff.
+
+## Ordinal stock transfer check
+
+For the ordinary near view, [terminal recovery](../../../../asset-packs/settlement/specialists/site/history.ts)
+records each owner's selected detail during its existing verified extent pass.
+The [one-shot reader](../../../../asset-packs/settlement/specialists/site/readback.ts)
+belongs to one catalog, placement, recipe set, journal view, writer epoch and
+abort signal. It retains charged label counts, not input meshes. Only the
+emitter marks a face conditional on a real dry approach; a similarly named
+part from a different supplier cannot opt out.
+
+After the usual worker trace, hash and wire checks, the [materializer](index.ts)
+consumes the [ordered ranges](../../../../asset-packs/settlement/builders/site/attribution.ts)
+per material, preserving placement order within each strip and across resumed
+rows. A missing, renamed or reassigned range fails before the joined result
+reaches the view. A signed tributary uses its distinct detached projection.
+This check is about owner, slot, material and face ordinals, not coordinate
+equality, native part hierarchy, unowned ground or collision certification.
+
+The [cold worker control](../../../../tests/integration/assets/site-part-readback.test.ts)
+changes one tag without touching the buffers, exercises a real continuation
+and verifies a separate cold far issue. It does not exercise a live LOD switch.
+The [ledger probes](../../../../tests/unit/site-attribution.test.ts) cover
+empty stock, overspend, coalescing, missing ranges and stale reads.

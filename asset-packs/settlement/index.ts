@@ -139,7 +139,10 @@ export { stockExtents, siteStockRegistry, defaultSiteStock } from "./builders/si
 export { contradictoryCrossing, observeRiverSpans, type SiteRiverSpan } from "./site/crossings";
 export { validMask as validSiteMask } from "./site/reaches";
 export { verifySite } from "./site/verify";
-export { siteIssue } from "./site/lattice";
+export { siteIssue, siteOwnerLimit } from "./site/lattice";
+export { siteOrdinals } from "./builders/site/attribution";
+export type { Delivered as OrdinalDelivery, OrdinalSource } from "./builders/site/attribution";
+export type { SiteReadback } from "./specialists/site/readback";
 export { buildSiteGeometry, sitePartAtFace, siteSurfaceBehavior } from "./builders/site/index";
 export type {
   SiteGeometry,

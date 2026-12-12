@@ -1,0 +1,269 @@
+import { expect, it } from "vitest";
+import { transport } from "./site-transport";
+import { canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
+import { WorldJournal } from "@scenurgy/world";
+import { hashAssetRecipe } from "@scenurgy/asset-sdk";
+import { Telemetry } from "@scenurgy/telemetry";
+import type { SiteBatch, SitePoint, SiteSketch } from "@scenurgy/settlement-pack";
+import { restoreSite, siteDraft } from "@scenurgy/settlement-pack/specialists";
+import { installedWorldGeneration } from "../../../apps/client/composition/installed";
+import { bundledSite } from "../../../apps/client/composition/site-installation";
+import { ComputePool } from "../../../apps/client/compute/compute-pool";
+import { materializeSite } from "../../../apps/client/compute/site";
+import { geometryReply, siteOutputBytes } from "../../../apps/client/compute/site/packet";
+import { isSiteJob } from "../../../apps/client/compute/site/wire";
+import { executeSiteWork } from "../../../apps/client/compute/site/worker";
+import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
+
+// Same committed map on both paths. A detached tag-only fault must stop
+// upstream of both optical and contact readers, never mutate the World.
+const survey: SiteSketch = {
+  size: 18,
+  cellSize: 4,
+  style: { period: 0.58, richness: 0.53, hue: 197 },
+  relief: 0,
+  vegetation: 0,
+  rivers: 0,
+  lakes: 0,
+  samples: [],
+  items: [
+    { id: "artisan", form: "built:Industry", uses: ["built:use.Production"], pin: [5, 7] },
+    { id: "delivery", form: "move:Freight", uses: ["move:use.Road"], pin: [13, 7] },
+  ],
+  links: [{ kind: "connect", from: "artisan", to: "delivery", distance: 1 }],
+};
+
+/** Mutate exactly one detached return label, never the geometry or committed data.
+ * @param t - The normal worker span, deliberately not mocked or rewritten.
+ * @param retag - False for the independent single-row continuation. */
+function probe(t: Telemetry, retag: boolean) {
+  let continuations = 0;
+  let receive: (value: unknown) => void = () => {};
+  const life = new AbortController();
+  const changes: { old: SiteBatch; next: SiteBatch; offset: number }[] = [];
+  const pool = new ComputePool(() => ({
+    listen(callback) {
+      receive = callback;
+    },
+    dispose() {
+      life.abort();
+    },
+    send(command, buffers) {
+      if (command.kind === "compute.cancel") {
+        life.abort();
+        return;
+      }
+      const job: unknown = structuredClone(command.input, { transfer: [...buffers] });
+      if (!isSiteJob(job)) throw Error("Missing worker packet");
+      void executeSiteWork(job, t, life.signal)
+        .then(({ output, transfer }) => {
+          const copy = structuredClone(output, { transfer });
+          if (!transfer.every((b) => !b.byteLength)) throw Error("Undetached geometry transfer");
+          const raw = geometryReply(copy.value);
+          if (raw !== "split" && raw.nextSurface !== undefined) continuations++;
+          if (retag && raw !== "split") {
+            const batches = raw.batches.map((old) => {
+              const offset = old.parts.findIndex(
+                (p) => p.owner === "delivery" && p.part === "frontage.walk",
+              );
+              if (offset < 0) return old;
+              const parts = old.parts.map((p, i) => (i === offset ? { ...p, part: "joint" } : p));
+              const next = { ...old, parts };
+              changes.push({ old, next, offset });
+              return next;
+            });
+            copy.value = { ...raw, batches };
+            // The old structural guard cannot distinguish this pair.
+            geometryReply(copy.value);
+          }
+          receive({ kind: "compute.completed", version: 1, id: command.id, output: copy });
+        })
+        .catch(() => {
+          receive({ kind: "compute.failed", version: 1, id: command.id });
+        });
+    },
+  }));
+  return { pool, changes, continuations: () => continuations };
+}
+
+/** @param sketch - Public inputs only, never prepared roles or a forged fixture. */
+async function cold(sketch: SiteSketch) {
+  const kit = await bundledSite();
+  const registry = await installedWorldGeneration();
+  const root = {
+    world: parseDurableId("audit:registered", ""),
+    timeline: parseDurableId("audit:arrival", ""),
+    seed: parseWorldSeed(26170953),
+    catalog: kit.metadata.lock,
+    revision: 0,
+    writerEpoch: 1,
+    nextSequence: 1,
+  };
+  const signal = new AbortController().signal;
+  const writer = new WorldJournal(root);
+  const result = await registry.handle(writer, canonicalJson(siteDraft(root, sketch)), signal);
+  if (result.kind !== "Committed") throw Error(canonicalJson(result));
+  const journal = WorldJournal.recover(root, structuredClone(writer.captureRootCheckpoint()));
+
+  const issue = async (detail: "near" | "far", lifetime = signal, maxBytes = siteOutputBytes) => {
+    const record = await restoreSite(journal, undefined, kit, undefined, {
+      detail,
+      maxBytes,
+      signal: lifetime,
+    });
+    const { request, plan, readback } = record;
+    if (!readback) throw Error("Missing recorded ordinal proof");
+    return {
+      plan,
+      run(pool: ComputePool, t: Telemetry) {
+        const span = t.start("test.site.transfer");
+        return materializeSite(
+          pool,
+          request,
+          plan,
+          t,
+          t.inject(span),
+          lifetime,
+          detail,
+          root.catalog,
+          undefined,
+          readback,
+        ).then(
+          (value) => {
+            t.finish(span, "ok");
+            return value;
+          },
+          (error: unknown) => {
+            t.finish(span, "error");
+            throw error;
+          },
+        );
+      },
+    };
+  };
+  return { journal, issue, kit };
+}
+
+it("admits the actual cold stock, rejects a transferred tag-only loss of the same two triangles", async () => {
+  const { journal, issue, kit } = await cold(survey);
+  const before = journal.read();
+  const t = new Telemetry("test.site.attribution", false);
+  const client = transport(t);
+  const bad = probe(t, true);
+  try {
+    const near = await issue("near");
+    expect(near.plan.placed.map((p) => p.form).sort()).toEqual(["built:Factory", "move:Lorry"]);
+    const original = await near.run(client.pool, t);
+    expect(client.detached()).toBe(true);
+    // Recompute both original owner recipe hashes from the cold World view,
+    // not from a result packet or the receiver's private ordinal source.
+    for (const placed of near.plan.placed) {
+      const bound = before.asset(parseDurableId("site:" + placed.id, ""));
+      if (!bound) throw Error("Missing durable role");
+      const { digest, ...body } = bound.recipe;
+      expect(await hashAssetRecipe(body)).toBe(digest);
+      const spec = kit.stock.form(placed.form);
+      if (!spec) throw Error("No installed survey");
+      expect(body).toMatchObject({
+        provider: spec.provider,
+        outputType: spec.type,
+        catalog: kit.metadata.lock,
+        packageDigest: kit.metadata.packPin(spec.provider.split(":")[0] ?? "")?.digest,
+      });
+      const parts = original.batches.flatMap((b) => b.parts.filter((r) => r.owner === placed.id));
+      expect(parts.some((r) => r.part === "frontage.walk" && r.faceCount === 2)).toBe(true);
+      expect(
+        parts.some((r) =>
+          placed.id === "delivery"
+            ? r.part.endsWith(".tyre.tread.tyre")
+            : r.part.includes(".f0.") && (r.part.includes(".entry.") || r.part.includes(".door.")),
+        ),
+      ).toBe(true);
+    }
+    await expect(near.run(client.pool, t)).rejects.toThrow("Consumed");
+    const altered = await issue("near");
+    await expect(altered.run(bad.pool, t)).rejects.toThrow("Site attribution: label");
+    expect(bad.changes).toHaveLength(1);
+    const edit = bad.changes[0];
+    if (!edit) throw Error("Missing detached approach");
+    const { old, next, offset } = edit;
+    for (const key of ["positions", "indices", "normals", "colors"] as const)
+      expect(next[key] === old[key]).toBe(true);
+    const actual = old.parts[offset];
+    if (!actual) throw Error("Missing original owner");
+    expect(actual.faceCount).toBe(2);
+    expect(next.parts[offset]).toEqual({ ...actual, part: "joint" });
+    // The intact read must still resolve the actual indexed lane in the control.
+    const good = await readSiteSurfaces(original, near.plan, new AbortController().signal);
+    if (!good) throw Error("No intact physical read");
+    // Sample at a true triangle centre; the ray ends above the underlying soil.
+    const centre = (axis: number) => {
+      let sum = 0;
+      for (let i = 0; i < 3; i++) {
+        const j = old.indices[3 * actual.firstFace + i];
+        if (j === undefined) throw Error("Missing indexed vertex");
+        sum += Number(old.positions[3 * j + axis]);
+      }
+      return sum / 3;
+    };
+    const from: SitePoint = [centre(0), centre(1) + 0.1, centre(2)];
+    expect(good.inspect(from, [0, -1, 0], 0.12)).toEqual(actual);
+    expect(journal.read()).toBe(before);
+    expect(journal.head().revision).toBe(1);
+  } finally {
+    client.pool.dispose();
+    bad.pool.dispose();
+  }
+}, 20000);
+
+it("retains only verified face ordinals across a real continuation and a separate far issue", async () => {
+  const { issue } = await cold({
+    ...survey,
+    size: 26,
+    links: [],
+    items: [4, 12, 20].map((x, i) => ({
+      id: "roof" + String(i),
+      form: "built:MultiFamily",
+      floors: 7,
+      pin: [x, 12] as const,
+    })),
+  });
+  const t = new Telemetry("test.site.continued", false);
+  const client = probe(t, false);
+  try {
+    const near = await issue("near");
+    const joined = await near.run(client.pool, t);
+    expect(client.continuations()).toBeGreaterThan(0);
+    expect(joined.owners).toHaveLength(3);
+    expect(joined.batches.some((b) => b.parts.some((p) => p.part === "frontage.walk"))).toBe(false);
+    const far = await issue("far");
+    const reduced = await far.run(client.pool, t);
+    expect(reduced.detail).toBe("far");
+    expect(reduced.owners.map((o) => o.id).sort()).toEqual(joined.owners.map((o) => o.id).sort());
+  } finally {
+    client.pool.dispose();
+  }
+}, 30000);
+
+it("retires a writer after the worker transferred ownership and before its pending reply", async () => {
+  const { journal, issue } = await cold(survey);
+  await expect(issue("near", undefined, 64)).rejects.toThrow("attribution: budget");
+  const t = new Telemetry("test.site.retired", false);
+  const client = transport(t);
+  try {
+    const stop = new AbortController();
+    const revoked = await issue("near", stop.signal);
+    stop.abort();
+    await expect(revoked.run(client.pool, t)).rejects.toMatchObject({ name: "AbortError" });
+    const issued = await issue("near");
+    const block = client.holdNext();
+    const pending = issued.run(client.pool, t);
+    const release = await block;
+    journal.acquireWriter();
+    release();
+    await expect(pending).rejects.toThrow("Retired site readback");
+    expect(journal.head().revision).toBe(1);
+  } finally {
+    client.pool.dispose();
+  }
+}, 20000);

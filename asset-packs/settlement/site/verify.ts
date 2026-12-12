@@ -6,9 +6,14 @@ import { observeRiverSpans } from "./crossings";
 import { verifyFeatures } from "./features";
 import { checkFlow } from "./flow";
 import { stockSpill } from "./footprint";
-import { stockExtents, defaultSiteStock, type SiteStockRegistry } from "../builders/site/stock";
+import {
+  stockExtents,
+  defaultSiteStock,
+  type StockObservation,
+  type SiteStockRegistry,
+} from "../builders/site/stock";
 import { centreRoundoff, checkStations, siteCentre } from "./contact";
-import type { Cell, SiteItem, SitePlan, SiteRequest, SiteStyle } from "./model";
+import type { Cell, SiteItem, SitePlacement, SitePlan, SiteRequest, SiteStyle } from "./model";
 import { roadRise, roadSurface } from "./road-profile";
 import { siteIssue, measuredBay } from "./lattice";
 
@@ -51,14 +56,16 @@ function sameStyle(a: SiteStyle, b: SiteStyle): boolean {
  * @param r - Original bounded semantic subproblem and hard observations.
  * @param registry - Exact linked stock and survey assessments.
  * @param budget - Worker-only shared account. Readback is independently bounded.
+ * @param observe - Optional terminal placement observer. Failed trials are never issued.
  * @param plan - Candidate/wire plan. @returns False for any malformed or unproven obligation. */
 export function verifySite(
   r: SiteRequest,
   plan: SitePlan,
   registry: SiteStockRegistry = defaultSiteStock,
   budget?: SpatialBudget,
+  observe?: (placement: SitePlacement) => StockObservation,
 ): boolean {
-  return verifyCandidate(r, plan, registry, budget);
+  return verifyCandidate(r, plan, registry, budget, undefined, observe);
 }
 
 /** @param r - Exact authored obligations. @param plan - Fresh detached orientation trial.
@@ -86,10 +93,11 @@ function verifyCandidate(
   registry: SiteStockRegistry,
   budget?: SpatialBudget,
   spendFace?: () => void,
+  observe?: (placement: SitePlacement) => StockObservation,
 ): boolean {
   try {
     return (
-      measure(r, plan, registry, budget, spendFace) &&
+      measure(r, plan, registry, budget, spendFace, observe) &&
       assessSurvey(registry.assessments, r, plan, budget)
     );
   } catch (error) {
@@ -111,6 +119,7 @@ function measure(
   registry: SiteStockRegistry,
   budget?: SpatialBudget,
   spendFace?: () => void,
+  observe?: (placement: SitePlacement) => StockObservation,
 ): boolean {
   if (
     siteIssue(r, registry) ||
@@ -478,7 +487,7 @@ function measure(
       }
     const needsPort = p.entrance || p.joint || connected.has(p.id);
     const front = transform(0, halfZ + 1);
-    const bounds = stockExtents(item, r.cellSize, r.seed, spendFace, registry);
+    const bounds = stockExtents(item, r.cellSize, r.seed, spendFace, registry, observe?.(p));
     if (!bounds) return false;
     const shared: number[] = [];
     const spill = stockSpill(

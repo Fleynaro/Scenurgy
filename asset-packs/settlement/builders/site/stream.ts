@@ -237,7 +237,11 @@ export class Stock {
   readonly cos: number;
   readonly sin: number;
   constructor(
-    readonly mesh: Pick<SiteMesh, "face" | "detail">,
+    readonly mesh: Pick<SiteMesh, "detail"> & {
+      // Only the survey observer consumes this last marker. It is never
+      // encoded into a draw, transmitted to the host, or accepted as proof.
+      face(...args: [...Parameters<SiteMesh["face"]>, approachOnly?: true]): void;
+    },
     readonly owner: string | null,
     readonly origin: SitePoint,
     readonly yaw = 0,

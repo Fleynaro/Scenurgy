@@ -16,6 +16,7 @@ import type {
   SiteBounds,
   SiteDetail,
   SiteGeometry,
+  SiteReadback,
   SitePlan,
   SiteObservation,
   SitePoint,
@@ -35,6 +36,7 @@ import {
   type SitePayload,
 } from "./packet";
 export { openSpringSource } from "./spring-source";
+export { siteOutputBytes };
 
 /** @param pool - Persistent client compute budget. @param input - Complete operation identity.
  * @param telemetry - Host telemetry. @param trace - Explicit generation parent. @param signal - Attempt.
@@ -184,6 +186,7 @@ function join(strips: readonly SiteGeometry[], detail: SiteDetail, plan: SitePla
  * @param plan - Measured stock and surface recipe. @param telemetry - Diagnostics. @param trace - Explicit parent.
  * @param catalog - Exact edition, retained across every row split and resumed page.
  * @param connector - Local receiver required for paired roads or a signed spring.
+ * @param readback - Optional one-shot observer from a live terminal recovery.
  * @param signal - Residency lease. @param detail - Provider LOD. @returns Transferable mesh streams. */
 export async function materializeSite(
   pool: ComputePool,
@@ -195,7 +198,9 @@ export async function materializeSite(
   detail: SiteDetail = "near",
   catalog?: string,
   connector?: SiteInstallation,
+  readback?: SiteReadback,
 ): Promise<SiteGeometry> {
+  const reader = readback?.open(request, plan, catalog, detail, signal);
   const strips: SiteGeometry[] = [];
   const build = async (begin: number, end: number, firstSurface = 0): Promise<void> => {
     const chunk = await dispatch(
@@ -208,6 +213,7 @@ export async function materializeSite(
       catalog,
       undefined,
       connector,
+      reader?.check,
     );
     if (chunk === "split") {
       if (end - begin <= 1) throw Error("Invalid split reply");
@@ -224,6 +230,7 @@ export async function materializeSite(
         c.endRow !== end
       )
         throw Error("Incorrect site strip or LOD");
+      reader?.accept(firstSurface, chunk);
       strips.push(chunk);
       if (chunk.nextSurface !== undefined) {
         if (end - begin !== 1 || chunk.nextSurface <= firstSurface)
@@ -237,6 +244,7 @@ export async function materializeSite(
   const rows = plan.size > 32 ? 8 : plan.size;
   for (let begin = 0; begin < plan.size; begin += rows)
     await build(begin, Math.min(plan.size, begin + rows));
+  reader?.finish();
   return join(strips, detail, plan);
 }
 
