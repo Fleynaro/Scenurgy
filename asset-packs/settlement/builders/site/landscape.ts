@@ -162,7 +162,7 @@ export function cover(
   finish?: SiteGroundProvider["finish"],
 ): void {
   if (finish) {
-    woodland(s, p, x, z, tile, keyCell, elevation);
+    woodland(s, p, x, z, tile, keyCell, elevation, finish);
     return;
   }
   const cs = p.cellSize,

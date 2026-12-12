@@ -209,7 +209,9 @@ export async function installSiteProviders(
         !provider.startsWith(ns) ||
         !version.trim() ||
         typeof sample !== "function" ||
-        (p.landscape.finish !== undefined && !Object.is(p.landscape.finish, "woodland/v1")) ||
+        (p.landscape.finish !== undefined &&
+          !Object.is(p.landscape.finish, "woodland/v1") &&
+          !Object.is(p.landscape.finish, "woodland/v2")) ||
         (p.landscape.drainage !== undefined &&
           ((!Object.is(p.landscape.drainage, "headwaters/v1") &&
             !Object.is(p.landscape.drainage, "headwaters/v2")) ||

@@ -1,5 +1,6 @@
 import { habitatFinish } from "@scenurgy/nature-pack/landscape";
 import type { Cell, SitePlan, SiteTile } from "../../site/model";
+import type { SiteGroundProvider } from "../../site/relief";
 import { plant, type SitePlant } from "./plant";
 import { metres } from "./terrain-surface";
 import { mix, noise, type Stock } from "./stream";
@@ -31,6 +32,7 @@ function habit(t: SiteTile, wet: number, heat: number, choice: number): SitePlan
  * @param x - Local column. @param z - Local row. @param t - Verified cover and access.
  * @param key - Signed station address used for randomness and visible component names.
  * @param elevation - Height on the exact piecewise-affine land triangles, not bilinear noise.
+ * @param finish - Immutable plant edition shared by retained and signed draws.
  * Never redraw protected pads: placement has already removed their woody/stone demand.
  * Only a measured dry station may own a plant. Every root stays inside that station,
  * so no block can paint a tree into an unloaded neighbour's road or house. */
@@ -42,6 +44,7 @@ export function woodland(
   t: SiteTile,
   key: Cell,
   elevation: (p: SitePlan, x: number, z: number) => number,
+  finish: NonNullable<SiteGroundProvider["finish"]>,
 ): void {
   if (t.water || t.road || t.bridge || t.excluded || (!t.vegetation && !t.rock)) return;
   const pitch = p.cellSize;
@@ -79,7 +82,7 @@ export function woodland(
       ? Math.min(1.7, pitch * 0.73) * (0.78 + 0.22 * draw(9))
       : Math.min(pitch * 2.35, 10.6) * (form === "oak" ? 0.67 : 0.79) * (0.8 + 0.46 * draw(9));
     const radius = Math.min(pitch * (0.29 + 0.118 * draw(10)), height * (shrub ? 0.78 : 0.5));
-    plant(root(11, 0.069), { at: key, form, height, radius, seed: f.key }, tier);
+    plant(root(11, 0.069), { at: key, form, height, radius, seed: f.key }, tier, finish);
     return;
   }
   if (t.rock > 0 && draw(14) < t.rock * 0.72) {
@@ -110,5 +113,5 @@ export function woodland(
   if (!t.vegetation || draw(26) > Math.min(1, 0.12 + t.vegetation * 1.35)) return;
   const height = Math.min(0.54, pitch * 0.28) * (0.63 + draw(27) * 0.37);
   const radius = Math.min(0.25 * pitch, height * 0.89);
-  plant(root(28, 0.2), { at: key, form: "tuft", height, radius, seed: f.key }, tier);
+  plant(root(28, 0.2), { at: key, form: "tuft", height, radius, seed: f.key }, tier, finish);
 }

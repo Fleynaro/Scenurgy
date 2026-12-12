@@ -171,6 +171,11 @@ When installed, both [planning](planning.ts) and [cold recipe binding](history.t
 use its real provider and package digest. Historical installations still
 select their original surface. See [the grading contract](../../site/README.md#watershed-provider).
 
+For new opt-in `habitat:basin` installations, [evergreenSitePack](habitat.ts)
+retains the riparian terrain policy under its own 1.2.2 pin. It changes
+only the [branched conifer foliage](../../builders/site/README.md#opt-in-branching-evergreens).
+Do not install it alongside another owner or substitute it on restore.
+
 ### Requiring a route across the declared river
 
 A crossing in a region and an ordinary connection are independent goals. When the path must actually use that crossing, install [traverseSitePack](traverse.ts) alongside [districtSitePack](district.ts). Its only additional hard predicate is `traverse:via(fromRole, toRole, riverName)`. The high-level link `{ from: "camp", to: "well", kind: "connect", distance: 1, via: "swift" }` requires a separate named river feature `{ id: "swift", kind: "river", zones: ["pass"], crossing: true }`. The solver chooses the banks, crossing station, both approaches and orientations. Omitting the link’s `via` field preserves the previous meaning; a missing bridge declaration or an older catalog cannot silently turn a via into a plain link.

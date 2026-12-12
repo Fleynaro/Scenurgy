@@ -182,6 +182,12 @@ three scales and three tiers, signed component IDs, optical hits and native
 misses, malformed growth, high address words, indexed bank colours and
 normals across a retained seam, and transfer plus contact bounds in four
 saturated 8×8 planting fields.
+[Branching evergreens](site-evergreen.test.ts) independently slice the
+opaque triangles from four views, integrate signed primary volumes,
+check real trunk and foliage rays, and compare transfer charge,
+attribution and the unchanged non-leaf schedules
+of the original and opt-in riparian profiles. Both reopen from a cold
+journal under a fresh installation and must reject the other profile.
 The [older basin](site-basin-edition.test.ts) retains its own lock and both
 exact recovered mesh digests, even when woodland is available.
 

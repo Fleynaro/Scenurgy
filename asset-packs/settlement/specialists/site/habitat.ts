@@ -58,6 +58,21 @@ export const riparianSitePack: SiteProviderPack = {
   },
 };
 
+/** A sibling of the riparian profile, not an upgrade of an existing World.
+ * The same roots support a different, observable needle silhouette; foliage
+ * is optical even where the unchanged woody contact has no triangle. */
+export const evergreenSitePack: SiteProviderPack = {
+  ...riparianSitePack,
+  version: "1.2.2",
+  landscape: {
+    provider: "habitat:basin",
+    version: "1.2.2",
+    sample: habitatStation,
+    finish: "woodland/v2",
+    drainage: "headwaters/v2",
+  },
+};
+
 /** Profile the dry upland around an elevated channel without changing
  * the original release's clips, water seats, apron or route obligations. */
 export const foothillSitePack: SiteProviderPack = {

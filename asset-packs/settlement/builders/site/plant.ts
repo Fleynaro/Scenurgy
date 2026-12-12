@@ -1,4 +1,5 @@
 import type { Cell } from "../../site/model";
+import type { SiteGroundProvider } from "../../site/relief";
 import { beam, turned } from "./solids";
 import { mix, noise, SiteMesh, Stock, type SiteGeometry, type SitePoint } from "./stream";
 
@@ -210,6 +211,179 @@ function conifer(s: Stock, p: SitePlant, tier: PlantTier, id: string): void {
   }
 }
 
+// Take seven primaries, not every other one: skipping exactly one bud
+// repeats the same short spiral. These seven azimuths have no gap larger
+// than 85 degrees before the small, independent growth perturbation.
+const distantBuds: readonly number[] = [0, 2, 5, 7, 9, 11, 14];
+
+/** Closed, drooping mantle over a radial shoot. Unlike a flat card, this
+ * exposes its own lower and side surfaces to picks from below.
+ * @param s - Y-up collar, +X along the branch. @param id - Persistent spray.
+ * @param y - Root height. @param span - Maximum reach in metres.
+ * @param dip - Positive for a hanging tip. @param rise - Vertical density
+ * above the root, in metres. @param curl - Left-to-right bias in [0,1].
+ * @param shade - Midtone sRGB needles. */
+function mantle(
+  s: Stock,
+  id: string,
+  y: number,
+  span: number,
+  dip: number,
+  rise: number,
+  curl: number,
+  shade: number,
+): void {
+  // The light field follows a rounded outer needle bundle, not the plane
+  // of a polygon spanning several shoots. Transport normals through yaw
+  // only. Share the same normal and sRGB tint wherever a vertex recurs.
+  /** @param x - Axial reach in spans. @param h - Root-relative height
+   * in metres. @param z - Lateral reach in spans. @param nx - Outward
+   * normal component. @param ny - Slope towards sky. @param nz - Lateral
+   * normal component. @param tint - Packed needle colour.
+   * @returns One reusable world-space corner with a unit shading normal. */
+  const bud = (
+    x: number,
+    h: number,
+    z: number,
+    nx: number,
+    ny: number,
+    nz: number,
+    tint: number,
+  ) => {
+    const k = 1 / Math.hypot(nx, ny, nz);
+    const normal: SitePoint = [
+      (nx * s.cos + nz * s.sin) * k,
+      ny * k,
+      (nz * s.cos - nx * s.sin) * k,
+    ];
+    return { point: s.point([x * span, y + h, z * span]), normal, tint };
+  };
+  // Start one tenth of a reach behind the axis, overlapping the stem.
+  // This seam is shaded by newer growth. The paler outer bud receives
+  // low-angle light, while both cheeks turn towards the sky a little.
+  const dark = mix(shade, 0x122b24, 0.44);
+  const root = bud(-0.1, 0, 0, 0.7, -0.62, 0, dark);
+  const crest = bud(-0.1, rise, 0, 0.62, 0.8, 0, mix(shade, 0x173622, 0.15));
+  const tip = bud(1, -dip, 0, 1, 0.22, 0, mix(shade, 0xa5aa65, 0.1 + curl * 0.07));
+  // Stagger two terminal lobes independently of the axial tip. The
+  // longest cheek reaches only hypot(0.61, 0.76) < 1. Even a wide,
+  // short fir therefore stays inside the reserved planting radius.
+  /** @param hand - Negative left, positive right. @param v - Sweep
+   * from a wide tip towards a narrower, lower one.
+   * @returns One outer cheek shared with the underside. */
+  const wing = (hand: number, v: number) =>
+    bud(
+      0.41 + 0.2 * v,
+      -0.62 * dip - rise * (0.12 + 0.23 * v),
+      hand * (0.76 - 0.13 * v),
+      0.5,
+      0.05 + 0.17 * v,
+      hand,
+      mix(shade, 0x153929, 0.24 * v),
+    );
+  const left = wing(-1, curl),
+    right = wing(1, 1 - curl);
+  /** @param a - Indexed fan order with the first vertex on the shared
+   * axial fold. Each inclined triangle uses its own geometric normal
+   * for a ray, but the same smooth light field as its neighbour. */
+  const emit = (...a: (typeof root)[]) => {
+    s.mesh.face(
+      s.owner,
+      id,
+      "leaf",
+      shade,
+      a.map((v) => v.point),
+      a.map((v) => v.normal),
+      a.map((v) => v.tint),
+    );
+  };
+  // Fan from the crest along the fold to the terminal bud; reverse the
+  // underside. Each pair shares its ridge on the wire (14 vertices for
+  // six triangles, not 18). Close the two remaining radial sides.
+  emit(crest, right, tip, left);
+  emit(root, left, tip, right);
+  emit(root, crest, left);
+  emit(root, right, crest);
+}
+
+/** Most of the survey's leaf triangles describe exposed folds, not a
+ * whole-tree envelope hiding the branch tips.
+ * @param s - Y-up collar frame, local +X along the first bough.
+ * @param p - Growth habit and reservation in metres. @param tier - Only
+ * build this detail, never allocate and discard a finer tree.
+ * @param id - Signed botanical prefix, common with the unchanged bole. */
+function evergreen(s: Stock, p: SitePlant, tier: PlantTier, id: string): void {
+  const { seed, height: h, radius: r } = p;
+  const spruce = p.form === "spruce";
+  const green = mix(spruce ? 0x18382c : 0x254431, spruce ? 0x446144 : 0x567541, noise(seed, 5, 19));
+  // A short cap carries the terminal shoot. Extending this shape over
+  // the interactive tree would put a spear between the detailed folds.
+  // In the distant silhouette nine omitted shoots otherwise expose a
+  // shaft of bare wood. Aggregate only their inner mass: start just
+  // above the lowest collar and double the cap radius, not its budget.
+  const coarse = tier === 2;
+  const base = h * (coarse ? 0.3 : 0.735);
+  const width = r * 0.32;
+  // Undo the extra 6.7% axial lean of a double-width lens so the tip
+  // remains at the same station in all three representations.
+  lens(
+    s,
+    id + "leader",
+    green,
+    coarse ? -0.067 * width : 0,
+    base,
+    coarse ? 2 * width : width,
+    h - base,
+    tier === 0 ? 10 : tier === 1 ? 5 : 3,
+    seed,
+    true,
+  );
+
+  // Sixteen primary collars occupy fifteen intervals. The finer tier
+  // fills each interval from the opposite side, preserving all primary
+  // keys, then grows secondary fingers from inside every fold.
+  for (let i = 0; i < (tier === 0 ? 31 : 16); i++) {
+    if (tier === 2 && !distantBuds.includes(i)) continue;
+    const interleaved = i >= 16;
+    const j = interleaved ? i - 16 : i;
+    const t = (j + (interleaved ? 0.5 : 0)) / 15;
+    const swing = noise(seed, i, 5);
+    const azimuth = j * budAngle + (interleaved ? Math.PI : 0) + 0.34 * (swing - 0.5);
+    const arm = s.child([0, 0, 0], azimuth);
+    // Spacing and overlap depend on height, not radius. A slender
+    // valley tree needs the same connected crown as a squat roadside
+    // fir. Even at the uppermost collar y+rise stays below 0.97h.
+    const y = h * (0.245 + 0.59 * t + 0.024 * (noise(seed, i, 7) - 0.5));
+    const rise = h * (0.235 - 0.126 * t);
+    const span = r * (1 - 0.36 * (t + t * t)) * (0.84 + 0.16 * noise(seed, i, 4));
+    // Old spruce tips hang by at most 8.9% of total height. Even the
+    // lowest cheek clears soil: .233 - .62*.089 - .35*.235 > 0.
+    // Fir tips turn up instead, with pendant lateral fingers.
+    const dip =
+      h * (spruce ? 0.071 - 0.043 * t + 0.018 * swing : -0.029 + 0.022 * swing - 0.011 * t);
+    const shade = mix(green, 0x9cab61, 0.13 * t + 0.065 * swing);
+    const part = id + "spray." + String(i);
+    mantle(arm, part, y, span, dip, rise, noise(seed, i, 8), shade);
+    if (tier !== 0) continue;
+    // Interior point on the fold: 46% root + 21% crest + 33% tip.
+    // Its X is (.33 - .67*.1) span, so a 68% finger stays inside the
+    // crown even after rotation. No detached buds across a gap.
+    const origin: SitePoint = [0.263 * span, y - 0.33 * dip + 0.21 * rise, 0];
+    for (const sign of [-1, 1]) {
+      mantle(
+        arm.child(origin, sign * (0.55 + 0.28 * swing)),
+        part + (sign < 0 ? ".left" : ".right"),
+        0,
+        0.68 * span,
+        dip * 0.72,
+        rise * 0.43,
+        noise(seed, i, 10 + sign),
+        shade,
+      );
+    }
+  }
+}
+
 /** @param s - Rooted frame. @param p - Tree or understory dimensions.
  * @param tier - Requested detail. @param id - Stable station prefix.
  * @param bark - Dry wood sRGB, also used at the fork of the trunk. */
@@ -294,8 +468,14 @@ function grass(s: Stock, p: SitePlant, tier: PlantTier): void {
 }
 
 /** @param s - Plant-local origin at the accepted ground interface.
- * @param p - Growth habit and dimensions. @param tier - Requested geometry only. */
-export function plant(s: Stock, p: SitePlant, tier: PlantTier): void {
+ * @param p - Growth habit and dimensions. @param tier - Requested geometry only.
+ * @param finish - Pinned woodland contract; never selected from camera distance. */
+export function plant(
+  s: Stock,
+  p: SitePlant,
+  tier: PlantTier,
+  finish: NonNullable<SiteGroundProvider["finish"]>,
+): void {
   const { form, seed, height: h, radius: r } = p;
   if (form === "tuft") {
     grass(s, p, tier);
@@ -320,17 +500,24 @@ export function plant(s: Stock, p: SitePlant, tier: PlantTier): void {
     ],
     tier === 0 ? 9 : tier === 1 ? 5 : 4,
   );
-  if (pine) conifer(s, p, tier, id);
-  else broadleaf(s, p, tier, id, bark);
+  if (!pine) broadleaf(s, p, tier, id, bark);
+  else if (finish === "woodland/v2") evergreen(s, p, tier, id);
+  else conifer(s, p, tier, id);
 }
 
 /** Public local inspection stream. As in a survey, material groups share
  * indexed buffers and each component retains its signed station address.
  * @param p - Rooted growth with finite metric envelope. @param tier - Standalone
  * LOD0/1/2, of which 1 and 2 are the survey's near/far presentations.
+ * @param finish - Explicit edition for inspection. Omission reproduces the original.
  * @returns One local reservation at the origin, never a World placement. */
-export function materializeSitePlant(p: SitePlant, tier: PlantTier): SiteGeometry {
+export function materializeSitePlant(
+  p: SitePlant,
+  tier: PlantTier,
+  finish: NonNullable<SiteGroundProvider["finish"]> = "woodland/v1",
+): SiteGeometry {
   if (
+    (!Object.is(finish, "woodland/v1") && !Object.is(finish, "woodland/v2")) ||
     !kinds.includes(p.form) ||
     ![0, 1, 2].includes(tier) ||
     !Number.isSafeInteger(p.seed) ||
@@ -343,6 +530,6 @@ export function materializeSitePlant(p: SitePlant, tier: PlantTier): SiteGeometr
   )
     throw RangeError("Invalid plant");
   const mesh = new SiteMesh(tier === 2 ? "far" : "near");
-  plant(new Stock(mesh, null, [0, 0, 0]), p, tier);
+  plant(new Stock(mesh, null, [0, 0, 0]), p, tier, finish);
   return mesh.finish({ size: 1, cellSize: 2 * p.radius, firstRow: 0, endRow: 1 });
 }

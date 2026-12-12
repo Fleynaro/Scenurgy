@@ -95,7 +95,7 @@ Water, routes, excluded ground and cleared pads cannot receive this stock.
 
 [Construction](plant.ts) uses the growth habits of spruce, fir, oak, birch,
 undergrowth and tufted grasses as silhouette references. Golden-angle forks
-turn around a tapered stem. Conifers carry three connected whorls, plus
+turn around a tapered stem. In v1, conifers carry three connected whorls, plus
 extra terminal shoots at close range. Skirts have different tilt and taper
 by habit. Deciduous crowns use closed, warped lenses over a forked stem.
 Each `plant:column:row:habit:` prefix preserves the resolved station,
@@ -125,6 +125,92 @@ the survey does not render separate leaves or provide species recognition
 to an NPC. These measurements are not a phone throughput certificate.
 Run `npm exec -- vitest run tests/integration/settlement/site-woodland.test.ts`
 for [attribution, budget, optics, native and seam controls](../../../../tests/integration/settlement/site-woodland.test.ts).
+
+### Opt-in branching evergreens
+
+To start a **new survey**, install `evergreenSitePack` instead of
+`riparianSitePack` (`habitat:basin` 1.2.2 with `woodland/v2`). The
+[installed provider](../../specialists/site/habitat.ts) retains the 1.2.1
+height, bank, climate, scatter and drainage policies. Only the spruce and
+fir foliage construction changes. This is neither the upland profile nor
+a change to Standard, the terrain viewer, or a recovered World. For
+independent inspection call `materializeSitePlant(p, tier, "woodland/v2")`;
+omitting the third argument still selects `woodland/v1`. The height
+and radius use metres (0.08–24 and 0.05–6 respectively, radius at most
+58% of height for conifers); the seed is unsigned 32-bit. Use integer
+station addresses no larger than 2³⁵ in magnitude for this local probe.
+Malformed combinations fail rather than clamping an optical silhouette.
+
+**What if?** The same installation works on a narrow retained valley and
+a dense signed continuation because the provider consumes only the
+established rooted tree and tier. It never infers a species from a scene
+name. A dry deciduous station keeps its original indexed bytes. A wet
+station cannot acquire a tree, and a saved 1.2.1 survey refuses this
+replacement even if both installations sample identical ground heights.
+
+The [crown recipe](plant.ts) keeps the original woody bole and its
+contact. Each exposed spray is a closed volume folded down two sides,
+with a terminal bud, a brighter flush on the outside and continuous
+shading normals at the shared folds. A short cap carries the leader.
+Collar spacing and overlap scale with tree height, while radial spread
+stays within the original station reservation. This distinction matters
+on tall, narrow valley trees. Spruce tips hang; fir tips lift.
+
+The interactive LOD1 has sixteen primaries; far LOD2 retains seven
+at different heights and azimuths. Inspection LOD0 adds an opposite
+sweep between successive primaries and left/right fingers. Every surviving
+`spray.i` has identical vertices, durable labels and opaque optical
+participation. Gaps contain no invisible occluder. The non-rigid bundles
+share the existing two-sided leaf PBR finish. They are not individual
+needles, fracture-ready parts or new draw calls.
+
+Use `npm exec -- vitest run tests/integration/settlement/site-evergreen.test.ts`.
+[Independent edge cuts](../../../../tests/integration/settlement/site-evergreen.test.ts)
+measure exposed lobes with at least 5% diameter prominence at four angles.
+This is **not** a realism score. The first candidate passed the notch test
+but still looked like flat, black fins on a central spear. The revised
+gate also checks closure, integrated volume, coherent lighting, actual
+optical hits, unchanged rigid surfaces and cold restoration under both
+installation locks. [The historical receipt](../../../../tests/integration/settlement/site-wet-rim.test.ts)
+checks 1.2.1 separately, including the original signed blocks.
+
+For the spruce at [−33,12], seed 50103, radius 1.18 m and height
+4.2 m, `geometryBytes` includes component ranges and all indexed buffers.
+The opt-in LOD0 / 1 / 2 cost 648 / 132 / 66 triangles and
+73,298 / 14,648 / 7,318 bytes, down from 650 / 148 / 72 triangles
+and 83,888 / 16,946 / 7,760 bytes. At LOD1 the 18 ranges (formerly
+10) do cost more metadata, but 304 vertices instead of 378 cover that
+increase even on the signed writer's larger headers. The saturated
+8×8 block in the probe uses 941,806 bytes including header and native
+positions and indices, under the woodland half (1,536 KiB) of a 3 MiB
+block. This is a transfer budget, not a claim about CPU time or heap.
+
+In the isolated Chromium software WebGL2 review, the folded masses
+removed the thin fins from the middle tier. Omitting nine branches
+still exposed the central stem on the far side elevations. The distant
+leader now aggregates their inner mass within its three existing sectors
+and preserves the terminal position. Across the eight plants below, the
+first-hit distance on 12 directions × 19 sampled heights per plant gave
+2–10 exposed upper-bark hits per plant before compensation and none after.
+The crowns still read as faceted in close shots, especially at LOD2.
+The far stream remains a distant silhouette, never the native authority.
+
+To reproduce the isolated comparison, lay out four local plants at
+X = −5.1, −1.7, 1.7, 5.1 m (Y=Z=0). Left to right the (form, seed,
+height, radius) tuples are spruce 50103 4.2/1.18, spruce 725791 8.4/1.31,
+fir 385412674 7.25/1.54, fir 50103 4.2/1.18. Use the site leaf and wood
+PBR finishes and lights above. In a 960×540 right-handed canvas target
+(0,4.18,0); face from +Z with a 16×9 m orthographic window, rotating
+each stem by quarter turns. Then look down from (0,18,0.005) and switch
+to a perspective eye at (0.4,1.42,12.7), vertical FOV 0.8 rad and stem
+yaw 0.37 rad. Compare the original LOD1 and the three opt-in tiers.
+These are fixed plant inputs, not screenshots of a specific generated valley.
+
+For the independent LOD1 holdout, alternate tall, narrow (seed 844640823,
+7.91/0.92 m) and short, broad (seed 0xfffff323, 2.74/1.46 m) conifers
+in the order spruce, fir, spruce, fir. Compare the front, side and
+perspective with the same rig. These are a silhouette study, not a
+throughput measurement on a phone or proof of photorealistic needles.
 
 ## Measured frontages
 
