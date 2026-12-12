@@ -11,6 +11,7 @@ import { CanopyBuilder, daylight, directBeam, observerVisibility } from "@scenur
 import type { Atmosphere, SkyFrame } from "@scenurgy/atmosphere-pack";
 import type { Vec3, WorldSeed } from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
+import { SolarLight } from "./solar-light";
 import { CloudBudget } from "./budget";
 import { opticalUniforms } from "./uniforms";
 
@@ -153,7 +154,7 @@ export function mountAtmosphere(scene: Scene, options: AtmosphereOptions): Atmos
     mesh.applyFog = false;
     mesh.isPickable = false;
     mesh.alwaysSelectAsActiveMesh = true;
-    const sun = new DirectionalLight("solar beam", Vector3.Down(), scene);
+    const sun = new SolarLight("solar beam", Vector3.Down(), scene);
     release.push(() => {
       sun.dispose();
     });
@@ -189,7 +190,6 @@ export function mountAtmosphere(scene: Scene, options: AtmosphereOptions): Atmos
     scene.clearColor = new Color4(0, 0, 0, 1);
     // The solar clock can be scrubbed independently of wind displacement.
     let solarSeconds = 0;
-    const shadowDir = Vector3.Zero();
     const tint = new Color3();
     /** @param tick - Whether this is a real frame or a synchronous settings edit. */
     function update(tick: boolean): void {
@@ -255,17 +255,7 @@ export function mountAtmosphere(scene: Scene, options: AtmosphereOptions): Atmos
       } else {
         scene.fogMode = Scene.FOGMODE_EXP;
       }
-      if (options.shadow) {
-        const { center, span } = options.shadow;
-        // Re-render the cached shadow only after a material angular change
-        // (~0.1 degree). Between updates keep the shadow camera coherent.
-        if (Vector3.DistanceSquared(shadowDir, sun.direction) > 0.000003) {
-          shadowDir.copyFrom(sun.direction);
-          sun.direction.scaleToRef(-1.9 * span, sun.position);
-          sun.position.addInPlace(center);
-          sun.getShadowGenerator()?.getShadowMap()?.resetRefreshCounter();
-        }
-      }
+      if (options.shadow) sun.project(options.shadow, tick ? stepSeconds : undefined);
     }
     update(false);
     // The flight controller may rebase the camera in onBeforeRender.
