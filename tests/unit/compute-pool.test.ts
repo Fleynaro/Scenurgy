@@ -180,8 +180,12 @@ it("releases byte reservations on task validation failures, crash and disposal",
   );
   try {
     const invalid = pool.submit(job("invalid output"));
+    const afterInvalid = pool.submit(job("following invalid decoder"));
     complete(first, 0, 42);
     await expect(invalid).rejects.toThrow("Invalid compute result");
+    expect(first.sent[1]).toMatchObject({ input: "following invalid decoder" });
+    complete(first, 1, "same realm recovered");
+    await expect(afterInvalid).resolves.toBe("same realm recovered");
     const crashed = pool.submit(job("crashed"));
     const next = pool.submit(job("next"));
     await expect(pool.submit(job("too many reserved bytes"))).rejects.toThrow("budget exceeded");
@@ -221,10 +225,12 @@ it("reports cancellation from inside a result decoder without retaining the work
   const pool = new ComputePool(() => worker, { jobs: 2, bytes: 16, watchdogMs: 1000 });
   const lifecycle = new AbortController();
   const finish = vi.fn();
+  let decoded = 0;
   try {
     const validation = pool.submit({
       ...job("validate", 0, lifecycle.signal),
       decode: () => {
+        if (++decoded === 1) complete(worker, 0, "nested duplicate");
         lifecycle.abort();
         return "retired";
       },
@@ -239,11 +245,48 @@ it("reports cancellation from inside a result decoder without retaining the work
     const rejected = expect(validation).rejects.toMatchObject({ name: "AbortError" });
     complete(worker, 0, "pending validation");
     await rejected;
+    expect(decoded).toBe(1);
+    expect(worker.sent).toHaveLength(2); // No cancel for an already answered worker slice.
+    expect(worker.sent[1]).toMatchObject({ kind: "compute.run", input: "following" });
     expect(finish).toHaveBeenCalledWith("cancelled", "CancelledDuringDecode", {
       "scenurgy.compute.reserved_bytes": 8,
     });
     complete(worker, 1, "next result");
     await expect(following).resolves.toBe("next result");
+  } finally {
+    pool.dispose();
+  }
+});
+
+it("never delivers a decoded result after the shared pool is synchronously closed", async () => {
+  const worker = new FakeWorker();
+  const pool = new ComputePool(() => worker, { jobs: 2, bytes: 16, watchdogMs: 1000 });
+  const finish = vi.fn();
+  try {
+    const validating = pool.submit({
+      ...job("validating"),
+      decode: () => {
+        pool.dispose();
+        return "value from a retired realm";
+      },
+      observe: () => ({
+        child: () => {
+          throw new Error("Unexpected child");
+        },
+        finish,
+      }),
+    });
+    const waiting = pool.submit(job("waiting"));
+    const rejected = expect(validating).rejects.toMatchObject({ name: "AbortError" });
+    void rejected.catch(() => {});
+    const queued = expect(waiting).rejects.toMatchObject({ name: "AbortError" });
+    complete(worker, 0, "pre-close reply");
+    await Promise.all([rejected, queued]);
+    expect(worker.sent).toHaveLength(1);
+    expect(worker.disposed).toBe(1);
+    expect(finish).toHaveBeenCalledExactlyOnceWith("cancelled", "PoolDisposed", {
+      "scenurgy.compute.reserved_bytes": 8,
+    });
   } finally {
     pool.dispose();
   }

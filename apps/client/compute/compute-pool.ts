@@ -75,7 +75,9 @@ interface Pending {
   cancelled: boolean;
 }
 
-/** Worker ownership and dispatch state. The running slot is released only on reply or realm loss. */
+type Outcome = "ok" | "error" | "cancelled";
+
+/** Worker ownership extends through the host's validation of a terminal reply. */
 interface Running {
   /** Pending entry removed from the queue on dispatch. */
   readonly job: Pending;
@@ -83,6 +85,10 @@ interface Running {
   readonly timer: ReturnType<typeof setTimeout>;
   /** Dispatch observation under the caller's context. */
   readonly span: OperationObservation | undefined;
+  /** A terminal reply is being decoded; duplicates and cancel posts are no longer relevant. */
+  receiving: boolean;
+  /** A reentrant close/failure rejects immediately but defers accounting until validation returns. */
+  interruption?: { readonly outcome: Outcome; readonly reason: string };
 }
 
 const defaultLimits: ComputePoolLimits = Object.freeze({
@@ -95,8 +101,9 @@ const defaultLimits: ComputePoolLimits = Object.freeze({
 /**
  * Single-worker persistent compute pool. Running work owns one worker slot.
  * A cancelled promise settles promptly while its slot remains reserved until
- * cooperative acknowledgement or the watchdog replaces the realm. The
- * player, Studio and future chunk scheduler can share this transport.
+ * cooperative acknowledgement or the watchdog replaces the realm. A reply
+ * retains its admission charge while the host's synchronous decoder owns it.
+ * The player, Studio and chunk scheduler can share this transport.
  */
 export class ComputePool {
   /** Launcher for a fresh realm after first demand or worker loss. */
@@ -211,11 +218,8 @@ export class ComputePool {
         job.fail(error);
       }
     }
-    const run = this.endRunning();
-    if (run !== undefined) {
-      run.job.fail(error);
-      this.finish(run, "cancelled", "PoolDisposed");
-    }
+    const run = this.running;
+    if (run !== undefined) this.interrupt(run, error, "cancelled", "PoolDisposed");
   }
 
   /** @param job - Settled entry whose listener and admission accounting must be released exactly once. */
@@ -279,7 +283,7 @@ export class ComputePool {
       const timer = setTimeout(() => {
         if (this.running?.job === job) this.loseWorker("Watchdog");
       }, this.limits.watchdogMs);
-      this.running = { job, timer, span };
+      this.running = { job, timer, span, receiving: false };
       try {
         const worker = this.getWorker();
         worker.send(job.command, job.transfer);
@@ -297,6 +301,7 @@ export class ComputePool {
     job.cancelled = true;
     job.fail(new DOMException("Compute job cancelled", "AbortError"));
     if (this.running?.job === job) {
+      if (this.running.receiving) return;
       try {
         this.worker?.send({ kind: "compute.cancel", version: 1, id: job.id }, []);
       } catch {
@@ -317,32 +322,40 @@ export class ComputePool {
       this.loseWorker("InvalidEnvelope");
       return;
     }
-    // A duplicate can arrive after this pool has started a different job.
-    if (value.id !== this.running?.job.id) return;
-    const run = this.endRunning();
-    if (run === undefined) return;
+    const run = this.running;
+    // A reply can be obsolete across dispatches or reentrant during validation.
+    if (run === undefined || value.id !== run.job.id || run.receiving) return;
+    run.receiving = true;
+    clearTimeout(run.timer);
+    let outcome: Outcome = "ok";
+    let reason = "Completed";
     if (run.job.cancelled || value.kind === "compute.cancelled") {
       run.job.fail(new DOMException("Compute job cancelled", "AbortError"));
-      this.finish(run, "cancelled", "Cancelled");
+      outcome = "cancelled";
+      reason = "Cancelled";
     } else if (value.kind === "compute.failed") {
       run.job.fail(new Error("Compute job failed"));
-      this.finish(run, "error", "TaskFailed");
+      outcome = "error";
+      reason = "TaskFailed";
     } else {
       try {
         run.job.deliver(value.output);
-        this.finish(run, "ok", "Completed");
       } catch {
-        // The task decoder may retire the attempt while checking the result.
-        // Its return value can only leave the pool if that signal stayed live.
         if (run.job.signal?.aborted === true) {
           run.job.fail(new DOMException("Compute job cancelled", "AbortError"));
-          this.finish(run, "cancelled", "CancelledDuringDecode");
+          outcome = "cancelled";
+          reason = "CancelledDuringDecode";
         } else {
           run.job.fail(new Error("Invalid compute result"));
-          this.finish(run, "error", "InvalidOutput");
+          outcome = "error";
+          reason = "InvalidOutput";
         }
       }
     }
+    // A decoder may synchronously settle other client lifetimes or submit
+    // work. Only now are its returned buffers handed off or discarded.
+    this.endRunning();
+    this.finish(run, run.interruption?.outcome ?? outcome, run.interruption?.reason ?? reason);
     this.dispatch();
   }
 
@@ -355,10 +368,25 @@ export class ComputePool {
   /** @param reason - Stable classification for replacement of the current realm. */
   private failRunning(reason: string): void {
     this.dropWorker();
-    const run = this.endRunning();
-    if (run === undefined) return;
-    run.job.fail(new Error(reason));
-    this.finish(run, run.job.cancelled ? "cancelled" : "error", reason);
+    const run = this.running;
+    if (run !== undefined)
+      this.interrupt(run, new Error(reason), run.job.cancelled ? "cancelled" : "error", reason);
+  }
+
+  /**
+   * @param run - Exact current dispatch, still charged until its decoder exits.
+   * @param error - Rejection emitted before any value from this dispatch can be delivered.
+   * @param outcome - Terminal classification.
+   * @param reason - Bounded telemetry reason.
+   */
+  private interrupt(run: Running, error: Error, outcome: Outcome, reason: string): void {
+    run.job.fail(error);
+    if (run.receiving) {
+      run.interruption ??= { outcome, reason };
+      return;
+    }
+    this.endRunning();
+    this.finish(run, outcome, reason);
   }
 
   /**
@@ -366,7 +394,7 @@ export class ComputePool {
    * @param outcome - Terminal telemetry status.
    * @param reason - Bounded telemetry classification.
    */
-  private finish(run: Running, outcome: "ok" | "error" | "cancelled", reason: string): void {
+  private finish(run: Running, outcome: Outcome, reason: string): void {
     try {
       run.span?.finish(outcome, reason, { "scenurgy.compute.reserved_bytes": run.job.bytes });
     } catch {

@@ -13,6 +13,7 @@ import { withNativeContacts } from "../physics/native-contact-chamber";
 import { parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import type { SurfaceCell, Vec3 } from "@scenurgy/contracts";
 import { Telemetry } from "@scenurgy/telemetry";
+import { ComputePool } from "../../../apps/client/compute/compute-pool";
 import {
   createTerrainRegion,
   readTerrainRegion,
@@ -24,6 +25,7 @@ import {
 import {
   decodeLandscapeTile,
   isLandscapeWork,
+  landscapeJobKey,
 } from "../../../apps/client/terrain/generation/landscape-wire";
 import type {
   LandscapeTile,
@@ -126,6 +128,84 @@ describe("signed flight worker projection", () => {
       expect(journal.head()).toMatchObject({ revision: 1, commandCursor: 1 });
     } finally {
       await close();
+    }
+  });
+
+  it("keeps a terrain receipt charged during its decoder and progresses with one worker", async () => {
+    const source = await scene(41017);
+    const handled: SurfaceCell[] = [];
+    let launchCount = 0;
+    let detached = true;
+    const pool = new ComputePool(
+      () => {
+        launchCount++;
+        let receive: (value: unknown) => void = () => {
+          throw Error("No compute receiver");
+        };
+        return {
+          listen(reply) {
+            receive = reply;
+          },
+          send(command) {
+            if (command.kind !== "compute.run") throw Error("Unexpected terrain cancellation");
+            const input: unknown = structuredClone(command.input);
+            if (!isLandscapeWork(input)) throw Error("Missing registered terrain job");
+            handled.push(input.cell);
+            // The real terrain worker kernel and transferable ownership run here;
+            // this adapter only replaces the browser's message delivery.
+            void source.run(input).then(
+              ({ output, transfer }) => {
+                const owned: unknown = structuredClone(output, { transfer });
+                detached &&= transfer.every((buffer) => buffer.byteLength === 0);
+                receive({ kind: "compute.completed", version: 1, id: command.id, output: owned });
+              },
+              () => {
+                receive({ kind: "compute.failed", version: 1, id: command.id });
+              },
+            );
+          },
+          dispose() {},
+        };
+      },
+      { jobs: 2, bytes: flightCellBytes, watchdogMs: 5000 },
+    );
+    const west = { x: 1, z: 0 };
+    const east = { x: 2, z: 0 };
+    const submit = (cell: SurfaceCell, whileDecoding?: () => void) => {
+      const input = source.job(cell);
+      return pool.submit({
+        key: landscapeJobKey(input),
+        priority: 10,
+        input,
+        reserveBytes: flightCellBytes,
+        decode(value) {
+          const tile = decodeLandscapeTile(value, input);
+          whileDecoding?.();
+          return tile;
+        },
+      });
+    };
+    try {
+      let excess: Promise<string> | undefined;
+      const left = await submit(west, () => {
+        excess = submit(east).then(
+          () => "admitted",
+          (error: unknown) => (error instanceof Error ? error.message : "unexpected rejection"),
+        );
+      });
+      if (excess === undefined) throw Error("Decoder did not try to reserve a second tile");
+      expect(await excess).toBe("Compute pool budget exceeded");
+      expect(handled).toEqual([west]);
+
+      const right = await submit(east);
+      expect(edge(left, 64)).toHaveLength(65);
+      expect(edge(left, 64)).toEqual(edge(right, 0));
+      expect(handled).toEqual([west, east]);
+      expect(detached).toBe(true);
+      expect(launchCount).toBe(1);
+    } finally {
+      pool.dispose();
+      await source.close();
     }
   });
 

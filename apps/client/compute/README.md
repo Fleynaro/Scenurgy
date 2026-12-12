@@ -9,11 +9,20 @@ Owns the persistent worker realm, admitted job queue, transfer limits, cancel/ti
 Streamed elevation and furnishing borrow submit-only ports from `acquireBrowserCompute`
 in the same page realm. Overlapping lifetimes share the existing queue, reservations
 and watchdog, not a second scheduler. Releasing one port cancels its jobs without
-closing another port. Running bytes stay charged until the worker replies or is lost;
-the last release closes it immediately. No worker starts just to hold a port.
+closing another port. A reply still owns the slot and its byte reservation while the
+host's synchronous decoder validates transferred buffers. Reentrant cancellation or
+close rejects that exact job and cannot release the reservation twice. Only after
+validation does successful output become the caller's responsibility. The last
+release closes the realm; no worker starts just to hold a port.
 This is not cross-tab sharing. Resident optical state and other dedicated owners
 still use their own lifetimes.
 
 Submodules: [logic](logic/README.md).
 
 [Static optical snapshots](../perception/README.md#shared-worker-execution) use one bounded realm-local index. Installing, casting and releasing are ordinary read-only compute jobs with explicit trace context.
+
+The [compute pool unit tests](../../../tests/unit/compute-pool.test.ts) exercise
+cancellation, duplicates, disposal and one-slot recovery during validation. An
+[integration terrain receipt](../../../tests/integration/nature/landscape-worker.test.ts)
+runs the installed terrain kernel with real buffer detachment, refuses competing
+admission during decode and checks the neighboring seam after credit is released.
