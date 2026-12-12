@@ -823,6 +823,8 @@ The [Arclight catalog cases](../tests/integration/assets/arclight-catalog.test.t
 
 **Residential evidence, 2026-12-12.** A residential inventory within 8,192 construction records could exceed the ordinary 1 MiB authoring limit during sealing or worker capture. The [prepared assembly boundary](../packages/asset-sdk/README.md#prepared-assembly-size) now budgets that envelope separately. [Cold registry replay](../tests/integration/assets/apartment.test.ts) covers an occupied block, a tall exterior and an oversized interior rejection. The authoring gateway and World transaction limits still apply independently. Large occupied towers need multipart admission with stable contact, slot and port ownership before a single request can publish all floors. The [viewer measurements](../asset-packs/buildings/apartments/README.md#representation-cost) only establish geometry costs. Physical mobile verification remains outstanding.
 
+**Committed view attribution, 2026-12-12.** Request correlation alone accepted a worker reply with unchanged geometry and recipe digest but a different appearance on a retained slot. The [receiving-side check](../apps/client/world/world-asset-view.ts) now compares actual rendered bindings and required LOD coverage against the World-owned construction. The [independent pack test](../tests/integration/generation/furnishing-evidence.test.ts) covers live publication, near/far recovery, metadata-only substitution and unchanged World state. This is partial T05g/MAT evidence, not a physical collider proof or mobile acceptance.
+
 ### P17
 
 **Release checks may accept missing evidence or rewrite visual references**

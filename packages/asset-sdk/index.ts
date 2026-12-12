@@ -32,6 +32,8 @@ export type {
   ProviderResult,
 } from "./provider";
 export { validateBuiltAsset, validatePreparedAsset } from "./validation";
+export { validateProjectedAssetBindings } from "./projected-bindings";
+export type { AssetProjectionBindings } from "./projected-bindings";
 export type { AssetValidationOptions } from "./validation";
 export type { GeometryReport } from "./check-geometry";
 export { applyPose, composePoses, rotateVector } from "./pose";

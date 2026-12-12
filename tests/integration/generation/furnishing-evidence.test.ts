@@ -9,7 +9,12 @@ import {
   parseSymbol,
 } from "@scenurgy/contracts";
 import type { GenerationDraft } from "@scenurgy/contracts";
-import { linkAssetProvider, rotateVector, sealAssetRecipe } from "@scenurgy/asset-sdk";
+import {
+  linkAssetProvider,
+  rotateVector,
+  sealAssetRecipe,
+  validatePreparedAsset,
+} from "@scenurgy/asset-sdk";
 import {
   floorPolicy as p,
   decodeTableParameters,
@@ -18,7 +23,12 @@ import {
 import type { AssetProviderPack, ProviderJobToken } from "@scenurgy/asset-sdk";
 import { Telemetry } from "@scenurgy/telemetry";
 import { bundledAssetPacks } from "../../../apps/client/assets/committed/installed-packs";
+import { isAssetViewWork } from "../../../apps/client/assets/committed/asset-view-protocol";
 import { executeAssetView } from "../../../apps/client/assets/committed/asset-view-worker";
+import { decodeAssetPreview } from "../../../apps/client/assets/preview/asset-preview-protocol";
+import type { AssetPreviewReply } from "../../../apps/client/assets/preview/asset-preview-protocol";
+import { ComputePool } from "../../../apps/client/compute/compute-pool";
+import { materializeWorldAssetView } from "../../../apps/client/world/world-asset-view";
 import { executeStaticAsset } from "../../../apps/client/assets/committed/static-asset-worker";
 import { linkWorkerAssetRegistry } from "../../../apps/client/assets/committed/worker-asset-registry";
 import { installPlayerFloor } from "../../../apps/client/player/capabilities/floor-installation";
@@ -432,8 +442,8 @@ it.each([false, true])(
   },
 );
 
-it("loads a separately pinned pack in the actual player installation and workers, finds its reachable side, then rebuilds the committed mesh", async () => {
-  const { base, journal, operations, pack } = await surfaceFixture("offset");
+it("publishes independent stock and checks its actual near and far appearance against the live and cold World binding", async () => {
+  const { base, genesis, journal, operations, pack } = await surfaceFixture("offset");
   const packs = [...bundledAssetPacks, pack];
   const edition = await installPlayerFloor(packs);
   expect(edition.metadata.lock).toBe(base.catalog);
@@ -539,24 +549,155 @@ it("loads a separately pinned pack in the actual player installation and workers
     const x = member.pose.position[0] - station.pose.position[0],
       z = member.pose.position[2] - station.pose.position[2];
     expect(rotateVector([x, 0, z], [-qx, -qy, -qz, qw])[2]).toBeLessThan(-0.25);
-    const demand = {
-      type: deskType,
-      setting: p.setting,
-      manifests: edition.manifests,
-      recipe: station.recipe,
-      level: 0,
-      token,
-    };
-    const { output } = await executeAssetView(
-      { kind: "asset.view", version: 1, trace: {}, packet: packet(demand) },
-      telemetry,
-      stop,
-      packs,
-    );
-    expect(output.geometry.triangles).toBeGreaterThan(0);
-    expect(
-      await restoreFurnishing(journal, { ...operations, measure }, stop, edition),
-    ).toHaveLength(2);
+    let rewrite: ((reply: AssetPreviewReply) => AssetPreviewReply) | undefined;
+    let receive: ((reply: unknown) => void) | undefined;
+    const pool = new ComputePool(() => ({
+      listen: (onReply) => {
+        receive = onReply;
+      },
+      send: (command, transfer) => {
+        const job = structuredClone(command, { transfer: [...transfer] });
+        if (job.kind !== "compute.run" || !isAssetViewWork(job.input)) return;
+        // Real worker dispatch/build/batching; only the transport is local.
+        void executeAssetView(job.input, telemetry, stop, packs)
+          .then(({ output, transfer: buffers }) => {
+            const geometry = rewrite ? rewrite(output.geometry) : output.geometry;
+            receive?.(
+              structuredClone(
+                {
+                  kind: "compute.completed",
+                  version: 1,
+                  id: job.id,
+                  output: { ...output, geometry },
+                },
+                { transfer: buffers },
+              ),
+            );
+          })
+          .catch(() => {
+            receive?.({ kind: "compute.failed", version: 1, id: job.id });
+          });
+      },
+      dispose: () => {
+        receive = undefined;
+      },
+    }));
+    try {
+      const cold = WorldJournal.recover(genesis, structuredClone(journal.captureRootCheckpoint()));
+      const demand = {
+        owner: owner("fixture"),
+        type: parseSymbol(deskType, ""),
+        setting: p.setting,
+        manifests: edition.manifests,
+      };
+      const liveNear = await materializeWorldAssetView(
+        journal,
+        { ...demand, level: 0 },
+        pool,
+        telemetry,
+        stop,
+      );
+      const near = await materializeWorldAssetView(
+        cold,
+        { ...demand, level: 0 },
+        pool,
+        telemetry,
+        stop,
+      );
+      const far = await materializeWorldAssetView(
+        cold,
+        { ...demand, level: 1 },
+        pool,
+        telemetry,
+        stop,
+      );
+      expect(near.geometry.meshes).toEqual(liveNear.geometry.meshes);
+      expect(near.geometry.triangles).toBeGreaterThan(far.geometry.triangles);
+      expect(far.geometry.triangles).toBeGreaterThan(0);
+      expect(near.geometry.digest).toBe(station.recipe.digest);
+      expect(far.geometry.digest).toBe(station.recipe.digest);
+      expect(member.recipe.provider).not.toBe(deskProvider);
+      const stockType = cold.read().entity(member.owner)?.types[0];
+      if (!stockType) throw Error("Missing other independently registered stock");
+      await expect(
+        materializeWorldAssetView(
+          cold,
+          {
+            ...demand,
+            owner: member.owner,
+            type: parseSymbol(stockType, ""),
+            level: 1,
+          },
+          pool,
+          telemetry,
+          stop,
+        ),
+      ).resolves.toMatchObject({
+        geometry: { digest: member.recipe.digest },
+      });
+
+      const unchanged = cold.snapshot();
+      const slots = validatePreparedAsset(station.recipe).construction.slots;
+      let checkedByTransport = 0;
+      for (const change of ["appearance", "part", "ports", "coverage"] as const) {
+        rewrite = (geometry) => {
+          const [face, ...others] = geometry.meshes.flatMap((mesh) => mesh.surfaces);
+          if (!face) throw Error("Missing rendered surface");
+          // Borrow actual, otherwise legal vocabulary. Geometry and request
+          // fences are unchanged, and ordinary structural decoding passes.
+          const different = slots.find((slot) => slot.appearance !== face.appearance);
+          const differentPart = others.find((range) => range.part !== face.part);
+          if (!different || !differentPart) throw Error("Need two real finish and part choices");
+          const altered =
+            change === "ports"
+              ? {
+                  ...geometry,
+                  parts: geometry.parts.map((part) => ({ ...part, ports: [] })),
+                }
+              : {
+                  ...geometry,
+                  meshes: geometry.meshes.map((mesh) => ({
+                    ...mesh,
+                    surfaces: mesh.surfaces.map((range) => {
+                      if (change === "coverage" && range.part === face.part) {
+                        const { slot, appearance, part } = differentPart;
+                        return { ...range, slot, appearance, part };
+                      }
+                      if (range.slot !== face.slot) return range;
+                      return change === "appearance"
+                        ? { ...range, appearance: different.appearance }
+                        : { ...range, part: differentPart.part };
+                    }),
+                  })),
+                };
+          expect(altered.meshes.map((mesh) => mesh.positions)).toEqual(
+            geometry.meshes.map((mesh) => mesh.positions),
+          );
+          expect(altered.meshes.map((mesh) => mesh.indices)).toEqual(
+            geometry.meshes.map((mesh) => mesh.indices),
+          );
+          expect(decodeAssetPreview(altered, geometry.traceId).digest).toBe(station.recipe.digest);
+          checkedByTransport++;
+          return altered;
+        };
+        await expect(
+          materializeWorldAssetView(cold, { ...demand, level: 1 }, pool, telemetry, stop),
+        ).rejects.toThrow("Invalid compute result");
+      }
+      expect(checkedByTransport).toBe(4);
+      expect(cold.head()).toBe(unchanged.head);
+      expect(cold.read()).toBe(unchanged.view);
+      rewrite = undefined;
+      expect(
+        (await materializeWorldAssetView(cold, { ...demand, level: 1 }, pool, telemetry, stop))
+          .geometry,
+      ).toMatchObject({ meshes: far.geometry.meshes, digest: far.geometry.digest });
+      expect(await restoreFurnishing(cold, { ...operations, measure }, stop, edition)).toHaveLength(
+        2,
+      );
+    } finally {
+      pool.dispose();
+    }
   } finally {
     await telemetry.shutdown();
   }

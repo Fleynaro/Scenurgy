@@ -1,4 +1,4 @@
-import { validatePreparedAsset } from "@scenurgy/asset-sdk";
+import { validatePreparedAsset, validateProjectedAssetBindings } from "@scenurgy/asset-sdk";
 import type { DetailSource } from "../rendering/detail-stream";
 import { canonicalHash, canonicalJson, parseLocalId } from "@scenurgy/contracts";
 import type { DurableId, QualifiedSymbol } from "@scenurgy/contracts";
@@ -89,8 +89,22 @@ export async function materializeWorldAssetView(
       reserveBytes: 2 * packet.byteLength + previewByteLimit,
       signal,
       observe: () => telemetry.observe("compute.dispatch", telemetry.extract(trace)),
-      decode: (raw) =>
-        decodeAssetViewReply(raw, requestHash, span.spanContext().traceId, binding.recipe.digest),
+      decode: (raw) => {
+        const projection = decodeAssetViewReply(
+          raw,
+          requestHash,
+          span.spanContext().traceId,
+          binding.recipe.digest,
+        );
+        // Correlation and a valid index partition cannot authorize presentation
+        // metadata. Compare it with the World-owned construction before upload.
+        validateProjectedAssetBindings(
+          validatePreparedAsset(binding.recipe),
+          input.level,
+          projection,
+        );
+        return projection;
+      },
     });
     // The checked CPU buffers are still provisional resources. An
     // unrelated update may advance the exact head, while receipt-only

@@ -5,8 +5,14 @@ import {
   assetRecipeLimits,
   validateBuiltAsset,
   validatePreparedAsset,
+  validateProjectedAssetBindings,
 } from "@scenurgy/asset-sdk";
-import type { BuiltAsset, GeometryBatch, PreparedAsset } from "@scenurgy/asset-sdk";
+import type {
+  AssetProjectionBindings,
+  BuiltAsset,
+  GeometryBatch,
+  PreparedAsset,
+} from "@scenurgy/asset-sdk";
 import { buildGalleryProvider } from "@scenurgy/asset-sdk/gallery-provider";
 
 /** @param value - Fixture key. @returns Valid part, port, piece or slot ID. */
@@ -118,6 +124,55 @@ function fixture(): {
     batch,
   };
 }
+
+it("permits an omitted non-exact draw but does not let metadata certify an exact LOD", () => {
+  const { prepared } = fixture();
+  const construction = prepared.construction;
+  const [foot, frame] = construction.parts;
+  const [floor] = construction.supports;
+  const [finish] = construction.slots;
+  const [reference] = construction.lods;
+  if (!foot || !frame || !floor || !finish || !reference)
+    throw Error("Incomplete construction fixture");
+  const marker = {
+    ...floor,
+    id: key("marker"),
+    required: false,
+  };
+  const geometry: AssetProjectionBindings = {
+    bounds: construction.bounds,
+    triangles: 1,
+    parts: [
+      { ...frame, ports: [] },
+      { ...foot, ports: [marker.id, floor.id] },
+    ],
+    meshes: [{ surfaces: [{ slot: finish.id, part: foot.id, appearance: finish.appearance }] }],
+  };
+  const recipe = validatePreparedAsset({
+    ...prepared,
+    construction: {
+      ...construction,
+      attachments: [marker],
+      lods: [
+        { ...reference, ports: [floor.id, marker.id] },
+        { ...reference, level: 1, deviation: 0.1, exactParts: [], maxTriangles: 0 },
+      ],
+    },
+  });
+  const sparse = { ...geometry, triangles: 0, meshes: [] };
+  expect(() => {
+    validateProjectedAssetBindings(recipe, 0, geometry);
+  }).not.toThrow();
+  expect(() => {
+    validateProjectedAssetBindings(recipe, 1, sparse);
+  }).not.toThrow();
+  expect(() => {
+    validateProjectedAssetBindings(recipe, 0, sparse);
+  }).toThrow(/exact surface coverage/);
+  expect(() => {
+    validateProjectedAssetBindings(recipe, 1, geometry);
+  }).toThrow(/triangle allowance/);
+});
 
 it("draws a shared finish once and retains each indexed owner across alternating triangles", async () => {
   const { prepared, built, batch } = fixture();

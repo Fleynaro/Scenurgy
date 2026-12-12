@@ -30,6 +30,21 @@ An [`AssetRecipeRecord`](provider.ts) is the common durable envelope. The World 
 
 [Pose helpers](pose.ts) apply the shared right-handed XYZW convention to points and directions. Validate a placement pose at its boundary. Direction rotation preserves its units, while point placement adds the parent-frame translation in metres. The generation placement verifier uses these helpers in the exact authority frame. Authored import composes the parent and child transforms before assigning each mesh to the asset frame.
 
+### Receiving transferable display bindings
+
+The [projection check](projected-bindings.ts) verifies the slot, owning part and
+appearance of each actual emitted range against the independently retained
+construction. It also checks the part and port table, construction envelope, and
+exact part coverage and triangle allowance of the requested LOD. It runs after
+bounded structural decoding and accepts legitimate differences in batching,
+tessellation and non-exact visual parts between levels. The original slot,
+construction schema and archive digests do not change.
+
+Port metadata preserves construction identity, not proof of contact or clearance.
+The receiver does not re-prove shading, collider placement or which of two exact
+authorized slots on the same part originally covered an individual triangle.
+Those claims still require independent provider/physical evidence.
+
 ## Evidence and next dependencies
 
 Run `npm exec vitest run tests/unit/asset-validation.test.ts` for independent buffer counts, limits and negative controls, or `npm run test:coverage` for the whole SDK validation path. These tests use in-memory construction fixtures. Pack registration, provider parameter decoding, actual builder algorithms, visible/physical cross-object probes and provider LOD review belong to the connected Stage 1 vertical slice. Per-part transformed geometry association and artifact-byte comparisons will be checked independently when authored and procedural fixtures connect.
