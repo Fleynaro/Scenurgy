@@ -6,6 +6,7 @@
   "exports": {
     ".": "./index.ts",
     "./landscape": "./landscape/index.ts",
+    "./trees": "./builders/tree/growth/index.ts",
     "./gallery": "./gallery.ts",
     "./portals": "./specialists/portals/generation.ts",
     "./portals/input": "./specialists/portals/request.ts",

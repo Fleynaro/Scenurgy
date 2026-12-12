@@ -36,3 +36,5 @@ parked geometry, and observes reclaim before a new target and real cold replay.
 eastern visual or native receipts behind the real orbit controller. Returning
 before publication preserves the same two meshes and same two Havok bodies;
 returning after publication rebuilds independent coverage.
+
+[Tree grammar](tree-grammar.test.ts) checks round-trips, hybrids, explicit zeros and rejected pins for the new tree stock.
