@@ -115,12 +115,32 @@ export function layeredSite(): Promise<SiteInstallation> {
   return (layered ??= checkedSurvey(layeredCatalog));
 }
 
+// This separate edition only materializes the underlying Site and its
+// signed pages. A matching packet does not provide a World publication,
+// emit any road members or authorize a renderer to install their bodies.
+export const roadPageCatalog = "c67002496534122db9b89c753ec6c02442f0a23f5933d0117e575c557cfe1203";
+let roadPages: Promise<SiteInstallation> | undefined;
+/** @returns The exact two-contribution worker and recovery deployment.
+ * Do not substitute a newer landscape with the same provider name. */
+export function roadPageSite(): Promise<SiteInstallation> {
+  return (roadPages ??= (async () => {
+    const { installSiteProviders, habitatSitePack, layeredRoadSitePack } = await import(
+      "@scenurgy/settlement-pack/specialists/input"
+    );
+    const kit = await installSiteProviders([habitatSitePack, layeredRoadSitePack]);
+    if (kit.metadata.lock !== roadPageCatalog || !kit.layeredRoads)
+      throw Error("Unlinked signed road edition");
+    return kit;
+  })());
+}
+
 /** @param lock - Content identity from an authorized host or decoded worker packet.
  * @returns The linked installation at that lock. The initial packet version did not
  * carry a digest and can select only the original stock, never an extension. */
 export async function siteForLock(lock: unknown): Promise<SiteInstallation> {
   if (lock === routeCatalog) return routeSite();
   if (lock === layeredCatalog) return layeredSite();
+  if (lock === roadPageCatalog) return roadPageSite();
   const original = await stockSite();
   if (lock === undefined || lock === original.metadata.lock) return original;
   const active = await bundledSite();

@@ -80,3 +80,9 @@ and lower routes in both directions. Presentation and cancellation failures
 must not consume another body's lease. Only the chamber mounts bodies; the
 [production page](../../../apps/client/rendering/site/transport/runtime.ts)
 does not switch the active window.
+
+[Signed worker readback](road-worker.test.ts) compares the genuine transferred
+soil and paving streams to a recovered group on nested timelines. The standard
+[transport](../assets/site-transport.ts) runs the actual worker entry in process
+without an injected installation. Neither an altered lock nor another linked
+catalog may borrow this warm worker's resident survey.
