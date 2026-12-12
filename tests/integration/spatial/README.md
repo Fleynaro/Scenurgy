@@ -26,3 +26,14 @@ plaza transfers connect only the two nominated levels. Rotated/translated fixtur
 measure all three owners at the same XZ, both shoulders across the actual incline
 joints, and reject a missing face in either geometry stream. This is a bounded stock
 network and contact test, not automatic city placement or a vehicle simulation.
+
+[Signed supported road recovery](frontier-road-choice.test.ts) builds an actual
+retained street in a [World survey](frontier-road-source.ts), then reads the unrounded exterior mouth and
+both land streams in its signed page frame. A detached 30 m, 50‰ ramp and
+a 7.5 m landing rest on three measured shoes. Two independent cooks per
+orientation exercise the old street below and the new solids above, including
+the two owner boundaries. Fresh prices favor another legal support; recovery
+must keep the original. Moving that footing, raising the retained street,
+tilting the original soil about the shoe centre or reducing permitted grade
+cannot reuse the same decision. This is a local geometry and fixed-choice
+test, not permission to build, an automatic road connection or a load rating.
