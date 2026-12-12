@@ -479,3 +479,52 @@ it("recovers the exact verified road with no alternative search or forged suppli
     }),
   ).toBeUndefined();
 });
+
+it("binds the original host scope even when the caller reuses it during digest computation", async () => {
+  const { request, ground } = survey();
+  const surveyor = { beds: () => [ground()], admits: () => true, candidates: () => [] };
+  const selected = proposeGroundedDistrictRoads(request, surveyor);
+  if (selected.kind !== "Proposed") throw Error("Expected an independently seated road");
+  const original = {
+    intent: await canonicalHash("authored original intent"),
+    survey: await canonicalHash("retained original survey"),
+  };
+  const replacement = await canonicalHash("an unrelated survey");
+  const reusable = { ...original };
+  // Allow the original planning scratch to be reused, including nested station
+  // points. The already scheduled SHA must not seal a mixture of both graphs.
+  const scratch = structuredClone(selected);
+  const issuing = captureRoadChoice(scratch, reusable);
+  reusable.survey = replacement;
+  const stop = scratch.value.network.stops[0];
+  if (!stop) throw Error("Expected fixed road terminal");
+  Object.assign(stop.atMm, { 0: stop.atMm[0] + 125 });
+  const path = scratch.value.evidence.paths[0];
+  if (!path) throw Error("Expected directed passage");
+  Object.assign(path, { 0: id("unrelated") });
+  const issued = await issuing;
+  if (!issued) throw Error("Expected a compact capture of the verified choice");
+  expect(issued.record.scope).toEqual(original);
+  const baseline = await captureRoadChoice(selected, original);
+  expect(issued).toEqual(baseline);
+  expect(Object.isFrozen(issued.record.stops[0]?.[1])).toBe(true);
+  const workingScope = { ...original };
+  const verification = recoverRoadChoice(
+    canonicalJson(issued.record),
+    issued.digest,
+    request,
+    workingScope,
+    surveyor,
+  );
+  workingScope.survey = replacement;
+  expect(await verification).toMatchObject({ kind: "Proposed" });
+  expect(
+    await recoverRoadChoice(
+      canonicalJson(issued.record),
+      issued.digest,
+      request,
+      reusable,
+      surveyor,
+    ),
+  ).toBeUndefined();
+});

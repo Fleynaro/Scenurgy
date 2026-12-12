@@ -1,4 +1,4 @@
-import { canonicalHash, decodeBoundedJson } from "@scenurgy/contracts";
+import { canonicalHash, decodeBoundedJson, freezeData } from "@scenurgy/contracts";
 import type { DurableId, Vec3 } from "@scenurgy/contracts";
 import type { RoadNetworkDemand } from "@scenurgy/generation/routes/road-network";
 import { roadBearingVersion } from "./bearing";
@@ -86,45 +86,51 @@ async function describe(choice: Found, scope: RoadChoiceScope) {
   const columns = [...lanesUp, ...padsUp].flatMap((row) => row.bearings);
   // A recovery packet does not retain geometry or allow arbitrarily long chains to be hashed.
   if (columns.length > 64) return undefined;
-  const surfaces = await Promise.all(
-    [...lanes, ...pads].map(async ({ id, mesh }) => [id, await meshPin(mesh)]),
-  );
-  const bearings = await Promise.all(
-    columns.map(async ({ request, stock }) => [request, await meshPin(stock)]),
-  );
-  return {
+  // Capture the small logical graph and scope in the same synchronous turn as both
+  // mesh streams. The SHA jobs yield, while an editor may reuse its original arrays.
+  const record = {
     version,
     stock,
-    scope: { ...scope },
-    stops: [...network.stops].sort(compareId).map(({ id, atMm }) => [id, atMm] as const),
-    pads: pads.map(({ id, demand }) => [id, demand.centreMm] as const),
+    scope,
+    stops: [...network.stops].sort(compareId).map(({ id, atMm }) => [id, [...atMm]] as const),
+    pads: pads.map(({ id, demand }) => [id, [...demand.centreMm]] as const),
     lanes: lanes.map(({ id }) => id),
     laneBeds: beds(choice.beds),
     padBeds: beds(choice.junctionBeds),
     laneSupports: picked(lanesUp),
     padSupports: picked(padsUp),
-    witness: await canonicalHash({
-      frame: network.frame,
-      width: network.widthMm,
-      ceiling: network.headroomMm,
-      grade: network.gradePermille,
-      required: network.required,
-      paths: evidence.paths,
-      lanes: lanes.map(({ id, from, to, mode, traffic }) => ({ id, from, to, mode, traffic })),
-      junctions: pads.map(({ id, demand }) => ({ id, demand })),
-      surfaces,
-      bearings,
-    }),
+  };
+  const topology = {
+    frame: network.frame,
+    width: network.widthMm,
+    ceiling: network.headroomMm,
+    grade: network.gradePermille,
+    required: network.required.map(({ from, to }) => ({ from, to })),
+    paths: evidence.paths.map((path) => [...path]),
+    lanes: lanes.map(({ id, from, to, mode, traffic }) => ({ id, from, to, mode, traffic })),
+    junctions: pads.map(({ id, demand }) => ({ id, demand: structuredClone(demand) })),
+  };
+  const surfaceHashes = Promise.all(
+    [...lanes, ...pads].map(async ({ id, mesh }) => [id, await meshPin(mesh)]),
+  );
+  const bearingHashes = Promise.all(
+    columns.map(async ({ request, stock }) => [structuredClone(request), await meshPin(stock)]),
+  );
+  const [surfaces, bearings] = await Promise.all([surfaceHashes, bearingHashes]);
+  return {
+    ...record,
+    witness: await canonicalHash({ ...topology, surfaces, bearings }),
   };
 }
 
 /** Detached cold record for an already independently verified choice. The writer must retain
  * its digest under the existing World authority; the reader never trusts a record's own digest. */
 export async function captureRoadChoice(choice: Found, scope: RoadChoiceScope) {
-  if (!hash(scope.intent) || !hash(scope.survey)) return undefined;
-  const record = await describe(choice, scope);
+  const { intent, survey } = scope;
+  if (!hash(intent) || !hash(survey)) return undefined;
+  const record = await describe(choice, { intent, survey });
   if (!record) return undefined;
-  return { record, digest: await canonicalHash(record, wireLimit) };
+  return freezeData({ record, digest: await canonicalHash(record, wireLimit) });
 }
 
 function pinCandidates(
@@ -158,7 +164,8 @@ export async function recoverRoadChoice(
   signal?: AbortSignal,
 ): Promise<Found | undefined> {
   signal?.throwIfAborted();
-  if (!hash(expectedDigest) || !hash(scope.intent) || !hash(scope.survey)) return undefined;
+  const { intent, survey: surveyDigest } = scope;
+  if (!hash(expectedDigest) || !hash(intent) || !hash(surveyDigest)) return undefined;
   let raw: unknown;
   try {
     raw = decodeBoundedJson(wire, wireLimit);
@@ -172,8 +179,8 @@ export async function recoverRoadChoice(
     !isRecord(raw) ||
     raw.version !== version ||
     !isRecord(raw.scope) ||
-    raw.scope.intent !== scope.intent ||
-    raw.scope.survey !== scope.survey ||
+    raw.scope.intent !== intent ||
+    raw.scope.survey !== surveyDigest ||
     !Array.isArray(raw.stock) ||
     raw.stock.length !== 2 ||
     raw.stock[0] !== stock[0] ||
@@ -243,7 +250,7 @@ export async function recoverRoadChoice(
     signal,
   );
   if (result.kind !== "Proposed") return undefined;
-  const measured = await captureRoadChoice(result, scope);
+  const measured = await captureRoadChoice(result, { intent, survey: surveyDigest });
   signal?.throwIfAborted();
   return measured?.digest === expectedDigest ? result : undefined;
 }
