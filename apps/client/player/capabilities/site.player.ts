@@ -336,9 +336,20 @@ export const site: PlayerCapability = {
         draws: String(display.stats.draws),
         triangles: String(display.stats.triangles),
       });
-      status.textContent =
+      const local =
         String(plan.placed.length) +
         (plan.placed.length === 1 ? " object ready" : " objects ready");
+      // Planned districts are durable recipes. Their visuals and contacts
+      // arrive only in the streamed window; do not count them as ready here.
+      const planned = plan.districts?.length ?? 0;
+      status.textContent = planned
+        ? (plan.placed.length ? local : "Survey ready") +
+          " · " +
+          String(planned) +
+          (planned === 1 ? " plot" : " plots") +
+          " planned beyond the map. Open Free flight and press G to explore."
+        : local;
+      if (planned) span.setAttribute("scenurgy.site.plots", planned);
       span.setAttribute("scenurgy.site.instances", plan.placed.length);
       telemetry.log("debug", "player.site.ready", span);
       ready = true;
