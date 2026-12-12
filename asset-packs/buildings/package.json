@@ -30,6 +30,7 @@
     "./commercial/roof": "./commercial/roof/index.ts",
     "./commercial/facade": "./commercial/facade/index.ts",
     "./commercial/massing": "./commercial/massing.ts",
+    "./commercial/links": "./commercial/links.ts",
     "./commercial/survey": "./commercial/survey.ts",
     "./commercial/examples": "./commercial/examples.ts",
     "./commercial/materials": "./commercial/materials.ts"
