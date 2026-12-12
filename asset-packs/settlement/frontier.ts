@@ -18,6 +18,7 @@ export {
 export { roadSection, roadSurface } from "./site/road-profile";
 export * from "./site/regions";
 export { checkDistricts, populateDistricts } from "./site/regions/binding";
+export { executeSiteOperation } from "./specialists/site/operation";
 export {
   planDistrictNetwork,
   verifyDistrictNetwork,

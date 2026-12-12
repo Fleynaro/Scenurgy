@@ -1,4 +1,5 @@
-import { checkDistricts, populateDistricts } from "../../site/regions/binding";
+import { checkDistricts } from "../../site/regions/binding";
+import { executeSiteOperation } from "./operation";
 import { verifyPassage, type CourseReader } from "../course/activation";
 import { requestedPassage } from "../course/demand";
 import { courseDomain } from "../course/domain";
@@ -7,13 +8,7 @@ import { admitSiteSource, checkSiteSource, needsSiteSource, siteSeed } from "./t
 import { canonicalJson, freezeData } from "@scenurgy/contracts";
 import { GenerationCoordinator } from "@scenurgy/generation";
 import type { GenerationCoordinatorOptions, GenerationUnresolved } from "@scenurgy/generation";
-import {
-  siteRoot,
-  solveSite,
-  supportRelation,
-  verifySite,
-  preservesSite,
-} from "@scenurgy/settlement-pack";
+import { siteRoot, supportRelation, verifySite, preservesSite } from "@scenurgy/settlement-pack";
 import type { SiteObservation, SitePlan, SiteRequest, SiteResult } from "@scenurgy/settlement-pack";
 import { strongerTrialFailure } from "@scenurgy/solver";
 import type { RuleSupport } from "@scenurgy/solver";
@@ -71,17 +66,8 @@ export async function siteGeneration(
   const { metadata, pin, stock } = kit,
     head = journal.head();
   if (head.catalog !== metadata.lock) throw Error("Unsupported site edition");
-  const realize =
-    operation ??
-    ((r, signal, observation) =>
-      Promise.resolve(
-        populateDistricts(
-          r,
-          solveSite(r, { signal, stock, ...(observation && { observation }) }),
-          kit,
-          { signal, retained: !!observation },
-        ),
-      ));
+  const realize: SiteOperation =
+    operation ?? ((r, signal, observation) => executeSiteOperation(kit, r, signal, observation));
   const concreteTypes = [siteRoot, ...new Set(stock.rows.map((row) => row.type))];
   const protocol = new WorldProtocol(journal, metadata, {
     generation: siteAuthority(head, kit),

@@ -1,6 +1,6 @@
 import {
   fitFrontierBlocks,
-  populateDistricts,
+  executeSiteOperation,
   checkDistricts,
   planSiteFrontier,
   type SiteFrontier,
@@ -9,7 +9,7 @@ import { siteForLock } from "../../composition/site-installation";
 import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists/input";
 import { record, type SiteJob } from "./wire";
 import { canonicalHash, canonicalJson, decodeBoundedJson } from "@scenurgy/contracts";
-import { buildSiteGeometry, solveSite, verifySite, type Cell } from "@scenurgy/settlement-pack";
+import { buildSiteGeometry, verifySite, type Cell } from "@scenurgy/settlement-pack";
 import type { Telemetry } from "@scenurgy/telemetry";
 import {
   geometryBytes,
@@ -105,16 +105,7 @@ export async function executeSiteWork(
     let value: unknown;
     const transfer: ArrayBuffer[] = [];
     if (input.op === "plan") {
-      const assignment = populateDistricts(
-        input.request,
-        solveSite(input.request, {
-          signal,
-          stock: kit.stock,
-          ...(input.observation && { observation: input.observation }),
-        }),
-        kit,
-        { signal, retained: !!input.observation },
-      );
+      const assignment = await executeSiteOperation(kit, input.request, signal, input.observation);
       if (assignment.kind === "Witness" && assignment.plan.feeders)
         span.setAttribute("scenurgy.site.dry_approaches", assignment.plan.feeders.length);
       if (assignment.kind === "Witness" && assignment.plan.tributary)
