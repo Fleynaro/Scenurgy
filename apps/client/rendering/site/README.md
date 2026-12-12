@@ -66,6 +66,8 @@ real admitted outlets; named streams are optional. It does not convert a local p
 into an infinite zoning rule. An unsupported outlet (e.g. a bridge aimed down a river
 without a dry bearing) displays its refusal instead of publishing part of a neighbourhood.
 
+The vertical [survey cut](signed-sections.ts) is visible in the finite inspection. Once adjoining ground is **displayed**, that cut is internal. Keeping it in the draw used to leave a dotted outline through the new field. Only the original unowned earth section's triangle slots collapse, in a display-only index copy. Other surface and stock face numbers remain stable for picking. Signed rebases require no further uploads of this copy. Reset or exit rebinds the original indices. No worker packet, source fingerprint or native shape is replaced. [Ray tests](../../../../tests/integration/settlement/site-signed-sections.test.ts) check the side and every dry/wet station through that transition.
+
 The entry pose stays still during first admission. Afterwards, each 8 × 8 station block
 has a local origin; the shared [directional window](../../terrain/generation/flight-window.ts)
 retains overlaps, fences reversals and stages a complete 5 × 5 replacement before the

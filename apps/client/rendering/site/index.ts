@@ -11,6 +11,7 @@ import { parseWorldSeed } from "@scenurgy/contracts";
 import type { WorldSeed } from "@scenurgy/contracts";
 import { WindowHorizon, type ResidentFootprint } from "../atmosphere/horizon";
 import { surveyRim } from "./survey-rim";
+import { signedSections } from "./signed-sections";
 import { mountAtmosphere } from "../atmosphere";
 import type { AtmosphereOptions } from "../atmosphere";
 import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
@@ -256,10 +257,15 @@ export async function openSiteView(
       mats.set(label, mat);
       return mat;
     };
+    const sections: ((joined: boolean) => void)[] = [];
     for (const batch of geometry.batches) {
       const mat = material(batch.material);
       const mesh = new Mesh(batch.material, world);
       upload(mesh, batch, mat);
+      if (options.frontier) {
+        const section = signedSections(mesh, batch);
+        if (section) sections.push(section);
+      }
       batches.set(mesh, batch);
       shadows.addShadowCaster(mesh);
       triangles += batch.indices.length / 3;
@@ -438,6 +444,7 @@ export async function openSiteView(
         present(origin) {
           flight?.clearSelection();
           floor.setEnabled(!origin);
+          for (const section of sections) section(origin !== undefined);
           // The cached shadow map was framed only for the unshifted survey. Do not
           // project those old silhouettes onto a distant, unrelated tile.
           world.shadowsEnabled = !origin;
