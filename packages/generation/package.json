@@ -11,6 +11,7 @@
     "./routes/strip": "./spatial/routes/strip.ts",
     "./routes/joint": "./spatial/routes/joint.ts",
     "./routes/overpass": "./spatial/routes/overpass.ts",
+    "./routes/ramp": "./spatial/routes/ramp.ts",
     "./installation": "./planning/installation.ts"
   },
   "dependencies": {

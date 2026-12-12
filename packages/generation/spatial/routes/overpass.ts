@@ -128,6 +128,7 @@ export function verifyGradeSeparatedCrossing(
         clearance: {
           min: along === 0 ? [-r, height, -w] : [-w, height, -r],
           max: along === 0 ? [r, top, w] : [w, top, r],
+          alongAxis: along,
           omitUpperX: false,
         },
       });

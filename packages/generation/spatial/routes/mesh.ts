@@ -18,9 +18,11 @@ export interface Face {
 }
 
 export interface WalkBox {
-  /** Closed XZ footprint except for the upper X edge immediately before a rising step. */
   readonly min: Point;
   readonly max: Point;
+  /** The two longitudinal ends are closed. Historical callers use X. */
+  readonly alongAxis?: 0 | 2;
+  /** Preserve the open forward end before a rising stair tread. */
   readonly omitUpperX: boolean;
 }
 
@@ -164,13 +166,15 @@ function clip(
  * boundary; a cap anywhere inside the prism, even one with zero X thickness, is not.
  */
 export function obstructs(face: Face, box: WalkBox): boolean {
+  const along = box.alongAxis ?? 0;
+  const across = along === 0 ? 2 : 0;
   if (
-    face.max[0] < box.min[0] ||
-    (box.omitUpperX ? face.min[0] >= box.max[0] : face.min[0] > box.max[0]) ||
+    face.max[along] < box.min[along] ||
+    (box.omitUpperX ? face.min[along] >= box.max[along] : face.min[along] > box.max[along]) ||
     face.max[1] <= box.min[1] ||
     face.min[1] >= box.max[1] ||
-    face.max[2] <= box.min[2] ||
-    face.min[2] >= box.max[2]
+    face.max[across] <= box.min[across] ||
+    face.min[across] >= box.max[across]
   )
     return false;
   let polygon: HPoint[] = face.points.map(([x, y, z]) => [BigInt(x), BigInt(y), BigInt(z), 1n]);
@@ -185,9 +189,9 @@ export function obstructs(face: Face, box: WalkBox): boolean {
   return (
     notOn(1, box.min[1]) &&
     notOn(1, box.max[1]) &&
-    notOn(2, box.min[2]) &&
-    notOn(2, box.max[2]) &&
-    (!box.omitUpperX || notOn(0, box.max[0]))
+    notOn(across, box.min[across]) &&
+    notOn(across, box.max[across]) &&
+    (!box.omitUpperX || notOn(along, box.max[along]))
   );
 }
 

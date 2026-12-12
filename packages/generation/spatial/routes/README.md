@@ -22,6 +22,10 @@ an entity, changes a World, runs physics, rounds a coordinate or accepts a build
 - [Grade-separated road survey](overpass.ts) checks both actual deck strips and vehicle
   clearance in one frame. Their XZ overlap creates no turn; an independently supported
   ramp or junction must supply any requested connection.
+- [Planar ramp survey](ramp.ts) uses directed endpoint stations and an integral maximum
+  grade. It projects ramp and clearance obstacles onto an exact rational-grade support
+  frame. Both visible and native triangles must be present; landing joints, turns and
+  retention are independently verified by their callers.
 
 The [hall route](../../../../apps/client/hall/route.ts) supplies its own treads, turns and clearance policy. Other
 compositions may choose different planes or volumes without importing any hall-specific design.

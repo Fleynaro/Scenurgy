@@ -84,6 +84,7 @@ export function verifyWalkJoint(
     max: (along === 0
       ? [reach, 2 * walker.heightMm, half]
       : [half, 2 * walker.heightMm, reach]) as Point,
+    alongAxis: along,
     omitUpperX: false,
   };
   for (const stream of ["geometry", "collision"] as const) {
