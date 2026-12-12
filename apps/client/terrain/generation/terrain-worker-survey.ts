@@ -14,7 +14,7 @@ import type { TerrainWork } from "./terrain-work";
  * @returns A single-cell speculative measurement, which may be canceled and never owns a World writer.
  * Three sequential jobs are the largest request the reference execution allows; each reserves 128 KiB. */
 export function terrainWorkerSurvey(
-  pool: Pick<ComputePool, "submit">,
+  pool: Pick<ComputePool, "submit"> & Partial<Pick<ComputePool, "submitDeferred">>,
   seed: WorldSeed,
   telemetry: Telemetry,
   trace: TraceCarrier,
@@ -34,15 +34,23 @@ export function terrainWorkerSurvey(
     };
     // Do not ask for scenery, physics or residency just to certify a semantic terrain requirement.
     // Validate the full detached reply before computing extrema over its used indices.
-    const tile = await pool.submit({
+    const budget = {
       key: "terrain/survey/" + String(cell.x) + "/" + String(cell.z),
       priority: 10,
-      input,
       signal,
       reserveBytes: 128 * 1024,
-      decode: (raw) => decodeTerrainTile(raw, input),
+    };
+    const prepare = () => ({
+      input,
+      decode: (raw: unknown) => decodeTerrainTile(raw, input),
       observe: () => telemetry.observe("terrain.survey.dispatch", telemetry.extract(trace)),
     });
+    // A previous view may have closed while its encoder still holds the
+    // shared allowance. A lawful new generation waits for its one metadata
+    // survey, rather than confusing transient capacity with failed evidence.
+    const tile = await (pool.submitDeferred
+      ? pool.submitDeferred({ ...budget, small: true, prepare })
+      : pool.submit({ ...budget, ...prepare() }));
     signal.throwIfAborted();
     let lowM = Infinity,
       highM = -Infinity;

@@ -161,6 +161,10 @@ it.each(["verified handoff", "cancelled waiter", "retired receipt", "altered lab
 
     vi.stubGlobal("Worker", Transport);
     const admission = vi.spyOn(ComputePool.prototype, "submitDeferred");
+    // The terrain reference survey uses the small lane too. Isolate Site
+    // calls without hiding their count or permitting an extra opening.
+    const siteAdmissions = () =>
+      admission.mock.calls.filter(([job]) => job.key.startsWith("site."));
     const encode = vi.spyOn(sitePacket, "packetHash");
     const boundary = Error("Reached real checked render handoff");
     const borrow = browserCompute.acquireBrowserCompute;
@@ -258,8 +262,8 @@ it.each(["verified handoff", "cancelled waiter", "retired receipt", "altered lab
         siteLife.signal,
       );
       void launch.catch(() => {});
-      await expect.poll(() => admission.mock.calls.length, { timeout: 5000 }).toBe(1);
-      expect(admission.mock.calls[0]?.[0]).toMatchObject({
+      await expect.poll(() => siteAdmissions().length, { timeout: 5000 }).toBe(1);
+      expect(siteAdmissions()[0]?.[0]).toMatchObject({
         key: "site.geometry",
         reserveBytes: cap,
       });
@@ -321,7 +325,7 @@ it.each(["verified handoff", "cancelled waiter", "retired receipt", "altered lab
           const expected = buildSiteGeometry(plan, "near", 0, plan.size, undefined, kit.stock);
           expect(meshDigest(geometry)).toBe(meshDigest(expected));
           expect(geometry.owners.map(({ id }) => id)).toEqual(["lantern"]);
-          expect(admission).toHaveBeenCalledTimes(1); // The original open, not a retry.
+          expect(siteAdmissions()).toHaveLength(1); // The original open, not a retry.
         }
       }
       expect(extraDuringDecode).toHaveLength(

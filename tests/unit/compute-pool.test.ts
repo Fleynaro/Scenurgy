@@ -246,6 +246,7 @@ it("cancels the caller but keeps asynchronous preparation charged until its late
     completePreparation = ready;
   });
   let retained: ArrayBuffer | undefined;
+  const successor = vi.fn(() => job("following"));
   try {
     const abandoned = pool.submitDeferred({
       key: "late",
@@ -267,6 +268,13 @@ it("cancels the caller but keeps asynchronous preparation charged until its late
     life.abort();
     await expect(abandoned).rejects.toMatchObject({ name: "AbortError" });
     await expect(pool.submit(job("must-wait"))).rejects.toThrow("budget exceeded");
+    const following = pool.submitDeferred({
+      ...job("following"),
+      reserveBytes: 16,
+      signal: next.signal,
+      prepare: successor,
+    });
+    void following.catch(() => {});
     await expect(
       pool.submitDeferred({
         ...job("would-double"),
@@ -274,19 +282,66 @@ it("cancels the caller but keeps asynchronous preparation charged until its late
         prepare: () => job("would-double"),
       }),
     ).rejects.toThrow("admission occupied");
-    completePreparation();
-    await barrier;
-    await Promise.resolve();
-    await Promise.resolve();
+    expect(successor).not.toHaveBeenCalled();
     expect(worker.sent).toHaveLength(0);
+    completePreparation();
+    await expect.poll(() => worker.sent.length).toBe(1);
+    expect(successor).toHaveBeenCalledOnce();
     expect(retained?.byteLength).toBe(16);
-    const ordinary = pool.submit({ ...job("following"), reserveBytes: 16 });
+    expect(worker.sent[0]).toMatchObject({ input: "following" });
     await expect(pool.submit(job("cannot-overallocate"))).rejects.toThrow("budget exceeded");
-    complete(worker, 0, "following");
-    await expect(ordinary).resolves.toBe("following");
+    complete(worker, 0, "resumed");
+    await expect(following).resolves.toBe("resumed");
   } finally {
     completePreparation();
     life.abort();
+    next.abort();
+    pool.dispose();
+  }
+});
+
+it("retires the unused realm inside decode and only then lets its successor take the same credit", async () => {
+  const first = new FakeWorker(),
+    replacement = new FakeWorker();
+  const workers = [first, replacement];
+  const pool = new ComputePool(
+    () => {
+      const worker = workers.shift();
+      if (!worker) throw Error("Unexpected third compute epoch");
+      return worker;
+    },
+    { jobs: 1, bytes: 8, watchdogMs: 1000 },
+  );
+  const old = new AbortController(),
+    next = new AbortController();
+  const prepare = vi.fn(() => job("replacement"));
+  let following: Promise<string> | undefined;
+  try {
+    const retired = pool.submit({
+      ...job("old", 0, old.signal),
+      decode() {
+        old.abort();
+        pool.retireUnusedRealm();
+        expect(first.disposed).toBe(1);
+        following = pool.submitDeferred({ ...job("replacement"), signal: next.signal, prepare });
+        void following.catch(() => {});
+        expect(prepare).not.toHaveBeenCalled();
+        expect(replacement.sent).toHaveLength(0);
+        return "obsolete";
+      },
+    });
+    const refused = expect(retired).rejects.toMatchObject({ name: "AbortError" });
+    complete(first, 0, "retired geometry");
+    await refused;
+    await expect.poll(() => replacement.sent.length).toBe(1);
+    expect(prepare).toHaveBeenCalledOnce();
+    complete(first, 0, "late duplicate");
+    complete(replacement, 0, "new geometry");
+    expect(await following).toBe("new geometry");
+    expect(first.disposed).toBe(1);
+    expect(replacement.disposed).toBe(0);
+  } finally {
+    old.abort();
     next.abort();
     pool.dispose();
   }

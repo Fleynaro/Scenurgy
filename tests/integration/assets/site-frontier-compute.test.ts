@@ -183,7 +183,7 @@ it("shares the Standard spectator worker, then restores its exact native source 
         };
         const pending = ground.port.submit({
           input,
-          key: `terrain/${x}/${detail}`,
+          key: `terrain/${String(x)}/${String(detail)}`,
           priority: 10,
           signal: terrain.signal,
           reserveBytes: 512 * 1024,
@@ -242,7 +242,9 @@ it("shares the Standard spectator worker, then restores its exact native source 
       ),
     ).toBe(false);
     hashJob.mockRestore();
-    expect(waiting.mock.calls[0]?.[0].reserveBytes).toBe(8 * 1024 * 1024);
+    expect(waiting.mock.calls.find(([job]) => job.key === "site.frontier")?.[0].reserveBytes).toBe(
+      8 * 1024 * 1024,
+    );
     finishLand();
     expect(await land).toEqual(await surveyReferenceRelief(sampler, cell, life.signal));
     for (const tile of await Promise.all(peers)) expect(tile.indices.length).toBeGreaterThan(0);

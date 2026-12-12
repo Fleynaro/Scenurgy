@@ -71,6 +71,8 @@ type DeferredInput<Result> = Omit<
 interface DeferredAdmission {
   readonly bytes: number;
   readonly small: boolean;
+  /** A retired factory can still own its bytes, but not a live waiting position. */
+  readonly signal: AbortSignal;
   started: boolean;
   run(): void;
   cancel(): void;
@@ -154,8 +156,8 @@ export class ComputePool {
   private running: Running | undefined;
   /** Bytes charged to preparing, queued and running work. */
   private reserved = 0;
-  /** Metadata only: at most one normal and one small request in arrival order.
-   * Only the head can prepare and only after acquiring the ordinary credit. */
+  /** Metadata only: at most one live normal and one live small request in arrival
+   * order, plus the single retiring factory if any. Only the reserved head prepares. */
   private readonly deferred: DeferredAdmission[] = [];
   /** One converted head in the existing priority queue. Protect its eventual dispatch
    * from an endless stream of later jobs while allowing already accepted work to finish. */
@@ -164,6 +166,8 @@ export class ComputePool {
   private nextId = 1;
   /** Closing is permanent for this owner. */
   private closed = false;
+  /** No new realm may dispatch inside the previous realm's terminal callbacks. */
+  private retiringRealm = false;
 
   /**
    * @param launch - Factory for an idle worker realm. It must create no domain state.
@@ -288,7 +292,7 @@ export class ComputePool {
       return Promise.reject(new RangeError("Invalid deferred compute job"));
     if (
       this.deferredPending?.small === small ||
-      this.deferred.some((entry) => entry.small === small)
+      this.deferred.some((entry) => entry.small === small && !entry.signal.aborted)
     )
       return Promise.reject(new Error("Deferred compute admission occupied"));
 
@@ -298,6 +302,7 @@ export class ComputePool {
       const admission: DeferredAdmission = {
         bytes,
         small,
+        signal,
         started: false,
         run: () => {
           void build();
@@ -385,6 +390,31 @@ export class ComputePool {
   }
 
   /**
+   * End an unused transport epoch after its scoped borrowers have aborted.
+   * The retained capacity owner is distinct from the Worker: a canceled
+   * SHA/encoder or reentrant decoder may still hold its original charge.
+   * A successor uses the same ledger and starts a fresh Worker only on dispatch.
+   */
+  public retireUnusedRealm(): void {
+    if (this.closed || this.retiringRealm) return;
+    this.retiringRealm = true;
+    const run = this.running;
+    try {
+      this.dropWorker();
+      if (run !== undefined && this.running === run)
+        this.interrupt(
+          run,
+          new DOMException("Compute realm retired", "AbortError"),
+          "cancelled",
+          "RealmRetired",
+        );
+    } finally {
+      this.retiringRealm = false;
+    }
+    this.dispatch();
+  }
+
+  /**
    * Permanently close the owner and release its worker, queue and reservations.
    * Existing promises reject as cancelled. Late replies from this realm have
    * no way to mutate the next owner.
@@ -453,7 +483,7 @@ export class ComputePool {
 
   /** @returns Whether the slot is still idle, including after reentrant diagnostics. */
   private canDispatch(): boolean {
-    return !this.closed && this.running === undefined;
+    return !this.closed && !this.retiringRealm && this.running === undefined;
   }
 
   /** Launch the highest priority ready job if this owner has an idle slot. */

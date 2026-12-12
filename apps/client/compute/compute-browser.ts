@@ -29,9 +29,11 @@ export function createBrowserComputePool(): ComputePool {
   });
 }
 
-/** One module realm and admission budget. Resident state can borrow this worker
- * only with its own bounded token and explicit retirement, separate from the loan. */
-let active: { readonly pool: ComputePool; users: number } | undefined;
+/** One module admission budget, including factories still unwinding between
+ * transport epochs. An empty ledger holds no Worker or view. Stateful work still
+ * needs its own bounded token and explicit retirement, separate from the loan. */
+const shared = createBrowserComputePool();
+let borrowers = 0;
 
 /**
  * @param owner - Active view lifetime. An already closed view cannot acquire.
@@ -40,8 +42,7 @@ let active: { readonly pool: ComputePool; users: number } | undefined;
  */
 export function acquireBrowserCompute(owner: AbortSignal) {
   owner.throwIfAborted();
-  const session = (active ??= { pool: createBrowserComputePool(), users: 0 });
-  session.users++;
+  borrowers++;
   const lifetime = new AbortController();
 
   /** Retire just this view. The pool keeps cancelled running work charged
@@ -50,16 +51,13 @@ export function acquireBrowserCompute(owner: AbortSignal) {
     if (lifetime.signal.aborted) return;
     owner.removeEventListener("abort", release);
     lifetime.abort();
-    if (--session.users === 0) {
-      active = undefined;
-      session.pool.dispose();
-    }
+    if (--borrowers === 0) shared.retireUnusedRealm();
   }
   owner.addEventListener("abort", release, { once: true });
   const port: Pick<ComputePool, "byteLimit" | "submit" | "submitDeferred"> = {
     /** Report the common ceiling, not a second reservation for this borrower. */
     get byteLimit() {
-      return session.pool.byteLimit;
+      return shared.byteLimit;
     },
     /** @param job - Same scheduling and transfer contract as direct submission.
      * @returns The owner's typed result, or cancellation if either lifetime ends. */
@@ -69,14 +67,14 @@ export function acquireBrowserCompute(owner: AbortSignal) {
       // Keep per-attempt cancellation independent of both this view's other
       // jobs and jobs using the same transport on behalf of another view.
       const signal = job.signal ? AbortSignal.any([lifetime.signal, job.signal]) : lifetime.signal;
-      return session.pool.submit({ ...job, signal });
+      return shared.submit({ ...job, signal });
     },
     /** @param job - Metadata-only deferred request. @returns The same pool receipt scoped to this loan. */
     submitDeferred(job) {
       if (lifetime.signal.aborted)
         return Promise.reject(new DOMException("Compute loan released", "AbortError"));
       const signal = AbortSignal.any([lifetime.signal, job.signal]);
-      return session.pool.submitDeferred({ ...job, signal });
+      return shared.submitDeferred({ ...job, signal });
     },
   };
   return { port, release };

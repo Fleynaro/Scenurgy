@@ -6,6 +6,12 @@ Pins the reference terrain edition and binds semantic requirements to worker-pro
 
 **Entry point:** [terrain-generation.ts](../../../../asset-packs/nature/specialists/elevation/terrain-generation.ts). Semantic terrain tests check generation and atomic publication; worker survey tests exercise the transported bounds.
 
+The [worker survey](terrain-worker-survey.ts) uses the common pool's small
+metadata lane when available: one 128 KiB reference tile at a time, with
+unchanged cancellation and decoding. Closing a previous view while its charged
+encoder is unwinding does not turn a valid new terrain World into a refusal.
+Independent direct-only ports keep their existing scheduling contract.
+
 The player inspector receives the low and high elevations from the accepted reference triangulation after commitment. It links each checked minimum, in metres, to its admitted constraint ID. On cold readback the [region reader](../terrain-region.ts) can remeasure the geometry from the published design and seed. Historical thresholds require the original request. The role and World owner come from the publication receipt.
 
 [The terraced-reach survey](../../../../asset-packs/settlement/reference-surveys/terraced-reach.ts) owns the shared deterministic terrain and a

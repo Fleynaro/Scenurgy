@@ -13,7 +13,11 @@ closing another port. A reply still owns the slot and its byte reservation while
 host's synchronous decoder validates transferred buffers. Reentrant cancellation or
 close rejects that exact job and cannot release the reservation twice. Only after
 validation does successful output become the caller's responsibility. The last
-release closes the realm; no worker starts just to hold a port.
+release fences and terminates that realm immediately; no worker starts just to
+hold a port. The module retains the same capacity ledger between loans: a
+cancelled encoder or decoder that still owns bytes does not create an independent
+budget for a successor. Only already-settling work is retained, not an idle Worker,
+old view, source cache, or authorized old reply.
 The player optic token remains scoped to its exact capture. It borrows through its
 bounded release receipt rather than starting a second realm or terminating a sibling's
 worker. The [terrain and resident optics probe](../../../tests/integration/perception/player-compute.test.ts)
@@ -28,18 +32,23 @@ and cannot transfer input buffers. Neither slot changes the shared 8 MiB total.
 While waiting, earlier admitted jobs continue to dispatch; a late direct job
 cannot take needed credit. Only the head reserves bytes and prepares. Conversion
 to the existing worker queue keeps its credit and protects dispatch from later
-admission without jumping already queued priorities. A second waiter of either
+admission without jumping already queued priorities. A second live waiter of either
 class is refused explicitly.
-Cancellation drops a waiter or revokes the active result; uncooperative async
-preparation remains charged until it settles. Only bounded cooperative factories
+Cancellation drops a waiter or revokes the active result. A retiring preparation
+retains its charge and physical head position until it settles, but does not
+occupy its class's one live waiting position. Only bounded cooperative factories
 are supported; the pool cannot reclaim buffers held by a never-settling caller.
 Direct `submit` behavior is unchanged outside this opt-in admission fence.
 [Ordinary landscape flight](../terrain/generation/README.md) applies the small
-class to its existing serial cell and stock producer. A blocked Site bind can
-no longer permanently refuse the next valid terrain window.
+class to its existing serial cell and stock producer. The bounded fresh terrain
+survey also uses that lane, so a busy Site binder cannot permanently refuse a
+valid World generation before the first reference triangle read. The
+[epoch rollover regression](../../../tests/integration/nature/flight-compute-pressure.test.ts)
+holds a real encoded Site packet between loans, independently remeasures the
+successor terrain, and observes its 25 mounted landscape pages and the next
+verified Site geometry in sequence under the same cap.
 Dispatch latches the running slot before invoking diagnostics so reentrant
 observers cannot launch a parallel worker request.
-
 
 [Standard Site preparation](site/README.md#standard-initial-preparation) borrows
 this same port for initial planning and verified near geometry. Cold recovery

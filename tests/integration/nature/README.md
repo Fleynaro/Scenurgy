@@ -21,7 +21,11 @@ is also used by the layer tests; it is deliberately separate from placement and 
 [Mixed flight pressure](flight-compute-pressure.test.ts) runs the ordinary
 landscape renderer against actual shared Site, survey and canopy worker
 receipts. It distinguishes progression after charged work, a reversed
-waiting cell, and a malformed transferred pin that must remain blocked.
+waiting cell, and a malformed transferred pin that must remain blocked. It also
+holds an actual 30,982-byte Site packet during the last loan's cancellation and
+checks that the new loan cannot dispatch until the original 8 MiB reservation
+settles. A fresh terrain World generation, the next 25-page flight, and the next
+Standard Site geometry proceed without retry or reviving the old transfer.
 
 [Wet flight rewind](flight-wet-rewind.test.ts) shares one real worker ledger
 with Site, v3 canopy and evolving signed terrain. It compares exact visible
