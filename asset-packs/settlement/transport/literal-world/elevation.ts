@@ -468,7 +468,13 @@ export function literalElevationCapability(
         );
       },
     };
-    return { accepts: (ticket) => readLiftSelection(ticket.ir) !== undefined, execution };
+    return {
+      accepts: (ticket) => readLiftSelection(ticket.ir) !== undefined,
+      execution,
+      // An exact reviewed fixed-source grade is a one-shot delivery.
+      // Legacy and retryable unreviewed requests retain the existing policy.
+      singleUseReview: fixedGradeReader(kit) !== undefined,
+    };
   });
 }
 

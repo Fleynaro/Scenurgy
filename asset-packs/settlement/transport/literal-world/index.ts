@@ -223,6 +223,8 @@ export function literalRoadCapability(
 interface AdditionalLiteralOperation {
   readonly accepts: (ticket: GenerationTicket) => boolean;
   readonly execution: GenerationExecution;
+  /** Close only exact reviewed deliveries of this operation, not the underlying join. */
+  readonly singleUseReview?: boolean;
 }
 
 /** Links the bounded operations without duplicate registry entries for one catalog lock. */
@@ -341,7 +343,15 @@ export function linkedLiteralEdition(
             verify: (candidate, context) => route(context.ticket).verify(candidate, context),
           }
         : execution;
-      return new GenerationCoordinator(protocol, journal, combined, { ...tracing, maxAttempts: 1 });
+      return new GenerationCoordinator(protocol, journal, combined, {
+        ...tracing,
+        maxAttempts: 1,
+        // This coordinator also accepts the original literal pair command.
+        // The optional operation must own the exact ticket to close its review.
+        ...(linked?.singleUseReview && {
+          finalizeUnpublishedReview: (ticket: GenerationTicket) => linked.accepts(ticket),
+        }),
+      });
     },
   };
 }

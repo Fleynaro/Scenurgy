@@ -68,6 +68,15 @@ reject incomplete obstruction coverage, crop each selected footing from the
 original soil, and independently reproduce all stock. Neither a changed
 candidate nor a different valid support can replace the recorded choice.
 
+An exact reviewed v2 delivery is single-use. If Stop wins after the claim,
+the existing coordinator closes that command with a cancellation receipt.
+The original terrain and approach remain saveable without any new geometry
+or event revision, even when the independent verifier already approved the
+unpublished candidate. Replaying that identity cannot apply it. A fresh
+explicit review may submit a new command against the unchanged approach.
+Legacy and unreviewed deliveries still support the same authorized retry;
+the v2 policy does not change the separate literal connection operation.
+
 The client loads this contract through the exact Site edition lock; the
 recorded contact reader needs only the journal and retained owner, not the
 original host's callbacks. The legacy v1 reader and ordinary signed-road

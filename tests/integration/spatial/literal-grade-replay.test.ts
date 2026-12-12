@@ -1,14 +1,18 @@
-import { canonicalHash, canonicalJson } from "@scenurgy/contracts";
+import { canonicalHash, canonicalJson, GenerationGateway } from "@scenurgy/contracts";
+import type { GenerationDraft } from "@scenurgy/contracts";
 import { InstalledLayoutRegistry } from "@scenurgy/generation";
 import { buildSiteGeometry } from "@scenurgy/settlement-pack";
 import {
   habitatSitePack,
   layeredRoadSitePack,
   restoreSite,
+  siteContext,
+  siteFrame,
 } from "@scenurgy/settlement-pack/specialists";
 import {
   installLiteralElevation,
   literalElevationCapability,
+  literalLiftDraft,
   restoreLiteralElevation,
   restoreRecordedLiteralElevation,
 } from "@scenurgy/settlement-pack/transport/literal-elevation";
@@ -155,3 +159,135 @@ it("uses the same full indexed original when a 33-cell Site needs row-stripped w
     }),
   ).toBe(true);
 }, 10000);
+
+/** @param world - Exact signed prefix under live authority. @param command -
+ * Original bytes to review. @param kit - Actually linked edition. @returns
+ * The normal, exact immutable admission used by the installed layout registry. */
+async function approval(
+  world: WorldJournal,
+  command: string | GenerationDraft,
+  kit: Awaited<ReturnType<typeof siteForLock>>,
+) {
+  const snapshot = world.snapshot();
+  const { world: id, timeline, catalog, seed } = snapshot.head;
+  // Independently use the installed operation's fixed centred local envelope,
+  // never an authority derived from arbitrary draft coordinates.
+  const admitted = await new GenerationGateway(kit.metadata, {
+    world: id,
+    timeline,
+    seed,
+    catalogId: catalog,
+    context: siteContext,
+    scope: { frame: siteFrame, min: [-64, -64, -64], max: [64, 64, 64] },
+    allowPartial: false,
+    allowLocalRules: false,
+  }).admit(command);
+  if (admitted.kind !== "Admitted") throw Error("Expected an admitted grade request");
+  return { review: { ...snapshot, hash: admitted.hash }, commandId: admitted.ir.commandId };
+}
+
+it.each(profiles)(
+  "keeps an approved $pitch m grade saveable when stopped after independent F11 verification",
+  async (profile) => {
+    const kit = await siteForLock(gradeReplayCatalog);
+    const { a, request, selection, use } = await mounted(profile, kit);
+    const world = a.cold;
+    const old = world.captureRootCheckpoint();
+    const { review, commandId } = await approval(world, request, kit);
+    const ports = use(world);
+    const life = new AbortController();
+    let atF11 = false;
+    const receiver = new InstalledLayoutRegistry([literalElevationCapability(kit, ports.ports)], {
+      trace(event) {
+        // All real original geometry and stock have independently verified.
+        // Cancel before the existing writer can publish the prepared proposal.
+        if (event.phase === "verification" && event.outcome === "verified") {
+          atF11 = true;
+          life.abort();
+        }
+      },
+    });
+    await expect(receiver.handle(world, request, life.signal, review)).rejects.toMatchObject({
+      code: "Cancelled",
+    });
+    expect(atF11).toBe(true);
+    expect(ports.reads()).toBe(1);
+    expect(world.read()).toBe(review.view);
+    const saved = world.captureRootCheckpoint();
+    expect(saved.batches).toEqual(old.batches);
+    expect(saved.head.revision).toBe(old.head.revision);
+    expect(saved.head.nextSequence).toBe(old.head.nextSequence);
+    expect(saved.head.commandCursor).toBe(old.head.commandCursor + 1);
+    expect(world.receipt(commandId)).toMatchObject({
+      kind: "Cancelled",
+      outcome: { commandId, hash: review.hash },
+    });
+    expect(world.read().lastConstraint(selection.wedge, "gradejoin:Approach.v2")).toBeUndefined();
+    const restored = WorldJournal.recover(a.old.genesis, structuredClone(saved));
+    expect(restored.captureRootCheckpoint()).toEqual(saved);
+    const nextPorts = use(restored);
+    const restoreReceiver = new InstalledLayoutRegistry([
+      literalElevationCapability(kit, nextPorts.ports),
+    ]);
+    expect(await restoreReceiver.handle(restored, request, signal)).toMatchObject({
+      kind: "GenerationFinalized",
+      receipt: { kind: "Cancelled" },
+    });
+    expect(nextPorts.reads()).toBe(0);
+
+    // A fresh approval can still add an exact supported grade to the original prefix.
+    const retry = canonicalJson(
+      literalLiftDraft(restored.head(), id("fresh-reviewed-lift"), selection),
+    );
+    const next = await approval(restored, retry, kit);
+    expect(await restoreReceiver.handle(restored, retry, signal, next.review)).toMatchObject({
+      kind: "Committed",
+      outcome: { revision: old.head.revision + 1 },
+    });
+    expect(nextPorts.reads()).toBe(1);
+    const archive = restored.captureRootCheckpoint();
+    expect(archive.batches.slice(0, -1)).toEqual(old.batches);
+    const child = WorldJournal.recover(a.old.genesis, archive).fork(id("finished-reviewed-grade"));
+    expect(
+      await restoreRecordedLiteralElevation(child, kit, selection.wedge, signal),
+    ).toBeDefined();
+  },
+);
+
+it.each(["unreviewed v2", "reviewed v1"] as const)(
+  "keeps a stopped %s grade eligible for the same authorized retry",
+  async (edition) => {
+    const legacy = edition === "reviewed v1";
+    const kit = legacy
+      ? await installLiteralElevation([habitatSitePack, layeredRoadSitePack])
+      : await siteForLock(gradeReplayCatalog);
+    const { a, request, use } = await mounted(profiles[0], kit);
+    const world = a.cold;
+    const old = world.captureRootCheckpoint();
+    const { commandId, review } = await approval(world, request, kit);
+    const life = new AbortController();
+    const ports = use(world);
+    const receiver = new InstalledLayoutRegistry([literalElevationCapability(kit, ports.ports)], {
+      trace(event) {
+        if (event.phase === "verification" && event.outcome === "verified") life.abort();
+      },
+    });
+    await expect(
+      receiver.handle(world, request, life.signal, legacy ? review : undefined),
+    ).rejects.toMatchObject({
+      code: "Cancelled",
+    });
+    expect(world.receipt(commandId)).toBeUndefined();
+    expect(() => world.captureRootCheckpoint()).toThrow(
+      "Cannot checkpoint unresolved command claims",
+    );
+    expect(world.head().revision).toBe(old.head.revision);
+    const retry = new InstalledLayoutRegistry([literalElevationCapability(kit, ports.ports)]);
+    expect(await retry.handle(world, request, signal, legacy ? review : undefined)).toMatchObject({
+      kind: "Committed",
+    });
+    const recovered = world.captureRootCheckpoint();
+    expect(recovered.batches.slice(0, -1)).toEqual(old.batches);
+    expect(recovered.receipts.at(-1)).toMatchObject({ kind: "Committed", outcome: { commandId } });
+  },
+);

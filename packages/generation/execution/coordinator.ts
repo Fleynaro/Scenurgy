@@ -122,8 +122,9 @@ export interface GenerationCoordinatorOptions {
   /** Total admitted attempts including refresh after a stale base. */
   readonly maxAttempts?: number;
   /** Owner explicitly releases an unsuccessful single-use review as terminal.
-   * Requires an exact review; ordinary retryable deliveries keep their claim. */
-  readonly finalizeUnpublishedReview?: boolean;
+   * Requires an exact review; ordinary retryable deliveries keep their claim.
+   * A mixed installation can select this policy per admitted ticket before any claim. */
+  readonly finalizeUnpublishedReview?: boolean | ((ticket: GenerationTicket) => boolean);
   /** @param phase - Stable operation name. @returns Optional explicitly parented observation. */
   readonly observe?: (phase: "generation.execute") => OperationObservation;
 }
@@ -299,6 +300,10 @@ export class GenerationCoordinator {
     const grant = this.execution.authorize(ticket, snapshot, delivery);
     if (grant === undefined)
       throw new WorldFault("Unauthorized", "No grant for generation execution");
+    const policy = this.options.finalizeUnpublishedReview;
+    const singleUse = review && (typeof policy === "function" ? policy(ticket) : policy);
+    // Select host policy before claiming any identity. It cannot appear in
+    // the wire command or turn an unreviewed delivery into a terminal one.
     signal.throwIfAborted();
     const begun = this.journal.begin(ticket.intent, grant, review?.head);
     if (begun.kind === "Active") return begun;
@@ -311,8 +316,8 @@ export class GenerationCoordinator {
     const retire = () => {
       try {
         if (
-          this.options.finalizeUnpublishedReview &&
           review &&
+          singleUse &&
           attempt.head === review.head &&
           this.journal.head() === review.head &&
           this.journal.read() === review.view
