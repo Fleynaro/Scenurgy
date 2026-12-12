@@ -66,6 +66,8 @@ export {
   type LiteralGradeRequirement,
 } from "./site-grade";
 export type { LiteralLiftRole, LiteralLiftSelection };
+/** Selection can see a recorded append without treating the marker as proof. */
+export { witnessForGrade as literalGradeWitness } from "./lift-catalog";
 
 type Confirmed = NonNullable<Awaited<ReturnType<typeof retainedLiteralForElevation>>>;
 type Slot = ReturnType<typeof literalLiftMembers>[number];

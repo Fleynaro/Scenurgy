@@ -1,5 +1,5 @@
 import { canonicalJson, ContractFault, type DurableId } from "@scenurgy/contracts";
-import { InstalledLayoutRegistry } from "@scenurgy/generation";
+import { InstalledLayoutRegistry, type InstalledLayoutRegistryOptions } from "@scenurgy/generation";
 import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists";
 import {
   fixedGradeDistrict,
@@ -156,6 +156,7 @@ export async function applyReviewedIndexedLiteralGrade(
   journal: WorldJournal,
   approved: ReviewedIndexedLiteralGrade,
   signal: AbortSignal,
+  tracing?: InstalledLayoutRegistryOptions,
 ) {
   signal.throwIfAborted();
   const pin = issued.get(approved);
@@ -168,7 +169,7 @@ export async function applyReviewedIndexedLiteralGrade(
   const ports = liftPorts(journal, kit, proof.approval, selection, lifetime, {
     fixed: proof.fixed,
   });
-  return new InstalledLayoutRegistry([literalElevationCapability(kit, ports)]).handle(
+  return new InstalledLayoutRegistry([literalElevationCapability(kit, ports)], tracing).handle(
     journal,
     approved.command,
     lifetime,

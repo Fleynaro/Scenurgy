@@ -105,10 +105,10 @@ original retained inputs and existing v2 receipt, without the planner or
 author callback. Old editions and historical opaque nominations stay byte
 compatible. This local subset does not cross an independently retained
 lower road ahead of the literal rim, range outside the signed page or
-prove general interchange feasibility. It does not expose a Composer
-control, auto-approve a review or add a motion feature. Its non-UI
-measurement uses a bounded original Site read; separate performance
-and UI activation proof are still required.
+prove general interchange feasibility. The [ordinary opt-in Composer](../../player/README.md#author-and-save-one-graded-road)
+uses two explicit reviews on its own live root. Neither the archive nor
+the build-linked reader can auto-approve or add a motion feature. The
+bounded original Site read has no physical-mobile performance claim.
 
 [Integration test](../../../../tests/integration/spatial/indexed-grade-author.test.ts):
 two real rotated and differently sized signed ground providers, explicit

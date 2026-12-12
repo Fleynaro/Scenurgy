@@ -34,12 +34,13 @@ export async function readIndexedGradeView(
   kit: SiteInstallation,
   wedge: DurableId,
   signal: AbortSignal,
+  mode: "archive" | "active-root" = "archive",
 ) {
   signal.throwIfAborted();
   const capture: OpticsCapture = { ...journal.snapshot(), signal, kit, wedge };
   const current = () =>
     !signal.aborted && journal.head() === capture.head && journal.read() === capture.view;
-  if (!capture.head.parent || opticalReads.has(journal)) return;
+  if ((mode === "archive") !== !!capture.head.parent || opticalReads.has(journal)) return;
   opticalReads.set(journal, capture);
   try {
     const grade = await restoreRecordedLiteralElevation(journal, kit, wedge, signal);

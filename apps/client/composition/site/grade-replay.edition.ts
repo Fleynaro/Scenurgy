@@ -1,6 +1,7 @@
 import type { SiteEditionLink } from "./editions";
 
-/** Exact build-linked reader; no authoring tool or reinterpretation of v1/c670. */
+/** Exact build-linked reader. Authoring needs the separate live Player grant;
+ * neither this declaration nor an archive reinterprets v1/c670. */
 export const gradeReplayCatalog =
   "ef0d5a0dfb1ef4f054365ac34ecc3c50633ac8ecf34cedcfb4b4529161fe4aa7";
 

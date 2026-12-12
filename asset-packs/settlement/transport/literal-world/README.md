@@ -23,10 +23,11 @@ paved road retain their original IDs, coordinates, recipes and birth events.
 
 Both owners seal rigid native triangles separately from the attributed
 opaque paving draw. That draw is the exact bounded certificate (12 triangles
-per owner), not a registered visual LOD/rendering capability. The regular
-Composer and streaming renderer do not activate this stock. Integrating
-render LODs, player route edges and non-exclusive occupied frames is outside
-this evidence. No visual or mobile performance claim follows.
+per owner), not a separate LOD contract. The opt-in indexed grade host projects
+that verified near draw through the shared Site renderer; Standard and ordinary
+streaming do not acquire this stock. Render LODs, player route edges and
+non-exclusive occupied frames remain outside the bounded profile. No mobile
+performance claim follows.
 
 Run the [durable World tests](../../../../tests/integration/spatial/literal-world.test.ts)
 with the normal local Vitest runner. They cover real ordinary signed Site
@@ -50,8 +51,9 @@ role, birth, package and full binding. It reconstructs the fixed choice against
 the same retained source and does not search for substitute piers. A later
 semantic revision or any unaccounted occupant is outside this edition, not an
 implicit exception. Ordinary literal installations keep their existing locks
-and exclusive reader. Not an ordinary Composer action, native activation,
-additional LOD or an interchange generator.
+and exclusive reader. The opt-in ordinary Composer uses this bounded
+append without gaining native activation, additional LOD or general
+interchange support.
 
 [World/physical tests](../../../../tests/integration/spatial/literal-approach.test.ts)
 check both surveyed bearings, exact inherited replay and whole-batch refusal
@@ -75,13 +77,16 @@ or event revision, even when the independent verifier already approved the
 unpublished candidate. Replaying that identity cannot apply it. A fresh
 explicit review may submit a new command against the unchanged approach.
 Legacy and unreviewed deliveries still support the same authorized retry;
-the v2 policy does not change the separate literal connection operation.
+the grade policy does not change the separate literal connection operation.
+The indexed terminal host explicitly opts its own exact issued reviews into
+the same one-shot cancellation; historical and generic join hosts do not.
 
 The client loads this contract through the exact Site edition lock; the
 recorded contact reader needs only the journal and retained owner, not the
 original host's callbacks. The legacy v1 reader and ordinary signed-road
-catalog are unchanged. The v2 host and native handoff do not add an authoring menu, automatic
-approval or new navigation control.
+catalog are unchanged. The v2 host can receive two explicit reviews from the
+ordinary opt-in Composer on its own fresh root. This pack does not add a new
+navigation control or automatic approval.
 
 [Signed terminal projection](site-terminal.ts) defines one explicit
 `site-free/1` nomination language for original closed Sites. It accepts

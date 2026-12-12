@@ -1,5 +1,5 @@
 import { canonicalJson, ContractFault, type DurableId } from "@scenurgy/contracts";
-import { InstalledLayoutRegistry } from "@scenurgy/generation";
+import { InstalledLayoutRegistry, type InstalledLayoutRegistryOptions } from "@scenurgy/generation";
 import { siteRoot, type Cell } from "@scenurgy/settlement-pack";
 import { restoreSite, type SiteInstallation } from "@scenurgy/settlement-pack/specialists";
 import {
@@ -19,12 +19,14 @@ import { gradeReplayCatalog } from "../site/grade-replay.edition";
 import { readIndexedRoadSite } from "./grade-replay";
 
 /** @param journal - Current verified World. @param kit - Exact compiled grade
- * installation. @returns Read-only compiled resolver shared by review, F11 and
+ * installation. @param observe - Optional private optical capture, never
+ * a World or physical scope grant. @returns Compiled read-only resolver shared by review, F11 and
  * cold replay. The literal registry authenticates complete occupied membership
  * and exact accepted historical receipts before calling it. */
 export function indexedLiteralReader(
   journal: WorldJournal,
   kit: SiteInstallation,
+  observe?: (verified: NonNullable<Awaited<ReturnType<typeof readIndexedRoadSite>>>) => void,
 ): LiteralRoadPorts {
   return {
     permit: () => false,
@@ -53,6 +55,7 @@ export function indexedLiteralReader(
         )
       )
         return;
+      observe?.(verified);
       return {
         ...literal,
         pavement: { id: source.owner, frame: source.frame, ...verified.sheets.path },
@@ -147,6 +150,7 @@ export async function applyReviewedIndexedLiteralTerminal(
   journal: WorldJournal,
   reviewed: ReviewedIndexedLiteralTerminal,
   signal: AbortSignal,
+  tracing?: InstalledLayoutRegistryOptions,
 ) {
   signal.throwIfAborted();
   const pin = issued.get(reviewed);
@@ -158,12 +162,14 @@ export async function applyReviewedIndexedLiteralTerminal(
     journal.read() === pin.approval.view;
   if (!live()) return { kind: "Unresolved", reason: "Stale" } as const;
   const reader = indexedLiteralReader(journal, pin.kit);
-  const ports: LiteralRoadPorts = {
-    ...reader,
-    permit: (selection) =>
-      live() && selection.source === pin.source && selection.aperture === pin.aperture,
-  };
-  return new InstalledLayoutRegistry([literalRoadCapability(pin.kit, ports)]).handle(
+  const selected: LiteralRoadPorts["permit"] = (selection) =>
+    live() && selection.source === pin.source && selection.aperture === pin.aperture;
+  const capability = literalRoadCapability(
+    pin.kit,
+    { ...reader, permit: selected },
+    (row) => row.source === pin.source && row.aperture === pin.aperture,
+  );
+  return new InstalledLayoutRegistry([capability], tracing).handle(
     journal,
     reviewed.command,
     AbortSignal.any([signal, pin.signal]),
@@ -185,4 +191,31 @@ export async function restoreIndexedLiteralPrefix(
   const kit = await siteForLock(head.catalog);
   if (journal.head() !== head || journal.read() !== view) return;
   return restoreLiteralRoadGroup(journal, kit, owner, indexedLiteralReader(journal, kit), signal);
+}
+
+/** Open the original signed geometry and the exact terminal pair for a
+ * bounded optical lease. The shared literal verifier checks both complete
+ * source streams and no prior or later owner is silently dropped. This read
+ * cannot authorize or replay a command in either a root or a Continue fork. */
+export async function readIndexedLiteralView(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  owner: DurableId,
+  signal: AbortSignal,
+) {
+  const { head, view } = journal.snapshot();
+  if (head.catalog !== gradeReplayCatalog || head.catalog !== kit.metadata.lock) return;
+  const current = () => !signal.aborted && journal.head() === head && journal.read() === view;
+  const capture: { verified?: NonNullable<Awaited<ReturnType<typeof readIndexedRoadSite>>> } = {};
+  const stock = await restoreLiteralRoadGroup(
+    journal,
+    kit,
+    owner,
+    indexedLiteralReader(journal, kit, (verified) => {
+      capture.verified = verified;
+    }),
+    signal,
+  );
+  if (stock && capture.verified && current()) return { stock, original: capture.verified, current };
+  return undefined;
 }

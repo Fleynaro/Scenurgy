@@ -17,7 +17,7 @@ import { densePageAuthorCatalog } from "../../composition/site/dense-page.editio
 import { gradeReplayCatalog } from "../../composition/site/grade-replay.edition";
 import { siteModule } from "@scenurgy/settlement-pack/manifest";
 import { canonicalJson, GenerationGateway, parseWorldSeed } from "@scenurgy/contracts";
-import type { GenerationIR } from "@scenurgy/contracts";
+import type { DurableId, GenerationIR } from "@scenurgy/contracts";
 import { allocatePlayerDraft, playerGenesis, PlayerPlanningFault, requireField } from "./contract";
 import type { InstalledLayoutRegistry as SessionRegistry } from "@scenurgy/generation";
 import type { CourseReader } from "@scenurgy/settlement-pack/specialists/course";
@@ -242,8 +242,9 @@ export function siteAuthoring(
  * that viewport retires its approvals and every in-flight preparation. */
 type LiveSiteAmendment = (
   journal: WorldJournal,
-  worker: Pick<ComputePool, "submit">,
+  worker: () => Pick<ComputePool, "submit">,
   trace: TraceCarrier,
+  attachment?: "prefix" | "grade",
 ) => Promise<PlayerAmendment | undefined>;
 
 type SiteViewportOptions = {
@@ -465,20 +466,17 @@ const sitePresentation: {
       releaseInitial?.();
       releaseInitial = undefined;
       const opticalOnly = !!(committedRoad || attachment);
-      const amendment =
-        gateway && !opticalOnly
-          ? liveAmendment
-            ? await liveAmendment(journal, ownedCompute(), trace)
-            : kit.metadata.lock === (await bundledSite()).metadata.lock
-              ? (await import("../site-editor/addition")).siteAddition(
-                  journal,
-                  kit,
-                  request,
-                  plan,
-                  gateway,
-                  signal,
-                )
-              : undefined
+      const amendment = liveAmendment
+        ? await liveAmendment(journal, ownedCompute, trace, attachment?.kind)
+        : gateway && !opticalOnly && kit.metadata.lock === (await bundledSite()).metadata.lock
+          ? (await import("../site-editor/addition")).siteAddition(
+              journal,
+              kit,
+              request,
+              plan,
+              gateway,
+              signal,
+            )
           : undefined;
       const { openSiteView } = await import("../../rendering/site");
       signal.throwIfAborted();
@@ -565,8 +563,11 @@ const sitePresentation: {
       // arrive only in the streamed window; do not count them as ready here.
       const planned = plan.districts?.length ?? 0;
       const approaches = plan.feeders?.length ?? 0;
+      if (attachment) status.dataset.roadAttachment = attachment.kind;
       status.textContent = attachment
-        ? "Verified road grade · Visual inspection only."
+        ? attachment.kind === "grade"
+          ? "Verified road grade · Visual inspection only."
+          : "Verified terminal and landing · Visual inspection only."
         : committedRoad
           ? "Published crossing · Visual inspection only."
           : planned
@@ -750,7 +751,7 @@ const roadSurvey: PlayerCapability = {
                 signal,
                 lifetime,
                 telemetry,
-                workerRoadSeats(worker, telemetry, trace),
+                workerRoadSeats(worker(), telemetry, trace),
               );
             }
           : undefined;
@@ -780,41 +781,85 @@ const roadSurvey: PlayerCapability = {
   },
 };
 
-/** The compiled digest grants exact archive selection only. Do not use the
- * Site authoring spread: it would otherwise accept a preset under this lock. */
-const recordedGrade: PlayerCapability = {
-  id: site.id,
-  title: "Saved road grade",
-  viewportLabel: "Generated site",
+// A bookmarked root cannot acquire an author merely by being redisplayed.
+const liveGradeSurveys = new WeakMap<WorldJournal, AbortSignal>();
+
+/** Same exact v2 edition and ordinary World viewport for fresh reviews and
+ * cold readback. Only a new Player session that created the root can edit. */
+const gradeSurvey: PlayerCapability = {
+  ...site,
+  ...siteAuthoring(() => siteForLock(gradeReplayCatalog)),
+  title: "Graded road survey",
+  requirementsHint:
+    "Draw a dry road with a free interior end on level ground. Review its terminal and grade separately after generation.",
+  promptHint:
+    "Draw an ordinary cardinal dry road with a free interior end. The viewer can then review a supported terminal and elevated approach separately.",
   cameraHint: "Drag to orbit, scroll or pinch to zoom, and select a road part to inspect it.",
-  parameters: [],
-  requirementsHint: "This installed edition can only continue a verified checkpoint.",
-  genesis: (context) => Promise.resolve(playerGenesis(context, gradeReplayCatalog)),
-  author: readOnlyGrade,
-  admission: readOnlyGrade,
-  review: readOnlyGrade,
   async open(source, controls, telemetry, signal) {
-    if (
-      source.kind !== "restored" ||
-      source.continueLiveEdits ||
-      !source.journal.head().parent ||
-      source.journal.head().catalog !== gradeReplayCatalog
-    )
-      throw new PlayerPlanningFault("This road grade can only open a verified checkpoint.");
-    const { restoreRecordedGradeDisplay } = await import(
-      "../../rendering/site/transport/grade-display"
-    );
-    signal.throwIfAborted();
-    return sitePresentation.open.call(recordedGrade, source, controls, telemetry, signal, {
-      retained: restoreRecordedGradeDisplay,
-    });
+    const attempt = new AbortController();
+    const lifetime = AbortSignal.any([signal, attempt.signal]);
+    let base: Awaited<ReturnType<PlayerCapability["open"]>> | undefined;
+    const cold = source.kind === "restored" && !source.continueLiveEdits;
+    try {
+      let retained: SiteViewportOptions["retained"];
+      let wedge: DurableId | undefined;
+      if (source.kind === "restored") {
+        const { journal } = source;
+        const { head } = journal.snapshot();
+        if (
+          head.catalog !== gradeReplayCatalog ||
+          (cold ? !head.parent : !!head.parent || liveGradeSurveys.get(journal) !== signal)
+        )
+          throw new PlayerPlanningFault("This graded road view does not own the requested World.");
+        const { selectSiteGrade, restoreSiteRoadDisplay } = await import(
+          "../../rendering/site/transport/grade-display"
+        );
+        lifetime.throwIfAborted();
+        const selection = selectSiteGrade(journal);
+        if (selection.kind === "Invalid")
+          throw new PlayerPlanningFault("The saved road grade could not be completely verified.");
+        if (selection.kind === "Retained") {
+          const selected = selection.selected;
+          wedge = selected;
+          retained = (world, kit, plan, stop) =>
+            restoreSiteRoadDisplay(
+              world,
+              kit,
+              plan,
+              selected,
+              stop,
+              cold ? "archive" : "active-root",
+            );
+        }
+      }
+      const liveAmendment: LiveSiteAmendment | undefined = cold
+        ? undefined
+        : async (journal, _worker, _trace, attachment) => {
+            if (attachment === "grade") return;
+            const { gradedRoadAmendment } = await import("../grade-authoring");
+            lifetime.throwIfAborted();
+            return gradedRoadAmendment(journal, signal, lifetime, telemetry, wedge);
+          };
+      base = await sitePresentation.open.call(gradeSurvey, source, controls, telemetry, lifetime, {
+        ...(retained && { retained }),
+        ...(liveAmendment && { liveAmendment }),
+      });
+      if (source.kind === "fresh") liveGradeSurveys.set(base.journal, signal);
+      lifetime.throwIfAborted();
+      return {
+        ...base,
+        dispose() {
+          attempt.abort();
+          base?.dispose();
+        },
+      };
+    } catch (error) {
+      attempt.abort();
+      base?.dispose();
+      throw error;
+    }
   },
 };
-
-/** Refuse even when a preset happens to pick the exact retained catalog. */
-function readOnlyGrade(): never {
-  throw new PlayerPlanningFault("This edition has no player authoring grant.");
-}
 
 /** Trusted menu order is independent of the order in which modules were discovered. */
 export const registration = {
@@ -853,6 +898,11 @@ export const registration = {
         capability: roadSurvey,
       },
       {
+        label: "Graded road survey",
+        catalog: gradeReplayCatalog,
+        capability: gradeSurvey,
+      },
+      {
         label: "Connected districts",
         catalog: walkNetworkCatalog,
         capability: {
@@ -885,6 +935,6 @@ export const registration = {
       ...site,
       ...siteAuthoring(() => Promise.resolve(kit)),
     }));
-    return [...previous, recordedGrade];
+    return previous;
   },
 } satisfies PlayerRegistration;

@@ -7,8 +7,14 @@ import {
 import type { DurableId } from "@scenurgy/contracts";
 import type { SiteBounds, SiteGeometry, SitePlan } from "@scenurgy/settlement-pack";
 import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists/input";
-import { literalTransitionType } from "@scenurgy/settlement-pack/transport/literal-world";
+import {
+  literalLandingType,
+  literalTransitionType,
+} from "@scenurgy/settlement-pack/transport/literal-world";
+import { roadStockSymbols } from "@scenurgy/settlement-pack/transport/road-stock";
+import { literalGradeWitness } from "@scenurgy/settlement-pack/transport/literal-elevation";
 import { readIndexedGradeView } from "../../../composition/transport/grade-replay";
+import { readIndexedLiteralView } from "../../../composition/transport/literal-site";
 import type { WorldJournal } from "@scenurgy/world";
 import { gradeReplayCatalog } from "../../../composition/site/grade-replay.edition";
 import { geometryBytes, siteOutputBytes } from "../../../compute/site/packet";
@@ -20,6 +26,39 @@ interface Member {
   readonly geometry: GeometryBatch;
   readonly slots: readonly SurfaceSlot[];
   readonly pose: LocalPose;
+  /** Independently checked native source kept alive until the upload is prepared. */
+  readonly nativeBytes: number;
+}
+type Mode = "archive" | "active-root";
+type GradeAttachment = {
+  readonly kind: "prefix" | "grade";
+  readonly current: () => boolean;
+  readonly geometry: SiteGeometry;
+};
+type SiteProjection =
+  | { readonly kind: "Original" }
+  | { readonly kind: "Invalid" }
+  | { readonly kind: "Retained"; readonly selected: DurableId };
+const nativeBytes = (mesh: {
+  readonly positions: Float32Array;
+  readonly indices: Uint16Array | Uint32Array;
+}) => mesh.positions.byteLength + mesh.indices.byteLength;
+
+/** Distinguish a genuine original Site from a malformed or partial road group.
+ * A missing original connector cannot make orphan road owners disappear. */
+export function selectSiteGrade(journal: WorldJournal): SiteProjection {
+  const { view } = journal.snapshot();
+  const [entry, extra] = view.byType(literalTransitionType, undefined, 2);
+  if (entry)
+    return !extra && entry.status === "live"
+      ? { kind: "Retained", selected: entry.id }
+      : { kind: "Invalid" };
+  const extraStock =
+    view.byType(literalLandingType, undefined, 1).length ||
+    roadStockSymbols.some(
+      ({ kind, id }) => kind === "type" && view.byType(id, undefined, 1).length,
+    );
+  return { kind: extraStock ? "Invalid" : "Original" };
 }
 
 const axes = [0, 1, 2] as const;
@@ -36,25 +75,111 @@ function include(target: MutableBounds, source: SiteBounds) {
   }
 }
 
-/** Complete bounded geometry for the ordinary Site uploader. This is a retained
- * optical lease only: admission and native collision live at separate boundaries.
- * Reuse the complete original page the installed resolver just checked. A
- * display/worker strip boundary cannot change that physical source identity. */
+/** Complete bounded geometry for the ordinary Site uploader. This historical
+ * archive entry still accepts a full grade only, never a bare approach or a root. */
 export async function restoreRecordedGradeDisplay(
   journal: WorldJournal,
   kit: SiteInstallation,
   plan: SitePlan,
   signal: AbortSignal,
 ) {
+  const selected = selectSiteGrade(journal);
+  if (
+    selected.kind !== "Retained" ||
+    !journal.read().lastConstraint(selected.selected, literalGradeWitness(kit))
+  )
+    return;
+  const visible = await restoreSiteRoadDisplay(
+    journal,
+    kit,
+    plan,
+    selected.selected,
+    signal,
+    "archive",
+  );
+  return visible?.kind === "grade" ? visible : undefined;
+}
+
+/** Verify either a supported approach or its full appended grade in the same
+ * renderer, with no authoring/native grant. Only the outer Player capability
+ * selects active-root mode, after checking its own exact session. */
+export async function restoreSiteRoadDisplay(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  plan: SitePlan,
+  selected: DurableId,
+  signal: AbortSignal,
+  mode: Mode,
+): Promise<GradeAttachment | undefined> {
   signal.throwIfAborted();
   const { head, view } = journal.snapshot();
-  if (head.catalog !== gradeReplayCatalog || head.catalog !== kit.metadata.lock) return;
-  const [entry, extra] = view.byType(literalTransitionType, undefined, 2);
-  if (!entry || extra || entry.status !== "live") return;
-  const visible = await readIndexedGradeView(journal, kit, entry.id, signal);
-  if (!visible?.current()) return;
-  const { grade, original, current } = visible;
-  const { pavement, soil } = grade.observation;
+  if (
+    head.catalog !== gradeReplayCatalog ||
+    head.catalog !== kit.metadata.lock ||
+    (mode === "archive") !== !!head.parent
+  )
+    return;
+  if (view.lastConstraint(selected, literalGradeWitness(kit))) {
+    const visible = await readIndexedGradeView(journal, kit, selected, signal, mode);
+    if (!visible?.current()) return;
+    const { grade, original, current } = visible;
+    const { pavement, soil } = grade.observation;
+    return projectSiteRoadDisplay(
+      "grade",
+      plan,
+      original,
+      current,
+      [
+        ...grade.prior.map(({ asset, mesh }) => ({
+          owner: asset.owner,
+          geometry: mesh.geometry,
+          slots: validatePreparedAsset(asset.recipe).construction.slots,
+          pose: asset.pose,
+          nativeBytes: nativeBytes(mesh.collision),
+        })),
+        ...grade.stock.map(({ owner, geometry, construction, pose, collision }) => ({
+          owner,
+          geometry,
+          slots: construction.slots,
+          pose,
+          nativeBytes: nativeBytes(collision),
+        })),
+      ],
+      sheetBytes(pavement) + sheetBytes(soil),
+    );
+  }
+  // Do not downgrade a recorded grade to a bare prefix even if its
+  // independently mounted receipts or stock have been lost. If no grade
+  // was recorded, the literal reader still requires the exact exclusive pair.
+  const prefix = await readIndexedLiteralView(journal, kit, selected, signal);
+  if (!prefix?.current()) return;
+  const { original, stock, current } = prefix;
+  return projectSiteRoadDisplay(
+    "prefix",
+    plan,
+    original.near,
+    current,
+    stock.map(({ asset, mesh }) => ({
+      owner: asset.owner,
+      geometry: mesh.geometry,
+      slots: validatePreparedAsset(asset.recipe).construction.slots,
+      pose: asset.pose,
+      nativeBytes: nativeBytes(mesh.collision),
+    })),
+    sheetBytes(original.sheets.path) + sheetBytes(original.sheets.ground),
+  );
+}
+
+/** Apply the common output bounds, packing and owner transforms only after
+ * the physical readbacks have independently accepted all participants. */
+function projectSiteRoadDisplay(
+  kind: GradeAttachment["kind"],
+  plan: SitePlan,
+  original: SiteGeometry,
+  current: GradeAttachment["current"],
+  members: readonly Member[],
+  sourceBytes: number,
+): GradeAttachment | undefined {
   const baseBytes = geometryBytes(original.batches);
   if (
     original.nextSurface !== undefined ||
@@ -68,20 +193,6 @@ export async function restoreRecordedGradeDisplay(
   )
     return;
 
-  const members: Member[] = [
-    ...grade.prior.map(({ asset, mesh }) => ({
-      owner: asset.owner,
-      geometry: mesh.geometry,
-      slots: validatePreparedAsset(asset.recipe).construction.slots,
-      pose: asset.pose,
-    })),
-    ...grade.stock.map(({ owner, geometry, construction, pose }) => ({
-      owner,
-      geometry,
-      slots: construction.slots,
-      pose,
-    })),
-  ];
   const occupied = new Map(
     members.map(({ owner, pose }) => [owner as string, { pose, bounds: envelope() }]),
   );
@@ -95,24 +206,14 @@ export async function restoreRecordedGradeDisplay(
   const remaining =
     siteOutputBytes -
     baseBytes -
-    sheetBytes(pavement) -
-    sheetBytes(soil) -
+    sourceBytes -
     members.reduce(
-      (bytes, { geometry }) =>
+      (bytes, { geometry, nativeBytes }) =>
         bytes +
         geometry.positions.byteLength +
         geometry.normals.byteLength +
-        geometry.indices.byteLength,
-      0,
-    ) -
-    grade.prior.reduce(
-      (bytes, { mesh }) =>
-        bytes + mesh.collision.positions.byteLength + mesh.collision.indices.byteLength,
-      0,
-    ) -
-    grade.stock.reduce(
-      (bytes, { collision }) =>
-        bytes + collision.positions.byteLength + collision.indices.byteLength,
+        geometry.indices.byteLength +
+        nativeBytes,
       0,
     );
   if (remaining <= 0) return;
@@ -141,6 +242,7 @@ export async function restoreRecordedGradeDisplay(
   }
   if (!current()) return;
   return {
+    kind,
     current,
     geometry: {
       ...original,

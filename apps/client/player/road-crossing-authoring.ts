@@ -3,7 +3,8 @@ import type { DurableId } from "@scenurgy/contracts";
 import { PlayerRefusal } from "@scenurgy/player-sdk";
 import type { PlayerAmendment, PlayerDelivery, ReviewedPlayerRequest } from "@scenurgy/player-sdk";
 import type { Telemetry } from "@scenurgy/telemetry";
-import type { WorldHead, WorldJournal } from "@scenurgy/world";
+import type { WorldJournal } from "@scenurgy/world";
+import { completeSiteAmendment } from "./amendment-delivery";
 import type { PrepareRoadSeats } from "../compute/road-seats";
 import {
   discoverInstalledRoadOutlets,
@@ -38,19 +39,6 @@ const refusalText: Readonly<Record<string, string>> = {
   RejectedAssignment: "The proposed crossing did not pass independent verification.",
   stopped: "Crossing attempt stopped.",
 };
-
-/** Retain authority identity but allow a new terminal cursor. View identity
- * and event coordinates are checked separately when proving a no-change result. */
-function sameWriter(a: WorldHead, b: WorldHead): boolean {
-  return (
-    !a.parent &&
-    !b.parent &&
-    a.world === b.world &&
-    a.timeline === b.timeline &&
-    a.catalog === b.catalog &&
-    a.writerEpoch === b.writerEpoch
-  );
-}
 
 /** @param journal - The selected tool's own fresh rooted journal.
  * @param session - The outer new-World route; may activate a replacement view.
@@ -241,70 +229,14 @@ export async function roadCrossingAmendment(
         if (signal.aborted) reason = refusalText.stopped ?? reason;
       }
 
-      // The host's exact terminal wins even if the UI Stop arrived during
-      // publication. Never mark a busy/retired claim saveable by inference.
-      const bound = journal.snapshot();
-      const receipt = journal.receipt(approval.commandId);
-      if (session.aborted || !sameWriter(head, bound.head)) return stale;
-      if (
-        receipt &&
-        (receipt.world !== head.world ||
-          receipt.timeline !== head.timeline ||
-          receipt.catalog !== head.catalog ||
-          receipt.writerEpoch !== head.writerEpoch ||
-          receipt.outcome.hash !== request.hash ||
-          receipt.cursor !== head.commandCursor + 1 ||
-          receipt.cursor !== bound.head.commandCursor)
-      )
-        return stale;
-      if (receipt?.kind === "Committed") {
-        if (
-          receipt.outcome.revision !== head.revision + 1 ||
-          receipt.outcome.revision !== bound.head.revision ||
-          !receipt.firstSequence
-        )
-          return stale;
-      } else if (
-        bound.view !== view ||
-        bound.head.revision !== head.revision ||
-        bound.head.nextSequence !== head.nextSequence ||
-        (!receipt && bound.head !== head)
-      )
-        return stale;
-      try {
-        // The root slot already defines this bounded, authoritative checkpoint
-        // barrier. Even an undefined receipt might hide a retired open claim.
-        journal.captureRootCheckpoint();
-      } catch {
-        return stale;
-      }
-      const current = () =>
-        !session.aborted &&
-        journal.head() === bound.head &&
-        journal.read() === bound.view &&
-        journal.receipt(approval.commandId) === receipt;
-      let opening = false,
-        installed = false;
-      /** The old views are disposed before this is called. Only the outer
-       * session still owns activation; it cannot re-use the approval. */
-      const display: Extract<PlayerDelivery, { kind: "Committed" }>["display"] = async (open) => {
-        if (opening || installed || !current()) throw Error("Retired crossing delivery");
-        opening = true;
-        try {
-          const next = await open();
-          if (next.journal !== journal || !current()) {
-            next.dispose();
-            throw Error("Crossing changed during native activation");
-          }
-          installed = true;
-          return next;
-        } finally {
-          opening = false;
-        }
-      };
-      return receipt?.kind === "Committed"
-        ? { kind: "Committed", display }
-        : { kind: "Refused", reason, display };
+      return completeSiteAmendment(
+        journal,
+        { head, view },
+        session,
+        approval.commandId,
+        request,
+        reason,
+      );
     },
   };
 }

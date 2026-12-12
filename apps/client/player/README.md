@@ -57,6 +57,31 @@ incomplete group fails closed; it is not shown as a bare survey.
 [Browser coverage](../../../tests/browser/road-outlet-review.spec.ts) uses the normal
 Continue route and real Site and crossing commitments saved in IndexedDB.
 
+## Author and save one graded road
+
+Choose **Graded road survey** in the existing Composer tool selector. Draw a
+cardinal dry road with a free interior end on level ground, and generate the
+ordinary survey. **Plan a free road terminal → Review terminal** verifies the
+unchanged original pavement and terrain. Leave its cell automatic when there
+is one eligible end, or enter both coordinates. A boundary through-mouth,
+junction or ambiguous result is not a grant. **Apply reviewed terminal**
+adds only a short splice and supported landing. Save before this approval
+if you want to keep just the original survey.
+
+On that same live World, **Plan an elevated approach → Review grade** sets
+the rise and maximum grade; optional run lengths are hard pins. Review shows
+the exact proposed dimensions and four independently measured supports before
+another **Apply**. Editing a field discards its review. Both edits keep the
+same World, publish through its ordinary coordinator, and replace the viewport
+only after independent readback. Save or replace the checkpoint explicitly
+after either edit. Stop keeps the prior unchanged revision saveable if the
+reviewed command closes without publication. **Continue** can show a saved
+approach or full grade but cannot authorize another edit or replace the saved
+root. This one-page profile supports visual inspection, not driving,
+crossing another retained lower road or generating general interchanges.
+The [browser proof](../../../tests/browser/graded-road-authoring.spec.ts)
+uses the ordinary controls and production save slot without a preloaded World.
+
 ## Adding to an open survey
 
 On an eligible fresh **Standard** survey, open **Add a connected parcel**, choose an existing entrance and a new building type, and optionally specify both cell coordinates. Review the actual request before applying it. The [owner](amendment.ts) can submit this approval once. Changing a field discards it. A failed or stopped attempt can retry only the original request; saving stays disabled while its command is outstanding. Save before applying if you need the old version.

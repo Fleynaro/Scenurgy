@@ -49,6 +49,7 @@ export {
 
 /** The indexed World type of the actual retained free-end connector. */
 export const literalTransitionType = ids.wedge.type;
+export const literalLandingType = ids.landing.type;
 
 export interface LiteralRoadOrigin {
   readonly snapshot: GenerationSnapshot;
@@ -250,13 +251,15 @@ export async function probeLiteralRoad(
 }
 
 /** @param kit - Exact explicitly linked non-cell edition.
- * @param ports - Independent host approval and physical read.
- * @returns The normal registry capability. No special Site planner or mutable source recipe. */
+ * @param ports - Independent host approval and physical read. @param oneShot -
+ * The exact reviewed selector the host no longer offers to retry after Stop.
+ * @returns The normal registry capability. No new planner or mutable source. */
 export function literalRoadCapability(
   kit: SiteInstallation,
   ports: LiteralRoadPorts,
+  oneShot?: (selection: LiteralRoadSelection) => boolean,
 ): InstalledLayoutCapability {
-  return linkedLiteralEdition(kit, ports);
+  return linkedLiteralEdition(kit, ports, undefined, oneShot);
 }
 
 /** Optional separately installed operation on the same gateway and journal. */
@@ -272,6 +275,7 @@ export function linkedLiteralEdition(
   kit: SiteInstallation,
   ports: LiteralRoadPorts,
   link?: (journal: WorldJournal) => AdditionalLiteralOperation,
+  oneShot?: (selection: LiteralRoadSelection) => boolean,
 ): InstalledLayoutCapability {
   const pin = literalPin(kit);
   if (!pin) throw Error("Unlinked literal-road edition");
@@ -386,10 +390,14 @@ export function linkedLiteralEdition(
       return new GenerationCoordinator(protocol, journal, combined, {
         ...tracing,
         maxAttempts: 1,
-        // This coordinator also accepts the original literal pair command.
-        // The optional operation must own the exact ticket to close its review.
-        ...(linked?.singleUseReview && {
-          finalizeUnpublishedReview: (ticket: GenerationTicket) => linked.accepts(ticket),
+        // Match the exact reviewed operation, not just the installation.
+        // Unreviewed and historical opaque joins keep their original retry policy.
+        ...((linked?.singleUseReview || oneShot) && {
+          finalizeUnpublishedReview(ticket: GenerationTicket) {
+            if (linked?.accepts(ticket)) return linked.singleUseReview === true;
+            const selected = readLiteralSelection(ticket.ir);
+            return !!(selected && oneShot?.(selected));
+          },
         }),
       });
     },

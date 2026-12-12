@@ -18,6 +18,10 @@ import {
   restoreIndexedLiteralPrefix,
   reviewIndexedLiteralTerminal,
 } from "../../../apps/client/composition/transport/literal-site";
+import {
+  restoreRecordedGradeDisplay,
+  restoreSiteRoadDisplay,
+} from "../../../apps/client/rendering/site/transport/grade-display";
 import { id, profiles, scene, signal } from "./literal-world-fixture";
 
 it.each(profiles)(
@@ -66,6 +70,21 @@ it.each(profiles)(
       expect(mesh.collision.indices).toHaveLength(36);
       expect(await sealMeshLayer(mesh)).toHaveProperty("collision");
     }
+    const { plan } = await restoreSite(child, undefined, kit);
+    const optical = await restoreSiteRoadDisplay(
+      child,
+      kit,
+      plan,
+      members.wedge,
+      signal,
+      "archive",
+    );
+    expect(optical?.kind).toBe("prefix");
+    expect(optical?.geometry.owners.map(({ id }) => id)).toEqual([members.wedge, members.landing]);
+    expect(await restoreRecordedGradeDisplay(child, kit, plan, signal)).toBeUndefined();
+    expect(
+      await restoreSiteRoadDisplay(child, kit, plan, members.wedge, signal, "active-root"),
+    ).toBeUndefined();
     expect(copy.captureRootCheckpoint()).toEqual(saved);
     expect(
       await reviewIndexedLiteralTerminal(child, id("forged"), { gradePermille: 140 }, signal),
@@ -184,4 +203,38 @@ it("never interprets the historical opaque aperture as new indexed authority", a
     await restoreLiteralRoadGroup(child, kit, wedge, old.reader(child).ports, signal),
   ).toHaveLength(2);
   expect((await roadPageSite()).metadata.lock).not.toBe(kit.metadata.lock);
+});
+
+it("keeps a stopped exact Player terminal review saveable with no connector published", async () => {
+  const kit = await siteForLock(gradeReplayCatalog);
+  const { journal, original } = await scene(profiles[0], kit);
+  const command = id("stop-fresh-reviewed-prefix");
+  const review = await reviewIndexedLiteralTerminal(
+    journal,
+    command,
+    { gradePermille: 140 },
+    signal,
+  );
+  if (!review) throw Error("Missing true terminal");
+  const stop = new AbortController();
+  let verified = false;
+  await expect(
+    applyReviewedIndexedLiteralTerminal(journal, review, stop.signal, {
+      trace(decision) {
+        if (decision.phase === "verification" && decision.outcome === "verified") {
+          verified = true;
+          stop.abort();
+        }
+      },
+    }),
+  ).rejects.toMatchObject({ code: "Cancelled" });
+  expect(verified).toBe(true);
+  const checkpoint = journal.captureRootCheckpoint();
+  expect(checkpoint.batches).toEqual(original.batches);
+  expect(checkpoint.head.revision).toBe(original.head.revision);
+  expect(checkpoint.head.commandCursor).toBe(original.head.commandCursor + 1);
+  expect(journal.receipt(command)).toMatchObject({
+    kind: "Cancelled",
+    outcome: { commandId: command, hash: review.hash },
+  });
 });

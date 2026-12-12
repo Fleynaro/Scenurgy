@@ -629,3 +629,11 @@ across each successive owner. A moved collider or missing landing activates
 nothing. These are live native contacts in a headless rendering fixture,
 not an ordinary player/Composer control, traffic simulation, browser storage
 test or mobile performance result.
+
+The [separate optical adapter](grade-display.ts) is used by the ordinary
+**Graded road survey** tool after its explicitly approved writes and by
+Continue. It accepts either the exact independently checked free apron or
+the full grade receipt and applies those owner transforms to the same
+verified original Site output. Missing or orphan stock does not become an
+unmodified landscape. The adapter does not activate this native handoff
+or add driving/walking to the browser view.
