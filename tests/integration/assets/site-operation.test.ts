@@ -78,7 +78,7 @@ it("also applies a required extension without frontage paint on the fallback Wor
   expect(actual.plan.tributary?.cells.length).toBeGreaterThan(1);
 });
 
-it("propagates cancellation before entry and between stages, without returning a local prefix", async () => {
+it("retires a cancelled delivery before returning any local witness", async () => {
   const kit = await installedSite();
   const { sketch, seed } = connectorGoal();
   const stop = new AbortController();

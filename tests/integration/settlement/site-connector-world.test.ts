@@ -21,6 +21,7 @@ import {
 } from "@scenurgy/settlement-pack/frontier";
 import { siteReply } from "../../../apps/client/compute/site/packet";
 import { connectorGoal } from "./connector-goal";
+import { signedJob } from "./tributary-worker";
 
 const separate = [regionalSitePack, feederSitePack, avenueSitePack];
 const linked = [...separate, connectorSitePack];
@@ -120,6 +121,117 @@ it.each([false, true])(
     expect(() => siteReply({ kind: "Witness", plan, work: 1 }, request)).toThrow(
       "Unclassified site solve reply",
     );
+  },
+);
+
+it.each([
+  { seed: 20, south: false },
+  { seed: 19, south: true },
+] as const)(
+  "worker search reopens locally valid footprints when a signed frontage lacks an outlet: $seed",
+  async ({ seed, south }) => {
+    const kit = await installSiteProviders([regionalSitePack]);
+    const { root, journal } = blank(kit, seed);
+    const size = 15;
+    const sketch: SiteSketch = {
+      size,
+      cellSize: south ? 4 : 4.5,
+      style: { period: 0.24, richness: 0.7, hue: 57 },
+      relief: 0,
+      vegetation: 0,
+      rivers: 0,
+      lakes: 0,
+      samples: [],
+      items: south
+        ? [
+            { id: "trade", form: "stall", pin: [5, 13] },
+            { id: "lookout", form: "house", pin: [10, 12] },
+          ]
+        : [
+            { id: "northward", form: "house", pin: [2, 4] },
+            { id: "southward", form: "house", pin: [2, 10] },
+          ],
+      links: [
+        {
+          from: south ? "lookout" : "northward",
+          to: south ? "trade" : "southward",
+          kind: "connect",
+          distance: 1,
+        },
+      ],
+      frontages: [
+        {
+          id: "market-plot",
+          type: "site:Shelter",
+          min: south ? [-1, 17] : [-17, -1],
+          end: south ? [16, 36] : [-2, 16],
+          count: south ? [2, 2] : [1, 1],
+        },
+      ],
+    };
+    // Use the detached worker protocol with a separately linked provider kit.
+    const workerKit = await installSiteProviders([regionalSitePack]);
+    const run = async (target: WorldJournal, input: SiteSketch) => {
+      const host = await siteGeneration(
+        target,
+        async (request, stop, observation) => {
+          const job = {
+            op: "plan",
+            catalog: target.head().catalog,
+            request,
+            ...(observation && { observation }),
+          };
+          return siteReply(await signedJob(workerKit, job, stop), request, workerKit, job.catalog);
+        },
+        { installation: kit },
+      );
+      return host.handle(canonicalJson(siteDraft(root, input)), signal);
+    };
+
+    expect(await run(journal, sketch)).toMatchObject({ kind: "Committed" });
+    expect(journal.batches(undefined, 2)).toHaveLength(1);
+    const cold = WorldJournal.recover(root, structuredClone(journal.captureRootCheckpoint()));
+    const { request, plan } = await restoreSite(cold, undefined, workerKit);
+    const first = solveSite(request, { stock: kit.stock });
+    if (first.kind !== "Witness") throw Error(first.detail);
+    expect(populateDistricts(request, first, kit, { signal, retained: false })).toMatchObject({
+      kind: "Unresolved",
+      detail: "Signed district: NoFrontage",
+    });
+    expect(plan.placed.map(({ id, turn }) => [id, turn])).not.toEqual(
+      first.plan.placed.map(({ id, turn }) => [id, turn]),
+    );
+    for (const item of sketch.items)
+      expect(plan.placed.find((p) => p.id === item.id)?.at).toEqual(item.pin);
+    expect(plan.districts).toHaveLength(south ? 2 : 1);
+    expect(checkDistricts(request, plan, workerKit)).toBe(true);
+    const field = planSiteFrontier(request, plan, workerKit.stock, workerKit);
+    if (field.kind !== "Planned") throw Error(field.detail);
+    for (const plot of plan.districts ?? []) {
+      const outlet = field.ports.find((p) => p.id === plot.port);
+      expect(outlet?.out).toEqual(south ? [0, 1] : [-1, 0]);
+      expect(field.sample(...plot.front)).toMatchObject({
+        road: true,
+        water: false,
+        port: plot.port,
+      });
+    }
+
+    const protectedRim: SiteSketch["samples"] = Array.from(
+      { length: size * size },
+      (_, address) => {
+        const x = address % size,
+          z = Math.floor(address / size);
+        return x === 0 || z === 0 || x === size - 1 || z === size - 1
+          ? [{ at: [x, z] as const, layer: "road" as const, value: 0 }]
+          : [];
+      },
+    ).flat();
+    const { journal: refused } = blank(kit, seed);
+    const outcome = await run(refused, { ...sketch, samples: protectedRim });
+    expect(outcome).toMatchObject({ kind: "Unresolved", reason: "BudgetExceeded" });
+    expect(refused.batches(undefined, 2)).toEqual([]);
+    expect(refused.commandReceipts(undefined, 2)).toEqual([]);
   },
 );
 

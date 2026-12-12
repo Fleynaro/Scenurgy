@@ -1,9 +1,3 @@
-import {
-  executeSpecialists,
-  type GenerationUnresolved,
-  type SpecialistReply,
-  type SpecialistTask,
-} from "@scenurgy/generation";
 import type { SiteRequest, SiteResult } from "../../site/model";
 import type { SiteObservation } from "../../site/occupied";
 import { populateDistricts } from "../../site/regions/binding";
@@ -11,36 +5,21 @@ import { solveSite } from "../../site/solve";
 import type { SiteInstallation } from "./installation";
 
 type Assignment = Extract<SiteResult, { kind: "Witness" }>;
+type Refusal = Extract<SiteResult, { kind: "Unresolved" }>;
 
-/** @param result - Detached evidence or the actual specialist refusal, including its detail.
- * @returns Only a verified local assignment can satisfy another task's read. */
-function report(result: SiteResult): SpecialistReply<Assignment> {
-  return result.kind === "Witness" ? { kind: "Produced", value: result } : result;
-}
-
-/** @param result - A refusal from this closed projection, not an untrusted worker packet.
- * @returns Whether the site specialist supplied this refusal rather than the scheduler. */
-function siteRefusal(
-  result: GenerationUnresolved,
-): result is Extract<SiteResult, { kind: "Unresolved" }> {
-  return (
-    result.reason !== "Stale" &&
-    result.reason !== "GenesisDenied" &&
-    "detail" in result &&
-    typeof result.detail === "string"
-  );
-}
+// Each signed invocation has its own bounded street, parcel and extension probes.
+// Cap their total separately from the local placement quota, including rejected calls.
+const maxContinuationChecks = 4;
 
 /**
- * Execute one placement attempt, either inside an already admitted compute job
- * or directly for a headless host. Both tasks are synchronous CPU operations:
- * neither leases another worker, opens a journal nor supplies publication rights.
- * @param kit - Trusted installation in this realm. Its grants never come from a task.
+ * Execute the coupled survey and signed continuation inside a single compute job,
+ * or directly in a headless recipient. A failed continuation can reopen local
+ * pose and terrain choices while retaining the original requirements and grants.
+ * @param kit - Trusted installation in this realm.
  * @param request - Immutable, branch-local survey after semantic projection.
- * @param signal - Lifetime of this job. The coordinator still fences its World revision.
- * @param observation - Fixed local occupancy, never permission to alter signed land.
- * @returns The complete assignment and its unchanged spatial work charge, or the
- * original classified refusal. A local witness alone is never the final answer.
+ * @param signal - Job lifetime. The coordinator separately fences its World revision.
+ * @param observation - Protected local occupancy and terrain, including exclusions.
+ * @returns A complete checked candidate, or a classified refusal without a local prefix.
  */
 export async function executeSiteOperation(
   kit: SiteInstallation,
@@ -48,40 +27,67 @@ export async function executeSiteOperation(
   signal: AbortSignal,
   observation?: SiteObservation,
 ): Promise<SiteResult> {
-  const local: SpecialistTask<Assignment> = {
-    key: "site:survey",
-    reads: [],
-    run: ({ signal }) =>
-      report(solveSite(request, { signal, stock: kit.stock, ...(observation && { observation }) })),
-  };
-  const signed: SpecialistTask<Assignment> = {
-    key: "site:continuation",
-    reads: [local.key],
-    run({ inputs, signal }) {
-      const survey = inputs.get(local.key);
-      if (!survey) throw Error("Missing declared site survey");
-      // The installation can require an extension even without frontage paint.
-      // Let the pack enforce its own admission policy, including the no-op case.
-      return report(populateDistricts(request, survey, kit, { signal, retained: !!observation }));
-    },
-  };
-  // Exactly one dependency. These structural caps are independent of the
-  // existing domain budgets, which already include discarded search branches.
-  const result = await executeSpecialists([local, signed], {
-    signal,
-    current: () => !signal.aborted,
-    parallelism: 1,
-    maxRuns: 2,
-    maxReplans: 0,
-    limits: { maxJobs: 2, maxReads: 1, maxKeyUnits: 32 },
-  });
-  if (result.kind === "Unresolved") {
-    if (siteRefusal(result)) return result;
-    // A malformed host declaration is an implementation fault, not evidence
-    // against this placement. Cancellation propagates directly from the executor.
-    throw Error("Invalid site specialist projection: " + result.reason);
+  // Keep the async delivery boundary even though both specialists run on the
+  // same compute slot. An already retired job never begins local work.
+  await Promise.resolve();
+  signal.throwIfAborted();
+
+  let attempts = 0;
+  let rejectedDetail: string | undefined;
+  let terminal: Refusal | undefined;
+  let extension: Assignment | undefined;
+  const stop = Error("Signed continuation stopped");
+
+  try {
+    const local = solveSite(request, {
+      signal,
+      stock: kit.stock,
+      ...(observation && { observation }),
+      acceptCandidate(plan) {
+        signal.throwIfAborted();
+        if (attempts >= maxContinuationChecks) {
+          terminal = {
+            kind: "Unresolved",
+            reason: "BudgetExceeded",
+            detail: "Joint survey and continuation allowance exhausted",
+          };
+          throw stop;
+        }
+        attempts++;
+        // The continuation reports additional work relative to this candidate.
+        // The local work counter is finalized only after negotiation completes.
+        const result = populateDistricts(request, { kind: "Witness", plan, work: 0 }, kit, {
+          signal,
+          retained: !!observation,
+        });
+        if (result.kind === "Witness") {
+          extension = result.plan === plan ? undefined : result;
+          return true;
+        }
+        if (result.reason === "RejectedAssignment" || result.reason === "SearchExhausted") {
+          rejectedDetail = result.detail;
+          return false;
+        }
+        // Missing authority or exhausted dependent work cannot be repaired by
+        // changing a local pose within this attempt.
+        terminal = result;
+        throw stop;
+      },
+    });
+    signal.throwIfAborted();
+    if (local.kind === "Unresolved")
+      return local.reason === "SearchExhausted" && rejectedDetail !== undefined
+        ? { ...local, detail: rejectedDetail }
+        : local;
+    return extension
+      ? {
+          kind: "Witness",
+          plan: structuredClone(extension.plan),
+          work: local.work + extension.work,
+        }
+      : local;
+  } catch (error) {
+    if (error === stop && terminal) return terminal;
+    throw error;
   }
-  const assignment = result.values.get(signed.key);
-  if (!assignment) throw Error("Missing declared site continuation");
-  return assignment;
 }

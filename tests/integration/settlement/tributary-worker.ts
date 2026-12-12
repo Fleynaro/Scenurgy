@@ -12,13 +12,17 @@ import type { coldSpring } from "./tributary-fixture";
 
 export type Basin = Awaited<ReturnType<typeof coldSpring>>;
 
-/** @param kit - Independent worker installation. @param payload - Exact
- * packet body. @returns The actually transferred result; no sampler,
- * installed permission object or prior field crosses this boundary. */
-export async function signedJob(kit: Basin["kit"], payload: unknown) {
+/** @param kit - Independent worker installation. @param payload - Exact packet body.
+ * @param stop - Worker delivery lifetime, independent by default.
+ * @returns The actually transferred result; no sampler, installed permission object
+ * or prior field crosses this boundary. */
+export async function signedJob(
+  kit: Basin["kit"],
+  payload: unknown,
+  stop = new AbortController().signal,
+) {
   const telemetry = new Telemetry("test.tributary", false),
-    span = telemetry.start("spring"),
-    stop = new AbortController().signal;
+    span = telemetry.start("spring");
   try {
     const packet = new TextEncoder().encode(canonicalJson(payload)).buffer;
     const result = await executeSiteWork(

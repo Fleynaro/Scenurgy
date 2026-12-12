@@ -87,9 +87,14 @@ function relation(link: SiteLink, a: Cell, b: Cell): boolean {
 /** Joint discrete search in one realized terrain variant. Each failed road set returns to the
  * same footprint/orientation choice. No tentative mutation crosses variant or publication.
  * @param r - Resolved roles and ordered hard constraints. @param terrain - Terrain alternative.
- * @param paint - Hard survey. @param trial - Reproducible trial. @param budget - Shared work.
+ * @param input - Hard survey paint. @param trial - Reproducible trial. @param budget - Shared work.
  * @param domains - Necessary bounds on raw station centres for the current offer assignment.
  * @param until - Per-variant fair share of the overall quota, ensuring terrain can also backtrack.
+ * @param extents - Measured local stock bounds in metres.
+ * @param registry - Exact installed stock, contact and survey readers.
+ * @param gap - Records a candidate's missing physical evidence without cutting other branches.
+ * @param observation - Protected terrain and existing owners for this survey.
+ * @param accept - Optional downstream physical check on each locally verified candidate.
  * @returns A checked geometric plan if one is found before the variant allowance. */
 function assign(
   r: SiteRequest,
@@ -103,6 +108,7 @@ function assign(
   registry: SiteStockRegistry,
   gap: (reason: AssessmentGap) => void,
   observation?: SiteObservation,
+  accept?: (plan: SitePlan) => boolean,
 ): SitePlan | undefined {
   const measured = interiorFloors(r, registry, budget);
   if (!measured) return;
@@ -464,10 +470,11 @@ function assign(
     if (registry.landscape?.drainage && !observation)
       gradeChannels(r, plan, tiles, budget, !!registry.landscape.shoulder);
     try {
-      return verifySite(r, plan, registry, budget) &&
-        (!observation || preservesSite(r, plan, observation, registry, budget))
-        ? plan
-        : undefined;
+      if (
+        !verifySite(r, plan, registry, budget) ||
+        (observation && !preservesSite(r, plan, observation, registry, budget))
+      )
+        return;
     } catch (error) {
       if (
         !(error instanceof AssessmentGap) ||
@@ -479,6 +486,10 @@ function assign(
       gap(error);
       return;
     }
+    // A downstream reader can reject this closed placement. The placement
+    // iterator unwinds its reservations and continues on the same terrain.
+    if (accept?.(plan) === false) return;
+    return plan;
   };
   const select = () => {
     // Pins, small regions, scarce habitats and relatives already bound reduce the next domain.
@@ -648,6 +659,9 @@ export function solveSite(
     maxWork?: number;
     stock?: SiteStockRegistry;
     observation?: SiteObservation;
+    /** @param plan - Locally verified provisional layout, never a World mutation.
+     * @returns Whether this exact layout can satisfy the bounded dependent operation. */
+    acceptCandidate?: (plan: SitePlan) => boolean;
     trace?: Parameters<typeof negotiateSite>[7];
   } = {},
 ): SiteResult {
@@ -733,6 +747,7 @@ export function solveSite(
           registry,
           remember,
           observed,
+          options.acceptCandidate,
         ),
       (plan) =>
         verifySite(request, plan, registry) &&
