@@ -16,7 +16,9 @@ The [reviewed two-station view](workshop.png) comes from the production browser 
 
 ## Connected interiors
 
-The five [Levels](../capabilities/levels/README.md) inputs are real World drafts, not links to Models. Try [Meridian observatory](level-1.json), [Keel to bridge](level-2.json), [Green tide](level-3.json), [Vault chain](level-4.json) or [White spindle](level-5.json). Their human-readable [intent documents](../../../../asset-packs/levels/examples.ts) carry no layout-specific execution code. Re-export a changed draft through the player rather than editing a retained hash.
+The first five [Levels](../capabilities/levels/README.md) inputs are real World drafts, not links to Models. Try [Meridian observatory](level-1.json), [Keel to bridge](level-2.json), [Green tide](level-3.json), [Vault chain](level-4.json) or [White spindle](level-5.json). Their human-readable [intent documents](../../../../asset-packs/levels/examples.ts) carry no layout-specific execution code. Re-export a changed draft through the player rather than editing a retained hash.
+
+The next four Levels drafts use the same installed contract: [Karst descent](level-6.json) has a natural branch and a deep flight; [Under the cloister](level-7.json) links cut stone to a burial gallery; [North ward](level-8.json) joins a glazed medical wing to a reclaimed annex; [Converted mill](level-9.json) combines exposed services, a residential flight and a warm office. The [editable parameters](../../../../asset-packs/levels/plan/README.md#material-and-construction-channels) describe physical choices, not names like “hospital”.
 
 ## Editable asset previews
 

@@ -1,6 +1,8 @@
 import type { Vec3 } from "@scenurgy/contracts";
 import type { Run } from "../plan/spatial";
 import { divisions, station, offset } from "../plan/spatial";
+import { deckMap, lining, tileField } from "./lining";
+import { crust, pendant, relief, rubble } from "./relief";
 import { passageWindow, wallMap, windowBay } from "./window";
 import { band, ring, rim, shoulder, heights } from "./section";
 import { mix, shift, sub, up } from "./surface";
@@ -37,7 +39,14 @@ export function corridor(skin: Skin, run: Run) {
     const dy = run.steps ? p.at[1] - q.at[1] : 0;
     const l = shift(ll, up, dy),
       r = shift(rr, up, dy);
-    skin.quad(run.steps ? id + ".tread" : id + ".floor", "deck", L, R, r, l, true);
+    const walk = deckMap(L, R, r, l, 1);
+    const treadWidth = Math.min(Math.hypot(...sub(L, R)), Math.hypot(...sub(l, r)));
+    const floor =
+      f.floorRelief && !run.steps
+        ? crust(skin, id, walk, treadWidth, Math.hypot(...sub(p.at, q.at)))
+        : walk;
+    if (floor === walk)
+      skin.quad(run.steps ? id + ".tread" : id + ".floor", "deck", L, R, r, l, true);
     if (run.steps) {
       skin.quad(id + ".riser", "rib", l, r, rr, ll, true);
       skin.tri(id + ".left.cheek", "rib", L, l, ll, true);
@@ -46,7 +55,17 @@ export function corridor(skin: Skin, run: Run) {
     const wall = (side: number) => {
       const key = id + (side === -1 ? ".left" : ".right");
       const index = (j: number) => (side === -1 ? j : A.length - 1 - j);
-      if (!passageWindow(skin, key, side)) {
+      const glazed = passageWindow(skin, key, side);
+      if (
+        !glazed &&
+        !f.erosion &&
+        !f.courses &&
+        !f.recessRows &&
+        !f.chairRail &&
+        !f.dado &&
+        !f.plinth &&
+        !f.pinstripe
+      ) {
         if (side === -1) band(skin, key + ".lining", "wall", A, B, true, 0, shoulder);
         else band(skin, key + ".lining", "wall", A, B, true, shoulder + 1);
         return;
@@ -59,23 +78,72 @@ export function corridor(skin: Skin, run: Run) {
         inner,
       );
       const chord = Math.hypot(...sub(map(1, 0.44), map(0, 0.44)));
-      windowBay(
-        skin,
-        key,
-        i,
-        map,
-        heights,
-        Math.max(chord, 0.01),
-        Math.min(run.a.height, run.b.height),
-        side === 1,
-      );
+      const h = Math.min(run.a.height, run.b.height);
+      if (!glazed) {
+        if (f.erosion) relief(skin, key, map, heights, chord, h, side === 1);
+        else if (side === -1)
+          band(skin, key + ".lining", f.courses ? "basalt" : "wall", A, B, true, 0, shoulder);
+        else band(skin, key + ".lining", f.courses ? "basalt" : "wall", A, B, true, shoulder + 1);
+      } else
+        windowBay(
+          skin,
+          key,
+          i,
+          map,
+          heights,
+          Math.max(chord, 0.01),
+          Math.min(run.a.height, run.b.height),
+          side === 1,
+        );
+      lining(skin, key, map, chord, h, glazed);
     };
     wall(-1);
-    band(skin, id + ".ceiling", "wall", A, B, true, shoulder, shoulder + 1);
+    const high = vertex(A, shoulder),
+      highEnd = vertex(B, shoulder);
+    const highRight = vertex(A, shoulder + 1),
+      highRightEnd = vertex(B, shoulder + 1);
+    const soffit = deckMap(high, highEnd, highRightEnd, highRight, -1);
+    const length = Math.hypot(...sub(p.at, q.at));
+    const clear = Math.min(run.a.height, run.b.height);
+    if (f.erosion) relief(skin, id + ".ceiling", soffit, [0, 1], length, clear, false, true);
+    else {
+      band(skin, id + ".ceiling", "wall", A, B, true, shoulder, shoulder + 1);
+      // Barycentre of a real structural face, even on twisted transitions.
+      pendant(skin, id + ".ceiling", mix(mix(high, highEnd, 0.5), highRightEnd, 0.32), clear);
+    }
     wall(1);
-    if (skin.lod < 2) {
-      const tile = (s: number, v: number, h: number) =>
-        shift(mix(mix(L, R, s), mix(l, r, s), v), up, h);
+
+    if (f.scree || f.outcrops)
+      for (const sign of [0, 1]) {
+        const fraction = Math.min(0.21, 0.74 / treadWidth);
+        rubble(
+          skin,
+          id + ".edge." + String(sign),
+          (u, v) => floor(sign ? 1 - fraction * v : fraction * v, u),
+          Math.min(treadWidth, length),
+        );
+      }
+    // Tile sizes are targets. Fit integral repeat counts inside each bay.
+    if (f.tilePitch)
+      tileField(
+        skin,
+        id + ".paving",
+        floor,
+        Math.max(1, Math.min(18, Math.round(treadWidth / f.tilePitch))),
+        run.steps ? 1 : Math.min(12, Math.max(1, Math.round(length / f.tilePitch))),
+        false,
+      );
+    if (f.cofferCount)
+      tileField(
+        skin,
+        id + ".grid",
+        soffit,
+        run.steps ? 1 : Math.max(1, Math.round(length / 0.9)),
+        f.cofferCount,
+        true,
+      );
+    if (skin.lod < 2 && f.deckJoints) {
+      const tile = (s: number, v: number, h: number) => floor(s, v, h);
       const strip = (name: string, paint: Paint, a: number, b: number, x: number, y: number) => {
         const h = name.startsWith("drain") ? 0.004 : name.startsWith("guide") ? 0.01 : 0.007;
         skin.quad(
@@ -165,13 +233,25 @@ export function corridor(skin: Skin, run: Run) {
           }
         const bottom = glazed ? 0 : 2,
           top = glazed ? 1 : 6;
+        // An explicit rack can bypass the changing automatic panel height.
+        // Both bearings sample the same profile height at a common end,
+        // keeping the run continuous through intermittent clerestories.
+        const rackTop = f.passageWindows ? Math.min(f.windowSill, f.rackTop) : f.rackTop;
+        const rack = rackTop
+          ? wallMap(
+              heights.map((_, k) => vertex(A, h(k))),
+              heights.map((_, k) => vertex(C, h(k))),
+              heights,
+              (p) => p,
+            )
+          : undefined;
         serviceBay(
           skin,
           id + suffix,
-          vertex(A, h(bottom)),
-          vertex(C, h(bottom)),
-          vertex(C, h(top)),
-          vertex(A, h(top)),
+          rack ? rack(0, rackTop * 0.1) : vertex(A, h(bottom)),
+          rack ? rack(1, rackTop * 0.1) : vertex(C, h(bottom)),
+          rack ? rack(1, rackTop) : vertex(C, h(top)),
+          rack ? rack(0, rackTop) : vertex(A, h(top)),
           mid.yaw,
           side,
           true,

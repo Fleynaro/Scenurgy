@@ -33,5 +33,57 @@ Local Babylon / Chromium captures of intact shell output; the two rows show a 58
 Open **Models → Levels**. [The pack](gallery.ts) registers six heavy cards: Passage, Section adapter, Bulkhead, Deck connector, Hall & junction, and Connected level. Choose a preset, edit its values and select Regenerate. The first five display a single occurrence with independent geometry controls; the sixth accepts a complete editable graph under Director intent → Apply JSON. The [starting graphs](examples.ts) are ordinary documents, not modes in the solver. Change the inspection cut to 1 to restore all walls and ceilings. A closed door has physical leaves and two control pads. The inspector edits the static open state, not an animation.
 
 - For clear apertures, split lights and tapered glazing, see [exterior sightlines](shell/README.md#exterior-sightlines). Change entry and exit width, height and profile independently. Sweep horizontally by signed angle and vertically by rise; use stairs for steeper links. Chambers can be rectangular or round; change port count and angular spacing to experiment with a T, cross, oblique fork or hub. To specify each bearing separately, use a graph.
-- Shared [parameter domains](plan/spec.ts) expose shared channels including fitted services, independent lights, guidance, pipes, metallic response and roughness, seven paint swatches plus control colour, breakage, abandonment, glazing, vines and relief. Each row lists minimum, maximum, inspector step, default and label. Packed RGB values are decimal numbers in JSON. A room or passage can override a subset of the global finish. Architecture comes from the composition, not a hard-coded style name.
-- The primary artwork is technical. Masonry is a second vocabulary study, not a finished historical collection or natural cave generator. The profile basis, placement limits and measurable refusals are described in [planning](plan/README.md). Unspecified options use deterministic defaults or addressed choices, never a replacement showcase.
+- Shared [parameter domains](plan/spec.ts) expose 76 channels including fitted services, independent lights, guidance, pipes, metallic response and roughness, seven paint swatches plus control colour, breakage, abandonment, glazing, vines and relief. Each row lists minimum, maximum, inspector step, default and label. Packed RGB values are decimal numbers in JSON. A room or passage can override a subset of the global finish. Architecture comes from the composition, not a hard-coded style name.
+- The [preset finishes](finishes.ts) are sparse, ordinary data, not runtime styles. Combine eroded beds, dressed blocks, blind recesses, glazing, medical rails, stained plaster, paving, ceiling grids and surviving mechanisms in a single graph. The profile basis, placement limits and measurable refusals are described in [planning](plan/README.md). Unspecified options use deterministic defaults or addressed choices, never a replacement showcase.
+
+## From an excavated seam to a hospital wing
+
+![An eroded passage and chamber, ice fissure, catacomb, cloister, dungeon, hospital, overgrown ward, glazed office, mill, apartment and chapter hall](fabric.jpg)
+
+Each frame shows the **same shell compiler**, sampled through a Models inspector card at near detail. The rows are:
+
+1. Limestone bend · Karst chamber · Ice fissure
+2. Catacombs · Gilded cloister · Dungeon gallery
+3. Hospital ward · Reclaimed clinic · Office promenade
+4. Mill service floor · Apartment corridor · Gothic chapter hall
+
+These are intact standalone modules in the local Babylon viewer, not a World or an exterior backdrop. Dark openings at the end of a passage lead to its free socket. Glazing looks out onto the viewer's empty background; a blind niche has a physical back. See [the same modules across detail levels](shell/README.md#stone-and-architectural-finishes).
+
+Choose **Models → Levels → Passage → Hospital ward**. To convert it into a deserted passage, turn up abandonment and broken fittings, remove some glazing, then increase growth, leaf density and vine length. To make the other wall rough, set rock relief near 0.6. Neither the card nor the solver switches to a different builder. A window replaces a patch of wall, never the floor, portal or opposite wall. To change structural starts and ends, edit each section separately.
+
+In **World → Ready-made examples**, choose **Karst descent**, **Under the cloister**, **North ward**, or **Converted mill**. Each is a complete three-room, two-link input, not a Gallery link. Open **Level layout · JSON** to extend the graph. The [exported portable requests](../../apps/client/player/examples/README.md#connected-interiors) use the same World identity and restore checks as the first five examples. A [complete channel reference](plan/README.md#material-and-construction-channels), [construction notes](shell/README.md#stone-and-architectural-finishes) and [held-out contact tests](../../tests/unit/assets/levels-fabric.test.ts) cover the controls. Existing v1 Models files import with validated neutral additions, and [regression tests](../../tests/unit/assets/levels-window.test.ts) pin the original room and passage recipes.
+
+A mix not shipped as a preset: the same left bank carries alternately tapered openings, some without glass, while the right bank is excavated. The centreline remains the planner's arc, not a drawing stamped on a flat corridor.
+
+```json
+{
+  "seed": 931,
+  "profile": "arch",
+  "finish": { "pipes": 0, "overhead": 0, "panels": 0, "portalLight": 0, "deckJoints": 0 },
+  "rooms": [
+    { "id": "well", "shape": "round", "height": 6, "finish": { "erosion": 0.74, "drips": 0.7 } },
+    { "id": "exit", "shape": "box", "finish": { "courses": 7, "stone": 0.51 } }
+  ],
+  "links": [
+    {
+      "id": "up",
+      "from": "well",
+      "to": "exit",
+      "run": 16,
+      "turn": -42,
+      "rise": 3.4,
+      "stairs": true,
+      "endProfile": "square",
+      "finish": {
+        "passageWindows": 1,
+        "windowBias": -1,
+        "windowTaper": 0.44,
+        "alternateTaper": 1,
+        "unglazed": 0.38,
+        "erosion": 0.81,
+        "rockSoftness": 0.75
+      }
+    }
+  ]
+}
+```

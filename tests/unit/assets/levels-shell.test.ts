@@ -170,13 +170,18 @@ describe("level materialization", () => {
         expect(out.stats.triangles).toBeGreaterThan(30);
       }
   });
-  it("checks all actual presets through client discovery, isolated and recombined", async () => {
-    const { builders, catalog } = await discover({
-      "asset-packs/levels/gallery.ts": () => import("@scenurgy/levels-pack/gallery"),
-    });
-    expect(catalog.warnings).toEqual([]);
-    expect(catalog.items).toHaveLength(6);
-    for (const b of builders.values())
+  // Split the expanded Gallery by card so failures identify a public
+  // entry point and no single slow host must render all 144 models at once.
+  it.each(["corridor", "adapter", "gate", "stairs", "chamber", "layout"])(
+    "checks all %s presets through discovery and all LODs",
+    async (card) => {
+      const { builders, catalog } = await discover({
+        "asset-packs/levels/gallery.ts": () => import("@scenurgy/levels-pack/gallery"),
+      });
+      expect(catalog.warnings).toEqual([]);
+      expect(catalog.items).toHaveLength(6);
+      const b = builders.get("levels/" + card);
+      if (!b) throw Error("Missing Workshop: " + card);
       for (const p of b.presets) {
         let total = Infinity;
         for (const lod of [0, 1, 2] as const) {
@@ -198,20 +203,25 @@ describe("level materialization", () => {
           }
         }
       }
-    const layout = builders.get("levels/layout");
-    if (!layout) throw Error();
-    const layoutInput = {
-      layout: JSON.stringify({
-        decks: 2,
-        count: 3,
-        seed: 198,
-        rooms: [{ id: "drum", shape: "round", width: 14.3 }],
-      }),
-      lod: 2,
-      cut: 1,
-    };
-    expect((await layout.build(layoutInput)).facts?.Ports).toBe(8);
-    await expect(layout.build({ ...layoutInput, layout: '{"impossible":true}' })).rejects.toThrow();
-    expect(levelExamples.every((e) => planLevel(e.intent).links.length > 1)).toBe(true);
-  }, 25000);
+      if (card !== "layout") return;
+      const layout = builders.get("levels/layout");
+      if (!layout) throw Error();
+      const layoutInput = {
+        layout: JSON.stringify({
+          decks: 2,
+          count: 3,
+          seed: 198,
+          rooms: [{ id: "drum", shape: "round", width: 14.3 }],
+        }),
+        lod: 2,
+        cut: 1,
+      };
+      expect((await layout.build(layoutInput)).facts?.Ports).toBe(8);
+      await expect(
+        layout.build({ ...layoutInput, layout: '{"impossible":true}' }),
+      ).rejects.toThrow();
+      expect(levelExamples.every((e) => planLevel(e.intent).links.length > 1)).toBe(true);
+    },
+    25000,
+  );
 });

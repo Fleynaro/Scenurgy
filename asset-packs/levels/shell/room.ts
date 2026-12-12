@@ -2,10 +2,12 @@ import type { Vec3 } from "@scenurgy/contracts";
 import { fraction } from "../plan/search";
 import { epsilon, offset, tau } from "../plan/spatial";
 import type { Cell } from "../plan/spatial";
+import { deckMap, lining, tileField } from "./lining";
+import { crust, canopy, pendant, relief, rubble } from "./relief";
 import { customWindow, windowBay } from "./window";
 import { opening } from "./opening";
 import { serviceBay, lamp } from "./services";
-import { shift, sub, up } from "./surface";
+import { mix, shift, sub, up } from "./surface";
 import type { Skin, Paint } from "./surface";
 
 /** @param skin - Owning module. @param id - Bay occurrence. @param a - Start
@@ -31,13 +33,20 @@ function wall(skin: Skin, id: string, a: Vec3, yaw: number, w: number, h: number
       for (const [i, v] of [0.24, 0.8].entries())
         skin.box(id + ".frame." + String(i), "rib", p(0.5, v, 0.05), yaw, w, 0.106, 0.095);
   } else {
-    plate("lining", "wall", 0, 0, 1, 1);
+    if (f.erosion && w > 0.1) relief(skin, id, p, [0, 1], w, h);
+    else plate("lining", f.courses ? "basalt" : "wall", 0, 0, 1, 1);
     if (w > 0.38)
       serviceBay(skin, id, p(0, 0.125), p(1, 0.125), p(1, 0.84), p(0, 0.84), yaw, -1, false);
   }
+  lining(skin, id, p, w, h, glass);
+  rubble(skin, id, (u, v) => p(u, 0, Math.min(w * 0.66, 0.86) * v), w);
   if (skin.lod < 2) {
-    skin.box(id + ".skirt", "rib", p(0.5, 0.048, 0.04), yaw, w, 0.085, h * 0.096);
-    skin.box(id + ".header", "rib", p(0.5, 0.928, 0.04), yaw, w, 0.095, h * 0.144);
+    if (f.edgeTrim) skin.box(id + ".skirt", "rib", p(0.5, 0.048, 0.04), yaw, w, 0.085, h * 0.096);
+    if (f.edgeTrim) {
+      // Historical fascia retains its exact dimensions when requested.
+      const header = 0.144;
+      skin.box(id + ".header", "rib", p(0.5, 0.928, 0.04), yaw, w, 0.095, h * header);
+    }
     if (f.guidance > 0)
       skin.box(id + ".guide", "light", p(0.5, 0.08, 0.09), yaw, w * f.guidance, 0.014, 0.03);
     if (f.ribs > 0 && w > 0.3 && !adapted) {
@@ -77,7 +86,7 @@ function wall(skin: Skin, id: string, a: Vec3, yaw: number, w: number, h: number
           6,
         );
       }
-      if (f.stone > 0 && !glass)
+      if (f.stone > 0 && !glass && !f.courses)
         for (let k = 0; k < 7; k++) {
           const bump = 0.05 + 0.14 * f.stone * fraction(skin.seed, id + String(k));
           skin.box(
@@ -120,6 +129,40 @@ export function chamber(skin: Skin, c: Cell) {
     h = c.height,
     roof = shift(c.at, up, h),
     edges = c.outline;
+  const boxGrid =
+    !f.floorRelief &&
+    c.shape === "box" &&
+    edges.length === 4 &&
+    edges.every(
+      ([x, z]) =>
+        Math.abs(Math.abs(x - c.at[0]) - c.width / 2) < epsilon &&
+        Math.abs(Math.abs(z - c.at[2]) - c.depth / 2) < epsilon,
+    );
+  if (boxGrid) {
+    const chart =
+      (top: boolean) =>
+      (u: number, v: number, d = 0) =>
+        offset(top ? roof : c.at, 0, (u - 0.5) * c.width, (v - 0.5) * c.depth, top ? -d : d);
+    const fit = (n: number) => Math.max(1, Math.min(24, Math.round(n)));
+    if (f.tilePitch)
+      tileField(
+        skin,
+        "paving",
+        chart(false),
+        fit(c.width / f.tilePitch),
+        fit(c.depth / f.tilePitch),
+        false,
+      );
+    if (f.cofferCount)
+      tileField(
+        skin,
+        "coffers",
+        chart(true),
+        f.cofferCount,
+        fit((f.cofferCount * c.depth) / c.width),
+        true,
+      );
+  }
   let radius = Infinity;
   for (const [i, [x, z]] of edges.entries()) {
     const q = edges[(i + 1) % edges.length];
@@ -130,15 +173,74 @@ export function chamber(skin: Skin, c: Cell) {
     const A = shift(a, up, h),
       B = shift(b, up, h),
       len = Math.hypot(...sub(a, b));
-    skin.tri("floor", "deck", c.at, b, a, true);
-    skin.tri("ceiling", "wall", roof, A, B, true);
+    const key = "face." + String(i);
+    const base = deckMap(c.at, c.at, b, a, 1);
+    const floor = f.floorRelief
+      ? crust(skin, key, base, len, Math.min(c.width, c.depth) / 2, true)
+      : base;
+    if (!f.floorRelief) skin.tri("floor", "deck", c.at, b, a, true);
+    if (f.erosion) canopy(skin, key, roof, A, B, h, len);
+    else {
+      skin.tri("ceiling", "wall", roof, A, B, true);
+      pendant(skin, key, mix(roof, mix(A, B, 0.5), 0.68), h);
+    }
+    // A rectangular grid would bleed through cut corners. For curved and
+    // obliquely clipped rooms, each sector shares its radial boundaries.
+    if (!boxGrid) {
+      if (f.tilePitch)
+        tileField(
+          skin,
+          key + ".paving",
+          floor,
+          Math.max(1, Math.min(18, Math.round(len / f.tilePitch))),
+          Math.max(1, Math.min(12, Math.round(Math.min(c.width, c.depth) / (2 * f.tilePitch)))),
+          false,
+        );
+      if (f.cofferCount)
+        tileField(
+          skin,
+          key + ".coffer",
+          deckMap(roof, roof, B, A, -1),
+          Math.max(1, Math.round(len / 2)),
+          f.cofferCount,
+          true,
+        );
+    }
     const sep = (p: Vec3) => Math.cos(yaw) * (p[2] - z) - Math.sin(yaw) * (p[0] - x);
     radius = Math.min(radius, sep(c.at));
     const port = c.ports.find(
       (p) => Math.abs(sep(p.at)) < epsilon && Math.abs(Math.cos(yaw - p.yaw)) < epsilon,
     );
     if (port) {
-      opening(skin, port, a, b, h);
+      // The jamb owns all unoccupied span on a portal face. Split wide
+      // residuals into ordinary bays too, but keep 15 cm beside the reveal.
+      const margin = port.width * 0.5 + 0.15;
+      const left = offset(port.at, port.yaw, 0, -margin);
+      const right = offset(port.at, port.yaw, 0, margin);
+      const split = f.erosion || f.courses || f.recessRows || f.dado || f.chairRail || f.plinth;
+      if (split) {
+        opening(skin, port, left, right, h);
+        for (const [j, [origin, end]] of (
+          [
+            [a, left],
+            [right, b],
+          ] as const
+        ).entries()) {
+          const side = Math.hypot(...sub(end, origin));
+          if (side <= epsilon) continue;
+          const n = Math.ceil(side / f.bay);
+          for (let k = 0; k < n; k++)
+            wall(
+              skin,
+              key + ".return." + String(j) + "." + String(k),
+              mix(origin, end, k / n),
+              yaw,
+              side / n,
+              h,
+              k + j,
+            );
+        }
+      } else opening(skin, port, a, b, h);
       continue;
     }
     const n = Math.max(1, Math.ceil(len / f.bay));
@@ -152,7 +254,7 @@ export function chamber(skin: Skin, c: Cell) {
         h,
         i + j,
       );
-    if (skin.lod < 2 && len > 0.45) {
+    if (skin.lod < 2 && len > 0.45 && f.deckJoints) {
       const centre = offset(a, yaw, len / 2, 0.41, 0.006);
       skin.box("face." + String(i) + ".track", "rib", centre, yaw, len * 0.92, 0.11, 0.009);
       if (f.guidance > 0)
@@ -208,7 +310,7 @@ export function chamber(skin: Skin, c: Cell) {
       Math.min(0.6, 0.7 * f.lightWidth, (radius * 2.4) / count),
     );
   }
-  if (skin.lod === 0) {
+  if (skin.lod === 0 && f.deckJoints) {
     const n = Math.max(6, Math.floor((tau * radius) / (f.bay * 0.75)));
     for (let i = 0; i < n; i++) {
       const yaw = (tau * i) / n;

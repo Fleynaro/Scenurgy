@@ -2,6 +2,7 @@ import type { Vec3 } from "@scenurgy/contracts";
 import type { Door } from "../plan/spec";
 import type { Socket } from "../plan/spatial";
 import { offset } from "../plan/spatial";
+import { relief } from "./relief";
 import { section, shoulder, rim, band } from "./section";
 import { mix, shift, up } from "./surface";
 import type { Skin } from "./surface";
@@ -20,20 +21,33 @@ export function opening(skin: Skin, port: Socket, start: Vec3, end: Vec3, height
     hi = shift(end, up, height);
   skin.quad(id + ".jamb.left", "wall", start, lo, p(-w / 2, height), L, true);
   skin.quad(id + ".jamb.right", "wall", R, p(w / 2, height), hi, end, true);
-  skin.quad(
-    id + ".transom",
-    "wall",
-    p(-w / 2, h),
-    p(-w / 2, height),
-    p(w / 2, height),
-    p(w / 2, h),
-    true,
-  );
+  // A cut opening through unworked rock should not expose a machined
+  // flat panel above the door. Preserve both sides of its seam exactly.
+  if (skin.style.erosion) {
+    relief(
+      skin,
+      id + ".transom",
+      (u, v, depth = 0) => offset(at, yaw, -depth, w * (u - 0.5), h + v * (height - h)),
+      [0, 1],
+      w,
+      height - h,
+      true,
+    );
+  } else
+    skin.quad(
+      id + ".transom",
+      "wall",
+      p(-w / 2, h),
+      p(-w / 2, height),
+      p(w / 2, height),
+      p(w / 2, h),
+      true,
+    );
   const profile = section(port),
     points = profile.map(([x, y]) => p(x, y));
   const outside = profile.map(([x, y]) => p((Math.sign(x) * w) / 2, y));
   band(skin, id + ".spandrel", "wall", outside, points, true);
-  rim(skin, id, at, yaw, points, h, w, true);
+  if (skin.style.ribs || !skin.style.erosion) rim(skin, id, at, yaw, points, h, w, true);
 }
 /** @param skin - Passage. @param shape - Entry aperture. @param kind -
  * Partition rule. @param open - Static state. @returns A door with a

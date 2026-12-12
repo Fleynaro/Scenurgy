@@ -4,6 +4,10 @@ import level2 from "./level-2.json?raw";
 import level3 from "./level-3.json?raw";
 import level4 from "./level-4.json?raw";
 import level5 from "./level-5.json?raw";
+import level6 from "./level-6.json?raw";
+import level7 from "./level-7.json?raw";
+import level8 from "./level-8.json?raw";
+import level9 from "./level-9.json?raw";
 import roofs from "./roofs.json?raw";
 import current from "./current.json?raw";
 import cove from "./cove.json?raw";
@@ -258,15 +262,17 @@ export const examples: readonly PlayerExample[] = [
       "Follow the moving terrain window over two-metre relief with native contact checks.",
     source: upland,
   },
-  ...[level1, level2, level3, level4, level5].map((source, index) => {
-    const example = levelExamples[index];
-    if (!example) throw Error("Missing level metadata");
-    return {
-      id: "level-" + String(index + 1),
-      version: 1,
-      title: example.title,
-      description: example.description,
-      source,
-    };
-  }),
+  ...[level1, level2, level3, level4, level5, level6, level7, level8, level9].map(
+    (source, index) => {
+      const example = levelExamples[index];
+      if (!example) throw Error("Missing level metadata");
+      return {
+        id: "level-" + String(index + 1),
+        version: 1,
+        title: example.title,
+        description: example.description,
+        source,
+      };
+    },
+  ),
 ];

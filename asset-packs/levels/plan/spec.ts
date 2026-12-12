@@ -56,7 +56,48 @@ export const apertureDomains = {
   unglazed: [0, 1, 0.01, 0, "Empty window fraction"],
   glassTint: [0, 0xffffff, 1, 0x88b6ce, "Pane tint"],
 } as const;
-export const extraDomains = { ...apertureDomains };
+/** Surface morphology is independent of the chosen profile, structure,
+ * utility runs and lighting. All deviations stay inside nominated volumes. */
+export const bedrockDomains = {
+  erosion: [0, 1, 0.01, 0, "Inward rock relief"],
+  rockSoftness: [0, 1, 0.01, 0, "Stone normal blending"],
+  floorRelief: [0, 0.12, 0.005, 0, "Floor undulation (m)"],
+  grain: [0.25, 3, 0.05, 1, "Rock feature scale (m)"],
+  strata: [0, 1, 0.01, 0, "Mineral banding"],
+  drips: [0, 1, 0.01, 0, "Ceiling accretion density"],
+  dripLength: [0.1, 2.5, 0.05, 0.9, "Maximum deposit length (m)"],
+  scree: [0, 1, 0.01, 0, "Stone fragments along edges"],
+  outcrops: [0, 1, 0.01, 0, "Ground accretion"],
+  wetness: [0, 1, 0.01, 0, "Wet sheen"],
+  calcite: [0, 0xffffff, 1, 0xb3ada3, "Mineral seams"],
+  basalt: [0, 0xffffff, 1, 0x484039, "Deep strata"],
+} as const;
+/** Brick bonds, blind arches, painted bands and rails share a bay chart.
+ * Repetition and weathering are independent; no field names a venue. */
+export const liningDomains = {
+  courses: [0, 14, 1, 0, "Masonry rows"],
+  blockLength: [0.35, 2.5, 0.05, 0.9, "Target stone length (m)"],
+  bondOffset: [0, 1, 0.05, 0.5, "Alternate row offset"],
+  mortar: [0.003, 0.05, 0.001, 0.014, "Joint width (m)"],
+  recessRows: [0, 3, 1, 0, "Recess tiers per bay"],
+  archRise: [0.1, 0.9, 0.01, 0.45, "Arch / recess height"],
+  archPoint: [0, 1, 0.01, 0, "Pointed crown"],
+  reveal: [0.02, 0.26, 0.005, 0.15, "Recess depth (m)"],
+  plinth: [0, 0.24, 0.005, 0, "Skirting (m)"],
+  dado: [0, 0.75, 0.01, 0, "Lower lining / wall height"],
+  chairRail: [0, 0.16, 0.005, 0, "Protective rail diameter (m)"],
+  railHeight: [0.55, 1.35, 0.01, 0.93, "Rail elevation (m)"],
+  pinstripe: [0, 0.18, 0.005, 0, "Lining border width (m)"],
+  rackTop: [0, 0.7, 0.01, 0, "Service rack height fraction · 0 auto"],
+  deckJoints: [0, 1, 1, 1, "Grooves & utility drains"],
+  edgeTrim: [0, 1, 1, 1, "Technical room fascia"],
+  portalLight: [0, 1, 1, 1, "Luminous portal strips"],
+  tilePitch: [0, 2.5, 0.05, 0, "Floor tile pitch (m · 0 off)"],
+  contrastingTiles: [0, 1, 0.01, 0, "Accent tile density"],
+  cofferCount: [0, 10, 1, 0, "Ceiling panel divisions"],
+  wainscot: [0, 0xffffff, 1, 0x73908b, "Lower lining colour"],
+} as const;
+export const extraDomains = { ...apertureDomains, ...bedrockDomains, ...liningDomains };
 export const domains = { ...originalDomains, ...extraDomains };
 export type Finish = { readonly [K in keyof typeof domains]: number };
 export const baseFinish = Object.freeze(

@@ -1,4 +1,5 @@
 import type { Finish, LevelIntent } from "./plan/spec";
+import { arcade, catacomb, ice, karst, keep, landing, office, utility, ward } from "./finishes";
 import { freezeData } from "@scenurgy/contracts";
 
 /** Reusable finish *values* only. No meshes or style switches live here.
@@ -203,6 +204,183 @@ export const levelExamples: readonly LevelExample[] = freezeData([
       roundness: 0.49,
       profile: "arch",
       finish: laboratory,
+    },
+  },
+  {
+    title: "Karst descent",
+    description:
+      "An irregular limestone chamber divides into a wet tunnel and a descending stair to a narrower ice seam.",
+    intent: {
+      seed: 269,
+      profile: "arch",
+      height: 4.3,
+      width: 4.4,
+      finish: karst,
+      rooms: [
+        { id: "basin", shape: "round", height: 6, width: 14 },
+        { id: "grotto", shape: "round", width: 10, height: 5.6 },
+        { id: "ice", shape: "round", height: 6, width: 11, finish: ice },
+      ],
+      links: [
+        {
+          id: "bend",
+          from: "basin",
+          to: "grotto",
+          bearing: 30,
+          run: 18,
+          turn: 47,
+          endWidth: 4,
+          endProfile: "round",
+        },
+        {
+          id: "drop",
+          from: "basin",
+          to: "ice",
+          bearing: -63,
+          run: 14,
+          rise: -3.4,
+          stairs: true,
+          turn: -36,
+          endProfile: "vault",
+          finish: { ...ice, scree: 0.35, drips: 0.49 },
+        },
+      ],
+    },
+  },
+  {
+    title: "Under the cloister",
+    description:
+      "A high, gilded hall, a weathered dungeon and a lower burial passage. Wall niches are empty architecture.",
+    intent: {
+      seed: 902,
+      finish: keep,
+      profile: "arch",
+      height: 4,
+      width: 4.3,
+      rooms: [
+        { id: "arcade", shape: "box", width: 15, depth: 11, height: 7, finish: arcade },
+        { id: "landing", shape: "box", width: 10, depth: 8, height: 5.1 },
+        { id: "vault", shape: "box", width: 12, depth: 10, height: 5, finish: catacomb },
+      ],
+      links: [
+        {
+          id: "descent",
+          from: "arcade",
+          to: "landing",
+          bearing: 0,
+          turn: -32,
+          run: 17,
+          rise: -4,
+          stairs: true,
+          profile: "vault",
+          endProfile: "arch",
+          finish: { courses: 6, scree: 0.13 },
+        },
+        {
+          id: "ossuary",
+          from: "landing",
+          to: "vault",
+          run: 13,
+          bearing: 0,
+          turn: 0,
+          finish: catacomb,
+        },
+      ],
+    },
+  },
+  {
+    title: "North ward",
+    description:
+      "A connected hospital wing with washable panels, handrails and a glazed link to an overgrown annex.",
+    intent: {
+      seed: 312,
+      profile: "square",
+      width: 3.6,
+      height: 3.1,
+      finish: ward,
+      rooms: [
+        { id: "admissions", shape: "box", width: 11, depth: 9 },
+        { id: "studio", shape: "box", width: 9, depth: 8, finish: office },
+        {
+          id: "wing",
+          shape: "box",
+          width: 12,
+          depth: 9,
+          finish: { damage: 0.62, overgrowth: 0.93, abandonment: 0.74, unglazed: 0.6 },
+        },
+      ],
+      links: [
+        {
+          id: "access",
+          from: "admissions",
+          to: "studio",
+          bearing: 0,
+          run: 16,
+          door: "swing",
+          open: true,
+        },
+        {
+          id: "annex",
+          from: "admissions",
+          to: "wing",
+          bearing: 90,
+          run: 11,
+          turn: 0,
+          finish: {
+            passageWindows: 1,
+            windowBias: 0,
+            damage: 0.49,
+            abandonment: 0.49,
+            overgrowth: 0.56,
+          },
+        },
+      ],
+    },
+  },
+  {
+    title: "Converted mill",
+    description:
+      "A former factory, glazed office mezzanine, and worn residential stair use the same interfaces.",
+    intent: {
+      seed: 812,
+      finish: utility,
+      width: 4.5,
+      height: 4.2,
+      profile: "square",
+      rooms: [
+        { id: "floor", shape: "box", width: 15, depth: 12, height: 6 },
+        {
+          id: "landing",
+          shape: "box",
+          width: 9,
+          depth: 8,
+          height: 5,
+          finish: { ...landing, courses: 0, passageWindows: 0.5 },
+        },
+        {
+          id: "mezzanine",
+          shape: "box",
+          width: 12,
+          depth: 9,
+          height: 5,
+          finish: { ...office, courses: 0 },
+        },
+      ],
+      links: [
+        { id: "boilers", from: "floor", to: "landing", bearing: 0, run: 12 },
+        {
+          id: "stairs",
+          from: "landing",
+          to: "mezzanine",
+          bearing: 90,
+          run: 13,
+          stairs: true,
+          rise: 3.6,
+          width: 3.6,
+          height: 3.6,
+          finish: { ...landing, courses: 0, chairRail: 0.085, passageWindows: 0.58, windowBias: 1 },
+        },
+      ],
     },
   },
 ] satisfies LevelExample[]);

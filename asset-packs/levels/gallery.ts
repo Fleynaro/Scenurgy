@@ -6,6 +6,7 @@ import type {
   GalleryValues,
 } from "@scenurgy/asset-sdk";
 import { foundry, laboratory, levelExamples, masonry, observatory, reclamation } from "./examples";
+import { arcade, catacomb, ice, karst, keep, landing, office, utility, ward } from "./finishes";
 import { planLevel } from "./plan/search";
 import {
   baseFinish,
@@ -13,6 +14,7 @@ import {
   domains,
   extraDomains,
   apertureDomains,
+  bedrockDomains,
   doors,
   profiles,
   limits,
@@ -67,15 +69,19 @@ const finishFields = Object.entries(domains).map(([k, [min, max, step, , label]]
       ? "Palette"
       : Object.hasOwn(apertureDomains, k)
         ? "Glazing"
-        : i <= 8
-          ? "Material"
-          : i <= 12
-            ? "Framing"
-            : i <= 23
-              ? "Systems"
-              : i <= 28
-                ? "Condition"
-                : "Fabric",
+        : Object.hasOwn(bedrockDomains, k)
+          ? "Relief & deposits"
+          : Object.hasOwn(extraDomains, k)
+            ? "Wall & floor finishes"
+            : i <= 8
+              ? "Material"
+              : i <= 12
+                ? "Framing"
+                : i <= 23
+                  ? "Systems"
+                  : i <= 28
+                    ? "Condition"
+                    : "Fabric",
   ),
 );
 const passageFields = [
@@ -153,10 +159,20 @@ class Workshop implements GalleryBuilder {
     this.fields = [...inspection, ...(room ? chamberFields : passageFields), ...finishFields];
     // Let the file reader migrate only a complete validated historical
     // schema. Workers still reject incomplete or extra untrusted keys.
+    const later = (key: string) =>
+      Object.hasOwn(extraDomains, key) && !Object.hasOwn(apertureDomains, key);
     this.previousSettings = [
       {
         fields: this.fields.filter(({ key }) => !Object.hasOwn(extraDomains, key)),
         additions: Object.fromEntries(Object.entries(extraDomains).map(([key, d]) => [key, d[3]])),
+      },
+      {
+        fields: this.fields.filter(({ key }) => !later(key)),
+        additions: Object.fromEntries(
+          Object.entries(extraDomains)
+            .filter(([k]) => later(k))
+            .map(([k, d]) => [k, d[3]]),
+        ),
       },
     ];
     this.presets = variants.map(([name, description, custom]) => ({
@@ -267,6 +283,21 @@ class Layout implements GalleryBuilder {
     return cutaway(await levelModel(plan, detail(v)), plan, Number(v.cut));
   }
 }
+// Starting values only; changing a socket, pitch or rail never invokes
+// a different builder. Separate wall heights from chamber dimensions.
+const square = { profile: "square", endProfile: "square" };
+const arch = { profile: "arch", endProfile: "arch" };
+const vault = { profile: "vault", endProfile: "vault" };
+const plain = { ...square, width: 3.6, endWidth: 3.6, height: 3.1, endHeight: 3.1 };
+const box = {
+  shape: "box",
+  ports: 2,
+  spacing: 180,
+  profile: "square",
+  width: 12,
+  depth: 9,
+  height: 4,
+};
 const buildings = [
   new Workshop("corridor", "Passage", "Set sections, bend and fitted services.", false, [
     [
@@ -315,6 +346,96 @@ const buildings = [
       "A non-metallic study using the same landmarks.",
       { ...masonry, profile: "vault", endProfile: "vault", height: 4, endHeight: 4 },
     ],
+    [
+      "Limestone bend",
+      "An eroded bend with calcite deposits. Re-cut the two portals or the wet seam pattern.",
+      {
+        ...karst,
+        ...arch,
+        run: 17,
+        turn: -52,
+        width: 5.4,
+        endWidth: 4.2,
+        height: 4.8,
+        endHeight: 4.2,
+        cut: 0.85,
+      },
+    ],
+    [
+      "Ice fissure",
+      "Narrow handoff from a rounded tube to a tall vault, with longer pendants.",
+      {
+        ...ice,
+        profile: "round",
+        endProfile: "vault",
+        turn: 29,
+        width: 5.5,
+        endWidth: 4.3,
+        height: 5,
+        endHeight: 6,
+        cut: 0.8,
+      },
+    ],
+    [
+      "Dungeon gallery",
+      "Travertine blocks, stone ribs, worn paving and missing facing.",
+      { ...keep, ...arch, turn: 34, height: 4, endHeight: 4 },
+    ],
+    [
+      "Catacombs",
+      "Two tiers of empty arched recesses, deep joints and creeping roots.",
+      {
+        ...catacomb,
+        ...arch,
+        width: 4.3,
+        endWidth: 4.3,
+        height: 4.7,
+        endHeight: 4.7,
+        run: 14,
+        turn: -14,
+        cut: 0.8,
+      },
+    ],
+    [
+      "Gilded cloister",
+      "Pointed blind arches in a high vaulted gallery; checkerboard pavement.",
+      { ...arcade, ...vault, width: 5.8, endWidth: 5.8, height: 6, endHeight: 6, cut: 0.85 },
+    ],
+    [
+      "Apartment corridor",
+      "Painted two-tone plaster and small tiles, without equipment.",
+      { ...landing, ...plain, width: 2.7, endWidth: 2.7 },
+    ],
+    [
+      "Hospital ward",
+      "Washable wall lining, protective rails, shallow panel grid and side glazing.",
+      { ...ward, ...plain, run: 18, cut: 0.85 },
+    ],
+    [
+      "Office promenade",
+      "A long single-sided ribbon of glazing with warm veneer panels on the opposite wall.",
+      { ...office, ...plain, width: 4, endWidth: 4, turn: 22, cut: 0.8 },
+    ],
+    [
+      "Mill service floor",
+      "Red bonded masonry behind pipes and clerestory lights.",
+      { ...utility, ...square, width: 5.5, endWidth: 5.5, height: 5, endHeight: 5, cut: 0.85 },
+    ],
+    [
+      "Reclaimed clinic",
+      "The same wall rails, but with missing lamps, wet paving and hanging growth.",
+      {
+        ...ward,
+        ...plain,
+        damage: 0.64,
+        abandonment: 0.79,
+        overgrowth: 0.87,
+        vineLength: 2.25,
+        wetness: 0.56,
+        unglazed: 0.74,
+        cut: 0.85,
+      },
+    ],
   ]),
   new Workshop(
     "adapter",
@@ -345,6 +466,38 @@ const buildings = [
           endHeight: 5.2,
           rise: -1.5,
           turn: -25,
+        },
+      ],
+      [
+        "Excavated adit",
+        "A squared service entry cut into an unfinished curved bed.",
+        {
+          ...karst,
+          profile: "square",
+          endProfile: "round",
+          height: 4.1,
+          endHeight: 5,
+          width: 4,
+          endWidth: 6,
+          turn: 38,
+          run: 14,
+          overhead: 1,
+          lamps: 1,
+          lightWidth: 0.27,
+        },
+      ],
+      [
+        "Quarry arcade",
+        "A pointed entrance opening onto a rectangular brick access.",
+        {
+          ...keep,
+          profile: "vault",
+          endProfile: "square",
+          height: 5,
+          endHeight: 3.8,
+          width: 4.1,
+          endWidth: 5.2,
+          turn: -33,
         },
       ],
     ],
@@ -384,6 +537,35 @@ const buildings = [
         "Vault descent",
         "Stairs curve down to a lower hall.",
         { ...masonry, profile: "arch", endProfile: "vault", stairs: true, rise: -4.8, turn: -72 },
+      ],
+      [
+        "Tenement half-flight",
+        "Worn treads and twin rails under suspended lights.",
+        {
+          ...landing,
+          ...plain,
+          run: 8,
+          stairs: true,
+          rise: 3.1,
+          chairRail: 0.09,
+          abandonment: 0.49,
+          windowBias: 1,
+        },
+      ],
+      [
+        "Crypt descent",
+        "A turning flight with narrow rubble shoulders and overhead mineral seams.",
+        {
+          ...karst,
+          ...arch,
+          run: 12,
+          turn: 49,
+          stairs: true,
+          rise: -3.5,
+          height: 4,
+          endHeight: 4,
+          drips: 0.5,
+        },
       ],
     ],
   ),
@@ -453,6 +635,36 @@ const buildings = [
           windows: 0.89,
           rings: 0,
         },
+      ],
+      [
+        "Karst chamber",
+        "Folded roof and wet deposits gathered around three non-orthogonal sockets.",
+        { ...karst, profile: "arch", height: 6.5, width: 14, ports: 3, spacing: 109, cut: 0.85 },
+      ],
+      [
+        "Ice well",
+        "A cold seam crossing a high cavity. No exterior terrain or sky is added.",
+        { ...ice, ...box, profile: "round", height: 6.1, ports: 1, cut: 0.85 },
+      ],
+      [
+        "Vaulted crypt",
+        "Empty recesses line both sides of a two-mouth stone chamber.",
+        { ...catacomb, ...box, profile: "arch", height: 5.2, cut: 0.8 },
+      ],
+      [
+        "Gothic chapter hall",
+        "Tall reveals and broad checker paving with ornamental golden wedges.",
+        { ...arcade, ...box, profile: "vault", height: 7.5, soffit: 5, ports: 1, cut: 0.9 },
+      ],
+      [
+        "Day ward",
+        "Clean paint, low protection rails and bright ceiling bays.",
+        { ...ward, ...box, height: 3.9, ports: 1, cut: 0.8 },
+      ],
+      [
+        "Workshop floor",
+        "A high workshop with clerestory panes above course work.",
+        { ...utility, ...box, width: 18, depth: 12, height: 6.2, mouth: 5, soffit: 4, cut: 0.85 },
       ],
     ],
   ),

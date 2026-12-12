@@ -60,7 +60,7 @@ test("a new sparse graph with a precise flight and finish survives cold Continue
   const kind = page.getByRole("combobox", { name: "World type" });
   await kind.selectOption({ label: "Levels" });
   const example = page.getByRole("combobox", { name: "Level example" });
-  await expect(example.locator("option:enabled")).toHaveCount(5);
+  await expect(example.locator("option:enabled")).toHaveCount(9);
   await example.selectOption("Green tide");
   const form = page.getByLabel("Level layout · JSON");
   await expect(form).toHaveValue(/archive/u);
@@ -128,3 +128,24 @@ test("a new sparse graph with a precise flight and finish survives cold Continue
     await cold.close();
   }
 });
+
+for (const [title, seed, station] of [
+  ["Karst descent", "71706", "cell.basin"],
+  ["Under the cloister", "71707", "cell.arcade"],
+  ["North ward", "71708", "cell.admissions"],
+  ["Converted mill", "71709", "cell.floor"],
+] as const) {
+  test("Ready-made nontechnical interior: " + title, async ({ page }, info) => {
+    await page.getByText("Ready-made examples", { exact: true }).click();
+    await page.getByRole("button", { name: title, exact: true }).click();
+    await expect(page.getByLabel("World seed")).toHaveValue(seed);
+    await page.getByRole("button", { name: "Generate world", exact: true }).click();
+    const room = await proof(page, info, "room");
+    expect(room).toMatchObject({ rooms: "3", passages: "2", angle: station, worldSource: "fresh" });
+    await page.getByRole("button", { name: "Next viewpoint" }).click();
+    const link = await proof(page, info, "link");
+    expect(link.angle).toMatch(/^link\./u);
+    expect(link.recipe).toBe(room.recipe);
+    await page.getByRole("button", { name: "Close world" }).click();
+  });
+}

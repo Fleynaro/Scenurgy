@@ -104,7 +104,7 @@ function construction(
         slots.set(s.slot, {
           id: s.slot,
           part: local(s.part),
-          substance: symbol(substance(p)),
+          substance: symbol(substance(p, skin.style)),
           appearance: symbol(p),
           optical:
             p === "glass"

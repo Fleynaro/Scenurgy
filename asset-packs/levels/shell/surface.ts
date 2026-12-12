@@ -5,6 +5,9 @@ import type { Finish } from "../plan/spec";
 import { offset, tau } from "../plan/spatial";
 
 export type Paint =
+  | "calcite"
+  | "basalt"
+  | "wainscot"
   | "wall"
   | "deck"
   | "rib"
@@ -50,8 +53,15 @@ export function unit(a: Vec3): Vec3 {
 function packed(a: Vec3): Vec3 {
   return [Math.fround(a[0]), Math.fround(a[1]), Math.fround(a[2])];
 }
-/** @param p - Material channel. @returns Physical substance independently of finish. */
-export function substance(p: Paint) {
+/** @param p - Material channel. @param f - Construction finish. @returns Physical substance independently of finish. */
+export function substance(p: Paint, f: Finish) {
+  if (
+    p === "basalt" ||
+    p === "calcite" ||
+    ((p === "wall" || p === "deck") && (f.courses > 0 || f.erosion > 0))
+  )
+    return "stone";
+  if (p === "wainscot") return "plaster";
   return p === "leaves"
     ? "plant"
     : p === "glass"
@@ -83,12 +93,58 @@ export function finish(p: Paint, f: Finish) {
   return {
     color: [tone(16), tone(8), tone(0)] as const,
     emission: lit ? f.glow * (p === "diffuser" ? 1.45 : 1) : 0,
-    roughness: p === "glass" ? 0.13 : Math.min(1, f.roughness + 0.35 * f.abandonment),
-    metallic: substance(p) === "alloy" ? f.metal : 0,
+    roughness:
+      p === "glass"
+        ? 0.13
+        : Math.max(
+            0.03 * f.wetness,
+            Math.min(1, f.roughness + 0.35 * f.abandonment) * (1 - 0.78 * f.wetness),
+          ),
+    metallic: substance(p, f) === "alloy" ? f.metal : 0,
     weathering: opaque ? Math.min(1, 0.08 + f.abandonment * 0.78 + f.damage * 0.13) : 0,
     opacity: p === "glass" ? f.glass : 1,
   };
 }
+/** @param groups - Actual per-paint buffers. @param amount - 0 leaves
+ * the exact packed face normals; 1 smooths only the mineral work.
+ * @returns After a bounded two-pass weld. Scope by surface family so the
+ * shared sill cannot smooth the floor into the wall. Store sums only for
+ * affected vertices, across paint splits, never globally across modules. */
+function soften(groups: ReadonlyMap<Paint, Group>, amount: number) {
+  if (!amount) return;
+  const sums = new Map<string, Vec3>();
+  for (const write of [false, true]) {
+    for (const { p, n, surfaces } of groups.values())
+      for (const face of surfaces) {
+        const family = face.part.includes(".bed.")
+          ? "wall"
+          : face.part.endsWith(".roof")
+            ? "roof"
+            : face.part.endsWith(".crust")
+              ? "floor"
+              : "";
+        if (!family) continue;
+        for (let k = 3 * face.firstIndex; k < 3 * (face.firstIndex + face.indexCount); k += 3) {
+          const key = family + String(p[k]) + "," + String(p[k + 1]) + "," + String(p[k + 2]);
+          const normal: Vec3 = [n[k] ?? 0, n[k + 1] ?? 0, n[k + 2] ?? 0];
+          const sum = sums.get(key);
+          if (!write) {
+            sums.set(key, sum ? shift(sum, normal) : normal);
+            continue;
+          }
+          if (!sum || Math.hypot(...sum) < 1e-7) continue;
+          const blend = mix(normal, unit(sum), amount);
+          // Do not invert a sharp lip where differently wound banks meet.
+          if (blend[0] * normal[0] + blend[1] * normal[1] + blend[2] * normal[2] < 0.05) continue;
+          const v = unit(blend);
+          n[k] = v[0];
+          n[k + 1] = v[1];
+          n[k + 2] = v[2];
+        }
+      }
+  }
+}
+
 /** Linear CPU writer for one independent module. The optical map is a
  * partition of the *actual* generated indices. Scalar transforms and
  * ownership are never inferred from draw order or from a camera ray. */
@@ -210,6 +266,7 @@ export class Skin {
   /** @returns One transferable batch per appearance. Index address owns
    * the face even where consecutive parts share identical physical paint. */
   meshes(): GalleryMesh[] {
+    soften(this.groups, this.style.rockSoftness);
     return Array.from(this.groups, ([paint, g]) => ({
       part: this.prefix,
       material: "levels:" + paint,

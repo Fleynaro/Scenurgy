@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "fccee3122af9248f48efd50b3d8c9e7e1d60c37d03fea87e1f09d1b7df3b3594",
+  "setting": "levels:interior",
+  "defaultSeed": "71709",
+  "intent": {
+    "commit": { "allowPartial": false, "evidence": "staticGeometry", "extent": "declaredRoles" },
+    "constraints": [
+      {
+        "args": [
+          { "ref": "level" },
+          "{\"finish\":{\"abandonment\":0.22,\"accent\":14262848,\"basalt\":6439480,\"blockLength\":0.65,\"calcite\":12090467,\"courses\":12,\"damage\":0.12,\"deck\":7566709,\"deckJoints\":1,\"edgeTrim\":0,\"glass\":0.27,\"grille\":0,\"guidance\":0,\"lamps\":2,\"light\":16761969,\"lightWidth\":0.29,\"metal\":0.38,\"mullions\":4,\"overhead\":4,\"panels\":0,\"passageWindows\":0.37,\"pipe\":11812129,\"pipes\":3,\"portalLight\":0,\"rackTop\":0.42,\"radius\":0.08,\"rib\":2568249,\"ribs\":0.83,\"rings\":0,\"roughness\":0.7,\"stone\":0.34,\"strata\":0.41,\"stripes\":0.47,\"transoms\":2,\"wall\":10840657,\"windowHead\":0.9,\"windowSill\":0.46,\"windows\":0.49},\"height\":4.2,\"links\":[{\"bearing\":0,\"from\":\"floor\",\"id\":\"boilers\",\"run\":12,\"to\":\"landing\"},{\"bearing\":90,\"finish\":{\"abandonment\":0,\"accent\":11839897,\"chairRail\":0.085,\"courses\":0,\"dado\":0.43,\"damage\":0,\"deck\":10063746,\"deckJoints\":0,\"edgeTrim\":0,\"glass\":0.16,\"glow\":0.65,\"grille\":0,\"guidance\":0,\"lamps\":1,\"lightWidth\":0.25,\"metal\":0,\"mullions\":1,\"overhead\":0,\"panels\":0,\"passageWindows\":0.58,\"pinstripe\":0.035,\"pipes\":0,\"plinth\":0.135,\"portalLight\":0,\"rib\":5001546,\"ribs\":0,\"rings\":0,\"roughness\":0.81,\"stripes\":0,\"tilePitch\":0.55,\"transoms\":1,\"wainscot\":9281167,\"wall\":14998990,\"windowBias\":1,\"windowHead\":0.84,\"windowSill\":0.35,\"windowSpan\":0.65,\"windows\":0.43},\"from\":\"landing\",\"height\":3.6,\"id\":\"stairs\",\"rise\":3.6,\"run\":13,\"stairs\":true,\"to\":\"mezzanine\",\"width\":3.6}],\"profile\":\"square\",\"rooms\":[{\"depth\":12,\"height\":6,\"id\":\"floor\",\"shape\":\"box\",\"width\":15},{\"depth\":8,\"finish\":{\"abandonment\":0,\"accent\":11839897,\"courses\":0,\"dado\":0.43,\"damage\":0,\"deck\":10063746,\"deckJoints\":0,\"edgeTrim\":0,\"glass\":0.16,\"glow\":0.65,\"grille\":0,\"guidance\":0,\"lamps\":1,\"lightWidth\":0.25,\"metal\":0,\"mullions\":1,\"overhead\":0,\"panels\":0,\"passageWindows\":0.5,\"pinstripe\":0.035,\"pipes\":0,\"plinth\":0.135,\"portalLight\":0,\"rib\":5001546,\"ribs\":0,\"rings\":0,\"roughness\":0.81,\"stripes\":0,\"tilePitch\":0.55,\"transoms\":1,\"wainscot\":9281167,\"wall\":14998990,\"windowBias\":-1,\"windowHead\":0.84,\"windowSill\":0.35,\"windowSpan\":0.65,\"windows\":0.43},\"height\":5,\"id\":\"landing\",\"shape\":\"box\",\"width\":9},{\"depth\":9,\"finish\":{\"abandonment\":0,\"accent\":12093780,\"cofferCount\":4,\"courses\":0,\"dado\":0.22,\"damage\":0,\"deck\":6511713,\"deckJoints\":0,\"edgeTrim\":0,\"glass\":0.2,\"glassTint\":10798296,\"glow\":0.65,\"grille\":0,\"guidance\":0,\"lamps\":2,\"lightWidth\":0.38,\"metal\":0,\"mullions\":1,\"overhead\":0,\"panels\":0,\"passageWindows\":1,\"pinstripe\":0.035,\"pipes\":0,\"plinth\":0.08,\"portalLight\":0,\"rib\":3619140,\"ribs\":0,\"rings\":0,\"roughness\":0.7,\"stripes\":0,\"tilePitch\":0.8,\"transoms\":0,\"wainscot\":11367762,\"wall\":15526110,\"windowBias\":-1,\"windowHead\":0.89,\"windowSill\":0.12,\"windowSpan\":0.95,\"windows\":0.87},\"height\":5,\"id\":\"mezzanine\",\"shape\":\"box\",\"width\":12}],\"seed\":812,\"width\":4.5}"
+        ],
+        "id": "layout",
+        "op": "levels:matchesGraph",
+        "strength": "hard"
+      }
+    ],
+    "entities": [{ "id": "level", "reuse": "new", "type": "levels:Assembly" }],
+    "extent": { "min": [-1032, -1032, -1032], "max": [1032, 1032, 1032], "unit": "m" },
+    "seed": "71709",
+    "expectedRevision": 0
+  }
+}

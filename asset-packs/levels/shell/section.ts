@@ -93,7 +93,7 @@ export function rim(
     if (skin.lod === 0)
       band(skin, id + ".lip", "steel", contour(0.9, s * 1.03), contour(1.25, s * 1.03));
   }
-  if (edge && skin.lod < 2)
+  if (edge && f.portalLight && skin.lod < 2)
     for (const [i, [a, b]] of [
       [1, 4],
       [5, 9],
