@@ -1,16 +1,31 @@
-import { buildFrontierBlock, planSiteFrontier } from "@scenurgy/settlement-pack/frontier";
+import {
+  buildFrontierBlock,
+  planSiteFrontier,
+  type SiteFrontier,
+} from "@scenurgy/settlement-pack/frontier";
 import { siteForLock } from "../../composition/site-installation";
 import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists/input";
 import { record, type SiteJob } from "./wire";
 import { canonicalHash, canonicalJson, decodeBoundedJson } from "@scenurgy/contracts";
 import { buildSiteGeometry, solveSite, verifySite } from "@scenurgy/settlement-pack";
 import type { Telemetry } from "@scenurgy/telemetry";
-import { geometryBytes, packetHash, payload, siteOutputBytes } from "./packet";
+import { geometryBytes, packetHash, payload, siteOutputBytes, frontierSource } from "./packet";
 
 // One digest per immutable, deployment-owned installation in this worker.
 // Never retain a plan, native buffer, World snapshot, mutable embedding kit or
 // failed proof. A new worker or a new edition always performs a full audit.
 const verified = new WeakMap<SiteInstallation, string>();
+
+// A single signed survey per worker, not one map entry per address or visited World.
+// This owns only a bounded decoded source and the compiled boundary graph. No output
+// buffers survive transfer. The worker closes with its World; failed or externally
+// linked jobs cannot install an entry or read one from another installation.
+interface Region {
+  readonly kit: SiteInstallation;
+  readonly source: string;
+  readonly field: SiteFrontier;
+}
+let region: Region | undefined;
 
 /** Verify the page identity and independently establish its whole-survey proof before touching native buffers.
  * @param job - Bounded transport. @param telemetry - Worker trace owner. @param signal - Job fence.
@@ -38,7 +53,10 @@ export async function executeSiteWork(
     )
       throw Error("Unlinked site packet edition");
     const input = payload(raw);
-    if (input.request.items.some((item) => !kit.stock.form(item.form)))
+    if (
+      input.op !== "frontier.read" &&
+      input.request.items.some((item) => !kit.stock.form(item.form))
+    )
       throw Error("Unlinked site packet stock");
     let value: unknown;
     const transfer: ArrayBuffer[] = [];
@@ -49,19 +67,35 @@ export async function executeSiteWork(
         ...(input.observation && { observation: input.observation }),
       });
       canonicalJson(value);
-    } else if (input.op === "frontier") {
-      const frontier = planSiteFrontier(input.request, input.plan, kit.stock);
-      if (frontier.kind === "Unresolved") throw Error(frontier.detail);
-      const block = buildFrontierBlock(frontier, input.cell);
-      value = block;
-      if (block.geometry) {
-        if (geometryBytes(block.geometry.batches) > siteOutputBytes)
-          throw Error("Continuation transfer allowance exceeded");
-        for (const b of block.geometry.batches)
-          for (const data of [b.positions, b.normals, b.colors, b.indices]) {
-            if (!(data.buffer instanceof ArrayBuffer)) throw Error("Shared continuation storage");
-            transfer.push(data.buffer);
-          }
+    } else if (input.op === "frontier" || input.op === "frontier.read") {
+      let next: Region | undefined;
+      if (input.op === "frontier") {
+        const field = planSiteFrontier(input.request, input.plan, kit.stock);
+        if (field.kind === "Unresolved") throw Error(field.detail);
+        const source = await frontierSource(kit.metadata.lock, input.request, input.plan);
+        signal.throwIfAborted();
+        next = { kit, field, source };
+      } else if (!installation && region?.kit === kit && region.source === input.source) {
+        next = region;
+      }
+      span.setAttribute("scenurgy.site.frontier_read", input.op === "frontier.read");
+      span.setAttribute("scenurgy.site.frontier_miss", !next);
+      if (!next) {
+        value = "source-missing";
+      } else {
+        const block = buildFrontierBlock(next.field, input.cell);
+        value = { ...block, source: next.source };
+        if (block.geometry) {
+          if (geometryBytes(block.geometry.batches) > siteOutputBytes)
+            throw Error("Continuation transfer allowance exceeded");
+          for (const b of block.geometry.batches)
+            for (const data of [b.positions, b.normals, b.colors, b.indices]) {
+              if (!(data.buffer instanceof ArrayBuffer)) throw Error("Shared continuation storage");
+              transfer.push(data.buffer);
+            }
+        }
+        signal.throwIfAborted();
+        if (!installation && input.op === "frontier") region = next;
       }
     } else {
       // Row splits and LOD changes depend on exactly the same geometry proof.

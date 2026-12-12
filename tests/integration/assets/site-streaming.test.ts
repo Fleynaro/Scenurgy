@@ -1,7 +1,8 @@
 import { createHash, type Hash } from "node:crypto";
 import { Telemetry } from "@scenurgy/telemetry";
 import { ComputePool } from "../../../apps/client/compute/compute-pool";
-import { materializeSite } from "../../../apps/client/compute/site";
+import { buildFrontierBlock, planSiteFrontier } from "@scenurgy/settlement-pack/frontier";
+import { materializeSite, openFrontierReader } from "../../../apps/client/compute/site";
 import { isSiteJob } from "../../../apps/client/compute/site/wire";
 import { executeSiteWork } from "../../../apps/client/compute/site/worker";
 import { expect, it } from "vitest";
@@ -83,7 +84,8 @@ async function town(seed: number, size: number, vegetation: number) {
  * verification and split/retry logic are all the normal client implementations.
  * @param telemetry - Shared instrumentation for this in-process transport. */
 function transport(telemetry: Telemetry) {
-  const packets: number[] = [];
+  const packets: number[] = [],
+    sent: number[] = [];
   let detached = true;
   let receive: (value: unknown) => void = () => {};
   const life = new AbortController();
@@ -101,6 +103,7 @@ function transport(telemetry: Telemetry) {
       }
       const input: unknown = structuredClone(command.input, { transfer: [...buffers] });
       if (!isSiteJob(input)) throw Error("Invalid site job");
+      sent.push(input.packet.byteLength);
       detached &&= buffers.every((b) => !b.byteLength);
       void executeSiteWork(input, telemetry, life.signal).then(
         ({ output, transfer }) => {
@@ -115,7 +118,7 @@ function transport(telemetry: Telemetry) {
       );
     },
   }));
-  return { pool, packets, detached: () => detached };
+  return { pool, packets, sent, detached: () => detached };
 }
 
 /** Re-batching can reorder materials, change vertex numbering and split one part
@@ -221,3 +224,54 @@ it.each([
   },
   30000,
 );
+
+it("transfers a signed source only on first read and once again after a different World evicts it", async () => {
+  const telemetry = new Telemetry("test.region.reader", false),
+    stream = transport(telemetry),
+    span = telemetry.start("test.site.signed");
+  let done = false;
+  try {
+    const channel = async (seed: number, size: number) => {
+      const { plan, request, kit } = await town(seed, size, 0.8);
+      const field = planSiteFrontier(request, plan, kit.stock);
+      if (field.kind !== "Planned") throw Error(field.detail);
+      const read = await openFrontierReader(
+        stream.pool,
+        request,
+        field,
+        telemetry,
+        telemetry.inject(span),
+        kit.metadata.lock,
+      );
+      return { field, read };
+    };
+    const a = await channel(391, 19),
+      b = await channel(578, 24);
+    const first = await a.read([-2, 1], signal);
+    const second = await a.read([-1, 1], signal);
+    expect(second).toEqual(buildFrontierBlock(a.field, [-1, 1]));
+    await b.read([-2, 1], signal);
+    // A miss from a realm restart, a replacement installation or a different source
+    // has the same recovery path. Re-open once through the complete verifier.
+    const revisited = await a.read([-2, 1], signal);
+    expect(revisited).toEqual(first);
+    expect(revisited.geometry?.batches[0]?.positions).not.toBe(
+      first.geometry?.batches[0]?.positions,
+    );
+    expect(stream.packets).toHaveLength(5);
+    expect(stream.packets[3]).toBe(0);
+    expect(stream.sent[0]).toBeGreaterThan(16384);
+    expect(stream.sent[1]).toBeLessThan(256);
+    expect(stream.sent[3]).toBeLessThan(256);
+    expect(stream.sent[4]).toBe(stream.sent[0]);
+    expect(stream.detached()).toBe(true);
+    const retired = new AbortController();
+    retired.abort();
+    await expect(a.read([1, 1], retired.signal)).rejects.toThrow();
+    expect(stream.sent).toHaveLength(5);
+    done = true;
+  } finally {
+    stream.pool.dispose();
+    telemetry.finish(span, done ? "ok" : "error");
+  }
+}, 30000);

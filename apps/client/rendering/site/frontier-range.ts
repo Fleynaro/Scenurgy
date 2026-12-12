@@ -27,7 +27,7 @@ import {
 } from "@scenurgy/settlement-pack/frontier";
 import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
 import type { ComputePool } from "../../compute/compute-pool";
-import { materializeFrontier } from "../../compute/site";
+import { openFrontierReader } from "../../compute/site";
 import { geometryBytes, packetHash } from "../../compute/site/packet";
 import { enableNativePhysics } from "../../physics/native-scene";
 import { flightCentre, flightWindow, guardFlight } from "../../terrain/generation/flight-window";
@@ -107,25 +107,18 @@ interface Block {
 
 /** @param host - Live renderer resources and retained World.
  * @param field - Host-verified continuation. @param native - Private Havok scene.
+ * @param read - Worker channel bound to this exact source.
  * @param cell - One signed block in the original survey pitch. @param signal - Lease fence.
  * @returns A disabled visual lease with independently prepared contact geometry. */
 async function prepare(
   host: DisplayHost,
   field: SiteFrontier,
   native: Scene,
+  read: Awaited<ReturnType<typeof openFrontierReader>>,
   cell: Cell,
   signal: AbortSignal,
 ) {
-  const { geometry } = await materializeFrontier(
-    host.pool,
-    host.request,
-    field,
-    cell,
-    host.telemetry,
-    host.trace,
-    signal,
-    host.catalog,
-  );
+  const { geometry } = await read(cell, signal);
   signal.throwIfAborted();
   const solids = await prepareFrontierSolids(native, field, geometry, signal, cell);
   const meshes: Mesh[] = [];
@@ -330,7 +323,17 @@ export async function openFrontier(host: DisplayHost) {
           return;
         }
         retained = root;
-        const sourceSignature = await fingerprint(host.original);
+        const [sourceSignature, read] = await Promise.all([
+          fingerprint(host.original),
+          openFrontierReader(
+            host.pool,
+            host.request,
+            field,
+            host.telemetry,
+            host.trace,
+            host.catalog,
+          ),
+        ]);
         if (!current()) return;
         physical = frontierContacts(native, field, root, current);
         const contacts = physical;
@@ -346,7 +349,7 @@ export async function openFrontier(host: DisplayHost) {
           cellBytes: 3 * 1024 * 1024,
           observe: (name) => telemetry.observe(name, parent),
           async load(cell, signal) {
-            const result = await prepare(host, field, native, pair(cell), signal);
+            const result = await prepare(host, field, native, read, pair(cell), signal);
             if (current()) status.dataset.frontierPrepared = String(++complete);
             return result;
           },

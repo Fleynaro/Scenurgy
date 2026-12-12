@@ -1,7 +1,7 @@
 import { siteFrontierVersion, type SiteFrontier } from "@scenurgy/settlement-pack/frontier";
 import { bundledSite } from "../../composition/site-installation";
 import { record, type SiteJob } from "./wire";
-import { canonicalJson } from "@scenurgy/contracts";
+import { canonicalJson, defaultInputLimits, freezeData } from "@scenurgy/contracts";
 import type {
   Cell,
   SiteBounds,
@@ -17,6 +17,7 @@ import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
 import type { ComputePool } from "../compute-pool";
 import {
   frontierReply,
+  frontierSource,
   siteReply,
   geometryReply,
   packetHash,
@@ -52,7 +53,12 @@ async function dispatch<T>(
       priority: 0,
       input: job,
       transfer: [packet],
-      reserveBytes: packet.byteLength * 2 + (input.op === "plan" ? 1024 * 1024 : siteOutputBytes),
+      // The transport also accounts for one worker-resident signed source,
+      // including on the replacement job before the prior source is retired.
+      reserveBytes:
+        defaultInputLimits.maxBytes +
+        packet.byteLength * 2 +
+        (input.op === "plan" ? 1024 * 1024 : siteOutputBytes),
       signal,
       observe: () => telemetry.observe("compute.dispatch", telemetry.extract(child)),
       decode: (v) => {
@@ -182,28 +188,53 @@ export async function materializeSite(
   return join(strips, detail, plan);
 }
 
-/** @param pool - Original World worker, not a second executor per extension.
- * @param request - Retained admitted requirements. @param frontier - Checked survey source.
- * @param cell - Signed block. @param telemetry - Diagnostic scope. @param trace - Parent.
- * @param signal - Per-block lease. @param catalog - Restored installation lock.
- * @returns Only the geometry not already represented in the original survey. */
-export function materializeFrontier(
+/** Open an immutable source channel. The initial block sends everything; later blocks
+ * send a content address and coordinates. A different worker or an eviction requires
+ * a new full verification, never an unchecked constructor or an unbounded retry.
+ * @param pool - Existing World worker. @param request - Admitted survey inputs.
+ * @param frontier - Host-verified field, including the full retained plan.
+ * @param telemetry - Diagnostic scope. @param trace - Parent. @param catalog - Retained lock.
+ * @returns One explicitly scoped reader. Caller mutation cannot replace any captured role. */
+export async function openFrontierReader(
   pool: ComputePool,
   request: SiteRequest,
   frontier: SiteFrontier,
-  cell: Cell,
   telemetry: Telemetry,
   trace: TraceCarrier,
-  signal: AbortSignal,
   catalog: string,
 ) {
-  return dispatch(
-    pool,
-    { op: "frontier", request, plan: frontier.plan, cell, version: siteFrontierVersion },
-    telemetry,
-    trace,
-    signal,
-    (v) => frontierReply(v, frontier, cell),
-    catalog,
-  );
+  const snapshot = freezeData(structuredClone({ request, plan: frontier.plan }));
+  const source = await frontierSource(catalog, snapshot.request, snapshot.plan);
+  let warm = false;
+  return async (cell: Cell, signal: AbortSignal) => {
+    const address: Cell = [cell[0], cell[1]];
+    const decode = (raw: unknown) => {
+      if (!record(raw) || raw.source !== source) throw Error("Foreign continuation source");
+      return frontierReply(raw, frontier, address);
+    };
+    if (warm) {
+      const block = await dispatch(
+        pool,
+        { op: "frontier.read", source, cell: address, version: siteFrontierVersion },
+        telemetry,
+        trace,
+        signal,
+        (raw) => (raw === "source-missing" ? undefined : decode(raw)),
+        catalog,
+      );
+      if (block) return block;
+      warm = false;
+    }
+    const block = await dispatch(
+      pool,
+      { op: "frontier", ...snapshot, cell: address, version: siteFrontierVersion },
+      telemetry,
+      trace,
+      signal,
+      decode,
+      catalog,
+    );
+    warm = true;
+    return block;
+  };
 }

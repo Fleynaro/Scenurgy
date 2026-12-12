@@ -1,3 +1,4 @@
+import { canonicalHash } from "@scenurgy/contracts";
 import {
   frontierSide,
   insideFrontier,
@@ -19,7 +20,20 @@ import type {
 import { record } from "./wire";
 /** The input and retained reply fit a single shared-pool admission (8 MiB). */
 export const siteOutputBytes = 5 * 1024 * 1024;
+/** @param catalog - Worker-resolved immutable installation. @param request - All
+ * admitted roles, edits and obligations. @param plan - Their complete checked witness.
+ * @returns A content address, not a certificate. Only the exact verified value
+ * retained in this worker can service a compact read at this address. */
+export function frontierSource(catalog: string, request: SiteRequest, plan: SitePlan) {
+  return canonicalHash([siteFrontierVersion, catalog, request, plan]);
+}
 export type SitePayload =
+  | {
+      readonly op: "frontier.read";
+      readonly source: string;
+      readonly version: typeof siteFrontierVersion;
+      readonly cell: Cell;
+    }
   | {
       readonly op: "frontier";
       readonly request: SiteRequest;
@@ -116,9 +130,32 @@ function plan(v: unknown): v is SitePlan {
     )
   );
 }
+function signedCell(v: unknown): v is Cell {
+  return (
+    Array.isArray(v) &&
+    v.length === 2 &&
+    integer(v[0], -2147483647, 2147483647) &&
+    integer(v[1], -2147483647, 2147483647)
+  );
+}
 /** @param v - Input after byte-budget check and canonical JSON decoding. @returns Typed worker operation. */
 export function payload(v: unknown): SitePayload {
-  if (!record(v) || !request(v.request)) throw Error("Invalid site request packet");
+  if (!record(v)) throw Error("Invalid site request packet");
+  if (v.op === "frontier.read") {
+    // A read cannot attach a replacement plan, changed role, altered terrain or
+    // partial dependency list. A new source must use the full admission route.
+    if (
+      v.version !== siteFrontierVersion ||
+      !signedCell(v.cell) ||
+      typeof v.catalog !== "string" ||
+      typeof v.source !== "string" ||
+      !/^[0-9a-f]{64}$/.test(v.source) ||
+      Object.keys(v).length !== 5
+    )
+      throw Error("Invalid continuation read");
+    return { op: v.op, version: v.version, cell: v.cell, source: v.source };
+  }
+  if (!request(v.request)) throw Error("Invalid site request packet");
   if (v.op === "plan") {
     const observed = v.observation;
     if (observed === undefined) return { op: "plan", request: v.request };
@@ -140,10 +177,7 @@ export function payload(v: unknown): SitePayload {
     v.op === "frontier" &&
     plan(v.plan) &&
     v.version === siteFrontierVersion &&
-    Array.isArray(v.cell) &&
-    v.cell.length === 2 &&
-    integer(v.cell[0], -2147483647, 2147483647) &&
-    integer(v.cell[1], -2147483647, 2147483647)
+    signedCell(v.cell)
   )
     return {
       op: "frontier",

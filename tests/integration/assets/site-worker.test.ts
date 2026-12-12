@@ -3,7 +3,13 @@ import { canonicalJson } from "@scenurgy/contracts";
 import { Telemetry } from "@scenurgy/telemetry";
 import type { SiteRequest } from "@scenurgy/settlement-pack";
 import { solveSite } from "@scenurgy/settlement-pack";
-import { geometryReply, packetHash, siteReply } from "../../../apps/client/compute/site/packet";
+import { siteFrontierVersion } from "@scenurgy/settlement-pack/frontier";
+import {
+  frontierSource,
+  geometryReply,
+  packetHash,
+  siteReply,
+} from "../../../apps/client/compute/site/packet";
 import { isSiteJob, type SiteJob } from "../../../apps/client/compute/site/wire";
 import { siteForLock } from "../../../apps/client/composition/site-installation";
 import { executeSiteWork } from "../../../apps/client/compute/site/worker";
@@ -189,4 +195,50 @@ it("reuses only an exact worker-local survey proof, never a job token, changed p
   await send(base, true);
   await send(base);
   expect(marks).toEqual([false, true, false, false, false, false, true]);
+});
+
+it("binds compact signed reads to one locally admitted immutable source, never an embedding or changed demand", async () => {
+  const kit = await siteForLock(undefined),
+    signal = new AbortController().signal;
+  const asked = { ...request, seed: 8771 },
+    trial = solveSite(asked);
+  if (trial.kind !== "Witness") throw Error("No valid source");
+  const catalog = kit.metadata.lock,
+    plan = trial.plan,
+    source = await frontierSource(catalog, asked, plan);
+  const address = { catalog, version: siteFrontierVersion, cell: [-1, 0] };
+  const put = { ...address, op: "frontier", request: asked, plan };
+  const get = { ...address, op: "frontier.read", source };
+  const send = async (data: object, external = false) => {
+    const { job, t, span } = await packet(data);
+    try {
+      const { output, transfer } = await executeSiteWork(
+        job,
+        t,
+        signal,
+        external ? kit : undefined,
+      );
+      return structuredClone(output.value, { transfer });
+    } finally {
+      t.finish(span, "ok");
+    }
+  };
+  expect(await send(get)).toBe("source-missing");
+  const embedded = await send(put, true);
+  expect(await send(get)).toBe("source-missing");
+  const full = await send(put);
+  expect(full).toEqual(embedded);
+  expect(await send(get)).toEqual(full);
+  expect(await send(get, true)).toBe("source-missing");
+  const changed = { ...asked, items: [] };
+  const other = await frontierSource(catalog, changed, plan);
+  expect(other).not.toBe(source);
+  expect(await send({ ...get, source: other })).toBe("source-missing");
+  await expect(send({ ...get, request: changed })).rejects.toThrow("Invalid continuation read");
+  await expect(send({ ...get, version: "old" })).rejects.toThrow("Invalid continuation read");
+  await expect(send({ ...get, cell: [0.5, 0] })).rejects.toThrow("Invalid continuation read");
+  await expect(send({ ...get, catalog: "wrong" })).rejects.toThrow("edition");
+  await expect(send({ ...put, request: changed })).rejects.toThrow();
+  expect(await send({ ...get, source: other })).toBe("source-missing");
+  expect(await send(get)).toEqual(full);
 });

@@ -26,3 +26,22 @@ the exact packet and trace, checks the requested block address, full geometry pa
 local coordinate envelope, all typed buffers and absence of new stock owners. An empty
 reply is legal only where the original retained display covers the whole footprint.
 No graphics or physics allocation is authorized by an unsupported or incomplete page.
+
+The [flight reader](index.ts) sends the complete locked input on first admission, then
+can send a compact `frontier.read` job. The address covers the generation edition,
+installation digest, **every** request field and the entire verified plan. Coordinates
+remain in the individual job digest. The active worker retains a single bounded
+decoded source and boundary graph, not a table of visited cells. The slot is replaced
+only after verification and successful construction. A hit constructs fresh buffers
+and is subject to the original host-side checks and live contact proof. A replacement
+worker, eviction or different source returns a miss, authorizing just one complete
+resubmission. Unknown locks, replacement roles attached to reads, altered correlations
+and malformed blocks are errors, not cache misses. Embedding installations cannot
+populate or consume that slot.
+
+The 8 MiB envelope reserves 1 MiB (one maximum source packet) alongside the current
+operation's packet, decoding allowance and result. This bounds encoded payload, not a
+claim about engine-specific JavaScript overhead. The [transfer exercise](../../../../tests/integration/assets/site-streaming.test.ts)
+compares detached buffers before and after eviction and cancellation. The
+[hostile transport tests](../../../../tests/integration/assets/site-worker.test.ts)
+exercise failed admission, identity, region changes and mutable installation isolation.
