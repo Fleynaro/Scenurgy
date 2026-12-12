@@ -13,6 +13,8 @@ import type { terrainInspector } from "./inspection";
 import { clearOfEntrance } from "../generation/landscape-cave";
 import { decodeTreeTile, installTreeTile } from "./tree-lease";
 import type { FlightGrove } from "./flight-grove";
+import type { FlightCover } from "./flight-cover";
+import type { CoverEntry } from "./cover-plan";
 import type { TreeGrowth } from "../generation/canopy-climate";
 import type { TreeTileExpectation, TreeTileLease } from "./tree-lease";
 
@@ -43,7 +45,7 @@ export interface LandscapeResources {
  * @param signal - Current detail job. @returns A hidden lease ready for atomic activation.
  * Partial allocation, rejected pins, missing shaders and retirement all return their resources. */
 export async function uploadLandscape(
-  host: LandscapeResources & { readonly grove?: FlightGrove },
+  host: LandscapeResources & { readonly grove?: FlightGrove; readonly understorey?: FlightCover },
   tile: LandscapeTile,
   expectation: TreeTileExpectation | undefined,
   signal: AbortSignal,
@@ -51,6 +53,7 @@ export async function uploadLandscape(
   const meshes: Mesh[] = [];
   let trees: TreeTileLease | undefined;
   let growth: readonly TreeGrowth[] | undefined;
+  let cover: readonly CoverEntry[] | undefined;
   const dispose = () => {
     for (const mesh of meshes.splice(0)) {
       host.inspection.layers.delete(mesh);
@@ -110,6 +113,9 @@ export async function uploadLandscape(
     const signed = host.grove && !host.grove.retained(tile.cell) ? host.grove : undefined;
     if (signed ? !expectation || !tile.growth : tile.growth !== undefined)
       throw Error("Unexpected signed vegetation");
+    const plants = signed && host.understorey;
+    if (plants ? !tile.cover : tile.cover !== undefined)
+      throw Error("Unexpected signed ground cover");
     if (expectation) {
       // Admission of a worker-owned site requires both an independent forest
       // pin and surviving support; an uncut distribution could float on air.
@@ -123,6 +129,14 @@ export async function uploadLandscape(
         // >=22 out of 25 owners use this pool. Fixed range share covers
         // paired prototype arrays, slot indexes and both instance banks.
         bytes += (signed.quality === "compact" ? 48 : 92) * 1024 + growth.length * 512;
+        if (plants) {
+          cover = await plants.stage(tile, checked, signal);
+          // As for the canopy, every window has at least 22 signed cells.
+          // Share both prototype banks, labels and shader data. Charge
+          // detached identity, both matrix/tint arrays and local grouping
+          // separately for each real admitted root. Never retain a ledger.
+          bytes += (plants.quality === "compact" ? 12 : 32) * 1024 + cover.length * 640;
+        }
       } else {
         trees = installTreeTile(host.scene, tile.forest, expectation, {
           originCell: tile.cell,
@@ -147,6 +161,7 @@ export async function uploadLandscape(
         cell,
         trees,
         ...(growth && { growth }),
+        ...(cover && { cover }),
         triangles: (tile.indices.length + (cave?.indices.length ?? 0)) / 3,
         caveTriangles: (cave?.indices.length ?? 0) / 3,
         waterTriangles: (tile.water?.indices.length ?? 0) / 3,

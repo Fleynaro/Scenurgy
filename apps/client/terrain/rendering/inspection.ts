@@ -9,6 +9,7 @@ import { terrainOwner } from "@scenurgy/nature-pack/elevation/terrain-design";
 import type { SurfaceRange } from "@scenurgy/asset-sdk";
 import { surfaceAtFace } from "../../rendering/preview-surfaces";
 import type { TreeTileLease } from "./tree-lease";
+import type { FlightCover } from "./flight-cover";
 
 interface TileLayer {
   readonly title: string;
@@ -20,15 +21,22 @@ interface TileLayer {
 
 /** @param forests - Only resident leases may answer instance lookups.
  * @param origin - Optional signed display origin; restore logical metres for the HUD.
+ * @param cover - Only the visible, atomically handed-off patch table.
  * @returns A renderer-local
  * registry for uploaded terrain/water layers and an on-demand lookup of native triangle hits. */
-export function terrainInspector(forests: readonly TreeTileLease[], origin?: () => SurfaceCell) {
+export function terrainInspector(
+  forests: readonly TreeTileLease[],
+  origin?: () => SurfaceCell,
+  cover?: () => FlightCover["lease"] | undefined,
+) {
   const layers = new WeakMap<AbstractMesh, TileLayer>();
   const cellText = (cell: SurfaceCell) => [cell.x, cell.z].join(", ");
   return {
     layers,
     accepts: (mesh: AbstractMesh) =>
-      layers.has(mesh) || forests.some((forest) => forest.owns(mesh)),
+      layers.has(mesh) ||
+      forests.some((forest) => forest.owns(mesh)) ||
+      cover?.()?.owns(mesh) === true,
     resolve: (hit: PickingInfo): FlightPick<PlayerInspection> | null => {
       const mesh = hit.pickedMesh,
         point = hit.pickedPoint;
@@ -84,6 +92,20 @@ export function terrainInspector(forests: readonly TreeTileLease[], origin?: () 
             ]),
           };
       }
+      const patch = cover?.()?.inspect(mesh, hit.faceId, hit.thinInstanceIndex);
+      if (patch)
+        return {
+          value: inspectSurface(logical, "Ground cover · " + patch.form, [
+            { label: "Region", value: terrainOwner },
+            { label: "Feature", value: patch.key },
+            { label: "Form", value: patch.form },
+            { label: "Part", value: patch.part },
+            { label: "Material", value: patch.material },
+            { label: "Cell", value: cellText(patch.cell) },
+            { label: "Placement", value: metricPosition(absolute(patch.position)) },
+            { label: "Bank triangle", value: String(patch.face) },
+          ]),
+        };
       return null;
     },
   };

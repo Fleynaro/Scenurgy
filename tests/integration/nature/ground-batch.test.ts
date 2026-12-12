@@ -1,3 +1,9 @@
+import {
+  coverMatrices,
+  groupCover,
+  fullCoverTriangles,
+  compactCoverTriangles,
+} from "../../../apps/client/terrain/rendering/cover-plan";
 import { expect, it } from "vitest";
 import { coverForms, coverGeometry, prepareCover } from "@scenurgy/nature-pack/landscape";
 import type { CoverForm, CoverLevel } from "@scenurgy/nature-pack/landscape";
@@ -139,6 +145,65 @@ it("blocks missing or inflated batches, detached parent or version, aliases, fal
       [p, n, col, t, t],
     ]) {
       expect(() => read({ ...output, batches: [bad, ...output.batches.slice(1)] })).toThrow();
+    }
+  } finally {
+    await a.close();
+  }
+}, 20000);
+
+it("fits 3,200 signed patches without dropping sites or truncating the remote origin", async () => {
+  const a = await landscapeFixture(514239);
+  try {
+    const centre = { x: -2147483640, z: 2147483640 };
+    const square = Array.from({ length: 25 }, (_, i) => {
+      const cell = { x: centre.x + (i % 5) - 2, z: centre.z + Math.floor(i / 5) - 2 };
+      const cover = Array.from({ length: 128 }, (_, ordinal) => ({
+        cell,
+        site: {
+          key: [cell.x, cell.z, ordinal].join("/"),
+          ordinal,
+          x: 4 * (ordinal % 16) + 0.875,
+          z: 4 * Math.floor(ordinal / 16) + 2.0625,
+          heightMm: -3210,
+          face: 2 * ordinal,
+          form: "heath" as const,
+          pigment: ordinal,
+          scale: 118 + ordinal,
+          turn: ordinal * 180,
+        },
+      }));
+      return { cell, cover };
+    });
+    const middle = square[12],
+      one = middle?.cover[0];
+    if (!middle || !one) throw Error("Missing cover");
+    const { matrices } = coverMatrices(centre, [one]);
+    expect(matrices[12]).toBe(0.875);
+    expect(matrices[14]).toBe(2.0625);
+    for (const finest of [0, 2] as const) {
+      const { input, recipe } = await coverJob(a, "heath", finest);
+      const { output, transfer } = await runCoverWork(input, a.telemetry, a.signal);
+      const stock = decodeCover(structuredClone(output, { transfer }), input, recipe);
+      const stocks = new Map([[stock.form, stock]]);
+      const groups = (tiles: typeof square) =>
+        groupCover(centre, [64 * centre.x, 64 * centre.z], tiles, stocks, finest);
+      const batch = groups(square);
+      const hits = batch.flatMap((g) => g.sites.map((s) => s.site.key));
+      expect(hits).toHaveLength(3200);
+      expect(new Set(hits).size).toBe(3200);
+      const total = batch.reduce((n, g) => n + g.level.triangles * g.sites.length, 0);
+      // Medium fallback in the nearest owner; the remaining 24
+      // over-saturated cells take their real 26-triangle family.
+      expect(total).toBe(finest === 2 ? compactCoverTriangles : 128 * (160 + 24 * 26));
+      expect(total).toBeLessThanOrEqual(fullCoverTriangles);
+      expect(() =>
+        groups([...square.slice(0, 12), { ...middle, cover: [one, one] }, ...square.slice(13)]),
+      ).toThrow();
+      expect(() =>
+        groups([{ ...middle, cell: { x: centre.x - 2, z: centre.z - 2 } }, ...square.slice(1)]),
+      ).toThrow();
+      stocks.set(stock.form, { ...stock, batches: [] });
+      expect(() => groups(square)).toThrow();
     }
   } finally {
     await a.close();

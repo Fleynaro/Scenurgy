@@ -18,6 +18,8 @@ import type { TerrainAuthority } from "../terrain-region";
 import { flightOverview } from "./flight-overview";
 import { terrainInspector } from "./inspection";
 import { flightGrove } from "./flight-grove";
+import { flightCover } from "./flight-cover";
+import type { FlightCover } from "./flight-cover";
 import type { CanopyQuality } from "./flight-grove";
 import { uploadLandscape } from "./landscape-lease";
 import type { LandscapeLease, LandscapeResources } from "./landscape-lease";
@@ -28,6 +30,8 @@ interface RangeHost extends Omit<LandscapeResources, "inspection" | "observe"> {
   readonly source: TerrainAuthority;
   readonly landscape: FlightLandscape;
   /** Explicit projection edition for fresh visits only. */ readonly canopy?: CanopyQuality;
+  /** Fresh opt-in. A real older bookmark always retains that earlier contract. */
+  readonly cover?: boolean;
   readonly compute: Pick<ComputePool, "submit">;
   readonly telemetry: Telemetry;
   readonly trace: TraceCarrier;
@@ -95,10 +99,21 @@ export function terrainRange(host: RangeHost) {
   // after the host enables richer trees. A foreign witness grants neither.
   const old = flightBookmark(host.saved, landscape.recipe);
   const modern = flightBookmark(host.saved, landscape.canopyRecipe);
-  const quality = old ? undefined : (host.canopy ?? (modern ? "compact" : undefined));
-  const recipe = quality ? landscape.canopyRecipe : landscape.recipe;
-  let saved = old ?? modern;
-  const inspection = terrainInspector(forests, () => origin ?? zero);
+  const recent = flightBookmark(host.saved, landscape.coverRecipe);
+  const occupied = !!recent || (!host.saved && host.cover === true);
+  const quality = old ? undefined : (host.canopy ?? (modern || occupied ? "compact" : undefined));
+  const recipe = occupied
+    ? landscape.coverRecipe
+    : quality
+      ? landscape.canopyRecipe
+      : landscape.recipe;
+  let saved = old ?? modern ?? recent;
+  let patches: FlightCover["lease"] | undefined;
+  const inspection = terrainInspector(
+    forests,
+    () => origin ?? zero,
+    () => patches,
+  );
   const observe = (name: string) => telemetry.observe(name, parent);
   const resources = { ...host, inspection, observe };
 
@@ -111,7 +126,12 @@ export function terrainRange(host: RangeHost) {
     const start = resume ?? entry;
     let position: Vec2 = [start.position[0], start.position[2]];
     const grove = quality ? flightGrove(resources, quality) : undefined;
-    const projection = { ...resources, ...(grove && { grove }) };
+    const understorey = occupied && quality ? flightCover(resources, quality) : undefined;
+    const projection = {
+      ...resources,
+      ...(grove && { grove }),
+      ...(understorey && { understorey }),
+    };
     const overview = flightOverview(start, resume !== undefined);
     let live = true,
       blocked = false;
@@ -149,7 +169,7 @@ export function terrainRange(host: RangeHost) {
           input,
           signal,
           reserveBytes: flightCellBytes,
-          decode: (value) => decodeLandscapeTile(value, input),
+          decode: (value) => decodeLandscapeTile(value, input, landscape.coverRecipe),
           observe: () => observe("terrain.flight.dispatch"),
         });
         if (!current()) throw Error("Retired landscape transfer");
@@ -162,7 +182,8 @@ export function terrainRange(host: RangeHost) {
       },
       ...(grove && {
         admit: (centre: SurfaceCell, tiles: readonly LandscapeLease[]) =>
-          grove.admit(centre, position, tiles),
+          grove.admit(centre, position, tiles) &&
+          (!understorey || understorey.admit(centre, position, tiles)),
       }),
       show(centre, tiles) {
         host.clearSelection();
@@ -170,6 +191,7 @@ export function terrainRange(host: RangeHost) {
         origin = visible = centre;
         forests.length = 0;
         if (grove) forests.push(grove.present());
+        patches = understorey?.present();
         let triangles = 0,
           caveTriangles = 0,
           waterTriangles = 0,
@@ -188,6 +210,11 @@ export function terrainRange(host: RangeHost) {
           flightStreaming: "true",
           flightWindows: String(++windows),
           flightRecipe: recipe,
+          ...(patches && {
+            coverDraws: String(patches.drawMeshes),
+            coverInstances: String(patches.instanceCount),
+            coverTriangles: String(patches.triangles),
+          }),
           ...(grove && {
             flightCanopy: grove.quality,
             canopyDraws: String(grove.lease.drawMeshes),
@@ -303,12 +330,17 @@ export function terrainRange(host: RangeHost) {
         forests.length = 0;
         void stream.close();
         grove?.lease.dispose();
+        understorey?.lease.dispose();
+        patches = undefined;
         status.dataset.flightStreaming = "false";
         for (const key of [
           "flightCanopy",
           "canopyDraws",
           "canopyInstances",
           "canopyTriangles",
+          "coverDraws",
+          "coverInstances",
+          "coverTriangles",
           "flightCaveTriangles",
           "flightWindows",
           "flightX",

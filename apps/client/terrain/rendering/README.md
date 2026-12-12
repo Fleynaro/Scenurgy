@@ -82,7 +82,7 @@ The separate depth pass may withdraw if its own budget is exceeded. Each
 signed owner pays a conservative 92 or 48 KiB range share plus 512 bytes per
 survivor against its existing resident allowance, not a GPU heap measurement.
 
-Two [banks](canopy-lease.ts) own separate geometry bindings, since Babylon
+Two [banks](stock-pool.ts) own separate geometry bindings, since Babylon
 writes thin-instance attributes onto geometry. Only display handoff publishes a
 new mesh-to-root table. Its real index ranges supply part attribution; cosmetic
 maturity is an index, not years. The [lease tests](../../../../tests/integration/nature/canopy-lease.test.ts)
@@ -111,3 +111,33 @@ old Continue, fresh entry, a westward handoff and fresh cold continuation
 without asking the renderer to override a version. They check native offscreen
 draws against all displayed trees, not just the pooled subset. A small viewport
 exercises the lower tier in Chromium; it is not a handset performance test.
+
+## Optional signed ground-cover projection
+
+A fresh range may explicitly request [understorey](flight-cover.ts).
+Exact v2, v3 and v4 bookmarks override that fresh choice. A cold v4
+visit without a quality request takes the compact meshes, not another
+generation. The initial three survey owners retain their old vegetation.
+This path does not install a collider or change the depth caster list.
+
+[Cover grouping](cover-plan.ts) uses the same [window priority](stock-groups.ts)
+and hidden-bank mechanics as trees, but in a separate material, mesh
+and pick domain. The nearest, inner and outer owners permit 32,768,
+5,632 and 3,328 triangles each. At most twelve full or four compact
+groups can present, with 131,072 or 83,200 effective triangles. Compact
+requests only the actual far geometry. Every participating owner reserves
+32 or 12 KiB for its pool share plus 640 bytes per accepted station, under
+the same per-tile residency check. These charges are not GPU measurements.
+
+[Range tests](../../../../tests/integration/nature/cover-lease.test.ts)
+measure actual Babylon picks on a cut owner through a shift and failed
+handoff, then cold replay across quality profiles. The [saturation
+test](../../../../tests/integration/nature/ground-batch.test.ts) keeps
+all 3,200 stations, including full-pool demotions. With only the host
+option enabled on seed 41017, local Chromium/SwiftShader 1152×720
+showed 1,255 signed stations at entry. A descent into a neighbouring
+window submitted 11 instanced ground groups with 1,149 stations and
+47,238 triangles. The ordinary inspector picked a tuft blade and a heath
+stem in cell (0, −2), on bank faces 509 and 635. The dry slope was still
+too uniform and the bush silhouette faceted. This is not a visual parity
+or physical phone result.

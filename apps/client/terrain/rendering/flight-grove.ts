@@ -12,7 +12,7 @@ import { canopyPool } from "./canopy-lease";
 import type { VegetationTile } from "@scenurgy/nature-pack";
 
 export type CanopyQuality = "compact" | "full";
-interface GroveHost extends Pick<LandscapeResources, "scene" | "paint"> {
+export interface StockHost extends Pick<LandscapeResources, "scene" | "paint"> {
   observe(name: string): OperationObservation;
   readonly source: TerrainAuthority;
   readonly landscape: FlightLandscape;
@@ -24,7 +24,7 @@ interface GroveHost extends Pick<LandscapeResources, "scene" | "paint"> {
  * @param quality - Local presentation allowance, not procedural identity.
  * @returns A per-flight stock pool. Single-flight tile loading serialises
  * stock acquisition. Bounds do not increase with world extent or trip time. */
-export function flightGrove(host: GroveHost, quality: CanopyQuality) {
+export function flightGrove(host: StockHost, quality: CanopyQuality) {
   const finest = quality === "compact" ? 2 : 0;
   const pool = canopyPool(host.scene, finest);
   const { seed, pin, catalog } = host.source;
