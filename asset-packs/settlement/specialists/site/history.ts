@@ -598,6 +598,8 @@ function validateRecord(data: SiteRecord, kit: SiteInstallation) {
     throw Error("Invalid site survey");
   // Historical catalogs cannot acquire the meaning of a new predicate from forged
   // worker data or a checkpoint carrying an otherwise well-shaped feature mask.
+  if (data.request.links.some((l) => l.via !== undefined))
+    metadata.resolve("traverse:via", "operation", siteContext, "/site/links");
   for (const feature of data.request.features ?? []) {
     if (!feature.allowedCells) continue;
     const op =

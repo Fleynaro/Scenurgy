@@ -66,6 +66,9 @@ export interface SiteLink {
   readonly to: string;
   readonly kind: "near" | "apart" | "connect" | "west" | "north";
   readonly distance: number;
+  /** On a connect link only. Require a walk over one certified crossing of
+   * this named river, reaching its bearings from the two different banks. */
+  readonly via?: string;
 }
 /** Resolved, bounded spatial subproblem. A plan carries no renderer or World handles. */
 export interface SiteRequest {

@@ -133,6 +133,25 @@ function prepare(
     map: Map<string, Demand>,
     relations: SiteLink[],
   ) => {
+    if (op === "traverse:via") {
+      const from = role(args[0]),
+        to = role(args[1]),
+        name = args[2];
+      ensure(
+        roles.has(from) &&
+          roles.has(to) &&
+          from !== to &&
+          name?.kind === "literal" &&
+          typeof name.value === "string",
+      );
+      const via = name.value;
+      ensure(
+        features.some((f) => f.id === via && f.kind === "river" && f.crossing),
+        "RejectedAssignment",
+      );
+      relations.push({ kind: "connect", from, to, distance: 1, via });
+      return;
+    }
     const kind = siteRelations.find((k) => "site:" + k === op);
     if (kind) {
       const from = role(args[0]),

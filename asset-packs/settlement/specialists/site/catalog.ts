@@ -20,6 +20,7 @@ export const siteContext = freezeData({
 export const siteFrame = parseDurableId("site:ground", "");
 export { cavernSitePack } from "./cavern";
 export { districtSitePack } from "./district";
+export { traverseSitePack } from "./traverse";
 export { installedSite, installSiteProviders } from "./installation";
 export type { SiteInstallation, SiteProviderPack, SiteProviderLink } from "./installation";
 /** @param head - Host-selected root. @param kit - Independent signed authority, if explicitly installed. @returns Maximum admitted region, in metres. */
@@ -205,7 +206,26 @@ export function siteDraft(head: WorldGenesis, sketch: SiteSketch): GenerationDra
         ),
       );
   }
-  for (const [index, link] of sketch.links.entries())
+  for (const [index, link] of sketch.links.entries()) {
+    if (link.via !== undefined) {
+      if (
+        link.kind !== "connect" ||
+        link.distance !== 1 ||
+        link.from === link.to ||
+        !sketch.features?.some((f) => f.id === link.via && f.kind === "river" && f.crossing)
+      )
+        throw RangeError("A crossing route needs two roles and a declared regional bridge");
+      constraints.push(
+        author.require(
+          "link" + String(index),
+          "traverse:via",
+          author.ref(link.from),
+          author.ref(link.to),
+          link.via,
+        ),
+      );
+      continue;
+    }
     constraints.push(
       author.require(
         "link" + String(index),
@@ -215,6 +235,7 @@ export function siteDraft(head: WorldGenesis, sketch: SiteSketch): GenerationDra
         ...(link.kind === "servedBy" ? [] : [link.distance]),
       ),
     );
+  }
   return {
     schemaVersion: 1,
     op: "World.Generate",

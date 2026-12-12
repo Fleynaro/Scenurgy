@@ -145,19 +145,26 @@ export function routeSite(
       Number.isNaN(datum) || Math.abs(datum + sitePathLiftM - siteBridgeLiftM) <= shoreRise + 1e-8
     );
   };
-  const bearing = (wet: number, dx: number, dz: number) => {
+  const bearing = (wet: number, dx: number, dz: number, avoid?: ReadonlySet<number>) => {
+    if (avoid?.has(wet)) return -1;
     const [x, z] = cell(wet, size);
     for (let k = 1; k < size; k++) {
       budget.spend();
       const j = address(x + dx * k, z + dz * k, size);
-      if (!allows(j)) return -1;
+      if (!allows(j) || avoid?.has(j)) return -1;
       if (!tiles[j]?.water) return j;
     }
     return -1;
   };
   // Stable length ordering is only a preference. A later grade or connection
   // can rule out the shorter span even when its two endpoints are locally feasible.
-  const wetPaint: { at: number; choices: number[][] }[] = [];
+  interface Travel {
+    readonly name: string;
+    readonly banks: Uint8Array;
+    readonly channel: ReadonlySet<number>;
+  }
+  const selected = new Map<string, { relation: Travel; span: number[] }>();
+  const wetPaint: { at: number; choices: number[][]; users?: Travel }[] = [];
   for (let i = 0; i < tiles.length; i++) {
     // An observed span already has its real bearings. Re-solving that paint from
     // scratch might select the other axis and manufacture an unrequested road.
@@ -225,66 +232,136 @@ export function routeSite(
       }
     }
     if (!choices.length) return false;
-    if (choices.some((span) => span.every((i) => tiles[i]?.road))) continue;
-    // Unlike paint there is no one station that, once reached, proves this goal.
-    // A negative index never aliases a tile and forces selection of a complete span.
-    wetPaint.push({ at: -1, choices: choices.sort((a, b) => a.length - b.length) });
+    const users = r.links.filter((l) => l.via === feature.id);
+    if (!users.length) {
+      if (choices.some((span) => span.every((i) => tiles[i]?.road))) continue;
+      // Unlike paint there is no one station that, once reached, proves this goal.
+      // A negative index never aliases a tile and forces selection of a complete span.
+      wetPaint.push({ at: -1, choices: choices.sort((a, b) => a.length - b.length) });
+      continue;
+    }
+    // A measured route and a measured span are not independent witnesses:
+    // their endpoints must actually meet. Use unique door stations when
+    // ranking candidate spans so a large population cannot blow up pair work.
+    const approaches = new Set<number>();
+    budget.spend(users.length);
+    for (const link of users) {
+      const from = ports.get(link.from),
+        to = ports.get(link.to);
+      if (
+        from === undefined ||
+        to === undefined ||
+        !banks[from] ||
+        !banks[to] ||
+        banks[from] === banks[to]
+      )
+        return false;
+      approaches.add(from);
+      approaches.add(to);
+    }
+    const ranked = choices.map((span) => {
+      const a = span[0] ?? -1,
+        b = span.at(-1) ?? -1;
+      let cost = span.length;
+      budget.spend(approaches.size);
+      for (const i of approaches) {
+        const j = banks[i] === banks[a] ? a : b;
+        cost +=
+          Math.abs((i % size) - (j % size)) + Math.abs(Math.floor(i / size) - Math.floor(j / size));
+      }
+      return { span, cost };
+    });
+    wetPaint.push({
+      at: -1,
+      choices: ranked.sort((a, b) => a.cost - b.cost).map(({ span }) => span),
+      users: {
+        name: feature.id,
+        banks,
+        channel: new Set(path.map(([x, z]) => address(x, z, size))),
+      },
+    });
   }
   // Historical pairs have passed connectivity on this exact road graph. Routing
   // them again could buy a shortcut at the expense of untouched ground. The final
   // independent component check still includes every retained pair.
   const known = new Set(retained?.placed.map((p) => p.id));
   const connections = r.links
-    .filter((l) => l.kind === "connect" && (!known.has(l.from) || !known.has(l.to)))
-    .map((l) => [l.from, l.to].sort())
+    .filter(
+      (l) =>
+        l.kind === "connect" && (l.via !== undefined || !known.has(l.from) || !known.has(l.to)),
+    )
+    .map((l) => ({ pair: [l.from, l.to].sort(), via: l.via }))
     .sort(
       (a, b) =>
-        (a[0] ?? "").localeCompare(b[0] ?? "", "en") ||
-        (a[1] ?? "").localeCompare(b[1] ?? "", "en"),
+        (a.pair[0] ?? "").localeCompare(b.pair[0] ?? "", "en") ||
+        (a.pair[1] ?? "").localeCompare(b.pair[1] ?? "", "en") ||
+        (a.via ?? "").localeCompare(b.via ?? "", "en"),
     );
+  // A via link must stay on its own bank until reaching the selected bearing.
+  // A cheaper bridge elsewhere is not valid evidence for this relationship.
+  const walk = (from: number, to: number, avoid?: ReadonlySet<number>) => {
+    if (!allows(from) || !allows(to) || tiles[from]?.water || tiles[to]?.water) return false;
+    if (avoid && from === to) {
+      lay(from);
+      return true;
+    }
+    const path = latticePath(
+      { width: size, height: size },
+      [from],
+      (i) => i === to,
+      (i, visit) => {
+        const [x, z] = cell(i, size);
+        for (const [dx, dz] of directions) {
+          const j = address(x + dx, z + dz, size);
+          if (!allows(j)) continue;
+          const t = tiles[j];
+          if (!t) continue;
+          if (t.water) {
+            const end = bearing(j, dx, dz, avoid);
+            if (end < 0 || !shoreFits(i) || !shoreFits(end)) continue;
+            const length = Math.abs(end - i) / (dz === 0 ? 1 : size);
+            // Existing decks are cheaper to share. Every intervening wet station is still checked.
+            visit(end, length * (t.bridge ? 0.65 : 2.1));
+          } else {
+            const rise = Math.abs((locked[i] ?? NaN) - (locked[j] ?? NaN));
+            if (rise > dryRise + 1e-8) continue;
+            const base = tiles[i]?.y ?? 0,
+              slope = Math.abs(t.y - base) / r.cellSize;
+            visit(j, (t.road ? 0.48 : 1) + slope * 0.6 + t.rock * 0.35 + t.vegetation * 0.18);
+          }
+        }
+      },
+      budget,
+    );
+    if (!path) return false;
+    path.forEach(lay);
+    return true;
+  };
   const connect = () => {
-    for (const pair of connections) {
+    const joined = new Set<string>();
+    for (const { pair, via } of connections) {
       const from = ports.get(pair[0] ?? ""),
         to = ports.get(pair[1] ?? "");
-      if (
-        from === undefined ||
-        to === undefined ||
-        !allows(from) ||
-        !allows(to) ||
-        tiles[from]?.water ||
-        tiles[to]?.water
-      )
-        return false;
-      const path = latticePath(
-        { width: size, height: size },
-        [from],
-        (i) => i === to,
-        (i, visit) => {
-          const [x, z] = cell(i, size);
-          for (const [dx, dz] of directions) {
-            const j = address(x + dx, z + dz, size);
-            if (!allows(j)) continue;
-            const t = tiles[j];
-            if (!t) continue;
-            if (t.water) {
-              const end = bearing(j, dx, dz);
-              if (end < 0 || !shoreFits(i) || !shoreFits(end)) continue;
-              const length = Math.abs(end - i) / (dz === 0 ? 1 : size);
-              // Existing decks are cheaper to share. Every intervening wet station is still checked.
-              visit(end, length * (t.bridge ? 0.65 : 2.1));
-            } else {
-              const rise = Math.abs((locked[i] ?? NaN) - (locked[j] ?? NaN));
-              if (rise > dryRise + 1e-8) continue;
-              const base = tiles[i]?.y ?? 0,
-                slope = Math.abs(t.y - base) / r.cellSize;
-              visit(j, (t.road ? 0.48 : 1) + slope * 0.6 + t.rock * 0.35 + t.vegetation * 0.18);
-            }
-          }
-        },
-        budget,
-      );
-      if (!path) return false;
-      path.forEach(lay);
+      if (from === undefined || to === undefined) return false;
+      if (!via) {
+        if (!walk(from, to)) return false;
+        continue;
+      }
+      const selectedSpan = selected.get(via);
+      if (!selectedSpan) return false;
+      const { relation, span } = selectedSpan;
+      const a = span[0],
+        b = span.at(-1);
+      if (a === undefined || b === undefined) return false;
+      for (const station of [from, to]) {
+        // All route pairs over a common span share their approaches. One
+        // search per distinct door is sufficient even for dense populations.
+        const key = via + "/" + String(station);
+        if (joined.has(key)) continue;
+        if (!walk(station, relation.banks[station] === relation.banks[a] ? a : b, relation.channel))
+          return false;
+        joined.add(key);
+      }
     }
     return grade(r, tiles, locked, budget);
   };
@@ -292,13 +369,19 @@ export function routeSite(
     while (index < wetPaint.length && tiles[wetPaint[index]?.at ?? -1]?.bridge) index++;
     const paint = wetPaint[index];
     if (!paint) return connect();
-    if (paint.at < 0 && paint.choices.some((span) => span.every((i) => tiles[i]?.road)))
+    if (
+      !paint.users &&
+      paint.at < 0 &&
+      paint.choices.some((span) => span.every((i) => tiles[i]?.road))
+    )
       return choose(index + 1);
     for (const span of paint.choices) {
       budget.spend(span.length);
       const mark = added.length;
       span.forEach(lay);
+      if (paint.users) selected.set(paint.users.name, { relation: paint.users, span });
       if (choose(index + 1)) return true;
+      if (paint.users) selected.delete(paint.users.name);
       undo(mark);
     }
     return false;

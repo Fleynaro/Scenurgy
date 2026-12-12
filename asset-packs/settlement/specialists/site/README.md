@@ -80,7 +80,6 @@ Floor-style measured expressions and standalone relational programs fail explici
 at site link time. See the [instrumentation fixture](../../../../tests/integration/assets/site-stock-kit.test.ts)
 for policies distributed separately from their implementation.
 
-
 A retained-only appendix uses a namespaced body under `site:Obligations`. Its subject and language must match the outer permission. Terrain is inherited from the previous verified plan. Only changed cells are encoded in strictly increasing row-major order. The reader rechecks the resulting roads and compares the entire regenerated event. On a 48 by 48 grid five successive restrictions can still be hashed by the normal browser archive encoder. The [foreign carrier checks](../../../../tests/integration/settlement/site-continuation-owner.test.ts) separately exercise third-party construction data with an overlapping property name.
 
 ### Vector inputs from the player
@@ -120,3 +119,11 @@ version and seals the executable link outside the serialized catalog.
 When installed, both [planning](planning.ts) and [cold recipe binding](history.ts)
 use its real provider and package digest. Historical installations still
 select their original surface. See [the grading contract](../../site/README.md#watershed-provider).
+
+### Requiring a route across the declared river
+
+A crossing in a region and an ordinary connection are independent goals. When the path must actually use that crossing, install [traverseSitePack](traverse.ts) alongside [districtSitePack](district.ts). Its only additional hard predicate is `traverse:via(fromRole, toRole, riverName)`. The high-level link `{ from: "camp", to: "well", kind: "connect", distance: 1, via: "swift" }` requires a separate named river feature `{ id: "swift", kind: "river", zones: ["pass"], crossing: true }`. The solver chooses the banks, crossing station, both approaches and orientations. Omitting the link’s `via` field preserves the previous meaning; a missing bridge declaration or an older catalog cannot silently turn a via into a plain link.
+
+The [placement check](../../site/solve.ts) rejects opposite-bank contradictions at the actual door station rather than a parcel centre. An odd cycle of required traversals of the same river cannot be split into two banks. [Routing](../../site/roads.ts) tries scoped spans, prices unique door approaches, reserves one common deck per requested river and connects both banks without first crossing that river elsewhere. The graph, surrounding elevations and mandatory paint share a rollback and work budget. A search limit remains an unresolved request, never an impossibility proof.
+
+[Readback](../../site/crossings.ts) starts from the final grade-checked road network. It removes one named channel at a time and reconstructs approach components from dry stations, allowing other water only along supported straight spans. Every expanded pair must reach the **opposite dry bearings of the same deck**. This proves a walkable route exists, not that it is shortest, exclusive or a vehicle navigation path. The inspector reports the channel, deck stations and verified pair count. [Tests](../../../../tests/integration/settlement/site-traverse.test.ts) cover disconnected positive-looking spans, independent water bodies, cold replay, population expansion, conflicts and bounded refusals.

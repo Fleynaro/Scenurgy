@@ -143,6 +143,11 @@ function validateInput(r: SiteRequest, stock?: SiteStockRegistry): string | unde
       !["near", "apart", "west", "north", "connect"].includes(l.kind) ||
       !Number.isFinite(l.distance) ||
       (l.kind === "connect" && l.distance !== 1) ||
+      (l.via !== undefined &&
+        (l.kind !== "connect" ||
+          l.from === l.to ||
+          typeof l.via !== "string" ||
+          !r.features?.some((f) => f.id === l.via && f.kind === "river" && f.crossing))) ||
       l.distance < 0
     )
       return "Invalid spatial relation";

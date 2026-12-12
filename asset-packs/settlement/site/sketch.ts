@@ -74,6 +74,7 @@ export type SketchLink =
       readonly from: string;
       readonly to: string;
       readonly distance?: never;
+      readonly via?: never;
     };
 /** Form state only. The gateway receives public roles, geometry and typed predicates. */
 export interface SketchFeature extends SiteFeature {

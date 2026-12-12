@@ -33,6 +33,7 @@ import type {
 } from "./model";
 import { featherEarthwork } from "./relief";
 import { routeSite } from "./roads";
+import { riverBanks, contradictoryCrossing } from "./crossings";
 import { makeTerrain, readPaint, requiresCover, type Paint, type Terrain } from "./terrain";
 import { verifySite } from "./verify";
 
@@ -139,6 +140,18 @@ function assign(
     if (fixed !== undefined) locks[i] = fixed;
     else if (h !== undefined) locks[i] = h * r.relief;
   }
+  // A via route can never join entrances on the same bank. Reject a placement
+  // at its actual turn-dependent doorway before the expensive full routing step.
+  // Do not infer bank from the centre: a supported water role can reach either shore.
+  const viaBanks = new Map<string, Uint8Array>();
+  if (r.links.some((l) => l.via !== undefined)) {
+    let river = 0;
+    for (const feature of r.features ?? []) {
+      if (feature.kind !== "river") continue;
+      const path = terrain.rivers[river++];
+      if (path && feature.crossing) viaBanks.set(feature.id, riverBanks(path, size, budget));
+    }
+  }
   const looksClear = (i: number) => {
     const p = paint[i],
       t = terrain.tiles[i];
@@ -198,6 +211,14 @@ function assign(
         (connected.has(item.id) && paint[port]?.road === 0))
     )
       return;
+    if (viaBanks.size)
+      for (const link of links.get(item.id) ?? []) {
+        if (!link.via) continue;
+        budget.spend();
+        const banks = viaBanks.get(link.via);
+        const opposite = choices.get(link.from === item.id ? link.to : link.from)?.port;
+        if (!banks?.[port] || (opposite !== undefined && banks[port] === banks[opposite])) return;
+      }
     const body: number[] = [],
       mask = allowed.get(item.id);
     let fixed = port >= 0 ? (locks[port] ?? NaN) : NaN;
@@ -606,6 +627,13 @@ export function solveSite(
   const budget = new SpatialBudget(max, options.signal);
   try {
     budget.spend();
+    const conflict = contradictoryCrossing(request, budget);
+    if (conflict !== undefined)
+      return {
+        kind: "Unresolved",
+        reason: "RejectedAssignment",
+        detail: "Cannot alternate banks on the requested crossing cycle: " + conflict,
+      };
     const paint = readPaint(request);
     if (typeof paint === "string")
       return { kind: "Unresolved", reason: "RejectedAssignment", detail: paint };
