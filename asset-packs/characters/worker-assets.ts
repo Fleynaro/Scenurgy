@@ -1,3 +1,4 @@
+import { charactersManifest as charactersManifest1_0 } from "./retained/worker-assets";
 import type { AssetProviderPack } from "@scenurgy/asset-sdk";
 import type { SymbolDefinition } from "@scenurgy/contracts";
 import { bodyTypes } from "./human/body/parameters";
@@ -10,7 +11,7 @@ import { key, operation, outputType } from "./human/parameters";
 export const charactersManifest = {
   schemaVersion: 1,
   namespace: "characters",
-  version: "1.0.0",
+  version: "1.1.0",
   dependencies: [],
   symbols: [
     { id: outputType, kind: "type", label: "Human", aliases: ["human", "person"] },
@@ -39,4 +40,10 @@ export default {
     manifest: charactersManifest,
     link: async (pin) => [(await import("./index")).linkHuman(pin)],
   },
+  retained: [
+    {
+      manifest: charactersManifest1_0,
+      link: async (pin) => [(await import("./retained")).linkHuman(pin)],
+    },
+  ],
 } satisfies AssetProviderPack;

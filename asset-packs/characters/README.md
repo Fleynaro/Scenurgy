@@ -8,7 +8,7 @@ An installed pack uses the same typed parameter domains for its gallery and work
 
 ## Installation and preview
 
-The [generation manifest](manifest.ts) supplies [characters 1.0.0](worker-assets.ts) through the standard installation. After catalog verification, open `characters:human` for `characters:Human` or a compatible unambiguous alias in the selected setting. The [public entry point](index.ts) exports the builder, parameter codec, palette, channel IDs and trusted link. No setting-specific solver branch is required.
+The [generation manifest](manifest.ts) preserves [1.0.0 recipes](retained/README.md) and supplies [characters 1.1.0](worker-assets.ts) through the standard installation. After catalog verification, open `characters:human` for `characters:Human` or a compatible unambiguous alias in the selected setting. The [public entry point](index.ts) exports the builder, parameter codec, palette, channel IDs and trusted link. No setting-specific solver branch is required.
 
 Open `/models.html?model=characters%2Fhuman`. The [gallery](gallery.ts) provides ten editable figures. Use **Group** to narrow the controls. Inactive controls disappear while the draft retains their values. Removing scalp hair leaves the hair colour picker available whenever a beard still needs it. Select **Regenerate** to apply a draft. **Animate** offers live playback, face framing, saved expression mixes and independently adjustable channels. A pose is local to that preview. The normal settings file stores appearance and LOD only. No external model, photograph, texture download or service is required.
 

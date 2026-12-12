@@ -15,6 +15,7 @@ import {
 import type { BuiltAsset, PreparedAsset, ProviderData } from "@scenurgy/asset-sdk";
 import {
   charactersManifest,
+  charactersManifest1_0,
   decodeHuman,
   faceChannels,
   defaults,
@@ -28,10 +29,12 @@ import { draws, axisHit, extents, geometryDigest } from "./starship-probes";
 const budget = { work: 128, triangles: 50000, bytes: 8 * 1024 * 1024 };
 const control = { signal: new AbortController().signal };
 
-/** @returns A real worker installation in an unrelated setting. Neither the
+/** @param pack - Exact manifest edition requested by the save.
+ * @returns A real worker installation in an unrelated setting. Neither the
  * gallery card nor the editor is used to link or prepare these witnesses. */
-async function humanFixture() {
-  const pack = charactersManifest;
+async function humanFixture(
+  pack: typeof charactersManifest | typeof charactersManifest1_0 = charactersManifest,
+) {
   const pin = {
     namespace: pack.namespace,
     version: pack.version,
@@ -313,3 +316,20 @@ it("builds every gallery example with complete domains and a transferable indepe
     expect(model.meshes.every((mesh) => mesh.skin && mesh.roughness !== undefined)).toBe(true);
   }
 }, 30000);
+
+it("opens the retained 1.0.0 catalog and replays the original default geometry", async () => {
+  const { prepare, build } = await humanFixture(charactersManifest1_0);
+  const record = await prepare();
+  const restored = validatePreparedAsset(
+    decodeAssetRecipeRecord(JSON.parse(canonicalJson(record))),
+  );
+  const original = await build(restored, 0);
+  expect(await canonicalHash(charactersManifest1_0)).toBe(
+    "91ab2ec3cf402813c075b41771833b56d1ea555cab27ca2628633b8910b1dbcc",
+  );
+  expect(geometryDigest(original)).toBe(
+    "da9a29dc075971daef8c4f42da5ea0c03aac8812f95357e35bfc7873542227b8",
+  );
+  await expect(prepare({ gloves: "full" })).rejects.toThrow();
+  expect(original.rig?.channels).toEqual(faceChannels);
+});
