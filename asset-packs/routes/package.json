@@ -9,7 +9,9 @@
     "./rail": "./rail/index.ts",
     "./pedestrian": "./pedestrian/index.ts",
     "./bridges": "./bridges/index.ts",
-    "./bridges/gallery": "./bridges/gallery.ts"
+    "./bridges/gallery": "./bridges/gallery.ts",
+    "./roadway": "./roadway/index.ts",
+    "./roadway/gallery": "./roadway/gallery.ts"
   },
   "dependencies": {
     "@scenurgy/asset-sdk": "0.1.0",

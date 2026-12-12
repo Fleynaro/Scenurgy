@@ -1,0 +1,296 @@
+import { cross, dot, offset, shift, sub } from "../core/index";
+import type { Point, RouteFrame, RoutePath } from "../core/index";
+import type { RouteSkin } from "../core/skin";
+import { prism, stations } from "../core/sweep";
+import { admitRoad, roadSection } from "./section";
+import type { RoadSettings } from "./section";
+
+/** @param head - Deterministic input. @param lane - Lane address.
+ * @param bay - Section address. @param salt - Mutually independent purpose.
+ * @returns Stable [0,1). No global random stream or LOD-dependent consumption. */
+function noise(head: number, lane: number, bay: number, salt: number) {
+  let x =
+    head ^
+    Math.imul(lane + 1, 0x85ebca6b) ^
+    Math.imul(bay + 1, 0x27d4eb2d) ^
+    Math.imul(salt + 1, 0xc2b2ae35);
+  x = Math.imul(x ^ (x >>> 16), 0x7feb352d);
+  x = Math.imul(x ^ (x >>> 15), 0x846ca68b);
+  return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
+}
+/** @param a - Lower sample. @param b - Upper sample. @param t - Interpolation.
+ * @returns Position exactly on a polygon edge, not an unrelated analytic arc. */
+const mix = (a: Point, b: Point, t: number) => shift(a, sub(b, a), t);
+/**
+ * One route skin in its local road section. Horizontal coordinates are
+ * centre-line metres (not normalized UVs). A single station array is reused
+ * for every edge, pavement, paint clip, trim and collision face.
+ */
+export class Pavement {
+  readonly frames: readonly RouteFrame[];
+  readonly section: ReturnType<typeof roadSection>;
+  readonly step: number;
+  readonly bays: number;
+  readonly damaged = new Set<number>();
+  /** @param skin - Receiver. @param id - Edge address. @param path -
+   * Finished alignment. @param p - Validated dimensions. */
+  constructor(
+    readonly skin: RouteSkin,
+    readonly id: string,
+    readonly path: RoutePath,
+    readonly p: RoadSettings,
+  ) {
+    admitRoad(path, p);
+    this.frames = stations(path);
+    this.bays = this.frames.length - 1;
+    this.step = path.length / this.bays;
+    this.section = roadSection(p);
+  }
+  /** @param i - Inclusive frame index. @returns Actual structural cross-section. */
+  frame(i: number) {
+    const f = this.frames[i];
+    if (!f) throw new RangeError("Station outside section");
+    return f;
+  }
+  /** @param s - Length coordinate. @param x - Signed lateral position.
+   * @param h - Normal height. @returns Chord-interpolated point; decorative
+   * strips must meet the same piecewise support as the driving surface. */
+  point(s: number, x: number, h = 0): Point {
+    const u = Math.max(0, Math.min(this.bays, s / this.step));
+    const index = Math.min(this.bays - 1, Math.floor(u));
+    return mix(offset(this.frame(index), x, h), offset(this.frame(index + 1), x, h), u - index);
+  }
+  /**
+   * @param name - Stable occurrence. @param material - Palette slot.
+   * @param s0 - Start. @param s1 - End. @param x0 - Left. @param x1 - Right.
+   * @param h - Optical overlay offset. @param skipDamage - Keep joints off
+   * the shell above real crater openings. Intersect every touched bay
+   * independently; the final short dash cannot run into the next hub.
+   */
+  ribbon(
+    name: string,
+    material: string,
+    s0: number,
+    s1: number,
+    x0: number,
+    x1: number,
+    h: number,
+    skipDamage = false,
+  ) {
+    const first = Math.max(0, Math.floor(s0 / this.step));
+    const stop = Math.min(this.bays, Math.ceil(s1 / this.step));
+    for (let i = first; i < stop; i++) {
+      if (skipDamage && this.damaged.has(i)) continue;
+      const start = Math.max(s0, i * this.step),
+        end = Math.min(s1, (i + 1) * this.step);
+      if (end - start < 1e-5) continue;
+      this.skin.quad(
+        this.id + "." + name,
+        material,
+        this.point(start, x0, h),
+        this.point(end, x0, h),
+        this.point(end, x1, h),
+        this.point(start, x1, h),
+      );
+    }
+  }
+  /** @param lane - Stable zero-based lane. @param i - Structural bay.
+   * @param x - Left lane boundary. @param name - Slab label.
+   * A damaged bay replaces its entire intact top, not a disk laid over it.
+   * Connect a rectangular outer ring to a smaller irregular elliptical rim,
+   * then erode inwards to the floor. The tyre and optical triangles coincide. */
+  crater(lane: number, i: number, x: number, name: string) {
+    const p = this.p,
+      rand = (j: number) => noise(p.seed, lane, i, j);
+    const s0 = i * this.step,
+      sw = this.step;
+    const w = p.laneWidth,
+      cx = x + w * (0.36 + 0.28 * rand(7)),
+      cs = s0 + sw * (0.36 + 0.28 * rand(9));
+    const radius = Math.min(sw, w) * 0.29 * p.holeSize;
+    const depth = p.holeDepth * (0.55 + 0.45 * rand(8));
+    const floor = this.point(cs, cx, -depth);
+    const edge: Point[] = [],
+      rim: Point[] = [],
+      base: Point[] = [];
+    for (let k = 0; k < 8; k++) {
+      // Begin at (-X,-Z) and proceed towards -X,+Z, counterclockwise from above.
+      const angle = (-3 * Math.PI) / 4 - (k * Math.PI) / 4;
+      const u = Math.cos(angle),
+        v = Math.sin(angle),
+        r = radius * (0.75 + 0.25 * rand(20 + k));
+      edge.push(
+        this.point(
+          s0 + (sw * (1 + Math.round(v * 1.2))) / 2,
+          x + (w * (1 + Math.round(u * 1.2))) / 2,
+        ),
+      );
+      rim.push(this.point(cs + r * v, cx + r * u));
+      base.push(this.point(cs + r * 0.58 * v, cx + r * 0.58 * u, -depth * 0.82));
+    }
+    const id = name + ".pothole." + String(i);
+    for (let k = 0; k < 8; k++) {
+      const j = (k + 1) % 8;
+      const a = edge[k],
+        b = edge[j],
+        c = rim[j],
+        d = rim[k],
+        e = base[k],
+        f = base[j];
+      if (!a || !b || !c || !d || !e || !f) throw new RangeError("Incomplete erosion ring");
+      this.skin.quad(name, "road", a, b, c, d, true);
+      this.skin.quad(id + ".rim", "chip", d, c, f, e, true);
+      this.skin.tri(id + ".basin", "chip", e, f, floor, true);
+    }
+    this.damaged.add(i);
+  }
+  /** @param lane - Zero-based running strip. Construct stable structural
+   * surface first and append minor optical wear only on intact material. */
+  lane(lane: number) {
+    const { p, section, skin } = this;
+    const l = -section.running + lane * p.laneWidth,
+      r = l + p.laneWidth;
+    const name = this.id + ".lane." + String(lane);
+    for (let i = 0; i < this.bays; i++) {
+      const a = this.frame(i),
+        b = this.frame(i + 1);
+      const rand = (salt: number) => noise(p.seed, lane, i, salt);
+      const start = i * this.step;
+      const reserved =
+        (p.crossing & 1 && start < p.crossDepth + 1) ||
+        (p.crossing & 2 && start + this.step > this.path.length - p.crossDepth - 1);
+      if (!reserved && rand(0) < p.holes) {
+        this.crater(lane, i, l, name);
+        continue;
+      }
+      const A = offset(a, l),
+        B = offset(b, l),
+        C = offset(b, r),
+        D = offset(a, r);
+      // Reject a folded swept profile before printing an upward-facing label
+      // on a triangle that actually faces into the roadbed.
+      if (
+        dot(cross(sub(B, A), sub(C, A)), a.up) <= 0 ||
+        dot(cross(sub(C, A), sub(D, A)), b.up) <= 0
+      )
+        throw new RangeError("Folded lane surface");
+      skin.quad(name, "road", A, B, C, D, true);
+      if (skin.lod === 0 && !reserved && rand(1) < p.crackDensity) {
+        const id = name + ".crack." + String(i);
+        let x = l + p.laneWidth * (0.21 + 0.15 * rand(2)),
+          s = start + 0.13 * this.step;
+        for (let j = 0; j < 4; j++) {
+          const y = l + p.laneWidth * (0.28 + 0.13 * j + 0.11 * rand(30 + j)),
+            end = s + 0.18 * this.step;
+          const thickness = 0.009 + 0.019 * rand(40 + j);
+          skin.quad(
+            id,
+            "chip",
+            this.point(s, x, 0.003),
+            this.point(end, y, 0.003),
+            this.point(end, y + thickness, 0.003),
+            this.point(s, x + thickness, 0.003),
+          );
+          x = y;
+          s = end;
+        }
+      }
+    }
+  }
+  /** @param leftSide - true for negative local X. @param start - Close
+   * terminal back face. @param end - Close front face. Sidewalk strips are
+   * continuous solid raised paths, not collisions approximated by road width. */
+  side(leftSide: boolean, start: boolean, end: boolean) {
+    const { skin, p, section } = this;
+    const { half, running } = section;
+    const w = leftSide ? p.walkLeft : p.walkRight;
+    const tag = leftSide ? "left" : "right";
+    const x0 = leftSide ? -half - w : half,
+      x1 = x0 + w;
+    const l = leftSide ? -half : running,
+      r = leftSide ? -running : half;
+    const name = this.id + "." + tag;
+    for (let i = 0; i < this.bays; i++) {
+      const a = this.frame(i),
+        b = this.frame(i + 1);
+      if (p.shoulder)
+        skin.quad(
+          name + ".shoulder",
+          "verge",
+          offset(a, l),
+          offset(b, l),
+          offset(b, r),
+          offset(a, r),
+          true,
+        );
+      if (!w) continue;
+      if (p.curb) {
+        // The exposed inner face carries a kerb identity. The continuous
+        // under-slab owns the underside, so avoid buried duplicate quads.
+        const a0 = offset(a, x0),
+          a1 = offset(a, x1),
+          b0 = offset(b, x0),
+          b1 = offset(b, x1);
+        const A = offset(a, x0, p.curb),
+          B = offset(b, x0, p.curb),
+          C = offset(b, x1, p.curb),
+          D = offset(a, x1, p.curb);
+        skin.quad(name + (leftSide ? ".fascia" : ".kerb"), "kerb", a0, b0, B, A, true);
+        skin.quad(name + (leftSide ? ".kerb" : ".fascia"), "kerb", a1, D, C, b1, true);
+        if (!i && start) skin.quad(name + ".endcap.start", "kerb", a0, A, D, a1, true);
+        if (i === this.bays - 1 && end) skin.quad(name + ".endcap.end", "kerb", b0, b1, C, B, true);
+      }
+      skin.quad(
+        name + ".sidewalk",
+        "walk",
+        offset(a, x0, p.curb),
+        offset(b, x0, p.curb),
+        offset(b, x1, p.curb),
+        offset(a, x1, p.curb),
+        true,
+      );
+    }
+    if (!w) return;
+    if (skin.lod < 2) {
+      const a = leftSide ? x1 - 0.12 : x0;
+      this.ribbon(tag + ".edging", "kerb", 0, this.path.length, a, a + 0.12, p.curb + 0.002);
+      if (!skin.lod)
+        for (let i = 1; i * p.walkPitch < this.path.length; i++) {
+          const s = i * p.walkPitch;
+          this.ribbon(
+            tag + ".joint." + String(i),
+            "joint",
+            s - 0.009,
+            s + 0.009,
+            x0,
+            x1,
+            p.curb + 0.004,
+          );
+        }
+    }
+  }
+  /** @param start - Exposed start. @param end - Exposed end.
+   * @returns Number of bays containing actual cut-outs. The coarse
+   * representation omits hardware, not raised surfaces or holes. */
+  build(start = true, end = true) {
+    const { p, skin, section } = this;
+    for (let i = 0; i < this.bays; i++) {
+      prism(
+        skin,
+        this.id + ".foundation",
+        "base",
+        this.frame(i),
+        this.frame(i + 1),
+        section.left,
+        section.right,
+        -p.thickness,
+        0,
+        { solid: true, noTop: true, start: !i && start, end: i === this.bays - 1 && end },
+      );
+    }
+    for (let lane = 0; lane < p.lanes; lane++) this.lane(lane);
+    this.side(true, start, end);
+    this.side(false, start, end);
+    return this.damaged.size;
+  }
+}
