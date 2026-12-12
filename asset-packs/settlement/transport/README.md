@@ -26,3 +26,10 @@ The supplied survey may reject the candidate's claims before the physical networ
 verifier reads the geometry and native surfaces. Failure to find a candidate does not
 prove the director's goal impossible. This provider does not assign land rights, infer
 city-scale topology, prove structural loads, or publish a world.
+
+[Support-chain selection](bearing-chain.ts) finds a non-overlapping sequence of native
+bearings under a known elevated road section. The survey supplies eligible ground
+witnesses and reserved lower travel or access space. Exact pier pins are mandatory;
+unprotected stations are chosen under stable spacing, count and cost rules.
+Every selected footing and deck contact is measured independently. A failed search
+retains no geometry and makes no assertion about terrain outside the survey.
