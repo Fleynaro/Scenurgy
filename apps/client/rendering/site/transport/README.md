@@ -55,3 +55,36 @@ compare against the independent signed road fixture, exercise real flat and
 tilted bearing contacts, and check cold reissue, changed writers, missing
 streets, occupancy and resource refusals. No placement grant, automatic turn,
 load rating, traffic simulation or game activation follows from this read.
+
+## Opening a continuation
+
+The [checkpoint store](../../../world/root-checkpoint-store.ts) restores a
+verified root and forks a new writer. A selector alone on that child cannot
+read an inherited Site: its active `timeline` differs from the original
+publication. Do not stamp the old survey with the child's name or pretend the
+parent is the current writer. The trusted host first pins the original
+publication to the chosen descendant; the pin never enters selector data:
+
+```ts
+const scope = { ...selected, timeline: child.head().timeline };
+const pin = inheritedRoadOrigin(child, kit, scope);
+const result = await openRoadSource(child, kit, scope, signal, {}, pin);
+```
+
+[Origin verification](origin.ts) joins the terrain birth event, revision index
+and matching terminal receipt from that [journal's history](../../../../../packages/world/history/journal.ts).
+The receipt cursor can differ from the revision. A nested fork uses the
+original issuing timeline, not necessarily the immediate parent. The verified
+parent prefix must include the event, sequence and receipt cursor. A sibling,
+a stale writer, a copied pin, or even another outlet on the same page cannot
+reuse this host-only observation. Reissue after any cold restore. A root
+reader needs no pin. The [installed Site protocol](../../../../../asset-packs/settlement/specialists/site/generation.ts)
+does not authorize a continuation to generate a new Site.
+
+The resulting `source.timeline` names this reader's timeline;
+`source.sourceTimeline` names the original terrain publisher. The terrain's
+v1 digest stays anchored there. This confers no authority to publish roads,
+ignore new occupancy or reuse an ancestor's live lease. The [lineage
+tests](../../../../../tests/integration/spatial/road-source-lineage.test.ts)
+cover two rotated surveys, late receipts, nested recovery, independent sibling
+reissue and refusal to generate a new Site on a continuation.

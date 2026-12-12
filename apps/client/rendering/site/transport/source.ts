@@ -1,5 +1,5 @@
 import { canonicalHash, ContractFault, parseDurableId, type DurableId } from "@scenurgy/contracts";
-import { siteRoot, type Cell } from "@scenurgy/settlement-pack";
+import type { Cell } from "@scenurgy/settlement-pack";
 import {
   restoreSite,
   siteFrame,
@@ -20,20 +20,8 @@ import { siteOutputBytes } from "../../../compute/site/packet";
 import { measureRoadSource } from "./evidence";
 import { copySheet, sheetBytes, type RoadPart, type Sheet } from "./streams";
 
-/** Selector for one pre-existing Site. These fields convey no permission.
- * Host-owned journal and installation references are never decoded from input. */
-export interface RoadSourceScope {
-  readonly world: DurableId;
-  readonly timeline: DurableId;
-  readonly catalog: string;
-  /** Sole live Site terrain owner and its immutable birth revision. This is
-   * not a replacement for the applying writer's current revision fence. */
-  readonly owner: DurableId;
-  readonly sourceRevision: number;
-  /** One signed page and exact public street outlet ID on the original survey. */
-  readonly cell: Cell;
-  readonly port: string;
-}
+import { roadPublication, type InheritedRoadOrigin, type RoadSourceScope } from "./origin";
+export { inheritedRoadOrigin, type InheritedRoadOrigin, type RoadSourceScope } from "./origin";
 
 /** Host-only work ceilings. Lowering these never changes returned geometry. */
 export interface RoadSourceBudget {
@@ -49,13 +37,6 @@ type Failure = "Scope" | "BudgetExceeded" | "Stale";
 /** Runtime checks keep accidental JS selectors from indexing a private dictionary.
  * @param key - Proposed construction class. @returns True for survey stock only. */
 const validPart = (key: unknown) => key === "ground" || key === "path";
-/** @param input - Signed address. @returns True only for a complete integer pair. */
-const validCell = (input: unknown) =>
-  Array.isArray(input) &&
-  input.length === 2 &&
-  [input[0], input[1]].every(
-    (n) => typeof n === "number" && Number.isSafeInteger(n) && Math.abs(n) < 2 ** 31,
-  );
 type Refusal<T extends string> = { readonly kind: "Rejected"; readonly reason: T };
 type Surface = Sheet & {
   readonly kind: "Surface";
@@ -67,6 +48,8 @@ type Surface = Sheet & {
 
 /** Opaque read receipt. A copy of its fields is not another issuance. */
 export interface RoadSource extends RoadSourceScope {
+  /** Original Site publisher. Distinct from the active timeline on a fork. */
+  readonly sourceTimeline: DurableId;
   /** Names local to this survey hash; never independent land ownership grants. */
   readonly landId: DurableId;
   readonly frame: DurableId;
@@ -168,6 +151,7 @@ function lease(
  * @param scope - Selector only, validated against the actual retained surface.
  * @param signal - Lifetime of both preparation and successful lookups. Aborts throw
  * during preparation. @param budget - Optional narrower ceilings and scheduler.
+ * @param inherited - Optional host pin, mandatory only on inherited surfaces.
  * @returns One bounded stock read, never a write, placement right or absence proof.
  * No reader of this edition can silently rewind an extension to the birth recipe. */
 export async function openRoadSource(
@@ -176,9 +160,13 @@ export async function openRoadSource(
   scope: RoadSourceScope,
   signal: AbortSignal,
   budget: RoadSourceBudget = {},
+  inherited?: InheritedRoadOrigin,
 ): Promise<RoadSourceResult> {
   signal.throwIfAborted();
-  const { head, view } = journal.snapshot();
+  const publication = roadPublication(journal, kit, scope, inherited);
+  if (!publication) return refuse("Scope");
+  const { head, view, birth, binding, stamp } = publication;
+  const { cell, port } = stamp;
   const current = () => !signal.aborted && journal.head() === head && journal.read() === view;
   const check = () => {
     signal.throwIfAborted();
@@ -194,40 +182,6 @@ export async function openRoadSource(
     maxLookups > 64
   )
     return refuse("BudgetExceeded");
-  // Copy the selector before the first yield. Neither a live UI array nor a
-  // changed catalog label may retarget the page after admission.
-  const { world, timeline, catalog, sourceRevision, owner, port } = scope;
-  if (
-    world !== head.world ||
-    timeline !== head.timeline ||
-    catalog !== head.catalog ||
-    catalog !== kit.metadata.lock ||
-    !Number.isSafeInteger(sourceRevision) ||
-    sourceRevision < 1 ||
-    sourceRevision > head.revision ||
-    !validCell(scope.cell) ||
-    typeof port !== "string" ||
-    port.length > 192
-  )
-    return refuse("Scope");
-  const cell: Cell = Object.freeze([scope.cell[0], scope.cell[1]] as const);
-  const roots = view.byType(siteRoot, undefined, 2);
-  if (roots.length !== 1 || roots[0]?.id !== owner || roots[0].status !== "live")
-    return refuse("Scope");
-  const birth = journal.birthBatch(owner),
-    binding = view.asset(owner);
-  if (
-    !birth ||
-    birth.revision !== sourceRevision ||
-    birth.world !== world ||
-    birth.timeline !== timeline ||
-    birth.catalog !== catalog ||
-    !binding ||
-    binding.frame !== siteFrame ||
-    binding.recipe.catalog !== catalog ||
-    binding.recipe.dependencyFingerprint !== birth.outcome.hash
-  )
-    return refuse("Scope");
   if (head.revision > 100) return refuse("BudgetExceeded");
   try {
     const frame = parseDurableId(["road-page", ...cell].join(":"), "");
@@ -285,12 +239,14 @@ export async function openRoadSource(
     });
     check();
     if (data.kind !== "Measured") return data;
-    const stamp = { world, timeline, catalog, sourceRevision, owner, port, cell };
     // Fence current epoch by identity, but do not write a session epoch into
     // durable geometry identity. A verified cold host can reproduce this hash.
     const survey = await canonicalHash({
       version: "site:road-source/v1",
       ...stamp,
+      // Preserve the original v1 terrain address across forks. The reader
+      // still lives only in the child captured above; its token cannot move.
+      timeline: birth.timeline,
       seed: head.seed,
       command: birth.outcome.commandId,
       intent: birth.outcome.hash,
@@ -301,6 +257,7 @@ export async function openRoadSource(
     const source = lease(
       {
         ...stamp,
+        sourceTimeline: birth.timeline,
         frame,
         landId,
         survey,

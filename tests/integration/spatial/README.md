@@ -45,3 +45,8 @@ reader. Compare actual triangle membership, owner frames, a tilted bearing,
 a third no-road World, a one-corner native change, stale leases and bounded
 copy/search budgets. A cold issue retains the birth revision after an unrelated
 commit but never confers authority to write roads.
+
+[Inherited road reads](road-source-lineage.test.ts) recover original and nested
+World prefixes, including a cancellation before the Site existed. A new child
+host may pin the original receipt without changing its physical survey. Neither
+sibling pins nor equal revisions with a different parent cursor are sufficient.
