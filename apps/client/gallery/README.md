@@ -32,6 +32,10 @@ The **Star Wars** pack filter contains four cruisers, a light freighter, a Repub
 
 [Catalog capture](library.png) · [House workbench](workbench.png) · [Camera views](rendering/camera-review.jpg)
 
+## Procedural movement
+
+Open [**Animations**](motion/README.md) or select **Motion** on a rigged model. Choose a character and motion preset, edit the requirements, scrub or step through the result and export a timestamped storyboard. The gallery shortcut discovers the first builder advertising `rigged: true`. Any built rig can expose the tab even without this hint. The [clip inspector](RigInspector.tsx) remains available independently.
+
 ## Animate a built model
 
 Open a rigged model, let the first build finish and select [**Animate**](RigInspector.tsx). The initial front view shows the whole model at rest. **Full body** restores that view. **Face close-up** and the **Portrait** camera frame the provider's detail target. A narrow phone keeps the stage visible while you scroll through the channels.

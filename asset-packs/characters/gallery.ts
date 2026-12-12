@@ -68,6 +68,7 @@ const visibility: Readonly<Record<string, GalleryField["visibleWhen"]>> = {
 export default [
   {
     id: "human",
+    rigged: true,
     // A 1.0 gallery file includes the editor's LOD alongside the retained
     // provider controls. Preserve every choice, including inactive colours.
     previousSettings: [
@@ -96,7 +97,7 @@ export default [
       aspect: 1,
     },
     description:
-      "Shape an adult, tailor an outfit and layer hair, hats and face paint. Open Animate for body motion and 52 facial controls.",
+      "Shape an adult, tailor an outfit and layer hair, hats and face paint. Try Motion for procedural playback or Animate for clips and 52 facial controls.",
     tags: [
       "Human",
       "Character",

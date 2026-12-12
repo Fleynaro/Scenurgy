@@ -56,6 +56,8 @@ export interface GalleryBuilder {
   readonly description: string;
   readonly category: string;
   readonly tags: readonly string[];
+  /** Advertise a rig in the catalog before geometry loads. Playback still checks the built rig. */
+  readonly rigged?: boolean;
   /** Expensive constructions require an explicit request for their turntable. */
   readonly heavy?: boolean;
   /** Highlight a representative object on a pack's first row. Does not override heavy loading. */

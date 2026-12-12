@@ -178,6 +178,7 @@ export async function discover(packs: Readonly<Record<string, Loader>>) {
           presets,
           tags,
           heavy: !!heavy,
+          ...(builder.rigged === true ? { rigged: true } : {}),
           featured: !!builder.featured,
           ...(builder.previousSettings ? { previousSettings: builder.previousSettings } : {}),
           ...(builder.presetSheet ? { presetSheet: builder.presetSheet } : {}),

@@ -194,3 +194,18 @@
     padding-inline: 6px;
   }
 }
+
+.score-dock:empty {
+  display: none;
+}
+.inspector-tabs.with-rig {
+  grid-template-columns: 1.25fr 1fr 1fr 0.86fr;
+}
+.inspector-tabs.with-rig svg {
+  display: none;
+}
+@media (max-width: 370px) {
+  .inspector-tabs.with-rig button {
+    font-size: 0.74rem;
+  }
+}

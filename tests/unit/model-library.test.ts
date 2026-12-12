@@ -109,7 +109,7 @@ describe("builder browser", () => {
     const { catalog, builders } = await discover({
       "../craft/gallery.ts": load(
         sample,
-        { ...sample, id: "bowl" },
+        { ...sample, id: "bowl", rigged: true },
         { ...sample, id: "amphora", heavy: true },
         sample,
       ),
@@ -118,6 +118,9 @@ describe("builder browser", () => {
     });
     expect(catalog.warnings).toHaveLength(3);
     expect(builders.size).toBe(4);
+    expect(catalog.items.filter((item) => item.rigged).map((item) => item.key)).toEqual([
+      "craft/bowl",
+    ]);
     const sorted = curated(structuredClone(catalog.items));
     expect(sorted.map((i) => i.key)).toEqual([
       "craft/saucer",

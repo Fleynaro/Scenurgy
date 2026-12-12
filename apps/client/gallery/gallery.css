@@ -520,3 +520,19 @@
 :root[data-motion="reduced"] .cover-empty.loading svg {
   animation: none;
 }
+
+.gallery .animation-shortcut {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+  padding: 0.38rem 0.78rem;
+  margin-left: 0.65rem;
+  border-radius: 2rem;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--accent-muted);
+}
+.gallery .animation-shortcut:hover {
+  text-decoration: underline;
+}
