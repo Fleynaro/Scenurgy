@@ -1,0 +1,160 @@
+import { expect, it } from "vitest";
+import { Draft, type Shape } from "@scenurgy/buildings-pack/houses/draft";
+import { decodeCommercial, type Commercial } from "@scenurgy/buildings-pack/commercial/parameters";
+import { facade, facadeTypes, type Wall } from "@scenurgy/buildings-pack/commercial/facade";
+
+/** Offset entrance, duplicated and unsorted partition contacts on a 25 m run. */
+const street: Wall = {
+  id: "bar.low.front",
+  parent: "bar.low",
+  a: [-10, 7],
+  b: [15, 7],
+  entrance: 10,
+  floor: 0,
+  count: 41,
+  contacts: [18, 4.05, 18, 4, 22],
+};
+
+/** @param controls - Sparse values interpreted by the actual pack decoder.
+ * @param edge - Oriented station domain including the protected stops.
+ * @param level - Provider visual level.
+ * @param seed - Deterministic key for local damage.
+ * @returns A draft with unmerged stock and semantic paths suitable for independent probes. */
+function build(controls: Partial<Commercial>, edge = street, level = 0, seed = 9) {
+  const d = new Draft(level, seed);
+  facade(d, decodeCommercial(controls), edge);
+  return d;
+}
+
+/** @param s - Single visual length.
+ * @returns A material and identity witness independent of stock allocation order. */
+function slot(s: Shape) {
+  return [s.options.parent, s.id, s.type, s.finish].join("/");
+}
+
+it("keeps the whole entrance clear and retains stock identities through residency changes", () => {
+  const p = decodeCommercial({
+    interior: true,
+    storeyHeight: 3.2,
+    doorWidth: 3.2,
+    curtainWall: 1,
+    storefront: 1,
+  });
+  // On this wall the entrance centre is X=0. Project every contact independently
+  // onto X and Y, including the folded door leaves, without relying on their labels.
+  const blocks = (s: Shape) =>
+    s.options.solid &&
+    Math.abs(s.center[0]) < (p.doorWidth + s.size[0]) / 2 - 1e-7 &&
+    s.center[1] - s.size[1] / 2 < 2.25 - 1e-7;
+  const near = build(p);
+  const slots = new Set(near.shapes.map(slot));
+  expect(near.shapes.filter((s) => s.type === "DoorLeaf")).toHaveLength(2);
+  for (const level of [0, 1, 2]) {
+    const d = build(p, street, level);
+    expect(d.shapes.some(blocks)).toBe(false);
+    expect(build({ ...p, interior: false }, street, level).shapes.some(blocks)).toBe(true);
+    expect(d.shapes.every((s) => slots.has(slot(s)))).toBe(true);
+    expect(d.shapes.filter((s) => s.options.solid)).toEqual(
+      near.shapes.filter((s) => s.options.solid),
+    );
+  }
+  expect(() => build(p, { ...street, contacts: [10] })).toThrow(/Blocked/);
+  expect(() => build(p, { ...street, entrance: 0.4 })).toThrow(/Blocked/);
+  expect(() => build(p, { ...street, b: street.a })).toThrow(/Empty/);
+  expect(() => build(p, { ...street, passage: 5 })).toThrow(/Conflicting/);
+});
+
+it("leaves the bridge abutment flush even when all public fixtures are requested", () => {
+  const link: Wall = {
+    id: "bar.f3.w",
+    parent: "bar.f3",
+    a: [-10, 7],
+    b: [15, 7],
+    floor: 3,
+    count: 160,
+    contacts: [4, 19],
+    passage: 10,
+  };
+  const p = decodeCommercial({
+    doorWidth: 3.2,
+    storeyHeight: 3.2,
+    wallThickness: 0.18,
+    canopy: 1,
+    columns: 1,
+    bracing: 1,
+    curtainWall: 1,
+    fins: 1,
+    screens: 1,
+    bands: 1,
+    ornament: 1,
+    windowStyle: "arched",
+  });
+  const d = build(p, link);
+  expect(d.shapes.some((s) => s.type === "WindowPane")).toBe(true);
+  for (const s of d.shapes) {
+    // Upper-floor opening is unobstructed, including decorative stock. Every
+    // projecting face would conflict with a bridge end plate, even at its sides.
+    expect(s.center[2] + s.size[2] / 2).toBeLessThanOrEqual(7 + p.wallThickness + 1e-7);
+    if (s.center[1] - s.size[1] / 2 < 3 * p.storeyHeight + 2.25 - 1e-7)
+      expect(Math.abs(s.center[0]) - s.size[0] / 2).toBeGreaterThanOrEqual(p.doorWidth / 2 - 1e-7);
+  }
+});
+
+it("cuts through the physical wall on 100 oblique elevations with repeated stops", () => {
+  const types = new Set<string>(facadeTypes);
+  for (let i = 0; i < 100; i++) {
+    const theta = 2.39996 * i,
+      x = Math.cos(theta),
+      z = Math.sin(theta);
+    const edge: Wall = { ...street, b: [-10 + 25 * x, 7 + 25 * z], count: i * 7 };
+    const p = decodeCommercial({
+      wallThickness: i % 2 === 0 ? 0.18 : 0.48,
+      glazing: (i % 7) / 6,
+      curtainWall: (i % 5) / 4,
+      partitionThickness: i % 3 === 0 ? 0.1 : 0.18,
+      rhythm: (i % 11) / 10,
+      storefront: 0.25,
+      windowStyle: i % 2 === 0 ? "punched" : "ribbon",
+    });
+    const d = build(p, edge, i % 3, i + 1);
+    expect(d.shapes.every((s) => types.has(s.type))).toBe(true);
+    const wall = d.shapes.filter((s) =>
+      ["WallPier", "Lintel", "Spandrel", "ExteriorWall"].includes(s.type),
+    );
+    const panes = d.shapes.filter((s) => s.type === "WindowPane");
+    expect(panes.length).toBeGreaterThan(0);
+    // Recover the station of each as-built stock centre by projection onto AB.
+    // Rectangle area equality also detects unfilled slivers and corner overrun.
+    const station = (s: Shape) => (s.center[0] + 10) * x + (s.center[2] - 7) * z;
+    for (const pane of panes) {
+      for (const u of edge.contacts)
+        if (Math.abs(station(pane) - u) < (pane.size[0] + p.partitionThickness) / 2)
+          throw Error("Glass intersects partition " + pane.id);
+      for (const other of wall)
+        if (
+          Math.abs(station(pane) - station(other)) < (pane.size[0] + other.size[0]) / 2 - 1e-7 &&
+          Math.abs(pane.center[1] - other.center[1]) < (pane.size[1] + other.size[1]) / 2 - 1e-7
+        )
+          throw Error("Opaque wall across window " + pane.id);
+    }
+    const total = [...wall, ...panes].reduce(
+      (area, s) => area + s.size[0] * s.size[1],
+      p.doorWidth * 2.25,
+    );
+    expect(total).toBeCloseTo((25 + 2 * p.wallThickness) * (p.storeyHeight - 0.22), 7);
+  }
+});
+
+it("distinguishes a deliberately blank room from broken glazing and lost contacts", () => {
+  const blank = build({ glazing: 0, storefront: 0, curtainWall: 0 });
+  expect(blank.shapes.some((s) => s.type === "WindowPane")).toBe(false);
+  const intact = build({ abandonment: 0 });
+  const ruined = build({ abandonment: 1 });
+  const count = (d: Draft) =>
+    d.shapes.filter((s) => s.type === "WindowPane" && s.options.solid).length;
+  expect(count(ruined)).toBeLessThan(count(intact));
+  expect(ruined).toEqual(build({ abandonment: 1 }));
+  expect(ruined.shapes.filter((s) => s.type === "WallPier").map((s) => s.size)).toEqual(
+    intact.shapes.filter((s) => s.type === "WallPier").map((s) => s.size),
+  );
+});
