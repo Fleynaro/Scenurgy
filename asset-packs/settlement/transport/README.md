@@ -40,3 +40,16 @@ find its feet. Each candidate considers the other projected travel volumes,
 including junction clearance, already selected bearing geometry and any separate
 survey restrictions. The physical proof belongs only to the accepted candidate;
 the survey still owns permissions and structural strength is outside this check.
+
+### Choosing a local district network
+
+[District topology proposals](district-proposal.ts) take explicit required connections and
+bounded surveyed corridor opportunities, with required corridors retained as written. A
+cheap directed reachability pass discards disconnected candidates before any geometry.
+The same exact road, clearance and foundation checks then evaluate each remaining whole
+graph. If the cheapest corridor cannot be supported, opt-in survey alternatives can be
+tried without relaxing authored pins or treating a road as traversable backwards.
+Placement and topology budgets are shared over the whole search.
+
+This is a local geometric component. It does not grant World actions, infer arbitrary
+city-wide surveys, generate traffic, or claim civil strength.

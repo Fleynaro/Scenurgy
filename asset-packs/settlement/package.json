@@ -29,6 +29,7 @@
     "./transport/planar-deck": "./transport/planar-deck.ts",
     "./transport/proposal": "./transport/proposal.ts",
     "./transport/supported-proposal": "./transport/supported-proposal.ts",
+    "./transport/district-proposal": "./transport/district-proposal.ts",
     "./specialists/circulation/storey-route": "./specialists/circulation/storey-route.ts",
     "./specialists/circulation/span-route": "./specialists/circulation/span-route.ts",
     "./specialists/circulation/geometry": "./specialists/circulation/geometry.ts",

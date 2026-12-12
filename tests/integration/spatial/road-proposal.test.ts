@@ -1,6 +1,7 @@
 import { parseDurableId } from "@scenurgy/contracts";
 import { verifyDirectedRoadNetwork } from "@scenurgy/generation/routes/road-network";
 import type { Point } from "@scenurgy/generation/routes/mesh";
+import { proposeDistrictRoads } from "@scenurgy/settlement-pack/transport/district-proposal";
 import { proposeRoadNetwork } from "@scenurgy/settlement-pack/transport/proposal";
 import type { RoadProposalRequest } from "@scenurgy/settlement-pack/transport/proposal";
 import { expect, it } from "vitest";
@@ -154,5 +155,39 @@ it("never removes a pin or widens an exclusion to manufacture an acceptable prop
     reason: "BudgetExceeded",
     attempts: 0,
     backtracks: 0,
+  });
+});
+
+it("chooses a full directed fork and underpass, not an attractive one-way network missing an arm", () => {
+  const { name, request } = makeSurvey("freight-exchange", true, 7625);
+  const turn = request.lanes.find((lane) => lane.id === name("street-n"));
+  if (!turn) throw Error("Missing arm");
+  const proof = proposeDistrictRoads(
+    {
+      ...request,
+      topologyLimit: 8,
+      placementLimit: 256,
+      corridors: [
+        ...request.lanes.map((lane) => ({ lane, required: lane.id === name("service"), cost: 1 })),
+        {
+          lane: { ...turn, id: name("contrary-only"), from: turn.to, to: turn.from },
+          required: false,
+          cost: 0,
+        },
+      ],
+    },
+    { admits: () => true, candidates: () => [] },
+  );
+  if (proof.kind !== "Proposed") throw Error(JSON.stringify(proof));
+  expect(proof.topologies).toBe(1);
+  expect(proof.value.network.links).toHaveLength(4);
+  expect(proof.value.network.stops.find(({ id }) => id === name("old-landing"))?.atMm[1]).toBe(0);
+  expect(verifyDirectedRoadNetwork(proof.value.network)).toEqual({
+    kind: "Verified",
+    paths: [
+      [name("climb"), name("landing-square"), name("street-n")],
+      [name("climb"), name("landing-square"), name("street-w")],
+      [name("service")],
+    ],
   });
 });

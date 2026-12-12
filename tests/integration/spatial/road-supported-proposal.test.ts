@@ -3,6 +3,8 @@ import type { Vec3 } from "@scenurgy/contracts";
 import type { RoadNetworkDemand } from "@scenurgy/generation/routes/road-network";
 import type { BearingCandidate } from "@scenurgy/settlement-pack/transport/bearing-chain";
 import type { RoadProposalRequest } from "@scenurgy/settlement-pack/transport/proposal";
+import { proposeDistrictRoads } from "@scenurgy/settlement-pack/transport/district-proposal";
+import type { DistrictRoadRequest } from "@scenurgy/settlement-pack/transport/district-proposal";
 import { proposeSupportedRoadNetwork } from "@scenurgy/settlement-pack/transport/supported-proposal";
 import { expect, it } from "vitest";
 
@@ -135,4 +137,107 @@ it("never loosens a pinned pier or accepts a floating fallback when a path is to
       candidates: () => [],
     }),
   ).toMatchObject({ kind: "Unknown", reason: "SearchExhausted" });
+});
+
+it.each([
+  { yaw: 1, off: 9750, name: "moraine-corridor" },
+  { yaw: 3, off: -14875, name: "trench-market" },
+])(
+  "retries a different surveyed corridor when the cheaper grade separation has no real supports: $name",
+  ({ yaw, off, name }) => {
+    const { request, candidates, upper, id, left } = networkFixture(yaw, off, name);
+    const high = request.lanes.find(({ id }) => id === upper);
+    const floor = request.lanes.find(({ id }) => id !== upper);
+    if (!high || !floor) throw Error("Missing district connector opportunities");
+    const cheap = id("weathered-viaduct");
+    const columns = { minCount: 2, maxGapMm: 11000 };
+    const district: DistrictRoadRequest = {
+      ...request, // local lane construction boilerplate shared; corridor selection is new
+      placementLimit: 48,
+      topologyLimit: 4,
+      corridors: [
+        { lane: high, cost: 4, required: false, grounding: columns },
+        { lane: floor, cost: 0, required: true },
+        { lane: { ...high, id: cheap }, cost: 0, required: false, grounding: columns },
+      ],
+    };
+    const visits: string[] = [];
+    const survey = {
+      admits: () => true,
+      candidates(lane: RoadNetworkDemand["links"][number], network: RoadNetworkDemand) {
+        visits.push(lane.id);
+        return lane.id === cheap
+          ? candidates(network).map((part) => ({
+              ...part,
+              request: { ...part.request, deckId: cheap },
+              pinned: part.cost === 0,
+            }))
+          : candidates(network);
+      },
+    };
+    const result = proposeDistrictRoads(district, survey);
+    if (result.kind !== "Proposed") throw Error(JSON.stringify(result));
+    expect(result.topologies).toBe(2);
+    expect(result.value.network.links.map(({ id }) => id)).toEqual([floor.id, upper].sort());
+    expect(result.value.network.stops.find(({ id }) => id === left.id)?.atMm[1]).toBe(7000);
+    expect(result.supports.map(({ lane, proof }) => [lane, proof.bearings.length])).toEqual([
+      [upper, 2],
+    ]);
+    expect(visits[0]).toBe(cheap);
+    expect(
+      proposeDistrictRoads({ ...district, corridors: [...district.corridors].reverse() }, survey),
+    ).toEqual(result);
+    expect(proposeDistrictRoads({ ...district, topologyLimit: 1 }, survey)).toMatchObject({
+      kind: "Unknown",
+      reason: "BudgetExceeded",
+      topologies: 1,
+    });
+    // A fixed surveyed bridge stays in the demand even if a second lawful corridor exists.
+    expect(
+      proposeDistrictRoads(
+        {
+          ...district,
+          corridors: district.corridors.map((c) =>
+            c.lane.id === cheap ? { ...c, required: true } : c,
+          ),
+        },
+        survey,
+      ),
+    ).toMatchObject({ kind: "Unknown", reason: "SearchExhausted" });
+  },
+);
+
+it("does not materialize a falsely reversible one-way chain or reuse cancelled proof", () => {
+  const { request } = networkFixture(0, -4000, "quay");
+  const corridors = request.lanes.map((lane) => ({
+    lane: { ...lane, traffic: "forward" as const },
+    required: false,
+    cost: 1,
+  }));
+  const pairing = request.required[0];
+  if (!pairing) throw Error("Missing one-way requirement");
+  const { from, to } = pairing;
+  const district: DistrictRoadRequest = {
+    ...request,
+    corridors,
+    required: [{ from: to, to: from }],
+    placementLimit: 20,
+    topologyLimit: 4,
+  };
+  let measured = 0;
+  const survey = {
+    admits: () => {
+      measured++;
+      return true;
+    },
+    candidates: () => [],
+  };
+  expect(proposeDistrictRoads(district, survey)).toEqual({
+    kind: "Rejected",
+    reason: "Topology",
+    topologies: 0,
+  });
+  expect(measured).toBe(0);
+  expect(() => proposeDistrictRoads(district, survey, AbortSignal.abort())).toThrow();
+  expect(measured).toBe(0);
 });
