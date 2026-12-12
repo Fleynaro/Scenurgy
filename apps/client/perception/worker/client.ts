@@ -38,14 +38,7 @@ export async function installWorkerOptics(
     local = new AbortController();
   const live = () => sameOpticalStamp(stamp, current());
   if (!live()) throw new Error("Optical snapshot changed before install");
-  const owned = packOpticalSnapshot(snapshot);
-  // Capture allowed attribution independently before the first await. A worker may not attribute
-  // a ray to an instance/part/slot outside the exact membership submitted by this lease.
-  const faces = new Set(
-    snapshot.instances.flatMap((i) =>
-      i.prepared.construction.slots.map((s) => JSON.stringify([i.id, s.part, s.id])),
-    ),
-  );
+  const { metadata, buffers, triangles, witness } = packOpticalSnapshot(snapshot);
   let retired = false;
   /** @param action - Registry operation. @param metadata - Bounded immutable wire text.
    * @param buffers - Private transfer copies. @param reservation - Combined source/scratch/output accounting.
@@ -121,12 +114,12 @@ export async function installWorkerOptics(
   }
   lifetime.addEventListener("abort", dispose, { once: true });
   try {
-    const bytes = owned.buffers.reduce((n, b) => n + b.byteLength, 0);
+    const bytes = buffers.reduce((n, b) => n + b.byteLength, 0);
     await dispatch(
       "install",
-      owned.metadata,
-      owned.buffers,
-      2 * bytes + owned.metadata.length * 4 + owned.triangles * 1024 + 4096,
+      metadata,
+      buffers,
+      2 * bytes + witness.bytes + metadata.length * 4 + triangles * 1024 + 4096,
       local.signal,
       (raw) => {
         const r = logicalFields(raw, ["kind", "stamp"]);
@@ -178,15 +171,9 @@ export async function installWorkerOptics(
             )
               throw new RangeError("Invalid optical batch reply");
             const hits: readonly unknown[] = row.results;
-            return segments.map((segment, i) => {
-              const r = decodeOpticalRayResult(hits[i], segment);
-              if (
-                r.kind === "Blocked" &&
-                !faces.has(JSON.stringify([r.surface.instance, r.surface.part, r.surface.slot]))
-              )
-                throw new RangeError("Unknown optical attribution");
-              return r;
-            });
+            return segments.map((segment, i) =>
+              decodeOpticalRayResult(hits[i], segment, witness.verify),
+            );
           },
         );
         // A pose tick can advance while the worker owns a perfectly valid historical result.

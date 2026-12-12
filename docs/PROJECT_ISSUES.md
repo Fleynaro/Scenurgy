@@ -787,7 +787,7 @@ The [Arclight catalog cases](../tests/integration/assets/arclight-catalog.test.t
 - **Subsystems:** Perception / Asset SDK / Physics / Streaming / Director
 - **Severity:** High (proposed), before character vision drives narrative
 - **Status:** `OPEN`
-- **Implementation / verification evidence:** None; design and thought experiments only.
+- **Implementation / verification evidence:** The [worker receiver](../apps/client/perception/worker/README.md) independently checks the exact indexed facet, authorized terminal slot, covered prefix and measured distance of positive hits. A [real cold passage](../tests/integration/perception/worker-optical-rays.test.ts) distinguishes its genuine wall from a changed distance, absent or unrelated facet and a stale epoch. This does not verify general closest-hit, clear or recognition behavior.
 
 **Problem:** Coarse colliders can cover window openings, glass can transmit light while colliding, and missing intervening chunks can appear empty. A ray hit does not establish recognition or permit hidden semantic facts to leak. Dynamic occlusion may change without a durable World revision change.
 

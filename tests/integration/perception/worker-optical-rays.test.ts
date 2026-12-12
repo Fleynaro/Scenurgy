@@ -1,5 +1,14 @@
 import { expect, it } from "vitest";
 import { Telemetry } from "@scenurgy/telemetry";
+import { applyPose, validatePreparedAsset } from "@scenurgy/asset-sdk";
+import { canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
+import {
+  installedTerrainPortals,
+  restoreTerrainPortal,
+  terrainPortalDraft,
+  terrainPortalGeneration,
+} from "@scenurgy/nature-pack/portals";
+import { WorldJournal } from "@scenurgy/world";
 import { ComputePool } from "../../../apps/client/compute/compute-pool";
 import { installWorkerOptics } from "../../../apps/client/perception/worker/client";
 import { executeOpticalWork } from "../../../apps/client/perception/worker/kernel";
@@ -149,6 +158,247 @@ it("refuses invalid worker correlation and extraneous attributed owners even in 
     expect(await newer.query([ray])).toEqual({ kind: "Unknown", reason: "WorkerUnavailable" });
   } finally {
     lifetime.abort();
+    pool.dispose();
+    await telemetry.shutdown();
+  }
+});
+
+it("cannot turn an admitted off-axis or transmissive indexed part into an opaque hit", async () => {
+  const block = sheet("wall", 0, wood).instance;
+  const side = {
+    ...sheet("side", 0, wood).instance,
+    pose: { ...block.pose, position: [1.5, 0, 0] as const },
+  };
+  const tinted = sheet("tinted", -1, glass).instance;
+  const telemetry = new Telemetry("optical.terminal-facet", false);
+  const lifetime = new AbortController();
+  let tamper: "side" | "glass" | undefined;
+  const pool = harness(telemetry, (result) => {
+    if (!tamper || result.data.kind !== "Observed") return result;
+    return {
+      ...result,
+      data: {
+        ...result.data,
+        results: result.data.results.map((r) =>
+          r.kind === "Blocked"
+            ? {
+                ...r,
+                surface: { ...r.surface, instance: tamper === "side" ? side.id : tinted.id },
+                distance: tamper === "side" ? r.distance : 1,
+                ...("facet" in r && { facet: tamper === "side" ? [1, 0, 0, 0] : [2, 0, 0, 0] }),
+              }
+            : r,
+        ),
+      },
+    };
+  });
+  try {
+    const lease = await installWorkerOptics(
+      pool,
+      telemetry,
+      { stamp, covered: full, instances: [block, side, tinted] },
+      () => stamp,
+      lifetime.signal,
+    );
+    expect(await lease.query([ray])).toMatchObject({
+      kind: "Observed",
+      rays: [{ kind: "Blocked", incidentTransmission: 0.8, surface: { instance: block.id } }],
+    });
+    for (const fault of ["side", "glass"] as const) {
+      tamper = fault;
+      expect(await lease.query([ray])).toEqual({ kind: "Unknown", reason: "WorkerUnavailable" });
+    }
+  } finally {
+    lifetime.abort();
+    pool.dispose();
+    await telemetry.shutdown();
+  }
+});
+
+it("verifies the exact opaque wall of a restored passage and refuses an altered blocker distance", async () => {
+  const { catalog } = await installedTerrainPortals();
+  const life = new AbortController();
+  const genesis = {
+    world: parseDurableId("test:actual-optical-wall", ""),
+    timeline: parseDurableId("test:main", ""),
+    seed: parseWorldSeed(68745109),
+    catalog,
+    revision: 0,
+    nextSequence: 1,
+    writerEpoch: 1,
+  };
+  const writer = new WorldJournal(genesis);
+  const generation = await terrainPortalGeneration(writer);
+  const draft = terrainPortalDraft(writer.head(), {
+    from: [1, 8.5],
+    to: [11, 8.5],
+    widthM: 3,
+    headroomM: 4,
+  });
+  expect(await generation.handle(canonicalJson(draft), life.signal)).toMatchObject({
+    kind: "Committed",
+  });
+  const reader = WorldJournal.recover(genesis, structuredClone(writer.captureRootCheckpoint()));
+  const portal = await restoreTerrainPortal(reader, life.signal);
+  const asset = portal && reader.read().asset(portal.owner);
+  if (!portal || !asset) throw Error("Missing actual portal mesh");
+  const head = reader.head();
+  const inputStamp = {
+    world: head.world,
+    timeline: head.timeline,
+    frame: portal.frame,
+    worldRevision: head.revision,
+    tick: 0,
+    snapshotEpoch: head.writerEpoch,
+  };
+  let current = inputStamp;
+  const elevation = portal.metrics.floorMm / 1000 + 1.431;
+  const entering = { from: [6.25, elevation, 8.671], to: [11.5, elevation, 8.671] } as const;
+  const { indices, positions } = portal.mesh.geometry;
+  const beforeEye = Array.from(indices.keys()).find(
+    (at) =>
+      at % 3 === 0 &&
+      [0, 1, 2].every((corner) => {
+        const i = 3 * Number(indices[at + corner]);
+        const point = applyPose(
+          [Number(positions[i]), Number(positions[i + 1]), Number(positions[i + 2])],
+          asset.pose,
+        );
+        return point[0] < entering.from[0] - 0.1;
+      }),
+  );
+  if (beforeEye === undefined) throw Error("No nonintersecting source facet");
+  const telemetry = new Telemetry("optical.world-passage", false);
+  let fault: "distance" | "missing" | "other-facet" | undefined;
+  const pool = harness(telemetry, (result) => {
+    if (!fault || result.data.kind !== "Observed") return result;
+    return {
+      ...result,
+      data: {
+        ...result.data,
+        results: result.data.results.map((r) => {
+          if (r.kind !== "Blocked") return r;
+          if (fault === "distance") return { ...r, distance: r.distance + 0.125 };
+          if (fault === "other-facet") return { ...r, facet: [0, 0, 0, beforeEye] };
+          const unproved = { ...r };
+          delete unproved.facet;
+          return unproved;
+        }),
+      },
+    };
+  });
+  try {
+    const optics = await installWorkerOptics(
+      pool,
+      telemetry,
+      {
+        stamp: inputStamp,
+        covered: [{ min: [0, -2, 0], max: [12, 7, 12] }],
+        instances: [
+          {
+            id: portal.owner,
+            pose: asset.pose,
+            prepared: validatePreparedAsset(asset.recipe),
+            built: {
+              schemaVersion: 1,
+              recipe: asset.recipe.digest,
+              level: 0,
+              geometry: [portal.mesh.geometry],
+            },
+            thinSheets: [],
+          },
+        ],
+      },
+      () => (reader.head() === head ? current : undefined),
+      life.signal,
+    );
+    const checked = await optics.query([entering]);
+    if (checked.kind !== "Observed" || checked.rays[0]?.kind !== "Blocked")
+      throw Error("No back wall: " + JSON.stringify(checked));
+    expect(checked.rays[0].distance).toBeCloseTo(11 - 6.25, 5);
+    expect(checked.rays[0].surface.instance).toBe(portal.owner);
+    expect(checked.rays[0]).not.toHaveProperty("facet");
+    for (const broken of ["distance", "missing", "other-facet"] as const) {
+      fault = broken;
+      expect(await optics.query([entering])).toEqual({
+        kind: "Unknown",
+        reason: "WorkerUnavailable",
+      });
+    }
+    fault = undefined;
+    const pending = optics.query([entering]);
+    current = { ...inputStamp, snapshotEpoch: inputStamp.snapshotEpoch + 1 };
+    expect(await pending).toEqual({ kind: "Unknown", reason: "StaleSnapshot" });
+  } finally {
+    life.abort();
+    pool.dispose();
+    await telemetry.shutdown();
+  }
+});
+
+it("keeps a detached planar zero-transmission witness but refuses a warped zero slot", async () => {
+  const opaqueGlass = { kind: "transmissive", transmittance: 0 } as const;
+  const a = sheet("planar-zero", 0, opaqueGlass);
+  const w = sheet("warped-zero", 0, opaqueGlass);
+  w.batch.positions[11] = 0.02;
+  const warped = {
+    ...w.instance,
+    prepared: {
+      ...w.instance.prepared,
+      construction: {
+        ...w.instance.prepared.construction,
+        accuracy: "conservative" as const,
+        bounds: { min: [-1, -1, 0], max: [1, 1, 0.021] } as const,
+      },
+    },
+  };
+  const telemetry = new Telemetry("optical.zero-thin", false);
+  const life = new AbortController();
+  const pool = harness(telemetry, (received) => {
+    if (received.data.kind !== "Observed" || received.data.results[0]?.kind !== "Unknown")
+      return received;
+    return {
+      ...received,
+      data: {
+        ...received.data,
+        results: [
+          {
+            kind: "Blocked",
+            distance: 2,
+            crossings: 1,
+            transmission: 0,
+            surface: { instance: warped.id, part: "patch", slot: "face" },
+            facet: [0, 0, 0, 0],
+          },
+        ],
+      },
+    };
+  });
+  const axial = { from: [0.25, -0.1, -2], to: [0.25, -0.1, 2] } as const;
+  try {
+    const opening = installWorkerOptics(
+      pool,
+      telemetry,
+      { stamp, covered: full, instances: [a.instance] },
+      () => stamp,
+      life.signal,
+    );
+    a.batch.positions.fill(0);
+    const planar = await opening;
+    expect(await planar.query([axial])).toMatchObject({
+      kind: "Observed",
+      rays: [{ kind: "Blocked", distance: 2, surface: { instance: a.instance.id } }],
+    });
+    const twisted = await installWorkerOptics(
+      pool,
+      telemetry,
+      { stamp, covered: full, instances: [warped] },
+      () => stamp,
+      life.signal,
+    );
+    expect(await twisted.query([axial])).toEqual({ kind: "Unknown", reason: "WorkerUnavailable" });
+  } finally {
+    life.abort();
     pool.dispose();
     await telemetry.shutdown();
   }

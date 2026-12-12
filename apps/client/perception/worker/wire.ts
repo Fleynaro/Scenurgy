@@ -14,6 +14,7 @@ import { countOpticalWork } from "../work";
 import type { OpticalStamp, OpticalRayResult, OpticalSegment } from "../static-rays";
 export type { OpticalSegment } from "../static-rays";
 import type { AssetBounds } from "@scenurgy/asset-sdk";
+import { retainOpaqueWitness } from "./opaque-witness";
 
 /** A single bounded static capture. Host-certified complete coverage remains independent of asset bounds. */
 export interface WorkerOpticalSnapshot {
@@ -126,9 +127,16 @@ export function decodeOpticalSegments(raw: unknown): readonly OpticalSegment[] {
   });
 }
 
+type VerifyFacet = ReturnType<typeof retainOpaqueWitness>["verify"];
+
 /** @param raw - Potentially stale or malformed worker result. @param ray - The host's original segment.
- * @returns A checked privileged ray outcome. Refusals carry no attributed geometry. */
-export function decodeOpticalRayResult(raw: unknown, ray: OpticalSegment): OpticalRayResult {
+ * @param verify - Exact installed host geometry, required for positive worker attribution.
+ * @returns A checked privileged ray outcome. No private source index escapes decoding. */
+export function decodeOpticalRayResult(
+  raw: unknown,
+  ray: OpticalSegment,
+  verify?: VerifyFacet,
+): OpticalRayResult {
   if (typeof raw !== "object" || !raw || !("kind" in raw))
     throw new RangeError("Invalid optical outcome");
   if (raw.kind === "Unknown") {
@@ -151,7 +159,7 @@ export function decodeOpticalRayResult(raw: unknown, ray: OpticalSegment): Optic
     raw.kind === "Blocked"
       ? ["kind", "transmission", "crossings", "surface", "distance"]
       : ["kind", "transmission", "crossings"],
-    raw.kind === "Blocked" ? ["incidentTransmission"] : [],
+    raw.kind === "Blocked" ? ["incidentTransmission", "facet"] : [],
   );
   const crossings = logicalCount(v.crossings);
   if (crossings > 512) throw new RangeError("Optical hit count outside profile");
@@ -181,18 +189,20 @@ export function decodeOpticalRayResult(raw: unknown, ray: OpticalSegment): Optic
   if (incident !== undefined && (typeof incident !== "number" || !(incident > 0 && incident <= 1)))
     throw new RangeError("Invalid incident light transmission");
   const s = logicalFields(v.surface, ["instance", "slot", "part"]);
-  return {
-    kind: "Blocked",
+  const result = {
+    kind: "Blocked" as const,
     crossings,
     distance: v.distance,
     ...(incident !== undefined && { incidentTransmission: incident }),
-    transmission: 0,
+    transmission: 0 as const,
     surface: {
       instance: parseDurableId(s.instance, "/optics/instance"),
       part: parseLocalId(s.part, "/optics/part"),
       slot: parseLocalId(s.slot, "/optics/slot"),
     },
   };
+  if (!verify?.(result, ray, v.facet)) throw RangeError("Unverified optical facet");
+  return result;
 }
 
 /** @param snapshot - Trusted complete membership; independently resident source arrays stay caller-owned.
@@ -264,5 +274,10 @@ export function packOpticalSnapshot(snapshot: WorkerOpticalSnapshot) {
     { stamp: snapshot.stamp, covered: snapshot.covered, instances },
     opticalMetadataLimits,
   );
-  return { metadata, buffers, triangles };
+  return {
+    metadata,
+    buffers,
+    triangles,
+    witness: retainOpaqueWitness(instances, buffers, snapshot.covered),
+  };
 }

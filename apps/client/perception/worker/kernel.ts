@@ -9,6 +9,7 @@ import type { Telemetry } from "@scenurgy/telemetry";
 import { logicalCount, logicalDigest, logicalFields } from "../../compute/logic/logic-input";
 import { createStaticOpticalRays, sameOpticalStamp } from "../static-rays";
 import type { OpticalStamp, OpticalRayResult } from "../static-rays";
+import type { OpticalFacet } from "../geometry";
 import {
   decodeOpticalSegments,
   decodeOpticalStamp,
@@ -168,13 +169,21 @@ export async function executeOpticalWork(
         slot = resident;
       if (!slot || slot.lease !== work.lease || !sameOpticalStamp(expected, slot.stamp))
         return { kind: "Unavailable" as const };
-      const results: OpticalRayResult[] = [];
+      const results: (OpticalRayResult & { readonly facet?: OpticalFacet })[] = [];
       for (const segment of segments) {
         if (results.length % 4 === 0) {
           await yieldWorker();
           signal.throwIfAborted();
         }
-        results.push(slot.cast({ ...segment, expected }));
+        let facet: OpticalFacet | undefined;
+        const observation = slot.cast({ ...segment, expected }, (source) => {
+          facet = source;
+        });
+        if (observation.kind !== "Blocked") results.push(observation);
+        else {
+          if (!facet) throw Error("Blocked ray has no indexed source");
+          results.push({ ...observation, facet });
+        }
       }
       span.setAttribute("scenurgy.optics.rays", results.length);
       span.setAttribute(

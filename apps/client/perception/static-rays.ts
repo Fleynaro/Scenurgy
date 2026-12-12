@@ -4,7 +4,7 @@ import { parseDurableId } from "@scenurgy/contracts";
 import type { DurableId, Vec3 } from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
 import { captureTriangles, subtract, validPoint } from "./geometry";
-import type { OpticalAttribution, StaticOpticalInstance } from "./geometry";
+import type { OpticalAttribution, OpticalFacet, StaticOpticalInstance } from "./geometry";
 import { coveredPrefix, crossingTolerance, intersect, interval } from "./intersections";
 import type { Crossing, Segment } from "./intersections";
 import { buildPatchIndex } from "./patch-index";
@@ -40,6 +40,9 @@ export function sameOpticalStamp(a: OpticalStamp, b: OpticalStamp | undefined): 
     a.snapshotEpoch === b.snapshotEpoch
   );
 }
+/** Private evidence receiver; neither the actor nor the display sees source indices. */
+type RecordFacet = (source: OpticalFacet) => void;
+
 /** A single privileged point-to-point query, not an actor-facing observation. */
 export interface OpticalRay {
   /** Reject stale requests before returning any spatial attribution. */
@@ -119,7 +122,7 @@ export function createStaticOpticalRays(
   instances: readonly StaticOpticalInstance[],
   profile: OpticalProfile = { maxDistance: 1000, maxVisits: 120000, maxHits: 512 },
   observe?: Observer,
-): (query: OpticalRay) => OpticalRayResult {
+): (query: OpticalRay, recordFacet?: RecordFacet) => OpticalRayResult {
   parseDurableId(stamp.world, "/optics/world");
   parseDurableId(stamp.timeline, "/optics/timeline");
   parseDurableId(stamp.frame, "/optics/frame");
@@ -149,7 +152,7 @@ export function createStaticOpticalRays(
   });
   const root = buildPatchIndex(captureTriangles(instances));
 
-  const trace = (query: OpticalRay, work: Work): OpticalRayResult => {
+  const trace = (query: OpticalRay, work: Work, recordFacet?: RecordFacet): OpticalRayResult => {
     const expected = query.expected;
     if (!sameOpticalStamp(pinned, expected)) return { kind: "Unknown", reason: "StaleSnapshot" };
     if (!validPoint(query.from) || !validPoint(query.to))
@@ -216,7 +219,8 @@ export function createStaticOpticalRays(
       if (
         material.kind === "opaque" ||
         (material.kind === "transmissive" && material.transmittance === 0)
-      )
+      ) {
+        recordFacet?.(first.triangle.source);
         return {
           kind: "Blocked",
           surface,
@@ -225,6 +229,7 @@ export function createStaticOpticalRays(
           transmission: 0,
           crossings,
         };
+      }
       if (material.kind === "transmissive") {
         throughput *= material.transmittance;
         if (throughput === 0) return { kind: "Unknown", reason: "NumericalRange" };
@@ -235,7 +240,7 @@ export function createStaticOpticalRays(
       ? { kind: "Unknown", reason: "CoverageGap" }
       : { kind: "Clear", transmission: throughput, crossings };
   };
-  return (query) => {
+  return (query, recordFacet) => {
     countOpticalWork("ray");
     const work: Work = { visits: 0, hits: 0 };
     let span: ReturnType<Observer> | undefined, result: OpticalRayResult | undefined;
@@ -245,7 +250,7 @@ export function createStaticOpticalRays(
       /* Observation is not evidence. */
     }
     try {
-      result = trace(query, work);
+      result = trace(query, work, recordFacet);
       return result;
     } finally {
       try {

@@ -27,8 +27,17 @@ export interface OpticalAttribution {
   readonly slot: LocalId;
 }
 
+/** Exact indexed origin, private to the worker/host evidence boundary. */
+export type OpticalFacet = readonly [
+  instance: number,
+  batch: number,
+  range: number,
+  firstIndex: number,
+];
+
 /** Two-sided actual triangle projected from the validated index buffers, not collider geometry. */
 export interface OpticalTriangle {
+  readonly source: OpticalFacet;
   readonly a: Vec3;
   readonly ab: Vec3;
   readonly ac: Vec3;
@@ -65,6 +74,47 @@ function triangleBounds(a: Vec3, b: Vec3, c: Vec3): AssetBounds {
   };
 }
 
+/** @param a - First transformed indexed vertex. @param b - Second. @param c - Third.
+ * @param face - Slot's independently held identity. @param source - Exact original index location.
+ * @param response - Slot optical mode, not a render shader guess.
+ * @returns One nondegenerate optical triangle in the shared frame. */
+export function opticalTriangle(
+  a: Vec3,
+  b: Vec3,
+  c: Vec3,
+  face: OpticalAttribution,
+  source: OpticalFacet,
+  response: OpticalTriangle["response"],
+): OpticalTriangle {
+  if (!validPoint(a) || !validPoint(b) || !validPoint(c))
+    throw new RangeError("Optical geometry outside reference frame precision");
+  const ab = subtract(b, a),
+    ac = subtract(c, a),
+    n = cross(ab, ac);
+  const length = Math.hypot(...n);
+  if (!(length > 0)) throw new RangeError("Triangle lost precision in optical frame");
+  return {
+    a,
+    ab,
+    ac,
+    normal: [n[0] / length, n[1] / length, n[2] / length],
+    bounds: triangleBounds(a, b, c),
+    face,
+    source,
+    response,
+  };
+}
+
+/** @param first - The reference plane of the exact slot. @param tri - Another indexed face.
+ * @returns Whether this face lies on the same verified thin plane. */
+export function sharesOpticalPlane(first: OpticalTriangle, tri: OpticalTriangle): boolean {
+  return (
+    Math.abs(dot(first.normal, subtract(tri.a, first.a))) <= 1e-10 &&
+    Math.abs(dot(first.normal, tri.ab)) <= 1e-10 &&
+    Math.abs(dot(first.normal, tri.ac)) <= 1e-10
+  );
+}
+
 /**
  * Compile and detach a *bounded* reference snapshot. SDK verifies recipe/level,
  * ranges, vertex data, alignment and part ownership before any visibility data
@@ -80,7 +130,7 @@ export function captureTriangles(
   const seen = new Set<DurableId>(),
     all: OpticalTriangle[] = [];
   let bytes = 32 * 1024 * 1024;
-  for (const instance of instances) {
+  for (const [instanceIndex, instance] of instances.entries()) {
     parseDurableId(instance.id, "/optics/instance");
     validateLocalPose(instance.pose, "/optics/pose");
     if (seen.has(instance.id) || instance.thinSheets.length > 1024)
@@ -103,7 +153,7 @@ export function captureTriangles(
     )
       throw new RangeError("Invalid thin-sheet convention");
     const groups = new Map<LocalId, OpticalTriangle[]>();
-    for (const batch of built.geometry) {
+    for (const [batchIndex, batch] of built.geometry.entries()) {
       const vertex = (index: number): Vec3 => {
         const at = batch.indices[index];
         if (at === undefined) throw new Error("Validated optical triangle lost an index");
@@ -112,35 +162,25 @@ export function captureTriangles(
           z = batch.positions[3 * at + 2];
         if (x === undefined || y === undefined || z === undefined)
           throw new Error("Missing validated optical vertex");
-        const point = applyPose([x, y, z], instance.pose);
-        if (!validPoint(point))
-          throw new RangeError("Optical geometry outside reference frame precision");
-        return point;
+        return applyPose([x, y, z], instance.pose);
       };
-      for (const range of batch.surfaces) {
+      for (const [rangeIndex, range] of batch.surfaces.entries()) {
         const slot = slots.get(range.slot);
         if (slot === undefined) throw new Error("Missing validated optical slot");
         const rows = groups.get(slot.id) ?? [];
         if (!groups.has(slot.id)) groups.set(slot.id, rows);
         const face = Object.freeze({ instance: instance.id, part: slot.part, slot: slot.id });
         for (let i = range.firstIndex; i < range.firstIndex + range.indexCount; i += 3) {
-          const a = vertex(i),
-            b = vertex(i + 1),
-            c = vertex(i + 2);
-          const ab = subtract(b, a),
-            ac = subtract(c, a),
-            n = cross(ab, ac);
-          const length = Math.hypot(...n);
-          if (!(length > 0)) throw new RangeError("Triangle lost precision in optical frame");
-          rows.push({
-            a,
-            ab,
-            ac,
-            normal: [n[0] / length, n[1] / length, n[2] / length],
-            bounds: triangleBounds(a, b, c),
-            face,
-            response: { ...slot.optical },
-          });
+          rows.push(
+            opticalTriangle(
+              vertex(i),
+              vertex(i + 1),
+              vertex(i + 2),
+              face,
+              [instanceIndex, batchIndex, rangeIndex, i],
+              { ...slot.optical },
+            ),
+          );
         }
       }
     }
@@ -152,13 +192,7 @@ export function captureTriangles(
       // unresolved, not attenuation guessed once per material or once per face.
       const certified =
         first.response.kind !== "transmissive" ||
-        (declared.has(id) &&
-          rows.every(
-            (row) =>
-              Math.abs(dot(first.normal, subtract(row.a, first.a))) <= 1e-10 &&
-              Math.abs(dot(first.normal, row.ab)) <= 1e-10 &&
-              Math.abs(dot(first.normal, row.ac)) <= 1e-10,
-          ));
+        (declared.has(id) && rows.every((row) => sharesOpticalPlane(first, row)));
       for (const row of rows)
         all.push(certified ? row : { ...row, response: { kind: "unsupported" } });
     }
