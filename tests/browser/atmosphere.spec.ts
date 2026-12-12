@@ -326,6 +326,29 @@ test("canopy lights the PBR ground through a complete day at every real LOD", as
     }
     expect(trial.unrelated.mean).toBeGreaterThan(0.3);
   }
+  const water = await page.evaluate(() => window.skyReview.water());
+  await info.attach("water-return.json", {
+    body: JSON.stringify(water),
+    contentType: "application/json",
+  });
+  expect(water.error).toBe(0);
+  const [dry, wet] = water.results;
+  if (!dry || !wet) throw Error("Missing paired control");
+  expect(wet.textures).toBe(dry.textures);
+  expect(wet.draws).toEqual(dry.draws);
+  expect(wet.draws).toHaveLength(2);
+  expect(wet.day.red).toBeGreaterThan(dry.day.red + 15);
+  expect(Math.abs(wet.steep.red - dry.steep.red)).toBeLessThan(10);
+  expect(wet.day.spread).toBeGreaterThan(dry.day.spread + 6);
+  expect(wet.windy.contrast).toBeGreaterThan(wet.calm.contrast * 1.5);
+  expect(dry.windy).toEqual(dry.calm);
+  expect(wet.dawn.red).toBeGreaterThan(dry.dawn.red + 12);
+  expect(wet.day.blue).toBeGreaterThan(wet.storm.blue + 8);
+  expect(wet.storm.blue).toBeGreaterThan(wet.night.blue + 20);
+  expect(wet.hidden).toEqual(dry.hidden);
+  expect(dry.moving).toEqual(dry.day);
+  expect(wet.moving.digest).not.toBe(wet.day.digest);
+  expect(wet.replay).toEqual(wet.day);
   const beams = await page.evaluate(() => window.skyReview.beams());
   await info.attach("cloud-light-response.json", {
     body: JSON.stringify(beams),

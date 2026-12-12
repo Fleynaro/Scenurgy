@@ -254,6 +254,7 @@ export async function openSiteView(
       const known = mats.get(label);
       if (known) return known;
       const mat = finish(label, world, frame);
+      if (label === "water") atmosphere.reflectWater(mat);
       if (options.frontier || rim) new WindowHorizon(mat, footprint);
       mat.onError = (_effect, errors) => {
         rejectShader?.(new Error(errors));

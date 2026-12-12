@@ -415,8 +415,14 @@ function openReview() {
      * Shift the draw and camera together, undoing an equal signed origin change.
      * Lighting, physical distances, seed and weather stay fixed. */
     async finishes() {
-      if (!sky) throw new Error("Missing active sky");
-      sky.edit({ hour: 12, daySeconds: 0, cover: 0, visibility: 10000 });
+      sky?.dispose();
+      let origin: readonly [number, number, number] = [0, 0, 0];
+      const lease = mountAtmosphere(scene, {
+        seed: parseWorldSeed(9217),
+        origin: () => origin,
+        settings: { hour: 12, daySeconds: 0, cover: 0, visibility: 10000 },
+      });
+      sky = lease;
       const samples = [];
       const frame = new FinishFrame();
       const boards: ReturnType<typeof CreateGround>[] = [];
@@ -437,11 +443,13 @@ function openReview() {
           if (slot === "stone") new StoneDetail(m, frame);
           else if (slot === "preview") new StoneDetail(m);
           else if (slot !== "plain") new SiteSurfaceDetail(m, slot, frame);
+          if (slot === "water") lease.reflectWater(m);
           if (slot !== "preview") new WindowHorizon(m, () => undefined);
           board.material = m;
           try {
             await ready();
             const capture = (east: number, south: number, dx = 0, dz = 0) => {
+              origin = [east + dx, 0, south + dz];
               frame.move([east + dx, south + dz]);
               board.position.set(-dx, 0, -dz);
               camera.position.set(-dx, 1, 1.25 - dz);
@@ -495,6 +503,123 @@ function openReview() {
         };
       } finally {
         for (const board of boards) board.dispose(false, true);
+        floor.setEnabled(true);
+      }
+    },
+    /** @returns Grazing water responses at identical camera rays. The dry
+     * control differs only by the absence of the reflection plugin. */
+    async water() {
+      sky?.dispose();
+      const noon = { hour: 12, daySeconds: 0, wind: 8, cover: 0, visibility: 100000 } as const;
+      const lease = mountAtmosphere(scene, {
+        seed: parseWorldSeed(1241),
+        level: 1,
+        settings: noon,
+      });
+      sky = lease;
+      floor.setEnabled(false);
+      const lake = CreateGround("open water", { width: 100, height: 100 }, scene);
+      const original = engine.getDeltaTime.bind(engine);
+      const fov = camera.fov;
+      camera.fov = 0.49;
+      const materials: PBRMaterial[] = [];
+      const results = [];
+      try {
+        for (const water of [false, true]) {
+          const m = new PBRMaterial("test water", scene);
+          materials.push(m);
+          m.albedoColor = new Color3(0.027, 0.2, 0.28);
+          m.metallic = 0;
+          m.roughness = 0.19;
+          // Deliberately reverse the registration order relative to the Site
+          // renderer. The horizon guard must still attenuate the final sheen.
+          let distant = false;
+          new WindowHorizon(m, () =>
+            distant ? { x: 0, z: 0, halfWidth: 0.1, halfDepth: 0.1 } : undefined,
+          );
+          if (water) lease.reflectWater(m);
+          lake.material = m;
+          await ready();
+          const read = (height = 1.8) => {
+            camera.position.set(0, height, 5);
+            camera.setTarget(new Vector3(0, 0, -8));
+            draws.length = 0;
+            scene.render();
+            const pixels = new Uint8Array(144 * 32 * 4);
+            gl.readPixels(278, 204, 144, 32, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+            let count = 0,
+              red = 0,
+              blue = 0,
+              low = 255,
+              high = 0,
+              contrast = 0,
+              digest = 0;
+            for (let i = 0; i < pixels.length; i += 4) {
+              const r = Number(pixels[i]),
+                b = Number(pixels[i + 2]);
+              count++;
+              red += r;
+              blue += b;
+              low = Math.min(low, r);
+              high = Math.max(high, r);
+              // Compare horizontal neighbours at a fixed angular
+              // separation, not brightness changes with distance.
+              if (count % 144 > 11) contrast += Math.abs(r - Number(pixels[i - 44]));
+              digest = Math.imul(digest ^ r, 16777619);
+            }
+            return {
+              red: red / count,
+              blue: blue / count,
+              spread: high - low,
+              contrast: contrast / (132 * 32),
+              digest,
+            };
+          };
+          lease.reset();
+          const day = read(),
+            steep = read(18);
+          lease.edit({ wind: 0 });
+          const calm = read();
+          lease.edit({ wind: 34 });
+          const windy = read();
+          lease.edit({ hour: 5.5, wind: 8 });
+          const dawn = read();
+          lease.edit({ hour: 12, clouds: "storm", cover: 1 });
+          const storm = read();
+          lease.edit({ hour: 0, cover: 0 });
+          const night = read();
+          lease.reset();
+          lease.edit({ daySeconds: 86400 });
+          engine.getDeltaTime = () => 40;
+          for (let i = 0; i < 30; i++) scene.onBeforeCameraRenderObservable.notifyObservers(camera);
+          lease.edit(noon);
+          const moving = read();
+          lease.reset();
+          const replay = read();
+          distant = true;
+          const hidden = read();
+          results.push({
+            water,
+            day,
+            steep,
+            calm,
+            windy,
+            dawn,
+            storm,
+            night,
+            moving,
+            replay,
+            hidden,
+            draws: [...draws],
+            textures: scene.textures.length,
+          });
+        }
+        return { results, error: gl.getError() };
+      } finally {
+        engine.getDeltaTime = original;
+        camera.fov = fov;
+        lake.dispose();
+        for (const m of materials) m.dispose();
         floor.setEnabled(true);
       }
     },

@@ -319,6 +319,7 @@ export async function openTerrainWindow(
         return centre ? [centre.x * surfaceCellMetres, 0, centre.z * surfaceCellMetres] : [0, 0, 0];
       },
     });
+    atmosphere.reflectWater(waterFinish);
     const cast = terrainShadows(scene, atmosphere.sun, volume);
     /** @param visible - All and only the now-displayed tree owners.
      * One optical handoff per window, not one scan per camera frame. */

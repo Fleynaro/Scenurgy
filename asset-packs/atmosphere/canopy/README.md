@@ -41,3 +41,11 @@ Local Linux Node 22.16.0 diagnostic review, 2026-12-12: 10 fixed 700 × 440 view
 This is one estimate for the local lighting rig, not per-surface shadow mapping. Moving horizontally can change the estimate for the whole scene. Raising the observer or turning in place cannot. The active source costs at most ten filtered scalar samples (40 byte reads from the existing lattice for a mixed sky), no extra GPU pass, texture or per-owner state. At zero response, zero power, a clear sky or complete cover, no probing occurs. The [unit matrix](../../../tests/unit/atmosphere-beams.test.ts) covers 605 paired sun/moon positions across all five morphologies, transfer bounds, signed wrap, LOD invariance and a moving wind. The [GL survey](../../../tests/browser/atmosphere.spec.ts) classifies 17 positions by the visible disk pixel, then compares illumination on the actual ground under those same columns.
 
 **What if?** A high-altitude observer can see decks from above; the same field follows a rotated, signed moving camera with no special map name or generated role. Setting cover to zero leaves the celestial field and lighting active. The SDK accepts replacement projections without changing the World solver. The current projection assumes a tangent plane and horizontal cloud sheets; no precipitation, volumetric weather simulation, precise astronomical ephemeris or local cloud-shadow map is asserted.
+
+[Reflected sky](water.ts) is a low-frequency upper colour for air/water
+interfaces. It uses the field's molecular column, the azimuth-averaged
+Rayleigh phase and area-mean cloud transmission. The lower colour is always
+the field's own horizon. The [viewport projection](../../../apps/client/rendering/atmosphere/water.ts)
+supplies directional twilight, antialiased slopes and Fresnel weighting
+without duplicating the Sun or Moon as another set of direct lights. This
+additional sampler does not change the v4 field, inputs or optical identity.

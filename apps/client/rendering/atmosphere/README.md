@@ -25,3 +25,36 @@ The [player daylight check](../../../../tests/browser/sky-controls.spec.ts) comp
 **Sky → Light and mist → Passing cloud shade** controls the [direct-irradiance estimate](../../../../asset-packs/atmosphere/canopy/README.md). Zero preserves the area-average illumination. At full response the local sun and moon lights follow the resolved layer at the projected patch, including advection and signed flight. The public field frame still reports the unmodified area mean. No World state or surface-specific shadow map is created.
 
 **Cached sunlight.** The [solar beam](solar-light.ts) keeps a separate axis for the actual depth-map capture. Babylon uses the current light orientation even when sampling an older map. Moving that orientation alone made shadows slide before a refresh. The direct lighting still advances every frame. The map updates after ~0.1° at most eight times per second of active clock time. An explicit scrub or changed shadow volume bypasses the timer. The [projection tests](../../../../tests/unit/atmosphere-shadow.test.ts) compare Babylon's native matrices between captures, change bounds with a frozen clock and drive 125 synthetic ticks of a one-minute day. This bounds refresh requests; it is not a device frame-time measurement.
+
+**Open water.** Before compiling a known water finish, call
+`atmosphere.reflectWater(material)` once. The [PBR modifier](water.ts) follows
+the visible origin and active clock of that same viewport. Three wind-driven
+wave slopes perturb the existing direct-light normals. Trilinear sampling
+filters unresolved bands before they warp finer wavelets. Double-precision
+lattice reduction keeps the uploaded phases small across signed block shifts.
+The Schlick return uses an air/water normal-incidence reflectance of 0.0204
+and the [broad sky probe](../../../../asset-packs/atmosphere/canopy/water.ts)
+before the resident rim and atmospheric fog. This uses fourteen scalar
+uniforms and three filtered reads of the existing sky lattice per fragment
+on those finishes, not a second scene, texture, light or render pass.
+
+Only the real terrain lake / signed water layer and the Site water slot use
+this path. There is no implied change to bank height, held water level, body,
+pick, wet claim or camera crossing. The probe does not reflect nearby scenery,
+trace individual clouds, model refraction through a water volume or certify
+visibility under the surface. Wave motion is presentation-only, not part
+of a save. Solar scrubbing freezes movement. Resetting the sky rewinds the
+phases to the admitted seed; cold optics comparisons use the same stopped clock.
+
+[Water tests](../../../../tests/unit/atmosphere-water.test.ts) cover signed
+phase, exposure, polar light and retirement. The [GL comparison](../../../../tests/browser/atmosphere.spec.ts)
+keeps an untreated PBR control beside the tilted reflection rays, checks
+wind, reset, material masking, native draw and texture counts, and exercises
+both viewer plugin orders on rebased ground.
+
+In a local Chromium/SwiftShader G flight (820 × 560), the same signed
+lake was sampled 6.2 m and 2.8 m above the water, including still air and a
+34 m/s wind at the lower eye. Rejecting a regular three-sine design mattered:
+over 15 horizontal 500-pixel strips in the same noon view, the mean strongest
+row autocorrelation at lags 40–214 px fell from 0.53 to 0.19. This diagnostic
+compares repeated structure, not image quality or physical device performance.

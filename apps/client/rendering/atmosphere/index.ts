@@ -11,6 +11,8 @@ import { CanopyBuilder, daylight, directBeam, observerVisibility } from "@scenur
 import type { Atmosphere, SkyFrame } from "@scenurgy/atmosphere-pack";
 import type { Vec3, WorldSeed } from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
+import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { WaterLight, WaterReflection } from "./water";
 import { SolarLight } from "./solar-light";
 import { CloudBudget } from "./budget";
 import { opticalUniforms } from "./uniforms";
@@ -50,6 +52,8 @@ export interface AtmosphereLease {
   readonly frame: SkyFrame;
   /** @param changes - Sparse atomic overrides. Invalid edits preserve the previous field. */
   edit(changes: Partial<Atmosphere>): void;
+  /** @param material - Uncompiled water finish belonging to this scene. */
+  reflectWater(material: PBRMaterial): void;
   /** Restore the mounted profile and clock, including both cloud offsets. */
   reset(): void;
   /** Release resources, camera observer and projection; idempotent. */
@@ -146,6 +150,7 @@ export function mountAtmosphere(scene: Scene, options: AtmosphereOptions): Atmos
     material.setTexture("lattice", texture);
     const budget = new CloudBudget(asset.octaves, options.level === undefined);
     const uniforms = opticalUniforms(material, asset.size, asset.noise[0] ?? 0);
+    let water: WaterLight | undefined;
     const mesh = new Mesh("atmosphere:sky", scene);
     release.push(() => {
       mesh.dispose();
@@ -226,6 +231,7 @@ export function mountAtmosphere(scene: Scene, options: AtmosphereOptions): Atmos
         bands: budget.bands,
         pixel: (camera?.fov ?? 0.8) / Math.max(1, engine.getRenderHeight()),
       });
+      water?.project(p, frame, origin, stepSeconds, deck.windX, deck.windZ);
       // Babylon light directions point from emitter to scene, the inverse
       // of the angular vectors used by reflection, highlights and disk masks.
       sun.direction.set(-frame.sun[0], -frame.sun[1], -frame.sun[2]);
@@ -282,6 +288,7 @@ export function mountAtmosphere(scene: Scene, options: AtmosphereOptions): Atmos
         if (rewind) {
           field = installed;
           uniforms.rewind();
+          water?.rewind();
         } else {
           field = daylight.prepare({ ...field.parameters, hour: frame.hour, ...changes });
         }
@@ -310,6 +317,15 @@ export function mountAtmosphere(scene: Scene, options: AtmosphereOptions): Atmos
       },
       edit(changes) {
         revise(changes);
+      },
+      reflectWater(finish) {
+        if (disposed || finish.getScene() !== scene)
+          throw new Error("Expected live, scene-owned water");
+        if (!water) {
+          water = new WaterLight(lattice.size);
+          water.project(field.parameters, frame, options.origin?.(), 0, 0, 0);
+        }
+        new WaterReflection(finish, water, texture);
       },
       reset() {
         revise({}, true);
