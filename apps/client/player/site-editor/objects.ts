@@ -237,10 +237,26 @@ export function createObjects(
   const kind = choices(relations),
     distance = numberInput(0, 96, 1, 4);
   const distField = labeled("Distance (cells)", distance);
+  const deck = element("select");
+  const deckField = labeled("Crossing on this route", deck);
+  let recent: SiteSketch["features"];
+  const updateCrossings = (sketch: SiteSketch) => {
+    if (!vocabulary.traverse || (recent === sketch.features && deck.options.length)) return;
+    recent = sketch.features;
+    const selected = deck.value;
+    const available = (sketch.features ?? []).filter((f) => f.crossing);
+    deck.replaceChildren(
+      new Option("Any walkable route", ""),
+      ...available.map((f) => new Option("Across " + f.id, f.id)),
+    );
+    if (available.some((f) => f.id === selected)) deck.value = selected;
+    deck.disabled = !available.length;
+  };
   const relationFields = element("div", undefined, "site-fields");
   const needsDistance = (key: string) => key !== "connect" && key !== "servedBy";
   const syncDistance = () => {
     distField.hidden = !needsDistance(kind.value);
+    deckField.hidden = kind.value !== "connect";
   };
   kind.addEventListener("change", syncDistance);
   syncDistance();
@@ -258,6 +274,7 @@ export function createObjects(
               ...pair,
               kind: kind.value as SiteLink["kind"],
               distance: kind.value === "connect" ? 1 : distance.valueAsNumber,
+              ...(kind.value === "connect" && deck.value && { via: deck.value }),
             };
       if (
         sketch.links.some(
@@ -265,6 +282,7 @@ export function createObjects(
             l.from === link.from &&
             l.to === link.to &&
             l.kind === link.kind &&
+            l.via === link.via &&
             l.distance === link.distance,
         )
       )
@@ -277,6 +295,7 @@ export function createObjects(
     labeled("Relationship", kind),
     labeled("To object", to),
     distField,
+    ...(vocabulary.traverse ? [deckField] : []),
     linkButton,
   );
   const linkSummary = element("summary", "Relationships");
@@ -362,6 +381,7 @@ export function createObjects(
       previousStyle = sketch.style;
       showSelection();
     }
+    updateCrossings(sketch);
     linkButton.disabled = sketch.items.length < 2;
     if (sketch.links !== previousLinks) {
       linkSummary.textContent = "Relationships (" + String(sketch.links.length) + ")";
@@ -374,6 +394,7 @@ export function createObjects(
             link.to +
             " · " +
             relations[link.kind] +
+            (link.via ? " · across " + link.via : "") +
             (needsDistance(link.kind) ? " · " + String(link.distance) + " cells" : "");
           const drop = button("Remove", () => {
             ports.edit((s) => ({ ...s, links: s.links.filter((l) => l !== link) }));

@@ -1,5 +1,5 @@
 import type { SpatialBudget } from "@scenurgy/spatial-solver";
-import type { Cell, SitePlan, SiteRequest } from "./model";
+import type { Cell, SitePlan, SiteRequest, SiteLink } from "./model";
 import { address, cell, directions } from "./lattice";
 
 /** @param path - A single observed boundary-to-boundary named water course.
@@ -44,18 +44,19 @@ export function riverBanks(path: readonly Cell[], n: number, budget?: SpatialBud
 }
 
 /** @param request - Expanded pairs. No endpoint names or actual river positions
- * are interpreted here. @param budget - Bound the extra work by pair count.
+ * are interpreted here. @param budget - Charge the planner per pair. The
+ * editor passes only its bounded link list and never runs a placement trial.
  * @returns A proved conflict when alternating banks around a cycle would force
  * one entrance onto both banks of the same river. A bipartite graph alone never
  * proves a fit: a subsequent placement still has to provide the real approaches. */
 export function contradictoryCrossing(
-  request: SiteRequest,
-  budget: SpatialBudget,
+  request: { readonly links: readonly Pick<SiteLink, "from" | "to" | "via">[] },
+  budget?: SpatialBudget,
 ): string | undefined {
   const graphs = new Map<string, Map<string, string[]>>();
   for (const { via, from, to } of request.links) {
     if (via === undefined) continue;
-    budget.spend();
+    budget?.spend();
     const graph = graphs.get(via) ?? new Map<string, string[]>();
     graphs.set(via, graph);
     for (const [a, b] of [
@@ -76,7 +77,7 @@ export function contradictoryCrossing(
       for (const current of queue) {
         const opposite = !assigned.get(current);
         for (const next of graph.get(current) ?? []) {
-          budget.spend();
+          budget?.spend();
           if (assigned.has(next)) {
             if (assigned.get(next) !== opposite) return via;
           } else {

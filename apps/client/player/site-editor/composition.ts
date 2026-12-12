@@ -207,6 +207,7 @@ export function createComposition(
           (f.near ? " within " + cellMeasure(f.near.distance) + " of " + f.near.feature : ""),
         (state) => {
           if (
+            state.links.some((l) => l.via === f.id) ||
             state.items.some((i) => i.terrain?.some((l) => l.feature === f.id)) ||
             state.features?.some((other) => other.near?.feature === f.id)
           )

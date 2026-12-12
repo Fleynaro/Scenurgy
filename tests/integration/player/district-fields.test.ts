@@ -7,6 +7,7 @@ import {
 import { observeRiverSpans, type SiteSketch } from "@scenurgy/settlement-pack";
 import {
   districtSitePack,
+  traverseSitePack,
   installSiteProviders,
   restoreSite,
   siteAuthority,
@@ -272,4 +273,88 @@ it("warns about disjoint, bridge, road exclusion and lake masks without falsely 
     ],
   });
   expect(review(dry).empty).toContain("ember");
+});
+it("keeps actual river-dependent approaches distinct from ordinary paths in compact, manual and restored editor views", async () => {
+  const kit = await installSiteProviders([districtSitePack, traverseSitePack]);
+  const vocabulary = sketchVocabulary(kit),
+    field = createSitePromptField(vocabulary);
+  const link = { kind: "connect" as const, from: "guest", to: "beacon", via: "ember" };
+  const directed = { ...manual, links: [{ ...link, distance: 1 }] };
+  const raw = { ...proposed, links: [link] };
+  const decoded = readSiteSketch(field.encode(raw), vocabulary);
+  expect(decoded).toEqual(directed);
+  expect(field.guide).toContain("via?");
+  expect(Object.values(field.summary(field.encode(raw))).join(" ")).toContain("across ember");
+  const head = {
+    world: parseDurableId("site:turn", ""),
+    timeline: parseDurableId("site:path", ""),
+    revision: 0,
+    nextSequence: 1,
+    writerEpoch: 1,
+    seed: parseWorldSeed(104),
+    catalog: kit.metadata.lock,
+  };
+  const gate = new GenerationGateway(kit.metadata, siteAuthority(head, kit));
+  const draft = siteDraft(head, directed);
+  const candidate = canonicalJson(draft);
+  const a = await gate.admit(candidate),
+    b = await gate.admitDraft(siteDraft(head, decoded));
+  if (a.kind !== "Admitted" || b.kind !== "Admitted") throw Error("Could not admit crossing route");
+  expect(a.hash).toBe(b.hash);
+  expect(sketchCandidate(candidate, vocabulary)).toEqual(directed);
+  const prior = sketchVocabulary(await installSiteProviders([districtSitePack]));
+  expect(() => createSitePromptField(prior).encode(raw)).toThrow();
+  expect(sketchCandidate(candidate, prior)).toBeUndefined();
+  for (const mutation of [
+    { via: "west" },
+    { via: "other" },
+    { via: "" },
+    { kind: "near" },
+    { kind: "servedBy" },
+    { distance: 0 },
+    { from: "beacon" },
+  ])
+    expect(() => field.encode({ ...raw, links: [{ ...link, ...mutation }] })).toThrow();
+  const journal = new WorldJournal(head);
+  const result = await (
+    await siteGeneration(journal, undefined, { installation: kit })
+  ).handle(candidate, new AbortController().signal);
+  if (result.kind !== "Committed") throw Error(canonicalJson(result));
+  const cold = WorldJournal.recover(head, structuredClone(journal.captureRootCheckpoint()));
+  const { request, plan } = await restoreSite(cold, undefined, kit);
+  expect(observeRiverSpans(request, plan)?.get("ember")?.routes).toBe(1);
+});
+
+it("marks impossible crossing cycles and protects the endpoints of a catalog-owned route without rewriting any link", () => {
+  const contact = (from: string, to: string) => ({
+    from,
+    to,
+    kind: "connect" as const,
+    distance: 1,
+    via: "ember",
+  });
+  const two: SiteSketch = {
+    ...manual,
+    items: [...manual.items, { id: "forge", form: "trade" }],
+    links: [contact("guest", "beacon"), contact("beacon", "forge")],
+  };
+  const inspect = createMapReview();
+  expect(inspect(two).terrain).toEqual([]);
+  const linked = linkedScopes(
+    [{ id: "custom", op: "traverse:via", args: [{ ref: "guest" }, { ref: "forge" }, "ember"] }],
+    two,
+  );
+  expect(linked.routed("ember")).toBe(true);
+  expect(linked.routed("west")).toBe(false);
+  expect(inspect(linked.project(two)).terrain.join(" ")).toContain("cannot alternate banks");
+  expect(() => {
+    linked.protect({ ...two, items: manual.items });
+  }).toThrow(/structured editor/);
+  expect(() => {
+    linked.protect({ ...two, features: [] });
+  }).toThrow(/structured editor/);
+  expect(() => {
+    linked.protect({ ...two, samples: [] });
+  }).not.toThrow();
+  expect(two.links).toHaveLength(2);
 });

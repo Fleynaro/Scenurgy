@@ -1,4 +1,8 @@
-import { sitePaintConflict, siteVectorCells } from "@scenurgy/settlement-pack";
+import {
+  contradictoryCrossing,
+  sitePaintConflict,
+  siteVectorCells,
+} from "@scenurgy/settlement-pack";
 import type {
   Cell,
   SiteLayer,
@@ -95,6 +99,12 @@ export function createMapReview() {
       }
     }
     const terrain: string[] = [];
+    const cycle = contradictoryCrossing(sketch);
+    if (cycle)
+      terrain.push(
+        cycle +
+          ": crossing routes make a loop that cannot alternate banks. Change one relationship or its river.",
+      );
     for (const feature of sketch.features ?? []) {
       if (!feature.zones?.length) continue;
       const [primary, ...rest] = feature.zones.map((id) => cells.get("zone." + id));

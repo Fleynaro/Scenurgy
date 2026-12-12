@@ -167,6 +167,11 @@ export function createSitePromptField(vocabulary: SketchVocabulary): PromptField
             "features[].zones=[polygon IDs]. Lake or dry patch stays inside; river passes through. crossing:true requires a supported bridge across that river in the common region. Delegate stream/bank/deck positions.",
           ]
         : []),
+      ...(vocabulary.traverse
+        ? [
+            "connect via?:river ID with crossing:true. Opposite banks; all pairs via this river share a deck.",
+          ]
+        : []),
       "style={period,richness,hue} (0.2,0.58,28). First two 0..1 (traditional→advanced, plain→ornate); hue 0..360. Override item style independently.",
       "items[]: form or {form,id?,amount?,density?,coverage?,include?,terrain?,count?,uses?,pin?,region?,zones?,floors?,style?}. Abstract form activates that function; concrete stock stays idle unless uses lists goals. Codes: form[width×depth in cells,default/max floors]=goals. Unmarked=1×1 and one floor. Use qualified external IDs and unary uses. " +
         vocabulary.stockGuide,
@@ -276,7 +281,16 @@ export function createSitePromptField(vocabulary: SketchVocabulary): PromptField
               Connections:
                 s.links
                   .slice(0, 4)
-                  .map((l) => l.from + " → " + l.to + " (" + relations[l.kind] + ")")
+                  .map(
+                    (l) =>
+                      l.from +
+                      " → " +
+                      l.to +
+                      " (" +
+                      relations[l.kind] +
+                      (l.via ? " across " + l.via : "") +
+                      ")",
+                  )
                   .join(" · ") + (s.links.length > 4 ? ` +${String(s.links.length - 4)}` : ""),
             }
           : {}),

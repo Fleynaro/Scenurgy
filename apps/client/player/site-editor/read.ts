@@ -381,12 +381,27 @@ export function readSiteSketch(
     }),
     links: list(root.links, 4096, "/links").map((entry, i) => {
       const path = "/links/" + String(i),
-        row = object(entry, ["from", "to", "kind", "distance"], path);
+        row = object(
+          entry,
+          ["from", "to", "kind", "distance", ...(vocabulary.traverse ? ["via"] : [])],
+          path,
+        );
       const pair = {
         from: parseLocalId(row.from, path + "/from"),
         to: parseLocalId(row.to, path + "/to"),
       };
       const kind = member(row.kind, relations, path + "/kind");
+      const via = row.via === undefined ? undefined : parseLocalId(row.via, path + "/via");
+      if (
+        via !== undefined &&
+        (kind !== "connect" ||
+          pair.from === pair.to ||
+          !features.some((f) => f.id === via && f.kind === "river" && f.crossing))
+      )
+        return invalid(
+          path + "/via",
+          "Connect two distinct roles via a river with a required bridge",
+        );
       if (kind === "servedBy") {
         if (row.distance !== undefined)
           return invalid(path, "Specify a distance as a separate spatial constraint");
@@ -395,6 +410,7 @@ export function readSiteSketch(
       return {
         ...pair,
         kind,
+        ...(via !== undefined && { via }),
         distance: number(
           row.distance,
           kind === "connect" ? 1 : 0,

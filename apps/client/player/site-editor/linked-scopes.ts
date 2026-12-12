@@ -9,9 +9,29 @@ export function linkedScopes(extra: readonly ConstraintDraft[] = [], sketch?: Si
   const roles = new Map<string, Set<string>>();
   const terrain = new Map<string, Set<string>>();
   const bridges = new Set<string>();
+  const paths: SiteSketch["links"][number][] = [];
+  const riverUsers = new Set<string>();
   for (const { op, strength, args } of extra) {
     if (strength !== undefined && strength !== "hard") continue;
-    const [subject, target] = args;
+    const [subject, target, via] = args;
+    // A structured route can refer to a field-owned crossing. Do not
+    // permit the map to drop a participating role or its required bridge,
+    // or turn a custom predicate into an editable field with a new ID.
+    if (
+      op === "traverse:via" &&
+      typeof via === "string" &&
+      typeof subject === "object" &&
+      "ref" in subject &&
+      !subject.path &&
+      typeof target === "object" &&
+      "ref" in target &&
+      !target.path &&
+      sketch?.features?.some((f) => f.id === via)
+    ) {
+      paths.push({ from: subject.ref, to: target.ref, kind: "connect", distance: 1, via });
+      riverUsers.add(via);
+      continue;
+    }
     if (!target || typeof target !== "object" || !("shape" in target)) continue;
     const zone = sketch?.zones?.find((z) => "zone." + z.id === target.shape);
     if (!zone) continue;
@@ -41,10 +61,12 @@ export function linkedScopes(extra: readonly ConstraintDraft[] = [], sketch?: Si
     role: (id: string, zone: string) => !!roles.get(id)?.has(zone),
     area: (id: string, zone: string) => !!terrain.get(id)?.has(zone),
     crossing: (id: string) => bridges.has(id),
+    routed: (id: string) => riverUsers.has(id),
     project: (state: SiteSketch): SiteSketch => {
-      if (!roles.size && !terrain.size) return state;
+      if (!roles.size && !terrain.size && !paths.length) return state;
       return {
         ...state,
+        ...(paths.length && { links: [...state.links, ...paths] }),
         items: state.items.map((item) => merge(item, roles)),
         ...(state.features && {
           features: state.features.map((f) => ({
@@ -57,6 +79,20 @@ export function linkedScopes(extra: readonly ConstraintDraft[] = [], sketch?: Si
     // Refuse edits before they leave a dangling reference that prevents the catalog
     // itself from opening. Numeric snapshots still go through full host admission.
     protect: (next: SiteSketch) => {
+      if (paths.length) {
+        const available = new Set(next.items.map((i) => i.id));
+        for (const { from, to, via } of paths) {
+          if (
+            !via ||
+            !available.has(from) ||
+            !available.has(to) ||
+            !next.features?.some((f) => f.id === via && (f.crossing || bridges.has(via)))
+          )
+            throw Error(
+              "Update this route in the structured editor before removing either endpoint or its bridge.",
+            );
+        }
+      }
       for (const [assignments, entries] of [
         [roles, next.items],
         [terrain, next.features ?? []],

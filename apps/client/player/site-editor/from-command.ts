@@ -184,6 +184,16 @@ export function sketchCandidate(
         items.set(id, { ...item, uses: [...(item.uses ?? []), use as SketchUse] });
         continue;
       }
+      if (op === "traverse:via") {
+        links.push({
+          from: reference(args[0]),
+          to: reference(args[1]),
+          kind: "connect",
+          distance: 1,
+          via: text(args[2]),
+        });
+        continue;
+      }
       const kind = (Object.keys(relations) as SketchLink["kind"][]).find(
         (key) => "site:" + key === op,
       );

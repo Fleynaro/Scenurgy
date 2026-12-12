@@ -49,6 +49,8 @@ export function createDistrictControls(
     const f = selected();
     const bound = f?.zones?.includes(zone.value);
     const locked = linked.area(feature.value, zone.value);
+    const routed =
+      linked.routed(feature.value) || read().links.some((l) => l.via === feature.value);
     const fixedBridge = linked.crossing(feature.value);
     assign.disabled = !f || !zone.value || locked;
     assign.textContent = locked
@@ -60,12 +62,14 @@ export function createDistrictControls(
           : "Contain in region";
     crossing.hidden = f?.kind !== "river";
     crossing.disabled =
-      fixedBridge || !read().features?.find((v) => v.id === feature.value)?.zones?.length;
-    crossing.textContent = fixedBridge
-      ? "Bridge linked in catalog"
-      : f?.crossing
-        ? "Release bridge"
-        : "Require a bridge";
+      fixedBridge || routed || !read().features?.find((v) => v.id === feature.value)?.zones?.length;
+    crossing.textContent = routed
+      ? "Remove crossing routes first"
+      : fixedBridge
+        ? "Bridge linked in catalog"
+        : f?.crossing
+          ? "Release bridge"
+          : "Require a bridge";
     hint.textContent =
       !f || !zone.value
         ? "Add a named terrain feature and draw a region first."
