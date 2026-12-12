@@ -5,6 +5,7 @@ import type {
   GenerationCoordinatorOptions,
   GenerationExecution,
   GenerationSnapshot,
+  InstalledLayoutCapability,
 } from "@scenurgy/generation";
 import { known, LogicalSession, unknown } from "@scenurgy/solver";
 import type { OperationEvaluator } from "@scenurgy/solver";
@@ -120,6 +121,14 @@ function satisfies(
   );
   const accepted = solver.step(48, signal);
   return accepted.kind === "Witness" && accepted.assignment[input.role] === portalEntity.id;
+}
+
+/** @returns The same verified recipient for full host composition and a lazy player session.
+ * Bind the catalog loaded by this pack, never a proposed lock from a draft or archive.
+ * A new journal still goes through the coordinator's installation and F11 checks. */
+export async function terrainPortalCapability(): Promise<InstalledLayoutCapability> {
+  const { metadata } = await installedTerrainPortals();
+  return { catalog: metadata.lock, open: terrainPortalGeneration };
 }
 
 /** @param journal - Live writer with the precise installed catalog. @param options - Optional

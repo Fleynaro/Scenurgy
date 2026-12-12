@@ -19,13 +19,10 @@ export default {
       import("./specialists/elevation/terrain-design"),
     ]);
     const [caves, surface] = await Promise.all([
-      portal.installedTerrainPortals(),
+      portal.terrainPortalCapability(),
       design.installedTerrain(),
     ]);
-    return [
-      { catalog: caves.catalog, open: portal.terrainPortalGeneration },
-      { catalog: surface.catalog, open: elevation.terrainGeneration },
-    ];
+    return [caves, { catalog: surface.catalog, open: elevation.terrainGeneration }];
   },
   inspect: async (metadata, setting) => (await import("./inspection")).inspect(metadata, setting),
 } satisfies GenerationPack;

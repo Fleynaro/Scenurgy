@@ -153,7 +153,6 @@ export const subtractiveGround: PlayerCapability = {
     return review(context, canonicalJson({ ...draft, seed: context.seed }));
   },
   async open(source, controls, telemetry, signal) {
-    const { canvas, status } = controls;
     const span = telemetry.start("player.static-surface.open");
     const sourceTrace = telemetry.inject(span),
       parent = telemetry.extract(sourceTrace);
@@ -164,16 +163,22 @@ export const subtractiveGround: PlayerCapability = {
       signal.throwIfAborted();
       const journal = await (async () => {
         if (source.kind === "restored") return source.journal;
-        const { WorldJournal } = await import("@scenurgy/world");
+        // Only the selected pack may link this session. Enumerating all layouts here would
+        // load unrelated terrain and settlement solvers even for a single passage.
+        const [{ WorldJournal }, { InstalledLayoutRegistry }, recipient] = await Promise.all([
+          import("@scenurgy/world"),
+          import("@scenurgy/generation"),
+          host.terrainPortalCapability(),
+        ]);
         const writer = new WorldJournal(await genesis(source.request), {
           instrumentation: { start: observe },
         });
-        const coordinator = await host.terrainPortalGeneration(writer, {
+        const service = new InstalledLayoutRegistry([recipient], {
           observe,
           ...(controls.trace && { trace: controls.trace }),
         });
         signal.throwIfAborted();
-        const result = await coordinator.handle(source.request.command, signal);
+        const result = await service.handle(writer, source.request.command, signal);
         if (result.kind !== "Committed") {
           // Keep the coordinator's bounded reason for diagnostics. A geometric refusal is
           // not a transport failure; the uncommitted root is never returned or saved.
@@ -308,6 +313,8 @@ export const subtractiveGround: PlayerCapability = {
         observe,
       );
       signal.throwIfAborted();
+      // A rejected command or a missing retained cut must not acquire a display.
+      const { canvas, status } = controls;
       const view = await openStaticSurfaceView(
         canvas,
         {
