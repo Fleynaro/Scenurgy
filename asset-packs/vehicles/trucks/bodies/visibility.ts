@@ -12,7 +12,7 @@ function mounted(...kinds: string[]) {
 /** @param kinds - Loads understood by this fitting.
  * @returns Alternatives that match the load and platform on the same unit. */
 function loaded(...kinds: string[]) {
-  const beds = ["flatbed", "dropside", "dump", "logging", "carrier", "tow", "crane"];
+  const beds = ["flatbed", "dropside", "dump", "logging", "carrier", "tow"];
   return [
     { bodyKind: beds, cargo: kinds },
     { trailerBody: beds, trailerCount: [1, 2], trailerCargo: kinds },
