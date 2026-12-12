@@ -34,6 +34,20 @@ import toothbrush from "../bath/toothbrush";
 import toothpasteTube from "../bath/toothpaste-tube";
 import towelRail from "../bath/towel-rail";
 import bathSponge from "../bath/bath-sponge";
+import pottedPlant from "../decor/potted-plant";
+import vase from "../decor/vase";
+import candlestick from "../decor/candlestick";
+import pictureFrame from "../decor/picture-frame";
+import wallMirror from "../decor/wall-mirror";
+import hourglass from "../decor/hourglass";
+import tabletopChest from "../decor/tabletop-chest";
+import incenseHolder from "../decor/incense-holder";
+import throwPillow from "../soft-goods/throw-pillow";
+import rolledTowel from "../soft-goods/rolled-towel";
+import rug from "../soft-goods/rug";
+import curtain from "../soft-goods/curtain";
+import foldedBlanket from "../soft-goods/folded-blanket";
+import placemat from "../soft-goods/placemat";
 import type { GalleryBuilder, GalleryValues } from "@scenurgy/asset-sdk";
 import type { Level } from "./forge";
 import { construct } from "./construct";
@@ -74,6 +88,20 @@ const catalogue = [
   toothpasteTube,
   towelRail,
   bathSponge,
+  pottedPlant,
+  vase,
+  candlestick,
+  pictureFrame,
+  wallMirror,
+  hourglass,
+  tabletopChest,
+  incenseHolder,
+  throwPillow,
+  rolledTowel,
+  rug,
+  curtain,
+  foldedBlanket,
+  placemat,
 ] as const satisfies readonly GalleryBuilder[];
 export default catalogue;
 const byId = new Map(catalogue.map((item) => [item.id, item]));

@@ -59,6 +59,9 @@ const finishes = {
   soil: ["soil", 0x493426, 0.94, 0],
   leaf: ["foliage", "accent", 0.59, 0],
   petal: ["foliage", "trim", 0.56, 0],
+  pollen: ["foliage", 0xf6c145, 0.71, 0],
+  ink: ["paper", "trim", 0.76, 0],
+  print: ["paper", "body", 0.81, 0],
   sand: ["sand", "accent", 0.85, 0],
   paper: ["paper", "accent", 0.87, 0, "weave"],
 } as const satisfies Record<string, Surface>;

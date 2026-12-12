@@ -17,3 +17,5 @@ Each item folder records defaults, parts, geometry budgets, actual generated ima
 [Housekeeping](housekeeping/README.md) · [Bathroom](bath/README.md)
 
 [Lighting](lighting/README.md)
+
+[Decor](decor/README.md) · [Soft goods](soft-goods/README.md)
