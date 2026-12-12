@@ -26,6 +26,8 @@ and atomic rejection of dangling references through the production gateway.
 
 [Spatial sketch recovery](site-sketch.test.ts) reconstructs fields under a rebound command identity and rechecks complete intent hashes. Advanced preconditions, named obligations and soft preferences outside the basic form stay in the exact Director draft.
 
+[Metric population bounds](director-precise-volume.test.ts) sends two independent mixed-scale requests through the ordinary Standard prompt and World generation. An off-grid volume and an unrelated aligned volume crossing the signed survey edge both retain their exact authored predicates. A local rectangle, named member and shared palette remain editable. The cold plan checks full containment for the two unexpanded populations and real autonomous feeder roads for four outer plots. A narrow, independently edited pin that violates a retained volume fails without changing the original checkpoint.
+
 [Example deliveries](example-delivery.test.ts) feed every menu input through the portable codec, exact-lock discovery, command review, physical generation and a second idempotent delivery. Headless joinery uses the production geometry over the CPU fixture. The [browser suite](../../browser/player-examples.spec.ts) separately exercises the player, WebGL, worker and teardown lifetimes.
 
 [Independent presentation discovery](pack-presentation.test.ts) builds an isolated player registry with a [pack-owned access survey](pack-presentation.fixture.ts). Its form reaches ordinary prompt admission and its projection reads the committed construction again on restore.

@@ -1,6 +1,6 @@
 import { decodeStrictJson } from "@scenurgy/contracts";
 import { siteType } from "@scenurgy/settlement-pack";
-import type { GenerationDraft, OperandDraft, ShapeDraft } from "@scenurgy/contracts";
+import type { GenerationDraft, OperandDraft, ShapeDraft, Vec2 } from "@scenurgy/contracts";
 import type {
   Cell,
   ZoneField,
@@ -77,19 +77,29 @@ export function sketchCandidate(
       typeof operand === "object" &&
       "shape" in operand &&
       (!operand.shape.startsWith(prefix) || retained.has(operand.shape));
-    const vertices = (
-      key: string,
-      points: readonly (readonly [number, number])[],
-      bias: number,
-    ): readonly Cell[] | undefined => {
+    /** @param key - Original shape identity. @param project - Exact map representation.
+     * @returns Editable geometry, or leaves the original to the lossless linker.
+     * Never convert a different failure into apparent successful discovery. */
+    const mapGeometry = <T>(key: string, project: () => T): T | undefined => {
+      if (retained.has(key)) return;
       try {
-        return points.map(([x, z]) => [grid(x / step - bias), grid(z / step - bias)] as const);
+        return project();
       } catch (error) {
         if (!linked || !(error instanceof OffGridSketchCoordinate)) throw error;
         retained.add(key);
         return undefined;
       }
     };
+    /** @param key - Source geometry ID. @param points - Metre X/Z pairs, not cell indices.
+     * @param bias - Zero for grid corners, half a cell for centreline vertices. */
+    const vertices = (
+      key: string,
+      points: readonly Vec2[],
+      bias: number,
+    ): readonly Cell[] | undefined =>
+      mapGeometry(key, () =>
+        points.map(([x, z]) => [grid(x / step - bias), grid(z / step - bias)] as const),
+      );
     const limits: NonNullable<SiteSketch["limits"]>[number][] = [];
     const features = new Map<string, SketchFeature>(),
       decks = new Map<string, SketchCrossing>();
@@ -327,16 +337,32 @@ export function sketchCandidate(
           return;
         items.set(id, { ...item, zones: [...(item.zones ?? []), target.shape.slice(5)] });
       }
-      if (op === "site:inside" && geometry?.kind === "volume")
-        items.set(id, {
-          ...item,
-          region: [
-            grid(geometry.min[0] / step),
-            grid(geometry.min[2] / step),
-            grid(geometry.max[0] / step - 1),
-            grid(geometry.max[2] / step - 1),
-          ],
+      if (op === "site:inside" && geometry?.kind === "volume") {
+        const target = args[1];
+        if (!target || typeof target !== "object" || !("shape" in target)) return;
+        const region = mapGeometry(target.shape, () => {
+          const left = grid(geometry.min[0] / step),
+            top = grid(geometry.min[2] / step),
+            right = grid(geometry.max[0] / step - 1),
+            bottom = grid(geometry.max[2] / step - 1);
+          // A survey can constrain complete cells inside a precise box, or
+          // intersect it with the survey's boundary. The editable rectangle
+          // denotes its actual full box, not that rounded/clipped cell set.
+          if (
+            geometry.min[1] !== -64 ||
+            geometry.max[1] !== 256 ||
+            left < 0 ||
+            top < 0 ||
+            right >= size ||
+            bottom >= size ||
+            left > right ||
+            top > bottom
+          )
+            throw new OffGridSketchCoordinate("Footprint extends beyond the editable survey");
+          return [left, top, right, bottom] as const;
         });
+        if (region) items.set(id, { ...item, region });
+      }
       if (op === "site:floors") items.set(id, { ...item, floors: scalar(args[1]) });
       if (op === "site:finish") items.set(id, { ...item, style: palette(args.slice(1)) });
     }
