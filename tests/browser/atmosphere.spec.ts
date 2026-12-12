@@ -218,6 +218,9 @@ test("canopy lights the PBR ground through a complete day at every real LOD", as
     expect(Math.abs((boundary.edge[i] ?? -255) - channel)).toBeLessThanOrEqual(1);
   expect(boundary.restored).toEqual(boundary.centre);
   expect(boundary.returned).toEqual(boundary.edge);
+  expect(boundary.guarded).toEqual(boundary.restored);
+  expect(boundary.distant).toEqual(boundary.edge);
+  expect(boundary.signed).toEqual(boundary.edge);
   // Match the actual sky and a surface faded to weather at sunset.
   // The warm sunward band above that transition must remain visible.
   for (const [i, channel] of boundary.duskGround.entries())

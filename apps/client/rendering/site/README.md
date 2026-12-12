@@ -6,6 +6,8 @@ The player uploads completed material batches through [openSiteView](index.ts). 
 
 The presentation floor is a non-pickable shadow catcher. Its outer edge blends into the same horizon as the sky. During signed flight the floor is hidden; retained and newly acquired survey finishes both use the currently displayed [horizontal footprint](../atmosphere/horizon.ts). The first lamp may arrive in a later block. Breaking or closing a projection does not alter stored street power or World weather.
 
+Before extension, a [survey rim](survey-rim.ts) softens distant ground, river and canopy edges in a shallow **Free flight** view from inside the survey. At least 18 m or five cells around the eye (whichever is larger) stay clear of this extra blend. Pitching toward the ground or leaving the survey fades it out. Orbit, walking and external inspection show the underlying finite boundary. This optical treatment creates no new terrain, native contact or ownership. A displayed signed window always takes precedence; reset and exit restore the finite view.
+
 Drag to orbit, scroll or pinch to zoom, and right-drag to pan. The canonical side and top views use orthographic projection. Object framing uses the extents of the emitted stock. Asset IDs, camera focus and row-strip order have independent lifetimes.
 
 In free flight the [inspection reader](inspection.ts) resolves each material-local face to its placed owner and outlines that owner's measured extent. A landscape pick highlights the selected surface range. Grid cells retain the survey's corner origin. Hit and placement coordinates use the centred, Y-up viewport frame, including the actual offset and rotation of paired stock.

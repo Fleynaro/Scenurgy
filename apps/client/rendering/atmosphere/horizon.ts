@@ -9,6 +9,15 @@ export interface ResidentFootprint {
   readonly z: number;
   readonly halfWidth: number;
   readonly halfDepth: number;
+  /** Optional static-survey protection. Never applied to a signed lease. */
+  readonly guard?: {
+    /** Metres of unmasked inspection around the eye. */
+    readonly radius: number;
+    /** Horizontal viewing weight, from no survey rim to complete attenuation. */
+    readonly strength: number;
+    /** Ratio of this half-width to the original shadow-catcher half-width. */
+    readonly backdrop: number;
+  };
 }
 
 /**
@@ -29,17 +38,23 @@ export class WindowHorizon extends MaterialPluginBase {
     super(material, "ScenurgyWindowHorizon", 182, {}, true, true);
   }
 
-  /** @returns One vec4 shared by every surface in the same footprint. */
+  /** @returns Shared footprint and optional visual guard, never per-owner data. */
   public override getUniforms() {
     return {
-      ubo: [{ name: "scWindow", size: 4, type: "vec4" }],
-      fragment: "uniform vec4 scWindow;",
+      ubo: [
+        { name: "scWindow", size: 4, type: "vec4" },
+        { name: "scGuard", size: 3, type: "vec3" },
+      ],
+      fragment: "uniform vec4 scWindow; uniform vec3 scGuard;",
     };
   }
 
   /** @param buffer - Current material buffer. Zero means that only ordinary weather applies. */
   public override bindForSubMesh(buffer: UniformBuffer): void {
     const bounds = this.current();
+    const guard = bounds?.guard;
+    if (guard) buffer.updateFloat3("scGuard", 1 / guard.radius, guard.strength, guard.backdrop);
+    else buffer.updateFloat3("scGuard", 0, 0, 0);
     if (!bounds) {
       buffer.updateFloat4("scWindow", 0, 0, 0, 0);
       return;
@@ -59,6 +74,19 @@ export class WindowHorizon extends MaterialPluginBase {
           vec2 scOffset = abs(vPositionW.xz - scWindow.xy) * scWindow.zw;
           float scEdge = max(max(scOffset.x,scOffset.y), 0.82*length(scOffset));
           float scBlend = smoothstep(0.69,0.975,scEdge);
+          if (scGuard.x > 0.0) {
+            // Only a finite free-flight survey uses this branch. Preserve the
+            // complete near field and feather to full range over one more
+            // radius. Squared horizontal distance keeps crowns and roots in
+            // step and costs no per-fragment ray normalisation.
+            vec2 scLocal = (vPositionW.xz - vEyePosition.xz) * scGuard.x;
+            float scDistant = smoothstep(1.0,4.0,dot(scLocal,scLocal));
+            float scRim = max(max(scOffset.x,scOffset.y),0.76*length(scOffset));
+            float scAerial = smoothstep(0.78,0.995,scRim) * scDistant * scGuard.y;
+            // Retain the old distant shadow-catcher fade even as the eye
+            // turns away and survey protection drops back to zero.
+            scBlend = max(scAerial,smoothstep(0.69,0.975,scEdge*scGuard.z));
+          }
           finalColor.rgb = mix(finalColor.rgb,vFogColor,scBlend);
         #endif
       `,

@@ -9,7 +9,8 @@ import { PointerEventTypes } from "@babylonjs/core/Events/pointerEvents";
 import { publishSkyControls } from "../atmosphere/controls";
 import { parseWorldSeed } from "@scenurgy/contracts";
 import type { WorldSeed } from "@scenurgy/contracts";
-import { WindowHorizon } from "../atmosphere/horizon";
+import { WindowHorizon, type ResidentFootprint } from "../atmosphere/horizon";
+import { surveyRim } from "./survey-rim";
 import { mountAtmosphere } from "../atmosphere";
 import type { AtmosphereOptions } from "../atmosphere";
 import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
@@ -212,7 +213,15 @@ export async function openSiteView(
       halfWidth: span * 1.95,
       halfDepth: span * 1.95,
     };
-    new WindowHorizon(sky, () => backdrop);
+    // The orbit inspection must still show actual authored boundaries. Only
+    // a shallow free-flight view from inside a complete survey gets a rim.
+    const rim = options.plan
+      ? surveyRim(options.plan.size, options.plan.cellSize, backdrop.halfWidth)
+      : undefined;
+    let survey: ResidentFootprint | undefined;
+    const forward = new Vector3(0, 0, -1);
+    const gaze = Vector3.Zero();
+    new WindowHorizon(sky, () => survey ?? backdrop);
     const floor = CreateGround(
       "presentation floor",
       { width: span * 22, height: span * 22 },
@@ -233,14 +242,14 @@ export async function openSiteView(
     });
     // Install the same plugin before compiling the first material and on
     // newly discovered stock. Only a displayed window has an active mask.
-    const footprint = () => (extension?.radius === undefined ? undefined : extension.footprint);
+    const footprint = () => (extension?.radius === undefined ? survey : extension.footprint);
     /** @param label - Shared material slot, independent of tile and source.
      * @returns The single scene-owned finish for that slot. */
     const material = (label: SiteMaterial) => {
       const known = mats.get(label);
       if (known) return known;
       const mat = finish(label, world);
-      if (options.frontier) new WindowHorizon(mat, footprint);
+      if (options.frontier || rim) new WindowHorizon(mat, footprint);
       mat.onError = (_effect, errors) => {
         rejectShader?.(new Error(errors));
       };
@@ -270,7 +279,13 @@ export async function openSiteView(
     // A lamp finish can be visually luminous after dusk without inventing
     // a gameplay power state or allocating a point light for every emitter.
     // The first lit object can arrive long after the original survey.
-    world.onBeforeCameraRenderObservable.add(() => {
+    world.onBeforeCameraRenderObservable.add((eye) => {
+      // Camera and lease handoff are sampled in the same paint. The signed
+      // footprint always takes priority over the unextended survey fallback.
+      if (rim && flight?.active && extension?.radius === undefined) {
+        eye.getDirectionToRef(forward, gaze);
+        survey = rim(eye.globalPosition.x, eye.globalPosition.z, gaze.y);
+      } else survey = undefined;
       const lamps = mats.get("light");
       if (!lamps) return;
       const dusk = 1 - atmosphere.frame.daylight;

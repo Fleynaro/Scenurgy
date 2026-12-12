@@ -8,7 +8,10 @@ import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { CreateGround } from "@babylonjs/core/Meshes/Builders/groundBuilder";
 import { parseWorldSeed } from "@scenurgy/contracts";
 import type { Atmosphere } from "@scenurgy/atmosphere-pack";
-import { WindowHorizon } from "../../apps/client/rendering/atmosphere/horizon";
+import {
+  WindowHorizon,
+  type ResidentFootprint,
+} from "../../apps/client/rendering/atmosphere/horizon";
 import { mountAtmosphere } from "../../apps/client/rendering/atmosphere";
 
 /** Capture only public rendering outputs, never a second implementation of sky colours.
@@ -235,9 +238,9 @@ function openReview() {
       surface.backFaceCulling = false;
       surface.unlit = true;
       surface.albedoColor = Color3.Green();
-      let streaming = true;
       const bounds = { x: 0, z: -4, halfWidth: 2, halfDepth: 2 };
-      new WindowHorizon(surface, () => (streaming ? bounds : undefined));
+      let footprint: ResidentFootprint | undefined = bounds;
+      new WindowHorizon(surface, () => footprint);
       board.material = surface;
       try {
         await ready();
@@ -247,12 +250,27 @@ function openReview() {
           crown = sample(0.73, 0.8),
           edge = sample(0.86);
         const fog = scene.fogColor.asArray().map((channel) => Math.round(255 * channel));
-        streaming = false;
+        footprint = undefined;
         scene.render();
         const restored = sample(0.86);
-        streaming = true;
+        footprint = bounds;
         scene.render();
         const returned = sample(0.86);
+
+        // The same material may see a finite survey, then a signed lease
+        // before its next draw. At this eye the green board is within 6 m,
+        // yet the sampled texel is past the rim of a 4 m wide survey.
+        const guard = { radius: 6, strength: 1, backdrop: 0.25 };
+        footprint = { ...bounds, guard };
+        scene.render();
+        const guarded = sample(0.86);
+        guard.radius = 1;
+        scene.render();
+        const distant = sample(0.86);
+        guard.radius = 6;
+        footprint = bounds;
+        scene.render();
+        const signed = sample(0.86);
 
         // The western sun is now just below the horizon in front of the
         // camera. Compare the same ray with and without the faded board.
@@ -274,6 +292,9 @@ function openReview() {
           fog,
           restored,
           returned,
+          guarded,
+          distant,
+          signed,
           duskGround,
           duskAir,
           duskGlow,
