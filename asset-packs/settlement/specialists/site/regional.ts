@@ -1,0 +1,210 @@
+import { author, freezeData } from "@scenurgy/contracts";
+import type {
+  ConstraintDraft,
+  GenerationIR,
+  ShapeDraft,
+  SymbolDefinition,
+  Term,
+} from "@scenurgy/contracts";
+import type { SiteProviderPack } from "./installation";
+import type { FrontageZone } from "../../site/regions/contracts";
+import type { Cell, SiteStyle } from "../../site/model";
+import { ensure, gridRatio } from "./survey";
+
+/** An additional host-controlled vocabulary, not a reinterpretation of a local role
+ * or a different meaning for a cell of the original square. No stock is installed
+ * here: the selected type must already have a measured supplier in this lock. */
+const text = { kind: "text" } as const,
+  scalar = { kind: "number" } as const;
+const symbols: SymbolDefinition[] = [
+  {
+    id: "regional:survey",
+    kind: "operation",
+    label: "Original settlement side in stations",
+    signature: { args: [scalar], result: { kind: "boolean" } },
+  },
+  {
+    id: "regional:frontage",
+    kind: "operation",
+    label: "Street-facing premises outside this survey",
+    signature: {
+      args: [text, text, { kind: "geometry" }, scalar, scalar],
+      result: { kind: "boolean" },
+    },
+  },
+  {
+    id: "regional:levels",
+    kind: "operation",
+    label: "Storeys on a signed frontage",
+    signature: { args: [text, scalar, scalar], result: { kind: "boolean" } },
+  },
+  {
+    id: "regional:palette",
+    kind: "operation",
+    label: "Local style exception on a signed frontage",
+    signature: { args: [text, scalar, scalar, scalar], result: { kind: "boolean" } },
+  },
+];
+export const regionalSitePack: SiteProviderPack = freezeData({
+  namespace: "regional",
+  version: "1.0.0",
+  symbols,
+  recipes: [],
+  usage: {
+    "regional:survey":
+      "With frontages only: retain one square survey (side 5 to 48 stations, starting at 0,0). The metrical command scope is exactly the union envelope of this survey and all outside regions.",
+    "regional:frontage":
+      "Unique district key, qualified type or interface (e.g. site:Shelter), disjoint signed volume snapped to station edges with Y [-64,256], inclusive minimum and maximum new premises. Requires a continuing dry street. These are persistent terrain details, not role bindings.",
+    "regional:levels":
+      "District key and inclusive minimum and maximum storeys. Omit to use supplier defaults.",
+    "regional:palette":
+      "District key, period 0..1, richness 0..1, hue 0..360. Omit to inherit survey style.",
+  },
+});
+
+/** @param size - Original side, never derived from the distance to a remote zone.
+ * @param step - Metres per station. @param zones - Bounded independent additions.
+ * @returns Tight envelope, not permission to fill the empty interval between regions. */
+function envelope(size: number, step: number, zones: readonly FrontageZone[]) {
+  let x = 0,
+    z = 0,
+    right = size,
+    bottom = size;
+  for (const box of zones) {
+    x = Math.min(x, box.min[0]);
+    z = Math.min(z, box.min[1]);
+    right = Math.max(right, box.end[0]);
+    bottom = Math.max(bottom, box.end[1]);
+  }
+  return { min: [x * step, -64, z * step], max: [right * step, 256, bottom * step] } as const;
+}
+/** @param size - Original survey. @param step - Cell pitch in metres.
+ * @param zones - Signed, half-open independent zoning declarations.
+ * @param shapes - Editable public geometry. @param constraints - The same hard
+ * predicate array as local roles, terrain and services. @returns Metric scope. */
+export function regionalDraft(
+  size: number,
+  step: number,
+  zones: readonly FrontageZone[],
+  shapes: Record<string, ShapeDraft>,
+  constraints: ConstraintDraft[],
+) {
+  if (zones.length) constraints.push(author.require("surveySide", "regional:survey", size));
+  for (const [i, zone] of zones.entries()) {
+    const key = "frontage" + String(i);
+    shapes[key] = {
+      kind: "volume",
+      min: [zone.min[0] * step, -64, zone.min[1] * step],
+      max: [zone.end[0] * step, 256, zone.end[1] * step],
+    };
+    constraints.push(
+      author.require(
+        key,
+        "regional:frontage",
+        zone.id,
+        zone.type,
+        author.shape(key),
+        ...zone.count,
+      ),
+    );
+    if (zone.floors)
+      constraints.push(author.require(key + "Levels", "regional:levels", zone.id, ...zone.floors));
+    if (zone.style)
+      constraints.push(
+        author.require(
+          key + "Palette",
+          "regional:palette",
+          zone.id,
+          zone.style.period,
+          zone.style.richness,
+          zone.style.hue,
+        ),
+      );
+  }
+  return envelope(size, step, zones);
+}
+
+function number(term?: Term) {
+  ensure(term?.kind === "literal" && typeof term.value === "number");
+  return term.value;
+}
+function label(term?: Term) {
+  ensure(term?.kind === "literal" && typeof term.value === "string");
+  return term.value;
+}
+
+/** @param ir - Admitted immutable intent, including spatial scopes.
+ * @param step - Metres per station. @returns Original survey side in stations,
+ * unaffected by remote buildings when computing density or parcel coverage. */
+export function localSide(ir: GenerationIR, step: number) {
+  const side = ir.constraints.find(
+    (c) => c.expression.kind === "call" && c.expression.op === "regional:survey",
+  )?.expression;
+  return side?.kind === "call" ? number(side.args[0]) : gridRatio(ir.scope.max[0] / step);
+}
+
+/** @param ir - Authenticated scope, calls and geometry in the ground frame.
+ * @param step - Metres per station, shared with the original terrain.
+ * @returns Normalized zones after exact closure over sparse signed declarations.
+ * Floor and palette clauses can precede or follow their zone; orphan clauses,
+ * partial-station rounding or enlarging the scope confer no authority. */
+export function projectRegions(ir: GenerationIR, step: number) {
+  const size = localSide(ir, step),
+    zones: FrontageZone[] = [];
+  const styles = new Map<string, SiteStyle>(),
+    floors = new Map<string, Cell>();
+  let surveys = 0;
+  for (const { expression: t } of ir.constraints) {
+    if (t.kind !== "call" || !t.op.startsWith("regional:")) continue;
+    if (t.op === "regional:survey") {
+      surveys++;
+      continue;
+    }
+    const a = t.args,
+      id = label(a[0]);
+    if (t.op === "regional:palette") {
+      ensure(!styles.has(id));
+      styles.set(id, { period: number(a[1]), richness: number(a[2]), hue: number(a[3]) });
+    } else if (t.op === "regional:levels") {
+      ensure(!floors.has(id));
+      floors.set(id, [number(a[1]), number(a[2])]);
+    } else {
+      ensure(t.op === "regional:frontage" && a[2]?.kind === "shape");
+      const s = ir.shapes[a[2].shape];
+      ensure(s?.kind === "volume" && s.min[1] === -64 && s.max[1] === 256);
+      const cell = (v: number) => {
+        const n = gridRatio(v / step);
+        ensure(Number.isSafeInteger(n) && n * step === v);
+        return n;
+      };
+      zones.push({
+        id,
+        type: label(a[1]),
+        min: [cell(s.min[0]), cell(s.min[2])],
+        end: [cell(s.max[0]), cell(s.max[2])],
+        count: [number(a[3]), number(a[4])],
+      });
+    }
+  }
+  ensure(surveys === (zones.length ? 1 : 0));
+  const expected = envelope(size, step, zones);
+  const { min, max } = ir.scope;
+  if (zones.length)
+    ensure(
+      expected.min.every((v, i) => v === min[i]) && expected.max.every((v, i) => v === max[i]),
+    );
+  else {
+    // Preserve previous square-scope admission exactly, including the existing
+    // four-ulp ratio policy for e.g. a hand-entered decimal metric edge.
+    ensure(min[0] === 0 && min[1] === -64 && min[2] === 0 && max[0] === max[2] && max[1] === 256);
+  }
+  const frontages = zones.map((z) => {
+    const style = styles.get(z.id),
+      levels = floors.get(z.id);
+    styles.delete(z.id);
+    floors.delete(z.id);
+    return { ...z, ...(style && { style }), ...(levels && { floors: levels }) };
+  });
+  ensure(styles.size === 0 && floors.size === 0);
+  return { size, frontages };
+}

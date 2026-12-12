@@ -1,3 +1,4 @@
+import { localSide } from "./regional";
 import type { Catalog, GenerationIR, LocalId, Term } from "@scenurgy/contracts";
 import { rolePopulations } from "@scenurgy/solver";
 import type { Multiplicity } from "@scenurgy/solver";
@@ -58,7 +59,7 @@ export function* sitePopulations(
     (c) => c.expression.kind === "call" && c.expression.op === "site:resolution",
   )?.expression;
   const step = spacing?.kind === "call" ? scalar(spacing.args[0]) : 4;
-  const survey = new Survey(gridRatio(ir.scope.max[0] / step), step, budget);
+  const survey = new Survey(localSide(ir, step), step, budget);
   const areas = new Map<LocalId, number>();
   const area = (id: LocalId) => {
     const cached = areas.get(id);

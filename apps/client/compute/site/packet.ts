@@ -90,6 +90,20 @@ function request(v: unknown): v is SiteRequest {
     finite(v.rivers) &&
     finite(v.lakes) &&
     style(v.style) &&
+    (v.frontages === undefined ||
+      (array(v.frontages, 16) &&
+        v.frontages.length > 0 &&
+        v.frontages.every(
+          (f) =>
+            record(f) &&
+            text(f.id) &&
+            text(f.type) &&
+            signedCell(f.min) &&
+            signedCell(f.end) &&
+            vec(f.count, 2) &&
+            (f.floors === undefined || vec(f.floors, 2)) &&
+            (f.style === undefined || style(f.style)),
+        ))) &&
     array(v.samples, v.size * v.size * 7) &&
     v.samples.every((s) => record(s) && vec(s.at, 2) && text(s.layer) && finite(s.value)) &&
     array(v.items, 80) &&
@@ -108,6 +122,21 @@ function plan(v: unknown): v is SitePlan {
     finite(v.seed) &&
     finite(v.cellSize) &&
     style(v.style) &&
+    (v.districts === undefined ||
+      (array(v.districts, 48) &&
+        v.districts.length > 0 &&
+        v.districts.every(
+          (d) =>
+            record(d) &&
+            text(d.zone) &&
+            text(d.port) &&
+            signedCell(d.front) &&
+            record(d.item) &&
+            signedCell(d.item.at) &&
+            integer(d.item.turn, 0, 3) &&
+            finite(d.item.y) &&
+            item(d.item),
+        ))) &&
     array(v.tiles, 2304) &&
     v.tiles.length === v.size * v.size &&
     v.tiles.every(

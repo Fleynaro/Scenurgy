@@ -32,8 +32,13 @@ function authoring(
   /** @param context - Independently retained lock and root grant for every input mode. */
   async function admission(context: PlayerDraftContext) {
     const { siteAuthority } = await import("@scenurgy/settlement-pack/specialists/input");
-    const { metadata, usage } = await edition();
-    return { metadata, usage, authority: siteAuthority(playerGenesis(context, metadata.lock)) };
+    const kit = await edition();
+    const { metadata, usage } = kit;
+    return {
+      metadata,
+      usage,
+      authority: siteAuthority(playerGenesis(context, metadata.lock), kit),
+    };
   }
   /** @param context - Host grant. @param command - Exact submitted bytes. @returns Admitted
    * creation command. A similarly shaped query, different lock or foreign root fails here. */

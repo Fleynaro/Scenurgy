@@ -1,3 +1,6 @@
+import { regionalLimitM } from "../../site/regions/contracts";
+import { regionalDraft } from "./regional";
+import type { SiteInstallation } from "./installation";
 import { author, freezeData, parseDurableId } from "@scenurgy/contracts";
 import type {
   ConstraintDraft,
@@ -19,15 +22,22 @@ export { cavernSitePack } from "./cavern";
 export { districtSitePack } from "./district";
 export { installedSite, installSiteProviders } from "./installation";
 export type { SiteInstallation, SiteProviderPack, SiteProviderLink } from "./installation";
-/** @param head - Host-selected root. @returns Maximum admitted region, in metres. */
-export function siteAuthority(head: WorldGenesis): GenerationAuthority {
+/** @param head - Host-selected root. @param kit - Independent signed authority, if explicitly installed. @returns Maximum admitted region, in metres. */
+export function siteAuthority(head: WorldGenesis, kit?: SiteInstallation): GenerationAuthority {
+  const signed = kit?.regional && kit.metadata.lock === head.catalog;
   return {
     world: head.world,
     timeline: head.timeline,
     seed: head.seed,
     catalogId: head.catalog,
     context: siteContext,
-    scope: { frame: siteFrame, min: [0, -64, 0], max: [480, 256, 480] },
+    scope: signed
+      ? {
+          frame: siteFrame,
+          min: [-regionalLimitM, -64, -regionalLimitM],
+          max: [regionalLimitM, 256, regionalLimitM],
+        }
+      : { frame: siteFrame, min: [0, -64, 0], max: [480, 256, 480] },
     allowPartial: false,
     allowLocalRules: true,
   };
@@ -36,8 +46,7 @@ export function siteAuthority(head: WorldGenesis): GenerationAuthority {
  * @param sketch - Editor data. Pixel centres specify pins, cell edges delimit inclusive regions.
  * @returns An editable public command, still requiring normal admission and constructive search. */
 export function siteDraft(head: WorldGenesis, sketch: SiteSketch): GenerationDraft {
-  const { size, cellSize: step, style, items } = sketch,
-    width = size * step;
+  const { size, cellSize: step, style, items } = sketch;
   const shapes: Record<string, ShapeDraft> = {};
   const constraints: ConstraintDraft[] = [
     author.require("ground", siteNeed("surface")),
@@ -215,7 +224,11 @@ export function siteDraft(head: WorldGenesis, sketch: SiteSketch): GenerationDra
     commandId: "site:generate",
     seed: head.seed,
     context: siteContext,
-    scope: { frame: siteFrame, unit: "m", min: [0, -64, 0], max: [width, 256, width] },
+    scope: {
+      frame: siteFrame,
+      unit: "m",
+      ...regionalDraft(size, step, sketch.frontages ?? [], shapes, constraints),
+    },
     commit: { extent: "declaredRoles", evidence: "staticGeometry", allowPartial: false },
     entities: items.map(({ id, form }) => ({ id, type: siteType(form), reuse: "new" })),
     shapes,
@@ -223,3 +236,4 @@ export function siteDraft(head: WorldGenesis, sketch: SiteSketch): GenerationDra
   };
 }
 export { habitatSitePack } from "./habitat";
+export { regionalSitePack } from "./regional";

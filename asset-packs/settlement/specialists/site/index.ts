@@ -13,3 +13,4 @@ export type { SiteDecision } from "./decisions";
 export type { SiteInstallation, SiteProviderPack, SiteProviderLink } from "./installation";
 export type { SiteOperation, SiteRecord } from "./generation";
 export { habitatSitePack } from "./habitat";
+export { regionalSitePack } from "./regional";

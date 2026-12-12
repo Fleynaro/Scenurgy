@@ -6,6 +6,8 @@ import type { SiteFrontier } from "../frontier";
 /** Increment the additive regional edition when placement, budgets or readback
  * semantics change. Historical closed surveys do not acquire a new default. */
 export const regionalVersion = "site:regional/v1";
+/** Physical authoring grant, independent of free-flight addressing. */
+export const regionalLimitM = 2 ** 24;
 
 /** Half-open rectangles of signed station addresses, not floating-point metres
  * or offsets from a session's current display centre. */
@@ -123,12 +125,12 @@ export function regionIssue({ grant, kit, field }: RegionContext, zones: readonl
       !pair(zone.count) ||
       zone.count[0] < 1 ||
       zone.count[0] > zone.count[1] ||
-      (zone.floors &&
+      (zone.floors !== undefined &&
         (!pair(zone.floors) ||
           zone.floors[0] < 1 ||
           zone.floors[0] > zone.floors[1] ||
           zone.floors[1] > 12)) ||
-      (zone.style &&
+      (zone.style !== undefined &&
         (!Number.isFinite(zone.style.hue) ||
           zone.style.hue < 0 ||
           zone.style.hue > 360 ||

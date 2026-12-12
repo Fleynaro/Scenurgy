@@ -1,3 +1,4 @@
+import { regionalSitePack } from "./regional";
 import { validParcel } from "../../site/parcel";
 import type { LinkedSemantics } from "@scenurgy/generation/planning";
 import { standardServices, type SiteUse, type ServiceContact } from "../../semantics/services";
@@ -47,6 +48,8 @@ export interface SiteProviderPack {
   readonly dependencies?: readonly PackPin[];
 }
 export interface SiteInstallation {
+  /** Only the explicitly installed extension grants signed stock placement. */
+  readonly regional?: true;
   /** Authenticated metadata and the stock vocabulary/terrain package's own recipe pin. */
   readonly metadata: Catalog;
   readonly pin: PackPin;
@@ -328,6 +331,7 @@ export async function installSiteProviders(
   return Object.freeze({
     metadata,
     pin: core.pin,
+    ...(paths.includes(regionalSitePack) && { regional: true as const }),
     usage: Object.freeze(usage),
     stock: siteStockRegistry(
       recipes,

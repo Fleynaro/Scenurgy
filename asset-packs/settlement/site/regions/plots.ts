@@ -205,7 +205,7 @@ export function verifyDistricts(
         !matchesParcel(stock, p, step) ||
         !Number.isSafeInteger(p.floors) ||
         p.support !== "land" ||
-        !p.entrance ||
+        !Object.is(p.entrance, true) ||
         p.joint ||
         p.bay ||
         p.pin ||

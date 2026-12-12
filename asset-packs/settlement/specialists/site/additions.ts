@@ -107,6 +107,8 @@ export function availableSurvey(snapshot: GenerationSnapshot, request: SiteReque
     const footprint = request.size * request.cellSize;
     const columns = { min: [0, 0], max: [footprint, footprint] } as const;
     const occupants = snapshot.view.occupancy(siteFrame, siteHistoryPageSize);
+    if (request.frontages && (occupants.assets.length || occupants.reservations.length))
+      return false;
     return (
       !occupants.reservations.some((claim) => columnConflict(columns, claim.bounds)) &&
       !occupants.assets.some((asset) => {

@@ -1,5 +1,7 @@
 import {
   buildFrontierBlock,
+  populateDistricts,
+  checkDistricts,
   planSiteFrontier,
   type SiteFrontier,
 } from "@scenurgy/settlement-pack/frontier";
@@ -61,17 +63,23 @@ export async function executeSiteWork(
     let value: unknown;
     const transfer: ArrayBuffer[] = [];
     if (input.op === "plan") {
-      value = solveSite(input.request, {
-        signal,
-        stock: kit.stock,
-        ...(input.observation && { observation: input.observation }),
-      });
+      value = populateDistricts(
+        input.request,
+        solveSite(input.request, {
+          signal,
+          stock: kit.stock,
+          ...(input.observation && { observation: input.observation }),
+        }),
+        kit,
+      );
       canonicalJson(value);
     } else if (input.op === "frontier" || input.op === "frontier.read") {
       let next: Region | undefined;
       if (input.op === "frontier") {
         const field = planSiteFrontier(input.request, input.plan, kit.stock);
         if (field.kind === "Unresolved") throw Error(field.detail);
+        if (!checkDistricts(input.request, input.plan, kit))
+          throw Error("Unverified signed district");
         const source = await frontierSource(kit.metadata.lock, input.request, input.plan);
         signal.throwIfAborted();
         next = { kit, field, source };
@@ -113,7 +121,10 @@ export async function executeSiteWork(
       const reuse = proof !== undefined && verified.get(kit) === proof;
       span.setAttribute("scenurgy.site.reused_verification", reuse);
       if (!reuse) {
-        if (!verifySite(input.request, input.plan, kit.stock))
+        if (
+          !verifySite(input.request, input.plan, kit.stock) ||
+          !checkDistricts(input.request, input.plan, kit)
+        )
           throw Error("Unverified site recipe");
         if (proof !== undefined) verified.set(kit, proof);
       }

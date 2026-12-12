@@ -1,3 +1,4 @@
+import { checkDistricts } from "../../site/regions/binding";
 import { matchesParcel } from "../../site/parcel";
 import {
   canonicalHash,
@@ -228,7 +229,11 @@ export async function prepareBatch(
 /** @param view - Joined writer state or recovered checkpoint. @param trial - Exact expected records.
  * @returns Whether each concrete identity, pose, recipe and relationship can be read back. */
 export function matches(view: WorldView, trial: CheckedSite, installation: SiteInstallation) {
-  if (!verifySite(trial.request, trial.plan, installation.stock)) return false;
+  if (
+    !verifySite(trial.request, trial.plan, installation.stock) ||
+    !checkDistricts(trial.request, trial.plan, installation)
+  )
+    return false;
   for (const event of trial.proposal.events) {
     if (event.kind !== "Constraint.Append") continue;
     const c = event.constraint;
@@ -277,6 +282,8 @@ export async function restoreSite(
     if (
       prior &&
       (!entry.delta ||
+        prior.request.frontages !== undefined ||
+        entry.data.request.frontages !== undefined ||
         !keepsObligations(prior, entry.data) ||
         !preservesSite(
           entry.data.request,
@@ -308,6 +315,16 @@ export async function restoreSite(
     journal.head().writerEpoch !== head.writerEpoch
   )
     throw Error("Site readback failed");
+  if (checked.request.frontages) {
+    const owners = new Set(checked.assets.map((asset) => asset.owner));
+    // The first charter is deliberately exclusive: no negative-space grant
+    // can be inferred while another owner or reserve is present in the frame.
+    if (
+      survey.occupancy.reservations.length ||
+      survey.occupancy.assets.some((asset) => !owners.has(asset.owner))
+    )
+      throw Error("Unverified external occupancy at signed frontage");
+  }
   const data = checked;
   if (inspect) {
     try {
@@ -575,6 +592,7 @@ function validateRecord(data: SiteRecord, kit: SiteInstallation) {
     !Array.isArray(data.edges) ||
     data.edges.length > 6400 ||
     !verifySite(data.request, data.plan, stock) ||
+    !checkDistricts(data.request, data.plan, kit) ||
     !checkSiteDecisions(metadata, stock, data.request, data.decisions, data.edges)
   )
     throw Error("Invalid site survey");

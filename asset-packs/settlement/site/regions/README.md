@@ -24,3 +24,50 @@ the distance between regions. Water, other streets, excluded areas, the original
 survey and its first halo are protected. This planner requires an actual existing
 street port. It does not infer permission to construct through a closed boundary,
 accept a flooded road outlet or create an independent city with a new road graph.
+
+## World binding and replay
+
+The regional edition is additive. Only a host which explicitly installs
+`regionalSitePack` may authorize these new premises. A matching symbol name,
+catalog lock alone, renderer request, or large survey rectangle is not a grant.
+An ordinary survey still has **no** outside stock. This operation neither
+creates additional role bindings nor repeats the contents of the old square.
+
+Use `SiteSketch.frontages` with `siteDraft`, or the equivalent hard predicates
+`regional:survey`, `regional:frontage`, `regional:levels`, `regional:palette`.
+The example below describes the area on the west side of a site, in **signed,
+half-open station coordinates**. It needs a continuing road on that side, not
+a particular road ID or street preset.
+
+```ts
+frontages: [{
+  id: "west",
+  min: [-64, -8], end: [-2, 15],
+  type: "site:Shelter", count: [2, 4], floors: [2, 3],
+}]
+```
+
+The operation leaves the original square at `[0, size)²`; only local land is
+charged for local population density. Volumes in the public command use metres
+at the original pitch, Y from -64 to 256. The scope must be the tight envelope
+of the square and all the supplied volumes. Gaps between them are **not**
+eligible placement areas. Every new lot, entrance and its cut/fill apron must
+fit wholly inside its zone and clear the old boundary halo. Intersecting zones,
+unsupported retention amendments, missing roads, materialized foreign claims,
+incompatible placements and outstanding reservations fail before publication.
+The first edition is deliberately exclusive to one otherwise empty frame.
+The lower-level planner also accepts independent station-box exclusions.
+For both signed edges, [grant binding](binding.ts) checks the same projected
+metres as the command envelope. Flooring a rounded station quotient can drop
+an exactly fitting strip. [Jurisdiction tests](../../../../tests/integration/settlement/site-jurisdiction.test.ts)
+exercise the exact endpoint, one station either side and a single pitch ULP
+beyond it, including cold receipts and worker revalidation.
+
+The shared worker proposes terrain and all new lots as a single result. The
+writer measures every actual supplier at both detail levels, checks overall
+type limits including retained placements, and verifies the construction
+again at publication and cold recovery. The surface recipe keeps the exact
+accepted `plan.districts` beside, **not inside**, `plan.placed`. A lot key
+is derived from district ID, signed dry street station and entrance direction;
+it never uses a worker, block residency order or array index. No search is
+replayed on restore. See [gateway proofs](../../../../tests/integration/settlement/site-regional.test.ts).

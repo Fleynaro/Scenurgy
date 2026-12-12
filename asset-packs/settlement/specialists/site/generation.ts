@@ -1,3 +1,4 @@
+import { checkDistricts, populateDistricts } from "../../site/regions/binding";
 import { canonicalJson, deriveSeedDigest, freezeData } from "@scenurgy/contracts";
 import { GenerationCoordinator } from "@scenurgy/generation";
 import type { GenerationCoordinatorOptions, GenerationUnresolved } from "@scenurgy/generation";
@@ -66,10 +67,16 @@ export async function siteGeneration(
   const realize =
     operation ??
     ((r, signal, observation) =>
-      Promise.resolve(solveSite(r, { signal, stock, ...(observation && { observation }) })));
+      Promise.resolve(
+        populateDistricts(
+          r,
+          solveSite(r, { signal, stock, ...(observation && { observation }) }),
+          kit,
+        ),
+      ));
   const concreteTypes = [siteRoot, ...new Set(stock.rows.map((row) => row.type))];
   const protocol = new WorldProtocol(journal, metadata, {
-    generation: siteAuthority(head),
+    generation: siteAuthority(head, kit),
     canGenerate: !head.parent,
     read: {
       world: head.world,
@@ -245,6 +252,7 @@ export async function siteGeneration(
         const layout = freezeData(result.plan);
         if (
           !verifySite(request, layout, stock) ||
+          !checkDistricts(request, layout, kit) ||
           (observation && !preservesSite(request, layout, observation, stock)) ||
           !checkSiteDecisions(metadata, stock, request, joined.decisions, joined.edges)
         )
@@ -276,6 +284,7 @@ export async function siteGeneration(
                 cellSizeMetres: layout.cellSize,
                 measuredCells: layout.tiles.length,
                 placements: layout.placed.length,
+                ...(layout.districts && { signedPremises: layout.districts.length }),
                 retainedPlacements: observation?.plan.placed.length ?? 0,
                 streams: layout.rivers.length,
                 basins: layout.lakes.length,

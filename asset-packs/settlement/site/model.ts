@@ -1,3 +1,4 @@
+import type { FrontageZone, StreetPlot } from "./regions/contracts";
 /** Deterministic cell coordinates (column, row) increasing along +X, +Z from the
  * minimum corner of the survey. The first cell is [0,0]. */
 export type Cell = readonly [number, number];
@@ -68,6 +69,8 @@ export interface SiteLink {
 }
 /** Resolved, bounded spatial subproblem. A plan carries no renderer or World handles. */
 export interface SiteRequest {
+  /** Additional street-front premises outside the closed local role domain. */
+  readonly frontages?: readonly FrontageZone[];
   readonly size: number;
   readonly cellSize: number;
   readonly seed: number;
@@ -104,6 +107,8 @@ export interface SiteTile {
   readonly excluded: boolean;
 }
 export interface SitePlan {
+  /** Signed recipes persisted on the surface, never disguised as local placements. */
+  readonly districts?: readonly StreetPlot[];
   readonly size: number;
   readonly cellSize: number;
   readonly seed: number;

@@ -1,3 +1,4 @@
+import type { FrontageZone } from "./regions/contracts";
 import type {
   SiteFeature,
   FeatureConstraint,
@@ -82,6 +83,8 @@ export interface SketchFeature extends SiteFeature {
   readonly crossing?: true;
 }
 export interface SiteSketch {
+  /** Independent street-facing premises in signed station rectangles. */
+  readonly frontages?: readonly FrontageZone[];
   readonly size: number;
   readonly cellSize: number;
   readonly style: SiteStyle;

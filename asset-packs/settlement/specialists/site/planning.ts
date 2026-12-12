@@ -1,3 +1,4 @@
+import { projectRegions } from "./regional";
 import { parcelCells, parcelCost } from "../../site/parcel";
 import type { SiteIdentities } from "./additions";
 import { projectFeatures } from "./features";
@@ -18,7 +19,7 @@ import {
   supportRelation,
 } from "@scenurgy/settlement-pack";
 import type { Cell, SiteItem, SiteLink, SiteRequest, SiteStyle } from "@scenurgy/settlement-pack";
-import { ensure, gridRatio, ProjectionFault, Survey, type ProjectionBudget } from "./survey";
+import { ensure, ProjectionFault, Survey, type ProjectionBudget } from "./survey";
 
 /** @param role - Opaque command role, unique on the empty root. @returns Durable owner. */
 export function owner(role: string) {
@@ -107,9 +108,11 @@ function prepare(
   }));
   const old = identities?.site.record.request;
   const step = spacing ?? old?.cellSize ?? 4,
-    { min, max } = ir.scope;
-  ensure(min[0] === 0 && min[1] === -64 && min[2] === 0 && max[0] === max[2] && max[1] === 256);
-  const survey = new Survey(gridRatio(max[0] / step), step, budget);
+    { size, frontages } = projectRegions(ir, step);
+  // A retained-roles amendment cannot rezone a previously closed area or
+  // alter the frontages of a committed boundary graph.
+  ensure(!identities || (!old?.frontages && !frontages.length));
+  const survey = new Survey(size, step, budget);
   const links: SiteLink[] = [...services];
   const demands = new Map<string, Demand>();
   let palette: SiteStyle | undefined,
@@ -162,7 +165,7 @@ function prepare(
     map.set(id, obj);
   };
   for (const c of calls) {
-    if (consumed.has(c)) continue;
+    if (consumed.has(c) || c.op.startsWith("regional:")) continue;
     const { op, args } = c;
     if (op === "site:limit") {
       const key = args[0],
@@ -231,6 +234,7 @@ function prepare(
     ...(featureLinks.length && { featureLinks }),
     ...(populations.length && { populations }),
     ...(limits.length && { typeLimits: limits }),
+    ...(frontages.length && { frontages }),
     samples: [...survey.samples.values()],
   };
   const refine = (item: SiteItem, d?: Demand): SiteItem => ({
