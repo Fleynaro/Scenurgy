@@ -16,6 +16,7 @@ import {
 } from "@scenurgy/settlement-pack/specialists";
 import { WorldJournal, WorldProtocol } from "@scenurgy/world";
 import { layeredRoadExecution } from "../../../apps/client/rendering/site/transport/execute";
+import { withMeasuredLaneOffers } from "../../../apps/client/rendering/site/transport/offer-policy";
 import type { TransportGrant } from "../../../apps/client/rendering/site/transport/publication";
 import {
   openRoadSource,
@@ -31,7 +32,7 @@ const signal = new AbortController().signal;
  * @param reverse - Flip the two legal offset footing costs before publication.
  * @returns The real World plus a fresh cold installation preferring the OTHER
  * footing. A new free choice would be legal, buildable and the wrong answer. */
-export async function installedRoad(profile: Sample, reverse = false) {
+export async function installedRoad(profile: Sample, reverse = false, measureSeats = false) {
   const kit = await installSiteProviders([habitatSitePack, layeredRoadSitePack]);
   const { journal, genesis } = await retain(profile, 0, 0.125, kit);
   const before = journal.head();
@@ -125,6 +126,43 @@ export async function installedRoad(profile: Sample, reverse = false) {
       demand: { ...shape.demand, gradePermille: grade.value },
     };
   };
+  const surveyFor = (actual: RoadSource, prefer: boolean) => {
+    // The earlier fixture still supplies an independent protected street
+    // and existing explicit offers. This new host replaces only the latter.
+    if (!measureSeats) return measure(actual, prefer)?.survey;
+    const ground = shape;
+    return withMeasuredLaneOffers(
+      actual,
+      ground.demand,
+      ground.survey,
+      [
+        {
+          lane: climb,
+          widthMm: 1000,
+          lengthMm: 2500,
+          cap: 4,
+          windows: [
+            { firstMm: 2500, lastMm: 5000 },
+            { firstMm: 25000, lastMm: 27500 },
+          ],
+          identify: (ordinal) => {
+            const owner = [shape.west.request.id, shape.east.request.id][ordinal];
+            return owner ? { id: owner, cost: ordinal } : undefined;
+          },
+        },
+        {
+          lane: landing,
+          widthMm: 1000,
+          lengthMm: 2500,
+          cap: 4,
+          windows: [{ firstMm: 2500, lastMm: 5000 }],
+          identify: (ordinal) =>
+            ordinal === 0 ? { id: shape.upper.request.id, cost: 0 } : undefined,
+        },
+      ],
+      signal,
+    );
+  };
   const protocol = new WorldProtocol(journal, kit.metadata, {
     canGenerate: true,
     generation: siteAuthority(before, kit),
@@ -134,7 +172,7 @@ export async function installedRoad(profile: Sample, reverse = false) {
     site: kit,
     project: ({ ir, intent, head }, current) =>
       project({ ir, intent, priorRevision: head.revision }, current),
-    survey: (actual) => measure(actual, reverse)?.survey,
+    survey: (actual) => surveyFor(actual, reverse),
   });
   const command = (role: string): GenerationDraft => ({
     schemaVersion: 1,
@@ -174,7 +212,7 @@ export async function installedRoad(profile: Sample, reverse = false) {
   const ports: RoadRecoveryPorts = {
     site: await installSiteProviders([layeredRoadSitePack, habitatSitePack]),
     project,
-    survey: (actual) => measure(actual, !reverse)?.survey,
+    survey: (actual) => surveyFor(actual, !reverse),
   };
   const cold = (checkpoint = saved) => WorldJournal.recover(genesis, structuredClone(checkpoint));
   return {

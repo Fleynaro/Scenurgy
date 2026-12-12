@@ -121,6 +121,11 @@ export function roadSourceCurrent(
   return proof?.journal === journal && proof.kit === kit && proof.current();
 }
 
+/** Same opaque lease, not a new scoped placement authorization. */
+export function roadSourceLeaseCurrent(source: RoadSource) {
+  return issued.get(source)?.current() === true;
+}
+
 /** Generate physically measured options through the issued source lease.
  * One operation charges the same shared call and byte meters as other
  * lookups, and an invalidated lease never returns a successful prefix. */

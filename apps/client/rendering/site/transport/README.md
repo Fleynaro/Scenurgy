@@ -234,3 +234,12 @@ visual and native sheets for each footprint. It charges the same count and
 byte limits as ordinary source reads and never returns a partial success after
 exhaustion or retirement. These candidates are not a completed deck, World
 publication or active road. The ordinary route and support checks still apply.
+
+An installed host may use [the lane offer policy](offer-policy.ts) to apply this
+measurement to particular declared, supported lanes. The measured deck thickness
+locates the underside relative to the actual chosen station tops. The host
+provides prospective support IDs under the existing finite World grant. Other
+lanes retain their usual suppliers. A repeated placement in one lease may reuse
+its bounded measurements, but cold verification renews the original source and
+rebuilds the exact selected stock. [World checks](../../../../../tests/integration/spatial/layered-road-offers.test.ts)
+exercise classified exhaustion and verify there is no replay mutation.

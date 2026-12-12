@@ -91,15 +91,17 @@ export function layeredRoadExecution(
       const source = opened.source;
       if (source.frame !== plan.demand.frame)
         return { kind: "Unresolved", reason: "RejectedAssignment" };
-      const survey = ports.survey(source, plan.demand, context.signal);
-      if (!survey) return { kind: "Unresolved", reason: "IncompleteContext" };
-      const found = proposeGroundedDistrictRoads(plan.demand, survey, context.signal);
-      if (found.kind !== "Proposed")
-        return {
-          kind: "Unresolved",
-          reason: found.kind === "Unknown" ? found.reason : "RejectedAssignment",
-        };
       try {
+        const survey = ports.survey(source, plan.demand, context.signal);
+        if (!survey) return { kind: "Unresolved", reason: "IncompleteContext" };
+        const found = proposeGroundedDistrictRoads(plan.demand, survey, context.signal);
+        if (!roadSourceCurrent(source, journal, ports.site))
+          return { kind: "Unresolved", reason: "Stale" };
+        if (found.kind !== "Proposed")
+          return {
+            kind: "Unresolved",
+            reason: found.kind === "Unknown" ? found.reason : "RejectedAssignment",
+          };
         const ready = await assembleTransport(
           plan.fence,
           { snapshot: context.snapshot, intent: context.ticket.intent, ir: context.ticket.ir },
@@ -125,25 +127,30 @@ export function layeredRoadExecution(
       if (opened.kind !== "Ready") return false;
       const source = opened.source;
       if (source.frame !== plan.demand.frame) return false;
-      const survey = ports.survey(source, plan.demand, context.signal);
-      if (!survey) return false;
-      const result = await verifyTransportProjection(
-        candidate,
-        { snapshot: context.snapshot, intent: context.ticket.intent, ir: context.ticket.ir },
-        plan.fence,
-        source,
-        (wire, digest) =>
-          recoverRoadChoice(
-            wire,
-            digest,
-            plan.demand,
-            { intent: context.ticket.intent.hash, survey: source.survey },
-            survey,
-            context.signal,
-          ),
-        context.signal,
-      );
-      return result && roadSourceCurrent(source, journal, ports.site);
+      try {
+        const survey = ports.survey(source, plan.demand, context.signal);
+        if (!survey) return false;
+        const result = await verifyTransportProjection(
+          candidate,
+          { snapshot: context.snapshot, intent: context.ticket.intent, ir: context.ticket.ir },
+          plan.fence,
+          source,
+          (wire, digest) =>
+            recoverRoadChoice(
+              wire,
+              digest,
+              plan.demand,
+              { intent: context.ticket.intent.hash, survey: source.survey },
+              survey,
+              context.signal,
+            ),
+          context.signal,
+        );
+        return result && roadSourceCurrent(source, journal, ports.site);
+      } catch (error) {
+        if (error instanceof ContractFault && error.code === "BudgetExceeded") return false;
+        throw error;
+      }
     },
   };
 }
