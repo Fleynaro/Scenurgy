@@ -1,10 +1,10 @@
-import { deck, type Well } from "../apartments/interior/plan";
-import { partition } from "../apartments/interior/partitions";
-import { offset, slab } from "../apartments/slab";
-import type { Draft } from "../houses/draft";
-import { servicePlan, soffit, wall } from "./interiorPlan";
-import { staircase } from "./interiorStairs";
-import type { Bearing, Hall } from "./plan";
+import { deck, type Well } from "../../apartments/interior/plan";
+import { partition } from "../../apartments/interior/partitions";
+import { offset, slab } from "../../apartments/slab";
+import type { Draft } from "../../houses/draft";
+import { servicePlan, soffit, wall } from "./plan";
+import { staircase } from "./stairs";
+import type { Bearing, Hall } from "../plan";
 
 /** Match the pack's shared vocabulary for stairs, partitions and floor surfaces.
  * Every landing, moving-leaf location and non-contact marking has its own address. */

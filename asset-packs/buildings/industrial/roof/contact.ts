@@ -1,7 +1,7 @@
-import type { BuildingSurvey } from "../construction";
-import type { Draft, V } from "../houses/draft";
-import { rotation, sub } from "../houses/mesh";
-import { gauge } from "./roofFrame";
+import type { BuildingSurvey } from "../../construction";
+import type { Draft, V } from "../../houses/draft";
+import { rotation, sub } from "../../houses/mesh";
+import { gauge } from "./frame";
 
 /** A convex roof tile already clipped at the eaves, glazing or a cowl.
  * @param points - Upper skin in site coordinates.

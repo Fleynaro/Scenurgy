@@ -1,7 +1,7 @@
-import { edges } from "../apartments/massing";
-import type { Point } from "./plan";
-import { type RoofFrame, gauge } from "./roofFrame";
-import { rise } from "./roofProfile";
+import { edges } from "../../apartments/massing";
+import type { Point } from "../plan";
+import { type RoofFrame, gauge } from "./frame";
+import { rise } from "./profile";
 
 /** @param f - Actual hall boundary and selected representation.
  * @param y - Elevation of the outer springing line, in site metres.

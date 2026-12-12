@@ -1,5 +1,5 @@
-import type { V } from "../houses/draft";
-import type { Access, Elevation } from "./facadeFrame";
+import type { V } from "../../houses/draft";
+import type { Access, Elevation } from "./frame";
 
 /** @param e - Front elevation, positive n pointing into the loading yard.
  * @param id - Owning threshold.

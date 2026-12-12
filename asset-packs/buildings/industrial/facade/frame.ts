@@ -1,6 +1,6 @@
-import type { Draft, Finish, V } from "../houses/draft";
-import type { Hall, Point } from "./plan";
-import type { Industrial } from "./parameters";
+import type { Draft, Finish, V } from "../../houses/draft";
+import type { Hall, Point } from "../plan";
+import type { Industrial } from "../parameters";
 
 /** Existing building vocabulary plus industrial assemblies. Each occurrence has
  * an independent address even where two members share a finish and GPU draw. */

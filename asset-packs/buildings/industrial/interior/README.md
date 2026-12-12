@@ -1,0 +1,13 @@
+# Service rooms and circulation
+
+[Industrial building](../README.md) · [Controls](controls.ts) · [Floor cuts](../sections.jpg) · [Close views](../circulation.jpg) · [SDK](../../../../packages/asset-sdk/README.md)
+
+[The interior pass](index.ts) receives a positioned hall, that job's stock schedule and the shared support list from [the survey](../survey.ts). The building provider owns the job. This pass has no independent registry entry or persistent state. It leaves a continuous empty working floor in front of a rear service bank. The facade can therefore place the centre entrance and both side crossings without guessing the size of a tenant's equipment.
+
+[Planning](plan.ts) uses the convex ring's inscribed rectangle in site X,Z metres. It reserves the two-flight stair first, then a 2.8 × 3 m clear goods well if requested and needed. Up to four compartments share the residual span. A 120 mm partition owns each return. Wall and frame allowance is charged before accepting the clear opening. Door centres follow the same signed station direction as the stair. Mirroring the block preserves occurrence order. The clear cross aisle spans both portals. A future hall type that cannot contain the minimum core must fail the fit check before emitting partitions.
+
+[The common slab cutter](../../apartments/slab.ts) subtracts both wells only on upper decks. Floor areas outside the holes are supported by fitted box proxies. [Stairs](stairs.ts) cover one rise interval in two opposed flights with a 1.1 m turning landing. Equal rises split the storey into as many pairs as fit while preserving 2.6 m between repeated flights. The mezzanine needs two such intervals and uses the first landing on the top storey. Shaft leaves close against their frame on every occupied floor. The caller can omit the shaft without losing stair access.
+
+At Near the work scales with the number of storeys, fitted rooms and treads. The building assigns surfaces to structural floor, room, door, shaft, flight and rail occurrences before batching. Coarse displays retain the deck cuts. The original contact set remains authoritative. Disabling the interior leaves uncut structural decks. No room or furnishing task is queued.
+
+Run `npx vitest run tests/unit/industrial-interior.test.ts tests/integration/assets/industrial-openings.test.ts`. The [route sweep](../../../../tests/unit/industrial-interior.test.ts) measures the constructed stock in 100 halls and injects a blocked opening, missing step and other faults. The [district test](../../../../tests/integration/assets/industrial-openings.test.ts) crosses a real upper bridge. These tests check physical support and clearance. They do not simulate an operating lift or certify code compliance.

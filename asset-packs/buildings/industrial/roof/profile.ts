@@ -1,4 +1,4 @@
-import type { Industrial } from "./parameters";
+import type { Industrial } from "../parameters";
 
 /** Resolved silhouette. No profile depends on the seed, hall address or requested LOD. */
 type Form = Exclude<Industrial["roof"], "auto">;

@@ -1,10 +1,10 @@
-import type { Draft, Finish } from "../houses/draft";
-import { cladding } from "./materials";
-import type { Hall } from "./plan";
-import { Elevation, bays, type Bay } from "./facadeFrame";
-import { portal } from "./facadeGates";
-import { opening, windowUnit } from "./facadeWindows";
-export { facadeTypes } from "./facadeFrame";
+import type { Draft, Finish } from "../../houses/draft";
+import { cladding } from "../materials";
+import type { Hall } from "../plan";
+import { Elevation, bays, type Bay } from "./frame";
+import { portal } from "./gates";
+import { opening, windowUnit } from "./windows";
+export { facadeTypes } from "./frame";
 
 /** @param e - Shared wall frame.
  * @param index - Structural grid line.

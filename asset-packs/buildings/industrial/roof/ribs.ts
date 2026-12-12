@@ -1,6 +1,6 @@
-import { chord, gauge, type RoofFrame, tolerance } from "./roofFrame";
-import type { Openings } from "./roofLights";
-import { height, type Run } from "./roofProfile";
+import { chord, gauge, type RoofFrame, tolerance } from "./frame";
+import type { Openings } from "./lights";
+import { height, type Run } from "./profile";
 
 /** @param f - A centred transverse frame. @param runs - Ordered deck strips.
  * @param holes - Cutouts to keep clear. The same ribs cross opaque and glazed

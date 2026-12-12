@@ -2,7 +2,7 @@ import type { AssetConstruction } from "@scenurgy/asset-sdk";
 import { compileBuilding } from "../construction";
 import { substances } from "./materials";
 import type { Industrial } from "./parameters";
-import { roofContacts } from "./roofContact";
+import { roofContacts } from "./roof/contact";
 import { survey } from "./survey";
 
 /** @param p - Checked recipe. @param variation - Feature-local root seed.

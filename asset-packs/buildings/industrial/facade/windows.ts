@@ -1,5 +1,5 @@
-import type { V } from "../houses/draft";
-import type { Bay, Elevation } from "./facadeFrame";
+import type { V } from "../../houses/draft";
+import type { Bay, Elevation } from "./frame";
 
 /** Rectangular seat in an infill panel. Decorative curved inserts sit in
  * front of this cut, never on an opaque backing wall. */

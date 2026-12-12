@@ -1,4 +1,4 @@
-import { choice, range, toggle } from "./fields";
+import { choice, range, toggle } from "../fields";
 
 /**
  * Envelope preferences shared by every hall. Physical sizes are in metres.

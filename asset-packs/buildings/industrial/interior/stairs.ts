@@ -1,7 +1,7 @@
-import { deck, type Well } from "../apartments/interior/plan";
-import type { Draft, V } from "../houses/draft";
-import { going, turn, wall, type ServicePlan } from "./interiorPlan";
-import type { Industrial } from "./parameters";
+import { deck, type Well } from "../../apartments/interior/plan";
+import type { Draft, V } from "../../houses/draft";
+import { going, turn, wall, type ServicePlan } from "./plan";
+import type { Industrial } from "../parameters";
 
 /** Guard walls occupy 80 mm on the protected deck, outside the clear turning strip. */
 const guard = 0.08;

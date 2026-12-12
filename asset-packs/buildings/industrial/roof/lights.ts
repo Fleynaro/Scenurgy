@@ -1,7 +1,7 @@
-import { edges } from "../apartments/massing";
-import type { Point } from "./plan";
-import { gauge, type RoofFrame, strip, tolerance } from "./roofFrame";
-import { height, type Run } from "./roofProfile";
+import { edges } from "../../apartments/massing";
+import type { Point } from "../plan";
+import { gauge, type RoofFrame, strip, tolerance } from "./frame";
+import { height, type Run } from "./profile";
 
 /** Rectangular penetration through a single opaque field, in roof-frame metres. */
 export interface Openings {

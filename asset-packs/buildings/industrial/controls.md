@@ -68,7 +68,7 @@ Weights can sum to more than one. Geometry receives each raw weight. Only the bl
 
 ## Facade
 
-The enclosure determines how much infill is available. Mullions, broken panes and reveal need a window. Open and skeleton variants expose structure. See the [opening rules](facade.md).
+The enclosure determines how much infill is available. Mullions, broken panes and reveal need a window. Open and skeleton variants expose structure. See the [opening rules](facade/README.md).
 
 | Key            | Editor label             | Domain                                               | Step | Default  |
 | -------------- | ------------------------ | ---------------------------------------------------- | ---: | -------- |

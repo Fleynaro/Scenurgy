@@ -2,9 +2,9 @@ import type { GalleryField } from "@scenurgy/asset-sdk";
 import { ContractFault } from "@scenurgy/contracts";
 import { mass, campus, styles } from "./programme";
 import { range, choice, toggle, colour } from "./fields";
-import { facadeControls, gateControls } from "./facadeControls";
-import { interiorControls } from "./interiorControls";
-import { roofControls } from "./roofControls";
+import { facadeControls, gateControls } from "./facade/controls";
+import { interiorControls } from "./interior/controls";
+import { roofControls } from "./roof/controls";
 
 /** Fixed service buildings and attached risers, not process machinery.
  * The rear yard grows to accommodate the requested number and diameters. */

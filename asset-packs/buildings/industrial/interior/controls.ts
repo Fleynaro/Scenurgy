@@ -1,4 +1,4 @@
-import { choice, range, toggle } from "./fields";
+import { choice, range, toggle } from "../fields";
 
 /**
  * The empty building owns its access cores and fixed service platforms. A bare

@@ -1,7 +1,7 @@
-import type { Draft, Finish, V } from "../houses/draft";
-import { edges } from "../apartments/massing";
-import { offset } from "../apartments/slab";
-import type { Hall, Point } from "./plan";
+import type { Draft, Finish, V } from "../../houses/draft";
+import { edges } from "../../apartments/massing";
+import { offset } from "../../apartments/slab";
+import type { Hall, Point } from "../plan";
 
 /** A vertical 16 cm sandwich depth gives every slanted joint exactly the same
  * edge on both skins. The outer gauge normal to a slope is smaller by cos(pitch). */

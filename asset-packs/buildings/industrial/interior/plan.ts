@@ -1,6 +1,6 @@
-import { halfRises, type Well } from "../apartments/interior/plan";
-import type { Industrial } from "./parameters";
-import type { Hall } from "./plan";
+import { halfRises, type Well } from "../../apartments/interior/plan";
+import type { Industrial } from "../parameters";
+import type { Hall } from "../plan";
 
 /** Repeated masonry or fire-panel section. Both faces are outside a well. */
 export const wall = 0.12;

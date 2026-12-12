@@ -1,4 +1,4 @@
-import { choice, range, toggle } from "./fields";
+import { choice, range, toggle } from "../fields";
 
 /** Independent, admitted roof settings. All strengths are dimensionless. The profile
  * builder interprets them in the actual available span, including on curved walls. */

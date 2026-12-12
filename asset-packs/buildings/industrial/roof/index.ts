@@ -1,12 +1,12 @@
-import { edges } from "../apartments/massing";
-import { offset } from "../apartments/slab";
-import type { Draft } from "../houses/draft";
-import type { Hall, Point } from "./plan";
-import { chord, gauge, RoofFrame, strip, tolerance } from "./roofFrame";
-import { gable, openings, sheets } from "./roofLights";
-import { height, roofForm, section, type Run } from "./roofProfile";
-import { radial } from "./roofRadial";
-import { seams, trusses } from "./roofRibs";
+import { edges } from "../../apartments/massing";
+import { offset } from "../../apartments/slab";
+import type { Draft } from "../../houses/draft";
+import type { Hall, Point } from "../plan";
+import { chord, gauge, RoofFrame, strip, tolerance } from "./frame";
+import { gable, openings, sheets } from "./lights";
+import { height, roofForm, section, type Run } from "./profile";
+import { radial } from "./radial";
+import { seams, trusses } from "./ribs";
 
 export { roofForm };
 
